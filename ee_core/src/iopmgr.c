@@ -162,15 +162,35 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
 
     DPRINTF("Loading extra IOP modules...\n");
 
+    // Physical discs use ROM CDVDMAN, which provides neither DEV9 nor SMSUTILS, so DISC_MODE must
+    // load them here. DEV9 is only wanted when the network comes up (RA telemetry, or a debug build
+    // that loads SMAP/SMSTCPIP below). SMSUTILS is wanted by any DISC_MODE launch that enables
+    // PADEMU (it imports it) and by the network path; loading it once here keeps New_Reset_Iop from
+    // loading it a second time.
+#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
+    if (config->GameMode == DISC_MODE) {
+        int discSmsutils = 0;
 #ifdef RETROACHIEVEMENTS
-    // Physical discs use ROM CDVDMAN, so DEV9 and SMSUTILS must load separately.
-    if (config->GameMode == DISC_MODE && (RA_TelemetryWanted(config)
+        int discNetwork = 0;
+        if (RA_TelemetryWanted(config)) {
+            discNetwork = 1;
+            discSmsutils = 1;
+        }
 #ifdef __LOAD_DEBUG_MODULES
-                                          || 1
+#if !defined(TTY_PPC)
+        discNetwork = 1; // debug build brings SMAP/SMSTCPIP up below
+        discSmsutils = 1;
 #endif
-                                          )) {
-        LoadOPLModule(OPL_MODULE_ID_DEV9, 0, 0, NULL);
-        LoadOPLModule(OPL_MODULE_ID_SMSUTILS, 0, 0, NULL);
+#endif
+        if (discNetwork)
+            LoadOPLModule(OPL_MODULE_ID_DEV9, 0, 0, NULL); // DEV9 id exists only in RA builds
+#endif
+#ifdef PADEMU
+        if (config->EnablePadEmuOp)
+            discSmsutils = 1; // PADEMU imports smsutils
+#endif
+        if (discSmsutils)
+            LoadOPLModule(OPL_MODULE_ID_SMSUTILS, 0, 0, NULL);
     }
 #endif
 
@@ -274,7 +294,7 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
             break;
         case HDD_MODE:
             break;
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
         case DISC_MODE:
             break; // ROM CDVDMAN serves the optical drive.
 #endif
@@ -457,6 +477,8 @@ int New_Reset_Iop(const char *arg, int arglen)
 #ifdef PADEMU
     if (iop_reboot_count >= 2 && config->EnablePadEmuOp) {
         char args_for_pademu[8];
+        // ResetIopSpecial already loaded SMSUTILS for DISC_MODE PADEMU launches (ROM CDVDMAN does
+        // not provide it); other modes get it from the OPL CDVDMAN.
         memcpy(args_for_pademu, &config->PadEmuSettings, 4);
         memcpy(args_for_pademu + 4, &config->PadMacroSettings, 4);
         LoadOPLModule(OPL_MODULE_ID_PADEMU, 0, sizeof(args_for_pademu), args_for_pademu);

@@ -807,7 +807,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
     int i, modcount;
     unsigned int curIrxSize, size_ioprp_image, total_size;
 
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
     if (!strcmp(mode_str, "DISC_MODE")) {
         // No emulated storage driver for the physical drive.
     } else
@@ -862,7 +862,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
     irxtable = (irxtab_t *)ModuleStorage;
     irxptr_tab = (irxptr_t *)((unsigned char *)irxtable + sizeof(irxtab_t));
     size_ioprp_image = size_IOPRP_img + size_cdvdman_irx + size_cdvdfsv_irx + size_eesync_irx + 256;
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
     if (!strcmp(mode_str, "DISC_MODE"))
         size_ioprp_image = patch_IOPRP_image_disc_size();
 #endif
@@ -874,7 +874,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
         LOG("IOPRP image allocation failed (%d bytes)\n", size_ioprp_image);
         size_ioprp_image = 0;
     } else {
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
         if (!strcmp(mode_str, "DISC_MODE"))
             size_ioprp_image = patch_IOPRP_image_disc(ioprp_image);
         else
@@ -967,6 +967,12 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
     if (!strcmp(mode_str, "DISC_MODE") && (modules & CORE_IRX_ETH)) {
         irxptr_tab[modcount].info = size_ps2dev9_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_DEV9);
         irxptr_tab[modcount++].ptr = (void *)&ps2dev9_irx;
+    }
+#endif
+#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
+    // PADEMU is built with USE_SMSUTILS and fails to link (-200) without it. The disc path has no
+    // OPL CDVDMAN to provide it, so it is packed here whenever PADEMU or the network needs it.
+    if (!strcmp(mode_str, "DISC_MODE") && ((modules & CORE_IRX_ETH) PADEMU_ARG)) {
         irxptr_tab[modcount].info = size_smsutils_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_SMSUTILS);
         irxptr_tab[modcount++].ptr = (void *)&smsutils_irx;
     }
@@ -1053,7 +1059,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
 #endif
 #endif
 
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
     if (strcmp(mode_str, "DISC_MODE") != 0)
 #endif
         modcount += addIopPatch(mode_str, startup, &irxptr_tab[modcount]);
@@ -1453,7 +1459,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 #endif
     }
 
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
     const int discMode = !strcmp(mode_str, "DISC_MODE");
 #else
     const int discMode = 0;
@@ -1622,7 +1628,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 
 
 #ifdef PADEMU
-    config->EnablePadEmuOp = !discMode && gEnablePadEmu;
+    config->EnablePadEmuOp = gEnablePadEmu; // carried into DISC_MODE too, not only ISO launches
     config->PadEmuSettings = (unsigned int)(gPadEmuSettings >> 8);
     config->PadMacroSettings = (unsigned int)(gPadMacroSettings);
 #endif

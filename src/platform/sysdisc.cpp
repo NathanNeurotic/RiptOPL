@@ -258,9 +258,23 @@ int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void))
     return 0;
 }
 
+static int sDiscCfgGiven = 0;
+static int sDiscPadEnable = 1;
+static unsigned int sDiscPadSettings = 0x010100; // port 1 emulated from USB, vibration on port 1
+static unsigned int sDiscMacroSettings = 0;
+
+void sysSetDiscPadConfig(int enable, unsigned int padSettings, unsigned int macroSettings)
+{
+    sDiscCfgGiven = 1;
+    sDiscPadEnable = enable;
+    sDiscPadSettings = padSettings;
+    sDiscMacroSettings = macroSettings;
+}
+
 int sysLaunchDisc(int (*progress)(void))
 {
     char path[64];
+    char gameid[32];
     char *args[1];
     int result;
 #ifdef RETROACHIEVEMENTS
@@ -290,7 +304,6 @@ int sysLaunchDisc(int (*progress)(void))
         if (colon > sep)
             sep = colon;
         const char *idStart = (sep != NULL) ? sep + 1 : path;
-        char gameid[32];
         int i = 0;
         while (idStart[i] != '\0' && idStart[i] != ';' && i < (int)sizeof(gameid) - 1) {
             gameid[i] = idStart[i];
@@ -302,6 +315,32 @@ int sysLaunchDisc(int (*progress)(void))
             mmceSendGameID(gameid, NULL, 0);
         }
     }
+
+#if (defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)) && defined(PADEMU)
+    // With pad emulation on, boot through the EE core (DISC_MODE) rather than the direct PS2LOGO
+    // boot below: DISC_MODE keeps the game's own IOP resets from dropping PADEMU.
+    //
+    // sDiscCfgGiven tells the two callers apart. Launchstation calls sysSetDiscPadConfig() first,
+    // so the disc's own saved pad settings apply. RiptOPL's own Launch Disc has no per-disc CFG, so
+    // it follows the user's global PADEMU settings and does NOT force port-1 USB on a DualShock 2
+    // user who left pad emulation off.
+    {
+        int padOn = sDiscCfgGiven ? sDiscPadEnable : gEnablePadEmu;
+
+        if (padOn && gameid[0] != '\0') {
+            if (sDiscCfgGiven) {
+                gEnablePadEmu = 1; // the disc's own CFG asked for it
+                gPadEmuSettings = (int)sDiscPadSettings;
+                gPadMacroSettings = (int)sDiscMacroSettings;
+            }
+            // Without a disc CFG, gEnablePadEmu/gPadEmuSettings/gPadMacroSettings keep their global values.
+            LOG("[DISC] booting %s through the EE core (DISC_MODE) with PADEMU\n", gameid);
+            host::app().deinit(NO_EXCEPTION, IO_MODE_SELECTED_ALL);
+            sysLaunchLoaderElf(gameid, "DISC_MODE", 0, NULL, 0, NULL, 1, 0);
+            return 0; // unreachable on success
+        }
+    }
+#endif
 
     host::app().deinit(NO_EXCEPTION, IO_MODE_SELECTED_ALL); // tear OPL down (mirrors sysExecExit)
 

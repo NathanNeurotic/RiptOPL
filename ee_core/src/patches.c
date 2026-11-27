@@ -924,7 +924,7 @@ void apply_patches(const char *path)
     // if there are patches matching game name/mode then fill the patch table
     for (p = patch_list; p->game; p++) {
         if ((!_strcmp(config->GameID, p->game)) && ((p->mode == ALL_MODE) || (mode == p->mode))) {
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
             // Disc launches retain OPL's thread/pad hooks, but not its emulated
             // storage. Keep only the fixes needed by those hooks.
             if (config->GameMode == DISC_MODE &&
