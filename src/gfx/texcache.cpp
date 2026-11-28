@@ -239,7 +239,7 @@ void cacheDestroyCache(image_cache_t *cache)
 //
 // FAV and APP rows are PROXIES -- their art lives on whatever device the underlying entry came from,
 // not on the proxy tab -- so resolve through to the real mode first.
-static int cacheRequestIsSIO2(item_list_t *list, const char *value)
+int cacheRequestIsSIO2(item_list_t *list, const char *value)
 {
     int mode;
 
@@ -330,6 +330,9 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     // A priority request is the highlighted cover. Move the global focus before ANY cache fast-path
     // return so even a cover that is already resident immediately invalidates queued lookahead from
     // the selection we just left.
+    const bool lookahead = isPriority == ART_REQUEST_LOOKAHEAD;
+    if (lookahead)
+        isPriority = 0;
     if (isPriority)
         gArtW.updateFocus(list, value);
 
@@ -480,7 +483,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     // waits behind somebody else's scenery -- seconds, on the evidence above. The stale-stamp
     // cancellation in cacheLoadImage cannot help, because the row it belongs to may still be on
     // screen and still stamping.
-    if (cache->suffix_ != NULL && strcmp(cache->suffix_, "BG") == 0)
+    if (!lookahead && cache->suffix_ != NULL && strcmp(cache->suffix_, "BG") == 0)
         cacheAbortOtherBackgrounds(cache, value);
 
     cache_entry_t *currEntry, *oldestEntry = NULL;
@@ -493,6 +496,8 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
 
     for (i = 0; i < cache->count_; i++) {
         currEntry = &cache->content_[i];
+        if (currEntry->qr && lookahead)
+            return NULL;
         if (currEntry->qr)
             continue;
         if (navHoldsCache && currEntry->lastUsed > 0)

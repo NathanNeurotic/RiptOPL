@@ -56,6 +56,7 @@ typedef struct
     // Background: the cache entry of the last game art it drew, kept on screen while the next game's art loads
     int lastCacheId;
     int lastUid;
+    int infoArtworkHoldFrame;
 
     // Background of a main page with User Wallpaper on: the theme's picture, drawn instead of defaultTexture (and
     // of the plasma). Owned by the theme (theme_t::wallpaper), never freed here.
@@ -391,6 +392,8 @@ int thmCanCycleView(void);
 // app or PS1 row on a mixed page looks in its own kind's cover cache. Never asks for a load: the game launch
 // animation draws it while the art worker is held.
 GSTEXTURE *thmResidentCover(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row);
+bool thmPrepareInfoArtwork(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row);
+void thmPrefetchViewArtwork(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row, bool info);
 /* Cover Shape: crops a row's cover art (art, not a placeholder) to the box it is drawn in, aspect its width / height
    (thmCoverAspect of the element drawing it), until thmCoverCropEnd. Under Mixed it crops only PSBBN art (square). */
 float thmCoverAspect(const theme_element_t *coverElem);
