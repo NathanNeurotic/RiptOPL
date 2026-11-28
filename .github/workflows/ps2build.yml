@@ -3,7 +3,7 @@ name: ps2build
 # Compiler validation with the single ps2build SDK. Releases are Korium, RA and IncebtIon.
 on:
   push:
-    branches: [ps2build, rebuild/main, "claude/**"]
+    branches: [ps2build, rebuild/main, art-prefetch, "claude/**"]
   pull_request:
   workflow_dispatch: # ps2build-sdk-watch.yml starts it on its pull request's branch
     inputs:
