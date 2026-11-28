@@ -2670,8 +2670,7 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
     }
     if (fade < 0x80)
         rmSetFade(0x80, 0.0f);
-    if (!info || !infoArtworkWaiting)
-        thmPrefetchViewArtwork(elems, selected_item, row, info);
+    thmPrefetchViewArtwork(elems, selected_item, row, info);
     SignalSema(menuSemaId);
 }
 
