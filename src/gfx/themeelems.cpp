@@ -965,6 +965,9 @@ mutable_image_t *initMutableImage(const char *themePath, config_set_t *themeConf
         // when a load actually succeeds.
         if (cachePattern != NULL && cacheCount < 2)
             cacheCount = 2;
+        // One visible capture, one arriving capture and one neighbour can overlap in Info.
+        if (cachePattern != NULL && !strncmp(cachePattern, "SCR", 3) && cacheCount < 3)
+            cacheCount = 3;
         LOG("THEMES MutableImage %s: type: %s using cache pattern: %s count: %d\n", name, elementsType[type], cachePattern, cacheCount);
     }
 
@@ -1311,8 +1314,22 @@ void thmPrefetchViewArtwork(const theme_elems_t *family, struct menu_list *menu,
         return;
     for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
         mutable_image_t *image = viewArtwork(elem, menu, next, info);
-        if (image != NULL && image->cache->count() >= 2)
-            getGameImageTextureEx(image->cache, menu->item->userdata, &next->item, ART_REQUEST_LOOKAHEAD);
+        if (image == NULL || image->cache->count() < 2)
+            continue;
+
+        image_cache_t *cache = image->cache;
+        if (info) {
+            // All selected layers have already been requested. A completed layer can look ahead
+            // without waiting for the other layers to display or evicting the current selection.
+            if (viewArtwork(elem, menu, row, true) != image)
+                continue;
+            const int slot = cache->userId();
+            if (slot < 0 || slot >= row->item.cache_count || row->item.cache_id == NULL)
+                continue;
+            if (getGameImageCached(cache, &row->item) == NULL && row->item.cache_id[slot] >= -1)
+                continue;
+        }
+        getGameImageTextureEx(cache, menu->item->userdata, &next->item, ART_REQUEST_LOOKAHEAD);
     }
 }
 
