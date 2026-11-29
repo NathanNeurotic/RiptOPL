@@ -1008,6 +1008,14 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
 
 #ifdef PADEMU
     if (gEnablePadEmu) {
+#ifdef RETROACHIEVEMENTS
+        // The network gamepad: raudp's export 5 feeds it. ee_core still loads USBD for any pad
+        // emulator and the game's USBD stays faked, exactly as for the USB source.
+        if ((gPadEmuSettings & 0xFF) == PADEMU_SOURCE_NET) {
+            irxptr_tab[modcount].info = size_net_pademu_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_PADEMU);
+            irxptr_tab[modcount++].ptr = (void *)&net_pademu_irx;
+        } else
+#endif
         if (gPadEmuSettings & 0xFF) {
             irxptr_tab[modcount].info = size_bt_pademu_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_PADEMU);
             irxptr_tab[modcount++].ptr = (void *)&bt_pademu_irx;
