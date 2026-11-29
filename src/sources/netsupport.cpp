@@ -85,7 +85,7 @@ int NetSupport::waitValidState(int (*checkingFunction)(void))
         }
         WaitSema(SemaID);
 
-        if (retry_cycles >= 30) // 30s = 30*1000ms
+        if (retry_cycles >= waitSeconds_) // one cycle per second
         {
             DeleteSema(SemaID);
             return -1;
@@ -162,9 +162,24 @@ int netApplyConfig(void)
     return gNetSupport.applyNetConfig();
 }
 
+void netSetWaitSeconds(int seconds)
+{
+    gNetSupport.setWaitSeconds(seconds);
+}
+
 int netGetModulesLoaded(void)
 {
     return gNetSupport.modulesLoaded();
+}
+
+int NetSupport::linkUp()
+{
+    return modulesLoaded_ && netGetNetIFLinkStatus();
+}
+
+int netGetLinkUp(void)
+{
+    return gNetSupport.linkUp();
 }
 
 // Caller must hold the init lock.

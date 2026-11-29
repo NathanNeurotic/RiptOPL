@@ -50,6 +50,7 @@
 #include <tamtypes.h>
 #include <loadcore.h>
 #include <thbase.h>
+#include <intrman.h>
 #include <sifman.h>
 #include <smapregs.h>
 #include "smap_tx.h"
@@ -957,6 +958,105 @@ static int ra_from_pc(const u8 *ip)
     return ((u32)ip[0] | (u32)ip[1] << 8 | (u32)ip[2] << 16 | (u32)ip[3] << 24) == ra_dst_ip;
 }
 
+/* ---- Network gamepad ---------------------------------------------------
+   xeRAbora 2.3.0 (hacan359): the last "RAJ1" state from the PC, kept as the
+   DualShock 2 report the pad emulator hands to the game: buttons
+   active-low, sticks RX RY LX LY, twelve pressures. net_pademu reads it
+   through export 5. States are taken only after the 30 s hold-off, when
+   this thread first reads from the network; until then the real pads
+   keep the port. */
+#define RA_PAD_LEN         18
+#define RA_PAD_HOLD_TICKS  750 /* 3 s without a state: the PC's pad is gone */
+#define RA_PAD_FRESH_TICKS 125 /* 500 ms without a state releases every button */
+
+static u8 ra_pad[RA_PAD_LEN];
+static volatile int ra_pad_ttl = 0; /* counts down from RA_PAD_HOLD_TICKS */
+static u32 ra_pad_seq = 0;
+
+/* Set by the pad emulator's first read. Until then no state is taken:
+   without net_pademu nothing would ever read it. */
+static volatile int ra_pad_wanted = 0;
+
+/* Pressure bytes 6..17 in report order, each with its button bit. */
+static const u16 ra_pad_pressure_bit[12] = {
+    0x0020, 0x0080, 0x0010, 0x0040, /* right, left, up, down */
+    0x1000, 0x2000, 0x4000, 0x8000, /* triangle, circle, cross, square */
+    0x0400, 0x0800, 0x0100, 0x0200, /* L1, R1, L2, R2 */
+};
+
+/* "RAJ1 <seq:8> <buttons:4> <lx:2><ly:2><rx:2><ry:2>", hex. Buttons
+   arrive in libpad order with a set bit for a pressed button. The two
+   copies of each datagram (unicast and broadcast) share a seq; while the
+   state is fresh, duplicate and older sequences are dropped. After
+   RA_PAD_FRESH_TICKS of silence, a remounted PAD tab or restarted PC
+   starts a new sequence baseline without dropping the 3 s port hold. */
+static void ra_pad_take(const char *rx, int got)
+{
+    u8 rep[RA_PAD_LEN];
+    u32 seq, b;
+    int i, state;
+
+    /* From a share the game's stream owns the receive ring and the PC's
+       messages arrive only as an occasional notice: no gamepad there. */
+    if (got < 27 || !ra_pad_wanted || !ra_rx_in_game)
+        return;
+
+    seq = ra_hex_at(rx, 5, 8);
+    if (ra_pad_ttl > RA_PAD_HOLD_TICKS - RA_PAD_FRESH_TICKS) {
+        u32 diff = seq - ra_pad_seq;
+        if (diff == 0 || diff >= 0x80000000u)
+            return;
+    }
+
+    b = ra_hex_at(rx, 14, 4);
+    rep[0] = (u8)(~b & 0xFF);
+    rep[1] = (u8)((~b >> 8) & 0xFF);
+    rep[2] = (u8)ra_hex_at(rx, 23, 2); /* RX */
+    rep[3] = (u8)ra_hex_at(rx, 25, 2); /* RY */
+    rep[4] = (u8)ra_hex_at(rx, 19, 2); /* LX */
+    rep[5] = (u8)ra_hex_at(rx, 21, 2); /* LY */
+    for (i = 0; i < 12; i++)
+        rep[6 + i] = (b & ra_pad_pressure_bit[i]) ? 0xFF : 0x00;
+
+    CpuSuspendIntr(&state);
+    for (i = 0; i < RA_PAD_LEN; i++)
+        ra_pad[i] = rep[i];
+    ra_pad_seq = seq;
+    ra_pad_ttl = RA_PAD_HOLD_TICKS;
+    CpuResumeIntr(state);
+}
+
+/* Export 5: copies the gamepad state into dst. A neutral pad once the PC
+   has been quiet for RA_PAD_FRESH_TICKS. Returns 2 while the state is
+   fresh, 1 while the PC's pad is quiet but still counted as plugged in,
+   0 when there is none. */
+int ra_pad_read(u8 *dst, int size)
+{
+    int state, fresh, held, i;
+
+    if (size > RA_PAD_LEN)
+        size = RA_PAD_LEN;
+
+    ra_pad_wanted = 1;
+
+    CpuSuspendIntr(&state);
+    held = ra_pad_ttl > 0;
+    fresh = ra_pad_ttl > RA_PAD_HOLD_TICKS - RA_PAD_FRESH_TICKS;
+    for (i = 0; i < size; i++) {
+        if (fresh)
+            dst[i] = ra_pad[i];
+        else if (i < 2)
+            dst[i] = 0xFF;
+        else if (i < 6)
+            dst[i] = 0x80;
+        else
+            dst[i] = 0x00;
+    }
+    CpuResumeIntr(state);
+
+    return fresh ? 2 : held;
+}
+
 /* One message from the PC, whichever road it came in on. */
 static void ra_handle_pc(char *rx, int got)
 {
@@ -965,6 +1065,12 @@ static void ra_handle_pc(char *rx, int got)
     int dma = 0, n;
     if (got < 5)
         return;
+    if (rx[0] == 'R' && rx[1] == 'A' && rx[2] == 'J' && rx[3] == '1' && rx[4] == ' ') {
+        /* "RAJ1": the gamepad state; no ack, no DMA, so a pending
+           notice DMA does not hold it back. */
+        ra_pad_take(rx, got);
+        return;
+    }
     if (pending_dma > 0 && sceSifDmaStat(pending_dma) >= 0)
         return;
     ra_hb_rx++;
@@ -1251,6 +1357,16 @@ static void ra_thread(void *arg)
         if (ra_rx_in_game && iter % RA_IDLE_TICKS == 0) {
             ra_drain_rx();
             ra_poll_pc();
+        } else if (ra_rx_in_game && ra_pad_ttl > 0) {
+            /* While a network gamepad is live, read the ring every tick. */
+            ra_drain_rx();
+        }
+        if (ra_pad_ttl > 0) {
+            int intr_state;
+            CpuSuspendIntr(&intr_state);
+            if (ra_pad_ttl > 0 && --ra_pad_ttl == 0)
+                ra_pad_seq = 0;
+            CpuResumeIntr(intr_state);
         }
         if (iter % RA_KEEPALIVE_TICKS == 0)
             ra_identify();

@@ -81,6 +81,7 @@ The settings, on the **RetroAchievements** settings page (RetroAchievements buil
 | RetroAchievements telemetry | **Off** | The master switch. While it is off an RA build launches a game for exactly what the standard build costs — no in-game network stack, no `raudp`, no snapshots. |
 | RetroAchievements badges | On | Shows the RA mark in the game list and over the cover. Cosmetic, and it follows the master switch: badges stay dark while telemetry is off. |
 | RA mark in game list | Prefix | Where the list mark goes: **Prefix** (`RA Name`) or **Suffix** (`Name [RA]`). Both sort by the clean game title and keep the file name for Favorites, rename and artwork. |
+| RA network gamepad (experimental) | **Off** | The xeRAbora PAD tab presses buttons in the menu and, in tracked games, on port 1. See [Network gamepad](#network-gamepad-experimental). |
 
 Two actions on a game's own menu:
 
@@ -313,6 +314,31 @@ renderer is the original's (adapted from [Rian6's caduceus-opl](https://github.c
 AFL-3.0): it checks the GIF and display state before it draws, which does not prove a game's graphics
 are safe. **Cards may flicker or freeze a game; if one does, turn the setting off. NOT TESTED on
 hardware.** POPStarter PS1 unlocks stay on the companion.
+
+### Network gamepad (experimental)
+
+**Settings → RetroAchievements → RA network gamepad (experimental)** (Off by default, saved as
+`ra_netpad=1`; any other value reads as Off) lets the PAD tab of the xeRAbora 2.3.0 account page press
+buttons on the console. It follows upstream's design ([hacan359's OPL fork](https://github.com/hacan359/Open-PS2-Loader/tree/5132cf4782acdae681d3c1f08842450556a9d308)):
+
+* **In the menu** a listener on UDP 18195 says `RAM1` to the PC every two seconds, so the PC learns
+  where the console is, and adds the buttons from `RAJ1` to the pad's own (the left stick moves like the
+  d-pad). With the setting on the loader brings the network up at start with a 5 s wait instead of
+  30 s, so a console without a cable is not held up for long. Never while UDPBD or UDPFS owns the NIC.
+* **In a game** a third pad emulator, `net_pademu`, takes its pad from `raudp`. With no pad emulator set
+  up, or one with no port ticked, the network gamepad gets port 1 by itself; the game's **Pad
+  Emulator** page also offers **Network (xeRAbora)** as a mode. While states arrive the game talks to the
+  network gamepad; three seconds after they stop it has the real pad again.
+
+What differs from upstream, because ee_core has no room to grow:
+
+* It works only in a game RA telemetry follows (telemetry on, a watch list, not from a network share):
+  `raudp` is not loaded otherwise, and the pad emulator then hands the real pad straight back.
+* The game ignores the PC's pad for the first 30 seconds, like the rest of the telemetry.
+* ee_core loads USBD for it, as for the USB pad emulator.
+* No rumble, as upstream. No multitap: the multitap setting is ignored in Network mode, so the real pads come back when the PC goes quiet. The strings are English only.
+
+**NOT TESTED on hardware or in PCSX2.**
 
 The PC can also send **RAR1**, which leaves the game for the menu exactly as the IGR combo does with
 the [In-Game Menu](IGR.md#the-in-game-menu-beta) off. With it on, RAR1 still leaves at once and does not open it.

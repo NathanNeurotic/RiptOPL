@@ -422,6 +422,9 @@ extern int gRAMode;
 extern int gRAHostIp[4];
 // Caduceus title/points cards drawn over the game by GIF DMA. Experimental, default Off: may flicker or freeze games.
 extern int gRAExperimentalCards;
+// xeRAbora 2.3.0 network gamepad: the PC client's PAD tab presses buttons in the menu and, in
+// tracked games after the 30 s hold-off, on port 1. Experimental, default Off.
+extern int gRANetPad;
 #endif
 extern int gEnableArt;
 extern int gEnableDiscArt; // ItemIcon/ICO disc artwork; independent of cover art
@@ -487,6 +490,8 @@ extern int showNetDhcpPopup; // boot toast: UDP transport selected while IP Type
 #ifdef PADEMU
 extern int gEnablePadEmu;
 extern int gPadEmuSettings;
+// Pad emulator source, the low byte of gPadEmuSettings: 0 USB, 1 Bluetooth, 2 the RA network gamepad.
+constexpr int PADEMU_SOURCE_NET = 2;
 extern int gPadMacroSource;
 extern int gPadMacroSettings;
 #endif

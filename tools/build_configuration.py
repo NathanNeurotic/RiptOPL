@@ -24,7 +24,7 @@ def apply_configuration(config, configuration):
         for target in config["targets"]:
             target["defines"] = [v for v in target.get("defines", []) if v != "PADEMU"]
         main["libs"] = [v for v in main["libs"] if v not in ("ds34usb_ee", "ds34bt_ee")]
-        main["embed_irx"] = [v for v in main["embed_irx"] if v not in ("usb_pademu", "bt_pademu", "ds34usb", "ds34bt")]
+        main["embed_irx"] = [v for v in main["embed_irx"] if v not in ("usb_pademu", "bt_pademu", "net_pademu", "ds34usb", "ds34bt")]
     if configuration in ("ds5", "extras_ds5"):
         add(targets["ds34usb"], "defines", "DS5_ENABLE")
     if configuration in ("extras", "extras_ds5", "ingamediag", "eesio_debug"):

@@ -53,6 +53,7 @@
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
 #ifdef RETROACHIEVEMENTS
 #include "include/rabadge.h" // RA: "tracked game" badge in the list
+#include "include/ranet.h"   // RA: the menu's network gamepad starts and stops with the loader
 #endif
 
 #include "include/cheatman.h"
@@ -259,6 +260,7 @@ int gRABadgeSuffix;
 int gRAMode;
 int gRAHostIp[4];
 int gRAExperimentalCards;
+int gRANetPad;
 #endif
 int gEnableArt;
 int gEnableDiscArt;
@@ -602,10 +604,20 @@ void initAllSupport(int force_reinit)
     // of deferring it to itemLaunchMMCE.
     if (gMMCEEnableGameID && !gBootInProgress)
         mmceArmGameIDTransport();
+
+#ifdef RETROACHIEVEMENTS
+    // deinitAllSupport stopped the menu's network gamepad (NBD server, NIC swap): bring it back.
+    // Does nothing when it is already running or the setting is off.
+    if (!gBootInProgress)
+        raNetPadMenuStart();
+#endif
 }
 
 void deinitAllSupport(int exception, int modeSelected)
 {
+#ifdef RETROACHIEVEMENTS
+    raNetPadMenuStop(); // the menu's network gamepad lets go of its socket before any teardown
+#endif
     for (int i = 0; i < MODE_COUNT; i++) {
         if (list_support[i].support != NULL)
             moduleCleanup(&list_support[i], exception, modeSelected);
@@ -1277,6 +1289,9 @@ void clearErrorMessageIf(int strId)
 
 void reset(void)
 {
+#ifdef RETROACHIEVEMENTS
+    raNetPadMenuStop(); // no socket may outlive the IOP it lives on
+#endif
     sysReset(SYS_LOAD_MC_MODULES | SYS_LOAD_USB_MODULES | SYS_LOAD_ISOFS_MODULE);
     // The IOP lost every module; the sources' own "loaded" latches must forget them too, or the
     // next initAllSupport skips loading them (NBD server stop left iLink/MX4SIO/HDD/UDPBD dead).
@@ -2267,6 +2282,9 @@ int main(int argc, char *argv[])
 
     // queue deffered init which shuts down the intro screen later
     ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&deferredInit));
+#ifdef RETROACHIEVEMENTS
+    raNetPadMenuStart(); // only with the experimental network gamepad on; queued behind deferredInit
+#endif
 
     guiIntroLoop();
     diagLog("boot: the menu is up; settings from %s", configGetDir());

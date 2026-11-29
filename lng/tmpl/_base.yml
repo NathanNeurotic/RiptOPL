@@ -2853,3 +2853,11 @@ gui_strings:
   string: Apps Art Source
 - label: HINT_APPS_ART_SOURCE
   string: "Where the APPS pictures come from. App Device reads them from the device each app is on. Any other choice reads every app's pictures from that device's ART folder, and starts that device the first time they are needed if its start mode is Manual. A device that is Off is not started: the app's own device is used."
+- comment: xeRAbora 2.3.0 network gamepad switch on the RetroAchievements page.
+  label: RA_NETPAD
+  string: "RA network gamepad (experimental)"
+- label: HINT_RA_NETPAD
+  string: "Buttons from the xeRAbora PAD tab: in this menu, and on port 1 in tracked games after 30 seconds"
+- comment: Pad emulator mode that takes the pad from the xeRAbora PAD tab.
+  label: NETPAD_MODE
+  string: "Network (xeRAbora)"

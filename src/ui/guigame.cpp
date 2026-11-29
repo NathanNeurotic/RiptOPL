@@ -1170,6 +1170,8 @@ static char *ver_to_str(char *str, u8 ma, u16 mi)
     return str;
 }
 
+static int oldPadEmuMode = -1;
+
 static int guiGamePadEmuUpdater(int modified)
 {
     int PadEmuMode, PadPort, PadEmuVib, PadEmuPort, PadEmuMtap, PadEmuMtapPort, PadEmuWorkaround;
@@ -1199,8 +1201,18 @@ static int guiGamePadEmuUpdater(int modified)
     diaGetInt(diaPadEmuConfig, PADCFG_PADEMU_MTAP_PORT, &PadEmuMtapPort);
     diaGetInt(diaPadEmuConfig, PADCFG_PADEMU_WORKAROUND, &PadEmuWorkaround);
 
-    diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_MTAP, EnablePadEmu);
-    diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_MTAP_PORT, PadEmuMtap);
+    int isNetPad = 0;
+#ifdef RETROACHIEVEMENTS
+    isNetPad = (PadEmuMode == PADEMU_SOURCE_NET);
+#endif
+    if (PadEmuMode != oldPadEmuMode) {
+        modified = 1;
+        oldPadEmuMode = PadEmuMode;
+    }
+    int activeMtap = PadEmuMtap && !isNetPad;
+
+    diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_MTAP, EnablePadEmu && !isNetPad);
+    diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_MTAP_PORT, EnablePadEmu && activeMtap);
 
     diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_MODE, EnablePadEmu);
 
@@ -1220,7 +1232,7 @@ static int guiGamePadEmuUpdater(int modified)
     diaSetVisible(diaPadEmuConfig, PADCFG_PADEMU_WORKAROUND_STR, (PadEmuMode == 1) & EnablePadEmu);
 
     if (modified) {
-        if (PadEmuMtap) {
+        if (activeMtap) {
             diaSetEnum(diaPadEmuConfig, PADCFG_PADPORT, PadEmuPorts_enums[PadEmuMtapPort]);
             diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_PORT, (PadPort == 0) & EnablePadEmu);
             PadEmuSettings |= 0x00000E00;
@@ -1242,8 +1254,11 @@ static int guiGamePadEmuUpdater(int modified)
         }
     }
 
-    PadEmuSettings |= PadEmuMode | (PadEmuPort << (8 + PadPort)) | (PadEmuVib << (16 + PadPort)) | (PadEmuMtap << 24) | ((PadEmuMtapPort - 1) << 25) | (PadEmuWorkaround << 26);
-    PadEmuSettings &= (~(PadEmuMode ? 0 : 1) & ~(!PadEmuPort << (8 + PadPort)) & ~(!PadEmuVib << (16 + PadPort)) & ~(!PadEmuMtap << 24) & ~(!(PadEmuMtapPort - 1) << 25) & ~(!PadEmuWorkaround << 26));
+    PadEmuSettings &= ~0xFF; // the source is a value, not bits: Bluetooth (1) then network (2) must not make 3
+    PadEmuSettings |= PadEmuMode | (PadEmuPort << (8 + PadPort)) | (PadEmuVib << (16 + PadPort)) | (activeMtap << 24) | ((PadEmuMtapPort - 1) << 25) | (PadEmuWorkaround << 26);
+    PadEmuSettings &= (~(PadEmuMode ? 0 : 1) & ~(!PadEmuPort << (8 + PadPort)) & ~(!PadEmuVib << (16 + PadPort)) & ~(!activeMtap << 24) & ~(!(PadEmuMtapPort - 1) << 25) & ~(!PadEmuWorkaround << 26));
+    if (isNetPad)
+        PadEmuSettings &= 0xFFFF03FF;
 
     if (PadEmuMode == 1) {
         if (ds34bt_get_status(0) & DS34BT_STATE_USB_CONFIGURED) {
@@ -1340,11 +1355,16 @@ static int guiGamePadEmuInfoUpdater(int modified)
 void guiGameShowPadEmuConfig(int forceGlobal)
 {
     const char *settingsSource[] = {_l(_STR_GLOBAL_SETTINGS), _l(_STR_PERGAME_SETTINGS), NULL};
+#ifdef RETROACHIEVEMENTS
+    const char *PadEmuModes[] = {_l(_STR_DS34USB_MODE), _l(_STR_DS34BT_MODE), _l(_STR_NETPAD_MODE), NULL};
+#else
     const char *PadEmuModes[] = {_l(_STR_DS34USB_MODE), _l(_STR_DS34BT_MODE), NULL};
+#endif
 
     int PadEmuMtap, PadEmuMtapPort, i;
 
     forceGlobalPadEmu = forceGlobal;
+    oldPadEmuMode = -1;
     diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_SOURCE, !forceGlobalPadEmu);
 
     if (forceGlobalPadEmu)
@@ -1355,6 +1375,10 @@ void guiGameShowPadEmuConfig(int forceGlobal)
 
     PadEmuMtap = (PadEmuSettings >> 24) & 1;
     PadEmuMtapPort = ((PadEmuSettings >> 25) & 1) + 1;
+    int isNetPad = 0;
+#ifdef RETROACHIEVEMENTS
+    isNetPad = ((PadEmuSettings & 0xFF) == PADEMU_SOURCE_NET);
+#endif
 
     diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_PORT, EnablePadEmu);
 
@@ -1370,7 +1394,7 @@ void guiGameShowPadEmuConfig(int forceGlobal)
     diaSetVisible(diaPadEmuConfig, PADCFG_PADEMU_WORKAROUND, PadEmuSettings & EnablePadEmu);
     diaSetVisible(diaPadEmuConfig, PADCFG_PADEMU_WORKAROUND_STR, PadEmuSettings & EnablePadEmu);
 
-    if (PadEmuMtap) {
+    if (PadEmuMtap && !isNetPad) {
         diaSetEnum(diaPadEmuConfig, PADCFG_PADPORT, PadEmuPorts_enums[PadEmuMtapPort]);
         PadEmuSettings |= 0x00000E00;
     } else {

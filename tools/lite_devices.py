@@ -58,9 +58,10 @@ assert not DEVICE_SPECIFIC & ALWAYS
 # - the menu's SMB filesystem driver (both dialects, smb2man falls back to smbman) and NBNS: the
 #   achievements page reads ART/CADUCEUS.KEY and the badge images from the SMB share even when the
 #   games come from elsewhere (achievements.cpp cadSharePrefix -> ethEnsureSMBShareConnected).
-# RA's own modules (raudp, rapull, rapops, igrovl) and the Disc page are not device modules: they stay.
+# RA's own modules (raudp, rapull, rapops, igrovl, and net_pademu, the network gamepad's pad emulator) and
+# the Disc page are not device modules: they stay.
 RA_ALWAYS = frozenset({"SMSTCPIP", "smap_ingame", "smbman_ra", "smb2man", "nbns"})
-RA_MODULES = frozenset({"raudp", "rapull", "rapops", "igrovl"})
+RA_MODULES = frozenset({"raudp", "rapull", "rapops", "igrovl", "net_pademu"})
 
 
 def split(entry):

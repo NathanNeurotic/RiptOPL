@@ -87,6 +87,8 @@
 #include "include/rawatch.h"      /* SetWatchList: list straight into memory */
 #include "include/rahash.h"       /* raVcdWatchGuardStore: a VCD list is bound to its content */
 #include "include/gui.h"          /* guiWarning: the untracked-launch notice */
+#include "include/pad.h"          /* padSetRemoteSource: the gamepad's buttons reach the menu */
+#include "include/netsupport.h"   /* netSetWaitSeconds, netGetModulesLoaded: the gamepad's bring-up */
 
 #include <ps2ips.h>
 #include <netinet/in.h> /* sockaddr_in, htons/htonl: ps2ips.h no longer pulls these in */
@@ -1153,6 +1155,279 @@ int Ranet::httpGet(unsigned int host, int port, const char *path, char *buf, int
         return -5;
     *length = len - (int)(body + 4 - buf);
     return (int)(body + 4 - buf);
+}
+
+
+/* ---- Network gamepad in the menu (xeRAbora 2.3.0) ----------------------
+   A thread listens on the port the in-game raudp uses, so the PC keeps one
+   address for the console, and says "RAM1 0" to the PC every two seconds.
+   The last "RAJ1" state is added to the menu's buttons. Off unless the
+   experimental setting is on; never while UDPBD or UDPFS owns the NIC.
+   Upstream design and implementation: hacan359 (OPL fork, src/ranet.c). */
+constexpr int RA_PAD_PORT = 18195;
+constexpr int RA_PAD_POLL_MS = 16;
+constexpr int RA_PAD_HELLO_MS = 2000;
+constexpr int RA_PAD_RETRY_MS = 1000;
+constexpr int RA_PAD_FRESH_MS = 500;
+constexpr int RA_PAD_MENU_WAIT_S = 5;
+constexpr int RA_PAD_RELINK_MS = 3000; // how often a failed bring-up looks for a cable
+constexpr int RA_PAD_STACK = 0x4000;
+
+/* Rule 1 in the header: aligned; the PC pads RAJ1 to 128 bytes (rule 2). */
+static char gPadRx[256] __attribute__((aligned(64)));
+static u8 gPadStack[RA_PAD_STACK] __attribute__((aligned(16)));
+static int gPadThread = -1;
+static volatile int gPadStop = 0;
+static volatile int gPadNetTried = 0;
+static volatile int gPadNetUp = 0;   // the last bring-up reached an address
+static volatile int gPadRunning = 0; // set before the thread starts, cleared as its last act
+static volatile u32 gPadButtons = 0;
+static volatile u32 gPadSeen = 0;
+static u32 gPadSeq = 0;
+static int gPadSeqValid = 0;
+
+extern void *_gp;
+
+static u32 padMs(void)
+{
+    return (u32)(clock() / (CLOCKS_PER_SEC / 1000));
+}
+
+static u32 padHex(const char *s, int len)
+{
+    u32 v = 0;
+    for (int i = 0; i < len; i++) {
+        char c = s[i];
+        v <<= 4;
+        if (c >= '0' && c <= '9')
+            v |= (u32)(c - '0');
+        else if (c >= 'A' && c <= 'F')
+            v |= (u32)(c - 'A' + 10);
+        else if (c >= 'a' && c <= 'f')
+            v |= (u32)(c - 'a' + 10);
+    }
+    return v;
+}
+
+/* The listening socket; -1 while the network is not up or the NIC is reserved. */
+static int padMenuOpen(void)
+{
+    struct sockaddr_in me;
+    int sock, on = 1;
+
+    if (Ranet::nicReserved() || !netGetModulesLoaded())
+        return -1;
+    sock = socket(AF_INET, SOCK_DGRAM, 0);
+    if (sock < 0)
+        return -1;
+    setsockopt(sock, SOL_SOCKET, SO_BROADCAST, &on, sizeof(on));
+    memset(&me, 0, sizeof(me));
+    me.sin_family = AF_INET;
+    me.sin_port = htons(RA_PAD_PORT);
+    me.sin_addr.s_addr = htonl(INADDR_ANY);
+    if (bind(sock, (struct sockaddr *)&me, sizeof(me)) < 0) {
+        disconnect(sock);
+        return -1;
+    }
+    return sock;
+}
+
+/* "RAJ1 <seq:8> <buttons:4> <lx:2><ly:2><rx:2><ry:2>": keeps the buttons,
+   with the left stick as a direction. */
+static void padMenuTake(const char *rx, int got)
+{
+    if (got < 27 || strncmp(rx, "RAJ1 ", 5) != 0)
+        return;
+    u32 now = padMs();
+    u32 seq = padHex(rx + 5, 8);
+    if (gPadSeqValid && now - gPadSeen > (u32)RA_PAD_FRESH_MS) {
+        gPadSeqValid = 0;
+        gPadSeq = 0;
+    }
+    if (gPadSeqValid) {
+        u32 diff = seq - gPadSeq;
+        if (diff == 0 || diff >= 0x80000000u)
+            return; // duplicate or older copy
+    }
+    gPadSeq = seq;
+    gPadSeqValid = 1;
+    gPadSeen = now;
+
+    u32 b = padHex(rx + 14, 4);
+    u32 lx = padHex(rx + 19, 2), ly = padHex(rx + 21, 2);
+    if (lx < 0x40)
+        b |= 0x0080; // left
+    else if (lx > 0xC0)
+        b |= 0x0020; // right
+    if (ly < 0x40)
+        b |= 0x0010; // up
+    else if (ly > 0xC0)
+        b |= 0x0040; // down
+    gPadButtons = b;
+}
+
+static void padMenuUp(void);
+
+static void padMenuThread(void *arg)
+{
+    struct sockaddr_in to[2], from;
+    static const char hello[] = "RAM1 0";
+    u32 lastHello = 0, lastLink = 0;
+    int sock = -1;
+
+    (void)arg;
+    while (!gPadStop) {
+        if (sock >= 0 && !netGetModulesLoaded())
+            sock = -1; // the stack was torn down under us: its descriptors went with it
+        if (sock < 0) {
+            if (gPadNetTried)
+                sock = padMenuOpen();
+            if (sock < 0) {
+                for (int t = 0; t < RA_PAD_RETRY_MS / 100 && !gPadStop; t++)
+                    DelayThread(100 * 1000); // a stop never waits out the whole retry
+                continue;
+            }
+        }
+
+        for (int i = 0; i < 4; i++) {
+            socklen_t fromlen = sizeof(from); // rule 4
+            int n = recvfrom(sock, gPadRx, sizeof(gPadRx), RA_MSG_DONTWAIT, (struct sockaddr *)&from, &fromlen);
+            if (n <= 0)
+                break;
+            padMenuTake(gPadRx, n);
+        }
+
+        if (padMs() - lastHello >= (u32)RA_PAD_HELLO_MS) {
+            lastHello = padMs();
+            int n = Ranet::helloTargets(to, RA_PORT);
+            for (int i = 0; i < n; i++)
+                sendto(sock, hello, sizeof(hello) - 1, 0, (struct sockaddr *)&to[i], sizeof(to[i]));
+        }
+
+        /* Booted without a cable: the link wait timed out before the address
+           was set. Once a cable brings the link up, run the bring-up again. */
+        if (!gPadNetUp && gPadNetTried && padMs() - lastLink >= (u32)RA_PAD_RELINK_MS) {
+            lastLink = padMs();
+            if (netGetLinkUp()) {
+                gPadNetTried = 0;
+                ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&padMenuUp));
+            }
+        }
+
+        if (gPadSeqValid && padMs() - gPadSeen > (u32)RA_PAD_FRESH_MS) {
+            gPadSeqValid = 0;
+            gPadSeq = 0;
+        }
+
+        DelayThread(RA_PAD_POLL_MS * 1000);
+    }
+
+    if (sock >= 0)
+        disconnect(sock);
+    gPadButtons = 0;
+    gPadSeq = 0;
+    gPadSeqValid = 0;
+    gPadRunning = 0;
+    ExitThread();
+}
+
+/* On the I/O thread: brings the network up for the menu's gamepad with a
+   short wait, so a console without a cable holds nothing up for long. */
+static void padMenuUp(void)
+{
+    if (!gPadStop && !Ranet::nicReserved()) {
+        if (!netGetModulesLoaded()) {
+            netSetWaitSeconds(RA_PAD_MENU_WAIT_S);
+            gPadNetUp = ethLoadInitModules() == 0;
+            netSetWaitSeconds(30);
+        } else if (!gPadNetUp) {
+            /* Already up: an address means it is configured, and a session
+               on it must not be disturbed. Without one, configure it once
+               the link is there. */
+            u8 ip[4], nm[4], gw[4];
+            if (netGetConfig(ip, nm, gw) >= 0 && (ip[0] | ip[1] | ip[2] | ip[3]) != 0) {
+                gPadNetUp = 1;
+            } else if (netGetLinkUp()) {
+                netSetWaitSeconds(RA_PAD_MENU_WAIT_S);
+                gPadNetUp = netApplyConfig() == 0;
+                netSetWaitSeconds(30);
+            }
+        }
+    }
+    gPadNetTried = 1;
+}
+
+int Ranet::helloTargets(struct sockaddr_in to[2], int port)
+{
+    broadcastTarget(&to[0]);
+    to[0].sin_port = htons(port);
+    return 1 + configuredTarget(&to[1], port);
+}
+
+static int padMenuReap(void)
+{
+    if (gPadThread < 0)
+        return 1;
+    if (gPadRunning)
+        return 0;
+    ee_thread_status_t st;
+    if (ReferThreadStatus(gPadThread, &st) >= 0 && st.status != THS_DORMANT)
+        return 0;
+    DeleteThread(gPadThread);
+    gPadThread = -1;
+    return 1;
+}
+
+void raNetPadMenuStart(void)
+{
+    ee_thread_t th;
+
+    if (!padMenuReap() || !gRANetPad || Ranet::nicReserved())
+        return;
+
+    gPadStop = 0;
+    gPadNetTried = 0;
+    gPadNetUp = 0;
+    gPadButtons = 0;
+    gPadSeq = 0;
+    gPadSeqValid = 0;
+    memset(&th, 0, sizeof(th));
+    th.func = reinterpret_cast<void *>(&padMenuThread);
+    th.stack = gPadStack;
+    th.stack_size = sizeof(gPadStack);
+    th.gp_reg = &_gp;
+    th.initial_priority = 40; // below the GUI (31) and the I/O worker (32)
+    gPadThread = CreateThread(&th);
+    if (gPadThread < 0)
+        return;
+    gPadRunning = 1;
+    if (StartThread(gPadThread, NULL) < 0) {
+        gPadRunning = 0;
+        DeleteThread(gPadThread);
+        gPadThread = -1;
+        return;
+    }
+    padSetRemoteSource(&raNetPadMenuButtons);
+    ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&padMenuUp));
+}
+
+/* Ends the listener and waits up to a second for it to close its socket and
+   exit: before a game, an IOP reset or a network teardown. */
+void raNetPadMenuStop(void)
+{
+    if (gPadThread < 0)
+        return;
+    gPadStop = 1;
+    for (int i = 0; i < 100 && !padMenuReap(); i++)
+        DelayThread(10 * 1000);
+    padMenuReap();
+}
+
+unsigned int raNetPadMenuButtons(void)
+{
+    if (!gRANetPad || gPadButtons == 0 || padMs() - gPadSeen > (u32)RA_PAD_FRESH_MS)
+        return 0;
+    return gPadButtons;
 }
 
 #endif /* RETROACHIEVEMENTS */

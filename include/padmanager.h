@@ -56,6 +56,7 @@ public:
     void freezeEdgeBaseline(int freeze);
     void rumble(int durationMs, int large);
     void rumbleFlush(void);
+    void setRemoteSource(unsigned int (*source)(void)) { remoteSource_ = source; }
 
 private:
     int waitReady(struct pad_data_t *pad);
@@ -81,6 +82,8 @@ private:
     u32 notReadyRun_ = 0, maxNotReadyRun_ = 0;
     u32 emptyRun_ = 0, maxEmptyRun_ = 0;
     unsigned short padCount_ = 0;
+    // A second source of buttons OR'd into every poll (padSetRemoteSource); NULL for none.
+    unsigned int (*volatile remoteSource_)(void) = nullptr;
     pad_data_t padData_[MAX_PADS] = {};
     // gathered pad data
     u32 paddata_ = 0;
