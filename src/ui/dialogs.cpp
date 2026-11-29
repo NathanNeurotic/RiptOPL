@@ -1116,6 +1116,11 @@ struct UIItem diaThemeConfig[] = {
     {UI_ENUM, UICFG_COVER_ART, 1, 1, _STR_HINT_COVER_ART_SOURCE, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_APPS_ART_SOURCE}}},
+    {UI_SPACER},
+    {UI_ENUM, UICFG_APPS_ART_SOURCE, 1, 1, _STR_HINT_APPS_ART_SOURCE, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_DISCART}}},
     {UI_SPACER},
     {UI_BOOL, UICFG_ENABLE_DISCART, 1, 1, _STR_HINT_DISCART, 0, 0, {.intvalue = {0, 0}}},

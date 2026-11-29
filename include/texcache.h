@@ -116,6 +116,7 @@ private:
     friend void cacheNewGeneration(void);
     friend void cacheRehomeLoaded(image_cache_t *);
     friend void cacheDropCoversOnNextLoad(void);
+    friend void cacheDropArtOnNextLoad(void);
     friend int cacheIsPsbbnArt(const GSTEXTURE *);
     friend GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *, int *, int *, char *, int);
     friend GSTEXTURE *cacheLookupTexture(image_cache_t *, int *, int *);
@@ -153,6 +154,8 @@ private:
     inline static unsigned int sGeneration_ = 0;
     // cacheDropCoversOnNextLoad: the covers of caches made before this generation are not carried over.
     inline static unsigned int sDropCoversBefore_ = 0;
+    // cacheDropArtOnNextLoad: nothing loaded by caches made before this generation is carried over.
+    inline static unsigned int sDropArtBefore_ = 0;
 };
 
 /** Initializes the cache subsystem.
@@ -238,6 +241,10 @@ void cacheInvalidateFailMemo(void);
 /** Cover Art changed: the next theme load does not carry the covers already loaded over to its caches
  * (cacheRehomeLoaded), so every cover is read again from the folder now chosen. GUI thread. */
 void cacheDropCoversOnNextLoad(void);
+
+/** Apps Art Source changed: the next theme load carries no loaded picture of any kind over (covers,
+ * backgrounds, discs, logos, screenshots), so each is read again from the device now chosen. GUI thread. */
+void cacheDropArtOnNextLoad(void);
 
 /** 1 when txt is a cover the cache loaded from ART/PSBBN (cache_entry_t::psbbn). GUI thread, as the draws. */
 int cacheIsPsbbnArt(const GSTEXTURE *txt);

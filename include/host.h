@@ -73,6 +73,7 @@ public:
     virtual void moduleUpdateMenu(int mode, int themeChanged, int langChanged) = 0;
     virtual void bootPageArrived(int mode) = 0; // a massN: page became visible (oplBootPageArrived)
     virtual int pathToMode(const char *path) = 0;
+    virtual item_list_t *page(int mode) = 0; // the device page registered for this mode; NULL if its start mode was never Manual or Auto
 
     virtual void setError(int strId, int error) = 0;
     virtual void appendError(int strId, int error) = 0;

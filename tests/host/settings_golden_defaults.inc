@@ -116,3 +116,4 @@ CHECK(gClockZone == (CLOCK_ZONE_CONSOLE));
 CHECK(gClockSummer == (0));
 CHECK(gGameListCache == (0));
 CHECK(gCoverShape == (0));
+CHECK(gAppsArtSource == (APPS_ART_SRC_APP)); // Apps Art Source: the app's own device, no other device started

@@ -2953,6 +2953,9 @@ static int guiSettingsShowTheme(void)
     static const char *coverArtNames[] = {"Normal", "PSBBN", "Crop", NULL};
     diaSetEnum(ui, UICFG_COVER_ART, coverArtNames);
     diaSetInt(ui, UICFG_COVER_ART, gCoverArt);
+    static const char *appsArtNames[] = {"App Device", "USB", "HDD", "SMB", "UDPFS", "MMCE", NULL};
+    diaSetEnum(ui, UICFG_APPS_ART_SOURCE, appsArtNames);
+    diaSetInt(ui, UICFG_APPS_ART_SOURCE, gAppsArtSource);
     diaSetInt(ui, UICFG_ENABLE_DISCART, gEnableDiscArt);
     diaSetInt(ui, UICFG_ENABLE_LOGOART, gEnableLogoArt);
     diaSetInt(ui, UICFG_ENABLE_BGART, gEnableBGArt);
@@ -2991,6 +2994,8 @@ static int guiSettingsShowTheme(void)
         diaGetInt(ui, UICFG_COVER_SHAPE, &gCoverShape); // read as each cover draws: nothing to rebuild
         const int previousCoverArt = gCoverArt;
         diaGetInt(ui, UICFG_COVER_ART, &gCoverArt);
+        const int previousAppsArtSource = gAppsArtSource;
+        diaGetInt(ui, UICFG_APPS_ART_SOURCE, &gAppsArtSource);
         diaGetInt(ui, UICFG_ENABLE_DISCART, &gEnableDiscArt);
         diaGetInt(ui, UICFG_ENABLE_LOGOART, &gEnableLogoArt);
         diaGetInt(ui, UICFG_ENABLE_BGART, &gEnableBGArt);
@@ -3048,14 +3053,23 @@ static int guiSettingsShowTheme(void)
             if (!thmSetView(themeViewRequest))
                 thmRefreshDisplayLayout();
         }
-        if ((gCoverArt == COVER_ART_PSBBN) != (previousCoverArt == COVER_ART_PSBBN)) {
-            // Every cover on screen came from the other folder: reload the theme without carrying them over, and
-            // ask again for the ones that were not there. Normal and Crop read the same pictures: nothing to reload.
-            cacheDropCoversOnNextLoad();
+        const int coverChanged = (gCoverArt == COVER_ART_PSBBN) != (previousCoverArt == COVER_ART_PSBBN);
+        const int appsArtChanged = gAppsArtSource != previousAppsArtSource;
+        if (coverChanged || appsArtChanged) {
+            // Cover Art PSBBN: every cover on screen came from the other folder. Normal and Crop read the same
+            // pictures: nothing to reload. Apps Art Source: every app picture came from the other device, so
+            // every loaded picture (covers, backgrounds, discs, logos, screenshots) is dropped. Both are asked
+            // for again, including the ones that were not there before.
+            if (appsArtChanged)
+                cacheDropArtOnNextLoad();
+            if (coverChanged)
+                cacheDropCoversOnNextLoad();
             cacheInvalidateFailMemo();
-            // An abandoned reload keeps the old theme and its covers: keep the old setting with them.
-            if (!thmReload())
+            // An abandoned reload keeps the old theme and its pictures: keep the old settings with them.
+            if (!thmReload()) {
                 gCoverArt = previousCoverArt;
+                gAppsArtSource = previousAppsArtSource;
+            }
         }
         sfxInit(0);
         if (gEnableBGM && !isBgmPlaying())
