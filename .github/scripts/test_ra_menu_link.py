@@ -67,6 +67,9 @@ static int NetManIoctl(int, void *, int, void *, int) { return linkState; }
 static int gRANetPad, netLoaded = 1;
 static int netGetModulesLoaded() { return netLoaded; }
 static void netSetWaitSeconds(int) {}
+static int netGetLinkUp() { return 0; }
+static int netApplyConfig() { return 0; }
+static int netGetConfig(u8 *, u8 *, u8 *) { return -1; }
 static void padSetRemoteSource(unsigned int (*)(void)) {}
 enum { IO_CUSTOM_SIMPLEACTION };
 static int ioPutRequest(int, void *) { return 0; }

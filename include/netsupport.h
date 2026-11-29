@@ -39,6 +39,9 @@ int netEnsureModules(int protocol); // SMB or NFS: the protocol the stack is res
 // share, server or session is reachable.
 int netGetModulesLoaded(void);
 
+// 1 while the stack is resident and the Ethernet link is up. A cheap check, no waiting.
+int netGetLinkUp(void);
+
 // Tear the stack down. protocolTeardown, when non-NULL, runs inside the init lock at the point
 // the SMB path has always run its own teardown -- after the HTTP RPC client is released and
 // before NetManDeinit -- so that ordering is preserved rather than reasoned about.
@@ -82,6 +85,7 @@ public:
     int ensureModules(int protocol);
     int getConfig(u8 *ip_address, u8 *netmask, u8 *gateway);
     int dhcpStatus();
+    int linkUp();
     void setWaitSeconds(int seconds) { waitSeconds_ = seconds; }
 
 private:

@@ -6,6 +6,7 @@
 */
 #include "pademu.h"
 #include "netpad.h"
+#include "padmacro.h"
 
 #define NETPAD_PORTS 4
 
@@ -117,16 +118,22 @@ void netpad_reset(void)
 {
 }
 
-/* Every enabled port gets the same state. */
+/* Every enabled port gets the same state, with the Pad Macro settings
+   (stick inversion, slowdown, turbo) applied as for a USB pad. */
 int netpad_get_data(u8 *dst, int size, int port)
 {
-    u8 rep[NETPAD_REPORT_LEN];
+    union
+    {
+        struct ds2report ds2;
+        u8 data[NETPAD_REPORT_LEN];
+    } rep;
 
-    netpad_state(rep);
+    netpad_state(rep.data);
+    padMacroPerform(&rep.ds2, 0);
 
     if (size > NETPAD_REPORT_LEN)
         size = NETPAD_REPORT_LEN;
-    mips_memcpy(dst, rep, size);
+    mips_memcpy(dst, rep.data, size);
 
     return netpad_analog[port] & 1;
 }

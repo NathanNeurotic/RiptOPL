@@ -172,6 +172,16 @@ int netGetModulesLoaded(void)
     return gNetSupport.modulesLoaded();
 }
 
+int NetSupport::linkUp()
+{
+    return modulesLoaded_ && netGetNetIFLinkStatus();
+}
+
+int netGetLinkUp(void)
+{
+    return gNetSupport.linkUp();
+}
+
 // Caller must hold the init lock.
 int NetSupport::loadModules(int protocol)
 {

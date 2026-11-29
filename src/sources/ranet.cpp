@@ -1170,6 +1170,7 @@ constexpr int RA_PAD_HELLO_MS = 2000;
 constexpr int RA_PAD_RETRY_MS = 1000;
 constexpr int RA_PAD_FRESH_MS = 500;
 constexpr int RA_PAD_MENU_WAIT_S = 5;
+constexpr int RA_PAD_RELINK_MS = 3000; // how often a failed bring-up looks for a cable
 constexpr int RA_PAD_STACK = 0x4000;
 
 /* Rule 1 in the header: aligned; the PC pads RAJ1 to 128 bytes (rule 2). */
@@ -1178,6 +1179,7 @@ static u8 gPadStack[RA_PAD_STACK] __attribute__((aligned(16)));
 static int gPadThread = -1;
 static volatile int gPadStop = 0;
 static volatile int gPadNetTried = 0;
+static volatile int gPadNetUp = 0;   // the last bring-up reached an address
 static volatile int gPadRunning = 0; // set before the thread starts, cleared as its last act
 static volatile u32 gPadButtons = 0;
 static volatile u32 gPadSeen = 0;
@@ -1254,11 +1256,13 @@ static void padMenuTake(const char *rx, int got)
     gPadButtons = b;
 }
 
+static void padMenuUp(void);
+
 static void padMenuThread(void *arg)
 {
     struct sockaddr_in to[2], from;
     static const char hello[] = "RAM1 0";
-    u32 lastHello = 0;
+    u32 lastHello = 0, lastLink = 0;
     int sock = -1;
 
     (void)arg;
@@ -1290,6 +1294,16 @@ static void padMenuThread(void *arg)
                 sendto(sock, hello, sizeof(hello) - 1, 0, (struct sockaddr *)&to[i], sizeof(to[i]));
         }
 
+        /* Booted without a cable: the link wait timed out before the address
+           was set. Once a cable brings the link up, run the bring-up again. */
+        if (!gPadNetUp && gPadNetTried && padMs() - lastLink >= (u32)RA_PAD_RELINK_MS) {
+            lastLink = padMs();
+            if (netGetLinkUp()) {
+                gPadNetTried = 0;
+                ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&padMenuUp));
+            }
+        }
+
         DelayThread(RA_PAD_POLL_MS * 1000);
     }
 
@@ -1304,10 +1318,24 @@ static void padMenuThread(void *arg)
    short wait, so a console without a cable holds nothing up for long. */
 static void padMenuUp(void)
 {
-    if (!gPadStop && !Ranet::nicReserved() && !netGetModulesLoaded()) {
-        netSetWaitSeconds(RA_PAD_MENU_WAIT_S);
-        ethLoadInitModules();
-        netSetWaitSeconds(30);
+    if (!gPadStop && !Ranet::nicReserved()) {
+        if (!netGetModulesLoaded()) {
+            netSetWaitSeconds(RA_PAD_MENU_WAIT_S);
+            gPadNetUp = ethLoadInitModules() == 0;
+            netSetWaitSeconds(30);
+        } else if (!gPadNetUp) {
+            /* Already up: an address means it is configured, and a session
+               on it must not be disturbed. Without one, configure it once
+               the link is there. */
+            u8 ip[4], nm[4], gw[4];
+            if (netGetConfig(ip, nm, gw) >= 0 && (ip[0] | ip[1] | ip[2] | ip[3]) != 0) {
+                gPadNetUp = 1;
+            } else if (netGetLinkUp()) {
+                netSetWaitSeconds(RA_PAD_MENU_WAIT_S);
+                gPadNetUp = netApplyConfig() == 0;
+                netSetWaitSeconds(30);
+            }
+        }
     }
     gPadNetTried = 1;
 }
@@ -1328,6 +1356,7 @@ void raNetPadMenuStart(void)
 
     gPadStop = 0;
     gPadNetTried = 0;
+    gPadNetUp = 0;
     gPadButtons = 0;
     memset(&th, 0, sizeof(th));
     th.func = reinterpret_cast<void *>(&padMenuThread);
