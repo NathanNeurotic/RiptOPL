@@ -205,7 +205,8 @@ void guiDrawToast(void);
 // write; only a genuinely stuck device (which would otherwise freeze the GUI forever on "Saving...")
 // reaches it, after which the caller falls into its normal failure path ("Error saving settings").
 constexpr int OPL_DEFERRED_IO_TIMEOUT_MS = 30000;
-void guiHandleDeferedIO(int *ptr, const char *message, int type, void *data, int timeoutMs);
+// leaveWait may leave the screen before an active worker finishes; the worker still clears *ptr.
+void guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs, bool (*leaveWait)() = nullptr);
 
 void guiGameHandleDeferedIO(int *ptr, struct UIItem *ui, int type, void *data);
 

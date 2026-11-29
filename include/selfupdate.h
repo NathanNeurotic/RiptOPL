@@ -42,8 +42,9 @@ int suElfFormat(const unsigned char *head, int len);
 void selfUpdateMenu(void);
 
 /* Resets the IOP to take the network adapter from UDPBD or UDPFS (take = 1) and to give it back (take = 0),
-   for Check for Updates (src/app/lwnbdctl.cpp, GUI thread). 0, or -1 when the menu could not be drained. */
-int oplSwapNicForUpdate(int take);
+   for Check for Updates (src/app/lwnbdctl.cpp, GUI thread). restoreSettingsOnly restores the saved settings
+   for the next boot while an updater RPC is pending. Returns 0 on a completed swap, otherwise -1. */
+int oplSwapNicForUpdate(int take, bool restoreSettingsOnly = false);
 
 /* The same swap for the menu (GUI thread): take returns 1 when the adapter was taken; give retries while the
    menu drains and asks for a restart if it never does. Check for Updates and Date and Time's Set from Internet. */

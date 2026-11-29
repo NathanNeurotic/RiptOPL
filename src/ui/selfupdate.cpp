@@ -47,6 +47,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
+#include <time.h>
 #include <unistd.h>
 #include <delaythread.h>
 
@@ -78,6 +79,7 @@ enum {
     SU_ERR_MEMORY,
     SU_ERR_PLACE,
     SU_ERR_METADATA,
+    SU_ERR_WAIT,
 };
 
 static const int SU_BUF = 16 * 1024;           /* request, headers and each piece of the body */
@@ -86,7 +88,12 @@ static const int SU_SUMS_MAX = 32 * 1024;      /* bounds the release's complete 
 static const int SU_ELF_MAX = 8 * 1024 * 1024; /* RIPTOPL.ELF is about 2.3 MB */
 static const int SU_MC_NAME_MAX = 31;          /* a memory card entry name */
 
-static int suBusy;
+enum class SuInstallPhase { Idle, Downloading, Cancelled, Writing };
+static volatile SuInstallPhase suPhase = SuInstallPhase::Idle;
+static volatile int suBusy;
+static clock_t suLastProgressTick;
+static int suLastProgress;
+constexpr int SU_DOWNLOAD_IDLE_MS = 30000; // backup for an IOP receive that never reaches the TLS idle check
 static int suResult;
 static int suError;        /* the RATLS_ERR_* behind SU_ERR_GITHUB */
 static int suRemoteRev;    /* the release's build number */
@@ -278,6 +285,8 @@ static int suSumsSink(void *ctx, const char *data, int len)
 
 static int suFileSink(void *ctx, const char *data, int len)
 {
+    if (suPhase == SuInstallPhase::Cancelled)
+        return -1;
     SuFile *f = static_cast<SuFile *>(ctx);
     if (f->written == 0) { /* hold the header until it is whole: the first piece can be short */
         int take = len < (int)sizeof(f->head) - f->headLen ? len : (int)sizeof(f->head) - f->headLen;
@@ -307,8 +316,12 @@ static int suFileSink(void *ctx, const char *data, int len)
         f->lastKb = f->written / 1024;
         snprintf(suMessage, sizeof(suMessage), _l(_STR_UPDATE_DOWNLOADING), f->lastKb);
     }
-    guiWaitBarTotal = raTlsBodyLength;
-    guiWaitBarDone = f->written;
+    DIntr();
+    if (suPhase == SuInstallPhase::Downloading) {
+        guiWaitBarTotal = raTlsBodyLength;
+        guiWaitBarDone = f->written;
+    }
+    EIntr();
     return 0;
 }
 
@@ -424,8 +437,24 @@ static int suWriteVersion(const char *elfPath)
     return rc < 0 ? rc : closeRc < 0 ? closeRc : -EIO;
 }
 
+static bool suBeginWriting()
+{
+    // This and the timeout's state change cannot interleave on the EE. Once the worker owns
+    // the write, the GUI waits through close and the metadata write.
+    DIntr();
+    const bool begin = suPhase == SuInstallPhase::Downloading;
+    if (begin)
+        suPhase = SuInstallPhase::Writing;
+    EIntr();
+    return begin;
+}
+
 static void suInstallWorker(void)
 {
+    if (suPhase == SuInstallPhase::Cancelled) {
+        suBusy = 0;
+        return;
+    }
     SuTarget target;
     int versionRc;
     if (suVersionPending) {
@@ -486,6 +515,11 @@ static void suInstallWorker(void)
         goto done;
     }
 
+    if (!suBeginWriting()) {
+        free(f.data);
+        goto done;
+    }
+
     guiWaitBarDone = 0;
     guiWaitBarTotal = f.written;
     snprintf(suMessage, sizeof(suMessage), "Installing... (%d / %d KB)", 0, f.written / 1024);
@@ -527,15 +561,43 @@ done:
     suBusy = 0;
 }
 
-static void suWait(void (*worker)(void), const char *message)
+static bool suCancelStalledDownload()
+{
+    if (suPhase != SuInstallPhase::Downloading)
+        return false;
+    const int received = guiWaitBarDone;
+    const clock_t now = clock();
+    if (received != suLastProgress) {
+        suLastProgress = received;
+        suLastProgressTick = now;
+        return false;
+    }
+    if ((clock_t)(now - suLastProgressTick) < (clock_t)SU_DOWNLOAD_IDLE_MS * (CLOCKS_PER_SEC / 1000))
+        return false;
+
+    DIntr();
+    const bool cancel = suBusy && suPhase == SuInstallPhase::Downloading && guiWaitBarDone == received;
+    if (cancel)
+        suPhase = SuInstallPhase::Cancelled;
+    EIntr();
+    return cancel;
+}
+
+static void suWait(void (*worker)(void), const char *message, bool download = false)
 {
     snprintf(suMessage, sizeof(suMessage), "%s", message);
+    suResult = SU_ERR_WAIT;
     suBusy = 1;
     guiWaitBarTotal = 0; /* the bar appears once a download reports its size */
+    guiWaitBarDone = 0;
+    suPhase = download ? SuInstallPhase::Downloading : SuInstallPhase::Idle;
+    suLastProgress = 0;
+    suLastProgressTick = clock();
     /* The menu still draws behind the opaque wait screen: no cover starts loading from the drive being
        written, into the memory the download needs, until the wait is over (the launch hold, released). */
     cacheHoldArtStarts();
-    guiHandleDeferedIO(&suBusy, suMessage, IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(worker), 0);
+    guiHandleDeferedIO(&suBusy, suMessage, IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(worker), 0,
+                       download ? &suCancelStalledDownload : nullptr);
     cacheResumeArtStarts();
     guiWaitBarTotal = 0;
 }
@@ -544,7 +606,10 @@ static void suReport(void)
 {
     char text[256];
 
-    switch (suResult) {
+    switch (suPhase == SuInstallPhase::Cancelled ? SU_ERR_WAIT : suResult) {
+        case SU_ERR_WAIT:
+            snprintf(text, sizeof(text), _l(_STR_UPDATE_ERR_TIMEOUT), RATLS_ERR_TIMEOUT);
+            break;
         case SU_ERR_PLACE:
             snprintf(text, sizeof(text), "%s", _l(_STR_UPDATE_ERR_PLACE));
             break;
@@ -651,8 +716,8 @@ static void suOffer(int local)
         if (isBgmPlaying())
             bgmStop();
         snprintf(text, sizeof(text), _l(_STR_UPDATE_DOWNLOADING), 0);
-        suWait(&suInstallWorker, text);
-        if (suResult != SU_OK) {
+        suWait(&suInstallWorker, text, true);
+        if (suPhase == SuInstallPhase::Cancelled || suResult != SU_OK) {
             suReport();
             return;
         }
@@ -675,6 +740,11 @@ int selfUpdateTakeNic(void)
 
 void selfUpdateGiveNic(void)
 {
+    if (suPhase == SuInstallPhase::Cancelled && suBusy) {
+        oplSwapNicForUpdate(0, true);
+        guiMsgBox(_l(_STR_NETBOOT_RESTART), 0, NULL);
+        return;
+    }
     /* each try waits for the menu's work to drain; the saved protocol is already back, so a restart applies it */
     for (int tries = 0; oplSwapNicForUpdate(0) != 0;)
         if (++tries == 10) {
@@ -685,6 +755,10 @@ void selfUpdateGiveNic(void)
 
 void selfUpdateMenu(void)
 {
+    if (suBusy) {
+        suReport();
+        return;
+    }
     int local = suRevision(OPL_VERSION);
 
     if (local < 0) {

@@ -284,7 +284,7 @@ void handleLwnbdSrv()
 // drained in time; then the IOP was not reset (and !take has still put the saved protocol back).
 static int nicSwapProtocol, nicSwapUdpbd;
 
-int oplSwapNicForUpdate(int take)
+int oplSwapNicForUpdate(int take, bool restoreSettingsOnly)
 {
     if (take) {
         if (sysIsPccfOwned())
@@ -292,6 +292,8 @@ int oplSwapNicForUpdate(int take)
     } else {
         gNetworkProtocol = nicSwapProtocol; // first, so no failure below can leave it Off for a save
         gEnableUDPBD = nicSwapUdpbd;
+        if (restoreSettingsOnly)
+            return -1; // a download RPC still owns the live stack; the saved protocol comes back on reboot
     }
     if (!cacheAbortMmceImageLoadsTimed(LWNBD_ART_DRAIN_TICKS) || !cacheCancelPendingImageLoadsTimed(LWNBD_ART_DRAIN_TICKS))
         return -1;

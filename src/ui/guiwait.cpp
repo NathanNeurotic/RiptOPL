@@ -100,6 +100,8 @@ void DeferredIoWait::runWithMessage()
     clock_t limitTicks = (clock_t)timeoutMs_ * (CLOCKS_PER_SEC / 1000);
     gLastDeferredTimedOut = 0;
     while (*flag_) {
+        if (leaveWait_ && leaveWait_())
+            break;
         if (timeoutMs_ > 0 && (clock() - startTick) >= limitTicks) {
             LOG("DeferredIoWait: deferred IO unfinished after %d ms; storage stuck, abandoning wait\n", timeoutMs_);
             *flag_ = 0;
@@ -146,9 +148,9 @@ void DeferredIoWait::run()
         runWithDialog();
 }
 
-void guiHandleDeferedIO(int *ptr, const char *message, int type, void *data, int timeoutMs)
+void guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs, bool (*leaveWait)())
 {
-    DeferredIoWait wait(ptr, message, type, data, timeoutMs);
+    DeferredIoWait wait(ptr, message, type, data, timeoutMs, leaveWait);
     wait.run();
 }
 
