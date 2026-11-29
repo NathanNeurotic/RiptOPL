@@ -110,10 +110,9 @@ void rmDrawOverlayPixmap(GSTEXTURE *overlay, float x, float y, short aligned, fl
 /** Cover Shape: crops the art of the cover texture `cover` in the draws that follow until rmSetCoverCrop(NULL, ...).
  * trim = left, top, right, bottom fractions cut off the art, then the rest is centre-cropped to `aspect` (the box's
  * width / height, 0 for none). Only that texture is cropped (as a plain pixmap or an overlay's inlay); frames and
- * every other picture are drawn as before. Only texture coordinates change: no read, no copy, no allocation.
- * height (Cover Art Crop) under 1: a plain pixmap is drawn that fraction of the box's height, centred, the art cropped to
- * that shorter box; an overlay's inlay and rmCoverCropUV keep the whole box. */
-void rmSetCoverCrop(GSTEXTURE *cover, const float *trim, float aspect, float height);
+ * every other picture are drawn as before. Only texture coordinates change: no read, no copy, no allocation. The art
+ * always fills the whole box. */
+void rmSetCoverCrop(GSTEXTURE *cover, const float *trim, float aspect);
 
 /** Applies the current cover crop to uv (u0, v0, u1, v1 in texels) when txt is the cropped cover, fitted to the whole
  * box; returns 1 if it did. */

@@ -2847,4 +2847,4 @@ gui_strings:
   label: COVER_ART_SOURCE
   string: Cover Art
 - label: HINT_COVER_ART_SOURCE
-  string: "Normal uses ART/<game ID>_COV. PSBBN uses the square PSBBN Art Database pictures in ART/PSBBN/<game ID>.png, as LUNA does, and the Normal cover for a game that has none there. Crop cuts the logo strip off every Normal cover and draws them all a little shorter than a PS2 case."
+  string: "Normal uses ART/<game ID>_COV. PSBBN uses the square PSBBN Art Database pictures in ART/PSBBN/<game ID>.png, as LUNA does, and the Normal cover for a game that has none there. Crop cuts the logo strip off every Normal cover and fills a PS2 case's box with each one."

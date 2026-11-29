@@ -544,21 +544,18 @@ void Renderer::drawReflection(GSTEXTURE *txt, rm_quad_t *q, float bottomY, float
     }
 }
 
-// Cover Shape (rmSetCoverCrop): the cover texture whose art is cropped, its trims, the aspect it is fitted to and the
-// part of the box's height a plain pixmap of it takes (Cover Art Crop).
+// Cover Shape (rmSetCoverCrop): the cover texture whose art is cropped, its trims and the aspect it is fitted to.
 static GSTEXTURE *sCropCover;
 static float sCropTrim[4];
 static float sCropAspect;
-static float sCropHeight = 1.0f;
 
-void rmSetCoverCrop(GSTEXTURE *cover, const float *trim, float aspect, float height)
+void rmSetCoverCrop(GSTEXTURE *cover, const float *trim, float aspect)
 {
     sCropCover = trim != NULL ? cover : NULL;
     if (trim != NULL)
         for (int i = 0; i < 4; i++)
             sCropTrim[i] = trim[i];
     sCropAspect = aspect;
-    sCropHeight = height > 0.0f && height < 1.0f ? height : 1.0f;
 }
 
 // The crop to a box of `aspect` (width / height); see rmSetCoverCrop.
@@ -591,18 +588,15 @@ int rmCoverCropUV(GSTEXTURE *txt, float uv[4])
     return coverCropUV(txt, uv, sCropAspect);
 }
 
-// A plain pixmap of the cropped cover: under Cover Art Crop the quad is the shorter box, centred, and the art fits that.
+// A plain pixmap of the cropped cover: the art fills the whole box. Only its texture coordinates change; the quad
+// stays the box, so the cover meets its frame, ring and reflection with no empty strip (FifthFox, Beta-4403: Cover
+// Art Crop drew a shorter quad inside the box and left a bar above and below every cover).
 static void cropQuad(GSTEXTURE *txt, rm_quad_t *q)
 {
     float uv[4] = {q->ul.u, q->ul.v, q->br.u, q->br.v};
-    if (!coverCropUV(txt, uv, sCropHeight < 1.0f ? sCropAspect / sCropHeight : sCropAspect))
+    if (!coverCropUV(txt, uv, sCropAspect))
         return;
     q->ul.u = uv[0], q->ul.v = uv[1], q->br.u = uv[2], q->br.v = uv[3];
-    if (sCropHeight < 1.0f) {
-        float c = (q->ul.y + q->br.y) * 0.5f, half = (q->br.y - q->ul.y) * sCropHeight * 0.5f;
-        q->ul.y = c - half;
-        q->br.y = c + half;
-    }
 }
 
 void Renderer::drawPixmap(GSTEXTURE *txt, float x, float y, short aligned, float w, float h, short scaled, u64 color, int reflection)
