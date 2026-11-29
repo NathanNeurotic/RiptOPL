@@ -3055,9 +3055,9 @@ static int guiSettingsShowTheme(void)
             if (!thmReload())
                 gCoverArt = previousCoverArt;
         } else if (gAppsArtSource != previousAppsArtSource) {
-            // Every app picture on screen came from the other device: drop them, and ask again for the
-            // ones the old device did not have. Game covers read the same pictures as before.
-            cacheDropCoversOnNextLoad();
+            // Every app picture on screen came from the other device: drop every loaded picture (covers,
+            // backgrounds, discs, logos, screenshots), and ask again for the ones the old device did not have.
+            cacheDropArtOnNextLoad();
             cacheInvalidateFailMemo();
             // An abandoned reload keeps the old covers: keep the old setting with them.
             if (!thmReload())

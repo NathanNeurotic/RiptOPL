@@ -116,6 +116,11 @@ void cacheDropCoversOnNextLoad(void)
     image_cache_t::sDropCoversBefore_ = image_cache_t::sGeneration_ + 1; // the caches made before the next theme load
 }
 
+void cacheDropArtOnNextLoad(void)
+{
+    image_cache_t::sDropArtBefore_ = image_cache_t::sGeneration_ + 1; // the caches made before the next theme load
+}
+
 int cacheIsPsbbnArt(const GSTEXTURE *txt)
 {
     if (txt == NULL)
@@ -136,6 +141,8 @@ void cacheRehomeLoaded(image_cache_t *from)
         return;
     if (from->generation_ < image_cache_t::sDropCoversBefore_ && from->suffix() != NULL && strcmp(from->suffix(), "COV") == 0)
         return; // Cover Art changed: these came from the other folder
+    if (from->generation_ < image_cache_t::sDropArtBefore_)
+        return; // Apps Art Source changed: these may have come from the other device
 
     image_cache_t *to = image_cache_t::sLive_;
     while (to != NULL && (to->generation_ != image_cache_t::sGeneration_ || to->artRank_ != from->artRank_ || !cacheSameArt(from, to)))

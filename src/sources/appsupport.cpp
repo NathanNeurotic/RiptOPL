@@ -621,6 +621,12 @@ item_list_t *appGetObject(int initOnly)
     return &(*appInstance());
 }
 
+// The device an app's picture is read from (texcache's SIO2 test): the Apps Art Source device when one is
+// chosen (its first page while it is not up yet), else the app's own device. Never starts anything.
+#define APP_ART_SOURCE_PENDING -2 // appArtSourceMode: the chosen device is not up yet
+static int appArtSourceMode(int startIfNeeded);
+static int appArtSourceModes(int pick, int *modes);
+
 int appGetArtMode(const char *startup)
 {
     app_info_t *app = (*appInstance()).appLookupByStartup(startup);
@@ -628,6 +634,14 @@ int appGetArtMode(const char *startup)
     if (app == NULL)
         return -1;
 
+    int mode = appArtSourceMode(0);
+    if (mode == APP_ART_SOURCE_PENDING) {
+        int modes[BDM_MODE_COUNT];
+        if (appArtSourceModes(gAppsArtSource, modes) > 0)
+            return modes[0];
+    }
+    if (mode >= 0)
+        return mode;
     return app->artMode;
 }
 
@@ -1366,30 +1380,34 @@ config_set_t *AppSource::config(item_list_t *itemList, int id)
     return config;
 }
 
-// Apps Art Source (#585): the device pages a choice reads from, first to last.
-static int appArtSourceModes(int pick, int *first, int *last)
+// Apps Art Source (#585): the device pages a choice reads from, in order. MMCE's two slots are listed
+// one by one: they are not next to each other in the mode numbers.
+static int appArtSourceModes(int pick, int *modes)
 {
+    int n = 0;
+
     switch (pick) {
         case APPS_ART_SRC_USB:
-            *first = BDM_MODE;
-            *last = BDM_MODE_LAST;
-            return 1;
+            for (int mode = BDM_MODE; mode <= BDM_MODE_LAST; mode++)
+                modes[n++] = mode;
+            break;
         case APPS_ART_SRC_HDD:
-            *first = *last = HDD_MODE;
-            return 1;
+            modes[n++] = HDD_MODE;
+            break;
         case APPS_ART_SRC_SMB:
-            *first = *last = ETH_MODE;
-            return 1;
+            modes[n++] = ETH_MODE;
+            break;
         case APPS_ART_SRC_UDPFS:
-            *first = *last = UDPFS_MODE;
-            return 1;
+            modes[n++] = UDPFS_MODE;
+            break;
         case APPS_ART_SRC_MMCE:
-            *first = MMCE_MODE;
-            *last = MMCE_MODE1;
-            return 1;
+            modes[n++] = MMCE_MODE;
+            modes[n++] = MMCE_MODE1;
+            break;
         default:
-            return 0;
+            break;
     }
+    return n;
 }
 
 // The choice's start mode, as initSupport reads it. Off means the device is neither read nor started.
@@ -1421,13 +1439,15 @@ static int appArtStartTried = APPS_ART_SRC_APP;
 
 static void appArtSourceStart(void)
 {
-    int first, last;
+    int modes[BDM_MODE_COUNT], count;
 
     appArtStartQueued = 0;
-    if (appArtSourceStartMode(gAppsArtSource) == START_MODE_DISABLED || !appArtSourceModes(gAppsArtSource, &first, &last))
+    if (appArtSourceStartMode(gAppsArtSource) == START_MODE_DISABLED)
         return;
+    count = appArtSourceModes(gAppsArtSource, modes);
 
-    for (int mode = first; mode <= last; mode++) {
+    for (int i = 0; i < count; i++) {
+        int mode = modes[i];
         item_list_t *page = host::app().page(mode);
         if (page == NULL || page->enabled)
             continue;
@@ -1443,16 +1463,17 @@ static void appArtSourceStart(void)
 // but is not started is started now. Not up yet is not "no picture": the request is asked again on
 // the row's next draw instead of being parked as missing, so the pictures appear once the device has
 // mounted, whatever device it is.
-#define APP_ART_SOURCE_PENDING -2
 
-static int appArtSourceMode(void)
+static int appArtSourceMode(int startIfNeeded)
 {
-    int first, last, found = 0, waiting = 0;
+    int modes[BDM_MODE_COUNT], count, found = 0, waiting = 0;
 
-    if (appArtSourceStartMode(gAppsArtSource) == START_MODE_DISABLED || !appArtSourceModes(gAppsArtSource, &first, &last))
+    if (appArtSourceStartMode(gAppsArtSource) == START_MODE_DISABLED)
         return -1;
+    count = appArtSourceModes(gAppsArtSource, modes);
 
-    for (int mode = first; mode <= last; mode++) {
+    for (int i = 0; i < count; i++) {
+        int mode = modes[i];
         item_list_t *page = host::app().page(mode);
         if (page == NULL)
             continue;
@@ -1471,10 +1492,11 @@ static int appArtSourceMode(void)
         return mode;
     }
 
-    if (waiting && !appArtStartQueued && appArtStartTried != gAppsArtSource) {
+    if (startIfNeeded && waiting && !appArtStartQueued && appArtStartTried != gAppsArtSource) {
         appArtStartQueued = 1;
-        appArtStartTried = gAppsArtSource;
-        if (ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&appArtSourceStart)) != IO_OK)
+        if (ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&appArtSourceStart)) == IO_OK)
+            appArtStartTried = gAppsArtSource; // a refused request is tried again on the next picture
+        else
             appArtStartQueued = 0;
     }
     return found ? APP_ART_SOURCE_PENDING : -1;
@@ -1501,7 +1523,7 @@ int AppSource::image(item_list_t *itemList, char *folder, int isRelative, char *
         return -1;
 
     // Apps Art Source (#585): the chosen device, or the app's own device.
-    artMode = appArtSourceMode();
+    artMode = appArtSourceMode(1);
     if (artMode == APP_ART_SOURCE_PENDING)
         return ERR_FILE_IO; // not up yet: ask again on the next draw
     if (artMode < 0)
