@@ -29,6 +29,7 @@
 #include "include/sound.h"
 #include "include/supportbase.h"
 #include "include/system.h"
+#include "include/texcache.h" /* cacheHoldArtStarts / cacheResumeArtStarts */
 
 #include "mbedtls/sha256.h"
 
@@ -531,7 +532,11 @@ static void suWait(void (*worker)(void), const char *message)
     snprintf(suMessage, sizeof(suMessage), "%s", message);
     suBusy = 1;
     guiWaitBarTotal = 0; /* the bar appears once a download reports its size */
+    /* The menu still draws behind the opaque wait screen: no cover starts loading from the drive being
+       written, into the memory the download needs, until the wait is over (the launch hold, released). */
+    cacheHoldArtStarts();
     guiHandleDeferedIO(&suBusy, suMessage, IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(worker), 0);
+    cacheResumeArtStarts();
     guiWaitBarTotal = 0;
 }
 

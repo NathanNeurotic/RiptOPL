@@ -398,6 +398,12 @@ void cacheHoldArtStarts(void)
     gArtQ.holdStarts();
 }
 
+void cacheResumeArtStarts(void)
+{
+    gArtQ.resumeStarts();
+    cacheWakeArtWorker(); // covers queued during the hold start loading again
+}
+
 void cacheShutdownArtLoads(void)
 {
     load_image_request_t *drop;

@@ -87,9 +87,11 @@ public:
     int active() const { return active_; }
     bool navActive() const { return navActive_ != 0; }
     void setNavActive(bool held) { navActive_ = held ? 1 : 0; }
-    // Launch/exit only: from here on pop() starts nothing, while every queued request stays valid
-    // (the menu's last frames may still reference them). Cleared only by reset().
+    // From here on pop() starts nothing, while every queued request stays valid (the menu's last
+    // frames may still reference them). Launch/exit hold until reset(); Check for Updates lets go
+    // with resumeStarts() when it returns to the menu.
     void holdStarts() { holdStarts_ = 1; }
+    void resumeStarts() { holdStarts_ = 0; }
     bool holding() const { return holdStarts_ != 0; }
 
 private:
