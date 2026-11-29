@@ -9,7 +9,7 @@
 === Changelog ===
 
 ==== Unreleased ====
-* Check for Updates: no cover art loads while the update checks, downloads and installs. The menu behind the wait screen kept loading covers from the drive being written to, into the memory the download needs. They load again when the update returns to the menu. Host-tested; NOT TESTED on PS2 hardware or in PCSX2.
+* Check for Updates: no new cover art read starts while the update checks, downloads and installs (a read already under way still finishes). The menu behind the wait screen kept loading covers from the drive being written to, into the memory the download needs. They load again when the update returns to the menu. Host-tested; NOT TESTED on PS2 hardware or in PCSX2.
 * L1/R1 in Coverflow and PSBBN Flow move a small step instead of 15 titles: 2 titles in Coverflow (3), 4 in Coverflow (5), 1 in PSBBN Flow (FifthFox). Grid and the list keep their page turns. Host-tested; NOT TESTED on PS2 hardware or in PCSX2.
 * Cover Art Crop: every cover fills its box. It was drawn 89 percent of the box's height, which left a bar above and below every cover (FifthFox). The cover_crop_height theme key is gone. Host-tested; NOT TESTED on PS2 hardware or in PCSX2.
 * MMCE Game ID with Neutrino on the card's own mmceN: storage: the Game ID is sent again, and only this launch waits for the card to finish switching before Neutrino is read from it (START skips the wait) (#570, #571, #572). Fix found, written and tested on a real PS2 with an SD2PSX by classiphil (https://github.com/classiphil). The mcN: skip (#51) is unchanged. NOT TESTED on hardware by us.
