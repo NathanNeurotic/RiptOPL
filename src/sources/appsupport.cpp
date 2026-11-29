@@ -1493,6 +1493,8 @@ static int appArtSourceMode(int startIfNeeded)
             if (prefix == NULL || prefix[0] == '\0')
                 continue; // not mounted yet, or no share chosen
         }
+        // Up and ready: a later teardown (an IOP reset stops every device) may start it once more.
+        appArtStartTried = APPS_ART_SRC_APP;
         return mode;
     }
 
