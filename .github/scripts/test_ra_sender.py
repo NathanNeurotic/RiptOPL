@@ -89,6 +89,8 @@ static int ra_discover(void) { assert(quiet == 1); return 1; }
 static void ra_frame_init(void);
 static void ra_drain_rx(void) { drains++; }
 static void ra_poll_pc(void) { polls++; }
+static volatile int ra_pad_ttl; /* no network gamepad in this harness */
+static void ra_pad_take(const char *rx, int got) { (void)rx; (void)got; }
 static void ra_heartbeat(void) { heartbeats++; }
 static void ra_identify(void) { identifies++; }
 static void DelayThread(unsigned);
