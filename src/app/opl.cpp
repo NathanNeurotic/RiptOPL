@@ -603,6 +603,13 @@ void initAllSupport(int force_reinit)
     // of deferring it to itemLaunchMMCE.
     if (gMMCEEnableGameID && !gBootInProgress)
         mmceArmGameIDTransport();
+
+#ifdef RETROACHIEVEMENTS
+    // deinitAllSupport stopped the menu's network gamepad (NBD server, NIC swap): bring it back.
+    // Does nothing when it is already running or the setting is off.
+    if (!gBootInProgress)
+        raNetPadMenuStart();
+#endif
 }
 
 void deinitAllSupport(int exception, int modeSelected)

@@ -905,8 +905,12 @@ int PadManager::read()
     }
 
     // A remote source presses the same buttons (padSetRemoteSource).
-    if (remoteSource_ != nullptr)
-        paddata_ |= remoteSource_();
+    if (remoteSource_ != nullptr) {
+        unsigned int remote = remoteSource_();
+        paddata_ |= remote;
+        if (remote)
+            rslt = 1; // remote navigation is activity too: it keeps the idle-gated background work deferred
+    }
 
     // Idle clock for the reconnect-edge self-heal gate (see PAD_SELF_HEAL_IDLE_MS). Only a clean,
     // zero-input, gap-free poll counts: misses and transitions are unknown, and an inter-poll gap
