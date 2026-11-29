@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check 15-title jumps, multi-row paging, wraparound, home/end, animation and the page after a layout switch."""
+"""Check list jumps, small Coverflow / PSBBN Flow steps, multi-row paging, wraparound, home/end, animation and the page after a layout switch."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -21,7 +21,8 @@ typedef struct node {struct node *next, *prev;} submenu_list_t;
 typedef struct {int displayedItems; int hidden;} items_list_t;
 static items_list_t list = {1, 0};
 static struct {void *extended;} element = {&list};
-static struct {int coverflow; __typeof__(element) *itemsList;} theme = {1, &element};
+static struct {int coverflow; __typeof__(element) *itemsList; void *psbbnFlow;} theme = {1, &element, NULL};
+static int gCoverflowCount = 3;
 static __typeof__(theme) *gTheme = &theme;
 typedef struct menu_item {submenu_list_t *current, *pagestart, *submenu;} menu_item_t;
 static menu_item item;
@@ -83,19 +84,26 @@ int main(void) {
     int forward[]={15,30,39,0}, backward[]={39,24,9,0};
     for (int target:forward) {menuNextPage();assert(item.current==&nodes[target]);}
     for (int target:backward) {menuPrevPage();assert(item.current==&nodes[target]);}
-    /* Carousel paging follows the selected cover, not a multi-row ItemsList or a stale page start. */
+    /* Carousel paging is a small step: one title less than Coverflow shows (2 in Coverflow (3), 4 in Coverflow (5))
+       and one title in PSBBN Flow (FifthFox, Beta-4403). It follows the selected cover, not a multi-row ItemsList
+       or a stale page start. */
     list.displayedItems=18;
-    for (int n=1;n<=64;n++) for (int s=0;s<n;s++) for (int dir=-1;dir<=1;dir+=2) {
-        setup(n,s);
-        int k=n<=15 ? 1 : 15;
-        int target=dir>0 ? (s==n-1 ? 0 : (s+k<n ? s+k : n-1))
-                         : (s==0 ? n-1 : (s>k ? s-k : 0));
-        menuCarouselPage(dir);
-        assert(item.current==&nodes[target] && item.pagestart==&nodes[target]);
-        assert(sounds==(target!=s) && animations==(target!=s));
+    const struct {int covers; int psbbn; int step;} views[]={{3,0,2},{5,0,4},{3,1,1},{5,1,1}};
+    for (const auto &v:views) {
+        gCoverflowCount=v.covers;theme.psbbnFlow=v.psbbn ? &theme : NULL;
+        for (int n=1;n<=64;n++) for (int s=0;s<n;s++) for (int dir=-1;dir<=1;dir+=2) {
+            setup(n,s);
+            int k=n<=v.step ? 1 : v.step;
+            int target=dir>0 ? (s==n-1 ? 0 : (s+k<n ? s+k : n-1))
+                             : (s==0 ? n-1 : (s>k ? s-k : 0));
+            menuCarouselPage(dir);
+            assert(item.current==&nodes[target] && item.pagestart==&nodes[target]);
+            assert(sounds==(target!=s) && animations==(target!=s));
+        }
+        setup(0,0); menuCarouselPage(1); menuCarouselPage(-1);
+        assert(!item.current && !sounds && !animations);
     }
-    setup(0,0); menuCarouselPage(1); menuCarouselPage(-1);
-    assert(!item.current && !sounds && !animations);
+    gCoverflowCount=3;theme.psbbnFlow=NULL;
     list.displayedItems=1;
     /* Ordinary D-pad moves and L2/R2 still move one title or go straight to an end. */
     setup(40,0);menuNextPage();menuNextV();
@@ -187,7 +195,7 @@ int main(void) {
         setup(1,0);menuNextPage();menuPrevPage();
         assert(item.current==&nodes[0] && !animations && !sounds);
     }
-    puts("PASS: 15-title jumps, whole-page list jumps, one title when the library fits in a jump, stops then wraps at both ends, D-pad, home/end, animation, empty/single libraries, full page after a layout switch");
+    puts("PASS: 15-title one-row list jumps, Coverflow 2/4 and PSBBN Flow 1 steps, whole-page list jumps, one title when the library fits in a jump, stops then wraps at both ends, D-pad, home/end, animation, empty/single libraries, full page after a layout switch");
 }
 '''.replace('@FUNCTIONS@', '\n'.join(functions))
 with tempfile.TemporaryDirectory() as tmp:
