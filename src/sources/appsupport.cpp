@@ -1419,7 +1419,8 @@ static int appArtSourceStartMode(int pick)
 {
     switch (pick) {
         case APPS_ART_SRC_USB:
-            return bdmEffectiveStartMode();
+            // USB's own switches, not the shared BDM pages UDPBD or PCCF keep up.
+            return gEnableUSB ? gBDMStartMode : START_MODE_DISABLED;
         case APPS_ART_SRC_HDD:
             return gHDDStartMode;
         case APPS_ART_SRC_SMB:
