@@ -38,7 +38,12 @@ int GameSource::saveCueSettings(item_list_t *, int, const char *, config_set_t *
 char *GameSource::rowPrefix(item_list_t *, int) { return NULL; }
 int GameSource::ps1SaveDir(item_list_t *, int, const char *, int *, char *, int, char *, int) { return 0; }
 void GameSource::ps1Size(item_list_t *, base_game_info_t *, config_set_t *) {}
-int appGetArtMode(const char *) { return -1; }
+int appGetArtMode(const char *, int *chosen)
+{
+    if (chosen != NULL)
+        *chosen = 0;
+    return -1;
+}
 int favGetArtMode(const char *) { return -1; }
 int hddGetArtArchivePath(item_list_t *, char *, int) { return 0; }
 int bdmModeIsSIO2(int) { return 0; }

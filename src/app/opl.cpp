@@ -277,6 +277,7 @@ int gSelStyle = SEL_STYLE_COLOR | SEL_STYLE_CURSOR | SEL_STYLE_HIGHLIGHT;
 int gThemeWallpaper;
 int gCoverShape = COVER_SHAPE_MIXED;
 int gCoverArt = COVER_ART_NORMAL;
+int gAppsArtSource = APPS_ART_SRC_APP;
 int gEnableAmbientEffects = 1;
 int gVMode; // 0 - Auto, 1 - PAL, 2 - NTSC
 int gXOff;

@@ -191,6 +191,7 @@ constexpr Setting kSettings[] = {
     intSetting(CONFIG_OPL_GAME_LIST_CACHE, &gGameListCache, 0), // one bit per device (GLC_*), all off
     intSetting(CONFIG_OPL_COVER_SHAPE, &gCoverShape, COVER_SHAPE_MIXED),
     intSetting(CONFIG_OPL_COVER_ART, &gCoverArt, COVER_ART_NORMAL),
+    intSetting(CONFIG_OPL_APPS_ART_SOURCE, &gAppsArtSource, APPS_ART_SRC_APP), // the app's own device, as before the setting existed
 };
 
 } // namespace

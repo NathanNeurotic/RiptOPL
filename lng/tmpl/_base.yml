@@ -2848,3 +2848,8 @@ gui_strings:
   string: Cover Art
 - label: HINT_COVER_ART_SOURCE
   string: "Normal uses ART/<game ID>_COV. PSBBN uses the square PSBBN Art Database pictures in ART/PSBBN/<game ID>.png, as LUNA does, and the Normal cover for a game that has none there. Crop cuts the logo strip off every Normal cover and fills a PS2 case's box with each one."
+- comment: Theme Settings row. Its choices are App Device, USB, HDD, SMB, UDPFS and MMCE (not translated).
+  label: APPS_ART_SOURCE
+  string: Apps Art Source
+- label: HINT_APPS_ART_SOURCE
+  string: "Where the APPS pictures come from. App Device reads them from the device each app is on. Any other choice reads every app's pictures from that device's ART folder, and starts that device the first time they are needed if its start mode is Manual. A device that is Off is not started: the app's own device is used."
