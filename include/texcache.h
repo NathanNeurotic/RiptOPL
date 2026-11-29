@@ -312,4 +312,9 @@ void cacheShutdownArtLoads(void);
 // call it before the fade and cacheShutdownArtLoads() after the last menu frame.
 void cacheHoldArtStarts(void);
 
+// Check for Updates: the same hold for a wait that returns to a live menu. The menu keeps drawing behind the
+// opaque wait screen, so without it covers kept loading from the drive the update writes to, into the memory the
+// download needs. cacheResumeArtStarts() lets the queued covers load again.
+void cacheResumeArtStarts(void);
+
 #endif
