@@ -2116,7 +2116,7 @@ static constexpr int carouselPageStep = 15;
 static constexpr int listPageMinRows = 3; // a shorter list pages as the flow views do
 
 // L1 (dir < 0) / R1 (dir > 0): `step` titles back or on, the page of `rows` titles moving with the cursor, so the
-// cursor keeps its row on screen: a whole page in a list, 15 titles where one title shows (Coverflow, PSBBN Flow).
+// cursor keeps its row on screen: a whole page in a list, a small step in Coverflow and PSBBN Flow (menuCarouselPage).
 // A jump that would pass the first or last title stops on it; the next press wraps to the other end. A page never
 // moves past the last title, so a short list keeps all its rows (#48). Only a fresh press wraps: the key repeats
 // about every 0.1 s, so a held L1/R1 used to stop on the end and wrap round on the very next repeat.
@@ -2175,10 +2175,13 @@ static void menuPageJump(int dir, int step, int rows)
     }
 }
 
-// Coverflow and PSBBN Flow: 15 titles, whatever rows the theme's ItemsList has.
+// Coverflow and PSBBN Flow: a small step, whatever rows the theme's ItemsList has. Coverflow moves one title less
+// than it shows (2 in Coverflow (3), 4 in Coverflow (5)), so the last cover in view stays in view on the other
+// side; PSBBN Flow moves one title. 15 titles at a time flew past games you could not see (FifthFox, Beta-4403).
 static void menuCarouselPage(int dir)
 {
-    menuPageJump(dir, carouselPageStep, 1);
+    const int step = gTheme->psbbnFlow != NULL ? 1 : (gCoverflowCount == 5 ? 4 : 2);
+    menuPageJump(dir, step, 1);
 }
 
 // A list (and Info): a page of the rows on screen. A hidden list (a theme that shows the titles some other way; the
@@ -2675,7 +2678,6 @@ int menuRenderLaunchCover(float in)
             // 45% of the screen's height when in, growing from nine tenths of that.
             int h = (int)(gGuiScreenHeight * 0.45f * (0.9f + 0.1f * in)), w = h * (int)cover->Width / (int)cover->Height;
             // Cover Shape: the art cropped as the page draws it, in the built-in theme's PS2 case (184 by 256) or square.
-            // Cover Art Crop's shorter box is the draw's own (rmDrawPixmap takes that part of h).
             float uv[4] = {0.0f, 0.0f, (float)cover->Width, (float)cover->Height};
             int ps2Box = gCoverShape == COVER_SHAPE_PS2 || gCoverArt == COVER_ART_CROP;
             thmCoverCropBegin(selected_item, selected_item->item->current, cover, ps2Box ? 184.0f / 256.0f : 1.0f);

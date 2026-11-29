@@ -16,7 +16,7 @@ RiptOPL includes one PSBBN theme with six layouts. Open **Settings → Theme Set
 | --- | --- |
 | ![Grid library view](assets/ui/grid.png) | ![Grid preset with seven columns and two rows](assets/ui/grid-7x2.png) |
 
-L1 and R1 turn pages in List and Grid or jump 15 titles in Coverflow and PSBBN Flow. Each wraps at the ends of the library.
+L1 and R1 turn pages in List and Grid or move a small step in Coverflow (2 titles, 4 in Coverflow (5)) and PSBBN Flow (1 title). Each wraps at the ends of the library.
 
 ## Game information
 
