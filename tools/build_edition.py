@@ -144,6 +144,13 @@ def definition(edition, configuration="standard", toolchain=None, device=None):
         add(main, "include_dirs", *tls)
         add(main, "libs", "mbedtls")
         add(main, "embed_irx", "raudp")
+        # xeRAbora 2.3.0 network gamepad: a third pad emulator build that takes its pad from raudp's
+        # export 5 instead of USB or Bluetooth. RA only: nothing else carries raudp.
+        net = copy.deepcopy(targets["bt_pademu"])
+        net.update(name="net_pademu", defines=["NET", "USE_SMSUTILS"],
+                   sources=[v for v in net["sources"] if not v.endswith("/ds34bt.c")] + ["modules/pademu/netpad.c"])
+        config["targets"].append(net)
+        main["embed_irx"].insert(main["embed_irx"].index("bt_pademu") + 1, "net_pademu")
         add(targets["SMSTCPIP"], "defines", "INGAME_UDP")
         # raudp imports the in-game SMAP driver's transmit and notice exports, and the
         # transmit mutex. Only RA carries the table: it changes the module's link layout.
