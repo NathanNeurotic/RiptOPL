@@ -170,8 +170,8 @@ DOWNLOAD_WAIT_DRIVER = r"""
 static volatile SuInstallPhase suPhase;
 static volatile int suBusy = 1;
 static volatile int guiWaitBarDone;
-static clock_t suLastProgressTick, ticks;
-static int suLastProgress;
+static volatile clock_t suLastProgressTick;
+static clock_t ticks;
 @IDLE_LIMIT@
 #define clock() ticks
 static void (*beforeLock)();
@@ -191,19 +191,22 @@ int main() {
     const auto startDownload = [] {
         suPhase = SuInstallPhase::Downloading;
         suBusy = 1;
-        guiWaitBarDone = suLastProgress = 0;
-        ticks = suLastProgressTick = 0;
+        guiWaitBarDone = 0;
+        ticks = 0;
+        suLastProgressTick = 0;
     };
     startDownload();
     ticks = limit - 1;
     assert(!suCancelStalledDownload());
-    guiWaitBarDone = 128;
-    assert(!suCancelStalledDownload());
+    assert(suDownloadActivity()); // The first connection reaches the redirect.
+    ticks += limit - 1;
+    assert(suDownloadActivity()); // TCP is active while there are still zero ELF bytes.
+    assert(!suCancelStalledDownload() && guiWaitBarDone == 0);
     ticks += limit - 1;
     assert(!suCancelStalledDownload());
     ++ticks;
     assert(suCancelStalledDownload());
-    assert(suBusy && suPhase == SuInstallPhase::Cancelled && !suBeginWriting());
+    assert(suBusy && suPhase == SuInstallPhase::Cancelled && !suBeginWriting() && !suDownloadActivity());
 
     startDownload();
     ticks = limit;
@@ -214,7 +217,7 @@ int main() {
 
     startDownload();
     ticks = limit;
-    beforeLock = [] { guiWaitBarDone = 512; };
+    beforeLock = [] { assert(suDownloadActivity()); };
     assert(!suCancelStalledDownload() && suPhase == SuInstallPhase::Downloading);
     assert(!suCancelStalledDownload());
     ticks += limit;
@@ -257,8 +260,24 @@ def source_checks():
     check("cancel_before_open", gate is not None and inst.index("memcmp(") < gate.start() < a,
           "a cancelled download must exit before opening the verified ELF for writing")
     wait = (ROOT / "src/ui/guiwait.cpp").read_text(encoding="utf-8")
-    check("worker_owns_completion", re.search(r"if \(leaveWait_ && leaveWait_\(\)\)\s*break;", wait) is not None,
+    check("worker_owns_completion", re.search(r"if \(!updateStatus_\(status, sizeof\(status\)\)\)\s*break;", wait) is not None,
           "leaving the GUI wait must keep the active worker's completion flag set")
+    tls = (ROOT / "src/sources/ratls_ps2.cpp").read_text(encoding="utf-8")
+    check("watchdog_tracks_tls_activity", "suFileSink, &f, suDownloadActivity" in inst and
+          src.count("SU_LOCATION, activity)") == 3 and "if (bio->activity && !bio->activity())" in tls,
+          "each redirect, retry and active TCP receive must reach the download watchdog")
+    wait_run = wait[wait.index("void DeferredIoWait::run()"):wait.index("void guiHandleDeferedIO(")]
+    check("cancelled_worker_blocks_deferred_waits", wait_run.index("selfUpdateDownloadCancelling()") <
+          wait_run.index("runWithMessage();") and wait_run.index("return;") < wait_run.index("runWithDialog();"),
+          "a pending cancellation must refuse another synchronous wait on the same worker")
+    check("update_draws_plain_status", "guiRenderTextScreen(status, false)" in wait and
+          re.search(r"if \(drawMenu\)\s*guiShow\(\);", wait) is not None,
+          "update progress must draw without the covered menu")
+    elf_writer = src[src.index("static int suWriteElf("):src.index("static int suWriteVersion(")]
+    check("install_stages_before_io", elf_writer.index("suPhase = SuInstallPhase::Closing") <
+          elf_writer.index("return fileXioClose(fd);") and
+          inst.index("suPhase = SuInstallPhase::Metadata") < inst.rindex("suWriteVersion(target.path)"),
+          "the status must change before a slow ELF close or metadata write")
     check("ram_only_direct_install", "suWriteElf(target.path, SU_FIO_CREAT | SU_FIO_TRUNC, f)" in inst and
           "suInstallApa" not in inst and ".update" not in src and ".bak" not in src,
           "verified downloads must overwrite the existing ELF directly without staged or backup copies")
@@ -413,7 +432,8 @@ def main():
                        .replace("@PHASE@", re.search(r"^enum class SuInstallPhase.*", updater, re.M).group(0))
                        .replace("@IDLE_LIMIT@", re.search(r"^constexpr int SU_DOWNLOAD_IDLE_MS.*", updater, re.M).group(0))
                        .replace("@GUARDS@", "\n".join(updater_function(sig) for sig in
-                                                     ("static bool suBeginWriting(", "static bool suCancelStalledDownload("))))
+                                                     ("static int suDownloadActivity(", "static bool suBeginWriting(",
+                                                      "static bool suCancelStalledDownload("))))
         wait_src = tmp / "download-wait.cpp"
         wait_src.write_text(wait_driver)
         wait_exe = tmp / ("download-wait.exe" if os.name == "nt" else "download-wait")

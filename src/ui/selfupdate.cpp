@@ -88,11 +88,10 @@ static const int SU_SUMS_MAX = 32 * 1024;      /* bounds the release's complete 
 static const int SU_ELF_MAX = 8 * 1024 * 1024; /* RIPTOPL.ELF is about 2.3 MB */
 static const int SU_MC_NAME_MAX = 31;          /* a memory card entry name */
 
-enum class SuInstallPhase { Idle, Downloading, Cancelled, Writing };
+enum class SuInstallPhase { Idle, Downloading, Cancelled, Writing, Closing, Metadata };
 static volatile SuInstallPhase suPhase = SuInstallPhase::Idle;
 static volatile int suBusy;
-static clock_t suLastProgressTick;
-static int suLastProgress;
+static volatile clock_t suLastProgressTick;
 constexpr int SU_DOWNLOAD_IDLE_MS = 30000; // backup for an IOP receive that never reaches the TLS idle check
 static int suResult;
 static int suError;        /* the RATLS_ERR_* behind SU_ERR_GITHUB */
@@ -100,7 +99,6 @@ static int suRemoteRev;    /* the release's build number */
 static int suInstalledRev; /* a build installed this session: the running ELF is older than the file */
 static int suVersionPending; /* the ELF is installed; only version.txt still needs a retry */
 static unsigned char suSha[32];
-static char suMessage[96]; /* the wait screen's text, rewritten by the I/O worker as the download runs */
 
 struct SuBuffers
 {
@@ -119,7 +117,6 @@ struct SuFile
     unsigned char *data; /* the download, sized from Content-Length */
     int cap;
     int written;
-    int lastKb;
     int headLen; /* the first bytes, held until the ELF header can be checked */
     unsigned char head[20];
     mbedtls_sha256_context sha;
@@ -250,20 +247,33 @@ static bool suInternetTime(void)
     return true;
 }
 
+static int suDownloadActivity()
+{
+    // The GUI can give up while the worker is inside a synchronous PS2 socket RPC.
+    const clock_t now = clock();
+    DIntr();
+    const bool active = suPhase == SuInstallPhase::Downloading;
+    if (active)
+        suLastProgressTick = now;
+    EIntr();
+    return active;
+}
+
 /* Follows up to three redirects, to GitHub's hosts only. The body length, or RATLS_ERR_*. */
-static int suFetch(SuBuffers *b, const char *path, int max_body, ratls_sink_t sink, void *ctx)
+static int suFetch(SuBuffers *b, const char *path, int max_body, ratls_sink_t sink, void *ctx,
+                   int (*activity)(void) = nullptr)
 {
     char host[SU_HOST_MAX] = "github.com";
     int hop, rc = RATLS_ERR_HTTP;
 
     for (hop = 0; hop < 4; hop++) {
         char *location = b->location[hop & 1]; /* path may point into the other one */
-        rc = raHttpsDownload(host, path, b->buf, SU_BUF, max_body, sink, ctx, location, SU_LOCATION);
-        if (rc == RATLS_ERR_CLOCK && suInternetTime()) /* refused before anything was sent */
-            rc = raHttpsDownload(host, path, b->buf, SU_BUF, max_body, sink, ctx, location, SU_LOCATION);
+        rc = raHttpsDownload(host, path, b->buf, SU_BUF, max_body, sink, ctx, location, SU_LOCATION, activity);
+        if (rc == RATLS_ERR_CLOCK && (!activity || activity()) && suInternetTime()) /* refused before anything was sent */
+            rc = raHttpsDownload(host, path, b->buf, SU_BUF, max_body, sink, ctx, location, SU_LOCATION, activity);
         if (rc == RATLS_ERR_NET && hop == 0) { /* the first lookup or connect after the network came up */
             DelayThread(1000 * 1000);
-            rc = raHttpsDownload(host, path, b->buf, SU_BUF, max_body, sink, ctx, location, SU_LOCATION);
+            rc = raHttpsDownload(host, path, b->buf, SU_BUF, max_body, sink, ctx, location, SU_LOCATION, activity);
         }
         if (rc != RATLS_ERR_REDIRECT)
             return rc;
@@ -312,13 +322,9 @@ static int suFileSink(void *ctx, const char *data, int len)
     memcpy(f->data + f->written, data, len);
     mbedtls_sha256_update(&f->sha, reinterpret_cast<const unsigned char *>(data), len);
     f->written += len;
-    if (f->written / 1024 - f->lastKb >= 64) {
-        f->lastKb = f->written / 1024;
-        snprintf(suMessage, sizeof(suMessage), _l(_STR_UPDATE_DOWNLOADING), f->lastKb);
-    }
     DIntr();
     if (suPhase == SuInstallPhase::Downloading) {
-        guiWaitBarTotal = raTlsBodyLength;
+        guiWaitBarTotal = f->cap;
         guiWaitBarDone = f->written;
     }
     EIntr();
@@ -402,8 +408,8 @@ static int suWriteElf(const char *path, int flags, const SuFile &file)
         }
         off += written;
         guiWaitBarDone = off;
-        snprintf(suMessage, sizeof(suMessage), "Installing... (%d / %d KB)", off / 1024, file.written / 1024);
     }
+    suPhase = SuInstallPhase::Closing;
     suStep = 3;
     return fileXioClose(fd);
 }
@@ -443,8 +449,10 @@ static bool suBeginWriting()
     // the write, the GUI waits through close and the metadata write.
     DIntr();
     const bool begin = suPhase == SuInstallPhase::Downloading;
-    if (begin)
+    if (begin) {
+        guiWaitBarDone = 0;
         suPhase = SuInstallPhase::Writing;
+    }
     EIntr();
     return begin;
 }
@@ -490,14 +498,12 @@ static void suInstallWorker(void)
     f.data = NULL;
     f.cap = 0;
     f.written = 0;
-    f.lastKb = 0;
-    guiWaitBarDone = 0;
     f.headLen = 0;
     mbedtls_sha256_init(&f.sha);
     mbedtls_sha256_starts(&f.sha, 0);
     {
         snprintf(url, sizeof(url), "%s%s", SU_RELEASE_PATH, suAsset);
-        int rc = suFetch(b, url, SU_ELF_MAX, suFileSink, &f);
+        int rc = suFetch(b, url, SU_ELF_MAX, suFileSink, &f, suDownloadActivity);
         mbedtls_sha256_finish(&f.sha, sha);
         mbedtls_sha256_free(&f.sha);
         if (rc >= 0 && f.written == 0)
@@ -520,10 +526,6 @@ static void suInstallWorker(void)
         goto done;
     }
 
-    guiWaitBarDone = 0;
-    guiWaitBarTotal = f.written;
-    snprintf(suMessage, sizeof(suMessage), "Installing... (%d / %d KB)", 0, f.written / 1024);
-
     if (!suResolveTarget(target, true) || suReadBootFormat(target) != suFormat) {
         suResult = SU_ERR_PLACE;
         free(f.data);
@@ -544,6 +546,7 @@ static void suInstallWorker(void)
             goto done;
         }
     }
+    suPhase = SuInstallPhase::Metadata;
     versionRc = suWriteVersion(target.path);
     if (versionRc < 0) {
         suResult = SU_ERR_METADATA;
@@ -565,39 +568,58 @@ static bool suCancelStalledDownload()
 {
     if (suPhase != SuInstallPhase::Downloading)
         return false;
-    const int received = guiWaitBarDone;
-    const clock_t now = clock();
-    if (received != suLastProgress) {
-        suLastProgress = received;
-        suLastProgressTick = now;
-        return false;
-    }
-    if ((clock_t)(now - suLastProgressTick) < (clock_t)SU_DOWNLOAD_IDLE_MS * (CLOCKS_PER_SEC / 1000))
+    const clock_t lastProgress = suLastProgressTick;
+    if ((clock_t)(clock() - lastProgress) < (clock_t)SU_DOWNLOAD_IDLE_MS * (CLOCKS_PER_SEC / 1000))
         return false;
 
     DIntr();
-    const bool cancel = suBusy && suPhase == SuInstallPhase::Downloading && guiWaitBarDone == received;
+    const bool cancel = suBusy && suPhase == SuInstallPhase::Downloading && suLastProgressTick == lastProgress;
     if (cancel)
         suPhase = SuInstallPhase::Cancelled;
     EIntr();
     return cancel;
 }
 
+static bool suUpdateStatus(char *text, int size)
+{
+    if (suCancelStalledDownload())
+        return false;
+
+    // Copy the stage and progress before formatting on the GUI thread.
+    DIntr();
+    const SuInstallPhase phase = suPhase;
+    const int done = guiWaitBarDone;
+    const int total = guiWaitBarTotal;
+    EIntr();
+    switch (phase) {
+        case SuInstallPhase::Writing:
+            snprintf(text, size, _l(_STR_UPDATE_INSTALLING), done / 1024, total / 1024);
+            break;
+        case SuInstallPhase::Closing:
+            snprintf(text, size, "%s", _l(_STR_UPDATE_FINISHING_ELF));
+            break;
+        case SuInstallPhase::Metadata:
+            snprintf(text, size, "%s", _l(_STR_UPDATE_METADATA_RETRY));
+            break;
+        default:
+            snprintf(text, size, _l(_STR_UPDATE_DOWNLOADING), done / 1024);
+            break;
+    }
+    return true;
+}
+
 static void suWait(void (*worker)(void), const char *message, bool download = false)
 {
-    snprintf(suMessage, sizeof(suMessage), "%s", message);
     suResult = SU_ERR_WAIT;
     suBusy = 1;
     guiWaitBarTotal = 0; /* the bar appears once a download reports its size */
     guiWaitBarDone = 0;
     suPhase = download ? SuInstallPhase::Downloading : SuInstallPhase::Idle;
-    suLastProgress = 0;
     suLastProgressTick = clock();
-    /* The menu still draws behind the opaque wait screen: no cover starts loading from the drive being
-       written, into the memory the download needs, until the wait is over (the launch hold, released). */
+    /* Keep cover reads paused while the download is held in RAM or the ELF is being written. */
     cacheHoldArtStarts();
-    guiHandleDeferedIO(&suBusy, suMessage, IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(worker), 0,
-                       download ? &suCancelStalledDownload : nullptr);
+    guiHandleDeferedIO(&suBusy, message, IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(worker), 0,
+                       download ? &suUpdateStatus : nullptr);
     cacheResumeArtStarts();
     guiWaitBarTotal = 0;
 }
@@ -608,7 +630,10 @@ static void suReport(void)
 
     switch (suPhase == SuInstallPhase::Cancelled ? SU_ERR_WAIT : suResult) {
         case SU_ERR_WAIT:
-            snprintf(text, sizeof(text), _l(_STR_UPDATE_ERR_TIMEOUT), RATLS_ERR_TIMEOUT);
+            if (selfUpdateDownloadCancelling())
+                snprintf(text, sizeof(text), "%s", _l(_STR_UPDATE_STALLED_RESTART));
+            else
+                snprintf(text, sizeof(text), _l(_STR_UPDATE_ERR_TIMEOUT), RATLS_ERR_TIMEOUT);
             break;
         case SU_ERR_PLACE:
             snprintf(text, sizeof(text), "%s", _l(_STR_UPDATE_ERR_PLACE));
@@ -733,14 +758,19 @@ static void suOffer(int local)
         suRelaunch();
 }
 
+bool selfUpdateDownloadCancelling(void)
+{
+    return suPhase == SuInstallPhase::Cancelled && suBusy;
+}
+
 int selfUpdateTakeNic(void)
 {
-    return oplSwapNicForUpdate(1) == 0;
+    return !selfUpdateDownloadCancelling() && oplSwapNicForUpdate(1) == 0;
 }
 
 void selfUpdateGiveNic(void)
 {
-    if (suPhase == SuInstallPhase::Cancelled && suBusy) {
+    if (selfUpdateDownloadCancelling()) {
         oplSwapNicForUpdate(0, true);
         guiMsgBox(_l(_STR_NETBOOT_RESTART), 0, NULL);
         return;

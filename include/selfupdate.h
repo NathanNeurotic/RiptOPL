@@ -41,6 +41,9 @@ int suElfFormat(const unsigned char *head, int len);
 /* The main menu's Check for Updates (GUI thread). */
 void selfUpdateMenu(void);
 
+/* The shared I/O worker still owns the request after the download screen timed out. */
+bool selfUpdateDownloadCancelling(void);
+
 /* Resets the IOP to take the network adapter from UDPBD or UDPFS (take = 1) and to give it back (take = 0),
    for Check for Updates (src/app/lwnbdctl.cpp, GUI thread). restoreSettingsOnly restores the saved settings
    for the next boot while an updater RPC is pending. Returns 0 on a completed swap, otherwise -1. */

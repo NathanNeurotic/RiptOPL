@@ -205,14 +205,16 @@ void guiDrawToast(void);
 // write; only a genuinely stuck device (which would otherwise freeze the GUI forever on "Saving...")
 // reaches it, after which the caller falls into its normal failure path ("Error saving settings").
 constexpr int OPL_DEFERRED_IO_TIMEOUT_MS = 30000;
-// leaveWait may leave the screen before an active worker finishes; the worker still clears *ptr.
-void guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs, bool (*leaveWait)() = nullptr);
+// updateStatus supplies the text for a plain status frame. Returning false leaves the wait;
+// the worker still clears *ptr.
+void guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs,
+                        bool (*updateStatus)(char *, int) = nullptr);
 
 void guiGameHandleDeferedIO(int *ptr, struct UIItem *ui, int type, void *data);
 
 /** Renders a single frame with a specified message on the screen
  */
-void guiRenderTextScreen(const char *message);
+void guiRenderTextScreen(const char *message, bool drawMenu = true);
 /* Launch/exit handoff progress: message over a bar at step of GUI_HANDOFF_STEPS, drawn frames times.
    The last one drawn stays on screen until the next program sets up the GS. The last step is the
    next program's own start, so deinit() never fills the bar. */

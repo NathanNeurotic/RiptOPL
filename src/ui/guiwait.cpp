@@ -45,6 +45,7 @@
 #include <time.h>
 
 #include "include/guiwait.h"
+#include "include/selfupdate.h"
 
 void DeferredIoWait::runWithMessage()
 {
@@ -100,8 +101,6 @@ void DeferredIoWait::runWithMessage()
     clock_t limitTicks = (clock_t)timeoutMs_ * (CLOCKS_PER_SEC / 1000);
     gLastDeferredTimedOut = 0;
     while (*flag_) {
-        if (leaveWait_ && leaveWait_())
-            break;
         if (timeoutMs_ > 0 && (clock() - startTick) >= limitTicks) {
             LOG("DeferredIoWait: deferred IO unfinished after %d ms; storage stuck, abandoning wait\n", timeoutMs_);
             *flag_ = 0;
@@ -110,7 +109,14 @@ void DeferredIoWait::runWithMessage()
             gLastDeferredTimedOut = 1;
             break;
         }
-        guiRenderTextScreen(message_);
+        if (updateStatus_) {
+            char status[128];
+            if (!updateStatus_(status, sizeof(status)))
+                break;
+            guiRenderTextScreen(status, false);
+        } else {
+            guiRenderTextScreen(message_);
+        }
     }
 }
 
@@ -142,15 +148,23 @@ void DeferredIoWait::runWithDialog()
 
 void DeferredIoWait::run()
 {
+#ifdef RIPTOPL_UPDATER
+    if (selfUpdateDownloadCancelling()) {
+        *flag_ = 0;
+        gLastDeferredTimedOut = 1;
+        return;
+    }
+#endif
     if (message_ != nullptr)
         runWithMessage();
     else
         runWithDialog();
 }
 
-void guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs, bool (*leaveWait)())
+void guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs,
+                       bool (*updateStatus)(char *, int))
 {
-    DeferredIoWait wait(ptr, message, type, data, timeoutMs, leaveWait);
+    DeferredIoWait wait(ptr, message, type, data, timeoutMs, updateStatus);
     wait.run();
 }
 
@@ -209,11 +223,12 @@ void guiRenderHandoffStep(const char *message, int step, int frames)
     }
 }
 
-void guiRenderTextScreen(const char *message)
+void guiRenderTextScreen(const char *message, bool drawMenu)
 {
     guiStartFrame();
 
-    guiShow();
+    if (drawMenu)
+        guiShow();
 
     // Opaque backdrop, not gColDarker. This is a non-interactive STATUS screen ("Please wait",
     // "NBD Server unloading..."), and gColDarker is only alpha 0x60 of a 0x80 maximum -- i.e. ~75%

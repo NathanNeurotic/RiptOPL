@@ -13,14 +13,14 @@ class DeferredIoWait
 {
 public:
     // Wait behind a text screen showing `message`; timeoutMs > 0 bounds the wait (sets gLastDeferredTimedOut on expiry).
-    DeferredIoWait(volatile int *flag, const char *message, int type, void *data, int timeoutMs, bool (*leaveWait)())
+    DeferredIoWait(volatile int *flag, const char *message, int type, void *data, int timeoutMs, bool (*updateStatus)(char *, int))
         : flag_(flag)
         , message_(message)
         , ui_(nullptr)
         , type_(type)
         , data_(data)
         , timeoutMs_(timeoutMs)
-        , leaveWait_(leaveWait)
+        , updateStatus_(updateStatus)
     {
     }
     // Wait behind a dialog (or the current screen when `ui` is NULL); unbounded.
@@ -45,8 +45,7 @@ private:
     int type_;
     void *data_;
     int timeoutMs_;
-    // A caller that relinquishes the UI while its worker is still active keeps ownership of the completion flag.
-    bool (*leaveWait_)() = nullptr;
+    bool (*updateStatus_)(char *, int) = nullptr;
 };
 
 #endif
