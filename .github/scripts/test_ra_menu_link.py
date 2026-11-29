@@ -74,11 +74,20 @@ static void padSetRemoteSource(unsigned int (*)(void)) {}
 enum { IO_CUSTOM_SIMPLEACTION };
 static int ioPutRequest(int, void *) { return 0; }
 struct ee_thread_t { void *func, *stack; int stack_size; void *gp_reg; int initial_priority; };
+#define THS_RUN 0x01
+#define THS_DORMANT 0x10
+struct ee_thread_status_t { int status; };
 static void *_gp;
-static int CreateThread(ee_thread_t *) { return -1; }
-static int StartThread(int, void *) { return -1; }
-static int DeleteThread(int) { return 0; }
-static void ExitDeleteThread() {}
+static int simNextThreadId = 10, simThreadStatus = THS_DORMANT, simCreatedThreads, simDeletedThreads;
+static int CreateThread(ee_thread_t *) { simCreatedThreads++; return simNextThreadId++; }
+static int StartThread(int, void *) { simThreadStatus = THS_RUN; return 0; }
+static int DeleteThread(int) { simDeletedThreads++; return 0; }
+static int ReferThreadStatus(int, ee_thread_status_t *st) { st->status = simThreadStatus; return 0; }
+static void ExitThread() {}
+static int useFakeClock = 0;
+static u32 fakeClockMs = 1000;
+static clock_t fake_clock() { return useFakeClock ? (clock_t)fakeClockMs * (CLOCKS_PER_SEC / 1000) : clock(); }
+#define clock fake_clock
 static int GetWatchCount() { return watchCount; }
 static void ClearWatchList() { cleared++; watchCount = 0; }
 static int parsedBytes;
@@ -315,6 +324,52 @@ int main()
     assert(client.netTestLink(one, sizeof(one), two, sizeof(two)) == 0 && !strcmp(two, "LOAD FIRST"));
     reset(); gNetworkProtocol = NET_PROTO_UDPBD;
     assert(client.netTestLink(one, sizeof(one), two, sizeof(two)) == 0 && !strcmp(two, "busy2"));
+
+    /* Menu gamepad sequence ordering, hold expiry and timed-out thread reclamation. */
+    reset();
+    useFakeClock = 1;
+    gRANetPad = 1;
+    fakeClockMs = 1000;
+    raNetPadMenuStart();
+    assert(simCreatedThreads == 1 && gPadThread == 10 && gPadRunning == 1);
+    padMenuTake("RAJ1 0000000a 4000 80808080", 27);
+    assert(gPadSeq == 10 && gPadSeqValid == 1 && raNetPadMenuButtons() == 0x4000);
+    padMenuTake("RAJ1 0000000b 0000 80808080", 27);
+    assert(gPadSeq == 11 && raNetPadMenuButtons() == 0);
+    fakeClockMs = 1200;
+    padMenuTake("RAJ1 0000000a 4000 80808080", 27); /* older seq rejected, gPadSeen unchanged */
+    assert(gPadSeq == 11 && gPadSeen == 1000 && raNetPadMenuButtons() == 0);
+    padMenuTake("RAJ1 0000000b 4000 80808080", 27); /* duplicate seq rejected */
+    assert(gPadSeen == 1000 && raNetPadMenuButtons() == 0);
+    padMenuTake("RAJ1 7fffffff 4000 80808080", 27);
+    padMenuTake("RAJ1 80000000 4000 80808080", 27);
+    padMenuTake("RAJ1 ffffffff 4000 80808080", 27);
+    padMenuTake("RAJ1 00000000 0000 80808080", 27); /* 32-bit wrap accepted */
+    assert(gPadSeq == 0 && raNetPadMenuButtons() == 0);
+    padMenuTake("RAJ1 ffffffff 4000 80808080", 27); /* pre-wrap older rejected */
+    assert(gPadSeq == 0);
+    fakeClockMs = 1200 + RA_PAD_HOLD_MS + 1;
+    padMenuTake("RAJ1 00000001 4000 80808080", 27); /* hold expired: restarted PC accepted */
+    assert(gPadSeq == 1 && raNetPadMenuButtons() == 0x4000);
+
+    /* Timed-out stop leaves handle alive until thread finishes; next start reaps and restarts. */
+    raNetPadMenuStop();
+    assert(gPadThread == 10 && simDeletedThreads == 0);
+    /* Still running -> a start call before exit does not double-start. */
+    raNetPadMenuStart();
+    assert(simCreatedThreads == 1 && gPadThread == 10);
+    /* Thread finishes later -> start reclaims the dormant handle and creates a new thread. */
+    gPadRunning = 0;
+    simThreadStatus = THS_DORMANT;
+    raNetPadMenuStart();
+    assert(simDeletedThreads == 1 && simCreatedThreads == 2 && gPadThread == 11 && gPadRunning == 1);
+    /* Normal stop when thread exits within the 1 s window reaps immediately. */
+    gPadRunning = 0;
+    simThreadStatus = THS_DORMANT;
+    raNetPadMenuStop();
+    assert(simDeletedThreads == 2 && gPadThread == -1);
+    gRANetPad = 0;
+
     puts("PASS: RA menu link: verified peers, explicit host, Caduceus session, mstack:, NIC reservation, launch and link test");
     return 0;
 }

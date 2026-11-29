@@ -1124,11 +1124,18 @@ int sbPrepare(base_game_info_t *game, config_set_t *configSet, int size_cdvdman,
 
 #ifdef RETROACHIEVEMENTS
     // The experimental network gamepad (xeRAbora 2.3.0): with no pad emulator configured, or one
-    // with no port ticked, it gets port 1. It works only in a game RA telemetry follows; elsewhere
-    // the emulator finds no gamepad state and hands the real pad straight back.
-    if (gRANetPad && gRATelemetry && (!gEnablePadEmu || ((gPadEmuSettings >> 8) & 0xFF) == 0)) {
+    // with no port ticked, it gets port 1. Network mode ignores multitap, so a mask with only
+    // multitap-slot bits would leave both ordinary pads unrouted. It works only in a game RA
+    // telemetry follows; elsewhere the emulator finds no gamepad state and hands the real pad back.
+    int netModeSelected = gEnablePadEmu && (gPadEmuSettings & 0xFF) == PADEMU_SOURCE_NET;
+    int enabledPorts = (gPadEmuSettings >> 8) & (netModeSelected ? 0x03 : 0xFF);
+    if (gRANetPad && gRATelemetry && (!gEnablePadEmu || enabledPorts == 0)) {
         gEnablePadEmu = 1;
         gPadEmuSettings = PADEMU_SOURCE_NET | (1 << 8);
+    } else if (netModeSelected) {
+        gPadEmuSettings &= ~((1 << 24) | 0xFC00);
+        if (((gPadEmuSettings >> 8) & 0x03) == 0)
+            gPadEmuSettings |= (1 << 8);
     }
 #endif
 

@@ -908,6 +908,7 @@ int PadManager::read()
     if (remoteSource_ != nullptr) {
         unsigned int remote = remoteSource_();
         paddata_ |= remote;
+        heldUnknown_ &= ~remote;
         if (remote)
             rslt = 1; // remote navigation is activity too: it keeps the idle-gated background work deferred
     }

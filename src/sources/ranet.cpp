@@ -1169,6 +1169,7 @@ constexpr int RA_PAD_POLL_MS = 16;
 constexpr int RA_PAD_HELLO_MS = 2000;
 constexpr int RA_PAD_RETRY_MS = 1000;
 constexpr int RA_PAD_FRESH_MS = 500;
+constexpr int RA_PAD_HOLD_MS = 3000;
 constexpr int RA_PAD_MENU_WAIT_S = 5;
 constexpr int RA_PAD_RELINK_MS = 3000; // how often a failed bring-up looks for a cable
 constexpr int RA_PAD_STACK = 0x4000;
@@ -1184,6 +1185,7 @@ static volatile int gPadRunning = 0; // set before the thread starts, cleared as
 static volatile u32 gPadButtons = 0;
 static volatile u32 gPadSeen = 0;
 static u32 gPadSeq = 0;
+static int gPadSeqValid = 0;
 
 extern void *_gp;
 
@@ -1237,11 +1239,20 @@ static void padMenuTake(const char *rx, int got)
 {
     if (got < 27 || strncmp(rx, "RAJ1 ", 5) != 0)
         return;
+    u32 now = padMs();
     u32 seq = padHex(rx + 5, 8);
-    gPadSeen = padMs();
-    if (seq == gPadSeq)
-        return; // the broadcast copy of the same state
+    if (gPadSeqValid && now - gPadSeen > (u32)RA_PAD_HOLD_MS) {
+        gPadSeqValid = 0;
+        gPadSeq = 0;
+    }
+    if (gPadSeqValid) {
+        u32 diff = seq - gPadSeq;
+        if (diff == 0 || diff >= 0x80000000u)
+            return; // duplicate or older copy
+    }
     gPadSeq = seq;
+    gPadSeqValid = 1;
+    gPadSeen = now;
 
     u32 b = padHex(rx + 14, 4);
     u32 lx = padHex(rx + 19, 2), ly = padHex(rx + 21, 2);
@@ -1304,14 +1315,21 @@ static void padMenuThread(void *arg)
             }
         }
 
+        if (gPadSeqValid && padMs() - gPadSeen > (u32)RA_PAD_HOLD_MS) {
+            gPadSeqValid = 0;
+            gPadSeq = 0;
+        }
+
         DelayThread(RA_PAD_POLL_MS * 1000);
     }
 
     if (sock >= 0)
         disconnect(sock);
     gPadButtons = 0;
+    gPadSeq = 0;
+    gPadSeqValid = 0;
     gPadRunning = 0;
-    ExitDeleteThread();
+    ExitThread();
 }
 
 /* On the I/O thread: brings the network up for the menu's gamepad with a
@@ -1347,17 +1365,33 @@ int Ranet::helloTargets(struct sockaddr_in to[2], int port)
     return 1 + configuredTarget(&to[1], port);
 }
 
+static int padMenuReap(void)
+{
+    if (gPadThread < 0)
+        return 1;
+    if (gPadRunning)
+        return 0;
+    ee_thread_status_t st;
+    if (ReferThreadStatus(gPadThread, &st) >= 0 && st.status != THS_DORMANT)
+        return 0;
+    DeleteThread(gPadThread);
+    gPadThread = -1;
+    return 1;
+}
+
 void raNetPadMenuStart(void)
 {
     ee_thread_t th;
 
-    if (gPadThread >= 0 || !gRANetPad || Ranet::nicReserved())
+    if (!padMenuReap() || !gRANetPad || Ranet::nicReserved())
         return;
 
     gPadStop = 0;
     gPadNetTried = 0;
     gPadNetUp = 0;
     gPadButtons = 0;
+    gPadSeq = 0;
+    gPadSeqValid = 0;
     memset(&th, 0, sizeof(th));
     th.func = reinterpret_cast<void *>(&padMenuThread);
     th.stack = gPadStack;
@@ -1385,10 +1419,9 @@ void raNetPadMenuStop(void)
     if (gPadThread < 0)
         return;
     gPadStop = 1;
-    for (int i = 0; i < 100 && gPadRunning; i++)
+    for (int i = 0; i < 100 && !padMenuReap(); i++)
         DelayThread(10 * 1000);
-    if (!gPadRunning)
-        gPadThread = -1; // gone; a later start may run again (one still running blocks a second)
+    padMenuReap();
 }
 
 unsigned int raNetPadMenuButtons(void)

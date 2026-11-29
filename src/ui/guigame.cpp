@@ -1199,8 +1199,18 @@ static int guiGamePadEmuUpdater(int modified)
     diaGetInt(diaPadEmuConfig, PADCFG_PADEMU_MTAP_PORT, &PadEmuMtapPort);
     diaGetInt(diaPadEmuConfig, PADCFG_PADEMU_WORKAROUND, &PadEmuWorkaround);
 
-    diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_MTAP, EnablePadEmu);
-    diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_MTAP_PORT, PadEmuMtap);
+    int isNetPad = 0;
+#ifdef RETROACHIEVEMENTS
+    isNetPad = (PadEmuMode == PADEMU_SOURCE_NET);
+    if (isNetPad && PadEmuMtap) {
+        PadEmuMtap = 0;
+        diaSetInt(diaPadEmuConfig, PADCFG_PADEMU_MTAP, 0);
+        modified = 1;
+    }
+#endif
+
+    diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_MTAP, EnablePadEmu && !isNetPad);
+    diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_MTAP_PORT, EnablePadEmu && PadEmuMtap && !isNetPad);
 
     diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_MODE, EnablePadEmu);
 
@@ -1360,6 +1370,12 @@ void guiGameShowPadEmuConfig(int forceGlobal)
 
     PadEmuMtap = (PadEmuSettings >> 24) & 1;
     PadEmuMtapPort = ((PadEmuSettings >> 25) & 1) + 1;
+#ifdef RETROACHIEVEMENTS
+    if ((PadEmuSettings & 0xFF) == PADEMU_SOURCE_NET && PadEmuMtap) {
+        PadEmuMtap = 0;
+        diaSetInt(diaPadEmuConfig, PADCFG_PADEMU_MTAP, 0);
+    }
+#endif
 
     diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_PORT, EnablePadEmu);
 

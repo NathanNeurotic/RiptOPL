@@ -135,8 +135,12 @@ int _start(int argc, char *argv[])
         mtap_port = PadEmuSettings_local.mtap_port;
 #ifdef NET
         /* The network pad hands its ports back to the real pads when the PC
-           goes quiet; the multitap paths would keep them. No multitap here. */
+           goes quiet; the multitap paths would keep them. No multitap here,
+           and a mask without an ordinary port falls back to port 1. */
         mtap_enabled = 0;
+        pad_enable &= 0x03;
+        if (pad_enable == 0)
+            pad_enable = 0x01;
 #endif
         pad_options = PadEmuSettings_local.pad_options; // enable workaround for fake ds3
         u32 macro_settings = 0xAB;

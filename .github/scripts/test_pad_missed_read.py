@@ -163,6 +163,8 @@ static u32 cpu_ticks(void) { return fakeTicks; }
 /* Simulated freepad: one DualShock on port 0, nothing on port 1. */
 static int simState = PAD_STATE_STABLE, simLen = 32, simExec = 0, simBlankExec = 0;
 static u16 simButtons = 0; /* active-high, what the user is physically pressing */
+static unsigned int simRemoteButtons = 0;
+static unsigned int simRemoteRead(void) { return simRemoteButtons; }
 static u8 simMode = 0x41;
 static int alignCalls, alignWhileHeld, directCalls;
 
@@ -245,6 +247,7 @@ static void reset(int aligned)
     simExec = simBlankExec = 0;
     simButtons = 0;
     simMode = 0x41;
+    simRemoteButtons = 0;
     alignCalls = alignWhileHeld = directCalls = initCalls = 0;
     moves = edges = 0;
 }
@@ -379,6 +382,23 @@ int main(void)
     expect("rumble off: padSetActAlign sent", alignCalls, 0);
     gEnableRumble = 1;
 
+#ifdef PAD_HAS_REMOTE
+    /* 8. Remote press clears heldUnknown_ during a native miss; remote 0 preserves it. */
+    reset(1);
+    simButtons = PAD_RIGHT;
+    frames(25, RIGHT);
+    simExec = 13;
+    pm.remoteSource_ = &simRemoteRead;
+    frames(3, RIGHT);
+    expect("native miss with remote 0: heldUnknown_ keeps RIGHT", (pm.heldUnknown_ & PAD_RIGHT) != 0, 1);
+    simRemoteButtons = PAD_RIGHT;
+    int remoteMovesBefore = moves;
+    frames(8, RIGHT);
+    expect("native miss with remote RIGHT: heldUnknown_ cleared", (pm.heldUnknown_ & PAD_RIGHT) != 0, 0);
+    expect("native miss with remote RIGHT: repeat moves advance", moves > remoteMovesBefore, 1);
+    simRemoteButtons = 0;
+#endif
+
     return failures ? 1 : 0;
 }
 '''
@@ -393,6 +413,8 @@ if not failures:
                   .replace('@FUNCTIONS@', functions))
         if re.search(r'\bint locked;', header):
             source = '#define PAD_HAS_LOCK 1\n' + source
+        if re.search(r'remoteSource_', header):
+            source = '#define PAD_HAS_REMOTE 1\n' + source
         (tmp / 'pad_missed_read.cpp').write_text('#include <new>\n' + source, encoding='utf-8')
         exe = tmp / 'pad_missed_read'
         build = subprocess.run(['g++', '-std=c++17', '-Wall', '-Wno-unused-function', '-I', str(tmp),

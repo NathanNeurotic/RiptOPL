@@ -1933,14 +1933,6 @@ gui_strings:
   string: "Experimental achievement cards"
 - label: HINT_RA_EXPERIMENTAL_CARDS
   string: "Experimental PS2 in-game achievement cards. May flicker or freeze games. Off uses the gold pulse. Takes effect on the next game launch."
-- comment: xeRAbora 2.3.0 network gamepad switch on the RetroAchievements page.
-  label: RA_NETPAD
-  string: "RA network gamepad (experimental)"
-- label: HINT_RA_NETPAD
-  string: "Buttons from the xeRAbora PAD tab: in this menu, and on port 1 in tracked games after 30 seconds"
-- comment: Pad emulator mode that takes the pad from the xeRAbora PAD tab.
-  label: NETPAD_MODE
-  string: "Network (xeRAbora)"
 - label: CAD_ACHIEVEMENTS
   string: "Caduceus achievements"
 - label: CAD_VIEW_ACHIEVEMENTS
@@ -2856,3 +2848,11 @@ gui_strings:
   string: Cover Art
 - label: HINT_COVER_ART_SOURCE
   string: "Normal uses ART/<game ID>_COV. PSBBN uses the square PSBBN Art Database pictures in ART/PSBBN/<game ID>.png, as LUNA does, and the Normal cover for a game that has none there. Crop cuts the logo strip off every Normal cover and fills a PS2 case's box with each one."
+- comment: xeRAbora 2.3.0 network gamepad switch on the RetroAchievements page.
+  label: RA_NETPAD
+  string: "RA network gamepad (experimental)"
+- label: HINT_RA_NETPAD
+  string: "Buttons from the xeRAbora PAD tab: in this menu, and on port 1 in tracked games after 30 seconds"
+- comment: Pad emulator mode that takes the pad from the xeRAbora PAD tab.
+  label: NETPAD_MODE
+  string: "Network (xeRAbora)"

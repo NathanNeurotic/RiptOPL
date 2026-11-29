@@ -986,8 +986,8 @@ static const u16 ra_pad_pressure_bit[12] = {
 
 /* "RAJ1 <seq:8> <buttons:4> <lx:2><ly:2><rx:2><ry:2>", hex. Buttons
    arrive in libpad order with a set bit for a pressed button. The two
-   copies of each datagram (unicast and broadcast) share a seq; the
-   second only refreshes the hold. */
+   copies of each datagram (unicast and broadcast) share a seq; while the
+   pad hold is active, duplicate and older sequences are dropped. */
 static void ra_pad_take(const char *rx, int got)
 {
     u8 rep[RA_PAD_LEN];
@@ -1000,9 +1000,10 @@ static void ra_pad_take(const char *rx, int got)
         return;
 
     seq = ra_hex_at(rx, 5, 8);
-    if (seq == ra_pad_seq && ra_pad_ttl > 0) {
-        ra_pad_ttl = RA_PAD_HOLD_TICKS;
-        return;
+    if (ra_pad_ttl > 0) {
+        u32 diff = seq - ra_pad_seq;
+        if (diff == 0 || diff >= 0x80000000u)
+            return;
     }
 
     b = ra_hex_at(rx, 14, 4);
@@ -1358,8 +1359,13 @@ static void ra_thread(void *arg)
             /* While a network gamepad is live, read the ring every tick. */
             ra_drain_rx();
         }
-        if (ra_pad_ttl > 0)
-            ra_pad_ttl--;
+        if (ra_pad_ttl > 0) {
+            int intr_state;
+            CpuSuspendIntr(&intr_state);
+            if (ra_pad_ttl > 0 && --ra_pad_ttl == 0)
+                ra_pad_seq = 0;
+            CpuResumeIntr(intr_state);
+        }
         if (iter % RA_KEEPALIVE_TICKS == 0)
             ra_identify();
         if (++iter % RA_HEARTBEAT_TICKS == 0)

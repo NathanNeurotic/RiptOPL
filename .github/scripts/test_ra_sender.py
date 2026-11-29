@@ -12,7 +12,7 @@ source = (root / 'modules/network/raudp/raudp.c').read_text()
 
 
 def function(name):
-    start = re.search(r'^static [^\n]+\b' + name + r'\([^\n]*\)\n\{', source, re.M).start()
+    start = re.search(r'^(?:static\s+)?[^\n]+\b' + name + r'\([^\n]*\)\n\{', source, re.M).start()
     end = source.index('\n}', start) + 2
     return source[start:end]
 
@@ -20,6 +20,7 @@ def function(name):
 constants = '\n'.join(line for line in source.splitlines()
                       if re.match(r'#define RA_(POLL_US|IDLE_TICKS|KEEPALIVE_TICKS|HEARTBEAT_TICKS|QUIET_US)\b', line))
 fields = source[source.index('struct ra_field\n'):source.index('/* ---- Formatting helpers')]
+pad_state = source[source.index('#define RA_PAD_LEN'):source.index('/* "RAJ1 <seq:8>')]
 prefix = r'''
 #include <assert.h>
 #include <stdint.h>
@@ -89,8 +90,8 @@ static int ra_discover(void) { assert(quiet == 1); return 1; }
 static void ra_frame_init(void);
 static void ra_drain_rx(void) { drains++; }
 static void ra_poll_pc(void) { polls++; }
-static volatile int ra_pad_ttl; /* no network gamepad in this harness */
-static void ra_pad_take(const char *rx, int got) { (void)rx; (void)got; }
+static void CpuSuspendIntr(int *state) { *state = 0; }
+static void CpuResumeIntr(int state) { (void)state; }
 static void ra_heartbeat(void) { heartbeats++; }
 static void ra_identify(void) { identifies++; }
 static void DelayThread(unsigned);
@@ -224,12 +225,48 @@ int main(void) {
     ra_handle_pc("RAU1 ",5);assert(events==5);
     puts("PASS: title/points, richer duplicate upgrade, padded legacy notices, DMA ownership and overflowing IDs");
     puts("PASS: read-cost fields, PC reset event, unlock deduplication and unknown-event rejection");
+
+    /* Network gamepad sequence ordering and hold expiry reset. */
+    u8 rep[RA_PAD_LEN];
+    ra_rx_in_game = 1;
+    assert(ra_pad_read(rep, RA_PAD_LEN) == 0 && ra_pad_wanted == 1);
+    ra_handle_pc("RAJ1 0000000a 4000 80808080", 27);
+    assert(ra_pad_seq == 10 && ra_pad_ttl == RA_PAD_HOLD_TICKS);
+    assert(ra_pad_read(rep, RA_PAD_LEN) == 2 && (rep[1] & 0x40) == 0); /* Cross pressed */
+    ra_handle_pc("RAJ1 0000000b 0000 80808080", 27);
+    assert(ra_pad_seq == 11 && ra_pad_read(rep, RA_PAD_LEN) == 2 && (rep[1] & 0x40) == 0x40); /* released */
+    ra_pad_ttl -= 10;
+    int ttl_before = ra_pad_ttl;
+    ra_handle_pc("RAJ1 0000000a 4000 80808080", 27); /* late older copy */
+    assert(ra_pad_seq == 11 && ra_pad_ttl == ttl_before);
+    assert(ra_pad_read(rep, RA_PAD_LEN) == 2 && (rep[1] & 0x40) == 0x40);
+    ra_handle_pc("RAJ1 0000000b 4000 80808080", 27); /* duplicate seq does not refresh */
+    assert(ra_pad_ttl == ttl_before && (ra_pad_read(rep, RA_PAD_LEN) == 2) && (rep[1] & 0x40) == 0x40);
+    ra_handle_pc("RAJ1 7fffffff 4000 80808080", 27);
+    assert(ra_pad_seq == 0x7FFFFFFFu);
+    ra_handle_pc("RAJ1 80000000 4000 80808080", 27);
+    assert(ra_pad_seq == 0x80000000u);
+    ra_handle_pc("RAJ1 ffffffff 4000 80808080", 27);
+    assert(ra_pad_seq == 0xFFFFFFFFu);
+    ra_handle_pc("RAJ1 00000000 0000 80808080", 27); /* wraparound newer */
+    assert(ra_pad_seq == 0u && ra_pad_read(rep, RA_PAD_LEN) == 2 && (rep[1] & 0x40) == 0x40);
+    ra_handle_pc("RAJ1 ffffffff 4000 80808080", 27); /* pre-wrap older rejected */
+    assert(ra_pad_seq == 0u);
+    /* Tick down the hold in ra_thread until expiry resets ra_pad_seq. */
+    reset();
+    ra_pad_ttl = 2;
+    ra_pad_seq = 50;
+    loop(3);
+    assert(ra_pad_ttl == 0 && ra_pad_seq == 0);
+    ra_handle_pc("RAJ1 00000001 4000 80808080", 27); /* restarted PC accepted */
+    assert(ra_pad_seq == 1 && ra_pad_ttl == RA_PAD_HOLD_TICKS && (ra_pad_read(rep, RA_PAD_LEN) == 2) && (rep[1] & 0x40) == 0);
+    puts("PASS: RAJ1 wrap-aware sequence ordering and hold-expiry baseline reset");
 }
 '''
-program = (prefix + constants + '\n' + fields + '\n' +
-           '\n'.join(function(n) for n in ('ra_from_pc', 'ra_fmt', 'ra_fmt_err', 'ra_copy',
-                                         'ra_send_one', 'ra_snap_pending', 'ra_thread',
-                                         'ra_dec_at', 'ra_fmt_hex8', 'ra_handle_pc')) + stubs)
+program = (prefix + constants + '\n' + fields + '\n' + pad_state + '\n' +
+           '\n'.join(function(n) for n in ('ra_hex_at', 'ra_from_pc', 'ra_fmt', 'ra_fmt_err', 'ra_copy',
+                                         'ra_send_one', 'ra_snap_pending', 'ra_pad_take', 'ra_pad_read',
+                                         'ra_thread', 'ra_dec_at', 'ra_fmt_hex8', 'ra_handle_pc')) + stubs)
 with tempfile.TemporaryDirectory(prefix='ra-sender-') as work:
     path = Path(work) / 'sender.c'
     exe = Path(work) / 'sender'
