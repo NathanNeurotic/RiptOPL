@@ -2535,6 +2535,7 @@ void applyConfig(int themeID, int langID, int skipDeviceRefresh)
         tarInvalidate(TAR_KIND_ART);
         cacheInvalidateFailMemo();
         artIndexInvalidate(); // a full settings apply is the user's own "I changed something, look again"
+        bgmInvalidateDefault();
     }
 
     // The bound is FAV_MODE, not APP_MODE. The Game Sources picker offers six entries and the last

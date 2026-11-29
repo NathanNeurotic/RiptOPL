@@ -73,6 +73,9 @@ void Gui::init()
     frameHook_ = nullptr;
     terminate_ = false;
     initComplete_ = false;
+    mainLoopStarted_ = false;
+    guiThreadId_ = GetThreadId();
+    pendingToastId_ = -1;
     queueSema_.init_count = 1;
     queueSema_.max_count = 1;
     queueSema_.option = 0;
@@ -89,6 +92,7 @@ void Gui::init()
 
 void Gui::shutdown()
 {
+    mainLoopStarted_ = false;
     ambient_.shutdown();
     plasma_.shutdown();
 
@@ -331,11 +335,12 @@ void Gui::pollPads()
     cacheTickArt();
 
     // Per-game background music: switches track once the highlight has settled on a game.
-    bgmFocusTick(&cacheHasPendingArt);
+    bgmFocusTick(&cacheHasPendingArt, &artIndexMayExistCached);
 }
 
 void Gui::mainLoop()
 {
+    mainLoopStarted_ = true;
     gNotifications.reset();
     gNotifications.check(true, true);
 
@@ -372,6 +377,7 @@ void Gui::mainLoop()
         // something the user just asked for), independent of gEnableNotifications.
         gNotifications.drawRA();
 #endif
+        showPendingToast();
         gNotifications.drawToast();
 
         // handle deferred operations
@@ -478,12 +484,39 @@ void Gui::updateScreenScale()
 
 void Gui::showToast(const char *text, int iconId)
 {
+    if (GetThreadId() != guiThreadId_ || !initComplete_ || !mainLoopStarted_)
+        return;
+
     gNotifications.setToast(text, iconId);
     startFrame();
     show();
     guiDrawOverlays();
     gNotifications.drawToast();
     endFrame();
+}
+
+void Gui::showToastId(int strId)
+{
+    if (GetThreadId() == guiThreadId_ && initComplete_ && mainLoopStarted_) {
+        // Settings draws its own frames, including the toast, after the action returns.
+        gNotifications.setToast(_l(strId), -1);
+    } else {
+        // A boot/theme worker must leave both localization and drawing to the GUI.
+        pendingToastId_ = strId;
+    }
+}
+
+void Gui::showPendingToast()
+{
+    if (!initComplete_ || pendingToastId_ < 0)
+        return;
+
+    DIntr();
+    const int strId = pendingToastId_;
+    pendingToastId_ = -1;
+    EIntr();
+    if (gEnableNotifications)
+        gNotifications.setToast(_l(strId), -1);
 }
 
 // The C-style entry points other files use.
@@ -495,6 +528,7 @@ void guiStartFrame(void) { gGui.startFrame(); }
 void guiEndFrame(void) { gGui.endFrame(); }
 void guiShow() { gGui.show(); }
 void guiShowToast(const char *text, int iconId) { gGui.showToast(text, iconId); }
+void guiShowToastId(int strId) { gGui.showToastId(strId); }
 void guiDrawToast(void) { gNotifications.drawToast(); }
 void guiDrawBGPlasma() { gGui.drawBackground(); }
 void guiDrawAmbientEffects() { gGui.drawAmbientEffects(); }

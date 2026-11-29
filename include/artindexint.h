@@ -14,6 +14,7 @@ public:
     void setOwnerThread(int threadId) { ownerThread_ = threadId; }
     // 1 = this file may exist, probe it normally; 0 = definitely NOT there, skip the open.
     int mayExist(const char *fullPath);
+    int mayExistCached(const char *fullPath);
     // A picture by its path WITHOUT extension, in any letter case, as .png, .jpg or .jpeg (a .png first).
     // 1 = found, its real path (as the device lists it) in out; 0 = definitely none; -1 = don't know.
     int findPicture(const char *stemPath, char *out, int outSize);
@@ -62,11 +63,13 @@ private:
     static int picCmp(const void *a, const void *b);
     static void release(Dir *slot);
     static int hashCmp(const void *a, const void *b);
+    static bool contains(const Dir &slot, unsigned int hash);
     // Split a full path into its directory and its basename.
     static int splitPath(const char *fullPath, char *dirOut, int dirMax, const char **baseOut);
     // Sweep one directory into a fresh slot; the slot may come back invalid (still worth keeping,
     // so a directory that cannot be indexed is not re-swept on every probe).
     Dir *build(const char *dir);
+    Dir *cachedSlotFor(const char *dir);
     Dir *slotFor(const char *dir);
 
     Dir slots_[kSlots] = {};
@@ -84,7 +87,8 @@ private:
     // SINGLE-OWNER-THREAD CONFINEMENT, and it is not decoration. texDiscoverLoad has callers on
     // TWO threads (the art worker and the theme loader); without this, two threads could take the
     // same round-robin slot and both free and reassign its buffer -- a double free. Any caller but
-    // the owner gets 1 = "go and look", exactly the behaviour that existed before this file.
+    // the owner gets 1 = "go and look" from mayExist(). The cached-only lookup can read a
+    // published hash array from another thread with dispatch disabled.
     int ownerThread_ = -1;
 
     // Bumped by invalidate(), callable from ANY thread. A reader samples it before and after its

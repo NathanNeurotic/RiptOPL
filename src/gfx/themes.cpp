@@ -2023,8 +2023,10 @@ void ThemeCatalog::reinit(const char *path)
         // The displayed theme's files just went away with its device: drop to the built-in default.
         // Honor thmLoad's abandon-and-retry (#120): commit the default id only if the swap happened,
         // else keep the old id so the still-displayed theme and the saved config stay consistent.
-        if (thmLoad(NULL) == 0)
+        if (thmLoad(NULL) == 0) {
             themeId_ = 0;
+            bgmInvalidateDefault();
+        }
     } else if (themeId_ != 0) {
         // Active theme untouched (a theme on another device): keep it. gTheme
         // needs no reload -- its loaded resources are unaffected by the removed entries.
@@ -2059,7 +2061,10 @@ int ThemeCatalog::setGuiValueLocked(int themeID, int reload)
             if (loadResult != 0)
                 return 0;
 
-            themeId_ = themeID;
+            if (themeId_ != themeID) {
+                themeId_ = themeID;
+                bgmInvalidateDefault();
+            }
             return 1;
         } else if (themeId_ == 0) {
             /* Re-apply the edited gDefault*Color values to the LIVE theme when the theme itself is

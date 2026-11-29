@@ -30,7 +30,7 @@
  * they were; it cannot hide art that exists.
  */
 
-/* Register the ONE thread allowed to touch the index (the art worker). Every other caller of
+/* Register the one thread allowed to build and reclaim listings (the art worker). Every other caller of
  * artIndexMayExist gets 1 = "go and look", which is the pre-index behaviour. Confinement rather than a
  * lock: texDiscoverLoad has callers on two threads, and a semaphore between the art path and the
  * render thread is a shape this codebase has already been burned by. */
@@ -46,6 +46,9 @@ void artIndexSetOwnerThread(int threadId);
  * and not on the GUI thread.
  */
 int artIndexMayExist(const char *fullPath);
+
+// Same answer, using a completed listing only. Safe on the I/O worker and never starts a sweep.
+int artIndexMayExistCached(const char *fullPath);
 
 /* RIPPS2 build 115 (akilluminati47): a picture by its path WITHOUT extension ("mass0:ART/SLUS_123.45_COV"),
  * in any letter case and as .png, .jpg or .jpeg (a .png wins). 1 = found, and out holds the name the device

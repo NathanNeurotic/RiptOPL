@@ -67,7 +67,7 @@ public:
     }
     void drawBackgroundPlasma() override { guiDrawBGPlasma(); }
     void drawAmbientEffects() override { guiDrawAmbientEffects(); }
-    void toastId(int strId) override { guiShowToast(_l(strId)); }
+    void toastId(int strId) override { guiShowToastId(strId); }
     void lock() override { guiLock(); }
     void unlock() override { guiUnlock(); }
 };

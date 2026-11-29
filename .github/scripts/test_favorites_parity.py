@@ -254,8 +254,81 @@ int main() {
 ''')
 gui = read("src/ui/gui.cpp")
 main_loop = function(gui, "void Gui::mainLoop()")
-assert "#endif\n        gNotifications.drawToast();" in main_loop
+assert main_loop.index("showPendingToast();") < main_loop.index("gNotifications.drawToast();")
 assert function(gui, "void Gui::showToast(").index("startFrame();") < function(gui, "void Gui::showToast(").index("gNotifications.drawToast();")
+
+run("wallpaper_toast", r'''
+#include <cassert>
+#include <cstring>
+
+static bool gEnableNotifications, languageLoaded;
+static int threadId = 7, frames, translations, toasts;
+static const char *lastToast;
+static int GetThreadId() { return threadId; }
+static void DIntr() {}
+static void EIntr() {}
+static void guiDrawOverlays() {}
+static const char *_l(int id) {
+    assert(id == 42 && threadId == 7);
+    ++translations;
+    return languageLoaded ? "Portuguese" : "English";
+}
+static struct {
+    void setToast(const char *text, int) { lastToast = text; ++toasts; }
+    void drawToast() {}
+} gNotifications;
+class Gui {
+public:
+    void showToast(const char *text, int iconId);
+    void showToastId(int strId);
+    void showPendingToast();
+    void startFrame() { ++frames; }
+    void show() {}
+    void endFrame() {}
+
+    int guiThreadId_ = 7;
+    bool initComplete_ = false, mainLoopStarted_ = false;
+    volatile int pendingToastId_ = -1;
+};
+''' + ''.join(function(gui, "void Gui::" + name + "(")
+              for name in ("showToast", "showToastId", "showPendingToast")) + r'''
+int main() {
+    Gui gui;
+    threadId = 8;
+    gui.showToastId(42);
+    gui.showToast("pre-init worker", -1);
+    assert(!frames && !translations && !toasts);
+
+    threadId = 7;
+    gui.showPendingToast();
+    assert(!toasts && gui.pendingToastId_ == 42);
+    gui.initComplete_ = true; // the splash can still be running after GUI_INIT_DONE
+    gui.showToast("splash", -1);
+    assert(!frames && !translations && !toasts);
+    gui.mainLoopStarted_ = true;
+    gui.showPendingToast();
+    assert(!translations && !toasts && gui.pendingToastId_ == -1);
+
+    Gui enabled;
+    gEnableNotifications = true;
+    enabled.showToastId(42); // boot settings can also run on the GUI thread
+    assert(!translations && !toasts);
+    languageLoaded = true;
+    enabled.initComplete_ = enabled.mainLoopStarted_ = true;
+    enabled.showPendingToast();
+    enabled.showPendingToast();
+    assert(!frames && translations == 1 && toasts == 1 && !strcmp(lastToast, "Portuguese"));
+
+    gEnableNotifications = false;
+    enabled.showToastId(42); // interactive Settings feedback is still shown
+    assert(!frames && toasts == 2);
+    enabled.showToast("action", -1);
+    assert(frames == 1 && toasts == 3 && !strcmp(lastToast, "action"));
+    threadId = 8;
+    enabled.showToast("late worker", -1);
+    assert(frames == 1 && toasts == 3);
+}
+''')
 
 theme = read("src/gfx/themeelems.cpp")
 draw = function(theme, "void drawItemsList(")

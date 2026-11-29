@@ -1084,6 +1084,7 @@ void menuUpdateHook()
         if (genChanged) {
             cacheInvalidateFailMemo();
             artIndexInvalidate();   // the listing is only as current as the device it was read from
+            bgmInvalidateDefault();
             vcdInvalidateGameIds(); // ...and neither is a PS1 disc id read off the old media
         }
         // Consume the generation bump only if every hotplug-driven enqueue is ACCEPTED:
