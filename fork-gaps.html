@@ -325,10 +325,10 @@
 <td>FACT — NOT PS2 tested at 7c50374853b2dde4899e505d4f764a4e8ffbdf97.</td>
 </tr>
 <tr>
-<td>INFERENCE — <a id="gap-RI56"></a><strong>RI56</strong> — On-console game metadata editor with validated paste/write workflow<br>INFERENCE — Current patch 0134 implements metadata editing/paste; RiptOPL CFG display-title editing is not the same full workflow.</td>
+<td>INFERENCE — <a id="gap-RI56"></a><strong>RI56</strong> — On-console game metadata editor with validated paste/write workflow<br>INFERENCE — RiptOPL reads and sanitizes the CFG Title for display. RIPPS2 exposes a separate on-console metadata editor and its write-permission flow.</td>
 <td>MISSING</td>
-<td>FACT — <code>src/ui/cfgtitle.cpp:1@7c50374853b2dde4899e505d4f764a4e8ffbdf97</code>; closest CFG title integration</td>
-<td>FACT — <a href="https://gitlab.com/akilluminati247/RIPPS2/-/blob/a387d3b7bdbe8088242173a6fa918e814836feed/elf/patches/0134-ripps2-metadata-paste-bible.patch#L5"><code>akilluminati247/RIPPS2 elf/patches/0134-ripps2-metadata-paste-bible.patch:5@a387d3b7bdbe8088242173a6fa918e814836feed</code></a>; current metadata editor patch</td>
+<td>FACT — <code>src/ui/cfgtitle.cpp:388@7c50374853b2dde4899e505d4f764a4e8ffbdf97</code>; reads a configured display title</td>
+<td>FACT — <a href="https://gitlab.com/akilluminati247/RIPPS2/-/blob/a387d3b7bdbe8088242173a6fa918e814836feed/elf/patches/0134-ripps2-metadata-paste-bible.patch#L95"><code>gitlab:akilluminati247/ripps2 elf/patches/0134-ripps2-metadata-paste-bible.patch:95@a387d3b7bdbe8088242173a6fa918e814836feed</code></a>; game menu invokes metadata editor</td>
 <td>INFERENCE — high: correctness/data or runtime recovery</td>
 <td>RiptOPL + named runtime/driver where applicable</td>
 <td>INFERENCE — L / high: data, memory or runtime ownership</td>
@@ -347,7 +347,7 @@
 <tr>
 <td>INFERENCE — <a id="gap-LU12"></a><strong>LU12</strong> — PS1 multi-disc playlists and in-game disc switching<br>INFERENCE — The frontend enumerates Ember disc choices and resolves the first CUE for identity. LUNA's PSXCore disc-set contract includes runtime switching. Test the handoff to each supported runtime separately.</td>
 <td>PARTIAL</td>
-<td>FACT — <code>src/ui/guisettings.cpp:1649@7c50374853b2dde4899e505d4f764a4e8ffbdf97</code>; Ember disc selection; <a href="https://github.com/NathanNeurotic/RiptOPL/pull/457">PR #457</a><br>FACT — <code>src/sources/vcdsupport.cpp:481@7c50374853b2dde4899e505d4f764a4e8ffbdf97</code>; first-disc identity resolution</td>
+<td>FACT — <code>src/ui/guisettings.cpp:1101@7c50374853b2dde4899e505d4f764a4e8ffbdf97</code>; Ember disc selection; <a href="https://github.com/NathanNeurotic/RiptOPL/pull/457">PR #457</a><br>FACT — <code>src/sources/vcdsupport.cpp:481@7c50374853b2dde4899e505d4f764a4e8ffbdf97</code>; first-disc identity resolution</td>
 <td>FACT — <a href="https://github.com/dnunezx/nhddl-luna/blob/f9774c5249965827d658686bc9c5063f55092f0a/src/psxcore_discset.c#L134"><code>dnunezx/nhddl-luna src/psxcore_discset.c:134@f9774c5249965827d658686bc9c5063f55092f0a</code></a>; symbol</td>
 <td>INFERENCE — high: correctness/data or runtime recovery</td>
 <td>RiptOPL + paired runtime where noted</td>
