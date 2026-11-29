@@ -336,7 +336,7 @@ What differs from upstream, because ee_core has no room to grow:
   `raudp` is not loaded otherwise, and the pad emulator then hands the real pad straight back.
 * The game ignores the PC's pad for the first 30 seconds, like the rest of the telemetry.
 * ee_core loads USBD for it, as for the USB pad emulator.
-* No rumble, as upstream. The strings are English only.
+* No rumble, as upstream. No multitap: the multitap setting is ignored in Network mode, so the real pads come back when the PC goes quiet. The strings are English only.
 
 **NOT TESTED on hardware or in PCSX2.**
 

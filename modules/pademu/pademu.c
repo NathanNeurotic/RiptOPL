@@ -133,6 +133,11 @@ int _start(int argc, char *argv[])
         pad_vibration = PadEmuSettings_local.pad_vibration;
         mtap_enabled = PadEmuSettings_local.mtap_enabled;
         mtap_port = PadEmuSettings_local.mtap_port;
+#ifdef NET
+        /* The network pad hands its ports back to the real pads when the PC
+           goes quiet; the multitap paths would keep them. No multitap here. */
+        mtap_enabled = 0;
+#endif
         pad_options = PadEmuSettings_local.pad_options; // enable workaround for fake ds3
         u32 macro_settings = 0xAB;
         mips_memcpy(&macro_settings, argv[1] + 4, 4);
