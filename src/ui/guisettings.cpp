@@ -3046,22 +3046,23 @@ static int guiSettingsShowTheme(void)
             if (!thmSetView(themeViewRequest))
                 thmRefreshDisplayLayout();
         }
-        if ((gCoverArt == COVER_ART_PSBBN) != (previousCoverArt == COVER_ART_PSBBN)) {
-            // Every cover on screen came from the other folder: reload the theme without carrying them over, and
-            // ask again for the ones that were not there. Normal and Crop read the same pictures: nothing to reload.
-            cacheDropCoversOnNextLoad();
+        const int coverChanged = (gCoverArt == COVER_ART_PSBBN) != (previousCoverArt == COVER_ART_PSBBN);
+        const int appsArtChanged = gAppsArtSource != previousAppsArtSource;
+        if (coverChanged || appsArtChanged) {
+            // Cover Art PSBBN: every cover on screen came from the other folder. Normal and Crop read the same
+            // pictures: nothing to reload. Apps Art Source: every app picture came from the other device, so
+            // every loaded picture (covers, backgrounds, discs, logos, screenshots) is dropped. Both are asked
+            // for again, including the ones that were not there before.
+            if (appsArtChanged)
+                cacheDropArtOnNextLoad();
+            if (coverChanged)
+                cacheDropCoversOnNextLoad();
             cacheInvalidateFailMemo();
-            // An abandoned reload keeps the old theme and its covers: keep the old setting with them.
-            if (!thmReload())
+            // An abandoned reload keeps the old theme and its pictures: keep the old settings with them.
+            if (!thmReload()) {
                 gCoverArt = previousCoverArt;
-        } else if (gAppsArtSource != previousAppsArtSource) {
-            // Every app picture on screen came from the other device: drop every loaded picture (covers,
-            // backgrounds, discs, logos, screenshots), and ask again for the ones the old device did not have.
-            cacheDropArtOnNextLoad();
-            cacheInvalidateFailMemo();
-            // An abandoned reload keeps the old covers: keep the old setting with them.
-            if (!thmReload())
                 gAppsArtSource = previousAppsArtSource;
+            }
         }
         sfxInit(0);
         if (gEnableBGM && !isBgmPlaying())

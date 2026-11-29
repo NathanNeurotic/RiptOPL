@@ -627,14 +627,18 @@ item_list_t *appGetObject(int initOnly)
 static int appArtSourceMode(int startIfNeeded);
 static int appArtSourceModes(int pick, int *modes);
 
-int appGetArtMode(const char *startup)
+int appGetArtMode(const char *startup, int *chosen)
 {
     app_info_t *app = (*appInstance()).appLookupByStartup(startup);
 
+    if (chosen != NULL)
+        *chosen = 0;
     if (app == NULL)
         return -1;
 
     int mode = appArtSourceMode(0);
+    if (chosen != NULL)
+        *chosen = mode != -1;
     if (mode == APP_ART_SOURCE_PENDING) {
         int modes[BDM_MODE_COUNT];
         if (appArtSourceModes(gAppsArtSource, modes) > 0)

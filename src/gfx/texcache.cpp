@@ -300,14 +300,20 @@ static int cacheResolveArtArchive(item_list_t *list, const char *value, char *pa
         if (src >= 0)
             mode = src;
     }
+    int appArtChosen = 0;
     if (mode == APP_MODE && value != NULL) {
-        int src = appGetArtMode(value);
+        int src = appGetArtMode(value, &appArtChosen);
         if (src >= 0)
             mode = src;
     }
 
     if (mode == HDD_MODE)
         return hddGetArtArchivePath(list, path, pathSize);
+
+    // Apps Art Source (#585): the generic sweep serves the first device that has an archive, which may not be the
+    // chosen one. App pictures are then read as files from the chosen device only.
+    if (appArtChosen)
+        return -1;
 
     return 0;
 }
