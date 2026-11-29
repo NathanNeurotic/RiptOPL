@@ -38,20 +38,42 @@ with tempfile.TemporaryDirectory(prefix='ripps2-art-') as temp:
         shutil.copy(root / 'include' / h, t / 'include' / h)
     (t / 'include/opl.h').write_text('')
     (t / 'include/ioman.h').write_text('#define LOG(...) ((void)0)\n')
-    (t / 'kernel.h').write_text('static inline int GetThreadId(void) { return 7; }\n')
+    (t / 'kernel.h').write_text(r'''
+#include <dirent.h>
+static inline int GetThreadId(void) { return 7; }
+static inline void DIntr(void) {}
+static inline void EIntr(void) {}
+extern int sweeps;
+extern bool invalidateDuringSweep;
+void artIndexInvalidate();
+static inline DIR *artTestOpen(const char *path) { ++sweeps; return opendir(path); }
+static inline dirent *artTestRead(DIR *dir) {
+    if (invalidateDuringSweep) {
+        invalidateDuringSweep = false;
+        artIndexInvalidate();
+    }
+    return readdir(dir);
+}
+#define opendir artTestOpen
+#define readdir artTestRead
+''')
     art = t / 'ART'
     art.mkdir()
     for name in ('Slus_123.45_cov.JPG', 'SLUS_999.99_COV.jpg', 'SLUS_999.99_COV.png', 'SLES_500.00_BG_00.jpeg',
-                 'SCUS_111.11_COV.txt', 'SCUS_222.22_COV.png.bak', 'readme.txt'):
+                 'SCUS_111.11_COV.txt', 'SCUS_222.22_COV.png.bak', 'readme.txt', 'Slus_123.45_Bgm.OGG'):
         (art / name).write_text('x')
     (t / 'main.cpp').write_text(r'''
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 #include "include/artindex.h"
+int sweeps;
+bool invalidateDuringSweep;
 int main(void) {
     char out[256];
+    const char *absentBgm = "ART/SLUS_000.00_BGM.ogg";
     artIndexSetOwnerThread(7);
+    assert(artIndexMayExistCached(absentBgm) == 1 && sweeps == 0);
     assert(artIndexFindPicture("ART/SLUS_123.45_COV", out, sizeof(out)) == 1 && !strcmp(out, "ART/Slus_123.45_cov.JPG"));
     assert(artIndexFindPicture("ART/SLUS_999.99_COV", out, sizeof(out)) == 1 && !strcmp(out, "ART/SLUS_999.99_COV.png"));
     assert(artIndexFindPicture("ART/sles_500.00_bg_00", out, sizeof(out)) == 1 && !strcmp(out, "ART/SLES_500.00_BG_00.jpeg"));
@@ -64,6 +86,16 @@ int main(void) {
     assert(artIndexFindPicture("NOPE/SLUS_123.45_COV", out, sizeof(out)) == -1); /* cannot list: don't know */
     artIndexSetOwnerThread(8);
     assert(artIndexFindPicture("ART/SLUS_123.45_COV", out, sizeof(out)) == -1); /* wrong thread */
+    const int before = sweeps;
+    assert(artIndexMayExistCached("ART/SLUS_123.45_BGM.ogg") == 1);
+    assert(artIndexMayExistCached(absentBgm) == 0 && sweeps == before);
+    artIndexInvalidate();
+    assert(artIndexMayExistCached(absentBgm) == 1 && sweeps == before);
+    artIndexSetOwnerThread(7);
+    invalidateDuringSweep = true;
+    assert(artIndexMayExist(absentBgm) == 1 && sweeps == before + 1);
+    assert(artIndexMayExistCached(absentBgm) == 1 && sweeps == before + 1);
+    assert(artIndexMayExist(absentBgm) == 0 && sweeps == before + 2);
     return 0;
 }
 ''')
@@ -71,7 +103,7 @@ int main(void) {
     subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Wextra', '-Werror', '-I', str(t), str(t / 'main.cpp'),
                     str(root / 'src/gfx/artindex.cpp'), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], cwd=temp, check=True)
-print('ok   art index: any letter case, .png/.jpg/.jpeg, real name returned, absent answered from RAM')
+print('ok   art index: real picture names and cached BGM misses from complete, current listings')
 
 alias = function(tex, 'int texArtAlias(')
 with tempfile.TemporaryDirectory(prefix='ripps2-alias-') as temp:
