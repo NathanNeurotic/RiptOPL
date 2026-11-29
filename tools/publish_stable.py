@@ -271,7 +271,8 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
         (v(kit_archive_name(EDITIONS["ra"])), "RiptOPL with RetroAchievements, with the RA runtime it needs."),
         ("RIPTOPL.ELF", "already installed: replace your RIPTOPL.ELF, or use Check for Updates in RiptOPL.")]
     return (
-        f"**RiptOPL {stable}** (`{version}`) - stable release, built from [{sha[:8]}]({base}/commit/{sha}).\n\n"
+        release_table.notice(f"{downloads}/{v(kit_archive_name(EDITIONS['riptopl']))}")
+        + f"**RiptOPL {stable}** (`{version}`) - stable release, built from [{sha[:8]}]({base}/commit/{sha}).\n\n"
         + release_table.tables(names, downloads, version, v(kit_archive_name(EDITIONS["riptopl"])), recommended,
                                "A console that plays from one device only? RiptOPLite, in the table below, is "
                                "smaller and starts faster. Everything else here is optional.")

@@ -83,6 +83,19 @@ def describe(name, version):
     raise ValueError(f"no release-table description for {name}")
 
 
+# The maintainer's notice (2026-11-28): the first thing on every release description, and the same words
+# in the README, on the documentation site and on the wiki Home. Keep the wording exactly as it is.
+EXPERIMENTAL_NOTICE = ("RetroAchievements and IGR Menu are Experimental, Regular Build Kit Recommended for Best "
+                       "Reliability and Compatibility.")
+
+
+def notice(kit_url):
+    """The warning that opens every release description, linking the regular (non-RA) RiptOPL kit."""
+    name = kit_url.rsplit("/", 1)[1]
+    return (f"> [!WARNING]\n> ## {EXPERIMENTAL_NOTICE}\n>\n"
+            f"> Regular Build Kit: [{name}]({kit_url})\n\n")
+
+
 KIT_WHY = ("Not sure what to pick? Take this one. It has everything ready to copy, and the rest of this page "
            "is optional.")
 

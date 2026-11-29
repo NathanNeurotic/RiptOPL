@@ -225,7 +225,8 @@ def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
                    (elf_name("usb", True).replace(".ELF", f"-{version}.zip"),
                     "RetroAchievements on a USB drive: take the ZIP, it carries the RA runtime the loader needs.")]
     return (
-        f"**RiptOPLite** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
+        release_table.notice(kit)
+        + f"**RiptOPLite** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
         "One loader per game device, for consoles that only play from one. Each is RiptOPL with "
         "that device's drivers alone, so it is smaller and starts faster; Memory Card (MMCE) and network "
         "modules stay in every build. HDD covers both APA and exFAT drives and DESR DVR games; UDPFS covers "

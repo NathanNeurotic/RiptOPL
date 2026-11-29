@@ -200,6 +200,8 @@ class ChannelTests(unittest.TestCase):
         # The full RiptOPL kit leads every release, Lite included: it is the safe pick for anyone unsure.
         self.assertIn("## Recommended downloads\n\n### Start here: [RIPTOPL-v1.2.0-Beta-4000.zip](https://github.com/NathanNeurotic/"
                       "RiptOPL/releases/download/rolling/RIPTOPL-v1.2.0-Beta-4000.zip)\n\nNot sure what to pick?", body)
+        self.assertTrue(body.startswith("> [!WARNING]\n> ## RetroAchievements and IGR Menu are Experimental, "
+                                        "Regular Build Kit Recommended for Best Reliability and Compatibility."))
         self.assertIn(r"Add \[lite\]", body)
         for link in re.findall(r"\]\((\S+?\.zip)\)", body):
             self.assertTrue(link.endswith("-v1.2.0-Beta-4000.zip"), link)
