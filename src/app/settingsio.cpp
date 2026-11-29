@@ -2535,7 +2535,6 @@ void applyConfig(int themeID, int langID, int skipDeviceRefresh)
         tarInvalidate(TAR_KIND_ART);
         cacheInvalidateFailMemo();
         artIndexInvalidate(); // a full settings apply is the user's own "I changed something, look again"
-        bgmInvalidateDefault();
     }
 
     // The bound is FAV_MODE, not APP_MODE. The Game Sources picker offers six entries and the last
@@ -2581,6 +2580,7 @@ void applyConfig(int themeID, int langID, int skipDeviceRefresh)
     // Check if we should refresh device support as well.
     if (skipDeviceRefresh == 0) {
         initAllSupport(0);
+        bgmInvalidateDefault(); // a device initialized during the refresh can now serve the track
 
         for (int i = 0; i < MODE_COUNT; i++) {
             if ((*oplGetModule(i)).support == NULL)
