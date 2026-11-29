@@ -252,6 +252,11 @@ int main(void) {
     assert(ra_pad_seq == 0u && ra_pad_read(rep, RA_PAD_LEN) == 2 && (rep[1] & 0x40) == 0x40);
     ra_handle_pc("RAJ1 ffffffff 4000 80808080", 27); /* pre-wrap older rejected */
     assert(ra_pad_seq == 0u);
+    /* Past the 500 ms freshness window while the 3 s port hold is still live,
+       a remounted PAD tab (seq = 1) starts a new baseline immediately. */
+    ra_pad_ttl = RA_PAD_HOLD_TICKS - RA_PAD_FRESH_TICKS;
+    ra_handle_pc("RAJ1 00000001 4000 80808080", 27);
+    assert(ra_pad_seq == 1 && ra_pad_ttl == RA_PAD_HOLD_TICKS && ra_pad_read(rep, RA_PAD_LEN) == 2 && (rep[1] & 0x40) == 0);
     /* Tick down the hold in ra_thread until expiry resets ra_pad_seq. */
     reset();
     ra_pad_ttl = 2;
@@ -260,7 +265,7 @@ int main(void) {
     assert(ra_pad_ttl == 0 && ra_pad_seq == 0);
     ra_handle_pc("RAJ1 00000001 4000 80808080", 27); /* restarted PC accepted */
     assert(ra_pad_seq == 1 && ra_pad_ttl == RA_PAD_HOLD_TICKS && (ra_pad_read(rep, RA_PAD_LEN) == 2) && (rep[1] & 0x40) == 0);
-    puts("PASS: RAJ1 wrap-aware sequence ordering and hold-expiry baseline reset");
+    puts("PASS: RAJ1 wrap-aware sequence ordering and 500 ms freshness baseline reset");
 }
 '''
 program = (prefix + constants + '\n' + fields + '\n' + pad_state + '\n' +

@@ -987,7 +987,9 @@ static const u16 ra_pad_pressure_bit[12] = {
 /* "RAJ1 <seq:8> <buttons:4> <lx:2><ly:2><rx:2><ry:2>", hex. Buttons
    arrive in libpad order with a set bit for a pressed button. The two
    copies of each datagram (unicast and broadcast) share a seq; while the
-   pad hold is active, duplicate and older sequences are dropped. */
+   state is fresh, duplicate and older sequences are dropped. After
+   RA_PAD_FRESH_TICKS of silence, a remounted PAD tab or restarted PC
+   starts a new sequence baseline without dropping the 3 s port hold. */
 static void ra_pad_take(const char *rx, int got)
 {
     u8 rep[RA_PAD_LEN];
@@ -1000,7 +1002,7 @@ static void ra_pad_take(const char *rx, int got)
         return;
 
     seq = ra_hex_at(rx, 5, 8);
-    if (ra_pad_ttl > 0) {
+    if (ra_pad_ttl > RA_PAD_HOLD_TICKS - RA_PAD_FRESH_TICKS) {
         u32 diff = seq - ra_pad_seq;
         if (diff == 0 || diff >= 0x80000000u)
             return;

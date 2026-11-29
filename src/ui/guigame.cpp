@@ -1170,6 +1170,8 @@ static char *ver_to_str(char *str, u8 ma, u16 mi)
     return str;
 }
 
+static int oldPadEmuMode = -1;
+
 static int guiGamePadEmuUpdater(int modified)
 {
     int PadEmuMode, PadPort, PadEmuVib, PadEmuPort, PadEmuMtap, PadEmuMtapPort, PadEmuWorkaround;
@@ -1202,15 +1204,15 @@ static int guiGamePadEmuUpdater(int modified)
     int isNetPad = 0;
 #ifdef RETROACHIEVEMENTS
     isNetPad = (PadEmuMode == PADEMU_SOURCE_NET);
-    if (isNetPad && PadEmuMtap) {
-        PadEmuMtap = 0;
-        diaSetInt(diaPadEmuConfig, PADCFG_PADEMU_MTAP, 0);
-        modified = 1;
-    }
 #endif
+    if (PadEmuMode != oldPadEmuMode) {
+        modified = 1;
+        oldPadEmuMode = PadEmuMode;
+    }
+    int activeMtap = PadEmuMtap && !isNetPad;
 
     diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_MTAP, EnablePadEmu && !isNetPad);
-    diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_MTAP_PORT, EnablePadEmu && PadEmuMtap && !isNetPad);
+    diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_MTAP_PORT, EnablePadEmu && activeMtap);
 
     diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_MODE, EnablePadEmu);
 
@@ -1230,7 +1232,7 @@ static int guiGamePadEmuUpdater(int modified)
     diaSetVisible(diaPadEmuConfig, PADCFG_PADEMU_WORKAROUND_STR, (PadEmuMode == 1) & EnablePadEmu);
 
     if (modified) {
-        if (PadEmuMtap) {
+        if (activeMtap) {
             diaSetEnum(diaPadEmuConfig, PADCFG_PADPORT, PadEmuPorts_enums[PadEmuMtapPort]);
             diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_PORT, (PadPort == 0) & EnablePadEmu);
             PadEmuSettings |= 0x00000E00;
@@ -1253,8 +1255,10 @@ static int guiGamePadEmuUpdater(int modified)
     }
 
     PadEmuSettings &= ~0xFF; // the source is a value, not bits: Bluetooth (1) then network (2) must not make 3
-    PadEmuSettings |= PadEmuMode | (PadEmuPort << (8 + PadPort)) | (PadEmuVib << (16 + PadPort)) | (PadEmuMtap << 24) | ((PadEmuMtapPort - 1) << 25) | (PadEmuWorkaround << 26);
-    PadEmuSettings &= (~(PadEmuMode ? 0 : 1) & ~(!PadEmuPort << (8 + PadPort)) & ~(!PadEmuVib << (16 + PadPort)) & ~(!PadEmuMtap << 24) & ~(!(PadEmuMtapPort - 1) << 25) & ~(!PadEmuWorkaround << 26));
+    PadEmuSettings |= PadEmuMode | (PadEmuPort << (8 + PadPort)) | (PadEmuVib << (16 + PadPort)) | (activeMtap << 24) | ((PadEmuMtapPort - 1) << 25) | (PadEmuWorkaround << 26);
+    PadEmuSettings &= (~(PadEmuMode ? 0 : 1) & ~(!PadEmuPort << (8 + PadPort)) & ~(!PadEmuVib << (16 + PadPort)) & ~(!activeMtap << 24) & ~(!(PadEmuMtapPort - 1) << 25) & ~(!PadEmuWorkaround << 26));
+    if (isNetPad)
+        PadEmuSettings &= 0xFFFF03FF;
 
     if (PadEmuMode == 1) {
         if (ds34bt_get_status(0) & DS34BT_STATE_USB_CONFIGURED) {
@@ -1360,6 +1364,7 @@ void guiGameShowPadEmuConfig(int forceGlobal)
     int PadEmuMtap, PadEmuMtapPort, i;
 
     forceGlobalPadEmu = forceGlobal;
+    oldPadEmuMode = -1;
     diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_SOURCE, !forceGlobalPadEmu);
 
     if (forceGlobalPadEmu)
@@ -1370,11 +1375,9 @@ void guiGameShowPadEmuConfig(int forceGlobal)
 
     PadEmuMtap = (PadEmuSettings >> 24) & 1;
     PadEmuMtapPort = ((PadEmuSettings >> 25) & 1) + 1;
+    int isNetPad = 0;
 #ifdef RETROACHIEVEMENTS
-    if ((PadEmuSettings & 0xFF) == PADEMU_SOURCE_NET && PadEmuMtap) {
-        PadEmuMtap = 0;
-        diaSetInt(diaPadEmuConfig, PADCFG_PADEMU_MTAP, 0);
-    }
+    isNetPad = ((PadEmuSettings & 0xFF) == PADEMU_SOURCE_NET);
 #endif
 
     diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_PORT, EnablePadEmu);
@@ -1391,7 +1394,7 @@ void guiGameShowPadEmuConfig(int forceGlobal)
     diaSetVisible(diaPadEmuConfig, PADCFG_PADEMU_WORKAROUND, PadEmuSettings & EnablePadEmu);
     diaSetVisible(diaPadEmuConfig, PADCFG_PADEMU_WORKAROUND_STR, PadEmuSettings & EnablePadEmu);
 
-    if (PadEmuMtap) {
+    if (PadEmuMtap && !isNetPad) {
         diaSetEnum(diaPadEmuConfig, PADCFG_PADPORT, PadEmuPorts_enums[PadEmuMtapPort]);
         PadEmuSettings |= 0x00000E00;
     } else {

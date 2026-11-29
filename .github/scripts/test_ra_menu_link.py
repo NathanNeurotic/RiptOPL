@@ -348,8 +348,8 @@ int main()
     assert(gPadSeq == 0 && raNetPadMenuButtons() == 0);
     padMenuTake("RAJ1 ffffffff 4000 80808080", 27); /* pre-wrap older rejected */
     assert(gPadSeq == 0);
-    fakeClockMs = 1200 + RA_PAD_HOLD_MS + 1;
-    padMenuTake("RAJ1 00000001 4000 80808080", 27); /* hold expired: restarted PC accepted */
+    fakeClockMs = 1200 + RA_PAD_FRESH_MS + 1;
+    padMenuTake("RAJ1 00000001 4000 80808080", 27); /* past 500 ms freshness: remounted PAD tab accepted */
     assert(gPadSeq == 1 && raNetPadMenuButtons() == 0x4000);
 
     /* Timed-out stop leaves handle alive until thread finishes; next start reaps and restarts. */
