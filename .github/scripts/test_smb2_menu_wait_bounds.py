@@ -127,6 +127,7 @@ static int WaitSema(int) { wait_calls++; return 0; }
 static int link_always_down() { return 0; }
 
 struct NetSupport {
+    int waitSeconds_ = 30;
     int waitValidState(int (*checkingFunction)(void));
     int initApplyConfig();
     int waitValidLinkState() { return 0; }

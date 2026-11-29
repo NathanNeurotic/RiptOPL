@@ -60,7 +60,7 @@ assert '{UI_BOOL, NETCFG_RA_EXPERIMENTAL_CARDS, 1, 1, _STR_HINT_RA_EXPERIMENTAL_
 ra_page = dialogs[dialogs.index('struct UIItem diaRAConfig[] = {'):dialogs.index('struct UIItem diaNetConfig[] = {')]
 net_page = dialogs[dialogs.index('struct UIItem diaNetConfig[] = {'):]
 net_page = net_page[:net_page.index('{UI_TERMINATOR}')]
-assert ra_page.count('NETCFG_RA_') == 9 and 'NETCFG_RA_' not in net_page and '_STR_RA_' not in net_page
+assert ra_page.count('NETCFG_RA_') == 10 and 'NETCFG_RA_' not in net_page and '_STR_RA_' not in net_page
 assert '#ifdef RETROACHIEVEMENTS\n// RetroAchievements page' in dialogs and '{UI_TERMINATOR}};\n#endif\n' in ra_page
 net_fn = gui[gui.index('int guiShowNetConfig(void)'):gui.index('// Core path fields use a full-size backing buffer.')]
 assert 'NETCFG_RA_' not in net_fn and 'gRA' not in net_fn

@@ -68,6 +68,9 @@ public:
        wait RA_TRY rounds (3 s) waits RA_TRY_LAUNCH (1.5 s). A PC on the LAN answers in well under
        that, so only an absent PC client costs less. Off again with 0. */
     void quickFirstContact(int on) { quickTries_ = on ? RA_TRY_LAUNCH : 0; }
+    /* The network gamepad's hello: the broadcast, then the configured host when one is set,
+       both on port. Returns how many it filled (1 or 2). */
+    static int helloTargets(struct sockaddr_in to[2], int port);
 
 private:
     static constexpr int RA_TRY = 12;
@@ -122,5 +125,12 @@ int raCaduceusPage(const char *request, unsigned int serial, char *out, int size
 int raNetXeraboraIdentify(const char *hash, const char *serial, unsigned int *host, char *title, int titlesz, int *count);
 int raNetHttpGet(unsigned int host, int port, const char *path, char *buf, int max, int *length);
 int raNetTcpRecv(int sock, void *aligned, int max);
+
+/* The network gamepad in the menu (xeRAbora 2.3.0, experimental): a listener that starts with the
+   loader when the setting is on and stops before a game, an IOP reset or a network teardown, and
+   the buttons it last heard in libpad order (0 once the PC has been quiet for half a second). */
+void raNetPadMenuStart(void);
+void raNetPadMenuStop(void);
+unsigned int raNetPadMenuButtons(void);
 
 #endif

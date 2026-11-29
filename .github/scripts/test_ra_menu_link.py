@@ -63,6 +63,19 @@ static int ethGetDHCPStatus() { return dhcpState; }
 #define NETMAN_NETIF_ETH_LINK_STATE_UP 1
 static int linkState = 1;
 static int NetManIoctl(int, void *, int, void *, int) { return linkState; }
+/* The menu's network gamepad: its thread never starts here (gRANetPad is 0). */
+static int gRANetPad, netLoaded = 1;
+static int netGetModulesLoaded() { return netLoaded; }
+static void netSetWaitSeconds(int) {}
+static void padSetRemoteSource(unsigned int (*)(void)) {}
+enum { IO_CUSTOM_SIMPLEACTION };
+static int ioPutRequest(int, void *) { return 0; }
+struct ee_thread_t { void *func, *stack; int stack_size; void *gp_reg; int initial_priority; };
+static void *_gp;
+static int CreateThread(ee_thread_t *) { return -1; }
+static int StartThread(int, void *) { return -1; }
+static int DeleteThread(int) { return 0; }
+static void ExitDeleteThread() {}
 static int GetWatchCount() { return watchCount; }
 static void ClearWatchList() { cleared++; watchCount = 0; }
 static int parsedBytes;

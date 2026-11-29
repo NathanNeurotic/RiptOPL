@@ -1599,6 +1599,8 @@ void configReadRA(config_set_t *configOPL)
     if (gRAMode != RA_MODE_CADUCEUS)
         gRAMode = RA_MODE_XERABORA;
     gRAExperimentalCards = (gRAExperimentalCards == 1); // anything but an explicit 1 is Off
+    configGetInt(configOPL, CONFIG_OPL_RA_NETPAD, &gRANetPad);
+    gRANetPad = (gRANetPad == 1); // anything but an explicit 1 is Off
     int a, b, c, d;
     char extra;
     if (configGetStr(configOPL, CONFIG_OPL_RA_HOST_IP, &temp) &&

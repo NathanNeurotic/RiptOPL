@@ -904,6 +904,10 @@ int PadManager::read()
         lockCheck(&padData_[i]);
     }
 
+    // A remote source presses the same buttons (padSetRemoteSource).
+    if (remoteSource_ != nullptr)
+        paddata_ |= remoteSource_();
+
     // Idle clock for the reconnect-edge self-heal gate (see PAD_SELF_HEAL_IDLE_MS). Only a clean,
     // zero-input, gap-free poll counts: misses and transitions are unknown, and an inter-poll gap
     // above the bound is unobserved time that must not be credited as a quiet user.
@@ -1314,6 +1318,11 @@ void padFreezeEdgeBaseline(int freeze)
 void padRumble(int durationMs, int large)
 {
     gPads.rumble(durationMs, large);
+}
+
+void padSetRemoteSource(unsigned int (*source)(void))
+{
+    gPads.setRemoteSource(source);
 }
 
 void padRumbleFlush(void)
