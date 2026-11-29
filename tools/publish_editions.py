@@ -424,8 +424,11 @@ def release_notes(options, sha, neutrino, version, repo="NathanNeurotic/RiptOPL"
     display = edition_display_name(options)
     kit_zip = versioned(kit_archive_name(options), version)
     recommended = [(elf, "already installed: replace your " + elf + ", or use Check for Updates in RiptOPL.")]
+    regular = EDITIONS["riptopl"]
+    regular_kit = f"{base}/releases/download/{regular['tag']}/{versioned(kit_archive_name(regular), version)}"
     return (
-        f"**{display}** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
+        release_table.notice(regular_kit)
+        + f"**{display}** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
         # First, so a reader can take the standard kit without reading on (jolek, 2026-11-10).
         + release_table.tables(names, downloads, version, kit_zip, recommended,
                                kit_why=release_table.KIT_WHY + (" RetroAchievements needs this kit: it carries the RA "

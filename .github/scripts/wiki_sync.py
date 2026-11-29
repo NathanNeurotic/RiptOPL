@@ -30,6 +30,12 @@ GALLERY = "https://nathanneurotic.github.io/RiptOPL-Themes/"
 CREATOR_BANNER = (f"[![Make your own RiptOPL theme: drag things around on a live PS2 preview, add your own art and fonts, "
                   f"then download a ready-to-play thm_<Name>.tar. Start creating.]({SITE}assets/theme-creator-ad.jpg)]({CREATOR})\n\n"
                   f"**[Open the Theme Creator]({CREATOR})** · [Browse community themes]({GALLERY})\n\n")
+# The maintainer's notice (2026-11-28), first on the wiki's Home and atop the sidebar of every page. Same
+# words as the README, the site and every release description (tools/release_table.py); keep them exact.
+EXPERIMENTAL_NOTICE = ("RetroAchievements and IGR Menu are Experimental, Regular Build Kit Recommended for Best "
+                       "Reliability and Compatibility.")
+NOTICE_BANNER = (f"> [!WARNING]\n> ## {EXPERIMENTAL_NOTICE}\n>\n"
+                 f"> Regular Build Kit: `RIPTOPL-<version>.zip` from the [Releases]({REPO}/releases/latest) page.\n\n")
 ROOT = None  # Explicit output checkout, selected by --wiki.
 MD = MarkdownIt("commonmark", {"html": True}).enable("table")
 COMPAT_BUILDER = '''"""Compatibility entry point; the reviewed builder now lives in the source repository."""
@@ -412,7 +418,7 @@ def link(label, page):
 
 def home(source_sha):
     media = f"{REPO}/raw/{source_sha}/docs/assets/ui"
-    text = CREATOR_BANNER + f"""> [!NOTE]
+    text = NOTICE_BANNER + CREATOR_BANNER + f"""> [!NOTE]
 > This is the wiki of **RiptOPL**, the C++ edition built with ps2build, where RiptOPL is developed.
 > The C codebase continues as the [legacy Open-PS2-Loader edition](https://github.com/NathanNeurotic/Open-PS2-Loader).
 
@@ -493,7 +499,7 @@ a guide does not establish hardware compatibility.
 
 
 def sidebar():
-    text = "**" + link("RiptOPL Wiki", "Home") + "**\n\n"
+    text = f"> [!WARNING]\n> **{EXPERIMENTAL_NOTICE}**\n\n" + "**" + link("RiptOPL Wiki", "Home") + "**\n\n"
     text += f"🎨 **[Theme Creator]({CREATOR})**: make your own theme\n\n"
     for group, pages in SITE_GROUPS.items():
         text += f"**{group}**\n\n"
