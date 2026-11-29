@@ -593,5 +593,17 @@ extern int gCoverShape;
 #define COVER_ART_PSBBN  1
 #define COVER_ART_CROP   2
 extern int gCoverArt;
+// Apps Art Source (#585): where the APPS rows read their pictures. App Device (the default) is the device the app
+// is on, as before the setting existed. Any other choice reads every app's art from that device's ART folder, and
+// starts that device the first time an app picture is asked for when its page is Manual and not started yet. A
+// device whose page is Off is never started: the app's own device is used instead.
+#define APPS_ART_SRC_APP   0
+#define APPS_ART_SRC_USB   1
+#define APPS_ART_SRC_HDD   2
+#define APPS_ART_SRC_SMB   3
+#define APPS_ART_SRC_UDPFS 4
+#define APPS_ART_SRC_MMCE  5
+#define APPS_ART_SRC_COUNT 6
+extern int gAppsArtSource;
 
 #endif

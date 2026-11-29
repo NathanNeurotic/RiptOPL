@@ -85,6 +85,11 @@ public:
     void moduleUpdateMenu(int mode, int themeChanged, int langChanged) override { ::moduleUpdateMenu(mode, themeChanged, langChanged); }
     void bootPageArrived(int mode) override { oplBootPageArrived(mode); }
     int pathToMode(const char *path) override { return oplPath2Mode(path); }
+    item_list_t *page(int mode) override
+    {
+        opl_io_module_t *mod = oplGetModule(mode);
+        return mod != NULL ? mod->support : NULL;
+    }
 
     void setError(int strId, int error) override { setErrorMessageWithCode(strId, error); }
     void appendError(int strId, int error) override { appendErrorMessageWithCode(strId, error); }

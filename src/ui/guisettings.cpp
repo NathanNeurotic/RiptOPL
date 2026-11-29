@@ -2946,6 +2946,9 @@ static int guiSettingsShowTheme(void)
     static const char *coverArtNames[] = {"Normal", "PSBBN", "Crop", NULL};
     diaSetEnum(ui, UICFG_COVER_ART, coverArtNames);
     diaSetInt(ui, UICFG_COVER_ART, gCoverArt);
+    static const char *appsArtNames[] = {"App Device", "USB", "HDD", "SMB", "UDPFS", "MMCE", NULL};
+    diaSetEnum(ui, UICFG_APPS_ART_SOURCE, appsArtNames);
+    diaSetInt(ui, UICFG_APPS_ART_SOURCE, gAppsArtSource);
     diaSetInt(ui, UICFG_ENABLE_DISCART, gEnableDiscArt);
     diaSetInt(ui, UICFG_ENABLE_LOGOART, gEnableLogoArt);
     diaSetInt(ui, UICFG_ENABLE_BGART, gEnableBGArt);
@@ -2984,6 +2987,8 @@ static int guiSettingsShowTheme(void)
         diaGetInt(ui, UICFG_COVER_SHAPE, &gCoverShape); // read as each cover draws: nothing to rebuild
         const int previousCoverArt = gCoverArt;
         diaGetInt(ui, UICFG_COVER_ART, &gCoverArt);
+        const int previousAppsArtSource = gAppsArtSource;
+        diaGetInt(ui, UICFG_APPS_ART_SOURCE, &gAppsArtSource);
         diaGetInt(ui, UICFG_ENABLE_DISCART, &gEnableDiscArt);
         diaGetInt(ui, UICFG_ENABLE_LOGOART, &gEnableLogoArt);
         diaGetInt(ui, UICFG_ENABLE_BGART, &gEnableBGArt);
@@ -3049,6 +3054,14 @@ static int guiSettingsShowTheme(void)
             // An abandoned reload keeps the old theme and its covers: keep the old setting with them.
             if (!thmReload())
                 gCoverArt = previousCoverArt;
+        } else if (gAppsArtSource != previousAppsArtSource) {
+            // Every app picture on screen came from the other device: drop them, and ask again for the
+            // ones the old device did not have. Game covers read the same pictures as before.
+            cacheDropCoversOnNextLoad();
+            cacheInvalidateFailMemo();
+            // An abandoned reload keeps the old covers: keep the old setting with them.
+            if (!thmReload())
+                gAppsArtSource = previousAppsArtSource;
         }
         sfxInit(0);
         if (gEnableBGM && !isBgmPlaying())

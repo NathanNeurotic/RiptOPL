@@ -1366,9 +1366,124 @@ config_set_t *AppSource::config(item_list_t *itemList, int id)
     return config;
 }
 
+// Apps Art Source (#585): the device pages a choice reads from, first to last.
+static int appArtSourceModes(int pick, int *first, int *last)
+{
+    switch (pick) {
+        case APPS_ART_SRC_USB:
+            *first = BDM_MODE;
+            *last = BDM_MODE_LAST;
+            return 1;
+        case APPS_ART_SRC_HDD:
+            *first = *last = HDD_MODE;
+            return 1;
+        case APPS_ART_SRC_SMB:
+            *first = *last = ETH_MODE;
+            return 1;
+        case APPS_ART_SRC_UDPFS:
+            *first = *last = UDPFS_MODE;
+            return 1;
+        case APPS_ART_SRC_MMCE:
+            *first = MMCE_MODE;
+            *last = MMCE_MODE1;
+            return 1;
+        default:
+            return 0;
+    }
+}
+
+// The choice's start mode, as initSupport reads it. Off means the device is neither read nor started.
+static int appArtSourceStartMode(int pick)
+{
+    switch (pick) {
+        case APPS_ART_SRC_USB:
+            return bdmEffectiveStartMode();
+        case APPS_ART_SRC_HDD:
+            return gHDDStartMode;
+        case APPS_ART_SRC_SMB:
+            return gETHStartMode;
+        case APPS_ART_SRC_UDPFS:
+            return gNetworkProtocol == NET_PROTO_UDPFS ? gNetStartMode : START_MODE_DISABLED;
+        case APPS_ART_SRC_MMCE:
+            return gMMCEStartMode;
+        default:
+            return START_MODE_DISABLED;
+    }
+}
+
+// Starts the chosen device the way pressing X on its Manual page does, on the IO thread, where the
+// pages are started. Only a page that exists and is not started: an Off device has no page and is
+// left alone, and a started one is not touched. Its list update rebuilds the lists, which asks again
+// for the pictures that were not there. One try per choice: a device that does not come up is not
+// asked again on every picture.
+static volatile int appArtStartQueued;
+static int appArtStartTried = APPS_ART_SRC_APP;
+
+static void appArtSourceStart(void)
+{
+    int first, last;
+
+    appArtStartQueued = 0;
+    if (appArtSourceStartMode(gAppsArtSource) == START_MODE_DISABLED || !appArtSourceModes(gAppsArtSource, &first, &last))
+        return;
+
+    for (int mode = first; mode <= last; mode++) {
+        item_list_t *page = host::app().page(mode);
+        if (page == NULL || page->enabled)
+            continue;
+        LOG("APPSUPPORT Apps Art Source: starting mode %d\n", mode);
+        gsOf(page)->init(page);
+        host::app().moduleUpdateMenu(mode, 0, 0);
+        ioPutRequest(IO_MENU_UPDATE_DEFFERED, &page->mode);
+    }
+}
+
+// The started page the chosen device's pictures are read through; -1 for the app's own device (App
+// Device, or the chosen device is Off); -2 while the chosen device is not up yet. A page that exists
+// but is not started is started now. Not up yet is not "no picture": the request is asked again on
+// the row's next draw instead of being parked as missing, so the pictures appear once the device has
+// mounted, whatever device it is.
+#define APP_ART_SOURCE_PENDING -2
+
+static int appArtSourceMode(void)
+{
+    int first, last, found = 0, waiting = 0;
+
+    if (appArtSourceStartMode(gAppsArtSource) == START_MODE_DISABLED || !appArtSourceModes(gAppsArtSource, &first, &last))
+        return -1;
+
+    for (int mode = first; mode <= last; mode++) {
+        item_list_t *page = host::app().page(mode);
+        if (page == NULL)
+            continue;
+        found = 1;
+        if (!page->enabled) {
+            waiting = 1;
+            continue;
+        }
+        if (gAppsArtSource == APPS_ART_SRC_USB && !bdmModeIsUSB(mode))
+            continue;
+        if (gsOf(page)->hasPrefix()) {
+            const char *prefix = gsOf(page)->prefix(page);
+            if (prefix == NULL || prefix[0] == '\0')
+                continue; // not mounted yet, or no share chosen
+        }
+        return mode;
+    }
+
+    if (waiting && !appArtStartQueued && appArtStartTried != gAppsArtSource) {
+        appArtStartQueued = 1;
+        appArtStartTried = gAppsArtSource;
+        if (ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&appArtSourceStart)) != IO_OK)
+            appArtStartQueued = 0;
+    }
+    return found ? APP_ART_SOURCE_PENDING : -1;
+}
+
 int AppSource::image(item_list_t *itemList, char *folder, int isRelative, char *value, char *suffix, GSTEXTURE *resultTex, short psm)
 {
     app_info_t *app;
+    int artMode;
 
     // Absolute (theme-folder) requests (#298): info-page attribute caches (Rating/Players/Vmode/Scan)
     // are created with an absolute prefix and key their request on the attribute VALUE ("4", "ntsc",
@@ -1382,13 +1497,22 @@ int AppSource::image(item_list_t *itemList, char *folder, int isRelative, char *
     }
 
     app = appLookupByStartup(value);
-    if (app == NULL || app->artMode < 0)
+    if (app == NULL)
+        return -1;
+
+    // Apps Art Source (#585): the chosen device, or the app's own device.
+    artMode = appArtSourceMode();
+    if (artMode == APP_ART_SOURCE_PENDING)
+        return ERR_FILE_IO; // not up yet: ask again on the next draw
+    if (artMode < 0)
+        artMode = app->artMode;
+    if (artMode < 0)
         return -1;
 
     if (!strcmp(folder, "ART"))
-        return oplGetAppImageByMode(app->artMode, folder, isRelative, app->artLookup[0] != '\0' ? app->artLookup : app->boot, suffix, resultTex, psm);
+        return oplGetAppImageByMode(artMode, folder, isRelative, app->artLookup[0] != '\0' ? app->artLookup : app->boot, suffix, resultTex, psm);
 
-    return oplGetAppImageByMode(app->artMode, folder, isRelative, value, suffix, resultTex, psm);
+    return oplGetAppImageByMode(artMode, folder, isRelative, value, suffix, resultTex, psm);
 }
 
 int AppSource::textId(item_list_t *itemList)

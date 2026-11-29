@@ -1742,6 +1742,8 @@ void _loadConfig()
                 gDefaultGameView = GAME_VIEW_BOTH;
             if (gAppsDisplay < APPS_DISPLAY_MIXED || gAppsDisplay > APPS_DISPLAY_SPLIT)
                 gAppsDisplay = APPS_DISPLAY_MIXED;
+            if (gAppsArtSource < APPS_ART_SRC_APP || gAppsArtSource >= APPS_ART_SRC_COUNT)
+                gAppsArtSource = APPS_ART_SRC_APP;
             // Where the user left each L3 page last session. Read from the LAST set (the same
             // configReadMulti above filled it), but sequenced HERE, after the two display settings
             // above: the restore validates every remembered position against what its mode can
