@@ -56,6 +56,24 @@ typedef struct _iomanX_iop_device
     iomanX_iop_device_ops_t *ops;
 } iomanX_iop_device_t;
 
+/* ps2sdk's layout: udpfs_core_getstat and udpfs_core_dread fill it. */
+typedef struct
+{
+    unsigned int mode;
+    unsigned int attr;
+    unsigned int size;
+    unsigned char ctime[8];
+    unsigned char atime[8];
+    unsigned char mtime[8];
+    unsigned int hisize;
+    unsigned int private_0;
+    unsigned int private_1;
+    unsigned int private_2;
+    unsigned int private_3;
+    unsigned int private_4;
+    unsigned int private_5;
+} iox_stat_t;
+
 int AddDrv(iomanX_iop_device_t *device);
 int DelDrv(const char *name);
 

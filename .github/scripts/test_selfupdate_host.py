@@ -264,8 +264,13 @@ def source_checks():
           "leaving the GUI wait must keep the active worker's completion flag set")
     tls = (ROOT / "src/sources/ratls_ps2.cpp").read_text(encoding="utf-8")
     check("watchdog_tracks_tls_activity", "suFileSink, &f, suDownloadActivity" in inst and
-          src.count("SU_LOCATION, activity)") == 3 and "if (bio->activity && !bio->activity())" in tls,
+          src.count("SU_LOCATION, activity)") == 4 and "if (bio->activity && !bio->activity())" in tls,
           "each redirect, retry and active TCP receive must reach the download watchdog")
+    check("dhcp_fallback_spares_connected_shares",
+          "!suDhcp && !ps2_ip_use_dhcp && gNetworkStartup != 0 && suUseDhcp() == 0" in src and
+          "if (suDhcp && gNetworkStartup != 0 && suUseDhcp() != 0)" in src and
+          re.search(r"ps2_ip_use_dhcp = 1;\s*const int rc = ethApplyConfig\(\);\s*ps2_ip_use_dhcp = saved;", src) is not None,
+          "the DHCP fallback must leave a connected share's address and the saved settings alone")
     wait_run = wait[wait.index("void DeferredIoWait::run()"):wait.index("void guiHandleDeferedIO(")]
     check("cancelled_worker_blocks_deferred_waits", wait_run.index("selfUpdateDownloadCancelling()") <
           wait_run.index("runWithMessage();") and wait_run.index("return;") < wait_run.index("runWithDialog();"),

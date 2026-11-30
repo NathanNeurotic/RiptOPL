@@ -37,11 +37,14 @@ def main():
             production = NETWORK / variant / "src/udprdma.c"
             flags.append('-DUDPRDMA_TEST_SOURCE="' + production.as_posix() + '"')
             run(variant, TESTS / "test_udprdma_session.c", flags)
+        flags = ["-I" + str(ROOT / path) for path in targets["udpfs_ioman"]["include_dirs"]]
+        flags += ["-D" + value for value in targets["udpfs_ioman"]["defines"]]
+        run("getstat", TESTS / "test_udpfs_getstat.c", flags)
         run("announce", TESTS / "test_ministack_announce.c", [])
         run("conflict", TESTS / "test_ministack_conflict.c", [])
         run("xchg", TESTS / "test_ministack_xchg.c", ["-I" + str(NETWORK / "udpfs_ministack/src")])
         run("ack_wrap", NETWORK / "udpfs_ioman/tests/test_ack_sequence.c", [])
-    print("PASS: UDPFS Files/IMG sessions, ACK wrap, discovery ARP, real IP-conflict handler and mstack: exchange")
+    print("PASS: UDPFS Files/IMG sessions, stat on open-only servers, ACK wrap, discovery ARP, real IP-conflict handler and mstack: exchange")
 
 
 if __name__ == "__main__":
