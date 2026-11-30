@@ -1787,21 +1787,26 @@ void guiShowColorsConfig(void)
     diaSetEnabled(diaColorsConfig, UICFG_PLASCOL, editable);
     diaSetEnabled(diaColorsConfig, UICFG_RESETCOL, editable);
 
+    // Back keeps what was changed, as OK does and as the Theme page itself does (FifthFox). Only a
+    // change applies the theme again: backing out of an untouched picker costs nothing.
     int ret = diaExecuteDialog(diaColorsConfig, -1, 1, NULL);
-    if (ret) {
-        if (editable) {
-            diaGetColor(diaColorsConfig, UICFG_BGCOL, gDefaultBgColor);
-            diaGetColor(diaColorsConfig, UICFG_UICOL, gDefaultUITextColor);
-            diaGetColor(diaColorsConfig, UICFG_TITLECOL, gDefaultTitleColor);
-            diaGetColor(diaColorsConfig, UICFG_TXTCOL, gDefaultTextColor);
-            diaGetColor(diaColorsConfig, UICFG_SELCOL, gDefaultSelTextColor);
-            diaGetColor(diaColorsConfig, UICFG_PLASCOL, gDefaultPlasBlendColor);
+    if (ret == -1)
+        return;
+    int changed = 0;
+    if (editable) {
+        static const int ids[] = {UICFG_BGCOL, UICFG_UICOL, UICFG_TITLECOL, UICFG_TXTCOL, UICFG_SELCOL, UICFG_PLASCOL};
+        unsigned char *colors[] = {gDefaultBgColor, gDefaultUITextColor, gDefaultTitleColor, gDefaultTextColor, gDefaultSelTextColor, gDefaultPlasBlendColor};
+        for (int i = 0; i < 6; i++) {
+            unsigned char was[3];
+            memcpy(was, colors[i], 3);
+            diaGetColor(diaColorsConfig, ids[i], colors[i]);
+            changed |= memcmp(was, colors[i], 3) != 0;
         }
-        if (ret == UICFG_RESETCOL)
-            setDefaultColors();
-
-        applyConfig(themeID, -1, 1);
     }
+    if (ret == UICFG_RESETCOL)
+        setDefaultColors();
+    if (ret != UIID_BTN_CANCEL || changed)
+        applyConfig(themeID, -1, 1);
 }
 
 static int guiGameIdModeFromGlobals(void)
@@ -1864,8 +1869,9 @@ static void guiShowCoverflowConfig(void)
     diaSetInt(diaCoverflowConfig, COVERFLOW_CFG_GRID_LAYOUT, gGridLayout);
     int keepLayout = gGridLayout;
 
+    // Back keeps what was changed, as OK does and as the Theme page itself does (FifthFox).
     int result = diaExecuteDialog(diaCoverflowConfig, -1, 1, NULL);
-    if (result) {
+    if (result != -1) {
         if (diaGetInt(diaCoverflowConfig, COVERFLOW_CFG_SCALE, &value))
             gCoverflowCenterScale = ((value >= 0 && value <= 3) ? value : 0) * 15;
         if (diaGetInt(diaCoverflowConfig, COVERFLOW_CFG_ANIM, &value))

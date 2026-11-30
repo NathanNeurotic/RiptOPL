@@ -619,6 +619,68 @@ link_functions = ''.join(function_text(gui_c, 'src/ui/gui.cpp', sig) for sig in 
 if link_type is not None and link_functions.count('{') >= 2:
     compile_and_run('smb_link', LINK_HARNESS.replace('@TYPES@', link_type.group(0)).replace('@FUNCTIONS@', link_functions))
 
+# Theme > Layout Settings and Colors (the two Modify screens): Back keeps what was changed, as OK does
+# (FifthFox, Beta-4409). Colors applies the theme again only for a change, a Reset or OK.
+coverflow = function_text(gui_c, 'src/ui/guisettings.cpp', 'static void guiShowCoverflowConfig(')
+if 'if (result != -1) {' not in coverflow or 'if (result) {' in coverflow:
+    failures.append('guiShowCoverflowConfig: Back must keep the rows (read them for every result but -1)')
+
+COLORS_HARNESS = r"""
+#include <stdio.h>
+#include <string.h>
+typedef unsigned long long u64;
+struct UIItem { int id; unsigned char rgb[3]; };
+enum { UIID_BTN_CANCEL = 0, UIID_BTN_OK, UICFG_BGCOL, UICFG_UICOL, UICFG_TITLECOL, UICFG_TXTCOL, UICFG_SELCOL, UICFG_PLASCOL, UICFG_RESETCOL };
+static struct UIItem diaColorsConfig[UICFG_RESETCOL + 1];
+static unsigned char gDefaultBgColor[3], gDefaultUITextColor[3], gDefaultTitleColor[3], gDefaultTextColor[3],
+    gDefaultSelTextColor[3], gDefaultPlasBlendColor[3];
+static struct { unsigned char bgColor[3], plasBlendColor[3]; u64 uiTextColor, titleColor, textColor, selTextColor; } theme, *gTheme = &theme;
+static int diskTheme, pressed, edit, applied, resets;
+static int thmGetGuiValue(void) { return 0; }
+static const char *thmGetFilePath(int id) { (void)id; return diskTheme ? "mass0:THM" : NULL; }
+static void diaSetEnabled(struct UIItem *ui, int id, int on) { (void)ui; (void)id; (void)on; }
+static int diaSetColor(struct UIItem *ui, int id, const unsigned char *c) { memcpy(ui[id].rgb, c, 3); return 1; }
+static int diaSetU64Color(struct UIItem *ui, int id, u64 c) { (void)ui; (void)id; (void)c; return 1; }
+static int diaGetColor(struct UIItem *ui, int id, unsigned char *c) { memcpy(c, ui[id].rgb, 3); return 1; }
+static int diaExecuteDialog(struct UIItem *ui, int id, short menu, int (*up)(int))
+{
+    (void)id; (void)menu; (void)up;
+    if (edit)
+        ui[UICFG_TXTCOL].rgb[1] = 0x55; /* the user changed one colour */
+    return pressed;
+}
+static void setDefaultColors(void) { resets++; }
+static void applyConfig(int theme, int lang, int force) { (void)theme; (void)lang; (void)force; applied++; }
+@FUNCTION@
+static int fails;
+static void run(const char *what, int disk, int press, int edited, int wantKept, int wantApplied)
+{
+    diskTheme = disk; pressed = press; edit = edited; applied = 0;
+    memset(gDefaultTextColor, 0, 3);
+    guiShowColorsConfig();
+    if ((gDefaultTextColor[1] == 0x55) != wantKept || applied != wantApplied) {
+        printf("FAIL %s: kept=%d applied=%d\n", what, gDefaultTextColor[1] == 0x55, applied);
+        fails++;
+    }
+}
+int main(void)
+{
+    run("OK with a change", 0, UIID_BTN_OK, 1, 1, 1);
+    run("Back with a change", 0, UIID_BTN_CANCEL, 1, 1, 1);
+    run("Back with nothing changed", 0, UIID_BTN_CANCEL, 0, 0, 0);
+    run("no row to stand on", 0, -1, 0, 0, 0);
+    run("Back on a disk theme (read-only)", 1, UIID_BTN_CANCEL, 0, 0, 0);
+    run("Reset", 0, UICFG_RESETCOL, 0, 0, 1);
+    if (resets != 1) { printf("FAIL Reset ran %d times\n", resets); fails++; }
+    if (!fails)
+        printf("settings back: Theme Colors keeps a change on Back\n");
+    return fails ? 1 : 0;
+}
+"""
+colors = function_text(gui_c, 'src/ui/guisettings.cpp', 'void guiShowColorsConfig(')
+if colors:
+    compile_and_run('theme_colors', COLORS_HARNESS.replace('@FUNCTION@', colors))
+
 if failures:
     print('Settings back checks FAILED:')
     for failure in failures:
