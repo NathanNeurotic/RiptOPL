@@ -578,7 +578,7 @@ static int _getstat_by_open(const char *path, iox_stat_t *stat)
     stat->size = reply->size;
     stat->hisize = reply->hisize;
     memcpy(stat->ctime, reply->ctime, 8);
-    memcpy(stat->atime, reply->mtime, 8);
+    /* OPEN_REPLY carries no access time: it stays zero. */
     memcpy(stat->mtime, reply->mtime, 8);
 
     udpfs_core_close(handle);

@@ -178,7 +178,7 @@ int main(void)
     check("open-only server: root found", getstat("", &st) == 0 && st.mode == 0x1000);
     check("open-only server: file found", getstat("DVD/GAME.ISO", &st) == 0 && st.mode == 0x2000);
     check("open-only server: 64-bit size kept", st.size == 0x40000000 && st.hisize == 1);
-    check("open-only server: times filled", st.mtime[0] == 0x5A && st.atime[7] == 0x5A && st.attr == 0);
+    check("open-only server: times filled", st.mtime[0] == 0x5A && st.mtime[7] == 0x5A && st.atime[7] == 0 && st.attr == 0);
     check("open-only server: GETSTAT, OPEN, CLOSE", request_count == 3 && requests[0] == UDPFS_MSG_GETSTAT_REQ &&
                                                         requests[1] == UDPFS_MSG_OPEN_REQ && requests[2] == UDPFS_MSG_CLOSE_REQ);
     check("open-only server: handle closed", open_handles == 0);
