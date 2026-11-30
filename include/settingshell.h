@@ -11,6 +11,27 @@
 // free functions in guisettings.cpp and reach the shell through gSettingsShell. One instance.
 constexpr int SETTINGS_DIALOG_CAPACITY = 256;
 
+// The pages. The Settings layout (src/ui/settingsnav.cpp) shows them as the tabs of its categories.
+enum gui_settings_page {
+    SETTINGS_SOURCES = 0,
+    SETTINGS_GENERAL,
+    SETTINGS_LANGUAGE,
+    SETTINGS_NETWORK,
+#ifdef RETROACHIEVEMENTS
+    SETTINGS_RA, // RetroAchievements builds only
+#endif
+    SETTINGS_INTERFACE,
+    SETTINGS_THEME,
+    SETTINGS_LAUNCH,
+    SETTINGS_POPSTARTER,
+    SETTINGS_CONTROLLERS,
+    SETTINGS_AUDIO,
+    SETTINGS_PAGE_COUNT
+};
+
+// Runs one page (guisettings.cpp): fills its dialog, shows it, applies what changed. Returns its pageResult.
+int guiSettingsRunPage(int page);
+
 struct SourceState
 {
     int defaultDevice;
@@ -25,18 +46,19 @@ struct SourceState
 class SettingsShell
 {
 public:
-    // Enter the shell on `page` (the Settings Index first when showIndexFirst); the only exits.
+    // Enter Settings: on the category list when showIndexFirst, else in the rows of `page`. The only way in.
     void showFromPage(int page, int showIndexFirst);
-    // The Settings Index hub. Returns 1 with *page set when a page is chosen, 0 to leave Settings.
-    int showIndex(int *page);
     // Save / Exit without saving / Continue-editing prompt (SETTINGS_PROMPT_*).
     int promptSave();
 
     // Back/L1/R1 off a page whose rows the user did not change: such an exit applies nothing,
     // so an untouched Back cannot re-apply every source (#806).
     int leftUntouched(struct UIItem *ui, int result, const char *pathEdit, const char *pathValue);
-    // Every page returns through here: L1/R1/Index pass back, anything else lands at the Index
-    // and arms the save prompt (Cancel is the only exception).
+    // The same for a page that applies on every way out: the page was only looked at (one pass, no row
+    // changed, left for another tab or category), so there is nothing to apply.
+    int looked(struct UIItem *ui, int result);
+    // Every page returns through here: the layout's own moves pass back, anything else (a page's own
+    // button) reads as DIA_RESULT_INDEX and arms the save prompt (Cancel is the only exception).
     int pageResult(int result);
     int isShellResult(int result);
     int isPeerResult(int result);
@@ -48,8 +70,8 @@ public:
                                const int *skipIDs, int skipCount, int skipPart, int suppressSecondaryHeaders);
     struct UIItem *mmceDialog() { return mmceDialog_; }
 
-    // Page indicator + Settings dialog context. No-ops when the shell is not active, so legacy
-    // standalone callers of a page keep their old behaviour.
+    // Puts the page in the layout's panel, showing the rows of the current tab, and on the way out notes
+    // what was changed. No-ops when the shell is not active, so standalone callers of a page keep theirs.
     void beginDialog(struct UIItem *ui);
     void endDialog();
 
@@ -78,7 +100,6 @@ private:
     // The page dialog on screen and the dialog-run count when it opened (see endDialog).
     struct UIItem *shownDialog_ = NULL;
     unsigned int shownAtRun_ = 0;
-    char pageIndicator_[32] = {};
     SourceState sourceState_ = {};
 };
 

@@ -9,6 +9,11 @@
 #define DIA_RESULT_PREV  (-2)
 #define DIA_RESULT_NEXT  (-3)
 #define DIA_RESULT_INDEX (-4)
+// The Settings layout (diaSetPane): Up/Down on the category list, Back there, and START anywhere.
+#define DIA_RESULT_CAT_PREV (-5)
+#define DIA_RESULT_CAT_NEXT (-6)
+#define DIA_RESULT_EXIT     (-7)
+#define DIA_RESULT_SAVE     (-8)
 
 // A list dialog (diaSetListKeys): L1/R1 return these, and Square/Triangle on a button return its id with
 // diaListKey() telling which key it was (DIA_KEY_CONFIRM for the confirm button).
@@ -118,6 +123,9 @@ struct UIItem
     // union, so a field here stays default-0 (no initializer breakage) and is set at runtime via
     // diaSetShowDefaultWhenEmpty(). UI_STRING: render a dim "Default" when blank (fallback fields).
     unsigned char showDefaultWhenEmpty;
+    // Settings layout: the row belongs to another tab of its page. It is not drawn and takes no focus, but keeps
+    // its value, so the page reads and applies it exactly as when it is shown (SettingsShell::beginDialog).
+    unsigned char tabHidden;
 };
 
 /// Dialog display
@@ -125,6 +133,15 @@ int diaExecuteDialog(struct UIItem *ui, int uiId, short inMenu, int (*updater)(i
 void diaShowPage(struct UIItem *ui);
 void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFocus);
 void diaSetSettingsShell(struct UIItem *ui, const char *indicator);
+// The Settings layout: the shell page is drawn inside the rectangle x, y, w, h, over whatever chrome() draws
+// first (the category list, the panel, the hints). chrome gets rowsFocus (0 while the category list has the
+// cursor), the focused row's hint string id (-1 for none, -2 when the page shows no row at all) and editing:
+// 1 while a value is being changed, 2 when that value is a number. It returns how many pixels of the rectangle's
+// bottom it took this frame (a long description): rows there are not drawn. NULL turns it off.
+void diaSetPane(int x, int y, int w, int h, int (*chrome)(int rowsFocus, int hintId, int editing));
+// Where the cursor starts and ends up: 1 in the rows, 0 on the category list.
+void diaSetPaneRows(int rows);
+int diaPaneRows(void);
 // Marks ordinary child editors opened from a Settings page so they keep Settings' controller
 // semantics and footer wording without opting into peer-screen L1/R1 navigation.
 void diaSetSettingsContext(int enabled);

@@ -2874,3 +2874,82 @@ gui_strings:
 - comment: PS1 game on a FAT32/exFAT drive, started with POPSTARTER. Its name has a letter POPSTARTER's own driver cannot read.
   label: VCD_NAME_NOT_READABLE
   string: POPSTARTER cannot open a name with these characters. Rename the game.
+- comment: 'Settings: the categories on the left. Keep each name short, it shares a narrow column with an icon.'
+  label: SETNAV_DEVICES
+  string: Devices
+- label: SETNAV_THEME_ART
+  string: Theme & Artwork
+- label: SETNAV_PS2_GAMES
+  string: PS2 Games
+- label: SETNAV_PS1_GAMES
+  string: PS1 Games
+- label: SETNAV_SOUND
+  string: Sound
+- label: SETNAV_SYSTEM
+  string: System
+- comment: 'Settings: one line about the highlighted category, shown under its rows.'
+  label: SETNAV_ABOUT_LIBRARY
+  string: How the game lists look, which pages they have, and what RiptOPL opens on.
+- label: SETNAV_ABOUT_DEVICES
+  string: Which drives and cards RiptOPL looks at when it starts, and where on them.
+- label: SETNAV_ABOUT_NETWORK
+  string: The PS2's own address and the server its network games come from.
+- label: SETNAV_ABOUT_DISPLAY
+  string: Video mode, screen position and text size.
+- label: SETNAV_ABOUT_THEME
+  string: The theme, cover art and backgrounds.
+- label: SETNAV_ABOUT_PS2
+  string: How PS2 games are started, and the in-game reset.
+- label: SETNAV_ABOUT_PS1
+  string: POPSTARTER and Ember, the two ways to play PS1 games.
+- label: SETNAV_ABOUT_CONTROLLER
+  string: Menu buttons, rumble and controller options for games.
+- label: SETNAV_ABOUT_SOUND
+  string: Menu sounds, music and their volume.
+- label: SETNAV_ABOUT_SYSTEM
+  string: Language, where Exit goes, the parental lock and where settings are kept.
+- comment: 'Settings: the tabs inside a category (L1 and R1 switch them). One or two words.'
+  label: SETNAV_LISTS
+  string: Lists
+- label: SETNAV_STARTUP
+  string: Start-up
+- label: SETNAV_SPEED
+  string: Speed
+- label: SETNAV_START_MODES
+  string: Start modes
+- label: SETNAV_FOLDERS
+  string: Folders
+- label: SETNAV_CONNECTION
+  string: Connection
+- label: SETNAV_THIS_CONSOLE
+  string: This console
+- label: SETNAV_SERVER
+  string: Server
+- label: SETNAV_SCREEN
+  string: Screen
+- label: SETNAV_TEXT
+  string: Text
+- label: SETNAV_ARTWORK
+  string: Artwork
+- label: SETNAV_BACKGROUND
+  string: Background
+- label: SETNAV_STARTING
+  string: Starting
+- label: SETNAV_IGR
+  string: In-game reset
+- label: SETNAV_DRIVERS
+  string: Drivers
+- label: SETNAV_GENERAL
+  string: General
+- comment: 'Settings: shown at the top right while something is changed and not saved; a count may follow it.'
+  label: SETNAV_UNSAVED
+  string: Unsaved changes
+- comment: 'Settings: button hint, the confirm button changes the highlighted row.'
+  label: SETNAV_CHANGE
+  string: Change
+- comment: 'Settings: button hint, the back button returns to the list of categories.'
+  label: SETNAV_CATEGORIES
+  string: Categories
+- comment: 'Settings: a tab none of whose rows apply right now.'
+  label: SETNAV_NOTHING_HERE
+  string: Nothing to set here with the current choices.

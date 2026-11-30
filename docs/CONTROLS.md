@@ -126,9 +126,11 @@ reboot-IOP prompt follow that choice too.
 
 | Button | Action |
 |---|---|
-| **L1 / R1** | Move to the previous / next settings screen, keeping what you changed |
-| **Configured confirm button** | OK |
-| **Configured cancel/back button** | Back to the Settings index, keeping what you changed |
+| **Up / Down** | On the category list: previous / next category. In the rows: previous / next row |
+| **L1 / R1** | Previous / next tab of the category, keeping what you changed |
+| **Configured confirm button**, or **Right** on the category list | Into the category's rows; on a row, change it |
+| **Configured cancel/back button** | From the rows back to the category list, keeping what you changed; on the category list, leave Settings |
+| **START** | Save Changes |
 
 Every way off a settings screen keeps your changes, so flipping pages and backing out behave the same.
 Nothing is written until you leave Settings: RiptOPL then asks whether to **Save**, **Exit without

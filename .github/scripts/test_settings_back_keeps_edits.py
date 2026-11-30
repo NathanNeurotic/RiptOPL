@@ -5,6 +5,10 @@ Circle on a page used to be Cancel -- that page's edits were dropped -- while L1
 flipped. Now Circle behaves like L1/R1: the page's edits are kept and the user lands on the Settings
 Index. Leaving Settings is where the decision is made (Save / Exit without saving / Continue).
 
+The Settings layout (src/ui/settingsnav.cpp) keeps all of it: its Index is the category list beside
+the rows, Back in the rows steps to that list without leaving the page, and every move from there
+(another tab or category, Back, START) is a shell result that keeps the page's edits the same way.
+
 Checked here, from the production source:
 - dia.c: on a Settings PAGE (the shell UI), Circle returns DIA_RESULT_INDEX, before the generic
   Cancel; sub-dialogs opened from a page are not the shell UI and keep Circle = Cancel.
@@ -67,6 +71,7 @@ def compile_and_run(name, program, cpp=False):
 
 
 dia_c = read('src/ui/dia.cpp')
+nav_c = read('src/ui/settingsnav.cpp')
 gui_c = read('src/ui/gui.cpp') + read('src/ui/guisettings.cpp') + read('src/ui/guimodal.cpp') + read('src/ui/guiwait.cpp') + read('src/ui/guigameid.cpp')
 menusys_c = read('src/ui/menusys.cpp')
 dialogs_c = read('src/ui/dialogs.cpp')
@@ -98,6 +103,10 @@ PAGE_HARNESS = r'''
 #define DIA_RESULT_PREV (-2)
 #define DIA_RESULT_NEXT (-3)
 #define DIA_RESULT_INDEX (-4)
+#define DIA_RESULT_CAT_PREV (-5)
+#define DIA_RESULT_CAT_NEXT (-6)
+#define DIA_RESULT_EXIT (-7)
+#define DIA_RESULT_SAVE (-8)
 #define UIID_BTN_CANCEL 0
 #define UIID_BTN_OK 1
 
@@ -128,6 +137,10 @@ int main(void)
     expect("Back from a page (Index)", DIA_RESULT_INDEX, DIA_RESULT_INDEX, 0);
     expect("L1 from a page", DIA_RESULT_PREV, DIA_RESULT_PREV, 0);
     expect("R1 from a page", DIA_RESULT_NEXT, DIA_RESULT_NEXT, 0);
+    expect("another category", DIA_RESULT_CAT_NEXT, DIA_RESULT_CAT_NEXT, 0);
+    expect("another category, upwards", DIA_RESULT_CAT_PREV, DIA_RESULT_CAT_PREV, 0);
+    expect("Back on the category list", DIA_RESULT_EXIT, DIA_RESULT_EXIT, 0);
+    expect("START", DIA_RESULT_SAVE, DIA_RESULT_SAVE, 0);
     expect("OK from a page", UIID_BTN_OK, DIA_RESULT_INDEX, 1);
     expect("a Cancel that still reaches here", UIID_BTN_CANCEL, DIA_RESULT_INDEX, 0);
     if (!fails)
@@ -137,10 +150,10 @@ int main(void)
 }
 '''
 
-page_functions = ''.join(function_text(gui_c, 'src/ui/guisettings.cpp', sig) for sig in (
-    'int SettingsShell::isPeerResult(',
-    'int SettingsShell::isShellResult(',
-    'int SettingsShell::pageResult(',
+page_functions = ''.join(function_text(source, where, sig) for source, where, sig in (
+    (nav_c, 'src/ui/settingsnav.cpp', 'int SettingsShell::isPeerResult('),
+    (nav_c, 'src/ui/settingsnav.cpp', 'int SettingsShell::isShellResult('),
+    (gui_c, 'src/ui/guisettings.cpp', 'int SettingsShell::pageResult('),
 ))
 if page_functions.count('{') >= 3:
     compile_and_run('settings_page_result', PAGE_HARNESS.replace('@FUNCTIONS@', page_functions), cpp=True)
@@ -149,19 +162,33 @@ if page_functions.count('{') >= 3:
 
 END_HARNESS = r'''
 #include <stdio.h>
-struct UIItem { int changed; };
+#include <stddef.h>
+enum { UI_TERMINATOR, UI_BREAK, UI_SPLITTER, UI_SPACER, UI_LABEL, UI_HEADER, UI_OK, UI_BOOL };
+struct UIItem { int type, id, changed, tabHidden; };
 static unsigned int runs;
 static unsigned int diaExecuteCount(void) { return runs; }
 static int diaHasChanges(struct UIItem *ui) { return ui->changed; }
 static void diaSetSettingsShell(struct UIItem *ui, const char *text) { (void)ui; (void)text; }
 static void diaSetSettingsContext(int on) { (void)on; }
-#define SETTINGS_PAGE_COUNT 10
+/* The layout around the rows has no say in what is pending: stand-ins. A tab that shows its whole page. */
+struct NavTab { const short *ids; };
+static const NavTab wholePage = {NULL};
+static const NavTab *navCurrentTab(void) { return &wholePage; }
+static int navChrome(int rowsFocus, int hintId, int editing) { (void)rowsFocus; (void)hintId; (void)editing; return 0; }
+static void diaSetPane(int x, int y, int w, int h, int (*chrome)(int, int, int)) { (void)x; (void)y; (void)w; (void)h; (void)chrome; }
+static int navPanelX(void) { return 214; }
+static int navPanelW(void) { return 410; }
+static int navRowsTop(void) { return 118; }
+static int navAboutTop(void) { return 371; }
+#define NAV_PAD 16
+static int navUnsaved, navBegan, navMore, noted;
+static struct UIItem *navShown;
+static void navNoteChanges(struct UIItem *ui) { (void)ui; noted++; }
 
 struct SettingsShell {
     bool shellActive_;
     int currentPage_;
     int savePending_;
-    char pageIndicator_[32];
     struct UIItem *shownDialog_;
     unsigned int shownAtRun_;
     void beginDialog(struct UIItem *ui);
@@ -174,12 +201,22 @@ static int fails;
 static void expect(const char *what, bool active, int pageRuns, int changed, int wantPending)
 {
     SettingsShell shell = {};
-    struct UIItem page = {0};
+    struct UIItem page[] = {{UI_HEADER}, {UI_SPLITTER}, {UI_BOOL, 7}, {UI_BREAK}, {UI_OK}, {UI_TERMINATOR}};
     shell.shellActive_ = active;
-    shell.beginDialog(&page);
+    noted = 0;
+    shell.beginDialog(page);
+    /* The page's own title and OK are not drawn in the layout; its rows are. */
+    if (active && (!page[0].tabHidden || !page[1].tabHidden || page[2].tabHidden || !page[4].tabHidden)) {
+        printf("FAIL %s: the layout must hide the page's title and OK and show its rows\n", what);
+        fails++;
+    }
     runs += pageRuns;
-    page.changed = changed;
+    page[0].changed = changed;
     shell.endDialog();
+    if (page[0].tabHidden || page[4].tabHidden || noted != (active && changed)) {
+        printf("FAIL %s: leaving must unhide every row and note the changed ones\n", what);
+        fails++;
+    }
     if (shell.savePending_ != wantPending || shell.shownDialog_ != NULL) {
         printf("FAIL %s: pending %d, want %d\n", what, shell.savePending_, wantPending);
         fails++;
@@ -200,7 +237,7 @@ int main(void)
 }
 '''
 
-end_functions = ''.join(function_text(gui_c, 'src/ui/guisettings.cpp', sig) for sig in (
+end_functions = ''.join(function_text(nav_c, 'src/ui/settingsnav.cpp', sig) for sig in (
     'void SettingsShell::beginDialog(',
     'void SettingsShell::endDialog(',
 ))
@@ -235,6 +272,10 @@ DEVICE_PAGES = {
     'int guiShowNetConfig(': 'if (result && (!gSettingsShell.leftUntouched(diaNetConfig, result, nfsExportEdit, gNfsExport) ||',
     'static int guiSettingsShowLaunch(': 'if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.leftUntouched(ui, result, neutrinoPathEdit, gNeutrinoPath))',
     'static int guiSettingsShowPopstarter(': 'if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.leftUntouched(ui, result, popstarterPathEdit, gPopstarterPath))',
+    # Interface and Theme re-apply the theme and restart the sounds: a tab only looked at must not (the layout
+    # leaves a page for every tab and category the cursor passes).
+    'static int guiSettingsShowInterface(': 'if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.looked(ui, result))',
+    'static int guiSettingsShowTheme(': 'if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.looked(ui, result))',
 }
 for sig in PAGES:
     body = function_text(gui_c, 'src/ui/gui.cpp', sig)
@@ -403,8 +444,10 @@ read_source = function_text(gui_c, 'src/ui/guisettings.cpp', 'void SettingsShell
 capture = function_text(gui_c, 'src/ui/guisettings.cpp', 'void SettingsShell::captureSourceState(')
 changed = function_text(gui_c, 'src/ui/guisettings.cpp', 'bool SettingsShell::sourceStateChanged(')
 restore = function_text(gui_c, 'src/ui/guisettings.cpp', 'void SettingsShell::restoreSourceState(')
-shell = function_text(gui_c, 'src/ui/guisettings.cpp', 'void SettingsShell::showFromPage(')
-index = function_text(gui_c, 'src/ui/guisettings.cpp', 'int SettingsShell::showIndex(')
+shell = function_text(nav_c, 'src/ui/settingsnav.cpp', 'void SettingsShell::showFromPage(')
+looked = function_text(nav_c, 'src/ui/settingsnav.cpp', 'int SettingsShell::looked(')
+if looked and 'return isShellResult(result) && diaExecuteCount() == shownAtRun_ + 1 && !diaHasChanges(ui);' not in looked:
+    failures.append('SettingsShell::looked: only a single pass with no row changed, left by a shell move, counts')
 
 SOURCE_FIELDS = (
     'gDefaultDevice', 'gBDMStartMode', 'gHDDStartMode', 'gAPPStartMode', 'gMMCEStartMode',
@@ -457,16 +500,18 @@ if restore:
             failures.append('SettingsShell::restoreSourceState: missing %s' % needle)
     if not re.search(r'if \(previousEnablePCCF != gEnablePCCF\)\s*bdmRequestPccfProbe\(\);', restore):
         failures.append('SettingsShell::restoreSourceState: restoring PC CARD CF must re-request its probe')
-if index:
-    exit_pos = index.find('promptResult == SETTINGS_PROMPT_EXIT')
-    restore_pos = index.find('restoreSourceState();', exit_pos)
-    return_pos = index.find('return 0;', exit_pos)
+if shell:
+    exit_pos = shell.find('answer == SETTINGS_PROMPT_EXIT')
+    restore_pos = shell.find('restoreSourceState();', exit_pos)
+    return_pos = shell.find('return;', exit_pos)
     if exit_pos < 0 or restore_pos < 0 or return_pos < 0 or restore_pos > return_pos:
         failures.append('Exit without saving must restore source state before leaving Settings')
+    if 'int leave = !savePending_;' not in shell or 'int answer = promptSave();' not in shell:
+        failures.append('leaving Settings with something unsaved must ask first')
 
-    save_pos = index.find('if (menuSaveSettings() > 0)')
-    recapture_pos = index.find('captureSourceState();', save_pos)
-    pending_clear = index.find('savePending_ = 0;', save_pos)
+    save_pos = shell.find('if (menuSaveSettings() > 0)')
+    recapture_pos = shell.find('captureSourceState();', save_pos)
+    pending_clear = shell.find('savePending_ = 0;', save_pos)
     if save_pos < 0 or recapture_pos < 0 or pending_clear < 0 or not (save_pos < recapture_pos < pending_clear):
         failures.append('a successful in-shell Save Changes must become the new discard baseline')
 

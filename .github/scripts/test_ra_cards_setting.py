@@ -73,7 +73,7 @@ assert ra_page.count('NETCFG_RA_') == 10 and 'NETCFG_RA_' not in net_page and '_
 assert '#ifdef RETROACHIEVEMENTS\n// RetroAchievements page' in dialogs and '{UI_TERMINATOR}};\n#endif\n' in ra_page
 net_fn = gui[gui.index('int guiShowNetConfig(void)'):gui.index('// Core path fields use a full-size backing buffer.')]
 assert 'NETCFG_RA_' not in net_fn and 'gRA' not in net_fn
-assert '    SETTINGS_NETWORK,\n#ifdef RETROACHIEVEMENTS\n    SETTINGS_RA,' in gui
-assert '        _l(_STR_MENU_NETWORK),\n#ifdef RETROACHIEVEMENTS\n        "RetroAchievements",\n#endif\n' in gui
-assert '#ifdef RETROACHIEVEMENTS\n            case SETTINGS_RA:\n                result = guiShowRAConfig();\n                break;\n#endif' in gui
+assert '    SETTINGS_NETWORK,\n#ifdef RETROACHIEVEMENTS\n    SETTINGS_RA,' in (root / 'include/settingshell.h').read_text()
+assert '#ifdef RETROACHIEVEMENTS\n    {-1, "RetroAchievements", SETTINGS_RA, NULL},\n#endif\n' in (root / 'src/ui/settingsnav.cpp').read_text()
+assert '#ifdef RETROACHIEVEMENTS\n        case SETTINGS_RA:\n            return guiShowRAConfig();\n#endif' in gui
 print('PASS: default Off, dialog load/apply, the hint row, and a RetroAchievements page of its own')

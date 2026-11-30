@@ -240,7 +240,7 @@ int main(void)
             }
             page[n].type = UI_OK; page[n++].visible = 1;
             page[n].type = UI_TERMINATOR;
-            int gap = diaSettingsFitGap(page, spacing, 20, 20, 440);
+            int gap = diaSettingsFitGap(page, spacing, 20, 20, 440, 0);
             assert(spacing + gap >= size); /* Raster rows never overlap, even at minimum gap. */
             assert(gap >= UI_SETTINGS_MIN_GAP && gap <= spacing);
             if (gap > UI_SETTINGS_MIN_GAP) assert(diaLayoutBottom(page, spacing, gap, 20, 20) <= 440);

@@ -11,17 +11,29 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
 
 ## How the hub works
 
-* The hub lists ten pages (eleven in a RetroAchievements edition, which adds **RetroAchievements**
-  after Network) and **Save Changes**, and shows the running RiptOPL version under its
-  title. Up and Down pick a page; Cross (or Circle, if swapped) opens it; L1 and R1 move between
-  pages while one is open.
-* Most changes take effect when you leave the page with OK, Back or L1/R1. On Game Sources,
+* Settings is one screen: ten categories in a list on the left, the selected category's rows on
+  the right, and under the rows a line or more on what the selected row does. The running
+  RiptOPL version is next to the title. A category with many rows splits them into tabs. The table
+  under [Categories and tabs](#categories-and-tabs) says which page of this document each tab
+  shows; the pages, rows and keys are the ones listed below.
+* On the category list, Up and Down pick a category, L1 and R1 pick a tab, and Cross (or Circle, if
+  swapped) or Right moves into the rows. In the rows, Up and Down pick a row, Cross changes it,
+  L1 and R1 change tab, and Circle goes back to the category list. Start saves from anywhere;
+  Circle on the category list leaves Settings.
+* Once something has changed and is not saved yet, **Unsaved changes** and a count show at the
+  top right. The count is of changed rows; a "+" after it means a sub-page (a *Modify* button)
+  changed something too.
+* Sub-pages opened by a *Modify* button (MMCE Settings, Layout Settings, Colors, GSM Defaults,
+  OSD Defaults, Controller Emulation, Controller Macros, VCD Games List Settings, POPSTARTER
+  Network Settings) still fill the screen as before.
+* Most changes take effect when you leave the tab: Back to the category list, L1/R1, or Start. On Game Sources,
   General & System, Network, RetroAchievements, Game Launching and PS Emulation Settings, Back or L1/R1 off the page
   without changing a row applies nothing; the other pages re-apply their rows even then. Audio rows
   and the Interface page's screen position, overscan and widescreen rows apply as you change them.
   Nothing is written to the memory card or device until **Save Changes**, except the cases in the
   next point.
-* Leaving the hub with unsaved changes asks whether to save, exit without saving, or keep editing.
+* Leaving the hub with unsaved changes asks whether to save, exit without saving, or keep editing,
+  and lists the rows that changed.
   Exit without saving restores the game-source choices (default device, start modes, source
   switches including PC CARD CF and DESR DVR ISOs, All Games List and Show Hidden Games, network
   protocol, SMB Version and UDPFS Access, MMCE options) as they were when the hub opened or at the
@@ -186,7 +198,7 @@ See [RETROACHIEVEMENTS.md](RETROACHIEVEMENTS.md).
 
 ## Theme Settings
 
-Open **Theme Settings** from the Settings index, or press **R1** from **Interface**. The artwork controls are on the page. Layout Settings and Colors have their own editors.
+Open **Theme & Artwork** from the Settings category list. The artwork controls are on the page. Layout Settings and Colors have their own editors.
 
 | Row | What it does | Key |
 | --- | --- | --- |
@@ -264,6 +276,36 @@ Opened from a game's Triangle menu, saved in the game's own CFG file. Most of th
   alternate start-up, parental lock, compatibility modes, Neutrino arguments and video.
 * **GSM**, **Cheats**, **Controller Emulation**, **Controller Macros**, **OSD settings**,
   **Ember settings** and **VMC** each have their own page.
+
+## Categories and tabs
+
+| Category | Tab | Rows from |
+| --- | --- | --- |
+| Library | Lists | Interface: PS2/PS1 Game Display, Applications Display, Library, Sort Games, Automatic Refresh, Show CFG Titles in Game Lists, PS1 Duplicates, Show [PS1]/[PS2] Labels |
+| Library | Pages | Game Sources: Default Menu, Applications and Favorites start modes, Show Hidden Games |
+| Library | Start-up | General & System: Remember Last Played Game, Browse Folders in Game List |
+| Library | Speed | General & System: the Cache Game List rows |
+| Devices | Start modes | Game Sources: every device start mode and switch, MMCE Settings |
+| Devices | Folders | General & System: the prefix paths |
+| Devices | Drives | General & System: HDD spin-down, the cache size rows, write operations |
+| Network | Connection | Network: Protocol, Access, SMB Version, Advanced Options, Ethernet Link Mode, Reconnect |
+| Network | This console | Network: the PS2's address rows |
+| Network | Server | Network: the PC's address, share, NFS and HTTP rows |
+| Display | Screen | Interface: Video Mode, Widescreen, position and overscan, GameID barcode |
+| Display | Text | Interface: font size, Show Legend, notifications |
+| Theme & Artwork | Theme, Artwork, Background | Theme Settings |
+| PS2 Games | Starting, In-game reset, Neutrino | Game Launching |
+| PS2 Games | RetroAchievements | RetroAchievements (RA editions only) |
+| PS1 Games | POPSTARTER, Ember, Drivers | PS Emulation Settings |
+| Controller | | Controller Settings |
+| Sound | | Audio Settings |
+| System | Language | Language (with OSD Defaults) |
+| System | General | General & System: IGR Path, Exit To, Custom Settings Path, Parental Lock Password, Debug Colors |
+
+Two rows that were second copies are not shown: Game Sources' All Games List (it is Library → Lists →
+Library) and Game Sources' Protocol (it is Network → Connection → Protocol). `tools/make_settings_ui.py`
+draws the category icons; `.github/scripts/test_settings_tabs_cover.py` fails the build if a row is
+in no tab.
 
 ## Moved rows (for anyone used to an older build)
 
