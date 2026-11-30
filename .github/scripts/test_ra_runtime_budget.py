@@ -353,6 +353,9 @@ int main() {
     gRAMode=1;assert(launch.raWorkBytes(low)==list);
     gRAExperimentalCards=1;assert(launch.raWorkBytes(low)==cards);
     assert(launch.overlayFor(area,cards)==area+((list+63)&~63u) && !launch.overlayFor(area,cards-1));
+    gRATelemetry=0;
+    assert(!launch.raWorkBytes(low) && !launch.overlayFor(area,cards));
+    gRATelemetry=1;
     gRAMode=0;assert(launch.raWorkBytes(low)==cards);gRAMode=1; // xeRAbora takes the same opt-in
     assert(!notes && launch.raWorkBytes((const void *)(0x00100000-cards))==cards);
     assert(launch.raWorkBytes((const void *)(0x00100000-cards+64))==list && notes==1);

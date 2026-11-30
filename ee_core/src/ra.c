@@ -393,6 +393,11 @@ static void ra_snap_send(void)
 
 void RA_OnVblank(void)
 {
+    /* No watch area or no loaded sender means there can be no RA event.
+       Keep untracked games out of the per-frame polling and GS overlay path. */
+    if (ra_snap_buf == NULL || ra_snap_iop == 0)
+        return;
+
     u32 now = ra_ticks();
 
     ra_frame_ticks = now - ra_last_vblank_ticks;
