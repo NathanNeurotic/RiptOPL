@@ -1,6 +1,6 @@
-"""Run the Ember scanner and SDK dopen on real disposable FAT32/exFAT images.
+"""Run the Ember scanner and BDM directory operations on real FAT32/exFAT images.
 
-Uses the vendored FatFs and bdmfs_fatfs fs_dopen, like the native VMC image regression.
+Uses the vendored FatFs and bdmfs_fatfs directory functions on in-memory disk images.
 The host adapter preserves fs_dopen's raw negative FRESULT -> newlib errno
 conversion, including FR_NO_PATH (5) becoming EIO for a regular file.
 Ported from the original's test of the same name; RiptOPL already carried the fix.
@@ -29,6 +29,7 @@ if args.ref:
 production = ''.join(function(cue, signature) for signature in (
     'static char cueSep(', 'const char *cueEmberFolder(', 'static int cueResolveEmberFile(',
     'int cueResolveEmber(', 'void cueBuildGamesDir(', 'int cueNameLaunchable(',
+    'int cueBuildDiscArgument(', 'int cueBuildDiscPath(',
     'static int cueNameIsDiscImage(', 'static int cueEntryIsGame(', 'int cueScanDir(',
 ))
 extensions = re.search(r'^static const char \*const cueDiscExts\[\] = \{[^}]*\};', cue, re.M)[0]
@@ -76,10 +77,12 @@ void ff_mutex_delete(int n) {(void)n;}
 int ff_mutex_take(int n) {(void)n;return 1;}
 void ff_mutex_give(int n) {(void)n;}
 
-/* Build the pinned SDK dopen verbatim; only IOP locking and volume/slot
- * bookkeeping are replaced. The actual f_opendir and error return run here. */
+/* Run the real BDM directory functions with host-side volume and slot bookkeeping. */
 typedef struct {const char *name;} iop_device_t;
 typedef struct {iop_device_t *device;int unit;void *privdata;} iop_file_t;
+typedef struct {int mode;} iox_stat_t;
+typedef struct {char name[256];iox_stat_t stat;} iox_dirent_t;
+static void fileInfoToStat(FILINFO *info, iox_stat_t *out) {(void)info;(void)out;}
 static iop_device_t device = {"mass"};
 #define M_DEBUG(...) ((void)0)
 #define _fs_lock() ((void)0)
@@ -96,6 +99,7 @@ static FF_DIR *fs_find_free_dir_structure(void) {
 #define FATFS_FS_DRIVER_NAME_ALLOC_ON_STACK_DEFINITIONS(name) char converted[384];const char *modified_##name=converted
 #define FATFS_FS_DRIVER_NAME_ALLOC_ON_STACK_IMPLEMENTATION(name,vol) snprintf(converted,sizeof(converted),"%d:%s",vol,name)
 @SDK_DOPEN@
+@SDK_DREAD@
 
 struct host_dirent {char d_name[256];};
 typedef struct {FF_DIR *dir;struct host_dirent entry;} host_DIR;
@@ -112,11 +116,13 @@ static host_DIR *host_opendir(const char *path) {
     host_DIR *dir=(host_DIR *)calloc(1,sizeof(*dir));assert(dir);dir->dir=(FF_DIR *)file.privdata;return dir;
 }
 static struct host_dirent *host_readdir(host_DIR *dir) {
-    FILINFO info;
-    FRESULT result=f_readdir(dir->dir,&info);
-    assert(result==FR_OK); /* This fixture's images have no read faults. */
-    if(!info.fname[0])return NULL;
-    snprintf(dir->entry.d_name,sizeof(dir->entry.d_name),"%s",info.fname);return &dir->entry;
+    iop_file_t file={&device,0,dir->dir};
+    iox_dirent_t info;
+    memset(&info,0x5a,sizeof(info));
+    if(fs_dread(&file,&info)!=1)return NULL;
+    assert(info.name[255]=='\0');
+    memcpy(dir->entry.d_name,info.name,sizeof(info.name));
+    return &dir->entry;
 }
 static int host_closedir(host_DIR *dir) {
     assert(f_closedir(dir->dir)==FR_OK);free(dir);return 0;
@@ -159,8 +165,36 @@ static int checkScan(const char *prefix, int want) {
     if(!ok)fprintf(stderr,"FAIL %s count=%d expected=%d\n",prefix,count,want);
     free(games);return ok;
 }
+static int checkUnicode() {
+    const char *cafe = "Caf\xC3\xA9";
+    const char *disc = "Disqu\xC3\xA9.cue";
+    const char *tokyo = "\xE6\x9D\xB1\xE4\xBA\xAC";
+    cue_entry_t *games = NULL;
+    int count = cueScanDir("mass0:/", &games);
+    if (count != 4) {
+        fprintf(stderr, "FAIL Unicode scan count=%d expected=4\n", count);
+        free(games);
+        return 0;
+    }
+    const char *expected[] = {"Spyro", "Cafe", cafe, tokyo};
+    for (const char *name : expected) {
+        bool found = false;
+        for (int i = 0; i < count; i++) {
+            if (!strcmp(games[i].name, name) && games[i].image == CUE_IMAGE_CUE)
+                found = true;
+        }
+        assert(found);
+    }
+    char arg[CUE_NAME_MAX], path[384];
+    assert(cueBuildDiscArgument(cafe, disc, arg, sizeof(arg)));
+    assert(!strcmp(arg, "Caf\xC3\xA9/Disqu\xC3\xA9.cue"));
+    assert(cueBuildDiscPath("mass0:/", cafe, disc, path, sizeof(path)));
+    assert(host_open(path, O_RDONLY) >= 0);
+    assert(host_open("mass0:/EMBER/games/Caf\xC3\xA9/Disqu\xC3\xA9.bin", O_RDONLY) >= 0);
+    free(games);
+    return 1;
+}
 static int run(BYTE format) {
-    assert(f_setcp(869)==FR_OK); /* Match RiptOPL's production code page. */
     FATFS fs;unsigned char work[4096];
     MKFS_PARM options={(BYTE)(format|FM_SFD),1,1,512,512};
     memset(disk,0,(size_t)sectors*512);
@@ -184,14 +218,28 @@ static int run(BYTE format) {
     injectDirectoryError=1;
     if(!checkScan("mass0:/",-1))return 0;
     injectDirectoryError=0;
-    if(format==FM_EXFAT) {
-        /* A PC can write this name to exFAT. CP437 can encode é, CP869 cannot. */
-        assert(f_setcp(437)==FR_OK);
-        assert(f_mkdir("0:/Ember/games/Caf\x82")==FR_OK);
-        create("0:/Ember/games/Caf\x82/Disc.cue");
-        assert(f_setcp(869)==FR_OK);
-        if(!checkScan("mass0:/",1))return 0;
-        printf("Ember exFAT: a folder unrepresentable in CP869 leaves Spyro listed\n");
+    assert(f_mkdir("0:/Ember/games/Cafe")==FR_OK);
+    create("0:/Ember/games/Cafe/Disc.cue");
+    assert(f_mkdir("0:/Ember/games/Caf\xC3\xA9")==FR_OK);
+    create("0:/Ember/games/Caf\xC3\xA9/Disqu\xC3\xA9.cue");
+    create("0:/Ember/games/Caf\xC3\xA9/Disqu\xC3\xA9.bin");
+    assert(f_mkdir("0:/Ember/games/\xE6\x9D\xB1\xE4\xBA\xAC")==FR_OK);
+    create("0:/Ember/games/\xE6\x9D\xB1\xE4\xBA\xAC/Disc.cue");
+    if(!checkUnicode())return 0;
+    printf("Ember %s: distinct Unicode names round-trip through enumeration and disc lookup\n",
+           format==FM_EXFAT?"exFAT":"FAT32");
+    if (format == FM_EXFAT) {
+        char path[384] = "0:/Ember/games/";
+        char *name = path + strlen(path);
+        /* 85 three-byte characters fill the directory wire field; 86 exceed it. */
+        for (int i = 0; i < 85; i++)
+            memcpy(name + i * 3, "\xE6\x9D\xB1", 3);
+        assert(f_mkdir(path) == FR_OK);
+        memcpy(name + 85 * 3, "\xE6\x9D\xB1", 4);
+        assert(f_mkdir(path) == FR_OK);
+        if (!checkUnicode())
+            return 0;
+        printf("Ember exFAT: full-width and unrepresentable directory entries leave valid games listed\n");
     }
     assert(f_mount(NULL,"0:",0)==FR_OK);
     printf("Ember %s: Spyro lists with loose files; typed/legacy paths and directory-I/O failure pass\n",format==FM_EXFAT?"exFAT":"FAT32");
@@ -209,12 +257,12 @@ with tempfile.TemporaryDirectory(prefix='ember-fatfs-') as temp:
         shutil.copyfile(source_file, build / source_file.name)
     sdk = (root / 'modules/bdm/bdmfs_fatfs/src/fs_driver.c').read_text()
     dopen = function(sdk, 'static int fs_dopen(').replace('f_opendir(fd->privdata,', 'f_opendir((FF_DIR *)fd->privdata,')
+    dread = function(sdk, 'static int fs_dread(').replace('f_readdir(fd->privdata,', 'f_readdir((FF_DIR *)fd->privdata,')
     config = build / 'ffconf.h'
-    configurable = re.sub(r'(#define FF_USE_MKFS\s+)0\b', r'\g<1>1', config.read_text())
-    config.write_text(re.sub(r'(#define FF_CODE_PAGE\s+)869\b', r'\g<1>0', configurable))
+    config.write_text(re.sub(r'(#define FF_USE_MKFS\s+)0\b', r'\g<1>1', config.read_text()))
     (build / 'module_debug.h').write_text('#include <stdint.h>\ntypedef uint64_t u64;\n#define M_DEBUG(...) ((void)0)\n#define M_PRINTF(...) ((void)0)\n#define DEBUG_U64_2XU32(x) ((void)(x))\n')
     c = build / 'scan.cpp'
-    c.write_text(program.replace('@SDK_DOPEN@', dopen)
+    c.write_text(program.replace('@SDK_DOPEN@', dopen).replace('@SDK_DREAD@', dread)
                  .replace('@CONSTANTS@', constants).replace('@ENTRY@', entry)
                  .replace('@EXTENSIONS@', extensions).replace('@PRODUCTION@', production))
     exe = build / 'scan'

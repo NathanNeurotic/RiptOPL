@@ -54,4 +54,8 @@ LOCAL CHANGES (marked "RiptOPL" where they are not whole functions):
    leaves the work to the plain scan, and the step stops short of the wrap and of the cluster the scan
    started from. Same result as the plain scan. Tests: test_exfat_bitmap_scan.py.
 
+9. fatfs/include/ffconf.h: expose long filenames as UTF-8 on FAT32 and exFAT so clients can open the
+   exact names they enumerate. Keep the existing code page for FAT short names. src/fs_driver.c
+   terminates directory names even at the full 255-byte limit. Test: test_ember_fatfs_images.py.
+
 The sources keep their upstream formatting (.clang-format-ignore) so they diff cleanly against the pins.
