@@ -386,6 +386,13 @@ static int cueEntryIsGame(const char *devPrefix, const char *gamesDir, const str
     DIR *d;
     int found = 0;
 
+    // FatFs reports an exFAT name it cannot encode as "?". This cannot be a literal name on
+    // a FatFs volume. Opening it fails and would discard the whole scan, including valid games.
+    if (strcmp(de->d_name, "?") == 0 && strncmp(devPrefix, "mass", 4) == 0) {
+        LOG("[CUE] skip name not representable by FatFs in '%s'\n", gamesDir);
+        return 0;
+    }
+
     // Separator comes from the DEVICE, not a hardcoded slash. cueBuildGamesDir already builds
     // gamesDir with cueSep(), so a prefix ending in a backslash would otherwise be probed as
     // "smb0:\\EMBER\\games/NAME" -- mixed, and rejected by any handler that cares. Latent today

@@ -160,15 +160,16 @@ static int checkScan(const char *prefix, int want) {
     free(games);return ok;
 }
 static int run(BYTE format) {
+    assert(f_setcp(869)==FR_OK); /* Match RiptOPL's production code page. */
     FATFS fs;unsigned char work[4096];
     MKFS_PARM options={(BYTE)(format|FM_SFD),1,1,512,512};
     memset(disk,0,(size_t)sectors*512);
     assert(f_mkfs("0:",&options,work,sizeof(work))==FR_OK);
     assert(f_mount(&fs,"0:",1)==FR_OK);
-    assert(f_mkdir("0:/EMBER")==FR_OK);create("0:/EMBER/ember.elf");
-    assert(f_mkdir("0:/EMBER/games")==FR_OK);
-    assert(f_mkdir("0:/EMBER/games/Spyro")==FR_OK);
-    create("0:/EMBER/games/Spyro/Spyro.cue");create("0:/EMBER/games/Spyro/Spyro.bin");
+    assert(f_mkdir("0:/Ember")==FR_OK);create("0:/Ember/ember.elf");
+    assert(f_mkdir("0:/Ember/games")==FR_OK);
+    assert(f_mkdir("0:/Ember/games/Spyro")==FR_OK);
+    create("0:/Ember/games/Spyro/Spyro.cue");create("0:/Ember/games/Spyro/Spyro.bin");
     if(!checkScan("mass0:/",1))return 0;
     printf("Ember %s: clean Spyro layout lists; checking loose files next\n",format==FM_EXFAT?"exFAT":"FAT32");
     /* A regular file under games/ must not poison the entire library. */
@@ -183,6 +184,15 @@ static int run(BYTE format) {
     injectDirectoryError=1;
     if(!checkScan("mass0:/",-1))return 0;
     injectDirectoryError=0;
+    if(format==FM_EXFAT) {
+        /* A PC can write this name to exFAT. CP437 can encode é, CP869 cannot. */
+        assert(f_setcp(437)==FR_OK);
+        assert(f_mkdir("0:/Ember/games/Caf\x82")==FR_OK);
+        create("0:/Ember/games/Caf\x82/Disc.cue");
+        assert(f_setcp(869)==FR_OK);
+        if(!checkScan("mass0:/",1))return 0;
+        printf("Ember exFAT: a folder unrepresentable in CP869 leaves Spyro listed\n");
+    }
     assert(f_mount(NULL,"0:",0)==FR_OK);
     printf("Ember %s: Spyro lists with loose files; typed/legacy paths and directory-I/O failure pass\n",format==FM_EXFAT?"exFAT":"FAT32");
     return 1;
@@ -200,7 +210,8 @@ with tempfile.TemporaryDirectory(prefix='ember-fatfs-') as temp:
     sdk = (root / 'modules/bdm/bdmfs_fatfs/src/fs_driver.c').read_text()
     dopen = function(sdk, 'static int fs_dopen(').replace('f_opendir(fd->privdata,', 'f_opendir((FF_DIR *)fd->privdata,')
     config = build / 'ffconf.h'
-    config.write_text(re.sub(r'(#define FF_USE_MKFS\s+)0\b', r'\g<1>1', config.read_text()))
+    configurable = re.sub(r'(#define FF_USE_MKFS\s+)0\b', r'\g<1>1', config.read_text())
+    config.write_text(re.sub(r'(#define FF_CODE_PAGE\s+)869\b', r'\g<1>0', configurable))
     (build / 'module_debug.h').write_text('#include <stdint.h>\ntypedef uint64_t u64;\n#define M_DEBUG(...) ((void)0)\n#define M_PRINTF(...) ((void)0)\n#define DEBUG_U64_2XU32(x) ((void)(x))\n')
     c = build / 'scan.cpp'
     c.write_text(program.replace('@SDK_DOPEN@', dopen)
