@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory() as directory:
         subprocess.run([str(exe)], check=True, timeout=10)
 
 # The regular IGR handler also runs in untracked games. Compile the production callback
-# and prove it does no per-frame work until both RA resources are available.
+# and prove it does no per-frame work in an untracked game, and keeps running in a tracked one.
 ra = (ROOT / "ee_core/src/ra.c").read_text(encoding="utf-8")
 start = ra.index("void RA_OnVblank(void)")
 brace = ra.index("{", start)
@@ -85,16 +85,22 @@ int main(void)
 {
     RA_OnVblank();
     assert(!ticks && !overlays && !ra_frames && !sends);
-    ra_snap_buf = (void *)1;
+    ra_snap_iop = 1; /* a sender without a watch area is still an untracked game */
     RA_OnVblank();
     assert(!ticks && !overlays && !ra_frames && !sends);
-    ra_snap_iop = 1;
+    /* Tracked game while its sender is away (the game resets the IOP): the frame
+       counter and the notice keep running, as they did before the gate existed. */
+    ra_snap_iop = 0;
+    ra_snap_buf = (void *)1;
     RA_OnVblank();
     assert(ticks == 1 && overlays == 1 && ra_frames == 1 && !sends);
+    ra_snap_iop = 1;
+    RA_OnVblank();
+    assert(ticks == 2 && overlays == 2 && ra_frames == 2 && !sends);
     ra_frames = RA_START_DELAY;
     RA_OnVblank();
-    assert(ticks == 2 && overlays == 2 && ra_frames == RA_START_DELAY + 1 && sends == 1);
-    puts("PASS: RA VBLANK polling is inactive without a validated watch area and loaded sender");
+    assert(ticks == 3 && overlays == 3 && ra_frames == RA_START_DELAY + 1 && sends == 1);
+    puts("PASS: RA VBLANK polling is inactive in an untracked game and keeps running through a tracked game's IOP reset");
 }
 '''
 with tempfile.TemporaryDirectory() as directory:
