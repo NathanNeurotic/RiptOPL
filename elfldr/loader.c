@@ -440,6 +440,20 @@ int main(int argc, char *argv[])
     if (argc < 2)
         return -EINVAL;
 
+    /* HDD Apps: a load path that is only "pfsN:" takes its file from the target's own argv[0]
+     * ("hddN:<partition>:pfs:/x"), so one long name is not carried twice through the 256-byte pool. */
+    const char *primary = argv[0];
+    size_t devLen = strlen(argv[0]);
+    if (devLen != 0 && argv[0][devLen - 1] == ':') {
+        static char loadBuf[256];
+        const char *tail = strstr(argv[1], ":pfs:");
+        if (tail == NULL || devLen + strlen(tail + 5) >= sizeof(loadBuf))
+            return -EINVAL;
+        strcpy(loadBuf, argv[0]);
+        strcat(loadBuf, tail + 5);
+        primary = loadBuf;
+    }
+
     SifInitRpc(0);
     wipeUserMem();
 
@@ -462,7 +476,7 @@ int main(int argc, char *argv[])
        target, inheriting the live IOP, mounts the game device; the callback DMAs into a stale
        handler in memory the target now owns; the console lands in OSDSYS instead of the game. */
     for (attempt = 0; attempt < 2 && (attempt == 0 || fallback != NULL); attempt++) {
-        const char *loadPath = attempt == 0 ? argv[0] : fallback;
+        const char *loadPath = attempt == 0 ? primary : fallback;
         if (attempt != 0) {
             /* The fallback is also the child's real argv[0]. */
             argv[1] = (char *)fallback;

@@ -206,19 +206,32 @@ static int sysLoadELFCommon(const char *filename, const char *partition, int arg
     // ExecPS2 forwards the UNCLAMPED count -- exceeding either limit corrupts rather than
     // truncates. Callers are expected to fit (sysLaunchNeutrino budgets itself); refuse loudly
     // here rather than hand the kernel a mangled argv.
-    if (!elfldrArgsFit(filename, argc, argv, loaderArg, fallback != NULL ? fallbackArg : NULL)) {
+    // HDD Apps: target argv[0] "hddN:<partition>:pfs:/x" ends in the load path's own "/x". Sending both
+    // in full halves the longest name that fits the pool, so the child gets "pfsN:" and joins the two.
+    const char *loadArg = filename;
+    char loadDev[8];
+    const char *colon = strchr(filename, ':');
+    const char *tail = cleanupHdd ? strstr(argv[0], ":pfs:") : NULL;
+    if (tail != NULL && colon != NULL && colon - filename + 2 <= (int)sizeof(loadDev) && !strcmp(tail + 5, colon + 1)) {
+        memcpy(loadDev, filename, colon - filename + 1);
+        loadDev[colon - filename + 1] = '\0';
+        loadArg = loadDev;
+    }
+
+    if (!elfldrArgsFit(loadArg, argc, argv, loaderArg, fallback != NULL ? fallbackArg : NULL)) {
         LOG("[ELFLDR] invalid argv or kernel argument budget exceeded\n");
         if (diag)
             launchDiagRefuse(LAUNCHDIAG_REFUSE_CHILD_BUDGET);
         return -1;
     }
 
-    // Child contract: argv[0] = load path (SifLoadElf'd), argv[1..argc] = the target's full argv;
+    // Child contract: argv[0] = load path (SifLoadElf'd; "pfsN:" alone = take the file from argv[1]),
+    // argv[1..argc] = the target's full argv;
     // trailing options are "-reset-iop" and, when supplied, "-fallback=<second load path>",
     // followed by the mandatory "-rlopt=N" boundary marker (including N=0).
     // The ExecPS2 syscall marshals the strings across the jump.
     char *new_argv[argc + 2 + extra_args];
-    new_argv[0] = (char *)filename;
+    new_argv[0] = (char *)loadArg;
     for (i = 0; i < argc; i++)
         new_argv[i + 1] = argv[i];
     int extra = 0;

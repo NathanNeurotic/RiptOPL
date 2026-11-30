@@ -86,6 +86,7 @@ static int pops_smb, pops_smb_prep;
 static struct { const char *title; } appsList[] = {{"launcHER"}};
 static char gOPLPart[128];
 #define SYS_LOAD_ELF_RESET_ROM0_MC 2
+#define ELFLDR_OPTION_MARKER "-rlopt=0"
 static int is_pops, reset_iop, errors, torn_down, launched, sdk_launch;
 static int per_app_handoff = -1, gAppHandoffPath, typed_root_known = 1, typed_calls;
 static int got_argc, got_reset, got_cleanup, mock_fd = 1, mock_errno;
@@ -205,8 +206,8 @@ int main(void)
             assert(got_argc == 2 && !strcmp(got_argv[1], "game"));
         }
 
-        // NULs, duplicate load path and reset flag all count toward the first hop.
-        size_t fixed = strlen(apa) + 1 + strlen(qualified) + 1;
+        // NULs, the "pfs0:" load device, reset flag and loader marker all count toward the first hop.
+        size_t fixed = sizeof("pfs0:") + strlen(qualified) + 1 + sizeof(ELFLDR_OPTION_MARKER);
         fixed += reset ? sizeof("-la=RH") : sizeof("-la=H");
         char arg[256];
         memset(arg, 'a', sizeof(arg));
@@ -216,6 +217,23 @@ int main(void)
         arg[256 - fixed - 1] = 'a';
         arg[256 - fixed] = 0;
         run(apa, arg, reset, 0);
+        assert(errors == 1 && !torn_down && !launched);
+
+        // A long folder and ELF name (eliminator1403's Growlanser app): the name is carried once, not twice.
+        const char *longApa = "pfs0:/APPS/Growlanser (English v1.0) (Disc 1) [minhnhattonthat]/"
+                              "Growlanser (English v1.0) (Disc 1) [minhnhattonthat].ELF";
+        run(longApa, NULL, reset, 0);
+        assert(launched == 1 && !errors && !strcmp(got_path, longApa));
+        assert(!strncmp(got_argv[0], "hdd0:+OPL:pfs:/APPS/Growlanser", 30) && !strcmp(got_argv[0] + 14, longApa + 5));
+        // Off the HDD the load path is still sent whole.
+        fixed = 2 * (strlen("mass0:/APPS/launcHER.elf") + 1) + (reset ? sizeof("-reset-iop") : 0) + sizeof(ELFLDR_OPTION_MARKER);
+        memset(arg, 'a', sizeof(arg));
+        arg[256 - fixed - 1] = 0;
+        run("mass0:/APPS/launcHER.elf", arg, reset, 0);
+        assert(launched == 1 && !errors);
+        arg[256 - fixed - 1] = 'a';
+        arg[256 - fixed] = 0;
+        run("mass0:/APPS/launcHER.elf", arg, reset, 0);
         assert(errors == 1 && !torn_down && !launched);
 
         gOPLPart[0] = 0;
@@ -257,7 +275,7 @@ int main(void)
         assert(errors == 1 && !torn_down && !launched);
 
         // Both sides of the pool with AltStartup counted: 256 bytes launches, 257 is refused.
-        size_t fixed = strlen(apa) + 1 + strlen("hdd0:CustomApps:") + strlen(apa) + 1 + sizeof("-la=RM");
+        size_t fixed = strlen(apa) + 1 + strlen("hdd0:CustomApps:") + strlen(apa) + 1 + sizeof("-la=RM") + sizeof(ELFLDR_OPTION_MARKER);
         char arg[256];
         memset(arg, 'a', sizeof(arg));
         arg[256 - fixed - 1] = 0;
