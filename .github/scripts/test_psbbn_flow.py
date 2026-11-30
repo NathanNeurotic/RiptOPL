@@ -294,6 +294,8 @@ constexpr int THM_MAX_FILES = 16;
 #define MODE_COUNT 0
 typedef struct {char *name,*filePath;} theme_file_t;
 static int loads,loaded,colors,failLoad,locks,gTheme;
+static int bgmInvalidations;
+static void bgmInvalidateDefault() { ++bgmInvalidations; }
 // The theme switch lock (thmSwitchSema): a scan, a removal and every theme load hold it. It is not recursive.
 static int thmSwitchSema=5,switchDepth;
 static void WaitSema(int id) {assert(id==thmSwitchSema && !switchDepth);switchDepth++;}
@@ -333,8 +335,8 @@ int main(void) {
  assert(!strcmp(names[0],"<OPL>") && !strcmp(names[1],"A") && !strcmp(names[2],"B") && !names[3]);
  // The old built-in names are views of <OPL> now: they resolve to id 0.
  assert(c.findGuiID("<psbbn flow>")==0 && c.findGuiID("<Coverflow>")==0 && c.findGuiID("b")==2);
- assert(c.setGuiValue(2,0) && loaded==3 && c.guiValue()==2 && c.filePath(2));
- failLoad=1;assert(!c.setGuiValue(1,0) && c.guiValue()==2);failLoad=0;
+ assert(c.setGuiValue(2,0) && loaded==3 && c.guiValue()==2 && c.filePath(2) && bgmInvalidations==1);
+ failLoad=1;assert(!c.setGuiValue(1,0) && c.guiValue()==2 && bgmInvalidations==1);failLoad=0;
  assert(c.setGuiValue(0,0) && loaded==0 && !c.filePath(0));
  c.setGuiValue(0,0);assert(colors==1); // same id, no reload: re-applies the picker palette
  int oldLoads=loads;
@@ -347,6 +349,7 @@ int main(void) {
  // Removing another device re-finds the active theme by name; removing its own device drops to <OPL>.
  c.reinit("mass1:");assert(c.guiValue()==1 && loads==oldLoads);
  c.reinit("mass0:");assert(c.count()==0 && c.guiValue()==0 && loads==oldLoads+1 && loaded==0);
+ assert(bgmInvalidations==4); // three theme changes and removal of the active theme
  assert(!c.setGuiValue(99,0) && !c.setGuiValue(1,0) && c.guiValue()==0);
  assert(!switchDepth && !locks);
  puts("Theme catalog: <OPL> + disk themes, legacy names, palette, failed-load rollback and discovery/removal passed");

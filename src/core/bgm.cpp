@@ -614,6 +614,18 @@ static char sGamePath[256];
 static char sWantPath[256];
 static int sWantFrame;
 static unsigned char sWantDirty;
+// Record the generation sampled before loading, so a concurrent change cannot cache an old miss
+// against the new settings. Only the BGM lock owner writes the failed generation.
+static volatile unsigned int sDefaultGeneration = 1;
+static unsigned int sMissingDefaultGeneration;
+
+void bgmInvalidateDefault(void)
+{
+    DIntr();
+    sDefaultGeneration++;
+    EIntr();
+}
+
 // How long the highlight must rest on a game before its music starts (~0.75 s at 60 Hz), so scrolling
 // through a list does not restart the player on every row.
 constexpr int BGM_FOCUS_SETTLE_FRAMES = 45;
@@ -621,7 +633,7 @@ constexpr int BGM_FOCUS_SETTLE_FRAMES = 45;
 int BgmPlayer::load(void)
 {
     char bgmPath[256];
-    int themeID;
+    const unsigned int generation = sDefaultGeneration;
 
     vorbisFile_ = static_cast<OggVorbis_File*>(malloc(sizeof(OggVorbis_File)));
     if (vorbisFile_ == NULL)
@@ -635,8 +647,13 @@ int BgmPlayer::load(void)
         sGamePath[0] = '\0'; // unreadable: fall back to the theme music below
     }
 
-    themeID = thmGetGuiValue();
-    char *thmPath = thmGetFilePath(themeID);
+    if (sMissingDefaultGeneration == generation) {
+        free(vorbisFile_);
+        vorbisFile_ = NULL;
+        return -ENOENT;
+    }
+
+    char *thmPath = thmGetFilePath(thmGetGuiValue());
     if (thmPath != NULL) { // NULL for <OPL> + the built-in <Coverflow>
         snprintf(bgmPath, sizeof(bgmPath), "%ssound/bgm.ogg", thmPath);
         if (tryLoadPath(bgmPath, "theme"))
@@ -657,6 +674,7 @@ int BgmPlayer::load(void)
     }
 
     LOG("BGM: No usable theme, configured, or built-in BGM available.\n");
+    sMissingDefaultGeneration = generation;
     free(vorbisFile_);
     vorbisFile_ = NULL;
 
@@ -667,8 +685,6 @@ int BgmPlayer::init(void)
 {
     ee_thread_t thread;
     ee_sema_t sema;
-    int result;
-
     terminate_ = 0;
     rdPtr_ = 0;
     wrPtr_ = 0;
@@ -684,19 +700,14 @@ int BgmPlayer::init(void)
     sema.option = (u32) "bgm-in-sema";
     inSema_ = CreateSema(&sema);
 
-    if (inSema_ >= 0) {
-        sema.max_count = BGM_RING_BUFFER_COUNT;
-        sema.init_count = 0;
-        sema.attr = 0;
-        sema.option = (u32) "bgm-out-sema";
-        outSema_ = CreateSema(&sema);
-
-        if (outSema_ < 0) {
-            DeleteSema(inSema_);
-            return outSema_;
-        }
-    } else
+    if (inSema_ < 0)
         return inSema_;
+
+    sema.init_count = 0;
+    sema.option = (u32) "bgm-out-sema";
+    outSema_ = CreateSema(&sema);
+    if (outSema_ < 0)
+        return outSema_;
 
     thread.func = reinterpret_cast<void *>(&bgmThreadEntry);
     thread.stack = bgmThreadStack;
@@ -708,43 +719,34 @@ int BgmPlayer::init(void)
 
     // BGM thread will start in DORMANT state.
     threadId_ = CreateThread(&thread);
+    if (threadId_ < 0)
+        return threadId_;
 
-    if (threadId_ >= 0) {
-        thread.func = reinterpret_cast<void *>(&bgmIoThreadEntry);
-        thread.stack = bgmIoThreadStack;
-        thread.stack_size = sizeof(bgmIoThreadStack);
-        thread.gp_reg = &_gp;
-        thread.initial_priority = BGM_THREAD_BASE_PRIO + 1;
-        thread.attr = 0;
-        thread.option = 0;
+    thread.func = reinterpret_cast<void *>(&bgmIoThreadEntry);
+    thread.stack = bgmIoThreadStack;
+    thread.stack_size = sizeof(bgmIoThreadStack);
+    thread.initial_priority = BGM_THREAD_BASE_PRIO + 1;
+    ioThreadId_ = CreateThread(&thread);
+    if (ioThreadId_ < 0)
+        return ioThreadId_;
 
-        // BGM I/O thread will start in DORMANT state.
-        ioThreadId_ = CreateThread(&thread);
-        if (ioThreadId_ >= 0) {
-            result = 0;
-            live_ = 1;
-        } else {
-            DeleteSema(inSema_);
-            DeleteSema(outSema_);
-            DeleteThread(threadId_);
-            result = ioThreadId_;
-        }
-    } else {
-        result = threadId_;
-        DeleteSema(inSema_);
-        DeleteSema(outSema_);
-    }
-
-    return result;
+    live_ = 1;
+    return 0;
 }
 
 void BgmPlayer::teardown(void)
 {
     live_ = 0;
-    DeleteSema(inSema_);
-    DeleteSema(outSema_);
-    DeleteThread(threadId_);
-    DeleteThread(ioThreadId_);
+    playing_ = 0;
+    if (threadId_ >= 0)
+        DeleteThread(threadId_);
+    if (ioThreadId_ >= 0)
+        DeleteThread(ioThreadId_);
+    if (inSema_ >= 0)
+        DeleteSema(inSema_);
+    if (outSema_ >= 0)
+        DeleteSema(outSema_);
+    threadId_ = ioThreadId_ = inSema_ = outSema_ = -1;
 
     if (vorbisFile_ != NULL) {
         // Vorbisfile takes care of fclose for file-backed sources.
@@ -777,8 +779,9 @@ void BgmPlayer::start(void)
             return;
     }
 
-    int ret = init();
-    if (ret >= 0) {
+    if (init() < 0) {
+        teardown();
+    } else {
         if (load() != 0) {
             teardown();
             return;
@@ -838,9 +841,26 @@ void BgmPlayer::start(void)
     }
 }
 
+void BgmPlayer::requestStop(void)
+{
+    // Quiesce can run without the BGM lock. Keep the ownership check and the non-dispatching
+    // signals together so teardown cannot release or recycle these IDs in between.
+    DIntr();
+    if (live_) {
+        terminate_ = 1;
+        if (inSema_ >= 0)
+            iSignalSema(inSema_);
+        if (outSema_ >= 0)
+            iSignalSema(outSema_);
+        if (threadId_ >= 0)
+            iWakeupThread(threadId_);
+    }
+    EIntr();
+}
+
 void BgmPlayer::quiesce(void)
 {
-    if (!gAudioInitialized)
+    if (!live_ || !gAudioInitialized)
         return;
 
     // MUTE FIRST, then ask the threads to wind down. Setting terminate_ only stops the FEEDER;
@@ -855,16 +875,23 @@ void BgmPlayer::quiesce(void)
     // teardown race that produced the old exit-hang. Muting touches no state the thread owns, and
     // the real stop still happens in audioEnd() where it always did.
     bgmMute();
+    requestStop();
+}
 
-    terminate_ = 1;
-    SignalSema(inSema_);
-    SignalSema(outSema_);
-    WakeupThread(threadId_);
+static bool bgmThreadStopped(int id)
+{
+    // A worker can clear its running flag before returning to the kernel. Only a dormant
+    // thread can be deleted, and the decoder may still be finishing its last semaphore signal.
+    ee_thread_status_t status;
+    return id < 0 || (ReferThreadStatus(id, &status) >= 0 && status.status == THS_DORMANT);
 }
 
 int BgmPlayer::stop(void)
 {
     int threadId;
+
+    if (!live_)
+        return 0;
 
     if (!gAudioInitialized) {
         LOG("BGM: %s: ERROR: not initialized!\n", __FUNCTION__);
@@ -873,24 +900,21 @@ int BgmPlayer::stop(void)
 
     LOG("BGM: terminating threads...\n");
 
-    terminate_ = 1;
-    SignalSema(inSema_);
-    SignalSema(outSema_);
-    WakeupThread(threadId_);
+    requestStop();
 
     threadId = GetThreadId();
     int waits = BGM_STOP_WAIT_SLICES;
-    while (bgmIoThreadRunning && waits-- > 0) {
+    while (!bgmThreadStopped(ioThreadId_) && waits-- > 0) {
         SetAlarm(200 * 16, &bgmShutdownDelayCallback, (void *)threadId);
         SleepThread();
     }
     waits = BGM_STOP_WAIT_SLICES;
-    while (bgmThreadRunning && waits-- > 0) {
+    while (!bgmThreadStopped(threadId_) && waits-- > 0) {
         SetAlarm(200 * 16, &bgmShutdownDelayCallback, (void *)threadId);
         SleepThread();
     }
 
-    if (bgmIoThreadRunning || bgmThreadRunning) {
+    if (!bgmThreadStopped(ioThreadId_) || !bgmThreadStopped(threadId_)) {
         LOG("BGM: threads did not stop (io=%d play=%d) -- abandoning\n",
             (int)bgmIoThreadRunning, (int)bgmThreadRunning);
         return -1;
@@ -973,6 +997,7 @@ void bgmStart(void)
     bgmLock();
     sBgmQuiesced = 0;
     sBgmStopDeferred = 0;
+    bgmInvalidateDefault();
     gBgm.start();
     bgmUnlock();
 }
@@ -989,6 +1014,7 @@ void bgmQuiesce(void)
 static char sReqPath[256];
 static volatile unsigned char sReqPending, sReqFailed;
 static int (*sArtBusy)(void); // set by bgmFocusTick before it queues a switch
+static int (*sArtMayExist)(const char *);
 
 // IO worker (IO_CUSTOM_SIMPLEACTION): the existence check and the track switch, off the GUI thread. Running
 // on the shared worker also keeps the open on the same queue as every other device read, and lets the
@@ -1006,7 +1032,7 @@ static void bgmFocusSwitch(void)
         return;
     }
 
-    if (sReqPath[0] != '\0') {
+    if (sReqPath[0] != '\0' && (sArtMayExist == NULL || sArtMayExist(sReqPath))) {
         int fd = open(sReqPath, O_RDONLY);
         if (fd >= 0) {
             close(fd);
@@ -1015,13 +1041,15 @@ static void bgmFocusSwitch(void)
     }
 
     bgmLock();
+    const bool fallbackMissing = next[0] == '\0' && sMissingDefaultGeneration == sDefaultGeneration;
     if (gEnableBGM && gAudioInitialized && !sBgmQuiesced && !sBgmStopDeferred &&
-        !(strcmp(next, sGamePath) == 0 && gBgm.isPlaying())) { // same track as now: leave it playing
+        !(strcmp(next, sGamePath) == 0 && (gBgm.isPlaying() || fallbackMissing))) {
         LOG("BGM: switching to %s\n", next[0] != '\0' ? next : "theme music");
         bgmMute();
         if (gBgm.stop() == 0) {
             snprintf(sGamePath, sizeof(sGamePath), "%s", next);
-            gBgm.start(); // start() sets the volume again
+            if (next[0] != '\0' || sMissingDefaultGeneration != sDefaultGeneration)
+                gBgm.start(); // start() sets the volume again
             if (sBgmQuiesced) // a launch began while this was starting
                 gBgm.quiesce();
         } else {
@@ -1060,7 +1088,7 @@ void bgmFocusGame(const char *path)
     sWantDirty = 1;
 }
 
-void bgmFocusTick(int (*artBusy)(void))
+void bgmFocusTick(int (*artBusy)(void), int (*artMayExist)(const char *))
 {
     if (sReqPending)
         return; // the IO worker has the previous request
@@ -1086,6 +1114,7 @@ void bgmFocusTick(int (*artBusy)(void))
     if (!bgmDiscretionaryIoAllowed() || (artBusy != NULL && artBusy()))
         return;
     sArtBusy = artBusy;
+    sArtMayExist = artMayExist;
 
     snprintf(sReqPath, sizeof(sReqPath), "%s", sWantPath);
     sReqPending = 1;

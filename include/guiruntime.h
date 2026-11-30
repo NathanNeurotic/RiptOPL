@@ -24,6 +24,7 @@ public:
     // One frame of the active screen.
     void show();
     void showToast(const char *text, int iconId);
+    void showToastId(int strId);
     void drawBackground();
     void drawAmbientEffects();
     void playLaunchTransition();
@@ -58,10 +59,14 @@ public:
 private:
     void handleOp(struct gui_update_t *item);
     void pollPads();
+    void showPendingToast();
     static void handleOpThunk(struct gui_update_t *item);
 
     bool terminate_ = false;
     bool initComplete_ = false;
+    bool mainLoopStarted_ = false;
+    int guiThreadId_ = -1;
+    volatile int pendingToastId_ = -1;
     bool lockReady_ = false; // false = semaphore not created yet
     s32 lockSema_ = 0;
     ee_sema_t queueSema_ = {};

@@ -2580,6 +2580,7 @@ void applyConfig(int themeID, int langID, int skipDeviceRefresh)
     // Check if we should refresh device support as well.
     if (skipDeviceRefresh == 0) {
         initAllSupport(0);
+        bgmInvalidateDefault(); // a device initialized during the refresh can now serve the track
 
         for (int i = 0; i < MODE_COUNT; i++) {
             if ((*oplGetModule(i)).support == NULL)

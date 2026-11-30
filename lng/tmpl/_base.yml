@@ -2861,3 +2861,10 @@ gui_strings:
 - comment: Pad emulator mode that takes the pad from the xeRAbora PAD tab.
   label: NETPAD_MODE
   string: "Network (xeRAbora)"
+- comment: During an update install. The two numbers are the KB written and the total KB.
+  label: UPDATE_INSTALLING
+  string: Installing... (%d / %d KB)
+- label: UPDATE_FINISHING_ELF
+  string: Finishing the ELF write...
+- label: UPDATE_STALLED_RESTART
+  string: The update download timed out before installation. Restart RiptOPL if the console is still busy.

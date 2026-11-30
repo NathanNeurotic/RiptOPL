@@ -356,9 +356,165 @@ def run_ring_harness():
 
 run_ring_harness()
 
+
+def run_lifecycle_harness():
+    parts = (
+        'void bgmInvalidateDefault(', 'int BgmPlayer::load(', 'int BgmPlayer::init(',
+        'void BgmPlayer::teardown(', 'void BgmPlayer::start(', 'void BgmPlayer::requestStop(',
+        'void BgmPlayer::quiesce(', 'static bool bgmThreadStopped(', 'int BgmPlayer::stop(',
+        'int BgmPlayer::isPlaying(', 'static void bgmFocusSwitch(',
+    )
+    player = (root / 'include/bgmplayer.h').read_text(encoding='utf-8').split('class BgmPlayer', 1)[1].split('#endif', 1)[0]
+    program = r'''
+#include <cassert>
+#include <cerrno>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <initializer_list>
+
+#define LOG(...) ((void)0)
+using u32 = uintptr_t;
+struct OggVorbis_File {};
+struct vorbis_info { int channels = 2; long rate = 44100; };
+struct audsrv_fmt_t { int channels, freq, bits; };
+struct ee_sema_t { int max_count, init_count, attr; u32 option; };
+struct ee_thread_t { void *func, *stack, *gp_reg; size_t stack_size; int initial_priority, attr, option; };
+struct ee_thread_status_t { int status; };
+enum { THS_DORMANT = 16, AUDSRV_ERR_NOERROR = 0, O_RDONLY = 0 };
+static char bgmThreadStack[16], bgmIoThreadStack[16];
+static void *_gp;
+static unsigned char bgmThreadRunning, bgmIoThreadRunning;
+static bool gAudioInitialized = true, gEnableBGM = true, indexMaybe, defaultPresent, gamePresent;
+static int gBGMVolume, attempts, creates, deletes, signals, mutes, opens, fallbackProbes;
+static int failAt = -1, owners[4], statuses[4];
+static char gDefaultBGMPath[256], sGamePath[256], sReqPath[256];
+static unsigned int sMissingDefaultGeneration;
+static volatile unsigned int sDefaultGeneration = 1;
+static unsigned char sBgmQuiesced, sBgmStopDeferred, sReqFailed, sReqPending;
+static int sBgmLock = -1;
+static int (*sArtBusy)(void);
+static int (*sArtMayExist)(const char *) = +[](const char *) { return int(indexMaybe); };
+static void bgmLock() {}
+static void bgmUnlock() {}
+static bool bgmDiscretionaryIoAllowed() { return true; }
+static void bgmMute() { ++mutes; }
+static void bgmUnMute() {}
+static void bgmThreadEntry(void *) {}
+static void bgmIoThreadEntry(void *) {}
+static void DIntr() {}
+static void EIntr() {}
+static int GetThreadId() { return 20; }
+static int PollSema(int) { return -1; }
+static void bgmShutdownDelayCallback(int, unsigned short, void *) {}
+static void SetAlarm(int, void (*)(int, unsigned short, void *), void *) {}
+static void SleepThread() { statuses[2] = statuses[3] = THS_DORMANT; }
+static int Allocate() {
+    if (attempts++ == failAt)
+        return -1;
+    for (int id = 0; id < 4; ++id) {
+        if (owners[id] == 0) {
+            ++creates;
+            owners[id] = 1;
+            statuses[id] = THS_DORMANT;
+            return id; // the first real ID is zero
+        }
+    }
+    assert(false);
+    return -1;
+}
+static int CreateThread(ee_thread_t *) { return Allocate(); }
+static int CreateSema(ee_sema_t *) { return Allocate(); }
+static void DeleteSema(int id) { assert(id >= 0 && id < 4 && owners[id] == 1); ++deletes; owners[id] = 0; }
+static void DeleteThread(int id) { assert(statuses[id] == THS_DORMANT); DeleteSema(id); }
+static void iSignalSema(int id) { assert(id >= 0 && id < 4 && owners[id] == 1); ++signals; }
+static void iWakeupThread(int id) { iSignalSema(id); }
+static int ReferThreadStatus(int id, ee_thread_status_t *status) { assert(owners[id] == 1); return status->status = statuses[id]; }
+static void StartThread(int id, void *) { statuses[id] = 1; bgmIoThreadRunning = 1; }
+static void DelayThread(int) {}
+static void ov_clear(OggVorbis_File *) {}
+static void ov_pcm_seek(OggVorbis_File *, int) {}
+static vorbis_info *ov_info(OggVorbis_File *, int) { static vorbis_info info; return &info; }
+static int audsrv_set_format(audsrv_fmt_t *) { return AUDSRV_ERR_NOERROR; }
+static int audsrv_available() { return 20000; }
+static int audsrv_queued() { return 0; }
+static void audsrv_set_volume(int) {}
+static int thmGetGuiValue() { return 0; }
+static char *thmGetFilePath(int) { return nullptr; }
+static int oplGetDefaultThemeBgmPath(char *path, int size) { return snprintf(path, size, "mass0:APPS/bgm.ogg") > 0; }
+static int open(const char *, int) { ++opens; return gamePresent ? 6 : -1; }
+static void close(int id) { assert(id == 6); }
+''' + '\n'.join(as_macros(sound, r'BGM_RING_BUFFER_COUNT|BGM_RING_BUFFER_SIZE|BGM_ROOM_TARGET_MIN|BGM_THREAD_BASE_PRIO|BGM_STOP_WAIT_SLICES|BGM_IO_LOW_WATER_CHUNKS')) + '\nclass BgmPlayer' + player + r'''
+static BgmPlayer gBgm;
+int BgmPlayer::tryLoadPath(const char *path, const char *) {
+    if (strstr(path, "_BGM.ogg"))
+        return gamePresent;
+    ++fallbackProbes;
+    return defaultPresent;
+}
+''' + ''.join(function_text(sound, signature) for signature in parts) + r'''
+int main() {
+    gBgm.quiesce();
+    assert(gBgm.stop() == 0 && !signals && !deletes && !mutes);
+
+    // Partial allocation must release exactly what was obtained, including ID zero.
+    for (int failure : {0, 1, 2, 3}) {
+        attempts = 0;
+        failAt = failure;
+        gBgm.start();
+        assert(creates == deletes && !fallbackProbes);
+        assert(gBgm.stop() == 0 && !signals);
+    }
+    failAt = -1;
+
+    // Boot with BGM enabled but no usable source. Let unrelated tasks recycle its IDs.
+    gBgm.start();
+    assert(creates == deletes && fallbackProbes == 1);
+    for (int &owner : owners)
+        owner = 2;
+    gBgm.quiesce();
+    assert(gBgm.stop() == 0 && !signals && !mutes);
+    const int savedCreates = creates;
+    for (int row = 0; row < 10; ++row) {
+        snprintf(sReqPath, sizeof(sReqPath), "mass0:ART/%d_BGM.ogg", row);
+        bgmFocusSwitch();
+    }
+    assert(creates == savedCreates && creates == deletes && fallbackProbes == 1 && !opens && !mutes);
+
+    // An unknown cache entry still probes, and a genuine game track can start while fallback is missing.
+    for (int &owner : owners)
+        owner = 0;
+    indexMaybe = gamePresent = true;
+    bgmFocusSwitch();
+    assert(opens == 1 && gBgm.isPlaying() && fallbackProbes == 1);
+    gamePresent = false;
+    bgmFocusSwitch();
+    assert(opens == 2 && !gBgm.isPlaying() && creates == deletes && fallbackProbes == 1);
+
+    bgmInvalidateDefault();
+    defaultPresent = true;
+    bgmFocusSwitch();
+    assert(gBgm.isPlaying() && fallbackProbes == 2);
+    bgmFocusSwitch();
+    assert(gBgm.isPlaying() && fallbackProbes == 2);
+    assert(gBgm.stop() == 0 && creates == deletes);
+}
+'''
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / 'bgm_lifecycle.cpp'
+        exe = Path(tmp) / 'bgm_lifecycle'
+        src.write_text(program, encoding='utf-8')
+        subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Wextra', '-Werror', '-Wno-int-to-pointer-cast',
+                        '-o', str(exe), str(src)], check=True)
+        subprocess.run([str(exe)], check=True, timeout=15)
+
+
+run_lifecycle_harness()
+
 if failures:
     print('Audio thread checks FAILED:')
     for failure in failures:
         print(' - ' + failure)
     sys.exit(1)
-print('audio threads: no open-ended audsrv wait; every audsrv format streams')
+print('audio threads: audsrv formats, worker lifetime, and scrolling with missing BGM passed')

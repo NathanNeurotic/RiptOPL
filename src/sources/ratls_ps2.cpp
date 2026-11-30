@@ -153,6 +153,7 @@ struct RatlsBio
     int sock;
     clock_t start; /* the budget runs from before DNS */
     int idle;      /* raHttpsDownload: the budget restarts at every received piece */
+    int (*activity)(void);
 };
 
 #ifdef RETROACHIEVEMENTS
@@ -222,6 +223,8 @@ static int bioRecv(void *ctx, unsigned char *buf, size_t len)
         if (got == 0)
             return 0; /* closed */
         if (got > 0) {
+            if (bio->activity && !bio->activity())
+                return MBEDTLS_ERR_SSL_TIMEOUT;
             memcpy(buf, chunk, got);
             if (bio->idle)
                 bio->start = clock();
@@ -259,7 +262,7 @@ int raHttpsGet(const char *host, const char *path, char *buf, int max, int *leng
     to.sin_port = htons(443);
     memcpy(&to.sin_addr, he->h_addr_list[0], sizeof(to.sin_addr));
 
-    RatlsBio bio = {socket(AF_INET, SOCK_STREAM, 0), start, 0};
+    RatlsBio bio = {socket(AF_INET, SOCK_STREAM, 0), start, 0, nullptr};
     if (bio.sock < 0)
         return RATLS_ERR_NET;
     if (connect(bio.sock, reinterpret_cast<struct sockaddr *>(&to), sizeof(to)) < 0) {
@@ -285,7 +288,7 @@ extern "C" int ratlsNicBusy(void)
 }
 
 int raHttpsDownload(const char *host, const char *path, char *buf, int max, int max_body, ratls_sink_t sink,
-                    void *sink_ctx, char *location, int location_size)
+                    void *sink_ctx, char *location, int location_size, int (*activity)(void))
 {
     const ratls_anchor_t anchors[] = {
         {ratls_root_sectigoe46, size_ratls_root_sectigoe46}, /* github.com */
@@ -298,6 +301,8 @@ int raHttpsDownload(const char *host, const char *path, char *buf, int max, int 
 
     if (location != NULL && location_size > 0)
         location[0] = '\0';
+    if (activity && !activity())
+        return RATLS_ERR_TIMEOUT;
     if (!raTlsClockOk(ratlsNow)) /* before any DNS lookup or connection */
         return RATLS_ERR_CLOCK;
     if (ratlsNicReserved())
@@ -311,7 +316,7 @@ int raHttpsDownload(const char *host, const char *path, char *buf, int max, int 
     to.sin_port = htons(443);
     memcpy(&to.sin_addr, he->h_addr_list[0], sizeof(to.sin_addr));
 
-    RatlsBio bio = {socket(AF_INET, SOCK_STREAM, 0), start, 0};
+    RatlsBio bio = {socket(AF_INET, SOCK_STREAM, 0), start, 0, nullptr};
     if (bio.sock < 0)
         return RATLS_ERR_NET;
     if (connect(bio.sock, reinterpret_cast<struct sockaddr *>(&to), sizeof(to)) < 0) {
@@ -322,8 +327,13 @@ int raHttpsDownload(const char *host, const char *path, char *buf, int max, int 
         disconnect(bio.sock);
         return RATLS_ERR_TIMEOUT;
     }
+    if (activity && !activity()) {
+        disconnect(bio.sock);
+        return RATLS_ERR_TIMEOUT;
+    }
     bio.idle = 1; /* from here, only a stall ends it */
     bio.start = clock();
+    bio.activity = activity;
     const ratls_io_t io = {bioSend, bioRecv, &bio, ratlsNow};
 
     int rc = raTlsDownload(&io, host, path, "RiptOPL/" OPL_VERSION, anchors, sizeof(anchors) / sizeof(anchors[0]), buf, max,

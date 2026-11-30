@@ -162,6 +162,70 @@ int main() {
 """
 
 failures = []
+DOWNLOAD_WAIT_DRIVER = r"""
+#include <cassert>
+#include <ctime>
+
+@PHASE@
+static volatile SuInstallPhase suPhase;
+static volatile int suBusy = 1;
+static volatile int guiWaitBarDone;
+static volatile clock_t suLastProgressTick;
+static clock_t ticks;
+@IDLE_LIMIT@
+#define clock() ticks
+static void (*beforeLock)();
+static void DIntr() {
+    if (beforeLock) {
+        auto hook = beforeLock;
+        beforeLock = nullptr;
+        hook();
+    }
+}
+static void EIntr() {}
+
+@GUARDS@
+
+int main() {
+    const clock_t limit = (clock_t)SU_DOWNLOAD_IDLE_MS * (CLOCKS_PER_SEC / 1000);
+    const auto startDownload = [] {
+        suPhase = SuInstallPhase::Downloading;
+        suBusy = 1;
+        guiWaitBarDone = 0;
+        ticks = 0;
+        suLastProgressTick = 0;
+    };
+    startDownload();
+    ticks = limit - 1;
+    assert(!suCancelStalledDownload());
+    assert(suDownloadActivity()); // The first connection reaches the redirect.
+    ticks += limit - 1;
+    assert(suDownloadActivity()); // TCP is active while there are still zero ELF bytes.
+    assert(!suCancelStalledDownload() && guiWaitBarDone == 0);
+    ticks += limit - 1;
+    assert(!suCancelStalledDownload());
+    ++ticks;
+    assert(suCancelStalledDownload());
+    assert(suBusy && suPhase == SuInstallPhase::Cancelled && !suBeginWriting() && !suDownloadActivity());
+
+    startDownload();
+    ticks = limit;
+    beforeLock = [] { assert(suBeginWriting()); };
+    assert(!suCancelStalledDownload() && suPhase == SuInstallPhase::Writing);
+    ticks += limit;
+    assert(!suCancelStalledDownload());
+
+    startDownload();
+    ticks = limit;
+    beforeLock = [] { assert(suDownloadActivity()); };
+    assert(!suCancelStalledDownload() && suPhase == SuInstallPhase::Downloading);
+    assert(!suCancelStalledDownload());
+    ticks += limit;
+    beforeLock = [] { suBusy = 0; };
+    assert(!suCancelStalledDownload());
+}
+"""
+
 checks = 0
 
 
@@ -192,6 +256,28 @@ def source_checks():
     # The digest is compared before anything touches the running ELF, and a mismatch removes the download.
     a = inst.index("suWriteElf(target.path, SU_FIO_CREAT | SU_FIO_TRUNC, f)")
     check("verify_before_write", inst.index("memcmp(") < a and inst.index("suElfFormat(") < a)
+    gate = re.search(r"if \(!suBeginWriting\(\)\) \{[^}]*goto done;", inst)
+    check("cancel_before_open", gate is not None and inst.index("memcmp(") < gate.start() < a,
+          "a cancelled download must exit before opening the verified ELF for writing")
+    wait = (ROOT / "src/ui/guiwait.cpp").read_text(encoding="utf-8")
+    check("worker_owns_completion", re.search(r"if \(!updateStatus_\(status, sizeof\(status\)\)\)\s*break;", wait) is not None,
+          "leaving the GUI wait must keep the active worker's completion flag set")
+    tls = (ROOT / "src/sources/ratls_ps2.cpp").read_text(encoding="utf-8")
+    check("watchdog_tracks_tls_activity", "suFileSink, &f, suDownloadActivity" in inst and
+          src.count("SU_LOCATION, activity)") == 3 and "if (bio->activity && !bio->activity())" in tls,
+          "each redirect, retry and active TCP receive must reach the download watchdog")
+    wait_run = wait[wait.index("void DeferredIoWait::run()"):wait.index("void guiHandleDeferedIO(")]
+    check("cancelled_worker_blocks_deferred_waits", wait_run.index("selfUpdateDownloadCancelling()") <
+          wait_run.index("runWithMessage();") and wait_run.index("return;") < wait_run.index("runWithDialog();"),
+          "a pending cancellation must refuse another synchronous wait on the same worker")
+    check("update_draws_plain_status", "guiRenderTextScreen(status, false)" in wait and
+          re.search(r"if \(drawMenu\)\s*guiShow\(\);", wait) is not None,
+          "update progress must draw without the covered menu")
+    elf_writer = src[src.index("static int suWriteElf("):src.index("static int suWriteVersion(")]
+    check("install_stages_before_io", elf_writer.index("suPhase = SuInstallPhase::Closing") <
+          elf_writer.index("return fileXioClose(fd);") and
+          inst.index("suPhase = SuInstallPhase::Metadata") < inst.rindex("suWriteVersion(target.path)"),
+          "the status must change before a slow ELF close or metadata write")
     check("ram_only_direct_install", "suWriteElf(target.path, SU_FIO_CREAT | SU_FIO_TRUNC, f)" in inst and
           "suInstallApa" not in inst and ".update" not in src and ".bak" not in src,
           "verified downloads must overwrite the existing ELF directly without staged or backup copies")
@@ -339,6 +425,23 @@ def main():
             check(f"apa_{directory}", run(exe, "apa", directory) == want)
 
         updater = (ROOT / "src/ui/selfupdate.cpp").read_text(encoding="utf-8")
+        def updater_function(signature):
+            return updater[updater.index(signature):].split("\n}\n", 1)[0] + "\n}"
+
+        wait_driver = (DOWNLOAD_WAIT_DRIVER
+                       .replace("@PHASE@", re.search(r"^enum class SuInstallPhase.*", updater, re.M).group(0))
+                       .replace("@IDLE_LIMIT@", re.search(r"^constexpr int SU_DOWNLOAD_IDLE_MS.*", updater, re.M).group(0))
+                       .replace("@GUARDS@", "\n".join(updater_function(sig) for sig in
+                                                     ("static int suDownloadActivity(", "static bool suBeginWriting(",
+                                                      "static bool suCancelStalledDownload("))))
+        wait_src = tmp / "download-wait.cpp"
+        wait_src.write_text(wait_driver)
+        wait_exe = tmp / ("download-wait.exe" if os.name == "nt" else "download-wait")
+        subprocess.run([os.environ.get("CXX", "c++"), "-O1", "-Wall", "-Wextra", "-Werror", str(wait_src), "-o", str(wait_exe)],
+                       check=True)
+        ran = subprocess.run([str(wait_exe)], capture_output=True, text=True)
+        check("download_timeout_and_write_races", ran.returncode == 0, ran.stdout + ran.stderr)
+
         if "static int suWriteVersion(" in updater:
             writer = updater[updater.index("static int suWriteVersion("):]
             writer = writer[:writer.index("\n}\n") + 2]
