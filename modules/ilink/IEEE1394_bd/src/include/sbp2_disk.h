@@ -175,6 +175,38 @@ struct SBP2Device
     struct scsi_interface scsi;
 };
 
+/* RiptOPL: where the last bring-up got to, kept for the diagnostic build. Its menu finds this block by
+ * the two tag words in the module's memory and prints it on the boot screen's iLink line
+ * (src/sources/bdmsupport.cpp); nothing in the driver reads it. */
+#define SBP2_DIAG_TAG0 0x4B4C4952 /* "RILK" */
+#define SBP2_DIAG_TAG1 0x47414944 /* "DIAG" */
+enum {
+    SBP2_DIAG_NONE = 0, /* no pass has reached a unit yet */
+    SBP2_DIAG_FIND,     /* the unit's configuration ROM could not be read to identify it */
+    SBP2_DIAG_SLOT,     /* no free device slot */
+    SBP2_DIAG_SPEED,    /* a speed this driver cannot use; error is the speed code */
+    SBP2_DIAG_ROM,      /* reading the unit directory failed; error 1: no management agent */
+    SBP2_DIAG_CONTEXT,  /* no transaction context */
+    SBP2_DIAG_LOGIN,    /* error 1: LOGIN being asked; -1: LOGIN failed */
+    SBP2_DIAG_AGENT,    /* the fetch agent did not start */
+    SBP2_DIAG_WARMUP,   /* inquiry, readiness or capacity failed */
+    SBP2_DIAG_RESET,    /* a bus reset overtook the pass */
+    SBP2_DIAG_ATTACHED  /* offered to BDM */
+};
+struct SBP2Diag
+{
+    unsigned int tag[2];
+    unsigned int resets; /* bus resets handled */
+    int nodes;           /* nodes on the bus in the last pass */
+    int units;           /* SBP-2 units among them */
+    int stage;           /* SBP2_DIAG_*: how far the last unit tried got */
+    int error;           /* that step's result */
+    int write;           /* result of the last LOGIN pointer write */
+    unsigned int status; /* first quadlet of the LOGIN status block after the last wait */
+};
+extern struct SBP2Diag sbp2Diag;
+#define sbp2DiagSet(s, e) (sbp2Diag.stage = (s), sbp2Diag.error = (e))
+
 /* Function prototypes. */
 extern int init_ieee1394DiskDriver(void);
 extern void DeinitIEEE1394(void);
