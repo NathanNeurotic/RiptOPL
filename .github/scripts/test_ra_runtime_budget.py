@@ -351,6 +351,7 @@ int main() {
     const unsigned list=RA_EE_WORK_BYTES(3,0), cards=((list+63)&~63u)+RA_CARD_PACKET_BYTES;
     assert(list%64 && launch.raWorkBytes(low)==list && !launch.overlayFor(area,list));
     gRAMode=1;assert(launch.raWorkBytes(low)==list);
+    assert(!launch.overlayFor(area,cards));
     gRAExperimentalCards=1;assert(launch.raWorkBytes(low)==cards);
     assert(launch.overlayFor(area,cards)==area+((list+63)&~63u) && !launch.overlayFor(area,cards-1));
     gRATelemetry=0;
