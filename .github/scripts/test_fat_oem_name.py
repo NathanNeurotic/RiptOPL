@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The name handed to Neutrino and POPSTARTER is the one their own FAT driver reads (RiptOPL #594).
+"""The name handed to POPSTARTER is the one its own FAT driver reads (RiptOPL #594).
 
-Their driver is FatFs in code page 869. For every character FatFs can be asked about, fatOemName
+Its driver is FatFs in code page 869. For every character FatFs can be asked about, fatOemName
 (include/fatoemname.h) must give the byte FatFs's own ff_uni2oem gives, and refuse what it refuses.
 """
 import shutil

@@ -326,7 +326,7 @@ jobs:
           python3 .github/scripts/test_vmc_past_2tb_ata.py
       - name: Check the exFAT free-space scan steps over full bitmap bytes and sectors with the same result
         run: python3 .github/scripts/test_exfat_bitmap_scan.py
-      - name: Check FAT32 and exFAT names list as UTF-8 and reach Neutrino and POPSTARTER in their driver's code page
+      - name: Check FAT32 and exFAT names list as UTF-8 and reach POPSTARTER in its driver's code page
         run: |
           python3 .github/scripts/test_ember_fatfs_images.py
           python3 .github/scripts/test_fat_oem_name.py
