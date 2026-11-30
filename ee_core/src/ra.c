@@ -393,9 +393,12 @@ static void ra_snap_send(void)
 
 void RA_OnVblank(void)
 {
-    /* No watch area or no loaded sender means there can be no RA event.
-       Keep untracked games out of the per-frame polling and GS overlay path. */
-    if (ra_snap_buf == NULL || ra_snap_iop == 0)
+    /* No watch area means the game is not tracked: raudp is never loaded for it
+       (RA_SnapBytes() stays 0), so no event can arrive. Keep such games out of the
+       per-frame polling and GS overlay path. A tracked game keeps counting while
+       ra_snap_iop is 0 during its own IOP resets, so a running notice still
+       finishes; ra_snap_send() checks the sender itself. */
+    if (ra_snap_buf == NULL)
         return;
 
     u32 now = ra_ticks();
