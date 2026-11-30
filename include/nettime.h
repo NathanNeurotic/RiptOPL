@@ -7,6 +7,7 @@ enum {
     NETTIME_ERR_NETBUSY, // UDPBD or UDPFS owns the network adapter
     NETTIME_ERR_NETWORK, // no link or no address
     NETTIME_ERR_SERVER,  // no server answered with a usable Date header
+    NETTIME_ERR_DNS,     // the network is up, but no server name could be looked up
 };
 
 // Parses an HTTP "Date: Fri, 13 Nov 2026 03:37:42 GMT" header out of a response header block.
