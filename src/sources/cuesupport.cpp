@@ -396,13 +396,15 @@ static int cueEntryIsGame(const char *devPrefix, const char *gamesDir, const str
     if (d == NULL) {
         if (errno == 0 || errno == ENOENT || errno == ENOTDIR || errno == EPERM)
             return 0;
-        // BDM FatFs answers a regular file with -FR_NO_PATH, which newlib turns into EIO. Only a
-        // confirmed file is "not a game"; a real folder read failure keeps the last-good list.
+        // BDM FatFs answers a regular file with -FR_NO_PATH, which newlib turns into EIO, and lists
+        // an exFAT name outside its code page as "?", which it then refuses to open. Neither is a
+        // game, and one such entry must not empty the whole list (RiptOPL #594). Only a confirmed
+        // folder that would not open is a read failure, which keeps the last-good list.
         LOG("[CUE] cannot open '%s' (errno %d)\n", probe, errno);
         struct stat st;
-        if (stat(probe, &st) == 0 && S_ISREG(st.st_mode))
-            return 0;
-        return -1;
+        if (stat(probe, &st) == 0 && S_ISDIR(st.st_mode))
+            return -1;
+        return 0;
     }
 
     while (found != CUE_IMAGE_CUE) {

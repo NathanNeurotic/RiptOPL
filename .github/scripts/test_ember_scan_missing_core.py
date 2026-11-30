@@ -251,7 +251,9 @@ int main(void)
     parentReadError=1; expect("parent readdir EIO",core,1,0,-1); parentReadError=0;
     parentReadError=2; expect("parent EIO after one good game",core,1,0,-1); parentReadError=0;
     childReadError=1; expect("child readdir EIO",core,1,0,-1); childReadError=0;
-    statProbeFailure=1; expect("failed stat cannot hide a directory-open error",core,1,0,-1); statProbeFailure=0;
+    /* RiptOPL #594: an entry that neither opens nor stats (BDM FatFs lists an exFAT name outside its
+     * code page as "?") is skipped; the folders that do open still list. */
+    statProbeFailure=1; expect("an entry that neither opens nor stats is skipped",core,1,0,2); statProbeFailure=0;
 
     /* Exact USB layout reported by Vapor: mass0:/EMBER/games/Tomba!/CDROM.CUE,
      * with an uppercase disc suffix and an exclamation mark in the folder name. */
