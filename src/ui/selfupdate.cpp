@@ -365,7 +365,8 @@ static int suNetworkUp(void)
         return SU_ERR_NETBUSY;
     if (ethLoadInitModules() != 0)
         return SU_ERR_NETWORK;
-    if (suDhcp && suUseDhcp() != 0) /* the check needed DHCP: the download does too */
+    /* The check needed DHCP: the download does too, unless a share has connected through the fixed address since. */
+    if (suDhcp && gNetworkStartup != 0 && suUseDhcp() != 0)
         return SU_ERR_NETWORK;
     for (i = 0; i < 40; i++) { /* a DHCP lease can take a few seconds */
         if (ethGetNetConfig(ip, mask, gw) >= 0 && (ip[0] | ip[1] | ip[2] | ip[3]) != 0)

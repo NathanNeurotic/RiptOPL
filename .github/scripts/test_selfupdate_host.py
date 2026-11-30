@@ -268,6 +268,7 @@ def source_checks():
           "each redirect, retry and active TCP receive must reach the download watchdog")
     check("dhcp_fallback_spares_connected_shares",
           "!suDhcp && !ps2_ip_use_dhcp && gNetworkStartup != 0 && suUseDhcp() == 0" in src and
+          "if (suDhcp && gNetworkStartup != 0 && suUseDhcp() != 0)" in src and
           re.search(r"ps2_ip_use_dhcp = 1;\s*const int rc = ethApplyConfig\(\);\s*ps2_ip_use_dhcp = saved;", src) is not None,
           "the DHCP fallback must leave a connected share's address and the saved settings alone")
     wait_run = wait[wait.index("void DeferredIoWait::run()"):wait.index("void guiHandleDeferedIO(")]
