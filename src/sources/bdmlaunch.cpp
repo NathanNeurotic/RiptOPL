@@ -29,6 +29,7 @@
 #include "include/bdmlauncher.h"
 #include "include/neutrinolauncher.h"
 #include "include/rapopslaunch.h"
+#include "include/fatoemname.h" // the name Neutrino's and POPSTARTER's own FAT driver opens
 
 #include <usbhdfsd-common.h>
 
@@ -149,7 +150,14 @@ void BdmLauncher::launchVcd(item_list_t *itemList, const char *vcdName, config_s
         return;
     // vcdBuildSelector emits the BARE POPSTARTER label ("mass:/POPS/XX.<name>.ELF"), NOT this live
     // unit-numbered mount -- POPSTARTER remounts under "mass:" after its own IOP reset (see the function).
-    vcdBuildSelector(vcdPrefix, VCD_PREFIX_MASS, vcdName, vcdSelector, sizeof(vcdSelector));
+    // POPSTARTER finds the .VCD with its own driver after its IOP reset: hand it the name that driver reads.
+    char oemName[256];
+    snprintf(oemName, sizeof(oemName), "%s", vcdName);
+    if (!fatOemName(oemName)) {
+        host::ui().msgBox("POPSTARTER cannot open a name with these characters. Rename the game.", 0, NULL);
+        return;
+    }
+    vcdBuildSelector(vcdPrefix, VCD_PREFIX_MASS, oemName, vcdSelector, sizeof(vcdSelector));
 
     // ASK FIRST. Nothing above this point has written to the card or put anything on screen, and
     // nothing below it asks the user a question -- which is the ordering Nathan asked for: the
@@ -485,6 +493,15 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
             failResult = 1; // User declined prompt: abort launch, do not fall back to native core
         return abortLaunch(failResult, configSet);
     }
+    // Neutrino opens the ISO and the VMCs with its own driver after its IOP reset: hand it the names
+    // that driver reads. One it cannot read is a black screen there; the OPL core boots it instead.
+    char oemPath[256];
+    neutrino_vmc_args_t oemVmc = neutrinoVmc;
+    snprintf(oemPath, sizeof(oemPath), "%s", partname);
+    if (!fatOemName(oemPath) || !fatOemName(oemVmc.arg[0]) || !fatOemName(oemVmc.arg[1])) {
+        host::ui().warning("Neutrino cannot open a name with these characters. Starting with the OPL core.", 6);
+        return abortLaunch(failResult, configSet);
+    }
     if (gLaunchDiag)
         launchDiagMark(2);
 
@@ -546,7 +563,7 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
 
     // gPS2Logo passes the user's preference straight through: Neutrino performs its own logo
     // read/validation for -logo, so the native path's CheckPS2Logo disc pass is not needed here.
-    sysLaunchNeutrino(bdmCurrentDriver, partname, bdmStartup, compatmask, gPS2Logo, neutrinoPath, neutrinoExtraArgs, neutrinoVideo, neutrinoGsmComp, neutrinoBsdfs, bdmDevNr, &neutrinoVmc);
+    sysLaunchNeutrino(bdmCurrentDriver, oemPath, bdmStartup, compatmask, gPS2Logo, neutrinoPath, neutrinoExtraArgs, neutrinoVideo, neutrinoGsmComp, neutrinoBsdfs, bdmDevNr, &oemVmc);
     return 1;
 }
 

@@ -58,6 +58,8 @@ LOCAL CHANGES (marked "RiptOPL" where they are not whole functions):
    menu and every other device already use. Before, a name with a character outside code page 869
    was listed as "?" and could not be opened (RiptOPL #594). The code page still serves FAT short
    names. src/fs_driver.c fs_dread terminates a name of the full 255 bytes. A name longer than 255
-   UTF-8 bytes is still listed as "?". Test: test_ember_fatfs_images.py.
+   UTF-8 bytes is still listed as "?". Test: test_ember_fatfs_images.py. Neutrino and POPSTARTER
+   load their own unchanged copy of this driver, so the name handed to them is converted back to
+   code page 869 (include/fatoemname.h, test_fat_oem_name.py).
 
 The sources keep their upstream formatting (.clang-format-ignore) so they diff cleanly against the pins.
