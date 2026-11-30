@@ -29,7 +29,7 @@
 #include "include/bdmlauncher.h"
 #include "include/neutrinolauncher.h"
 #include "include/rapopslaunch.h"
-#include "include/fatoemname.h" // the name Neutrino's and POPSTARTER's own FAT driver opens
+#include "include/fatoemname.h" // the name POPSTARTER's own FAT driver opens
 
 #include <usbhdfsd-common.h>
 
@@ -491,13 +491,6 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     if (fragCheck <= 0) {
         if (fragCheck < 0)
             failResult = 1; // User declined prompt: abort launch, do not fall back to native core
-        return abortLaunch(failResult, configSet);
-    }
-    // Neutrino opens the ISO and the VMCs with its own driver after its IOP reset: hand it the names
-    // that driver reads. One it cannot read is a black screen there; the OPL core boots it instead.
-    // In place: everything below this line only hands these on or measures them.
-    if (!fatOemName(partname) || !fatOemName(neutrinoVmc.arg[0]) || !fatOemName(neutrinoVmc.arg[1])) {
-        host::ui().warning("Neutrino cannot open a name with these characters. Starting with the OPL core.", 6);
         return abortLaunch(failResult, configSet);
     }
     if (gLaunchDiag)

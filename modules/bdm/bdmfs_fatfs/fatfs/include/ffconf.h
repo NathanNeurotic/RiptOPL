@@ -146,7 +146,7 @@
 
 
 #define FF_LFN_BUF		255
-#define FF_SFN_BUF		12
+#define FF_SFN_BUF		34 /* RiptOPL: 11 short-name characters of up to 3 UTF-8 bytes, and the dot */
 /* This set of options defines size of file name members in the FILINFO structure
 /  which is used to read out directory items. These values should be suffcient for
 /  the file names to read. The maximum possible length of the read file name depends

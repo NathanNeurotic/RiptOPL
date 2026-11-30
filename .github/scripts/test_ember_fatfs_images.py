@@ -255,6 +255,24 @@ static int run(BYTE format) {
         assert(f_opendir(&probe,"0:/EMBER/games/?")==FR_INVALID_NAME);
         if(!checkNames())return 0;
         printf("Ember exFAT: folders the driver lists but cannot open are skipped, the rest still list\n");
+    } else {
+        /* Eight Greek capitals fit a FAT short name, and a drive can hold them with no long name
+         * (FatFs always writes one, so it is struck out here). As UTF-8 they are 16 bytes: the
+         * short-name buffer has to hold them, or the folder is listed as "?". */
+        #define ALPHAS "\xCE\x91\xCE\x91\xCE\x91\xCE\x91\xCE\x91\xCE\x91\xCE\x91\xCE\x91"
+        assert(f_mkdir("0:/EMBER/games/" ALPHAS)==FR_OK);create("0:/EMBER/games/" ALPHAS "/DISC.CUE");
+        assert(f_mount(NULL,"0:",0)==FR_OK);
+        unsigned char *entry=(unsigned char *)memmem(disk,(size_t)sectors*512,"\xA4\xA4\xA4\xA4\xA4\xA4\xA4\xA4   \x10",12);
+        assert(entry&&entry[-32+11]==0x0F&&entry[-32]==0x41);entry[-32]=0xE5;
+        assert(f_mount(&fs,"0:",1)==FR_OK);
+        FF_DIR games;FILINFO info;int listed=0;
+        assert(f_opendir(&games,"0:/EMBER/games")==FR_OK);
+        while(f_readdir(&games,&info)==FR_OK&&info.fname[0])listed|=!strcmp(info.fname,ALPHAS);
+        assert(f_closedir(&games)==FR_OK);
+        if(!listed){fprintf(stderr,"FAIL short-name-only Greek folder is not listed\n");return 0;}
+        cue_entry_t *list=NULL;int count=cueScanDir("mass0:/",&list);free(list);
+        if(count!=4){fprintf(stderr,"FAIL short-name-only Greek folder: count=%d\n",count);return 0;}
+        printf("Ember FAT32: a Greek folder stored as a short name only lists and scans\n");
     }
     assert(f_mount(NULL,"0:",0)==FR_OK);
     printf("Ember %s: Spyro lists with loose files; typed/legacy paths and directory-I/O failure pass\n",format==FM_EXFAT?"exFAT":"FAT32");

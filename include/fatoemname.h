@@ -1,10 +1,10 @@
 #ifndef __FATOEMNAME_H
 #define __FATOEMNAME_H
 
-// Neutrino and POPSTARTER reset the IOP and open the game with their own FAT driver (stock ps2sdk
-// bdmfs_fatfs, BDMAssault). That driver takes names in code page 869; ours lists UTF-8 (RiptOPL
-// #594). A path handed to them therefore goes out in their encoding, which is also what went out
-// before the menu listed UTF-8.
+// POPSTARTER resets the IOP and finds the game with its own FAT driver (BDMAssault's FatFs), which
+// takes names in code page 869; ours lists UTF-8 (RiptOPL #594). The name handed to it therefore
+// goes out in its encoding, which is also what went out before the menu listed UTF-8. Neutrino and
+// Ember are started on the menu's own driver (-qb, keep-IOP) and take the UTF-8 name as it is.
 //
 // The upper half of FatFs's own table (ffunicode.c uc869), copied as is: the match has to be the
 // one their driver makes, slips included.
