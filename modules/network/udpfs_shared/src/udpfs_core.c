@@ -555,6 +555,37 @@ int udpfs_core_dread(int32_t handle, iox_stat_t *stat, char *name, int name_max)
 }
 
 /*
+ * pcm720's udpfsd, and the Docker images that package it, answers GETSTAT only for a file that
+ * is open at that moment and refuses every other path with -EIO. Neutrino's server and
+ * PS2-Servers stat any path. Every server fills the same fields into OPEN_REPLY, so read them
+ * from there: as a file first, then as a folder.
+ */
+static int _getstat_by_open(const char *path, iox_stat_t *stat)
+{
+    const udpfs_msg_open_reply_t *reply = (const udpfs_msg_open_reply_t *)g_rx_buf;
+    int32_t handle;
+    int ret;
+
+    ret = udpfs_core_open(path, 1 /* O_RDONLY */, 0, 0, &handle);
+    if (ret < 0)
+        ret = udpfs_core_open(path, 0, 0, 1, &handle);
+    if (ret < 0)
+        return ret;
+
+    /* Before the close below reuses g_rx_buf. */
+    memset(stat, 0, sizeof(iox_stat_t));
+    stat->mode = reply->mode;
+    stat->size = reply->size;
+    stat->hisize = reply->hisize;
+    memcpy(stat->ctime, reply->ctime, 8);
+    memcpy(stat->atime, reply->mtime, 8);
+    memcpy(stat->mtime, reply->mtime, 8);
+
+    udpfs_core_close(handle);
+    return 0;
+}
+
+/*
  * Get file/directory statistics
  */
 int udpfs_core_getstat(const char *path, iox_stat_t *stat)
@@ -594,6 +625,8 @@ int udpfs_core_getstat(const char *path, iox_stat_t *stat)
         return -EIO;
     }
 
+    if (reply->result == -EIO)
+        return _getstat_by_open(path, stat);
     if (reply->result < 0)
         return reply->result;
 
