@@ -32,6 +32,9 @@ Local builds using an alternate compiler have no matching asset on the rolling c
 - A network adapter with working DNS and internet access. The updater uses **Settings → Network** to
   reach GitHub over HTTPS. The SMB version only controls access to SMB shares. RiptOPL temporarily
   switches network stacks when UDPBD or UDPFS owns the adapter, then restores the chosen protocol.
+  When the PS2 is set to a fixed address that cannot reach GitHub, and no SMB or NFS share is connected
+  through it, the update asks the router for an address (DHCP) for that one check and download. The
+  saved network settings are not changed.
 - The current date and time, which secure connections need. Check for Updates reads the console
   clock. When the clock is not set, or the console does not answer the clock read, it reads the time
   from a web server for that check instead (the same source as **Set from Internet**; the console
