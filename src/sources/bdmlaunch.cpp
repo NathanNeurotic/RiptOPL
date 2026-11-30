@@ -495,10 +495,8 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     }
     // Neutrino opens the ISO and the VMCs with its own driver after its IOP reset: hand it the names
     // that driver reads. One it cannot read is a black screen there; the OPL core boots it instead.
-    char oemPath[256];
-    neutrino_vmc_args_t oemVmc = neutrinoVmc;
-    snprintf(oemPath, sizeof(oemPath), "%s", partname);
-    if (!fatOemName(oemPath) || !fatOemName(oemVmc.arg[0]) || !fatOemName(oemVmc.arg[1])) {
+    // In place: everything below this line only hands these on or measures them.
+    if (!fatOemName(partname) || !fatOemName(neutrinoVmc.arg[0]) || !fatOemName(neutrinoVmc.arg[1])) {
         host::ui().warning("Neutrino cannot open a name with these characters. Starting with the OPL core.", 6);
         return abortLaunch(failResult, configSet);
     }
@@ -563,7 +561,7 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
 
     // gPS2Logo passes the user's preference straight through: Neutrino performs its own logo
     // read/validation for -logo, so the native path's CheckPS2Logo disc pass is not needed here.
-    sysLaunchNeutrino(bdmCurrentDriver, oemPath, bdmStartup, compatmask, gPS2Logo, neutrinoPath, neutrinoExtraArgs, neutrinoVideo, neutrinoGsmComp, neutrinoBsdfs, bdmDevNr, &oemVmc);
+    sysLaunchNeutrino(bdmCurrentDriver, partname, bdmStartup, compatmask, gPS2Logo, neutrinoPath, neutrinoExtraArgs, neutrinoVideo, neutrinoGsmComp, neutrinoBsdfs, bdmDevNr, &neutrinoVmc);
     return 1;
 }
 
