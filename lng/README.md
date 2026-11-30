@@ -29,7 +29,9 @@ If you want to test your changes:
 ## For developers
 
 If you add the language string into the code,\\
-propose your changes into `lng/tmpl/_base.yml` with the necessary comments.\\
+propose your changes into `lng/tmpl/_base.yml` with the necessary comments, at the END of the file.\\
+A `.lng` file is read by line number and the updater does not replace the LNG folder, so a label added in the middle,\\
+removed or moved scrambles every older language file (`.github/scripts/test_lng_append_only.py` checks this).\\
 For example, if you add the string `_STR_NETWORK_STARTUP_ERROR`,\\
 then you should update the base file like:
 
