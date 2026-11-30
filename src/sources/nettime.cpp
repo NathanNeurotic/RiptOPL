@@ -76,7 +76,8 @@ static int netTimeExpired(clock_t start)
 }
 
 /* One HEAD request. The header block is read through a 64-byte-aligned buffer, peeking first and
-   taking a length ps2ips copies whole, as ratls_ps2.cpp does. */
+   taking a length ps2ips copies whole, as ratls_ps2.cpp does. Returns 1 with the time, 0 when the
+   server did not give one, -1 when its name could not be looked up. */
 static int netTimeAsk(const char *host, int t[6])
 {
     static char rx[960] __attribute__((aligned(64)));
@@ -87,7 +88,7 @@ static int netTimeAsk(const char *host, int t[6])
 
     struct hostent *he = gethostbyname(host);
     if (he == NULL || he->h_addr_list == NULL || he->h_addr_list[0] == NULL)
-        return 0;
+        return -1;
     memset(&to, 0, sizeof(to));
     to.sin_family = AF_INET;
     to.sin_port = htons(80);
@@ -156,8 +157,12 @@ int netTimeFetch(int t[6])
     }
     if (i == 40)
         return NETTIME_ERR_NETWORK;
-    for (i = 0; i < (int)(sizeof(hosts) / sizeof(hosts[0])); i++)
-        if (netTimeAsk(hosts[i], t))
+    int looked_up = 0; /* a name that resolved: the network reaches a DNS server */
+    for (i = 0; i < (int)(sizeof(hosts) / sizeof(hosts[0])); i++) {
+        int r = netTimeAsk(hosts[i], t);
+        if (r > 0)
             return NETTIME_OK;
-    return NETTIME_ERR_SERVER;
+        looked_up |= r == 0;
+    }
+    return looked_up ? NETTIME_ERR_SERVER : NETTIME_ERR_DNS;
 }

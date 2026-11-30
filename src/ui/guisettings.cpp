@@ -2498,7 +2498,7 @@ int guiShowDateTime(void)
                 if (swapped)
                     selfUpdateGiveNic();
 #endif
-                guiMsgBox(_l(guiClockSyncResult == NETTIME_ERR_NETBUSY ? _STR_UPDATE_ERR_NETBUSY : guiClockSyncResult == NETTIME_ERR_NETWORK ? _STR_UPDATE_ERR_NETWORK : _STR_DATE_TIME_SYNC_ERROR), 0, NULL);
+                guiMsgBox(_l(guiClockSyncResult == NETTIME_ERR_NETBUSY ? _STR_UPDATE_ERR_NETBUSY : guiClockSyncResult == NETTIME_ERR_NETWORK ? _STR_UPDATE_ERR_NETWORK : guiClockSyncResult == NETTIME_ERR_DNS ? _STR_DATE_TIME_SYNC_DNS : _STR_DATE_TIME_SYNC_ERROR), 0, NULL);
                 continue;
             }
             // UTC to the clock's Japan time. The time zone plays no part in what is written.

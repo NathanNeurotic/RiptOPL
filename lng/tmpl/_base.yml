@@ -2868,3 +2868,6 @@ gui_strings:
   string: Finishing the ELF write...
 - label: UPDATE_STALLED_RESTART
   string: The update download timed out before installation. Restart RiptOPL if the console is still busy.
+- comment: Date and Time, Set from Internet. The PS2 has an address, but no time server name could be looked up.
+  label: DATE_TIME_SYNC_DNS
+  string: The PS2 has a network address, but could not look up the time servers. It needs a path to the Internet, such as a cable to the router or to a PC that shares its connection. With a static address, check Gateway and DNS in Network Settings.

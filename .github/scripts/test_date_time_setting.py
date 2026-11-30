@@ -153,13 +153,18 @@ if not re.search(r'id == MENU_DATE_TIME\) \{\s*if \(menuCheckParentalLock\(\) ==
 if 'CFG_DATETIME_BUTTON' in dialogs or 'CFG_DATETIME_BUTTON' in settings:
     failures.append('Date and Time must have one menu location')
 for label in ('DATE_TIME', 'HINT_DATE_TIME', 'DATE', 'TIME', 'DATE_TIME_ERROR', 'DATE_TIME_SYNC', 'HINT_DATE_TIME_SYNC',
-              'DATE_TIME_SYNCING', 'DATE_TIME_SYNCED', 'DATE_TIME_SYNC_ERROR', 'TIME_ZONE', 'HINT_TIME_ZONE',
+              'DATE_TIME_SYNCING', 'DATE_TIME_SYNCED', 'DATE_TIME_SYNC_ERROR', 'DATE_TIME_SYNC_DNS', 'TIME_ZONE', 'HINT_TIME_ZONE',
               'TIME_ZONE_CONSOLE', 'SUMMER_TIME', 'HINT_SUMMER_TIME'):
     if not re.search(r'^(?:- |\s+)label: %s$' % label, base, re.M):
         failures.append('_base.yml: label %s missing' % label)
 
 # nettime.cpp: the HTTP Date parser, compiled and run on the PC.
 nettime = read('src/sources/nettime.cpp')
+# A failed name lookup is told apart from a server that gave no time: "no DNS or no Internet" is its own message.
+if 'return looked_up ? NETTIME_ERR_SERVER : NETTIME_ERR_DNS;' not in nettime or 'looked_up |= r == 0;' not in nettime:
+    failures.append('nettime.cpp: report NETTIME_ERR_DNS only when no server name could be looked up')
+if 'guiClockSyncResult == NETTIME_ERR_DNS ? _STR_DATE_TIME_SYNC_DNS' not in settings:
+    failures.append('guiShowDateTime: a failed name lookup must show DATE_TIME_SYNC_DNS')
 m = re.search(r'^int netTimeParseDate\(.*?\n\}\n', nettime, re.M | re.S)
 if m is None:
     failures.append('nettime.cpp: netTimeParseDate not found')
