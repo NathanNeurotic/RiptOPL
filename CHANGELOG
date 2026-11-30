@@ -9,6 +9,7 @@
 === Changelog ===
 
 ==== Unreleased ====
+* Theme Settings > Layout Settings and Colors (the two Modify screens): going back with Circle now keeps what was changed, the same as OK and the same as the Theme page itself (FifthFox). Circle was Cancel there, so every change was dropped unless OK was pressed. Colors applies the theme again only when a colour changed. Host-tested; NOT TESTED on PS2 hardware or in PCSX2.
 * Built-in theme: the RiptOPL name is no longer drawn in the top left corner of the menu pages and the info page, in every view (List, Coverflow, PSBBN Flow, Grid) (#585, denben0487). Host-tested; NOT TESTED on PS2 hardware or in PCSX2.
 * Theme Settings: new Apps Art Source row (#585, denben0487). App Device is the default and reads each app's pictures from the device the app is on, as before. USB, HDD, SMB, UDPFS or MMCE reads every app's pictures from that device's ART folder instead. If that device's start mode is Manual and it is not started yet, it starts the first time an app picture is needed, as pressing the confirm button on its page does. A device whose start mode is Off is never started; the app's own device is used. Host-tested; NOT TESTED on PS2 hardware or in PCSX2.
 * Check for Updates: no new cover art read starts while the update checks, downloads and installs (a read already under way still finishes). The menu behind the wait screen kept loading covers from the drive being written to, into the memory the download needs. They load again when the update returns to the menu. Host-tested; NOT TESTED on PS2 hardware or in PCSX2.
