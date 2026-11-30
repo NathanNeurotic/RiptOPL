@@ -33,7 +33,8 @@ OTHER = (
     (r"RIPTOPL-DEBUG\.zip", "Debug and diagnostic builds for testers. No Check for Updates."),
     (r"RIPTOPL-BUGREPORT\.zip", "RiptOPL will not start or freezes? This build shows each start-up step and writes "
      "a report; its README says what to send. No Check for Updates."),
-    (r"RIPTOPL(-RA|-LITE)?-LANGS\.zip", "Translations and their fonts."),
+    (r"RIPTOPL(-RA|-LITE)?-LANGS\.zip", "Translations and their fonts. Check for Updates replaces only the ELF: "
+     "if you use a translation, replace your LNG folder with this one when menu text looks wrong."),
     (r"RIPTOPL(-RA|-LITE)?-src\.zip", "The exact source code of this build."),
     (r"BUILD-MANIFEST(-RA|-LITE)?\.json", "How it was built: commit, SDK, compiler and every file's hash."),
     (r"LICENSE-USMB2(-RA|-LITE)?\.txt", "usmb2 licence (MIT): every loader embeds usmb2 by Ronnie Sahlberg."),
