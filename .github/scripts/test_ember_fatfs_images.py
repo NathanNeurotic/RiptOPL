@@ -159,6 +159,24 @@ static int checkScan(const char *prefix, int want) {
     if(!ok)fprintf(stderr,"FAIL %s count=%d expected=%d\n",prefix,count,want);
     free(games);return ok;
 }
+/* Rewrite one UTF-16 unit of an exFAT name in the raw image and refresh the entry set's
+ * checksum: the only way to get a name outside the driver's code page, which the FatFs API
+ * cannot create. FatFs then lists that entry as "?" and refuses to open "?". */
+static void exfatRename(const char *from, unsigned int unit, unsigned int value) {
+    unsigned char want[64];size_t n=strlen(from)*2;
+    for(size_t i=0;i<n;i++)want[i]=(i&1)?0:(unsigned char)from[i/2];
+    for(size_t at=64;at+32<=(size_t)sectors*512;at+=32) {
+        unsigned char *set=disk+at-64;
+        if(disk[at]!=0xC1||set[0]!=0x85||set[35]!=n/2||memcmp(disk+at+2,want,n))continue;
+        disk[at+2+unit*2]=(unsigned char)value;disk[at+3+unit*2]=(unsigned char)(value>>8);
+        unsigned int sum=0;
+        for(unsigned int i=0;i<(set[1]+1U)*32;i++)
+            if(i!=2&&i!=3)sum=(((sum&1)?0x8000U:0)+(sum>>1)+set[i])&0xFFFF;
+        set[2]=(unsigned char)sum;set[3]=(unsigned char)(sum>>8);
+        return;
+    }
+    assert(!"exFAT name not found in the image");
+}
 static int run(BYTE format) {
     FATFS fs;unsigned char work[4096];
     MKFS_PARM options={(BYTE)(format|FM_SFD),1,1,512,512};
@@ -183,6 +201,28 @@ static int run(BYTE format) {
     injectDirectoryError=1;
     if(!checkScan("mass0:/",-1))return 0;
     injectDirectoryError=0;
+    if(format==FM_EXFAT) {
+        /* RiptOPL #594: one folder whose name the driver cannot express must not empty the list. */
+        assert(f_mkdir("0:/EMBER/games/CafX")==FR_OK);create("0:/EMBER/games/CafX/CafX.cue");
+        assert(f_mount(NULL,"0:",0)==FR_OK);
+        exfatRename("CafX",3,0x6771);
+        assert(f_mount(&fs,"0:",1)==FR_OK);
+        FF_DIR games;FILINFO info;int placeholder=0;
+        assert(f_opendir(&games,"0:/EMBER/games")==FR_OK);
+        while(f_readdir(&games,&info)==FR_OK&&info.fname[0])placeholder|=!strcmp(info.fname,"?");
+        assert(f_closedir(&games)==FR_OK&&placeholder);
+        assert(f_opendir(&probe,"0:/EMBER/games/?")==FR_INVALID_NAME);
+        if(!checkScan("mass0:/",1))return 0;
+        /* A stored trailing space: FatFs lists the name and strips the space when asked to open it. */
+        assert(f_unlink("0:/EMBER/games/readme.txt")==FR_OK); /* keeps the new entry set in one cluster */
+        assert(f_mkdir("0:/EMBER/games/EndX")==FR_OK);create("0:/EMBER/games/EndX/EndX.cue");
+        assert(f_mount(NULL,"0:",0)==FR_OK);
+        exfatRename("EndX",3,' ');
+        assert(f_mount(&fs,"0:",1)==FR_OK);
+        assert(f_opendir(&probe,"0:/EMBER/games/End ")==FR_NO_PATH);
+        if(!checkScan("mass0:/",1))return 0;
+        printf("Ember exFAT: folders the driver lists but cannot open are skipped, Spyro still lists\n");
+    }
     assert(f_mount(NULL,"0:",0)==FR_OK);
     printf("Ember %s: Spyro lists with loose files; typed/legacy paths and directory-I/O failure pass\n",format==FM_EXFAT?"exFAT":"FAT32");
     return 1;
