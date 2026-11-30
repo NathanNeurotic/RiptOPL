@@ -559,12 +559,15 @@ static int sbp2AttachUnits(void)
         int result = initConfigureSBP2Device(dev);
         WaitSema(sbp2_io_sema);
         dev->configuring = 0;
-        dev->IsConnected = result >= 0 && dev->generation == iLinkGetGenerationNumber();
-        /* -1 LOGIN, -2 fetch agent, -3 warm-up; a pass that a bus reset overtook counts as a reset. */
-        if (result < 0)
+        int sameBus = dev->generation == iLinkGetGenerationNumber();
+        dev->IsConnected = result >= 0 && sameBus;
+        /* A pass that a bus reset overtook counts as a reset, failed or not; else -1 LOGIN, -2 fetch agent, -3 warm-up. */
+        if (!sameBus)
+            sbp2DiagSet(SBP2_DIAG_RESET, result);
+        else if (result < 0)
             sbp2DiagSet(SBP2_DIAG_LOGIN - 1 - result, result);
         else
-            sbp2DiagSet(dev->IsConnected ? SBP2_DIAG_ATTACHED : SBP2_DIAG_RESET, 0);
+            sbp2DiagSet(SBP2_DIAG_ATTACHED, 0);
         if (!dev->IsConnected) {
             iLinkTrFree(dev->trContext);
             dev->trContext = -1;

@@ -2871,3 +2871,6 @@ gui_strings:
 - comment: Date and Time, Set from Internet. The PS2 has an address, but no time server name could be looked up.
   label: DATE_TIME_SYNC_DNS
   string: The PS2 has a network address, but could not look up the time servers. It needs a path to the Internet, such as a cable to the router or to a PC that shares its connection. With a static address, check Gateway and DNS in Network Settings.
+- comment: PS1 game on a FAT32/exFAT drive, started with POPSTARTER. Its name has a letter POPSTARTER's own driver cannot read.
+  label: VCD_NAME_NOT_READABLE
+  string: POPSTARTER cannot open a name with these characters. Rename the game.

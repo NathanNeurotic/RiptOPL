@@ -154,7 +154,7 @@ void BdmLauncher::launchVcd(item_list_t *itemList, const char *vcdName, config_s
     char oemName[256];
     snprintf(oemName, sizeof(oemName), "%s", vcdName);
     if (!fatOemName(oemName)) {
-        host::ui().msgBox("POPSTARTER cannot open a name with these characters. Rename the game.", 0, NULL);
+        host::ui().msgBox(_l(_STR_VCD_NAME_NOT_READABLE), 0, NULL);
         return;
     }
     vcdBuildSelector(vcdPrefix, VCD_PREFIX_MASS, oemName, vcdSelector, sizeof(vcdSelector));
