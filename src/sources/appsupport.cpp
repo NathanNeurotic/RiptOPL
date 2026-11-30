@@ -6,6 +6,7 @@
 #include "include/appsupport.h"
 #include "include/themes.h"
 #include "include/system.h"
+#include "include/elfldr_args.h"
 #include "include/ioman.h"
 #include "include/util.h"
 
@@ -1267,7 +1268,7 @@ void AppSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
             // the SDK loader did none.
             snprintf(appArgv0, sizeof(appArgv0), "%s%s", partition, filename);
             target_argv[0] = appArgv0;
-            if (strlen(filename) + 1 + strlen(appArgv0) + 1 + (target_argc > 1 ? strlen(altStartup) + 1 : 0) + sizeof("-la=RM") > 256) {
+            if (strlen(filename) + 1 + strlen(appArgv0) + 1 + (target_argc > 1 ? strlen(altStartup) + 1 : 0) + sizeof("-la=RM") + sizeof(ELFLDR_OPTION_MARKER) > 256) {
                 host::ui().msgBox(_l(_STR_ERR_FILE_INVALID), 0, NULL);
                 return;
             }
@@ -1293,8 +1294,14 @@ void AppSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
             }
 
             // The child-loader ExecPS2 handoff has one 256-byte kernel argument pool. Count the
-            // load path, target argv and the private loader flag before tearing down the GUI.
-            size_t argBytes = strlen(normFilename) + 1 + strlen(target_argv[0]) + 1;
+            // load path, target argv, the private loader flag and the loader's own marker before
+            // tearing down the GUI. An HDD App's load path travels as "pfsN:" alone: its file is
+            // already spelled out in target argv[0], and the loader joins the two (elfldr_noreset.cpp).
+            size_t argBytes = strlen(target_argv[0]) + 1 + sizeof(ELFLDR_OPTION_MARKER);
+            if (mode == HDD_MODE)
+                argBytes += strchr(normFilename, ':') - normFilename + 2;
+            else
+                argBytes += strlen(normFilename) + 1;
             if (target_argc > 1)
                 argBytes += strlen(altStartup) + 1;
             if (mode == HDD_MODE)

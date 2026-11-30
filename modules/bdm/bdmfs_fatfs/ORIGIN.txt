@@ -54,4 +54,14 @@ LOCAL CHANGES (marked "RiptOPL" where they are not whole functions):
    leaves the work to the plain scan, and the step stops short of the wrap and of the cluster the scan
    started from. Same result as the plain scan. Tests: test_exfat_bitmap_scan.py.
 
+9. fatfs/include/ffconf.h FF_LFN_UNICODE 0 -> 2: long names cross the API as UTF-8, the encoding the
+   menu and every other device already use. Before, a name with a character outside code page 869
+   was listed as "?" and could not be opened (RiptOPL #594). The code page still serves FAT short
+   names. src/fs_driver.c fs_dread terminates a name of the full 255 bytes. A name longer than 255
+   UTF-8 bytes is still listed as "?". FF_SFN_BUF 12 -> 34: a FAT short name of
+   11 code page characters is up to 33 UTF-8 bytes and a dot; at 12 an entry with no long name
+   and non-ASCII letters was listed as "?". Test: test_ember_fatfs_images.py. POPSTARTER loads
+   its own FatFs in code page 869, so the name handed to it is converted back
+   (include/fatoemname.h, test_fat_oem_name.py).
+
 The sources keep their upstream formatting (.clang-format-ignore) so they diff cleanly against the pins.

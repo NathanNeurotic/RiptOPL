@@ -33,6 +33,9 @@ static struct
 static int sbp2_io_sema;
 #define SBP2_COMMAND_BUDGET_US (30 * 1000 * 1000)
 
+/* RiptOPL: where bring-up last got to (sbp2_disk.h). Written here, read by the diagnostic menu only. */
+struct SBP2Diag sbp2Diag = {{SBP2_DIAG_TAG0, SBP2_DIAG_TAG1}, 0, 0, 0, 0, 0, 0, 0};
+
 
 /* Thread creation data. */
 static iop_thread_t threadData = {
@@ -432,6 +435,7 @@ static void sbp2BusReset(void)
     struct SBP2Device *dev;
     int i;
 
+    sbp2Diag.resets++;
     WaitSema(sbp2_io_sema);
     for (i = 0; i < MAX_DEVICES; i++) {
         dev = &SBP2Devices[i];
@@ -460,13 +464,18 @@ static int sbp2AttachUnits(void)
     static const unsigned char PayloadSizeLookupTable[] = {7, 8, 9};
 
     nNodes = iLinkGetNodeCount();
+    sbp2Diag.nodes = nNodes;
+    sbp2Diag.units = 0;
     for (i = 0; i < nNodes; i++) {
         nodeID = iLinkFindUnit(i, 0x0609e, 0x010483);
         // A transient CROM failure can happen before LOGIN. Keep this unit on the retry path.
-        if (nodeID == ILINK_FIND_UNIT_RETRY)
+        if (nodeID == ILINK_FIND_UNIT_RETRY) {
             missing++;
+            sbp2DiagSet(SBP2_DIAG_FIND, nodeID);
+        }
         if (nodeID < 0)
             continue;
+        sbp2Diag.units++;
         WaitSema(sbp2_io_sema);
         sbp2CommandAvailable();
         generation = iLinkGetGenerationNumber();
@@ -489,10 +498,12 @@ static int sbp2AttachUnits(void)
         if (dev == NULL) {
             SignalSema(sbp2_io_sema);
             missing++;
+            sbp2DiagSet(SBP2_DIAG_SLOT, -1);
             break;
         }
         if (dev->IsConnected) { /* attached already */
             SignalSema(sbp2_io_sema);
+            sbp2DiagSet(SBP2_DIAG_ATTACHED, 0);
             continue;
         }
         /* A login another slot still records belongs to an earlier generation (a bus reset this thread
@@ -507,21 +518,26 @@ static int sbp2AttachUnits(void)
         speed = iLinkGetNodeMaxSpeed(nodeID);
         if (speed < 0 || speed > 2) { /* not a speed this driver can use */
             SignalSema(sbp2_io_sema);
+            sbp2DiagSet(SBP2_DIAG_SPEED, speed);
             continue;
         }
-        if (initSBP2Disk(dev) < 0) { /* a configuration ROM read failed: may pass next time */
+        int rom = initSBP2Disk(dev);
+        if (rom < 0) { /* a configuration ROM read failed: may pass next time */
             SignalSema(sbp2_io_sema);
             missing++;
+            sbp2DiagSet(SBP2_DIAG_ROM, rom);
             continue;
         }
         if (dev->ManagementAgent_low == 0) { /* no management agent: not a disk this driver can use */
             SignalSema(sbp2_io_sema);
+            sbp2DiagSet(SBP2_DIAG_ROM, 1);
             continue;
         }
         dev->trContext = iLinkTrAlloc(nodeID, speed);
         if (dev->trContext < 0) {
             SignalSema(sbp2_io_sema);
             missing++;
+            sbp2DiagSet(SBP2_DIAG_CONTEXT, dev->trContext);
             continue;
         }
         speed = iLinkGetNodeTrSpeed(dev->trContext);
@@ -529,6 +545,7 @@ static int sbp2AttachUnits(void)
             iLinkTrFree(dev->trContext);
             dev->trContext = -1;
             SignalSema(sbp2_io_sema);
+            sbp2DiagSet(SBP2_DIAG_SPEED, speed);
             continue;
         }
         dev->speed = speed;
@@ -536,12 +553,21 @@ static int sbp2AttachUnits(void)
         dev->scsi.devNr = sbp2FreeDevNr(dev);
         dev->configuring = 1;
         SignalSema(sbp2_io_sema);
+        sbp2DiagSet(SBP2_DIAG_LOGIN, 1); /* asking; the result replaces this */
 
         /* Warm-up submits normal SCSI commands, which acquire the mutex. */
         int result = initConfigureSBP2Device(dev);
         WaitSema(sbp2_io_sema);
         dev->configuring = 0;
-        dev->IsConnected = result >= 0 && dev->generation == iLinkGetGenerationNumber();
+        int sameBus = dev->generation == iLinkGetGenerationNumber();
+        dev->IsConnected = result >= 0 && sameBus;
+        /* A pass that a bus reset overtook counts as a reset, failed or not; else -1 LOGIN, -2 fetch agent, -3 warm-up. */
+        if (!sameBus)
+            sbp2DiagSet(SBP2_DIAG_RESET, result);
+        else if (result < 0)
+            sbp2DiagSet(SBP2_DIAG_LOGIN - 1 - result, result);
+        else
+            sbp2DiagSet(SBP2_DIAG_ATTACHED, 0);
         if (!dev->IsConnected) {
             iLinkTrFree(dev->trContext);
             dev->trContext = -1;
@@ -666,8 +692,8 @@ static int ieee1394_SendManagementORB(int mode, struct SBP2Device *dev)
          * rejects the write (SBP-2: the management agent refuses a pointer while it is busy) and goes
          * on with the request. */
         if (!sbp2StatusReady(dev, orb))
-            iLinkTrWrite(dev->trContext, dev->ManagementAgent_high, dev->ManagementAgent_low,
-                         &dev->managementPointer, 8);
+            sbp2Diag.write = iLinkTrWrite(dev->trContext, dev->ManagementAgent_high, dev->ManagementAgent_low,
+                                          &dev->managementPointer, 8);
     } else {
         memset((void *)&dev->statusFIFO, 0, sizeof(dev->statusFIFO));
         memset(response, 0, sizeof(*response));
@@ -681,8 +707,8 @@ static int ieee1394_SendManagementORB(int mode, struct SBP2Device *dev)
         dev->managementPointer.high = 0;
         dev->managementPointer.low = (u32)orb;
         dev->managementPending = 1;
-        iLinkTrWrite(dev->trContext, dev->ManagementAgent_high, dev->ManagementAgent_low,
-                     &dev->managementPointer, 8);
+        sbp2Diag.write = iLinkTrWrite(dev->trContext, dev->ManagementAgent_high, dev->ManagementAgent_low,
+                                      &dev->managementPointer, 8);
     }
 
     budget = dev->mgt_ORB_timeout * 500000u;
@@ -691,6 +717,7 @@ static int ieee1394_SendManagementORB(int mode, struct SBP2Device *dev)
     if (budget > SBP2_LOGIN_BUDGET_US)
         budget = SBP2_LOGIN_BUDGET_US;
     result = sbp2WaitStatus(dev, orb, budget);
+    sbp2Diag.status = dev->statusFIFO.status;
     if (sbp2StatusReady(dev, orb))
         dev->managementPending = 0;
     if (result == 0) {

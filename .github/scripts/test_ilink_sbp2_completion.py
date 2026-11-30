@@ -27,6 +27,9 @@ HARNESS = r"""
 #include <stdint.h>
 #include <string.h>
 #include "sbp2_disk.h"
+#ifdef SBP2_DIAG_TAG0
+struct SBP2Diag sbp2Diag; /* the menu driver's bring-up readout */
+#endif
 #define M_DEBUG(...) ((void)0)
 #define M_PRINTF(...) ((void)0)
 #define BSWAP32(v) __builtin_bswap32(v)

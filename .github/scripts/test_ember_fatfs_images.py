@@ -1,6 +1,6 @@
 """Run the Ember scanner and SDK dopen on real disposable FAT32/exFAT images.
 
-Uses the vendored FatFs and bdmfs_fatfs fs_dopen, like the native VMC image regression.
+Uses the vendored FatFs and bdmfs_fatfs fs_dopen and fs_dread, like the native VMC image regression.
 The host adapter preserves fs_dopen's raw negative FRESULT -> newlib errno
 conversion, including FR_NO_PATH (5) becoming EIO for a regular file.
 Ported from the original's test of the same name; RiptOPL already carried the fix.
@@ -80,6 +80,9 @@ void ff_mutex_give(int n) {(void)n;}
  * bookkeeping are replaced. The actual f_opendir and error return run here. */
 typedef struct {const char *name;} iop_device_t;
 typedef struct {iop_device_t *device;int unit;void *privdata;} iop_file_t;
+typedef struct {int mode;} iox_stat_t;
+typedef struct {char name[256];iox_stat_t stat;} iox_dirent_t;
+static void fileInfoToStat(FILINFO *info, iox_stat_t *out) {(void)info;(void)out;}
 static iop_device_t device = {"mass"};
 #define M_DEBUG(...) ((void)0)
 #define _fs_lock() ((void)0)
@@ -96,6 +99,7 @@ static FF_DIR *fs_find_free_dir_structure(void) {
 #define FATFS_FS_DRIVER_NAME_ALLOC_ON_STACK_DEFINITIONS(name) char converted[384];const char *modified_##name=converted
 #define FATFS_FS_DRIVER_NAME_ALLOC_ON_STACK_IMPLEMENTATION(name,vol) snprintf(converted,sizeof(converted),"%d:%s",vol,name)
 @SDK_DOPEN@
+@SDK_DREAD@
 
 struct host_dirent {char d_name[256];};
 typedef struct {FF_DIR *dir;struct host_dirent entry;} host_DIR;
@@ -112,11 +116,12 @@ static host_DIR *host_opendir(const char *path) {
     host_DIR *dir=(host_DIR *)calloc(1,sizeof(*dir));assert(dir);dir->dir=(FF_DIR *)file.privdata;return dir;
 }
 static struct host_dirent *host_readdir(host_DIR *dir) {
-    FILINFO info;
-    FRESULT result=f_readdir(dir->dir,&info);
-    assert(result==FR_OK); /* This fixture's images have no read faults. */
-    if(!info.fname[0])return NULL;
-    snprintf(dir->entry.d_name,sizeof(dir->entry.d_name),"%s",info.fname);return &dir->entry;
+    iop_file_t file={&device,0,dir->dir};
+    iox_dirent_t info;
+    memset(&info,0x5a,sizeof(info)); /* a missing terminator would run into this fill */
+    if(fs_dread(&file,&info)!=1)return NULL;
+    assert(info.name[255]=='\0');
+    memcpy(dir->entry.d_name,info.name,sizeof(info.name));return &dir->entry;
 }
 static int host_closedir(host_DIR *dir) {
     assert(f_closedir(dir->dir)==FR_OK);free(dir);return 0;
@@ -160,8 +165,7 @@ static int checkScan(const char *prefix, int want) {
     free(games);return ok;
 }
 /* Rewrite one UTF-16 unit of an exFAT name in the raw image and refresh the entry set's
- * checksum: the only way to get a name outside the driver's code page, which the FatFs API
- * cannot create. FatFs then lists that entry as "?" and refuses to open "?". */
+ * checksum: the way to store a name the FatFs API refuses to create. */
 static void exfatRename(const char *from, unsigned int unit, unsigned int value) {
     unsigned char want[64];size_t n=strlen(from)*2;
     for(size_t i=0;i<n;i++)want[i]=(i&1)?0:(unsigned char)from[i/2];
@@ -176,6 +180,21 @@ static void exfatRename(const char *from, unsigned int unit, unsigned int value)
         return;
     }
     assert(!"exFAT name not found in the image");
+}
+#define CAFE "Caf\xC3\xA9"
+#define TOKYO "\xE6\x9D\xB1\xE4\xBA\xAC"
+/* Spyro plus the two non-ASCII folders, each listed under its own UTF-8 name and nothing else. */
+static int checkNames(void) {
+    const char *want[]={"Spyro",CAFE,TOKYO};
+    cue_entry_t *games=NULL;
+    int count=cueScanDir("mass0:/",&games),ok=count==3;
+    for(int w=0;ok&&w<3;w++) {
+        int found=0;
+        for(int i=0;i<count;i++)found|=!strcmp(games[i].name,want[w])&&games[i].image==CUE_IMAGE_CUE;
+        ok=found;
+    }
+    if(!ok)fprintf(stderr,"FAIL non-ASCII names: count=%d\n",count);
+    free(games);return ok;
 }
 static int run(BYTE format) {
     FATFS fs;unsigned char work[4096];
@@ -201,27 +220,59 @@ static int run(BYTE format) {
     injectDirectoryError=1;
     if(!checkScan("mass0:/",-1))return 0;
     injectDirectoryError=0;
+    /* RiptOPL #594: names outside the short-name code page list under their UTF-8 names, and the
+     * listed name opens the folder and its files. */
+    assert(f_unlink("0:/EMBER/games/readme.txt")==FR_OK);
     if(format==FM_EXFAT) {
-        /* RiptOPL #594: one folder whose name the driver cannot express must not empty the list. */
-        assert(f_mkdir("0:/EMBER/games/CafX")==FR_OK);create("0:/EMBER/games/CafX/CafX.cue");
-        assert(f_mount(NULL,"0:",0)==FR_OK);
-        exfatRename("CafX",3,0x6771);
-        assert(f_mount(&fs,"0:",1)==FR_OK);
-        FF_DIR games;FILINFO info;int placeholder=0;
-        assert(f_opendir(&games,"0:/EMBER/games")==FR_OK);
-        while(f_readdir(&games,&info)==FR_OK&&info.fname[0])placeholder|=!strcmp(info.fname,"?");
-        assert(f_closedir(&games)==FR_OK&&placeholder);
-        assert(f_opendir(&probe,"0:/EMBER/games/?")==FR_INVALID_NAME);
-        if(!checkScan("mass0:/",1))return 0;
-        /* A stored trailing space: FatFs lists the name and strips the space when asked to open it. */
-        assert(f_unlink("0:/EMBER/games/readme.txt")==FR_OK); /* keeps the new entry set in one cluster */
+        /* A stored trailing space: FatFs lists the name and strips the space when asked to open it.
+         * Made first, in the slots readme.txt left, so its entry set sits in one cluster. */
         assert(f_mkdir("0:/EMBER/games/EndX")==FR_OK);create("0:/EMBER/games/EndX/EndX.cue");
         assert(f_mount(NULL,"0:",0)==FR_OK);
         exfatRename("EndX",3,' ');
         assert(f_mount(&fs,"0:",1)==FR_OK);
         assert(f_opendir(&probe,"0:/EMBER/games/End ")==FR_NO_PATH);
-        if(!checkScan("mass0:/",1))return 0;
-        printf("Ember exFAT: folders the driver lists but cannot open are skipped, Spyro still lists\n");
+    }
+    assert(f_mkdir("0:/EMBER/games/" CAFE)==FR_OK);
+    create("0:/EMBER/games/" CAFE "/Disqu\xC3\xA9.cue");create("0:/EMBER/games/" CAFE "/Disqu\xC3\xA9.bin");
+    assert(f_mkdir("0:/EMBER/games/" TOKYO)==FR_OK);create("0:/EMBER/games/" TOKYO "/Disc.cue");
+    if(!checkNames())return 0;
+    /* The disk holds the real letter (U+00E9), not the UTF-8 bytes read as two code-page characters. */
+        assert(memmem(disk,(size_t)sectors*512,"C\0a\0f\0\xE9\0",8));
+    assert(host_open("mass0:/EMBER/games/" CAFE "/Disqu\xC3\xA9.cue",O_RDONLY)>=0);
+    assert(host_open("mass0:/EMBER/games/" CAFE "/Disqu\xC3\xA9.bin",O_RDONLY)>=0);
+    printf("Ember %s: accented and Japanese folder names list and open\n",format==FM_EXFAT?"exFAT":"FAT32");
+    if(format==FM_EXFAT) {
+        /* Folders the driver lists but cannot open are skipped; the rest still list. 85 three-byte
+         * characters fill the 255-byte name field exactly, 86 do not fit and are listed as "?". */
+        char path[384]="0:/EMBER/games/";char *name=path+strlen(path);
+        for(int i=0;i<85;i++)memcpy(name+i*3,"\xE6\x9D\xB1",3);
+        name[255]='\0';assert(f_mkdir(path)==FR_OK);
+        memcpy(name+255,"\xE6\x9D\xB1",4);assert(f_mkdir(path)==FR_OK);
+        FF_DIR games;FILINFO info;int placeholder=0;
+        assert(f_opendir(&games,"0:/EMBER/games")==FR_OK);
+        while(f_readdir(&games,&info)==FR_OK&&info.fname[0])placeholder|=!strcmp(info.fname,"?");
+        assert(f_closedir(&games)==FR_OK&&placeholder);
+        assert(f_opendir(&probe,"0:/EMBER/games/?")==FR_INVALID_NAME);
+        if(!checkNames())return 0;
+        printf("Ember exFAT: folders the driver lists but cannot open are skipped, the rest still list\n");
+    } else {
+        /* Eight Greek capitals fit a FAT short name, and a drive can hold them with no long name
+         * (FatFs always writes one, so it is struck out here). As UTF-8 they are 16 bytes: the
+         * short-name buffer has to hold them, or the folder is listed as "?". */
+        #define ALPHAS "\xCE\x91\xCE\x91\xCE\x91\xCE\x91\xCE\x91\xCE\x91\xCE\x91\xCE\x91"
+        assert(f_mkdir("0:/EMBER/games/" ALPHAS)==FR_OK);create("0:/EMBER/games/" ALPHAS "/DISC.CUE");
+        assert(f_mount(NULL,"0:",0)==FR_OK);
+        unsigned char *entry=(unsigned char *)memmem(disk,(size_t)sectors*512,"\xA4\xA4\xA4\xA4\xA4\xA4\xA4\xA4   \x10",12);
+        assert(entry&&entry[-32+11]==0x0F&&entry[-32]==0x41);entry[-32]=0xE5;
+        assert(f_mount(&fs,"0:",1)==FR_OK);
+        FF_DIR games;FILINFO info;int listed=0;
+        assert(f_opendir(&games,"0:/EMBER/games")==FR_OK);
+        while(f_readdir(&games,&info)==FR_OK&&info.fname[0])listed|=!strcmp(info.fname,ALPHAS);
+        assert(f_closedir(&games)==FR_OK);
+        if(!listed){fprintf(stderr,"FAIL short-name-only Greek folder is not listed\n");return 0;}
+        cue_entry_t *list=NULL;int count=cueScanDir("mass0:/",&list);free(list);
+        if(count!=4){fprintf(stderr,"FAIL short-name-only Greek folder: count=%d\n",count);return 0;}
+        printf("Ember FAT32: a Greek folder stored as a short name only lists and scans\n");
     }
     assert(f_mount(NULL,"0:",0)==FR_OK);
     printf("Ember %s: Spyro lists with loose files; typed/legacy paths and directory-I/O failure pass\n",format==FM_EXFAT?"exFAT":"FAT32");
@@ -239,11 +290,12 @@ with tempfile.TemporaryDirectory(prefix='ember-fatfs-') as temp:
         shutil.copyfile(source_file, build / source_file.name)
     sdk = (root / 'modules/bdm/bdmfs_fatfs/src/fs_driver.c').read_text()
     dopen = function(sdk, 'static int fs_dopen(').replace('f_opendir(fd->privdata,', 'f_opendir((FF_DIR *)fd->privdata,')
+    dread = function(sdk, 'static int fs_dread(').replace('f_readdir(fd->privdata,', 'f_readdir((FF_DIR *)fd->privdata,')
     config = build / 'ffconf.h'
     config.write_text(re.sub(r'(#define FF_USE_MKFS\s+)0\b', r'\g<1>1', config.read_text()))
     (build / 'module_debug.h').write_text('#include <stdint.h>\ntypedef uint64_t u64;\n#define M_DEBUG(...) ((void)0)\n#define M_PRINTF(...) ((void)0)\n#define DEBUG_U64_2XU32(x) ((void)(x))\n')
     c = build / 'scan.cpp'
-    c.write_text(program.replace('@SDK_DOPEN@', dopen)
+    c.write_text(program.replace('@SDK_DOPEN@', dopen).replace('@SDK_DREAD@', dread)
                  .replace('@CONSTANTS@', constants).replace('@ENTRY@', entry)
                  .replace('@EXTENSIONS@', extensions).replace('@PRODUCTION@', production))
     exe = build / 'scan'

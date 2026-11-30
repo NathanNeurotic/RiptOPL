@@ -1122,6 +1122,10 @@ static int ethSmbNeutrinoRequested(config_set_t *configSet)
     return coreLoader == 1;
 }
 
+// How long a "launching with the OPL core" reason stays up. The OPL core starts right after it, so the
+// usual 6 was gone before it could be read (Launchstation issue 394). A guiWarning count.
+#define NEUTRINO_FALLBACK_WARNING 15
+
 static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_set_t *configSet)
 {
     neutrino_smb_args_t smb;
@@ -1136,19 +1140,19 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
 
     // Neutrino reads one plain ISO: no USBExtreme parts and no ZSO.
     if (game->format == GAME_FORMAT_USBLD || !strcasecmp(game->extension, ".zso")) {
-        host::ui().warning(_l(_STR_NEUTRINO_BAD_FORMAT), 6);
+        host::ui().warning(_l(_STR_NEUTRINO_BAD_FORMAT), NEUTRINO_FALLBACK_WARNING);
         return 0;
     }
     // neutrino.elf, its config/ and its modules/ must be on a device that outlives the SMB teardown, so
     // the share itself is not searched (NULL), and a custom path pointing at it is refused.
     const char *neutrinoPath = sbResolveNeutrinoPath(NULL);
     if (neutrinoPath == NULL || !strncmp(neutrinoPath, "smb", 3) || !strncmp(neutrinoPath, "nfs", 3)) {
-        host::ui().warning(_l(_STR_NEUTRINO_NOT_FOUND), 6);
+        host::ui().warning(_l(_STR_NEUTRINO_NOT_FOUND), NEUTRINO_FALLBACK_WARNING);
         return 0;
     }
     // usmb2 always dials port 445.
     if (!nfs && gPCPort != NEUTRINO_SMB_PORT) {
-        host::ui().warning(_l(_STR_NEUTRINO_SMB_PORT), 6);
+        host::ui().warning(_l(_STR_NEUTRINO_SMB_PORT), NEUTRINO_FALLBACK_WARNING);
         return 0;
     }
     // usmb2 offers only the 3.0 dialect; a server that negotiated lower cannot serve a launch.
@@ -1159,7 +1163,7 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
         if (dialect <= 0)
             dialect = gEthSupport.smbNegotiatedDialect();
         if (dialect > 0 && dialect < 0x0300) {
-            host::ui().warning(_l(_STR_NEUTRINO_SMB_DIALECT), 6);
+            host::ui().warning(_l(_STR_NEUTRINO_SMB_DIALECT), NEUTRINO_FALLBACK_WARNING);
             return 0;
         }
     }
@@ -1170,7 +1174,7 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
     else
         sbBuildVmcNeutrinoArgs(configSet, gEthSupport.prefix(), &neutrinoVmc);
     if (neutrinoVmc.arg[0][0] || neutrinoVmc.arg[1][0]) {
-        host::ui().warning(_l(nfs ? _STR_NEUTRINO_NFS_VMC : _STR_NEUTRINO_SMB_VMC), 6);
+        host::ui().warning(_l(nfs ? _STR_NEUTRINO_NFS_VMC : _STR_NEUTRINO_SMB_VMC), NEUTRINO_FALLBACK_WARNING);
         return 0;
     }
 
@@ -1190,13 +1194,13 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
         snprintf(nfsExport, sizeof(nfsExport), "%s%s", gNfsExport[0] == '/' ? "" : "/", gNfsExport);
         if (strlen(sharePath) > NEUTRINO_SMB_PATH_MAX || strlen(nfsExport) > NEUTRINO_NFS_EXPORT_MAX ||
             strpbrk(nfsExport, "\"\\") != NULL) {
-            host::ui().warning(_l(limits), 6);
+            host::ui().warning(_l(limits), NEUTRINO_FALLBACK_WARNING);
             return 0;
         }
     } else {
         if (strlen(sharePath) > NEUTRINO_SMB_PATH_MAX || strlen(gPCUserName) > NEUTRINO_SMB_USER_MAX ||
             strlen(gPCPassword) > NEUTRINO_SMB_PASS_MAX || strlen(gPCShareName) > NEUTRINO_SMB_SHARE_MAX) {
-            host::ui().warning(_l(limits), 6);
+            host::ui().warning(_l(limits), NEUTRINO_FALLBACK_WARNING);
             return 0;
         }
         strcpy(smb.user, gPCUserName);
@@ -1207,7 +1211,7 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
     // The server's address: Neutrino has no name lookup, so a NetBIOS name is resolved now, as smbConnect does.
     if (gPCShareAddressIsNetBIOS) {
         if (nbnsFindName(gPCShareNBAddress, smb.srv) != 0) {
-            host::ui().warning(_l(limits), 6);
+            host::ui().warning(_l(limits), NEUTRINO_FALLBACK_WARNING);
             return 0;
         }
     } else {
@@ -1217,7 +1221,7 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
     // The PS2's address as the stack has it now: the static one, or the DHCP lease (ministack has no DHCP
     // client, so it keeps this address for the game).
     if (ethGetNetConfig(smb.ip, smb.mask, smb.gw) < 0 || !(smb.ip[0] | smb.ip[1] | smb.ip[2] | smb.ip[3])) {
-        host::ui().warning(_l(limits), 6);
+        host::ui().warning(_l(limits), NEUTRINO_FALLBACK_WARNING);
         return 0;
     }
 
@@ -1225,7 +1229,7 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
     // (bsd-nfs.toml) must take this game's values. Either miss leaves the OPL core to run the game.
     result = sysNeutrinoSmbPreflight(neutrinoPath, &smb, nfs ? nfsExport : NULL);
     if (result < 0) {
-        host::ui().warning(_l(result == -2 ? _STR_NEUTRINO_TOML_SYNC_FAILED : nfs ? _STR_NFS_NEUTRINO_UNSUPPORTED : _STR_NEUTRINO_SMB_UNSUPPORTED), 6);
+        host::ui().warning(_l(result == -2 ? _STR_NEUTRINO_TOML_SYNC_FAILED : nfs ? _STR_NFS_NEUTRINO_UNSUPPORTED : _STR_NEUTRINO_SMB_UNSUPPORTED), NEUTRINO_FALLBACK_WARNING);
         return 0;
     }
     if (sysNeutrinoPreflight(driver, neutrinoPath, 0, NULL, -1) < 0)
