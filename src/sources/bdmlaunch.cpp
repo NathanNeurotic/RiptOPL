@@ -521,6 +521,10 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     if (gLaunchDiag)
         launchDiagMark(3);
 
+    // Not for an MX4SIO game: the card's switch after the write is not watched here, and a switch in flight
+    // through the IOP reboot is the shared-SIO2 case the settle gate below exists for.
+    if (!bdmDriverIsMx4sio(bdmCurrentDriver))
+        sbNeutrinoAddHistory(game->startup, neutrinoPath);
     // MMCE cross-device game-id (#261) with the Δ3 -mc-covered-slot guard. Before deinit (uses game).
     // Same MX4SIO settle gate as the native leg below (CodeRabbit review of #248, vetted): a switch
     // still in flight through the IOP reboot can starve the SD enumeration on the shared SIO2.

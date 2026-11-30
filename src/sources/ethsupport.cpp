@@ -1279,6 +1279,7 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
         return 1;
 
     sysNeutrinoWarnPadEmu(configSet);
+    sbNeutrinoAddHistory(game->startup, neutrinoPath);
     mmceSendGameID(game->startup, neutrinoPath, 0);
 
     int neutrinoDevMode = host::app().pathToMode(neutrinoPath);
