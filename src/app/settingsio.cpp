@@ -1591,6 +1591,7 @@ void configReadRA(config_set_t *configOPL)
 #ifdef RETROACHIEVEMENTS
     const char *temp;
     configGetInt(configOPL, CONFIG_OPL_RA_TELEMETRY, &gRATelemetry);
+    gRATelemetry = (gRATelemetry == 1); // only an explicit 1 opts into in-game telemetry
     configGetInt(configOPL, CONFIG_OPL_RA_BADGES, &gRABadges);
     configGetInt(configOPL, CONFIG_OPL_RA_BADGE_SUFFIX, &gRABadgeSuffix);
     configGetInt(configOPL, CONFIG_OPL_RA_MODE, &gRAMode);

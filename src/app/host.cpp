@@ -185,9 +185,11 @@ public:
         config->raNodeCount = GetNodeCount();
         config->raWorkArea = raWorkArea;
         config->raWorkBytes = raWorkBytes;
-        // Only a reservation that grew past the list holds a card packet.
+        // Only an active card opt-in with a matching reservation exposes the packet.
         const unsigned int list = raListBytes();
-        config->raOverlayBuf = raWorkBytes >= raCardOffset(list) + RA_CARD_PACKET_BYTES ? (u8 *)raWorkArea + raCardOffset(list) : NULL;
+        const bool cardsReserved = RA_EXPERIMENTAL_CARD_DMA && gRATelemetry && gRAExperimentalCards == 1 &&
+                                   list != 0 && raWorkBytes >= raCardOffset(list) + RA_CARD_PACKET_BYTES;
+        config->raOverlayBuf = cardsReserved ? (u8 *)raWorkArea + raCardOffset(list) : NULL;
 
         // raudp's companion: the peer the menu verified, else the configured PC, else the
         // share the game streams from (where a passive listener's notices come from).

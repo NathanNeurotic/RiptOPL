@@ -10,12 +10,13 @@ gui = (root / 'src/ui/guisettings.cpp').read_text()
 start = gui.index('        int raTelemetry;')
 control = gui[start:gui.index('    }', start)]
 load = next(line.strip() for line in settingsio.splitlines() if line.strip().startswith('gRAExperimentalCards =')).split('//')[0]
+telemetry_load = next(line.strip() for line in settingsio.splitlines() if line.strip().startswith('gRATelemetry =')).split('//')[0]
 program = r'''
 #include <assert.h>
 #include <stdio.h>
 enum { NETCFG_RA_MODE, NETCFG_RA_TELEMETRY, NETCFG_RA_EXPERIMENTAL_CARDS };
 #define RA_MODE_CADUCEUS 1
-static int diaRAConfig, mode, telemetry, enabled, gRAExperimentalCards;
+static int diaRAConfig, mode, telemetry, enabled, gRAExperimentalCards, gRATelemetry;
 static void diaGetInt(int dialog, int id, int *out) {
     (void)dialog;
     assert(id == NETCFG_RA_TELEMETRY);
@@ -28,18 +29,22 @@ static void update(void) {
 ''' + control + r'''
 }
 static int loaded(int stored) { gRAExperimentalCards = stored; ''' + load + r''' return gRAExperimentalCards; }
+static int telemetryLoaded(int stored) { gRATelemetry = stored; ''' + telemetry_load + r''' return gRATelemetry; }
 int main(void) {
     assert(loaded(1) == 1);
     const int bad[] = {0, 2, -1, 99};
     for (unsigned i = 0; i < sizeof(bad) / sizeof(bad[0]); i++)
         assert(loaded(bad[i]) == 0); /* anything but an explicit 1 is Off */
+    assert(telemetryLoaded(1) == 1);
+    for (unsigned i = 0; i < sizeof(bad) / sizeof(bad[0]); i++)
+        assert(telemetryLoaded(bad[i]) == 0); /* corrupt/noncanonical values do not opt in */
     for (mode = 0; mode <= 1; mode++)
         for (telemetry = 0; telemetry <= 1; telemetry++) {
             gRAExperimentalCards = 1; enabled = -1; update();
             assert(enabled == telemetry); /* either client */
             assert(gRAExperimentalCards == 1); /* an inactive row keeps the saved choice */
         }
-    puts("PASS: cards load Off unless explicitly 1, and the row is live with telemetry for either client");
+    puts("PASS: telemetry and cards load Off unless explicitly 1; the card row follows telemetry");
     return 0;
 }
 '''
@@ -52,8 +57,12 @@ with tempfile.TemporaryDirectory() as temp:
 
 # Default Off, saved and loaded with every other plain key, and wired both ways in the dialog.
 assert 'intSetting(CONFIG_OPL_RA_EXPERIMENTAL_CARDS, &gRAExperimentalCards, 0)' in settings
+assert 'intSetting(CONFIG_OPL_RA_TELEMETRY, &gRATelemetry, 0)' in settings
 assert 'diaSetInt(diaRAConfig, NETCFG_RA_EXPERIMENTAL_CARDS, gRAExperimentalCards);' in gui
 assert 'diaGetInt(diaRAConfig, NETCFG_RA_EXPERIMENTAL_CARDS, &gRAExperimentalCards);' in gui
+badges = (root / 'src/sources/rabadge.cpp').read_text()
+refresh = badges[badges.index('void RaBadge::refresh('):badges.index('const char *RaBadge::text(')]
+assert refresh.index('if (!gRATelemetry || !gRABadges)') < refresh.index('watchListExists(')
 dialogs = (root / 'src/ui/dialogs.cpp').read_text()
 assert '{UI_BOOL, NETCFG_RA_EXPERIMENTAL_CARDS, 1, 1, _STR_HINT_RA_EXPERIMENTAL_CARDS, 0, 0, {.intvalue = {0, 0}}}' in dialogs
 # The rows live on the RetroAchievements page, which only a RetroAchievements build has; the Network page keeps none.

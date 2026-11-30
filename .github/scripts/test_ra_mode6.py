@@ -53,3 +53,53 @@ with tempfile.TemporaryDirectory() as directory:
         subprocess.run(["gcc", "-std=c99", "-Wall", "-Wextra", "-Werror",
                         *defines, str(src), "-o", str(exe)], check=True)
         subprocess.run([str(exe)], check=True, timeout=10)
+
+# The regular IGR handler also runs in untracked games. Compile the production callback
+# and prove it does no per-frame work until both RA resources are available.
+ra = (ROOT / "ee_core/src/ra.c").read_text(encoding="utf-8")
+start = ra.index("void RA_OnVblank(void)")
+brace = ra.index("{", start)
+depth = 0
+for end in range(brace, len(ra)):
+    if ra[end] == "{":
+        depth += 1
+    elif ra[end] == "}":
+        depth -= 1
+        if depth == 0:
+            break
+callback = ra[start:end + 1]
+program = r'''
+#include <assert.h>
+#include <stdio.h>
+typedef unsigned int u32;
+#define RA_START_DELAY 600
+#define RA_PROBE 0
+static void *ra_snap_buf;
+static unsigned int ra_snap_iop, ra_frames, ra_snap_every = 1, ra_last_vblank_ticks, ra_frame_ticks;
+static int ticks, overlays, sends;
+static u32 ra_ticks(void) { ticks++; return (u32)(ticks * 100); }
+static void RA_OverlayOnVblank(unsigned int frame) { assert(frame == ra_frames); overlays++; }
+static void ra_snap_send(void) { sends++; }
+''' + callback + r'''
+int main(void)
+{
+    RA_OnVblank();
+    assert(!ticks && !overlays && !ra_frames && !sends);
+    ra_snap_buf = (void *)1;
+    RA_OnVblank();
+    assert(!ticks && !overlays && !ra_frames && !sends);
+    ra_snap_iop = 1;
+    RA_OnVblank();
+    assert(ticks == 1 && overlays == 1 && ra_frames == 1 && !sends);
+    ra_frames = RA_START_DELAY;
+    RA_OnVblank();
+    assert(ticks == 2 && overlays == 2 && ra_frames == RA_START_DELAY + 1 && sends == 1);
+    puts("PASS: RA VBLANK polling is inactive without a validated watch area and loaded sender");
+}
+'''
+with tempfile.TemporaryDirectory() as directory:
+    src = Path(directory) / "ra_tick.c"
+    exe = Path(directory) / "ra_tick"
+    src.write_text(program, encoding="utf-8")
+    subprocess.run(["gcc", "-std=c99", "-Wall", "-Wextra", "-Werror", str(src), "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True, timeout=10)
