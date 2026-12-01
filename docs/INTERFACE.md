@@ -99,7 +99,7 @@ spacing recalculated. Explicit custom-theme point sizes stay unchanged.
 
 ## Button glyphs
 
-**Settings → Theme Settings → Button Glyphs.** Choose **Theme**, **Built-in**, **Standard** or **White**.
+**Settings → Theme Settings → Button Glyphs.** Choose **Theme**, **Built-in**, **Standard** or **White**. A fresh install starts on **White**; a choice already saved is kept.
 
 These are the button pictures in the hint bar. **Theme** uses the theme's own glyphs, or the set its
 `glyph_set` key names. Each of the other choices replaces the glyphs on every theme. **Built-in** is the

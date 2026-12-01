@@ -32,7 +32,7 @@ Settings row, the page it is on and the key it is saved under, see
 | All Games List | Off | Settings → Game Sources |
 | Show Hidden Games | Off | Settings → Library → Lists |
 | Sort Games | A to Z (an out-of-range saved value also reads as A to Z) | Settings → Interface |
-| Button Glyphs | Theme (the theme's own glyphs, or its `glyph_set` key) | Settings → Theme Settings → Button Glyphs |
+| Button Glyphs | White on a fresh install, so every screen's button pictures match. A saved choice, Theme included (the theme's own glyphs, or its `glyph_set` key), is kept | Settings → Theme Settings → Button Glyphs |
 | List Title and Description | Theme (as the theme shows them, or its `list_cfg_text` key) | Settings → Theme Settings → List Title and Description |
 | GameID barcode | PS1 half On, PS2 half Off (shown as *On (POPSTARTER only)*) | Settings → Interface |
 

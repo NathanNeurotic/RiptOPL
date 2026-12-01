@@ -22,7 +22,7 @@ CHECK(gEnableDiscArt == (1));
 CHECK(gEnableLogoArt == (1));
 CHECK(gWideScreen == (0));
 CHECK(gFontSize == (FONT_SIZE_DEFAULT));
-CHECK(gGlyphSet == (0)); // GLYPH_SET_THEME
+CHECK(gGlyphSet == (3)); // GLYPH_SET_WHITE
 CHECK(gThemeAltBackground == (0)); // the theme's default= pictures
 CHECK(gBootThemeWait == (0)); // off: the intro does not wait for the saved theme
 CHECK(gShowLegend == (1)); // the legend is drawn, as before
