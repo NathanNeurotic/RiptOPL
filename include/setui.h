@@ -33,7 +33,9 @@ int setuiPulse(void);
 // A dialog's own panel: one glass box behind all of it.
 void setuiDialogBox(int x, int y, int w, int h);
 // A message screen: what is behind it, then one glass box around the message.
-enum { SETUI_MSG_PLASMA, SETUI_MSG_OVER, SETUI_MSG_BLACK };
+enum { SETUI_MSG_PLASMA,
+       SETUI_MSG_OVER,
+       SETUI_MSG_BLACK };
 void setuiMessageFrame(int behind);
 // A centred menu (a game's options, an app's): its panel, and the bar on the row drawn at `selY`.
 void setuiMenuPanel(int top, int bottom, int selY);
