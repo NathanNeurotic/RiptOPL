@@ -12,6 +12,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 gui = (ROOT / "src/ui/guisettings.cpp").read_text(encoding="utf-8")
 dialogs = (ROOT / "src/ui/dialogs.cpp").read_text(encoding="utf-8")
+shell_h = (ROOT / "include/settingshell.h").read_text(encoding="utf-8")
+nav = (ROOT / "src/ui/settingsnav.cpp").read_text(encoding="utf-8")
 failures = []
 
 
@@ -56,14 +58,14 @@ for needle in ("guiCopyNameList((const char **)lngGetGuiList())", "if (langNames
 if page and page.index("guiCopyNameList(") > page.index("guiUnlock();"):
     failures.append("the name snapshot must be taken under the GUI lock")
 
-enum = re.search(r"enum gui_settings_page \{(.*?)\};", gui, re.S)
+enum = re.search(r"enum gui_settings_page \{(.*?)\};", shell_h, re.S)
 order = [n.strip() for n in enum.group(1).split(",") if n.strip()] if enum else []
 if order[:3] != ["SETTINGS_SOURCES = 0", "SETTINGS_GENERAL", "SETTINGS_LANGUAGE"] or order[-1] != "SETTINGS_PAGE_COUNT":
     failures.append("Language must be the third Settings page")
-labels = function(gui, "int SettingsShell::showIndex(")
-if labels.find("_l(_STR_GENERAL_SYSTEM),\n        _l(_STR_LANGUAGE),") < 0:
-    failures.append("the Settings index must list Language after General & System")
-if not re.search(r"case SETTINGS_LANGUAGE:\s*result = guiSettingsShowLanguage\(\);", gui):
+# The page is the System category's first tab, shown whole.
+if "    // System\n    {_STR_LANGUAGE, NULL, SETTINGS_LANGUAGE, NULL},\n" not in nav:
+    failures.append("the System category must open on the Language page")
+if not re.search(r"case SETTINGS_LANGUAGE:\s*return guiSettingsShowLanguage\(\);", gui):
     failures.append("the Settings shell must dispatch the Language page")
 if '"%d/8"' in gui:
     failures.append("the page indicator must follow SETTINGS_PAGE_COUNT")

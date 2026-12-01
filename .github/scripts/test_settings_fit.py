@@ -82,7 +82,7 @@ static void expect(const char *what, int rows, int hidden, int wantGap, int want
 {
     int gap, bottom;
     build(rows, hidden);
-    gap = diaSettingsFitGap(page, UI_SETTINGS_SPACING_H, TOP, LEFT, BOTTOM);
+    gap = diaSettingsFitGap(page, UI_SETTINGS_SPACING_H, TOP, LEFT, BOTTOM, 0);
     bottom = diaLayoutBottom(page, UI_SETTINGS_SPACING_H, gap, TOP, LEFT);
     if ((wantGap >= 0 && gap != wantGap) || (bottom <= BOTTOM) != wantFits) {
         printf("FAIL %s: gap %d, bottom %d (want gap %d, fits %d)\n", what, gap, bottom, wantGap, wantFits);
@@ -102,7 +102,7 @@ int main(void)
     }
     expect("one row more than fits: tightens, and fits", rows, 0, -1, 1);
     build(rows, 0);
-    if (diaSettingsFitGap(page, UI_SETTINGS_SPACING_H, TOP, LEFT, BOTTOM) >= UI_SETTINGS_SPACING_H) {
+    if (diaSettingsFitGap(page, UI_SETTINGS_SPACING_H, TOP, LEFT, BOTTOM, 0) >= UI_SETTINGS_SPACING_H) {
         printf("FAIL an overflowing page kept the full gap\n");
         fails++;
     }
@@ -153,7 +153,7 @@ elif not failures:
 
 render = function_text(dia_c, 'src/ui/dia.cpp', 'void diaRenderUI(')
 if render:
-    if 'int gapH = settingsContext ? diaSettingsFitGap(ui, spacingH, y0, x0, gTheme->usedHeight - 40) : spacingH;' not in render:
+    if 'int gapH = settingsContext ? diaSettingsFitGap(ui, spacingH, y0, x0, diaViewBottom, pane ? DIA_PANE_ROOMY : 0) : spacingH;' not in render:
         failures.append('diaRenderUI: Settings pages must take their row gap from diaSettingsFitGap')
     if render.count('y += hmax + gapH;') != 2 or 'y += hmax + spacingH;' in render:
         failures.append('diaRenderUI: both line advances must use gapH (rows keep spacingH as their height)')

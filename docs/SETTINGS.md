@@ -11,17 +11,29 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
 
 ## How the hub works
 
-* The hub lists ten pages (eleven in a RetroAchievements edition, which adds **RetroAchievements**
-  after Network) and **Save Changes**, and shows the running RiptOPL version under its
-  title. Up and Down pick a page; Cross (or Circle, if swapped) opens it; L1 and R1 move between
-  pages while one is open.
-* Most changes take effect when you leave the page with OK, Back or L1/R1. On Game Sources,
+* Settings is one screen: ten categories in a list on the left, the selected category's rows on
+  the right, and under the rows a line or more on what the selected row does. The running
+  RiptOPL version is next to the title. A category with many rows splits them into tabs. The table
+  under [Categories and tabs](#categories-and-tabs) says which page of this document each tab
+  shows; the pages, rows and keys are the ones listed below.
+* On the category list, Up and Down pick a category, L1 and R1 pick a tab, and Cross (or Circle, if
+  swapped) or Right moves into the rows. In the rows, Up and Down pick a row, Cross changes it,
+  L1 and R1 change tab, and Circle goes back to the category list. Start saves from anywhere;
+  Circle on the category list leaves Settings.
+* Once something has changed and is not saved yet, **Unsaved changes** and a count show at the
+  top right. The count is of changed rows; a "+" after it means a sub-page (a *Modify* button)
+  changed something too.
+* Sub-pages opened by a *Modify* button (MMCE Settings, Layout Settings, Colors, GSM Defaults,
+  OSD Defaults, Controller Emulation, Controller Macros, VCD Games List Settings, POPSTARTER
+  Network Settings) still fill the screen as before.
+* Most changes take effect when you leave the tab: Back to the category list, L1/R1, or Start. On Game Sources,
   General & System, Network, RetroAchievements, Game Launching and PS Emulation Settings, Back or L1/R1 off the page
   without changing a row applies nothing; the other pages re-apply their rows even then. Audio rows
   and the Interface page's screen position, overscan and widescreen rows apply as you change them.
   Nothing is written to the memory card or device until **Save Changes**, except the cases in the
   next point.
-* Leaving the hub with unsaved changes asks whether to save, exit without saving, or keep editing.
+* Leaving the hub with unsaved changes asks whether to save, exit without saving, or keep editing,
+  and lists the rows that changed.
   Exit without saving restores the game-source choices (default device, start modes, source
   switches including PC CARD CF and DESR DVR ISOs, All Games List and Show Hidden Games, network
   protocol, SMB Version and UDPFS Access, MMCE options) as they were when the hub opened or at the
@@ -100,11 +112,11 @@ or UDPFS owns the adapter.
 | BDM Prefix Path | A folder on BDM devices that holds the game folders. | `usb_prefix` |
 | ETH Prefix Path | A folder on the SMB share or NFS export that holds the game folders. | `eth_prefix` |
 | HDD Spindown | Minutes before the internal HDD spins down (0 = never). | `hdd_spindown` |
-| Cache Game List (HDD APA) | Keeps the APA game list between starts. | `hdd_game_list_cache` |
-| Cache Game List *(one row per device: Internal HDD (exFAT), USB, MX4SIO, PC CARD CF, iLink, UDPBD, MMCE, Network (SMB/NFS), UDPFS)* | Off for every device by default. On: the first time a device's page lists its PS2 games after start-up, it shows the list saved in that device's `CD/games.bin` and `DVD/games.bin` without reading the CD and DVD folders. SELECT (Refresh), a replug, a reconnect, or a delete or rename reads the folders again. A game added or removed on a PC shows only after SELECT. It is not used while Browse Folders in Game List is on, except on the Network page, which has no folder browsing. PS1 lists are not affected. The device still reads `ul.cfg`. | `game_list_cache` (one bit per device: exFAT HDD 8, USB 1, iLink 2, MX4SIO 4, UDPBD 16, PC CARD CF 32, MMCE 64, Network 128, UDPFS 256) |
-| BDM Cache | In-game read cache for BDM devices (sectors). | `bdm_cache` |
-| HDD Cache | In-game read cache for the APA HDD. | `hdd_cache` |
-| SMB Cache | In-game read cache for SMB. | `smb_cache` |
+| Remember Game List: Internal HDD (APA) | Off by default. On: the APA drive opens with the game list it saved last time instead of reading every game partition. SELECT (Refresh) reads the drive again. | `hdd_game_list_cache` |
+| Remember Game List *(one row for each other device: Internal HDD (exFAT), USB, MX4SIO, PC CARD CF, iLink, UDPBD, MMCE, Network (SMB/NFS), UDPFS)* | Off for every device by default. On: the first time a device's page lists its PS2 games after start-up, it shows the list saved in that device's `CD/games.bin` and `DVD/games.bin` without reading the CD and DVD folders. SELECT (Refresh), a replug, a reconnect, or a delete or rename reads the folders again. A game added or removed on a PC shows only after SELECT. It is not used while Browse Folders in Game List is on, except on the Network page, which has no folder browsing. PS1 lists are not affected. The device still reads `ul.cfg`. | `game_list_cache` (one bit per device: exFAT HDD 8, USB 1, iLink 2, MX4SIO 4, UDPBD 16, PC CARD CF 32, MMCE 64, Network 128, UDPFS 256) |
+| In-Game Read Buffer: USB, MX4SIO, iLink, UDPBD | Only while a game runs; nothing to do with game lists. The game's small disc reads come from a buffer of this many 2 KB blocks (default 16 = 32 KB, 0 turns it off). Also used for Internal HDD (exFAT), PC CARD CF and UDPFS. | `bdm_cache` |
+| In-Game Read Buffer: Internal HDD (APA) | The same for the APA drive (default 8 = 16 KB). | `hdd_cache` |
+| In-Game Read Buffer: Network (SMB/NFS) | The same for a network share (default 16 = 32 KB). | `smb_cache` |
 
 ## Language
 
@@ -186,7 +198,7 @@ See [RETROACHIEVEMENTS.md](RETROACHIEVEMENTS.md).
 
 ## Theme Settings
 
-Open **Theme Settings** from the Settings index, or press **R1** from **Interface**. The artwork controls are on the page. Layout Settings and Colors have their own editors.
+Open **Theme & Artwork** from the Settings category list. The artwork controls are on the page. Layout Settings and Colors have their own editors.
 
 | Row | What it does | Key |
 | --- | --- | --- |
@@ -264,6 +276,36 @@ Opened from a game's Triangle menu, saved in the game's own CFG file. Most of th
   alternate start-up, parental lock, compatibility modes, Neutrino arguments and video.
 * **GSM**, **Cheats**, **Controller Emulation**, **Controller Macros**, **OSD settings**,
   **Ember settings** and **VMC** each have their own page.
+
+## Categories and tabs
+
+| Category | Tab | Rows from |
+| --- | --- | --- |
+| Library | Lists | Interface: PS2/PS1 Game Display, Applications Display, Library, Sort Games, Automatic Refresh, Show CFG Titles in Game Lists, PS1 Duplicates, Show [PS1]/[PS2] Labels |
+| Library | Pages | Game Sources: Default Menu, Applications and Favorites start modes, Show Hidden Games |
+| Library | Start-up | General & System: Remember Last Played Game, Browse Folders in Game List |
+| Library | Saved Lists | General & System: the Remember Game List rows |
+| Devices | Start modes | Game Sources: every device start mode and switch, MMCE Settings |
+| Devices | Folders | General & System: the prefix paths |
+| Devices | Drives | General & System: HDD spin-down, the In-Game Read Buffer rows, write operations |
+| Network | Connection | Network: Protocol, Access, SMB Version, Advanced Options, Ethernet Link Mode, Reconnect |
+| Network | This console | Network: the PS2's address rows |
+| Network | Server | Network: the PC's address, share, NFS and HTTP rows |
+| Display | Screen | Interface: Video Mode, Widescreen, position and overscan, GameID barcode |
+| Display | Text | Interface: font size, Show Legend, notifications |
+| Theme & Artwork | Theme, Artwork, Background | Theme Settings |
+| PS2 Games | Starting, In-game reset, Neutrino | Game Launching |
+| PS2 Games | RetroAchievements | RetroAchievements (RA editions only) |
+| PS1 Games | POPSTARTER, Ember, Drivers | PS Emulation Settings |
+| Controller | | Controller Settings |
+| Sound | | Audio Settings |
+| System | Language | Language (with OSD Defaults) |
+| System | General | General & System: IGR Path, Exit To, Custom Settings Path, Parental Lock Password, Debug Colors |
+
+Two rows that were second copies are not shown: Game Sources' All Games List (it is Library → Lists →
+Library) and Game Sources' Protocol (it is Network → Connection → Protocol). `tools/make_settings_ui.py`
+draws the category icons; `.github/scripts/test_settings_tabs_cover.py` fails the build if a row is
+in no tab.
 
 ## Moved rows (for anyone used to an older build)
 

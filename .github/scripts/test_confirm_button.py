@@ -35,6 +35,7 @@ def function_text(source, where, signature):
 
 gui_c = read('src/ui/gui.cpp') + read('src/ui/guisettings.cpp') + read('src/ui/guimodal.cpp') + read('src/ui/guiwait.cpp') + read('src/ui/guigameid.cpp')
 dia_c = read('src/ui/dia.cpp')
+nav_c = read('src/ui/settingsnav.cpp')
 
 HARNESS = r'''
 #include <stdio.h>
@@ -89,9 +90,9 @@ if not failures:
 # here; these screens take both from the helpers (CodeRabbit #818).
 HARDWIRED = re.compile(r'\bKEY_(?:CROSS|CIRCLE)\b|\b(?:CROSS|CIRCLE)_ICON\b')
 for where, source, signature in (
-    ('src/ui/guisettings.cpp', gui_c, 'int SettingsShell::promptSave('),
-    ('src/ui/guisettings.cpp', gui_c, 'static void guiDrawSettingsIndexHints('),
-    ('src/ui/guisettings.cpp', gui_c, 'int SettingsShell::showIndex('),
+    ('src/ui/settingsnav.cpp', nav_c, 'int SettingsShell::promptSave('),
+    ('src/ui/settingsnav.cpp', nav_c, 'static void navDrawHints('),
+    ('src/ui/settingsnav.cpp', nav_c, 'static int navChrome('),
     ('src/ui/guimodal.cpp', gui_c, 'bool RebootIopPrompt::onKeys('),
     ('src/ui/guimodal.cpp', gui_c, 'void RebootIopPrompt::draw('),
     ('src/ui/guisettings.cpp', gui_c, 'static int guiReadPopsNet('),
