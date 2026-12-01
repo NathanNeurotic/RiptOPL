@@ -95,5 +95,10 @@ run "in-game SMB1, session closed by the server: reconnects with a password, ima
 run "in-game SMB1, session closed by the server, USBExtreme game in two parts" reconnect "$kill_session" "" ul none
 run "in-game SMB1, session closed after idle time with keepalives" reconnect "sleep 4; $kill_session" "" plain none 40
 run "in-game SMB1, share closed under the session: reconnects" reconnect 'smbcontrol -s "$conf" smbd close-share PS2SMB; sleep 0.5' "" plain none 40
-run "in-game SMB1, server gone then back: the read between fails, the next ones work" reconnect \
-    'kill "$(cat "$work/run/smbd.pid")"; pkill -9 -f -- "smbd -s $conf" ; sleep 1' 'smbd -s "$conf" -D && sleep 2' plain none 40
+# Back, the server is given the 20 s smb.c waits after a failed reconnect before it tries another.
+run "in-game SMB1, server gone then back: the reads between fail, the next ones work" reconnect \
+    'kill "$(cat "$work/run/smbd.pid")"; pkill -9 -f -- "smbd -s $conf" ; sleep 1' 'smbd -s "$conf" -D && sleep 21' plain none 40
+refuse() {
+    LONGNAME_REFUSE=1 timeout 120 ./longname1 127.0.0.1 "$port" ps2 secret PS2SMB share "$@"
+}
+run "in-game SMB1, a request refused on a working session: it fails, no reconnect" refuse plain none 40
