@@ -12,7 +12,8 @@ boot better under Neutrino, or for users who prefer Neutrino's loader and its la
 PS2 Device Emulator"*. Home: <https://github.com/ps2max32/neutrino>.
 
 The RiptOPL release package
-normally bundles the official latest build, re-fetched from upstream at publish time (a failed download/extraction can omit it; check the release notes), under [Neutrino](https://github.com/ps2max32/neutrino)'s
+bundles the newest published archive, including named betas and the moving development build,
+with its GitHub SHA-256 verified at packaging time. It ships under [Neutrino](https://github.com/ps2max32/neutrino)'s
 **AFL-3.0** licence. We add one file to that folder — `config/bsd-udpfsbd.toml`, because
 Neutrino ships `udpfs_bd.irx` without a matching `-bsd` token and RiptOPL launches UDPFS as
 `-bsd=udpfsbd` — and replace the i.LINK pair: `modules/IEEE1394_bd_mini.irx` and its manager
@@ -174,12 +175,10 @@ Neutrino's SMB backend was merged on 2026-10-31 in
 [usmb2](https://github.com/sahlberg/usmb2), a minimal SMB client (dialect 3.0 only) with its own small TCP/IP stack:
 `smb_ioman.irx` reads the game in Neutrino's loader and `smb_fhi.irx` reads it in the game. It needs a
 **whole Neutrino folder built after that merge**, including `config/bsd-smb.toml` and both SMB modules.
-Release kits fetch upstream's `latest` development build at packaging time, and that build is still
-v1.8.0-61-g7be8de2 from 2026-08-31 (checked 2026-11-12), which predates the SMB backend. So with the kit
-as shipped, an SMB game set to Neutrino runs on `<OPL>` with a warning, until upstream publishes a newer
-build or you install a Neutrino folder built from upstream's `master` yourself. An installed folder
-without those files falls back to `<OPL>` with a warning. The RA kit uses the pinned NULD (formerly ORBIT) runtime; it needs its own SMB
-backend update before this path is available there. **Not tested on hardware.**
+[Neutrino v1.9.0-beta](https://github.com/ps2max32/neutrino/releases/tag/v1.9.0-beta) is the
+first official release to include this backend and is selected by the standard kit build. An installed folder
+without the SMB files falls back to `<OPL>` with a warning. The RetroAchievements kit uses the pinned
+NULD (formerly ORBIT) runtime and needs its own SMB backend update. **Hardware validation is pending.**
 
 How a game gets there:
 
@@ -213,11 +212,9 @@ carried on this path yet. `bsd-smb.toml` holds the SMB password in plain text, l
 Neutrino's NFS backend, also by [Ronnie Sahlberg (sahlberg)](https://github.com/sahlberg), was merged on
 2026-11-12 in [ps2max32/neutrino PR #240](https://github.com/ps2max32/neutrino/pull/240). It is built on his
 [unfs4](https://github.com/sahlberg/unfs4) (NFS version 4.0): `nfs_ioman.irx` reads the game in Neutrino's
-loader and `nfs_fhi.irx` reads it in the game, read-only. **No Neutrino release or development build carries it
-yet**: the `latest` build the kits bundle is from 2026-08-31. With that build, an NFS game set to Neutrino runs
-on the OPL core's NFS reader instead, with the message "This Neutrino has no NFS support -- launching with the OPL
-core." A Neutrino folder you build yourself from upstream's `master` has the backend and can be used before
-upstream publishes a build.
+loader and `nfs_fhi.irx` reads it in the game, read-only. The standard kit build selects
+[Neutrino v1.9.0-beta](https://github.com/ps2max32/neutrino/releases/tag/v1.9.0-beta), which includes
+both modules. An installed folder missing them falls back to the OPL core with a message.
 
 How a game gets there is the same as for SMB:
 
@@ -247,7 +244,7 @@ settings:
 
 | Auto argument | When |
 |---|---|
-| `-bsd=<usb\|ilink\|mx4sio\|ata\|mmce\|udpfs\|udpfsbd\|udpbd\|smb\|nfs>` | always (the storage backend). APA HDD maps to `ata` (+ `-bsdfs=hdl`), so no separate `apa` token is ever emitted. OPL emits this unconditionally for every backend, including `udpfs` — nightly Neutrino builds that auto-detect the backend simply ignore the explicit token, so there is no version split on OPL's side |
+| `-bsd=<usb\|ilink\|mx4sio\|ata\|mmce\|udpfs\|udpfsbd\|udpbd\|smb\|nfs>` | always (the storage backend). APA HDD maps to `ata` (+ `-bsdfs=hdl`), so no separate `apa` token is ever emitted. OPL emits this unconditionally for every backend, including `udpfs` — Neutrino honors an explicit backend and uses path-based detection when no backend is supplied |
 | `-bsdfs=hdl` | internal HDD (APA) only |
 | `-bsdfs=<exfat\|hdl\|bd>` | only if the per-game **Neutrino Filesystem** picker (Compatibility screen) is set off Auto; block-backed devices only (never mmce/udpfs — no filesystem layer there). `hdl`/`bd` also reshape `-dvd` to `hdl:`/`bdfs:`. A hand-typed `-bsdfs=` in the args wins over the picker (per-game args over global ones, last one wins) and reshapes `-dvd` the same way; a hand-typed `-dvd=` wins if it is forwarded (a long argument list can drop it). `bd` names the drive as `<driver><N>p0` (a second USB stick is `usb1p0`), using the device number the drive reported; if it never reported one, the launch is refused while the menu is still up, not guessed as device 0 -- whether `bd` came from the picker or was typed, and even beside a typed `-dvd=` (a long argument list can drop it). ATA is exempt (one device, always 0) |
 | `-dvd=<path>` / `-dvd=hdl:<partition>` | always (the game image/partition) |
@@ -410,12 +407,12 @@ effect** (OPL shows the usual restart-to-apply notice).
 
 - **Files** launches with the **stock** `-bsd=udpfs`, which loads Neutrino's shipped `bsd-udpfs.toml`
   (the FHI filesystem driver, `udpfs_ioman` / `udpfs_fhi`). Neutrino opens the game by name
-  (`-dvd=udpfs:<name>`) — no `massN:` block device, no fragment list. On the nightly Neutrino the
-  `-bsd` is auto-detected.
-- **Image** launches with **`-bsd=udpfsbd`**, a **RiptOPL-private** token: Neutrino ships `udpfs_bd.irx`
-  but no stock `-bsd` for it, so RiptOPL auto-places `config/bsd-udpfsbd.toml` into the bundled Neutrino
+  (`-dvd=udpfs:<name>`) — no `massN:` block device, no fragment list.
+- **Image** launches with **`-bsd=udpfsbd`**, a **RiptOPL-private** token for `udpfs_bd.irx`. RiptOPL auto-places `config/bsd-udpfsbd.toml` into the bundled Neutrino
   folder. The private name is deliberate — it avoids colliding with stock's `bsd-udpfs.toml` (a
   *different* driver), so the block config and the stock filesystem config coexist on one install.
+  The beta also includes `bsd-udpfs-hdd.toml`, which configures a UDPFS file launch with HDD access
+  for the game. The **Image** setting continues to use `udpfsbd`.
 
 ### Requirements
 
