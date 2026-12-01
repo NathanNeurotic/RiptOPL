@@ -992,6 +992,7 @@ static const u32 smb_gone[] = {
     0xC0000203, // STATUS_USER_SESSION_DELETED
     0xC000035C, // STATUS_NETWORK_SESSION_EXPIRED
     0x00060001, // ERRDOS/ERRbadfid
+    0x00400001, // ERRDOS/64: Samba's STATUS_NETWORK_NAME_DELETED with its NT statuses off
     0x00050002, // ERRSRV/ERRinvnid (STATUS_SMB_BAD_TID)
     0x005B0002, // ERRSRV/ERRbaduid (STATUS_SMB_BAD_UID)
 };
@@ -1349,6 +1350,12 @@ int smb_ReadFile(u16 FID, u32 offsetlow, u32 offsethigh, void *readbuf, int nbyt
     WAITIOSEMA(smb_io_sema);
     if (slot != NULL)
         memcpy(&FID, slot, 2); // renewed by a reconnect while this waited
+    // A VMC that a reconnect could not open again: nothing is sent, as the server's refusal of FID 0xFFFF
+    // would end the session. mcemu opens the card again on its next page (DeviceOpenCard).
+    if (FID == 0xFFFF) {
+        SIGNALIOSEMA(smb_io_sema);
+        return -EIO;
+    }
 
     while (remaining > 0) {
         toRead = remaining > CLIENT_MAX_RECV_SIZE ? CLIENT_MAX_RECV_SIZE : remaining;
@@ -1441,6 +1448,10 @@ int smb_WriteFile(u16 FID, u32 offsetlow, u32 offsethigh, void *writebuf, int nb
     WAITIOSEMA(smb_io_sema);
     if (slot != NULL)
         memcpy(&FID, slot, 2);
+    if (FID == 0xFFFF) { // as smb_ReadFile
+        SIGNALIOSEMA(smb_io_sema);
+        return -EIO;
+    }
 
     while (remaining > 0) {
         toWrite = remaining > CLIENT_MAX_XMIT_SIZE ? CLIENT_MAX_XMIT_SIZE : remaining;

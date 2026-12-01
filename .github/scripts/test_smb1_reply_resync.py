@@ -130,9 +130,11 @@ static int requests, seg_size = 1460, keepalive_first, sockets, closes, live_soc
 static int read_requests, write_requests, negotiate_requests;
 /* The session (#607): the FIDs open on this connection (checked when check_fids is set), a READ status
    to refuse that many READs with, a WRITE that stores nothing, a request the server takes and then closes the
-   connection, a send that fails, a server that accepts a connection and never answers NEGOTIATE. */
+   connection, a send that fails, a server that accepts a connection and never answers NEGOTIATE, a VMC open
+   refused as a server still holding the old session's handle refuses it. */
 static u16 open_fids[4], next_fid = 0x4100, last_fid;
 static int nopen, check_fids, refuse_reads, write_count_zero, peer_close_next, peer_closed, send_fails, silent_negotiate, connects;
+static int refuse_vmc_open;
 static u32 read_status;
 static u8 file[1 << 20];
 static u8 wire[1 << 18];
@@ -193,6 +195,8 @@ static void answer(void)
             status = read_status;
         }
     }
+    if (rh->Cmd == SMB_COM_OPEN_ANDX && refuse_vmc_open && ((OpenAndXRequest_t *)rh)->AccessMask == 2)
+        status = 0xC0000043; /* STATUS_SHARING_VIOLATION */
     if (status) {
         SMBHeader_t *r = (SMBHeader_t *)&reply[4];
         r->Magic = SMB_MAGIC;
@@ -373,7 +377,7 @@ static void reset(void)
     now_us = 0;
     requests = read_requests = write_requests = negotiate_requests = sockets = closes = connects = 0;
     keepalive_first = 0;
-    check_fids = refuse_reads = write_count_zero = peer_close_next = send_fails = silent_negotiate = 0;
+    check_fids = refuse_reads = write_count_zero = peer_close_next = send_fails = silent_negotiate = refuse_vmc_open = 0;
     read_status = 0;
     seg_size = 1460;
     for (i = 0; i < 16; i++)
@@ -413,6 +417,16 @@ static void renew_image_fid(void)
 {
     open_fids[0] = next_fid++;
     cdvdman_settings.FIDs[0] = open_fids[0];
+}
+
+/* Another thread's disc read finds the session closed and reconnects, and the server refuses the VMC: it
+   still holds the old session's handle. */
+static void read_reconnects_without_vmc(void)
+{
+    static u8 b[2048];
+    peer_close_next = 1;
+    refuse_vmc_open = 1;
+    assert(smb_ReadFile(cdvdman_settings.FIDs[0], 0, 0, b, sizeof(b)) == (int)sizeof(b));
 }
 
 static int failures;
@@ -531,6 +545,26 @@ int main(void)
     i = connects;
     r = smb_ReadFile(cdvdman_settings.FIDs[0], 2048, 0, buf, 2048);
     CHECK(r == 2048 && memcmp(buf, &file[2048], 2048) == 0 && connects == i + 1, "share gone: the read works after one reconnect");
+
+    /* The same from Samba with its NT statuses off (old NAS firmware), which says it with ERRDOS/64. */
+    CHECK(mounted(), "mount");
+    read_status = 0x00400001; /* ERRDOS/64 */
+    refuse_reads = 1;
+    i = connects;
+    r = smb_ReadFile(cdvdman_settings.FIDs[0], 2048, 0, buf, 2048);
+    CHECK(r == 2048 && memcmp(buf, &file[2048], 2048) == 0 && connects == i + 1, "share gone, DOS form: the read works after one reconnect");
+
+    /* A VMC page write waits while another thread reconnects and the VMC cannot be opened again. It fails
+       without sending FID 0xFFFF, whose refusal would end the new session; the next disc read needs no
+       reconnect, and the card is left for mcemu to open. */
+    CHECK(mounted(), "mount");
+    on_wait = read_reconnects_without_vmc;
+    i = write_requests;
+    r = smb_WriteFile(vmc_fid, 0, 0, page, sizeof(page));
+    CHECK(r < 0 && write_requests == i && vmc_fid == 0xFFFF && live_socket >= 0, "VMC not opened again: the waiting write fails unsent, the session stays");
+    i = connects;
+    r = smb_ReadFile(cdvdman_settings.FIDs[0], 0, 0, buf, 2048);
+    CHECK(r == 2048 && memcmp(buf, &file[0], 2048) == 0 && connects == i, "VMC not opened again: the next read needs no reconnect");
 
     /* A VMC page write the server takes but stores nothing of (Count 0: a full disk) is no lost session. */
     CHECK(mounted(), "mount");
