@@ -7,6 +7,7 @@
 #include "include/gui.h"
 #include "include/supportbase.h"
 #include "include/hddsupport.h"
+#include "include/diaglog.h"
 #include "include/riptlite.h" // LITE_HAS_*: a RiptOPLite build without this device
 #include "include/hddint.h"
 #include "include/cuesupport.h" // Ember rows share the HDD PS1 list with the VCD ones
@@ -2727,7 +2728,7 @@ static int hddSyncForVMCMap(void)
 {
     int result = fileXioSync(hddPrefix, 0);
     if (result < 0)
-        LOG("HDDSUPPORT PFS sync before the VMC map read failed: %d\n", result);
+        diagLog("HDD VMC map: PFS sync %d", result);
     return result >= 0;
 }
 
@@ -2877,7 +2878,7 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
                             LOG("HDDSUPPORT hdd_vmc_infos.blocks[%d].count      : 0x%X\n", i, hdd_vmc_infos.blocks[i].count);
                         }
                     } else
-                        LOG("HDDSUPPORT VMC slot %d block mapping failed: %d\n", vmc_id, nparts);
+                        diagLog("HDD VMC slot %d map: %d", vmc_id + 1, nparts);
                 }
 
                 if (have_error) {
