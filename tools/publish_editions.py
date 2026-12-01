@@ -569,18 +569,14 @@ def upload_verified(repo, tag, sha, title, notes_path, assets, exists):
 def remove_stale_archives(repo, tag, published):
     """Archive names carry the version, so a new build's archives sit beside the last one's until those
     are deleted. Runs only after the new set is verified and its notes point at it; a failure leaves an
-    extra old file, never a missing new one.
-
-    A loader file the build no longer publishes goes too: it is an old build that nothing refreshes and the
-    description does not list (the loose debug ELFs of 2026-11-24, since moved into RIPTOPL-DEBUG.zip)."""
+    extra old file, never a missing new one."""
     try:
         current = {a["name"] for a in json.loads(gh("release", "view", tag, "--repo", repo, "--json", "assets"))["assets"]}
     except subprocess.CalledProcessError:
         print(f"could not list {tag} to remove the previous build's archives", file=sys.stderr)
         return
     for name in sorted(current - set(published)):
-        if (name.startswith(("RIPTOPL-", "RIPTOPLITE-")) and name.endswith(".zip")
-                or name.startswith(("RIPTOPL", "APP_RIPTOPL")) and name.endswith((".ELF", ".psu"))):
+        if name.startswith(("RIPTOPL-", "RIPTOPLITE-")) and name.endswith(".zip"):
             try:
                 gh("release", "delete-asset", tag, name, "--repo", repo, "--yes")
             except subprocess.CalledProcessError:

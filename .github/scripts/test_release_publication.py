@@ -524,15 +524,13 @@ class PublicationTests(unittest.TestCase):
             if args[:2] == ("release", "view"):
                 return json.dumps(dict(assets=[{"name": n} for n in (
                     "RIPTOPL.ELF", "RIPTOPL.zip", "RIPTOPL-v1.2.0-Beta-3924.zip",
-                    "RIPTOPL-v1.2.0-Beta-3925.zip", "notes.txt", "RIPTOPL-DEBUG.ELF",
-                    "APP_RIPTOPL-OLD.psu", "LICENSE-USMB2.txt")]))
+                    "RIPTOPL-v1.2.0-Beta-3925.zip", "notes.txt")]))
             return ""
 
         with patch.object(publisher, "gh", side_effect=fake):
             publisher.remove_stale_archives("owner/repo", "rolling", ["RIPTOPL.ELF", "RIPTOPL-v1.2.0-Beta-3925.zip"])
         deleted = [c[3] for c in calls if c[:2] == ("release", "delete-asset")]
-        # An unpublished loader is an old build the description does not list (Launchstation issue 394).
-        self.assertEqual(deleted, ["APP_RIPTOPL-OLD.psu", "RIPTOPL-DEBUG.ELF", "RIPTOPL-v1.2.0-Beta-3924.zip"])
+        self.assertEqual(deleted, ["RIPTOPL-v1.2.0-Beta-3924.zip"])
 
     def refresh(self, fail=None, stays_draft=False, moves=True):
         calls = self.calls = []
