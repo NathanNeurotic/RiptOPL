@@ -282,10 +282,10 @@ Opened from a game's Triangle menu, saved in the game's own CFG file. Most of th
 | Category | Tab | Rows from |
 | --- | --- | --- |
 | Library | Lists | Interface: PS2/PS1 Game Display, Applications Display, Library, Sort Games, Automatic Refresh, Show CFG Titles in Game Lists, PS1 Duplicates, Show [PS1]/[PS2] Labels |
-| Library | Pages | Game Sources: Default Menu, Applications and Favorites start modes, Show Hidden Games |
+| Library | Pages | Game Sources: Show Hidden Games |
 | Library | Start-up | General & System: Remember Last Played Game, Browse Folders in Game List |
 | Library | Saved Lists | General & System: the Remember Game List rows |
-| Devices | Start modes | Game Sources: every device start mode and switch, MMCE Settings |
+| Devices | Start modes | Game Sources: Default Menu, every device start mode and switch, MMCE Settings, Applications and Favorites page start modes |
 | Devices | Folders | General & System: the prefix paths |
 | Devices | Drives | General & System: HDD spin-down, the In-Game Read Buffer rows, write operations |
 | Network | Connection | Network: Protocol, Access, SMB Version, Advanced Options, Ethernet Link Mode, Reconnect |

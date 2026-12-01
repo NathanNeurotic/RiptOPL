@@ -234,13 +234,13 @@ struct NavCat
 
 static const short navLibLists[] = {UICFG_GAMEVIEW, UICFG_APPSVIEW, UICFG_LIBRARY, UICFG_AUTOSORT, UICFG_AUTOREFRESH,
                                     UICFG_CFG_TITLES, UICFG_GAME_TYPE_LABELS, UICFG_PS1_DUPLICATES, 0};
-static const short navLibPages[] = {CFG_DEFDEVICE, CFG_APPMODE, CFG_FAVMODE, CFG_SHOWHIDDEN, 0};
+static const short navLibPages[] = {CFG_SHOWHIDDEN, 0};
 static const short navLibStart[] = {CFG_LASTPLAYED, CFG_FOLDERNAV, 0};
 static const short navLibSpeed[] = {CFG_HDDGAMELISTCACHE, CFG_GLC_BDMHDD, CFG_GLC_USB, CFG_GLC_MX4SIO, CFG_GLC_PCCF,
                                     CFG_GLC_ILINK, CFG_GLC_UDPBD, CFG_GLC_MMCE, CFG_GLC_ETH, CFG_GLC_UDPFS, 0};
-static const short navDevModes[] = {CFG_LITEMODE, CFG_HDDMODE, CFG_MMCEMODE, MMCE_SETTINGS_BUTTON, CFG_BDMMODE,
-                                    CFG_ENABLEBDMHDD, CFG_ENABLEUSB, CFG_ENABLEMX4SIO, CFG_ENABLEPCCF, CFG_ENABLEDVR,
-                                    CFG_ENABLEILK, CFG_NETSTART, 0};
+static const short navDevModes[] = {CFG_DEFDEVICE, CFG_LITEMODE, CFG_HDDMODE, CFG_MMCEMODE, MMCE_SETTINGS_BUTTON,
+                                    CFG_BDMMODE, CFG_ENABLEBDMHDD, CFG_ENABLEUSB, CFG_ENABLEMX4SIO, CFG_ENABLEPCCF,
+                                    CFG_ENABLEDVR, CFG_ENABLEILK, CFG_NETSTART, CFG_APPMODE, CFG_FAVMODE, 0};
 static const short navDevFolders[] = {CFG_BDMPREFIX, CFG_ETHPREFIX, 0};
 static const short navDevDrives[] = {CFG_HDDSPINDOWN, CFG_BDMCACHE, CFG_HDDCACHE, CFG_SMBCACHE, CFG_ENWRITEOP, 0};
 static const short navNetLink[] = {CFG_NETPROTOCOL, CFG_UDPFSMODE, CFG_SMBDIALECT, NETCFG_SHOW_ADVANCED_OPTS,

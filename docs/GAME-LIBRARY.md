@@ -29,7 +29,7 @@ page icon, since it is not any one device. The menu opens on this page when the 
 
 Turning the setting off brings back every tab that is otherwise shown. A device that is pulled out,
 or whose start mode is Off, keeps its tab hidden until it comes back or is switched on. If Favourites Page Start Mode is Off, the Favourites
-page goes away with it and the menu moves to the startup page (Settings → Game Sources → Default
+page goes away with it and the menu moves to the startup page (Settings → Devices → Start Modes → Default
 Menu), or to the first tab when that page is not available.
 
 L3 on All Games cycles **All**, **PS2**, **PS1**, **Apps**, **Favourites** and **Recent**. R3 stars
