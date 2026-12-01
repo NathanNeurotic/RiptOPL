@@ -15,12 +15,13 @@
   single RPC thread is never held for a network handshake).
 
   Compared with the libsmb2-based driver it replaces (about 150 KB resident, this is a small
-  fraction of that): SMB 2.x message signing when the server requires it (Windows 11 24H2 by
-  default, Samba with "server signing = mandatory"): requests are signed and every reply but ECHO's
-  verified, file data included, so menu-side I/O is fully verified when signing is on (the in-game
-  reader, cdvdman's smb2.c, verifies nothing); a 3.x server that requires signing is refused; no
-  share list (the share
-  name must be set in Network Settings); the server must be given as an IP address (the menu
+  fraction of that): message signing when the server requires it (Windows 11 24H2 by
+  default, Samba with "server signing = mandatory"), HMAC-SHA256 on SMB 2.x and AES-128-CMAC on 3.0
+  and 3.0.2: requests after the logon are signed and the final reply
+  to each one but ECHO's is verified, file data included (NEGOTIATE, SESSION_SETUP and an interim
+  STATUS_PENDING reply are not), so menu-side I/O is verified when signing is on (the in-game
+  reader, cdvdman's smb2.c, verifies nothing); the
+  share list, for an empty Share name, holds the server's disk shares only; the server must be given as an IP address (the menu
   resolves NetBIOS names itself); names on the share up to 440 bytes.
 
   The menu's SMB1 driver (smbman) is unchanged.
@@ -150,27 +151,26 @@ static int smb2man_sock_close(int fd)
     return SMB2MAN_CLOSE(fd);
 }
 
-// SMB 2.x signing (HMAC-SHA256 over the message, keyed by the session base key), with the in-game
-// reader's hashing. Called from usmb2_build_request() under the driver lock: a request is signed
+// Signing, with the in-game reader's hashing: HMAC-SHA256 over the message, keyed by the session base
+// key (SMB 2.x, usmb2_context.signing 1), or AES-128-CMAC with the key derived from it, which then
+// replaces it in session_key (SMB 3.0 and 3.0.2, signing 2). Called from usmb2_build_request() under the driver lock: a request is signed
 // whole before its reply is read, so the two share one context.
-static smb2auth_hmac_t smb2man_mac;
-static u8 smb2man_digest[32], smb2man_reply_sig[16];
+static smb2auth_sign_t smb2man_mac;
+static u8 smb2man_digest[16], smb2man_reply_sig[16];
 
-static void smb2man_sign(const uint8_t *key, uint8_t *hdr, int hdrlen, const uint8_t *data, int datalen)
+static void smb2man_sign(int aes, const uint8_t *key, uint8_t *hdr, int hdrlen, const uint8_t *data, int datalen)
 {
-    smb2auth_hmac_t *mac = &smb2man_mac;
-    u8 *digest = smb2man_digest;
+    smb2auth_sign_t *mac = &smb2man_mac;
 
     hdr[16] |= 0x08; // SMB2_FLAGS_SIGNED
     memset(hdr + 48, 0, 16);
-    smb2auth_hmac_init(mac, SMB2AUTH_SHA256, key, 16);
-    smb2auth_hmac_update(mac, hdr, hdrlen);
+    smb2auth_sign_init(mac, aes, key);
+    smb2auth_sign_update(mac, hdr, hdrlen);
     if (data != NULL && datalen > 0)
-        smb2auth_hmac_update(mac, data, datalen);
-    smb2auth_hmac_final(mac, digest);
-    memcpy(hdr + 48, digest, 16);
+        smb2auth_sign_update(mac, data, datalen);
+    smb2auth_sign_final(mac, hdr + 48);
 }
-#define USMB2_SIGN(u, hdr, hdrlen, data, datalen) smb2man_sign((u)->session_key, hdr, hdrlen, data, datalen)
+#define USMB2_SIGN(u, hdr, hdrlen, data, datalen) smb2man_sign((u)->signing == 2, (u)->session_key, hdr, hdrlen, data, datalen)
 
 // tests/smb2-live/keepalive.c sees each verified reply here, and can make one look unsigned.
 #ifndef SMB2MAN_VERIFY_HOOK
@@ -179,15 +179,15 @@ static void smb2man_sign(const uint8_t *key, uint8_t *hdr, int hdrlen, const uin
 
 // A reply on a signed session: refused unless it is signed (SMB2_FLAGS_SIGNED), then its 64-byte header,
 // signature zeroed, starts the HMAC that usmb2_build_request() feeds every byte it reads after it.
-static int smb2man_verify_begin(const uint8_t *key, uint8_t *hdr)
+static int smb2man_verify_begin(int aes, const uint8_t *key, uint8_t *hdr)
 {
     SMB2MAN_VERIFY_HOOK(hdr);
     if (!(hdr[16] & 0x08))
         return -1;
     memcpy(smb2man_reply_sig, hdr + 48, 16);
     memset(hdr + 48, 0, 16);
-    smb2auth_hmac_init(&smb2man_mac, SMB2AUTH_SHA256, key, 16);
-    smb2auth_hmac_update(&smb2man_mac, hdr, 64);
+    smb2auth_sign_init(&smb2man_mac, aes, key);
+    smb2auth_sign_update(&smb2man_mac, hdr, 64);
     return 0;
 }
 
@@ -196,13 +196,13 @@ static int smb2man_verify_end(void)
     u8 diff = 0;
     int i;
 
-    smb2auth_hmac_final(&smb2man_mac, smb2man_digest);
+    smb2auth_sign_final(&smb2man_mac, smb2man_digest);
     for (i = 0; i < 16; i++)
         diff |= smb2man_digest[i] ^ smb2man_reply_sig[i];
     return diff ? -1 : 0;
 }
-#define USMB2_VERIFY_BEGIN(u, hdr) smb2man_verify_begin((u)->session_key, hdr)
-#define USMB2_VERIFY_UPDATE(p, n)  smb2auth_hmac_update(&smb2man_mac, p, n)
+#define USMB2_VERIFY_BEGIN(u, hdr) smb2man_verify_begin((u)->signing == 2, (u)->session_key, hdr)
+#define USMB2_VERIFY_UPDATE(p, n)  smb2auth_sign_update(&smb2man_mac, p, n)
 #define USMB2_VERIFY_END()         smb2man_verify_end()
 
 #undef read
@@ -264,6 +264,10 @@ static volatile int connect_state = -ENODEV; // SMB2_CONNECT_PENDING, 0, or the 
 static volatile int worker_busy = 0;         // the worker is connecting
 static volatile int connect_requested = 0;
 static char pending_share[256];
+static volatile int list_state = -ENODEV; // SMB2_SHARELIST_PENDING, the share count, or the error
+static volatile int list_requested = 0;
+static smbGetShareList_in_t pending_list;
+static int smb2man_share_list(smbGetShareList_in_t *in);
 static int worker_ok = 0;
 
 /*
@@ -511,8 +515,8 @@ static void smb2man_teardown(void)
 //-------------------------------------------------------------------------
 /*
   NEGOTIATE offering two dialects, as the in-game reader does: 2.0.2 and 2.1 first, then 3.0 and
-  3.0.2 on a new connection when a server refuses 2.x. 2.x signs with HMAC-SHA256, which is all
-  smb2man implements, so a server that requires signing (Windows 11 24H2) stays on 2.1. Returns the
+  3.0.2 on a new connection when a server refuses 2.x. 2.x signs with HMAC-SHA256, which costs the
+  IOP less than 3.x AES-CMAC, so a server that requires signing (Windows 11 24H2) stays on 2.1. Returns the
   dialect, -2 when the server does not support either, or -1. *sign_required: the server's ask.
 */
 static int smb2man_negotiate(struct usmb2_context *u, uint16_t d0, uint16_t d1, int *sign_required)
@@ -620,12 +624,13 @@ static struct usmb2_context *smb2man_connect(int *dialect)
         u->fd = smb2man_tcp_connect();
         rv = u->fd < 0 ? -1 : smb2man_negotiate(u, 0x0300, 0x0302, &sign_required);
     }
-    // 3.x signs with AES-CMAC, which smb2man does not implement: refuse rather than send unsigned.
-    if (rv >= 0x0300 && sign_required)
-        rv = -1;
     if (rv >= 0 && usmb2_sessionsetup(u) == 0) {
         // A guest or null session has no key to sign with; servers do not require it of them.
         u->signing = (sign_required && !(rd16(&u->buf[2]) & 0x0003)) ? 1 : 0;
+        if (u->signing && rv >= 0x0300) {
+            smb2auth_smb3_signing_key(u->session_key);
+            u->signing = 2;
+        }
         if (usmb2_treeconnect(u, unc) != 0)
             rv = -1;
     } else {
@@ -1499,6 +1504,15 @@ static void smb2man_keepalive_pass(void)
         UNLOCK();
         return;
     }
+    if (list_requested) { // worker_busy was set by GETSHARELIST_ASYNC, as above
+        LOCK();
+        rv = conn_valid ? smb2man_share_list(&pending_list) : -ENODEV;
+        list_requested = 0;
+        list_state = rv;
+        worker_busy = 0;
+        UNLOCK();
+        return;
+    }
 
     // A reconnect is decided without the lock and marked busy before taking it, so callers get
     // -EBUSY at once instead of waiting out the connect behind the lock.
@@ -1547,6 +1561,175 @@ static void smb2man_keepalive_thread(void *arg)
         WaitSema(keepalive_sema);
         smb2man_keepalive_pass();
     }
+}
+
+//-------------------------------------------------------------------------
+/*
+  The share list, for a Share name left empty in Network Settings, as smbman gives one: the server's
+  disk shares, from srvsvc NetrShareEnum level 1 ([MS-SRVS] 3.1.4.8) over the srvsvc pipe on IPC$.
+  It runs on a session of its own, closed again before it returns, so an open share is not touched.
+*/
+#define SHARELIST_FRAG 4280                    // the largest DCE/RPC fragment asked of the server
+#define SHARELIST_BUF  (8192 + SHARELIST_FRAG) // the whole reply's stub data, and room for one more fragment
+_Static_assert(SHARELIST_BUF % 4 == 0, "the entry after the reply must stay word-aligned");
+
+static const uint8_t srvsvc_bind[72] = {
+    5, 0, 11, 3, 0x10, 0, 0, 0, 72, 0, 0, 0, 1, 0, 0, 0, // bind, first+last, little-endian, call 1
+    SHARELIST_FRAG & 0xff, SHARELIST_FRAG >> 8, SHARELIST_FRAG & 0xff, SHARELIST_FRAG >> 8, 0, 0, 0, 0,
+    1, 0, 0, 0, 0, 0, 1, 0,                                                                                     // one context (0), one transfer syntax
+    0xc8, 0x4f, 0x32, 0x4b, 0x70, 0x16, 0xd3, 0x01, 0x12, 0x78, 0x5a, 0x47, 0xbf, 0x6e, 0xe1, 0x88, 3, 0, 0, 0, // srvsvc 3.0
+    0x04, 0x5d, 0x88, 0x8a, 0xeb, 0x1c, 0xc9, 0x11, 0x9f, 0xe8, 0x08, 0x00, 0x2b, 0x10, 0x48, 0x60, 2, 0, 0, 0, // NDR 2.0
+};
+static const uint8_t srvsvc_enum[56] = {
+    5, 0, 0, 3, 0x10, 0, 0, 0, 56, 0, 0, 0, 2, 0, 0, 0, // request, first+last, call 2
+    32, 0, 0, 0, 0, 0, 15, 0,                           // 32 bytes of stub data, context 0, opnum 15
+    0, 0, 0, 0,                                         // ServerName: NULL
+    1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0,                 // level 1, its union arm, a container
+    0, 0, 0, 0, 0, 0, 0, 0,                             // with no entries
+    0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0,                 // no size limit, no resume handle
+};
+
+static void smb2man_send_ee(void *src, int size, void *ee_addr)
+{
+    SifDmaTransfer_t dmat;
+    int oldstate, id;
+
+    dmat.dest = ee_addr;
+    dmat.size = size;
+    dmat.src = src;
+    dmat.attr = 0;
+    do {
+        CpuSuspendIntr(&oldstate);
+        id = sceSifSetDma(&dmat, 1);
+        CpuResumeIntr(oldstate);
+    } while (!id);
+    while (sceSifDmaStat(id) >= 0)
+        ;
+}
+
+// One DCE/RPC fragment of the given type from the pipe into buf: its length, or -1. *got is the
+// bytes already in buf, and on return those read past this fragment: one read may bring two.
+static int smb2man_rpc_read(struct usmb2_context *u, uint8_t *fid, uint8_t *buf, int type, int *got)
+{
+    int have = *got, len = 24, r;
+
+    for (;;) {
+        if (have >= 24) {
+            len = rd16(buf + 8);
+            if (len < 24 || len > SHARELIST_FRAG || buf[2] != type)
+                return -1;
+        }
+        if (have >= len)
+            break;
+        r = usmb2_pread(u, fid, buf + have, SHARELIST_FRAG - have, 0);
+        if (r <= 0)
+            return -1;
+        have += r;
+    }
+    *got = have - len;
+    return len;
+}
+
+// An NDR string at *p ([max, offset, count] and count UTF-16 units, padded to 4 bytes) to UTF-8.
+static int smb2man_ndr_string(uint8_t **p, const uint8_t *end, char *out, int outmax)
+{
+    uint32_t units;
+
+    if (end - *p < 12)
+        return -1;
+    units = rd32(*p + 8);
+    if (units > (uint32_t)(end - *p - 12) / 2)
+        return -1;
+    smb2man_name_utf8(out, outmax, *p + 12, units ? (int)units - 1 : 0); // less the NUL
+    *p += 12 + ((units * 2 + 3) & ~3u);
+    return 0;
+}
+
+// The reply's stub data: every plain disk share goes to the EE. Returns how many.
+static int smb2man_share_entries(uint8_t *stub, int len, smbGetShareList_in_t *in, ShareEntry_t *entry)
+{
+    uint8_t *end = stub + len, *ent = stub + 24, *str;
+    uint32_t count, i;
+    int n = 0;
+
+    if (len < 24)
+        return -EIO;
+    if (rd32(stub + 16) == 0) // no array: the call's status, the reply's last word, tells none from refused
+        return rd32(end - 4) ? -EIO : 0;
+    count = rd32(stub + 12);
+    if (count > (uint32_t)(end - ent) / 12)
+        return -EIO;
+    str = ent + count * 12;
+    for (i = 0; i < count && n < in->maxent; i++, ent += 12) {
+        memset(entry, 0, sizeof(*entry));
+        if (rd32(ent) && smb2man_ndr_string(&str, end, entry->ShareName, sizeof(entry->ShareName)) < 0)
+            break; // the reply was longer than SHARELIST_BUF: the shares before this one stand
+        if (rd32(ent + 8) && smb2man_ndr_string(&str, end, entry->ShareComment, sizeof(entry->ShareComment)) < 0)
+            entry->ShareComment[0] = '\0';
+        // Type 0 is a disk share, 0x40000000 a temporary one; IPC$, printers and the hidden admin shares
+        // (C$) have other types. The menu keeps 31 bytes of a share's name: a longer one could not be
+        // opened from the list.
+        if ((rd32(ent + 4) & ~0x40000000u) != 0 || entry->ShareName[0] == '\0' || strlen(entry->ShareName) > 31)
+            continue;
+        smb2man_send_ee(entry, sizeof(*entry), (uint8_t *)in->EE_addr + n * sizeof(*entry));
+        n++;
+    }
+    return n;
+}
+
+// Returns the number of shares sent to the EE, or < 0. Called with the lock held.
+static int smb2man_share_list(smbGetShareList_in_t *in)
+{
+    struct usmb2_context *u;
+    char share[sizeof(conn_share)];
+    uint8_t *fid = NULL, *buf;
+    uint32_t read_max = io_read_max, write_max = io_write_max;
+    int dialect, len = 0, got = 0, n, rv = -EIO;
+
+    strcpy(share, conn_share);
+    strcpy(conn_share, "IPC$");
+    u = smb2man_connect(&dialect);
+    strcpy(conn_share, share);
+    io_read_max = read_max; // the open share's limits, not this session's
+    io_write_max = write_max;
+    if (u == NULL)
+        return -SMB_DEVCTL_LOGON_ERR_LOGON;
+
+    buf = malloc(SHARELIST_BUF + sizeof(ShareEntry_t)); // and, after the reply, the entry being sent
+    // The pipe, opened as a file is: read and write access, open what exists, not a directory.
+    if (buf != NULL && (fid = usmb2_create(u, "srvsvc", 0x8b, 0x01, 0x40, 0x00, 0, 16)) != NULL) {
+        memcpy(buf, srvsvc_bind, sizeof(srvsvc_bind));
+        if (usmb2_pwrite(u, fid, buf, sizeof(srvsvc_bind), 0) == sizeof(srvsvc_bind) &&
+            smb2man_rpc_read(u, fid, buf, 12, &got) > 0) { // bind_ack
+            memcpy(buf, srvsvc_enum, sizeof(srvsvc_enum));
+            if (usmb2_pwrite(u, fid, buf, sizeof(srvsvc_enum), 0) == sizeof(srvsvc_enum)) {
+                // The reply's fragments, each one's 24-byte header dropped, until the last or until buf is full.
+                for (got = 0;;) {
+                    n = smb2man_rpc_read(u, fid, buf + len, 2, &got);
+                    if (n < 0)
+                        break;
+                    rv = buf[len + 3] & 0x02; // PFC_LAST_FRAG
+                    memmove(buf + len, buf + len + 24, n - 24 + got);
+                    len += n - 24;
+                    if (rv || len > SHARELIST_BUF - SHARELIST_FRAG) {
+                        rv = smb2man_share_entries(buf, len, in, (ShareEntry_t *)(buf + SHARELIST_BUF));
+                        break;
+                    }
+                    rv = -EIO;
+                }
+            }
+        }
+        if (u->fd >= 0)
+            usmb2_close(u, fid);
+        free(fid);
+    }
+    free(buf);
+    if (u->fd >= 0)
+        smb2man_sock_close(u->fd);
+    free(u);
+    SMB2MAN_AFTER_WAIT();
+
+    return rv;
 }
 
 static int smb2man_devctl(iop_file_t *f, const char *name, int cmd, void *arg, unsigned int arglen, void *buf, unsigned int buflen)
@@ -1706,8 +1889,30 @@ static int smb2man_devctl(iop_file_t *f, const char *name, int cmd, void *arg, u
             return rv;
 
         case SMB_DEVCTL_GETSHARELIST:
-            // No share list: the share name must be set in Network Settings.
-            return -ENOTSUP;
+            if (arg == NULL || arglen < sizeof(smbGetShareList_in_t))
+                return -EINVAL;
+            if (smb2man_lock_idle() < 0)
+                return -EBUSY;
+            rv = conn_valid ? smb2man_share_list((smbGetShareList_in_t *)arg) : -ENODEV;
+            UNLOCK();
+            return rv;
+
+        case SMB2_DEVCTL_GETSHARELIST_ASYNC:
+            if (arg == NULL || arglen < sizeof(smbGetShareList_in_t))
+                return -EINVAL;
+            if (!worker_ok)
+                return -ENOSYS;
+            if (worker_busy)
+                return -EBUSY;
+            pending_list = *(smbGetShareList_in_t *)arg;
+            list_state = SMB2_SHARELIST_PENDING;
+            worker_busy = 1;
+            list_requested = 1;
+            SignalSema(keepalive_sema);
+            return 0;
+
+        case SMB2_DEVCTL_SHARELISTSTATE:
+            return list_state;
 
         case SMB_DEVCTL_QUERYDISKINFO:
             // Only used to show free space, which the menu does not do for SMB.

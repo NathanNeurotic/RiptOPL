@@ -41,7 +41,8 @@ What is here
     odd length), refuses misaligned CHALLENGE offsets (the IOP faults on them), and refuses
     an AUTHENTICATE that would not fit in buf; usmb2_sessionsetup() fails on that. Upstream trusted
     the server's offsets and lengths and scanned for the EndOfList without a bound.
-  - TREE_CONNECT's PathLength written as 16 bits; usmb2_init_context() refuses credentials that
+  - TREE_CONNECT's PathLength written as 16 bits, and its path through usmb2_put_name() as a file
+    name is (upstream widened each byte, so a UTF-8 share name was not found); usmb2_init_context() refuses credentials that
     do not fit. ntlm.c's hashing calls take unsigned bytes (no -Wpointer-sign).
   - ntlm.c saves the CHALLENGE's Server Challenge before moving TargetInfo, which can land on it
     when the server puts the security buffer far into the reply.

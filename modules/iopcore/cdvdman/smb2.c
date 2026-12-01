@@ -6,15 +6,15 @@
   the Network page's SMB Version row; nothing in the settings block changes.
 
   What it speaks, and why
-  - SMB 2.0.2 and 2.1 by default, with an unsigned SMB 3.0 / 3.0.2 fallback when a server refuses
+  - SMB 2.0.2 and 2.1 by default, with an SMB 3.0 / 3.0.2 fallback when a server refuses
     2.x with STATUS_NOT_SUPPORTED (such as PS2-Servers' SMBv3 mode or Samba with min protocol =
     SMB3_00). Offering 2.0.2 and 2.1 first keeps servers that support 2.1 with mandatory signing
-    (Windows 11 24H2) on HMAC-SHA256 instead of SMB 3.x AES-CMAC.
+    (Windows 11 24H2) on HMAC-SHA256, which costs the IOP less per read than SMB 3.x AES-CMAC.
   - NTLMv2 logon, computed here. smbinit's hash callback is deliberately not used: it computes
     SMB1 LM/NTLMv1 responses, which modern servers refuse, and smbinit is unloaded by the time the
     session is set up. Raw NTLMSSP tokens are sent without SPNEGO, which Windows and Samba accept.
-  - Signing only when the server requires it (Windows 11 24H2 does by default). Responses are
-    not verified.
+  - Signing only when the server requires it (Windows 11 24H2 does by default): HMAC-SHA256 on
+    2.x, AES-128-CMAC on 3.0 and 3.0.2. Responses are not verified.
   - One request in flight at a time, as smb.c. Reads stay at 8192 bytes per request for the same
     reason as smb.c's CLIENT_MAX_RECV_SIZE (the IOP TCP window).
 
@@ -406,16 +406,15 @@ static int SendRequest(int bodylen, const void *payload, int plen)
     if (signing) {
         // Static, not on the stack: callers include MCEMU's thread (0xB00 bytes of stack), and
         // every request is sent under smb_io_sema or before any other caller can run.
-        static smb2auth_hmac_t mac;
-        static u8 digest[32];
+        static smb2auth_sign_t mac;
 
+        // HMAC-SHA256 on SMB 2.x; AES-128-CMAC on 3.0 and 3.0.2, where session_key is the derived key.
         wr32(HDR + 16, rd32(HDR + 16) | SMB2_FLAGS_SIGNED);
-        smb2auth_hmac_init(&mac, SMB2AUTH_SHA256, session_key, sizeof(session_key));
-        smb2auth_hmac_update(&mac, HDR, SMB2_HDR_SIZE + bodylen);
+        smb2auth_sign_init(&mac, dialect >= 0x0300, session_key);
+        smb2auth_sign_update(&mac, HDR, SMB2_HDR_SIZE + bodylen);
         if (plen > 0)
-            smb2auth_hmac_update(&mac, payload, plen);
-        smb2auth_hmac_final(&mac, digest);
-        memcpy(HDR + 48, digest, 16);
+            smb2auth_sign_update(&mac, payload, plen);
+        smb2auth_sign_final(&mac, HDR + 48);
     }
 
     next_msg_id++;
@@ -537,8 +536,6 @@ static int NegotiateDialect(u16 d0, u16 d1)
         return -1000;
 
     sign_required = (rd16(BODY + 2) & SMB2_NEGOTIATE_SIGNING_REQUIRED) ? 1 : 0;
-    if (dialect >= 0x0300 && sign_required)
-        return -1000;
     max_read = rd32(BODY + 32);
     max_write = rd32(BODY + 36);
 
@@ -880,6 +877,8 @@ int smb_SessionSetupAndX(u32 capabilities)
 
     // A guest session (or a null one) has no key to sign with; servers do not require it of them.
     signing = (sign_required && !(rd16(BODY + 2) & 0x0003)) ? 1 : 0;
+    if (signing && dialect >= 0x0300)
+        smb2auth_smb3_signing_key(session_key);
 
     return 1;
 }

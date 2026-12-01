@@ -614,10 +614,11 @@ int usmb2_sessionsetup(struct usmb2_context *usmb2)
 }
 
 /* TREE CONNECT */
+static int usmb2_put_name(uint8_t *ptr, const char *name);
+
 int usmb2_treeconnect(struct usmb2_context *usmb2, const char *unc)
 {
-        int len = strlen(unc) * 2;
-        uint8_t *ptr;
+        int len;
 
         memset(usmb2->buf, 0, sizeof(usmb2->buf));
         /*
@@ -627,15 +628,13 @@ int usmb2_treeconnect(struct usmb2_context *usmb2, const char *unc)
         usmb2->buf[4 + 64] = 0x09;
         /* unc offset */
         usmb2->buf[4 + 64 + 4] = 0x48;
+        /* RiptOPL: the path as a file name is written, so a UTF-8 share name is sent as UTF-16 */
+        len = usmb2_put_name(&usmb2->buf[4 + 0x48], unc);
+        if (len < 0) {
+                return -1;
+        }
         /* unc length in bytes. i.e. 2 times the number of ucs2 characters */
         *(uint16_t *)&usmb2->buf[4 + 64 + 6] = htole16(len); /* RiptOPL: all 16 bits */
-
-
-        ptr = &usmb2->buf[4 + 0x48];
-        while (*unc) {
-                *ptr = *unc++;
-                ptr += 2;
-        }
 
         if (usmb2_build_request(usmb2,
                                 CMD_TREE_CONNECT, 8 + len, 16,

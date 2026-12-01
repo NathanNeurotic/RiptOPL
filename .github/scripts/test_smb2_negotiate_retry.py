@@ -202,16 +202,16 @@ int main(void)
     /* 3: STATUS_NOT_SUPPORTED on 0x0202/0x0210 reconnects and succeeds with unsigned 0x0300/0x0302 */
     reset_state(3, 100);
     r = smb_NegotiateProtocol("127.0.0.1", 445, "u", "p", &caps, NULL);
-    if (r != 1 || connects != 2 || sends != 2 || last_d0 != 0x0300 || last_d1 != 0x0302 || dialect != 0x0302 || sema_alive != 1)
+    if (r != 1 || connects != 2 || sends != 2 || last_d0 != 0x0300 || last_d1 != 0x0302 || dialect != 0x0302 || sign_required != 0 || sema_alive != 1)
         return 13;
     smb_Disconnect();
     DeleteSema(smb_io_sema);
     smb_io_sema = -1;
 
-    /* 4: SMB 3.x with mandatory signing fails fast (-1000) without retrying */
+    /* 4: SMB 3.x with mandatory signing is negotiated as the unsigned one is, and the requirement kept */
     reset_state(4, 100);
     r = smb_NegotiateProtocol("127.0.0.1", 445, "u", "p", &caps, NULL);
-    if (r != -1000 || connects != 2 || sends != 2 || sema_alive != 0)
+    if (r != 1 || connects != 2 || sends != 2 || dialect != 0x0302 || sign_required != 1 || sema_alive != 1)
         return 14;
 
     return 0;
@@ -241,4 +241,4 @@ with tempfile.TemporaryDirectory() as tmp:
         print(f'Harness failed with exit code {r.returncode}')
         sys.exit(1)
 
-print('in-game SMB2 negotiate: 3-attempt bound, 10s deadline, -1000 fast-fail, and SMB 3.0/3.0.2 fallback verified')
+print('in-game SMB2 negotiate: 3-attempt bound, 10s deadline, -1000 fast-fail, and SMB 3.0/3.0.2 fallback (signing required or not) verified')
