@@ -496,8 +496,7 @@ void EthSupport::displayErrorStatus(void)
             host::app().setError(nfs() ? _STR_NFS_ERROR_EXPORT : _STR_NETWORK_STARTUP_ERROR_SHARE, gNetworkStartup);
             break;
         case ERROR_ETH_SMB_LISTSHARES:
-            // smb2man has no share list (its GETSHARELIST is refused): say what to do instead (#607).
-            host::app().setError(ethLoadedSmbDialect == SMB_DIALECT_V2 ? _STR_NETWORK_SMB2_NO_SHARE_LIST : _STR_NETWORK_SHARE_LIST_ERROR, gNetworkStartup);
+            host::app().setError(_STR_NETWORK_SHARE_LIST_ERROR, gNetworkStartup);
             break;
         case ERROR_ETH_SMB_LISTGAMES:
             host::app().setError(_STR_NETWORK_GAMES_LIST_ERROR, gNetworkStartup);

@@ -7,8 +7,8 @@
 #             image read back and compared byte for byte, end-of-file short counts, VMC page
 #             writes and read-back, a 100 KB write across the 64 KB chunk, error paths.
 #   browse.c  drives modules/network/smb2man/smb2man.c (the menu's browse driver) over usmb2,
-#             vendored at modules/network/smb2man/usmb2: LOGON/OPENSHARE devctls (GETSHARELIST is
-#             refused: no share list), directory listing, stat, read/write/seek (seeks past 4 GiB in
+#             vendored at modules/network/smb2man/usmb2: LOGON/OPENSHARE devctls, the share list an
+#             empty Share name asks for (GETSHARELIST), directory listing, stat, read/write/seek (seeks past 4 GiB in
 #             a sparse 7 GiB image too), create/truncate/exclusive opens, mkdir, rename, remove,
 #             paths past 127 characters, reconnect, and handles left open across LOGOFF.
 #   keepalive.c  includes smb2man.c and runs its keepalive passes by hand: a session lost (the
