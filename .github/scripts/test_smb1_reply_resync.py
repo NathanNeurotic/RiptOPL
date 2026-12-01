@@ -139,12 +139,14 @@ static struct { u16 fid; int kind; } open_files[8];
 static u16 next_fid = 0x4100, forced_wire_fid[NUM_KINDS], last_fid;
 static u16 last_fids[32];
 static int n_last_fids, saw_invalid_wire_fid;
-static int nopen, check_fids, refuse_reads, write_count_zero, peer_close_next, peer_closed, send_fails, silent_negotiate, connects;
+static int nopen, check_fids, refuse_reads, write_count_zero, peer_close_next, peer_close_after_writes, peer_closed, send_fails, silent_negotiate, connects;
 static int fail_open_kind = -1;
 static u32 read_status;
 static u8 file[1 << 20];
 static u8 part_data[2][65536];
-static u8 vmc_data[2][8192];
+static u8 vmc_data[2][131072];
+static u8 vmc0_snapshot[131072];
+static int vmc0_snapped;
 static u8 wire[1 << 18];
 static int wire_len, wire_pos;
 static struct { int end; unsigned long long at; } segs[256];
@@ -213,6 +215,8 @@ static void answer(void)
     requests++;
     memset(reply, 0, sizeof(reply));
     if (peer_close_next) { /* the server ends the session: this request gets no reply */
+        memcpy(vmc0_snapshot, vmc_data[0], sizeof(vmc_data[0]));
+        vmc0_snapped = 1;
         peer_close_next = 0;
         peer_closed = 1;
         return;
@@ -343,6 +347,8 @@ static void answer(void)
         u8 *dst = kind_buffer(found_kind >= 0 ? found_kind : KIND_PART0, &bsz);
         assert((int)q->OffsetLow + n <= bsz);
         memcpy(&dst[q->OffsetLow], &request[4 + q->DataOffset], n);
+        if (peer_close_after_writes > 0 && --peer_close_after_writes == 0)
+            peer_close_next = 1;
         r->smbH.Magic = SMB_MAGIC;
         r->smbH.Cmd = SMB_COM_WRITE_ANDX;
         r->smbWordcount = 6;
@@ -479,7 +485,8 @@ static void reset(void)
     requests = read_requests = write_requests = negotiate_requests = sockets = closes = connects = 0;
     n_last_fids = saw_invalid_wire_fid = 0;
     keepalive_first = 0;
-    check_fids = refuse_reads = write_count_zero = peer_close_next = peer_closed = send_fails = silent_negotiate = 0;
+    check_fids = refuse_reads = write_count_zero = peer_close_next = peer_close_after_writes = peer_closed = send_fails = silent_negotiate = 0;
+    vmc0_snapped = 0;
     fail_open_kind = -1;
     read_status = 0;
     seg_size = 1460;
@@ -749,19 +756,30 @@ int main(void)
         CHECK(r == (int)sizeof(page) && memcmp(&vmc_data[0][2048], page, sizeof(page)) == 0, "VMC 0 recovery: subsequent reconnect preserves VMC 0");
     }
 
-    /* Multi-chunk VMC write interrupted mid-transfer (chunk 1 succeeds, chunk 2 drops session and swaps FIDs):
-       identity is preserved across chunks and retries. */
+    /* Multi-chunk VMC write interrupted mid-transfer (chunk 1 of 65535 bytes persists, chunk 2 drops
+       session and swaps FIDs): identity is preserved across chunks and retries. */
     CHECK(mounted_multi(), "mount multi for mid-transfer multi-chunk retry");
     {
-        static u8 big[4096], big_back[4096];
+        static u8 big[70000], big_back[70000], orig_part1[2048], orig_vmc1[1024];
         u16 cap_vmc0 = vmc_fids[0];
+        u16 old_vmc0_wire = server_wire_fid(KIND_VMC0);
+        memcpy(orig_part1, part_data[1], sizeof(orig_part1));
+        memcpy(orig_vmc1, vmc_data[1], sizeof(orig_vmc1));
         for (i = 0; i < (int)sizeof(big); i++)
             big[i] = (u8)(i * 19 + 3);
         forced_wire_fid[KIND_VMC0] = server_wire_fid(KIND_PART1);
-        forced_wire_fid[KIND_PART1] = server_wire_fid(KIND_VMC0);
-        peer_close_next = 1;
+        forced_wire_fid[KIND_PART1] = old_vmc0_wire;
+        peer_close_after_writes = 1;
+        n_last_fids = 0;
         r = smb_WriteFile(cap_vmc0, 0, 0, big, sizeof(big));
-        CHECK(r == (int)sizeof(big) && memcmp(vmc_data[0], big, sizeof(big)) == 0, "multi-chunk retry + swap: VMC 0 intact");
+        CHECK(r == (int)sizeof(big) && write_requests == 2, "multi-chunk retry + swap: wrote both chunks across disconnect");
+        CHECK(vmc0_snapped && memcmp(vmc0_snapshot, big, 65535) == 0 && memcmp(&vmc0_snapshot[65535], &big[65535], sizeof(big) - 65535) != 0,
+              "multi-chunk retry + swap: chunk 1 persisted before disconnect, chunk 2 waited for recovery");
+        CHECK(n_last_fids == 2 && last_fids[0] == old_vmc0_wire && last_fids[1] == server_wire_fid(KIND_VMC0) && last_fids[1] != old_vmc0_wire,
+              "multi-chunk retry + swap: chunk 2 used swapped wire FID of VMC 0");
+        CHECK(memcmp(vmc_data[0], big, sizeof(big)) == 0, "multi-chunk retry + swap: VMC 0 intact");
+        CHECK(memcmp(part_data[1], orig_part1, sizeof(orig_part1)) == 0 && memcmp(vmc_data[1], orig_vmc1, sizeof(orig_vmc1)) == 0,
+              "multi-chunk retry + swap: part 1 and VMC 1 uncorrupted");
         r = smb_ReadFile(cap_vmc0, 0, 0, big_back, sizeof(big_back));
         CHECK(r == (int)sizeof(big_back) && memcmp(big_back, big, sizeof(big)) == 0, "multi-chunk retry + swap: VMC 0 readback matches");
     }
