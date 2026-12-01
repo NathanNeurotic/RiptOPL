@@ -272,6 +272,8 @@ int (*plwip_setsockopt)(int s, int level, int optname, const void *optval, sockl
 u32 (*pinet_addr)(const char *cp) = fake_inet_addr;
 
 static void hash(server_specs_t *ss) { (void)ss; }
+/* device-smb.c opens the game image again after a reconnect; nothing here mounts a share, so it is never reached. */
+int DeviceSmbOpenImage(int (*open_file)(char *filename, u8 *FID, int Write), char *path, u8 *fids) { (void)open_file; (void)path; (void)fids; return 0; }
 static u32 caps;
 
 static void reset(void)

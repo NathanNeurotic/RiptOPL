@@ -219,6 +219,7 @@ jobs:
           python3 .github/scripts/test_zso_read_errors.py
           python3 .github/scripts/test_searchfile_init_bounds.py
           python3 .github/scripts/test_smb1_reply_resync.py
+          python3 .github/scripts/test_smb1_reconnect_des.py
       - name: Check the in-game NFS reader against PS2-Servers' NFS server, writes allowed and refused, and NFS launches through device-smb.c (tests/nfs-live)
         run: |
           # PS2-Servers v0.9.3 (its NFS server, PR 303), outside the workspace so no tree scan sees it.
