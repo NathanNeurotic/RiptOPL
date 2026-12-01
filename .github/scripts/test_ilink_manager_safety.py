@@ -11,7 +11,8 @@ import sys
 import tempfile
 
 ROOT=Path(__file__).resolve().parents[2]
-MANAGERS=(ROOT/'modules/ilink/iLinkman/src',ROOT/'modules/bdmassault/ilink_bd_assault/src/iLinkman/src')
+# The menu's manager (modules/ilink/iLinkman) is the SDK's again, see its ORIGIN.txt; only POPStarter's copy keeps these rules.
+MANAGERS=(ROOT/'modules/bdmassault/ilink_bd_assault/src/iLinkman/src',)
 def function(source, signature):
     match=re.search(r'^'+re.escape(signature)+r'[^;{]*\)\s*\{',source,re.M)
     assert match,signature

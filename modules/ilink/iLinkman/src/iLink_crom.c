@@ -91,14 +91,11 @@ int iLinkAddCROMUnit(unsigned int *data, unsigned int nQuads)
 
 void iLinkDeleteCROMUnit(unsigned int id)
 {
-    if (id >= 16 || ExtraCROMUnits[id] == NULL)
-        return;
-
     free(ExtraCROMUnits[id]);
     ExtraCROMUnits[id] = NULL;
-    ExtraCROMUnitsSize[id] = 0;
-    nExtraCROMUnits--;
     BuildConfigurationROM();
+
+    nExtraCROMUnits--;
 }
 
 int iLinkGetNodeCapabilities(unsigned short NodeID)
@@ -134,21 +131,21 @@ int iLinkGetNodeMaxSpeed(unsigned short int NodeID)
 static inline int ParseUnitCROM(unsigned short NodeID, unsigned int *UnitSpec, unsigned int *UnitSW_Version)
 {
     unsigned int data, UnitDirectoryOffset, CROMOffset;
-    int i;
+    int result, i;
     unsigned short int DirectoryLength;
 
     CROMOffset          = 0x14 >> 2;
     UnitDirectoryOffset = 0;
 
     /* Search the root directory for the unit directory key. */
-    if (iLinkReadCROM(NodeID, CROMOffset, 1, &data) < 0)
+    if ((result = iLinkReadCROM(NodeID, CROMOffset, 1, &data)) < 0)
         return ILINK_FIND_UNIT_RETRY;
     DirectoryLength = (unsigned short int)(data >> 16);
 
     CROMOffset++;
 
     for (i = 0; i < DirectoryLength; i++) {
-        if (iLinkReadCROM(NodeID, CROMOffset, 1, &data) < 0)
+        if ((result = iLinkReadCROM(NodeID, CROMOffset, 1, &data)) < 0)
             return ILINK_FIND_UNIT_RETRY;
 
         if ((data >> 24) == IEEE1394_CROM_UNIT_DIRECTORY) {
@@ -165,14 +162,14 @@ static inline int ParseUnitCROM(unsigned short NodeID, unsigned int *UnitSpec, u
     DEBUG_PRINTF("CROMOffset=0x%08x.\n", CROMOffset);
 
     /* Search the unit directory for the unit spec and unit SW keys. */
-    if (iLinkReadCROM(NodeID, CROMOffset, 1, &data) < 0)
+    if ((result = iLinkReadCROM(NodeID, CROMOffset, 1, &data)) < 0)
         return ILINK_FIND_UNIT_RETRY;
     DirectoryLength = (unsigned short int)(data >> 16);
 
     CROMOffset++;
 
     for (i = 0; i < DirectoryLength; i++) {
-        if (iLinkReadCROM(NodeID, CROMOffset, 1, &data) < 0)
+        if ((result = iLinkReadCROM(NodeID, CROMOffset, 1, &data)) < 0)
             return ILINK_FIND_UNIT_RETRY;
 
         CROMOffset++;
@@ -198,11 +195,11 @@ int iLinkFindUnit(int UnitInList, unsigned int UnitSpec, unsigned int UnitSW_Ver
     DEBUG_PRINTF("iLinkFindUnit() %d UnitSpec: 0x%08x; UnitSW Version: 0x%08x.\n", UnitInList, UnitSpec, UnitSW_Version);
 
     result = -1;
-    if (UnitInList >= 0 && UnitInList < nNodes) {
+    if (UnitInList < nNodes) {
         unsigned short int NodeID;
 
         NodeID                = (unsigned short int)SELF_ID_NODEID(NodeData[UnitInList]) | (LocalNodeID & 0xFFC0);
-        if (NodeID == LocalNodeID)
+        if (NodeID == LocalNodeID) /* RiptOPL: the console itself; a read of it is never sent (iLinkTrAlloc), not a retry. */
             return -1;
         CurrentUnitSW_Version = CurrentUnitSpec = 0;
 
@@ -294,6 +291,8 @@ static void BuildConfigurationROM(void)
     CROMSize = CROMSize + sizeof(struct DirectoryHeader) + sizeof(struct ModelID_Textual_Descriptor);
     CROMSize = CROMSize + sizeof(struct DirectoryHeader) + sizeof(struct Node_Unique_Id);
 
+    ConfigurationROMSize = CROMSize;
+
     if ((CROM_Buffer = malloc(CROMSize)) == NULL)
         return;
 
@@ -314,7 +313,7 @@ static void BuildConfigurationROM(void)
                               + TotalRootDirectorySizeInQuads - 4 // offset of Node_Unique_ID_Offset+1
                               + sizeof(struct Module_Vendor_Id) / 4
                               + sizeof(struct Module_Vendor_ID_Texual_Descriptor) / 4);
-    RootDirectory->Module_Vendor_ID_Offset                   = (IEEE1394_CROM_MODULE_VENDOR_ID << 24) | (TotalExtraCROMUnitSize / 4 + 1);
+    RootDirectory->Module_Vendor_ID_Offset                   = (IEEE1394_CROM_MODULE_VENDOR_ID << 24) | (nExtraCROMUnits + 1);
 
     CurrentOffset = CurrentOffset + sizeof(struct DirectoryHeader) + sizeof(struct Root_Directory);
 
@@ -330,7 +329,7 @@ static void BuildConfigurationROM(void)
 
     /* Fill in the fields of the Module Vendor ID record. */
     ModuleVendorID                     = (struct Module_Vendor_Id *)&CROM_Buffer[CurrentOffset + sizeof(struct DirectoryHeader)];
-    ModuleVendorID->Textual_Descriptor = (IEEE1394_CROM_MODEL_ID << 24) | ((sizeof(struct Module_Vendor_Id) + sizeof(struct DirectoryHeader) * 2 + sizeof(struct Module_Vendor_ID_Texual_Descriptor) + sizeof(struct Node_Unique_Id)) / 4);
+    ModuleVendorID->Textual_Descriptor = (IEEE1394_CROM_MODEL_ID << 24) | ((sizeof(struct DirectoryHeader) * 2 / 4 + sizeof(struct Module_Vendor_ID_Texual_Descriptor) + sizeof(struct Node_Unique_Id)) / 4);
 
     DirectoryHeader                   = (struct DirectoryHeader *)&CROM_Buffer[CurrentOffset];
     DirectoryHeader->Directory_length = 1;
@@ -394,5 +393,4 @@ static void BuildConfigurationROM(void)
     if (ConfigurationROM != NULL)
         free(ConfigurationROM);
     ConfigurationROM = (unsigned int *)CROM_Buffer;
-    ConfigurationROMSize = CROMSize;
 }

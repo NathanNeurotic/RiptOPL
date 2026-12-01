@@ -5,31 +5,33 @@ License: Academic Free License 2.0; LICENSE and upstream notices retained.
 Source/header/import/export files and README are copied from that revision.
 Makefile uses the SDK sample-module rules; RiptOPL builds it from ps2.yaml (iLinkman_fork).
 
-RiptOPL recovery changes, also applied to POPStarter's embedded manager:
-- iLink_TxRx.c: release UBUFTxSema on generation mismatch before packet commit.
-- iLink_TxRx.c: cancel split-response alarm after every wait, including early IRQ
-  errors, so a pending old alarm cannot poison a later transaction.
-- iLink_intr.c: consume unhandled receive FIFO quadlets even with TTY disabled.
+December 1, 2026: the request and answer handling is the SDK's again.
+src/iLink.c, iLink_TxRx.c, iLink_intr.c, iLink_DMA.c and iLink_crom.c are the SDK files
+at the commit above, plus only these RiptOPL lines:
+- iLink.c: iLinkTrRead and iLinkTrWrite take a mutex (RequestSema), so one request is
+  out at a time. Nothing on the wire changes. The SDK has one TargetBuffer and one set
+  of request events, and RiptOPL's IEEE1394_bd can look for a drive while another
+  drive's I/O runs.
+- iLink_crom.c: iLinkFindUnit returns ILINK_FIND_UNIT_RETRY (iLinkman.h) when a
+  configuration ROM read fails, so IEEE1394_bd tries the drive again without waiting
+  for a bus reset (#484), and -1 for the console's own node, which is never read.
+- iLink_intr.c, iLink_TxRx.c, include/iLink_internal.h: struct iLinkDiag counts answers,
+  controller errors (InvAck, RetEx, UResp) and timeouts for the diagnostic build's boot
+  line. Counting only.
+include/iLinkman.h keeps RiptOPL's ILINK_FIND_UNIT_RETRY and the corrected import number
+of iLinkGetLocalNodeEUI64 (25, as exports.tab has it).
 
-test_ilink_manager_recovery.py compiles the real functions with fault injection
-and checks both copies with TTY on/off. The original source fails those cases.
-These source/host findings do not establish the reporter's hardware cause.
-October 22 follow-up:
-- Latch request IRQ errors, wake on split timeout/bus reset, keep response-TX
-  events separate, and retire outbound DMA before returning an error.
-- Serialize public client requests while preserving receive-thread response TX.
-- Match response node/label/type/generation/length, retire caller pointers,
-  and wait for copied block-read data before returning.
-- Check whole read/write packet spans, drain refusals and preserve partial words.
-- Correct EUI64 import 25, CROM deletion/counts, relative leaf offsets and
-  allocation-failure size publication. test_ilink_manager_irq.py and
-  test_ilink_manager_safety.py exercise the real functions from both copies.
-SBP-2 resident request storage and bounded completion polling are implemented in
-../IEEE1394_bd; an uncertain pending request is retained, never freed on timeout.
-Physical-console acceptance is still required.
-November 25 follow-up: the response, write-request and read-request handlers read
-each packet by its own length again, as the SDK does. Their nQuads argument is the
-receive FIFO level the UBUF thread sampled before calling them, not the packet length;
-the October checks dropped a packet that was still arriving and then parsed its
-remaining quadlets as a new packet. test_ilink_manager_safety.py now feeds a level
-smaller than the packet and requires the whole packet to be handled.
+Why: from October 22 to November 30 this copy had RiptOPL's own request handling (per-
+request labels and strict answer matching, STO and AckMiss ending a request, stricter
+answers to the drive's own requests, a changed console configuration ROM, a reworked
+block-transfer wait). It was written from host fault-injection tests; no console report
+asked for it. FifthFox's console (SCPH-39001, PL-3507 drive) finds the drive with the
+SDK manager: Launchstation build 972, whose iLink code is the same as today's apart from
+this driver pair, opens it. With these drivers it does not: Beta-4421's boot line reads
+"s1 e-2", the configuration ROM read that identifies the drive failed after its ten tries
+(o13: 13 of them got no answer in time), in all three searches. Four fixes to single parts
+of that handling (#484, #552, #562, the retry label) did not bring the drive back, so the
+whole of it is the SDK's again. Which part stops this drive is not known.
+
+POPStarter's copy (../../bdmassault/ilink_bd_assault/src/iLinkman) keeps the October
+handling; test_ilink_manager_irq.py, _recovery.py and _safety.py now check that copy only.
