@@ -2750,11 +2750,15 @@ int hddVMCMapFits(const char *path)
     if (gHDDPrefix == NULL || !hddSyncForVMCMap())
         return -1;
     nparts = hddGetPartitionInfo(gOPLPart, parts);
-    if (nparts <= 0 || nparts > 5)
+    if (nparts <= 0 || nparts > 5) {
+        diagLog("HDD VMC partition map: %d", nparts);
         return -1; // the launch check would not map this partition either
+    }
     nparts = hddGetFileBlockInfo(path, parts, blocks, HDD_VMC_MAP_ENTRIES);
     verdict = hddClassifyVMCMap(nparts);
     LOG("HDDSUPPORT VMC map check on %s: %d\n", path, nparts);
+    if (verdict != NATIVE_VMC_OK)
+        diagLog("HDD VMC map check on %s: %d", path, nparts);
     if (verdict == NATIVE_VMC_OK)
         return 1;
     return verdict == NATIVE_VMC_PFS_LIMIT ? 0 : -1;
@@ -2842,7 +2846,8 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
                 LOG("HDDSUPPORT hdd_vmc_infos.parts[%d].length : 0x%X\n", i, hdd_vmc_infos.parts[i].length);
             }
             part_valid = 1;
-        }
+        } else
+            diagLog("HDD VMC partition map: %d", nparts);
     }
 
     if (part_valid) {

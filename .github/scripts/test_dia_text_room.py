@@ -63,6 +63,7 @@ functions = ''.join(function(dia, sig) for sig in (
     'static int diaSpacerWidth(',
     'static const char *diaLabelText(',
     'static int diaMeasure(',
+    'static int diaVisible(',
     'static int diaWrapRoom(',
     'static int diaWrapLines(',
     'static int diaWrapExtra(',
@@ -89,7 +90,10 @@ enum { _STR_NOT_SET, _STR_ON, _STR_OFF, _STR_NO_ITEMS };
 static const char *strings[] = {"<not set>", "On", "Off", "<no values>"};
 static const char *_l(int id) { return strings[id]; }
 static struct { int fonts[1]; } theme, *gTheme = &theme;
-static int diaScreenWidth = 640, diaScreenHeight = 480;
+static int diaScreenHeight = 480;
+/* The area rows are laid out in (diaSetView): the screen inside its 20 margins here, the panel in the Settings layout */
+static int diaViewRight = 620, diaViewW = 640;
+static int diaPaneOn; /* the Settings layout's panel: not here */
 /* A fixed 8-wide font: every character, a space included, is 8 */
 static int fntCalcDimensions(int id, const char *s) { (void)id; int n = 0; for (; *s; s++) n += ((*s & 0xC0) != 0x80); return 8 * n; }
 static int rmUnScaleX(int x) { return x; }
@@ -219,9 +223,9 @@ for kind, call in (('UI_OK', 'diaRenderValue(x, y, txt, txtcol, selected)'),
         failures.append('diaRenderItem: %s must fit the room left (%s)' % (kind, call))
 # The one unbounded draw left is a label already known to end by mid-screen
 if render.count('fntRenderString(gTheme->fonts[0], x, y, ALIGN_NONE, 0, 0,') != 1 or \
-        'x + diaMeasure(txt) <= diaScreenWidth / 2' not in render:
+        'x + diaMeasure(txt) <= diaViewMid' not in render:
     failures.append('diaRenderItem: only a label that ends by mid-screen may draw without a bound')
-if 'diaScreenWidth - DIA_VALUE_MARGIN - x - diaRowTailWidth(item)' not in render or \
+if 'diaViewRight - x - diaRowTailWidth(item)' not in render or \
         'fntRenderStringFit(gTheme->fonts[0], x, y, ALIGN_NONE, room, txt, txtcol, 0)' not in render:
     failures.append('diaRenderItem: a long label must leave its row room and end in "..."')
 if 'diaWrapBuf' not in render or '*h = spacingH + (lines - 1) * MENU_ITEM_HEIGHT;' not in render:

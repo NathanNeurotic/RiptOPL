@@ -160,6 +160,10 @@ void menuRenderMain();
 // of the way in (0..1). Draws nothing and returns 0 when its cover is not in memory; never asks for a load.
 int menuRenderLaunchCover(float in);
 void menuRenderMenu();
+// The Start menu's rows, for setuiSideMenu: their names, which ones begin a group, and the selected one.
+int menuStartRows(const char **names, unsigned char *group, int max, int *sel);
+// The Start menu is about to be shown (ScreenManager::switchTo): its panel slides in.
+void menuStartOpening(void);
 void menuRenderInfo();
 void menuRenderGameMenu();
 void menuRenderAppMenu();
