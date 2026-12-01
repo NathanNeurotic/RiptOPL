@@ -36,6 +36,7 @@ typedef struct { u64 sector; u32 count; } bd_fragment_t;
 #define USBMASS_IOCTL_GET_LBA 1
 #define USBMASS_IOCTL_GET_FRAGLIST 2
 #define LOG(...) ((void)0)
+#define diagLog(...) ((void)0)
 #define HDD_VMC_MAP_ENTRIES 11
 #define MODE_FLAG_READ_ONLY 0x08
 typedef struct { unsigned char flags; } item_list_t;
