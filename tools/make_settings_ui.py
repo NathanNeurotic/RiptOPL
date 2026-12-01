@@ -146,7 +146,9 @@ def main():
         alpha.paste(done(img, 24), (2 + 25 * i, 24))
 
     out = Image.frombytes("P", (W, H), alpha.tobytes())
-    out.putpalette([255, 255, 255] * 256)
+    # 128, not 255: a texture's colour is multiplied by the drawing colour with 128 as one, so a box's
+    # round corners come out the same colour as its plain middle.
+    out.putpalette([128, 128, 128] * 256)
     out.save(OUT, transparency=bytes(range(256)), optimize=True)
     print("wrote", os.path.relpath(OUT, ROOT), os.path.getsize(OUT), "bytes")
 

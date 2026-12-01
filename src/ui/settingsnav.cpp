@@ -310,24 +310,76 @@ static void navForget(void)
     navMore = 0;
 }
 
-// A text row's value as a number (FNV-1a), so a row typed back to what it was drops off the list like any other.
-static int navTextKey(const char *text)
+// A row is one line of the page: its label and its value, or its values (an address row has four numbers).
+static int navEndsRow(const struct UIItem *it)
+{
+    return it->type == UI_BREAK || it->type == UI_SPLITTER || it->type == UI_OK || it->type == UI_TERMINATOR;
+}
+
+static const struct UIItem *navNextRow(const struct UIItem *row)
+{
+    while (!navEndsRow(row))
+        row++;
+    return row->type == UI_TERMINATOR ? row : row + 1;
+}
+
+static int navIsNumber(const struct UIItem *it)
+{
+    return it->type == UI_INT || it->type == UI_BOOL || it->type == UI_ENUM;
+}
+
+static int navIsText(const struct UIItem *it)
+{
+    return it->type == UI_STRING || it->type == UI_PASSWORD;
+}
+
+// The row's first value, which names the row in the change list; NULL for a row with none.
+static const struct UIItem *navRowControl(const struct UIItem *row)
+{
+    for (; !navEndsRow(row); row++) {
+        if (navIsNumber(row) || navIsText(row))
+            return row;
+    }
+    return NULL;
+}
+
+static int navRowChanged(const struct UIItem *row)
+{
+    for (; !navEndsRow(row); row++) {
+        if (navIsNumber(row) ? row->intvalue.current != row->intvalue.def :
+                               (navIsText(row) && strncmp(row->stringvalue.text, row->stringvalue.def, UI_STRING_SIZE) != 0))
+            return 1;
+    }
+    return 0;
+}
+
+// All of a row's values as one number (FNV-1a), as they were when the page opened or as they stand, so a
+// row set back to what it was drops off the list whatever it holds.
+static int navRowKey(const struct UIItem *row, int asOpened)
 {
     unsigned int h = 2166136261u;
-    for (int n = 0; n < UI_STRING_SIZE && text[n] != '\0'; n++)
-        h = (h ^ (unsigned char)text[n]) * 16777619u;
+
+    for (; !navEndsRow(row); row++) {
+        if (navIsNumber(row)) {
+            h = (h ^ (unsigned int)(asOpened ? row->intvalue.def : row->intvalue.current)) * 16777619u;
+        } else if (navIsText(row)) {
+            const char *text = asOpened ? row->stringvalue.def : row->stringvalue.text;
+            for (int n = 0; n < UI_STRING_SIZE && text[n] != '\0'; n++)
+                h = (h ^ (unsigned char)text[n]) * 16777619u;
+        }
+    }
     return (int)h;
 }
 
-static void navNoteRow(struct UIItem *ui, struct UIItem *item)
+static void navNoteRow(const struct UIItem *ui, const struct UIItem *row)
 {
-    const int isInt = item->type == UI_INT || item->type == UI_BOOL || item->type == UI_ENUM;
+    const struct UIItem *item = navRowControl(row);
     int i;
 
     for (i = 0; i < navChangeCount; i++) {
         if (navChanges[i].id != item->id)
             continue;
-        if ((isInt ? item->intvalue.current : navTextKey(item->stringvalue.text)) == navChanges[i].was)
+        if (navRowKey(row, 0) == navChanges[i].was)
             navChanges[i] = navChanges[--navChangeCount]; // back to what it was
         return;
     }
@@ -347,29 +399,16 @@ static void navNoteRow(struct UIItem *ui, struct UIItem *item)
     }
     NavChange *c = &navChanges[navChangeCount++];
     c->id = item->id;
-    c->was = isInt ? item->intvalue.def : navTextKey(item->stringvalue.def);
+    c->was = navRowKey(row, 1);
     c->labelId = label != NULL ? label->label.stringId : -1;
     c->label = label != NULL ? label->label.text : NULL;
 }
 
 static void navNoteChanges(struct UIItem *ui)
 {
-    for (struct UIItem *item = ui; item->type != UI_TERMINATOR; item++) {
-        switch (item->type) {
-            case UI_INT:
-            case UI_BOOL:
-            case UI_ENUM:
-                if (item->intvalue.current != item->intvalue.def)
-                    navNoteRow(ui, item);
-                break;
-            case UI_STRING:
-            case UI_PASSWORD:
-                if (strncmp(item->stringvalue.text, item->stringvalue.def, UI_STRING_SIZE) != 0)
-                    navNoteRow(ui, item);
-                break;
-            default:
-                break;
-        }
+    for (const struct UIItem *row = ui; row->type != UI_TERMINATOR; row = navNextRow(row)) {
+        if (navRowChanged(row))
+            navNoteRow(ui, row);
     }
 }
 
@@ -403,18 +442,16 @@ static int navCountUnsaved(int *count)
 {
     int n = navChangeCount, any = navUnsaved, i;
 
-    for (struct UIItem *item = navShown; item != NULL && item->type != UI_TERMINATOR; item++) {
-        const int isInt = item->type == UI_INT || item->type == UI_BOOL || item->type == UI_ENUM;
-        if (isInt ? item->intvalue.current == item->intvalue.def :
-                    ((item->type != UI_STRING && item->type != UI_PASSWORD) ||
-                     strncmp(item->stringvalue.text, item->stringvalue.def, UI_STRING_SIZE) == 0))
+    for (const struct UIItem *row = navShown; row != NULL && row->type != UI_TERMINATOR; row = navNextRow(row)) {
+        if (!navRowChanged(row))
             continue;
         any = 1;
-        for (i = 0; i < navChangeCount && navChanges[i].id != item->id; i++)
+        const int id = navRowControl(row)->id;
+        for (i = 0; i < navChangeCount && navChanges[i].id != id; i++)
             ;
         if (i == navChangeCount)
             n++;
-        else if (isInt && item->intvalue.current == navChanges[i].was)
+        else if (navRowKey(row, 0) == navChanges[i].was)
             n--;
     }
     *count = n;
