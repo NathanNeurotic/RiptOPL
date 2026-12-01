@@ -146,6 +146,11 @@ int netTimeDhcpInUse(void)
     return netTimeDhcp;
 }
 
+void netTimeForgetDhcp(void)
+{
+    netTimeDhcp = false;
+}
+
 int netTimeUseDhcp(void)
 {
     const int saved = ps2_ip_use_dhcp, startup = gNetworkStartup;

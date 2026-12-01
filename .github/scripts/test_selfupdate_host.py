@@ -277,6 +277,14 @@ def source_checks():
           "if (looked_up || pass || netTimeDhcp || ps2_ip_use_dhcp || gNetworkStartup == 0 || netTimeUseDhcp() != 0)" in nettime and
           re.search(r"ps2_ip_use_dhcp = 1;\s*const int rc = ethApplyConfig\(\);\s*ps2_ip_use_dhcp = saved;", nettime) is not None,
           "the DHCP fallback must leave a connected share's address and the saved settings alone")
+    net_page = (ROOT / "src/ui/guisettings.cpp").read_text(encoding="utf-8")
+    net_page = net_page[net_page.index("int guiShowNetConfig(void)"):]
+    net_page = net_page[:net_page.index("\n}\n")]
+    forget = re.search(r"if \(guiSmbLinkChanged\(&smbBefore\)\)\s*netTimeForgetDhcp\(\);", net_page)
+    check("dhcp_fallback_forgotten_on_new_settings",
+          re.search(r"void netTimeForgetDhcp\(void\)\s*\{\s*netTimeDhcp = false;\s*\}", nettime) is not None and
+          forget is not None and net_page.index("&ps2_dns[i]);") < forget.start(),
+          "settings changed on the Network page must be tried as saved before the router is asked for an address again")
     wait_run = wait[wait.index("void DeferredIoWait::run()"):wait.index("void guiHandleDeferedIO(")]
     check("cancelled_worker_blocks_deferred_waits", wait_run.index("selfUpdateDownloadCancelling()") <
           wait_run.index("runWithMessage();") and wait_run.index("return;") < wait_run.index("runWithDialog();"),

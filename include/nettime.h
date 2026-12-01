@@ -26,8 +26,10 @@ int netTimeNicBusy(void);
 int netTimeFetch(int t[6]);
 
 // The DHCP step above, shared with Check for Updates. netTimeUseDhcp returns 0 once the router gave
-// an address; netTimeDhcpInUse is 1 from then on.
+// an address; netTimeDhcpInUse is 1 from then on, until the Network page changes the settings and
+// calls netTimeForgetDhcp: the new settings are tried as saved first.
 int netTimeUseDhcp(void);
 int netTimeDhcpInUse(void);
+void netTimeForgetDhcp(void);
 
 #endif

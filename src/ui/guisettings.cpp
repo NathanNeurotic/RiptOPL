@@ -1010,6 +1010,10 @@ reshow_network:
         // Applied network settings invalidate the peer a previous menu query verified.
         raNetForgetPeer();
 #endif
+        // Changed settings are tried as saved before Set from Internet or Check for Updates asks the
+        // router for an address again: the old fixed address was the one that needed it.
+        if (guiSmbLinkChanged(&smbBefore))
+            netTimeForgetDhcp();
         applyConfig(-1, -1, 0);
 
         // OK is an Apply action for the live SMB stack, not merely a RAM/config edit -- and after a
