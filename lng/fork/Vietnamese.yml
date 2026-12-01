@@ -562,10 +562,10 @@ translations:
   HINT_DEBUG: 'Hỗ trợ nhà phát triển: màn hình màu khi trò chơi khởi động, và bộ đếm nạp ảnh trong menu.'
   HINT_BDMPREFIX: Thư mục con trên ổ USB, MX4SIO, iLink và exFAT chứa các thư mục trò chơi. Để trống thì dùng gốc của ổ.
   HINT_ETHPREFIX: Thư mục con trên thư mục chia sẻ SMB chứa các thư mục trò chơi. Để trống thì dùng gốc của thư mục chia sẻ.
-  HINT_HDDGAMELISTCACHE: Nhớ danh sách trò chơi của HDD APA để các lần quét sau nhanh hơn.
-  HINT_BDMCACHE: Bộ đệm đọc trước cho USB và các ổ BDM khác khi đang chơi. Lớn hơn có thể giúp truyền mượt hơn nhưng tốn bộ nhớ hơn.
-  HINT_HDDCACHE: Bộ đệm đọc trước cho HDD trong khi đang chơi.
-  HINT_SMBCACHE: Bộ đệm đọc trước cho SMB khi đang chơi.
+  HINT_HDDGAMELISTCACHE: "Bật: ổ cứng trong mở với danh sách game đã lưu lần trước, nên game hiện ra nhanh hơn. Sau khi thêm hoặc xóa game trên PC, nhấn SELECT trong danh sách game để đọc lại ổ đĩa. Tắt (mặc định): đọc ổ đĩa mỗi lần khởi động."
+  HINT_BDMCACHE: "Chỉ có tác dụng khi game đang chạy và không liên quan đến danh sách game. Các lần đọc đĩa nhỏ của game lấy từ bộ đệm gồm từng này khối 2 KB (16 = 32 KB). Cũng dùng cho ổ cứng trong (exFAT), PC CARD CF và UDPFS. 0 là tắt. Hãy để 16 trừ khi game chạy không ổn."
+  HINT_HDDCACHE: "Chỉ có tác dụng khi game đang chạy và không liên quan đến danh sách game. Các lần đọc đĩa nhỏ của game lấy từ bộ đệm gồm từng này khối 2 KB (8 = 16 KB). 0 là tắt. Hãy để 8 trừ khi game chạy không ổn."
+  HINT_SMBCACHE: "Chỉ có tác dụng khi game đang chạy và không liên quan đến danh sách game. Các lần đọc đĩa nhỏ của game lấy từ bộ đệm gồm từng này khối 2 KB (16 = 32 KB). 0 là tắt. Hãy để 16 trừ khi game chạy không ổn."
   HINT_CORE_LOADER: Lõi cho trò chơi này khi cả hai đều được hỗ trợ. SMB/HTTP chỉ dùng <OPL>. Mặc định theo Chạy trò chơi. Trên UDPFS/UDPBD, Mặc định là Neutrino.
   HINT_DMA_MODE: Chế độ truyền của HDD trong cho trò chơi này. Hạ xuống nếu trò chơi giật hoặc treo.
   HINT_DNAS_GAMEID: ID đĩa cho trò chơi trực tuyến DNAS. Nạp từ đĩa sẽ đọc nó từ đĩa gốc.
@@ -685,3 +685,45 @@ translations:
   HINT_THEME_VIEW: "Cách chủ đề hiển thị trò chơi: List, Coverflow, PSBBN Flow hoặc Grid. Giữ L3 ở trang chính để chuyển. Chủ đề không có kiểu xem đó sẽ dùng kiểu mặc định."
   BOTH: Cả hai
   NET_READ_ONLY_VMC: "Máy chủ UDPBD/UDPFS này chỉ đọc, nên không thể dùng VMC trên đó. Trò chơi lưu vào thẻ nhớ thật."
+  SETNAV_DEVICES: "Thiết bị"
+  SETNAV_THEME_ART: "Chủ đề & ảnh bìa"
+  SETNAV_PS2_GAMES: "Game PS2"
+  SETNAV_PS1_GAMES: "Game PS1"
+  SETNAV_SOUND: "Âm thanh"
+  SETNAV_SYSTEM: "Hệ thống"
+  SETNAV_ABOUT_LIBRARY: "Giao diện danh sách game, các trang của chúng và RiptOPL mở gì khi khởi động."
+  SETNAV_ABOUT_DEVICES: "RiptOPL kiểm tra ổ đĩa và thẻ nào khi khởi động, và ở vị trí nào trên đó."
+  SETNAV_ABOUT_NETWORK: "Địa chỉ riêng của PS2 và máy chủ cung cấp game qua mạng."
+  SETNAV_ABOUT_DISPLAY: "Chế độ video, vị trí màn hình và cỡ chữ."
+  SETNAV_ABOUT_THEME: "Chủ đề, ảnh bìa và hình nền."
+  SETNAV_ABOUT_PS2: "Cách khởi chạy game PS2 và reset trong game."
+  SETNAV_ABOUT_PS1: "POPSTARTER và Ember, hai cách để chơi game PS1."
+  SETNAV_ABOUT_CONTROLLER: "Nút trong menu, rung và tùy chọn tay cầm cho game."
+  SETNAV_ABOUT_SOUND: "Âm thanh menu, nhạc và âm lượng của chúng."
+  SETNAV_ABOUT_SYSTEM: "Ngôn ngữ, Thoát sẽ đi đâu, khóa trẻ em và nơi lưu cài đặt."
+  SETNAV_LISTS: "Danh sách"
+  SETNAV_STARTUP: "Khởi động"
+  SETNAV_SPEED: "Danh sách đã lưu"
+  SETNAV_START_MODES: "Chế độ khởi động"
+  SETNAV_FOLDERS: "Thư mục"
+  SETNAV_CONNECTION: "Kết nối"
+  SETNAV_THIS_CONSOLE: "Máy này"
+  SETNAV_SERVER: "Máy chủ"
+  SETNAV_SCREEN: "Màn hình"
+  SETNAV_TEXT: "Chữ"
+  SETNAV_ARTWORK: "Ảnh bìa"
+  SETNAV_BACKGROUND: "Hình nền"
+  SETNAV_STARTING: "Chạy game"
+  SETNAV_IGR: "Reset trong game"
+  SETNAV_DRIVERS: "Trình điều khiển"
+  SETNAV_GENERAL: "Chung"
+  SETNAV_UNSAVED: "Thay đổi chưa lưu"
+  SETNAV_CHANGE: "Thay đổi"
+  SETNAV_CATEGORIES: "Danh mục"
+  SETNAV_NOTHING_HERE: "Không có gì để thiết lập ở đây với các lựa chọn hiện tại."
+  GAME_READ_BUFFER: "Bộ đệm đọc trong game"
+  CACHE_GAME_LIST: "Nhớ danh sách game"
+  HINT_GAMELISTCACHE: "Bật: thiết bị này mở với danh sách game đã lưu lần trước, nên game hiện ra nhanh hơn. Sau khi thêm hoặc xóa game trên PC, nhấn SELECT trong danh sách game để đọc lại thiết bị. Tắt (mặc định): đọc thiết bị mỗi lần khởi động. Không dùng khi đang bật duyệt thư mục, trừ trên mạng."
+  GLC_HDD_APA: "      Ổ cứng trong (APA)"
+  ADV_HDD_CACHE: "      Ổ cứng trong (APA)"
+  ADV_SMB_CACHE: "      Mạng (SMB/NFS)"

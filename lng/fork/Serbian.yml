@@ -428,10 +428,10 @@ translations:
   HINT_DEBUG: 'Pomoć za programere: obojeni ekrani dok se igra pokreće i brojači učitavanja slika u meniju.'
   HINT_BDMPREFIX: Podfascikla na USB, MX4SIO, iLink i exFAT uređajima u kojoj su fascikle igara. Prazno koristi koren uređaja.
   HINT_ETHPREFIX: Podfascikla na SMB deljenju u kojoj su fascikle igara. Prazno koristi koren deljenja.
-  HINT_HDDGAMELISTCACHE: Pamti listu igara na APA HDD-u da bi kasnija skeniranja bila brža.
-  HINT_BDMCACHE: Keš unapred čitanja za USB i druge BDM uređaje u igri. Veći može da ujednači strimovanje, ali troši više memorije.
-  HINT_HDDCACHE: Keš unapred čitanja za unutrašnji HDD u igri.
-  HINT_SMBCACHE: Keš unapred čitanja za SMB u igri.
+  HINT_HDDGAMELISTCACHE: "Uklj.: unutrašnji HDD se otvara sa listom igara sačuvanom prošli put, pa se igre prikažu ranije. Posle dodavanja ili uklanjanja igara na računaru pritisnite SELECT u listi igara da se disk ponovo pročita. Isklj. (podrazumevano): čita disk pri svakom pokretanju."
+  HINT_BDMCACHE: "Važno je samo dok igra radi i nema veze sa listama igara. Mala čitanja diska iz igre dolaze iz bafera od ovoliko blokova po 2 KB (16 = 32 KB). Koristi se i za unutrašnji HDD (exFAT), PC CARD CF i UDPFS. 0 ga isključuje. Ostavite 16 osim ako igra ne radi kako treba."
+  HINT_HDDCACHE: "Važno je samo dok igra radi i nema veze sa listama igara. Mala čitanja diska iz igre dolaze iz bafera od ovoliko blokova po 2 KB (8 = 16 KB). 0 ga isključuje. Ostavite 8 osim ako igra ne radi kako treba."
+  HINT_SMBCACHE: "Važno je samo dok igra radi i nema veze sa listama igara. Mala čitanja diska iz igre dolaze iz bafera od ovoliko blokova po 2 KB (16 = 32 KB). 0 ga isključuje. Ostavite 16 osim ako igra ne radi kako treba."
   HINT_CORE_LOADER: Jezgro za ovu igru gde su podržana oba. SMB/HTTP samo za <OPL>. Podrazumevano prati Pokretanje igara. Na UDPFS/UDPBD Podrazumevano je Neutrino.
   HINT_DMA_MODE: Režim prenosa unutrašnjeg HDD-a za ovu igru. Smanjite ga ako igra secka ili se zamrzava.
   HINT_DNAS_GAMEID: ID diska za DNAS onlajn igre. Učitaj sa diska ga čita sa originalnog diska.
@@ -548,3 +548,45 @@ translations:
   HINT_THEME_VIEW: "Како тема приказује ваше игре: List, Coverflow, PSBBN Flow или Grid. Држите L3 на главној страници за промену. Теме без тог приказа користе свој подразумевани приказ."
   BOTH: Oba
   NET_READ_ONLY_VMC: "Овај UDPBD/UDPFS сервер је само за читање, па се на њему не може користити VMC. Игра снима на праву меморијску картицу."
+  SETNAV_DEVICES: "Uređaji"
+  SETNAV_THEME_ART: "Tema i omoti"
+  SETNAV_PS2_GAMES: "PS2 igre"
+  SETNAV_PS1_GAMES: "PS1 igre"
+  SETNAV_SOUND: "Zvuk"
+  SETNAV_SYSTEM: "Sistem"
+  SETNAV_ABOUT_LIBRARY: "Kako izgledaju liste igara, koje stranice imaju i šta RiptOPL otvara pri pokretanju."
+  SETNAV_ABOUT_DEVICES: "Koje diskove i kartice RiptOPL pregleda pri pokretanju i gde na njima."
+  SETNAV_ABOUT_NETWORK: "Sopstvena adresa PS2 i server sa kog dolaze mrežne igre."
+  SETNAV_ABOUT_DISPLAY: "Video režim, položaj slike i veličina teksta."
+  SETNAV_ABOUT_THEME: "Tema, omoti i pozadine."
+  SETNAV_ABOUT_PS2: "Kako se pokreću PS2 igre i reset u igri."
+  SETNAV_ABOUT_PS1: "POPSTARTER i Ember, dva načina igranja PS1 igara."
+  SETNAV_ABOUT_CONTROLLER: "Dugmad menija, vibracija i opcije kontrolera za igre."
+  SETNAV_ABOUT_SOUND: "Zvukovi menija, muzika i njihova jačina."
+  SETNAV_ABOUT_SYSTEM: "Jezik, kuda vodi Izlaz, roditeljska zaštita i gde se čuvaju podešavanja."
+  SETNAV_LISTS: "Liste"
+  SETNAV_STARTUP: "Pokretanje"
+  SETNAV_SPEED: "Sačuvane liste"
+  SETNAV_START_MODES: "Režimi pokretanja"
+  SETNAV_FOLDERS: "Fascikle"
+  SETNAV_CONNECTION: "Veza"
+  SETNAV_THIS_CONSOLE: "Ova konzola"
+  SETNAV_SERVER: "Server"
+  SETNAV_SCREEN: "Ekran"
+  SETNAV_TEXT: "Tekst"
+  SETNAV_ARTWORK: "Omoti"
+  SETNAV_BACKGROUND: "Pozadina"
+  SETNAV_STARTING: "Pokretanje igara"
+  SETNAV_IGR: "Reset u igri"
+  SETNAV_DRIVERS: "Drajveri"
+  SETNAV_GENERAL: "Opšte"
+  SETNAV_UNSAVED: "Nesačuvane izmene"
+  SETNAV_CHANGE: "Promeni"
+  SETNAV_CATEGORIES: "Kategorije"
+  SETNAV_NOTHING_HERE: "Uz trenutne izbore ovde nema šta da se podesi."
+  GAME_READ_BUFFER: "Bafer čitanja u igri"
+  CACHE_GAME_LIST: "Zapamti listu igara"
+  HINT_GAMELISTCACHE: "Uklj.: ovaj uređaj se otvara sa listom igara sačuvanom prošli put, pa se igre prikažu ranije. Posle dodavanja ili uklanjanja igara na računaru pritisnite SELECT u listi igara da se uređaj ponovo pročita. Isklj. (podrazumevano): čita uređaj pri svakom pokretanju. Ne koristi se dok je uključeno pregledanje fascikli, osim na mreži."
+  GLC_HDD_APA: "      Unutrašnji HDD (APA)"
+  ADV_HDD_CACHE: "      Unutrašnji HDD (APA)"
+  ADV_SMB_CACHE: "      Mreža (SMB/NFS)"
