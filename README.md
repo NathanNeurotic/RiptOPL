@@ -22,12 +22,19 @@
 A heartfelt thank you to developers who have contributed pull requests directly to this fork. Anyone who opens a pull request against RiptOPL is featured here at the top of the README in recognition of their support for the project and solidarity with its maintainer:
 ### [@akilluminati47](https://gitlab.com/akilluminati247) of [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2)
 ### [@techwritescode](https://github.com/techwritescode)
+- **[#1](https://github.com/NathanNeurotic/RiptOPL/pull/1)** (`ps2build`, closed) — initial ps2build migration proposal covering build definitions, CI, and packaging. [PR commits](https://github.com/NathanNeurotic/RiptOPL/pull/1/commits)
 - **[#9](https://github.com/NathanNeurotic/RiptOPL/pull/9), [#10](https://github.com/NathanNeurotic/RiptOPL/pull/10)** (`ps2build`): two steps of the ps2build port, game sources as classes with the Settings shell, and the SourceRegistry.
+- **[#12](https://github.com/NathanNeurotic/RiptOPL/pull/12)** (`Boot splash`, closed) — proposed displaying the techwritescode logo on the boot splash. [PR commits](https://github.com/NathanNeurotic/RiptOPL/pull/12/commits)
 - **[#18](https://github.com/NathanNeurotic/RiptOPL/pull/18)** (`Toolchain`): builds with clang as well as GCC.
+### [@eggcatroll](https://github.com/eggcatroll)
+- **[#70](https://github.com/NathanNeurotic/RiptOPL/pull/70)** (`Storage`, merged) — ported native BDM read-buffer alignment from Open PS2 Loader and added regression coverage. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/796eb8355717a6e85ee033141d6d6aff4655a5a7)
+- **[#310](https://github.com/NathanNeurotic/RiptOPL/pull/310)** (`In-game SMB`, merged) — bounded SMB negotiation retries and added SMB 3.0/3.0.2 fallback. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/a566d3f65aa214976f44ec675b644d11f4b2433b)
 ### [@belomaxorka](https://github.com/belomaxorka) of [YAOPL](https://github.com/yaopl/yaopl)
 - **[#563](https://github.com/NathanNeurotic/RiptOPL/pull/563)** (`Updater`): fixes the RiptOPLite updater's release asset names.
 ### [@sahlberg](https://github.com/sahlberg) (Ronnie Sahlberg)
-- **[#564](https://github.com/NathanNeurotic/RiptOPL/pull/564)** (`Game music`, open): per-game background music from `ART/<name>_BGM.ogg`, with pop-fe installing it.
+- **[#564](https://github.com/NathanNeurotic/RiptOPL/pull/564)** (`Game music`, merged) — added per-game background music from `ART/<name>_BGM.ogg`, with pop-fe installing it. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/18dcfe558189e80f3f94421739da3cbecc83e5b1)
+### [@mistys13](https://github.com/mistys13)
+- **[#596](https://github.com/NathanNeurotic/RiptOPL/pull/596)** (`RetroAchievements`, merged) — made telemetry strictly opt-in, gated polling and card updates on a valid runtime, and added regression coverage. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/4b0f127b3ae83da42f6d2458b8d798e4a8317434)
 ### [@seaweedflow](https://github.com/seaweedflow)
 - **[#461](https://github.com/NathanNeurotic/RiptOPL/pull/461)** (`HDD PS1 list`, closed): a cached PS1 list for the internal HDD, so L3 flips stop rescanning the drive.
 ### [@oMrRexD](https://github.com/oMrRexD) (MrRexD) of [sd2cloud](https://github.com/oMrRexD/sd2cloud)
