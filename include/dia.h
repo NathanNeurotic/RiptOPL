@@ -144,6 +144,10 @@ void diaSetPaneRows(int rows);
 // The rows' fade (0 to 0x80) and how far below their place they are drawn, set by the chrome each frame: the
 // rows fade in and rise into place when Settings opens and when the tab or category changes.
 void diaSetPaneLook(int alpha, int rise);
+// The next dialog to open fades in and rises into place over DIA_OPEN_FRAMES, while `under` (given what is left
+// of its own fade, 0x80 down to 0) draws what it opened from. NULL calls it off, and returns whether a dialog
+// did open that way. Not for the Settings layout.
+int diaFadeNextOpen(void (*under)(int alpha));
 int diaPaneRows(void);
 // Marks ordinary child editors opened from a Settings page so they keep Settings' controller
 // semantics and footer wording without opting into peer-screen L1/R1 navigation.

@@ -492,8 +492,10 @@ constexpr int NAV_ABOUT_MAX_LINES = 8; // a long description may take this many,
 
 static struct UIItem *navShown; // the page on screen
 static const char *navWhyNot;   // why the page could not open (SettingsShell::unavailable), for the empty panel
-constexpr int NAV_OPEN_FRAMES = 10, NAV_ROWS_FRAMES = 6;
+constexpr int NAV_OPEN_FRAMES = 10, NAV_ROWS_FRAMES = 6, NAV_START_FRAMES = 4;
 static int navOpenFrame, navRowsFrame, navPillFrame; // navChrome's motion
+static int navFromStart;                              // opened from the Start menu: its panel becomes the category list
+static int navClosing;                                // navClose's frames: the opening, backwards
 static int navBegan;            // a page reached its dialog (SettingsShell::showFromPage)
 
 // The counter as the rows stand this frame: what is noted already, and the open page's rows on top of it.
@@ -615,6 +617,71 @@ static void navDrawHints(int rowsFocus, int editing)
         x = guiDrawIconAndText(icons[i], hints[i], gTheme->fonts[0], x, y, gTheme->textColor) + 12;
 }
 
+// ------------------------------- the Start menu's panel -------------------------------
+
+constexpr int SIDE_ROWS = 20, SIDE_PITCH = 26, SIDE_GAP = 12;
+
+// The rows, and where they sit in the box: the first row's top and the pitch. Returns the row count.
+static int sideRows(const char **names, unsigned char *group, int *sel, int *top, int *pitch)
+{
+    const int height = gTheme->usedHeight - NAV_BOTTOM - NAV_TOP;
+    const int count = menuStartRows(names, group, SIDE_ROWS, sel);
+    int gaps = 0;
+
+    for (int i = 0; i < count; i++)
+        gaps += group[i];
+    *pitch = count > 0 ? (height - 12 - gaps * SIDE_GAP) / count : SIDE_PITCH;
+    if (*pitch > SIDE_PITCH)
+        *pitch = SIDE_PITCH;
+    *top = NAV_TOP + (height - count * *pitch - gaps * SIDE_GAP) / 2;
+    return count;
+}
+
+int setuiSideMenuSelY(int *rowH)
+{
+    const char *names[SIDE_ROWS];
+    unsigned char group[SIDE_ROWS];
+    int sel, y, pitch;
+    const int count = sideRows(names, group, &sel, &y, &pitch);
+
+    for (int i = 0; i < count && i <= sel; i++)
+        y += (i < sel ? pitch : 0) + group[i] * SIDE_GAP;
+    *rowH = pitch - 2;
+    return y;
+}
+
+void setuiSideMenu(int boxAlpha, int namesAlpha, int dx, int bar)
+{
+    const int font = gTheme->fonts[0], x = NAV_MARGIN + dx;
+    const char *names[SIDE_ROWS];
+    unsigned char group[SIDE_ROWS];
+    int sel, y, pitch;
+    const int count = sideRows(names, group, &sel, &y, &pitch);
+
+    if (boxAlpha > 0)
+        setuiBox(x, NAV_TOP, NAV_LIST_W, gTheme->usedHeight - NAV_BOTTOM - NAV_TOP, setuiPanel(0x62 * boxAlpha / 0x80),
+                 setuiInk(0x1C * boxAlpha / 0x80));
+    if (bar) { // it glides to the selected row: half of what is left each frame
+        static int barY;
+        int rowH;
+        const int to = setuiSideMenuSelY(&rowH), left = to - barY;
+        barY = (left > 120 || left < -120 || (left < 2 && left > -2)) ? to : barY + left / 2;
+        setuiFrame++;
+        setuiBox(x + 4, barY, NAV_LIST_W - 8, rowH, setuiAccent((0x30 + setuiPulse()) * namesAlpha / 0x80), setuiAccent(0x60 * namesAlpha / 0x80));
+    }
+    if (namesAlpha < 0x08)
+        return;
+    for (int i = 0; i < count; i++) {
+        if (group[i]) { // a thin line over the first row of a group
+            rmDrawRect(x + 16, y + SIDE_GAP / 2, NAV_LIST_W - 32, 1, setuiInk(0x1C * namesAlpha / 0x80));
+            y += SIDE_GAP;
+        }
+        fntRenderStringFit(font, x + 16, y + (pitch - 2) / 2, ALIGN_VCENTER, NAV_LIST_W - 32, names[i],
+                           setuiWithAlpha(i == sel ? setuiLit() : setuiText(), namesAlpha), i == sel && bar);
+        y += pitch;
+    }
+}
+
 static int navChrome(int rowsFocus, int hintId, int editing);
 
 // Where the rows go: inside the panel, which moves as the category list slides.
@@ -636,7 +703,9 @@ static int navChrome(int rowsFocus, int hintId, int editing)
     // NAV_OPEN_FRAMES. A new tab or category: its rows do the same over NAV_ROWS_FRAMES.
     static int shownCat = -1, shownTab = -1;
     setuiFrame++;
-    if (navOpenFrame < NAV_OPEN_FRAMES)
+    if (navClosing)
+        navOpenFrame--;
+    else if (navOpenFrame < NAV_OPEN_FRAMES)
         navOpenFrame++;
     if (shownCat != navCat || shownTab != navTab)
         navRowsFrame = 0;
@@ -680,21 +749,42 @@ static int navChrome(int rowsFocus, int hintId, int editing)
     if (x + 12 + navTextW(version) < pillX - 8)
         fntRenderString(font, x + 12, 22, ALIGN_VCENTER, 0, 0, version, setuiAlpha(gTheme->textColor, 60));
 
-    // The categories.
+    // The categories. From the Start menu the box is the Start menu's own and never fades: its rows fade out
+    // over the first NAV_START_FRAMES and the categories fade in over the rest, and the bar glides from the
+    // row that was picked to the category.
+    const int startAlpha = !navFromStart || navOpenFrame >= NAV_START_FRAMES ? 0 : 0x80 * (NAV_START_FRAMES - navOpenFrame) / NAV_START_FRAMES;
+    const int catsAlpha = !navFromStart ? openAlpha : navOpenFrame <= NAV_START_FRAMES ? 0 : 0x80 * (navOpenFrame - NAV_START_FRAMES) / (NAV_OPEN_FRAMES - NAV_START_FRAMES);
+    if (navFromStart)
+        rmSetFade(0x80, 0);
     setuiBox(NAV_MARGIN, top, navListW, height, setuiPanel(0x62), setuiInk(0x1C));
+    if (startAlpha > 0)
+        setuiSideMenu(0, startAlpha, 0, 0);
     int pitch = (height - 12) / NAV_CATS;
     if (pitch > 38)
         pitch = 38;
+    {
+        static int barY;
+        int barH = pitch - 2, startH;
+        int to = top + 6 + navCat * pitch;
+        const int startY = navFromStart ? setuiSideMenuSelY(&startH) : 0;
+        if (navFromStart) // the bar is as tall as a Start menu row at one end and as a category at the other
+            barH = startH + (barH - startH) * navOpenFrame / NAV_OPEN_FRAMES;
+        if (navClosing)
+            to = startY;
+        const int left = to - barY;
+        if (navOpenFrame < 2 && !navClosing)
+            barY = navFromStart ? startY : to;
+        else
+            barY = (left < 2 && left > -2) ? to : barY + left / 2;
+        // The cursor while the list has it; where the rows belong while they have it.
+        setuiBox(NAV_MARGIN + 4, barY, navListW - 8, barH, rowsFocus ? setuiInk(0x12) : setuiAccent(0x30 + setuiPulse()),
+                 rowsFocus ? setuiInk(0x1C) : setuiAccent(0x60));
+    }
+    if (navFromStart)
+        rmSetFade(catsAlpha, 0);
     for (i = 0; i < NAV_CATS; i++) {
         const int y = top + 6 + i * pitch, cy = y + (pitch - 2) / 2;
         const int here = i == navCat;
-        if (here) { // the cursor while the list has it; where the rows belong while they have it. It glides.
-            static int barY;
-            const int left = y - barY;
-            barY = (navOpenFrame < 2 || (left < 2 && left > -2)) ? y : barY + left / 2;
-            setuiBox(NAV_MARGIN + 4, barY, navListW - 8, pitch - 2, rowsFocus ? setuiInk(0x12) : setuiAccent(0x30 + setuiPulse()),
-                     rowsFocus ? setuiInk(0x1C) : setuiAccent(0x60));
-        }
         x = NAV_MARGIN + 12;
         x += setuiBadge(i, here, x, cy - SETUI_BADGE / 2) + 8;
         if (namesAlpha < 0x10)
@@ -704,6 +794,7 @@ static int navChrome(int rowsFocus, int hintId, int editing)
         if (here)
             fntRenderString(font, NAV_MARGIN + navListW - 18, cy, ALIGN_VCENTER, 0, 0, ">", setuiWithAlpha(setuiDim(), 0x58 * namesAlpha / 0x80));
     }
+    rmSetFade(openAlpha, openDrop);
 
     // The category's panel: its name, its tabs, then (drawn by the dialog) its rows, and what the row is for.
     const int px = navPanelX(), pw = navPanelW();
@@ -745,6 +836,26 @@ static int navChrome(int rowsFocus, int hintId, int editing)
     navDrawHints(rowsFocus, editing);
     rmSetFade(0x80, 0);
     return rise;
+}
+
+// Leaving Settings for the Start menu it was opened from: the opening, backwards. Only the frame is drawn:
+// the page has closed, and its rows are not ours to draw any more.
+static void navClose(void)
+{
+    if (!navFromStart)
+        return;
+    navClosing = 1;
+    while (navOpenFrame > 0) {
+        guiStartFrame();
+        if (guiDrawBGSettings() == 0)
+            guiDrawBGPlasma();
+        guiDrawAmbientEffects();
+        navChrome(0, -1, 0);
+        guiEndFrame();
+    }
+    navClosing = 0;
+    navFromStart = 0;
+    diaSetPane(0, 0, 0, 0, NULL);
 }
 
 // ------------------------------- the shell -------------------------------
@@ -925,6 +1036,7 @@ void SettingsShell::showFromPage(int page, int showIndexFirst)
     // The categories first, or (a shortcut such as the PS1 list's) straight into the rows of `page`.
     navCat = navTab = 0;
     navOpenFrame = 0;
+    navFromStart = showIndexFirst; // only the Start menu opens Settings on its categories
     navListW = NAV_LIST_W;
     diaSetPaneRows(0);
     if (!showIndexFirst) {
@@ -993,6 +1105,7 @@ void SettingsShell::showFromPage(int page, int showIndexFirst)
                     shellActive_ = false;
                     savePending_ = 0;
                     navForget();
+                    navClose();
                     return;
                 }
                 break;

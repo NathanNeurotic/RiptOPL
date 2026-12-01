@@ -541,8 +541,8 @@ if 'MENU_RETIRED_NETWORK_UPDATE' not in menusys_c:
     failures.append('src/ui/menusys.c: retired Network Update slot must remain reserved')
 if 'COMPAT_RETIRED_DOWNLOAD_DEFAULTS' not in dialogs_h:
     failures.append('include/dialogs.h: retired Download Defaults slot must remain reserved')
-if 'if (it->item.id == MENU_NBD)' not in menusys_c:
-    failures.append('src/ui/menusys.c: main-menu spacing must key off the live NBD row, not enum arithmetic')
+if "group[count] = count > 0 && (id == MENU_SETTINGS || prev == MENU_FILE_MANAGER || id == MENU_EXIT);" not in menusys_c:
+    failures.append('src/ui/menusys.c: Start menu groups must key off the live row IDs, not enum arithmetic')
 
 # Removal of the fetcher must not rewrite the per-game compatibility/config ABI. Old downloaded
 # configs still need to load as such, and the actual compatibility mode/core keys remain untouched.

@@ -823,8 +823,29 @@ static int diaSettingsFitGap(struct UIItem *ui, int spacingH, int top, int left,
 }
 
 /// renders whole ui screen (for given dialog setup)
+constexpr int DIA_OPEN_FRAMES = 8;
+static int diaOpenFrame = DIA_OPEN_FRAMES;
+static void (*diaOpenUnder)(int alpha);
+
+int diaFadeNextOpen(void (*under)(int alpha))
+{
+    const int opened = diaOpenUnder != NULL && diaOpenFrame > 0;
+
+    diaOpenUnder = under;
+    diaOpenFrame = under != NULL ? 0 : DIA_OPEN_FRAMES;
+    return opened;
+}
+
+// Puts the fade back when diaRenderUI returns, whichever way it does.
+struct DiaFadeEnd
+{
+    ~DiaFadeEnd() { rmSetFade(0x80, 0); }
+};
+
 void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFocus)
 {
+    DiaFadeEnd fadeEnd;
+
     if (guiDrawBGSettings() == 0)
         guiDrawBGPlasma();
     guiDrawAmbientEffects();
@@ -838,6 +859,12 @@ void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFo
         paneRise = diaPaneChrome(cur != NULL, hint, !haveFocus ? 0 : (cur != NULL && cur->type == UI_INT ? 2 : 1));
     }
     diaSetView(pane); // after the chrome: it may have moved the panel (diaSetPane) this frame
+    if (!pane && diaOpenFrame < DIA_OPEN_FRAMES) { // opened from the Start menu (diaFadeNextOpen)
+        diaOpenFrame++;
+        const int a = 0x80 * diaOpenFrame / DIA_OPEN_FRAMES;
+        diaOpenUnder(0x80 - a);
+        rmSetFade(a, 8 * (DIA_OPEN_FRAMES - diaOpenFrame) / DIA_OPEN_FRAMES);
+    }
     int x0 = pane ? diaPaneX : 20;
     int y0 = pane ? diaPaneY : 20;
     int settingsContext = settingsShell || diaSettingsContext;

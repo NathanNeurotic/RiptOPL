@@ -12,6 +12,10 @@
 #include "include/cfgtitle.h"
 #include "include/diag.h"
 #include "include/menusys.h"
+#include "include/setui.h"
+#include "include/guimodal.h"
+#include "include/uidraw.h"
+#include "include/dia.h"
 #include "include/supportbase.h" // sbSetConfigStatSize -- defer the #Size stat off the scroll path
 #include "include/iosupport.h"
 #include "include/renderman.h"
@@ -49,6 +53,11 @@
 #include <assert.h>
 #include <delaythread.h>
 #include <time.h> // clock() -- Random Game seed
+
+// The Start menu's own motion, in frames it was drawn (menuRenderMenu).
+constexpr int MENU_START_FRAMES = 8;
+static int menuStartFrame = MENU_START_FRAMES; // 0 when it opens: the panel slides in from the left
+static int menuStartBack = MENU_START_FRAMES;  // 0 when a full screen it opened closes: it fades back in
 
 enum MENU_IDs {
     MENU_SETTINGS = 0,
@@ -2225,31 +2234,105 @@ void menuRenderMenu()
     if (!mainMenuCurrent)
         mainMenuCurrent = mainMenu;
 
-    submenu_list_t *it = mainMenu;
-
-    // calculate the number of items
-    int count = 0;
-    int sitem = 0;
-    for (; it; count++, it = it->next) {
-        if (it == mainMenuCurrent)
-            sitem = count;
-    }
-
-    int spacing = 25;
-    int y = (gTheme->usedHeight >> 1) - (spacing * (count >> 1));
-    int cp = 0; // current position
-    for (it = mainMenu; it; it = it->next, cp++) {
-        // render, advance
-        fntRenderString(gTheme->fonts[0], 320, y, ALIGN_CENTER, 0, 0, submenuItemGetText(&it->item), (cp == sitem) ? gTheme->selTextColor : gTheme->textColor);
-        y += spacing;
-        // Group the live service/settings actions above the informational/exit actions.
-        // Key this to the actual row ID, not enum arithmetic, so retired/reserved IDs cannot move the gap.
-        if (it->item.id == MENU_NBD)
-            y += spacing / 2;
-    }
+    // The rows in the panel Settings' category list will take over (setuiSideMenu). It slides in when the
+    // menu opens and fades back in after a full screen it opened.
+    if (menuStartFrame < MENU_START_FRAMES)
+        menuStartFrame++;
+    if (menuStartBack < MENU_START_FRAMES)
+        menuStartBack++;
+    const int alpha = 0x80 * menuStartBack / MENU_START_FRAMES;
+    setuiSideMenu(alpha, alpha, -16 * (MENU_START_FRAMES - menuStartFrame) / MENU_START_FRAMES, 1);
 
     // hints
     guiDrawSubMenuHints();
+}
+
+void menuStartOpening(void)
+{
+    menuStartFrame = 0;
+}
+
+int menuStartRows(const char **names, unsigned char *group, int max, int *sel)
+{
+    int count = 0, prev = -1;
+
+    *sel = 0;
+    for (submenu_list_t *it = mainMenu; it != NULL && count < max; it = it->next, count++) {
+        const int id = it->item.id;
+        names[count] = submenuItemGetText(&it->item);
+        // Play, then settings and tools, then what is about RiptOPL itself, then the ways out.
+        group[count] = count > 0 && (id == MENU_SETTINGS || prev == MENU_FILE_MANAGER || id == MENU_EXIT);
+        if (it == mainMenuCurrent)
+            *sel = count;
+        prev = id;
+    }
+    return count;
+}
+
+// The Start menu fading out under a full screen it opened (diaFadeNextOpen).
+static void menuStartUnder(int alpha)
+{
+    setuiSideMenu(alpha, alpha, 0, 0);
+}
+
+// Exit and Power Off ask over the menu itself: it dims and stays where it is, and the question fades in.
+// Accept fades the screen to black on the way out.
+class StartMenuQuestion: public ModalScreen
+{
+public:
+    explicit StartMenuQuestion(const char *text) { lines_ = fntWrapText(gTheme->fonts[0], text, W - 40, wrapped_, sizeof(wrapped_)); }
+
+private:
+    static constexpr int W = 340, FRAMES = 6;
+
+    bool onKeys() override
+    {
+        if (frame_ < FRAMES) // the pad waits for the box
+            return false;
+        if (getKeyOn(guiCancelKey()))
+            answer_ = 0;
+        else if (getKeyOn(guiConfirmKey()))
+            answer_ = 1;
+        return answer_ >= 0;
+    }
+
+    void draw() override
+    {
+        if (frame_ < FRAMES)
+            frame_++;
+        const int a = 0x80 * frame_ / FRAMES, h = 76 + lines_ * MENU_ITEM_HEIGHT;
+        const int x = (gGuiScreenWidth - W) / 2, y = (gTheme->usedHeight - h) / 2 + 6 * (FRAMES - frame_) / FRAMES;
+
+        menuRenderMenu();
+        rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, GS_SETREG_RGBA(0, 0, 0, a / 2));
+        rmSetFade(a, 0);
+        setuiBox(x, y, W, h, setuiPanel(0x7A), setuiInk(0x30));
+        fntRenderString(gTheme->fonts[0], x + 20, y + 20, ALIGN_NONE, W - 20, lines_ * MENU_ITEM_HEIGHT, wrapped_, setuiText());
+        guiDrawIconAndText(gSelectButton == KEY_CIRCLE ? CIRCLE_ICON : CROSS_ICON, _STR_ACCEPT, gTheme->fonts[0], x + 24, y + h - 34, gTheme->textColor);
+        guiDrawIconAndText(gSelectButton == KEY_CIRCLE ? CROSS_ICON : CIRCLE_ICON, _STR_BACK, gTheme->fonts[0], x + W / 2 + 24, y + h - 34, gTheme->textColor);
+        rmSetFade(0x80, 0);
+    }
+
+    int finish() override
+    {
+        sfxPlay(answer_ ? SFX_CONFIRM : SFX_CANCEL);
+        for (int f = 1; answer_ && f <= MENU_START_FRAMES; f++) { // to black
+            guiStartFrame();
+            menuRenderMenu();
+            rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, GS_SETREG_RGBA(0, 0, 0, 0x80 * f / MENU_START_FRAMES));
+            guiEndFrame();
+        }
+        return answer_;
+    }
+
+    int frame_ = 0, answer_ = -1, lines_ = 0;
+    char wrapped_[512];
+};
+
+static int menuStartAsk(const char *text)
+{
+    StartMenuQuestion box(text);
+    return box.run();
 }
 
 int menuSetParentalLockCheckState(int enabled)
@@ -2382,6 +2465,10 @@ void menuHandleInputMenu()
 
         sfxPlay(SFX_CONFIRM);
 
+        // These open a full screen: it fades in over the menu (the parental lock's keyboard is not a dialog).
+        if (id == MENU_DRIVE_STATUS || id == MENU_FILE_MANAGER || id == MENU_DATE_TIME || id == MENU_ABOUT)
+            diaFadeNextOpen(&menuStartUnder);
+
 #ifdef RETROACHIEVEMENTS
         if (id == MENU_RA_ACHIEVEMENTS) {
             menuOpenAchievements(NULL);
@@ -2435,12 +2522,15 @@ void menuHandleInputMenu()
         } else if (id == MENU_SAVE_CHANGES) {
             menuSaveSettings();
         } else if (id == MENU_EXIT) {
-            if (guiMsgBox(_l(_STR_CONFIRMATION_EXIT_APP), 1, NULL))
+            if (menuStartAsk(_l(_STR_CONFIRMATION_EXIT_APP)))
                 sysExecExit(1);
         } else if (id == MENU_POWER_OFF) {
-            if (guiMsgBox(_l(_STR_CONFIRMATION_POFF), 1, NULL))
+            if (menuStartAsk(_l(_STR_CONFIRMATION_POFF)))
                 sysPowerOff();
         }
+        // Not left armed for some later dialog. A screen that did fade in over the menu: the menu fades back.
+        if (diaFadeNextOpen(NULL))
+            menuStartBack = 0;
 
         // so the exit press wont propagate twice
         readPads();

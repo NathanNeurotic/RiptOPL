@@ -30,4 +30,11 @@ void setuiSwitch(int x, int y, int on, int dim, int live);
 // 0 to 12 and back, slowly: added to the selected row's bar so it breathes.
 int setuiPulse(void);
 
+// The Start menu: its rows in a panel that is the Settings category list's own box, so that opening Settings
+// changes what is in the box and nothing jumps. `boxAlpha` and `namesAlpha` are 0 to 0x80, `dx` shifts it
+// sideways (it slides in), `bar` draws the selected row's bar. The rows come from menuStartRows.
+void setuiSideMenu(int boxAlpha, int namesAlpha, int dx, int bar);
+// The top of the selected row, and the rows' height: where Settings' own bar starts from and goes back to.
+int setuiSideMenuSelY(int *rowH);
+
 #endif
