@@ -118,6 +118,11 @@ write_conf() { # $1 signing, $2 extra global lines, $3 the share's guest ok (def
    read only = no
    force user = root
    guest ok = ${3:-yes}
+[Café]
+   path = $work/share
+   read only = no
+   force user = root
+   guest ok = ${3:-yes}
 EOF
 }
 

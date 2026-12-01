@@ -17,7 +17,7 @@
  
  /* Amount of QUERY_DIR payload to store in the directory handle */
  #define MAX_DIR_SIZE 256
-@@ -222,6 +225,10 @@
+@@ -222,6 +225,10 @@ static uint32_t usmb2_build_request(struct usmb2_context *usmb2,
          uint32_t spl, current_mid;
          uint8_t *buf = &usmb2->buf[0];
          uint32_t status;
@@ -28,7 +28,7 @@
  
          /*
           * SPL
-@@ -267,17 +274,27 @@
+@@ -267,17 +274,27 @@ static uint32_t usmb2_build_request(struct usmb2_context *usmb2,
          buf += 24; /* 16 byte signature is all zero */
  
  
@@ -58,7 +58,7 @@
                  spl -= outdatacount;
          }
  
-@@ -285,7 +302,9 @@
+@@ -285,7 +302,9 @@ static uint32_t usmb2_build_request(struct usmb2_context *usmb2,
           * Write padding
           */
          if (spl) {
@@ -69,7 +69,7 @@
          }
  
  #ifdef USMB2_FEATURE_TINY_TCP
-@@ -304,14 +323,26 @@
+@@ -304,14 +323,26 @@ static uint32_t usmb2_build_request(struct usmb2_context *usmb2,
          /*
           * Read SPL, SMB2 header and command reply header (and file info blob) from socket
           */
@@ -98,10 +98,11 @@
  
          if (command == CMD_SESSION_SETUP) {
                  usmb2->session_id = *(uint64_t *)&usmb2->buf[0x28];
-@@ -330,22 +361,103 @@
+@@ -329,15 +360,93 @@ static uint32_t usmb2_build_request(struct usmb2_context *usmb2,
+          */
          status = le32toh(*(uint32_t *)&usmb2->buf[8]);
  
-         /*
++        /*
 +         * RiptOPL: an interim reply (STATUS_PENDING with SMB2_FLAGS_ASYNC_COMMAND,
 +         * [MS-SMB2] 3.3.4.2) says the real one comes later: drop it and read that one.
 +         */
@@ -152,7 +153,7 @@
 +#define VERIFY_UPDATE(p, n) do { } while (0)
 +#endif
 +
-+        /*
+         /*
           * Read command header
           */
          if (commandincount > spl) {
@@ -165,7 +166,7 @@
 +        VERIFY_UPDATE(&usmb2->buf[0], commandincount);
          spl -= commandincount;
  
-         /*
++        /*
 +         * RiptOPL: a READ reply's data starts at its DataOffset ([MS-SMB2] 2.2.20), not
 +         * straight after the 16-byte body; read any padding before it into buf (at most
 +         * 255 - 80 bytes) so it neither lands in the caller's buffer nor escapes the signature.
@@ -189,10 +190,10 @@
 +                }
 +        }
 +
-+        /*
+         /*
           * Read data
           */
-         if (indata) {
+@@ -345,7 +454,10 @@ static uint32_t usmb2_build_request(struct usmb2_context *usmb2,
                  if (indatacount > spl) {
                          indatacount = spl;
                  }
@@ -204,7 +205,7 @@
                  spl -= indatacount;
          }
          
-@@ -360,16 +472,32 @@
+@@ -360,16 +472,32 @@ static uint32_t usmb2_build_request(struct usmb2_context *usmb2,
                  if (n > spl) {
                          n = spl;
                  }
@@ -239,7 +240,7 @@
  }
  
  /* NEGOTIATE PROTOCOL */
-@@ -444,6 +572,9 @@
+@@ -444,6 +572,9 @@ int usmb2_sessionsetup(struct usmb2_context *usmb2)
  #ifdef USMB2_FEATURE_NTLM
          if (cmd == 3) {
                  len = ntlm_generate_auth(usmb2, usmb2->username, usmb2->password);
@@ -249,16 +250,43 @@
                  memset(usmb2->buf, 0, 4 + 64 + 24);
          } else {
                  memset(usmb2->buf, 0, sizeof(usmb2->buf));
-@@ -497,7 +628,7 @@
+@@ -483,10 +614,11 @@ int usmb2_sessionsetup(struct usmb2_context *usmb2)
+ }
+ 
+ /* TREE CONNECT */
++static int usmb2_put_name(uint8_t *ptr, const char *name);
++
+ int usmb2_treeconnect(struct usmb2_context *usmb2, const char *unc)
+ {
+-        int len = strlen(unc) * 2;
+-        uint8_t *ptr;
++        int len;
+ 
+         memset(usmb2->buf, 0, sizeof(usmb2->buf));
+         /*
+@@ -496,15 +628,13 @@ int usmb2_treeconnect(struct usmb2_context *usmb2, const char *unc)
+         usmb2->buf[4 + 64] = 0x09;
          /* unc offset */
          usmb2->buf[4 + 64 + 4] = 0x48;
-         /* unc length in bytes. i.e. 2 times the number of ucs2 characters */
+-        /* unc length in bytes. i.e. 2 times the number of ucs2 characters */
 -        usmb2->buf[4 + 64 + 6] = len;
+-
+-
+-        ptr = &usmb2->buf[4 + 0x48];
+-        while (*unc) {
+-                *ptr = *unc++;
+-                ptr += 2;
++        /* RiptOPL: the path as a file name is written, so a UTF-8 share name is sent as UTF-16 */
++        len = usmb2_put_name(&usmb2->buf[4 + 0x48], unc);
++        if (len < 0) {
++                return -1;
+         }
++        /* unc length in bytes. i.e. 2 times the number of ucs2 characters */
 +        *(uint16_t *)&usmb2->buf[4 + 64 + 6] = htole16(len); /* RiptOPL: all 16 bits */
  
- 
-         ptr = &usmb2->buf[4 + 0x48];
-@@ -566,7 +697,7 @@
+         if (usmb2_build_request(usmb2,
+                                 CMD_TREE_CONNECT, 8 + len, 16,
+@@ -566,7 +696,7 @@ static uint8_t *usmb2_create(struct usmb2_context *usmb2, const char *name,
          usmb2->buf[4 + 64 + 44] = 0x78;
          len = usmb2_put_name(&usmb2->buf[4 + 0x78], name);
          /* name length in bytes. i.e. 2 times the number of ucs2 characters */
@@ -267,7 +295,7 @@
  
          if (usmb2_build_request(usmb2,
                                  CMD_CREATE, 0x38 + len + 8, 88,
-@@ -727,6 +858,16 @@
+@@ -727,6 +857,16 @@ int32_t usmb2_prw(struct usmb2_context *usmb2, int cmd, uint8_t *fid, uint8_t *r
          /* number of bytes returned */
          u32 = le32toh(*(uint32_t *)&usmb2->buf[4]);
  
@@ -284,7 +312,7 @@
          return u32;
  }
  
-@@ -833,7 +974,7 @@
+@@ -833,7 +973,7 @@ int usmb2_rename(struct usmb2_context *usmb2, const char *oldname, const char *n
  
          /* FileRenameInformation: ReplaceIfExists=0, RootDirectory=0, then the new name */
          len = usmb2_put_name(&usmb2->buf[4 + 0x60 + 20], newname);
@@ -293,7 +321,7 @@
          /* buffer length */
          *(uint16_t *)&usmb2->buf[4 + 64 + 4] = htole16(20 + len);
  
-@@ -917,6 +1058,9 @@
+@@ -917,6 +1057,9 @@ struct usmb2_context *usmb2_init_context(uint32_t ip, char *username, char *pass
          }
  #endif
  
@@ -341,7 +369,7 @@
          while (c & 0x80) {
 --- a/ntlm.c
 +++ b/ntlm.c
-@@ -45,16 +45,25 @@
+@@ -45,16 +45,25 @@ int ntlm_generate_auth(struct usmb2_context *usmb2,
                         char *username,
                         char *password)
  {
@@ -369,7 +397,7 @@
          ntlmssp_out_offset = 4 + 64 + 24;
   
          /* Get offset to start of TargetName */
-@@ -62,7 +71,15 @@
+@@ -62,7 +71,15 @@ int ntlm_generate_auth(struct usmb2_context *usmb2,
  
          /* Grab Target/Domain name from the challenge buffer */
          domain_name_len = le16toh(*(uint16_t *)&usmb2->buf[offset]);
@@ -386,7 +414,7 @@
          domain_name_offset = 72; /* This is where AUTH ends on pre-2003 */
          user_name_len = strlen(username) * 2;
          user_name_offset = domain_name_len + domain_name_offset;
-@@ -79,20 +96,37 @@
+@@ -79,20 +96,37 @@ int ntlm_generate_auth(struct usmb2_context *usmb2,
           * In the AUTH we are building the LmChallengeResponse data often ends up laid
           * your starting at offset ~110 and the AvPairs are laid out another 16 + 28 bytes into that.
           */
@@ -426,7 +454,7 @@
          offset = 4 + 64 + 24 + ntlm_response_offset + 16 + 28; // AvPairs
          /* The new place overlaps the old one when the TargetInfo is longer than
           * about 144 + user_name_len bytes, so memmove and not memcpy.
-@@ -104,7 +138,7 @@
+@@ -104,7 +138,7 @@ int ntlm_generate_auth(struct usmb2_context *usmb2,
             Only now that the TargetInfo is out of the way: this lands in it when it is
             longer than about 108 + user_name_len bytes.
           */
@@ -435,7 +463,7 @@
          
          /* Add TargetName Av entry to the end */
          offset += target_info_len;
-@@ -150,9 +184,10 @@
+@@ -150,9 +184,10 @@ int ntlm_generate_auth(struct usmb2_context *usmb2,
          /*
           * User name
           */
@@ -449,7 +477,7 @@
          }
          *(uint16_t *)&usmb2->buf[ntlmssp_out_offset + 36] = htole16(user_name_len);
          *(uint16_t *)&usmb2->buf[ntlmssp_out_offset + 38] = htole16(user_name_len);
-@@ -178,7 +213,7 @@
+@@ -178,7 +213,7 @@ int ntlm_generate_auth(struct usmb2_context *usmb2,
          MD4Init((MD4_CTX *)&usmb2->buf[0]);
          z = 0;
          while (*password) {
@@ -458,7 +486,7 @@
                  MD4Update((MD4_CTX *)&usmb2->buf[0], &z, 1);
          }
          MD4Final(&usmb2->buf[4 + 64 + 24 + 4], (MD4_CTX *)&usmb2->buf[0]);
-@@ -186,9 +221,9 @@
+@@ -186,9 +221,9 @@ int ntlm_generate_auth(struct usmb2_context *usmb2,
          /* Compute NTOWFv2 */
          /* We don't have enough scratch area to store NTOWFv2 too :-( */
          hmac_md5((struct MD5Context *)&usmb2->buf[0],
@@ -470,7 +498,7 @@
                   &usmb2->buf[4 + 64 + 24 + 4], 16, NTOWFv2);
  
          /*
-@@ -210,6 +245,13 @@
+@@ -210,6 +245,13 @@ int ntlm_generate_auth(struct usmb2_context *usmb2,
                   NULL, 0,
                   NTOWFv2, 16, &usmb2->buf[4 + 64 + 24 + ntlm_response_offset]);
  

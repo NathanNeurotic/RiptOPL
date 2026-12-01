@@ -25,4 +25,11 @@
 #define SMB2_DEVCTL_CONNECTSTATE 0xC0DE000C
 #define SMB2_CONNECT_PENDING     1
 
+// SMB_DEVCTL_GETSHARELIST without holding the caller, as SMB2_DEVCTL_OPENSHARE_ASYNC: same argument,
+// and the list is written to EE_addr by the worker thread, so that memory must stay valid. The menu
+// polls SMB2_DEVCTL_SHARELISTSTATE: SMB2_SHARELIST_PENDING, then the share count or the error.
+#define SMB2_DEVCTL_GETSHARELIST_ASYNC 0xC0DE000D
+#define SMB2_DEVCTL_SHARELISTSTATE     0xC0DE000E
+#define SMB2_SHARELIST_PENDING         0x10000
+
 #endif

@@ -341,6 +341,27 @@ int main(int argc, char **argv)
         CHECK(OPS->open(&f, "\\DVD\\TEST.iso", FIO_O_RDONLY, 0) >= 0 && OPS->read(&f, buf, 16) == 16 && OPS->close(&f) == 0,
               "the share opened by the worker serves files");
 
+        /* GETSHARELIST_ASYNC, the same way, with the share open: the list comes from the worker's
+           pass on a session of its own, and the open share is as it was. */
+        {
+            static ShareEntry_t shares[8] __attribute__((aligned(64)));
+            smbGetShareList_in_t gl = {shares, 8};
+            uint32_t rmax = io_read_max, wmax = io_write_max;
+            int ns, i, found = 0;
+
+            CHECK(OPS->devctl(NULL, "", SMB2_DEVCTL_GETSHARELIST_ASYNC, &gl, sizeof(gl), NULL, 0) == 0 &&
+                      OPS->devctl(NULL, "", SMB2_DEVCTL_SHARELISTSTATE, NULL, 0, NULL, 0) == SMB2_SHARELIST_PENDING && echo() == -EBUSY,
+                  "GETSHARELIST_ASYNC returns at once and the list is pending");
+            smb2man_keepalive_pass();
+            ns = OPS->devctl(NULL, "", SMB2_DEVCTL_SHARELISTSTATE, NULL, 0, NULL, 0);
+            for (i = 0; i < ns && i < 8; i++)
+                found |= strcmp(shares[i].ShareName, share) == 0;
+            CHECK(ns >= 1 && found, "the worker's pass lists the shares (%d)", ns);
+            CHECK(io_read_max == rmax && io_write_max == wmax && share_open && echo() == 0 &&
+                      OPS->open(&f, "\\DVD\\TEST.iso", FIO_O_RDONLY, 0) >= 0 && OPS->read(&f, buf, 16) == 16 && OPS->close(&f) == 0,
+                  "the open share and its I/O limits are untouched by the list");
+        }
+
         strcpy(o.ShareName, "NOSUCHSHARE");
         CHECK(OPS->devctl(NULL, "", SMB2_DEVCTL_OPENSHARE_ASYNC, &o, sizeof(o), NULL, 0) == 0, "async connect to a missing share");
         smb2man_keepalive_pass();

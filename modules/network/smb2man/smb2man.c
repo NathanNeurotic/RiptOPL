@@ -17,8 +17,9 @@
   Compared with the libsmb2-based driver it replaces (about 150 KB resident, this is a small
   fraction of that): message signing when the server requires it (Windows 11 24H2 by
   default, Samba with "server signing = mandatory"), HMAC-SHA256 on SMB 2.x and AES-128-CMAC on 3.0
-  and 3.0.2: requests are signed and every reply but ECHO's
-  verified, file data included, so menu-side I/O is fully verified when signing is on (the in-game
+  and 3.0.2: requests after the logon are signed and the final reply
+  to each one but ECHO's is verified, file data included (NEGOTIATE, SESSION_SETUP and an interim
+  STATUS_PENDING reply are not), so menu-side I/O is verified when signing is on (the in-game
   reader, cdvdman's smb2.c, verifies nothing); the
   share list, for an empty Share name, holds the server's disk shares only; the server must be given as an IP address (the menu
   resolves NetBIOS names itself); names on the share up to 440 bytes.
@@ -263,6 +264,10 @@ static volatile int connect_state = -ENODEV; // SMB2_CONNECT_PENDING, 0, or the 
 static volatile int worker_busy = 0;         // the worker is connecting
 static volatile int connect_requested = 0;
 static char pending_share[256];
+static volatile int list_state = -ENODEV; // SMB2_SHARELIST_PENDING, the share count, or the error
+static volatile int list_requested = 0;
+static smbGetShareList_in_t pending_list;
+static int smb2man_share_list(smbGetShareList_in_t *in);
 static int worker_ok = 0;
 
 /*
@@ -1499,6 +1504,15 @@ static void smb2man_keepalive_pass(void)
         UNLOCK();
         return;
     }
+    if (list_requested) { // worker_busy was set by GETSHARELIST_ASYNC, as above
+        LOCK();
+        rv = conn_valid ? smb2man_share_list(&pending_list) : -ENODEV;
+        list_requested = 0;
+        list_state = rv;
+        worker_busy = 0;
+        UNLOCK();
+        return;
+    }
 
     // A reconnect is decided without the lock and marked busy before taking it, so callers get
     // -EBUSY at once instead of waiting out the connect behind the lock.
@@ -1593,22 +1607,26 @@ static void smb2man_send_ee(void *src, int size, void *ee_addr)
         ;
 }
 
-// One DCE/RPC fragment of the given type from the pipe into buf: its length, or -1.
-static int smb2man_rpc_read(struct usmb2_context *u, uint8_t *fid, uint8_t *buf, int type)
+// One DCE/RPC fragment of the given type from the pipe into buf: its length, or -1. *got is the
+// bytes already in buf, and on return those read past this fragment: one read may bring two.
+static int smb2man_rpc_read(struct usmb2_context *u, uint8_t *fid, uint8_t *buf, int type, int *got)
 {
-    int got = 0, len = 24, r;
+    int have = *got, len = 24, r;
 
-    while (got < len) {
-        r = usmb2_pread(u, fid, buf + got, SHARELIST_FRAG - got, 0);
-        if (r <= 0)
-            return -1;
-        got += r;
-        if (got >= 24) {
+    for (;;) {
+        if (have >= 24) {
             len = rd16(buf + 8);
             if (len < 24 || len > SHARELIST_FRAG || buf[2] != type)
                 return -1;
         }
+        if (have >= len)
+            break;
+        r = usmb2_pread(u, fid, buf + have, SHARELIST_FRAG - have, 0);
+        if (r <= 0)
+            return -1;
+        have += r;
     }
+    *got = have - len;
     return len;
 }
 
@@ -1634,8 +1652,10 @@ static int smb2man_share_entries(uint8_t *stub, int len, smbGetShareList_in_t *i
     uint32_t count, i;
     int n = 0;
 
-    if (len < 24 || rd32(stub + 16) == 0) // no array
-        return 0;
+    if (len < 24)
+        return -EIO;
+    if (rd32(stub + 16) == 0) // no array: the call's status, the reply's last word, tells none from refused
+        return rd32(end - 4) ? -EIO : 0;
     count = rd32(stub + 12);
     if (count > (uint32_t)(end - ent) / 12)
         return -EIO;
@@ -1646,9 +1666,10 @@ static int smb2man_share_entries(uint8_t *stub, int len, smbGetShareList_in_t *i
             break; // the reply was longer than SHARELIST_BUF: the shares before this one stand
         if (rd32(ent + 8) && smb2man_ndr_string(&str, end, entry->ShareComment, sizeof(entry->ShareComment)) < 0)
             entry->ShareComment[0] = '\0';
-        // Type 0 is a disk share; IPC$, printers and the hidden admin shares (C$) have other types.
-        // The menu keeps 31 bytes of a share's name: a longer one could not be opened from the list.
-        if (rd32(ent + 4) != 0 || entry->ShareName[0] == '\0' || strlen(entry->ShareName) > 31)
+        // Type 0 is a disk share, 0x40000000 a temporary one; IPC$, printers and the hidden admin shares
+        // (C$) have other types. The menu keeps 31 bytes of a share's name: a longer one could not be
+        // opened from the list.
+        if ((rd32(ent + 4) & ~0x40000000u) != 0 || entry->ShareName[0] == '\0' || strlen(entry->ShareName) > 31)
             continue;
         smb2man_send_ee(entry, sizeof(*entry), (uint8_t *)in->EE_addr + n * sizeof(*entry));
         n++;
@@ -1662,12 +1683,15 @@ static int smb2man_share_list(smbGetShareList_in_t *in)
     struct usmb2_context *u;
     char share[sizeof(conn_share)];
     uint8_t *fid = NULL, *buf;
-    int dialect, len = 0, n, rv = -EIO;
+    uint32_t read_max = io_read_max, write_max = io_write_max;
+    int dialect, len = 0, got = 0, n, rv = -EIO;
 
     strcpy(share, conn_share);
     strcpy(conn_share, "IPC$");
     u = smb2man_connect(&dialect);
     strcpy(conn_share, share);
+    io_read_max = read_max; // the open share's limits, not this session's
+    io_write_max = write_max;
     if (u == NULL)
         return -SMB_DEVCTL_LOGON_ERR_LOGON;
 
@@ -1676,16 +1700,16 @@ static int smb2man_share_list(smbGetShareList_in_t *in)
     if (buf != NULL && (fid = usmb2_create(u, "srvsvc", 0x8b, 0x01, 0x40, 0x00, 0, 16)) != NULL) {
         memcpy(buf, srvsvc_bind, sizeof(srvsvc_bind));
         if (usmb2_pwrite(u, fid, buf, sizeof(srvsvc_bind), 0) == sizeof(srvsvc_bind) &&
-            smb2man_rpc_read(u, fid, buf, 12) > 0) { // bind_ack
+            smb2man_rpc_read(u, fid, buf, 12, &got) > 0) { // bind_ack
             memcpy(buf, srvsvc_enum, sizeof(srvsvc_enum));
             if (usmb2_pwrite(u, fid, buf, sizeof(srvsvc_enum), 0) == sizeof(srvsvc_enum)) {
                 // The reply's fragments, each one's 24-byte header dropped, until the last or until buf is full.
-                for (;;) {
-                    n = smb2man_rpc_read(u, fid, buf + len, 2);
+                for (got = 0;;) {
+                    n = smb2man_rpc_read(u, fid, buf + len, 2, &got);
                     if (n < 0)
                         break;
                     rv = buf[len + 3] & 0x02; // PFC_LAST_FRAG
-                    memmove(buf + len, buf + len + 24, n - 24);
+                    memmove(buf + len, buf + len + 24, n - 24 + got);
                     len += n - 24;
                     if (rv || len > SHARELIST_BUF - SHARELIST_FRAG) {
                         rv = smb2man_share_entries(buf, len, in, (ShareEntry_t *)(buf + SHARELIST_BUF));
@@ -1872,6 +1896,23 @@ static int smb2man_devctl(iop_file_t *f, const char *name, int cmd, void *arg, u
             rv = conn_valid ? smb2man_share_list((smbGetShareList_in_t *)arg) : -ENODEV;
             UNLOCK();
             return rv;
+
+        case SMB2_DEVCTL_GETSHARELIST_ASYNC:
+            if (arg == NULL || arglen < sizeof(smbGetShareList_in_t))
+                return -EINVAL;
+            if (!worker_ok)
+                return -ENOSYS;
+            if (worker_busy)
+                return -EBUSY;
+            pending_list = *(smbGetShareList_in_t *)arg;
+            list_state = SMB2_SHARELIST_PENDING;
+            worker_busy = 1;
+            list_requested = 1;
+            SignalSema(keepalive_sema);
+            return 0;
+
+        case SMB2_DEVCTL_SHARELISTSTATE:
+            return list_state;
 
         case SMB_DEVCTL_QUERYDISKINFO:
             // Only used to show free space, which the menu does not do for SMB.
