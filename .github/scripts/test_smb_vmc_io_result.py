@@ -69,7 +69,7 @@ cdvd_device = text(CDVD_DEVICE)
 vmc_device = text(VMC_DEVICE)
 
 defines = ''.join(define(smb, name, SMB) for name in
-                  ('CLIENT_MAX_XMIT_SIZE', 'CLIENT_MAX_RECV_SIZE', 'WAITIOSEMA', 'SIGNALIOSEMA'))
+                  ('CLIENT_MAX_XMIT_SIZE', 'CLIENT_MAX_RECV_SIZE', 'WAITIOSEMA', 'SIGNALIOSEMA', 'SMB_INVALID_FID'))
 smb_io = function(smb, 'int smb_ReadFile(', SMB) + function(smb, 'int smb_WriteFile(', SMB)
 # smb_WriteAndX ends the session on a refusal that says it is gone (smb_EndIfGone).
 write_andx = (smb[smb.index('static const u32 smb_gone[]'):smb.index('};', smb.index('static const u32 smb_gone[]')) + 3]
@@ -147,9 +147,9 @@ static int SignalSema(int id)
 @DEFINES@
 
 /* smb.c sends a request again only after its reply timed out; these servers answer every one. */
-static int smb_RetryIO(int attempt, u16 *FID) { (void)attempt; (void)FID; return 0; }
-/* No reconnect here, so no FID is renewed: the FID passed is used. */
-static u8 *smb_FidSlot(u16 FID) { (void)FID; return NULL; }
+static int smb_RetryIO(int attempt, u16 handle, u16 *FID) { (void)attempt; (void)handle; (void)FID; return 0; }
+/* No handle table here: pass through the caller's FID (0xFFFF still fails before I/O). */
+static u16 smb_ResolveFid(u16 handle) { return handle; }
 
 /* Scripted transport: each AndX call returns the next scripted result; FULL (or an exhausted script)
    transfers the whole chunk. */
@@ -311,6 +311,12 @@ int main(void)
     DeviceLock();
     printf("igr-lock-after-failed-vmc-read held=%d blocked=%d\n", 1 - sema_count, blocked);
 
+    /* Invalid handle (0xFFFF): rejected under smb_io_sema without hitting the transport. */
+    reset(0, NULL);
+    report("read-invalid-fid", smb_ReadFile(0xFFFF, 0, 0, buf, 512));
+    reset(0, NULL);
+    report("write-invalid-fid", smb_WriteFile(0xFFFF, 0, 0, buf, 512));
+
     printf("bad-sema-id %d\n", bad_id);
     return 0;
 }
@@ -343,6 +349,8 @@ END_TO_END_WANT = [
     'vmc-write-open-ok ret=1 opens=1 writes=1 fid=0x42',
     'igr-lock-after-failed-vmc-write held=1 blocked=0',
     'igr-lock-after-failed-vmc-read held=1 blocked=0',
+    'read-invalid-fid ret=-5 calls=0 held=0 blocked=0 extra=0',
+    'write-invalid-fid ret=-5 calls=0 held=0 blocked=0 extra=0',
     'bad-sema-id 0',
 ]
 
@@ -446,9 +454,9 @@ static int SignalSema(int id)
 @DEFINES@
 
 /* smb.c sends a request again only after its reply timed out; these servers answer every one. */
-static int smb_RetryIO(int attempt, u16 *FID) { (void)attempt; (void)FID; return 0; }
-/* No reconnect here, so no FID is renewed: the FID passed is used. */
-static u8 *smb_FidSlot(u16 FID) { (void)FID; return NULL; }
+static int smb_RetryIO(int attempt, u16 handle, u16 *FID) { (void)attempt; (void)handle; (void)FID; return 0; }
+/* No handle table here: pass through the caller's FID (0xFFFF still fails before I/O). */
+static u16 smb_ResolveFid(u16 handle) { return handle; }
 
 static u16 UID = 0x0801, TID = 0x0802;
 static struct

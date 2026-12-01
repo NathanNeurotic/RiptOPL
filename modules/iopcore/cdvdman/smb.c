@@ -42,6 +42,7 @@ int smb_io_sema = -1;
 
 #define WAITIOSEMA(x)   WaitSema(x)
 #define SIGNALIOSEMA(x) SignalSema(x)
+#define SMB_INVALID_FID 0xFFFF
 
 // !!! ps2ip exports functions pointers !!!
 extern int (*plwip_close)(int s);                                                                                                                 // #6
@@ -71,17 +72,24 @@ static int main_socket = -1;
 /*
   What a reconnect needs (smb_Reconnect): a session the server closed in the middle of a game was
   dead until the next launch, and every read after it failed (#607). The settings block cannot be
-  asked again, the image's FIDs lie over its server address and share name. mcemu's VMC opens are
-  kept by the name and FID it passed, both in its own static data.
+  asked again, the image's FIDs lie over its server address and share name. Callers hold opaque
+  slot handles in smb_files[] (0..ISO_MAX_PARTS-1 for image parts, ISO_MAX_PARTS..ISO_MAX_PARTS+1
+  for VMCs), so wire FIDs are always resolved under smb_io_sema and never reverse-mapped from stale
+  caller copies.
 */
+#define SMB_MAX_FILES (ISO_MAX_PARTS + 2)
 static struct in_addr smb_server;
 static u16 smb_server_port;
 static char smb_unc[2 + 16 + 1 + 32]; // "\\<ip>\<share>"; empty: no session to bring back
+static u64 smb_reconnect_after;       // the IOP clock before which no reconnect is tried
 static struct
 {
+    u8 used;
+    u8 is_vmc;
+    u16 wire_fid;
     char *name;
-    u8 *fid;
-} smb_vmc[2];
+    u8 *vmc_fid;
+} smb_files[SMB_MAX_FILES];
 
 int DeviceSmbOpenImage(int (*open_file)(char *filename, u8 *FID, int Write), char *path, u8 *fids); // device-smb.c
 
@@ -557,6 +565,10 @@ int smb_NegotiateProtocol(char *SMBServerIP, int SMBServerPort, char *Username, 
     if (smb_io_sema < 0)
         return -1;
 
+    memset(smb_files, 0, sizeof(smb_files));
+    smb_unc[0] = '\0';
+    smb_reconnect_after = 0;
+
     smb_server.s_addr = pinet_addr(SMBServerIP);
     smb_server_port = (u16)SMBServerPort;
 
@@ -856,25 +868,60 @@ static int smb_OpenAndXOnce(char *filename, u8 *FID, int Write)
     return 1;
 }
 
+// Pick the stable handle slot for an open request. Called with smb_io_sema held.
+static int smb_FindSlot(u8 *FID, int Write)
+{
+    int i, free_slot = -1;
+
+    if (Write) {
+        for (i = ISO_MAX_PARTS; i < SMB_MAX_FILES; i++) {
+            if (smb_files[i].used && smb_files[i].vmc_fid == FID)
+                return i;
+            if (!smb_files[i].used && free_slot < 0)
+                free_slot = i;
+        }
+        return free_slot;
+    }
+
+    for (i = 0; i < ISO_MAX_PARTS; i++) {
+        if (FID == (u8 *)&cdvdman_settings.FIDs[i])
+            return i;
+    }
+    for (i = 0; i < ISO_MAX_PARTS; i++) {
+        if (!smb_files[i].used)
+            return i;
+    }
+    return -1;
+}
+
 int smb_OpenAndX(char *filename, u8 *FID, int Write)
 {
-    int result, attempt;
+    int result, attempt, slot;
+    u16 wire_fid = SMB_INVALID_FID, handle;
 
     WAITIOSEMA(smb_io_sema);
+    slot = smb_FindSlot(FID, Write);
+    if (slot < 0) {
+        SIGNALIOSEMA(smb_io_sema);
+        return -EMFILE;
+    }
     for (attempt = 0;; attempt++) {
-        result = smb_OpenAndXOnce(filename, FID, Write);
+        result = smb_OpenAndXOnce(filename, (u8 *)&wire_fid, Write);
         if (result > 0 || !smb_RetryRequest(attempt))
             break;
     }
-    // A file opened for writing is mcemu's VMC: kept, so that a reconnect opens it again.
-    if (result > 0 && Write) {
-        for (attempt = 0; attempt < 2; attempt++) {
-            if (smb_vmc[attempt].fid == NULL || smb_vmc[attempt].fid == FID) {
-                smb_vmc[attempt].name = filename;
-                smb_vmc[attempt].fid = FID;
-                break;
-            }
+    if (result > 0) {
+        if (wire_fid == SMB_INVALID_FID) {
+            SIGNALIOSEMA(smb_io_sema);
+            return -EIO;
         }
+        smb_files[slot].used = 1;
+        smb_files[slot].is_vmc = Write ? 1 : 0;
+        smb_files[slot].wire_fid = wire_fid;
+        smb_files[slot].name = Write ? filename : NULL;
+        smb_files[slot].vmc_fid = Write ? FID : NULL;
+        handle = (u16)slot;
+        memcpy(FID, &handle, 2);
     }
     SIGNALIOSEMA(smb_io_sema);
 
@@ -888,15 +935,18 @@ int smb_Close(int FID)
     int r;
     CloseRequest_t *CR = &SMB_buf.smb.closeRequest;
     CloseResponse_t *CRsp = &SMB_buf.smb.closeResponse;
-    u16 fid;
+    u16 wire_fid;
 
-    for (r = 0; r < 2; r++) {
-        if (smb_vmc[r].fid != NULL) {
-            memcpy(&fid, smb_vmc[r].fid, 2);
-            if (fid == (u16)FID)
-                smb_vmc[r].fid = NULL;
-        }
-    }
+    if (FID < 0 || FID >= SMB_MAX_FILES || !smb_files[FID].used)
+        return -EBADF;
+    wire_fid = smb_files[FID].wire_fid;
+    smb_files[FID].used = 0;
+    smb_files[FID].is_vmc = 0;
+    smb_files[FID].wire_fid = SMB_INVALID_FID;
+    smb_files[FID].name = NULL;
+    smb_files[FID].vmc_fid = NULL;
+    if (wire_fid == SMB_INVALID_FID)
+        return 0;
 
     ZERO_PKT_ALIGNED(CR, sizeof(CloseRequest_t));
 
@@ -907,7 +957,7 @@ int smb_Close(int FID)
     CR->smbH.UID = (u16)UID;
     CR->smbH.TID = (u16)TID;
     CR->smbWordcount = 3;
-    CR->FID = (u16)FID;
+    CR->FID = wire_fid;
 
     // Closing runs at shutdown and IGR: do not wait out a late reply for it. Ending the session
     // closes the files on the server too.
@@ -1233,7 +1283,7 @@ static int smb_Reconnect(void)
 {
     u32 capabilities;
     u16 fids[ISO_MAX_PARTS], vmc_fids[2];
-    int i, parts;
+    int i, parts, slot;
 
     smb_Disconnect();
     if (smb_unc[0] == '\0')
@@ -1250,20 +1300,38 @@ static int smb_Reconnect(void)
         smb_Response(&server_specs.PasswordHash[16], (u8 *)&server_specs.Password[24]);
     }
     if (smb_SessionSetupAndXOnce(capabilities) <= 0 || smb_TreeConnectAndXOnce(smb_unc) <= 0 ||
-        (parts = DeviceSmbOpenImage(&smb_OpenAndXOnce, (char *)smb_scratch, (u8 *)fids)) <= 0)
+        (parts = DeviceSmbOpenImage(&smb_OpenAndXOnce, (char *)smb_scratch, (u8 *)fids)) <= 0 ||
+        parts > ISO_MAX_PARTS)
         goto failed;
-    // A VMC that does not open is left for mcemu, which opens one whose FID is 0xFFFF when it next reads it.
+    for (i = 0; i < parts; i++) {
+        if (fids[i] == SMB_INVALID_FID)
+            goto failed;
+    }
+    // A VMC that does not open is marked 0xFFFF for mcemu, which reopens one whose FID is 0xFFFF on its next access.
     for (i = 0; i < 2; i++) {
-        if (smb_vmc[i].fid != NULL && smb_OpenAndXOnce(smb_vmc[i].name, (u8 *)&vmc_fids[i], 1) <= 0)
-            vmc_fids[i] = 0xFFFF;
+        slot = ISO_MAX_PARTS + i;
+        vmc_fids[i] = SMB_INVALID_FID;
+        if (smb_files[slot].used && smb_files[slot].wire_fid != SMB_INVALID_FID && smb_files[slot].name != NULL &&
+            smb_OpenAndXOnce(smb_files[slot].name, (u8 *)&vmc_fids[i], 1) <= 0)
+            vmc_fids[i] = SMB_INVALID_FID;
     }
     if (main_socket < 0)
         return -1;
 
-    memcpy(cdvdman_settings.FIDs, fids, parts * sizeof(u16));
+    for (i = 0; i < parts; i++) {
+        smb_files[i].used = 1;
+        smb_files[i].is_vmc = 0;
+        smb_files[i].wire_fid = fids[i];
+    }
     for (i = 0; i < 2; i++) {
-        if (smb_vmc[i].fid != NULL)
-            memcpy(smb_vmc[i].fid, &vmc_fids[i], 2);
+        slot = ISO_MAX_PARTS + i;
+        if (smb_files[slot].used && smb_files[slot].wire_fid != SMB_INVALID_FID) {
+            smb_files[slot].wire_fid = vmc_fids[i];
+            if (vmc_fids[i] == SMB_INVALID_FID && smb_files[slot].vmc_fid != NULL) {
+                u16 invalid = SMB_INVALID_FID;
+                memcpy(smb_files[slot].vmc_fid, &invalid, 2);
+            }
+        }
     }
     printf("smb: session reconnected\n");
 
@@ -1274,33 +1342,18 @@ failed:
     return -1;
 }
 
-// Where the FID of an open file is kept (an image part, a VMC), or NULL. A reconnect renews it there.
-static u8 *smb_FidSlot(u16 FID)
+// Resolve a caller's stable handle to the current session's wire FID, or SMB_INVALID_FID.
+// Called with smb_io_sema held.
+static u16 smb_ResolveFid(u16 handle)
 {
-    u8 *slot = NULL;
-    u16 fid;
-    int i;
-
-    if (FID == 0xFFFF) // a VMC that is not open: both cards may hold it
-        return NULL;
-    for (i = 0; i < cdvdman_settings.common.NumParts && i < ISO_MAX_PARTS; i++) {
-        if (cdvdman_settings.FIDs[i] == FID)
-            slot = (u8 *)&cdvdman_settings.FIDs[i];
-    }
-    for (i = 0; i < 2; i++) {
-        if (smb_vmc[i].fid != NULL) {
-            memcpy(&fid, smb_vmc[i].fid, 2);
-            if (fid == FID)
-                slot = smb_vmc[i].fid;
-        }
-    }
-    return slot;
+    if (handle >= SMB_MAX_FILES || !smb_files[handle].used)
+        return SMB_INVALID_FID;
+    return smb_files[handle].wire_fid;
 }
 
 // While the server cannot be reached, a reconnect is tried once in this time (20 s), not for every
 // read and VMC page: each try may wait out a reply deadline with smb_io_sema held.
 #define SMB_RECONNECT_HOLDOFF_TICKS (2 * (u64)SMB_REPLY_TIMEOUT_TICKS)
-static u64 smb_reconnect_after; // the IOP clock before which no reconnect is tried
 
 static u64 smb_Now(void)
 {
@@ -1313,49 +1366,49 @@ static u64 smb_Now(void)
 /*
   After a read or write that failed: nonzero when it is to be sent again. A reply that only missed its
   deadline is waited for (smb_RetryRequest). A session that is gone (the server closed it, or said so:
-  smb_EndIfGone) is opened again (smb_Reconnect), and the request goes on with the FID its file has
-  now. Any other failure stands: a new session would be refused the same way.
+  smb_EndIfGone) is opened again (smb_Reconnect), and the request goes on with the new wire FID for
+  the caller's stable handle. Any other failure stands: a new session would be refused the same way.
 */
-static int smb_RetryIO(int attempt, u16 *FID)
+static int smb_RetryIO(int attempt, u16 handle, u16 *wire_fid)
 {
-    u8 *slot;
-
     if (attempt + 1 >= SMB_REQUEST_ATTEMPTS)
         return 0;
     if (main_socket >= 0)
         return smb_rx.timed_out;
 
-    slot = smb_FidSlot(*FID);
-    if (slot == NULL || smb_Now() < smb_reconnect_after)
+    if (handle >= SMB_MAX_FILES || !smb_files[handle].used || smb_Now() < smb_reconnect_after)
         return 0;
     if (smb_Reconnect() < 0) {
         smb_reconnect_after = smb_Now() + SMB_RECONNECT_HOLDOFF_TICKS;
         return 0;
     }
-    memcpy(FID, slot, 2);
+    *wire_fid = smb_ResolveFid(handle);
 
-    return *FID != 0xFFFF;
+    return *wire_fid != SMB_INVALID_FID;
 }
 
 int smb_ReadFile(u16 FID, u32 offsetlow, u32 offsethigh, void *readbuf, int nbytes)
 {
     int result, remaining, toRead, attempt;
     char *ptr;
-    u8 *slot = smb_FidSlot(FID); // the caller took FID from here before it waited for smb_io_sema
+    u16 wire_fid;
 
     remaining = nbytes;
     ptr = readbuf;
 
     WAITIOSEMA(smb_io_sema);
-    if (slot != NULL)
-        memcpy(&FID, slot, 2); // renewed by a reconnect while this waited
+    wire_fid = smb_ResolveFid(FID);
+    if (wire_fid == SMB_INVALID_FID) {
+        SIGNALIOSEMA(smb_io_sema);
+        return -EIO;
+    }
 
     while (remaining > 0) {
         toRead = remaining > CLIENT_MAX_RECV_SIZE ? CLIENT_MAX_RECV_SIZE : remaining;
 
         for (attempt = 0;; attempt++) {
-            result = smb_ReadAndX(FID, offsetlow, offsethigh, ptr, toRead);
-            if (result >= 0 || !smb_RetryIO(attempt, &FID))
+            result = smb_ReadAndX(wire_fid, offsetlow, offsethigh, ptr, toRead);
+            if (result >= 0 || !smb_RetryIO(attempt, FID, &wire_fid))
                 break;
         }
         if (result <= 0) {
@@ -1433,22 +1486,25 @@ int smb_WriteFile(u16 FID, u32 offsetlow, u32 offsethigh, void *writebuf, int nb
 {
     int result, remaining, toWrite, attempt;
     char *ptr;
-    u8 *slot = smb_FidSlot(FID); // as smb_ReadFile
+    u16 wire_fid;
 
     remaining = nbytes;
     ptr = writebuf;
 
     WAITIOSEMA(smb_io_sema);
-    if (slot != NULL)
-        memcpy(&FID, slot, 2);
+    wire_fid = smb_ResolveFid(FID);
+    if (wire_fid == SMB_INVALID_FID) {
+        SIGNALIOSEMA(smb_io_sema);
+        return -EIO;
+    }
 
     while (remaining > 0) {
         toWrite = remaining > CLIENT_MAX_XMIT_SIZE ? CLIENT_MAX_XMIT_SIZE : remaining;
 
         // A success with a Count of 0 (a full disk) is no lost session: only a failure is retried.
         for (attempt = 0;; attempt++) {
-            result = smb_WriteAndX(FID, offsetlow, offsethigh, ptr, toWrite);
-            if (result >= 0 || !smb_RetryIO(attempt, &FID))
+            result = smb_WriteAndX(wire_fid, offsetlow, offsethigh, ptr, toWrite);
+            if (result >= 0 || !smb_RetryIO(attempt, FID, &wire_fid))
                 break;
         }
         if (result <= 0) {
