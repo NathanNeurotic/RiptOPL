@@ -174,6 +174,7 @@ static void diaSetSettingsContext(int on) { (void)on; }
 struct NavTab { const short *ids; };
 static const NavTab wholePage = {NULL};
 static const NavTab *navCurrentTab(void) { return &wholePage; }
+static void diaSetPane(int x, int y, int w, int h, int (*chrome)(int, int, int)) { (void)x; (void)y; (void)w; (void)h; (void)chrome; }
 static void navSetPane(void) {}
 static int navBegan, navMore, noted;
 static struct UIItem *navShown;
