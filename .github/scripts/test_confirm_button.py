@@ -106,11 +106,11 @@ for where, source, signature in (
                         % (where, signature, hit.group(0)))
 
 render = function_text(dia_c, 'src/ui/dia.cpp', 'void diaRenderUI(')
-settings_hints = render.split('if (settingsContext) {', 1)[1].split('} else {', 1)[0] if 'if (settingsContext) {' in render else ''
-if not settings_hints:
-    failures.append('diaRenderUI: the Settings hint bar block was not found')
-elif re.search(r'\b(?:CROSS|CIRCLE)_ICON\b', settings_hints):
-    failures.append('diaRenderUI: the Settings hint bar must draw guiConfirmIcon()/guiCancelIcon(), not fixed icons')
+# One hint bar for every dialog (setuiHints): its icons follow the Select Button.
+if 'int uiIcons[3] = {guiConfirmIcon(), guiCancelIcon(), TRIANGLE_ICON};' not in render:
+    failures.append('diaRenderUI: the hint bar block was not found')
+elif re.search(r'\b(?:CROSS|CIRCLE)_ICON\b', render):
+    failures.append('diaRenderUI: the hint bar must draw guiConfirmIcon()/guiCancelIcon(), not fixed icons')
 
 if failures:
     print('Confirm button checks FAILED:')
