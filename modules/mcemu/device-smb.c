@@ -12,8 +12,9 @@
    Otherwise they return 0 or a negative error code, or for a read that reached the end of the file, the
    smaller count read before it. smb_OpenAndX() returns 1 on success and a negative code on failure. */
 
-/* A card whose FID is 0xFFFF is opened first: it was not opened yet, or a reconnect of a lost session
-   (cdvdman smb.c) could not open it again. */
+/* A card whose FID is 0xFFFF is not open yet, and is opened first. Once open, the FID is the card's
+   number from smb_OpenAndX (SMB1, SMB2 and NFS keep the server's FID themselves), so a reconnect of
+   a lost session (cdvdman smb.c) does not change it. */
 static int DeviceOpenCard(int mc_num)
 {
     return vmcSpec[mc_num].fid != 0xFFFF || smb_OpenAndX(vmcSpec[mc_num].fname, &vmcSpec[mc_num].fid, 1) > 0;

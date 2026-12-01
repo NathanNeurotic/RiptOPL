@@ -15,7 +15,7 @@ Compiles the real ziso_init/ziso_read_sector, the real LZ4 decoder, and either t
 (DeviceReadSectorsCached, read_raw_data, DeviceReadSectorsCompressed from cdvdman.c) or the menu
 reader (ReadHDDSectors, longLseek, read_raw_data from src/platform/zso.c) against an in-memory ZSO image
 with injected device failures. The in-game reader runs over two devices: a block device that reads
-whole sectors (like BDM), and SMB, built from the real smb_ReadFile/smb_ReadCD (smb.c) and
+whole sectors (like BDM), and SMB, built from the real smb_Read/smb_ReadCD (smb.c) and
 DeviceReadSectors (device-smb.c) over a server that sends what the file holds and zero bytes at its
 end. Checks: persistent and one-shot failures are errors, through the sector cache too; a later
 read after a failure returns the right data (no poisoned index or sector cache is kept, including
@@ -56,7 +56,7 @@ INGAME = '\n\n'.join(function(cdvdman, pattern, 'cdvdman.c ' + pattern) for patt
     r'^int DeviceReadSectorsCached\([^;{]*\)\s*\{', r'^int read_raw_data\([^;{]*\)\s*\{',
     r'^int DeviceReadSectorsCompressed\([^;{]*\)\s*\{'))
 SMB = '\n\n'.join([function(smb, pattern, 'smb.c ' + pattern) for pattern in (
-    r'^int smb_ReadFile\([^;{]*\)\s*\{', r'^int smb_ReadCD\([^;{]*\)\s*\{')] +
+    r'^static int smb_Read\([^;{]*\)\s*\{', r'^int smb_ReadCD\([^;{]*\)\s*\{')] +
     [function(device_smb, r'^int DeviceReadSectors\([^;{]*\)\s*\{', 'device-smb.c DeviceReadSectors')])
 MENU = '\n\n'.join(function(menu, pattern, 'src/platform/zso.c ' + pattern) for pattern in (
     r'^static \w+ ReadHDDSectors\([^;{]*\)\s*\{', r'^static void longLseek\([^;{]*\)\s*\{',
@@ -162,9 +162,9 @@ static struct { struct { int NumParts; } common; u16 FIDs[4]; } cdvdman_settings
 static int inject;
 static u8 partByte(u16 FID, u64 off) { return (u8)(FID * 13 + (off >> 11) * 7 + off); }
 /* smb.c sends a read again only after its reply timed out; this server answers every one. */
-static int smb_RetryIO(int attempt, u16 *FID) { (void)attempt; (void)FID; return 0; }
-/* No reconnect here, so no FID is renewed: the FID passed is used. */
-static u8 *smb_FidSlot(u16 FID) { (void)FID; return NULL; }
+static int smb_RetryIO(int attempt, u8 *slot, u16 *FID) { (void)attempt; (void)slot; (void)FID; return 0; }
+/* No reconnect here, so no FID is renewed: the part's FID is used. */
+static u16 smb_FidNow(u8 *slot) { u16 FID; memcpy(&FID, slot, 2); return FID; }
 static int smb_ReadAndX(u16 FID, u32 offsetlow, u32 offsethigh, void *readbuf, int nbytes)
 {
     u64 off = ((u64)offsethigh << 32) | offsetlow;

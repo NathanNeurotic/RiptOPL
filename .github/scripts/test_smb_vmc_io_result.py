@@ -7,7 +7,7 @@ mcemu as a successful page access. The next SMB disc read, VMC access, or the IG
 (WaitSema(smb_io_sema)) then blocked forever. DeviceReadPage() also tested smb_OpenAndX() with "!", but
 smb_OpenAndX() returns 1 or a negative code, never 0, so a failed open was ignored.
 
-This compiles the real smb_ReadFile/smb_WriteFile with a scripted transport and a counting binary
+This compiles the real smb_Read/smb_ReadFile/smb_WriteFile with a scripted transport and a counting binary
 semaphore (a WaitSema that would block is recorded instead), the real cdvdman DeviceLock(), and the real
 mcemu DeviceWritePage/DeviceReadPage, and checks: the semaphore is released after success and after
 every failure path (first chunk, later chunk, zero result), the next access and DeviceLock() do not
@@ -70,7 +70,8 @@ vmc_device = text(VMC_DEVICE)
 
 defines = ''.join(define(smb, name, SMB) for name in
                   ('CLIENT_MAX_XMIT_SIZE', 'CLIENT_MAX_RECV_SIZE', 'WAITIOSEMA', 'SIGNALIOSEMA'))
-smb_io = function(smb, 'int smb_ReadFile(', SMB) + function(smb, 'int smb_WriteFile(', SMB)
+smb_io = (function(smb, 'static int smb_Read(', SMB) + function(smb, 'int smb_ReadFile(', SMB)
+          + function(smb, 'int smb_WriteFile(', SMB))
 # smb_WriteAndX ends the session on a refusal that says it is gone (smb_EndIfGone).
 write_andx = (smb[smb.index('static const u32 smb_gone[]'):smb.index('};', smb.index('static const u32 smb_gone[]')) + 3]
               + function(smb, 'static int smb_EndIfGone(', SMB) + function(smb, 'static int smb_WriteAndX(', SMB))
@@ -147,9 +148,15 @@ static int SignalSema(int id)
 @DEFINES@
 
 /* smb.c sends a request again only after its reply timed out; these servers answer every one. */
-static int smb_RetryIO(int attempt, u16 *FID) { (void)attempt; (void)FID; return 0; }
-/* No reconnect here, so no FID is renewed: the FID passed is used. */
-static u8 *smb_FidSlot(u16 FID) { (void)FID; return NULL; }
+static int smb_RetryIO(int attempt, u8 *slot, u16 *FID) { (void)attempt; (void)slot; (void)FID; return 0; }
+/* mcemu's two cards: the number mcemu passes picks one, whose FID on the server smb.c keeps. No reconnect
+   here, so no FID is renewed and no card is opened again: the card's FID is used. */
+static struct
+{
+    char *name;
+    u16 fid;
+} smb_vmc[2];
+static u16 smb_FidNow(u8 *slot) { u16 FID; memcpy(&FID, slot, 2); return FID; }
 
 /* Scripted transport: each AndX call returns the next scripted result; FULL (or an exhausted script)
    transfers the whole chunk. */
@@ -199,7 +206,7 @@ int smb_OpenAndX(char *filename, u16 *FID, int Write)
     (void)Write;
     opens++;
     if (open_result == 1)
-        *FID = 0x42;
+        *FID = 1;
     return open_result;
 }
 
@@ -217,9 +224,11 @@ static void reset(int n, const int *results)
     for (i = 0; i < n; i++)
         script[i] = results[i];
     open_result = 1;
+    smb_vmc[0].fid = 0x4100;
+    smb_vmc[1].fid = 0x4101;
     memset(vmcSpec, 0, sizeof(vmcSpec));
     vmcSpec[0].active = 1;
-    vmcSpec[0].fid = 0x10;
+    vmcSpec[0].fid = 0;
     vmcSpec[0].cspec.PageSize = 512;
     vmcSpec[0].cspec.BlockSize = 16;
     vmcSpec[0].cspec.CardSize = 16384;
@@ -338,9 +347,9 @@ END_TO_END_WANT = [
     'vmc-read-eio ret=0 calls=1 held=0 blocked=0 extra=0',
     'vmc-open-fails-1 ret=0 opens=1 reads=0 fid=0xffff',
     'vmc-open-fails-1000 ret=0 opens=1 reads=0 fid=0xffff',
-    'vmc-open-ok ret=1 opens=1 reads=1 fid=0x42',
+    'vmc-open-ok ret=1 opens=1 reads=1 fid=0x1',
     'vmc-write-open-fails ret=0 opens=1 writes=0 fid=0xffff',
-    'vmc-write-open-ok ret=1 opens=1 writes=1 fid=0x42',
+    'vmc-write-open-ok ret=1 opens=1 writes=1 fid=0x1',
     'igr-lock-after-failed-vmc-write held=1 blocked=0',
     'igr-lock-after-failed-vmc-read held=1 blocked=0',
     'bad-sema-id 0',
@@ -446,9 +455,15 @@ static int SignalSema(int id)
 @DEFINES@
 
 /* smb.c sends a request again only after its reply timed out; these servers answer every one. */
-static int smb_RetryIO(int attempt, u16 *FID) { (void)attempt; (void)FID; return 0; }
-/* No reconnect here, so no FID is renewed: the FID passed is used. */
-static u8 *smb_FidSlot(u16 FID) { (void)FID; return NULL; }
+static int smb_RetryIO(int attempt, u8 *slot, u16 *FID) { (void)attempt; (void)slot; (void)FID; return 0; }
+/* mcemu's two cards: the number mcemu passes picks one, whose FID on the server smb.c keeps. No reconnect
+   here, so no FID is renewed and no card is opened again: the card's FID is used. */
+static struct
+{
+    char *name;
+    u16 fid;
+} smb_vmc[2];
+static u16 smb_FidNow(u8 *slot) { u16 FID; memcpy(&FID, slot, 2); return FID; }
 
 static u16 UID = 0x0801, TID = 0x0802;
 static struct
@@ -565,9 +580,10 @@ static void reset(int n, const reply_t *r)
     nreplies = n;
     for (i = 0; i < n; i++)
         replies[i] = r[i];
+    smb_vmc[0].fid = 0x10;
     memset(vmcSpec, 0, sizeof(vmcSpec));
     vmcSpec[0].active = 1;
-    vmcSpec[0].fid = 0x10;
+    vmcSpec[0].fid = 0;
     vmcSpec[0].cspec.PageSize = 512;
 }
 
@@ -591,38 +607,40 @@ int main(void)
     static const reply_t lost[] = {{-2, STATUS_SUCCESS, 6, ASKED, 0}};
 
     reset(0, NULL);
-    report("full", smb_WriteFile(0x10, 1000, 0, buf, 512));
+    report("full", smb_WriteFile(0, 1000, 0, buf, 512));
     reset(1, zero);
-    report("count-zero", smb_WriteFile(0x10, 1000, 0, buf, 512));
+    report("count-zero", smb_WriteFile(0, 1000, 0, buf, 512));
     reset(2, half_rest);
-    report("count-half-then-rest", smb_WriteFile(0x10, 1000, 0, buf, 512));
+    report("count-half-then-rest", smb_WriteFile(0, 1000, 0, buf, 512));
     printf("count-half-then-rest-at %d@%u from %ld, %d@%u from %ld\n", call_len[0], call_off[0], call_from[0],
            call_len[1], call_off[1], call_from[1]);
     reset(2, half_zero);
-    report("count-half-then-zero", smb_WriteFile(0x10, 1000, 0, buf, 512));
+    report("count-half-then-zero", smb_WriteFile(0, 1000, 0, buf, 512));
     reset(1, over);
-    report("count-over-asked", smb_WriteFile(0x10, 1000, 0, buf, 512));
+    report("count-over-asked", smb_WriteFile(0, 1000, 0, buf, 512));
     reset(1, high);
-    report("count-high-ignored", smb_WriteFile(0x10, 1000, 0, buf, 512));
+    report("count-high-ignored", smb_WriteFile(0, 1000, 0, buf, 512));
     reset(1, high);
     printf("count-high-ignored-andx ret=%d\n", smb_WriteAndX(0x10, 1000, 0, buf, 512));
     reset(2, half_rest);
     printf("count-half-andx ret=%d\n", smb_WriteAndX(0x10, 1000, 0, buf, 512));
     reset(1, disk_full);
-    report("status-disk-full", smb_WriteFile(0x10, 1000, 0, buf, 512));
+    report("status-disk-full", smb_WriteFile(0, 1000, 0, buf, 512));
     /* FID 512 lands where the reply's Count goes: a truncated reply must not read it as Count. */
     reset(1, truncated);
-    report("reply-truncated", smb_WriteFile(512, 1000, 0, buf, 512));
+    smb_vmc[0].fid = 512;
+    report("reply-truncated", smb_WriteFile(0, 1000, 0, buf, 512));
     reset(1, half_count); /* ends inside Count: its high byte is still the request FID's */
-    report("reply-ends-in-count", smb_WriteFile(512, 1000, 0, buf, 512));
+    smb_vmc[0].fid = 512;
+    report("reply-ends-in-count", smb_WriteFile(0, 1000, 0, buf, 512));
     reset(1, no_reserved); /* Count 0 arrived, the last parameter word did not */
-    report("reply-44-bytes", smb_WriteFile(0x10, 1000, 0, buf, 512));
+    report("reply-44-bytes", smb_WriteFile(0, 1000, 0, buf, 512));
     reset(1, few_words);
-    report("reply-wordcount-2", smb_WriteFile(0x10, 1000, 0, buf, 512));
+    report("reply-wordcount-2", smb_WriteFile(0, 1000, 0, buf, 512));
     reset(1, lost);
-    report("transport-error", smb_WriteFile(0x10, 1000, 0, buf, 512));
+    report("transport-error", smb_WriteFile(0, 1000, 0, buf, 512));
     reset(0, NULL);
-    report("chunks", smb_WriteFile(0x10, 0, 0, buf, 70000));
+    report("chunks", smb_WriteFile(0, 0, 0, buf, 70000));
     printf("chunks-at %d@%u from %ld, %d@%u from %ld\n", call_len[0], call_off[0], call_from[0], call_len[1],
            call_off[1], call_from[1]);
 
@@ -712,8 +730,8 @@ for match in re.finditer(r'^(?:static\s+)?int\s+(\w+)\([^;{]*\)\s*\{', code, re.
     for index, line in enumerate(statements):
         if line.startswith('return') and statements[index - 1] != 'SIGNALIOSEMA(smb_io_sema);':
             failures.append('%s: %s() returns "%s" without SIGNALIOSEMA(smb_io_sema)' % (SMB, match.group(1), line))
-if sorted(waiters) != ['smb_OpenAndX', 'smb_ReadFile', 'smb_WriteFile']:
-    failures.append('%s: expected smb_OpenAndX, smb_ReadFile and smb_WriteFile to take smb_io_sema, found %s' % (SMB, waiters))
+if sorted(waiters) != ['smb_OpenAndX', 'smb_Read', 'smb_WriteFile']:
+    failures.append('%s: expected smb_OpenAndX, smb_Read and smb_WriteFile to take smb_io_sema, found %s' % (SMB, waiters))
 
 # smb_Close() runs from oplShutdown() after DeviceLock() took smb_io_sema (through the mcemu shutdown
 # callback and DeviceUnmount()), and from _shutdown() with interrupts disabled: it must not wait on it.

@@ -71,16 +71,19 @@ static int main_socket = -1;
 /*
   What a reconnect needs (smb_Reconnect): a session the server closed in the middle of a game was
   dead until the next launch, and every read after it failed (#607). The settings block cannot be
-  asked again, the image's FIDs lie over its server address and share name. mcemu's VMC opens are
-  kept by the name and FID it passed, both in its own static data.
+  asked again, the image's FIDs lie over its server address and share name. mcemu's VMCs are kept
+  here, by the name it opened them with, and mcemu has each card's number in place of its FID, as
+  with smb2.c and nfs.c: a reconnect renews the FIDs here and in cdvdman_settings.FIDs, and a request
+  reads its file's FID there only once it holds smb_io_sema, so one that waited for the semaphore
+  while another thread reconnected is sent with the file's new FID.
 */
 static struct in_addr smb_server;
 static u16 smb_server_port;
 static char smb_unc[2 + 16 + 1 + 32]; // "\\<ip>\<share>"; empty: no session to bring back
 static struct
 {
-    char *name;
-    u8 *fid;
+    char *name; // NULL: no card
+    u16 fid;    // 0xFFFF: not open on this session
 } smb_vmc[2];
 
 int DeviceSmbOpenImage(int (*open_file)(char *filename, u8 *FID, int Write), char *path, u8 *fids); // device-smb.c
@@ -821,7 +824,8 @@ static int smb_OpenAndXOnce(char *filename, u8 *FID, int Write)
     // that ended without closing it (power off, reset or a lost connection mid-game) refuses this
     // open until the server lets the old session go (#418): Windows does at the VC 0 logon
     // (smb_SessionSetupAndXOnce); Samba only with 'reset on zero vc = yes', or else once its
-    // keepalive finds the old connection dead. mcemu opens a card whose FID is 0xFFFF again.
+    // keepalive finds the old connection dead. A card whose FID is 0xFFFF is opened again before
+    // its next page (smb_FidNow).
     OR->AccessMask = Write ? 2 : 0x40;
     OR->FileAttributes = Write ? EXT_ATTR_NORMAL : EXT_ATTR_READONLY;
     OR->CreateOptions = 1;
@@ -859,22 +863,21 @@ static int smb_OpenAndXOnce(char *filename, u8 *FID, int Write)
 int smb_OpenAndX(char *filename, u8 *FID, int Write)
 {
     int result, attempt;
+    u16 card = 0;
 
     WAITIOSEMA(smb_io_sema);
+    // A file opened for writing is mcemu's VMC (one of two): its FID is kept in smb_vmc, and mcemu
+    // gets the card's number there.
+    if (Write && smb_vmc[0].name != NULL && smb_vmc[0].name != filename)
+        card = 1;
     for (attempt = 0;; attempt++) {
-        result = smb_OpenAndXOnce(filename, FID, Write);
+        result = smb_OpenAndXOnce(filename, Write ? (u8 *)&smb_vmc[card].fid : FID, Write);
         if (result > 0 || !smb_RetryRequest(attempt))
             break;
     }
-    // A file opened for writing is mcemu's VMC: kept, so that a reconnect opens it again.
     if (result > 0 && Write) {
-        for (attempt = 0; attempt < 2; attempt++) {
-            if (smb_vmc[attempt].fid == NULL || smb_vmc[attempt].fid == FID) {
-                smb_vmc[attempt].name = filename;
-                smb_vmc[attempt].fid = FID;
-                break;
-            }
-        }
+        smb_vmc[card].name = filename;
+        memcpy(FID, &card, 2);
     }
     SIGNALIOSEMA(smb_io_sema);
 
@@ -883,20 +886,11 @@ int smb_OpenAndX(char *filename, u8 *FID, int Write)
 
 //-------------------------------------------------------------------------
 //Do not call WaitSema() from this function because it would have been already called.
-int smb_Close(int FID)
+static int smb_CloseFID(u16 FID)
 {
     int r;
     CloseRequest_t *CR = &SMB_buf.smb.closeRequest;
     CloseResponse_t *CRsp = &SMB_buf.smb.closeResponse;
-    u16 fid;
-
-    for (r = 0; r < 2; r++) {
-        if (smb_vmc[r].fid != NULL) {
-            memcpy(&fid, smb_vmc[r].fid, 2);
-            if (fid == (u16)FID)
-                smb_vmc[r].fid = NULL;
-        }
-    }
 
     ZERO_PKT_ALIGNED(CR, sizeof(CloseRequest_t));
 
@@ -938,6 +932,20 @@ int smb_Close(int FID)
     //  SIGNALIOSEMA(smb_io_sema);
 
     return 0;
+}
+
+// mcemu's card, by the number smb_OpenAndX gave it. As smb_CloseFID, this does not wait for smb_io_sema.
+int smb_Close(int FID)
+{
+    u16 fid;
+
+    if (FID < 0 || FID > 1 || smb_vmc[FID].name == NULL)
+        return -EBADF;
+    fid = smb_vmc[FID].fid;
+    smb_vmc[FID].name = NULL;
+    smb_vmc[FID].fid = 0xFFFF;
+
+    return (fid == 0xFFFF) ? 0 : smb_CloseFID(fid);
 }
 
 #ifdef USE_CUSTOM_RECV
@@ -1237,8 +1245,6 @@ static int smb_Reconnect(void)
     int i, parts;
 
     smb_Disconnect();
-    if (smb_unc[0] == '\0')
-        return -1;
     main_socket = OpenTCPSession(smb_server, smb_server_port);
     if (main_socket < 0)
         return -1;
@@ -1253,19 +1259,18 @@ static int smb_Reconnect(void)
     if (smb_SessionSetupAndXOnce(capabilities) <= 0 || smb_TreeConnectAndXOnce(smb_unc) <= 0 ||
         (parts = DeviceSmbOpenImage(&smb_OpenAndXOnce, (char *)smb_scratch, (u8 *)fids)) <= 0)
         goto failed;
-    // A VMC that does not open is left for mcemu, which opens one whose FID is 0xFFFF when it next reads it.
+    // A VMC that does not open is opened again before its next page (smb_FidNow).
     for (i = 0; i < 2; i++) {
-        if (smb_vmc[i].fid != NULL && smb_OpenAndXOnce(smb_vmc[i].name, (u8 *)&vmc_fids[i], 1) <= 0)
-            vmc_fids[i] = 0xFFFF;
+        vmc_fids[i] = 0xFFFF;
+        if (smb_vmc[i].name != NULL)
+            smb_OpenAndXOnce(smb_vmc[i].name, (u8 *)&vmc_fids[i], 1);
     }
     if (main_socket < 0)
         return -1;
 
     memcpy(cdvdman_settings.FIDs, fids, parts * sizeof(u16));
-    for (i = 0; i < 2; i++) {
-        if (smb_vmc[i].fid != NULL)
-            memcpy(smb_vmc[i].fid, &vmc_fids[i], 2);
-    }
+    for (i = 0; i < 2; i++)
+        smb_vmc[i].fid = vmc_fids[i];
     printf("smb: session reconnected\n");
 
     return 0;
@@ -1275,27 +1280,25 @@ failed:
     return -1;
 }
 
-// Where the FID of an open file is kept (an image part, a VMC), or NULL. A reconnect renews it there.
-static u8 *smb_FidSlot(u16 FID)
+/*
+  Called with smb_io_sema held: the FID of the file kept at slot (an image part's in
+  cdvdman_settings.FIDs, a VMC's in smb_vmc), taken only now, as a reconnect renews it there. A VMC
+  that the reconnect could not open again is opened first. 0xFFFF: the file is not open, and nothing
+  is to be sent with that FID: the server's refusal would end the session.
+*/
+static u16 smb_FidNow(u8 *slot)
 {
-    u8 *slot = NULL;
-    u16 fid;
+    u16 FID;
     int i;
 
-    if (FID == 0xFFFF) // a VMC that is not open: both cards may hold it
-        return NULL;
-    for (i = 0; i < cdvdman_settings.common.NumParts && i < ISO_MAX_PARTS; i++) {
-        if (cdvdman_settings.FIDs[i] == FID)
-            slot = (u8 *)&cdvdman_settings.FIDs[i];
-    }
+    memcpy(&FID, slot, 2);
     for (i = 0; i < 2; i++) {
-        if (smb_vmc[i].fid != NULL) {
-            memcpy(&fid, smb_vmc[i].fid, 2);
-            if (fid == FID)
-                slot = smb_vmc[i].fid;
-        }
+        if (FID == 0xFFFF && slot == (u8 *)&smb_vmc[i].fid && smb_vmc[i].name != NULL &&
+            smb_OpenAndXOnce(smb_vmc[i].name, slot, 1) > 0)
+            memcpy(&FID, slot, 2);
     }
-    return slot;
+
+    return FID;
 }
 
 // While the server cannot be reached, a reconnect is tried once in this time (20 s), not for every
@@ -1315,19 +1318,16 @@ static u64 smb_Now(void)
   After a read or write that failed: nonzero when it is to be sent again. A reply that only missed its
   deadline is waited for (smb_RetryRequest). A session that is gone (the server closed it, or said so:
   smb_EndIfGone) is opened again (smb_Reconnect), and the request goes on with the FID its file has
-  now. Any other failure stands: a new session would be refused the same way.
+  now, from slot. Any other failure stands: a new session would be refused the same way.
 */
-static int smb_RetryIO(int attempt, u16 *FID)
+static int smb_RetryIO(int attempt, u8 *slot, u16 *FID)
 {
-    u8 *slot;
-
     if (attempt + 1 >= SMB_REQUEST_ATTEMPTS)
         return 0;
     if (main_socket >= 0)
         return smb_rx.timed_out;
 
-    slot = smb_FidSlot(*FID);
-    if (slot == NULL || smb_Now() < smb_reconnect_after)
+    if (smb_unc[0] == '\0' || smb_Now() < smb_reconnect_after)
         return 0;
     if (smb_Reconnect() < 0) {
         smb_reconnect_after = smb_Now() + SMB_RECONNECT_HOLDOFF_TICKS;
@@ -1338,20 +1338,18 @@ static int smb_RetryIO(int attempt, u16 *FID)
     return *FID != 0xFFFF;
 }
 
-int smb_ReadFile(u16 FID, u32 offsetlow, u32 offsethigh, void *readbuf, int nbytes)
+// Reads the file whose FID is kept at slot (smb_FidNow).
+static int smb_Read(u8 *slot, u32 offsetlow, u32 offsethigh, void *readbuf, int nbytes)
 {
     int result, remaining, toRead, attempt;
     char *ptr;
-    u8 *slot = smb_FidSlot(FID); // the caller took FID from here before it waited for smb_io_sema
+    u16 FID;
 
     remaining = nbytes;
     ptr = readbuf;
 
     WAITIOSEMA(smb_io_sema);
-    if (slot != NULL)
-        memcpy(&FID, slot, 2); // renewed by a reconnect while this waited
-    // A VMC that a reconnect could not open again: nothing is sent, as the server's refusal of FID 0xFFFF
-    // would end the session. mcemu opens the card again on its next page (DeviceOpenCard).
+    FID = smb_FidNow(slot);
     if (FID == 0xFFFF) {
         SIGNALIOSEMA(smb_io_sema);
         return -EIO;
@@ -1362,7 +1360,7 @@ int smb_ReadFile(u16 FID, u32 offsetlow, u32 offsethigh, void *readbuf, int nbyt
 
         for (attempt = 0;; attempt++) {
             result = smb_ReadAndX(FID, offsetlow, offsethigh, ptr, toRead);
-            if (result >= 0 || !smb_RetryIO(attempt, &FID))
+            if (result >= 0 || !smb_RetryIO(attempt, slot, &FID))
                 break;
         }
         if (result <= 0) {
@@ -1383,6 +1381,15 @@ int smb_ReadFile(u16 FID, u32 offsetlow, u32 offsethigh, void *readbuf, int nbyt
     SIGNALIOSEMA(smb_io_sema);
 
     return nbytes;
+}
+
+// mcemu's card, by the number smb_OpenAndX gave it.
+int smb_ReadFile(u16 FID, u32 offsetlow, u32 offsethigh, void *readbuf, int nbytes)
+{
+    if (FID > 1)
+        return -EBADF;
+
+    return smb_Read((u8 *)&smb_vmc[FID].fid, offsetlow, offsethigh, readbuf, nbytes);
 }
 
 //-------------------------------------------------------------------------
@@ -1436,19 +1443,22 @@ static int smb_WriteAndX(u16 FID, u32 offsetlow, u32 offsethigh, void *writebuf,
     return WRsp->Count;
 }
 
+// mcemu's card, by the number smb_OpenAndX gave it. As smb_Read.
 int smb_WriteFile(u16 FID, u32 offsetlow, u32 offsethigh, void *writebuf, int nbytes)
 {
     int result, remaining, toWrite, attempt;
     char *ptr;
-    u8 *slot = smb_FidSlot(FID); // as smb_ReadFile
+    u8 *slot;
 
+    if (FID > 1)
+        return -EBADF;
+    slot = (u8 *)&smb_vmc[FID].fid;
     remaining = nbytes;
     ptr = writebuf;
 
     WAITIOSEMA(smb_io_sema);
-    if (slot != NULL)
-        memcpy(&FID, slot, 2);
-    if (FID == 0xFFFF) { // as smb_ReadFile
+    FID = smb_FidNow(slot);
+    if (FID == 0xFFFF) {
         SIGNALIOSEMA(smb_io_sema);
         return -EIO;
     }
@@ -1459,7 +1469,7 @@ int smb_WriteFile(u16 FID, u32 offsetlow, u32 offsethigh, void *writebuf, int nb
         // A success with a Count of 0 (a full disk) is no lost session: only a failure is retried.
         for (attempt = 0;; attempt++) {
             result = smb_WriteAndX(FID, offsetlow, offsethigh, ptr, toWrite);
-            if (result >= 0 || !smb_RetryIO(attempt, &FID))
+            if (result >= 0 || !smb_RetryIO(attempt, slot, &FID))
                 break;
         }
         if (result <= 0) {
@@ -1483,7 +1493,7 @@ int smb_WriteFile(u16 FID, u32 offsetlow, u32 offsethigh, void *writebuf, int nb
 //-------------------------------------------------------------------------
 int smb_ReadCD(unsigned int lsn, unsigned int nsectors, void *buf, int part_num)
 {
-    return smb_ReadFile(cdvdman_settings.FIDs[part_num], lsn * 2048, lsn >> 21, buf, (int)(nsectors * 2048));
+    return smb_Read((u8 *)&cdvdman_settings.FIDs[part_num], lsn * 2048, lsn >> 21, buf, (int)(nsectors * 2048));
 }
 
 void smb_CloseAll(void)
@@ -1495,7 +1505,7 @@ void smb_CloseAll(void)
     for (i = 0; i < cdvdman_settings.common.NumParts; i++) {
         fd = cdvdman_settings.FIDs[i];
         if (fd >= 0) {
-            smb_Close(fd);
+            smb_CloseFID(fd);
             cdvdman_settings.FIDs[i] = -1;
         }
     }

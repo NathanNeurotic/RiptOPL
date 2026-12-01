@@ -231,7 +231,7 @@ int DeviceReadSectors(u64 lsn, void *buffer, unsigned int sectors)
 //
 // oplutils exported functions, used by MCEMU for VMC pages. They take the oplutils slots that
 // smb_ReadFile and smb_WriteFile had, and report each call so that oplShutdown can let a save
-// finish. (DeviceReadSectors also uses smb_ReadFile, for the game image, which is not a VMC call.)
+// finish. (DeviceReadSectors reads the game image with smb_ReadCD, which is not a VMC call.)
 //
 
 int smb_vmcReadFile(u16 FID, u32 offsetlow, u32 offsethigh, void *readbuf, int nbytes)

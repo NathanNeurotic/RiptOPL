@@ -201,10 +201,10 @@ static int read_back(u32 lsn, int seed)
 }
 
 #ifdef LONGNAME_SMB1
-// A VMC as mcemu holds one: the name and the FID in its own static data, opened for writing. A page is
-// written and read back through the FID as it is then.
+// A VMC as mcemu holds one: the name in its own static data, opened for writing, and the card's number
+// smb_OpenAndX gives in place of a FID. A page is written and read back through it.
 static char vmc_name[] = "\\VMC\\card.bin";
-static u16 vmc_fid = 0xFFFF;
+static u16 vmc_card = 0xFFFF;
 
 static int vmc_page(int seed)
 {
@@ -213,16 +213,16 @@ static int vmc_page(int seed)
 
     for (i = 0; i < (int)sizeof(page); i++)
         page[i] = pattern(seed, i);
-    if (vmc_fid == 0xFFFF && smb_OpenAndX(vmc_name, (u8 *)&vmc_fid, 1) <= 0) {
+    if (vmc_card == 0xFFFF && smb_OpenAndX(vmc_name, (u8 *)&vmc_card, 1) <= 0) {
         printf("FAIL: the VMC does not open\n");
         return 1;
     }
-    if (smb_WriteFile(vmc_fid, 1024, 0, page, sizeof(page)) != (int)sizeof(page) ||
-        smb_ReadFile(vmc_fid, 1024, 0, back, sizeof(back)) != (int)sizeof(back) || memcmp(page, back, sizeof(page)) != 0) {
-        printf("FAIL: the VMC page written is not the page read (FID 0x%x)\n", vmc_fid);
+    if (smb_WriteFile(vmc_card, 1024, 0, page, sizeof(page)) != (int)sizeof(page) ||
+        smb_ReadFile(vmc_card, 1024, 0, back, sizeof(back)) != (int)sizeof(back) || memcmp(page, back, sizeof(page)) != 0) {
+        printf("FAIL: the VMC page written is not the page read (card %u)\n", vmc_card);
         return 1;
     }
-    printf("VMC page written and read back (FID 0x%x)\n", vmc_fid);
+    printf("VMC page written and read back (card %u)\n", vmc_card);
     return 0;
 }
 #endif
@@ -382,14 +382,15 @@ int main(int argc, char **argv)
         for (i = 0; i < parts; i++)
             fails += read_back((u32)i * 0x80000, i);
     }
-    /* LONGNAME_REFUSE: a request the server refuses on a working session (a write to the image, which
-       is open for reading only) fails, and does not end the session: a new one would be refused the
-       same way. The reads after it work, on the same session. */
+    /* LONGNAME_REFUSE: a request the server refuses on a working session (a VMC write at an offset no file
+       has, negative as the server's 64-bit offset) fails, and does not end the session: a new one would be
+       refused the same way. The reads and the VMC page after it work, on the same session. */
     if (getenv("LONGNAME_REFUSE") != NULL && !missing) {
-        static u8 buf[2048];
+        static u8 buf[512];
 
+        fails += vmc_page(3);
         connects = 0;
-        if (smb_WriteFile(cdvdman_settings.FIDs[0], 0, 0, buf, sizeof(buf)) > 0 || connects != 0) {
+        if (smb_WriteFile(vmc_card, 0, 0x80000000, buf, sizeof(buf)) > 0 || connects != 0) {
             printf("FAIL: a refused write reports success, or reconnects (%d)\n", connects);
             fails++;
         } else
@@ -397,6 +398,7 @@ int main(int argc, char **argv)
         connects = 0;
         for (i = 0; i < parts; i++)
             fails += read_back((u32)i * 0x80000, i);
+        fails += vmc_page(4);
         if (connects != 0) {
             printf("FAIL: the reads after the refused write reconnect\n");
             fails++;
