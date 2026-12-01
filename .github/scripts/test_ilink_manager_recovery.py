@@ -193,6 +193,8 @@ int main(void) {
             CHECK(preparedLabel<63,"label 63 stays with PHT 00"); }
         iLinkDiag.timeouts=0;reset();earlyError=2;iLinkReadReq(&ctx,0,0,data,4);
         CHECK(iLinkDiag.timeouts==1,"a request whose alarm ran out is counted for the diagnostic line");
+        iLinkDiag.timeouts=0;reset();responsePending=0;TimeoutCallbackFunction(0);
+        CHECK(iLinkDiag.timeouts==0,"an alarm that runs out after the answer was taken is not counted");
     }
 #endif
     return failures ? 1 : 0;

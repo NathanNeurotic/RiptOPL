@@ -117,7 +117,10 @@ static unsigned int TimeoutCallbackFunction(void *argv)
 
     SplitAlarmFired = 1;
     LocalCachedIntr0Register |= iLink_INTR0_STO;
-    iLinkDiag.timeouts++;
+    /* The answer can come just before this runs, while iLinkSync has yet to cancel the alarm:
+       that request did not time out. */
+    if (iLinkResponsePending())
+        iLinkDiag.timeouts++;
     iSetEventFlag(IntrEventFlag, iLinkEventRequestError);
     return 0;
 }
