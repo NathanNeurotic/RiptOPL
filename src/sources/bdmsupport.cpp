@@ -1331,6 +1331,13 @@ void bdmLoadBlockDeviceModules(void)
     // (brenotomaz exFAT-USB boot hang investigation.)
     host::ui().bootStatusSticky(_l(_STR_BOOT_LOADING_DRIVERS));
 
+    // Every driver below imports bdm, so the core has to be resident first. Only a started device page
+    // loads it (bdmInit), and with the start mode on Manual or Off none is started at boot: this pass
+    // then loaded iLinkman and had IEEE1394_bd refused with a link error (-200), and nothing retried.
+    // Same order and placement as ensureNetworkSourceModules: before the lock, already-loaded is a no-op.
+    if (bdmShouldQueueModuleLoad())
+        bdmLoadCoreModules(0);
+
     WaitSema(bdmLoadModuleLock);
 
     // Snapshot, compared after the loads below. See the refresh at the end of this function for why
