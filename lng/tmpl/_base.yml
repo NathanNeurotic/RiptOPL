@@ -2874,3 +2874,6 @@ gui_strings:
 - comment: PS1 game on a FAT32/exFAT drive, started with POPSTARTER. Its name has a letter POPSTARTER's own driver cannot read.
   label: VCD_NAME_NOT_READABLE
   string: POPSTARTER cannot open a name with these characters. Rename the game.
+- comment: SMB Version SMB2/3 with an empty Share name. The SMB2 driver cannot list a server's shares, so the name has to be typed in.
+  label: NETWORK_SMB2_NO_SHARE_LIST
+  string: '%d: SMB2/3 cannot list shares. Enter the Share name in Network Settings.'
