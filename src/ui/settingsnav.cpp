@@ -610,16 +610,27 @@ void SettingsShell::beginDialog(struct UIItem *ui)
 
     // Only this tab's lines are drawn. A line is everything up to its UI_BREAK; a splitter or an OK button is
     // a line of its own, and neither belongs to a tab: the layout has its own title and its own way out.
+    // A line of text alone (a heading over the rows below it) goes with the line after it.
     const short *ids = navCurrentTab()->ids;
+    struct UIItem *heading = NULL;
     for (struct UIItem *line = ui; ids != NULL && line->type != UI_TERMINATOR;) {
         struct UIItem *end = line;
-        int shown = 0;
+        int shown = 0, text = 0, control = 0;
         do {
             for (const short *id = ids; *id != 0 && end->id != 0; id++)
                 shown |= *id == end->id;
+            text |= end->type == UI_LABEL;
+            control |= end->type >= UI_OK;
             end++;
         } while (end->type != UI_TERMINATOR && end[-1].type != UI_BREAK && end[-1].type != UI_SPLITTER &&
                  end->type != UI_SPLITTER && end->type != UI_OK);
+        if (heading != NULL && control) { // the heading's rows: it shows with the first of them
+            for (; heading != line; heading++)
+                heading->tabHidden = !shown;
+            heading = NULL;
+        }
+        if (text && !control && !shown && heading == NULL)
+            heading = line;
         for (; line != end; line++)
             line->tabHidden = !shown;
     }
