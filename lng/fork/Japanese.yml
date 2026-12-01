@@ -517,10 +517,10 @@ translations:
   HINT_DEBUG: 開発者向け：ゲームの起動中に色付きの画面を出し、メニューにアート読み込みのカウンターを表示します。
   HINT_BDMPREFIX: USB、MX4SIO、iLink、exFAT のドライブでゲームフォルダを置いているサブフォルダ。空欄ならドライブのルートを使います。
   HINT_ETHPREFIX: SMB 共有でゲームフォルダを置いているサブフォルダ。空欄なら共有のルートを使います。
-  HINT_HDDGAMELISTCACHE: APA HDD のゲームリストを覚えておき、次回以降のスキャンを速くします。
-  HINT_BDMCACHE: ゲーム中の USB などの BDM ドライブの先読みキャッシュ。大きいほどストリーミングが滑らかになることがありますが、メモリーを多く使います。
-  HINT_HDDCACHE: ゲーム中の内蔵 HDD の先読みキャッシュ。
-  HINT_SMBCACHE: ゲーム中の SMB の先読みキャッシュ。
+  HINT_HDDGAMELISTCACHE: "オン: 内蔵HDDは前回保存したゲームリストで開くので、ゲームが早く表示されます。PCでゲームを追加または削除した後は、ゲームリストでSELECTを押してドライブを読み直してください。オフ (初期設定): 起動のたびにドライブを読み込みます。"
+  HINT_BDMCACHE: "ゲームの実行中だけ関係し、ゲームリストとは無関係です。ゲームの小さなディスク読み込みは、この数の2 KBブロックのバッファから行われます (16 = 32 KB)。内蔵HDD (exFAT)、PC CARD CF、UDPFSにも使われます。0でオフになります。ゲームに不具合がなければ16のままにしてください。"
+  HINT_HDDCACHE: "ゲームの実行中だけ関係し、ゲームリストとは無関係です。ゲームの小さなディスク読み込みは、この数の2 KBブロックのバッファから行われます (8 = 16 KB)。0でオフになります。ゲームに不具合がなければ8のままにしてください。"
+  HINT_SMBCACHE: "ゲームの実行中だけ関係し、ゲームリストとは無関係です。ゲームの小さなディスク読み込みは、この数の2 KBブロックのバッファから行われます (16 = 32 KB)。0でオフになります。ゲームに不具合がなければ16のままにしてください。"
   HINT_CORE_LOADER: 両方に対応する場合にこのゲームで使うコア。SMB/HTTP は <OPL> のみ。既定は「ゲームの起動」に従います。UDPFS/UDPBD では既定は Neutrino です。
   HINT_DMA_MODE: このゲームの内蔵 HDD の転送モード。ゲームがカクついたり固まったりするなら下げてください。
   HINT_DNAS_GAMEID: DNAS オンラインゲームのディスク ID。「ディスクから読み込む」は元のディスクから読みます。
@@ -637,3 +637,45 @@ translations:
   HINT_THEME_VIEW: "テーマでのゲームの表示方法: List, Coverflow, PSBBN Flow、Grid。メインページでL3を長押しすると切り替わります。その表示がないテーマは既定の表示を使います。"
   BOTH: 両方
   NET_READ_ONLY_VMC: "このUDPBD/UDPFSサーバーは読み取り専用のため、VMCは使えません。ゲームは本物のメモリーカードにセーブします。"
+  SETNAV_DEVICES: "デバイス"
+  SETNAV_THEME_ART: "テーマとアート"
+  SETNAV_PS2_GAMES: "PS2ゲーム"
+  SETNAV_PS1_GAMES: "PS1ゲーム"
+  SETNAV_SOUND: "サウンド"
+  SETNAV_SYSTEM: "システム"
+  SETNAV_ABOUT_LIBRARY: "ゲームリストの見た目、表示するページ、RiptOPLが最初に開く画面。"
+  SETNAV_ABOUT_DEVICES: "RiptOPLが起動時に調べるドライブやカードと、その中の場所。"
+  SETNAV_ABOUT_NETWORK: "PS2自身のアドレスと、ネットワークゲームを読み込むサーバー。"
+  SETNAV_ABOUT_DISPLAY: "ビデオモード、画面の位置、文字の大きさ。"
+  SETNAV_ABOUT_THEME: "テーマ、カバーアート、背景。"
+  SETNAV_ABOUT_PS2: "PS2ゲームの起動方法と、ゲーム中のリセット。"
+  SETNAV_ABOUT_PS1: "POPSTARTERとEmber、PS1ゲームを遊ぶ2つの方法。"
+  SETNAV_ABOUT_CONTROLLER: "メニューのボタン、振動、ゲーム用のコントローラー設定。"
+  SETNAV_ABOUT_SOUND: "メニューの効果音、音楽とその音量。"
+  SETNAV_ABOUT_SYSTEM: "言語、終了時の移動先、ペアレンタルロック、設定の保存場所。"
+  SETNAV_LISTS: "リスト"
+  SETNAV_STARTUP: "起動時"
+  SETNAV_SPEED: "保存したリスト"
+  SETNAV_START_MODES: "起動モード"
+  SETNAV_FOLDERS: "フォルダー"
+  SETNAV_CONNECTION: "接続"
+  SETNAV_THIS_CONSOLE: "この本体"
+  SETNAV_SERVER: "サーバー"
+  SETNAV_SCREEN: "画面"
+  SETNAV_TEXT: "文字"
+  SETNAV_ARTWORK: "アート"
+  SETNAV_BACKGROUND: "背景"
+  SETNAV_STARTING: "ゲーム起動"
+  SETNAV_IGR: "ゲーム中リセット"
+  SETNAV_DRIVERS: "ドライバー"
+  SETNAV_GENERAL: "一般"
+  SETNAV_UNSAVED: "未保存の変更"
+  SETNAV_CHANGE: "変更"
+  SETNAV_CATEGORIES: "カテゴリー"
+  SETNAV_NOTHING_HERE: "現在の選択では、ここで設定できる項目はありません。"
+  GAME_READ_BUFFER: "ゲーム中の読み込みバッファ"
+  CACHE_GAME_LIST: "ゲームリストを記憶"
+  HINT_GAMELISTCACHE: "オン: このデバイスは前回保存したゲームリストで開くので、ゲームが早く表示されます。PCでゲームを追加または削除した後は、ゲームリストでSELECTを押してデバイスを読み直してください。オフ (初期設定): 起動のたびにデバイスを読み込みます。フォルダー表示がオンの間は使われません (ネットワークを除く)。"
+  GLC_HDD_APA: "      内蔵HDD (APA)"
+  ADV_HDD_CACHE: "      内蔵HDD (APA)"
+  ADV_SMB_CACHE: "      ネットワーク (SMB/NFS)"

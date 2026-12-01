@@ -524,10 +524,10 @@ translations:
   HINT_DEBUG: 'Pomoc dla twórców: kolorowe ekrany podczas startu gry i liczniki wczytywania grafik w menu.'
   HINT_BDMPREFIX: Podfolder na dyskach USB, MX4SIO, iLink i exFAT, w którym są foldery gier. Puste używa katalogu głównego dysku.
   HINT_ETHPREFIX: Podfolder w udziale SMB, w którym są foldery gier. Puste używa katalogu głównego udziału.
-  HINT_HDDGAMELISTCACHE: Zapamiętuje listę gier z HDD APA, aby przyspieszyć późniejsze skanowania.
-  HINT_BDMCACHE: Bufor odczytu z wyprzedzeniem dla USB i innych dysków BDM w grze. Większy może wygładzić strumieniowanie, ale zużywa więcej pamięci.
-  HINT_HDDCACHE: Bufor odczytu z wyprzedzeniem dla wewnętrznego HDD w grze.
-  HINT_SMBCACHE: Bufor odczytu z wyprzedzeniem dla SMB w grze.
+  HINT_HDDGAMELISTCACHE: "Wł.: wewnętrzny HDD otwiera się z listą gier zapisaną ostatnim razem, więc gry pojawiają się szybciej. Po dodaniu lub usunięciu gier na PC naciśnij SELECT na liście gier, aby ponownie odczytać dysk. Wył. (domyślnie): odczytuje dysk przy każdym uruchomieniu."
+  HINT_BDMCACHE: "Ma znaczenie tylko podczas działania gry i nie ma nic wspólnego z listami gier. Małe odczyty płyty przez grę pochodzą z bufora o tylu blokach po 2 KB (16 = 32 KB). Używany też dla wewnętrznego HDD (exFAT), PC CARD CF i UDPFS. 0 wyłącza go. Zostaw 16, chyba że gra działa nieprawidłowo."
+  HINT_HDDCACHE: "Ma znaczenie tylko podczas działania gry i nie ma nic wspólnego z listami gier. Małe odczyty płyty przez grę pochodzą z bufora o tylu blokach po 2 KB (8 = 16 KB). 0 wyłącza go. Zostaw 8, chyba że gra działa nieprawidłowo."
+  HINT_SMBCACHE: "Ma znaczenie tylko podczas działania gry i nie ma nic wspólnego z listami gier. Małe odczyty płyty przez grę pochodzą z bufora o tylu blokach po 2 KB (16 = 32 KB). 0 wyłącza go. Zostaw 16, chyba że gra działa nieprawidłowo."
   HINT_CORE_LOADER: Rdzeń dla tej gry tam, gdzie oba są obsługiwane. SMB/HTTP tylko <OPL>. Domyślne podąża za Uruchamianiem gier. Na UDPFS/UDPBD Domyślne oznacza Neutrino.
   HINT_DMA_MODE: Tryb transferu wewnętrznego HDD dla tej gry. Obniż go, jeśli gra się zacina lub zawiesza.
   HINT_DNAS_GAMEID: ID płyty dla gier online DNAS. Wczytaj z płyty odczytuje je z oryginalnej płyty.
@@ -644,3 +644,45 @@ translations:
   HINT_THEME_VIEW: "Jak motyw pokazuje twoje gry: List, Coverflow, PSBBN Flow lub Grid. Przytrzymaj L3 na stronie głównej, aby przełączyć. Motywy bez tego widoku używają swojego widoku domyślnego."
   BOTH: Oba
   NET_READ_ONLY_VMC: "Ten serwer UDPBD/UDPFS jest tylko do odczytu, więc nie można na nim użyć VMC. Gra zapisuje na prawdziwej karcie pamięci."
+  SETNAV_DEVICES: "Urządzenia"
+  SETNAV_THEME_ART: "Motyw i okładki"
+  SETNAV_PS2_GAMES: "Gry PS2"
+  SETNAV_PS1_GAMES: "Gry PS1"
+  SETNAV_SOUND: "Dźwięk"
+  SETNAV_SYSTEM: "System"
+  SETNAV_ABOUT_LIBRARY: "Wygląd list gier, ich strony oraz to, co RiptOPL otwiera po uruchomieniu."
+  SETNAV_ABOUT_DEVICES: "Które dyski i karty RiptOPL sprawdza przy starcie i w którym miejscu."
+  SETNAV_ABOUT_NETWORK: "Własny adres PS2 i serwer, z którego pochodzą gry sieciowe."
+  SETNAV_ABOUT_DISPLAY: "Tryb wideo, pozycja ekranu i rozmiar tekstu."
+  SETNAV_ABOUT_THEME: "Motyw, okładki i tła."
+  SETNAV_ABOUT_PS2: "Sposób uruchamiania gier PS2 oraz reset w grze."
+  SETNAV_ABOUT_PS1: "POPSTARTER i Ember, dwa sposoby grania w gry PS1."
+  SETNAV_ABOUT_CONTROLLER: "Przyciski menu, wibracje i opcje kontrolera dla gier."
+  SETNAV_ABOUT_SOUND: "Dźwięki menu, muzyka i ich głośność."
+  SETNAV_ABOUT_SYSTEM: "Język, dokąd prowadzi Wyjście, blokada rodzicielska i miejsce zapisu ustawień."
+  SETNAV_LISTS: "Listy"
+  SETNAV_STARTUP: "Uruchamianie"
+  SETNAV_SPEED: "Zapisane listy"
+  SETNAV_START_MODES: "Tryby startu"
+  SETNAV_FOLDERS: "Foldery"
+  SETNAV_CONNECTION: "Połączenie"
+  SETNAV_THIS_CONSOLE: "Ta konsola"
+  SETNAV_SERVER: "Serwer"
+  SETNAV_SCREEN: "Ekran"
+  SETNAV_TEXT: "Tekst"
+  SETNAV_ARTWORK: "Okładki"
+  SETNAV_BACKGROUND: "Tło"
+  SETNAV_STARTING: "Start gier"
+  SETNAV_IGR: "Reset w grze"
+  SETNAV_DRIVERS: "Sterowniki"
+  SETNAV_GENERAL: "Ogólne"
+  SETNAV_UNSAVED: "Niezapisane zmiany"
+  SETNAV_CHANGE: "Zmień"
+  SETNAV_CATEGORIES: "Kategorie"
+  SETNAV_NOTHING_HERE: "Przy obecnych wyborach nie ma tu nic do ustawienia."
+  GAME_READ_BUFFER: "Bufor odczytu w grze"
+  CACHE_GAME_LIST: "Pamiętaj listę gier"
+  HINT_GAMELISTCACHE: "Wł.: to urządzenie otwiera się z listą gier zapisaną ostatnim razem, więc gry pojawiają się szybciej. Po dodaniu lub usunięciu gier na PC naciśnij SELECT na liście gier, aby ponownie odczytać urządzenie. Wył. (domyślnie): odczytuje urządzenie przy każdym uruchomieniu. Nieużywane przy włączonym przeglądaniu folderów, poza siecią."
+  GLC_HDD_APA: "      Wewnętrzny HDD (APA)"
+  ADV_HDD_CACHE: "      Wewnętrzny HDD (APA)"
+  ADV_SMB_CACHE: "      Sieć (SMB/NFS)"
