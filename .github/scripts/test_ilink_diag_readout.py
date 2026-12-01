@@ -2,8 +2,8 @@
 
 Each driver keeps a block that starts with two tag words: the disk driver (modules/ilink/IEEE1394_bd) keeps
 struct SBP2Diag, eight words that say how far its search for a drive got; the link manager
-(modules/ilink/iLinkman) keeps struct iLinkDiag, four words that say what became of the answers to the
-requests. The diagnostic menu finds each block by its tags in the loaded module and prints both on the
+(modules/ilink/iLinkman) keeps struct iLinkDiag, four words that count its answers, the controller's errors and the
+timeouts. The diagnostic menu finds each block by its tags in the loaded module and prints both on the
 boot screen's iLink line. Checked here, from the production source:
 - the tag words, the module names and each block's layout are the same on both sides;
 - the real reader, compiled on the host against a simulated IOP memory, finds each block wherever it
@@ -34,7 +34,7 @@ def layout(header, struct, prefix, names):
 
 bd_tags, bd_words = layout(bd_header, 'SBP2Diag', 'SBP2_DIAG',
                            ['tag', 'resets', 'nodes', 'units', 'stage', 'error', 'write', 'status', 'scans'])
-man_tags, man_words = layout(man_header, 'iLinkDiag', 'ILINK_DIAG', ['tag', 'taken', 'dropped', 'timeouts', 'last'])
+man_tags, man_words = layout(man_header, 'iLinkDiag', 'ILINK_DIAG', ['tag', 'taken', 'errors', 'timeouts', 'last'])
 assert 'struct SBP2Diag sbp2Diag = {{SBP2_DIAG_TAG0, SBP2_DIAG_TAG1}' in bd_driver
 assert 'struct iLinkDiag iLinkDiag = {{ILINK_DIAG_TAG0, ILINK_DIAG_TAG1}' in man_intr
 assert bd_tags[0] == man_tags[0] == '0x4B4C4952', 'both blocks start with "RILK"'
