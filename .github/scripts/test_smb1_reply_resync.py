@@ -139,7 +139,7 @@ static struct { u16 fid; int kind; } open_files[8];
 static u16 next_fid = 0x4100, forced_wire_fid[NUM_KINDS], last_fid;
 static u16 last_fids[32];
 static int n_last_fids, saw_invalid_wire_fid;
-static int nopen, check_fids, refuse_reads, write_count_zero, peer_close_next, peer_close_after_writes, peer_closed, send_fails, silent_negotiate, connects;
+static int nopen, check_fids, refuse_reads, write_count_zero, peer_close_next, peer_close_after_writes, peer_closed, send_fails, silent_negotiate, refuse_connect, connects;
 static int fail_open_kind = -1;
 static u32 read_status;
 static u8 file[1 << 20];
@@ -434,7 +434,7 @@ static void new_connection(void)
 }
 static int fake_socket(int d, int t, int p) { (void)d; (void)t; (void)p; new_connection(); live_socket = 10 + ++sockets; return live_socket; }
 static int fake_setsockopt(int s, int l, int o, const void *v, socklen_t n) { (void)s; (void)v; (void)n; return (l == SOL_SOCKET && o == SO_RCVTIMEO) ? -1 : 0; } /* no SO_RCVTIMEO: receives poll */
-static int fake_connect(int s, struct sockaddr *a, socklen_t n) { (void)a; (void)n; assert(s == live_socket); connects++; return 0; }
+static int fake_connect(int s, struct sockaddr *a, socklen_t n) { (void)a; (void)n; assert(s == live_socket); connects++; return refuse_connect ? -1 : 0; }
 static int fake_close(int s) { assert(s == live_socket); live_socket = -1; closes++; return 0; }
 static u32 fake_inet_addr(const char *cp) { (void)cp; return 0x0164a8c0; }
 
@@ -485,7 +485,7 @@ static void reset(void)
     requests = read_requests = write_requests = negotiate_requests = sockets = closes = connects = 0;
     n_last_fids = saw_invalid_wire_fid = 0;
     keepalive_first = 0;
-    check_fids = refuse_reads = write_count_zero = peer_close_next = peer_close_after_writes = peer_closed = send_fails = silent_negotiate = 0;
+    check_fids = refuse_reads = write_count_zero = peer_close_next = peer_close_after_writes = peer_closed = send_fails = silent_negotiate = refuse_connect = 0;
     vmc0_snapped = 0;
     fail_open_kind = -1;
     read_status = 0;
@@ -804,6 +804,14 @@ int main(void)
     r = smb_ReadFile(cdvdman_settings.FIDs[0], 2048, 0, buf, 2048);
     CHECK(r == 2048 && memcmp(buf, &file[2048], 2048) == 0 && connects == i + 1, "share gone: the read works after one reconnect");
 
+    /* The same from a server that sends DOS errors (old NAS firmware, Samba with NT statuses off). */
+    CHECK(mounted(), "mount for share gone, DOS error");
+    read_status = 0x00400001; /* ERRDOS/64 */
+    refuse_reads = 1;
+    i = connects;
+    r = smb_ReadFile(cdvdman_settings.FIDs[0], 4096, 0, buf, 2048);
+    CHECK(r == 2048 && memcmp(buf, &file[4096], 2048) == 0 && connects == i + 1, "share gone (ERRDOS/64): the read works after one reconnect");
+
     /* A VMC page write the server takes but stores nothing of (Count 0: a full disk) is no lost session. */
     CHECK(mounted(), "mount for Count 0");
     write_count_zero = 1;
@@ -855,6 +863,25 @@ int main(void)
     t0 = now_us;
     r = smb_WriteFile(vmc_fid, 0, 0, page, sizeof(page));
     CHECK(r <= 0 && now_us - t0 == 0, "after it, a write fails at once");
+
+    /* The server refuses the connection at once (its service is restarting): one reconnect try, which
+       costs no time, and requests fail at once for 1 s only. Then it is tried again, and works. */
+    CHECK(mounted(), "mount for refused connection");
+    peer_close_next = 1;
+    refuse_connect = 1;
+    i = connects;
+    t0 = now_us;
+    r = smb_ReadFile(cdvdman_settings.FIDs[0], 0, 0, buf, 2048);
+    CHECK(r < 0 && connects == i + 1 && now_us == t0, "refused connection: the read fails at once after one try");
+    r = smb_ReadFile(cdvdman_settings.FIDs[0], 0, 0, buf, 2048);
+    CHECK(r < 0 && connects == i + 1 && now_us == t0, "refused connection: the next read fails at once, without connecting");
+    now_us += 900000ULL;
+    r = smb_ReadFile(cdvdman_settings.FIDs[0], 0, 0, buf, 2048);
+    CHECK(r < 0 && connects == i + 1, "refused connection: 0.9 s later, still no reconnect");
+    refuse_connect = 0;
+    now_us += 200000ULL;
+    r = smb_ReadFile(cdvdman_settings.FIDs[0], 0, 0, buf, 2048);
+    CHECK(r == 2048 && memcmp(buf, &file[0], 2048) == 0 && connects == i + 2, "server back: 1.1 s on, the read reconnects and works");
 
     /* The server stays away (it takes the connection and never answers): one reconnect, which waits out
        its reply deadline, then requests fail at once without connecting for 20 s. Then a reconnect is

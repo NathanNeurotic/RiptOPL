@@ -1042,6 +1042,7 @@ static const u32 smb_gone[] = {
     0xC0000203, // STATUS_USER_SESSION_DELETED
     0xC000035C, // STATUS_NETWORK_SESSION_EXPIRED
     0x00060001, // ERRDOS/ERRbadfid
+    0x00400001, // ERRDOS/64: STATUS_NETWORK_NAME_DELETED from a server that sends DOS errors (old NAS)
     0x00050002, // ERRSRV/ERRinvnid (STATUS_SMB_BAD_TID)
     0x005B0002, // ERRSRV/ERRbaduid (STATUS_SMB_BAD_UID)
 };
@@ -1351,9 +1352,11 @@ static u16 smb_ResolveFid(u16 handle)
     return smb_files[handle].wire_fid;
 }
 
-// While the server cannot be reached, a reconnect is tried once in this time (20 s), not for every
-// read and VMC page: each try may wait out a reply deadline with smb_io_sema held.
-#define SMB_RECONNECT_HOLDOFF_TICKS (2 * (u64)SMB_REPLY_TIMEOUT_TICKS)
+// After a reconnect that failed, no other is tried for twice the time it took, but for 1 s at least:
+// a server that refuses at once (its service restarting) is tried again at once, while one that never
+// answers costs a reply deadline (10 s) with smb_io_sema held only once in 20 s, not for every read
+// and VMC page.
+#define SMB_RECONNECT_MIN_HOLDOFF_TICKS 36864000U // 1 s at the IOP 36.864 MHz clock
 
 static u64 smb_Now(void)
 {
@@ -1371,6 +1374,8 @@ static u64 smb_Now(void)
 */
 static int smb_RetryIO(int attempt, u16 handle, u16 *wire_fid)
 {
+    u64 started, holdoff;
+
     if (attempt + 1 >= SMB_REQUEST_ATTEMPTS)
         return 0;
     if (main_socket >= 0)
@@ -1378,8 +1383,12 @@ static int smb_RetryIO(int attempt, u16 handle, u16 *wire_fid)
 
     if (handle >= SMB_MAX_FILES || !smb_files[handle].used || smb_Now() < smb_reconnect_after)
         return 0;
+    started = smb_Now();
     if (smb_Reconnect() < 0) {
-        smb_reconnect_after = smb_Now() + SMB_RECONNECT_HOLDOFF_TICKS;
+        holdoff = (smb_Now() - started) << 1;
+        if (holdoff < SMB_RECONNECT_MIN_HOLDOFF_TICKS)
+            holdoff = SMB_RECONNECT_MIN_HOLDOFF_TICKS;
+        smb_reconnect_after = smb_Now() + holdoff;
         return 0;
     }
     *wire_fid = smb_ResolveFid(handle);
