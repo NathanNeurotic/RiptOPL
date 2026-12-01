@@ -112,11 +112,11 @@ or UDPFS owns the adapter.
 | BDM Prefix Path | A folder on BDM devices that holds the game folders. | `usb_prefix` |
 | ETH Prefix Path | A folder on the SMB share or NFS export that holds the game folders. | `eth_prefix` |
 | HDD Spindown | Minutes before the internal HDD spins down (0 = never). | `hdd_spindown` |
-| Cache Game List (HDD APA) | Keeps the APA game list between starts. | `hdd_game_list_cache` |
-| Cache Game List *(one row per device: Internal HDD (exFAT), USB, MX4SIO, PC CARD CF, iLink, UDPBD, MMCE, Network (SMB/NFS), UDPFS)* | Off for every device by default. On: the first time a device's page lists its PS2 games after start-up, it shows the list saved in that device's `CD/games.bin` and `DVD/games.bin` without reading the CD and DVD folders. SELECT (Refresh), a replug, a reconnect, or a delete or rename reads the folders again. A game added or removed on a PC shows only after SELECT. It is not used while Browse Folders in Game List is on, except on the Network page, which has no folder browsing. PS1 lists are not affected. The device still reads `ul.cfg`. | `game_list_cache` (one bit per device: exFAT HDD 8, USB 1, iLink 2, MX4SIO 4, UDPBD 16, PC CARD CF 32, MMCE 64, Network 128, UDPFS 256) |
-| BDM Cache | In-game read cache for BDM devices (sectors). | `bdm_cache` |
-| HDD Cache | In-game read cache for the APA HDD. | `hdd_cache` |
-| SMB Cache | In-game read cache for SMB. | `smb_cache` |
+| Remember Game List: Internal HDD (APA) | Off by default. On: the APA drive opens with the game list it saved last time instead of reading every game partition. SELECT (Refresh) reads the drive again. | `hdd_game_list_cache` |
+| Remember Game List *(one row for each other device: Internal HDD (exFAT), USB, MX4SIO, PC CARD CF, iLink, UDPBD, MMCE, Network (SMB/NFS), UDPFS)* | Off for every device by default. On: the first time a device's page lists its PS2 games after start-up, it shows the list saved in that device's `CD/games.bin` and `DVD/games.bin` without reading the CD and DVD folders. SELECT (Refresh), a replug, a reconnect, or a delete or rename reads the folders again. A game added or removed on a PC shows only after SELECT. It is not used while Browse Folders in Game List is on, except on the Network page, which has no folder browsing. PS1 lists are not affected. The device still reads `ul.cfg`. | `game_list_cache` (one bit per device: exFAT HDD 8, USB 1, iLink 2, MX4SIO 4, UDPBD 16, PC CARD CF 32, MMCE 64, Network 128, UDPFS 256) |
+| In-Game Read Buffer: USB, MX4SIO, iLink, UDPBD | Only while a game runs; nothing to do with game lists. The game's small disc reads come from a buffer of this many 2 KB blocks (default 16 = 32 KB, 0 turns it off). Also used for Internal HDD (exFAT), PC CARD CF and UDPFS. | `bdm_cache` |
+| In-Game Read Buffer: Internal HDD (APA) | The same for the APA drive (default 8 = 16 KB). | `hdd_cache` |
+| In-Game Read Buffer: Network (SMB/NFS) | The same for a network share (default 16 = 32 KB). | `smb_cache` |
 
 ## Language
 
@@ -284,10 +284,10 @@ Opened from a game's Triangle menu, saved in the game's own CFG file. Most of th
 | Library | Lists | Interface: PS2/PS1 Game Display, Applications Display, Library, Sort Games, Automatic Refresh, Show CFG Titles in Game Lists, PS1 Duplicates, Show [PS1]/[PS2] Labels |
 | Library | Pages | Game Sources: Default Menu, Applications and Favorites start modes, Show Hidden Games |
 | Library | Start-up | General & System: Remember Last Played Game, Browse Folders in Game List |
-| Library | Speed | General & System: the Cache Game List rows |
+| Library | Saved Lists | General & System: the Remember Game List rows |
 | Devices | Start modes | Game Sources: every device start mode and switch, MMCE Settings |
 | Devices | Folders | General & System: the prefix paths |
-| Devices | Drives | General & System: HDD spin-down, the cache size rows, write operations |
+| Devices | Drives | General & System: HDD spin-down, the In-Game Read Buffer rows, write operations |
 | Network | Connection | Network: Protocol, Access, SMB Version, Advanced Options, Ethernet Link Mode, Reconnect |
 | Network | This console | Network: the PS2's address rows |
 | Network | Server | Network: the PC's address, share, NFS and HTTP rows |

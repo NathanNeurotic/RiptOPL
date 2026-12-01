@@ -1794,13 +1794,13 @@ gui_strings:
 - label: HINT_ETHPREFIX
   string: "Subfolder on the SMB share that holds the game folders. Blank uses the share root."
 - label: HINT_HDDGAMELISTCACHE
-  string: "Remembers the APA HDD game list to speed up later scans."
+  string: "On: the internal HDD opens with the game list it saved last time, so its games show sooner. After adding or removing games on a PC, press SELECT in the game list to read the drive again. Off (default): reads the drive at every start-up."
 - label: HINT_BDMCACHE
-  string: "Read-ahead cache for USB and other BDM drives in game. Bigger can smooth streaming but uses more memory."
+  string: "Only matters while a game is running, and has nothing to do with game lists. The game's small disc reads come from a buffer of this many 2 KB blocks (16 = 32 KB). Also used for Internal HDD (exFAT), PC CARD CF and UDPFS. 0 turns it off. Leave it at 16 unless a game misbehaves."
 - label: HINT_HDDCACHE
-  string: "Read-ahead cache for the internal HDD in game."
+  string: "Only matters while a game is running, and has nothing to do with game lists. The game's small disc reads come from a buffer of this many 2 KB blocks (8 = 16 KB). 0 turns it off. Leave it at 8 unless a game misbehaves."
 - label: HINT_SMBCACHE
-  string: "Read-ahead cache for SMB in game."
+  string: "Only matters while a game is running, and has nothing to do with game lists. The game's small disc reads come from a buffer of this many 2 KB blocks (16 = 32 KB). 0 turns it off. Leave it at 16 unless a game misbehaves."
 - label: HINT_CORE_LOADER
   string: "Core for this game where both are supported. HTTP is <OPL>-only. Default follows Game Launching, except on UDPFS/UDPBD, where it means Neutrino."
 - label: HINT_DMA_MODE
@@ -2578,13 +2578,13 @@ gui_strings:
   string: HDD Spindown
 - comment: General & System, Advanced section.
   label: ADV_BDM_CACHE
-  string: BDM Cache
+  string: "      USB, MX4SIO, iLink, UDPBD"
 - comment: General & System, Advanced section.
   label: ADV_HDD_CACHE
-  string: HDD Cache
+  string: "      Internal HDD (APA)"
 - comment: General & System, Advanced section.
   label: ADV_SMB_CACHE
-  string: SMB Cache
+  string: "      Network (SMB/NFS)"
 - comment: Theme setting under Ambient Effects. How a List shows its selected row; all three on is the original look. One always stays on.
   label: SEL_COLORED
   string: "Selection: Colored"
@@ -2823,9 +2823,9 @@ gui_strings:
   string: Launch this game without RetroAchievements. The game starts as it does with RetroAchievements switched off. Other games keep it.
 - comment: Advanced page heading. The device rows below it (Internal HDD (exFAT), USB, MMCE and the rest) each turn it on for that device.
   label: CACHE_GAME_LIST
-  string: Cache Game List
+  string: Remember Game List
 - label: HINT_GAMELISTCACHE
-  string: "Off by default. On: at start-up this device shows the game list it saved last time without reading its game folders. SELECT reads them again. Not used while folder browsing is on, except on the network."
+  string: "On: this device opens with the game list it saved last time, so its games show sooner. After adding or removing games on a PC, press SELECT in the game list to read the device again. Off (default): reads the device at every start-up. Not used while folder browsing is on, except on the network."
 - comment: Advanced page row indented under Cache Game List. Keep the six leading spaces.
   label: GLC_UDPBD
   string: "      UDPBD"
@@ -2914,7 +2914,7 @@ gui_strings:
 - label: SETNAV_STARTUP
   string: Start-up
 - label: SETNAV_SPEED
-  string: Speed
+  string: Saved Lists
 - label: SETNAV_START_MODES
   string: Start modes
 - label: SETNAV_FOLDERS
@@ -2953,3 +2953,9 @@ gui_strings:
 - comment: 'Settings: a tab none of whose rows apply right now.'
   label: SETNAV_NOTHING_HERE
   string: Nothing to set here with the current choices.
+- comment: 'Settings: row indented under Remember Game List, the APA-formatted internal HDD. Keep the six leading spaces.'
+  label: GLC_HDD_APA
+  string: "      Internal HDD (APA)"
+- comment: 'Settings: heading over the three buffer-size rows (one per kind of device).'
+  label: GAME_READ_BUFFER
+  string: In-Game Read Buffer
