@@ -310,6 +310,15 @@ static void navForget(void)
     navMore = 0;
 }
 
+// A text row's value as a number (FNV-1a), so a row typed back to what it was drops off the list like any other.
+static int navTextKey(const char *text)
+{
+    unsigned int h = 2166136261u;
+    for (int n = 0; n < UI_STRING_SIZE && text[n] != '\0'; n++)
+        h = (h ^ (unsigned char)text[n]) * 16777619u;
+    return (int)h;
+}
+
 static void navNoteRow(struct UIItem *ui, struct UIItem *item)
 {
     const int isInt = item->type == UI_INT || item->type == UI_BOOL || item->type == UI_ENUM;
@@ -318,7 +327,7 @@ static void navNoteRow(struct UIItem *ui, struct UIItem *item)
     for (i = 0; i < navChangeCount; i++) {
         if (navChanges[i].id != item->id)
             continue;
-        if (isInt && item->intvalue.current == navChanges[i].was)
+        if ((isInt ? item->intvalue.current : navTextKey(item->stringvalue.text)) == navChanges[i].was)
             navChanges[i] = navChanges[--navChangeCount]; // back to what it was
         return;
     }
@@ -338,7 +347,7 @@ static void navNoteRow(struct UIItem *ui, struct UIItem *item)
     }
     NavChange *c = &navChanges[navChangeCount++];
     c->id = item->id;
-    c->was = isInt ? item->intvalue.def : 0;
+    c->was = isInt ? item->intvalue.def : navTextKey(item->stringvalue.def);
     c->labelId = label != NULL ? label->label.stringId : -1;
     c->label = label != NULL ? label->label.text : NULL;
 }
@@ -385,6 +394,7 @@ constexpr int NAV_ABOUT_MAX_LINES = 8; // a long description may take this many,
 
 static int navUnsaved;          // SettingsShell::savePending_ when the page opened
 static struct UIItem *navShown; // the page on screen
+static const char *navWhyNot;   // why the page could not open (SettingsShell::unavailable), for the empty panel
 static int navBegan;            // a page reached its dialog (SettingsShell::showFromPage)
 
 // The counter as the rows stand this frame: what is noted already, and the open page's rows on top of it.
@@ -559,7 +569,7 @@ static int navChrome(int rowsFocus, int hintId, int editing)
     const char *about = NULL;
     char wrapped[640];
     if (hintId == -2)
-        about = _l(_STR_SETNAV_NOTHING_HERE);
+        about = navWhyNot != NULL ? navWhyNot : _l(_STR_SETNAV_NOTHING_HERE);
     else if (rowsFocus && hintId >= 0)
         about = _l(hintId);
     else if (!rowsFocus)
@@ -591,6 +601,14 @@ enum gui_settings_prompt_result {
     SETTINGS_PROMPT_EXIT,
     SETTINGS_PROMPT_CONTINUE
 };
+
+int SettingsShell::unavailable(const char *why)
+{
+    if (!shellActive_)
+        return 0;
+    navWhyNot = why;
+    return 1;
+}
 
 int SettingsShell::isPeerResult(int result)
 {
@@ -770,6 +788,7 @@ void SettingsShell::showFromPage(int page, int showIndexFirst)
         const NavCat *cat = &navCats[navCat];
 
         navBegan = 0;
+        navWhyNot = NULL;
         currentPage_ = navCurrentTab()->page;
         int result = guiSettingsRunPage(currentPage_);
         if (!isShellResult(result) || result == DIA_RESULT_INDEX) {

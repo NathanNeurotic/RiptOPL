@@ -817,7 +817,9 @@ int guiShowNetConfig(void)
 {
 #ifdef RETROACHIEVEMENTS
     if (achievementsBusy()) { // a browser page still owns the network and the share
-        guiShowRANotice(_l(_STR_RA_CHECK_RUNNING), NULL);
+        // In the Settings layout the reason shows in the panel: a box here would pop up on every pass of the list.
+        if (!gSettingsShell.unavailable(_l(_STR_RA_CHECK_RUNNING)))
+            guiShowRANotice(_l(_STR_RA_CHECK_RUNNING), NULL);
         return gSettingsShell.pageResult(UIID_BTN_CANCEL);
     }
 #endif
@@ -1938,7 +1940,9 @@ static int guiRAUpdater(int modified)
 static int guiShowRAConfig(void)
 {
     if (achievementsBusy()) { // a browser page still owns the network and the share
-        guiShowRANotice(_l(_STR_RA_CHECK_RUNNING), NULL);
+        // In the Settings layout the reason shows in the panel: a box here would pop up on every pass of the list.
+        if (!gSettingsShell.unavailable(_l(_STR_RA_CHECK_RUNNING)))
+            guiShowRANotice(_l(_STR_RA_CHECK_RUNNING), NULL);
         return gSettingsShell.pageResult(UIID_BTN_CANCEL);
     }
     int i;

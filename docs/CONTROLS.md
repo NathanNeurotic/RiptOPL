@@ -133,7 +133,7 @@ reboot-IOP prompt follow that choice too.
 | **START** | Save Changes |
 
 Every way off a settings screen keeps your changes, so flipping pages and backing out behave the same.
-Nothing is written until you leave Settings: RiptOPL then asks whether to **Save**, **Exit without
+Nothing is written until you press **START** (Save Changes) or leave Settings: on leaving with unsaved changes RiptOPL asks whether to **Save**, **Exit without
 saving** (the changes last until you restart, but are not saved), or **Continue editing**. A box opened from a settings screen (for example the VCD list options)
 is not a screen of its own — Circle still cancels that box.
 

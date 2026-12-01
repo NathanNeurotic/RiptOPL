@@ -61,6 +61,9 @@ public:
     // button) reads as DIA_RESULT_INDEX and arms the save prompt (Cancel is the only exception).
     int pageResult(int result);
     int isShellResult(int result);
+    // A page that cannot open right now says why: the layout shows it in the empty panel. Returns 0 outside
+    // the layout, where the page shows its own notice.
+    int unavailable(const char *why);
     int isPeerResult(int result);
 
     // Compose a peer page into the shared scratch buffer (or mmceDialog() for the MMCE child).
