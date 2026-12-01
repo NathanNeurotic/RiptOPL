@@ -556,10 +556,10 @@ translations:
   HINT_DEBUG: 'Tulong sa developer: makukulay na screen habang nagbu-boot ang laro, at mga counter ng pag-load ng art sa menu.'
   HINT_BDMPREFIX: Subfolder sa USB, MX4SIO, iLink at exFAT drive na may mga game folder. Ang root ng drive ang gamit kapag blangko.
   HINT_ETHPREFIX: Subfolder sa SMB share na may mga game folder. Ang root ng share ang gamit kapag blangko.
-  HINT_HDDGAMELISTCACHE: Tinatandaan ang listahan ng laro ng APA HDD para bumilis ang mga susunod na scan.
-  HINT_BDMCACHE: Read-ahead cache para sa USB at ibang BDM drive habang naglalaro. Maaaring pakinisin ng mas malaki ang streaming pero mas maraming memory ang ginagamit.
-  HINT_HDDCACHE: Read-ahead cache para sa internal HDD habang naglalaro.
-  HINT_SMBCACHE: Read-ahead cache para sa SMB habang naglalaro.
+  HINT_HDDGAMELISTCACHE: "On: bubukas ang internal HDD gamit ang listahan ng laro na na-save noong huli, kaya mas mabilis lumabas ang mga laro nito. Pagkatapos magdagdag o magtanggal ng laro sa PC, pindutin ang SELECT sa listahan ng laro para basahin muli ang drive. Off (default): binabasa ang drive sa bawat pagsisimula."
+  HINT_BDMCACHE: "Mahalaga lang habang tumatakbo ang laro, at walang kinalaman sa mga listahan ng laro. Ang maliliit na pagbasa ng disc ng laro ay galing sa buffer na ganito karaming 2 KB na block (16 = 32 KB). Ginagamit din para sa Internal HDD (exFAT), PC CARD CF at UDPFS. Pinapatay ito ng 0. Iwanan sa 16 maliban kung may larong nagkakaproblema."
+  HINT_HDDCACHE: "Mahalaga lang habang tumatakbo ang laro, at walang kinalaman sa mga listahan ng laro. Ang maliliit na pagbasa ng disc ng laro ay galing sa buffer na ganito karaming 2 KB na block (8 = 16 KB). Pinapatay ito ng 0. Iwanan sa 8 maliban kung may larong nagkakaproblema."
+  HINT_SMBCACHE: "Mahalaga lang habang tumatakbo ang laro, at walang kinalaman sa mga listahan ng laro. Ang maliliit na pagbasa ng disc ng laro ay galing sa buffer na ganito karaming 2 KB na block (16 = 32 KB). Pinapatay ito ng 0. Iwanan sa 16 maliban kung may larong nagkakaproblema."
   HINT_CORE_LOADER: Core para sa larong ito kung saan parehong suportado. <OPL> lang ang SMB/HTTP. Sinusundan ng Default ang Game Launching. Sa UDPFS/UDPBD, Neutrino ang Default.
   HINT_DMA_MODE: Transfer mode ng internal HDD para sa larong ito. Ibaba ito kung nauutal o nagfi-freeze ang laro.
   HINT_DNAS_GAMEID: Disc ID para sa mga DNAS online na laro. Binabasa ito ng Load From Disc mula sa orihinal na disc.
@@ -676,3 +676,45 @@ translations:
   HINT_THEME_VIEW: "Paano ipinapakita ng tema ang iyong mga laro: List, Coverflow, PSBBN Flow o Grid. Pindutin nang matagal ang L3 sa main page para lumipat. Ang mga temang walang ganoong view ay gagamit ng kanilang default."
   BOTH: Pareho
   NET_READ_ONLY_VMC: "Read-only ang UDPBD/UDPFS server na ito, kaya hindi magagamit ang VMC dito. Sa totoong memory card magse-save ang laro."
+  SETNAV_DEVICES: "Mga Device"
+  SETNAV_THEME_ART: "Tema at Cover"
+  SETNAV_PS2_GAMES: "Mga Larong PS2"
+  SETNAV_PS1_GAMES: "Mga Larong PS1"
+  SETNAV_SOUND: "Tunog"
+  SETNAV_SYSTEM: "System"
+  SETNAV_ABOUT_LIBRARY: "Itsura ng mga listahan ng laro, mga pahina nito, at kung ano ang binubuksan ng RiptOPL sa simula."
+  SETNAV_ABOUT_DEVICES: "Aling mga drive at card ang tinitingnan ng RiptOPL sa pagsisimula, at saan sa mga ito."
+  SETNAV_ABOUT_NETWORK: "Ang sariling address ng PS2 at ang server na pinagmumulan ng mga laro sa network."
+  SETNAV_ABOUT_DISPLAY: "Video mode, posisyon ng screen at laki ng teksto."
+  SETNAV_ABOUT_THEME: "Ang tema, cover art at mga background."
+  SETNAV_ABOUT_PS2: "Kung paano sinisimulan ang mga larong PS2, at ang reset sa loob ng laro."
+  SETNAV_ABOUT_PS1: "POPSTARTER at Ember, ang dalawang paraan para laruin ang mga larong PS1."
+  SETNAV_ABOUT_CONTROLLER: "Mga button sa menu, vibration at mga opsyon ng controller para sa mga laro."
+  SETNAV_ABOUT_SOUND: "Mga tunog ng menu, musika at ang lakas ng mga ito."
+  SETNAV_ABOUT_SYSTEM: "Wika, saan pupunta ang Exit, parental lock at kung saan nakatago ang mga setting."
+  SETNAV_LISTS: "Mga Listahan"
+  SETNAV_STARTUP: "Pagsisimula"
+  SETNAV_SPEED: "Naka-save na Listahan"
+  SETNAV_START_MODES: "Mga start mode"
+  SETNAV_FOLDERS: "Mga Folder"
+  SETNAV_CONNECTION: "Koneksyon"
+  SETNAV_THIS_CONSOLE: "Ang console na ito"
+  SETNAV_SERVER: "Server"
+  SETNAV_SCREEN: "Screen"
+  SETNAV_TEXT: "Teksto"
+  SETNAV_ARTWORK: "Cover Art"
+  SETNAV_BACKGROUND: "Background"
+  SETNAV_STARTING: "Pagsimula ng laro"
+  SETNAV_IGR: "Reset sa laro"
+  SETNAV_DRIVERS: "Mga Driver"
+  SETNAV_GENERAL: "Pangkalahatan"
+  SETNAV_UNSAVED: "May di naka-save"
+  SETNAV_CHANGE: "Palitan"
+  SETNAV_CATEGORIES: "Mga Kategorya"
+  SETNAV_NOTHING_HERE: "Walang maitatakda rito sa kasalukuyang mga pinili."
+  GAME_READ_BUFFER: "Read Buffer sa Laro"
+  CACHE_GAME_LIST: "Tandaan ang Listahan ng Laro"
+  HINT_GAMELISTCACHE: "On: bubukas ang device na ito gamit ang listahan ng laro na na-save noong huli, kaya mas mabilis lumabas ang mga laro nito. Pagkatapos magdagdag o magtanggal ng laro sa PC, pindutin ang SELECT sa listahan ng laro para basahin muli ang device. Off (default): binabasa ang device sa bawat pagsisimula. Hindi ginagamit habang naka-on ang pag-browse ng folder, maliban sa network."
+  GLC_HDD_APA: "      Internal HDD (APA)"
+  ADV_HDD_CACHE: "      Internal HDD (APA)"
+  ADV_SMB_CACHE: "      Network (SMB/NFS)"

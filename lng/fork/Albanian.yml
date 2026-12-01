@@ -540,10 +540,10 @@ translations:
   HINT_DEBUG: 'Ndihmë për zhvilluesit: ekrane me ngjyra ndërsa niset një lojë, dhe numërues të ngarkimit të imazheve në meny.'
   HINT_BDMPREFIX: Nëndosja në njësitë USB, MX4SIO, iLink dhe exFAT që mban dosjet e lojërave. Bosh përdor rrënjën e njësisë.
   HINT_ETHPREFIX: Nëndosja në dosjen e ndarë SMB që mban dosjet e lojërave. Bosh përdor rrënjën e saj.
-  HINT_HDDGAMELISTCACHE: Mban mend listën e lojërave të HDD APA për të shpejtuar skanimet e mëvonshme.
-  HINT_BDMCACHE: Memorie leximi paraprak për USB dhe njësitë e tjera BDM gjatë lojës. Më e madhe mund ta bëjë transmetimin më të butë por përdor më shumë memorie.
-  HINT_HDDCACHE: Memorie leximi paraprak për HDD-në e brendshme gjatë lojës.
-  HINT_SMBCACHE: Memorie leximi paraprak për SMB gjatë lojës.
+  HINT_HDDGAMELISTCACHE: "Ndezur: HDD i brendshëm hapet me listën e lojërave të ruajtur herën e fundit, kështu lojërat shfaqen më shpejt. Pasi të shtoni ose hiqni lojëra në PC, shtypni SELECT te lista e lojërave për ta lexuar diskun përsëri. Fikur (parazgjedhje): e lexon diskun në çdo nisje."
+  HINT_BDMCACHE: "Ka rëndësi vetëm kur një lojë është duke punuar dhe nuk ka lidhje me listat e lojërave. Leximet e vogla të diskut nga loja vijnë nga një bufer me kaq blloqe 2 KB (16 = 32 KB). Përdoret edhe për HDD të brendshëm (exFAT), PC CARD CF dhe UDPFS. 0 e fik. Lëreni 16 përveç nëse një lojë ka probleme."
+  HINT_HDDCACHE: "Ka rëndësi vetëm kur një lojë është duke punuar dhe nuk ka lidhje me listat e lojërave. Leximet e vogla të diskut nga loja vijnë nga një bufer me kaq blloqe 2 KB (8 = 16 KB). 0 e fik. Lëreni 8 përveç nëse një lojë ka probleme."
+  HINT_SMBCACHE: "Ka rëndësi vetëm kur një lojë është duke punuar dhe nuk ka lidhje me listat e lojërave. Leximet e vogla të diskut nga loja vijnë nga një bufer me kaq blloqe 2 KB (16 = 32 KB). 0 e fik. Lëreni 16 përveç nëse një lojë ka probleme."
   HINT_CORE_LOADER: Bërthama për këtë lojë aty ku mbështeten të dyja. SMB/HTTP vetëm <OPL>. Parazgjedhja ndjek Nisja e lojërave. Në UDPFS/UDPBD, Parazgjedhja është Neutrino.
   HINT_DMA_MODE: Mënyra e transferimit të HDD-së së brendshme për këtë lojë. Uleje nëse loja ngec ose ngrin.
   HINT_DNAS_GAMEID: ID e diskut për lojërat online DNAS. Ngarko nga disku e lexon nga disku origjinal.
@@ -660,3 +660,45 @@ translations:
   HINT_THEME_VIEW: "Si i shfaq tema lojërat: List, Coverflow, PSBBN Flow ose Grid. Mbaj L3 në faqen kryesore për të ndërruar. Temat pa atë pamje përdorin pamjen e tyre të paracaktuar."
   BOTH: Të dyja
   NET_READ_ONLY_VMC: "Ky server UDPBD/UDPFS është vetëm për lexim, prandaj nuk mund të përdoret një VMC në të. Loja ruan në kartën e vërtetë të kujtesës."
+  SETNAV_DEVICES: "Pajisjet"
+  SETNAV_THEME_ART: "Tema dhe kopertinat"
+  SETNAV_PS2_GAMES: "Lojërat PS2"
+  SETNAV_PS1_GAMES: "Lojërat PS1"
+  SETNAV_SOUND: "Zëri"
+  SETNAV_SYSTEM: "Sistemi"
+  SETNAV_ABOUT_LIBRARY: "Si duken listat e lojërave, cilat faqe kanë dhe çfarë hap RiptOPL në nisje."
+  SETNAV_ABOUT_DEVICES: "Cilat disqe dhe karta shikon RiptOPL kur niset, dhe ku në to."
+  SETNAV_ABOUT_NETWORK: "Adresa e vetë PS2 dhe serveri nga vijnë lojërat e rrjetit."
+  SETNAV_ABOUT_DISPLAY: "Mënyra e videos, pozicioni i ekranit dhe madhësia e tekstit."
+  SETNAV_ABOUT_THEME: "Tema, kopertinat dhe sfondet."
+  SETNAV_ABOUT_PS2: "Si nisen lojërat PS2 dhe rivendosja brenda lojës."
+  SETNAV_ABOUT_PS1: "POPSTARTER dhe Ember, dy mënyrat për të luajtur lojëra PS1."
+  SETNAV_ABOUT_CONTROLLER: "Butonat e menysë, dridhja dhe opsionet e kontrollerit për lojërat."
+  SETNAV_ABOUT_SOUND: "Tingujt e menysë, muzika dhe volumi i tyre."
+  SETNAV_ABOUT_SYSTEM: "Gjuha, ku të çon Dalja, kyçi prindëror dhe ku ruhen cilësimet."
+  SETNAV_LISTS: "Listat"
+  SETNAV_STARTUP: "Nisja"
+  SETNAV_SPEED: "Listat e ruajtura"
+  SETNAV_START_MODES: "Mënyrat e nisjes"
+  SETNAV_FOLDERS: "Dosjet"
+  SETNAV_CONNECTION: "Lidhja"
+  SETNAV_THIS_CONSOLE: "Kjo konsolë"
+  SETNAV_SERVER: "Serveri"
+  SETNAV_SCREEN: "Ekrani"
+  SETNAV_TEXT: "Teksti"
+  SETNAV_ARTWORK: "Kopertinat"
+  SETNAV_BACKGROUND: "Sfondi"
+  SETNAV_STARTING: "Nisja e lojërave"
+  SETNAV_IGR: "Rivendosje në lojë"
+  SETNAV_DRIVERS: "Drajverat"
+  SETNAV_GENERAL: "Të përgjithshme"
+  SETNAV_UNSAVED: "Ndryshime të paruajtura"
+  SETNAV_CHANGE: "Ndrysho"
+  SETNAV_CATEGORIES: "Kategoritë"
+  SETNAV_NOTHING_HERE: "Asgjë për të vendosur këtu me zgjedhjet e tanishme."
+  GAME_READ_BUFFER: "Buferi i leximit në lojë"
+  CACHE_GAME_LIST: "Mbaj mend listën e lojërave"
+  HINT_GAMELISTCACHE: "Ndezur: kjo pajisje hapet me listën e lojërave të ruajtur herën e fundit, kështu lojërat shfaqen më shpejt. Pasi të shtoni ose hiqni lojëra në PC, shtypni SELECT te lista e lojërave për ta lexuar pajisjen përsëri. Fikur (parazgjedhje): e lexon pajisjen në çdo nisje. Nuk përdoret kur shfletimi i dosjeve është ndezur, përveç në rrjet."
+  GLC_HDD_APA: "      HDD i brendshëm (APA)"
+  ADV_HDD_CACHE: "      HDD i brendshëm (APA)"
+  ADV_SMB_CACHE: "      Rrjeti (SMB/NFS)"

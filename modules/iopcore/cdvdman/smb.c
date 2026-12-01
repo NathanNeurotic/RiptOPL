@@ -42,6 +42,7 @@ int smb_io_sema = -1;
 
 #define WAITIOSEMA(x)   WaitSema(x)
 #define SIGNALIOSEMA(x) SignalSema(x)
+#define SMB_INVALID_FID 0xFFFF
 
 // !!! ps2ip exports functions pointers !!!
 extern int (*plwip_close)(int s);                                                                                                                 // #6
@@ -67,6 +68,30 @@ static server_specs_t server_specs;
 
 static u16 UID, TID;
 static int main_socket = -1;
+
+/*
+  What a reconnect needs (smb_Reconnect): a session the server closed in the middle of a game was
+  dead until the next launch, and every read after it failed (#607). The settings block cannot be
+  asked again, the image's FIDs lie over its server address and share name. Callers hold opaque
+  slot handles in smb_files[] (0..ISO_MAX_PARTS-1 for image parts, ISO_MAX_PARTS..ISO_MAX_PARTS+1
+  for VMCs), so wire FIDs are always resolved under smb_io_sema and never reverse-mapped from stale
+  caller copies.
+*/
+#define SMB_MAX_FILES (ISO_MAX_PARTS + 2)
+static struct in_addr smb_server;
+static u16 smb_server_port;
+static char smb_unc[2 + 16 + 1 + 32]; // "\\<ip>\<share>"; empty: no session to bring back
+static u64 smb_reconnect_after;       // the IOP clock before which no reconnect is tried
+static struct
+{
+    u8 used;
+    u8 is_vmc;
+    u16 wire_fid;
+    char *name;
+    u8 *vmc_fid;
+} smb_files[SMB_MAX_FILES];
+
+int DeviceSmbOpenImage(int (*open_file)(char *filename, u8 *FID, int Write), char *path, u8 *fids); // device-smb.c
 
 static struct
 {
@@ -168,8 +193,10 @@ static int SendData(int sock, char *buf, int size)
     remaining = size;
     while (remaining > 0) {
         result = plwip_send(sock, ptr, remaining, 0);
-        if (result <= 0)
+        if (result <= 0) {
+            smb_Disconnect(); // A request sent in part leaves the stream out of step: the session is lost.
             return result;
+        }
 
         ptr += result;
         remaining -= result;
@@ -195,6 +222,7 @@ static int SendData(int sock, char *buf, int size)
 #define SMB_CONNECT_RETRY_DELAY_US 1000000
 
 static iop_sys_clock_t smb_reply_start;
+static u8 smb_scratch[256]; // SMB_buf may already hold the request being sent
 
 // Where the socket stands in the reply stream. A reply that misses its deadline is not a dead
 // session: the server is often only slow (a disk spinning up). So a timeout keeps the session, and
@@ -333,7 +361,7 @@ static int smb_InStep(void)
 // reads its own reply. Returns 0 when in step, or < 0 (the request must not be sent).
 static int smb_Resync(void)
 {
-    static u8 scratch[256]; // SMB_buf may already hold the request being sent
+    u8 *scratch = smb_scratch;
     int n, got = 0, r;
 
     smb_rx.timed_out = 0;
@@ -348,7 +376,7 @@ static int smb_Resync(void)
         if (smb_rx.hdr_got < 4)
             n = 4 - smb_rx.hdr_got;
         else
-            n = smb_rx.body_left < (int)sizeof(scratch) ? smb_rx.body_left : (int)sizeof(scratch);
+            n = smb_rx.body_left < (int)sizeof(smb_scratch) ? smb_rx.body_left : (int)sizeof(smb_scratch);
         r = smb_RecvTimed(main_socket, NULL, 0, scratch, n);
         if (r <= 0) {
             if (smb_rx.timed_out && !got && ++smb_rx.idle >= SMB_DRAIN_IDLE_LIMIT) {
@@ -474,61 +502,35 @@ static int setStringField(char *out, const char *in)
 }
 
 //-------------------------------------------------------------------------
-int smb_NegotiateProtocol(char *SMBServerIP, int SMBServerPort, char *Username, char *Password, u32 *capabilities, OplSmbPwHashFunc_t hash_callback)
+// One NEGOTIATE on main_socket. Returns 1 with the server's parameters kept, or 0.
+static int smb_NegotiateOnce(u32 *capabilities)
 {
     char *dialect = "NT LM 0.12";
     NegotiateProtocolRequest_t *NPR = &SMB_buf.smb.negotiateProtocolRequest;
     NegotiateProtocolResponse_t *NPRsp = &SMB_buf.smb.negotiateProtocolResponse;
     register int length;
-    int reply_len, attempt;
-    struct in_addr dst_addr;
-    iop_sema_t smp;
+    int reply_len;
+    unsigned int domain_len;
 
-    smp.initial = 1;
-    smp.max = 1;
-    smp.option = 0;
-    smp.attr = 1;
-    smb_io_sema = CreateSema(&smp);
-    if (smb_io_sema < 0)
-        return -1;
+    ZERO_PKT_ALIGNED(NPR, sizeof(NegotiateProtocolRequest_t));
 
-    dst_addr.s_addr = pinet_addr(SMBServerIP);
+    NPR->smbH.Magic = SMB_MAGIC;
+    NPR->smbH.Cmd = SMB_COM_NEGOTIATE;
+    NPR->smbH.Flags = SMB_FLAGS_CASELESS_PATHNAMES;
+    NPR->smbH.Flags2 = SMB_FLAGS2_KNOWS_LONG_NAMES;
+    length = strlen(dialect);
+    NPR->ByteCount = length + 2;
+    NPR->DialectFormat = 0x02;
+    strcpy(NPR->DialectName, dialect);
 
-    // The first SYN to a host not yet in the ARP cache is dropped (ARP_QUEUEING is off), and the
-    // server may still be waking up. A lost packet must not end the launch on the red screen, so
-    // each attempt uses a fresh socket (and a fresh SYN) with its own reply deadline.
-    for (attempt = 0;; attempt++) {
-        if (attempt) {
-            smb_Disconnect();
-            if (attempt >= SMB_CONNECT_ATTEMPTS)
-                goto negotiate_failed;
-            DelayThread(SMB_CONNECT_RETRY_DELAY_US);
-        }
-
-        main_socket = OpenTCPSession(dst_addr, SMBServerPort);
-        if (main_socket < 0)
-            continue;
-
-        ZERO_PKT_ALIGNED(NPR, sizeof(NegotiateProtocolRequest_t));
-
-        NPR->smbH.Magic = SMB_MAGIC;
-        NPR->smbH.Cmd = SMB_COM_NEGOTIATE;
-        NPR->smbH.Flags = SMB_FLAGS_CASELESS_PATHNAMES;
-        NPR->smbH.Flags2 = SMB_FLAGS2_KNOWS_LONG_NAMES;
-        length = strlen(dialect);
-        NPR->ByteCount = length + 2;
-        NPR->DialectFormat = 0x02;
-        strcpy(NPR->DialectName, dialect);
-
-        nb_SetSessionMessage(sizeof(NegotiateProtocolRequest_t) + length + 1);
-        reply_len = GetSMBServerReply(0, NULL, 0);
-        if (reply_len >= (int)sizeof(NegotiateProtocolResponse_t) &&
-            NPRsp->smbH.Magic == SMB_MAGIC && NPRsp->smbH.Eclass == STATUS_SUCCESS &&
-            NPRsp->smbWordcount == 17 && NPRsp->KeyLength <= sizeof(server_specs.EncryptionKey) &&
-            NPRsp->ByteCount >= NPRsp->KeyLength &&
-            reply_len >= (int)sizeof(NegotiateProtocolResponse_t) + NPRsp->ByteCount)
-            break;
-    }
+    nb_SetSessionMessage(sizeof(NegotiateProtocolRequest_t) + length + 1);
+    reply_len = GetSMBServerReply(0, NULL, 0);
+    if (!(reply_len >= (int)sizeof(NegotiateProtocolResponse_t) &&
+          NPRsp->smbH.Magic == SMB_MAGIC && NPRsp->smbH.Eclass == STATUS_SUCCESS &&
+          NPRsp->smbWordcount == 17 && NPRsp->KeyLength <= sizeof(server_specs.EncryptionKey) &&
+          NPRsp->ByteCount >= NPRsp->KeyLength &&
+          reply_len >= (int)sizeof(NegotiateProtocolResponse_t) + NPRsp->ByteCount))
+        return 0;
 
     *capabilities = NPRsp->Capabilities & (CLIENT_CAP_LARGE_WRITEX | CLIENT_CAP_LARGE_READX | CLIENT_CAP_UNICODE | CLIENT_CAP_LARGE_FILES | CLIENT_CAP_STATUS32);
 
@@ -542,12 +544,50 @@ int smb_NegotiateProtocol(char *SMBServerIP, int SMBServerPort, char *Username, 
     server_specs.SessionKey = NPRsp->SessionKey;
     memcpy(server_specs.EncryptionKey, &NPRsp->ByteField[0], NPRsp->KeyLength);
     memset(server_specs.PrimaryDomainServerName, 0, sizeof(server_specs.PrimaryDomainServerName));
-    {
-        unsigned int domain_len = NPRsp->ByteCount - NPRsp->KeyLength;
-        if (domain_len >= sizeof(server_specs.PrimaryDomainServerName))
-            domain_len = sizeof(server_specs.PrimaryDomainServerName) - 1;
-        memcpy(server_specs.PrimaryDomainServerName, &NPRsp->ByteField[NPRsp->KeyLength], domain_len);
+    domain_len = NPRsp->ByteCount - NPRsp->KeyLength;
+    if (domain_len >= sizeof(server_specs.PrimaryDomainServerName))
+        domain_len = sizeof(server_specs.PrimaryDomainServerName) - 1;
+    memcpy(server_specs.PrimaryDomainServerName, &NPRsp->ByteField[NPRsp->KeyLength], domain_len);
+
+    return 1;
+}
+
+int smb_NegotiateProtocol(char *SMBServerIP, int SMBServerPort, char *Username, char *Password, u32 *capabilities, OplSmbPwHashFunc_t hash_callback)
+{
+    int attempt;
+    iop_sema_t smp;
+
+    smp.initial = 1;
+    smp.max = 1;
+    smp.option = 0;
+    smp.attr = 1;
+    smb_io_sema = CreateSema(&smp);
+    if (smb_io_sema < 0)
+        return -1;
+
+    memset(smb_files, 0, sizeof(smb_files));
+    smb_unc[0] = '\0';
+    smb_reconnect_after = 0;
+
+    smb_server.s_addr = pinet_addr(SMBServerIP);
+    smb_server_port = (u16)SMBServerPort;
+
+    // The first SYN to a host not yet in the ARP cache is dropped (ARP_QUEUEING is off), and the
+    // server may still be waking up. A lost packet must not end the launch on the red screen, so
+    // each attempt uses a fresh socket (and a fresh SYN) with its own reply deadline.
+    for (attempt = 0;; attempt++) {
+        if (attempt) {
+            smb_Disconnect();
+            if (attempt >= SMB_CONNECT_ATTEMPTS)
+                goto negotiate_failed;
+            DelayThread(SMB_CONNECT_RETRY_DELAY_US);
+        }
+
+        main_socket = OpenTCPSession(smb_server, smb_server_port);
+        if (main_socket >= 0 && smb_NegotiateOnce(capabilities))
+            break;
     }
+
     strncpy(server_specs.Username, Username, sizeof(server_specs.Username));
     server_specs.Username[sizeof(server_specs.Username) - 1] = '\0';
     strncpy(server_specs.Password, Password, sizeof(server_specs.Password));
@@ -758,8 +798,12 @@ int smb_TreeConnectAndX(char *ShareName)
     for (attempt = 0;; attempt++) {
         result = smb_TreeConnectAndXOnce(ShareName);
         if (result > 0 || !smb_RetryRequest(attempt))
-            return result;
+            break;
     }
+    if (result > 0 && strlen(ShareName) < sizeof(smb_unc))
+        strcpy(smb_unc, ShareName);
+
+    return result;
 }
 
 //-------------------------------------------------------------------------
@@ -784,10 +828,12 @@ static int smb_OpenAndXOnce(char *filename, u8 *FID, int Write)
     OR->smbWordcount = 15;
     OR->smbAndxCmd = SMB_COM_NONE; // no ANDX command
     // Game images are read-only and share with other readers/writers (0x40: deny none).
-    // VMCs keep upstream OPL's read/write compatibility mode (2). Deny-write (0x22) was
-    // refused whenever the server still held this console's VMC handle from a session that
-    // ended without closing it (power off or reset mid-game), and the game then saw no
-    // memory card (#418). That dead handle can never write again.
+    // VMCs keep upstream OPL's read/write compatibility mode (2), which keeps a second writer
+    // (another console, a PC tool) off the card. A handle the server still holds from a session
+    // that ended without closing it (power off, reset or a lost connection mid-game) refuses this
+    // open until the server lets the old session go (#418): Windows does at the VC 0 logon
+    // (smb_SessionSetupAndXOnce); Samba only with 'reset on zero vc = yes', or else once its
+    // keepalive finds the old connection dead. mcemu opens a card whose FID is 0xFFFF again.
     OR->AccessMask = Write ? 2 : 0x40;
     OR->FileAttributes = Write ? EXT_ATTR_NORMAL : EXT_ATTR_READONLY;
     OR->CreateOptions = 1;
@@ -822,15 +868,60 @@ static int smb_OpenAndXOnce(char *filename, u8 *FID, int Write)
     return 1;
 }
 
+// Pick the stable handle slot for an open request. Called with smb_io_sema held.
+static int smb_FindSlot(u8 *FID, int Write)
+{
+    int i, free_slot = -1;
+
+    if (Write) {
+        for (i = ISO_MAX_PARTS; i < SMB_MAX_FILES; i++) {
+            if (smb_files[i].used && smb_files[i].vmc_fid == FID)
+                return i;
+            if (!smb_files[i].used && free_slot < 0)
+                free_slot = i;
+        }
+        return free_slot;
+    }
+
+    for (i = 0; i < ISO_MAX_PARTS; i++) {
+        if (FID == (u8 *)&cdvdman_settings.FIDs[i])
+            return i;
+    }
+    for (i = 0; i < ISO_MAX_PARTS; i++) {
+        if (!smb_files[i].used)
+            return i;
+    }
+    return -1;
+}
+
 int smb_OpenAndX(char *filename, u8 *FID, int Write)
 {
-    int result, attempt;
+    int result, attempt, slot;
+    u16 wire_fid = SMB_INVALID_FID, handle;
 
     WAITIOSEMA(smb_io_sema);
+    slot = smb_FindSlot(FID, Write);
+    if (slot < 0) {
+        SIGNALIOSEMA(smb_io_sema);
+        return -EMFILE;
+    }
     for (attempt = 0;; attempt++) {
-        result = smb_OpenAndXOnce(filename, FID, Write);
+        result = smb_OpenAndXOnce(filename, (u8 *)&wire_fid, Write);
         if (result > 0 || !smb_RetryRequest(attempt))
             break;
+    }
+    if (result > 0) {
+        if (wire_fid == SMB_INVALID_FID) {
+            SIGNALIOSEMA(smb_io_sema);
+            return -EIO;
+        }
+        smb_files[slot].used = 1;
+        smb_files[slot].is_vmc = Write ? 1 : 0;
+        smb_files[slot].wire_fid = wire_fid;
+        smb_files[slot].name = Write ? filename : NULL;
+        smb_files[slot].vmc_fid = Write ? FID : NULL;
+        handle = (u16)slot;
+        memcpy(FID, &handle, 2);
     }
     SIGNALIOSEMA(smb_io_sema);
 
@@ -844,8 +935,18 @@ int smb_Close(int FID)
     int r;
     CloseRequest_t *CR = &SMB_buf.smb.closeRequest;
     CloseResponse_t *CRsp = &SMB_buf.smb.closeResponse;
+    u16 wire_fid;
 
-    //  WAITIOSEMA(smb_io_sema);
+    if (FID < 0 || FID >= SMB_MAX_FILES || !smb_files[FID].used)
+        return -EBADF;
+    wire_fid = smb_files[FID].wire_fid;
+    smb_files[FID].used = 0;
+    smb_files[FID].is_vmc = 0;
+    smb_files[FID].wire_fid = SMB_INVALID_FID;
+    smb_files[FID].name = NULL;
+    smb_files[FID].vmc_fid = NULL;
+    if (wire_fid == SMB_INVALID_FID)
+        return 0;
 
     ZERO_PKT_ALIGNED(CR, sizeof(CloseRequest_t));
 
@@ -856,7 +957,7 @@ int smb_Close(int FID)
     CR->smbH.UID = (u16)UID;
     CR->smbH.TID = (u16)TID;
     CR->smbWordcount = 3;
-    CR->FID = (u16)FID;
+    CR->FID = wire_fid;
 
     // Closing runs at shutdown and IGR: do not wait out a late reply for it. Ending the session
     // closes the files on the server too.
@@ -928,6 +1029,38 @@ static int smb_DrainReply(int rcv_size, int size)
 }
 #endif
 
+/*
+  The statuses (as SMB_STATUS reads them) with which a server refuses a request because this
+  console's session, its share connection or the file's handle is gone: it dropped them (MS-CIFS
+  3.3.5.2). A refusal like that ends the session, so that the request is repeated on a new one
+  (smb_RetryIO). Any other refusal (a full disk, a bad sector) leaves a working session alone.
+*/
+static const u32 smb_gone[] = {
+    0xC0000008, // STATUS_INVALID_HANDLE
+    0xC0000128, // STATUS_FILE_CLOSED
+    0xC00000C9, // STATUS_NETWORK_NAME_DELETED
+    0xC0000203, // STATUS_USER_SESSION_DELETED
+    0xC000035C, // STATUS_NETWORK_SESSION_EXPIRED
+    0x00060001, // ERRDOS/ERRbadfid
+    0x00400001, // ERRDOS/64: STATUS_NETWORK_NAME_DELETED from a server that sends DOS errors (old NAS)
+    0x00050002, // ERRSRV/ERRinvnid (STATUS_SMB_BAD_TID)
+    0x005B0002, // ERRSRV/ERRbaduid (STATUS_SMB_BAD_UID)
+};
+
+// Returns nonzero, with the session ended, when status says it is gone.
+static int smb_EndIfGone(u32 status)
+{
+    unsigned int i;
+
+    for (i = 0; i < sizeof(smb_gone) / sizeof(smb_gone[0]); i++) {
+        if (status == smb_gone[i]) {
+            smb_Disconnect();
+            return 1;
+        }
+    }
+    return 0;
+}
+
 //-------------------------------------------------------------------------
 static int smb_ReadAndX(u16 FID, u32 offsetlow, u32 offsethigh, void *readbuf, int nbytes)
 {
@@ -989,9 +1122,10 @@ static int smb_ReadAndX(u16 FID, u32 offsetlow, u32 offsethigh, void *readbuf, i
     // check there's no error. An error response (an invalid handle, a failed read) is shorter than a
     // READ_ANDX response, so the DataLength read below would be left over from the request, and the
     // read would seem to succeed with whatever readbuf held.
-    // An error response with more than its header: take the rest off the socket too.
+    // An error response with more than its header: take the rest off the socket too, unless it
+    // ended the session.
     if (SMB_STATUS(RRsp->smbH) != STATUS_SUCCESS)
-        return smb_DrainReply(rcv_size, expected_size);
+        return smb_EndIfGone(SMB_STATUS(RRsp->smbH)) ? -EIO : smb_DrainReply(rcv_size, expected_size);
     // A success shorter than a READ_ANDX response, or whose data starts inside its header or past the
     // end of the reply or of SMB_buf, is not a read reply: its fields would be the request's.
     if (expected_size < header_size || RRsp->DataOffset < (int)sizeof(ReadAndXResponse_t) || RRsp->DataOffset + 4 > expected_size || RRsp->DataOffset + 4 > (int)sizeof(SMB_buf))
@@ -1041,22 +1175,249 @@ static int smb_ReadAndX(u16 FID, u32 offsetlow, u32 offsethigh, void *readbuf, i
     return DataLength;
 }
 
+
+//-------------------------------------------------------------------------
+/*
+  DES, for the LM and NTLM responses a reconnect has to send (smb_Reconnect below). smbinit computes
+  the first logon's and is gone by the time a game runs, and a new connection brings a new challenge.
+  It works a bit at a time, on bits numbered from the most significant of byte 0 as the standard
+  (FIPS 46-3) numbers them: small and slow, and six blocks for a logon are all it does.
+*/
+static const u8 des_pc1[56] = {
+    57, 49, 41, 33, 25, 17, 9, 1, 58, 50, 42, 34, 26, 18, 10, 2, 59, 51, 43, 35, 27, 19, 11, 3, 60, 52, 44, 36,
+    63, 55, 47, 39, 31, 23, 15, 7, 62, 54, 46, 38, 30, 22, 14, 6, 61, 53, 45, 37, 29, 21, 13, 5, 28, 20, 12, 4};
+static const u8 des_pc2[48] = {
+    14, 17, 11, 24, 1, 5, 3, 28, 15, 6, 21, 10, 23, 19, 12, 4, 26, 8, 16, 7, 27, 20, 13, 2,
+    41, 52, 31, 37, 47, 55, 30, 40, 51, 45, 33, 48, 44, 49, 39, 56, 34, 53, 46, 42, 50, 36, 29, 32};
+static const u8 des_p[32] = {
+    16, 7, 20, 21, 29, 12, 28, 17, 1, 15, 23, 26, 5, 18, 31, 10, 2, 8, 24, 14, 32, 27, 3, 9, 19, 13, 30, 6, 22, 11, 4, 25};
+// The eight S-boxes, two 4-bit entries to a byte, in the standard's row order.
+static const u8 des_s[8][32] = {
+    {0xe4, 0xd1, 0x2f, 0xb8, 0x3a, 0x6c, 0x59, 0x07, 0x0f, 0x74, 0xe2, 0xd1, 0xa6, 0xcb, 0x95, 0x38, 0x41, 0xe8, 0xd6, 0x2b, 0xfc, 0x97, 0x3a, 0x50, 0xfc, 0x82, 0x49, 0x17, 0x5b, 0x3e, 0xa0, 0x6d},
+    {0xf1, 0x8e, 0x6b, 0x34, 0x97, 0x2d, 0xc0, 0x5a, 0x3d, 0x47, 0xf2, 0x8e, 0xc0, 0x1a, 0x69, 0xb5, 0x0e, 0x7b, 0xa4, 0xd1, 0x58, 0xc6, 0x93, 0x2f, 0xd8, 0xa1, 0x3f, 0x42, 0xb6, 0x7c, 0x05, 0xe9},
+    {0xa0, 0x9e, 0x63, 0xf5, 0x1d, 0xc7, 0xb4, 0x28, 0xd7, 0x09, 0x34, 0x6a, 0x28, 0x5e, 0xcb, 0xf1, 0xd6, 0x49, 0x8f, 0x30, 0xb1, 0x2c, 0x5a, 0xe7, 0x1a, 0xd0, 0x69, 0x87, 0x4f, 0xe3, 0xb5, 0x2c},
+    {0x7d, 0xe3, 0x06, 0x9a, 0x12, 0x85, 0xbc, 0x4f, 0xd8, 0xb5, 0x6f, 0x03, 0x47, 0x2c, 0x1a, 0xe9, 0xa6, 0x90, 0xcb, 0x7d, 0xf1, 0x3e, 0x52, 0x84, 0x3f, 0x06, 0xa1, 0xd8, 0x94, 0x5b, 0xc7, 0x2e},
+    {0x2c, 0x41, 0x7a, 0xb6, 0x85, 0x3f, 0xd0, 0xe9, 0xeb, 0x2c, 0x47, 0xd1, 0x50, 0xfa, 0x39, 0x86, 0x42, 0x1b, 0xad, 0x78, 0xf9, 0xc5, 0x63, 0x0e, 0xb8, 0xc7, 0x1e, 0x2d, 0x6f, 0x09, 0xa4, 0x53},
+    {0xc1, 0xaf, 0x92, 0x68, 0x0d, 0x34, 0xe7, 0x5b, 0xaf, 0x42, 0x7c, 0x95, 0x61, 0xde, 0x0b, 0x38, 0x9e, 0xf5, 0x28, 0xc3, 0x70, 0x4a, 0x1d, 0xb6, 0x43, 0x2c, 0x95, 0xfa, 0xbe, 0x17, 0x60, 0x8d},
+    {0x4b, 0x2e, 0xf0, 0x8d, 0x3c, 0x97, 0x5a, 0x61, 0xd0, 0xb7, 0x49, 0x1a, 0xe3, 0x5c, 0x2f, 0x86, 0x14, 0xbd, 0xc3, 0x7e, 0xaf, 0x68, 0x05, 0x92, 0x6b, 0xd8, 0x14, 0xa7, 0x95, 0x0f, 0xe2, 0x3c},
+    {0xd2, 0x84, 0x6f, 0xb1, 0xa9, 0x3e, 0x50, 0xc7, 0x1f, 0xd8, 0xa3, 0x74, 0xc5, 0x6b, 0x0e, 0x92, 0x7b, 0x41, 0x9c, 0xe2, 0x06, 0xad, 0xf3, 0x58, 0x21, 0xe7, 0x4a, 0x8d, 0xfc, 0x90, 0x35, 0x6b},
+};
+
+static int des_bit(const u8 *p, int n)
+{
+    return (p[n >> 3] >> (7 - (n & 7))) & 1;
+}
+
+// The bit the initial permutation puts at bit n.
+static int des_ip(int n)
+{
+    return 57 + 2 * ((n >> 3) & 3) - (n >> 5) - 8 * (n & 7);
+}
+
+// One block, with a 7-byte key (the standard's 8 bytes less the parity bits).
+static void smb_des(const u8 *key7, const u8 *in, u8 *out)
+{
+    u8 cd[7], lr[8], f[4], t;
+    int i, j, r, s = 0, v, b;
+
+    memset(cd, 0, sizeof(cd));
+    for (i = 0; i < 56; i++) {
+        b = des_pc1[i] - 1; // a bit of the 8-byte key: 7 key bits to a byte
+        if (des_bit(key7, b - (b >> 3)))
+            cd[i >> 3] |= 0x80 >> (i & 7);
+    }
+    memset(lr, 0, sizeof(lr));
+    for (i = 0; i < 64; i++)
+        if (des_bit(in, des_ip(i)))
+            lr[i >> 3] |= 0x80 >> (i & 7);
+
+    for (r = 0; r < 16; r++) {
+        s += 1 + ((0x7efc >> r) & 1); // the key halves have turned 1 or 2 bits more
+        memset(f, 0, sizeof(f));
+        for (j = 0; j < 8; j++) {
+            for (v = 0, i = 0; i < 6; i++) {
+                b = des_pc2[j * 6 + i] - 1;
+                b = b < 28 ? (b + s) % 28 : 28 + (b - 28 + s) % 28;
+                v = (v << 1) | (des_bit(cd, b) ^ des_bit(lr + 4, (4 * j + i + 31) & 31));
+            }
+            v = (v & 0x20) | ((v & 1) << 4) | ((v >> 1) & 15); // the row from the outer bits, then the column
+            v = (des_s[j][v >> 1] >> ((v & 1) ? 0 : 4)) & 15;
+            f[j >> 1] |= v << ((j & 1) ? 0 : 4);
+        }
+        for (i = 0; i < 4; i++) {
+            t = lr[i];
+            lr[i] = lr[4 + i];
+            lr[4 + i] = t;
+        }
+        for (i = 0; i < 32; i++)
+            if (des_bit(f, des_p[i] - 1))
+                lr[4 + (i >> 3)] ^= 0x80 >> (i & 7);
+    }
+
+    memset(out, 0, 8);
+    for (i = 0; i < 64; i++)
+        if (des_bit(lr, i ^ 32)) {
+            b = des_ip(i);
+            out[b >> 3] |= 0x80 >> (b & 7);
+        }
+}
+
+// The 24-byte response to the server's challenge from a 16-byte password hash (LM or NTLM).
+static void smb_Response(const u8 *hash, u8 *response)
+{
+    u8 p21[21];
+    int i;
+
+    memcpy(p21, hash, 16);
+    memset(&p21[16], 0, 5);
+    for (i = 0; i < 3; i++)
+        smb_des(&p21[i * 7], server_specs.EncryptionKey, &response[i * 8]);
+}
+
+//-------------------------------------------------------------------------
+/*
+  A new session in place of one that is gone: connect, negotiate, log on, connect the share and open
+  the image and the VMCs again. The new FIDs replace the old ones only when all of it worked, so the
+  FIDs in use are always one session's. Called with smb_io_sema held. Returns 0, or -1 with no session.
+*/
+static int smb_Reconnect(void)
+{
+    u32 capabilities;
+    u16 fids[ISO_MAX_PARTS], vmc_fids[2];
+    int i, parts, slot;
+
+    smb_Disconnect();
+    if (smb_unc[0] == '\0')
+        return -1;
+    main_socket = OpenTCPSession(smb_server, smb_server_port);
+    if (main_socket < 0)
+        return -1;
+    if (!smb_NegotiateOnce(&capabilities))
+        goto failed;
+    // The responses smbinit left are to the first connection's challenge. A password the server takes
+    // as it is, or none, needs nothing new.
+    if (server_specs.PasswordType == SERVER_USE_ENCRYPTED_PASSWORD && server_specs.PasswordLen == 24) {
+        smb_Response(&server_specs.PasswordHash[0], (u8 *)&server_specs.Password[0]);
+        smb_Response(&server_specs.PasswordHash[16], (u8 *)&server_specs.Password[24]);
+    }
+    if (smb_SessionSetupAndXOnce(capabilities) <= 0 || smb_TreeConnectAndXOnce(smb_unc) <= 0 ||
+        (parts = DeviceSmbOpenImage(&smb_OpenAndXOnce, (char *)smb_scratch, (u8 *)fids)) <= 0 ||
+        parts > ISO_MAX_PARTS)
+        goto failed;
+    for (i = 0; i < parts; i++) {
+        if (fids[i] == SMB_INVALID_FID)
+            goto failed;
+    }
+    // A VMC that does not open is marked 0xFFFF for mcemu, which reopens one whose FID is 0xFFFF on its next access.
+    for (i = 0; i < 2; i++) {
+        slot = ISO_MAX_PARTS + i;
+        vmc_fids[i] = SMB_INVALID_FID;
+        if (smb_files[slot].used && smb_files[slot].wire_fid != SMB_INVALID_FID && smb_files[slot].name != NULL &&
+            smb_OpenAndXOnce(smb_files[slot].name, (u8 *)&vmc_fids[i], 1) <= 0)
+            vmc_fids[i] = SMB_INVALID_FID;
+    }
+    if (main_socket < 0)
+        return -1;
+
+    for (i = 0; i < parts; i++) {
+        smb_files[i].used = 1;
+        smb_files[i].is_vmc = 0;
+        smb_files[i].wire_fid = fids[i];
+    }
+    for (i = 0; i < 2; i++) {
+        slot = ISO_MAX_PARTS + i;
+        if (smb_files[slot].used && smb_files[slot].wire_fid != SMB_INVALID_FID) {
+            smb_files[slot].wire_fid = vmc_fids[i];
+            if (vmc_fids[i] == SMB_INVALID_FID && smb_files[slot].vmc_fid != NULL) {
+                u16 invalid = SMB_INVALID_FID;
+                memcpy(smb_files[slot].vmc_fid, &invalid, 2);
+            }
+        }
+    }
+    printf("smb: session reconnected\n");
+
+    return 0;
+
+failed:
+    smb_Disconnect();
+    return -1;
+}
+
+// Resolve a caller's stable handle to the current session's wire FID, or SMB_INVALID_FID.
+// Called with smb_io_sema held.
+static u16 smb_ResolveFid(u16 handle)
+{
+    if (handle >= SMB_MAX_FILES || !smb_files[handle].used)
+        return SMB_INVALID_FID;
+    return smb_files[handle].wire_fid;
+}
+
+// After a reconnect that failed, no other is tried for twice the time it took, but for 1 s at least:
+// a server that refuses at once (its service restarting) is tried again at once, while one that never
+// answers costs a reply deadline (10 s) with smb_io_sema held only once in 20 s, not for every read
+// and VMC page.
+#define SMB_RECONNECT_MIN_HOLDOFF_TICKS 36864000U // 1 s at the IOP 36.864 MHz clock
+
+static u64 smb_Now(void)
+{
+    iop_sys_clock_t now;
+
+    GetSystemTime(&now);
+    return ((u64)now.hi << 32) | now.lo;
+}
+
+/*
+  After a read or write that failed: nonzero when it is to be sent again. A reply that only missed its
+  deadline is waited for (smb_RetryRequest). A session that is gone (the server closed it, or said so:
+  smb_EndIfGone) is opened again (smb_Reconnect), and the request goes on with the new wire FID for
+  the caller's stable handle. Any other failure stands: a new session would be refused the same way.
+*/
+static int smb_RetryIO(int attempt, u16 handle, u16 *wire_fid)
+{
+    u64 started, holdoff;
+
+    if (attempt + 1 >= SMB_REQUEST_ATTEMPTS)
+        return 0;
+    if (main_socket >= 0)
+        return smb_rx.timed_out;
+
+    if (handle >= SMB_MAX_FILES || !smb_files[handle].used || smb_Now() < smb_reconnect_after)
+        return 0;
+    started = smb_Now();
+    if (smb_Reconnect() < 0) {
+        holdoff = (smb_Now() - started) << 1;
+        if (holdoff < SMB_RECONNECT_MIN_HOLDOFF_TICKS)
+            holdoff = SMB_RECONNECT_MIN_HOLDOFF_TICKS;
+        smb_reconnect_after = smb_Now() + holdoff;
+        return 0;
+    }
+    *wire_fid = smb_ResolveFid(handle);
+
+    return *wire_fid != SMB_INVALID_FID;
+}
+
 int smb_ReadFile(u16 FID, u32 offsetlow, u32 offsethigh, void *readbuf, int nbytes)
 {
     int result, remaining, toRead, attempt;
     char *ptr;
+    u16 wire_fid;
 
     remaining = nbytes;
     ptr = readbuf;
 
     WAITIOSEMA(smb_io_sema);
+    wire_fid = smb_ResolveFid(FID);
+    if (wire_fid == SMB_INVALID_FID) {
+        SIGNALIOSEMA(smb_io_sema);
+        return -EIO;
+    }
 
     while (remaining > 0) {
         toRead = remaining > CLIENT_MAX_RECV_SIZE ? CLIENT_MAX_RECV_SIZE : remaining;
 
         for (attempt = 0;; attempt++) {
-            result = smb_ReadAndX(FID, offsetlow, offsethigh, ptr, toRead);
-            if (result >= 0 || !smb_RetryRequest(attempt))
+            result = smb_ReadAndX(wire_fid, offsetlow, offsethigh, ptr, toRead);
+            if (result >= 0 || !smb_RetryIO(attempt, FID, &wire_fid))
                 break;
         }
         if (result <= 0) {
@@ -1112,8 +1473,10 @@ static int smb_WriteAndX(u16 FID, u32 offsetlow, u32 offsethigh, void *writebuf,
         return -EIO;
 
     // check there's no error
-    if (SMB_STATUS(WRsp->smbH) != STATUS_SUCCESS)
+    if (SMB_STATUS(WRsp->smbH) != STATUS_SUCCESS) {
+        smb_EndIfGone(SMB_STATUS(WRsp->smbH));
         return -EIO;
+    }
 
     // A success status does not mean every byte was written: MS-CIFS 2.2.4.43.2 lets a server report
     // a full disk with an error status (caught above) or with success and a Count of zero, and a
@@ -1132,18 +1495,25 @@ int smb_WriteFile(u16 FID, u32 offsetlow, u32 offsethigh, void *writebuf, int nb
 {
     int result, remaining, toWrite, attempt;
     char *ptr;
+    u16 wire_fid;
 
     remaining = nbytes;
     ptr = writebuf;
 
     WAITIOSEMA(smb_io_sema);
+    wire_fid = smb_ResolveFid(FID);
+    if (wire_fid == SMB_INVALID_FID) {
+        SIGNALIOSEMA(smb_io_sema);
+        return -EIO;
+    }
 
     while (remaining > 0) {
         toWrite = remaining > CLIENT_MAX_XMIT_SIZE ? CLIENT_MAX_XMIT_SIZE : remaining;
 
+        // A success with a Count of 0 (a full disk) is no lost session: only a failure is retried.
         for (attempt = 0;; attempt++) {
-            result = smb_WriteAndX(FID, offsetlow, offsethigh, ptr, toWrite);
-            if (result > 0 || !smb_RetryRequest(attempt))
+            result = smb_WriteAndX(wire_fid, offsetlow, offsethigh, ptr, toWrite);
+            if (result >= 0 || !smb_RetryIO(attempt, FID, &wire_fid))
                 break;
         }
         if (result <= 0) {
@@ -1173,6 +1543,8 @@ int smb_ReadCD(unsigned int lsn, unsigned int nsectors, void *buf, int part_num)
 void smb_CloseAll(void)
 {
     int i, fd;
+
+    smb_unc[0] = '\0'; // the game is over: nothing reconnects from here on
 
     for (i = 0; i < cdvdman_settings.common.NumParts; i++) {
         fd = cdvdman_settings.FIDs[i];

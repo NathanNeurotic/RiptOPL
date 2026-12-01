@@ -565,6 +565,10 @@ static int navIcon(int iconId, int x, int cy, int h)
     return x + rmWideScale(w);
 }
 
+// The L1/R1 pictures beside the tabs. The built-in ones are a small badge in the middle of a 32x32 image: drawn
+// at 16 the badge was 11 pixels tall and could not be read on a television.
+constexpr int NAV_TAB_ICON_H = 28;
+
 static void navDrawTabs(int x, int y, int room)
 {
     const NavCat *cat = &navCats[navCat];
@@ -572,7 +576,7 @@ static void navDrawTabs(int x, int y, int room)
     const int font = gTheme->fonts[0], cy = y + NAV_TABS_H / 2, pad = 10, gap = 4;
     int total = 0, i;
 
-    x = navIcon(L1_ICON, x, cy, 16) + 6;
+    x = navIcon(L1_ICON, x, cy, NAV_TAB_ICON_H) + 6;
     for (i = 0; i < cat->tabCount; i++)
         total += navTextW(navTabName(&tabs[i])) + 2 * pad + gap;
     // Every tab's name when they fit; otherwise this one's and where it is ("2/4").
@@ -592,7 +596,26 @@ static void navDrawTabs(int x, int y, int room)
         snprintf(where, sizeof(where), "%d/%d", navTab + 1, cat->tabCount);
         x = fntRenderString(font, x + 4, cy, ALIGN_VCENTER, 0, 0, where, setuiDim()) + 4;
     }
-    navIcon(R1_ICON, x + 2, cy, 16);
+    navIcon(R1_ICON, x + 2, cy, NAV_TAB_ICON_H);
+}
+
+// The row of button hints at the bottom right. `change` puts Left/Right first: a value is being changed,
+// and they change it, as its "< >" says.
+void setuiHints(int count, int *hints, int *icons, int change)
+{
+    const int font = gTheme->fonts[0], y = gTheme->usedHeight - 32;
+    int x;
+
+    if (change) {
+        int changeHints[4] = {_STR_SETNAV_CHANGE, hints[0], hints[1], count > 2 ? hints[2] : 0};
+        int changeIcons[4] = {RIGHT_ICON, icons[0], icons[1], count > 2 ? icons[2] : 0};
+        x = guiAlignSubMenuHints(count + 1, changeHints, changeIcons, font, 12, 2) - rmWideScale(20) - 2;
+        x = navIcon(LEFT_ICON, x, y + 10, 20) + 2;
+        x = guiDrawIconAndText(RIGHT_ICON, _STR_SETNAV_CHANGE, font, x, y, gTheme->textColor) + 12;
+    } else
+        x = guiAlignSubMenuHints(count, hints, icons, font, 12, 2);
+    for (int i = 0; i < count; i++)
+        x = guiDrawIconAndText(icons[i], hints[i], font, x, y, gTheme->textColor) + 12;
 }
 
 static void navDrawHints(int rowsFocus, int editing)
@@ -611,10 +634,34 @@ static void navDrawHints(int rowsFocus, int editing)
         hints[1] = rowsFocus ? _STR_SETNAV_CATEGORIES : _STR_BACK;
         hints[2] = _STR_SAVE_CHANGES;
     }
-    int x = guiAlignSubMenuHints(count, hints, icons, gTheme->fonts[0], 12, 2);
-    const int y = gTheme->usedHeight - 32;
-    for (int i = 0; i < count; i++)
-        x = guiDrawIconAndText(icons[i], hints[i], gTheme->fonts[0], x, y, gTheme->textColor) + 12;
+    setuiHints(count, hints, icons, editing);
+}
+
+// A dialog's own panel: one glass box behind all of it.
+void setuiDialogBox(int x, int y, int w, int h)
+{
+    setuiFrame++; // the selected row's bar breathes here too
+    setuiBox(x, y, w, h, setuiPanel(0x62), setuiInk(0x1C));
+}
+
+// A message screen (a question, a warning, a wait): what is behind it, then one glass box where its two white
+// rules used to be. Behind it is the plasma, or SETUI_MSG_OVER a wash across what the caller drew, or
+// SETUI_MSG_BLACK plain black.
+void setuiMessageFrame(int behind)
+{
+    if (behind == SETUI_MSG_PLASMA) {
+        guiDrawBGPlasma();
+        guiDrawAmbientEffects();
+    } else
+        rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, behind == SETUI_MSG_OVER ? gColDarker : gColBlack);
+    setuiDialogBox(50, 75, gGuiScreenWidth - 100, 336);
+}
+
+// A centred menu (a game's options, an app's): its panel from `top` to `bottom`, and the bar on the row at `selY`.
+void setuiMenuPanel(int top, int bottom, int selY)
+{
+    setuiDialogBox(130, top, gGuiScreenWidth - 260, bottom - top);
+    setuiBox(138, selY - 12, gGuiScreenWidth - 276, 24, setuiAccent(0x30 + setuiPulse()), setuiAccent(0x60));
 }
 
 // ------------------------------- the Start menu's panel -------------------------------
@@ -852,6 +899,7 @@ static void navClose(void)
         guiDrawAmbientEffects();
         navChrome(0, -1, 0);
         guiEndFrame();
+        readPads(); // keeps the vibration of the press that closed Settings in time
     }
     navClosing = 0;
     navFromStart = 0;

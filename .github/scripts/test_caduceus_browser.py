@@ -237,7 +237,7 @@ build('messages', messages)
 print('PASS: offline messages per mode and transport')
 
 # Valid totals reach ten million; the PS2's 32-bit multiply must not overflow.
-progress = re.search(r'rmDrawRect\(36, 120, (.*), 3, accent\);', menu)
+progress = re.search(r'rmDrawRect\(36, 120, (.*), 3, fill\);', menu)
 assert progress, 'achievement progress bar expression missing'
 build('progress', r'''
 #include <cassert>

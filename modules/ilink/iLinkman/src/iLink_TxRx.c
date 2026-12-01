@@ -117,6 +117,10 @@ static unsigned int TimeoutCallbackFunction(void *argv)
 
     SplitAlarmFired = 1;
     LocalCachedIntr0Register |= iLink_INTR0_STO;
+    /* The answer can come just before this runs, while iLinkSync has yet to cancel the alarm:
+       that request did not time out. */
+    if (iLinkResponsePending())
+        iLinkDiag.timeouts++;
     iSetEventFlag(IntrEventFlag, iLinkEventRequestError);
     return 0;
 }
@@ -184,6 +188,31 @@ static int iLinkSync(struct TransactionContextData *trContext, unsigned int Payl
     return (FlagBits & iLinkEventRequestError) ? -1 : (int)PayloadLength;
 }
 
+/* RiptOPL: the label of a quadlet request. A request that repeats the previous one exactly (a retry: same
+ * node, address, kind and data in the same bus generation) keeps its label, so the drive's late answer to
+ * the earlier try still answers it. The SDK driver, which finds drives this one lost, gets that by giving
+ * every request label 1. Any other request takes the next label, so a late answer to a different request
+ * still cannot complete it. Requests are serialized by RequestSema (iLinkTrRead, iLinkTrWrite). */
+static unsigned char iLinkRequestLabel(const struct TransactionContextData *trContext, unsigned short int offset_high,
+                                       unsigned int offset_low, unsigned char tCode, unsigned int data)
+{
+    static unsigned int lastHigh, lastLow, lastData;
+    static int lastGeneration = -1;
+    static unsigned char lastCode;
+    unsigned int high = (((unsigned int)trContext->NodeID) << 16) | offset_high;
+
+    if (trContext->GenerationNumber != lastGeneration || high != lastHigh || offset_low != lastLow || tCode != lastCode ||
+        data != lastData) {
+        NextRequestLabel = (NextRequestLabel + 1) % 63; /* 63 belongs to PHT 00. */
+        lastGeneration = trContext->GenerationNumber;
+        lastHigh = high;
+        lastLow = offset_low;
+        lastCode = tCode;
+        lastData = data;
+    }
+    return NextRequestLabel;
+}
+
 int iLinkReadReq(struct TransactionContextData *trContext, unsigned short int offset_high, unsigned int offset_low, void *buffer, unsigned int nBytes)
 {
     unsigned int nBytesToTransfer;
@@ -194,8 +223,8 @@ int iLinkReadReq(struct TransactionContextData *trContext, unsigned short int of
     DEBUG_PRINTF("iLinkTrRead() 0x%08x %08x; nbytes: 0x%08x. Node: 0x%04x.\n", offset_high, offset_low, nBytes, trContext->NodeID);
 
 
-    tlabel = NextRequestLabel = (NextRequestLabel + 1) % 63; /* 63 belongs to PHT 00. */
     tCode = IEEE1394_TCODE_READQ;
+    tlabel = iLinkRequestLabel(trContext, offset_high, offset_low, tCode, 0);
     iLinkPrepareResponse(trContext, tlabel, IEEE1394_TCODE_READQ_RESPONSE, buffer, nBytes);
     TxHeader.header      = (((unsigned int)trContext->speed) << 16) | (((unsigned int)tlabel) << 10) | (1 << 8) | (((unsigned int)tCode) << 4);
     TxHeader.offset_high = (((unsigned int)trContext->NodeID) << 16) | offset_high;
@@ -222,8 +251,8 @@ int iLinkWriteReq(struct TransactionContextData *trContext, unsigned short int o
 
     DEBUG_PRINTF("iLinkTrWrite() 0x%08x %08x; nbytes: 0x%08x. Node: 0x%04x.\n", offset_high, offset_low, nBytes, trContext->NodeID);
 
-    tlabel = NextRequestLabel = (NextRequestLabel + 1) % 63; /* 63 belongs to PHT 00. */
     tCode = IEEE1394_TCODE_WRITEQ;
+    tlabel = iLinkRequestLabel(trContext, offset_high, offset_low, tCode, *(unsigned int *)buffer);
     iLinkPrepareResponse(trContext, tlabel, IEEE1394_TCODE_WRITE_RESPONSE, NULL, 0);
     TxHeader.header      = (((unsigned int)trContext->speed) << 16) | (((unsigned int)tlabel) << 10) | (1 << 8) | (((unsigned int)tCode) << 4);
     TxHeader.offset_high = (((unsigned int)trContext->NodeID) << 16) | offset_high;

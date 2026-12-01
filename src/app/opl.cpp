@@ -565,7 +565,7 @@ void initAllSupport(int force_reinit)
     guiSetBootStatus(_l(_STR_BOOT_SCANNING_BDM));
     if (gBootInProgress)
         guiRenderGreetingScreen();
-    bdmEnumerateDevices();
+    bdmEnumerateDevices(gBootInProgress);
     if (gBootInProgress)
         diagLog("boot: BDM start stage done (enabled drivers may still be loading in the background)");
 
@@ -777,6 +777,13 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     // read the new game list
     struct gui_update_t *gup = NULL;
     int count = gsOf(mdl->support)->update(mdl->support);
+    // #565: which list sits under which title. One line per device list build, for DIAG.TXT.
+    if (!favPage && mdl->support->mode != APP_MODE) {
+        const char *root = gsOf(mdl->support)->hasPrefix() ? gsOf(mdl->support)->prefix(mdl->support) : NULL;
+        const char *first = count > 0 ? gsOf(mdl->support)->name(mdl->support, 0) : NULL;
+        diagLog("list: page %d \"%s\" from %s, %d rows, first \"%s\"", mdl->support->mode, _l(mdl->menuItem.text_id),
+                root != NULL && root[0] ? root : "-", count, first != NULL ? first : "");
+    }
     hiddenReload(mdl->support); // the device's hidden list, read with its games
 
 #ifdef RETROACHIEVEMENTS

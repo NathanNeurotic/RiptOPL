@@ -17,6 +17,7 @@ typedef struct
     int PasswordLen;
     int HashedFlag;
     void *IOPaddr;
+    u8 PasswordHash[32]; // with the responses in Password: the LM and NTLM hashes they were made from
 } server_specs_t;
 
 typedef void (*OplSmbPwHashFunc_t)(server_specs_t *ss);

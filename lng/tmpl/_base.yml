@@ -1546,7 +1546,7 @@ gui_strings:
   string: On the card
 
 - label: HINT_VMC_ON_CARD
-  string: "Pick a save on the card with Up and Down, then Copy out or Delete."
+  string: "Pick a save on the card with Left and Right, then Copy out or Delete."
 
 - comment: VMC Saves dialog row, the card's free space.
   label: VMC_FREE
@@ -1557,7 +1557,7 @@ gui_strings:
   string: In the folder
 
 - label: HINT_VMC_IN_FOLDER
-  string: "Pick a save folder or .psu file with Up and Down, then Copy in."
+  string: "Pick a save folder or .psu file with Left and Right, then Copy in."
 
 - comment: VMC Saves dialog row, the folder that holds the copied-out saves.
   label: VMC_FOLDER

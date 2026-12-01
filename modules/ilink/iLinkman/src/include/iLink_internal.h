@@ -326,3 +326,23 @@ extern int iLinkWritePHTReq(struct TransactionContextData *trContext, unsigned s
 extern void iLinkPrepareResponse(struct TransactionContextData *context, unsigned char label, unsigned char code, void *buffer, unsigned int length);
 extern void iLinkFinishRequest(void);
 extern int iLinkResponsePending(void);
+
+/* RiptOPL: what became of the answers to this manager's requests, for the diagnostic build's boot line,
+ * which finds the block in IOP memory by its two tag words (src/sources/bdmsupport.cpp). An answer that
+ * completed nothing records why in `last`: ILINK_DIAG_* << 27 | tcode << 22 | label << 16 | source node. */
+#define ILINK_DIAG_TAG0     0x4B4C4952 /* "RILK" */
+#define ILINK_DIAG_TAG1     0x57534E41 /* "ANSW" */
+#define ILINK_DIAG_IDLE     1          /* no request of this bus generation was waiting: late or unasked */
+#define ILINK_DIAG_NODE     2          /* from another node than the request went to */
+#define ILINK_DIAG_LABEL    4          /* another label: the answer to an earlier, different request */
+#define ILINK_DIAG_TCODE    8          /* another kind of answer than the request needs */
+#define ILINK_DIAG_REFUSED  16         /* the right answer, but an error code or the wrong length */
+struct iLinkDiag
+{
+    unsigned int tag[2];
+    unsigned int taken;    /* answers that completed their request */
+    unsigned int dropped;  /* answers that did not */
+    unsigned int timeouts; /* requests whose answer did not come in time */
+    unsigned int last;     /* the last answer that did not, see above */
+};
+extern struct iLinkDiag iLinkDiag;

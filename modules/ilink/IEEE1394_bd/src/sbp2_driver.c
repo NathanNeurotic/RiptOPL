@@ -34,7 +34,7 @@ static int sbp2_io_sema;
 #define SBP2_COMMAND_BUDGET_US (30 * 1000 * 1000)
 
 /* RiptOPL: where bring-up last got to (sbp2_disk.h). Written here, read by the diagnostic menu only. */
-struct SBP2Diag sbp2Diag = {{SBP2_DIAG_TAG0, SBP2_DIAG_TAG1}, 0, 0, 0, 0, 0, 0, 0};
+struct SBP2Diag sbp2Diag = {{SBP2_DIAG_TAG0, SBP2_DIAG_TAG1}, 0, 0, 0, 0, 0, 0, 0, 0};
 
 
 /* Thread creation data. */
@@ -578,6 +578,7 @@ static int sbp2AttachUnits(void)
             missing++;
         }
     }
+    sbp2Diag.scans++;
     return missing;
 }
 

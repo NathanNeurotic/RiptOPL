@@ -105,11 +105,11 @@ Menus have two states, and the same buttons do different things in each.
 
 | Button | Action |
 |---|---|
-| **Up / Down** | Cycle the value of a list or number |
+| **Left / Right** | Cycle the value of a list or number |
 | **Triangle** | Open the on-screen keyboard on a text field |
 | **Cross** | Accept and stop editing |
 
-This is why Up/Down sometimes moves the cursor and sometimes changes a setting: it depends on whether
+This is why Left/Right sometimes moves the cursor and sometimes changes a setting: it depends on whether
 a control is currently being edited.
 
 A row that cannot be changed right now is drawn at half strength, label included, and a row whose

@@ -7,6 +7,7 @@
 // Settings screens (the guiShow*Config family and the Settings shell). Split out of gui.cpp.
 
 #include "include/opl.h"
+#include "include/setui.h"
 #include "include/cfgtitle.h"
 #include "include/plasma.h"
 #include "include/gui.h"
@@ -1009,6 +1010,10 @@ reshow_network:
         // Applied network settings invalidate the peer a previous menu query verified.
         raNetForgetPeer();
 #endif
+        // Changed settings are tried as saved before Set from Internet or Check for Updates asks the
+        // router for an address again: the old fixed address was the one that needed it.
+        if (guiSmbLinkChanged(&smbBefore))
+            netTimeForgetDhcp();
         applyConfig(-1, -1, 0);
 
         // OK is an Apply action for the live SMB stack, not merely a RAM/config edit -- and after a
@@ -2448,7 +2453,8 @@ int guiShowDateTime(void)
 #endif
             guiClockSyncBusy = 1;
             guiClockSyncResult = NETTIME_ERR_NETWORK; // stays set if the request is never queued
-            guiHandleDeferedIO(&guiClockSyncBusy, _l(_STR_DATE_TIME_SYNCING), IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&guiClockSyncWorker), 0);
+            guiWaitSecondsBegin(_l(_STR_DATE_TIME_SYNCING));
+            guiHandleDeferedIO(&guiClockSyncBusy, _l(_STR_DATE_TIME_SYNCING), IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&guiClockSyncWorker), 0, &guiWaitSecondsStatus);
             if (guiClockSyncResult != NETTIME_OK) {
 #ifdef RIPTOPL_UPDATER
                 if (swapped)

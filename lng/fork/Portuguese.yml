@@ -520,10 +520,10 @@ translations:
   HINT_DEBUG: 'Ajuda para desenvolvedores: telas coloridas enquanto um jogo arranca, e contadores de carregamento de imagens no menu.'
   HINT_BDMPREFIX: Subpasta em unidades USB, MX4SIO, iLink e exFAT que contém as pastas de jogos. Vazio usa a raiz da unidade.
   HINT_ETHPREFIX: Subpasta do compartilhamento SMB que contém as pastas de jogos. Vazio usa a raiz do compartilhamento.
-  HINT_HDDGAMELISTCACHE: Lembra a lista de jogos do disco rígido APA para acelerar as buscas seguintes.
-  HINT_BDMCACHE: Cache de leitura antecipada para USB e outras unidades BDM no jogo. Maior pode suavizar o streaming, mas usa mais memória.
-  HINT_HDDCACHE: Cache de leitura antecipada para o disco rígido interno no jogo.
-  HINT_SMBCACHE: Cache de leitura antecipada para SMB no jogo.
+  HINT_HDDGAMELISTCACHE: "Ligado: o HDD interno abre com a lista de jogos guardada da última vez, por isso os jogos aparecem mais cedo. Depois de adicionar ou remover jogos num PC, prima SELECT na lista de jogos para voltar a ler a unidade. Desligado (predefinição): lê a unidade em cada arranque."
+  HINT_BDMCACHE: "Só importa enquanto um jogo está a correr e não tem nada a ver com as listas de jogos. As pequenas leituras de disco do jogo saem de um buffer com este número de blocos de 2 KB (16 = 32 KB). Também usado para HDD interno (exFAT), PC CARD CF e UDPFS. 0 desliga-o. Deixe em 16, a não ser que um jogo se porte mal."
+  HINT_HDDCACHE: "Só importa enquanto um jogo está a correr e não tem nada a ver com as listas de jogos. As pequenas leituras de disco do jogo saem de um buffer com este número de blocos de 2 KB (8 = 16 KB). 0 desliga-o. Deixe em 8, a não ser que um jogo se porte mal."
+  HINT_SMBCACHE: "Só importa enquanto um jogo está a correr e não tem nada a ver com as listas de jogos. As pequenas leituras de disco do jogo saem de um buffer com este número de blocos de 2 KB (16 = 32 KB). 0 desliga-o. Deixe em 16, a não ser que um jogo se porte mal."
   HINT_CORE_LOADER: O núcleo deste jogo onde os dois são suportados. SMB/HTTP só com <OPL>. Padrão segue Início de jogos. Em UDPFS/UDPBD, Padrão é Neutrino.
   HINT_DMA_MODE: Modo de transferência do disco rígido interno para este jogo. Abaixe se o jogo engasgar ou bloquear.
   HINT_DNAS_GAMEID: ID do disco para jogos online DNAS. Carregar do disco o lê do disco original.
@@ -640,3 +640,45 @@ translations:
   HINT_THEME_VIEW: "Como o tema mostra os seus jogos: List, Coverflow, PSBBN Flow ou Grid. Mantenha L3 premido na página principal para mudar. Os temas sem essa vista usam a vista predefinida."
   BOTH: Ambos
   NET_READ_ONLY_VMC: "Este servidor UDPBD/UDPFS é só de leitura, por isso não é possível usar um VMC nele. O jogo grava no cartão de memória real."
+  SETNAV_DEVICES: "Dispositivos"
+  SETNAV_THEME_ART: "Tema e capas"
+  SETNAV_PS2_GAMES: "Jogos PS2"
+  SETNAV_PS1_GAMES: "Jogos PS1"
+  SETNAV_SOUND: "Som"
+  SETNAV_SYSTEM: "Sistema"
+  SETNAV_ABOUT_LIBRARY: "O aspeto das listas de jogos, as páginas que têm e o que o RiptOPL abre ao arrancar."
+  SETNAV_ABOUT_DEVICES: "Que unidades e cartões o RiptOPL verifica ao arrancar, e em que local."
+  SETNAV_ABOUT_NETWORK: "O endereço da PS2 e o servidor de onde vêm os jogos de rede."
+  SETNAV_ABOUT_DISPLAY: "Modo de vídeo, posição do ecrã e tamanho do texto."
+  SETNAV_ABOUT_THEME: "O tema, as capas e os fundos."
+  SETNAV_ABOUT_PS2: "Como os jogos PS2 são iniciados e o reinício dentro do jogo."
+  SETNAV_ABOUT_PS1: "POPSTARTER e Ember, as duas formas de jogar jogos PS1."
+  SETNAV_ABOUT_CONTROLLER: "Botões do menu, vibração e opções de comando para os jogos."
+  SETNAV_ABOUT_SOUND: "Sons do menu, música e o respetivo volume."
+  SETNAV_ABOUT_SYSTEM: "Idioma, para onde vai Sair, bloqueio parental e onde ficam as definições."
+  SETNAV_LISTS: "Listas"
+  SETNAV_STARTUP: "Arranque"
+  SETNAV_SPEED: "Listas guardadas"
+  SETNAV_START_MODES: "Modos de arranque"
+  SETNAV_FOLDERS: "Pastas"
+  SETNAV_CONNECTION: "Ligação"
+  SETNAV_THIS_CONSOLE: "Esta consola"
+  SETNAV_SERVER: "Servidor"
+  SETNAV_SCREEN: "Ecrã"
+  SETNAV_TEXT: "Texto"
+  SETNAV_ARTWORK: "Capas"
+  SETNAV_BACKGROUND: "Fundo"
+  SETNAV_STARTING: "Início dos jogos"
+  SETNAV_IGR: "Reinício no jogo"
+  SETNAV_DRIVERS: "Controladores"
+  SETNAV_GENERAL: "Geral"
+  SETNAV_UNSAVED: "Alterações por guardar"
+  SETNAV_CHANGE: "Alterar"
+  SETNAV_CATEGORIES: "Categorias"
+  SETNAV_NOTHING_HERE: "Nada para definir aqui com as escolhas atuais."
+  GAME_READ_BUFFER: "Buffer de leitura no jogo"
+  CACHE_GAME_LIST: "Lembrar lista de jogos"
+  HINT_GAMELISTCACHE: "Ligado: este dispositivo abre com a lista de jogos guardada da última vez, por isso os jogos aparecem mais cedo. Depois de adicionar ou remover jogos num PC, prima SELECT na lista de jogos para voltar a ler o dispositivo. Desligado (predefinição): lê o dispositivo em cada arranque. Não é usado com a navegação por pastas ligada, exceto na rede."
+  GLC_HDD_APA: "      HDD interno (APA)"
+  ADV_HDD_CACHE: "      HDD interno (APA)"
+  ADV_SMB_CACHE: "      Rede (SMB/NFS)"

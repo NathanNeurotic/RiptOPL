@@ -738,6 +738,7 @@ void PadManager::rumble(int durationMs, int large)
         rumbleStartTicks_ = cpu_ticks();
         rumbleDurTicks_ = (u32)durationMs * CLOCKS_PER_MILISEC;
         rumbleLarge_ = large;
+        rumbleFresh_ = 1;
         if (strengthChanged)
             rumbleOnRepeats_ = RUMBLE_CMD_REPEATS;
         return;
@@ -746,6 +747,7 @@ void PadManager::rumble(int durationMs, int large)
     rumbleStartTicks_ = cpu_ticks();
     rumbleDurTicks_ = (u32)durationMs * CLOCKS_PER_MILISEC;
     rumbleActive_ = 1;
+    rumbleFresh_ = 1;
     rumbleLarge_ = large;
     // A new pulse cancels any stop still being repeated, or the tail would switch it back off.
     rumbleOffRepeats_ = 0;
@@ -896,6 +898,16 @@ int PadManager::read()
     heldUnknown_ = 0;
 
     elapsedMs_ = pollElapsedMs();
+
+    // A pulse's time runs from the first poll after it was armed, not from the arming. Only a poll drives the
+    // motors, and the press that arms a pulse is often followed by work that polls nothing for longer than the
+    // pulse lasts (a page opening, a closing animation): the pulse had then run out before it was ever sent,
+    // and that press gave no vibration. One armed too long ago to belong to its press is left to run out.
+    if (rumbleFresh_) {
+        rumbleFresh_ = 0;
+        if ((u32)(cpu_ticks() - rumbleStartTicks_) < (u32)RUMBLE_MAX_MS * CLOCKS_PER_MILISEC)
+            rumbleStartTicks_ = cpu_ticks();
+    }
 
     int rslt = 0;
 

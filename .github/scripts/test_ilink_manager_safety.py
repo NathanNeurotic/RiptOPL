@@ -273,13 +273,29 @@ int main(void) {
     data[0]=0xa5a5a5a5;
     response(IEEE1394_TCODE_READQ_RESPONSE,1,0xffc1,0,0,0);
     CHECK(!flags && data[0]==0xa5a5a5a5,"orphan response cannot touch retired caller memory");
+#ifdef ILINK_DIAG_TAG0
+    /* The diagnostic line's account: one answer taken (above), one late one dropped with nothing waiting. */
+    CHECK(iLinkDiag.taken==1 && iLinkDiag.dropped==1 && iLinkDiag.last==((ILINK_DIAG_IDLE<<27)|(6u<<22)|(1u<<16)|0xffc1),
+          "answers taken and dropped are counted, with why the last one was dropped");
+#endif
     iLinkPrepareResponse(&context,2,IEEE1394_TCODE_READQ_RESPONSE,data,4);
     response(IEEE1394_TCODE_READQ_RESPONSE,1,0xffc1,0,0,0);
     CHECK(!flags && data[0]==0xa5a5a5a5 && ResponseActive,"old transaction label cannot complete the current request");
+#ifdef ILINK_DIAG_TAG0
+    CHECK(iLinkDiag.dropped==2 && iLinkDiag.last>>27==ILINK_DIAG_LABEL,"an answer under another label is recorded as such");
+#endif
     response(IEEE1394_TCODE_READQ_RESPONSE,2,0xffc2,0,0,0);
     CHECK(!flags && data[0]==0xa5a5a5a5,"foreign source node cannot complete the current request");
+#ifdef ILINK_DIAG_TAG0
+    CHECK(iLinkDiag.last==((ILINK_DIAG_NODE<<27)|(6u<<22)|(2u<<16)|0xffc2),"an answer from another node is recorded with its source");
+    response(IEEE1394_TCODE_READB_RESPONSE,2,0xffc1,0,4,0);
+    CHECK(!flags && ResponseActive && iLinkDiag.last>>27==ILINK_DIAG_TCODE,"another kind of answer is recorded as such");
+#endif
     response(IEEE1394_TCODE_READQ_RESPONSE,2,0xffc1,6,0,0);
     CHECK(flags==iLinkEventRequestError && data[0]==0xa5a5a5a5,"error response reports failure without copying invalid data");
+#ifdef ILINK_DIAG_TAG0
+    CHECK(iLinkDiag.taken==1 && iLinkDiag.last>>27==ILINK_DIAG_REFUSED,"a refused answer is not counted as taken");
+#endif
     iLinkPrepareResponse(&context,63,IEEE1394_TCODE_READB_RESPONSE,data,5);
     response(IEEE1394_TCODE_READB_RESPONSE,63,0xffc1,0,8,0);
     CHECK(flags==iLinkEventRequestError && data[0]==0xa5a5a5a5,"oversized block response cannot overrun caller memory");

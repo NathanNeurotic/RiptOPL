@@ -21,6 +21,15 @@ int netTimeNicBusy(void);
 
 // Brings the network up if needed and reads the current UTC time from a web server's Date header
 // over plain HTTP (the console clock may be too wrong for HTTPS). Every wait is bounded.
+// With a fixed address that cannot look a server name up and no share connected through it, it asks
+// the router for an address (DHCP) and tries once more. The saved settings are not changed.
 int netTimeFetch(int t[6]);
+
+// The DHCP step above, shared with Check for Updates. netTimeUseDhcp returns 0 once the router gave
+// an address; netTimeDhcpInUse is 1 from then on, until the Network page changes the settings and
+// calls netTimeForgetDhcp: the new settings are tried as saved first.
+int netTimeUseDhcp(void);
+int netTimeDhcpInUse(void);
+void netTimeForgetDhcp(void);
 
 #endif

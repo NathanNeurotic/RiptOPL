@@ -625,17 +625,18 @@ static int bdmDiagIlinkBdResult = 1;
 #ifdef __OPLDIAG
 static int bdmDiagIlinkFailShown = 0;
 
-/* Where the iLink disk driver's search for a drive stopped. The driver keeps a small block for this
- * (struct SBP2Diag, modules/ilink/IEEE1394_bd/src/include/sbp2_disk.h) that starts with two tag words;
- * it is found by them in the loaded module and read straight from IOP memory. d receives resets, nodes,
- * units, stage, error, write and status, in that order. Returns 0 when the module or the block is not there. */
-static int bdmDiagIlinkState(int d[7])
+/* Where the iLink drivers' search for a drive stopped. Each driver keeps a small block for this that starts with
+ * two tag words, "RILK" and its own: IEEE1394_bd's struct SBP2Diag (modules/ilink/IEEE1394_bd/src/include/sbp2_disk.h,
+ * "DIAG") and iLinkman's struct iLinkDiag (modules/ilink/iLinkman/src/include/iLink_internal.h, "ANSW"). The block
+ * is found by its tags in the loaded module and read straight from IOP memory: d receives the n words after the
+ * tags. Returns 0 when the module or the block is not there. */
+static int bdmDiagIlinkBlock(const char *module, u32 tag1, int *d, u32 n)
 {
     smod_mod_info_t mod;
     u32 chunk[128];
-    const u32 blockBytes = 9 * sizeof(u32);
+    const u32 blockBytes = (2 + n) * sizeof(u32);
 
-    if (!smod_get_mod_by_name("IEEE1394_bd", &mod))
+    if (!smod_get_mod_by_name(module, &mod))
         return 0;
     u32 addr = mod.text_start;
     u32 end = mod.text_start + mod.text_size + mod.data_size;
@@ -645,9 +646,9 @@ static int bdmDiagIlinkState(int d[7])
     for (; addr + blockBytes <= end; addr += sizeof(chunk) - blockBytes) {
         u32 len = end - addr < sizeof(chunk) ? end - addr : sizeof(chunk);
         smem_read((void *)addr, chunk, len);
-        for (u32 i = 0; i + 9 <= len / sizeof(u32); i++) {
-            if (chunk[i] == 0x4B4C4952 && chunk[i + 1] == 0x47414944) { // SBP2_DIAG_TAG0, SBP2_DIAG_TAG1
-                memcpy(d, &chunk[i + 2], 7 * sizeof(int));
+        for (u32 i = 0; i + 2 + n <= len / sizeof(u32); i++) {
+            if (chunk[i] == 0x4B4C4952 && chunk[i + 1] == tag1) { // "RILK", then the block's own tag
+                memcpy(d, &chunk[i + 2], n * sizeof(int));
                 return 1;
             }
         }
@@ -1331,6 +1332,13 @@ void bdmLoadBlockDeviceModules(void)
     // (brenotomaz exFAT-USB boot hang investigation.)
     host::ui().bootStatusSticky(_l(_STR_BOOT_LOADING_DRIVERS));
 
+    // Every driver below imports bdm, so the core has to be resident first. Only a started device page
+    // loads it (bdmInit), and with the start mode on Manual or Off none is started at boot: this pass
+    // then loaded iLinkman and had IEEE1394_bd refused with a link error (-200), and nothing retried.
+    // Same order and placement as ensureNetworkSourceModules: before the lock, already-loaded is a no-op.
+    if (bdmShouldQueueModuleLoad())
+        bdmLoadCoreModules(0);
+
     WaitSema(bdmLoadModuleLock);
 
     // Snapshot, compared after the loads below. See the refresh at the end of this function for why
@@ -1554,19 +1562,26 @@ void bdmLoadBlockDeviceModules(void)
 #ifdef __OPLDIAG
         {
             char status[64];
-            int d[7];
+            int d[8], m[4];
+            const char *found = waitedMs < 3000 ? "ok" : "NO";
 
-            // The driver's own account of its search, when it has one: r bus resets, n nodes on the bus,
-            // u SBP-2 units, s the step the last unit reached and e its result (SBP2_DIAG_* in
-            // sbp2_disk.h), w the last LOGIN pointer write's result, st the LOGIN status quadlet.
-            // waitedMs counts the 250 ms sleeps only, not the root checks between them.
-            if (bdmDiagIlinkState(d))
-                snprintf(status, sizeof(status), "ILINK %d/%d %s r%d n%d u%d s%d e%d w%d st%08x", bdmDiagIlinkManResult,
-                         bdmDiagIlinkBdResult, waitedMs < 3000 ? "found" : "NOT found", d[0], d[1], d[2], d[3], d[4], d[5],
-                         (unsigned int)d[6]);
-            else
+            // The drivers' own account of the search, when they have one: r bus resets, n nodes on the bus,
+            // u SBP-2 units, s the step the last unit reached and e its result (SBP2_DIAG_* in sbp2_disk.h);
+            // t answers to the drivers' requests taken, d not taken, o requests that timed out. Before LOGIN,
+            // c finished searches and x why the last answer was not taken (ILINK_DIAG_* in iLink_internal.h);
+            // from LOGIN on, w the LOGIN pointer write's result and st the LOGIN status quadlet. The line stays
+            // short enough for the screen. waitedMs counts the 250 ms sleeps only, not the root checks between them.
+            if (!bdmDiagIlinkBlock("iLINK_HW_Manager", 0x57534E41, m, 4)) // ILINK_DIAG_TAG1
+                memset(m, 0, sizeof(m));
+            if (!bdmDiagIlinkBlock("IEEE1394_bd", 0x47414944, d, 8)) // SBP2_DIAG_TAG1
                 snprintf(status, sizeof(status), "ILINK man=%d bd=%d drive %s, slept %d ms", bdmDiagIlinkManResult,
                          bdmDiagIlinkBdResult, waitedMs < 3000 ? "found" : "NOT found", waitedMs);
+            else if (d[3] < 6) // SBP2_DIAG_LOGIN not reached
+                snprintf(status, sizeof(status), "ILINK %s r%d n%d u%d s%d e%d c%d t%d d%d o%d x%08x", found, d[0], d[1],
+                         d[2], d[3], d[4], d[7], m[0], m[1], m[2], (unsigned int)m[3]);
+            else
+                snprintf(status, sizeof(status), "ILINK %s r%d n%d u%d s%d e%d w%d st%08x t%d d%d o%d", found, d[0],
+                         d[1], d[2], d[3], d[4], d[5], (unsigned int)d[6], m[0], m[1], m[2]);
             host::ui().bootStatusStickyCopy(status);
         }
 #endif

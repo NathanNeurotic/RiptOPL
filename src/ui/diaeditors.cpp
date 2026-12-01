@@ -7,6 +7,7 @@
 // The dialog value editors: on-screen keyboard, number pad, colour selector. Split out of dia.cpp.
 
 #include "include/opl.h"
+#include "include/setui.h"
 #include "include/dia.h"
 #include "include/diaint.h"
 #include "include/gui.h"
@@ -200,14 +201,14 @@ int diaShowKeyb(char *text, int maxLen, int hide_text, int titleId)
         if (guiDrawBGSettings() == 0)
             guiDrawBGPlasma();
         guiDrawAmbientEffects();
-        rmDrawRect(0, 0, diaScreenWidth, diaScreenHeight, gColDarker);
+        setuiDialogBox(8, 8, diaScreenWidth - 16, gTheme->usedHeight - 16); // the glass panel every dialog has
 
         // Title
         if (title != NULL) {
             // Ends where the separating line does: "..." when a long (translated) title would run past it
             fntRenderStringFit(gTheme->fonts[0], 25, 20, ALIGN_NONE, 615 - 25, title, gTheme->textColor, 0);
             // separating line
-            rmDrawLine(25, 38, 615, 38, gColWhite);
+            rmDrawRect(25, 38, 590, 1, setuiInk(0x1C));
         }
 
         // Text
@@ -240,7 +241,7 @@ int diaShowKeyb(char *text, int maxLen, int hide_text, int titleId)
         }
 
         // separating line for simpler orientation
-        rmDrawLine(25, 138, 615, 138, gColWhite);
+        rmDrawRect(25, 138, 590, 1, setuiInk(0x1C));
 
         for (j = 0; j < KEYB_HEIGHT; j++) {
             for (i = 0; i < KEYB_WIDTH; i++) {
@@ -479,13 +480,13 @@ int diaShowNumPad(char *text, int maxLen, int minv, int maxv)
         if (guiDrawBGSettings() == 0)
             guiDrawBGPlasma();
         guiDrawAmbientEffects();
-        rmDrawRect(0, 0, diaScreenWidth, diaScreenHeight, gColDarker);
+        setuiDialogBox(8, 8, diaScreenWidth - 16, gTheme->usedHeight - 16); // the glass panel every dialog has
 
         // The entry so far, with the accepted range beside it. An octet and a port look identical
         // on screen otherwise, and guessing which one you are in is how you end up with 255 ports.
         diaDrawBoldText(50, 120, ALIGN_NONE, 0, 0, text, gTheme->textColor);
         fntRenderString(gTheme->fonts[0], 400, 120, ALIGN_NONE, 0, 0, range, gTheme->uiTextColor);
-        rmDrawLine(25, 138, 615, 138, gColWhite);
+        rmDrawRect(25, 138, 590, 1, setuiInk(0x1C));
 
         for (j = 0; j < NUMPAD_HEIGHT; j++) {
             for (i = 0; i < NUMPAD_WIDTH; i++) {
@@ -599,7 +600,7 @@ int diaShowColSel(unsigned char *r, unsigned char *g, unsigned char *b)
         if (guiDrawBGSettings() == 0)
             guiDrawBGPlasma();
         guiDrawAmbientEffects();
-        rmDrawRect(0, 0, diaScreenWidth, diaScreenHeight, gColDarker);
+        setuiDialogBox(8, 8, diaScreenWidth - 16, gTheme->usedHeight - 16); // the glass panel every dialog has
 
         // "Color selection"
         fntRenderString(gTheme->fonts[0], 50, 50, ALIGN_NONE, 0, 0, _l(_STR_COLOR_SELECTION), GS_SETREG_RGBA(0x60, 0x60, 0x60, 0x80));

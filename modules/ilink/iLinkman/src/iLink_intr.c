@@ -32,6 +32,7 @@ static unsigned int ResponseLength;
 static unsigned short int ResponseNodeID;
 static unsigned char ResponseLabel, ResponseCode, ResponseActive;
 static int ResponseGeneration;
+struct iLinkDiag iLinkDiag = {{ILINK_DIAG_TAG0, ILINK_DIAG_TAG1}, 0, 0, 0, 0};
 
 void iLinkPrepareResponse(struct TransactionContextData *context, unsigned char label,
                           unsigned char code, void *buffer, unsigned int length)
@@ -139,7 +140,7 @@ static void PHYPacketHandler(unsigned int header, volatile unsigned int *buffer,
 static void ResponseHandler(unsigned int header, volatile unsigned int *buffer, unsigned int nQuads)
 {
     struct ieee1394_TrResponsePacketHdr response;
-    unsigned int headerQuads, payloadQuads, length, i, j, count, value, flags = 0;
+    unsigned int headerQuads, payloadQuads, length, i, j, count, value, flags = 0, why = 0;
     unsigned char code = (header >> 4) & 0xf;
     int state;
 
@@ -165,6 +166,7 @@ static void ResponseHandler(unsigned int header, volatile unsigned int *buffer, 
             (code == IEEE1394_TCODE_READB_RESPONSE && length != ResponseLength)) {
             LocalCachedIntr0Register |= iLink_INTR0_UResp;
             flags = iLinkEventRequestError;
+            why = ILINK_DIAG_REFUSED;
         } else {
             if (code == IEEE1394_TCODE_READQ_RESPONSE)
                 *TargetBuffer = BSWAP32(response.LastField);
@@ -187,6 +189,16 @@ static void ResponseHandler(unsigned int header, volatile unsigned int *buffer, 
         }
         ResponseActive = 0;
         TargetBuffer = NULL;
+    } else if (!ResponseActive || ResponseGeneration != GenerationNumber)
+        why = ILINK_DIAG_IDLE;
+    else
+        why = ((response.header2 >> 16) != ResponseNodeID ? ILINK_DIAG_NODE : 0) |
+              (((header >> 10) & 0x3f) != ResponseLabel ? ILINK_DIAG_LABEL : 0) | (code != ResponseCode ? ILINK_DIAG_TCODE : 0);
+    if (why == 0)
+        iLinkDiag.taken++;
+    else {
+        iLinkDiag.dropped++;
+        iLinkDiag.last = (why << 27) | ((unsigned int)code << 22) | (((header >> 10) & 0x3f) << 16) | (response.header2 >> 16);
     }
     for (i = 0; i < payloadQuads; i++)
         value = *buffer;

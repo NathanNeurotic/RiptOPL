@@ -533,10 +533,10 @@ translations:
   HINT_DEBUG: 'Hjælp til udviklere: farvede skærme, mens et spil starter, og tællere for billedindlæsning i menuen.'
   HINT_BDMPREFIX: Undermappe på USB-, MX4SIO-, iLink- og exFAT-drev, der indeholder spilmapperne. Tom bruger drevets rod.
   HINT_ETHPREFIX: Undermappe på SMB-delingen, der indeholder spilmapperne. Tom bruger delingens rod.
-  HINT_HDDGAMELISTCACHE: Husker spillisten fra APA-HDD'en for at gøre senere scanninger hurtigere.
-  HINT_BDMCACHE: Forudlæsningscache til USB og andre BDM-drev i spillet. Større kan gøre streaming jævnere, men bruger mere hukommelse.
-  HINT_HDDCACHE: Forudlæsningscache til den interne HDD i spillet.
-  HINT_SMBCACHE: Forudlæsningscache til SMB i spillet.
+  HINT_HDDGAMELISTCACHE: "Til: Den interne HDD åbner med spillisten, der blev gemt sidste gang, så spillene vises hurtigere. Efter at have tilføjet eller fjernet spil på en pc, tryk SELECT i spillisten for at læse drevet igen. Fra (standard): læser drevet ved hver opstart."
+  HINT_BDMCACHE: "Har kun betydning, mens et spil kører, og har intet med spillister at gøre. Spillets små disklæsninger kommer fra en buffer på så mange blokke a 2 KB (16 = 32 KB). Bruges også til intern HDD (exFAT), PC CARD CF og UDPFS. 0 slår den fra. Lad den stå på 16, medmindre et spil opfører sig forkert."
+  HINT_HDDCACHE: "Har kun betydning, mens et spil kører, og har intet med spillister at gøre. Spillets små disklæsninger kommer fra en buffer på så mange blokke a 2 KB (8 = 16 KB). 0 slår den fra. Lad den stå på 8, medmindre et spil opfører sig forkert."
+  HINT_SMBCACHE: "Har kun betydning, mens et spil kører, og har intet med spillister at gøre. Spillets små disklæsninger kommer fra en buffer på så mange blokke a 2 KB (16 = 32 KB). 0 slår den fra. Lad den stå på 16, medmindre et spil opfører sig forkert."
   HINT_CORE_LOADER: Kerne til dette spil, hvor begge understøttes. SMB/HTTP er kun <OPL>. Standard følger Spilstart. På UDPFS/UDPBD er Standard Neutrino.
   HINT_DMA_MODE: Overførselstilstand for den interne HDD til dette spil. Sænk den, hvis spillet hakker eller fryser.
   HINT_DNAS_GAMEID: Disk-id til DNAS-onlinespil. Indlæs fra disk læser det fra den originale disk.
@@ -653,3 +653,45 @@ translations:
   HINT_THEME_VIEW: "Sådan viser temaet dine spil: List, Coverflow, PSBBN Flow eller Grid. Hold L3 nede på hovedsiden for at skifte. Temaer uden det udseende bruger deres standardvisning."
   BOTH: Begge
   NET_READ_ONLY_VMC: "Denne UDPBD/UDPFS-server er skrivebeskyttet, så der kan ikke bruges et VMC på den. Spillet gemmer på det rigtige hukommelseskort."
+  SETNAV_DEVICES: "Enheder"
+  SETNAV_THEME_ART: "Tema og covers"
+  SETNAV_PS2_GAMES: "PS2-spil"
+  SETNAV_PS1_GAMES: "PS1-spil"
+  SETNAV_SOUND: "Lyd"
+  SETNAV_SYSTEM: "System"
+  SETNAV_ABOUT_LIBRARY: "Hvordan spillisterne ser ud, hvilke sider de har, og hvad RiptOPL åbner med."
+  SETNAV_ABOUT_DEVICES: "Hvilke drev og kort RiptOPL ser på ved opstart, og hvor på dem."
+  SETNAV_ABOUT_NETWORK: "PS2'ens egen adresse og serveren, som netværksspillene kommer fra."
+  SETNAV_ABOUT_DISPLAY: "Videotilstand, skærmposition og tekststørrelse."
+  SETNAV_ABOUT_THEME: "Temaet, covers og baggrunde."
+  SETNAV_ABOUT_PS2: "Hvordan PS2-spil startes, og nulstilling i spillet."
+  SETNAV_ABOUT_PS1: "POPSTARTER og Ember, de to måder at spille PS1-spil på."
+  SETNAV_ABOUT_CONTROLLER: "Menuknapper, vibration og controllerindstillinger til spil."
+  SETNAV_ABOUT_SOUND: "Menulyde, musik og deres lydstyrke."
+  SETNAV_ABOUT_SYSTEM: "Sprog, hvor Afslut fører hen, forældrelåsen og hvor indstillinger gemmes."
+  SETNAV_LISTS: "Lister"
+  SETNAV_STARTUP: "Opstart"
+  SETNAV_SPEED: "Gemte lister"
+  SETNAV_START_MODES: "Starttilstande"
+  SETNAV_FOLDERS: "Mapper"
+  SETNAV_CONNECTION: "Forbindelse"
+  SETNAV_THIS_CONSOLE: "Denne konsol"
+  SETNAV_SERVER: "Server"
+  SETNAV_SCREEN: "Skærm"
+  SETNAV_TEXT: "Tekst"
+  SETNAV_ARTWORK: "Covers"
+  SETNAV_BACKGROUND: "Baggrund"
+  SETNAV_STARTING: "Start af spil"
+  SETNAV_IGR: "Nulstil i spil"
+  SETNAV_DRIVERS: "Drivere"
+  SETNAV_GENERAL: "Generelt"
+  SETNAV_UNSAVED: "Ikke gemt"
+  SETNAV_CHANGE: "Skift"
+  SETNAV_CATEGORIES: "Kategorier"
+  SETNAV_NOTHING_HERE: "Intet at indstille her med de nuværende valg."
+  GAME_READ_BUFFER: "Læsebuffer i spil"
+  CACHE_GAME_LIST: "Husk spilliste"
+  HINT_GAMELISTCACHE: "Til: Denne enhed åbner med spillisten, der blev gemt sidste gang, så spillene vises hurtigere. Efter at have tilføjet eller fjernet spil på en pc, tryk SELECT i spillisten for at læse enheden igen. Fra (standard): læser enheden ved hver opstart. Bruges ikke, når mappevisning er slået til, undtagen på netværket."
+  GLC_HDD_APA: "      Intern HDD (APA)"
+  ADV_HDD_CACHE: "      Intern HDD (APA)"
+  ADV_SMB_CACHE: "      Netværk (SMB/NFS)"
