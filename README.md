@@ -611,11 +611,10 @@ are supported using the folder structure above.
 > (a settings file from before this row counts as **SMBv1**). **SMB2/3**
 > switches *both* sides (browsing loads the SMB2 driver instead of the SMBv1 one, and the in-game
 > reader follows). Both offer SMB 2.0.2 and 2.1 first and try SMB 3.0/3.0.2 only when the server
-> refuses 2.x; SMB 3.1.1 is never offered, and a server that refuses 2.x and requires signing on 3.x
-> is refused, because 3.x signing (AES-CMAC) is not implemented. So a server that accepts only SMB 3.1.1
+> refuses 2.x; SMB 3.1.1 is never offered, so a server that accepts only SMB 3.1.1
 > is not reached. A game set to the Neutrino core, which reads SMB 3.0 only, warns before launch and
 > falls back to the OPL core when the share negotiated below 3.0. SMB2 logs on with NTLMv2 and
-> signs requests when the server requires it. If the SMB2 driver cannot load (it
+> signs requests when the server requires it, on 2.x and on 3.0/3.0.2. If the SMB2 driver cannot load (it
 > loads last, into the IOP memory the other drivers leave), a message says so and browsing falls
 > back to SMBv1 until the next start. Changing the version while an SMB driver is loaded offers a
 > restart. For SMBv1 use PS2-Servers' SMBv1 card, or Samba with `min protocol = NT1`.
