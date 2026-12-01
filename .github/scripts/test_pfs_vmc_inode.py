@@ -28,6 +28,7 @@ typedef unsigned long long u64;
 #define APA_MAXSUB 64
 #define APA_IDMAX 32
 #define APA_PASSMAX 8
+#define diagLog(...) ((void)0)
 @TYPES@
 typedef struct { unsigned int private_4, private_5; } iox_stat_t;
 static unsigned char IOBuffer[2048] __attribute__((aligned(64)));
