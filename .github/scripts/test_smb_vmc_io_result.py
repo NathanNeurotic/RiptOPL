@@ -144,7 +144,7 @@ static int SignalSema(int id)
 @DEFINES@
 
 /* smb.c sends a request again only after its reply timed out; these servers answer every one. */
-static int smb_RetryRequest(int attempt) { (void)attempt; return 0; }
+static int smb_RetryIO(int attempt, u16 *FID) { (void)attempt; (void)FID; return 0; }
 
 /* Scripted transport: each AndX call returns the next scripted result; FULL (or an exhausted script)
    transfers the whole chunk. */
@@ -430,7 +430,7 @@ static int SignalSema(int id)
 @DEFINES@
 
 /* smb.c sends a request again only after its reply timed out; these servers answer every one. */
-static int smb_RetryRequest(int attempt) { (void)attempt; return 0; }
+static int smb_RetryIO(int attempt, u16 *FID) { (void)attempt; (void)FID; return 0; }
 
 static u16 UID = 0x0801, TID = 0x0802;
 static struct

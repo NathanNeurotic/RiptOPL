@@ -20,7 +20,11 @@ ln_cc() { # $1 output, then the defines and sources that differ
         "$root/modules/iopcore/cdvdman/device-smb.c" "$@" -o "$work/$out"
 }
 ln_cc longname "$root/modules/iopcore/cdvdman/smb2.c" "$root/modules/iopcore/cdvdman/smb2auth.c"
-ln_cc longname1 -DLONGNAME_SMB1 "$root/modules/iopcore/cdvdman/smb.c"
+# smbinit's hashing, as it is built for the IOP (-fwrapv: its MD4 adds signed ints that wrap).
+for f in smbauth des md4; do
+    cc -O1 -fwrapv -w -I"$here/inc-ingame" -I"$root/modules/iopcore/common" -c "$root/modules/network/smbinit/$f.c" -o "$work/smbinit-$f.o"
+done
+ln_cc longname1 -DLONGNAME_SMB1 "$root/modules/iopcore/cdvdman/smb.c" "$work"/smbinit-*.o
 
 longname() { # $1 format: old, plain, utf8, ul or missing; $2 prefix or none; $3 the name's length (optional)
     timeout 120 ./longname 127.0.0.1 "$port" ps2 secret PS2SMB share "$@"
@@ -61,3 +65,35 @@ run "in-game launch (SMB1), longest <name>.iso, longest prefix" longname1 plain 
 run "in-game launch (SMB1), USBExtreme game in two parts, longest prefix" longname1 ul prefix
 run "in-game launch (SMB1), a missing image: the read fails, it does not return what its buffer held" longname1 missing prefix 20
 boundaries longname1 SMB1
+
+# A session lost in the middle of a game (#607): smb.c reconnects, logs on again (a new challenge, so
+# new responses from the kept password hashes: the user here has a password, and no guest is let in),
+# opens the image and the VMC again and repeats the read. The session is taken away as a server does:
+# its smbd process killed (the connection closes), the share closed under it (the connection stays,
+# the requests are refused), and the whole server stopped and started again.
+reconnect() { # $1 the command that drops the session, $2 the one that brings the server back (or ""), then longname1's format and prefix
+    drop=$1
+    back=$2
+    shift 2
+    rc=0
+    if [ -n "$back" ]; then
+        LONGNAME_DROP=$drop LONGNAME_BACK=$back timeout 120 ./longname1 127.0.0.1 "$port" ps2 secret PS2SMB share "$@" >reconnect.txt 2>&1 || rc=$?
+    else
+        LONGNAME_DROP=$drop timeout 120 ./longname1 127.0.0.1 "$port" ps2 secret PS2SMB share "$@" >reconnect.txt 2>&1 || rc=$?
+    fi
+    cat reconnect.txt
+    [ $rc -eq 0 ] && grep -q "smb: session reconnected" reconnect.txt
+}
+export conf work
+write_conf disabled "server min protocol = NT1
+   ntlm auth = yes
+   map to guest = never
+   keepalive = 1" no
+start_smbd
+kill_session='for p in $(smbstatus -s "$conf" -p 2>/dev/null | awk '"'"'$1 ~ /^[0-9]+$/ {print $1}'"'"'); do kill -9 "$p"; done; sleep 0.5'
+run "in-game SMB1, session closed by the server: reconnects with a password, image and VMC" reconnect "$kill_session" "" plain prefix 40
+run "in-game SMB1, session closed by the server, USBExtreme game in two parts" reconnect "$kill_session" "" ul none
+run "in-game SMB1, session closed after idle time with keepalives" reconnect "sleep 4; $kill_session" "" plain none 40
+run "in-game SMB1, share closed under the session: reconnects" reconnect 'smbcontrol -s "$conf" smbd close-share PS2SMB; sleep 0.5' "" plain none 40
+run "in-game SMB1, server gone then back: the read between fails, the next ones work" reconnect \
+    'kill "$(cat "$work/run/smbd.pid")"; pkill -9 -f -- "smbd -s $conf" ; sleep 1' 'smbd -s "$conf" -D && sleep 2' plain none 40
