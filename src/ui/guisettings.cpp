@@ -817,7 +817,9 @@ int guiShowNetConfig(void)
 {
 #ifdef RETROACHIEVEMENTS
     if (achievementsBusy()) { // a browser page still owns the network and the share
-        guiShowRANotice(_l(_STR_RA_CHECK_RUNNING), NULL);
+        // In the Settings layout the reason shows in the panel: a box here would pop up on every pass of the list.
+        if (!gSettingsShell.unavailable(_l(_STR_RA_CHECK_RUNNING)))
+            guiShowRANotice(_l(_STR_RA_CHECK_RUNNING), NULL);
         return gSettingsShell.pageResult(UIID_BTN_CANCEL);
     }
 #endif
@@ -1938,7 +1940,9 @@ static int guiRAUpdater(int modified)
 static int guiShowRAConfig(void)
 {
     if (achievementsBusy()) { // a browser page still owns the network and the share
-        guiShowRANotice(_l(_STR_RA_CHECK_RUNNING), NULL);
+        // In the Settings layout the reason shows in the panel: a box here would pop up on every pass of the list.
+        if (!gSettingsShell.unavailable(_l(_STR_RA_CHECK_RUNNING)))
+            guiShowRANotice(_l(_STR_RA_CHECK_RUNNING), NULL);
         return gSettingsShell.pageResult(UIID_BTN_CANCEL);
     }
     int i;
@@ -2160,16 +2164,6 @@ struct UIItem *SettingsShell::composeInto(struct UIItem *dialog, const struct UI
     return dialog;
 }
 
-int SettingsShell::isPeerResult(int result)
-{
-    return result == DIA_RESULT_PREV || result == DIA_RESULT_NEXT;
-}
-
-int SettingsShell::isShellResult(int result)
-{
-    return isPeerResult(result) || result == DIA_RESULT_INDEX;
-}
-
 // Back / L1 / R1 off a page whose rows the user did not change. Such an exit applies nothing, as
 // Back did before #793 made it keep edits. Since then every Back ran the page's apply block, and on
 // Game Sources, General, Launch, PS1 and Network that block is a full device re-apply
@@ -2193,69 +2187,25 @@ int SettingsShell::leftUntouched(struct UIItem *ui, int result, const char *path
 
 int SettingsShell::pageResult(int result)
 {
-    // L1/R1 peer paging and an explicit Index request pass straight back to the shell loop. They keep
-    // the page's edits, so they arm the save prompt only when there are any: endDialog and the pages'
-    // own apply blocks have marked those by now. A page opened and left alone has nothing to save.
+    // The layout's own moves (another tab or category, the category list's Back, START) pass straight back to
+    // the shell loop. They keep the page's edits, so they arm the save prompt only when there are any:
+    // endDialog and the pages' own apply blocks have marked those by now. A page opened and left alone has
+    // nothing to save.
     if (isShellResult(result))
         return result;
 
-    /* EVERY other way out of a page finishes at the Settings Index -- never at the main menu.
-       Only showIndex leaves Settings, and only after offering to save.
+    /* EVERY other way out of a page stays inside Settings -- never at the main menu. Only the shell loop
+       (SettingsShell::showFromPage) leaves, and only after offering to save.
 
-       The old test recognised the two generic button ids and nothing else, but pages carry their
-       OWN button ids: the Network page's confirm button is NETCFG_OK, not UIID_BTN_OK. That fell
-       through to 0, which guiShowSettings reads as "leave Settings entirely" -- so pressing OK on
-       the Network page dumped the user at the main start menu, skipping the save prompt, with
-       every edit still pending. Reconnect (NETCFG_RECONNECT) did the same.
-
-       Fixing the one id would have left the trap armed for the next page that adds a button, so
-       this fails safe instead: unless the page asked for a specific shell move, we stay inside.
+       Pages carry their OWN button ids: the Network page's confirm button is NETCFG_OK, not UIID_BTN_OK.
+       Reading an unknown id as "leave Settings" once dumped the user at the main start menu from that
+       button, skipping the save prompt, with every edit still pending; Reconnect (NETCFG_RECONNECT) did
+       the same. So this fails safe: unless the page asked for a specific shell move, we stay inside.
        Cancel is the only result that does not arm the save prompt. */
     if (result != UIID_BTN_CANCEL)
         savePending_ = 1;
 
     return DIA_RESULT_INDEX;
-}
-
-enum gui_settings_page {
-    SETTINGS_SOURCES = 0,
-    SETTINGS_GENERAL,
-    SETTINGS_LANGUAGE,
-    SETTINGS_NETWORK,
-#ifdef RETROACHIEVEMENTS
-    SETTINGS_RA, // RetroAchievements builds only
-#endif
-    SETTINGS_INTERFACE,
-    SETTINGS_THEME,
-    SETTINGS_LAUNCH,
-    SETTINGS_POPSTARTER,
-    SETTINGS_CONTROLLERS,
-    SETTINGS_AUDIO,
-    SETTINGS_PAGE_COUNT
-};
-
-void SettingsShell::beginDialog(struct UIItem *ui)
-{
-    if (!shellActive_)
-        return;
-
-    snprintf(pageIndicator_, sizeof(pageIndicator_), "%d/%d", currentPage_ + 1, (int)SETTINGS_PAGE_COUNT);
-    diaSetSettingsShell(ui, pageIndicator_);
-    diaSetSettingsContext(1);
-    shownDialog_ = ui;
-    shownAtRun_ = diaExecuteCount();
-}
-
-void SettingsShell::endDialog()
-{
-    // The page is closing. A changed value row, or anything beyond the page's one pass (a child screen,
-    // a page shown again after one of its buttons), may have left something to save: arm the prompt.
-    // Only a single pass with every row as it opened counts as left alone.
-    if (shownDialog_ != NULL && (diaExecuteCount() != shownAtRun_ + 1 || diaHasChanges(shownDialog_)))
-        savePending_ = 1;
-    shownDialog_ = NULL;
-    diaSetSettingsShell(NULL, NULL);
-    diaSetSettingsContext(0);
 }
 
 static int guiSettingsGeneralUpdater(int modified)
@@ -2847,7 +2797,7 @@ static int guiSettingsShowInterface(void)
     const int result = diaExecuteDialog(ui, -1, 1, &guiSettingsDisplayUpdater);
 
     padRumbleFlush();
-    if (result != UIID_BTN_CANCEL && result != -1) {
+    if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.looked(ui, result)) {
         int previousSort = gAutosort;
         diaGetInt(ui, UICFG_AUTOSORT, &gAutosort);
         diaGetInt(ui, UICFG_AUTOREFRESH, &gAutoRefresh);
@@ -2994,7 +2944,7 @@ static int guiSettingsShowTheme(void)
     }
 
     padRumbleFlush();
-    if (result != UIID_BTN_CANCEL && result != -1) {
+    if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.looked(ui, result)) {
         int themeID = previousTheme;
         diaGetInt(ui, UICFG_THEME, &themeID);
         diaGetInt(ui, UICFG_COVERART, &gEnableArt);
@@ -3330,12 +3280,6 @@ reshow_popstarter:
     return gSettingsShell.pageResult(result);
 }
 
-enum gui_settings_prompt_result {
-    SETTINGS_PROMPT_SAVE = 1,
-    SETTINGS_PROMPT_EXIT,
-    SETTINGS_PROMPT_CONTINUE
-};
-
 void SettingsShell::readSourceState(SourceState *state)
 {
     memset(state, 0, sizeof(*state));
@@ -3442,244 +3386,35 @@ void SettingsShell::restoreSourceState()
         loadFavourites(); // a source switched Off or on: All Games drops or gathers its rows
 }
 
-int SettingsShell::promptSave(void)
+int guiSettingsRunPage(int page)
 {
-    int promptHints[3] = {_STR_SETTINGS_SAVE, _STR_SETTINGS_EXIT_WITHOUT_SAVING, _STR_SETTINGS_CONTINUE_EDITING};
-    int promptIcons[3] = {guiConfirmIcon(), guiCancelIcon(), TRIANGLE_ICON};
-
-    sfxPlay(SFX_MESSAGE);
-    while (1) {
-        int x, y;
-
-        guiStartFrame();
-        if (guiDrawBGSettings() == 0)
-            guiDrawBGPlasma();
-        guiDrawAmbientEffects();
-
-        rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, gColDarker);
-        rmDrawLine(50, 75, gGuiScreenWidth - 50, 75, gColWhite);
-        rmDrawLine(50, 410, gGuiScreenWidth - 50, 410, gColWhite);
-        fntRenderString(gTheme->fonts[0], gGuiScreenWidth >> 1, 150, ALIGN_CENTER, 0, 0,
-                        _l(_STR_SETTINGS_SAVE_PROMPT), gTheme->selTextColor);
-        fntRenderString(gTheme->fonts[0], gGuiScreenWidth >> 1, 205, ALIGN_CENTER, 0, 0,
-                        _l(_STR_SETTINGS_SAVE_PROMPT_LINE1), gTheme->textColor);
-        fntRenderString(gTheme->fonts[0], gGuiScreenWidth >> 1, 230, ALIGN_CENTER, 0, 0,
-                        _l(_STR_SETTINGS_SAVE_PROMPT_LINE2), gTheme->textColor);
-
-        x = guiAlignSubMenuHints(3, promptHints, promptIcons, gTheme->fonts[0], 12, 1);
-        y = gTheme->usedHeight - 32;
-        x = guiDrawIconAndText(promptIcons[0], promptHints[0], gTheme->fonts[0], x, y, gTheme->textColor);
-        x += 12;
-        x = guiDrawIconAndText(promptIcons[1], promptHints[1], gTheme->fonts[0], x, y, gTheme->textColor);
-        x += 12;
-        guiDrawIconAndText(promptIcons[2], promptHints[2], gTheme->fonts[0], x, y, gTheme->textColor);
-        guiEndFrame();
-
-        readPads();
-        if (getKeyOn(guiConfirmKey())) {
-            sfxPlay(SFX_CONFIRM);
-            return SETTINGS_PROMPT_SAVE;
-        }
-        if (getKeyOn(guiCancelKey())) {
-            sfxPlay(SFX_CANCEL);
-            return SETTINGS_PROMPT_EXIT;
-        }
-        if (getKeyOn(KEY_TRIANGLE)) {
-            sfxPlay(SFX_CURSOR);
-            return SETTINGS_PROMPT_CONTINUE;
-        }
-    }
-}
-
-static void guiDrawSettingsIndexHints(void)
-{
-    int hints[2] = {_STR_SELECT, _STR_BACK};
-    int icons[2] = {guiConfirmIcon(), guiCancelIcon()};
-    int x = guiAlignSubMenuHints(2, hints, icons, gTheme->fonts[0], 12, 2);
-    int y = gTheme->usedHeight - 32;
-
-    x = guiDrawIconAndText(icons[0], hints[0], gTheme->fonts[0], x, y, gTheme->textColor);
-    x += 12;
-    guiDrawIconAndText(icons[1], hints[1], gTheme->fonts[0], x, y, gTheme->textColor);
-}
-
-int SettingsShell::showIndex(int *page)
-{
-    const char *labels[SETTINGS_PAGE_COUNT + 1] = {
-        _l(_STR_GAME_SOURCES),
-        _l(_STR_GENERAL_SYSTEM),
-        _l(_STR_LANGUAGE),
-        _l(_STR_MENU_NETWORK),
+    switch (page) {
+        case SETTINGS_GENERAL:
+            return guiSettingsShowGeneral();
+        case SETTINGS_LANGUAGE:
+            return guiSettingsShowLanguage();
+        case SETTINGS_SOURCES:
+            return guiSettingsShowSources();
+        case SETTINGS_NETWORK:
+            return guiShowNetConfig();
 #ifdef RETROACHIEVEMENTS
-        "RetroAchievements",
+        case SETTINGS_RA:
+            return guiShowRAConfig();
 #endif
-        _l(_STR_INTERFACE_SETTINGS),
-        _l(_STR_THEME_SETTINGS),
-        _l(_STR_GAME_LAUNCHING),
-        _l(_STR_POPSTARTER),
-        _l(_STR_CONTROLLER_SETTINGS),
-        _l(_STR_AUDIO_SETTINGS),
-        _l(_STR_SAVE_CHANGES),
-    };
-    int selected = *page;
-    const int itemCount = SETTINGS_PAGE_COUNT + 1;
-    // A RetroAchievements build lists one page more: closer rows keep the first one clear of the version line.
-    int spacing = itemCount > 11 ? 22 : 25;
-    int y;
-
-    if (selected < SETTINGS_SOURCES || selected >= SETTINGS_PAGE_COUNT)
-        selected = SETTINGS_SOURCES;
-
-    // This is intentionally rendered with the same geometry and highlight treatment as the main
-    // menu. The Index is the Settings hub, not another dialog with a focus box around each row.
-    while (1) {
-        guiStartFrame();
-        if (guiDrawBGSettings() == 0)
-            guiDrawBGPlasma();
-        guiDrawAmbientEffects();
-
-        fntRenderString(gTheme->fonts[0], gGuiScreenWidth >> 1, 50, ALIGN_CENTER, 0, 0, _l(_STR_SETTINGS), gTheme->textColor);
-
-        // Keep the exact running build visible on the Settings hub so bug reports do not require
-        // opening About/Credits just to discover the version. OPL_VERSION already includes the
-        // release/revision/hash/toolchain suffix used everywhere else in the build.
-        char versionLine[80];
-        snprintf(versionLine, sizeof(versionLine), "RiptOPL %s", OPL_VERSION);
-        fntRenderString(gTheme->fonts[0], gGuiScreenWidth >> 1, 72, ALIGN_CENTER, 0, 0, versionLine, gTheme->textColor);
-
-        y = (gTheme->usedHeight >> 1) - (spacing * (itemCount >> 1));
-        for (int i = 0; i < itemCount; i++) {
-            fntRenderString(gTheme->fonts[0], gGuiScreenWidth >> 1, y, ALIGN_CENTER, 0, 0, labels[i], (i == selected) ? gTheme->selTextColor : gTheme->textColor);
-            y += spacing;
-            if (i == SETTINGS_PAGE_COUNT - 1)
-                y += spacing / 2;
-        }
-
-        guiDrawSettingsIndexHints();
-        guiEndFrame();
-
-        readPads();
-        if (getKey(KEY_UP)) {
-            sfxPlay(SFX_CURSOR);
-            selected = (selected + itemCount - 1) % itemCount;
-        } else if (getKey(KEY_DOWN)) {
-            sfxPlay(SFX_CURSOR);
-            selected = (selected + 1) % itemCount;
-        } else if (getKeyOn(guiConfirmKey())) {
-            sfxPlay(SFX_CONFIRM);
-            if (selected == SETTINGS_PAGE_COUNT) {
-                if (menuSaveSettings() > 0) {
-                    // A successful in-shell save becomes the new discard baseline. Otherwise,
-                    // saving once and later choosing "Exit without saving" would wrongly restore
-                    // the source state from before Settings was opened, undoing a state that is
-                    // already persisted on disk.
-                    captureSourceState();
-                    savePending_ = 0;
-                }
-            } else {
-                *page = selected;
-                return 1;
-            }
-        } else if (getKeyOn(KEY_START) || getKeyOn(guiCancelKey())) {
-            sfxPlay(SFX_CANCEL);
-            if (!savePending_)
-                return 0;
-
-            int promptResult = promptSave();
-            if (promptResult == SETTINGS_PROMPT_SAVE) {
-                if (menuSaveSettings() > 0) {
-                    savePending_ = 0;
-                    return 0;
-                }
-            } else if (promptResult == SETTINGS_PROMPT_EXIT) {
-                hddDiscardOplHomeSelection();
-                restoreSourceState();
-                savePending_ = 0;
-                return 0;
-            }
-        }
-    }
-}
-
-void SettingsShell::showFromPage(int page, int showIndexFirst)
-{
-    int result;
-
-    if (page < SETTINGS_SOURCES || page >= SETTINGS_PAGE_COUNT)
-        page = SETTINGS_SOURCES;
-
-    shellActive_ = true;
-    savePending_ = 0;
-    captureSourceState();
-    if (showIndexFirst && !showIndex(&page)) {
-        hddDiscardOplHomeSelection();
-        shellActive_ = false;
-        savePending_ = 0;
-        return;
-    }
-
-    while (1) {
-        currentPage_ = page;
-        switch (page) {
-            case SETTINGS_GENERAL:
-                result = guiSettingsShowGeneral();
-                break;
-            case SETTINGS_LANGUAGE:
-                result = guiSettingsShowLanguage();
-                break;
-            case SETTINGS_SOURCES:
-                result = guiSettingsShowSources();
-                break;
-            case SETTINGS_NETWORK:
-                result = guiShowNetConfig();
-                break;
-#ifdef RETROACHIEVEMENTS
-            case SETTINGS_RA:
-                result = guiShowRAConfig();
-                break;
-#endif
-            case SETTINGS_INTERFACE:
-                result = guiSettingsShowInterface();
-                break;
-            case SETTINGS_THEME:
-                result = guiSettingsShowTheme();
-                break;
-            case SETTINGS_LAUNCH:
-                result = guiSettingsShowLaunch();
-                break;
-            case SETTINGS_POPSTARTER:
-                result = guiSettingsShowPopstarter();
-                break;
-            case SETTINGS_CONTROLLERS:
-                result = guiShowControllerConfig();
-                break;
-            case SETTINGS_AUDIO:
-                result = guiShowAudioConfig();
-                break;
-            default:
-                hddDiscardOplHomeSelection();
-                shellActive_ = false;
-                savePending_ = 0;
-                return;
-        }
-
-        if (result == DIA_RESULT_INDEX) {
-            if (!showIndex(&page)) {
-                hddDiscardOplHomeSelection();
-                shellActive_ = false;
-                savePending_ = 0;
-                return;
-            }
-        } else if (result == DIA_RESULT_NEXT) {
-            page = (page + 1) % SETTINGS_PAGE_COUNT;
-        } else if (result == DIA_RESULT_PREV) {
-            page = (page + SETTINGS_PAGE_COUNT - 1) % SETTINGS_PAGE_COUNT;
-        } else {
-            hddDiscardOplHomeSelection();
-            shellActive_ = false;
-            savePending_ = 0;
-            return;
-        }
+        case SETTINGS_INTERFACE:
+            return guiSettingsShowInterface();
+        case SETTINGS_THEME:
+            return guiSettingsShowTheme();
+        case SETTINGS_LAUNCH:
+            return guiSettingsShowLaunch();
+        case SETTINGS_POPSTARTER:
+            return guiSettingsShowPopstarter();
+        case SETTINGS_CONTROLLERS:
+            return guiShowControllerConfig();
+        case SETTINGS_AUDIO:
+            return guiShowAudioConfig();
+        default:
+            return 0;
     }
 }
 

@@ -1415,13 +1415,13 @@ struct UIItem diaAdvancedConfig[] = {
 
     {UI_BREAK},
 
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_CACHE_HDD_GAME_LIST}}},
+    // Remember Game List: one row per device, indented under this heading. The APA HDD row keeps its own
+    // key (hdd_game_list_cache); the others are game_list_cache bits. All off by default.
+    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_CACHE_GAME_LIST}}},
+    {UI_BREAK},
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_GLC_HDD_APA}}},
     {UI_SPACER},
     {UI_BOOL, CFG_HDDGAMELISTCACHE, 1, 1, _STR_HINT_HDDGAMELISTCACHE, 0, 0, {.intvalue = {0, 0}}},
-    {UI_BREAK},
-    // Cache Game List for every other device (game_list_cache bits, all off). The device rows reuse the
-    // Game Sources names, indented under this heading.
-    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_CACHE_GAME_LIST}}},
     {UI_BREAK},
 #if LITE_HAS_BDMHDD
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_BDM_HDD}}},
@@ -1478,6 +1478,8 @@ struct UIItem diaAdvancedConfig[] = {
     {UI_BREAK},
 #endif
 
+    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_GAME_READ_BUFFER}}},
+    {UI_BREAK},
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ADV_BDM_CACHE}}},
     {UI_SPACER},
     {UI_INT, CFG_BDMCACHE, 1, 1, _STR_HINT_BDMCACHE, 0, 0, {.intvalue = {16, 8, 0, 32, NULL}}},

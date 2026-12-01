@@ -35,7 +35,7 @@ loader/device, filesystem, selected core, changed settings, VMC state, PADEMU st
 error/stage and reproduction steps. Compare the same setup against a known-good build.
 Compilation and host tests are not a console pass.
 
-The Settings index and About both show the full running build identifier; a nonstandard
+The Settings screen and About both show the full running build identifier; a nonstandard
 configuration names itself there. See [release channels and packaging](../ROLLING_RELEASE.md),
 [the release guide](https://nathanneurotic.github.io/RiptOPL/releases.html) and
 [troubleshooting](https://nathanneurotic.github.io/RiptOPL/troubleshooting.html).

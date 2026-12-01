@@ -49,6 +49,8 @@ void ScreenManager::switchTo(int screen)
     if (target_ != nullptr)
         return;
     sfxPlay(SFX_TRANSITION);
+    if (screen == GUI_SCREEN_MENU)
+        menuStartOpening();
     transIndex_ = 0;
     target_ = &screenHandlers[screen];
     // The game list and its Info page are both theme pages over the same background: only what is in front of it
