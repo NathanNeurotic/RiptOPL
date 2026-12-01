@@ -7,7 +7,7 @@ RetroAchievements, the ZIP with its runtime); every other file gets a row of its
 """
 import re
 
-from build_edition import LEGACY_UNPACKED, UNPAKT
+from build_edition import LEGACY_UNPACKED, LITE_1_0_0_NAMES, UNPAKT
 from lite_devices import DEVICES
 
 LOADERS = {
@@ -73,11 +73,14 @@ def loader_part(name, version):
 
 
 def describe(name, version):
-    """(position, text): files are listed in OTHER's order, the old unpacked names last."""
+    """(position, text): files are listed in OTHER's order, the old names last."""
     plain = unversioned(name, version)
     if plain in LEGACY_UNPACKED:
         return len(OTHER), (f"The same build as {LEGACY_UNPACKED[plain]}, under its old name, so unpacked loaders "
                             "installed before the rename still update.")
+    if plain in LITE_1_0_0_NAMES:
+        return len(OTHER) + 1, (f"The same build as {LITE_1_0_0_NAMES[plain]}, under the name RiptOPLite 1.0.0's "
+                                "Check for Updates asks for, so 1.0.0 copies still update.")
     for position, (pattern, text) in enumerate(OTHER):
         if re.fullmatch(pattern, plain):
             return position, text

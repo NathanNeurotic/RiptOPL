@@ -62,6 +62,13 @@ UNPAKT = "-UNPAKT"
 # (the same bytes as the -UNPAKT build) so the copies already installed still update.
 LEGACY_UNPACKED = {"RIPTOPL-RA-UNPACKED.ELF": "RIPTOPL-RA-UNPAKT.ELF",
                    "RIPTOPL-RA-PADEMU0-UNPACKED.ELF": "RIPTOPL-RA-PADEMU0-UNPAKT.ELF"}
+# RiptOPLite 1.0.0 asks Check for Updates for its ELF with RIPTOPLITE replaced by that macro's value, 1
+# (fixed in #563, from 1.0.1 on): RIPTOPLITE-USB.ELF as 1-USB.ELF, RIPTOPLITE-RA-HDD-UNPAKT.ELF as
+# 1-RA-HDD-UNPAKT.ELF. Every stable release carries the same bytes under these names too (publish_stable.py),
+# so the 1.0.0 copies still update. The devices are the eight 1.0.0 shipped.
+LITE_1_0_0_DEVICES = ("HDD", "ILINK", "MMCE", "MX4SIO", "SMB", "UDPBD", "UDPFS", "USB")
+LITE_1_0_0_NAMES = {f"1-{ra}{device}{unpakt}.ELF": f"RIPTOPLITE-{ra}{device}{unpakt}.ELF"
+                    for ra in ("", "RA-") for device in LITE_1_0_0_DEVICES for unpakt in ("", UNPAKT)}
 
 
 # The builds with Check for Updates, each to its own asset, packed and unpacked: the standard loader and the

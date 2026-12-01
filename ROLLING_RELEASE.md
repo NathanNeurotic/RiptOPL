@@ -127,7 +127,9 @@ A stable release is one versioned GitHub release, tagged `v<version>` (for examp
 holding every build the three rolling channels carry, from one commit: both full install kits,
 every RiptOPL and RetroAchievements variant, debug and bug-report bundles, all sixteen RiptOPLite
 builds (the RA ones as ZIPs with their runtime), languages, sources, manifests, licences and one
-`SHA256SUMS.txt`. Its notes open with a "pick one" table and the recommended full kit.
+`SHA256SUMS.txt`. Each RiptOPLite ELF is there a second time under the name RiptOPLite 1.0.0's
+Check for Updates asks for (`1-USB.ELF` for `RIPTOPLITE-USB.ELF`, `build_edition.LITE_1_0_0_NAMES`),
+so 1.0.0 copies still update. Its notes open with a "pick one" table and the recommended full kit.
 
 To cut one, dispatch **Rolling Release** on `rebuild/main` with `stable_version` (for example
 `1.3.0`) and `publish` on. Every build is then made as a stable build

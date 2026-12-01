@@ -8,7 +8,9 @@ GitHub release tagged v<version> (v1.3.0):
 * RetroAchievements (GCC): install kit, ELF, PSU, RA-VARIANTS, languages, source;
 * RiptOPLite and RiptOPLite RA: one ELF per device, and the RA ZIPs with their runtime;
 * every ELF Check for Updates downloads, under the same names as the rolling channels, so each build
-  replaces itself with the same variant (Lite USB with Lite USB, RA with RA, PADEMU0 with PADEMU0).
+  replaces itself with the same variant (Lite USB with Lite USB, RA with RA, PADEMU0 with PADEMU0);
+* each RiptOPLite ELF a second time under the name RiptOPLite 1.0.0 asks for (1-USB.ELF,
+  build_edition.LITE_1_0_0_NAMES), so those copies update too.
 
 Every build was made with RIPTOPL_STABLE_VERSION set (tools/stable_channel.py): its version reads
 v1.3.0-<build>, and its Check for Updates reads only GitHub's Latest release and only one that lists
@@ -32,8 +34,8 @@ import zipfile
 from pathlib import Path
 
 from build_configuration import CONFIGURATIONS
-from build_edition import (EDITIONS, LITE, LITES, LITE_DEVICES, edition_display_name, elf_name, git,
-                           kit_archive_name, publishes_unpacked, update_asset, update_channel)
+from build_edition import (EDITIONS, LITE, LITE_1_0_0_NAMES, LITES, LITE_DEVICES, edition_display_name, elf_name,
+                           git, kit_archive_name, publishes_unpacked, update_asset, update_channel)
 from stable_channel import STABLE_VERSION
 import publish_editions as rolling
 
@@ -105,6 +107,8 @@ def merge(candidates, root, version):
                     raise ValueError(f"{name} collides twice")
             shutil.copyfile(file, out / name)
             origin[name] = edition
+    for alias, name in LITE_1_0_0_NAMES.items():  # the names RiptOPLite 1.0.0 asks for (build_edition.py)
+        shutil.copyfile(out / name, out / alias)
     (out / MARKER).write_text(MARKER_TEXT.format(version=version), encoding="utf-8")
     sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
                    for p in sorted(out.iterdir()) if p.is_file())
@@ -216,7 +220,7 @@ def check_release(out, version):
     if names != {p.name for p in out.iterdir() if p.is_file()} - {"SHA256SUMS.txt"}:
         raise ValueError("stable checksums do not list exactly the release's files")
     build = int(version.rsplit("-", 1)[1])
-    for name in sorted(expected_update_assets() | {MARKER}):
+    for name in sorted(expected_update_assets() | set(LITE_1_0_0_NAMES) | {MARKER}):
         view = updater_view(text, name)
         if view is None or view[1] != build:
             raise ValueError(f"Check for Updates would not find {name} at build {build}")
