@@ -77,7 +77,7 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
 | Applications Page Start Mode | When the Applications page starts. | `app_mode` |
 | Favorites Page Start Mode | When the Favorites page starts. | `fav_mode` |
 | All Games List | One list of every game instead of a page per device. Same setting as Interface → Library. | `all_games` |
-| Show Hidden Games | Lists games you hid. | `show_hidden` |
+| Show Hidden Games | Lists games you hid. Shown under Library → Lists. | `show_hidden` |
 
 **MMCE Settings** covers IGR Bootcard Slot(s) (`mmceigr_slot`), Send GameID on Launch
 (`mmce_gameid`), ACK wait cycles (`mmce_wait_cycles`), use alarms (`mmce_use_alarms`)
@@ -281,8 +281,7 @@ Opened from a game's Triangle menu, saved in the game's own CFG file. Most of th
 
 | Category | Tab | Rows from |
 | --- | --- | --- |
-| Library | Lists | Interface: PS2/PS1 Game Display, Applications Display, Library, Sort Games, Automatic Refresh, Show CFG Titles in Game Lists, PS1 Duplicates, Show [PS1]/[PS2] Labels |
-| Library | Pages | Game Sources: Show Hidden Games |
+| Library | Lists | Interface: PS2/PS1 Game Display, Applications Display, Library, Sort Games, Automatic Refresh, Show CFG Titles in Game Lists, PS1 Duplicates, Show [PS1]/[PS2] Labels; Game Sources: Show Hidden Games |
 | Library | Start-up | General & System: Remember Last Played Game, Browse Folders in Game List |
 | Library | Saved Lists | General & System: the Remember Game List rows |
 | Devices | Start modes | Game Sources: Default Menu, every device start mode and switch, MMCE Settings, Applications and Favorites page start modes |
@@ -319,5 +318,7 @@ Each of these used to be reachable from two or three pages and is now on one:
 | PS2/PS1 Game Display | Interface (was also on PS Emulation Settings) |
 | Video Mode | Interface (a second copy in a separate display table is gone) |
 | The six RetroAchievements rows | RetroAchievements, in RA editions (were on Network) |
+| Show Hidden Games | Library → Lists (was Library → Pages, on Game Sources) |
+| Default Menu, Applications Page Start Mode, Favorites Page Start Mode | Devices → Start Modes (were on Library → Pages) |
 
 No key changed: a configuration saved by an older build loads unchanged.

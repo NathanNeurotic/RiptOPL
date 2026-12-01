@@ -356,7 +356,7 @@ assert gui.count("diaGetInt(ui, UICFG_CFG_TITLES") == 1
 refresh = gui[gui.index("static void guiRefreshCfgTitles(void)\n{"):]
 refresh = refresh[:refresh.index("\n}\n")]
 assert "libViewMarkAllDirty();" in refresh and "oplQueueLibraryDeviceUpdates();" in refresh and "httpGetObject(0)" in refresh
-assert gui.count("guiRefreshCfgTitles();") == 5  # the CFG-title flip, the RA badge (#1039) flip, the All Games flip, 2 Show Hidden Games flips
+assert gui.count("guiRefreshCfgTitles();") == 4  # the CFG-title and Show Hidden Games flip (Interface), the RA badge (#1039) flip, the All Games flip, the Show Hidden Games restore
 base = (ROOT / "lng/tmpl/_base.yml").read_text(encoding="utf-8")
 assert base.index("- label: CFG_TITLES") > base.index("- label: AUTO_VMC_TIMEOUT")
 print("PASS: CFG titles in game lists are opt-in, display-only and read once per rebuild")

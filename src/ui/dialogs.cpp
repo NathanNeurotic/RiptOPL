@@ -623,11 +623,6 @@ struct UIItem diaDeviceConfig[] = {
     {UI_BOOL, CFG_ALLGAMES, 1, 1, _STR_HINT_ALL_GAMES, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SHOW_HIDDEN_GAMES}}},
-    {UI_SPACER},
-    {UI_BOOL, CFG_SHOWHIDDEN, 1, 1, _STR_HINT_SHOW_HIDDEN_GAMES, 0, 0, {.intvalue = {0, 0}}},
-    {UI_BREAK},
-
     // buttons
     {UI_OK, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_OK}}},
     {UI_BREAK},
@@ -1001,6 +996,12 @@ struct UIItem diaUIConfig[] = {
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_LIBRARY}}},
     {UI_SPACER},
     {UI_ENUM, UICFG_LIBRARY, 1, 1, _STR_HINT_LIBRARY, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    // Lists the games hidden with Hide Game (Library > Lists). Was on the Game Sources page.
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SHOW_HIDDEN_GAMES}}},
+    {UI_SPACER},
+    {UI_BOOL, CFG_SHOWHIDDEN, 1, 1, _STR_HINT_SHOW_HIDDEN_GAMES, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
     // The button legend at the bottom of the menu and the info page, in every theme (Berion's request).

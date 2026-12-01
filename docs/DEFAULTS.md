@@ -30,7 +30,7 @@ Settings row, the page it is on and the key it is saved under, see
 | NFS Export, NFS Writes | `/`, and Off (read only) | Settings → Network, while Protocol is NFS |
 | Automatic VMC creation | Off | Settings → Game Launching |
 | All Games List | Off | Settings → Game Sources |
-| Show Hidden Games | Off | Settings → Game Sources |
+| Show Hidden Games | Off | Settings → Library → Lists |
 | Sort Games | A to Z (an out-of-range saved value also reads as A to Z) | Settings → Interface |
 | Button Glyphs | Theme (the theme's own glyphs, or its `glyph_set` key) | Settings → Theme Settings → Button Glyphs |
 | List Title and Description | Theme (as the theme shows them, or its `list_cfg_text` key) | Settings → Theme Settings → List Title and Description |

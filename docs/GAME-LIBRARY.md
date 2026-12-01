@@ -8,7 +8,7 @@ These library features came from [RIPPS2](https://gitlab.com/akilluminati247/RIP
 | Feature | Where | Saved as |
 | --- | --- | --- |
 | All Games list | Settings → Interface → **Library: All Games List**, or Settings → Game Sources → **All Games List** | `all_games` (Off) |
-| Show hidden games | Settings → Game Sources → **Show Hidden Games** | `show_hidden` (Off) |
+| Show hidden games | Settings → Library → Lists → **Show Hidden Games** | `show_hidden` (Off) |
 | Sort order | Settings → Interface → **Sort Games**: Off, A to Z, Last played | `autosort` |
 | Random game | Start menu → **Random Game**, under Launch PS2 Disc | nothing |
 | Recent games | Favourites page, the fifth L3 stop | `recents.bin` |
@@ -74,7 +74,7 @@ Each device keeps its own `hidden.txt` in its OPL folder, beside `CFG/` and `ART
 line that starts with `#` is a comment, so the file can be edited on a PC. The HTTP catalogue
 keeps no list. A list that cannot be written changes nothing, and a message says so.
 
-To bring a game back, turn on **Settings → Game Sources → Show Hidden Games**, open the game's
+To bring a game back, turn on **Settings → Library → Lists → Show Hidden Games**, open the game's
 menu and choose **Show Game Again**.
 
 ## Delete a game and everything that goes with it
