@@ -136,6 +136,31 @@ int netTimeNicBusy(void)
            gNetworkProtocol == NET_PROTO_UDPFSBD || gNetworkProtocol == NET_PROTO_UDPBD;
 }
 
+/* A fresh install has a fixed 192.168.1.10 with the gateway and DNS at 192.168.1.1, which reaches nothing on
+   any other home network. When that fixed address cannot look a server up and no share is connected through
+   it, the request asks the router for an address instead. The saved settings are not changed. */
+static bool netTimeDhcp;
+
+int netTimeDhcpInUse(void)
+{
+    return netTimeDhcp;
+}
+
+int netTimeUseDhcp(void)
+{
+    const int saved = ps2_ip_use_dhcp, startup = gNetworkStartup;
+
+    ps2_ip_use_dhcp = 1;
+    const int rc = ethApplyConfig();
+    ps2_ip_use_dhcp = saved;
+    gNetworkStartup = startup; /* a refused lease is this request's failure, not the Network page's */
+    if (rc != 0)
+        ethApplyConfig(); /* back to the saved address */
+    else
+        netTimeDhcp = true;
+    return rc;
+}
+
 int netTimeFetch(int t[6])
 {
     static const char *const hosts[] = {"github.com", "www.google.com"};
@@ -150,6 +175,8 @@ int netTimeFetch(int t[6])
        is a no-op (netsupport applyIpConfig). */
     if (ethLoadInitModules() != 0)
         return NETTIME_ERR_NETWORK;
+    if (netTimeDhcp && !ps2_ip_use_dhcp && gNetworkStartup != 0)
+        netTimeUseDhcp(); /* the fixed address reached no DNS server earlier in this session */
     for (i = 0; i < 40; i++) { /* a DHCP lease can take a few seconds */
         if (ethGetNetConfig(ip, mask, gw) >= 0 && (ip[0] | ip[1] | ip[2] | ip[3]) != 0)
             break;
@@ -158,11 +185,16 @@ int netTimeFetch(int t[6])
     if (i == 40)
         return NETTIME_ERR_NETWORK;
     int looked_up = 0; /* a name that resolved: the network reaches a DNS server */
-    for (i = 0; i < (int)(sizeof(hosts) / sizeof(hosts[0])); i++) {
-        int r = netTimeAsk(hosts[i], t);
-        if (r > 0)
-            return NETTIME_OK;
-        looked_up |= r == 0;
+    for (int pass = 0;; pass++) {
+        for (i = 0; i < (int)(sizeof(hosts) / sizeof(hosts[0])); i++) {
+            int r = netTimeAsk(hosts[i], t);
+            if (r > 0)
+                return NETTIME_OK;
+            looked_up |= r == 0;
+        }
+        /* Once more through the router's own settings, as Check for Updates does. */
+        if (looked_up || pass || netTimeDhcp || ps2_ip_use_dhcp || gNetworkStartup == 0 || netTimeUseDhcp() != 0)
+            break;
     }
     return looked_up ? NETTIME_ERR_SERVER : NETTIME_ERR_DNS;
 }

@@ -2448,7 +2448,8 @@ int guiShowDateTime(void)
 #endif
             guiClockSyncBusy = 1;
             guiClockSyncResult = NETTIME_ERR_NETWORK; // stays set if the request is never queued
-            guiHandleDeferedIO(&guiClockSyncBusy, _l(_STR_DATE_TIME_SYNCING), IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&guiClockSyncWorker), 0);
+            guiWaitSecondsBegin(_l(_STR_DATE_TIME_SYNCING));
+            guiHandleDeferedIO(&guiClockSyncBusy, _l(_STR_DATE_TIME_SYNCING), IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&guiClockSyncWorker), 0, &guiWaitSecondsStatus);
             if (guiClockSyncResult != NETTIME_OK) {
 #ifdef RIPTOPL_UPDATER
                 if (swapped)

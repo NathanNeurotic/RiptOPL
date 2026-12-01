@@ -161,6 +161,22 @@ void DeferredIoWait::run()
         runWithDialog();
 }
 
+/* A network wait can sit on one message for a minute; a count of seconds shows the console is alive. */
+static clock_t guiWaitSecondsStart;
+static const char *guiWaitSecondsMessage;
+
+void guiWaitSecondsBegin(const char *message)
+{
+    guiWaitSecondsMessage = message;
+    guiWaitSecondsStart = clock();
+}
+
+bool guiWaitSecondsStatus(char *text, int size)
+{
+    snprintf(text, size, "%s (%d s)", guiWaitSecondsMessage, (int)((clock_t)(clock() - guiWaitSecondsStart) / CLOCKS_PER_SEC));
+    return true;
+}
+
 void guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs,
                        bool (*updateStatus)(char *, int))
 {
