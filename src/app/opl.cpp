@@ -267,7 +267,7 @@ int gEnableDiscArt;
 int gEnableLogoArt;
 int gWideScreen;
 int gFontSize = FONT_SIZE_DEFAULT;
-int gGlyphSet = 0; // GLYPH_SET_THEME
+int gGlyphSet = GLYPH_SET_WHITE; // a fresh configuration; a saved glyph_set (every build writes it) wins
 // Alternate Background: the theme's alt= pictures instead of its default= ones (themeviews.h).
 int gThemeAltBackground;
 // Boot Theme Wait: seconds the intro holds for a saved disk theme whose drive is not up yet (guisplash.cpp).

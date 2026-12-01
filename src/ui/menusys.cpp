@@ -1283,7 +1283,8 @@ static void menuInitMainMenu(void)
     if (mainMenu)
         submenuDestroy(&mainMenu);
 
-    // initialize the menu
+    // initialize the menu: Settings first, then the ways to play
+    submenuAppendItem(&mainMenu, -1, NULL, MENU_SETTINGS, _STR_SETTINGS);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_LAUNCH_PS2_DISC, _STR_LAUNCH_PS2_DISC);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_RANDOM_GAME, _STR_RANDOM_GAME);
 #ifdef RETROACHIEVEMENTS
@@ -1292,7 +1293,6 @@ static void menuInitMainMenu(void)
     submenuAppendItem(&mainMenu, -1, NULL, MENU_RA_DISC_CHECK, _STR_RA_DISC_CHECK);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_RA_DISC_LAUNCH, _STR_RA_DISC_LAUNCH);
 #endif
-    submenuAppendItem(&mainMenu, -1, NULL, MENU_SETTINGS, _STR_SETTINGS);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_NBD, _STR_STARTNBD);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_DRIVE_STATUS, _STR_DRIVE_STATUS);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_FILE_MANAGER, _STR_FILE_MANAGER);
@@ -2264,8 +2264,8 @@ int menuStartRows(const char **names, unsigned char *group, int max, int *sel)
     for (submenu_list_t *it = mainMenu; it != NULL && count < max; it = it->next, count++) {
         const int id = it->item.id;
         names[count] = submenuItemGetText(&it->item);
-        // Play, then settings and tools, then what is about RiptOPL itself, then the ways out.
-        group[count] = count > 0 && (id == MENU_SETTINGS || prev == MENU_FILE_MANAGER || id == MENU_EXIT);
+        // Settings, then play, then the tools, then what is about RiptOPL itself, then the ways out.
+        group[count] = count > 0 && (prev == MENU_SETTINGS || id == MENU_NBD || prev == MENU_FILE_MANAGER || id == MENU_EXIT);
         if (it == mainMenuCurrent)
             *sel = count;
         prev = id;
