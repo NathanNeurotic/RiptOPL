@@ -33,8 +33,8 @@
 # The server is started on a private port with NTLMv2 only, run once with signing mandatory and once
 # with signing off, once capped at SMB 2.0.2, and once SMB 3.0-and-up, where the browse driver must
 # connect and report an SMB 3.x dialect (it offers 2.0.2 and 2.1, then 3.0 and 3.0.2). Both readers
-# sign SMB 2.x with HMAC-SHA256 when the server requires it; an SMB 3.x server that requires signing
-# must be refused cleanly; longname.sh's SMB1 cases restart it with signing off and NT1 and NTLM allowed, as smb.c
+# sign when the server requires it, SMB 2.x with HMAC-SHA256 and SMB 3.0 / 3.0.2 with AES-128-CMAC;
+# longname.sh's SMB1 cases restart it with signing off and NT1 and NTLM allowed, as smb.c
 # needs. Guest logons (an unknown user, and a blank user name) are checked against a guest-ok share;
 # a blank user name is also checked against a server where only a real "Guest" account gets in,
 # since it logs on as "Guest" as the menu does, not anonymously.
@@ -217,12 +217,6 @@ browse() { # $1 user (default ps2)
 keepalive() { # $1 the server's signing setting
     timeout 120 ./keepalive 127.0.0.1 "$port" ps2 secret PS2SMB "$1"
 }
-browse_refused() { # the share must be refused cleanly: no hang, crash or sanitizer report
-    rc=0
-    timeout 120 ./browse 127.0.0.1 "$port" ps2 secret PS2SMB '\DVD\TEST.iso' share/DVD/TEST.iso >refused.txt 2>&1 || rc=$?
-    cat refused.txt
-    [ $rc -eq 1 ] && grep -q '^FAIL: openshare PS2SMB' refused.txt && ! grep -q 'Sanitizer' refused.txt
-}
 browse_smb3only() { # SMB 3.0 and up only: the menu must list and open it, negotiating 3.0 or 3.0.2
     # ("SMB3" alone means 3.1.1 to Samba, which the driver does not offer: it has no 3.1.1 contexts)
     timeout 120 ./browse 127.0.0.1 "$port" ps2 secret PS2SMB '\DVD\TEST.iso' share/DVD/TEST.iso >smb3only.txt 2>&1 &&
@@ -264,10 +258,15 @@ run "in-game reader, SMB 2.0.2 only, signing mandatory" ingame ps2 secret
 write_conf mandatory "server max protocol = SMB2_02"
 start_smbd
 run "browse driver, SMB 2.0.2 only, signing mandatory" browse
-# 3.x signs with AES-CMAC, which neither reader implements: such a server must be refused cleanly.
-write_conf mandatory "server min protocol = SMB3_00"
+# 3.0 and 3.0.2 sign with AES-128-CMAC, keyed by a key derived from the session key. The browse driver
+# also verifies every reply but ECHO's, so its cases prove the server's signatures as well as its own.
+write_conf mandatory "server min protocol = SMB3_00
+   server max protocol = SMB3_02"
 start_smbd
-run "browse driver refuses SMB 3.0-and-up with signing mandatory, cleanly" browse_refused
+run "browse driver, SMB 3.0 and 3.0.2 only, signing mandatory (AES-CMAC)" browse_smb3only
+run "browse driver keepalive, SMB 3.0 and 3.0.2 only, signing mandatory" keepalive mandatory
+run "in-game reader, SMB 3.0 and 3.0.2 only, signing mandatory (AES-CMAC)" ingame ps2 secret
+run "in-game reader, SMB 3.0 and 3.0.2 only, signing mandatory, wrong password refused" denied
 write_conf disabled "server min protocol = SMB3_00"
 start_smbd
 run "browse driver reaches an SMB 3.0-and-up server" browse_smb3only

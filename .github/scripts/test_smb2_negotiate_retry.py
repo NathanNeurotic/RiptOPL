@@ -208,10 +208,10 @@ int main(void)
     DeleteSema(smb_io_sema);
     smb_io_sema = -1;
 
-    /* 4: SMB 3.x with mandatory signing fails fast (-1000) without retrying */
+    /* 4: SMB 3.x with mandatory signing is accepted as the unsigned one is (it signs with AES-CMAC) */
     reset_state(4, 100);
     r = smb_NegotiateProtocol("127.0.0.1", 445, "u", "p", &caps, NULL);
-    if (r != -1000 || connects != 2 || sends != 2 || sema_alive != 0)
+    if (r != 1 || connects != 2 || sends != 2 || dialect != 0x0302 || sema_alive != 1)
         return 14;
 
     return 0;
@@ -241,4 +241,4 @@ with tempfile.TemporaryDirectory() as tmp:
         print(f'Harness failed with exit code {r.returncode}')
         sys.exit(1)
 
-print('in-game SMB2 negotiate: 3-attempt bound, 10s deadline, -1000 fast-fail, and SMB 3.0/3.0.2 fallback verified')
+print('in-game SMB2 negotiate: 3-attempt bound, 10s deadline, -1000 fast-fail, and SMB 3.0/3.0.2 fallback (signed or not) verified')

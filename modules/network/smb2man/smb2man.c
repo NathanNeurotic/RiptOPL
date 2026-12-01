@@ -15,10 +15,11 @@
   single RPC thread is never held for a network handshake).
 
   Compared with the libsmb2-based driver it replaces (about 150 KB resident, this is a small
-  fraction of that): SMB 2.x message signing when the server requires it (Windows 11 24H2 by
-  default, Samba with "server signing = mandatory"): requests are signed and every reply but ECHO's
+  fraction of that): message signing when the server requires it (Windows 11 24H2 by
+  default, Samba with "server signing = mandatory"), HMAC-SHA256 on SMB 2.x and AES-128-CMAC on 3.0
+  and 3.0.2: requests are signed and every reply but ECHO's
   verified, file data included, so menu-side I/O is fully verified when signing is on (the in-game
-  reader, cdvdman's smb2.c, verifies nothing); a 3.x server that requires signing is refused; the
+  reader, cdvdman's smb2.c, verifies nothing); the
   share list, for an empty Share name, holds the server's disk shares only; the server must be given as an IP address (the menu
   resolves NetBIOS names itself); names on the share up to 440 bytes.
 
@@ -149,27 +150,26 @@ static int smb2man_sock_close(int fd)
     return SMB2MAN_CLOSE(fd);
 }
 
-// SMB 2.x signing (HMAC-SHA256 over the message, keyed by the session base key), with the in-game
-// reader's hashing. Called from usmb2_build_request() under the driver lock: a request is signed
+// Signing, with the in-game reader's hashing: HMAC-SHA256 over the message, keyed by the session base
+// key (SMB 2.x, usmb2_context.signing 1), or AES-128-CMAC with the key derived from it, which then
+// replaces it in session_key (SMB 3.0 and 3.0.2, signing 2). Called from usmb2_build_request() under the driver lock: a request is signed
 // whole before its reply is read, so the two share one context.
-static smb2auth_hmac_t smb2man_mac;
-static u8 smb2man_digest[32], smb2man_reply_sig[16];
+static smb2auth_sign_t smb2man_mac;
+static u8 smb2man_digest[16], smb2man_reply_sig[16];
 
-static void smb2man_sign(const uint8_t *key, uint8_t *hdr, int hdrlen, const uint8_t *data, int datalen)
+static void smb2man_sign(int aes, const uint8_t *key, uint8_t *hdr, int hdrlen, const uint8_t *data, int datalen)
 {
-    smb2auth_hmac_t *mac = &smb2man_mac;
-    u8 *digest = smb2man_digest;
+    smb2auth_sign_t *mac = &smb2man_mac;
 
     hdr[16] |= 0x08; // SMB2_FLAGS_SIGNED
     memset(hdr + 48, 0, 16);
-    smb2auth_hmac_init(mac, SMB2AUTH_SHA256, key, 16);
-    smb2auth_hmac_update(mac, hdr, hdrlen);
+    smb2auth_sign_init(mac, aes, key);
+    smb2auth_sign_update(mac, hdr, hdrlen);
     if (data != NULL && datalen > 0)
-        smb2auth_hmac_update(mac, data, datalen);
-    smb2auth_hmac_final(mac, digest);
-    memcpy(hdr + 48, digest, 16);
+        smb2auth_sign_update(mac, data, datalen);
+    smb2auth_sign_final(mac, hdr + 48);
 }
-#define USMB2_SIGN(u, hdr, hdrlen, data, datalen) smb2man_sign((u)->session_key, hdr, hdrlen, data, datalen)
+#define USMB2_SIGN(u, hdr, hdrlen, data, datalen) smb2man_sign((u)->signing == 2, (u)->session_key, hdr, hdrlen, data, datalen)
 
 // tests/smb2-live/keepalive.c sees each verified reply here, and can make one look unsigned.
 #ifndef SMB2MAN_VERIFY_HOOK
@@ -178,15 +178,15 @@ static void smb2man_sign(const uint8_t *key, uint8_t *hdr, int hdrlen, const uin
 
 // A reply on a signed session: refused unless it is signed (SMB2_FLAGS_SIGNED), then its 64-byte header,
 // signature zeroed, starts the HMAC that usmb2_build_request() feeds every byte it reads after it.
-static int smb2man_verify_begin(const uint8_t *key, uint8_t *hdr)
+static int smb2man_verify_begin(int aes, const uint8_t *key, uint8_t *hdr)
 {
     SMB2MAN_VERIFY_HOOK(hdr);
     if (!(hdr[16] & 0x08))
         return -1;
     memcpy(smb2man_reply_sig, hdr + 48, 16);
     memset(hdr + 48, 0, 16);
-    smb2auth_hmac_init(&smb2man_mac, SMB2AUTH_SHA256, key, 16);
-    smb2auth_hmac_update(&smb2man_mac, hdr, 64);
+    smb2auth_sign_init(&smb2man_mac, aes, key);
+    smb2auth_sign_update(&smb2man_mac, hdr, 64);
     return 0;
 }
 
@@ -195,13 +195,13 @@ static int smb2man_verify_end(void)
     u8 diff = 0;
     int i;
 
-    smb2auth_hmac_final(&smb2man_mac, smb2man_digest);
+    smb2auth_sign_final(&smb2man_mac, smb2man_digest);
     for (i = 0; i < 16; i++)
         diff |= smb2man_digest[i] ^ smb2man_reply_sig[i];
     return diff ? -1 : 0;
 }
-#define USMB2_VERIFY_BEGIN(u, hdr) smb2man_verify_begin((u)->session_key, hdr)
-#define USMB2_VERIFY_UPDATE(p, n)  smb2auth_hmac_update(&smb2man_mac, p, n)
+#define USMB2_VERIFY_BEGIN(u, hdr) smb2man_verify_begin((u)->signing == 2, (u)->session_key, hdr)
+#define USMB2_VERIFY_UPDATE(p, n)  smb2auth_sign_update(&smb2man_mac, p, n)
 #define USMB2_VERIFY_END()         smb2man_verify_end()
 
 #undef read
@@ -510,8 +510,8 @@ static void smb2man_teardown(void)
 //-------------------------------------------------------------------------
 /*
   NEGOTIATE offering two dialects, as the in-game reader does: 2.0.2 and 2.1 first, then 3.0 and
-  3.0.2 on a new connection when a server refuses 2.x. 2.x signs with HMAC-SHA256, which is all
-  smb2man implements, so a server that requires signing (Windows 11 24H2) stays on 2.1. Returns the
+  3.0.2 on a new connection when a server refuses 2.x. 2.x signs with HMAC-SHA256, which costs the
+  IOP less than 3.x AES-CMAC, so a server that requires signing (Windows 11 24H2) stays on 2.1. Returns the
   dialect, -2 when the server does not support either, or -1. *sign_required: the server's ask.
 */
 static int smb2man_negotiate(struct usmb2_context *u, uint16_t d0, uint16_t d1, int *sign_required)
@@ -619,12 +619,13 @@ static struct usmb2_context *smb2man_connect(int *dialect)
         u->fd = smb2man_tcp_connect();
         rv = u->fd < 0 ? -1 : smb2man_negotiate(u, 0x0300, 0x0302, &sign_required);
     }
-    // 3.x signs with AES-CMAC, which smb2man does not implement: refuse rather than send unsigned.
-    if (rv >= 0x0300 && sign_required)
-        rv = -1;
     if (rv >= 0 && usmb2_sessionsetup(u) == 0) {
         // A guest or null session has no key to sign with; servers do not require it of them.
         u->signing = (sign_required && !(rd16(&u->buf[2]) & 0x0003)) ? 1 : 0;
+        if (u->signing && rv >= 0x0300) {
+            smb2auth_smb3_signing_key(u->session_key);
+            u->signing = 2;
+        }
         if (usmb2_treeconnect(u, unc) != 0)
             rv = -1;
     } else {
