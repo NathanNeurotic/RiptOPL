@@ -51,6 +51,26 @@ static void smb2LogIopFree(const char *base, const char *stage)
         diagLog("SMB2 init: IOP free query returned %d (%s)", rv, stage);
 }
 
+// The share list, on smb2man from the driver's own thread as the share open below is, for the same reason.
+static int smbGetShareList(const char *base, smbGetShareList_in_t *getsharelist)
+{
+    if (ethGetLoadedSmbDialect() == SMB_DIALECT_V2) {
+        int rv = fileXioDevctl(base, SMB2_DEVCTL_GETSHARELIST_ASYNC, (void *)getsharelist, sizeof(*getsharelist), NULL, 0);
+        if (rv == 0) {
+            for (int i = 0; i < 900; i++) {
+                rv = fileXioDevctl(base, SMB2_DEVCTL_SHARELISTSTATE, NULL, 0, NULL, 0);
+                if (rv != SMB2_SHARELIST_PENDING)
+                    return rv;
+                DelayThread(100 * 1000);
+            }
+            return -ETIMEDOUT;
+        }
+        if (rv != -EINVAL && rv != -ENOSYS)
+            return rv;
+    }
+    return fileXioDevctl(base, SMB_DEVCTL_GETSHARELIST, (void *)getsharelist, sizeof(*getsharelist), NULL, 0);
+}
+
 /*
   Opens the share. On smb2man the connect runs on the driver's own thread: OPENSHARE_ASYNC returns
   at once and the menu polls CONNECTSTATE, so fileXio's single RPC channel is free between polls
@@ -836,7 +856,7 @@ int EthSource::update(item_list_t *itemList)
         }
     } else {
         int i, count;
-        ShareEntry_t sharelist[128];
+        static ShareEntry_t sharelist[128]; // static: smb2man's worker thread writes it, and may outlast a wait given up
         smbGetShareList_in_t getsharelist;
 
         if (gNetworkStartup < ERROR_ETH_SMB_OPENSHARE)
@@ -845,7 +865,7 @@ int EthSource::update(item_list_t *itemList)
         getsharelist.EE_addr = (void *)&sharelist[0];
         getsharelist.maxent = 128;
 
-        count = fileXioDevctl(gEthSupport.base(), SMB_DEVCTL_GETSHARELIST, (void *)&getsharelist, sizeof(getsharelist), NULL, 0);
+        count = smbGetShareList(gEthSupport.base(), &getsharelist);
         if (count > 0) {
             free(gEthSupport.games());
             gEthSupport.games() = (base_game_info_t *)malloc(sizeof(base_game_info_t) * count);
