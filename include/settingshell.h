@@ -83,6 +83,7 @@ public:
     void setActiveDialog(struct UIItem *ui) { activeDialog_ = ui; }
     bool shellActive() const { return shellActive_; }
     void markSavePending() { savePending_ = 1; }
+    int savePending() const { return savePending_; }
 
     // The entry snapshot and its restore (bdm refresh + config re-apply only when it changed).
     void captureSourceState();

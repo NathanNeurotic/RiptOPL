@@ -181,7 +181,7 @@ static int navPanelW(void) { return 410; }
 static int navRowsTop(void) { return 118; }
 static int navAboutTop(void) { return 371; }
 #define NAV_PAD 16
-static int navUnsaved, navBegan, navMore, noted;
+static int navBegan, navMore, noted;
 static struct UIItem *navShown;
 static void navNoteChanges(struct UIItem *ui) { (void)ui; noted++; }
 

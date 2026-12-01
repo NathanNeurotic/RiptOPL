@@ -395,7 +395,7 @@ static int diaPanePill(int x, int y, int spacingH, const char *text, u64 color, 
         tw = room > 0 ? room : 0;
     int w = tw + 2 * DIA_PILL_PAD;
 
-    setuiBox(x, y, w, spacingH + 10, SETUI_COL_PILL, SETUI_COL_RIM); // as tall as the selected row's bar
+    setuiBox(x, y, w, spacingH + 10, setuiInk(0x12), setuiInk(0x1C)); // as tall as the selected row's bar
     if (choice)
         fntRenderString(gTheme->fonts[0], x + 4, y, ALIGN_NONE, 0, 0, "<", color);
     fntRenderStringFit(gTheme->fonts[0], x + (choice ? DIA_PILL_PAD : DIA_PILL_PAD / 2), y, ALIGN_NONE, tw, text, color, selected);
@@ -435,6 +435,7 @@ static int diaPaneValueWidth(const struct UIItem *item)
 
 /// renders an ui item (either selected or not)
 /// sets width and height of the render into the parameters
+static int diaRowLit; // pane: the row being drawn is the selected one, so its text takes the selected colour
 static int diaRowBarShown; // diaRenderUI drew the selected row's bar this frame (DIA_ROW_BAR_PARTS: over several values)
 constexpr int DIA_ROW_BAR_PARTS = 2;
 
@@ -450,7 +451,7 @@ static void diaRenderItem(int x, int y, struct UIItem *item, int selected, int h
     u64 txtcol;
 
     if (diaPaneOn)
-        txtcol = SETUI_COL_TEXT; // the panel is dark glass whatever the theme
+        txtcol = diaRowLit ? setuiLit() : setuiText();
     else if (diaIsControllable(item))
         txtcol = gTheme->uiTextColor;
     else
@@ -566,7 +567,7 @@ static void diaRenderItem(int x, int y, struct UIItem *item, int selected, int h
         case UI_BOOL: {
             if (diaPaneOn) {
                 *w = SETUI_SWITCH_W;
-                setuiSwitch(x, y + (spacingH + 10 - SETUI_SWITCH_H) / 2, item->intvalue.current, diaRowDisabled(item));
+                setuiSwitch(x, y + (spacingH + 10 - SETUI_SWITCH_H) / 2, item->intvalue.current, diaRowDisabled(item), selected);
                 break;
             }
             const char *txtval = _l((item->intvalue.current) ? _STR_ON : _STR_OFF);
@@ -708,6 +709,14 @@ void diaSetPane(int x, int y, int w, int h, int (*chrome)(int rowsFocus, int hin
     diaPaneW = w;
     diaPaneH = h;
     diaPaneChrome = chrome;
+}
+
+static int diaPaneAlpha = 0x80, diaPaneDrop;
+
+void diaSetPaneLook(int alpha, int rise)
+{
+    diaPaneAlpha = alpha;
+    diaPaneDrop = rise;
 }
 
 void diaSetPaneRows(int rows)
@@ -864,8 +873,8 @@ void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFo
     // and a row whose bar is out of view, keep the box.
     diaRowBarShown = 0;
     const int rowBar = cur != NULL && cur->type != UI_OK && (pane || (gSelStyle & SEL_STYLE_HIGHLIGHT));
-    if (pane && cur == NULL)
-        rmSetFade(0x48, 0); // the category list has the cursor: the rows are a look inside
+    if (pane) // while the category list has the cursor the rows are a look inside, at about half strength
+        rmSetFade(cur == NULL ? diaPaneAlpha * 9 / 16 : diaPaneAlpha, diaPaneDrop);
 
     while (rc->type != UI_TERMINATOR) {
         int w = 0, h = 0;
@@ -913,15 +922,23 @@ void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFo
         int viewBottom = diaViewBottom - paneRise; // the same bound the scroll clamp below uses
         if (rowStart) {
             rowStart = 0;
+            diaRowLit = pane && rowBar && diaRowHolds(rc, cur);
             if (rowBar && diaRowHolds(rc, cur)) {
                 // The value's box spans y .. y + h + 10 (diaDrawBoundingBox); the bar takes the same height.
                 const int barH = diaItemHeight(cur, spacingH, 0) + 10;
                 if (y >= y0 && y + barH <= viewBottom + 10) {
                     // Left/Right move between the controls of a line: with more than one, the selected one is underlined.
                     diaRowBarShown = diaRowControls(rc) < 2 ? 1 : DIA_ROW_BAR_PARTS;
-                    if (pane)
-                        setuiBox(x0 - 8, y - panePad, diaViewRight - x0 + 14, barH + 2 * panePad, SETUI_COL_FOCUS, SETUI_COL_FOCUS_RIM);
-                    else
+                    if (pane) {
+                        // The bar glides to the selected row: half of what is left each frame. A new page, or
+                        // a jump of more than a few rows, puts it straight there.
+                        static const struct UIItem *barPage;
+                        static int barY;
+                        const int to = y - panePad, left = to - barY;
+                        barY = (barPage != ui || left > 120 || left < -120 || (left < 2 && left > -2)) ? to : barY + left / 2;
+                        barPage = ui;
+                        setuiBox(x0 - 8, barY, diaViewRight - x0 + 14, barH + 2 * panePad, setuiAccent(0x30 + setuiPulse()), setuiAccent(0x60));
+                    } else
                         rmDrawRect(x0 - 5, y, diaViewRight - x0 + 10, barH,
                                    (gTheme->selTextColor & GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x00)) | GS_SETREG_RGBA(0, 0, 0, 0x20));
                 }
@@ -974,7 +991,7 @@ void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFo
         rc++;
     }
 
-    if (pane && cur == NULL)
+    if (pane)
         rmSetFade(0x80, 0);
 
     // Cursor-follow scroll: re-clamp the offset so the focused row stays on-screen, above the

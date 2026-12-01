@@ -37,92 +37,105 @@ def s(v):
     return int(round(v * SS))
 
 
-def line(d, pts, width=1.7):
+def line(d, pts, width=2.0, fill=255):
     pts = [(s(x), s(y)) for x, y in pts]
-    d.line(pts, fill=255, width=s(width), joint="curve")
+    d.line(pts, fill=fill, width=s(width), joint="curve")
     r = s(width) / 2
     for x, y in pts:  # round ends
-        d.ellipse((x - r, y - r, x + r, y + r), fill=255)
+        d.ellipse((x - r, y - r, x + r, y + r), fill=fill)
 
 
-def rrect(d, box, radius, width=1.7):
+def block(d, box, radius, fill=255):
     x0, y0, x1, y1 = box
-    d.rounded_rectangle((s(x0), s(y0), s(x1), s(y1)), radius=s(radius), outline=255, width=s(width))
+    d.rounded_rectangle((s(x0), s(y0), s(x1), s(y1)), radius=s(radius), fill=fill)
 
 
-def circle(d, cx, cy, r, width=1.7, fill=False):
-    box = (s(cx - r), s(cy - r), s(cx + r), s(cy + r))
-    if fill:
-        d.ellipse(box, fill=255)
-    else:
-        d.ellipse(box, outline=255, width=s(width))
+def disc(d, cx, cy, r, fill=255):
+    d.ellipse((s(cx - r), s(cy - r), s(cx + r), s(cy + r)), fill=fill)
 
 
-def arc(d, cx, cy, r, start, end, width=1.7):
+def shape(d, pts, fill=255):
+    d.polygon([(s(x), s(y)) for x, y in pts], fill=fill)
+
+
+def arc(d, cx, cy, r, start, end, width=2.0):
     d.arc((s(cx - r), s(cy - r), s(cx + r), s(cy + r)), start, end, fill=255, width=s(width))
+    for a in (start, end):  # round ends
+        x, y = cx + (r - width / 2) * math.cos(math.radians(a)), cy + (r - width / 2) * math.sin(math.radians(a))
+        disc(d, x, y, width / 2)
 
 
-def glyph_library(d):
-    line(d, [(6, 6), (6, 18)])
-    line(d, [(10, 6), (10, 18)])
-    line(d, [(13.5, 7.5), (17.5, 18)])
+# The glyphs are solid shapes with their detail cut out (fill=0): thin outlines turn to mush at 22 pixels on a
+# television, a filled shape with a gap in it does not.
+
+def glyph_library(d):  # three books, the last one leaning
+    block(d, (4.5, 5, 8.3, 19), 1.0)
+    block(d, (9.7, 5, 13.5, 19), 1.0)
+    shape(d, [(14.6, 7.2), (17.9, 6.1), (21.2, 17.9), (17.9, 19.0)])
+    line(d, [(5.6, 8), (7.2, 8)], 0.9, 0)
+    line(d, [(10.8, 8), (12.4, 8)], 0.9, 0)
 
 
-def glyph_devices(d):
-    rrect(d, (4.5, 7, 19.5, 17), 2.5)
-    line(d, [(8, 12), (12.5, 12)])
-    circle(d, 16, 12, 1.1, fill=True)
+def glyph_devices(d):  # a drive
+    block(d, (3.5, 6.5, 20.5, 17.5), 2.6)
+    line(d, [(6.8, 12), (12.2, 12)], 1.7, 0)
+    disc(d, 16.6, 12, 1.5, 0)
 
 
-def glyph_network(d):
-    circle(d, 12, 12, 7.2)
-    d.ellipse((s(8.8), s(4.8), s(15.2), s(19.2)), outline=255, width=s(1.5))
-    line(d, [(5, 12), (19, 12)], 1.5)
+def glyph_network(d):  # a globe
+    disc(d, 12, 12, 8.6)
+    d.ellipse((s(8.3), s(3.4), s(15.7), s(20.6)), outline=0, width=s(1.3))
+    line(d, [(3.4, 12), (20.6, 12)], 1.3, 0)
+    d.ellipse((s(3.4), s(3.4), s(20.6), s(20.6)), outline=255, width=s(1.6))
 
 
-def glyph_display(d):
-    rrect(d, (4, 5.5, 20, 15.5), 2)
-    line(d, [(12, 15.5), (12, 18.5)])
-    line(d, [(8.5, 18.5), (15.5, 18.5)])
+def glyph_display(d):  # a television
+    block(d, (3, 4.5, 21, 16), 2.2)
+    block(d, (5, 6.5, 19, 14), 0.8, 0)
+    block(d, (10.6, 16, 13.4, 18.4), 0)
+    block(d, (7.5, 18, 16.5, 20), 1.0)
 
 
 def glyph_theme(d):  # a framed picture
-    rrect(d, (4.5, 5.5, 19.5, 18.5), 2.5)
-    circle(d, 9, 10, 1.3, fill=True)
-    line(d, [(6.5, 16.5), (10.5, 13), (13, 15), (15.5, 12), (17.5, 14.5)], 1.5)
+    block(d, (3.5, 5, 20.5, 19), 2.6)
+    disc(d, 8.6, 9.6, 1.7, 0)
+    shape(d, [(5.5, 17), (10.2, 12.2), (12.6, 14.6), (15.8, 10.8), (18.5, 14), (18.5, 17)], 0)
 
 
 def glyph_text(text):
     def draw(d):
-        font = ImageFont.truetype(FONT, s(10.5))
-        box = d.textbbox((0, 0), text, font=font, stroke_width=s(0.25))
+        font = ImageFont.truetype(FONT, s(11))
+        box = d.textbbox((0, 0), text, font=font, stroke_width=s(0.4))
         d.text((s(12) - (box[0] + box[2]) / 2, s(12) - (box[1] + box[3]) / 2), text, font=font, fill=255,
-               stroke_width=s(0.25), stroke_fill=255)
+               stroke_width=s(0.4), stroke_fill=255)
     return draw
 
 
-def glyph_controller(d):
-    rrect(d, (3.5, 7.5, 20.5, 16.5), 4.5)
-    line(d, [(7, 12), (10, 12)], 1.5)
-    line(d, [(8.5, 10.5), (8.5, 13.5)], 1.5)
-    circle(d, 14.6, 13.1, 1.0, fill=True)
-    circle(d, 17, 10.9, 1.0, fill=True)
+def glyph_controller(d):  # a pad with its two grips
+    block(d, (2.6, 7, 21.4, 15.6), 4.3)
+    disc(d, 6.2, 15.2, 3.5)
+    disc(d, 17.8, 15.2, 3.5)
+    line(d, [(5.6, 11.2), (9.2, 11.2)], 1.5, 0)
+    line(d, [(7.4, 9.4), (7.4, 13)], 1.5, 0)
+    disc(d, 15.2, 12.3, 1.2, 0)
+    disc(d, 18.0, 10.0, 1.2, 0)
 
 
-def glyph_sound(d):
-    pts = [(4.5, 10), (7.5, 10), (11.5, 6.5), (11.5, 17.5), (7.5, 14), (4.5, 14)]
-    d.polygon([(s(x), s(y)) for x, y in pts], fill=255)
-    line(d, pts + [pts[0]], 1.2)
-    arc(d, 11.5, 12, 4, -50, 50, 1.6)
-    arc(d, 11.5, 12, 7.5, -45, 45, 1.6)
+def glyph_sound(d):  # a speaker and two waves
+    shape(d, [(3.5, 9.5), (7.2, 9.5), (12, 5.2), (12, 18.8), (7.2, 14.5), (3.5, 14.5)])
+    line(d, [(3.9, 9.9), (7.3, 9.9), (11.6, 6), (11.6, 18), (7.3, 14.1), (3.9, 14.1), (3.9, 9.9)], 0.8)
+    arc(d, 12.2, 12, 4.6, -48, 48, 1.9)
+    arc(d, 12.2, 12, 8.6, -44, 44, 1.9)
 
 
 def glyph_system(d):  # a gear
     for i in range(8):
-        a = math.radians(i * 45)
-        line(d, [(12 + 5 * math.cos(a), 12 + 5 * math.sin(a)), (12 + 7.4 * math.cos(a), 12 + 7.4 * math.sin(a))], 2.6)
-    circle(d, 12, 12, 5.6, 2.2)
-    circle(d, 12, 12, 1.2, fill=True)
+        a = math.radians(i * 45 + 22.5)
+        c, n = math.cos(a), math.sin(a)
+        shape(d, [(12 + 4 * c - 2.1 * n, 12 + 4 * n + 2.1 * c), (12 + 9.2 * c - 1.5 * n, 12 + 9.2 * n + 1.5 * c),
+                  (12 + 9.2 * c + 1.5 * n, 12 + 9.2 * n - 1.5 * c), (12 + 4 * c + 2.1 * n, 12 + 4 * n - 2.1 * c)])
+    disc(d, 12, 12, 6.9)
+    disc(d, 12, 12, 2.9, 0)
 
 
 GLYPHS = [glyph_library, glyph_devices, glyph_network, glyph_display, glyph_theme, glyph_text("PS2"),

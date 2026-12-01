@@ -77,6 +77,55 @@ static void setuiCorners(GSTEXTURE *tex, float u, int x, int y, int w, int h, in
     rmDrawBlendedTriangles(tex, 8, xy, uv, col);
 }
 
+static u64 setuiWithAlpha(u64 color, int alpha)
+{
+    return (color & 0xFFFFFFULL) | ((u64)alpha << 24);
+}
+
+// A text colour as the PS2 shows it: twice the value, to the top.
+static u64 setuiShown(u64 color, int alpha)
+{
+    int r = (int)(color & 0xFF) * 2, g = (int)((color >> 8) & 0xFF) * 2, b = (int)((color >> 16) & 0xFF) * 2;
+    return GS_SETREG_RGBA(r > 255 ? 255 : r, g > 255 ? 255 : g, b > 255 ? 255 : b, alpha);
+}
+
+u64 setuiText(void)
+{
+    return setuiWithAlpha(gTheme->textColor, 0x80);
+}
+
+u64 setuiDim(void)
+{
+    return setuiWithAlpha(gTheme->textColor, 0x58);
+}
+
+u64 setuiLit(void)
+{
+    return setuiWithAlpha(gTheme->selTextColor, 0x80);
+}
+
+u64 setuiInk(int alpha)
+{
+    return setuiShown(gTheme->textColor, alpha);
+}
+
+u64 setuiAccent(int alpha)
+{
+    return setuiShown(gTheme->selTextColor, alpha);
+}
+
+// The background colour at about a third of its light; with dark text (a light scheme), two thirds of the
+// way to white instead, so the text still stands off it.
+u64 setuiPanel(int alpha)
+{
+    const u64 ink = setuiInk(0);
+    const int light = (int)(ink & 0xFF) * 3 + (int)((ink >> 8) & 0xFF) * 6 + (int)((ink >> 16) & 0xFF) < 1100;
+    int c[3];
+    for (int i = 0; i < 3; i++)
+        c[i] = light ? 255 - (255 - gTheme->bgColor[i]) * 9 / 26 : gTheme->bgColor[i] * 9 / 26;
+    return GS_SETREG_RGBA(c[0], c[1], c[2], alpha);
+}
+
 void setuiBox(int x, int y, int w, int h, u64 fill, u64 rim)
 {
     GSTEXTURE *tex = setuiAtlas();
@@ -113,44 +162,55 @@ static u64 setuiAlpha(u64 color, int percent)
     return (color & ~(0xFFULL << 24)) | ((((color >> 24) & 0xFF) * percent / 100) << 24);
 }
 
-void setuiSwitch(int x, int y, int on, int dim)
-{
-    GSTEXTURE *tex = setuiAtlas();
-    u64 track = on ? GS_SETREG_RGBA(0x2C, 0xB8, 0x5A, 0x80) : GS_SETREG_RGBA(0x70, 0x78, 0x88, 0x60);
-    u64 knob = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80);
-    const int pad = 2, size = SETUI_SWITCH_H - 2 * pad, kw = rmWideScale(size);
+// The frame counter the screen's motion runs on: navChrome steps it once a frame.
+static int setuiFrame;
 
-    if (dim) {
-        track = setuiAlpha(track, 45);
-        knob = setuiAlpha(knob, 45);
-    }
-    setuiBox(x, y, SETUI_SWITCH_W, SETUI_SWITCH_H, track, 0);
-    int kx = on ? x + SETUI_SWITCH_W - pad - kw : x + pad;
-    if (tex == NULL) {
-        rmDrawRect(kx, y + pad, kw, size, knob);
-        return;
-    }
-    float xy[12], uv[12];
-    u64 col[6];
-    setuiQuad(xy, uv, col, 0, kx, y + pad, kx + kw, y + pad + size, SETUI_DISC_U, SETUI_ROUND_V,
-              SETUI_DISC_U + SETUI_ROUND, SETUI_ROUND_V + SETUI_ROUND, knob);
-    rmDrawBlendedTriangles(tex, 2, xy, uv, col);
+int setuiPulse(void)
+{
+    const int t = (setuiFrame >> 2) % 24; // a breath every 96 frames
+    return t < 12 ? t : 24 - t;
 }
 
-// A category's badge: its colour, rounded, with its white glyph. Returns the width drawn.
-static int setuiBadge(int glyph, u64 color, int x, int y)
+void setuiSwitch(int x, int y, int on, int dim, int live)
+{
+    // A square frame with a square block in it: at the right and in the selected colour for On, at the left
+    // and in the text colour for Off.
+    const int pad = 3, size = SETUI_SWITCH_H - 2 * pad, travel = SETUI_SWITCH_W - 2 * pad - size;
+    const int a = dim ? 0x38 : 0x80;
+    const u64 rim = on ? setuiAccent(a * 3 / 4) : setuiInk(a * 3 / 8);
+    int at = on ? travel : 0;
+
+    if (live) { // the selected row's block slides: half of what is left each frame
+        static int liveX, liveY, liveAt;
+        const int left = at - liveAt;
+        liveAt = (liveX != x || liveY != y || (left < 2 && left > -2)) ? at : liveAt + left / 2;
+        liveX = x;
+        liveY = y;
+        at = liveAt;
+    }
+    rmDrawRect(x, y, SETUI_SWITCH_W, SETUI_SWITCH_H, on ? setuiAccent(a * 3 / 8) : setuiInk(a / 8));
+    rmDrawRect(x, y, SETUI_SWITCH_W, 1, rim);
+    rmDrawRect(x, y + SETUI_SWITCH_H - 1, SETUI_SWITCH_W, 1, rim);
+    rmDrawRect(x, y + 1, 1, SETUI_SWITCH_H - 2, rim);
+    rmDrawRect(x + SETUI_SWITCH_W - 1, y + 1, 1, SETUI_SWITCH_H - 2, rim);
+    rmDrawRect(x + pad + at, y + pad, size, size, on ? setuiAccent(a) : setuiInk(a * 5 / 8));
+}
+
+// A category's badge, rounded, with its glyph: filled with the selected colour for the category that is open,
+// faint with the glyph in the text colour for the others. Returns the width drawn.
+static int setuiBadge(int glyph, int open, int x, int y)
 {
     GSTEXTURE *tex = setuiAtlas();
     const int w = rmWideScale(SETUI_BADGE);
 
     if (tex == NULL)
         return 0;
-    setuiBox(x, y, w, SETUI_BADGE, color, 0);
+    setuiBox(x, y, w, SETUI_BADGE, open ? setuiAccent(0x80) : setuiInk(0x16), 0);
     float xy[12], uv[12];
     u64 col[6];
     const float u = SETUI_GLYPH_U + glyph * SETUI_GLYPH_PITCH;
     setuiQuad(xy, uv, col, 0, x, y, x + w, y + SETUI_BADGE, u + 0.5f, SETUI_GLYPH_V + 0.5f,
-              u + SETUI_GLYPH - 0.5f, SETUI_GLYPH_V + SETUI_GLYPH - 0.5f, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x80));
+              u + SETUI_GLYPH - 0.5f, SETUI_GLYPH_V + SETUI_GLYPH - 0.5f, open ? setuiPanel(0x80) : setuiInk(0x70));
     rmDrawBlendedTriangles(tex, 2, xy, uv, col);
     return w;
 }
@@ -169,7 +229,6 @@ struct NavTab
 struct NavCat
 {
     short name, about;
-    u64 color;
     unsigned char firstTab, tabCount;
 };
 
@@ -263,16 +322,16 @@ constexpr int NAV_PS1_FIRST = 15 + NAV_PS2_TABS;
 
 // In the picture's glyph order.
 static const NavCat navCats[] = {
-    {_STR_LIBRARY, _STR_SETNAV_ABOUT_LIBRARY, GS_SETREG_RGBA(0x2F, 0x7B, 0xF6, 0x80), 0, 4},
-    {_STR_SETNAV_DEVICES, _STR_SETNAV_ABOUT_DEVICES, GS_SETREG_RGBA(0x8A, 0x8F, 0x9C, 0x80), 4, 3},
-    {_STR_MENU_NETWORK, _STR_SETNAV_ABOUT_NETWORK, GS_SETREG_RGBA(0x1F, 0xA8, 0x9A, 0x80), 7, 3},
-    {_STR_DISPLAY_SETTINGS, _STR_SETNAV_ABOUT_DISPLAY, GS_SETREG_RGBA(0x5B, 0x5F, 0xE0, 0x80), 10, 2},
-    {_STR_SETNAV_THEME_ART, _STR_SETNAV_ABOUT_THEME, GS_SETREG_RGBA(0xE0, 0x4F, 0x8B, 0x80), 12, 3},
-    {_STR_SETNAV_PS2_GAMES, _STR_SETNAV_ABOUT_PS2, GS_SETREG_RGBA(0x24, 0x5C, 0xD6, 0x80), 15, NAV_PS2_TABS},
-    {_STR_SETNAV_PS1_GAMES, _STR_SETNAV_ABOUT_PS1, GS_SETREG_RGBA(0x7A, 0x80, 0x8C, 0x80), NAV_PS1_FIRST, 3},
-    {_STR_MENU_CONTROLLER, _STR_SETNAV_ABOUT_CONTROLLER, GS_SETREG_RGBA(0xF0, 0x8A, 0x24, 0x80), NAV_PS1_FIRST + 3, 1},
-    {_STR_SETNAV_SOUND, _STR_SETNAV_ABOUT_SOUND, GS_SETREG_RGBA(0xE5, 0x48, 0x4D, 0x80), NAV_PS1_FIRST + 4, 1},
-    {_STR_SETNAV_SYSTEM, _STR_SETNAV_ABOUT_SYSTEM, GS_SETREG_RGBA(0x6B, 0x72, 0x80, 0x80), NAV_PS1_FIRST + 5, 2},
+    {_STR_LIBRARY, _STR_SETNAV_ABOUT_LIBRARY, 0, 4},
+    {_STR_SETNAV_DEVICES, _STR_SETNAV_ABOUT_DEVICES, 4, 3},
+    {_STR_MENU_NETWORK, _STR_SETNAV_ABOUT_NETWORK, 7, 3},
+    {_STR_DISPLAY_SETTINGS, _STR_SETNAV_ABOUT_DISPLAY, 10, 2},
+    {_STR_SETNAV_THEME_ART, _STR_SETNAV_ABOUT_THEME, 12, 3},
+    {_STR_SETNAV_PS2_GAMES, _STR_SETNAV_ABOUT_PS2, 15, NAV_PS2_TABS},
+    {_STR_SETNAV_PS1_GAMES, _STR_SETNAV_ABOUT_PS1, NAV_PS1_FIRST, 3},
+    {_STR_MENU_CONTROLLER, _STR_SETNAV_ABOUT_CONTROLLER, NAV_PS1_FIRST + 3, 1},
+    {_STR_SETNAV_SOUND, _STR_SETNAV_ABOUT_SOUND, NAV_PS1_FIRST + 4, 1},
+    {_STR_SETNAV_SYSTEM, _STR_SETNAV_ABOUT_SYSTEM, NAV_PS1_FIRST + 5, 2},
 };
 constexpr int NAV_CATS = sizeof(navCats) / sizeof(navCats[0]);
 static_assert(NAV_PS1_FIRST + 7 == sizeof(navTabs) / sizeof(navTabs[0]), "navCats must cover every tab");
@@ -431,16 +490,17 @@ constexpr int NAV_TABS_H = 22;
 constexpr int NAV_ABOUT_LINES = 3;
 constexpr int NAV_ABOUT_MAX_LINES = 8; // a long description may take this many, over the bottom rows
 
-static int navUnsaved;          // SettingsShell::savePending_ when the page opened
 static struct UIItem *navShown; // the page on screen
 static const char *navWhyNot;   // why the page could not open (SettingsShell::unavailable), for the empty panel
+constexpr int NAV_OPEN_FRAMES = 10, NAV_ROWS_FRAMES = 6;
+static int navOpenFrame, navRowsFrame, navPillFrame; // navChrome's motion
 static int navBegan;            // a page reached its dialog (SettingsShell::showFromPage)
 
 // The counter as the rows stand this frame: what is noted already, and the open page's rows on top of it.
 // Returns whether anything is unsaved at all.
 static int navCountUnsaved(int *count)
 {
-    int n = navChangeCount, any = navUnsaved, i;
+    int n = navChangeCount, any = gSettingsShell.savePending(), i; // live: an editor opened from a row sets it too
 
     for (const struct UIItem *row = navShown; row != NULL && row->type != UI_TERMINATOR; row = navNextRow(row)) {
         if (!navRowChanged(row))
@@ -512,14 +572,14 @@ static void navDrawTabs(int x, int y, int room)
         const char *name = navTabName(&tabs[i]);
         int w = navTextW(name) + 2 * pad;
         if (i == navTab)
-            setuiBox(x, y, w, NAV_TABS_H, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x28), SETUI_COL_RIM);
-        fntRenderString(font, x + pad, cy, ALIGN_VCENTER, 0, 0, name, i == navTab ? SETUI_COL_TEXT : SETUI_COL_DIM);
+            setuiBox(x, y, w, NAV_TABS_H, setuiAccent(0x26), setuiAccent(0x30));
+        fntRenderString(font, x + pad, cy, ALIGN_VCENTER, 0, 0, name, i == navTab ? setuiLit() : setuiDim());
         x += w + gap;
     }
     if (!all) {
         char where[12];
         snprintf(where, sizeof(where), "%d/%d", navTab + 1, cat->tabCount);
-        x = fntRenderString(font, x + 4, cy, ALIGN_VCENTER, 0, 0, where, SETUI_COL_DIM) + 4;
+        x = fntRenderString(font, x + 4, cy, ALIGN_VCENTER, 0, 0, where, setuiDim()) + 4;
     }
     navIcon(R1_ICON, x + 2, cy, 16);
 }
@@ -554,6 +614,23 @@ static int navChrome(int rowsFocus, int hintId, int editing)
     const NavCat *cat = &navCats[navCat];
     int i, x;
 
+    // Motion, all of it counted in frames. Opening Settings: everything fades in and rises 8 pixels over
+    // NAV_OPEN_FRAMES. A new tab or category: its rows do the same over NAV_ROWS_FRAMES.
+    static int shownCat = -1, shownTab = -1;
+    setuiFrame++;
+    if (navOpenFrame < NAV_OPEN_FRAMES)
+        navOpenFrame++;
+    if (shownCat != navCat || shownTab != navTab)
+        navRowsFrame = 0;
+    else if (navRowsFrame < NAV_ROWS_FRAMES)
+        navRowsFrame++;
+    shownCat = navCat;
+    shownTab = navTab;
+    const int openAlpha = 0x80 * navOpenFrame / NAV_OPEN_FRAMES, openDrop = 8 * (NAV_OPEN_FRAMES - navOpenFrame) / NAV_OPEN_FRAMES;
+    const int rowsAlpha = openAlpha * (navRowsFrame + 2) / (NAV_ROWS_FRAMES + 2);
+    diaSetPaneLook(rowsAlpha, openDrop + 6 * (NAV_ROWS_FRAMES - navRowsFrame) / NAV_ROWS_FRAMES);
+    rmSetFade(openAlpha, openDrop);
+
     // Title, the build (bug reports need it), and what is not saved yet.
     x = fntRenderString(font, NAV_MARGIN + 4, 22, ALIGN_VCENTER, 0, 0, _l(_STR_SETTINGS), gTheme->selTextColor);
     int pillX = gGuiScreenWidth - NAV_MARGIN;
@@ -566,38 +643,49 @@ static int navChrome(int rowsFocus, int hintId, int editing)
             snprintf(text, sizeof(text), "%s", _l(_STR_SETNAV_UNSAVED));
         int w = navTextW(text) + 24;
         pillX -= w;
-        setuiBox(pillX, 10, w, 24, GS_SETREG_RGBA(0xE8, 0x96, 0x1C, 0x58), GS_SETREG_RGBA(0xFF, 0xD0, 0x80, 0x50));
-        fntRenderString(font, pillX + 12, 22, ALIGN_VCENTER, 0, 0, text, SETUI_COL_TEXT);
+        if (navPillFrame < NAV_ROWS_FRAMES) // it fades in when the first change is made
+            navPillFrame++;
+        const int pa = navPillFrame;
+        setuiBox(pillX, 10, w, 24, GS_SETREG_RGBA(0xE8, 0x96, 0x1C, 0x58 * pa / NAV_ROWS_FRAMES),
+                 GS_SETREG_RGBA(0xFF, 0xD0, 0x80, 0x50 * pa / NAV_ROWS_FRAMES));
+        // White on the amber, whatever the scheme.
+        fntRenderString(font, pillX + 12, 22, ALIGN_VCENTER, 0, 0, text, GS_SETREG_RGBA(0x80, 0x80, 0x80, 0x80 * pa / NAV_ROWS_FRAMES));
+    } else {
+        navPillFrame = 0;
     }
     static const char version[] = "RiptOPL " OPL_VERSION;
     if (x + 12 + navTextW(version) < pillX - 8)
         fntRenderString(font, x + 12, 22, ALIGN_VCENTER, 0, 0, version, setuiAlpha(gTheme->textColor, 60));
 
     // The categories.
-    setuiBox(NAV_MARGIN, top, NAV_LIST_W, height, SETUI_COL_PANEL, SETUI_COL_RIM);
+    setuiBox(NAV_MARGIN, top, NAV_LIST_W, height, setuiPanel(0x62), setuiInk(0x1C));
     int pitch = (height - 12) / NAV_CATS;
     if (pitch > 38)
         pitch = 38;
     for (i = 0; i < NAV_CATS; i++) {
         const int y = top + 6 + i * pitch, cy = y + (pitch - 2) / 2;
         const int here = i == navCat;
-        if (here) // the cursor while the list has it; where the rows belong while they have it
-            setuiBox(NAV_MARGIN + 4, y, NAV_LIST_W - 8, pitch - 2, rowsFocus ? SETUI_COL_PILL : SETUI_COL_FOCUS,
-                     rowsFocus ? SETUI_COL_RIM : SETUI_COL_FOCUS_RIM);
+        if (here) { // the cursor while the list has it; where the rows belong while they have it. It glides.
+            static int barY;
+            const int left = y - barY;
+            barY = (navOpenFrame < 2 || (left < 2 && left > -2)) ? y : barY + left / 2;
+            setuiBox(NAV_MARGIN + 4, barY, NAV_LIST_W - 8, pitch - 2, rowsFocus ? setuiInk(0x12) : setuiAccent(0x30 + setuiPulse()),
+                     rowsFocus ? setuiInk(0x1C) : setuiAccent(0x60));
+        }
         x = NAV_MARGIN + 12;
-        x += setuiBadge(i, navCats[i].color, x, cy - SETUI_BADGE / 2) + 8;
+        x += setuiBadge(i, here, x, cy - SETUI_BADGE / 2) + 8;
         fntRenderStringFit(font, x, cy, ALIGN_VCENTER, NAV_MARGIN + NAV_LIST_W - 22 - x, _l(navCats[i].name),
-                           here ? SETUI_COL_TEXT : SETUI_COL_DIM, here && !rowsFocus);
+                           here ? setuiLit() : setuiDim(), here && !rowsFocus);
         if (here)
-            fntRenderString(font, NAV_MARGIN + NAV_LIST_W - 18, cy, ALIGN_VCENTER, 0, 0, ">", SETUI_COL_DIM);
+            fntRenderString(font, NAV_MARGIN + NAV_LIST_W - 18, cy, ALIGN_VCENTER, 0, 0, ">", setuiDim());
     }
 
     // The category's panel: its name, its tabs, then (drawn by the dialog) its rows, and what the row is for.
     const int px = navPanelX(), pw = navPanelW();
-    setuiBox(px, top, pw, height, SETUI_COL_PANEL, SETUI_COL_RIM);
+    setuiBox(px, top, pw, height, setuiPanel(0x62), setuiInk(0x1C));
     x = px + NAV_PAD;
-    x += setuiBadge(navCat, cat->color, x, top + 10) + 8;
-    fntRenderStringFit(font, x, top + 10 + SETUI_BADGE / 2, ALIGN_VCENTER, px + pw - NAV_PAD - x, _l(cat->name), SETUI_COL_TEXT, 0);
+    x += setuiBadge(navCat, 1, x, top + 10) + 8;
+    fntRenderStringFit(font, x, top + 10 + SETUI_BADGE / 2, ALIGN_VCENTER, px + pw - NAV_PAD - x, _l(cat->name), setuiText(), 0);
     if (cat->tabCount > 1)
         navDrawTabs(px + NAV_PAD, top + 42, pw - 2 * NAV_PAD);
 
@@ -623,11 +711,14 @@ static int navChrome(int rowsFocus, int hintId, int editing)
         if (lines > NAV_ABOUT_LINES)
             rise = (lines - NAV_ABOUT_LINES) * MENU_ITEM_HEIGHT;
         aboutTop -= rise;
-        fntRenderString(font, px + NAV_PAD, aboutTop, ALIGN_NONE, pw - 2 * NAV_PAD, 0, wrapped, SETUI_COL_DIM);
+        // The height is the room the lines take: with a width and no height the font stops after the first line.
+        // The width has the panel's padding to spare, so a line fntWrapText fitted is never cut short.
+        fntRenderString(font, px + NAV_PAD, aboutTop, ALIGN_NONE, pw - NAV_PAD, lines * MENU_ITEM_HEIGHT, wrapped, setuiDim());
     }
-    rmDrawRect(px + NAV_PAD, aboutTop - 5, pw - 2 * NAV_PAD, 1, SETUI_COL_RIM);
+    rmDrawRect(px + NAV_PAD, aboutTop - 5, pw - 2 * NAV_PAD, 1, setuiInk(0x1C));
 
     navDrawHints(rowsFocus, editing);
+    rmSetFade(0x80, 0);
     return rise;
 }
 
@@ -696,7 +787,6 @@ void SettingsShell::beginDialog(struct UIItem *ui)
 
     const int x = navPanelX() + NAV_PAD, y = navRowsTop();
     diaSetPane(x, y, navPanelW() - 2 * NAV_PAD - 8, navAboutTop() - 18 - y, &navChrome);
-    navUnsaved = savePending_;
     navShown = ui;
     navBegan = 1;
     diaSetSettingsShell(ui, "");
@@ -751,19 +841,19 @@ int SettingsShell::promptSave(void)
             guiDrawBGPlasma();
         guiDrawAmbientEffects();
 
-        setuiBox(70, 70, gGuiScreenWidth - 140, gTheme->usedHeight - 70 - 60, SETUI_COL_PANEL, SETUI_COL_RIM);
-        fntRenderString(font, mid, 100, ALIGN_CENTER, 0, 0, _l(_STR_SETTINGS_SAVE_PROMPT), SETUI_COL_TEXT);
-        rmDrawRect(90, 122, gGuiScreenWidth - 180, 1, SETUI_COL_RIM);
+        setuiBox(70, 70, gGuiScreenWidth - 140, gTheme->usedHeight - 70 - 60, setuiPanel(0x62), setuiInk(0x1C));
+        fntRenderString(font, mid, 100, ALIGN_CENTER, 0, 0, _l(_STR_SETTINGS_SAVE_PROMPT), setuiText());
+        rmDrawRect(90, 122, gGuiScreenWidth - 180, 1, setuiInk(0x1C));
         if (navChangeCount) {
             // What would be saved, by the names of its rows.
             y = 148;
             for (i = 0; i < navChangeCount && i < listed; i++, y += 26)
-                fntRenderStringFit(font, mid, y, ALIGN_CENTER, gGuiScreenWidth - 200, navChangeLabel(&navChanges[i]), SETUI_COL_TEXT, 0);
+                fntRenderStringFit(font, mid, y, ALIGN_CENTER, gGuiScreenWidth - 200, navChangeLabel(&navChanges[i]), setuiText(), 0);
             if (navChangeCount > listed || navMore)
-                fntRenderString(font, mid, y, ALIGN_CENTER, 0, 0, "...", SETUI_COL_DIM);
+                fntRenderString(font, mid, y, ALIGN_CENTER, 0, 0, "...", setuiDim());
         } else {
-            fntRenderString(font, mid, 190, ALIGN_CENTER, 0, 0, _l(_STR_SETTINGS_SAVE_PROMPT_LINE1), SETUI_COL_TEXT);
-            fntRenderString(font, mid, 215, ALIGN_CENTER, 0, 0, _l(_STR_SETTINGS_SAVE_PROMPT_LINE2), SETUI_COL_TEXT);
+            fntRenderString(font, mid, 190, ALIGN_CENTER, 0, 0, _l(_STR_SETTINGS_SAVE_PROMPT_LINE1), setuiText());
+            fntRenderString(font, mid, 215, ALIGN_CENTER, 0, 0, _l(_STR_SETTINGS_SAVE_PROMPT_LINE2), setuiText());
         }
 
         x = guiAlignSubMenuHints(3, promptHints, promptIcons, font, 12, 1);
@@ -810,6 +900,7 @@ void SettingsShell::showFromPage(int page, int showIndexFirst)
 
     // The categories first, or (a shortcut such as the PS1 list's) straight into the rows of `page`.
     navCat = navTab = 0;
+    navOpenFrame = 0;
     diaSetPaneRows(0);
     if (!showIndexFirst) {
         for (int c = 0; c < NAV_CATS; c++) {

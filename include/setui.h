@@ -10,18 +10,24 @@
 constexpr int SETUI_SWITCH_W = 30;
 constexpr int SETUI_SWITCH_H = 16;
 
-// The panels are dark glass whatever the theme, so their text is light whatever the theme.
-constexpr u64 SETUI_COL_TEXT = GS_SETREG_RGBA(0xE6, 0xEA, 0xF2, 0x80);
-constexpr u64 SETUI_COL_DIM = GS_SETREG_RGBA(0xA4, 0xAC, 0xBC, 0x80);
-constexpr u64 SETUI_COL_PANEL = GS_SETREG_RGBA(0x06, 0x0A, 0x18, 0x62);
-constexpr u64 SETUI_COL_RIM = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x1C);
-constexpr u64 SETUI_COL_PILL = GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x12);
-constexpr u64 SETUI_COL_FOCUS = GS_SETREG_RGBA(0x2E, 0x6C, 0xE6, 0x4C);
-constexpr u64 SETUI_COL_FOCUS_RIM = GS_SETREG_RGBA(0x90, 0xB8, 0xFF, 0x58);
+// The screen takes its colours from the colour settings (or the theme): panels are the background colour as
+// dark glass, text is the text colour, and whatever is selected or switched on is the selected-text colour.
+// Text and button icons come from white textures, which the PS2 shows at twice the colour given (see
+// setDefaultColors); boxes are plain fills shown as given. setuiInk and setuiAccent are those two text colours
+// as they look, for filling boxes; `alpha` is 0 to 0x80.
+u64 setuiText(void);
+u64 setuiDim(void);
+u64 setuiLit(void); // the selected-text colour, for the text of what is selected
+u64 setuiInk(int alpha);
+u64 setuiAccent(int alpha);
+u64 setuiPanel(int alpha);
 
 // A box with rounded corners: fill, then a one pixel rim (0 for none).
 void setuiBox(int x, int y, int w, int h, u64 fill, u64 rim);
-// The On/Off switch, SETUI_SWITCH_W by SETUI_SWITCH_H.
-void setuiSwitch(int x, int y, int on, int dim);
+// The On/Off switch, SETUI_SWITCH_W by SETUI_SWITCH_H: square, PS2 style. `live` is
+// the selected row's switch, whose block slides across when it is flipped.
+void setuiSwitch(int x, int y, int on, int dim, int live);
+// 0 to 12 and back, slowly: added to the selected row's bar so it breathes.
+int setuiPulse(void);
 
 #endif

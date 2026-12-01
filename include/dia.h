@@ -141,6 +141,9 @@ void diaSetSettingsShell(struct UIItem *ui, const char *indicator);
 void diaSetPane(int x, int y, int w, int h, int (*chrome)(int rowsFocus, int hintId, int editing));
 // Where the cursor starts and ends up: 1 in the rows, 0 on the category list.
 void diaSetPaneRows(int rows);
+// The rows' fade (0 to 0x80) and how far below their place they are drawn, set by the chrome each frame: the
+// rows fade in and rise into place when Settings opens and when the tab or category changes.
+void diaSetPaneLook(int alpha, int rise);
 int diaPaneRows(void);
 // Marks ordinary child editors opened from a Settings page so they keep Settings' controller
 // semantics and footer wording without opting into peer-screen L1/R1 navigation.
