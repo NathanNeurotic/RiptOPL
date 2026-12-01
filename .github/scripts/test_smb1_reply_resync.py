@@ -18,7 +18,13 @@ with a virtual clock, and checks:
   - a server that never answers fails each request within a bounded time (a read after its three
     10 s deadlines) and the session is closed after three drains in a row that get nothing;
   - negotiation that gets no reply on its first attempt succeeds on a fresh socket, and gives up
-    after four attempts.
+    after four attempts;
+  - a session lost in the middle of a game (#607) is opened again: after the server closed it, or after
+    a request could not be sent, or after a refusal that says the session or the file is gone, the
+    request is repeated with the files' new FIDs. A request that waited for the semaphore while another
+    thread reconnected goes out with the new FID. Any other refusal (a bad sector), and a write the
+    server takes with a Count of 0, leave the session alone. With the server away, one reconnect is
+    tried, then none for 20 seconds while requests fail at once.
 No console network or PS2 toolchain is needed; hardware validation is a separate step.
 """
 import os
@@ -102,7 +108,18 @@ int DelayThread(int usec)
 static int sema_held;
 int CreateSema(iop_sema_t *sema) { (void)sema; return 1; }
 int DeleteSema(int sema) { (void)sema; return 0; }
-int WaitSema(int sema) { (void)sema; assert(!sema_held); sema_held = 1; return 0; }
+static void (*on_wait)(void); /* runs once, as another thread would while this one waits */
+int WaitSema(int sema)
+{
+    void (*f)(void) = on_wait;
+    (void)sema;
+    assert(!sema_held);
+    on_wait = NULL;
+    if (f)
+        f();
+    sema_held = 1;
+    return 0;
+}
 int SignalSema(int sema) { (void)sema; assert(sema_held); sema_held = 0; return 0; }
 
 /* The server. Each request it answers is queued as a reply that becomes readable at a set time,
@@ -111,6 +128,12 @@ int SignalSema(int sema) { (void)sema; assert(sema_held); sema_held = 0; return 
 static long long delay_us[16]; /* by request number: when its reply comes, or NEVER */
 static int requests, seg_size = 1460, keepalive_first, sockets, closes, live_socket = -1;
 static int read_requests, write_requests, negotiate_requests;
+/* The session (#607): the FIDs open on this connection (checked when check_fids is set), a READ status
+   to refuse that many READs with, a WRITE that stores nothing, a request the server takes and then closes the
+   connection, a send that fails, a server that accepts a connection and never answers NEGOTIATE. */
+static u16 open_fids[4], next_fid = 0x4100, last_fid;
+static int nopen, check_fids, refuse_reads, write_count_zero, peer_close_next, peer_closed, send_fails, silent_negotiate, connects;
+static u32 read_status;
 static u8 file[1 << 20];
 static u8 wire[1 << 18];
 static int wire_len, wire_pos;
@@ -146,12 +169,68 @@ static void answer(void)
     static u8 reply[1 << 17];
     SMBHeader_t *rh = (SMBHeader_t *)&request[4];
     long long delay = delay_us[requests < 16 ? requests : 15];
-    int len = 0;
+    int len = 0, i, known = 0;
+    u32 status = 0;
     requests++;
     memset(reply, 0, sizeof(reply));
-    if (rh->Cmd == SMB_COM_NEGOTIATE) {
+    if (peer_close_next) { /* the server ends the session: this request gets no reply */
+        peer_close_next = 0;
+        peer_closed = 1;
+        return;
+    }
+    if (rh->Cmd == SMB_COM_READ_ANDX || rh->Cmd == SMB_COM_WRITE_ANDX) {
+        if (rh->Cmd == SMB_COM_READ_ANDX)
+            read_requests++;
+        else
+            write_requests++;
+        last_fid = rh->Cmd == SMB_COM_READ_ANDX ? ((ReadAndXRequest_t *)rh)->FID : ((WriteAndXRequest_t *)rh)->FID;
+        for (i = 0; i < nopen; i++)
+            known |= open_fids[i] == last_fid;
+        if (check_fids && !known)
+            status = 0xC0000008; /* STATUS_INVALID_HANDLE */
+        else if (rh->Cmd == SMB_COM_READ_ANDX && refuse_reads > 0) {
+            refuse_reads--;
+            status = read_status;
+        }
+    }
+    if (status) {
+        SMBHeader_t *r = (SMBHeader_t *)&reply[4];
+        r->Magic = SMB_MAGIC;
+        r->Cmd = rh->Cmd;
+        r->Eclass = (short)(status & 0xFFFF);
+        r->Ecode = (short)(status >> 16);
+        len = sizeof(SMBHeader_t) + 3; /* WordCount 0, ByteCount 0 */
+    } else if (rh->Cmd == SMB_COM_SESSION_SETUP_ANDX) {
+        SessionSetupAndXResponse_t *r = (SessionSetupAndXResponse_t *)&reply[4];
+        r->smbH.Magic = SMB_MAGIC;
+        r->smbH.Cmd = rh->Cmd;
+        r->smbH.UID = 0x0800;
+        r->smbWordcount = 3;
+        r->smbAndxCmd = SMB_COM_NONE;
+        len = sizeof(SessionSetupAndXResponse_t);
+    } else if (rh->Cmd == SMB_COM_TREE_CONNECT_ANDX) {
+        TreeConnectAndXResponse_t *r = (TreeConnectAndXResponse_t *)&reply[4];
+        r->smbH.Magic = SMB_MAGIC;
+        r->smbH.Cmd = rh->Cmd;
+        r->smbH.TID = 0x0900;
+        r->smbWordcount = 3;
+        r->smbAndxCmd = SMB_COM_NONE;
+        len = sizeof(TreeConnectAndXResponse_t);
+    } else if (rh->Cmd == SMB_COM_OPEN_ANDX) {
+        OpenAndXResponse_t *r = (OpenAndXResponse_t *)&reply[4];
+        r->smbH.Magic = SMB_MAGIC;
+        r->smbH.Cmd = rh->Cmd;
+        r->smbWordcount = 15;
+        r->smbAndxCmd = SMB_COM_NONE;
+        r->FID = next_fid++; /* a new number for every open, as a server gives */
+        assert(nopen < 4);
+        open_fids[nopen++] = r->FID;
+        len = sizeof(OpenAndXResponse_t);
+    } else if (rh->Cmd == SMB_COM_NEGOTIATE) {
         NegotiateProtocolResponse_t *r = (NegotiateProtocolResponse_t *)&reply[4];
         negotiate_requests++;
+        if (silent_negotiate)
+            return;
         r->smbH.Magic = SMB_MAGIC;
         r->smbH.Cmd = SMB_COM_NEGOTIATE;
         r->smbWordcount = 17;
@@ -165,7 +244,6 @@ static void answer(void)
         ReadAndXRequest_t *q = (ReadAndXRequest_t *)&request[4];
         ReadAndXResponse_t *r = (ReadAndXResponse_t *)&reply[4];
         int n = q->MaxCountLow | (q->MaxCountHigh << 16);
-        read_requests++;
         r->smbH.Magic = SMB_MAGIC;
         r->smbH.Cmd = SMB_COM_READ_ANDX;
         r->smbWordcount = 12;
@@ -178,12 +256,11 @@ static void answer(void)
         WriteAndXRequest_t *q = (WriteAndXRequest_t *)&request[4];
         WriteAndXResponse_t *r = (WriteAndXResponse_t *)&reply[4];
         int n = q->DataLengthLow | (q->DataLengthHigh << 16);
-        write_requests++;
         memcpy(&file[q->OffsetLow], &request[4 + q->DataOffset], n);
         r->smbH.Magic = SMB_MAGIC;
         r->smbH.Cmd = SMB_COM_WRITE_ANDX;
         r->smbWordcount = 6;
-        r->Count = (u16)n;
+        r->Count = write_count_zero ? 0 : (u16)n;
         len = sizeof(WriteAndXResponse_t);
     } else {
         printf("FAIL: unexpected command 0x%02x\n", rh->Cmd);
@@ -204,6 +281,10 @@ static int fake_send(int s, void *data, int size, unsigned int flags)
 {
     (void)flags;
     assert(s == live_socket);
+    if (send_fails) {
+        send_fails--;
+        return -1;
+    }
     memcpy(&request[request_len], data, size);
     request_len += size;
     if (request_len >= 4) {
@@ -223,6 +304,8 @@ static int fake_recvfrom(int s, void *header, int index, void *payload, int plen
     int avail, copylen = 0;
     (void)from; (void)fromlen;
     assert(flags == 0x40 && s == live_socket);
+    if (peer_closed && seg_pos >= nsegs)
+        return 0; /* the server closed the connection */
     if (seg_pos >= nsegs || segs[seg_pos].at > now_us)
         return -1; /* EWOULDBLOCK */
     avail = segs[seg_pos].end - wire_pos;
@@ -255,10 +338,11 @@ static int fake_recvfrom(int s, void *header, int index, void *payload, int plen
 static void new_connection(void)
 {
     wire_len = wire_pos = nsegs = seg_pos = request_len = 0;
+    nopen = peer_closed = 0; /* a new connection: the server holds no open file for it */
 }
 static int fake_socket(int d, int t, int p) { (void)d; (void)t; (void)p; new_connection(); live_socket = 10 + ++sockets; return live_socket; }
 static int fake_setsockopt(int s, int l, int o, const void *v, socklen_t n) { (void)s; (void)v; (void)n; return (l == SOL_SOCKET && o == SO_RCVTIMEO) ? -1 : 0; } /* no SO_RCVTIMEO: receives poll */
-static int fake_connect(int s, struct sockaddr *a, socklen_t n) { (void)a; (void)n; assert(s == live_socket); return 0; }
+static int fake_connect(int s, struct sockaddr *a, socklen_t n) { (void)a; (void)n; assert(s == live_socket); connects++; return 0; }
 static int fake_close(int s) { assert(s == live_socket); live_socket = -1; closes++; return 0; }
 static u32 fake_inet_addr(const char *cp) { (void)cp; return 0x0164a8c0; }
 
@@ -272,8 +356,14 @@ int (*plwip_setsockopt)(int s, int level, int optname, const void *optval, sockl
 u32 (*pinet_addr)(const char *cp) = fake_inet_addr;
 
 static void hash(server_specs_t *ss) { (void)ss; }
-/* device-smb.c opens the game image again after a reconnect; nothing here mounts a share, so it is never reached. */
-int DeviceSmbOpenImage(int (*open_file)(char *filename, u8 *FID, int Write), char *path, u8 *fids) { (void)open_file; (void)path; (void)fids; return 0; }
+/* device-smb.c's: it opens the game image again after a reconnect (one part here). */
+int DeviceSmbOpenImage(int (*open_file)(char *filename, u8 *FID, int Write), char *path, u8 *fids)
+{
+    int r;
+    strcpy(path, "\\DVD\\GAME.ISO");
+    r = open_file(path, fids, 0);
+    return r > 0 ? 1 : r;
+}
 static u32 caps;
 
 static void reset(void)
@@ -281,8 +371,10 @@ static void reset(void)
     int i;
     smb_Disconnect();
     now_us = 0;
-    requests = read_requests = write_requests = negotiate_requests = sockets = closes = 0;
+    requests = read_requests = write_requests = negotiate_requests = sockets = closes = connects = 0;
     keepalive_first = 0;
+    check_fids = refuse_reads = write_count_zero = peer_close_next = send_fails = silent_negotiate = 0;
+    read_status = 0;
     seg_size = 1460;
     for (i = 0; i < 16; i++)
         delay_us[i] = 0;
@@ -298,6 +390,29 @@ static int connected(void)
     requests = 0;
     closes = 0;
     return 1;
+}
+
+/* A game's session as DeviceFSInit and mcemu leave it: logged on, the share connected, the image (one
+   part) open, and a VMC open for writing in mcemu's static data. */
+static char vmc_name[] = "\\VMC\\card.bin";
+static u16 vmc_fid;
+static int mounted(void)
+{
+    if (!connected())
+        return 0;
+    check_fids = 1;
+    cdvdman_settings.common.NumParts = 1;
+    vmc_fid = 0xFFFF;
+    return smb_SessionSetupAndX(caps) > 0 && smb_TreeConnectAndX("\\\\192.168.1.100\\PS2SMB") > 0 &&
+           smb_OpenAndX("\\DVD\\GAME.ISO", (u8 *)&cdvdman_settings.FIDs[0], 0) > 0 && smb_OpenAndX(vmc_name, (u8 *)&vmc_fid, 1) > 0;
+}
+
+/* What another thread's reconnect leaves while a request waits: the image has a new FID on the server,
+   and its slot holds it. */
+static void renew_image_fid(void)
+{
+    open_fids[0] = next_fid++;
+    cdvdman_settings.FIDs[0] = open_fids[0];
 }
 
 static int failures;
@@ -386,6 +501,92 @@ int main(void)
     CHECK(sockets == 4 && negotiate_requests == 4, "negotiate: four attempts");
     CHECK(now_us >= 40000000ULL && now_us <= 45000000ULL, "negotiate: about 43 s in all");
     CHECK(live_socket < 0, "negotiate: no socket left open");
+
+    /* #607: a reconnect while a read waits for the semaphore. The read goes out with the image's
+       FID as it is now, not the one its caller took before it waited (a server may give the old
+       number to another file). */
+    CHECK(mounted(), "mount");
+    on_wait = renew_image_fid;
+    i = read_requests;
+    r = smb_ReadFile(cdvdman_settings.FIDs[0], 4096, 0, buf, 2048);
+    CHECK(r == 2048 && memcmp(buf, &file[4096], 2048) == 0, "reconnect while waiting: the read succeeds");
+    CHECK(last_fid == cdvdman_settings.FIDs[0] && read_requests == i + 1, "reconnect while waiting: sent once, with the new FID");
+
+    /* A read the server refuses on a working session (a bad sector) fails, with no reconnect: a new
+       session would be refused the same way. The session stays, and the next read works. */
+    CHECK(mounted(), "mount");
+    read_status = 0xC0000185; /* STATUS_IO_DEVICE_ERROR */
+    refuse_reads = 1;
+    i = connects;
+    r = smb_ReadFile(cdvdman_settings.FIDs[0], 0, 0, buf, 2048);
+    CHECK(r < 0 && connects == i && read_requests == 1 && live_socket >= 0, "refused read: fails, sent once, no reconnect");
+    r = smb_ReadFile(cdvdman_settings.FIDs[0], 0, 0, buf, 2048);
+    CHECK(r == 2048 && memcmp(buf, &file[0], 2048) == 0 && connects == i, "after the refused read: the next read works");
+
+    /* A refusal that says the share connection is gone (the server closed it under the session): the
+       session is ended, opened again, and the read repeated. */
+    CHECK(mounted(), "mount");
+    read_status = 0xC00000C9; /* STATUS_NETWORK_NAME_DELETED */
+    refuse_reads = 1;
+    i = connects;
+    r = smb_ReadFile(cdvdman_settings.FIDs[0], 2048, 0, buf, 2048);
+    CHECK(r == 2048 && memcmp(buf, &file[2048], 2048) == 0 && connects == i + 1, "share gone: the read works after one reconnect");
+
+    /* A VMC page write the server takes but stores nothing of (Count 0: a full disk) is no lost session. */
+    CHECK(mounted(), "mount");
+    write_count_zero = 1;
+    i = connects;
+    r = smb_WriteFile(vmc_fid, 0, 0, page, sizeof(page));
+    CHECK(r == 0 && write_requests == 1 && connects == i, "write Count 0: reported, one request, no reconnect");
+    write_count_zero = 0;
+
+    /* A request that cannot be sent closes the session, which part of it may have left out of step,
+       even where nothing reconnects (mcemu opening a VMC); the next read reconnects and works. */
+    CHECK(mounted(), "mount");
+    send_fails = 1;
+    r = smb_OpenAndX(vmc_name, (u8 *)&vmc_fid, 1);
+    CHECK(r <= 0 && live_socket < 0, "failed send: the session is closed");
+    i = connects;
+    r = smb_ReadFile(cdvdman_settings.FIDs[0], 8192, 0, buf, 2048);
+    CHECK(r == 2048 && memcmp(buf, &file[8192], 2048) == 0 && connects == i + 1, "failed send: the next read reconnects and works");
+
+    /* The server closes the session during a VMC page write: the write reconnects, the image and the
+       VMC are opened again, and the page goes out with the VMC's new FID. */
+    CHECK(mounted(), "mount");
+    {
+        u16 old_image = cdvdman_settings.FIDs[0], old_vmc = vmc_fid;
+        peer_close_next = 1;
+        memset(page, 0x77, sizeof(page));
+        r = smb_WriteFile(vmc_fid, 1024, 0, page, sizeof(page));
+        CHECK(r == (int)sizeof(page) && memcmp(&file[1024], page, sizeof(page)) == 0, "session closed: the page is written");
+        CHECK(cdvdman_settings.FIDs[0] != old_image && vmc_fid != old_vmc && last_fid == vmc_fid, "session closed: new FIDs, the page sent with the VMC's");
+        r = smb_ReadFile(cdvdman_settings.FIDs[0], 0, 0, buf, 2048);
+        CHECK(r == 2048 && memcmp(buf, &file[0], 2048) == 0, "session closed: the image reads on the new session");
+    }
+
+    /* The server stays away (it takes the connection and never answers): one reconnect, which waits out
+       its reply deadline, then requests fail at once without connecting for 20 s. Then a reconnect is
+       tried again, and works once the server answers. This case is last: the hold-off outlives it. */
+    CHECK(mounted(), "mount");
+    peer_close_next = 1;
+    silent_negotiate = 1;
+    i = connects;
+    t0 = now_us;
+    r = smb_ReadFile(cdvdman_settings.FIDs[0], 0, 0, buf, 2048);
+    CHECK(r < 0 && connects == i + 1, "server away: the read fails after one reconnect");
+    CHECK(now_us - t0 >= 10000000ULL && now_us - t0 < 11000000ULL, "server away: the reconnect waits one reply deadline");
+    t0 = now_us;
+    r = smb_ReadFile(cdvdman_settings.FIDs[0], 0, 0, buf, 2048);
+    CHECK(r < 0 && connects == i + 1 && now_us == t0, "server away: the next read fails at once, without connecting");
+    r = smb_WriteFile(vmc_fid, 0, 0, page, sizeof(page));
+    CHECK(r < 0 && connects == i + 1 && now_us == t0, "server away: a VMC page fails at once, without connecting");
+    now_us += 19000000ULL;
+    r = smb_ReadFile(cdvdman_settings.FIDs[0], 0, 0, buf, 2048);
+    CHECK(r < 0 && connects == i + 1, "server away: 19 s later, still no reconnect");
+    silent_negotiate = 0;
+    now_us += 1500000ULL;
+    r = smb_ReadFile(cdvdman_settings.FIDs[0], 0, 0, buf, 2048);
+    CHECK(r == 2048 && memcmp(buf, &file[0], 2048) == 0 && connects == i + 2, "server back: 20 s on, the read reconnects and works");
     CHECK(!sema_held, "the I/O semaphore is released");
 
     if (failures)

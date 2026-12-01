@@ -61,6 +61,9 @@ smb_h = text(SMB_H)
 
 # Keep only the USE_CUSTOM_RECV branch of smb_ReadAndX(), the one the build compiles.
 read_andx = function(smb, 'static int smb_ReadAndX(')
+# The statuses that end the session, and smb_EndIfGone, which smb_ReadAndX calls on a refusal.
+gone = (smb[smb.index('static const u32 smb_gone[]'):smb.index('};', smb.index('static const u32 smb_gone[]')) + 3]
+        + function(smb, 'static int smb_EndIfGone('))
 if not re.search(r'^#define\s+USE_CUSTOM_RECV\b', smb, re.M):
     sys.exit('%s: USE_CUSTOM_RECV is no longer defined; update this check' % SMB)
 
@@ -163,7 +166,7 @@ static int recv_stub(int s, void *mem, int hlen, void *payload, int plen, unsign
 static int (*plwip_recvfrom)(int s, void *mem, int hlen, void *payload, int plen, unsigned int flags, struct sockaddr *from, socklen_t *fromlen) = recv_stub;
 ''' + smb[smb.index('static iop_sys_clock_t smb_reply_start;'):smb.index('static int RecvData(int sock,')] \
     + function(smb, 'static int smb_RecvReplyRest(') \
-    + function(smb, 'static int smb_DrainReply(') + read_andx + r'''
+    + function(smb, 'static int smb_DrainReply(') + gone + read_andx + r'''
 int main(int argc, char **argv)
 {
     /* argv: want status data_offset keepalive end_code segment sizes... (0 sizes: one segment) */

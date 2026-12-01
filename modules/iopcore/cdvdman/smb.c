@@ -185,8 +185,10 @@ static int SendData(int sock, char *buf, int size)
     remaining = size;
     while (remaining > 0) {
         result = plwip_send(sock, ptr, remaining, 0);
-        if (result <= 0)
+        if (result <= 0) {
+            smb_Disconnect(); // A request sent in part leaves the stream out of step: the session is lost.
             return result;
+        }
 
         ptr += result;
         remaining -= result;
@@ -814,10 +816,12 @@ static int smb_OpenAndXOnce(char *filename, u8 *FID, int Write)
     OR->smbWordcount = 15;
     OR->smbAndxCmd = SMB_COM_NONE; // no ANDX command
     // Game images are read-only and share with other readers/writers (0x40: deny none).
-    // VMCs keep upstream OPL's read/write compatibility mode (2). Deny-write (0x22) was
-    // refused whenever the server still held this console's VMC handle from a session that
-    // ended without closing it (power off or reset mid-game), and the game then saw no
-    // memory card (#418). That dead handle can never write again.
+    // VMCs keep upstream OPL's read/write compatibility mode (2), which keeps a second writer
+    // (another console, a PC tool) off the card. A handle the server still holds from a session
+    // that ended without closing it (power off, reset or a lost connection mid-game) refuses this
+    // open until the server lets the old session go (#418): Windows does at the VC 0 logon
+    // (smb_SessionSetupAndXOnce); Samba only with 'reset on zero vc = yes', or else once its
+    // keepalive finds the old connection dead. mcemu opens a card whose FID is 0xFFFF again.
     OR->AccessMask = Write ? 2 : 0x40;
     OR->FileAttributes = Write ? EXT_ATTR_NORMAL : EXT_ATTR_READONLY;
     OR->CreateOptions = 1;
@@ -975,6 +979,37 @@ static int smb_DrainReply(int rcv_size, int size)
 }
 #endif
 
+/*
+  The statuses (as SMB_STATUS reads them) with which a server refuses a request because this
+  console's session, its share connection or the file's handle is gone: it dropped them (MS-CIFS
+  3.3.5.2). A refusal like that ends the session, so that the request is repeated on a new one
+  (smb_RetryIO). Any other refusal (a full disk, a bad sector) leaves a working session alone.
+*/
+static const u32 smb_gone[] = {
+    0xC0000008, // STATUS_INVALID_HANDLE
+    0xC0000128, // STATUS_FILE_CLOSED
+    0xC00000C9, // STATUS_NETWORK_NAME_DELETED
+    0xC0000203, // STATUS_USER_SESSION_DELETED
+    0xC000035C, // STATUS_NETWORK_SESSION_EXPIRED
+    0x00060001, // ERRDOS/ERRbadfid
+    0x00050002, // ERRSRV/ERRinvnid (STATUS_SMB_BAD_TID)
+    0x005B0002, // ERRSRV/ERRbaduid (STATUS_SMB_BAD_UID)
+};
+
+// Returns nonzero, with the session ended, when status says it is gone.
+static int smb_EndIfGone(u32 status)
+{
+    unsigned int i;
+
+    for (i = 0; i < sizeof(smb_gone) / sizeof(smb_gone[0]); i++) {
+        if (status == smb_gone[i]) {
+            smb_Disconnect();
+            return 1;
+        }
+    }
+    return 0;
+}
+
 //-------------------------------------------------------------------------
 static int smb_ReadAndX(u16 FID, u32 offsetlow, u32 offsethigh, void *readbuf, int nbytes)
 {
@@ -1036,9 +1071,10 @@ static int smb_ReadAndX(u16 FID, u32 offsetlow, u32 offsethigh, void *readbuf, i
     // check there's no error. An error response (an invalid handle, a failed read) is shorter than a
     // READ_ANDX response, so the DataLength read below would be left over from the request, and the
     // read would seem to succeed with whatever readbuf held.
-    // An error response with more than its header: take the rest off the socket too.
+    // An error response with more than its header: take the rest off the socket too, unless it
+    // ended the session.
     if (SMB_STATUS(RRsp->smbH) != STATUS_SUCCESS)
-        return smb_DrainReply(rcv_size, expected_size);
+        return smb_EndIfGone(SMB_STATUS(RRsp->smbH)) ? -EIO : smb_DrainReply(rcv_size, expected_size);
     // A success shorter than a READ_ANDX response, or whose data starts inside its header or past the
     // end of the reply or of SMB_buf, is not a read reply: its fields would be the request's.
     if (expected_size < header_size || RRsp->DataOffset < (int)sizeof(ReadAndXResponse_t) || RRsp->DataOffset + 4 > expected_size || RRsp->DataOffset + 4 > (int)sizeof(SMB_buf))
@@ -1094,7 +1130,7 @@ static int smb_ReadAndX(u16 FID, u32 offsetlow, u32 offsethigh, void *readbuf, i
   DES, for the LM and NTLM responses a reconnect has to send (smb_Reconnect below). smbinit computes
   the first logon's and is gone by the time a game runs, and a new connection brings a new challenge.
   It works a bit at a time, on bits numbered from the most significant of byte 0 as the standard
-  (FIPS 46-3) numbers them: a few hundred bytes, and six blocks for a logon are all it does.
+  (FIPS 46-3) numbers them: small and slow, and six blocks for a logon are all it does.
 */
 static const u8 des_pc1[56] = {
     57, 49, 41, 33, 25, 17, 9, 1, 58, 50, 42, 34, 26, 18, 10, 2, 59, 51, 43, 35, 27, 19, 11, 3, 60, 52, 44, 36,
@@ -1238,37 +1274,64 @@ failed:
     return -1;
 }
 
-/*
-  After a read or write that failed: nonzero when it is to be sent again. A reply that only missed its
-  deadline is waited for (smb_RetryRequest). Otherwise the connection is gone, or the server refused a
-  request on a file that was open, as it does once it has dropped the session: reconnect, and go on
-  with the FID the file has now.
-*/
-static int smb_RetryIO(int attempt, u16 *FID)
+// Where the FID of an open file is kept (an image part, a VMC), or NULL. A reconnect renews it there.
+static u8 *smb_FidSlot(u16 FID)
 {
     u8 *slot = NULL;
     u16 fid;
     int i;
 
-    if (attempt + 1 >= SMB_REQUEST_ATTEMPTS)
-        return 0;
-    if (smb_rx.timed_out && main_socket >= 0)
-        return 1;
-
-    // Where this file's FID is kept: the new one is read from there.
+    if (FID == 0xFFFF) // a VMC that is not open: both cards may hold it
+        return NULL;
     for (i = 0; i < cdvdman_settings.common.NumParts && i < ISO_MAX_PARTS; i++) {
-        if (cdvdman_settings.FIDs[i] == *FID)
+        if (cdvdman_settings.FIDs[i] == FID)
             slot = (u8 *)&cdvdman_settings.FIDs[i];
     }
     for (i = 0; i < 2; i++) {
         if (smb_vmc[i].fid != NULL) {
             memcpy(&fid, smb_vmc[i].fid, 2);
-            if (fid == *FID)
+            if (fid == FID)
                 slot = smb_vmc[i].fid;
         }
     }
-    if (*FID == 0xFFFF || slot == NULL || smb_Reconnect() < 0)
+    return slot;
+}
+
+// While the server cannot be reached, a reconnect is tried once in this time (20 s), not for every
+// read and VMC page: each try may wait out a reply deadline with smb_io_sema held.
+#define SMB_RECONNECT_HOLDOFF_TICKS (2 * (u64)SMB_REPLY_TIMEOUT_TICKS)
+static u64 smb_reconnect_after; // the IOP clock before which no reconnect is tried
+
+static u64 smb_Now(void)
+{
+    iop_sys_clock_t now;
+
+    GetSystemTime(&now);
+    return ((u64)now.hi << 32) | now.lo;
+}
+
+/*
+  After a read or write that failed: nonzero when it is to be sent again. A reply that only missed its
+  deadline is waited for (smb_RetryRequest). A session that is gone (the server closed it, or said so:
+  smb_EndIfGone) is opened again (smb_Reconnect), and the request goes on with the FID its file has
+  now. Any other failure stands: a new session would be refused the same way.
+*/
+static int smb_RetryIO(int attempt, u16 *FID)
+{
+    u8 *slot;
+
+    if (attempt + 1 >= SMB_REQUEST_ATTEMPTS)
         return 0;
+    if (main_socket >= 0)
+        return smb_rx.timed_out;
+
+    slot = smb_FidSlot(*FID);
+    if (slot == NULL || smb_Now() < smb_reconnect_after)
+        return 0;
+    if (smb_Reconnect() < 0) {
+        smb_reconnect_after = smb_Now() + SMB_RECONNECT_HOLDOFF_TICKS;
+        return 0;
+    }
     memcpy(FID, slot, 2);
 
     return *FID != 0xFFFF;
@@ -1278,11 +1341,14 @@ int smb_ReadFile(u16 FID, u32 offsetlow, u32 offsethigh, void *readbuf, int nbyt
 {
     int result, remaining, toRead, attempt;
     char *ptr;
+    u8 *slot = smb_FidSlot(FID); // the caller took FID from here before it waited for smb_io_sema
 
     remaining = nbytes;
     ptr = readbuf;
 
     WAITIOSEMA(smb_io_sema);
+    if (slot != NULL)
+        memcpy(&FID, slot, 2); // renewed by a reconnect while this waited
 
     while (remaining > 0) {
         toRead = remaining > CLIENT_MAX_RECV_SIZE ? CLIENT_MAX_RECV_SIZE : remaining;
@@ -1345,8 +1411,10 @@ static int smb_WriteAndX(u16 FID, u32 offsetlow, u32 offsethigh, void *writebuf,
         return -EIO;
 
     // check there's no error
-    if (SMB_STATUS(WRsp->smbH) != STATUS_SUCCESS)
+    if (SMB_STATUS(WRsp->smbH) != STATUS_SUCCESS) {
+        smb_EndIfGone(SMB_STATUS(WRsp->smbH));
         return -EIO;
+    }
 
     // A success status does not mean every byte was written: MS-CIFS 2.2.4.43.2 lets a server report
     // a full disk with an error status (caught above) or with success and a Count of zero, and a
@@ -1365,18 +1433,22 @@ int smb_WriteFile(u16 FID, u32 offsetlow, u32 offsethigh, void *writebuf, int nb
 {
     int result, remaining, toWrite, attempt;
     char *ptr;
+    u8 *slot = smb_FidSlot(FID); // as smb_ReadFile
 
     remaining = nbytes;
     ptr = writebuf;
 
     WAITIOSEMA(smb_io_sema);
+    if (slot != NULL)
+        memcpy(&FID, slot, 2);
 
     while (remaining > 0) {
         toWrite = remaining > CLIENT_MAX_XMIT_SIZE ? CLIENT_MAX_XMIT_SIZE : remaining;
 
+        // A success with a Count of 0 (a full disk) is no lost session: only a failure is retried.
         for (attempt = 0;; attempt++) {
             result = smb_WriteAndX(FID, offsetlow, offsethigh, ptr, toWrite);
-            if (result > 0 || !smb_RetryIO(attempt, &FID))
+            if (result >= 0 || !smb_RetryIO(attempt, &FID))
                 break;
         }
         if (result <= 0) {
