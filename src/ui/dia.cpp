@@ -1178,11 +1178,11 @@ static int diaHandleInput(struct UIItem *item, int *modified)
         return 0;
     }
     if (item->type == UI_INT) {
-        /* DIRECT ENTRY. Nudging with up/down is fine for a value near where it already is and awful
+        /* DIRECT ENTRY. Nudging with left/right is fine for a value near where it already is and awful
            for anything else -- an IP octet or a 65535-max port is not something you hold a direction
            to reach. Triangle opens diaShowNumPad() seeded with the current value.
 
-           Up/down still nudge, deliberately: most int fields here are small ranges (mtap port 1-2,
+           Left/right still nudge, deliberately: most int fields here are small ranges (mtap port 1-2,
            turbo speed 1-4, caches 0-32) where one press IS the fastest route, and taking that away
            to fix the octets would just move the annoyance. Triangle is free while an int has focus
            -- dia.c binds it only INSIDE the keyboard, for space -- so this adds a way in without
@@ -1208,19 +1208,15 @@ static int diaHandleInput(struct UIItem *item, int *modified)
             return 0; // lose focus after editing, same as the string fields
         }
 
-        // to be sure
-        setButtonDelay(KEY_UP, DIA_INT_SET_SPEED);
-        setButtonDelay(KEY_DOWN, DIA_INT_SET_SPEED);
-
-        // up and down
-        if (getKey(KEY_UP)) {
+        // Left and Right, as the "< value >" a choice is drawn in says
+        if (getKey(KEY_RIGHT)) {
             sfxPlay(SFX_CURSOR);
             if (item->intvalue.current < item->intvalue.max) {
                 item->intvalue.current++;
             } else {
                 item->intvalue.current = item->intvalue.min; // was "= 0;"
             }
-        } else if (getKey(KEY_DOWN)) {
+        } else if (getKey(KEY_LEFT)) {
             sfxPlay(SFX_CURSOR);
             if (item->intvalue.current > item->intvalue.min) {
                 item->intvalue.current--;
@@ -1256,10 +1252,10 @@ static int diaHandleInput(struct UIItem *item, int *modified)
         if (item->intvalue.current < 0 || item->intvalue.current >= ecount)
             item->intvalue.current = 0;
 
-        if (getKey(KEY_UP) && (item->intvalue.current > 0)) {
+        if (getKey(KEY_LEFT) && (item->intvalue.current > 0)) {
             item->intvalue.current--;
             sfxPlay(SFX_CURSOR);
-        } else if (getKey(KEY_DOWN) && (item->intvalue.enumvalues[item->intvalue.current + 1] != NULL)) {
+        } else if (getKey(KEY_RIGHT) && (item->intvalue.enumvalues[item->intvalue.current + 1] != NULL)) {
             item->intvalue.current++;
             sfxPlay(SFX_CURSOR);
         }

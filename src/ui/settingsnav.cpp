@@ -565,6 +565,10 @@ static int navIcon(int iconId, int x, int cy, int h)
     return x + rmWideScale(w);
 }
 
+// The L1/R1 pictures beside the tabs. The built-in ones are a small badge in the middle of a 32x32 image: drawn
+// at 16 the badge was 11 pixels tall and could not be read on a television.
+constexpr int NAV_TAB_ICON_H = 28;
+
 static void navDrawTabs(int x, int y, int room)
 {
     const NavCat *cat = &navCats[navCat];
@@ -572,7 +576,7 @@ static void navDrawTabs(int x, int y, int room)
     const int font = gTheme->fonts[0], cy = y + NAV_TABS_H / 2, pad = 10, gap = 4;
     int total = 0, i;
 
-    x = navIcon(L1_ICON, x, cy, 16) + 6;
+    x = navIcon(L1_ICON, x, cy, NAV_TAB_ICON_H) + 6;
     for (i = 0; i < cat->tabCount; i++)
         total += navTextW(navTabName(&tabs[i])) + 2 * pad + gap;
     // Every tab's name when they fit; otherwise this one's and where it is ("2/4").
@@ -592,7 +596,7 @@ static void navDrawTabs(int x, int y, int room)
         snprintf(where, sizeof(where), "%d/%d", navTab + 1, cat->tabCount);
         x = fntRenderString(font, x + 4, cy, ALIGN_VCENTER, 0, 0, where, setuiDim()) + 4;
     }
-    navIcon(R1_ICON, x + 2, cy, 16);
+    navIcon(R1_ICON, x + 2, cy, NAV_TAB_ICON_H);
 }
 
 static void navDrawHints(int rowsFocus, int editing)
@@ -611,8 +615,17 @@ static void navDrawHints(int rowsFocus, int editing)
         hints[1] = rowsFocus ? _STR_SETNAV_CATEGORIES : _STR_BACK;
         hints[2] = _STR_SAVE_CHANGES;
     }
-    int x = guiAlignSubMenuHints(count, hints, icons, gTheme->fonts[0], 12, 2);
     const int y = gTheme->usedHeight - 32;
+    int x;
+    if (editing) {
+        // Left and Right change the value, as its "< >" says: both arrows, then the hints.
+        int changeHints[4] = {_STR_SETNAV_CHANGE, hints[0], hints[1], hints[2]};
+        int changeIcons[4] = {RIGHT_ICON, icons[0], icons[1], icons[2]};
+        x = guiAlignSubMenuHints(count + 1, changeHints, changeIcons, gTheme->fonts[0], 12, 2) - rmWideScale(20) - 2;
+        x = navIcon(LEFT_ICON, x, y + 10, 20) + 2;
+        x = guiDrawIconAndText(RIGHT_ICON, _STR_SETNAV_CHANGE, gTheme->fonts[0], x, y, gTheme->textColor) + 12;
+    } else
+        x = guiAlignSubMenuHints(count, hints, icons, gTheme->fonts[0], 12, 2);
     for (int i = 0; i < count; i++)
         x = guiDrawIconAndText(icons[i], hints[i], gTheme->fonts[0], x, y, gTheme->textColor) + 12;
 }
@@ -852,6 +865,7 @@ static void navClose(void)
         guiDrawAmbientEffects();
         navChrome(0, -1, 0);
         guiEndFrame();
+        readPads(); // keeps the vibration of the press that closed Settings in time
     }
     navClosing = 0;
     navFromStart = 0;
