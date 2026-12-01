@@ -79,7 +79,8 @@ void bdmLaunchGame(item_list_t *itemList, int id, config_set_t *configSet);
 
 void bdmInitSemaphore();
 void bdmSetAutoLaunch(int enabled);
-void bdmEnumerateDevices();
+// boot: initAllSupport's boot pass, which always queues the driver pass (bdmdevices.cpp says why).
+void bdmEnumerateDevices(int boot);
 
 void bdmResolveLBA_UDMA(bdm_device_data_t *pDeviceData);
 int bdmHDDIsPresent(u32 timeoutMs);

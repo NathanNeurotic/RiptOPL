@@ -10,7 +10,8 @@ starting it queues the same pass (bdmLoadModules).
 This compiles the real bdmEnumerateDevices from src/sources/bdmdevices.cpp against stubs and checks:
 boot still queues the pass (the core-first load of the boot pass is kept); after boot, Manual or Off with
 nothing started queues nothing; Auto, a started BDM and a UDPBD/PC CARD protocol (which floors the
-effective mode at Auto) still queue it, once.
+effective mode at Auto) still queue it, once. Boot is the caller's flag (bdmdevices sits below opl), so it
+also checks that initAllSupport passes gBootInProgress.
 
 Use --baseline <bdmdevices.cpp> to see the check fail on the code before the fix.
 """
@@ -23,9 +24,16 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 path = Path(sys.argv[2]) if len(sys.argv) == 3 and sys.argv[1] == '--baseline' else root / 'src/sources/bdmdevices.cpp'
 source = path.read_text(encoding='utf-8-sig').replace('\r\n', '\n')
-match = re.search(r'^void bdmEnumerateDevices\(\)\s*\{', source, re.M)
-assert match, 'bdmEnumerateDevices() not found'
+match = re.search(r'^void bdmEnumerateDevices\((int boot)?\)\s*\{', source, re.M)
+assert match, 'bdmEnumerateDevices(int boot) not found'
 function = source[match.start():source.index('\n}', match.start())] + '\n}\n'
+call = 'bdmEnumerateDevices(boot)' if match.group(1) else 'bdmEnumerateDevices()'  # () = code before the fix
+
+if path == root / 'src/sources/bdmdevices.cpp':
+    opl = (root / 'src/app/opl.cpp').read_text(encoding='utf-8-sig').replace('\r\n', '\n')
+    start = opl.index('\nvoid initAllSupport(')
+    assert 'bdmEnumerateDevices(gBootInProgress);' in opl[start:opl.index('\n}', start)], \
+        'initAllSupport must pass gBootInProgress to bdmEnumerateDevices'
 
 HARNESS = r'''
 #include <stdio.h>
@@ -55,7 +63,7 @@ static int failures;
 static void expect(const char *what, int b, int m, int u, int s, int want)
 {
     boot = b, mode = m, udpbd = u, bdmDeviceModeStarted = s, queued = initCalls = 0;
-    bdmEnumerateDevices();
+    CALL;
     if (queued != want || initCalls != 1) {
         printf("FAIL %s: driver pass queued %d time(s), want %d (page data refreshed %d)\n", what, queued, want, initCalls);
         failures++;
@@ -80,7 +88,7 @@ with tempfile.TemporaryDirectory() as directory:
     src = Path(directory) / 'harness.c'
     exe = Path(directory) / 'harness'
     code = HARNESS.replace('FUNCTION', function.replace('reinterpret_cast<void *>(&bdmLoadBlockDeviceModules)',
-                                                         '(void *)&bdmLoadBlockDeviceModules'))
+                                                         '(void *)&bdmLoadBlockDeviceModules')).replace('CALL', call)
     src.write_text(code)
     build = subprocess.run(['gcc', '-std=gnu99', '-Wall', '-Werror', '-Wno-unused-function', '-o', str(exe), str(src)],
                            capture_output=True, text=True, check=False)

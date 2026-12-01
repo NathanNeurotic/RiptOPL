@@ -146,7 +146,7 @@ void bdmInitDevicesData()
     }
 }
 
-void bdmEnumerateDevices()
+void bdmEnumerateDevices(int boot)
 {
     LOG("bdmEnumerateDevices\n");
 
@@ -165,7 +165,7 @@ void bdmEnumerateDevices()
     // nothing started it loaded the enabled drivers, with their settle waits, on the IO worker right in
     // front of the save that Start queues next, so Saving settings sat there for seconds. Starting BDM
     // later queues the same pass (bdmLoadModules).
-    if (oplIsBootInProgress() || bdmEffectiveStartMode() == START_MODE_AUTO || bdmDeviceModeStarted)
+    if (boot || bdmEffectiveStartMode() == START_MODE_AUTO || bdmDeviceModeStarted)
         ioPutRequestUnlessWaiting(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&bdmLoadBlockDeviceModules));
 
     LOG("bdmEnumerateDevices done\n");

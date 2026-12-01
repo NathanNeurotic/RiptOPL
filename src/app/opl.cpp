@@ -565,7 +565,7 @@ void initAllSupport(int force_reinit)
     guiSetBootStatus(_l(_STR_BOOT_SCANNING_BDM));
     if (gBootInProgress)
         guiRenderGreetingScreen();
-    bdmEnumerateDevices();
+    bdmEnumerateDevices(gBootInProgress);
     if (gBootInProgress)
         diagLog("boot: BDM start stage done (enabled drivers may still be loading in the background)");
 
