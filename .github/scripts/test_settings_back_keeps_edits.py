@@ -174,13 +174,7 @@ static void diaSetSettingsContext(int on) { (void)on; }
 struct NavTab { const short *ids; };
 static const NavTab wholePage = {NULL};
 static const NavTab *navCurrentTab(void) { return &wholePage; }
-static int navChrome(int rowsFocus, int hintId, int editing) { (void)rowsFocus; (void)hintId; (void)editing; return 0; }
-static void diaSetPane(int x, int y, int w, int h, int (*chrome)(int, int, int)) { (void)x; (void)y; (void)w; (void)h; (void)chrome; }
-static int navPanelX(void) { return 214; }
-static int navPanelW(void) { return 410; }
-static int navRowsTop(void) { return 118; }
-static int navAboutTop(void) { return 371; }
-#define NAV_PAD 16
+static void navSetPane(void) {}
 static int navBegan, navMore, noted;
 static struct UIItem *navShown;
 static void navNoteChanges(struct UIItem *ui) { (void)ui; noted++; }

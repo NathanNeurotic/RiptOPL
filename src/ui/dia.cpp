@@ -832,12 +832,12 @@ void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFo
     int settingsShell = (ui == diaSettingsShellUI && diaSettingsIndicator != NULL);
     const int pane = settingsShell && diaPaneChrome != NULL;
     int paneRise = 0; // what the chrome took off the bottom of the rows this frame
-    diaSetView(pane);
     if (pane) {
         // The row's description; -2 says the tab has no row to describe.
         int hint = cur != NULL ? cur->hintId : (diaIsControllable(diaGetFirstControl(ui)) ? -1 : -2);
         paneRise = diaPaneChrome(cur != NULL, hint, !haveFocus ? 0 : (cur != NULL && cur->type == UI_INT ? 2 : 1));
     }
+    diaSetView(pane); // after the chrome: it may have moved the panel (diaSetPane) this frame
     int x0 = pane ? diaPaneX : 20;
     int y0 = pane ? diaPaneY : 20;
     int settingsContext = settingsShell || diaSettingsContext;

@@ -523,9 +523,18 @@ static int navTextW(const char *text)
     return rmUnScaleX(fntCalcDimensions(gTheme->fonts[0], text));
 }
 
+// The category list is NAV_LIST_W wide while it has the cursor. While the rows have it, it slides shut to
+// its icons and the panel takes the room.
+static int navListW = NAV_LIST_W;
+
+static int navListShutW(void)
+{
+    return 24 + rmWideScale(SETUI_BADGE);
+}
+
 static int navPanelX(void)
 {
-    return NAV_MARGIN + NAV_LIST_W + NAV_GAP;
+    return NAV_MARGIN + navListW + NAV_GAP;
 }
 
 static int navPanelW(void)
@@ -606,6 +615,15 @@ static void navDrawHints(int rowsFocus, int editing)
         x = guiDrawIconAndText(icons[i], hints[i], gTheme->fonts[0], x, y, gTheme->textColor) + 12;
 }
 
+static int navChrome(int rowsFocus, int hintId, int editing);
+
+// Where the rows go: inside the panel, which moves as the category list slides.
+static void navSetPane(void)
+{
+    const int x = navPanelX() + NAV_PAD, y = navRowsTop();
+    diaSetPane(x, y, navPanelW() - 2 * NAV_PAD - 8, navAboutTop() - 18 - y, &navChrome);
+}
+
 // diaSetPane's chrome: everything of the Settings screen but the rows.
 static int navChrome(int rowsFocus, int hintId, int editing)
 {
@@ -626,6 +644,11 @@ static int navChrome(int rowsFocus, int hintId, int editing)
         navRowsFrame++;
     shownCat = navCat;
     shownTab = navTab;
+    // The list slides shut or open: half of what is left each frame.
+    const int shutW = navListShutW(), listLeft = (rowsFocus ? shutW : NAV_LIST_W) - navListW;
+    navListW = (listLeft < 2 && listLeft > -2) ? navListW + listLeft : navListW + listLeft / 2;
+    navSetPane();
+    const int namesAlpha = 0x80 * (navListW - shutW) / (NAV_LIST_W - shutW); // the names fade as it shuts
     const int openAlpha = 0x80 * navOpenFrame / NAV_OPEN_FRAMES, openDrop = 8 * (NAV_OPEN_FRAMES - navOpenFrame) / NAV_OPEN_FRAMES;
     const int rowsAlpha = openAlpha * (navRowsFrame + 2) / (NAV_ROWS_FRAMES + 2);
     diaSetPaneLook(rowsAlpha, openDrop + 6 * (NAV_ROWS_FRAMES - navRowsFrame) / NAV_ROWS_FRAMES);
@@ -658,7 +681,7 @@ static int navChrome(int rowsFocus, int hintId, int editing)
         fntRenderString(font, x + 12, 22, ALIGN_VCENTER, 0, 0, version, setuiAlpha(gTheme->textColor, 60));
 
     // The categories.
-    setuiBox(NAV_MARGIN, top, NAV_LIST_W, height, setuiPanel(0x62), setuiInk(0x1C));
+    setuiBox(NAV_MARGIN, top, navListW, height, setuiPanel(0x62), setuiInk(0x1C));
     int pitch = (height - 12) / NAV_CATS;
     if (pitch > 38)
         pitch = 38;
@@ -669,15 +692,17 @@ static int navChrome(int rowsFocus, int hintId, int editing)
             static int barY;
             const int left = y - barY;
             barY = (navOpenFrame < 2 || (left < 2 && left > -2)) ? y : barY + left / 2;
-            setuiBox(NAV_MARGIN + 4, barY, NAV_LIST_W - 8, pitch - 2, rowsFocus ? setuiInk(0x12) : setuiAccent(0x30 + setuiPulse()),
+            setuiBox(NAV_MARGIN + 4, barY, navListW - 8, pitch - 2, rowsFocus ? setuiInk(0x12) : setuiAccent(0x30 + setuiPulse()),
                      rowsFocus ? setuiInk(0x1C) : setuiAccent(0x60));
         }
         x = NAV_MARGIN + 12;
         x += setuiBadge(i, here, x, cy - SETUI_BADGE / 2) + 8;
-        fntRenderStringFit(font, x, cy, ALIGN_VCENTER, NAV_MARGIN + NAV_LIST_W - 22 - x, _l(navCats[i].name),
-                           here ? setuiLit() : setuiDim(), here && !rowsFocus);
+        if (namesAlpha < 0x10)
+            continue;
+        fntRenderStringFit(font, x, cy, ALIGN_VCENTER, NAV_MARGIN + navListW - 22 - x, _l(navCats[i].name),
+                           setuiWithAlpha(here ? setuiLit() : setuiDim(), (here ? 0x80 : 0x58) * namesAlpha / 0x80), here && !rowsFocus);
         if (here)
-            fntRenderString(font, NAV_MARGIN + NAV_LIST_W - 18, cy, ALIGN_VCENTER, 0, 0, ">", setuiDim());
+            fntRenderString(font, NAV_MARGIN + navListW - 18, cy, ALIGN_VCENTER, 0, 0, ">", setuiWithAlpha(setuiDim(), 0x58 * namesAlpha / 0x80));
     }
 
     // The category's panel: its name, its tabs, then (drawn by the dialog) its rows, and what the row is for.
@@ -785,8 +810,7 @@ void SettingsShell::beginDialog(struct UIItem *ui)
             if (item->type == UI_SPLITTER || item->type == UI_OK || (item->type == UI_HEADER && item == ui))
                 item->tabHidden = 1;
 
-    const int x = navPanelX() + NAV_PAD, y = navRowsTop();
-    diaSetPane(x, y, navPanelW() - 2 * NAV_PAD - 8, navAboutTop() - 18 - y, &navChrome);
+    navSetPane();
     navShown = ui;
     navBegan = 1;
     diaSetSettingsShell(ui, "");
@@ -901,6 +925,7 @@ void SettingsShell::showFromPage(int page, int showIndexFirst)
     // The categories first, or (a shortcut such as the PS1 list's) straight into the rows of `page`.
     navCat = navTab = 0;
     navOpenFrame = 0;
+    navListW = NAV_LIST_W;
     diaSetPaneRows(0);
     if (!showIndexFirst) {
         for (int c = 0; c < NAV_CATS; c++) {
