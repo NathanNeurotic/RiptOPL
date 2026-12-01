@@ -2889,9 +2889,9 @@ gui_strings:
   string: System
 - comment: 'Settings: one line about the highlighted category, shown under its rows.'
   label: SETNAV_ABOUT_LIBRARY
-  string: How the game lists look, which pages they have, and what RiptOPL opens on.
+  string: How the game lists look and what they show, what happens at start-up, and the saved lists.
 - label: SETNAV_ABOUT_DEVICES
-  string: Which drives and cards RiptOPL looks at when it starts, and where on them.
+  string: Which drives, cards and pages RiptOPL starts, which page it opens on, and where on the drives to look.
 - label: SETNAV_ABOUT_NETWORK
   string: The PS2's own address and the server its network games come from.
 - label: SETNAV_ABOUT_DISPLAY
