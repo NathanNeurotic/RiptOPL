@@ -203,6 +203,7 @@ struct SBP2Diag
     int error;           /* that step's result */
     int write;           /* result of the last LOGIN pointer write */
     unsigned int status; /* first quadlet of the LOGIN status block after the last wait */
+    unsigned int scans;  /* searches of the bus that finished */
 };
 extern struct SBP2Diag sbp2Diag;
 #define sbp2DiagSet(s, e) (sbp2Diag.stage = (s), sbp2Diag.error = (e))
