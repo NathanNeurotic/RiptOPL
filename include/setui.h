@@ -30,6 +30,16 @@ void setuiSwitch(int x, int y, int on, int dim, int live);
 // 0 to 12 and back, slowly: added to the selected row's bar so it breathes.
 int setuiPulse(void);
 
+// A dialog's own panel: one glass box behind all of it.
+void setuiDialogBox(int x, int y, int w, int h);
+// A message screen: what is behind it, then one glass box around the message.
+enum { SETUI_MSG_PLASMA, SETUI_MSG_OVER, SETUI_MSG_BLACK };
+void setuiMessageFrame(int behind);
+// A centred menu (a game's options, an app's): its panel, and the bar on the row drawn at `selY`.
+void setuiMenuPanel(int top, int bottom, int selY);
+// The row of button hints at the bottom right. `change` puts Left/Right first, for a value being changed.
+void setuiHints(int count, int *hints, int *icons, int change);
+
 // The Start menu: its rows in a panel that is the Settings category list's own box, so that opening Settings
 // changes what is in the box and nothing jumps. `boxAlpha` and `namesAlpha` are 0 to 0x80, `dx` shifts it
 // sideways (it slides in), `bar` draws the selected row's bar. The rows come from menuStartRows.

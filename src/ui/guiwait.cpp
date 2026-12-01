@@ -7,6 +7,7 @@
 // Blocking waits on the I/O thread and the plain text status screen. Split out of gui.cpp.
 
 #include "include/opl.h"
+#include "include/setui.h"
 #include "include/plasma.h"
 #include "include/gui.h"
 #include "include/guiint.h"
@@ -254,7 +255,7 @@ void guiRenderTextScreen(const char *message, bool drawMenu)
     // information, so it is hidden. Interactive dialogs keep the translucent overlay only when the
     // caller chose what sits behind them (guiMsgBox with a ui, the prompts over the settings
     // background); the video-mode, remove-settings and cheat-selection screens went opaque too.
-    rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, gColBlack);
+    setuiMessageFrame(SETUI_MSG_PLASMA);
 
     guiDrawMsgText(message);
 

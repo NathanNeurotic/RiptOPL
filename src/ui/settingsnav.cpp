@@ -599,6 +599,25 @@ static void navDrawTabs(int x, int y, int room)
     navIcon(R1_ICON, x + 2, cy, NAV_TAB_ICON_H);
 }
 
+// The row of button hints at the bottom right. `change` puts Left/Right first: a value is being changed,
+// and they change it, as its "< >" says.
+void setuiHints(int count, int *hints, int *icons, int change)
+{
+    const int font = gTheme->fonts[0], y = gTheme->usedHeight - 32;
+    int x;
+
+    if (change) {
+        int changeHints[4] = {_STR_SETNAV_CHANGE, hints[0], hints[1], count > 2 ? hints[2] : 0};
+        int changeIcons[4] = {RIGHT_ICON, icons[0], icons[1], count > 2 ? icons[2] : 0};
+        x = guiAlignSubMenuHints(count + 1, changeHints, changeIcons, font, 12, 2) - rmWideScale(20) - 2;
+        x = navIcon(LEFT_ICON, x, y + 10, 20) + 2;
+        x = guiDrawIconAndText(RIGHT_ICON, _STR_SETNAV_CHANGE, font, x, y, gTheme->textColor) + 12;
+    } else
+        x = guiAlignSubMenuHints(count, hints, icons, font, 12, 2);
+    for (int i = 0; i < count; i++)
+        x = guiDrawIconAndText(icons[i], hints[i], font, x, y, gTheme->textColor) + 12;
+}
+
 static void navDrawHints(int rowsFocus, int editing)
 {
     int hints[3], icons[3] = {guiConfirmIcon(), guiCancelIcon(), START_ICON};
@@ -615,19 +634,34 @@ static void navDrawHints(int rowsFocus, int editing)
         hints[1] = rowsFocus ? _STR_SETNAV_CATEGORIES : _STR_BACK;
         hints[2] = _STR_SAVE_CHANGES;
     }
-    const int y = gTheme->usedHeight - 32;
-    int x;
-    if (editing) {
-        // Left and Right change the value, as its "< >" says: both arrows, then the hints.
-        int changeHints[4] = {_STR_SETNAV_CHANGE, hints[0], hints[1], hints[2]};
-        int changeIcons[4] = {RIGHT_ICON, icons[0], icons[1], icons[2]};
-        x = guiAlignSubMenuHints(count + 1, changeHints, changeIcons, gTheme->fonts[0], 12, 2) - rmWideScale(20) - 2;
-        x = navIcon(LEFT_ICON, x, y + 10, 20) + 2;
-        x = guiDrawIconAndText(RIGHT_ICON, _STR_SETNAV_CHANGE, gTheme->fonts[0], x, y, gTheme->textColor) + 12;
+    setuiHints(count, hints, icons, editing);
+}
+
+// A dialog's own panel: one glass box behind all of it.
+void setuiDialogBox(int x, int y, int w, int h)
+{
+    setuiFrame++; // the selected row's bar breathes here too
+    setuiBox(x, y, w, h, setuiPanel(0x62), setuiInk(0x1C));
+}
+
+// A message screen (a question, a warning, a wait): what is behind it, then one glass box where its two white
+// rules used to be. Behind it is the plasma, or SETUI_MSG_OVER a wash across what the caller drew, or
+// SETUI_MSG_BLACK plain black.
+void setuiMessageFrame(int behind)
+{
+    if (behind == SETUI_MSG_PLASMA) {
+        guiDrawBGPlasma();
+        guiDrawAmbientEffects();
     } else
-        x = guiAlignSubMenuHints(count, hints, icons, gTheme->fonts[0], 12, 2);
-    for (int i = 0; i < count; i++)
-        x = guiDrawIconAndText(icons[i], hints[i], gTheme->fonts[0], x, y, gTheme->textColor) + 12;
+        rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, behind == SETUI_MSG_OVER ? gColDarker : gColBlack);
+    setuiDialogBox(50, 75, gGuiScreenWidth - 100, 336);
+}
+
+// A centred menu (a game's options, an app's): its panel from `top` to `bottom`, and the bar on the row at `selY`.
+void setuiMenuPanel(int top, int bottom, int selY)
+{
+    setuiDialogBox(130, top, gGuiScreenWidth - 260, bottom - top);
+    setuiBox(138, selY - 12, gGuiScreenWidth - 276, 24, setuiAccent(0x30 + setuiPulse()), setuiAccent(0x60));
 }
 
 // ------------------------------- the Start menu's panel -------------------------------

@@ -7,6 +7,7 @@
 // Settings screens (the guiShow*Config family and the Settings shell). Split out of gui.cpp.
 
 #include "include/opl.h"
+#include "include/setui.h"
 #include "include/cfgtitle.h"
 #include "include/plasma.h"
 #include "include/gui.h"
@@ -3552,10 +3553,7 @@ static int guiConfirmVideoMode(void)
         // behind the prompt. Once the backdrop went opaque, rendering that page first (guiShow) was
         // pure frame time -- in the heavy high-res modes enough that the hold bar advanced in big
         // steps and the keep landed while it still looked 4/5 full (zackcage6, 09-26).
-        rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, gColBlack);
-
-        rmDrawLine(50, 75, gGuiScreenWidth - 50, 75, gColWhite);
-        rmDrawLine(50, 410, gGuiScreenWidth - 50, 410, gColWhite);
+        setuiMessageFrame(SETUI_MSG_BLACK);
 
         int textBottom = guiDrawMsgText(_l(_STR_CFM_VMODE_CHG));
         // How long until the automatic revert (zackcage6's idea). Hidden during a hold. A hold does NOT

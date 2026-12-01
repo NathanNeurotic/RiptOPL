@@ -3295,10 +3295,21 @@ void menuRenderGameMenu()
     char *cfgSource = gameConfigSource();
     fntRenderString(gTheme->fonts[0], 320, 40, ALIGN_CENTER, 0, 0, cfgSource, gTheme->textColor);
 
+    // The rows' panel and the selected row's bar, as the Start menu has them: where the rows below will land.
+    int selY = y, endY = y;
+    for (cp = 0; cp < count; cp++) {
+        if (cp == sitem)
+            selY = endY;
+        endY += spacing;
+        if (cp == (GAME_SAVE_CHANGES - 1) || cp == (GAME_REMOVE_CHANGES - 1))
+            endY += spacing / 2;
+    }
+    setuiMenuPanel(y - spacing / 2 - 4, endY - spacing / 2 + 4, selY);
+
     // settings list
-    for (it = gameMenu; it; it = it->next, cp++) {
+    for (it = gameMenu, cp = 0; it; it = it->next, cp++) {
         // render, advance
-        fntRenderString(gTheme->fonts[0], 320, y, ALIGN_CENTER, 0, 0, submenuItemGetText(&it->item), (cp == sitem) ? gTheme->selTextColor : gTheme->textColor);
+        fntRenderString(gTheme->fonts[0], 320, y, ALIGN_CENTER, 0, 0, submenuItemGetText(&it->item), (cp == sitem) ? setuiLit() : setuiText());
         y += spacing;
         if (cp == (GAME_SAVE_CHANGES - 1) || cp == (GAME_REMOVE_CHANGES - 1))
             y += spacing / 2;
@@ -3663,9 +3674,10 @@ void menuRenderAppMenu()
         fntRenderStringFit(gTheme->fonts[0], 320, 43, ALIGN_CENTER, 600,
                            _l(_STR_PS1_SAVE_GUIDANCE), gTheme->textColor, 0);
 
+    setuiMenuPanel(y - spacing / 2 - 4, y + count * spacing - spacing / 2 + 4, y + sitem * spacing);
     for (it = appMenu; it; it = it->next, cp++) {
         // render, advance
-        fntRenderString(gTheme->fonts[0], 320, y, ALIGN_CENTER, 0, 0, submenuItemGetText(&it->item), (cp == sitem) ? gTheme->selTextColor : gTheme->textColor);
+        fntRenderString(gTheme->fonts[0], 320, y, ALIGN_CENTER, 0, 0, submenuItemGetText(&it->item), (cp == sitem) ? setuiLit() : setuiText());
         y += spacing;
     }
 
