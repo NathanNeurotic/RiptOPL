@@ -130,7 +130,7 @@ HTTP and [RETROACHIEVEMENTS.md](RETROACHIEVEMENTS.md) for the RA rows.
 | - SMB Server - (- NFS Server - while Protocol is NFS): Address Type | IP address or NetBIOS name. | `smb_share_use_nbns` *(net)* |
 | Address | The server's IP address or NetBIOS name. | `smb_ip`, `smb_share_nb_addr` *(net)* |
 | Port | SMB port (Advanced Options). | `smb_port` *(net)* |
-| Share, User, Password | The share and its login (SMB only; NFS has no login). An empty Share lists the server's shares on SMBv1 only: SMB2/3 needs the name typed in, and shows error 304 without it. | `smb_share`, `smb_user`, `smb_pass` *(net)* |
+| Share, User, Password | The share and its login (SMB only; NFS has no login). Leave Share empty to pick from a list of the server's shares. | `smb_share`, `smb_user`, `smb_pass` *(net)* |
 | NFS Export | NFS only: the exported folder, for example `/srv/ps2`, or `/` (the default) for the whole server. NFS version 4.0 on TCP 2049. | `nfs_export` *(net)* |
 | NFS Writes | NFS only. Off (the default): read only, no Rename or Delete, no VMC on the export, game settings kept next to RiptOPL's own. On: writes where the server allows them. | `nfs_writes` *(net)* |
 | HTTP server, HTTP port, HTTP base path | HTTP only: the catalogue server. | `http_ip`, `http_port`, `http_base_path` *(net)* |
