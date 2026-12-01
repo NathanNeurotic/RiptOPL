@@ -1559,9 +1559,9 @@ static void smb2man_keepalive_thread(void *arg)
 _Static_assert(SHARELIST_BUF % 4 == 0, "the entry after the reply must stay word-aligned");
 
 static const uint8_t srvsvc_bind[72] = {
-    5, 0, 11, 3, 0x10, 0, 0, 0, 72, 0, 0, 0, 1, 0, 0, 0,                    // bind, first+last, little-endian, call 1
+    5, 0, 11, 3, 0x10, 0, 0, 0, 72, 0, 0, 0, 1, 0, 0, 0, // bind, first+last, little-endian, call 1
     SHARELIST_FRAG & 0xff, SHARELIST_FRAG >> 8, SHARELIST_FRAG & 0xff, SHARELIST_FRAG >> 8, 0, 0, 0, 0,
-    1, 0, 0, 0, 0, 0, 1, 0,                                                 // one context (0), one transfer syntax
+    1, 0, 0, 0, 0, 0, 1, 0,                                                                                     // one context (0), one transfer syntax
     0xc8, 0x4f, 0x32, 0x4b, 0x70, 0x16, 0xd3, 0x01, 0x12, 0x78, 0x5a, 0x47, 0xbf, 0x6e, 0xe1, 0x88, 3, 0, 0, 0, // srvsvc 3.0
     0x04, 0x5d, 0x88, 0x8a, 0xeb, 0x1c, 0xc9, 0x11, 0x9f, 0xe8, 0x08, 0x00, 0x2b, 0x10, 0x48, 0x60, 2, 0, 0, 0, // NDR 2.0
 };
