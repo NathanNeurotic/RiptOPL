@@ -900,9 +900,8 @@ void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFo
     int rowHidden = 0, rowShown = 0; // a row of hidden controls takes no line (diaRowCollapses)
     int lead = 1;                    // nothing but spacers drew on this row yet (diaWrapRoom, as diaLayoutBottom)
     int rowStart = 1;                // rc is the first item of its line (the selected row's bar is drawn there)
-    // The selected row gets a faint bar in the theme's selected-text colour across the whole line, label and value,
-    // in place of the box around the value: with many settings on a page the box alone is hard to follow. Theme
-    // Settings -> Selection -> Highlight turns it off with the list's bar, and the box comes back. An OK button row,
+    // The selected row gets a bar in the selected-text colour across the whole line, label and value, in place of
+    // the box around the value: with many settings on a page the box alone is hard to follow. An OK button row,
     // and a row whose bar is out of view, keep the box.
     diaRowBarShown = 0;
     const int rowBar = cur != NULL && cur->type != UI_OK;
