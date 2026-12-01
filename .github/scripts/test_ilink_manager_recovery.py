@@ -42,9 +42,11 @@ static void CpuResumeIntr(int state) { (void)state; }
 static int iLinkResponsePending(void) { return responsePending; }
 static unsigned int TimeoutCallbackFunction(void *argv);
 enum { IEEE1394_TCODE_READQ=4, IEEE1394_TCODE_READQ_RESPONSE=6, IEEE1394_TCODE_WRITEQ=0, IEEE1394_TCODE_WRITE_RESPONSE=2 };
+static unsigned char preparedLabel;
 static void iLinkPrepareResponse(struct TransactionContextData *ctx,unsigned char label,unsigned char code,void *buffer,unsigned int length) {
-    (void)ctx;(void)label;(void)code;(void)buffer;(void)length;
+    (void)ctx;(void)code;(void)buffer;(void)length;preparedLabel=label;
 }
+struct iLinkDiag { unsigned int tag[2],taken,dropped,timeouts,last; } iLinkDiag;
 struct Registers { unsigned int ubufTransmitClear,ubufTransmitNext,ubufTransmitLast; };
 static struct Registers regs;
 static struct Registers *ILINKRegisterBase=&regs;
@@ -164,6 +166,35 @@ int main(void) {
     }
     reset();NoResponseHandler(0,data,3);
     CHECK(rxReads==3,"unhandled packet is drained with current TTY configuration");
+#ifdef RETRY_LABEL
+    {
+        /* A retry keeps its label, so the drive's late answer to the earlier try still answers it (the SDK
+         * gives every request label 1); any other request takes a new one. */
+        unsigned char first,again;
+        unsigned int one[]={1},two[]={2};
+        reset();iLinkReadReq(&ctx,0xffff,0xf0000414,data,4);first=preparedLabel;
+        reset();iLinkReadReq(&ctx,0xffff,0xf0000414,data,4);again=preparedLabel;
+        CHECK(again==first,"a retried read keeps its label");
+        reset();iLinkReadReq(&ctx,0xffff,0xf0000418,data,4);
+        CHECK(preparedLabel!=again,"a read of another address takes a new label");first=preparedLabel;
+        reset();struct TransactionContextData other={.GenerationNumber=1,.NodeID=1};
+        iLinkReadReq(&other,0xffff,0xf0000418,data,4);
+        CHECK(preparedLabel!=first,"the same read of another node takes a new label");first=preparedLabel;
+        reset();GenerationNumber=2;struct TransactionContextData later={.GenerationNumber=2,.NodeID=1};
+        iLinkReadReq(&later,0xffff,0xf0000418,data,4);
+        CHECK(preparedLabel!=first,"the same read after a bus reset takes a new label");first=preparedLabel;
+        reset();iLinkWriteReq(&ctx,0xffff,0xf0000418,one,4);
+        CHECK(preparedLabel!=first,"a write to the address just read takes a new label");first=preparedLabel;
+        reset();iLinkWriteReq(&ctx,0xffff,0xf0000418,one,4);
+        CHECK(preparedLabel==first,"a retried write keeps its label");
+        reset();iLinkWriteReq(&ctx,0xffff,0xf0000418,two,4);
+        CHECK(preparedLabel!=first,"a write of other data takes a new label");
+        for(int i=0;i<70;i++) { reset();iLinkReadReq(&ctx,0xffff,0xf0000400+4*(unsigned int)i,data,4);
+            CHECK(preparedLabel<63,"label 63 stays with PHT 00"); }
+        iLinkDiag.timeouts=0;reset();earlyError=2;iLinkReadReq(&ctx,0,0,data,4);
+        CHECK(iLinkDiag.timeouts==1,"a request whose alarm ran out is counted for the diagnostic line");
+    }
+#endif
     return failures ? 1 : 0;
 }
 '''
@@ -172,9 +203,10 @@ failed = False
 for manager in managers:
     tx = (manager / 'iLink_TxRx.c').read_text(encoding='utf-8')
     intr = (manager / 'iLink_intr.c').read_text(encoding='utf-8')
+    retryLabel = 'static unsigned char iLinkRequestLabel(' in tx
     functions = '\n'.join(function(tx, s) for s in (
         'static int iLinkSendData(', 'static unsigned int TimeoutCallbackFunction(', 'static int iLinkSync(',
-        'int iLinkReadReq(', 'int iLinkWriteReq('))
+        *(('static unsigned char iLinkRequestLabel(',) if retryLabel else ()), 'int iLinkReadReq(', 'int iLinkWriteReq('))
     functions = 'static iop_sys_clock_t Timeout={0,0};\n' + functions
     functions += '\n' + function(intr, 'static void NoResponseHandler(').replace('data = *buffer;', 'data = read_rx(buffer);')
     with tempfile.TemporaryDirectory() as directory:
@@ -182,9 +214,10 @@ for manager in managers:
         source.write_text(HARNESS.replace('@FUNCTIONS@', functions), encoding='utf-8')
         exe = Path(directory) / 'manager.exe'
         for flags in ([], ['-DDEBUG_TTY_FEEDBACK']):
+            flags = flags + (['-DRETRY_LABEL'] if retryLabel else [])
             subprocess.run(['gcc','-std=c99','-Wall','-Wextra','-Werror',*flags,str(source),'-o',str(exe)],check=True)
             run = subprocess.run([str(exe)],capture_output=True,text=True)
-            print(str(manager), 'TTY on' if flags else 'TTY off')
+            print(str(manager), 'TTY on' if '-DDEBUG_TTY_FEEDBACK' in flags else 'TTY off', '(retry label checked)' if retryLabel else '')
             print(run.stdout,end='')
             failed |= run.returncode != 0
 if failed:
