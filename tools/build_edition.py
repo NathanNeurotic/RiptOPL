@@ -211,6 +211,9 @@ def definition(edition, configuration="standard", toolchain=None, device=None):
             "linkfile": "ee_core/igrovl/linkfile", "opt": core["opt"],
             "cflags": ["-G0", "-ffunction-sections", "-fdata-sections"],
             "ldflags": ["-nostartfiles", "-nostdlib", "-Wl,--gc-sections", "-Wl,-Map,igrovl.map"]})
+    if toolchain == "llvm":
+        from build import without_mmi_align  # LLVM_EE_CFLAGS there says why
+        without_mmi_align(config)
     return config
 
 
