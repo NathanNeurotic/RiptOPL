@@ -737,3 +737,345 @@ translations:
   GLC_HDD_APA: "      HDD intern (APA)"
   ADV_HDD_CACHE: "      HDD intern (APA)"
   ADV_SMB_CACHE: "      Rețea (SMB/NFS)"
+  VCD_USB_MODE_EXFAT: exFAT
+  VCD_USB_MODE_FAT32: fat32
+  BDMA_SRC_ILINK: iLink
+  BDMA_MODE_ILINK: iLink
+  RA_NA_HDD: Jocurile HDLoader nu au fișier imagine pentru hash
+  RA_NA_HDD2: Creează fișierul .wl în xeRAbora și pune-l în RA/ pe partajare
+  HINT_POPS_GAMEID_DIR: Numește folderul de salvări al fiecărui joc după ID-ul discului, ex. POPS/SLUS_123.45/. Copiază mai întâi acolo SLOT0/SLOT1.VMC.
+  HINT_POPS_DISCS_DIR: Un singur folder de salvări pentru toate discurile unui joc, din POPS/DISCS_DIR.TXT de pe server. Copiază mai întâi acolo SLOT0/SLOT1.VMC.
+  HINT_POPS_CHEATS_WS: Citește CHEATS_WS.TXT în loc de CHEATS.TXT când folderul jocului are unul.
+  POPS_PATHMAP_ERR: Nu s-a putut scrie mc?:/POPSTARTER/PATHMAP.INI (necesită un folder POPSTARTER, cel mult 512 octeți).
+  HINT_AUTO_CREATE_VMC: Fără card atribuit slotului 1, creează un card de 8 MB pe dispozitivul jocului și îl atribuie. Cardurile existente sunt păstrate. Indisponibil pentru jocuri HTTP sau de pe HDD-ul intern cu Neutrino.
+  AUTO_VMC_TIMEOUT: Crearea VMC nu s-a terminat. Lansare anulată.
+  AUTO_VMC_INVALID: VMC-ul existent al acestui joc nu poate fi folosit de acest loader. A fost păstrat. Alege un card în Setările jocului.
+  AUTO_VMC_STILL_RUNNING: Crearea VMC încă rulează. Rămâi în meniu și așteaptă înainte de a reîncerca.
+  NEUTRINO_DVR_QUICKBOOT: Lansările DVR necesită resetarea în modul PSX. Elimină opțiunile -qb active.
+  NEUTRINO_DVR_FILE_MISSING: Componenta DVR a Neutrino este incompletă. Lipsește un fișier necesar sau calea e prea lungă
+  ERR_VMC_LBA_RANGE_CONTINUE: VMC %s din slotul %d este în afara intervalului de disc suportat de nucleul nativ. Continui fără acest card?
+  ERR_VMC_LAYOUT_CONTINUE: Aranjarea pe disc a VMC %s din slotul %d nu a putut fi verificată. Continui fără acest card?
+  ERR_VMC_PFS_LIMIT_CONTINUE: VMC %s din slotul %d depășește limita hărții de blocuri PFS a nucleului nativ. Continui fără acest card?
+  VMC_PFS_LIMIT_ON_CREATE: VMC a fost creat, dar HDD-ul l-a stocat în mai multe bucăți decât poate mapa nucleul nativ, deci va fi omis la lansare și se va folosi cardul real. Eliberează spațiu pe partiția OPL și creează-l din nou.
+  MODE8: Modul 8
+  HINT_MODE8: Citiri lente -- Citiri precise limitate la viteza CD (~900KB/s) pentru jocuri DVD al căror sunet se strică în Modul 1
+  BDMA_ERR_OLD: Folderul POPS al dispozitivului are drivere BDMA vechi -- copiază acolo folderul POPS al acestei versiuni.
+  NEUTRINO_VMC_FRAG_BUDGET_CONTINUE: Fișierele jocului și VMC folosesc %d/%d fragmente, peste limita comună a Neutrino. Omiți VMC %s și folosești Memory Card-ul fizic din slotul %d?
+  VMC_REBUILD: Reconstruiește
+  HINT_VMC_REBUILD: Copiază acest card într-un singur fișier continuu pe care nucleul nativ îl poate folosi. Necesită spațiu liber pentru o copie în timpul operației.
+  VMC_FILE_NEEDS_REBUILD: Prea fragmentat pentru nucleul nativ
+  VMC_REBUILD_CONFIRM: Reconstruiești acest VMC? Salvările sunt copiate într-un fișier nou continuu și verificate octet cu octet înainte să înlocuiască cardul. Nu se face copie de rezervă.
+  VMC_REBUILD_DONE: VMC reconstruit dintr-o bucată.
+  VMC_REBUILD_NO_ROOM: Nu e destul spațiu liber continuu pentru a reconstrui acest VMC. Nu s-a schimbat nimic. Eliberează spațiu pe dispozitiv și reîncearcă.
+  VMC_REBUILD_FAILED: VMC nu a putut fi reconstruit. Nu s-a schimbat nimic.
+  VMC_REBUILD_ABORTED: Reconstruire anulată. Nu s-a schimbat nimic.
+  VMC_REBUILD_STUCK: VMC a fost copiat dar nu a putut fi schimbat. Salvările tale sunt în fișierul .new din folderul VMC -- dacă cardul nu revine, redenumește acel fișier în .bin pe un PC.
+  VMC_REBUILD_UNSYNCED: VMC a fost reconstruit, dar HDD-ul nu a putut confirma că modificarea s-a salvat. Verifică salvările cardului înainte să te bazezi pe el.
+  EMBER_SELECT_DISC: Alege discul de pornire
+  EMBER_DISC_ENTRY: 'Disc %d: %s'
+  EMBER_DISCS_INVALID: Nu s-a putut citi discs.txt. Folosește un nume de fișier CUE pe linie (până la 16), cu toate discurile în folderul jocului.
+  EMBER_DISC_ARGS_TOO_LONG: Argumentul de lansare al discului ales e prea lung. Scurtează folderul jocului sau numele fișierului CUE.
+  VMC_SAVES: Salvări
+  HINT_VMC_SAVES: Salvările de pe acest card. Copiază-le într-un folder de pe unitate, copiază salvări înapoi sau șterge una.
+  VMC_ON_CARD: Pe card
+  HINT_VMC_ON_CARD: Alege o salvare de pe card cu Stânga și Dreapta, apoi Copiază afară sau Șterge.
+  VMC_FREE: Liber
+  VMC_IN_FOLDER: În folder
+  HINT_VMC_IN_FOLDER: Alege un folder de salvare sau un fișier .psu cu Stânga și Dreapta, apoi Copiază înăuntru.
+  VMC_FOLDER: Folder
+  VMC_EXPORT: Copiază afară
+  HINT_VMC_EXPORT: Copiază salvarea aleasă în folder, ca folder de salvare propriu. Cardul nu se schimbă.
+  VMC_IMPORT: Copiază înăuntru
+  HINT_VMC_IMPORT: Copiază folderul de salvare sau fișierul .psu ales pe card.
+  HINT_VMC_SAVE_DELETE: Șterge salvarea aleasă de pe card.
+  VMC_SAVE_EXPORTED: '%s a fost copiat în %s.'
+  VMC_SAVE_IMPORTED: '%s a fost copiat pe card.'
+  VMC_SAVE_DELETE_CONFIRM: Ștergi %s de pe acest card? Nu se poate anula.
+  VMC_SAVES_ERR_NOT_CARD: Acest fișier nu este o imagine de Memory Card PS2 lizibilă.
+  VMC_SAVES_ERR_READ_ONLY: Această imagine de card are date ECC (un card PCSX2). Salvările pot fi copiate afară, dar cardul nu poate fi modificat aici.
+  VMC_SAVES_ERR_NO_ROOM: Nu e destul spațiu liber pe card pentru această salvare.
+  VMC_SAVES_ERR_EXISTS: Există deja o salvare cu acest nume.
+  VMC_SAVES_ERR_TOO_BIG: Această salvare e prea mare pentru un Memory Card, are peste 64 de fișiere sau un nume mai lung de 32 de caractere.
+  VMC_SAVES_ERR_WRITE: Salvarea nu a putut fi scrisă. Unitatea e plină sau protejată la scriere?
+  VMC_SAVES_ERR_READ: Imaginea cardului nu a putut fi citită, sau tabelele ei sunt deteriorate.
+  FONT_SIZE: Mărime font
+  HINT_FONT_SIZE: Mărimea textului standard din meniu. Fonturile temelor cu alte mărimi își păstrează mărimea originală.
+  GLYPH_SET: Simboluri butoane
+  HINT_GLYPH_SET: Imaginile butoanelor din indicii. Temă le folosește pe cele ale temei (sau cheia ei glyph_set); celelalte le înlocuiesc în orice temă.
+  GLYPHS_BUILTIN: Integrate
+  GLYPHS_STANDARD: Standard
+  GLYPHS_WHITE: Albe
+  RA_BADGE_POS: Semn RA în lista de jocuri
+  RA_BADGE_PREFIX: Prefix
+  RA_BADGE_SUFFIX: Sufix
+  HINT_RA_BADGE_SUFFIX: Prefix pune "RA " înainte de nume. Sufix pune " [RA]" după. Ambele păstrează ordinea alfabetică.
+  HINT_SMB_PORT: 'Portul SMB al PC-ului. Windows, Samba și un NAS folosesc 445. PS2 Servers: portul afișat pe cardul său. Selectează-l, apoi apasă Triunghi pentru a scrie numărul.'
+  NEUTRINO_DVR_BACKEND_OVERRIDE: Lansarea DVR își alege propriul backend. Elimină -bsd= și -bsdfs= din argumentele Neutrino globale și per joc.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino nu urmărește realizările pentru jocurile HDD (HD Loader). Lansare fără realizări. Nucleul OPL le urmărește.
+  MMCE_GAMEID_CARD_WAIT: MMCE pregătește Memory Card-ul acestui joc (%d s). Jocul pornește când e gata; START îl pornește acum.
+  POPS_FILES_MISSING: 'POPSTARTER are nevoie de fișierele POPS de la Sony și acestea lipsesc: %s (în %s%s). Fără ele jocul afișează un ecran negru. Lansezi oricum?'
+  SORT_AZ: De la A la Z
+  SORT_LAST_PLAYED: Ultimul jucat
+  VIEW_RECENT: Jucate recent
+  RANDOM_GAME: Joc aleatoriu
+  RANDOM_GAME_NONE: Nu există jocuri pe această pagină de ales.
+  ALL_GAMES: Toate jocurile
+  ALL_GAMES_LIST: Lista tuturor jocurilor
+  HINT_ALL_GAMES: O pagină listează jocurile tuturor dispozitivelor pornite, PS2, PS1 și aplicații împreună. Filele dispozitivelor se retrag când jocurile lor sunt pe ea. Un joc pe două dispozitive arată numele fiecăruia. L3 comută Toate, PS2, PS1, Aplicații, Favorite și Recente.
+  VIEW_ALL_GAMES: Toate jocurile
+  VIEW_FAVORITES: Favorite
+  HIDE_GAME: Ascunde jocul
+  UNHIDE_GAME: Arată jocul din nou
+  HIDE_GAME_CONFIRM: Ascunzi %s? Iese din toate listele, inclusiv Toate jocurile și Favorite. Setări > Bibliotecă > Liste > Arată jocurile ascunse îl listează din nou.
+  GAME_HIDDEN: 'Ascuns: %s'
+  GAME_UNHIDDEN: 'Afișat din nou: %s'
+  HIDDEN_SAVE_FAILED: Lista de ascunse nu a putut fi scrisă pe dispozitivul jocului. E protejat la scriere?
+  HIDDEN_NO_LIST: Acest dispozitiv nu poate păstra o listă de ascunse.
+  SHOW_HIDDEN_GAMES: Arată jocurile ascunse
+  HINT_SHOW_HIDDEN_GAMES: Listează jocurile ascunse cu Ascunde jocul, ca unul să poată fi afișat din nou din meniul său. Fiecare dispozitiv are propriul hidden.txt.
+  DELETE_GAME_PLAN: 'Ștergi %s? Pleacă: %d fișier(e) de joc, %d fișier(e) de setări, %d imagine(i) și %d fișier(e) de coduri. Rămân: salvările VMC.'
+  DELETE_GAME_SHARED: Pe acest dispozitiv există altă copie a jocului, deci setările, imaginile și codurile rămân.
+  DELETE_GAME_LAST_CHECK: 'Ultima verificare: %s se șterge definitiv și nu poate fi recuperat. Îl ștergi?'
+  GAME_DELETED: 'Șters: %s'
+  GAME_DELETED_PARTLY: '%s a fost șters, dar unele fișiere de setări, imagini sau coduri nu au putut fi eliminate.'
+  GAME_DELETE_FAILED: '%s nu a putut fi șters. Dispozitivul e protejat la scriere?'
+  POPS_COPY_OFFER: Fișierele POPS de la Sony sunt în %s. Copiezi %s în %s%s și lansezi?
+  POPS_COPYING: Se copiază %s...
+  POPS_COPY_FAILED: '%s nu a putut fi copiat în %s%s. Unitatea e plină sau protejată la scriere?'
+  DRIVE_STATUS: Starea unităților
+  DRIVE_STATUS_SCANNING: Se verifică unitățile...
+  DRIVE_STATUS_SPACE: '%s liberi din %s (%s, clustere de %s)'
+  DRIVE_STATUS_EXFAT_HDD: HDD intern (exFAT)
+  DRIVE_STATUS_UNKNOWN: o unitate de tip necunoscut
+  DRIVE_STATUS_HDD: 'HDD intern (APA): %s liberi din %s'
+  DRIVE_STATUS_MC: 'Memory Card %d: %d KB liberi'
+  DRIVE_STATUS_NONE: Nicio unitate nu e pornită încă. Pornește una din pagina ei sau pune-o pe Auto în Setări.
+  DRIVE_STATUS_SETTINGS: 'Setări: %s'
+  SAVE_DIAGNOSTICS: Salvează diagnosticul
+  HINT_SAVE_DIAGNOSTICS: Scrie ce a notat RiptOPL despre controlere, unități, cardurile MMCE și ultimele lansări în DIAG.TXT din folderul de setări. Trimite-l cu un raport de eroare.
+  DIAG_SAVED: Diagnosticul este în %s.
+  DIAG_SAVE_FAILED: Diagnosticul nu a putut fi scris în %s. Dispozitivul e protejat la scriere?
+  ERR_VMC_FRAGMENTS_CONTINUE: VMC %s are %d fragmente. Continui cu Memory Card-ul din slotul %d?
+  VMC_DEFRAGMENT_HINT: Fă o copie a VMC pe un PC, scoate-l de pe dispozitiv, apoi copiază-l înapoi. Dacă e încă fragmentat, eliberează spațiu și reîncearcă. Nu șterge niciodată singura copie.
+  IGR_MENU: Meniu în joc (Beta)
+  HINT_IGR_MENU: 'Combinația IGR pune jocul pe pauză sub un meniu: Continuă, Coduri, Ieși din joc, Oprește. Doar jocuri cu nucleul OPL pe un PS2 real; unde nu poate desena, combinația iese din joc ca înainte.'
+  IGR_ALT_COMBO: Combinație IGR
+  HINT_IGR_ALT_COMBO: 'Butoanele care ies dintr-un joc (jocuri cu nucleul OPL). Apasă pentru a înregistra combinația ta: ține cel puțin 3 butoane 3 secunde. Cu combinația ta, cele obișnuite rămân jocului, și doar Combinația IGR de oprire (dacă e setată) sau butonul de pornire oprește.'
+  IGR_POWER_COMBO: Combinație IGR de oprire
+  HINT_IGR_POWER_COMBO: 'Oprită implicit. Apasă pentru a înregistra butoane care opresc consola dintr-un joc (jocuri cu nucleul OPL): ține cel puțin 3 butoane 3 secunde. Trebuie să difere de Combinația IGR.'
+  IGR_POWER_COMBO_RECORD: Ține butoanele combinației de oprire (cel puțin 3) 3 secunde. Ține doar Triunghi 5 secunde pentru a o dezactiva. Ține doar Cerc 5 secunde pentru a anula.
+  IGR_COMBO_TAKEN: Combinația IGR și Combinația IGR de oprire trebuie să folosească butoane diferite. Nu s-a schimbat nimic.
+  IGR_COMBO_RECORD: Ține butoanele combinației IGR (cel puțin 3) 3 secunde. Ține doar Triunghi 5 secunde pentru a reveni la combinația obișnuită (L1+L2+R1+R2+Start+Select). Ține doar Cerc 5 secunde pentru a anula.
+  IGR_COMBO_USE_DEFAULT: Înapoi la combinația obișnuită
+  IGR_COMBO_TURN_OFF: Dezactivează
+  GRID_LAYOUT: Aranjare grilă
+  HINT_GRID_LAYOUT: 'Coperți pe pagină în vizualizarea Grilă: cea a temei, sau o presetare. O imagine 16:9 încape mai multe coloane, și fiecare presetare arată forma pe care o are pe imaginea actuală. Grilă (7x2) își păstrează forma.'
+  GRID_COMPACT: Compactă
+  LIBRARY: Bibliotecă
+  LIBRARY_PAGES: Pagini
+  HINT_LIBRARY: Pagini dă fiecărui dispozitiv propria filă. Lista tuturor jocurilor pune jocurile tuturor dispozitivelor pornite, PS2, PS1 și aplicații, pe o singură pagină. Aceeași setare ca Lista tuturor jocurilor din Surse de jocuri.
+  VMC_EXPORT_PSU: Copiază afară ca PSU
+  HINT_VMC_EXPORT_PSU: Copiază salvarea aleasă în folder ca un fișier .psu, formatul folosit de uLaunchELF, EMS și Apollo. Cardul nu se schimbă.
+  VMC_SAVES_ERR_PSU: Acest fișier .psu e trunchiat sau nu e o salvare PS2.
+  FILE_MANAGER: Manager de fișiere
+  FM_DRIVES: Unități
+  FM_UP: .. (un folder mai sus)
+  FM_PAGE: Pagina %d din %d, %d elemente
+  FM_EMPTY: Acest folder e gol.
+  FM_CANT_OPEN: '%s nu a putut fi deschis.'
+  FM_CLIP_COPY: 'Clipboard: %d de copiat'
+  FM_CLIP_CUT: 'Clipboard: %d de mutat'
+  FM_MARKED: '%d marcate'
+  FM_PASTE: Lipește aici
+  FM_NEW_FOLDER: Folder nou
+  FM_OPEN: Deschide
+  FM_COPY: Copiază
+  FM_CUT: Taie
+  FM_MARK: Marchează
+  FM_UNMARK: Demarchează
+  FM_PASTE_PSU: Lipește ca PSU
+  FM_NO_SAVES: Nimic din clipboard nu e un folder de salvare (un folder cu icon.sys).
+  FM_UNPACK_PSU: Despachetează PSU aici
+  HINT_FM_ROW: X deschide un folder sau arată ce se poate face cu un fișier. Pătrat îl marchează. Triunghi arată ce se poate face cu el. L1/R1 schimbă pagina, Cerc urcă un folder.
+  HINT_FM_PASTE: 'Copiază sau mută conținutul clipboardului în acest folder. Un nume deja existent nu e niciodată înlocuit: e sărit și semnalat. Un folder de salvare lipit pe un Memory Card ajunge în rădăcina cardului, iar un .psu lipit pe el se despachetează în salvarea sa.'
+  HINT_FM_NEW_FOLDER: Creează aici un folder, cu un nume pe care îl scrii.
+  HINT_FM_COPY: Pune în clipboard elementele marcate, sau acesta dacă niciunul nu e marcat. Lipește aici le copiază.
+  HINT_FM_CUT: Pune în clipboard elementele marcate, sau acesta dacă niciunul nu e marcat. Lipește aici le mută; fiecare își părăsește locul vechi doar când e complet în cel nou.
+  HINT_FM_RENAME: Dă acestui element un nume nou, scris la tastatură.
+  HINT_FM_DELETE: Șterge elementele marcate, sau acesta dacă niciunul nu e marcat, foldere cu tot conținutul. Se cere confirmare întâi.
+  HINT_FM_PASTE_PSU: 'Creează aici un fișier .psu din fiecare folder de salvare din clipboard (un folder cu icon.sys): formatul folosit de uLaunchELF, EMS și Apollo. Salvările în sine nu se schimbă.'
+  HINT_FM_UNPACK_PSU: Despachetează acest .psu în folderul său de salvare aici. Pe un Memory Card salvarea ajunge în rădăcina cardului, unde o caută jocurile.
+  HINT_FM_OPEN: Deschide acest folder.
+  HINT_FM_RUN: Pornește acest ELF, cum pornește o aplicație de pe pagina Aplicații.
+  HINT_FM_MARK: Marchează acest element, ca Copiază, Taie și Șterge să acționeze pe toate cele marcate. Pătrat pe un rând face la fel.
+  FM_DELETE_CONFIRM: Ștergi %s? Nu se poate anula.
+  FM_DELETE_MARKED_CONFIRM: Ștergi cele %d elemente marcate? Nu se poate anula.
+  FM_WORKING: Se copiază %s... %d%%
+  FM_DELETING: Se șterge %s...
+  FM_FAILED: '%s: %s'
+  FM_ERR_EXISTS: Există deja ceva cu acest nume.
+  FM_ERR_INSIDE: Un folder nu poate intra în el însuși.
+  FM_ERR_NAME: Acest nume nu poate fi folosit aici.
+  FM_ERR_READ: Nu a putut fi citit.
+  FM_ERR_WRITE: Nu a putut fi scris. Unitatea e plină sau protejată la scriere?
+  FM_ERR_DELETE: Nu a putut fi eliminat.
+  FM_ERR_DEEP: Folderele sunt prea adânci.
+  FM_ERR_MEMORY: Nu e destulă memorie.
+  FM_READ_ONLY: Activează Operații de scriere în Setări pentru a modifica fișiere.
+  FM_RUN_HDD: Un ELF de pe HDD-ul intern pornește din pagina Aplicații.
+  ALT_BACKGROUND: Fundal alternativ
+  HINT_ALT_BACKGROUND: Arată fundalul alternativ al temei (alt= în conf_theme.cfg) în locul celui implicit. Temele fără unul nu se schimbă.
+  VMC_KIND_SERIES: 'Card de serie: jocurile acestei serii folosesc implicit acest nume, deci salvările pot trece de la unul la altul.'
+  VMC_KIND_GAME: 'Card de joc: numit după ID-ul acestui joc.'
+  VMC_KIND_GENERIC: 'Card generic: comun tuturor jocurilor setate pe același card generic.'
+  NEUTRINO_SMB_UNSUPPORTED: Acest Neutrino nu suportă SMB -- lansare cu nucleul OPL.
+  NEUTRINO_SMB_PORT: Neutrino accesează SMB doar pe portul 445 -- lansare cu nucleul OPL.
+  NEUTRINO_SMB_DIALECT: Acest server nu oferă SMB 3.0, de care are nevoie Neutrino -- lansare cu nucleul OPL.
+  NEUTRINO_SMB_VMC: Neutrino nu poate scrie un VMC pe partajarea SMB -- lansare cu nucleul OPL.
+  NEUTRINO_SMB_LIMITS: Aceste setări SMB depășesc limitele Neutrino -- lansare cu nucleul OPL.
+  MENU_ROW_CHANGED: Lista de jocuri s-a schimbat cât timp asta era deschis, deci nu s-a făcut nimic. Încearcă din nou.
+  BOOT_THEME_WAIT: Așteptare temă la pornire
+  HINT_BOOT_THEME_WAIT: 'Secundele cât ecranul de pornire așteaptă tema salvată în timp ce unitatea ei pornește. 0 = Oprit: meniul se deschide imediat și tema apare de îndată ce e găsită.'
+  PS1_DUPLICATES: Duplicate PS1
+  HINT_PS1_DUPLICATES: 'Un joc PS1 care e atât VCD POPSTARTER cât și imagine Ember. Ambele: două rânduri. Ember: doar cel Ember. POPSTARTER: doar VCD-ul. Același titlu, ignorând majusculele și un ID de disc la început, e același joc. Doar afișare.'
+  PS1_DUPLICATES_BOTH: Ambele
+  LIST_CFG_TEXT: Titlu și descriere în listă
+  HINT_LIST_CFG_TEXT: 'Titlul și Descrierea din CFG-ul unui joc pe care o temă le arată lângă listă. Temă: cum le setează tema. Pornit: afișate chiar dacă tema le oprește. Oprit: ascunse. Pagina de informații le arată oricum.'
+  APP_HANDOFF_PATH: Cale transmisă aplicației
+  HINT_APP_HANDOFF_PATH: 'Moștenit: aplicațiile BDM primesc massN:/...; celelalte dispozitive își păstrează căile normale. Tipizat: aplicațiile BDM suportate primesc usbN:/..., ataN:/..., ilinkN:/... sau mx4sioN:/... când sunt identificate, altfel massN:. Se schimbă doar calea transmisă; încărcarea ELF rămâne la fel. cfg per aplicație: HANDOFFPATH=LEGACY sau TYPED.'
+  APP_HANDOFF_LEGACY: Moștenit (mass)
+  APP_HANDOFF_TYPED: Tipizat (usb0:, ata0:)
+  CONSOLE_ILINK_ID: ID i.LINK al consolei
+  HINT_CONSOLE_ILINK_ID: Doar nucleul OPL nativ; Neutrino îl ignoră. Introdu 16 cifre hexazecimale în ordinea octeților. Gol sau doar zerouri folosește ID-ul acestei console. Nu schimbă hardware-ul de stocare i.LINK.
+  INVALID_CONSOLE_ILINK_ID: ID-ul i.LINK al consolei trebuie să fie gol sau să aibă exact 16 cifre hexazecimale (0-9, A-F). Setările nu au fost salvate.
+  LAUNCH_CONSOLE_ILINK_ID_FALLBACK: ID-ul i.LINK al consolei salvat e invalid și a fost ignorat. Acest joc va folosi ID-ul real al consolei.
+  NETWORK_SMB2_FALLBACK: '%d: Driverul SMB2 nu s-a încărcat. Se navighează cu SMBv1 până la următoarea pornire.'
+  NETCFG_PROTOCOL: Protocol
+  NETCFG_ACCESS: Acces
+  NETCFG_SMB_VERSION: Versiune SMB
+  BDM_DEVICES_START_MODE: Mod de pornire dispozitive BDM
+  SOURCE_BDM_HDD: '      HDD intern (exFAT)'
+  SOURCE_USB: '      USB'
+  SOURCE_MX4SIO: '      MX4SIO'
+  SOURCE_PCCF: '      PC CARD CF (experimental)'
+  SOURCE_DVR: '      DESR DVR (experimental)'
+  SOURCE_ILINK: '      iLink'
+  NET_CONNECTIVITY: Conectivitate rețea
+  SOURCE_NET_PROTOCOL: '      Protocol'
+  APPS_START_MODE: Mod de pornire pagina Aplicații
+  FAV_START_MODE: Mod de pornire pagina Favorite
+  VCD_LIST_SETTINGS: Setări listă jocuri VCD
+  MMCE_SEND_GAMEID: Trimite GameID la lansare
+  DISCART: Imagine disc
+  BGART: Imagine de fundal
+  ART_DELAY: Întârziere imagini
+  APPLYGAMEID_BARCODE: Arată codul de bare GameID (Pixel FX)
+  NEUTRINO_ADV_ARGS: Argumente avansate Neutrino
+  ADV_HDD_SPINDOWN: Oprire HDD
+  ADV_BDM_CACHE: '      USB, MX4SIO, iLink, UDPBD'
+  SEL_COLORED: 'Selecție: colorată'
+  HINT_SEL_COLORED: Desenează rândul selectat în Culoarea selecției. Oprit îl desenează în aceeași culoare ca celelalte rânduri.
+  SEL_CURSOR: 'Selecție: cursor'
+  HINT_SEL_CURSOR: Desenează mica bară de la marginea stângă a rândului selectat. Temele care subliniază rândul nu au cursor.
+  SEL_HIGHLIGHT: 'Selecție: evidențiere'
+  HINT_SEL_HIGHLIGHT: Desenează bara din spatele rândului selectat, sau linia de sub el în temele care folosesc una.
+  SHOW_LEGEND: Arată legenda
+  HINT_SHOW_LEGEND: Arată legenda butoanelor jos în meniu și pe pagina de informații. Oprit o ascunde în orice temă; butoanele funcționează în continuare.
+  WALLPAPER: Fundal propriu
+  HINT_WALLPAPER: Desenează wallpaper.png din folderul în care se salvează setările în spatele paginilor meniului, în orice temă. Cel mult 512x512, paletă de 8 biți (256 culori).
+  AMBIENT_EFFECTS: Efecte ambientale
+  HINT_AMBIENT_EFFECTS: Arată scena continuă de lumină de cristal, plus o scurtă convergență la lansare. Oprit păstrează fundalurile statice și estomparea originală.
+  WALLPAPER_MISSING: 'Fundal propriu: nu există wallpaper.png în folderul de setări. Se arată fundalul temei.'
+  WALLPAPER_REJECTED: 'Fundal propriu: wallpaper.png trebuie să fie cel mult 512x512 cu paletă de 8 biți (256 culori). Se arată fundalul temei.'
+  POPSTARTER_SMB_V1: POPSTARTER se conectează cu SMBv1 pentru acest joc. Serverul din Setările de rețea POPSTARTER trebuie să accepte SMBv1.
+  EXIT_MENU: Ieșire către
+  HINT_EXIT_MENU: 'Browser PS2: deschide Browserul, păstrând programul de meniu al cardului (FMCB, OSDMenu) când se poate. OSDSYS (Fără actualizare): meniul consolei fără programul de meniu al cardului. OSDSYS (Cu actualizare): ieșirea proprie a consolei. Opțiuni BOOT: rulează ELF-ul numit din mc0:/BOOT, apoi din mc1:/BOOT dacă e nevoie.'
+  EXIT_MENU_CONSOLE: OSDSYS (Cu actualizare)
+  EXIT_MENU_BROWSER: Browser PS2
+  EXIT_MENU_OSDSYS_SKIPMC: OSDSYS (Fără actualizare)
+  CONFIRMATION_EXIT_APP: Ieși din RiptOPL?
+  UPDATE_CHECK: Caută actualizări
+  UPDATE_CHECKING: Se caută actualizări...
+  UPDATE_NEWEST: Ai cea mai nouă versiune (%d).
+  UPDATE_AGAIN: O descarci din nou oricum?
+  UPDATE_AVAILABLE: Versiunea %d e disponibilă (ai %d). O descarci și instalezi?
+  UPDATE_DOWNLOADING: Se descarcă actualizarea... %d KB
+  UPDATE_DONE: Actualizat la versiunea %d. Pornește data viitoare când deschizi RiptOPL.
+  UPDATE_ERR_PLACE: Nu s-a putut identifica ELF-ul care rulează pentru o actualizare sigură. Pornește-l de pe un Memory Card, MMCE, USB/exFAT sau o cale completă de partiție APA.
+  UPDATE_ERR_UNVERSIONED: Această versiune nu are număr de build pentru comparare cu lansarea. Descarcă lansarea de pe GitHub.
+  UPDATE_ERR_NETBUSY: Rețeaua e folosită de UDPBD sau UDPFS. Alege SMB, HTTP sau Oprit ca protocol de rețea, repornește RiptOPL și reîncearcă.
+  UPDATE_ERR_NETWORK: Fără rețea. Verifică cablul și setările de rețea.
+  UPDATE_ERR_CLOCK: Setează ceasul consolei din Data și ora în meniul principal. Conexiunile securizate au nevoie de el.
+  UPDATE_ERR_GITHUB: Conexiunea securizată la GitHub a eșuat (eroare %d).
+  UPDATE_ERR_WRITE: Actualizarea nu a putut fi scrisă. Dispozitivul e plin? RiptOPL nu a fost modificat.
+  UPDATE_ERR_VERIFY: Descărcarea nu se potrivește cu suma de control a lansării. RiptOPL nu a fost modificat.
+  UPDATE_ERR_SWAP: ELF-ul nu a putut fi înlocuit. Dacă RiptOPL nu pornește, copiază-l din nou pe dispozitiv.
+  UPDATE_ERR_RESTORE: ELF-ul nu a putut fi înlocuit sau restaurat. Cel vechi e %s.BAK alături. Redenumește-l înapoi cu un manager de fișiere.
+  DATE_TIME: Data și ora
+  HINT_DATE_TIME: Setează ceasul consolei, în fusul orar ales în Configurarea sistemului consolei.
+  DATE: Data
+  TIME: Ora
+  DATE_TIME_ERROR: Ceasul nu a fost setat. Verifică data și reîncearcă.
+  DATE_TIME_SYNC: Setează de pe Internet
+  HINT_DATE_TIME_SYNC: Setează ceasul consolei de pe Internet. Rândul Fus orar decide cum e afișat.
+  DATE_TIME_SYNCING: Se obține ora de pe Internet...
+  DATE_TIME_SYNCED: Ceasul a fost setat de pe Internet.
+  DATE_TIME_SYNC_ERROR: Niciun server de timp nu a răspuns. Verifică cablul și setările de rețea, apoi reîncearcă.
+  CAT_NFS_SERVER: '- Server NFS -'
+  NFS_EXPORT: Export NFS
+  HINT_NFS_EXPORT: Exportul de pe serverul NFS, de exemplu /srv/ps2, sau / pentru tot serverul. RiptOPL folosește NFS versiunea 4.0 pe portul 2049.
+  NFS_WRITES: Scrieri NFS
+  HINT_NFS_WRITES: 'Oprit: RiptOPL doar citește exportul, orice ar permite serverul, păstrează setările jocurilor lângă ale sale și nu folosește VMC acolo. Pornit: redenumire, ștergere, salvare și VMC pe export, unde serverul permite.'
+  NFS_ERROR_CONN: '%d: Nu se poate conecta la serverul NFS. Trebuie să ofere NFS versiunea 4.0 pe portul 2049.'
+  NFS_ERROR_ACCESS: '%d: Serverul NFS a refuzat acest PS2.'
+  NFS_ERROR_EXPORT: '%d: Nu se poate deschide exportul NFS. Verifică Export NFS și adresa serverului.'
+  NFS_NEUTRINO_UNSUPPORTED: Acest Neutrino nu suportă NFS -- lansare cu nucleul OPL.
+  NEUTRINO_NFS_VMC: Neutrino nu poate scrie un VMC pe exportul NFS -- lansare cu nucleul OPL.
+  NFS_LIMITS: Aceste setări NFS depășesc limitele Neutrino -- lansare cu nucleul OPL.
+  NFS_READ_ONLY_VMC: Scrieri NFS e oprit, deci niciun VMC nu poate fi folosit pe export. Jocul salvează pe Memory Card-ul real.
+  NFS_NO_PS1: POPSTARTER nu poate lansa prin NFS. Folosește Ember, sau SMB, pentru acest joc.
+  NFS_EMBER_NO_SAVES: Scrieri NFS e oprit, deci Ember nu poate păstra salvări de Memory Card în folderul acestui joc.
+  EXIT_MENU_BOOT2: mc?:/BOOT/BOOT2.ELF
+  EXIT_MENU_BOOT: mc?:/BOOT/BOOT.ELF
+  POPSTARTER_MMCE_TWO_CARDS: POPStarter folosește slotul MMCE 1 cât timp e conectat. Scoate acel card pentru a lansa acest joc din slotul 2.
+  L3_VIEW_FILTER: Vizualizare/Filtru
+  L3_HOLD_FOR_THEME: Ține pentru temă
+  L3_TAP_FOR_FILTER: Apasă pentru filtru
+  UPDATE_OPEN_CLOCK: Caută actualizări are nevoie de ceasul PS2. Deschizi Data și ora acum?
+  UPDATE_ERR_CONNECT: Nu s-a putut conecta la GitHub (eroare %d). Verifică DNS-ul rețelei și accesul la Internet.
+  UPDATE_ERR_CERTIFICATE: Nu s-a putut verifica certificatul GitHub (eroare %d). Verifică Data și ora în meniul principal.
+  UPDATE_ERR_RESPONSE: GitHub a returnat un răspuns de actualizare inutilizabil (eroare %d).
+  UPDATE_ERR_TIMEOUT: Cererea de actualizare către GitHub a expirat (eroare %d).
+  THEME_SETTINGS: Setări temă
+  LAYOUT_SETTINGS: Setări aranjare
+  HINT_LAYOUT_SETTINGS: Ajustează mărimea, animația și întunecarea Coverflow, sau alege o aranjare Grilă.
+  UPDATE_RELAUNCH: O pornești acum?
+  UPDATE_RELAUNCH_FAILED: Actualizarea e instalată. Deschide RiptOPL din nou din lansatorul tău.
+  UPDATE_ERR_METADATA: ELF-ul a fost instalat, dar version.txt nu a putut fi scris (eroare %d). Caută actualizări pentru a reîncerca doar acel fișier.
+  UPDATE_METADATA_RETRY: Se scrie version.txt...
+  PROJECT_HOME: 'Pagina proiectului:'
+  TIME_ZONE: Fus orar
+  HINT_TIME_ZONE: Consolă urmează fusul orar și ora de vară din Configurarea sistemului consolei. Alege altul pentru a arăta ceasul în acel fus.
+  TIME_ZONE_CONSOLE: Consolă
+  SUMMER_TIME: Ora de vară
+  HINT_SUMMER_TIME: Adaugă o oră la fusul orar ales.
+  RA_GAME_OFF: RetroAchievements oprit
+  HINT_RA_GAME_OFF: Lansează acest joc fără RetroAchievements. Jocul pornește ca și cu RetroAchievements oprit. Celelalte jocuri îl păstrează.
+  GLC_UDPBD: '      UDPBD'
+  GLC_MMCE: '      MMCE'
+  GLC_NETWORK: '      Rețea (SMB/NFS)'
+  GLC_UDPFS: '      UDPFS'
+  COVER_SHAPE: Forma copertei
+  HINT_COVER_SHAPE: 'Mixt desenează fiecare copertă în caseta ei. PS2, PS1 sau APP desenează toate copertele în acea casetă, imaginea decupată: la PS2, imaginea PS1 pierde banda logo din stânga; la PS1, imaginea PS2 pierde banda logo de sus.'
+  COVER_ART_SOURCE: Copertă
+  HINT_COVER_ART_SOURCE: Normal folosește ART/<game ID>_COV. PSBBN folosește imaginile pătrate din PSBBN Art Database în ART/PSBBN/<game ID>.png, ca LUNA, și coperta Normal pentru un joc care nu are una acolo. Decupare taie banda logo a fiecărei coperți Normal și umple cu ea caseta PS2.
+  APPS_ART_SOURCE: Sursa imaginilor aplicațiilor
+  HINT_APPS_ART_SOURCE: 'De unde vin imaginile APPS. Dispozitivul aplicației le citește de pe dispozitivul fiecărei aplicații. Orice altă opțiune citește imaginile tuturor aplicațiilor din folderul ART al acelui dispozitiv, și îl pornește prima dată când e nevoie dacă modul său de pornire e Manual. Un dispozitiv Oprit nu e pornit: se folosește cel al aplicației.'
+  RA_NETPAD: Controler de rețea RA (experimental)
+  HINT_RA_NETPAD: 'Butoane din fila PAD din xeRAbora: în acest meniu, și pe portul 1 în jocurile urmărite după 30 de secunde'
+  NETPAD_MODE: Rețea (xeRAbora)
+  UPDATE_INSTALLING: Se instalează... (%d / %d KB)
+  UPDATE_FINISHING_ELF: Se finalizează scrierea ELF...
+  UPDATE_STALLED_RESTART: Descărcarea actualizării a expirat înainte de instalare. Repornește RiptOPL dacă consola e încă ocupată.
+  DATE_TIME_SYNC_DNS: PS2 are o adresă de rețea, dar nu a putut găsi serverele de timp. Are nevoie de acces la Internet, de exemplu un cablu la router sau la un PC care își partajează conexiunea. Cu adresă statică, verifică Gateway și DNS în Setările de rețea.
+  VCD_NAME_NOT_READABLE: POPSTARTER nu poate deschide un nume cu aceste caractere. Redenumește jocul.
