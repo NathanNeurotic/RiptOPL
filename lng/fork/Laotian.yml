@@ -775,7 +775,7 @@ translations:
   MODE8: ໂໝດ 8
   HINT_MODE8: ອ່ານຊ້າ -- ອ່ານແບບແມ່ນຍຳທີ່ຄວາມໄວ CD (~900KB/s) ສຳລັບເກມ DVD ທີ່ສຽງເສຍໃນໂໝດ 1
   BDMA_ERR_OLD: ໂຟນເດີ POPS ຂອງອຸປະກອນມີໄດຣເວີ BDMA ເກົ່າ -- ສຳເນົາໂຟນເດີ POPS ຂອງລຸ້ນນີ້ໄປໃສ່.
-  NEUTRINO_VMC_FRAG_BUDGET_CONTINUE: ໄຟລ໌ເກມ ແລະ VMC ໃຊ້ %d/%d ທ່ອນ ເກີນຂີດຈຳກັດລວມຂອງ Neutrino. ຂ້າມ VMC %s ແລະ ໃຊ້ບັດຄວາມຈຳຈິງໃນຊ່ອງ %d ບໍ?
+  NEUTRINO_VMC_FRAG_BUDGET_CONTINUE: ເກມ ແລະ VMC ໃຊ້ %d/%d ທ່ອນ ເກີນຂີດ Neutrino. ຂ້າມ VMC %s ແລະ ໃຊ້ບັດຈິງໃນຊ່ອງ %d ບໍ?
   VMC_REBUILD: ສ້າງຄືນໃໝ່
   HINT_VMC_REBUILD: ສຳເນົາບັດນີ້ເປັນໄຟລ໌ຕໍ່ເນື່ອງດຽວທີ່ແກນດັ້ງເດີມໃຊ້ໄດ້. ຕ້ອງມີພື້ນທີ່ວ່າງສຳລັບສຳເນົາໜຶ່ງຂະນະເຮັດວຽກ.
   VMC_FILE_NEEDS_REBUILD: ແຕກເປັນທ່ອນຫຼາຍເກີນໄປສຳລັບແກນດັ້ງເດີມ

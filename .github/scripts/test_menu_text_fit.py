@@ -325,6 +325,24 @@ if ra_size and toast_size and name_max:
     print('buffers: RA notices %s bytes (longest needs %d: %s %s), toasts %s bytes (longest needs %d: %s %s)' %
           (ra_size.group(1), ra_need + 1, ra_lang, ra_label, toast_size.group(1), toast_need, toast_lang, toast_label))
 
+# The Neutrino fragment-budget prompt: "%d/%d ... VMC %s ... slot %d" formatted into char error[N] in bdmlaunch.
+# Worst case: a 4-digit total, kMaxFrags, a full vmcName and a 1-digit slot, plus the NUL.
+if RIPTOPL:
+    bdm = read('src/sources/bdmlaunch.cpp')
+    call = re.search(r'char error\[(\d+)\];\s*snprintf\(error, sizeof\(error\), _l\(_STR_NEUTRINO_VMC_FRAG_BUDGET_CONTINUE\)',
+                     bdm)
+    vmc_name = re.search(r'char vmcName\[(\d+)\];', bdm)
+    max_frags = re.search(r'kMaxFrags = (\d+);', read('include/neutrinolauncher.h'))
+    if not (call and vmc_name and max_frags):
+        failures.append('the fragment-budget prompt buffer, vmcName or kMaxFrags is no longer found')
+    else:
+        template, frag_lang, _ = longest(['NEUTRINO_VMC_FRAG_BUDGET_CONTINUE'])
+        frag_need = template - 8 + 4 + len(max_frags.group(1)) + int(vmc_name.group(1)) - 1 + 1 + 1
+        if frag_need > int(call.group(1)):
+            failures.append('the fragment-budget prompt holds %s bytes; %s needs %d with a %d-byte VMC name' %
+                            (call.group(1), frag_lang, frag_need, int(vmc_name.group(1)) - 1))
+        print('buffers: fragment-budget prompt %s bytes (longest needs %d: %s)' % (call.group(1), frag_need, frag_lang))
+
 # --- 4. titles and cheat names fit their room ---------------------------------------------------------------------
 title = ('fntRenderStringFit(gTheme->fonts[0], 320, 20, ALIGN_CENTER, 600, cfgTitleDisplayName((item_list_t *)'
          'selected_item->item->userdata, selected_item->item->current->item.id, submenuItemGetText(&selected_item->'
