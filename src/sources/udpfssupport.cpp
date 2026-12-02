@@ -863,7 +863,8 @@ void UdpfsSource::launchCue(item_list_t *itemList, const char *cueName, config_s
 
     // UNMOUNT_EXCEPTION is load-bearing: Ember inherits this live mount. udpfsCleanUp keeps the
     // socket/module chain resident for the whole boot, so no network reinitialization is attempted.
-    host::app().deinit(UNMOUNT_EXCEPTION, itemList->mode);
+    // KEEPIOP_EXCEPTION keeps the IOP pad RPC alive instead of calling padEnd() on a keep-IOP handoff.
+    host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, itemList->mode);
     sysLaunchEmber(emberElf, launchName);
 }
 

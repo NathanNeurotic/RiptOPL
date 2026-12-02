@@ -27,6 +27,8 @@ static void IGR_RequestReset(void) { resets++; }
 static char pulse_buffer[128];
 static void *RA_PulseEventBuffer(void) { return pulse_buffer; }
 static void RA_PulseOnVblank(unsigned frame) { pulses++; }
+static unsigned pulse_starts;
+static void RA_PulseStart(unsigned frame) { pulse_starts++; }
 static int race_mode;
 static void mock_after_snapshot(struct ra_event *copy, volatile struct ra_event *live) {
  if (race_mode==1) { live->seq++; live->commit=live->seq; live->kind=RA_EVENT_RESET; }
@@ -105,10 +107,28 @@ int main(void) {
   for(int i=0;i<64;i++) assert(packet[i]==0xCD);
   RA_OverlayOnVblank(460);assert(!ra_ovl_running);
  }
+ {
+  /* A display the card cannot take (no tracked framebuffer): the unlock falls
+     back to the gold pulse rather than showing nothing. */
+  GSMSourceGSRegs.dispfb1=0;GSMSourceGSRegs.dispfb2=0;GIF_D2_CHCR=0;GIF_STAT=0;
+  event->seq=10;event->commit=10;event->kind=RA_EVENT_MAKE_UNLOCK(5);
+  assert(pulse_starts==0);
+  RA_OverlayOnVblank(500);assert(!ra_ovl_running && pulse_starts==1);
+  RA_OverlayOnVblank(501);assert(pulse_starts==1);
+  /* A game showing circuit 2: the pulse would turn its picture off, so no
+     fallback there. */
+  GSMSourceGSRegs.pmode=2;
+  event->seq=11;event->commit=11;
+  RA_OverlayOnVblank(502);assert(!ra_ovl_running && pulse_starts==1);
+  GSMSourceGSRegs.pmode=3;
+  event->seq=12;event->commit=12;
+  RA_OverlayOnVblank(503);assert(!ra_ovl_running && pulse_starts==1);
+  GSMSourceGSRegs.pmode=1;
+ }
  RA_OverlaySetPacketBuffer(NULL);assert(!draw_card());
  assert(RA_OverlayEventBuffer()==pulse_buffer);
- RA_OverlayOnVblank(221);assert(pulses==2);
- puts("PASS: card bounds, sliced rasterization, GIF state refusal, CT32/CT16 packet lengths, torn events, reset, an untitled (xeRAbora) card and the pulse fallback");
+ {unsigned before=pulses;RA_OverlayOnVblank(221);assert(pulses==before+1 && pulse_starts==1);}
+ puts("PASS: card bounds, sliced rasterization, GIF state refusal, CT32/CT16 packet lengths, torn events, reset, an untitled (xeRAbora) card, the pulse for an undrawable display (circuit 1 only) and the pulse fallback");
 }
 """
 fallback_tests=r"""
@@ -191,6 +211,11 @@ int main(void) {
  RA_PulseOnVblank(200);assert(ra_ovl_start==200 && ra_ovl_seen==1);
  e=RA_PulseEventBuffer(); e->magic=RA_EVENT_MAGIC; e->seq=1; e->commit=1; e->kind=RA_EVENT_UNLOCK;
  RA_PulseOnVblank(300);assert(ra_ovl_start==300);
+ /* The card's fallback starts the flash with no event, and it runs to the end. */
+ RA_PulseOnVblank(400);assert(!ra_ovl_running);
+ RA_PulseStart(401);assert(ra_ovl_running && ra_ovl_start==401);
+ GS_PMODE=0;RA_PulseOnVblank(402);assert(ra_ovl_running && GS_PMODE!=0);
+ RA_PulseOnVblank(401+60);assert(!ra_ovl_running);
  puts("PASS: production pulse ignores unknown/torn events, restarts unlocks and preserves reset");
 }
 """
