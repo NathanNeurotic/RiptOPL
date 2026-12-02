@@ -585,12 +585,21 @@ int HttpSource::update(item_list_t *itemList)
     if (gNetworkProtocol != NET_PROTO_HTTP)
         return 0;
 
+    // The server may have been changed on the Network page since the source started: Refresh reads it again.
+    // It is fetched from first and only becomes the source's endpoint once a catalog came back from it, so a failed
+    // refresh leaves the old rows still pointing at the server they were listed from.
+    httpNormalizeBasePath(gHttpBasePath, sizeof(gHttpBasePath));
+    http_endpoint_t refreshEndpoint;
+    memcpy(refreshEndpoint.ip, gHttpServerIp, sizeof(refreshEndpoint.ip));
+    refreshEndpoint.port = gHttpPort;
+    snprintf(refreshEndpoint.base, sizeof(refreshEndpoint.base), "%s", gHttpBasePath);
+
     if (netLoadInitModules(NET_PROTO_HTTP) != 0) {
         LOG("HTTPSUPPORT: network stack unavailable\n");
         return 0;
     }
 
-    len = gHttpSupport.fetchCatalog(gHttpSupport.endpoint(), &buf);
+    len = gHttpSupport.fetchCatalog(&refreshEndpoint, &buf);
     if (len < 0) {
         // Keep whatever was listed before rather than replacing a good library with an empty one
         // on a transient failure. A successful EMPTY catalog is different, and clears it below.
@@ -604,6 +613,7 @@ int HttpSource::update(item_list_t *itemList)
     free(buf);
     if (count < 0)
         return gHttpSupport.gameCount();
+    gHttpSupport.setEndpoint(gHttpServerIp, gHttpPort, gHttpBasePath);
     gHttpSupport.setCatalog(newGames, newExtras, count);
     LOG("HTTPSUPPORT: %d game(s)\n", gHttpSupport.gameCount());
 
