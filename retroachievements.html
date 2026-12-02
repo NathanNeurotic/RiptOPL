@@ -492,6 +492,13 @@ renderer is the original's (adapted from <a href="https://github.com/Rian6/caduc
 AFL-3.0): it checks the GIF and display state before it draws, which does not prove a game's graphics
 are safe. <strong>Cards may flicker or freeze a game; if one does, turn the setting off. NOT TESTED on
 hardware.</strong> POPStarter PS1 unlocks stay on the companion.</p>
+<p>If xeRAbora shows an unlock but the TV stays the same, record the game serial, loader core
+(OPL or Neutrino), game device and xeRAbora version. For an OPL-core game, enable TV notices in
+xeRAbora and look for <code>console acknowledged unlock notice</code> in its log. An acknowledgement
+with a positive DMA ID shows the console accepted the notice and queued it for the EE. If the
+game still shows no notice, try with Experimental achievement cards Off to isolate the gold pulse.
+xeRAbora's <code>--test-unlock</code> option can exercise the OPL-core notification path without earning
+another achievement. See <a href="https://github.com/NathanNeurotic/RiptOPL/issues/623">#623</a>.</p>
 <h3 id="network-gamepad-experimental">Network gamepad (experimental)</h3>
 <p><strong>Settings → RetroAchievements → RA network gamepad (experimental)</strong> (Off by default, saved as
 <code>ra_netpad=1</code>; any other value reads as Off) lets the PAD tab of the xeRAbora 2.3.0 account page press
