@@ -707,3 +707,346 @@ translations:
   GLC_HDD_APA: "      Internal HDD (APA)"
   ADV_HDD_CACHE: "      Internal HDD (APA)"
   ADV_SMB_CACHE: "      Network (SMB/NFS)"
+  NEUTRINO_GSM_COMP: Neutrino GSM Fix
+  VCD_USB_MODE_EXFAT: exFAT
+  VCD_USB_MODE_FAT32: fat32
+  BDMA_SRC_ILINK: iLink
+  BDMA_MODE_ILINK: iLink
+  RA_NA_HDD: Walay image file ang mga HDLoader nga dula nga ma-hash
+  RA_NA_HDD2: Himoa ang .wl sa xeRAbora ug ibutang sa RA/ sa share
+  HINT_POPS_GAMEID_DIR: Nganli ang save folder sa matag dula sumala sa disc ID niini, pananglitan POPS/SLUS_123.45/. Kopyaha una didto ang SLOT0/SLOT1.VMC niini.
+  HINT_POPS_DISCS_DIR: Usa ka save folder para sa tanang disc sa usa ka dula, gikan sa POPS/DISCS_DIR.TXT sa server. Kopyaha una didto ang SLOT0/SLOT1.VMC niini.
+  HINT_POPS_CHEATS_WS: Basaha ang CHEATS_WS.TXT imbes nga CHEATS.TXT kung naa kini sa folder sa dula.
+  POPS_PATHMAP_ERR: Dili masulat ang mc?:/POPSTARTER/PATHMAP.INI (kinahanglan ug POPSTARTER folder, hangtod 512 bytes).
+  HINT_AUTO_CREATE_VMC: Kung walay card sa slot 1, maghimo ug 8 MB nga card sa device sa dula ug i-assign kini. Dili hilabtan ang mga karaan nga card. Dili magamit sa HTTP o internal HDD nga dula ubos sa Neutrino.
+  AUTO_VMC_TIMEOUT: Wala nahuman ang paghimo sa VMC. Gikansela ang pag-launch.
+  AUTO_VMC_INVALID: Dili magamit niining loader ang karaan nga VMC sa dula. Gitipigan kini. Pagpili ug card sa Game Settings.
+  AUTO_VMC_STILL_RUNNING: Gihimo pa ang VMC. Pabilin sa menu ug paghulat sa dili pa mosulay pag-usab.
+  NEUTRINO_DVR_QUICKBOOT: Ang DVR launch nagkinahanglan ug PSX-mode reset. Tangtanga ang aktibong -qb options.
+  NEUTRINO_DVR_FILE_MISSING: Kulang ang DVR companion sa Neutrino. Nawala ang gikinahanglan nga file o taas kaayo ang path
+  ERR_VMC_LBA_RANGE_CONTINUE: Ang VMC %s sa slot %d naa sa gawas sa disk range nga gisuportahan sa native core. Padayon nga wala kini nga card?
+  ERR_VMC_LAYOUT_CONTINUE: Dili ma-verify ang disk layout sa VMC %s sa slot %d. Padayon nga wala kini nga card?
+  ERR_VMC_PFS_LIMIT_CONTINUE: Ang VMC %s sa slot %d milapas sa PFS block-map limit sa native core. Padayon nga wala kini nga card?
+  VMC_PFS_LIMIT_ON_CREATE: Nahimo ang VMC, apan gitipigan kini sa HDD sa mas daghang piraso kaysa ma-map sa native core, mao nga laktawan kini sa launch ug ang tinuod nga card ang gamiton. Paghawan ug luna sa OPL partition ug himoa kini pag-usab.
+  MODE8: Mode 8
+  HINT_MODE8: Hinay nga pagbasa -- Tukma nga pagbasa nga limitado sa CD speed (~900KB/s) para sa DVD nga dula nga madaot ang audio sa Mode 1
+  BDMA_ERR_OLD: Daan na ang BDMA drivers sa POPS folder sa device -- kopyaha didto ang POPS folder niining release.
+  NEUTRINO_VMC_FRAG_BUDGET_CONTINUE: Ang game ug VMC files naggamit ug %d/%d fragments, milapas sa gipaambit nga limit sa Neutrino. Laktawan ang VMC %s ug gamiton ang tinuod nga Memory Card sa slot %d?
+  VMC_REBUILD: Tukora pag-usab
+  HINT_VMC_REBUILD: Gikopya kini nga card sa usa ka tibuok nga file nga magamit sa native core. Kinahanglan ug bakante nga luna para sa usa ka kopya samtang nagdagan.
+  VMC_FILE_NEEDS_REBUILD: Pira-piraso kaayo para sa native core
+  VMC_REBUILD_CONFIRM: Tukoron pag-usab kini nga VMC? Ang mga save gikopya sa bag-ong file nga tibuok ug gisusi matag byte sa dili pa kini mopuli sa card. Walay backup file nga himoon.
+  VMC_REBUILD_DONE: Natukod pag-usab ang VMC nga tibuok.
+  VMC_REBUILD_NO_ROOM: Kulang ang tibuok nga bakante nga luna para tukoron pag-usab kini nga VMC. Walay giusab. Paghawan ug luna sa device ug sulayi pag-usab.
+  VMC_REBUILD_FAILED: Dili matukod pag-usab ang VMC. Walay giusab.
+  VMC_REBUILD_ABORTED: Gikansela ang pagtukod pag-usab. Walay giusab.
+  VMC_REBUILD_STUCK: Nakopya ang VMC apan dili mailisan. Ang imong mga save naa sa .new nga file sa VMC folder -- kung dili mobalik ang card, usba ang ngalan niana nga file ngadto sa .bin sa usa ka PC.
+  VMC_REBUILD_UNSYNCED: Natukod pag-usab ang VMC, apan dili makumpirma sa HDD nga natipigan ang kausaban. Susiha ang mga save sa card sa dili pa kini saligan.
+  EMBER_SELECT_DISC: Pilia ang sinugdanan nga disc
+  EMBER_DISC_ENTRY: 'Disc %d: %s'
+  EMBER_DISCS_INVALID: Dili mabasa ang discs.txt. Usa ka CUE filename matag linya (hangtod 16), ug ang tanang disc naa sa folder sa dula.
+  EMBER_DISC_ARGS_TOO_LONG: Taas kaayo ang launch argument sa napili nga disc. Pamub-a ang folder sa dula o ang CUE filename.
+  VMC_SAVES: Mga save
+  HINT_VMC_SAVES: Ang mga save niini nga card. Kopyaha kini ngadto sa folder sa drive, ibalik ang mga save, o papasa ang usa.
+  VMC_ON_CARD: Sa card
+  HINT_VMC_ON_CARD: Pagpili ug save sa card gamit ang Wala ug Tuo, dayon Kopya pagawas o Papasa.
+  VMC_FREE: Bakante
+  VMC_IN_FOLDER: Sa folder
+  HINT_VMC_IN_FOLDER: Pagpili ug save folder o .psu file gamit ang Wala ug Tuo, dayon Kopya pasulod.
+  VMC_FOLDER: Folder
+  VMC_EXPORT: Kopya pagawas
+  HINT_VMC_EXPORT: Gikopya ang napili nga save ngadto sa folder, isip kaugalingong save folder. Dili usbon ang card.
+  VMC_IMPORT: Kopya pasulod
+  HINT_VMC_IMPORT: Gikopya ang napili nga save folder o .psu file ngadto sa card.
+  HINT_VMC_SAVE_DELETE: Gipapas ang napili nga save gikan sa card.
+  VMC_SAVE_EXPORTED: Ang %s nakopya ngadto sa %s.
+  VMC_SAVE_IMPORTED: Ang %s nakopya ngadto sa card.
+  VMC_SAVE_DELETE_CONFIRM: Papason ang %s gikan niini nga card? Dili na kini mabawi.
+  VMC_SAVES_ERR_NOT_CARD: Kini nga file dili PS2 memory card image nga mabasa niini.
+  VMC_SAVES_ERR_READ_ONLY: Kini nga card image adunay ECC data (PCSX2 card). Makopya pagawas ang mga save niini, apan dili kini mausab dinhi.
+  VMC_SAVES_ERR_NO_ROOM: Kulang ang bakante nga luna sa card para niini nga save.
+  VMC_SAVES_ERR_EXISTS: Naa nay save nga ingon niana nga ngalan.
+  VMC_SAVES_ERR_TOO_BIG: Dako kaayo kini nga save para sa memory card, adunay labaw sa 64 ka file, o ang ngalan labaw sa 32 ka character.
+  VMC_SAVES_ERR_WRITE: Dili masulat ang save. Puno ba ang drive o naka-write-protect?
+  VMC_SAVES_ERR_READ: Dili mabasa ang card image, o guba ang mga table niini.
+  FONT_SIZE: Gidak-on sa font
+  HINT_FONT_SIZE: Gidak-on sa naandan nga teksto sa menu. Ang mga theme font nga lahi ang point size magpabilin sa ilang gidak-on.
+  GLYPH_SET: Mga icon sa button
+  HINT_GLYPH_SET: Ang mga hulagway sa button sa mga hint. Ang Theme naggamit sa kaugalingon sa theme (o sa glyph_set key niini); ang uban mopuli niini sa matag theme.
+  GLYPHS_BUILTIN: Built-in
+  GLYPHS_STANDARD: Standard
+  GLYPHS_WHITE: Puti
+  RA_BADGE_POS: Marka sa RA sa lista sa dula
+  RA_BADGE_PREFIX: Una
+  RA_BADGE_SUFFIX: Ulahi
+  HINT_RA_BADGE_SUFFIX: Ang Una magbutang ug "RA " sa unahan sa ngalan. Ang Ulahi magbutang ug " [RA]" sa ulahi niini. Pareho nga magpabilin ang alphabetical nga han-ay.
+  HINT_SMB_PORT: 'Ang SMB port sa PC. Windows, Samba ug NAS naggamit ug 445. PS2 Servers: ang port nga gipakita sa card niini. Pilia kini, dayon pindota ang Triangle aron i-type ang numero.'
+  NEUTRINO_DVR_BACKEND_OVERRIDE: Ang DVR launch mopili sa kaugalingong backend. Tangtanga ang -bsd= ug -bsdfs= sa global ug per-game nga Neutrino arguments.
+  RA_NEUTRINO_HDL_UNTRACKED: Ang Neutrino dili mosubay sa achievements para sa HDD (HD Loader) nga dula. Mag-launch nga walay achievements. Ang OPL core mosubay niini.
+  MMCE_GAMEID_CARD_WAIT: Giandam sa MMCE ang memory card niini nga dula (%d s). Magsugod ang dula kung mahuman; ang START magsugod niini karon.
+  POPS_FILES_MISSING: 'Kinahanglan sa POPSTARTER ang POPS files sa Sony ug kini nawala: %s (sa %s%s). Kung wala kini, itom nga screen ang dula. I-launch gihapon?'
+  SORT_AZ: A hangtod Z
+  SORT_LAST_PLAYED: Katapusang gidula
+  VIEW_RECENT: Gipakita ang bag-ong gidula
+  RANDOM_GAME: Random nga dula
+  RANDOM_GAME_NONE: Walay dula niini nga panid nga mapilian.
+  ALL_GAMES: Tanang dula
+  ALL_GAMES_LIST: Lista sa tanang dula
+  HINT_ALL_GAMES: Usa ka panid ang naglista sa mga dula sa matag nasugdan nga device, PS2, PS1 ug apps nga magkauban. Ang device tabs mopahawa kung naa na dinhi ang ilang mga dula. Ang dula sa duha ka device magpakita sa ngalan sa matag device. Ang L3 mobalhin sa Tanan, PS2, PS1, Apps, Favorites ug Recent.
+  VIEW_ALL_GAMES: Gipakita ang tanang dula
+  VIEW_FAVORITES: Gipakita ang mga paborito
+  HIDE_GAME: Tagoa ang dula
+  UNHIDE_GAME: Ipakita pag-usab ang dula
+  HIDE_GAME_CONFIRM: Tagoan ang %s? Mawala kini sa matag lista, apil ang Tanang dula ug Favorites. Ang Settings > Library > Lists > Ipakita ang gitagoan nga dula maglista niini pag-usab.
+  GAME_HIDDEN: 'Gitagoan: %s'
+  GAME_UNHIDDEN: 'Gipakita pag-usab: %s'
+  HIDDEN_SAVE_FAILED: Dili masulat ang lista sa gitagoan sa device sa dula. Naka-write-protect ba kini?
+  HIDDEN_NO_LIST: Kini nga device dili makatipig ug lista sa gitagoan.
+  SHOW_HIDDEN_GAMES: Ipakita ang gitagoan nga dula
+  HINT_SHOW_HIDDEN_GAMES: Naglista sa mga dula nga gitagoan gamit ang Tagoa ang dula, aron ang usa mapakita pag-usab gikan sa menu niini. Ang matag device adunay kaugalingong hidden.txt.
+  DELETE_GAME_PLAN: 'Papason ang %s? Mapapas: %d game file, %d settings file, %d hulagway ug %d cheat file. Magpabilin: ang VMC saves niini.'
+  DELETE_GAME_SHARED: Naay laing kopya niini nga dula sa device, mao nga magpabilin ang settings, hulagway ug cheats niini.
+  DELETE_GAME_LAST_CHECK: 'Katapusang susi: ang %s mapapas sa hingpit ug dili na mabalik. Papason kini?'
+  GAME_DELETED: 'Napapas: %s'
+  GAME_DELETED_PARTLY: Napapas ang %s, apan ang pipila sa settings, hulagway o cheat files niini dili matangtang.
+  GAME_DELETE_FAILED: Dili mapapas ang %s. Naka-write-protect ba ang device?
+  POPS_COPY_OFFER: Ang POPS files sa Sony naa sa %s. Kopyahon ang %s ngadto sa %s%s ug i-launch?
+  POPS_COPYING: Gikopya ang %s...
+  POPS_COPY_FAILED: Dili makopya ang %s ngadto sa %s%s. Puno ba ang drive o naka-write-protect?
+  DRIVE_STATUS: Kahimtang sa drive
+  DRIVE_STATUS_SCANNING: Gitan-aw ang mga drive...
+  DRIVE_STATUS_SPACE: '%s bakante sa %s (%s, %s clusters)'
+  DRIVE_STATUS_EXFAT_HDD: internal HDD (exFAT)
+  DRIVE_STATUS_UNKNOWN: drive nga wala mailhi ang klase
+  DRIVE_STATUS_HDD: 'Internal HDD (APA): %s bakante sa %s'
+  DRIVE_STATUS_MC: 'Memory card %d: %d KB bakante'
+  DRIVE_STATUS_NONE: Wala pay nasugdan nga drive. Sugdi ang usa gikan sa panid niini, o ibutang kini sa Auto sa Settings.
+  DRIVE_STATUS_SETTINGS: 'Settings: %s'
+  SAVE_DIAGNOSTICS: I-save ang diagnostics
+  HINT_SAVE_DIAGNOSTICS: Isulat ang nabantayan sa RiptOPL bahin sa mga pad, drive, MMCE card ug katapusang mga launch ngadto sa DIAG.TXT sa settings folder. Ipadala kini uban sa bug report.
+  DIAG_SAVED: Ang diagnostics naa sa %s.
+  DIAG_SAVE_FAILED: Dili masulat ang diagnostics sa %s. Naka-write-protect ba ang device?
+  ERR_VMC_FRAGMENTS_CONTINUE: Ang VMC %s naa sa %d ka fragments. Padayon gamit ang Memory Card sa slot %d?
+  VMC_DEFRAGMENT_HINT: I-back up ang VMC sa PC, tangtanga kini sa device, dayon kopyaha pagbalik. Kung pira-piraso gihapon, paghawan ug luna ug sulayi pag-usab. Ayaw gyud papasa ang imong bugtong kopya.
+  IGR_MENU: In-Game Menu (Beta)
+  HINT_IGR_MENU: 'Ang IGR combo mohunong sa dula ubos sa menu: Resume, Cheats, Exit Game, Power Off. OPL core nga dula sa tinuod nga PS2 lang; kung dili kini makadrowing, mogawas ang combo sa dula sama kaniadto.'
+  IGR_ALT_COMBO: IGR Combo
+  HINT_IGR_ALT_COMBO: 'Ang mga button nga mogawas sa dula (OPL core nga dula). Pindota aron i-record ang imo: kuptan ang labing menos 3 ka button sulod sa 3 segundos. Sa imong kaugalingong combo, ang naandan nga combos ibilin sa dula, ug ang IGR Power-Off Combo (kung naa) o ang power button ra ang mopalong.'
+  IGR_POWER_COMBO: IGR Power-Off Combo
+  HINT_IGR_POWER_COMBO: 'Naka-off sa default. Pindota aron i-record ang mga button nga mopalong sa console gikan sa dula (OPL core nga dula): kuptan ang labing menos 3 ka button sulod sa 3 segundos. Kinahanglan lahi kini sa IGR Combo.'
+  IGR_POWER_COMBO_RECORD: Kuptan ang mga button sa imong power-off combo (labing menos 3) sulod sa 3 segundos. Kuptan ang Triangle ra sulod sa 5 segundos aron i-off kini. Kuptan ang Circle ra sulod sa 5 segundos aron kanselahon.
+  IGR_COMBO_TAKEN: Ang IGR Combo ug ang IGR Power-Off Combo kinahanglan lahi ug button. Walay giusab.
+  IGR_COMBO_RECORD: Kuptan ang mga button sa imong IGR combo (labing menos 3) sulod sa 3 segundos. Kuptan ang Triangle ra sulod sa 5 segundos aron mobalik sa naandan nga combo (L1+L2+R1+R2+Start+Select). Kuptan ang Circle ra sulod sa 5 segundos aron kanselahon.
+  IGR_COMBO_USE_DEFAULT: Balik sa naandan nga combo
+  IGR_COMBO_TURN_OFF: I-off
+  GRID_LAYOUT: Grid layout
+  HINT_GRID_LAYOUT: 'Mga cover matag panid sa Grid view: sa theme, o usa ka preset. Mas daghang column ang masulod sa 16:9 nga hulagway, ug ang matag preset nagpakita sa porma niini sa hulagway karon. Ang Grid (7x2) magpabilin sa kaugalingong porma.'
+  GRID_COMPACT: Hugot
+  LIBRARY: Library
+  LIBRARY_PAGES: Mga panid
+  HINT_LIBRARY: Ang Mga panid naghatag sa matag device ug kaugalingong tab. Ang Lista sa tanang dula nagbutang sa mga dula sa matag nasugdan nga device, PS2, PS1 ug apps, sa usa ka panid. Parehas sa Lista sa tanang dula sa Game Sources.
+  VMC_EXPORT_PSU: Kopya pagawas isip PSU
+  HINT_VMC_EXPORT_PSU: Gikopya ang napili nga save ngadto sa folder isip usa ka .psu file, ang save file nga gigamit sa uLaunchELF, EMS ug Apollo. Dili usbon ang card.
+  VMC_SAVES_ERR_PSU: Kini nga .psu file putol o dili PS2 save.
+  FILE_MANAGER: File Manager
+  FM_DRIVES: Mga drive
+  FM_UP: .. (saka usa ka folder)
+  FM_PAGE: Panid %d sa %d, %d entries
+  FM_EMPTY: Walay sulod kini nga folder.
+  FM_CANT_OPEN: Dili maablihan ang %s.
+  FM_CLIP_COPY: 'Clipboard: %d kopyahon'
+  FM_CLIP_CUT: 'Clipboard: %d ibalhin'
+  FM_MARKED: '%d gimarkahan'
+  FM_PASTE: I-paste dinhi
+  FM_NEW_FOLDER: Bag-ong folder
+  FM_OPEN: Abri
+  FM_COPY: Kopya
+  FM_CUT: Putla
+  FM_MARK: Markahi
+  FM_UNMARK: Tangtanga ang marka
+  FM_PASTE_PSU: I-paste isip PSU
+  FM_NO_SAVES: Walay save folder sa clipboard (folder nga adunay icon.sys).
+  FM_UNPACK_PSU: I-unpack ang PSU dinhi
+  HINT_FM_ROW: Ang Cross moabri sa folder, o magpakita kung unsay mahimo sa file. Ang Square magmarka niini. Ang Triangle magpakita kung unsay mahimo niini. Ang L1/R1 mobalhin ug panid, ang Circle mosaka usa ka folder.
+  HINT_FM_PASTE: 'Gikopya o gibalhin ang sulod sa clipboard ngadto niini nga folder. Ang ngalan nga naa na dili gyud ilisan: laktawan ug hisgotan kini. Ang save folder nga gi-paste sa memory card moadto sa root sa card, ug ang .psu nga gi-paste didto ma-unpack ngadto sa save niini.'
+  HINT_FM_NEW_FOLDER: Maghimo ug folder dinhi, gamit ang ngalan nga imong i-type.
+  HINT_FM_COPY: Ibutang sa clipboard ang gimarkahan, o kini kung walay gimarkahan. Ang I-paste dinhi mokopya niini.
+  HINT_FM_CUT: Ibutang sa clipboard ang gimarkahan, o kini kung walay gimarkahan. Ang I-paste dinhi mobalhin niini; ang matag usa mobiya ra sa karaan nga dapit kung tibuok na kini sa bag-o.
+  HINT_FM_RENAME: Hatagan kini ug bag-ong ngalan, nga i-type sa keyboard.
+  HINT_FM_DELETE: Papason ang gimarkahan, o kini kung walay gimarkahan, ang mga folder apil ang tanang sulod. Pangutan-on ka una.
+  HINT_FM_PASTE_PSU: 'Maghimo dinhi ug usa ka .psu file gikan sa matag save folder sa clipboard (folder nga adunay icon.sys): ang save file nga gigamit sa uLaunchELF, EMS ug Apollo. Dili usbon ang mga save mismo.'
+  HINT_FM_UNPACK_PSU: I-unpack kini nga .psu ngadto sa save folder niini dinhi. Sa memory card, ang save moadto sa root sa card, diin kini pangitaon sa mga dula.
+  HINT_FM_OPEN: Abrihi kini nga folder.
+  HINT_FM_RUN: Sugdi kini nga ELF, sama sa pagsugod sa app sa Apps page.
+  HINT_FM_MARK: Markahi kini, aron ang Kopya, Putla ug Papasa molihok sa matag gimarkahan. Ang Square sa usa ka row mobuhat sa parehas.
+  FM_DELETE_CONFIRM: Papason ang %s? Dili na kini mabawi.
+  FM_DELETE_MARKED_CONFIRM: Papason ang %d ka gimarkahan? Dili na kini mabawi.
+  FM_WORKING: Gikopya ang %s... %d%%
+  FM_DELETING: Gipapas ang %s...
+  FM_FAILED: '%s: %s'
+  FM_ERR_EXISTS: Naa nay butang nga ingon niana nga ngalan.
+  FM_ERR_INSIDE: Ang folder dili makasulod sa iyang kaugalingon.
+  FM_ERR_NAME: Dili magamit dinhi kana nga ngalan.
+  FM_ERR_READ: Dili kini mabasa.
+  FM_ERR_WRITE: Dili kini masulat. Puno ba ang drive o naka-write-protect?
+  FM_ERR_DELETE: Dili kini matangtang.
+  FM_ERR_DEEP: Lawom kaayo ang mga folder niini.
+  FM_ERR_MEMORY: Kulang ang memory.
+  FM_READ_ONLY: I-on ang Write Operations sa Settings aron makausab ug files.
+  FM_RUN_HDD: Ang ELF sa internal HDD sugdan gikan sa Apps page.
+  ALT_BACKGROUND: Alternatibong background
+  HINT_ALT_BACKGROUND: Ipakita ang alternatibong background sa theme (alt= sa conf_theme.cfg niini) imbes nga ang default. Ang mga theme nga wala niini dili mausab.
+  VMC_KIND_SERIES: 'Series card: ang mga dula niini nga serye naggamit niini nga ngalan sa default, mao nga ang mga save niini madala tali kanila.'
+  VMC_KIND_GAME: 'Game card: ginganlan sumala sa ID niini nga dula.'
+  VMC_KIND_GENERIC: 'Generic card: gipaambit sa matag dula nga gibutang sa parehas nga generic card.'
+  NEUTRINO_SMB_UNSUPPORTED: Walay SMB support kini nga Neutrino -- mag-launch gamit ang OPL core.
+  NEUTRINO_SMB_PORT: Ang Neutrino makaabot ra sa SMB sa port 445 -- mag-launch gamit ang OPL core.
+  NEUTRINO_SMB_DIALECT: Kini nga server wala mohalad ug SMB 3.0, nga kinahanglan sa Neutrino -- mag-launch gamit ang OPL core.
+  NEUTRINO_SMB_VMC: Ang Neutrino dili makasulat ug VMC sa SMB share -- mag-launch gamit ang OPL core.
+  NEUTRINO_SMB_LIMITS: Kini nga SMB settings lapas sa limit sa Neutrino -- mag-launch gamit ang OPL core.
+  MENU_ROW_CHANGED: Nausab ang lista sa dula samtang bukas kini, mao nga walay nahimo. Palihug sulayi pag-usab.
+  BOOT_THEME_WAIT: Paghulat sa theme sa boot
+  HINT_BOOT_THEME_WAIT: 'Pila ka segundo maghulat ang start-up screen sa imong natipig nga theme samtang nagsugod ang drive niini. 0 = Off: moabli dayon ang menu ug mogawas ang theme kung makit-an na.'
+  PS1_DUPLICATES: PS1 duplicates
+  HINT_PS1_DUPLICATES: 'PS1 nga dula nga parehong POPSTARTER VCD ug Ember image. Pareho: duha ka row. Ember: ang Ember ra. POPSTARTER: ang VCD ra. Ang parehas nga titulo, dili tagdon ang dako/gamay nga letra ug ang disc ID sa unahan, parehas nga dula. Display ra.'
+  PS1_DUPLICATES_BOTH: Pareho
+  LIST_CFG_TEXT: Titulo ug deskripsyon sa lista
+  HINT_LIST_CFG_TEXT: 'Ang Title ug Description gikan sa CFG sa dula nga gipakita sa theme tupad sa lista. Theme: sumala sa theme. On: gipakita bisan i-off sa theme. Off: gitagoan. Ang info page magpakita niini bisan unsa.'
+  APP_HANDOFF_PATH: Path nga ihatag sa app
+  HINT_APP_HANDOFF_PATH: 'Legacy: ang BDM apps makadawat ug massN:/...; ang ubang device magpabilin sa naandan nga path. Typed: ang gisuportahan nga BDM apps makadawat ug usbN:/..., ataN:/..., ilinkN:/... o mx4sioN:/... kung mailhan, kung dili massN:. Ang path ra sa app ang mausab; dili ang pag-load sa ELF. Per-app cfg: HANDOFFPATH=LEGACY o TYPED.'
+  APP_HANDOFF_LEGACY: Legacy (mass)
+  APP_HANDOFF_TYPED: Typed (usb0:, ata0:)
+  CONSOLE_ILINK_ID: i.LINK ID sa console
+  HINT_CONSOLE_ILINK_ID: Native OPL core ra; dili kini tagdon sa Neutrino. Pagbutang ug 16 ka hexadecimal digits sumala sa byte order. Kung blangko o puro zero, ang ID niini nga console ang gamiton. Dili kini mausab sa i.LINK storage hardware.
+  INVALID_CONSOLE_ILINK_ID: Ang i.LINK ID sa console kinahanglan blangko o eksaktong 16 ka hexadecimal digits (0-9, A-F). Wala natipig ang settings.
+  LAUNCH_CONSOLE_ILINK_ID_FALLBACK: Dili valid ang natipig nga i.LINK ID sa console ug wala kini tagda. Kini nga dula mogamit sa tinuod nga console ID.
+  NETWORK_SMB2_FALLBACK: '%d: Wala na-load ang SMB2 driver. SMBv1 sa sa pag-browse hangtod sa sunod nga pagsugod.'
+  NETCFG_PROTOCOL: Protocol
+  NETCFG_ACCESS: Access
+  NETCFG_SMB_VERSION: Bersyon sa SMB
+  BDM_DEVICES_START_MODE: Start mode sa BDM devices
+  SOURCE_BDM_HDD: '      Internal HDD (exFAT)'
+  SOURCE_USB: '      USB'
+  SOURCE_MX4SIO: '      MX4SIO'
+  SOURCE_PCCF: '      PC CARD CF (eksperimental)'
+  SOURCE_DVR: '      DESR DVR (eksperimental)'
+  SOURCE_ILINK: '      iLink'
+  NET_CONNECTIVITY: Koneksyon sa network
+  SOURCE_NET_PROTOCOL: '      Protocol'
+  APPS_START_MODE: Start mode sa Apps page
+  FAV_START_MODE: Start mode sa Favorites page
+  VCD_LIST_SETTINGS: Settings sa lista sa VCD nga dula
+  MMCE_SEND_GAMEID: Ipadala ang GameID sa launch
+  DISCART: Hulagway sa disc
+  BGART: Hulagway sa background
+  ART_DELAY: Delay sa hulagway
+  APPLYGAMEID_BARCODE: Ipakita ang GameID barcode (Pixel FX)
+  NEUTRINO_ADV_ARGS: Advanced nga Neutrino arguments
+  ADV_HDD_SPINDOWN: HDD spindown
+  ADV_BDM_CACHE: '      USB, MX4SIO, iLink, UDPBD'
+  SEL_COLORED: 'Pagpili: may kolor'
+  HINT_SEL_COLORED: Drowingon ang napili nga row sa Selected Color. Ang Off magdrowing niini sa parehas nga kolor sa ubang row.
+  SEL_CURSOR: 'Pagpili: cursor'
+  HINT_SEL_CURSOR: Drowingon ang gamay nga bar sa wala nga kilid sa napili nga row. Ang mga theme nga nag-underline sa row walay cursor.
+  SEL_HIGHLIGHT: 'Pagpili: highlight'
+  HINT_SEL_HIGHLIGHT: Drowingon ang bar luyo sa napili nga row, o ang linya ubos niini sa mga theme nga naggamit niini.
+  SHOW_LEGEND: Ipakita ang legend
+  HINT_SHOW_LEGEND: Ipakita ang button legend sa ubos sa menu ug info page. Ang Off motago niini sa matag theme; molihok gihapon ang mga button.
+  WALLPAPER: Kaugalingong wallpaper
+  HINT_WALLPAPER: Drowingon ang wallpaper.png gikan sa folder diin natipig ang imong settings luyo sa mga panid sa menu, sa bisan unsang theme. Hangtod 512x512, 8-bit (256 ka kolor) nga palette.
+  AMBIENT_EFFECTS: Ambient effects
+  HINT_AMBIENT_EFFECTS: Ipakita ang padayon nga eksena sa kristal nga kahayag, ug mubo nga convergence sa launch. Ang Off magpabilin sa static nga background ug orihinal nga launch fade.
+  WALLPAPER_MISSING: 'Kaugalingong wallpaper: walay wallpaper.png sa settings folder. Ang background sa theme ang gipakita.'
+  WALLPAPER_REJECTED: 'Kaugalingong wallpaper: ang wallpaper.png kinahanglan hangtod 512x512 nga adunay 8-bit (256 ka kolor) nga palette. Ang background sa theme ang gipakita.'
+  POPSTARTER_SMB_V1: Ang POPSTARTER mokonektar gamit ang SMBv1 para niini nga dula. Ang server sa POPSTARTER Network Settings kinahanglan modawat sa SMBv1.
+  EXIT_MENU: Gawas ngadto sa
+  HINT_EXIT_MENU: 'PS2 Browser: moabli sa Browser, magpabilin ang menu program sa card (FMCB, OSDMenu) kung gitugotan. OSDSYS (Skip Update): ang menu sa console nga walay menu program sa card. OSDSYS (With Update): ang kaugalingong exit sa console. BOOT: padaganon ang ELF gikan sa mc0:/BOOT, dayon mc1:/BOOT kung kinahanglan.'
+  EXIT_MENU_CONSOLE: OSDSYS (With Update)
+  EXIT_MENU_BROWSER: PS2 Browser
+  EXIT_MENU_OSDSYS_SKIPMC: OSDSYS (Skip Update)
+  CONFIRMATION_EXIT_APP: Mogawas sa RiptOPL?
+  UPDATE_CHECK: Susiha ang updates
+  UPDATE_CHECKING: Gisusi ang updates...
+  UPDATE_NEWEST: Naa nimo ang pinakabag-ong build (%d).
+  UPDATE_AGAIN: I-download gihapon pag-usab?
+  UPDATE_AVAILABLE: Ang build %d available (naa nimo ang %d). I-download ug i-install?
+  UPDATE_DOWNLOADING: Gi-download ang update... %d KB
+  UPDATE_DONE: Na-update sa build %d. Magsugod kini sa sunod nimong pag-abli sa RiptOPL.
+  UPDATE_ERR_PLACE: Dili mailhan ang nagdagan nga ELF para sa luwas nga update. Sugdi kini gikan sa memory card, MMCE, USB/exFAT o tibuok nga APA partition path.
+  UPDATE_ERR_UNVERSIONED: Kini nga build walay build number nga ikumpara sa release. I-download na lang ang release gikan sa GitHub.
+  UPDATE_ERR_NETBUSY: Gigamit sa UDPBD o UDPFS ang network. Pilia ang SMB, HTTP o Off isip network protocol, i-restart ang RiptOPL, dayon sulayi pag-usab.
+  UPDATE_ERR_NETWORK: Walay network. Susiha ang cable ug network settings.
+  UPDATE_ERR_CLOCK: Ibutang ang orasan sa console gikan sa Petsa ug oras sa main menu. Kinahanglan kini sa luwas nga koneksyon.
+  UPDATE_ERR_GITHUB: Napakyas ang luwas nga koneksyon sa GitHub (error %d).
+  UPDATE_ERR_WRITE: Dili masulat ang update. Puno ba ang device? Wala nausab ang RiptOPL.
+  UPDATE_ERR_VERIFY: Ang download wala motugma sa checksum sa release. Wala nausab ang RiptOPL.
+  UPDATE_ERR_SWAP: Dili mailisan ang ELF. Kung dili mosugod ang RiptOPL, kopyaha kini pag-usab sa device.
+  UPDATE_ERR_RESTORE: Dili mailisan o maibalik ang ELF. Ang karaan mao ang %s.BAK tupad niini. Ibalik ang ngalan niini gamit ang file manager.
+  DATE_TIME: Petsa ug oras
+  HINT_DATE_TIME: Ibutang ang orasan sa console, sa time zone nga gipili sa System Configuration sa console.
+  DATE: Petsa
+  TIME: Oras
+  DATE_TIME_ERROR: Wala nabutang ang orasan. Susiha ang petsa ug sulayi pag-usab.
+  DATE_TIME_SYNC: Ibutang gikan sa Internet
+  HINT_DATE_TIME_SYNC: Ibutang ang orasan sa console gikan sa Internet. Ang Time Zone nga row ang modesisyon kung unsaon kini pagpakita.
+  DATE_TIME_SYNCING: Gikuha ang oras gikan sa Internet...
+  DATE_TIME_SYNCED: Nabutang ang orasan gikan sa Internet.
+  DATE_TIME_SYNC_ERROR: Walay time server nga mitubag. Susiha ang cable ug network settings, dayon sulayi pag-usab.
+  CAT_NFS_SERVER: '- NFS Server -'
+  NFS_EXPORT: NFS export
+  HINT_NFS_EXPORT: Ang export sa NFS server, pananglitan /srv/ps2, o / para sa tibuok server. Ang RiptOPL naggamit ug NFS bersyon 4.0 sa port 2049.
+  NFS_WRITES: NFS writes
+  HINT_NFS_WRITES: 'Off: basahon ra sa RiptOPL ang export, bisan unsay gitugot sa server, itipig ang game settings tupad sa iyaha ug walay VMC didto. On: pag-usab sa ngalan, pagpapas, pag-save ug VMC sa export, kung asa gitugot sa server.'
+  NFS_ERROR_CONN: '%d: Dili makakonektar sa NFS server. Kinahanglan mohalad kini ug NFS bersyon 4.0 sa port 2049.'
+  NFS_ERROR_ACCESS: '%d: Gibalibaran sa NFS server kini nga PS2.'
+  NFS_ERROR_EXPORT: '%d: Dili maablihan ang NFS export. Susiha ang NFS export ug ang address sa server.'
+  NFS_NEUTRINO_UNSUPPORTED: Walay NFS support kini nga Neutrino -- mag-launch gamit ang OPL core.
+  NEUTRINO_NFS_VMC: Ang Neutrino dili makasulat ug VMC sa NFS export -- mag-launch gamit ang OPL core.
+  NFS_LIMITS: Kini nga NFS settings lapas sa limit sa Neutrino -- mag-launch gamit ang OPL core.
+  NFS_READ_ONLY_VMC: Naka-off ang NFS writes, mao nga walay VMC nga magamit sa export. Ang dula mag-save sa tinuod nga memory card.
+  NFS_NO_PS1: Ang POPSTARTER dili maka-launch pinaagi sa NFS. Gamita ang Ember, o SMB, para niini nga dula.
+  NFS_EMBER_NO_SAVES: Naka-off ang NFS writes, mao nga ang Ember dili makatipig ug memory card saves sa folder niini nga dula.
+  EXIT_MENU_BOOT2: mc?:/BOOT/BOOT2.ELF
+  EXIT_MENU_BOOT: mc?:/BOOT/BOOT.ELF
+  POPSTARTER_MMCE_TWO_CARDS: Gigamit sa POPStarter ang MMCE Slot 1 samtang nakakonektar kini. Tangtanga kana nga card aron i-launch kini nga dula gikan sa Slot 2.
+  L3_VIEW_FILTER: View/Filter
+  L3_HOLD_FOR_THEME: Kuptan para sa theme
+  L3_TAP_FOR_FILTER: Pindota para sa filter
+  UPDATE_OPEN_CLOCK: Ang Susiha ang updates nagkinahanglan sa orasan sa PS2. Abrihan ang Petsa ug oras karon?
+  UPDATE_ERR_CONNECT: Dili makakonektar sa GitHub (error %d). Susiha ang DNS ug internet access sa network.
+  UPDATE_ERR_CERTIFICATE: Dili ma-verify ang certificate sa GitHub (error %d). Susiha ang Petsa ug oras sa main menu.
+  UPDATE_ERR_RESPONSE: Ang GitHub mibalik ug dili magamit nga update response (error %d).
+  UPDATE_ERR_TIMEOUT: Nag-time out ang update request sa GitHub (error %d).
+  THEME_SETTINGS: Settings sa theme
+  LAYOUT_SETTINGS: Settings sa layout
+  HINT_LAYOUT_SETTINGS: Usba ang gidak-on, animation ug pagngitngit sa Coverflow, o pagpili ug Grid layout.
+  UPDATE_RELAUNCH: I-launch karon?
+  UPDATE_RELAUNCH_FAILED: Na-install na ang update. Abrihi pag-usab ang RiptOPL gikan sa imong launcher.
+  UPDATE_ERR_METADATA: Na-install ang ELF, apan dili masulat ang version.txt (error %d). Ang Susiha ang updates mosulay pag-usab sa maong file ra.
+  UPDATE_METADATA_RETRY: Gisulat ang version.txt...
+  PROJECT_HOME: 'Home sa proyekto:'
+  TIME_ZONE: Time zone
+  HINT_TIME_ZONE: Ang Console mosunod sa time zone ug summer time sa System Configuration sa console. Pagpili ug lain aron ipakita ang orasan sa maong zone.
+  TIME_ZONE_CONSOLE: Console
+  SUMMER_TIME: Summer time
+  HINT_SUMMER_TIME: Midugang ug usa ka oras sa napili nga time zone.
+  RA_GAME_OFF: RetroAchievements off
+  HINT_RA_GAME_OFF: I-launch kini nga dula nga walay RetroAchievements. Magsugod ang dula sama sa naka-off ang RetroAchievements. Magpabilin kini sa ubang dula.
+  GLC_UDPBD: '      UDPBD'
+  GLC_MMCE: '      MMCE'
+  GLC_NETWORK: '      Network (SMB/NFS)'
+  GLC_UDPFS: '      UDPFS'
+  COVER_SHAPE: Porma sa cover
+  HINT_COVER_SHAPE: 'Ang Mixed magdrowing sa matag cover sa kaugalingong kahon. Ang PS2, PS1 o APP magdrowing sa matag cover sa maong kahon, giputol ang hulagway: sa PS2, mawala sa PS1 art ang logo strip sa wala; sa PS1, mawala sa PS2 art ang logo band sa ibabaw.'
+  COVER_ART_SOURCE: Hulagway sa cover
+  HINT_COVER_ART_SOURCE: Ang Normal naggamit sa ART/<game ID>_COV. Ang PSBBN naggamit sa kwadrado nga PSBBN Art Database nga hulagway sa ART/PSBBN/<game ID>.png, sama sa LUNA, ug sa Normal nga cover para sa dula nga wala didto. Ang Crop moputol sa logo strip sa matag Normal nga cover ug pun-on niini ang kahon sa PS2 case.
+  APPS_ART_SOURCE: Gigikanan sa hulagway sa apps
+  HINT_APPS_ART_SOURCE: 'Asa gikan ang mga hulagway sa APPS. Ang App Device mobasa niini gikan sa device diin naa ang matag app. Ang ubang pilianan mobasa sa hulagway sa matag app gikan sa ART folder sa maong device, ug sugdan kini sa unang higayon nga kinahanglan kung Manual ang start mode niini. Ang device nga Off dili sugdan: ang kaugalingong device sa app ang gamiton.'
+  RA_NETPAD: RA network gamepad (eksperimental)
+  HINT_RA_NETPAD: 'Mga button gikan sa PAD tab sa xeRAbora: niini nga menu, ug sa port 1 sa gisubay nga dula human sa 30 segundos'
+  NETPAD_MODE: Network (xeRAbora)
+  UPDATE_INSTALLING: Gi-install... (%d / %d KB)
+  UPDATE_FINISHING_ELF: Gihuman ang pagsulat sa ELF...
+  UPDATE_STALLED_RESTART: Nag-time out ang download sa update sa wala pa ma-install. I-restart ang RiptOPL kung busy pa ang console.
+  DATE_TIME_SYNC_DNS: Ang PS2 adunay network address, apan dili makit-an ang mga time server. Kinahanglan kini ug agianan ngadto sa Internet, sama sa cable sa router o sa PC nga nagpaambit sa koneksyon. Kung static ang address, susiha ang Gateway ug DNS sa Network Settings.
+  VCD_NAME_NOT_READABLE: Ang POPSTARTER dili makaabli sa ngalan nga adunay ingon niini nga mga character. Usba ang ngalan sa dula.
