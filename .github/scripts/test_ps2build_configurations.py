@@ -155,6 +155,25 @@ class ConfigurationTests(unittest.TestCase):
                     self.assertEqual(targets["eecore"]["opt"], wanted)
                     self.assertEqual(targets["eecore"]["linkfile"], "ee_core/linkfile")
 
+    def test_llvm_compiles_every_ee_file_without_the_mmi_align_pass(self):
+        # tools/build.py LLVM_EE_CFLAGS: the pass sent a misaligned GCM tag into a loop with no exit (Check for
+        # Updates hung). Every EE program and library of an LLVM build is compiled without it; GCC has no such option.
+        flag = "-mllvm=-mips-mmi-align-disable"
+        builds = [(e, c, None) for e in editions.EDITIONS for c in ("standard", "extras", "debug")]
+        builds += [(e, "standard", "mmce") for e in editions.LITES]
+        for edition, configuration, device in builds:
+            for compiler in ("gcc", "llvm"):
+                config = editions.definition(edition, configuration, compiler, device)
+                ee = [t for t in config["targets"] if t.get("type") in ("ee", "ee_lib")]
+                self.assertIn("riptopl", [t["name"] for t in ee])
+                for target in config["targets"]:
+                    wanted = compiler == "llvm" and target in ee
+                    self.assertEqual(target.get("cflags", []).count(flag), int(wanted),
+                                     (edition, configuration, compiler, target["name"]))
+        updater = {t["name"]: t for t in editions.definition("riptopl", "standard", "llvm")["targets"]}
+        self.assertIn(flag, updater["mbedtls"]["cflags"])
+        self.assertIn(flag, updater["eecore"]["cflags"])
+
     def test_packager_refuses_configuration_before_touching_release_outputs(self):
         with tempfile.TemporaryDirectory(dir=TEMP_DIR) as directory:
             root = Path(directory)

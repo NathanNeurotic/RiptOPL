@@ -527,10 +527,10 @@ translations:
   HINT_DEBUG: 開發輔助：遊戲開機時顯示彩色畫面，並在選單中顯示圖片載入計數。
   HINT_BDMPREFIX: USB、MX4SIO、iLink 與 exFAT 磁碟機上存放遊戲資料夾的子資料夾。留空使用磁碟機根目錄。
   HINT_ETHPREFIX: SMB 共用上存放遊戲資料夾的子資料夾。留空使用共用根目錄。
-  HINT_HDDGAMELISTCACHE: 記住 APA 硬碟的遊戲清單，加快之後的掃描。
-  HINT_BDMCACHE: 遊戲中 USB 與其他 BDM 磁碟機的預先讀取快取。越大越能讓串流順暢，但佔用更多記憶體。
-  HINT_HDDCACHE: 遊戲中內建硬碟的預先讀取快取。
-  HINT_SMBCACHE: 遊戲中 SMB 的預先讀取快取。
+  HINT_HDDGAMELISTCACHE: "開：內置硬碟會用上次儲存的遊戲列表開啟，遊戲顯示得更快。在電腦上新增或刪除遊戲後，請在遊戲列表中按 SELECT 重新讀取硬碟。關 (預設)：每次啟動都讀取硬碟。"
+  HINT_BDMCACHE: "只在遊戲執行時有作用，與遊戲列表無關。遊戲的小區塊光碟讀取來自這麼多個 2 KB 區塊的緩衝區 (16 = 32 KB)。也用於內置硬碟 (exFAT)、PC CARD CF 和 UDPFS。0 為關閉。除非遊戲出現異常，否則請保持 16。"
+  HINT_HDDCACHE: "只在遊戲執行時有作用，與遊戲列表無關。遊戲的小區塊光碟讀取來自這麼多個 2 KB 區塊的緩衝區 (8 = 16 KB)。0 為關閉。除非遊戲出現異常，否則請保持 8。"
+  HINT_SMBCACHE: "只在遊戲執行時有作用，與遊戲列表無關。遊戲的小區塊光碟讀取來自這麼多個 2 KB 區塊的緩衝區 (16 = 32 KB)。0 為關閉。除非遊戲出現異常，否則請保持 16。"
   HINT_CORE_LOADER: 兩者都支援時此遊戲使用的核心。SMB/HTTP 僅限 <OPL>。預設依照「遊戲啟動」。UDPFS/UDPBD 上預設為 Neutrino。
   HINT_DMA_MODE: 此遊戲的內建硬碟傳輸模式。遊戲卡頓或當機時調低。
   HINT_DNAS_GAMEID: DNAS 連線遊戲的光碟 ID。「從光碟載入」會從原版光碟讀取。
@@ -647,3 +647,45 @@ translations:
   HINT_THEME_VIEW: "主題顯示遊戲的方式：List, Coverflow, PSBBN Flow 或 Grid。在主頁面長按 L3 切換。沒有該檢視的主題會使用其預設檢視。"
   BOTH: 兩者
   NET_READ_ONLY_VMC: "此 UDPBD/UDPFS 伺服器為唯讀，因此無法在其上使用 VMC。遊戲會存檔到真正的記憶卡。"
+  SETNAV_DEVICES: "裝置"
+  SETNAV_THEME_ART: "主題與封面"
+  SETNAV_PS2_GAMES: "PS2 遊戲"
+  SETNAV_PS1_GAMES: "PS1 遊戲"
+  SETNAV_SOUND: "音效"
+  SETNAV_SYSTEM: "系統"
+  SETNAV_ABOUT_LIBRARY: "遊戲列表的外觀與顯示內容、啟動時的行為，以及已儲存的列表。"
+  SETNAV_ABOUT_DEVICES: "RiptOPL 啟動哪些磁碟機、卡與頁面，首先開啟哪個頁面，以及在磁碟機上的尋找位置。"
+  SETNAV_ABOUT_NETWORK: "PS2 自身的位址，以及提供網路遊戲的伺服器。"
+  SETNAV_ABOUT_DISPLAY: "視訊模式、畫面位置和文字大小。"
+  SETNAV_ABOUT_THEME: "主題、封面圖和背景。"
+  SETNAV_ABOUT_PS2: "PS2 遊戲的啟動方式，以及遊戲內重置。"
+  SETNAV_ABOUT_PS1: "POPSTARTER 和 Ember，執行 PS1 遊戲的兩種方式。"
+  SETNAV_ABOUT_CONTROLLER: "選單按鍵、震動和遊戲用的手把選項。"
+  SETNAV_ABOUT_SOUND: "選單音效、音樂及其音量。"
+  SETNAV_ABOUT_SYSTEM: "語言、離開後去哪裡、家長鎖以及設定儲存的位置。"
+  SETNAV_LISTS: "列表"
+  SETNAV_STARTUP: "啟動時"
+  SETNAV_SPEED: "已儲存的列表"
+  SETNAV_START_MODES: "啟動模式"
+  SETNAV_FOLDERS: "資料夾"
+  SETNAV_CONNECTION: "連線"
+  SETNAV_THIS_CONSOLE: "本機"
+  SETNAV_SERVER: "伺服器"
+  SETNAV_SCREEN: "畫面"
+  SETNAV_TEXT: "文字"
+  SETNAV_ARTWORK: "封面"
+  SETNAV_BACKGROUND: "背景"
+  SETNAV_STARTING: "啟動遊戲"
+  SETNAV_IGR: "遊戲內重置"
+  SETNAV_DRIVERS: "驅動"
+  SETNAV_GENERAL: "一般"
+  SETNAV_UNSAVED: "未儲存的變更"
+  SETNAV_CHANGE: "變更"
+  SETNAV_CATEGORIES: "分類"
+  SETNAV_NOTHING_HERE: "依目前的選擇，這裡沒有可設定的項目。"
+  GAME_READ_BUFFER: "遊戲內讀取緩衝"
+  CACHE_GAME_LIST: "記住遊戲列表"
+  HINT_GAMELISTCACHE: "開：此裝置會用上次儲存的遊戲列表開啟，遊戲顯示得更快。在電腦上新增或刪除遊戲後，請在遊戲列表中按 SELECT 重新讀取裝置。關 (預設)：每次啟動都讀取裝置。開啟資料夾瀏覽時不使用，網路除外。"
+  GLC_HDD_APA: "      內置硬碟 (APA)"
+  ADV_HDD_CACHE: "      內置硬碟 (APA)"
+  ADV_SMB_CACHE: "      網路 (SMB/NFS)"

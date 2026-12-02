@@ -64,7 +64,12 @@ void cdvdman_vmc_io_end(void)
 
 // ps2ip's exports, in the slots device-smb.c's ps2ip_init() takes them from.
 static int h_close(int s) { return close(s); }
-static int h_connect(int s, struct sockaddr *n, socklen_t l) { return connect(s, n, l); }
+static int connects; // connections opened: a reconnect opens one
+static int h_connect(int s, struct sockaddr *n, socklen_t l)
+{
+    connects++;
+    return connect(s, n, l);
+}
 static int h_bind(int s, struct sockaddr *n, socklen_t l) { return bind(s, n, l); }
 static int h_recv(int s, void *m, int l, unsigned int f) { return (int)recv(s, m, l, f); }
 static int h_send(int s, void *d, int l, unsigned int f) { return (int)send(s, d, l, f); }
@@ -136,14 +141,16 @@ int getModInfo(char *modname, modinfo_t *info)
     return 1;
 }
 
+#ifdef LONGNAME_SMB1
+void SmbInitHashPassword(server_specs_t *ss); // smbinit's smbauth.c
+#endif
+
 static void hash_cb(server_specs_t *ss)
 {
 #ifdef LONGNAME_SMB1
-    // smbinit's hash callback computes the LM and NTLM responses. The SMB1 cases log on as an unknown
-    // user, whom the server maps to its guest account without checking a response.
-    memset(ss->Password, 0, sizeof(ss->Password));
-    ss->PasswordLen = 24;
-    ss->HashedFlag = 1;
+    // smbinit's own hash callback (its smbauth.c, des.c and md4.c are compiled in): the LM and NTLM
+    // responses, and the hashes smb.c answers a reconnect's challenge from.
+    SmbInitHashPassword(ss);
 #else
     (void)ss;
     fprintf(stderr, "hash callback must not be called\n");
@@ -192,6 +199,33 @@ static int read_back(u32 lsn, int seed)
     printf("read at lsn 0x%x: %d sectors match\n", (unsigned)lsn, SECTORS);
     return 0;
 }
+
+#ifdef LONGNAME_SMB1
+// A VMC as mcemu holds one: the name and the FID in its own static data, opened for writing. A page is
+// written and read back through the FID as it is then.
+static char vmc_name[] = "\\VMC\\card.bin";
+static u16 vmc_fid = 0xFFFF;
+
+static int vmc_page(int seed)
+{
+    static u8 page[512], back[512];
+    int i;
+
+    for (i = 0; i < (int)sizeof(page); i++)
+        page[i] = pattern(seed, i);
+    if (vmc_fid == 0xFFFF && smb_OpenAndX(vmc_name, (u8 *)&vmc_fid, 1) <= 0) {
+        printf("FAIL: the VMC does not open\n");
+        return 1;
+    }
+    if (smb_WriteFile(vmc_fid, 1024, 0, page, sizeof(page)) != (int)sizeof(page) ||
+        smb_ReadFile(vmc_fid, 1024, 0, back, sizeof(back)) != (int)sizeof(back) || memcmp(page, back, sizeof(page)) != 0) {
+        printf("FAIL: the VMC page written is not the page read (FID 0x%x)\n", vmc_fid);
+        return 1;
+    }
+    printf("VMC page written and read back (FID 0x%x)\n", vmc_fid);
+    return 0;
+}
+#endif
 
 // Reads the first sectors of an image that does not exist: the open failed, and the read must too.
 static int read_missing(void)
@@ -310,6 +344,65 @@ int main(int argc, char **argv)
         fails += read_missing();
     for (i = 0; i < parts && !missing; i++)
         fails += read_back((u32)i * 0x80000, i); // part i holds the sectors from i * 0x80000 on
+#ifdef LONGNAME_SMB1
+    /* A session lost in the middle of the game (#607). LONGNAME_DROP is a command that takes the
+       session away on the server; the reads and the VMC page after it must work as before, on a new
+       session. With LONGNAME_BACK the server is gone until that command has run: the read between
+       the two must fail, not hang or return what its buffer held. Its reconnect failed, so a read
+       right after it fails without connecting (smb.c tries again 20 s later), and the reads after
+       LONGNAME_BACK, which waits that long, work. */
+    if (getenv("LONGNAME_DROP") != NULL && !missing) {
+        static u8 buf[2048];
+
+        fails += vmc_page(1);
+        if (system(getenv("LONGNAME_DROP")) != 0) {
+            printf("FAIL: the drop command failed\n");
+            fails++;
+        }
+        if (getenv("LONGNAME_BACK") != NULL) {
+            if (DeviceReadSectors(0, buf, 1) == SCECdErNO) {
+                printf("FAIL: a read with the server gone reports success\n");
+                fails++;
+            } else
+                printf("read with the server gone fails\n");
+            connects = 0;
+            if (DeviceReadSectors(0, buf, 1) == SCECdErNO || connects != 0) {
+                printf("FAIL: a read right after a failed reconnect reports success or connects (%d)\n", connects);
+                fails++;
+            } else
+                printf("read right after a failed reconnect fails without connecting\n");
+            if (system(getenv("LONGNAME_BACK")) != 0) {
+                printf("FAIL: the command that brings the server back failed\n");
+                fails++;
+            }
+        }
+        for (i = 0; i < parts; i++)
+            fails += read_back((u32)i * 0x80000, i);
+        fails += vmc_page(2);
+        for (i = 0; i < parts; i++)
+            fails += read_back((u32)i * 0x80000, i);
+    }
+    /* LONGNAME_REFUSE: a request the server refuses on a working session (a write to the image, which
+       is open for reading only) fails, and does not end the session: a new one would be refused the
+       same way. The reads after it work, on the same session. */
+    if (getenv("LONGNAME_REFUSE") != NULL && !missing) {
+        static u8 buf[2048];
+
+        connects = 0;
+        if (smb_WriteFile(cdvdman_settings.FIDs[0], 0, 0, buf, sizeof(buf)) > 0 || connects != 0) {
+            printf("FAIL: a refused write reports success, or reconnects (%d)\n", connects);
+            fails++;
+        } else
+            printf("refused write fails, the session stays\n");
+        connects = 0;
+        for (i = 0; i < parts; i++)
+            fails += read_back((u32)i * 0x80000, i);
+        if (connects != 0) {
+            printf("FAIL: the reads after the refused write reconnect\n");
+            fails++;
+        }
+    }
+#endif
     DeviceUnmount();
 
     printf("DONE (%d failed checks)\n", fails);

@@ -267,7 +267,7 @@ int gEnableDiscArt;
 int gEnableLogoArt;
 int gWideScreen;
 int gFontSize = FONT_SIZE_DEFAULT;
-int gGlyphSet = 0; // GLYPH_SET_THEME
+int gGlyphSet = GLYPH_SET_WHITE; // a fresh configuration; a saved glyph_set (every build writes it) wins
 // Alternate Background: the theme's alt= pictures instead of its default= ones (themeviews.h).
 int gThemeAltBackground;
 // Boot Theme Wait: seconds the intro holds for a saved disk theme whose drive is not up yet (guisplash.cpp).
@@ -565,7 +565,7 @@ void initAllSupport(int force_reinit)
     guiSetBootStatus(_l(_STR_BOOT_SCANNING_BDM));
     if (gBootInProgress)
         guiRenderGreetingScreen();
-    bdmEnumerateDevices();
+    bdmEnumerateDevices(gBootInProgress);
     if (gBootInProgress)
         diagLog("boot: BDM start stage done (enabled drivers may still be loading in the background)");
 
@@ -777,6 +777,13 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     // read the new game list
     struct gui_update_t *gup = NULL;
     int count = gsOf(mdl->support)->update(mdl->support);
+    // #565: which list sits under which title. One line per device list build, for DIAG.TXT.
+    if (!favPage && mdl->support->mode != APP_MODE) {
+        const char *root = gsOf(mdl->support)->hasPrefix() ? gsOf(mdl->support)->prefix(mdl->support) : NULL;
+        const char *first = count > 0 ? gsOf(mdl->support)->name(mdl->support, 0) : NULL;
+        diagLog("list: page %d \"%s\" from %s, %d rows, first \"%s\"", mdl->support->mode, _l(mdl->menuItem.text_id),
+                root != NULL && root[0] ? root : "-", count, first != NULL ? first : "");
+    }
     hiddenReload(mdl->support); // the device's hidden list, read with its games
 
 #ifdef RETROACHIEVEMENTS
@@ -1855,8 +1862,11 @@ static void init(void)
     // _loadConfig may move the settings home away from the boot folder: resolve the optional title
     // font only now, from the final settings owner.
     // START is the safe boot: it reads nothing optional from the card before the first frame.
-    if (!safeBoot)
+    if (!safeBoot) {
+        diagLog("boot: loading fallback title font");
         lngInitFallbackFont();
+        diagLog("boot: fallback title font check complete");
+    }
     guiSetBootStatus(_l(_STR_BOOT_READY));
     guiRenderGreetingScreen();
     gBootInProgress = 0;
@@ -2220,12 +2230,18 @@ static void setBootDir(const char *bootPath)
     snprintf(gBootLaunchDir, sizeof(gBootLaunchDir), "%s", gBootDir);
 }
 
-// Ember's Exit Game (and any no-reset launcher) hands off an un-reset IOP via
-// ExecPS2(). libcglue's default _libcglue_init() runs before main() and calls
-// _libcglue_timezone_update() and _libcglue_rtc_update() (SIF/CDVD RPCs), which
-// hang on an inherited IOP before sysReset() can reboot it. Defer both to sysReset().
-extern "C" void _libcglue_timezone_update(void) {}
-extern "C" void _libcglue_rtc_update(void) {}
+// libcglue's default _libcglue_init() runs before main() and calls
+// _libcglue_timezone_update() and _libcglue_rtc_update(); the second reads the
+// clock over a SIF/CDVD RPC and waits for the IOP to answer. After Ember's Exit
+// Game (which resets the IOP to ROM defaults and then calls ExecPS2()) that
+// wait can hang before sysReset() runs: a black screen. Ember's own launcher.elf
+// stubs the same two hooks. Defer both to sysReset(), after the IOP reset.
+extern "C" {
+void _libcglue_timezone_update(void);
+void _libcglue_rtc_update(void);
+void _libcglue_timezone_update(void) {}
+void _libcglue_rtc_update(void) {}
+}
 
 int main(int argc, char *argv[])
 {

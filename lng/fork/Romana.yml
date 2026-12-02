@@ -572,10 +572,10 @@ translations:
   HINT_DEBUG: 'Ajutor pentru dezvoltatori: ecrane colorate cât timp pornește un joc și contoare de încărcare a imaginilor în meniu.'
   HINT_BDMPREFIX: Subfolderul de pe unitățile USB, MX4SIO, iLink și exFAT care conține folderele jocurilor. Gol folosește rădăcina unității.
   HINT_ETHPREFIX: Subfolderul de pe partajarea SMB care conține folderele jocurilor. Gol folosește rădăcina partajării.
-  HINT_HDDGAMELISTCACHE: Ține minte lista de jocuri de pe HDD-ul APA ca să grăbească scanările ulterioare.
-  HINT_BDMCACHE: Cache de citire anticipată pentru USB și alte unități BDM în joc. Mai mare poate netezi redarea în flux, dar folosește mai multă memorie.
-  HINT_HDDCACHE: Cache de citire anticipată pentru HDD-ul intern în joc.
-  HINT_SMBCACHE: Cache de citire anticipată pentru SMB în joc.
+  HINT_HDDGAMELISTCACHE: "Pornit: HDD-ul intern se deschide cu lista de jocuri salvată ultima dată, așa că jocurile apar mai repede. După ce adaugi sau ștergi jocuri pe un PC, apasă SELECT în lista de jocuri ca să citești din nou unitatea. Oprit (implicit): citește unitatea la fiecare pornire."
+  HINT_BDMCACHE: "Contează doar cât timp rulează un joc și nu are legătură cu listele de jocuri. Citirile mici de pe disc ale jocului vin dintr-un buffer cu atâtea blocuri de 2 KB (16 = 32 KB). Folosit și pentru HDD intern (exFAT), PC CARD CF și UDPFS. 0 îl oprește. Lasă-l la 16 dacă niciun joc nu are probleme."
+  HINT_HDDCACHE: "Contează doar cât timp rulează un joc și nu are legătură cu listele de jocuri. Citirile mici de pe disc ale jocului vin dintr-un buffer cu atâtea blocuri de 2 KB (8 = 16 KB). 0 îl oprește. Lasă-l la 8 dacă niciun joc nu are probleme."
+  HINT_SMBCACHE: "Contează doar cât timp rulează un joc și nu are legătură cu listele de jocuri. Citirile mici de pe disc ale jocului vin dintr-un buffer cu atâtea blocuri de 2 KB (16 = 32 KB). 0 îl oprește. Lasă-l la 16 dacă niciun joc nu are probleme."
   HINT_CORE_LOADER: Nucleul pentru acest joc acolo unde ambele sunt acceptate. SMB/HTTP doar <OPL>. Implicit urmează Lansare jocuri. Pe UDPFS/UDPBD, Implicit înseamnă Neutrino.
   HINT_DMA_MODE: Modul de transfer al HDD-ului intern pentru acest joc. Coboară-l dacă jocul se sacadează sau se blochează.
   HINT_DNAS_GAMEID: ID-ul discului pentru jocurile online DNAS. Încarcă de pe disc îl citește de pe discul original.
@@ -695,3 +695,45 @@ translations:
   HINT_THEME_VIEW: "Cum afișează tema jocurile tale: List, Coverflow, PSBBN Flow sau Grid. Ține apăsat L3 pe pagina principală pentru a schimba. Temele fără acea vizualizare o folosesc pe cea implicită."
   BOTH: Ambele
   NET_READ_ONLY_VMC: "Acest server UDPBD/UDPFS este doar pentru citire, deci nu se poate folosi un VMC pe el. Jocul salvează pe cardul de memorie real."
+  SETNAV_DEVICES: "Dispozitive"
+  SETNAV_THEME_ART: "Temă și coperți"
+  SETNAV_PS2_GAMES: "Jocuri PS2"
+  SETNAV_PS1_GAMES: "Jocuri PS1"
+  SETNAV_SOUND: "Sunet"
+  SETNAV_SYSTEM: "Sistem"
+  SETNAV_ABOUT_LIBRARY: "Cum arată listele de jocuri și ce afișează, ce se întâmplă la pornire și listele salvate."
+  SETNAV_ABOUT_DEVICES: "Ce unități, carduri și pagini pornește RiptOPL, pe ce pagină se deschide și unde caută pe unități."
+  SETNAV_ABOUT_NETWORK: "Adresa proprie a PS2 și serverul de pe care vin jocurile din rețea."
+  SETNAV_ABOUT_DISPLAY: "Mod video, poziția ecranului și mărimea textului."
+  SETNAV_ABOUT_THEME: "Tema, coperțile și fundalurile."
+  SETNAV_ABOUT_PS2: "Cum sunt pornite jocurile PS2 și resetarea din joc."
+  SETNAV_ABOUT_PS1: "POPSTARTER și Ember, cele două moduri de a juca jocuri PS1."
+  SETNAV_ABOUT_CONTROLLER: "Butoanele meniului, vibrația și opțiunile de controller pentru jocuri."
+  SETNAV_ABOUT_SOUND: "Sunetele meniului, muzica și volumul lor."
+  SETNAV_ABOUT_SYSTEM: "Limba, unde duce Ieșire, blocarea parentală și unde sunt păstrate setările."
+  SETNAV_LISTS: "Liste"
+  SETNAV_STARTUP: "Pornire"
+  SETNAV_SPEED: "Liste salvate"
+  SETNAV_START_MODES: "Moduri de pornire"
+  SETNAV_FOLDERS: "Dosare"
+  SETNAV_CONNECTION: "Conexiune"
+  SETNAV_THIS_CONSOLE: "Această consolă"
+  SETNAV_SERVER: "Server"
+  SETNAV_SCREEN: "Ecran"
+  SETNAV_TEXT: "Text"
+  SETNAV_ARTWORK: "Coperți"
+  SETNAV_BACKGROUND: "Fundal"
+  SETNAV_STARTING: "Lansare jocuri"
+  SETNAV_IGR: "Resetare în joc"
+  SETNAV_DRIVERS: "Drivere"
+  SETNAV_GENERAL: "General"
+  SETNAV_UNSAVED: "Modificări nesalvate"
+  SETNAV_CHANGE: "Schimbă"
+  SETNAV_CATEGORIES: "Categorii"
+  SETNAV_NOTHING_HERE: "Nimic de setat aici cu alegerile actuale."
+  GAME_READ_BUFFER: "Buffer de citire în joc"
+  CACHE_GAME_LIST: "Ține minte lista de jocuri"
+  HINT_GAMELISTCACHE: "Pornit: acest dispozitiv se deschide cu lista de jocuri salvată ultima dată, așa că jocurile apar mai repede. După ce adaugi sau ștergi jocuri pe un PC, apasă SELECT în lista de jocuri ca să citești din nou dispozitivul. Oprit (implicit): citește dispozitivul la fiecare pornire. Nu se folosește cât timp navigarea prin dosare este pornită, cu excepția rețelei."
+  GLC_HDD_APA: "      HDD intern (APA)"
+  ADV_HDD_CACHE: "      HDD intern (APA)"
+  ADV_SMB_CACHE: "      Rețea (SMB/NFS)"

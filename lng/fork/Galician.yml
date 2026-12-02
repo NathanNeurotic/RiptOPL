@@ -439,10 +439,10 @@ translations:
   HINT_DEBUG: 'Axuda para desenvolvedores: pantallas de cores mentres arrinca un xogo, e contadores de carga de imaxes no menú.'
   HINT_BDMPREFIX: Subcartafol en unidades USB, MX4SIO, iLink e exFAT que contén os cartafoles de xogos. Baleiro usa a raíz da unidade.
   HINT_ETHPREFIX: Subcartafol no recurso SMB que contén os cartafoles de xogos. Baleiro usa a raíz do recurso.
-  HINT_HDDGAMELISTCACHE: Lembra a lista de xogos do HDD APA para acelerar as buscas posteriores.
-  HINT_BDMCACHE: Caché de lectura anticipada para USB e outras unidades BDM durante o xogo. Maior pode suavizar a transmisión pero usa máis memoria.
-  HINT_HDDCACHE: Caché de lectura anticipada para o HDD interno durante o xogo.
-  HINT_SMBCACHE: Caché de lectura anticipada para SMB durante o xogo.
+  HINT_HDDGAMELISTCACHE: "Activado: o HDD interno ábrese coa lista de xogos gardada a última vez, así os seus xogos aparecen antes. Despois de engadir ou quitar xogos nun PC, preme SELECT na lista de xogos para volver ler a unidade. Desactivado (por defecto): le a unidade en cada inicio."
+  HINT_BDMCACHE: "Só importa mentres un xogo está en marcha e non ten nada que ver coas listas de xogos. As lecturas pequenas de disco do xogo saen dun búfer desta cantidade de bloques de 2 KB (16 = 32 KB). Tamén se usa para o HDD interno (exFAT), PC CARD CF e UDPFS. 0 desactívao. Déixao en 16 salvo que un xogo falle."
+  HINT_HDDCACHE: "Só importa mentres un xogo está en marcha e non ten nada que ver coas listas de xogos. As lecturas pequenas de disco do xogo saen dun búfer desta cantidade de bloques de 2 KB (8 = 16 KB). 0 desactívao. Déixao en 8 salvo que un xogo falle."
+  HINT_SMBCACHE: "Só importa mentres un xogo está en marcha e non ten nada que ver coas listas de xogos. As lecturas pequenas de disco do xogo saen dun búfer desta cantidade de bloques de 2 KB (16 = 32 KB). 0 desactívao. Déixao en 16 salvo que un xogo falle."
   HINT_CORE_LOADER: Núcleo para este xogo onde se admiten os dous. SMB/HTTP só <OPL>. Predeterminado segue Inicio de xogos. En UDPFS/UDPBD, Predeterminado é Neutrino.
   HINT_DMA_MODE: Modo de transferencia do HDD interno para este xogo. Báixeo se o xogo vai a saltos ou se conxela.
   HINT_DNAS_GAMEID: ID do disco para xogos en liña DNAS. Cargar desde o disco leo do disco orixinal.
@@ -559,3 +559,45 @@ translations:
   HINT_THEME_VIEW: "Como mostra o tema os teus xogos: List, Coverflow, PSBBN Flow ou Grid. Mantén L3 na páxina principal para cambiar. Os temas sen esa vista usan a súa vista predeterminada."
   BOTH: Ambas
   NET_READ_ONLY_VMC: "Este servidor UDPBD/UDPFS é só de lectura, polo que non se pode usar unha VMC nel. O xogo garda na tarxeta de memoria real."
+  SETNAV_DEVICES: "Dispositivos"
+  SETNAV_THEME_ART: "Tema e carátulas"
+  SETNAV_PS2_GAMES: "Xogos de PS2"
+  SETNAV_PS1_GAMES: "Xogos de PS1"
+  SETNAV_SOUND: "Son"
+  SETNAV_SYSTEM: "Sistema"
+  SETNAV_ABOUT_LIBRARY: "Como se ven as listas de xogos e o que amosan, o que pasa ao arrancar e as listas gardadas."
+  SETNAV_ABOUT_DEVICES: "Que unidades, tarxetas e páxinas inicia RiptOPL, en que páxina se abre e onde buscar nas unidades."
+  SETNAV_ABOUT_NETWORK: "O enderezo da PS2 e o servidor do que veñen os seus xogos en rede."
+  SETNAV_ABOUT_DISPLAY: "Modo de vídeo, posición da pantalla e tamaño do texto."
+  SETNAV_ABOUT_THEME: "O tema, as carátulas e os fondos."
+  SETNAV_ABOUT_PS2: "Como se inician os xogos de PS2 e o reinicio dentro do xogo."
+  SETNAV_ABOUT_PS1: "POPSTARTER e Ember, as dúas formas de xogar a xogos de PS1."
+  SETNAV_ABOUT_CONTROLLER: "Botóns do menú, vibración e opcións de mando para os xogos."
+  SETNAV_ABOUT_SOUND: "Sons do menú, música e o seu volume."
+  SETNAV_ABOUT_SYSTEM: "Idioma, a onde leva Saír, bloqueo parental e onde se garda a configuración."
+  SETNAV_LISTS: "Listas"
+  SETNAV_STARTUP: "Inicio"
+  SETNAV_SPEED: "Listas gardadas"
+  SETNAV_START_MODES: "Modos de inicio"
+  SETNAV_FOLDERS: "Cartafoles"
+  SETNAV_CONNECTION: "Conexión"
+  SETNAV_THIS_CONSOLE: "Esta consola"
+  SETNAV_SERVER: "Servidor"
+  SETNAV_SCREEN: "Pantalla"
+  SETNAV_TEXT: "Texto"
+  SETNAV_ARTWORK: "Carátulas"
+  SETNAV_BACKGROUND: "Fondo"
+  SETNAV_STARTING: "Arranque"
+  SETNAV_IGR: "Reinicio no xogo"
+  SETNAV_DRIVERS: "Controladores"
+  SETNAV_GENERAL: "Xeral"
+  SETNAV_UNSAVED: "Cambios sen gardar"
+  SETNAV_CHANGE: "Cambiar"
+  SETNAV_CATEGORIES: "Categorías"
+  SETNAV_NOTHING_HERE: "Non hai nada que axustar aquí coas opcións actuais."
+  GAME_READ_BUFFER: "Búfer de lectura no xogo"
+  CACHE_GAME_LIST: "Lembrar lista de xogos"
+  HINT_GAMELISTCACHE: "Activado: este dispositivo ábrese coa lista de xogos gardada a última vez, así os seus xogos aparecen antes. Despois de engadir ou quitar xogos nun PC, preme SELECT na lista de xogos para volver ler o dispositivo. Desactivado (por defecto): le o dispositivo en cada inicio. Non se usa coa navegación por cartafoles activada, salvo na rede."
+  GLC_HDD_APA: "      HDD interno (APA)"
+  ADV_HDD_CACHE: "      HDD interno (APA)"
+  ADV_SMB_CACHE: "      Rede (SMB/NFS)"

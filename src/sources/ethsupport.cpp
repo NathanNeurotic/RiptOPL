@@ -1111,7 +1111,7 @@ void EthSource::launchCue(item_list_t *itemList, const char *cueName, config_set
 
     // NO vcdPreparePopstarterSmbLaunch here, deliberately. That equips POPSTARTER's own
     // IPCONFIG.DAT / SMBCONFIG.DAT because POPSTARTER resets the IOP and has to redial the share
-    // itself. Ember never resets the IOP -- it inherits this live smbman mount -- so it needs no
+    // itself. Ember does not reset the IOP when it starts -- it inherits this live smbman mount -- so it needs no
     // network configuration of its own, and writing POPSTARTER's files for an Ember launch would
     // be a side effect with no purpose.
 

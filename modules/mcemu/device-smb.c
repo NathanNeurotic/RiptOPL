@@ -12,12 +12,22 @@
    Otherwise they return 0 or a negative error code, or for a read that reached the end of the file, the
    smaller count read before it. smb_OpenAndX() returns 1 on success and a negative code on failure. */
 
+/* A card whose FID is 0xFFFF is opened first: it was not opened yet, or a reconnect of a lost session
+   (cdvdman smb.c) could not open it again. */
+static int DeviceOpenCard(int mc_num)
+{
+    return vmcSpec[mc_num].fid != 0xFFFF || smb_OpenAndX(vmcSpec[mc_num].fname, &vmcSpec[mc_num].fid, 1) > 0;
+}
+
 int DeviceWritePage(int mc_num, void *buf, u32 page_num)
 {
     u32 offset;
 
     offset = page_num * vmcSpec[mc_num].cspec.PageSize;
     DPRINTF("writing page 0x%lx at offset 0x%lx\n", page_num, offset);
+
+    if (!DeviceOpenCard(mc_num))
+        return 0;
 
     return (smb_WriteFile(vmcSpec[mc_num].fid, offset, 0, buf, vmcSpec[mc_num].cspec.PageSize) == vmcSpec[mc_num].cspec.PageSize ? 1 : 0);
 }
@@ -29,10 +39,8 @@ int DeviceReadPage(int mc_num, void *buf, u32 page_num)
     offset = page_num * vmcSpec[mc_num].cspec.PageSize;
     DPRINTF("reading page 0x%lx at offset 0x%lx\n", page_num, offset);
 
-    if (vmcSpec[mc_num].fid == 0xFFFF) {
-        if (smb_OpenAndX(vmcSpec[mc_num].fname, &vmcSpec[mc_num].fid, 1) <= 0)
-            return 0;
-    }
+    if (!DeviceOpenCard(mc_num))
+        return 0;
 
     return (smb_ReadFile(vmcSpec[mc_num].fid, offset, 0, buf, vmcSpec[mc_num].cspec.PageSize) == vmcSpec[mc_num].cspec.PageSize ? 1 : 0);
 }

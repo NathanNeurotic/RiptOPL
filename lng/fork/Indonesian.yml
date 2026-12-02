@@ -542,10 +542,10 @@ translations:
   HINT_DEBUG: 'Bantuan pengembang: layar berwarna saat game boot, dan penghitung pemuatan gambar di menu.'
   HINT_BDMPREFIX: Subfolder di drive USB, MX4SIO, iLink, dan exFAT yang berisi folder game. Kosong memakai root drive.
   HINT_ETHPREFIX: Subfolder di share SMB yang berisi folder game. Kosong memakai root share.
-  HINT_HDDGAMELISTCACHE: Mengingat daftar game HDD APA untuk mempercepat pemindaian berikutnya.
-  HINT_BDMCACHE: Cache baca-dulu untuk USB dan drive BDM lain saat bermain. Makin besar bisa memperhalus streaming tetapi memakai lebih banyak memori.
-  HINT_HDDCACHE: Cache baca-dulu untuk HDD internal saat bermain.
-  HINT_SMBCACHE: Cache baca-dulu untuk SMB saat bermain.
+  HINT_HDDGAMELISTCACHE: "Nyala: HDD internal dibuka dengan daftar game yang disimpan terakhir kali, sehingga game-nya tampil lebih cepat. Setelah menambah atau menghapus game di PC, tekan SELECT di daftar game untuk membaca drive lagi. Mati (bawaan): membaca drive setiap kali mulai."
+  HINT_BDMCACHE: "Hanya berpengaruh saat game berjalan, dan tidak ada hubungannya dengan daftar game. Pembacaan disk kecil oleh game diambil dari buffer sebanyak blok 2 KB ini (16 = 32 KB). Juga dipakai untuk HDD Internal (exFAT), PC CARD CF, dan UDPFS. 0 mematikannya. Biarkan 16 kecuali ada game yang bermasalah."
+  HINT_HDDCACHE: "Hanya berpengaruh saat game berjalan, dan tidak ada hubungannya dengan daftar game. Pembacaan disk kecil oleh game diambil dari buffer sebanyak blok 2 KB ini (8 = 16 KB). 0 mematikannya. Biarkan 8 kecuali ada game yang bermasalah."
+  HINT_SMBCACHE: "Hanya berpengaruh saat game berjalan, dan tidak ada hubungannya dengan daftar game. Pembacaan disk kecil oleh game diambil dari buffer sebanyak blok 2 KB ini (16 = 32 KB). 0 mematikannya. Biarkan 16 kecuali ada game yang bermasalah."
   HINT_CORE_LOADER: Inti untuk game ini jika keduanya didukung. SMB/HTTP hanya <OPL>. Bawaan mengikuti Peluncuran Game. Pada UDPFS/UDPBD, Bawaan berarti Neutrino.
   HINT_DMA_MODE: Mode transfer HDD internal untuk game ini. Turunkan jika game tersendat atau macet.
   HINT_DNAS_GAMEID: ID disk untuk game online DNAS. Muat dari Disk membacanya dari disk asli.
@@ -662,6 +662,48 @@ translations:
   HINT_THEME_VIEW: "Cara tema menampilkan game Anda: List, Coverflow, PSBBN Flow atau Grid. Tahan L3 di halaman utama untuk beralih. Tema tanpa tampilan itu memakai tampilan bawaannya."
   BOTH: Keduanya
   NET_READ_ONLY_VMC: "Server UDPBD/UDPFS ini hanya-baca, jadi VMC tidak dapat digunakan di sana. Game menyimpan ke memory card asli."
+  SETNAV_DEVICES: "Perangkat"
+  SETNAV_THEME_ART: "Tema & Sampul"
+  SETNAV_PS2_GAMES: "Game PS2"
+  SETNAV_PS1_GAMES: "Game PS1"
+  SETNAV_SOUND: "Suara"
+  SETNAV_SYSTEM: "Sistem"
+  SETNAV_ABOUT_LIBRARY: "Tampilan daftar game dan apa yang ditampilkan, apa yang terjadi saat mulai, dan daftar yang tersimpan."
+  SETNAV_ABOUT_DEVICES: "Drive, kartu, dan halaman mana yang dijalankan RiptOPL, halaman mana yang dibuka, dan di mana mencari pada drive."
+  SETNAV_ABOUT_NETWORK: "Alamat PS2 sendiri dan server asal game jaringannya."
+  SETNAV_ABOUT_DISPLAY: "Mode video, posisi layar, dan ukuran teks."
+  SETNAV_ABOUT_THEME: "Tema, sampul game, dan latar belakang."
+  SETNAV_ABOUT_PS2: "Cara game PS2 dijalankan, dan reset dalam game."
+  SETNAV_ABOUT_PS1: "POPSTARTER dan Ember, dua cara memainkan game PS1."
+  SETNAV_ABOUT_CONTROLLER: "Tombol menu, getar, dan opsi kontroler untuk game."
+  SETNAV_ABOUT_SOUND: "Suara menu, musik, dan volumenya."
+  SETNAV_ABOUT_SYSTEM: "Bahasa, tujuan Keluar, kunci orang tua, dan tempat pengaturan disimpan."
+  SETNAV_LISTS: "Daftar"
+  SETNAV_STARTUP: "Saat Mulai"
+  SETNAV_SPEED: "Daftar Tersimpan"
+  SETNAV_START_MODES: "Mode mulai"
+  SETNAV_FOLDERS: "Folder"
+  SETNAV_CONNECTION: "Koneksi"
+  SETNAV_THIS_CONSOLE: "Konsol ini"
+  SETNAV_SERVER: "Server"
+  SETNAV_SCREEN: "Layar"
+  SETNAV_TEXT: "Teks"
+  SETNAV_ARTWORK: "Sampul"
+  SETNAV_BACKGROUND: "Latar belakang"
+  SETNAV_STARTING: "Menjalankan game"
+  SETNAV_IGR: "Reset dalam game"
+  SETNAV_DRIVERS: "Driver"
+  SETNAV_GENERAL: "Umum"
+  SETNAV_UNSAVED: "Perubahan belum disimpan"
+  SETNAV_CHANGE: "Ubah"
+  SETNAV_CATEGORIES: "Kategori"
+  SETNAV_NOTHING_HERE: "Tidak ada yang bisa diatur di sini dengan pilihan saat ini."
+  GAME_READ_BUFFER: "Buffer Baca Dalam Game"
+  CACHE_GAME_LIST: "Ingat Daftar Game"
+  HINT_GAMELISTCACHE: "Nyala: perangkat ini dibuka dengan daftar game yang disimpan terakhir kali, sehingga game-nya tampil lebih cepat. Setelah menambah atau menghapus game di PC, tekan SELECT di daftar game untuk membaca perangkat lagi. Mati (bawaan): membaca perangkat setiap kali mulai. Tidak dipakai saat penjelajahan folder nyala, kecuali di jaringan."
+  GLC_HDD_APA: "      HDD Internal (APA)"
+  ADV_HDD_CACHE: "      HDD Internal (APA)"
+  ADV_SMB_CACHE: "      Jaringan (SMB/NFS)"
 # Corrections reviewed by a native Indonesian speaker (2026-11). These replace the upstream
 # OPL language pack strings too; see lng/README.md.
 overrides:

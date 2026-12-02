@@ -26,9 +26,14 @@ def function_body(source: str, signature: str) -> str:
 opl = read("src/app/opl.cpp")
 system = read("src/platform/system.cpp")
 
-# 1. Strong C-linkage no-ops suppress pre-main() SIF/CDVD RPCs on an inherited un-reset IOP.
-assert 'extern "C" void _libcglue_timezone_update(void) {}' in opl
-assert 'extern "C" void _libcglue_rtc_update(void) {}' in opl
+# 1. Strong C-linkage no-ops keep pre-main() libcglue from waiting on IOP RPCs after Ember's
+#    Exit Game, each declared first so GCC's -Wmissing-declarations gate stays clean.
+stubs = opl[opl.index('extern "C" {'):]
+stubs = stubs[:stubs.index("}\n", stubs.index("void _libcglue_rtc_update(void) {}")) + 1]
+for name in ("_libcglue_timezone_update", "_libcglue_rtc_update"):
+    assert f"void {name}(void);" in stubs, name
+    assert f"void {name}(void) {{}}" in stubs, name
+    assert stubs.index(f"void {name}(void);") < stubs.index(f"void {name}(void) {{}}"), name
 
 # 2. sysReset() runs the deferred _impl() helpers after SifIopSync() and sceCdInit(SCECdINoD).
 sys_reset = function_body(system, "void sysReset(int modload_mask)")
@@ -37,7 +42,25 @@ assert "_libcglue_rtc_update_impl();" in sys_reset
 assert sys_reset.index("sceCdInit(SCECdINoD);") < sys_reset.index("_libcglue_timezone_update_impl();")
 assert sys_reset.index("fileXioInit();") < sys_reset.index("_libcglue_rtc_update_impl();")
 
-# 3. Every sysLaunchEmber() call site passes UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION to deinit().
+# 3. Every sysLaunchEmber() call site tears down with deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, ...):
+#    the flags are read from the deinit() call itself (comments stripped), not from nearby text.
+def strip_comments(text: str) -> str:
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    return re.sub(r"//[^\n]*", "", text)
+
+
+def deinit_flags(code: str) -> set:
+    call = code.rindex("deinit(")
+    args = code[call + len("deinit("):]
+    depth, end = 1, 0
+    while depth:
+        depth += {"(": 1, ")": -1}.get(args[end], 0)
+        end += 1
+    first = args[:end - 1].split(",")[0]
+    assert "?" not in first, f"conditional flags in {first!r}"
+    return {t for t in re.findall(r"[A-Z_]+_EXCEPTION", first)}
+
+
 for rel_path in (
     "src/sources/appsupport.cpp",
     "src/sources/bdmlaunch.cpp",
@@ -46,13 +69,18 @@ for rel_path in (
     "src/sources/mmcesupport.cpp",
     "src/sources/udpfssupport.cpp",
 ):
-    src = read(rel_path)
+    src = strip_comments(read(rel_path))
     matches = list(re.finditer(r"sysLaunchEmber\(", src))
     assert matches, f"expected sysLaunchEmber call in {rel_path}"
     for m in matches:
-        window = src[max(0, m.start() - 350):m.start()]
-        assert "KEEPIOP_EXCEPTION" in window and "UNMOUNT_EXCEPTION" in window, (
-            f"{rel_path}: sysLaunchEmber caller must pass UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION"
-        )
+        before = src[:m.start()]
+        between = before[before.rindex("deinit("):]
+        assert between.count(";") == 1, f"{rel_path}: deinit() must directly precede sysLaunchEmber()"
+        flags = deinit_flags(before)
+        assert {"UNMOUNT_EXCEPTION", "KEEPIOP_EXCEPTION"} <= flags, f"{rel_path}: deinit flags {sorted(flags)}"
+
+# The check itself must reject a call missing either flag.
+for bad in ("deinit(UNMOUNT_EXCEPTION, mode);", "deinit(KEEPIOP_EXCEPTION, mode);"):
+    assert not {"UNMOUNT_EXCEPTION", "KEEPIOP_EXCEPTION"} <= deinit_flags(bad)
 
 print("PASS: RiptOPL defers libcglue RTC/TZ until post-sysReset and preserves KEEPIOP_EXCEPTION for Ember")

@@ -516,10 +516,10 @@ translations:
   HINT_DEBUG: 'Pomůcka pro vývojáře: barevné obrazovky při startu hry a počítadla načítání obrázků v menu.'
   HINT_BDMPREFIX: Podsložka na discích USB, MX4SIO, iLink a exFAT, ve které jsou složky her. Prázdné použije kořen disku.
   HINT_ETHPREFIX: Podsložka ve sdílení SMB, ve které jsou složky her. Prázdné použije kořen sdílení.
-  HINT_HDDGAMELISTCACHE: Zapamatuje si seznam her z HDD APA, aby byla další skenování rychlejší.
-  HINT_BDMCACHE: Mezipaměť čtení dopředu pro USB a další disky BDM ve hře. Větší může vyhladit streamování, ale bere víc paměti.
-  HINT_HDDCACHE: Mezipaměť čtení dopředu pro interní HDD ve hře.
-  HINT_SMBCACHE: Mezipaměť čtení dopředu pro SMB ve hře.
+  HINT_HDDGAMELISTCACHE: "Zap.: interní HDD se otevře se seznamem her uloženým minule, takže se hry zobrazí dřív. Po přidání nebo odebrání her na PC stiskněte v seznamu her SELECT, aby se disk načetl znovu. Vyp. (výchozí): načítá disk při každém spuštění."
+  HINT_BDMCACHE: "Má význam jen za běhu hry a se seznamy her nesouvisí. Malá čtení disku hrou se berou z bufferu o tolika blocích po 2 KB (16 = 32 KB). Používá se i pro interní HDD (exFAT), PC CARD CF a UDPFS. 0 ho vypne. Nechte 16, pokud hra nezlobí."
+  HINT_HDDCACHE: "Má význam jen za běhu hry a se seznamy her nesouvisí. Malá čtení disku hrou se berou z bufferu o tolika blocích po 2 KB (8 = 16 KB). 0 ho vypne. Nechte 8, pokud hra nezlobí."
+  HINT_SMBCACHE: "Má význam jen za běhu hry a se seznamy her nesouvisí. Malá čtení disku hrou se berou z bufferu o tolika blocích po 2 KB (16 = 32 KB). 0 ho vypne. Nechte 16, pokud hra nezlobí."
   HINT_CORE_LOADER: Jádro pro tuto hru tam, kde jsou podporována obě. SMB/HTTP jen <OPL>. Výchozí se řídí Spouštěním her. Na UDPFS/UDPBD je Výchozí Neutrino.
   HINT_DMA_MODE: Režim přenosu interního HDD pro tuto hru. Snižte ho, pokud se hra trhá nebo zamrzá.
   HINT_DNAS_GAMEID: ID disku pro online hry DNAS. Načíst z disku ho přečte z originálního disku.
@@ -636,3 +636,45 @@ translations:
   HINT_THEME_VIEW: "Jak motiv zobrazuje vaše hry: List, Coverflow, PSBBN Flow nebo Grid. Přepnete podržením L3 na hlavní stránce. Motivy bez tohoto vzhledu použijí své výchozí zobrazení."
   BOTH: Oba
   NET_READ_ONLY_VMC: "Tento server UDPBD/UDPFS je jen pro čtení, takže na něm nelze použít VMC. Hra ukládá na skutečnou paměťovou kartu."
+  SETNAV_DEVICES: "Zařízení"
+  SETNAV_THEME_ART: "Skin a obaly"
+  SETNAV_PS2_GAMES: "Hry PS2"
+  SETNAV_PS1_GAMES: "Hry PS1"
+  SETNAV_SOUND: "Zvuk"
+  SETNAV_SYSTEM: "Systém"
+  SETNAV_ABOUT_LIBRARY: "Jak vypadají seznamy her a co zobrazují, co se děje při spuštění a uložené seznamy."
+  SETNAV_ABOUT_DEVICES: "Které disky, karty a stránky RiptOPL spouští, kterou stránku otevře a kde na discích hledá."
+  SETNAV_ABOUT_NETWORK: "Vlastní adresa PS2 a server, ze kterého pocházejí síťové hry."
+  SETNAV_ABOUT_DISPLAY: "Režim videa, pozice obrazu a velikost textu."
+  SETNAV_ABOUT_THEME: "Skin, obaly her a pozadí."
+  SETNAV_ABOUT_PS2: "Jak se spouštějí hry PS2 a reset ve hře."
+  SETNAV_ABOUT_PS1: "POPSTARTER a Ember, dva způsoby hraní her PS1."
+  SETNAV_ABOUT_CONTROLLER: "Tlačítka v menu, vibrace a možnosti ovladače pro hry."
+  SETNAV_ABOUT_SOUND: "Zvuky menu, hudba a jejich hlasitost."
+  SETNAV_ABOUT_SYSTEM: "Jazyk, kam vede Konec, rodičovský zámek a kde jsou uložena nastavení."
+  SETNAV_LISTS: "Seznamy"
+  SETNAV_STARTUP: "Po spuštění"
+  SETNAV_SPEED: "Uložené seznamy"
+  SETNAV_START_MODES: "Režimy startu"
+  SETNAV_FOLDERS: "Složky"
+  SETNAV_CONNECTION: "Připojení"
+  SETNAV_THIS_CONSOLE: "Tato konzole"
+  SETNAV_SERVER: "Server"
+  SETNAV_SCREEN: "Obraz"
+  SETNAV_TEXT: "Text"
+  SETNAV_ARTWORK: "Obaly"
+  SETNAV_BACKGROUND: "Pozadí"
+  SETNAV_STARTING: "Spouštění her"
+  SETNAV_IGR: "Reset ve hře"
+  SETNAV_DRIVERS: "Ovladače"
+  SETNAV_GENERAL: "Obecné"
+  SETNAV_UNSAVED: "Neuložené změny"
+  SETNAV_CHANGE: "Změnit"
+  SETNAV_CATEGORIES: "Kategorie"
+  SETNAV_NOTHING_HERE: "Při současných volbách tu není co nastavit."
+  GAME_READ_BUFFER: "Čtecí buffer ve hře"
+  CACHE_GAME_LIST: "Pamatovat seznam her"
+  HINT_GAMELISTCACHE: "Zap.: toto zařízení se otevře se seznamem her uloženým minule, takže se hry zobrazí dřív. Po přidání nebo odebrání her na PC stiskněte v seznamu her SELECT, aby se zařízení načetlo znovu. Vyp. (výchozí): načítá zařízení při každém spuštění. Nepoužívá se při zapnutém procházení složek, kromě sítě."
+  GLC_HDD_APA: "      Interní HDD (APA)"
+  ADV_HDD_CACHE: "      Interní HDD (APA)"
+  ADV_SMB_CACHE: "      Síť (SMB/NFS)"

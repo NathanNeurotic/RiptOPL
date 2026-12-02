@@ -527,10 +527,10 @@ translations:
   HINT_DEBUG: 'Fejlesztői segítség: színes képernyők a játék indulása közben, és képbetöltési számlálók a menüben.'
   HINT_BDMPREFIX: Az USB, MX4SIO, iLink és exFAT meghajtók azon almappája, amely a játékmappákat tartalmazza. Üresen a meghajtó gyökerét használja.
   HINT_ETHPREFIX: Az SMB megosztás azon almappája, amely a játékmappákat tartalmazza. Üresen a megosztás gyökerét használja.
-  HINT_HDDGAMELISTCACHE: Megjegyzi az APA HDD játéklistáját a későbbi beolvasások gyorsításához.
-  HINT_BDMCACHE: Előreolvasó gyorsítótár USB-hez és más BDM meghajtókhoz játék közben. A nagyobb simábbá teheti az adatfolyamot, de több memóriát használ.
-  HINT_HDDCACHE: Előreolvasó gyorsítótár a belső HDD-hez játék közben.
-  HINT_SMBCACHE: Előreolvasó gyorsítótár az SMB-hez játék közben.
+  HINT_HDDGAMELISTCACHE: "Be: a belső HDD a legutóbb mentett játéklistával nyílik meg, így a játékai hamarabb megjelennek. Ha PC-n játékokat adott hozzá vagy törölt, nyomja meg a SELECT gombot a játéklistában a meghajtó újraolvasásához. Ki (alapértelmezett): minden induláskor beolvassa a meghajtót."
+  HINT_BDMCACHE: "Csak játék futása közben számít, a játéklistákhoz nincs köze. A játék kis lemezolvasásai egy ennyi 2 KB-os blokkból álló pufferből jönnek (16 = 32 KB). A belső HDD (exFAT), a PC CARD CF és az UDPFS is ezt használja. A 0 kikapcsolja. Hagyja 16 értéken, hacsak egy játék nem működik rosszul."
+  HINT_HDDCACHE: "Csak játék futása közben számít, a játéklistákhoz nincs köze. A játék kis lemezolvasásai egy ennyi 2 KB-os blokkból álló pufferből jönnek (8 = 16 KB). A 0 kikapcsolja. Hagyja 8 értéken, hacsak egy játék nem működik rosszul."
+  HINT_SMBCACHE: "Csak játék futása közben számít, a játéklistákhoz nincs köze. A játék kis lemezolvasásai egy ennyi 2 KB-os blokkból álló pufferből jönnek (16 = 32 KB). A 0 kikapcsolja. Hagyja 16 értéken, hacsak egy játék nem működik rosszul."
   HINT_CORE_LOADER: A játék magja ott, ahol mindkettő támogatott. Az SMB/HTTP csak <OPL>. Az alapértelmezett a Játékindítást követi. UDPFS/UDPBD esetén az alapértelmezett a Neutrino.
   HINT_DMA_MODE: A belső HDD átviteli módja ehhez a játékhoz. Csökkentsd, ha a játék akad vagy lefagy.
   HINT_DNAS_GAMEID: Lemezazonosító DNAS online játékokhoz. A Betöltés lemezről az eredeti lemezről olvassa be.
@@ -647,3 +647,45 @@ translations:
   HINT_THEME_VIEW: "Hogyan jeleníti meg a téma a játékaidat: List, Coverflow, PSBBN Flow vagy Grid. Váltáshoz tartsd lenyomva az L3-at a főoldalon. Az ilyen nézet nélküli témák az alapértelmezett nézetüket használják."
   BOTH: Mindkettő
   NET_READ_ONLY_VMC: "Ez az UDPBD/UDPFS szerver csak olvasható, ezért VMC nem használható rajta. A játék a valódi memóriakártyára ment."
+  SETNAV_DEVICES: "Eszközök"
+  SETNAV_THEME_ART: "Téma és borítók"
+  SETNAV_PS2_GAMES: "PS2 játékok"
+  SETNAV_PS1_GAMES: "PS1 játékok"
+  SETNAV_SOUND: "Hang"
+  SETNAV_SYSTEM: "Rendszer"
+  SETNAV_ABOUT_LIBRARY: "Hogyan néznek ki a játéklisták és mit mutatnak, mi történik induláskor, és a mentett listák."
+  SETNAV_ABOUT_DEVICES: "Mely meghajtókat, kártyákat és oldalakat indít el a RiptOPL, melyik oldalon nyílik meg, és hol keres a meghajtókon."
+  SETNAV_ABOUT_NETWORK: "A PS2 saját címe és a szerver, ahonnan a hálózati játékok jönnek."
+  SETNAV_ABOUT_DISPLAY: "Videomód, képernyőpozíció és szövegméret."
+  SETNAV_ABOUT_THEME: "A téma, a borítók és a hátterek."
+  SETNAV_ABOUT_PS2: "Hogyan indulnak a PS2 játékok, és a játék közbeni reset."
+  SETNAV_ABOUT_PS1: "POPSTARTER és Ember, a PS1 játékok futtatásának két módja."
+  SETNAV_ABOUT_CONTROLLER: "Menügombok, rezgés és kontrollerbeállítások a játékokhoz."
+  SETNAV_ABOUT_SOUND: "Menühangok, zene és ezek hangereje."
+  SETNAV_ABOUT_SYSTEM: "Nyelv, hová visz a Kilépés, a szülői zár és a beállítások helye."
+  SETNAV_LISTS: "Listák"
+  SETNAV_STARTUP: "Indulás"
+  SETNAV_SPEED: "Mentett listák"
+  SETNAV_START_MODES: "Indítási módok"
+  SETNAV_FOLDERS: "Mappák"
+  SETNAV_CONNECTION: "Kapcsolat"
+  SETNAV_THIS_CONSOLE: "Ez a konzol"
+  SETNAV_SERVER: "Szerver"
+  SETNAV_SCREEN: "Képernyő"
+  SETNAV_TEXT: "Szöveg"
+  SETNAV_ARTWORK: "Borítók"
+  SETNAV_BACKGROUND: "Háttér"
+  SETNAV_STARTING: "Játékindítás"
+  SETNAV_IGR: "Reset játékban"
+  SETNAV_DRIVERS: "Illesztők"
+  SETNAV_GENERAL: "Általános"
+  SETNAV_UNSAVED: "Nem mentett változások"
+  SETNAV_CHANGE: "Módosítás"
+  SETNAV_CATEGORIES: "Kategóriák"
+  SETNAV_NOTHING_HERE: "A jelenlegi választásokkal itt nincs mit beállítani."
+  GAME_READ_BUFFER: "Olvasási puffer játékban"
+  CACHE_GAME_LIST: "Játéklista megjegyzése"
+  HINT_GAMELISTCACHE: "Be: ez az eszköz a legutóbb mentett játéklistával nyílik meg, így a játékai hamarabb megjelennek. Ha PC-n játékokat adott hozzá vagy törölt, nyomja meg a SELECT gombot a játéklistában az eszköz újraolvasásához. Ki (alapértelmezett): minden induláskor beolvassa az eszközt. Bekapcsolt mappaböngészésnél nem használatos, kivéve hálózaton."
+  GLC_HDD_APA: "      Belső HDD (APA)"
+  ADV_HDD_CACHE: "      Belső HDD (APA)"
+  ADV_SMB_CACHE: "      Hálózat (SMB/NFS)"

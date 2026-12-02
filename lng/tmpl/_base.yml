@@ -1546,7 +1546,7 @@ gui_strings:
   string: On the card
 
 - label: HINT_VMC_ON_CARD
-  string: "Pick a save on the card with Up and Down, then Copy out or Delete."
+  string: "Pick a save on the card with Left and Right, then Copy out or Delete."
 
 - comment: VMC Saves dialog row, the card's free space.
   label: VMC_FREE
@@ -1557,7 +1557,7 @@ gui_strings:
   string: In the folder
 
 - label: HINT_VMC_IN_FOLDER
-  string: "Pick a save folder or .psu file with Up and Down, then Copy in."
+  string: "Pick a save folder or .psu file with Left and Right, then Copy in."
 
 - comment: VMC Saves dialog row, the folder that holds the copied-out saves.
   label: VMC_FOLDER
@@ -2067,7 +2067,7 @@ gui_strings:
   string: "Show Game Again"
 - comment: Asked before a game is hidden. %s is the game's name.
   label: HIDE_GAME_CONFIRM
-  string: "Hide %s? It leaves every list, All Games and Favorites too. Settings > Game Sources > Show Hidden Games lists it again."
+  string: "Hide %s? It leaves every list, All Games and Favorites too. Settings > Library > Lists > Show Hidden Games lists it again."
 - comment: Toast after a game is hidden. %s is the game's name.
   label: GAME_HIDDEN
   string: "Hidden: %s"
@@ -2080,7 +2080,7 @@ gui_strings:
 - comment: The game's device keeps no hidden list (the network catalogue).
   label: HIDDEN_NO_LIST
   string: "This device cannot keep a hidden list."
-- comment: Game Sources setting that lists hidden games anyway.
+- comment: Settings > Library > Lists setting that lists hidden games anyway.
   label: SHOW_HIDDEN_GAMES
   string: "Show Hidden Games"
 - label: HINT_SHOW_HIDDEN_GAMES
@@ -2889,9 +2889,9 @@ gui_strings:
   string: System
 - comment: 'Settings: one line about the highlighted category, shown under its rows.'
   label: SETNAV_ABOUT_LIBRARY
-  string: How the game lists look, which pages they have, and what RiptOPL opens on.
+  string: How the game lists look and what they show, what happens at start-up, and the saved lists.
 - label: SETNAV_ABOUT_DEVICES
-  string: Which drives and cards RiptOPL looks at when it starts, and where on them.
+  string: Which drives, cards and pages RiptOPL starts, which page it opens on, and where on the drives to look.
 - label: SETNAV_ABOUT_NETWORK
   string: The PS2's own address and the server its network games come from.
 - label: SETNAV_ABOUT_DISPLAY

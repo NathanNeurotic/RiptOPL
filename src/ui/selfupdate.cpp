@@ -259,24 +259,6 @@ static int suDownloadActivity()
     return active;
 }
 
-/* A fresh install has a fixed 192.168.1.10 with the gateway and DNS at 192.168.1.1, which reaches nothing on
-   any other home network. When that fixed address cannot reach GitHub and no share is connected through it,
-   the update asks the router for an address instead. The saved settings are not changed. */
-static bool suDhcp;
-
-static int suUseDhcp(void)
-{
-    const int saved = ps2_ip_use_dhcp, startup = gNetworkStartup;
-
-    ps2_ip_use_dhcp = 1;
-    const int rc = ethApplyConfig();
-    ps2_ip_use_dhcp = saved;
-    gNetworkStartup = startup; /* a refused lease is the update's failure, not the Network page's */
-    if (rc != 0)
-        ethApplyConfig(); /* back to the saved address */
-    return rc;
-}
-
 /* Follows up to three redirects, to GitHub's hosts only. The body length, or RATLS_ERR_*. */
 static int suFetch(SuBuffers *b, const char *path, int max_body, ratls_sink_t sink, void *ctx,
                    int (*activity)(void) = nullptr)
@@ -292,8 +274,7 @@ static int suFetch(SuBuffers *b, const char *path, int max_body, ratls_sink_t si
         if (rc == RATLS_ERR_NET && hop == 0) { /* the first lookup or connect after the network came up */
             DelayThread(1000 * 1000);
             rc = raHttpsDownload(host, path, b->buf, SU_BUF, max_body, sink, ctx, location, SU_LOCATION, activity);
-            if (rc == RATLS_ERR_NET && !suDhcp && !ps2_ip_use_dhcp && gNetworkStartup != 0 && suUseDhcp() == 0) {
-                suDhcp = true;
+            if (rc == RATLS_ERR_NET && !netTimeDhcpInUse() && !ps2_ip_use_dhcp && gNetworkStartup != 0 && netTimeUseDhcp() == 0) {
                 rc = raHttpsDownload(host, path, b->buf, SU_BUF, max_body, sink, ctx, location, SU_LOCATION, activity);
             }
         }
@@ -366,7 +347,7 @@ static int suNetworkUp(void)
     if (ethLoadInitModules() != 0)
         return SU_ERR_NETWORK;
     /* The check needed DHCP: the download does too, unless a share has connected through the fixed address since. */
-    if (suDhcp && gNetworkStartup != 0 && suUseDhcp() != 0)
+    if (netTimeDhcpInUse() && !ps2_ip_use_dhcp && gNetworkStartup != 0 && netTimeUseDhcp() != 0)
         return SU_ERR_NETWORK;
     for (i = 0; i < 40; i++) { /* a DHCP lease can take a few seconds */
         if (ethGetNetConfig(ip, mask, gw) >= 0 && (ip[0] | ip[1] | ip[2] | ip[3]) != 0)
@@ -641,10 +622,11 @@ static void suWait(void (*worker)(void), const char *message, bool download = fa
     guiWaitBarDone = 0;
     suPhase = download ? SuInstallPhase::Downloading : SuInstallPhase::Idle;
     suLastProgressTick = clock();
+    guiWaitSecondsBegin(message);
     /* Keep cover reads paused while the download is held in RAM or the ELF is being written. */
     cacheHoldArtStarts();
     guiHandleDeferedIO(&suBusy, message, IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(worker), 0,
-                       download ? &suUpdateStatus : nullptr);
+                       download ? &suUpdateStatus : &guiWaitSecondsStatus);
     cacheResumeArtStarts();
     guiWaitBarTotal = 0;
 }

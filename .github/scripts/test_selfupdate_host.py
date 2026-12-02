@@ -266,11 +266,25 @@ def source_checks():
     check("watchdog_tracks_tls_activity", "suFileSink, &f, suDownloadActivity" in inst and
           src.count("SU_LOCATION, activity)") == 4 and "if (bio->activity && !bio->activity())" in tls,
           "each redirect, retry and active TCP receive must reach the download watchdog")
+    nettime = (ROOT / "src/sources/nettime.cpp").read_text(encoding="utf-8")
+    check("waits_count_seconds", "download ? &suUpdateStatus : &guiWaitSecondsStatus" in src and
+          "&guiClockSyncWorker), 0, &guiWaitSecondsStatus);" in (ROOT / "src/ui/guisettings.cpp").read_text(encoding="utf-8"),
+          "the update check and Set from Internet must show the seconds waited, so a long wait does not look like a freeze")
     check("dhcp_fallback_spares_connected_shares",
-          "!suDhcp && !ps2_ip_use_dhcp && gNetworkStartup != 0 && suUseDhcp() == 0" in src and
-          "if (suDhcp && gNetworkStartup != 0 && suUseDhcp() != 0)" in src and
-          re.search(r"ps2_ip_use_dhcp = 1;\s*const int rc = ethApplyConfig\(\);\s*ps2_ip_use_dhcp = saved;", src) is not None,
+          "!netTimeDhcpInUse() && !ps2_ip_use_dhcp && gNetworkStartup != 0 && netTimeUseDhcp() == 0" in src and
+          "if (netTimeDhcpInUse() && !ps2_ip_use_dhcp && gNetworkStartup != 0 && netTimeUseDhcp() != 0)" in src and
+          # Set from Internet shares the step, and takes it only when no name could be looked up.
+          "if (looked_up || pass || netTimeDhcp || ps2_ip_use_dhcp || gNetworkStartup == 0 || netTimeUseDhcp() != 0)" in nettime and
+          re.search(r"ps2_ip_use_dhcp = 1;\s*const int rc = ethApplyConfig\(\);\s*ps2_ip_use_dhcp = saved;", nettime) is not None,
           "the DHCP fallback must leave a connected share's address and the saved settings alone")
+    net_page = (ROOT / "src/ui/guisettings.cpp").read_text(encoding="utf-8")
+    net_page = net_page[net_page.index("int guiShowNetConfig(void)"):]
+    net_page = net_page[:net_page.index("\n}\n")]
+    forget = re.search(r"if \(guiSmbLinkChanged\(&smbBefore\)\)\s*netTimeForgetDhcp\(\);", net_page)
+    check("dhcp_fallback_forgotten_on_new_settings",
+          re.search(r"void netTimeForgetDhcp\(void\)\s*\{\s*netTimeDhcp = false;\s*\}", nettime) is not None and
+          forget is not None and net_page.index("&ps2_dns[i]);") < forget.start(),
+          "settings changed on the Network page must be tried as saved before the router is asked for an address again")
     wait_run = wait[wait.index("void DeferredIoWait::run()"):wait.index("void guiHandleDeferedIO(")]
     check("cancelled_worker_blocks_deferred_waits", wait_run.index("selfUpdateDownloadCancelling()") <
           wait_run.index("runWithMessage();") and wait_run.index("return;") < wait_run.index("runWithDialog();"),

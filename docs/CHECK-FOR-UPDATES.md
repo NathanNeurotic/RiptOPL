@@ -14,6 +14,11 @@ until you choose the entry: RiptOPL never checks or downloads on its own.
 
 Debug, diagnostic and bug-report builds have no Check for Updates: install them by hand.
 
+On **stable 1.0.3** and **standard rolling builds 4412 through 4418**, a compiler bug
+can freeze the updater during HTTPS setup. Copy a corrected ELF over by hand once.
+The standard rolling build **4424** includes the fix. To stay on stable, install the
+first stable release after 1.0.3 manually once it is available. See [#620](https://github.com/NathanNeurotic/RiptOPL/issues/620).
+
 Korium, IncebtIon and the old independent LLVM channel are retired. To move
 from one of those channels, install a current standard RiptOPL ELF manually
 once. Older builds continue checking the release tag they were built for.

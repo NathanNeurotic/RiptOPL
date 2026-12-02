@@ -77,7 +77,7 @@ constexpr Setting kSettings[] = {
     intSetting(CONFIG_OPL_ENABLE_LOGOART, &gEnableLogoArt, 1), // preserve existing LGO artwork unless the user disables it
     intSetting(CONFIG_OPL_WIDESCREEN, &gWideScreen, 0), // fresh configurations use 4:3; a saved choice overrides
     intSetting(CONFIG_OPL_FONT_SIZE, &gFontSize, FONT_SIZE_DEFAULT),
-    intSetting(CONFIG_OPL_GLYPH_SET, &gGlyphSet, 0), // GLYPH_SET_THEME: the theme's own (RIPPS2 build 90)
+    intSetting(CONFIG_OPL_GLYPH_SET, &gGlyphSet, 3), // GLYPH_SET_WHITE on a fresh configuration (RIPPS2 build 90); a saved value, Theme included, wins
     // Off: the theme's default= pictures (KrahJohlito's alt= idea, themeviews.h).
     intSetting(CONFIG_OPL_THEME_ALT_BG, &gThemeAltBackground, 0),
     // Off: the menu opens without waiting, and the saved theme replaces the built-in one once its drive is up.

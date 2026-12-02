@@ -522,10 +522,10 @@ translations:
   HINT_DEBUG: 'Entwicklerhilfe: farbige Bildschirme beim Spielstart und Zähler fürs Laden der Bilder im Menü.'
   HINT_BDMPREFIX: Unterordner auf USB-, MX4SIO-, iLink- und exFAT-Laufwerken mit den Spieleordnern. Leer nutzt das Stammverzeichnis des Laufwerks.
   HINT_ETHPREFIX: Unterordner der SMB-Freigabe mit den Spieleordnern. Leer nutzt das Stammverzeichnis der Freigabe.
-  HINT_HDDGAMELISTCACHE: Merkt sich die Spieleliste der APA-Festplatte, um spätere Suchen zu beschleunigen.
-  HINT_BDMCACHE: Vorlese-Cache für USB und andere BDM-Laufwerke im Spiel. Größer kann das Streaming glätten, braucht aber mehr Speicher.
-  HINT_HDDCACHE: Vorlese-Cache für die interne Festplatte im Spiel.
-  HINT_SMBCACHE: Vorlese-Cache für SMB im Spiel.
+  HINT_HDDGAMELISTCACHE: "Ein: Die interne HDD öffnet mit der zuletzt gespeicherten Spieleliste, ihre Spiele erscheinen also schneller. Nach dem Hinzufügen oder Entfernen von Spielen am PC in der Spieleliste SELECT drücken, um das Laufwerk neu einzulesen. Aus (Standard): liest das Laufwerk bei jedem Start."
+  HINT_BDMCACHE: "Zählt nur, während ein Spiel läuft, und hat nichts mit Spielelisten zu tun. Die kleinen Disc-Lesezugriffe des Spiels kommen aus einem Puffer mit so vielen 2-KB-Blöcken (16 = 32 KB). Gilt auch für interne HDD (exFAT), PC CARD CF und UDPFS. 0 schaltet ihn aus. Auf 16 lassen, solange kein Spiel Probleme macht."
+  HINT_HDDCACHE: "Zählt nur, während ein Spiel läuft, und hat nichts mit Spielelisten zu tun. Die kleinen Disc-Lesezugriffe des Spiels kommen aus einem Puffer mit so vielen 2-KB-Blöcken (8 = 16 KB). 0 schaltet ihn aus. Auf 8 lassen, solange kein Spiel Probleme macht."
+  HINT_SMBCACHE: "Zählt nur, während ein Spiel läuft, und hat nichts mit Spielelisten zu tun. Die kleinen Disc-Lesezugriffe des Spiels kommen aus einem Puffer mit so vielen 2-KB-Blöcken (16 = 32 KB). 0 schaltet ihn aus. Auf 16 lassen, solange kein Spiel Probleme macht."
   HINT_CORE_LOADER: Der Kern für dieses Spiel, wo beide unterstützt werden. SMB/HTTP nur mit <OPL>. Standard folgt Spielstart. Bei UDPFS/UDPBD bedeutet Standard Neutrino.
   HINT_DMA_MODE: Übertragungsmodus der internen Festplatte für dieses Spiel. Senke ihn, wenn das Spiel ruckelt oder einfriert.
   HINT_DNAS_GAMEID: Disc-ID für DNAS-Onlinespiele. Von Disc laden liest sie von der Originaldisc.
@@ -643,3 +643,45 @@ translations:
   HINT_THEME_VIEW: "Wie das Theme deine Spiele zeigt: List, Coverflow, PSBBN Flow oder Grid. L3 auf der Hauptseite gedrückt halten zum Wechseln. Themes ohne diese Ansicht nutzen ihre Standardansicht."
   BOTH: Beide
   NET_READ_ONLY_VMC: "Dieser UDPBD/UDPFS-Server ist schreibgeschützt, daher kann darauf keine VMC genutzt werden. Das Spiel speichert auf der echten Memory Card."
+  SETNAV_DEVICES: "Geräte"
+  SETNAV_THEME_ART: "Theme & Cover"
+  SETNAV_PS2_GAMES: "PS2-Spiele"
+  SETNAV_PS1_GAMES: "PS1-Spiele"
+  SETNAV_SOUND: "Ton"
+  SETNAV_SYSTEM: "System"
+  SETNAV_ABOUT_LIBRARY: "Wie die Spielelisten aussehen und was sie zeigen, was beim Start passiert und die gespeicherten Listen."
+  SETNAV_ABOUT_DEVICES: "Welche Laufwerke, Karten und Seiten RiptOPL startet, mit welcher Seite es sich öffnet und wo auf den Laufwerken gesucht wird."
+  SETNAV_ABOUT_NETWORK: "Die eigene Adresse der PS2 und der Server, von dem ihre Netzwerkspiele kommen."
+  SETNAV_ABOUT_DISPLAY: "Videomodus, Bildposition und Textgröße."
+  SETNAV_ABOUT_THEME: "Das Theme, Cover und Hintergründe."
+  SETNAV_ABOUT_PS2: "Wie PS2-Spiele gestartet werden, und der Reset im Spiel."
+  SETNAV_ABOUT_PS1: "POPSTARTER und Ember, die zwei Wege, PS1-Spiele zu spielen."
+  SETNAV_ABOUT_CONTROLLER: "Menütasten, Vibration und Controller-Optionen für Spiele."
+  SETNAV_ABOUT_SOUND: "Menütöne, Musik und ihre Lautstärke."
+  SETNAV_ABOUT_SYSTEM: "Sprache, wohin Beenden führt, die Kindersicherung und wo Einstellungen liegen."
+  SETNAV_LISTS: "Listen"
+  SETNAV_STARTUP: "Programmstart"
+  SETNAV_SPEED: "Gespeicherte Listen"
+  SETNAV_START_MODES: "Startmodi"
+  SETNAV_FOLDERS: "Ordner"
+  SETNAV_CONNECTION: "Verbindung"
+  SETNAV_THIS_CONSOLE: "Diese Konsole"
+  SETNAV_SERVER: "Server"
+  SETNAV_SCREEN: "Bild"
+  SETNAV_TEXT: "Text"
+  SETNAV_ARTWORK: "Cover"
+  SETNAV_BACKGROUND: "Hintergrund"
+  SETNAV_STARTING: "Spielstart"
+  SETNAV_IGR: "Reset im Spiel"
+  SETNAV_DRIVERS: "Treiber"
+  SETNAV_GENERAL: "Allgemein"
+  SETNAV_UNSAVED: "Nicht gespeichert"
+  SETNAV_CHANGE: "Ändern"
+  SETNAV_CATEGORIES: "Kategorien"
+  SETNAV_NOTHING_HERE: "Mit der aktuellen Auswahl gibt es hier nichts einzustellen."
+  GAME_READ_BUFFER: "Lesepuffer im Spiel"
+  CACHE_GAME_LIST: "Spieleliste merken"
+  HINT_GAMELISTCACHE: "Ein: Dieses Gerät öffnet mit der zuletzt gespeicherten Spieleliste, seine Spiele erscheinen also schneller. Nach dem Hinzufügen oder Entfernen von Spielen am PC in der Spieleliste SELECT drücken, um das Gerät neu einzulesen. Aus (Standard): liest das Gerät bei jedem Start. Nicht genutzt, wenn die Ordneransicht an ist, außer im Netzwerk."
+  GLC_HDD_APA: "      Interne HDD (APA)"
+  ADV_HDD_CACHE: "      Interne HDD (APA)"
+  ADV_SMB_CACHE: "      Netzwerk (SMB/NFS)"

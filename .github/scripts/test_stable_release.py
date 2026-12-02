@@ -230,6 +230,16 @@ class StableReleaseTests(unittest.TestCase):
                 self.assertEqual(publish_stable.updater_view(sums, asset)[1], 4400, asset)
             # RiptOPL 5 builds and RA 2, and 16 RiptOPLite, each packed and unpacked: 10 + 4 + 32.
             self.assertEqual(len(publish_stable.expected_update_assets()), 46)
+            # RiptOPLite 1.0.0 asks for 1-USB.ELF (RIPTOPLITE was its macro's value, 1): every RiptOPLite ELF
+            # is there a second time under that name, the same bytes, listed and described like any file.
+            self.assertEqual(len(editions.LITE_1_0_0_NAMES), 32)
+            self.assertEqual(set(editions.LITE_1_0_0_NAMES.values()),
+                             {a for a in publish_stable.expected_update_assets() if a.startswith("RIPTOPLITE-")})
+            for alias, name in editions.LITE_1_0_0_NAMES.items():
+                self.assertEqual((out / alias).read_bytes(), (out / name).read_bytes(), alias)
+                self.assertEqual(publish_stable.updater_view(sums, alias), publish_stable.updater_view(sums, name))
+                self.assertIn(f"[{alias}](", notes)
+            self.assertIn("1-RA-MX4SIO-UNPAKT.ELF", names)
             # Debug and bug-report builds have no updater, so no single ELF of theirs is published.
             self.assertFalse({"RIPTOPL-DEBUG-UART.ELF", "RIPTOPL-DIAG.ELF", "RIPTOPL-DIAG-UNPACKED.ELF"} & names)
             self.assertIn("RIPTOPL-EXTRAS-DS5-UNPAKT.ELF", names)

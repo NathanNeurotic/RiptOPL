@@ -1118,13 +1118,16 @@ static GSTEXTURE *achievementIcon(int row, const char *key)
 
 void menuRenderAchievements()
 {
-    const u64 text = gTheme->textColor, accent = gTheme->selTextColor, panel = gColDarker;
+    // The Settings colours: text and selected text for writing, their fills for the lines, bars and cards.
+    const u64 text = setuiText(), accent = setuiLit(), rule = setuiInk(0x1C), fill = setuiAccent(0x80);
     const char *filters[] = {_l(_STR_CAD_FILTER_ALL), _l(_STR_CAD_EARNED), _l(_STR_CAD_LOCKED), _l(_STR_CAD_HARDCORE)};
     achievement_page_t page;
     char line[160];
 
-    guiDrawBGPlasma();
+    if (guiDrawBGSettings() == 0)
+        guiDrawBGPlasma();
     guiDrawAmbientEffects();
+    setuiDialogBox(24, 16, 592, 454);
     if (achNeedsPage && !discCheckBusy() && achievementsRequest(achKind, achPage, achFilter, achTarget)) {
         achNeedsPage = 0;
         for (int i = 0; i < ACH_PAGE_SIZE; i++)
@@ -1135,7 +1138,7 @@ void menuRenderAchievements()
         page.state = ACH_LOADING;
     menuCardText(36, 28, 380, 24, _l(_STR_CAD_HEADING), accent);
     menuCardText(436, 28, 170, 24, page.user, text);
-    rmDrawLine(36, 59, 604, 59, panel);
+    rmDrawRect(36, 59, 568, 1, rule);
     menuCardText(36, 74, 560, 42, achKind == 'G' ? _l(_STR_CAD_LIBRARY) : page.title, text);
     if (page.state == ACH_READY) {
         if (achFromCard && page.gameId > 0)
@@ -1146,9 +1149,9 @@ void menuRenderAchievements()
         if (achKind == 'A') {
             snprintf(line, sizeof(line), _l(_STR_CAD_PROGRESS), page.earned, page.maximum, filters[achFilter]);
             menuCardText(36, 132, 470, 22, line, accent);
-            rmDrawRect(36, 120, 568, 3, panel);
+            rmDrawRect(36, 120, 568, 3, rule);
             if (page.maximum)
-                rmDrawRect(36, 120, (int)(568LL * page.earned / page.maximum), 3, accent);
+                rmDrawRect(36, 120, (int)(568LL * page.earned / page.maximum), 3, fill);
         } else {
             snprintf(line, sizeof(line), _l(page.total == 1 ? _STR_CAD_ONE_GAME : _STR_CAD_GAMES), page.total);
             menuCardText(36, 132, 460, 22, line, text);
@@ -1158,16 +1161,17 @@ void menuRenderAchievements()
         for (int i = 0; i < page.count; i++) {
             achievement_entry_t *entry = &page.entries[i];
             int y = 164 + i * 65;
-            rmDrawRect(36, y, 568, 59, panel);
-            if (i == achSelected)
-                rmDrawRect(36, y, 3, 59, accent);
+            if (i == achSelected) // the selected card is the bar, as a selected row is
+                setuiBox(36, y, 568, 59, setuiAccent(0x30 + setuiPulse()), setuiAccent(0x60));
+            else
+                setuiBox(36, y, 568, 59, setuiInk(0x12), rule);
             GSTEXTURE *icon = achievementIcon(i, entry->icon);
             if (icon && icon->Mem)
                 rmDrawPixmap(icon, 45, y + 5, ALIGN_NONE, 48, 48, SCALING_RATIO, gDefaultCol, 0);
             else { // a padlock
-                rmDrawRect(58, y + 13, 20, 17, text);
-                rmDrawRect(65, y + 30, 6, 10, text);
-                rmDrawRect(58, y + 40, 20, 3, text);
+                rmDrawRect(58, y + 13, 20, 17, setuiInk(0x60));
+                rmDrawRect(65, y + 30, 6, 10, setuiInk(0x60));
+                rmDrawRect(58, y + 40, 20, 3, setuiInk(0x60));
             }
             menuCardText(108, y + 7, 480, 20, entry->title, text);
             if (achKind == 'G')
@@ -1207,7 +1211,7 @@ void menuRenderAchievements()
         menuCardText(48, 188, 535, 110, _l(message), text);
         menuCardText(48, 315, 535, 40, _l(_STR_CAD_BACK_REFRESH), text);
     }
-    rmDrawLine(36, 433, 604, 433, panel);
+    rmDrawRect(36, 433, 568, 1, rule);
     menuCardText(36, 442, 465, 22, _l(achKind == 'G' ? _STR_CAD_LIBRARY_CONTROLS : _STR_CAD_GAME_CONTROLS), text);
     GSTEXTURE *back = thmGetTexture(gSelectButton == KEY_CIRCLE ? CROSS_ICON : CIRCLE_ICON);
     if (back && back->Mem)
@@ -1279,7 +1283,8 @@ static void menuInitMainMenu(void)
     if (mainMenu)
         submenuDestroy(&mainMenu);
 
-    // initialize the menu
+    // initialize the menu: Settings first, then the ways to play
+    submenuAppendItem(&mainMenu, -1, NULL, MENU_SETTINGS, _STR_SETTINGS);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_LAUNCH_PS2_DISC, _STR_LAUNCH_PS2_DISC);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_RANDOM_GAME, _STR_RANDOM_GAME);
 #ifdef RETROACHIEVEMENTS
@@ -1288,7 +1293,6 @@ static void menuInitMainMenu(void)
     submenuAppendItem(&mainMenu, -1, NULL, MENU_RA_DISC_CHECK, _STR_RA_DISC_CHECK);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_RA_DISC_LAUNCH, _STR_RA_DISC_LAUNCH);
 #endif
-    submenuAppendItem(&mainMenu, -1, NULL, MENU_SETTINGS, _STR_SETTINGS);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_NBD, _STR_STARTNBD);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_DRIVE_STATUS, _STR_DRIVE_STATUS);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_FILE_MANAGER, _STR_FILE_MANAGER);
@@ -2260,8 +2264,8 @@ int menuStartRows(const char **names, unsigned char *group, int max, int *sel)
     for (submenu_list_t *it = mainMenu; it != NULL && count < max; it = it->next, count++) {
         const int id = it->item.id;
         names[count] = submenuItemGetText(&it->item);
-        // Play, then settings and tools, then what is about RiptOPL itself, then the ways out.
-        group[count] = count > 0 && (id == MENU_SETTINGS || prev == MENU_FILE_MANAGER || id == MENU_EXIT);
+        // Settings, then play, then the tools, then what is about RiptOPL itself, then the ways out.
+        group[count] = count > 0 && (prev == MENU_SETTINGS || id == MENU_NBD || prev == MENU_FILE_MANAGER || id == MENU_EXIT);
         if (it == mainMenuCurrent)
             *sel = count;
         prev = id;
@@ -3295,10 +3299,21 @@ void menuRenderGameMenu()
     char *cfgSource = gameConfigSource();
     fntRenderString(gTheme->fonts[0], 320, 40, ALIGN_CENTER, 0, 0, cfgSource, gTheme->textColor);
 
+    // The rows' panel and the selected row's bar, as the Start menu has them: where the rows below will land.
+    int selY = y, endY = y;
+    for (cp = 0; cp < count; cp++) {
+        if (cp == sitem)
+            selY = endY;
+        endY += spacing;
+        if (cp == (GAME_SAVE_CHANGES - 1) || cp == (GAME_REMOVE_CHANGES - 1))
+            endY += spacing / 2;
+    }
+    setuiMenuPanel(y - spacing / 2 - 4, endY - spacing / 2 + 4, selY);
+
     // settings list
-    for (it = gameMenu; it; it = it->next, cp++) {
+    for (it = gameMenu, cp = 0; it; it = it->next, cp++) {
         // render, advance
-        fntRenderString(gTheme->fonts[0], 320, y, ALIGN_CENTER, 0, 0, submenuItemGetText(&it->item), (cp == sitem) ? gTheme->selTextColor : gTheme->textColor);
+        fntRenderString(gTheme->fonts[0], 320, y, ALIGN_CENTER, 0, 0, submenuItemGetText(&it->item), (cp == sitem) ? setuiLit() : setuiText());
         y += spacing;
         if (cp == (GAME_SAVE_CHANGES - 1) || cp == (GAME_REMOVE_CHANGES - 1))
             y += spacing / 2;
@@ -3663,9 +3678,10 @@ void menuRenderAppMenu()
         fntRenderStringFit(gTheme->fonts[0], 320, 43, ALIGN_CENTER, 600,
                            _l(_STR_PS1_SAVE_GUIDANCE), gTheme->textColor, 0);
 
+    setuiMenuPanel(y - spacing / 2 - 4, y + count * spacing - spacing / 2 + 4, y + sitem * spacing);
     for (it = appMenu; it; it = it->next, cp++) {
         // render, advance
-        fntRenderString(gTheme->fonts[0], 320, y, ALIGN_CENTER, 0, 0, submenuItemGetText(&it->item), (cp == sitem) ? gTheme->selTextColor : gTheme->textColor);
+        fntRenderString(gTheme->fonts[0], 320, y, ALIGN_CENTER, 0, 0, submenuItemGetText(&it->item), (cp == sitem) ? setuiLit() : setuiText());
         y += spacing;
     }
 

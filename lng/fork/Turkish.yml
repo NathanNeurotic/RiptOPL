@@ -522,10 +522,10 @@ translations:
   HINT_DEBUG: 'Geliştirici yardımı: bir oyun açılırken renkli ekranlar ve menüde resim yükleme sayaçları.'
   HINT_BDMPREFIX: USB, MX4SIO, iLink ve exFAT sürücülerinde oyun klasörlerini tutan alt klasör. Boş, sürücünün kökünü kullanır.
   HINT_ETHPREFIX: SMB paylaşımında oyun klasörlerini tutan alt klasör. Boş, paylaşımın kökünü kullanır.
-  HINT_HDDGAMELISTCACHE: Sonraki taramaları hızlandırmak için APA HDD oyun listesini hatırlar.
-  HINT_BDMCACHE: Oyun içinde USB ve diğer BDM sürücüleri için önden okuma önbelleği. Daha büyüğü akışı düzgünleştirebilir ama daha fazla bellek kullanır.
-  HINT_HDDCACHE: Oyun içinde dahili HDD için önden okuma önbelleği.
-  HINT_SMBCACHE: Oyun içinde SMB için önden okuma önbelleği.
+  HINT_HDDGAMELISTCACHE: "Açık: dahili HDD son kaydedilen oyun listesiyle açılır, böylece oyunları daha çabuk görünür. PC'de oyun ekledikten veya sildikten sonra sürücüyü yeniden okumak için oyun listesinde SELECT'e basın. Kapalı (varsayılan): her açılışta sürücüyü okur."
+  HINT_BDMCACHE: "Yalnızca oyun çalışırken önemlidir ve oyun listeleriyle ilgisi yoktur. Oyunun küçük disk okumaları, bu sayıda 2 KB'lık bloktan oluşan bir arabellekten gelir (16 = 32 KB). Dahili HDD (exFAT), PC CARD CF ve UDPFS için de kullanılır. 0 kapatır. Bir oyun sorun çıkarmadıkça 16 olarak bırakın."
+  HINT_HDDCACHE: "Yalnızca oyun çalışırken önemlidir ve oyun listeleriyle ilgisi yoktur. Oyunun küçük disk okumaları, bu sayıda 2 KB'lık bloktan oluşan bir arabellekten gelir (8 = 16 KB). 0 kapatır. Bir oyun sorun çıkarmadıkça 8 olarak bırakın."
+  HINT_SMBCACHE: "Yalnızca oyun çalışırken önemlidir ve oyun listeleriyle ilgisi yoktur. Oyunun küçük disk okumaları, bu sayıda 2 KB'lık bloktan oluşan bir arabellekten gelir (16 = 32 KB). 0 kapatır. Bir oyun sorun çıkarmadıkça 16 olarak bırakın."
   HINT_CORE_LOADER: İkisinin de desteklendiği yerde bu oyunun çekirdeği. SMB/HTTP yalnızca <OPL>. Varsayılan, Oyun Başlatma'yı izler. UDPFS/UDPBD'de Varsayılan Neutrino'dur.
   HINT_DMA_MODE: Bu oyun için dahili HDD aktarım modu. Oyun takılır veya donarsa düşürün.
   HINT_DNAS_GAMEID: DNAS çevrimiçi oyunları için disk kimliği. Diskten Yükle onu orijinal diskten okur.
@@ -642,3 +642,45 @@ translations:
   HINT_THEME_VIEW: "Temanın oyunlarınızı gösterme biçimi: List, Coverflow, PSBBN Flow veya Grid. Değiştirmek için ana sayfada L3'e basılı tutun. Bu görünümü olmayan temalar varsayılan görünümlerini kullanır."
   BOTH: Her ikisi
   NET_READ_ONLY_VMC: "Bu UDPBD/UDPFS sunucusu salt okunur, bu yüzden üzerinde VMC kullanılamaz. Oyun gerçek hafıza kartına kaydeder."
+  SETNAV_DEVICES: "Cihazlar"
+  SETNAV_THEME_ART: "Tema ve Kapaklar"
+  SETNAV_PS2_GAMES: "PS2 Oyunları"
+  SETNAV_PS1_GAMES: "PS1 Oyunları"
+  SETNAV_SOUND: "Ses"
+  SETNAV_SYSTEM: "Sistem"
+  SETNAV_ABOUT_LIBRARY: "Oyun listelerinin görünümü ve neler gösterdiği, başlangıçta neler olduğu ve kayıtlı listeler."
+  SETNAV_ABOUT_DEVICES: "RiptOPL'nin hangi sürücüleri, kartları ve sayfaları başlattığı, hangi sayfada açıldığı ve sürücülerde nerede arayacağı."
+  SETNAV_ABOUT_NETWORK: "PS2'nin kendi adresi ve ağ oyunlarının geldiği sunucu."
+  SETNAV_ABOUT_DISPLAY: "Video modu, ekran konumu ve yazı boyutu."
+  SETNAV_ABOUT_THEME: "Tema, kapak resimleri ve arka planlar."
+  SETNAV_ABOUT_PS2: "PS2 oyunlarının nasıl başlatıldığı ve oyun içi sıfırlama."
+  SETNAV_ABOUT_PS1: "POPSTARTER ve Ember, PS1 oyunlarını oynamanın iki yolu."
+  SETNAV_ABOUT_CONTROLLER: "Menü tuşları, titreşim ve oyunlar için kontrolcü seçenekleri."
+  SETNAV_ABOUT_SOUND: "Menü sesleri, müzik ve ses düzeyleri."
+  SETNAV_ABOUT_SYSTEM: "Dil, Çıkış'ın nereye gittiği, ebeveyn kilidi ve ayarların nerede tutulduğu."
+  SETNAV_LISTS: "Listeler"
+  SETNAV_STARTUP: "Açılış"
+  SETNAV_SPEED: "Kayıtlı Listeler"
+  SETNAV_START_MODES: "Başlatma modları"
+  SETNAV_FOLDERS: "Klasörler"
+  SETNAV_CONNECTION: "Bağlantı"
+  SETNAV_THIS_CONSOLE: "Bu konsol"
+  SETNAV_SERVER: "Sunucu"
+  SETNAV_SCREEN: "Ekran"
+  SETNAV_TEXT: "Yazı"
+  SETNAV_ARTWORK: "Kapaklar"
+  SETNAV_BACKGROUND: "Arka plan"
+  SETNAV_STARTING: "Oyun başlatma"
+  SETNAV_IGR: "Oyun içi sıfırlama"
+  SETNAV_DRIVERS: "Sürücüler"
+  SETNAV_GENERAL: "Genel"
+  SETNAV_UNSAVED: "Kaydedilmemiş değişiklikler"
+  SETNAV_CHANGE: "Değiştir"
+  SETNAV_CATEGORIES: "Kategoriler"
+  SETNAV_NOTHING_HERE: "Şu anki seçimlerle burada ayarlanacak bir şey yok."
+  GAME_READ_BUFFER: "Oyun İçi Okuma Arabelleği"
+  CACHE_GAME_LIST: "Oyun Listesini Hatırla"
+  HINT_GAMELISTCACHE: "Açık: bu cihaz son kaydedilen oyun listesiyle açılır, böylece oyunları daha çabuk görünür. PC'de oyun ekledikten veya sildikten sonra cihazı yeniden okumak için oyun listesinde SELECT'e basın. Kapalı (varsayılan): her açılışta cihazı okur. Klasör gezinme açıkken kullanılmaz, ağ hariç."
+  GLC_HDD_APA: "      Dahili HDD (APA)"
+  ADV_HDD_CACHE: "      Dahili HDD (APA)"
+  ADV_SMB_CACHE: "      Ağ (SMB/NFS)"

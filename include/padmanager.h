@@ -96,6 +96,7 @@ private:
     u32 rumbleStartTicks_ = 0;
     u32 rumbleDurTicks_ = 0;
     int rumbleActive_ = 0;
+    int rumbleFresh_ = 0; // armed, and no poll has run since
     int rumbleLarge_ = 0;
     int rumbleOnRepeats_ = 0;
     int rumbleOffRepeats_ = 0;

@@ -118,7 +118,10 @@ struct GSGLOBAL {
     unsigned ScreenBuffer[2] = {0, 0};
 };
 static GSGLOBAL globalStore, *gsGlobal = &globalStore;
-static int guiThreadID;
+typedef int s32;
+static int guiThreadID = 1, cancelled = -1, sleeps;
+static int callerThread = 1;
+static int GetThreadId() { return callerThread; }
 enum { GS_SETTING_ON = 1 };
 class Renderer { public: int hires_ = 1, wakeCount_ = 0; void endFrame(); };
 static int starved, syncs, flips, resets, commits, lastCompleted;
@@ -132,8 +135,8 @@ static void gsKit_queue_exec(GSGLOBAL *) {}
 static void gsKit_finish() {}
 static void DIntr() {}
 static void EIntr() {}
-static void CancelWakeupThread(int) {}
-static void SleepThread() {}
+static void CancelWakeupThread(int id) { cancelled = id; }
+static void SleepThread() { sleeps++; }
 #define GS_SET_DISPFB2(a,b,c,d,e) ((void)0)
 static void gsKit_setactive(GSGLOBAL *) {}
 @FRAME_END@
@@ -147,7 +150,17 @@ int main() {
     starved = 0;
     renderer.endFrame();
     CHECK(syncs == 2 && flips == 1 && resets == 1 && commits == 2 && lastCompleted == 1);
-    if (!failures) std::printf("PASS: starved frame resets without flipping, then completes normally\n");
+    // Non-hires: the VSync handler wakes guiThreadID, so it must name the thread that drew the frame and
+    // sleeps in endFrame -- the power button's callback draws the exit fade on its own thread.
+    Renderer plain;
+    plain.hires_ = 0;
+    callerThread = 0x70;
+    plain.endFrame();
+    CHECK(sleeps == 1 && guiThreadID == 0x70 && cancelled == 0x70);
+    callerThread = 1;
+    plain.endFrame();
+    CHECK(sleeps == 2 && guiThreadID == 1 && cancelled == 1);
+    if (!failures) std::printf("PASS: starved frame resets without flipping, then completes normally; the VSync wakes the thread that drew\n");
     return failures ? 1 : 0;
 }
 '''.replace("@FRAME_END@", frame_end)

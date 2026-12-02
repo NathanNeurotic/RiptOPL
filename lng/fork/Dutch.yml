@@ -581,10 +581,10 @@ translations:
   HINT_DEBUG: 'Hulp voor ontwikkelaars: gekleurde schermen terwijl een game opstart, en tellers voor het laden van afbeeldingen in het menu.'
   HINT_BDMPREFIX: Submap op USB-, MX4SIO-, iLink- en exFAT-schijven met de gamemappen. Leeg gebruikt de hoofdmap van de schijf.
   HINT_ETHPREFIX: Submap op de SMB-share met de gamemappen. Leeg gebruikt de hoofdmap van de share.
-  HINT_HDDGAMELISTCACHE: Onthoudt de gamelijst van de APA-HDD om latere scans te versnellen.
-  HINT_BDMCACHE: Vooruitleescache voor USB en andere BDM-schijven in de game. Groter kan streaming soepeler maken, maar gebruikt meer geheugen.
-  HINT_HDDCACHE: Vooruitleescache voor de interne HDD in de game.
-  HINT_SMBCACHE: Vooruitleescache voor SMB in de game.
+  HINT_HDDGAMELISTCACHE: "Aan: de interne HDD opent met de spellijst die de vorige keer is bewaard, zodat de spellen sneller verschijnen. Druk na het toevoegen of verwijderen van spellen op een pc op SELECT in de spellijst om de schijf opnieuw te lezen. Uit (standaard): leest de schijf bij elke start."
+  HINT_BDMCACHE: "Telt alleen terwijl een spel draait en heeft niets met spellijsten te maken. De kleine schijfleesacties van het spel komen uit een buffer van zoveel blokken van 2 KB (16 = 32 KB). Ook gebruikt voor interne HDD (exFAT), PC CARD CF en UDPFS. 0 zet hem uit. Laat hem op 16 staan, tenzij een spel zich misdraagt."
+  HINT_HDDCACHE: "Telt alleen terwijl een spel draait en heeft niets met spellijsten te maken. De kleine schijfleesacties van het spel komen uit een buffer van zoveel blokken van 2 KB (8 = 16 KB). 0 zet hem uit. Laat hem op 8 staan, tenzij een spel zich misdraagt."
+  HINT_SMBCACHE: "Telt alleen terwijl een spel draait en heeft niets met spellijsten te maken. De kleine schijfleesacties van het spel komen uit een buffer van zoveel blokken van 2 KB (16 = 32 KB). 0 zet hem uit. Laat hem op 16 staan, tenzij een spel zich misdraagt."
   HINT_CORE_LOADER: Kern voor deze game waar beide worden ondersteund. SMB/HTTP zijn alleen <OPL>. Standaard volgt Games starten. Op UDPFS/UDPBD is Standaard Neutrino.
   HINT_DMA_MODE: Overdrachtsmodus van de interne HDD voor deze game. Verlaag hem als de game hapert of vastloopt.
   HINT_DNAS_GAMEID: Schijf-ID voor DNAS-onlinegames. Laden van schijf leest het van de originele schijf.
@@ -704,3 +704,45 @@ translations:
   HINT_THEME_VIEW: "Hoe het thema je games toont: List, Coverflow, PSBBN Flow of Grid. Houd L3 ingedrukt op de hoofdpagina om te wisselen. Thema's zonder die weergave gebruiken hun standaardweergave."
   BOTH: Beide
   NET_READ_ONLY_VMC: "Deze UDPBD/UDPFS-server is alleen-lezen, dus er kan geen VMC op worden gebruikt. Het spel slaat op op de echte geheugenkaart."
+  SETNAV_DEVICES: "Apparaten"
+  SETNAV_THEME_ART: "Thema & hoezen"
+  SETNAV_PS2_GAMES: "PS2-spellen"
+  SETNAV_PS1_GAMES: "PS1-spellen"
+  SETNAV_SOUND: "Geluid"
+  SETNAV_SYSTEM: "Systeem"
+  SETNAV_ABOUT_LIBRARY: "Hoe de spellijsten eruitzien en wat ze tonen, wat er bij het opstarten gebeurt en de opgeslagen lijsten."
+  SETNAV_ABOUT_DEVICES: "Welke schijven, kaarten en pagina's RiptOPL start, op welke pagina het opent en waar op de schijven het zoekt."
+  SETNAV_ABOUT_NETWORK: "Het eigen adres van de PS2 en de server waar de netwerkspellen vandaan komen."
+  SETNAV_ABOUT_DISPLAY: "Videomodus, schermpositie en tekstgrootte."
+  SETNAV_ABOUT_THEME: "Het thema, hoezen en achtergronden."
+  SETNAV_ABOUT_PS2: "Hoe PS2-spellen worden gestart, en de reset in het spel."
+  SETNAV_ABOUT_PS1: "POPSTARTER en Ember, de twee manieren om PS1-spellen te spelen."
+  SETNAV_ABOUT_CONTROLLER: "Menuknoppen, trillen en controlleropties voor spellen."
+  SETNAV_ABOUT_SOUND: "Menugeluiden, muziek en hun volume."
+  SETNAV_ABOUT_SYSTEM: "Taal, waar Afsluiten heen gaat, het ouderlijk slot en waar instellingen staan."
+  SETNAV_LISTS: "Lijsten"
+  SETNAV_STARTUP: "Opstarten"
+  SETNAV_SPEED: "Bewaarde lijsten"
+  SETNAV_START_MODES: "Startmodi"
+  SETNAV_FOLDERS: "Mappen"
+  SETNAV_CONNECTION: "Verbinding"
+  SETNAV_THIS_CONSOLE: "Deze console"
+  SETNAV_SERVER: "Server"
+  SETNAV_SCREEN: "Scherm"
+  SETNAV_TEXT: "Tekst"
+  SETNAV_ARTWORK: "Hoezen"
+  SETNAV_BACKGROUND: "Achtergrond"
+  SETNAV_STARTING: "Spel starten"
+  SETNAV_IGR: "Reset in het spel"
+  SETNAV_DRIVERS: "Drivers"
+  SETNAV_GENERAL: "Algemeen"
+  SETNAV_UNSAVED: "Niet opgeslagen"
+  SETNAV_CHANGE: "Wijzigen"
+  SETNAV_CATEGORIES: "Categorieën"
+  SETNAV_NOTHING_HERE: "Met de huidige keuzes valt hier niets in te stellen."
+  GAME_READ_BUFFER: "Leesbuffer in het spel"
+  CACHE_GAME_LIST: "Spellijst onthouden"
+  HINT_GAMELISTCACHE: "Aan: dit apparaat opent met de spellijst die de vorige keer is bewaard, zodat de spellen sneller verschijnen. Druk na het toevoegen of verwijderen van spellen op een pc op SELECT in de spellijst om het apparaat opnieuw te lezen. Uit (standaard): leest het apparaat bij elke start. Niet gebruikt als bladeren door mappen aan staat, behalve op het netwerk."
+  GLC_HDD_APA: "      Interne HDD (APA)"
+  ADV_HDD_CACHE: "      Interne HDD (APA)"
+  ADV_SMB_CACHE: "      Netwerk (SMB/NFS)"

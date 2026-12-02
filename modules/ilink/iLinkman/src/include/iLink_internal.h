@@ -126,7 +126,6 @@
 #define iLinkEventDMATransEnd  0x00000020
 #define iLinkEventBusReset     0x00000040
 #define iLinkEventURx          0x00000080
-#define iLinkEventRequestError 0x00000100 /* Outgoing request error; response TX must not clear it. */
 #define iLinkEventError        0x80000000
 
 /* Structures. */
@@ -323,6 +322,16 @@ extern void PHTSendResponse(unsigned short int NodeID, unsigned short RcvdBusID,
 extern int iLinkReadPHTReq(struct TransactionContextData *trContext, unsigned short int offset_high, unsigned int offset_low, void *buffer, unsigned int nBytes);
 extern int iLinkWritePHTReq(struct TransactionContextData *trContext, unsigned short int offset_high, unsigned int offset_low, void *buffer, unsigned int nBytes);
 
-extern void iLinkPrepareResponse(struct TransactionContextData *context, unsigned char label, unsigned char code, void *buffer, unsigned int length);
-extern void iLinkFinishRequest(void);
-extern int iLinkResponsePending(void);
+/* RiptOPL: counts for the diagnostic build's boot line, which finds the block in IOP memory by its two
+ * tag words (src/sources/bdmsupport.cpp). They only count; they change nothing the manager does. */
+#define ILINK_DIAG_TAG0 0x4B4C4952 /* "RILK" */
+#define ILINK_DIAG_TAG1 0x57534E41 /* "ANSW" */
+struct iLinkDiag
+{
+    unsigned int tag[2];
+    unsigned int taken;    /* answers that ended a request */
+    unsigned int errors;   /* requests the controller ended with InvAck, RetEx or UResp */
+    unsigned int timeouts; /* requests whose answer did not come in time */
+    unsigned int last;     /* interrupt 0 bits of the last such error */
+};
+extern struct iLinkDiag iLinkDiag;

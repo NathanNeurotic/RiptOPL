@@ -176,9 +176,8 @@ jobs:
             timeout 120s sudo apt-get update -qq
             timeout 120s sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq p7zip-full
           fi
-          mkdir -p build/companion
-          echo "Downloading upstream Neutrino core"
-          timeout 120s gh release download latest --repo ps2max32/neutrino --dir build/companion --pattern '*.7z'
+          archive="$(timeout 120s bash .github/scripts/neutrino_release.sh build/companion)"
+          echo "NEUTRINO_ARCHIVE=$archive" >> "$GITHUB_ENV"
       - name: Package and verify the full install kit
         if: matrix.target.configuration == 'standard' && !matrix.target.device
         timeout-minutes: 8
@@ -189,9 +188,7 @@ jobs:
             # The RA kit independently downloads and verifies the pinned ORBIT runtime.
             python tools/package_edition.py '${{ matrix.target.edition }}' --compiler '${{ matrix.target.toolchain }}'
           else
-            mapfile -t cores < <(find build/companion -maxdepth 1 -name 'neutrino_*.7z' -type f)
-            test "${#cores[@]}" -eq 1
-            python tools/package_edition.py '${{ matrix.target.edition }}' --neutrino-archive "${cores[0]}" --compiler '${{ matrix.target.toolchain }}'
+            python tools/package_edition.py '${{ matrix.target.edition }}' --neutrino-archive "$NEUTRINO_ARCHIVE" --compiler '${{ matrix.target.toolchain }}'
           fi
       - name: Retain verified release candidate
         if: matrix.target.configuration == 'standard' && !matrix.target.device

@@ -17,7 +17,7 @@
 #define __VRAM_SIZE 4194304
 
 GSGLOBAL *gsGlobal;
-s32 guiThreadID;
+s32 guiThreadID; // the thread that waits in endFrame for the VSync to wake it (see there)
 
 static Renderer gRenderer;
 
@@ -168,9 +168,16 @@ void Renderer::endFrame(void)
             // and sleeping on it would return at once and flip in the middle of the scanout. Drop it
             // (with interrupts off, so a VSync can't land between the two steps and be lost) and wait
             // for the next one. A slow frame then shows one field late instead of torn.
+            //
+            // The VSync handler wakes the thread that drew this frame. That is the GUI thread, except
+            // when the power button's callback draws the exit fade on libpoweroff's own thread: with the
+            // GUI thread's id fixed here, that thread slept for good on its first fade frame, still
+            // holding the GUI lock, so the menu froze and a tap of the power button never powered off.
+            const s32 self = GetThreadId();
             DIntr();
             wakeCount_ = 0;
-            CancelWakeupThread(guiThreadID);
+            guiThreadID = self;
+            CancelWakeupThread(self);
             EIntr();
             SleepThread();
             wakeCount_ = 0;

@@ -233,14 +233,13 @@ struct NavCat
 };
 
 static const short navLibLists[] = {UICFG_GAMEVIEW, UICFG_APPSVIEW, UICFG_LIBRARY, UICFG_AUTOSORT, UICFG_AUTOREFRESH,
-                                    UICFG_CFG_TITLES, UICFG_GAME_TYPE_LABELS, UICFG_PS1_DUPLICATES, 0};
-static const short navLibPages[] = {CFG_DEFDEVICE, CFG_APPMODE, CFG_FAVMODE, CFG_SHOWHIDDEN, 0};
+                                    UICFG_CFG_TITLES, UICFG_GAME_TYPE_LABELS, UICFG_PS1_DUPLICATES, CFG_SHOWHIDDEN, 0};
 static const short navLibStart[] = {CFG_LASTPLAYED, CFG_FOLDERNAV, 0};
 static const short navLibSpeed[] = {CFG_HDDGAMELISTCACHE, CFG_GLC_BDMHDD, CFG_GLC_USB, CFG_GLC_MX4SIO, CFG_GLC_PCCF,
                                     CFG_GLC_ILINK, CFG_GLC_UDPBD, CFG_GLC_MMCE, CFG_GLC_ETH, CFG_GLC_UDPFS, 0};
-static const short navDevModes[] = {CFG_LITEMODE, CFG_HDDMODE, CFG_MMCEMODE, MMCE_SETTINGS_BUTTON, CFG_BDMMODE,
-                                    CFG_ENABLEBDMHDD, CFG_ENABLEUSB, CFG_ENABLEMX4SIO, CFG_ENABLEPCCF, CFG_ENABLEDVR,
-                                    CFG_ENABLEILK, CFG_NETSTART, 0};
+static const short navDevModes[] = {CFG_DEFDEVICE, CFG_LITEMODE, CFG_HDDMODE, CFG_MMCEMODE, MMCE_SETTINGS_BUTTON,
+                                    CFG_BDMMODE, CFG_ENABLEBDMHDD, CFG_ENABLEUSB, CFG_ENABLEMX4SIO, CFG_ENABLEPCCF,
+                                    CFG_ENABLEDVR, CFG_ENABLEILK, CFG_NETSTART, CFG_APPMODE, CFG_FAVMODE, 0};
 static const short navDevFolders[] = {CFG_BDMPREFIX, CFG_ETHPREFIX, 0};
 static const short navDevDrives[] = {CFG_HDDSPINDOWN, CFG_BDMCACHE, CFG_HDDCACHE, CFG_SMBCACHE, CFG_ENWRITEOP, 0};
 static const short navNetLink[] = {CFG_NETPROTOCOL, CFG_UDPFSMODE, CFG_SMBDIALECT, NETCFG_SHOW_ADVANCED_OPTS,
@@ -276,7 +275,6 @@ static const short navSysGeneral[] = {CFG_EXITTO, CFG_EXITMENU, CFG_PARENLOCK_PA
 static const NavTab navTabs[] = {
     // Library
     {_STR_SETNAV_LISTS, NULL, SETTINGS_INTERFACE, navLibLists},
-    {_STR_LIBRARY_PAGES, NULL, SETTINGS_SOURCES, navLibPages},
     {_STR_SETNAV_STARTUP, NULL, SETTINGS_GENERAL, navLibStart},
     {_STR_SETNAV_SPEED, NULL, SETTINGS_GENERAL, navLibSpeed},
     // Devices
@@ -318,16 +316,16 @@ constexpr int NAV_PS2_TABS = 4;
 #else
 constexpr int NAV_PS2_TABS = 3;
 #endif
-constexpr int NAV_PS1_FIRST = 15 + NAV_PS2_TABS;
+constexpr int NAV_PS1_FIRST = 14 + NAV_PS2_TABS;
 
 // In the picture's glyph order.
 static const NavCat navCats[] = {
-    {_STR_LIBRARY, _STR_SETNAV_ABOUT_LIBRARY, 0, 4},
-    {_STR_SETNAV_DEVICES, _STR_SETNAV_ABOUT_DEVICES, 4, 3},
-    {_STR_MENU_NETWORK, _STR_SETNAV_ABOUT_NETWORK, 7, 3},
-    {_STR_DISPLAY_SETTINGS, _STR_SETNAV_ABOUT_DISPLAY, 10, 2},
-    {_STR_SETNAV_THEME_ART, _STR_SETNAV_ABOUT_THEME, 12, 3},
-    {_STR_SETNAV_PS2_GAMES, _STR_SETNAV_ABOUT_PS2, 15, NAV_PS2_TABS},
+    {_STR_LIBRARY, _STR_SETNAV_ABOUT_LIBRARY, 0, 3},
+    {_STR_SETNAV_DEVICES, _STR_SETNAV_ABOUT_DEVICES, 3, 3},
+    {_STR_MENU_NETWORK, _STR_SETNAV_ABOUT_NETWORK, 6, 3},
+    {_STR_DISPLAY_SETTINGS, _STR_SETNAV_ABOUT_DISPLAY, 9, 2},
+    {_STR_SETNAV_THEME_ART, _STR_SETNAV_ABOUT_THEME, 11, 3},
+    {_STR_SETNAV_PS2_GAMES, _STR_SETNAV_ABOUT_PS2, 14, NAV_PS2_TABS},
     {_STR_SETNAV_PS1_GAMES, _STR_SETNAV_ABOUT_PS1, NAV_PS1_FIRST, 3},
     {_STR_MENU_CONTROLLER, _STR_SETNAV_ABOUT_CONTROLLER, NAV_PS1_FIRST + 3, 1},
     {_STR_SETNAV_SOUND, _STR_SETNAV_ABOUT_SOUND, NAV_PS1_FIRST + 4, 1},
@@ -565,6 +563,10 @@ static int navIcon(int iconId, int x, int cy, int h)
     return x + rmWideScale(w);
 }
 
+// The L1/R1 pictures beside the tabs. The built-in ones are a small badge in the middle of a 32x32 image: drawn
+// at 16 the badge was 11 pixels tall and could not be read on a television.
+constexpr int NAV_TAB_ICON_H = 28;
+
 static void navDrawTabs(int x, int y, int room)
 {
     const NavCat *cat = &navCats[navCat];
@@ -572,7 +574,7 @@ static void navDrawTabs(int x, int y, int room)
     const int font = gTheme->fonts[0], cy = y + NAV_TABS_H / 2, pad = 10, gap = 4;
     int total = 0, i;
 
-    x = navIcon(L1_ICON, x, cy, 16) + 6;
+    x = navIcon(L1_ICON, x, cy, NAV_TAB_ICON_H) + 6;
     for (i = 0; i < cat->tabCount; i++)
         total += navTextW(navTabName(&tabs[i])) + 2 * pad + gap;
     // Every tab's name when they fit; otherwise this one's and where it is ("2/4").
@@ -592,7 +594,26 @@ static void navDrawTabs(int x, int y, int room)
         snprintf(where, sizeof(where), "%d/%d", navTab + 1, cat->tabCount);
         x = fntRenderString(font, x + 4, cy, ALIGN_VCENTER, 0, 0, where, setuiDim()) + 4;
     }
-    navIcon(R1_ICON, x + 2, cy, 16);
+    navIcon(R1_ICON, x + 2, cy, NAV_TAB_ICON_H);
+}
+
+// The row of button hints at the bottom right. `change` puts Left/Right first: a value is being changed,
+// and they change it, as its "< >" says.
+void setuiHints(int count, int *hints, int *icons, int change)
+{
+    const int font = gTheme->fonts[0], y = gTheme->usedHeight - 32;
+    int x;
+
+    if (change) {
+        int changeHints[4] = {_STR_SETNAV_CHANGE, hints[0], hints[1], count > 2 ? hints[2] : 0};
+        int changeIcons[4] = {RIGHT_ICON, icons[0], icons[1], count > 2 ? icons[2] : 0};
+        x = guiAlignSubMenuHints(count + 1, changeHints, changeIcons, font, 12, 2) - rmWideScale(20) - 2;
+        x = navIcon(LEFT_ICON, x, y + 10, 20) + 2;
+        x = guiDrawIconAndText(RIGHT_ICON, _STR_SETNAV_CHANGE, font, x, y, gTheme->textColor) + 12;
+    } else
+        x = guiAlignSubMenuHints(count, hints, icons, font, 12, 2);
+    for (int i = 0; i < count; i++)
+        x = guiDrawIconAndText(icons[i], hints[i], font, x, y, gTheme->textColor) + 12;
 }
 
 static void navDrawHints(int rowsFocus, int editing)
@@ -611,10 +632,34 @@ static void navDrawHints(int rowsFocus, int editing)
         hints[1] = rowsFocus ? _STR_SETNAV_CATEGORIES : _STR_BACK;
         hints[2] = _STR_SAVE_CHANGES;
     }
-    int x = guiAlignSubMenuHints(count, hints, icons, gTheme->fonts[0], 12, 2);
-    const int y = gTheme->usedHeight - 32;
-    for (int i = 0; i < count; i++)
-        x = guiDrawIconAndText(icons[i], hints[i], gTheme->fonts[0], x, y, gTheme->textColor) + 12;
+    setuiHints(count, hints, icons, editing);
+}
+
+// A dialog's own panel: one glass box behind all of it.
+void setuiDialogBox(int x, int y, int w, int h)
+{
+    setuiFrame++; // the selected row's bar breathes here too
+    setuiBox(x, y, w, h, setuiPanel(0x62), setuiInk(0x1C));
+}
+
+// A message screen (a question, a warning, a wait): what is behind it, then one glass box where its two white
+// rules used to be. Behind it is the plasma, or SETUI_MSG_OVER a wash across what the caller drew, or
+// SETUI_MSG_BLACK plain black.
+void setuiMessageFrame(int behind)
+{
+    if (behind == SETUI_MSG_PLASMA) {
+        guiDrawBGPlasma();
+        guiDrawAmbientEffects();
+    } else
+        rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, behind == SETUI_MSG_OVER ? gColDarker : gColBlack);
+    setuiDialogBox(50, 75, gGuiScreenWidth - 100, 336);
+}
+
+// A centred menu (a game's options, an app's): its panel from `top` to `bottom`, and the bar on the row at `selY`.
+void setuiMenuPanel(int top, int bottom, int selY)
+{
+    setuiDialogBox(130, top, gGuiScreenWidth - 260, bottom - top);
+    setuiBox(138, selY - 12, gGuiScreenWidth - 276, 24, setuiAccent(0x30 + setuiPulse()), setuiAccent(0x60));
 }
 
 // ------------------------------- the Start menu's panel -------------------------------
@@ -852,6 +897,7 @@ static void navClose(void)
         guiDrawAmbientEffects();
         navChrome(0, -1, 0);
         guiEndFrame();
+        readPads(); // keeps the vibration of the press that closed Settings in time
     }
     navClosing = 0;
     navFromStart = 0;

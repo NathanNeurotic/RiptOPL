@@ -207,6 +207,10 @@ void guiDrawToast(void);
 constexpr int OPL_DEFERRED_IO_TIMEOUT_MS = 30000;
 // updateStatus supplies the text for a plain status frame. Returning false leaves the wait;
 // the worker still clears *ptr.
+// A status callback for guiHandleDeferedIO that shows message with the seconds waited so far.
+// Call guiWaitSecondsBegin(message) just before the wait.
+void guiWaitSecondsBegin(const char *message);
+bool guiWaitSecondsStatus(char *text, int size);
 void guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs,
                         bool (*updateStatus)(char *, int) = nullptr);
 

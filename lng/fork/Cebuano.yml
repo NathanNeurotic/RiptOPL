@@ -545,10 +545,10 @@ translations:
   HINT_DEBUG: 'Tabang alang sa developer: kolor nga screen samtang nag-boot ang dula, ug mga counter sa pag-load sa art sa menu.'
   HINT_BDMPREFIX: Subfolder sa USB, MX4SIO, iLink ug exFAT drive nga adunay mga game folder. Ang root sa drive ang gamiton kung blangko.
   HINT_ETHPREFIX: Subfolder sa SMB share nga adunay mga game folder. Ang root sa share ang gamiton kung blangko.
-  HINT_HDDGAMELISTCACHE: Hinumdoman ang lista sa dula sa APA HDD aron mopaspas ang sunod nga mga scan.
-  HINT_BDMCACHE: Read-ahead cache alang sa USB ug ubang BDM drive samtang nagdula. Ang mas dako makapahapsay sa streaming apan mogamit og mas daghang memory.
-  HINT_HDDCACHE: Read-ahead cache alang sa internal HDD samtang nagdula.
-  HINT_SMBCACHE: Read-ahead cache alang sa SMB samtang nagdula.
+  HINT_HDDGAMELISTCACHE: "On: moabli ang internal HDD gamit ang lista sa dula nga na-save sa miaging higayon, busa mas paspas mogawas ang mga dula niini. Human magdugang o magtangtang og dula sa PC, pinduta ang SELECT sa lista sa dula aron basahon pag-usab ang drive. Off (default): basahon ang drive sa matag pagsugod."
+  HINT_BDMCACHE: "Importante lang samtang nagdagan ang dula, ug walay kalabotan sa mga lista sa dula. Ang gagmayng pagbasa sa disc sa dula gikan sa buffer nga ingon niini kadaghan nga 2 KB nga block (16 = 32 KB). Gigamit usab para sa Internal HDD (exFAT), PC CARD CF ug UDPFS. Ang 0 mopalong niini. Biyai sa 16 gawas kon dunay dula nga magka-problema."
+  HINT_HDDCACHE: "Importante lang samtang nagdagan ang dula, ug walay kalabotan sa mga lista sa dula. Ang gagmayng pagbasa sa disc sa dula gikan sa buffer nga ingon niini kadaghan nga 2 KB nga block (8 = 16 KB). Ang 0 mopalong niini. Biyai sa 8 gawas kon dunay dula nga magka-problema."
+  HINT_SMBCACHE: "Importante lang samtang nagdagan ang dula, ug walay kalabotan sa mga lista sa dula. Ang gagmayng pagbasa sa disc sa dula gikan sa buffer nga ingon niini kadaghan nga 2 KB nga block (16 = 32 KB). Ang 0 mopalong niini. Biyai sa 16 gawas kon dunay dula nga magka-problema."
   HINT_CORE_LOADER: Core alang niining dula kung asa suportado ang duha. <OPL> ra ang SMB/HTTP. Gisundan sa Default ang Game Launching. Sa UDPFS/UDPBD, Neutrino ang Default.
   HINT_DMA_MODE: Transfer mode sa internal HDD alang niining dula. Paubsa kini kung mag-utal o mo-freeze ang dula.
   HINT_DNAS_GAMEID: Disc ID alang sa DNAS online nga dula. Basahon kini sa Load From Disc gikan sa orihinal nga disc.
@@ -665,3 +665,45 @@ translations:
   HINT_THEME_VIEW: "Giunsa pagpakita sa tema ang imong mga dula: List, Coverflow, PSBBN Flow o Grid. Pugngi ang L3 sa main page aron mobalhin. Ang mga tema nga walay ingon niana nga hitsura mogamit sa ilang default."
   BOTH: Pareho
   NET_READ_ONLY_VMC: "Kining UDPBD/UDPFS server pang-basa lang, busa dili magamit ang VMC niini. Ang dula mag-save sa tinuod nga memory card."
+  SETNAV_DEVICES: "Mga Device"
+  SETNAV_THEME_ART: "Tema ug Cover"
+  SETNAV_PS2_GAMES: "Mga Dula sa PS2"
+  SETNAV_PS1_GAMES: "Mga Dula sa PS1"
+  SETNAV_SOUND: "Tingog"
+  SETNAV_SYSTEM: "System"
+  SETNAV_ABOUT_LIBRARY: "Unsaon pagpakita sa mga lista sa dula ug unsa ang gipakita, unsay mahitabo sa pagsugod, ug ang gitipigan nga mga lista."
+  SETNAV_ABOUT_DEVICES: "Unsang mga drive, card ug panid ang gisugdan sa RiptOPL, unsang panid ang ablihan niini, ug asa sa mga drive mangita."
+  SETNAV_ABOUT_NETWORK: "Ang kaugalingong address sa PS2 ug ang server nga gigikanan sa mga dula sa network."
+  SETNAV_ABOUT_DISPLAY: "Video mode, posisyon sa screen ug gidak-on sa teksto."
+  SETNAV_ABOUT_THEME: "Ang tema, cover art ug mga background."
+  SETNAV_ABOUT_PS2: "Giunsa pagsugod ang mga dula sa PS2, ug ang reset sulod sa dula."
+  SETNAV_ABOUT_PS1: "POPSTARTER ug Ember, ang duha ka paagi sa pagdula sa mga dula sa PS1."
+  SETNAV_ABOUT_CONTROLLER: "Mga button sa menu, vibration ug mga opsyon sa controller para sa mga dula."
+  SETNAV_ABOUT_SOUND: "Mga tingog sa menu, musika ug ang kakusog niini."
+  SETNAV_ABOUT_SYSTEM: "Pinulongan, asa moadto ang Exit, parental lock ug asa gitipigan ang mga setting."
+  SETNAV_LISTS: "Mga Lista"
+  SETNAV_STARTUP: "Pagsugod"
+  SETNAV_SPEED: "Na-save nga Lista"
+  SETNAV_START_MODES: "Mga start mode"
+  SETNAV_FOLDERS: "Mga Folder"
+  SETNAV_CONNECTION: "Koneksyon"
+  SETNAV_THIS_CONSOLE: "Kini nga console"
+  SETNAV_SERVER: "Server"
+  SETNAV_SCREEN: "Screen"
+  SETNAV_TEXT: "Teksto"
+  SETNAV_ARTWORK: "Cover Art"
+  SETNAV_BACKGROUND: "Background"
+  SETNAV_STARTING: "Pagsugod sa dula"
+  SETNAV_IGR: "Reset sa dula"
+  SETNAV_DRIVERS: "Mga Driver"
+  SETNAV_GENERAL: "Kinatibuk-an"
+  SETNAV_UNSAVED: "Wala pa ma-save"
+  SETNAV_CHANGE: "Usba"
+  SETNAV_CATEGORIES: "Mga Kategorya"
+  SETNAV_NOTHING_HERE: "Walay ma-set dinhi sa kasamtangang mga pinili."
+  GAME_READ_BUFFER: "Read Buffer sa Dula"
+  CACHE_GAME_LIST: "Hinumdomi ang Lista sa Dula"
+  HINT_GAMELISTCACHE: "On: moabli kini nga device gamit ang lista sa dula nga na-save sa miaging higayon, busa mas paspas mogawas ang mga dula niini. Human magdugang o magtangtang og dula sa PC, pinduta ang SELECT sa lista sa dula aron basahon pag-usab ang device. Off (default): basahon ang device sa matag pagsugod. Dili gamiton samtang naka-on ang pag-browse sa folder, gawas sa network."
+  GLC_HDD_APA: "      Internal HDD (APA)"
+  ADV_HDD_CACHE: "      Internal HDD (APA)"
+  ADV_SMB_CACHE: "      Network (SMB/NFS)"

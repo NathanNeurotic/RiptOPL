@@ -7,6 +7,7 @@
 // Settings screens (the guiShow*Config family and the Settings shell). Split out of gui.cpp.
 
 #include "include/opl.h"
+#include "include/setui.h"
 #include "include/cfgtitle.h"
 #include "include/plasma.h"
 #include "include/gui.h"
@@ -1009,6 +1010,10 @@ reshow_network:
         // Applied network settings invalidate the peer a previous menu query verified.
         raNetForgetPeer();
 #endif
+        // Changed settings are tried as saved before Set from Internet or Check for Updates asks the
+        // router for an address again: the old fixed address was the one that needed it.
+        if (guiSmbLinkChanged(&smbBefore))
+            netTimeForgetDhcp();
         applyConfig(-1, -1, 0);
 
         // OK is an Apply action for the live SMB stack, not merely a RAM/config edit -- and after a
@@ -2448,7 +2453,8 @@ int guiShowDateTime(void)
 #endif
             guiClockSyncBusy = 1;
             guiClockSyncResult = NETTIME_ERR_NETWORK; // stays set if the request is never queued
-            guiHandleDeferedIO(&guiClockSyncBusy, _l(_STR_DATE_TIME_SYNCING), IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&guiClockSyncWorker), 0);
+            guiWaitSecondsBegin(_l(_STR_DATE_TIME_SYNCING));
+            guiHandleDeferedIO(&guiClockSyncBusy, _l(_STR_DATE_TIME_SYNCING), IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&guiClockSyncWorker), 0, &guiWaitSecondsStatus);
             if (guiClockSyncResult != NETTIME_OK) {
 #ifdef RIPTOPL_UPDATER
                 if (swapped)
@@ -2627,7 +2633,6 @@ static int guiSettingsShowSources(void)
     diaSetInt(ui, CFG_APPMODE, gAPPStartMode);
     diaSetInt(ui, CFG_FAVMODE, gFAVStartMode);
     diaSetInt(ui, CFG_ALLGAMES, gAllGames);
-    diaSetInt(ui, CFG_SHOWHIDDEN, gShowHidden);
     diaSetInt(ui, CFG_ENABLEUSB, gEnableUSB);
     diaSetInt(ui, CFG_ENABLEILK, gEnableILK);
     diaSetInt(ui, CFG_ENABLEMX4SIO, gEnableMX4SIO);
@@ -2668,9 +2673,8 @@ reshow_sources:
         diaGetInt(ui, CFG_MMCEMODE, &gMMCEStartMode);
         diaGetInt(ui, CFG_LITEMODE, &gLiteStartMode); // applied to the one source by applyConfig
         diaGetInt(ui, CFG_FAVMODE, &gFAVStartMode);
-        int previousAllGames = gAllGames, previousShowHidden = gShowHidden;
+        int previousAllGames = gAllGames;
         diaGetInt(ui, CFG_ALLGAMES, &gAllGames);
-        diaGetInt(ui, CFG_SHOWHIDDEN, &gShowHidden);
         diaGetInt(ui, CFG_ENABLEUSB, &gEnableUSB);
         diaGetInt(ui, CFG_ENABLEILK, &gEnableILK);
         diaGetInt(ui, CFG_ENABLEMX4SIO, &gEnableMX4SIO);
@@ -2687,8 +2691,6 @@ reshow_sources:
         menuReinitMainMenu();
         if (previousAllGames != gAllGames)
             guiApplyAllGamesChange();
-        else if (previousShowHidden != gShowHidden)
-            guiRefreshCfgTitles(); // rebuilds every game list, Favourites last
         else if (gAllGames)
             loadFavourites(); // a source switched Off or on: All Games drops or gathers its rows
     }
@@ -2770,6 +2772,7 @@ static int guiSettingsShowInterface(void)
     diaSetInt(ui, UICFG_AUTOREFRESH, gAutoRefresh);
     diaSetInt(ui, UICFG_NOTIFICATIONS, gEnableNotifications);
     diaSetInt(ui, UICFG_CFG_TITLES, gCfgTitlesInLists);
+    diaSetInt(ui, CFG_SHOWHIDDEN, gShowHidden);
     const char *ps1DupNames[] = {_l(_STR_PS1_DUPLICATES_BOTH), "Ember", "POPSTARTER", NULL};
     diaSetEnum(ui, UICFG_PS1_DUPLICATES, ps1DupNames);
     diaSetInt(ui, UICFG_PS1_DUPLICATES, gPs1Duplicates);
@@ -2810,6 +2813,8 @@ static int guiSettingsShowInterface(void)
         int cfgTitlesChanged = previousCfgTitles != gCfgTitlesInLists || previousSort != gAutosort || previousPs1Dup != gPs1Duplicates;
         if (previousPs1Dup != gPs1Duplicates)
             hddVcdInvalidateCache(); // the HDD PS1 list applies the setting when it is built
+        int previousShowHidden = gShowHidden;
+        diaGetInt(ui, CFG_SHOWHIDDEN, &gShowHidden);
         diaGetInt(ui, UICFG_GAME_TYPE_LABELS, &gGameTypeLabels);
         const int gameViewChanged = guiReadGameViewPicker(ui);
         const int appsViewChanged = guiReadAppsViewPicker(ui);
@@ -2835,8 +2840,8 @@ static int guiSettingsShowInterface(void)
         applyConfig(-1, -1, 1);
         if (allGamesChanged) {
             guiApplyAllGamesChange(); // rebuilds every game list too
-        } else if (cfgTitlesChanged) {
-            guiRefreshCfgTitles();
+        } else if (cfgTitlesChanged || previousShowHidden != gShowHidden) {
+            guiRefreshCfgTitles(); // rebuilds every game list, Favourites last
         } else if (gameViewChanged) {
             guiRefreshGameViews();
         }

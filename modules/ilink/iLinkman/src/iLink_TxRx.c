@@ -26,9 +26,6 @@ extern unsigned *TargetBuffer;
 extern unsigned int LocalCachedIntr0Register;
 extern int UBUFTxSema;
 
-static unsigned char NextRequestLabel;
-static volatile unsigned char SplitAlarmFired;
-
 static int iLinkSendData(struct TransactionContextData *trContext, unsigned int *header, unsigned int HeaderLength, unsigned int *payload, unsigned int PayloadLength);
 
 static int iLinkSendData(struct TransactionContextData *trContext, unsigned int *header, unsigned int HeaderLength, unsigned int *payload, unsigned int PayloadLength)
@@ -37,22 +34,17 @@ static int iLinkSendData(struct TransactionContextData *trContext, unsigned int 
     u32 FlagBits;
 
     WaitSema(UBUFTxSema);
-    if (trContext != NULL) {
-        LocalCachedIntr0Register = 0;
-        ClearEventFlag(IntrEventFlag, ~(iLinkEventDataSent | iLinkEventDataReceived | iLinkEventError | iLinkEventRequestError));
-    } else {
-        // A target request can require a response while an outgoing PHT request
-        // is pending. Do not consume that request's response/error events.
-        ClearEventFlag(IntrEventFlag, ~(iLinkEventDataSent | iLinkEventError));
-    }
+    ClearEventFlag(IntrEventFlag, ~(iLinkEventDataSent | iLinkEventDataReceived | iLinkEventError));
 
     ILINKRegisterBase->ubufTransmitClear = 0;
     data                                 = header;
 
     /* Transmit the header... */
     for (i = 0; i < HeaderLength; i++) {
-        if ((trContext != NULL) && (trContext->GenerationNumber != GenerationNumber))
-            goto generation_changed;
+        if ((trContext != NULL) && (trContext->GenerationNumber != GenerationNumber)) {
+            SignalSema(UBUFTxSema); /* RiptOPL: give the transmit lock back, or every later send waits forever. */
+            return (-1021);
+        }
 
         ILINKRegisterBase->ubufTransmitNext = *data;
         data++;
@@ -62,8 +54,10 @@ static int iLinkSendData(struct TransactionContextData *trContext, unsigned int 
     if (PayloadLength > 0) {
         data = payload;
         for (i = 0; i < PayloadLength; i++) {
-            if ((trContext != NULL) && (trContext->GenerationNumber != GenerationNumber))
-                goto generation_changed;
+            if ((trContext != NULL) && (trContext->GenerationNumber != GenerationNumber)) {
+                SignalSema(UBUFTxSema); /* RiptOPL: as above. */
+                return (-1021);
+            }
             ILINKRegisterBase->ubufTransmitNext = *data;
             data++;
         }
@@ -81,12 +75,6 @@ static int iLinkSendData(struct TransactionContextData *trContext, unsigned int 
     SignalSema(UBUFTxSema);
 
     return ((FlagBits & iLinkEventError) ? (unsigned int)(-1) : PayloadLength);
-
-generation_changed:
-    // No packet was committed with ubufTransmitLast. Let the next sender clear
-    // the partial FIFO and use its fresh transaction context.
-    SignalSema(UBUFTxSema);
-    return -1021;
 }
 
 void SendResponse(unsigned short int NodeID, unsigned short RcvdBusID, unsigned char rCode, unsigned char tLabel, unsigned char tCode, unsigned char speed, unsigned int *buffer, unsigned int nQuads)
@@ -115,57 +103,25 @@ static unsigned int TimeoutCallbackFunction(void *argv)
 {
     (void)argv;
 
-    SplitAlarmFired = 1;
-    LocalCachedIntr0Register |= iLink_INTR0_STO;
-    iSetEventFlag(IntrEventFlag, iLinkEventRequestError);
+    iLinkDiag.timeouts++;
+    iSetEventFlag(IntrEventFlag, iLinkEventError);
     return 0;
 }
 
-static int iLinkSync(struct TransactionContextData *trContext, unsigned int PayloadLength)
+static int iLinkSync(unsigned int PayloadLength)
 {
     u32 FlagBits;
-    int state, keepWaiting;
 
     DEBUG_PRINTF("Payload transmitted. Now awaiting response...\n");
 
-    SplitAlarmFired = 0;
-    if (SetAlarm(&Timeout, &TimeoutCallbackFunction, NULL) != 0)
-        SplitAlarmFired = 1; /* No alarm to end an unanswered request: let the first error end it. */
-    /* RiptOPL: the controller's own STO and UResp interrupts do not end a request. The SDK never
-     * acted on them: its interrupt handler leaves LocalCachedIntr0Register at 0 on exit, so a request
-     * failed only when this function's alarm ran out, and a late answer was still taken. Ending the
-     * request on those flags threw away answers that were still on their way. Wait for this request's
-     * own answer (good or refused, see ResponseHandler), the alarm, a bus reset, or RetEx. */
-    do {
-        WaitEventFlag(IntrEventFlag, iLinkEventDataReceived | iLinkEventRequestError, WEF_OR, &FlagBits);
-        keepWaiting = 0;
-        if (!(FlagBits & iLinkEventDataReceived)) {
-            CpuSuspendIntr(&state);
-            if (!SplitAlarmFired && trContext->GenerationNumber == GenerationNumber && iLinkResponsePending() &&
-                !(LocalCachedIntr0Register & (iLink_INTR0_InvAck | iLink_INTR0_AckMiss | iLink_INTR0_RetEx))) {
-                LocalCachedIntr0Register &= ~(iLink_INTR0_STO | iLink_INTR0_UResp);
-                ClearEventFlag(IntrEventFlag, ~iLinkEventRequestError);
-                keepWaiting = 1;
-            }
-            CpuResumeIntr(state);
-            /* The answer can be accepted between the wake-up and the check above: take it. */
-            if (!keepWaiting) {
-                u32 received;
-                if (PollEventFlag(IntrEventFlag, iLinkEventDataReceived, WEF_OR, &received) == 0)
-                    FlagBits |= received & iLinkEventDataReceived;
-            }
-        }
-    } while (keepWaiting);
+    SetAlarm(&Timeout, &TimeoutCallbackFunction, NULL);
+    WaitEventFlag(IntrEventFlag, iLinkEventDataReceived | iLinkEventError, WEF_OR, &FlagBits);
 
-    // An IRQ error can beat the alarm; retire it before another transaction
-    // reuses the event flag. A callback that already fired needs no cancellation.
-    CancelAlarm(&TimeoutCallbackFunction, NULL);
-    if (FlagBits & iLinkEventDataReceived)
-        return (int)PayloadLength; /* ResponseHandler accepted this request's answer. */
-    if (FlagBits & iLinkEventRequestError) {
+    if (!(FlagBits & iLinkEventError)) {
+        CancelAlarm(&TimeoutCallbackFunction, NULL);
+    } else {
         DEBUG_PRINTF("iLinkman: Split timeout.\n");
-        if (!(LocalCachedIntr0Register & (iLink_INTR0_InvAck | iLink_INTR0_STO | iLink_INTR0_AckMiss | iLink_INTR0_RetEx | iLink_INTR0_UResp)))
-            LocalCachedIntr0Register |= iLink_INTR0_STO;
+        LocalCachedIntr0Register |= iLink_INTR0_STO;
     }
 
     DEBUG_PRINTF("Processing results...\n");
@@ -181,7 +137,7 @@ static int iLinkSync(struct TransactionContextData *trContext, unsigned int Payl
     /* if (!(LocalCachedIntr0Register & iLink_INTR0_AckRcvd))
         return (-1); */ /* Don't test for an acknowledge, as this somehow doesn't work right. :/ */
 
-    return (FlagBits & iLinkEventRequestError) ? -1 : (int)PayloadLength;
+    return PayloadLength;
 }
 
 int iLinkReadReq(struct TransactionContextData *trContext, unsigned short int offset_high, unsigned int offset_low, void *buffer, unsigned int nBytes)
@@ -193,10 +149,10 @@ int iLinkReadReq(struct TransactionContextData *trContext, unsigned short int of
 
     DEBUG_PRINTF("iLinkTrRead() 0x%08x %08x; nbytes: 0x%08x. Node: 0x%04x.\n", offset_high, offset_low, nBytes, trContext->NodeID);
 
+    TargetBuffer = buffer;
 
-    tlabel = NextRequestLabel = (NextRequestLabel + 1) % 63; /* 63 belongs to PHT 00. */
-    tCode = IEEE1394_TCODE_READQ;
-    iLinkPrepareResponse(trContext, tlabel, IEEE1394_TCODE_READQ_RESPONSE, buffer, nBytes);
+    tlabel               = 1; /* Note: As the tlabel is the same, multiple simultaneous transactions will probably not be possible. */
+    tCode                = IEEE1394_TCODE_READQ;
     TxHeader.header      = (((unsigned int)trContext->speed) << 16) | (((unsigned int)tlabel) << 10) | (1 << 8) | (((unsigned int)tCode) << 4);
     TxHeader.offset_high = (((unsigned int)trContext->NodeID) << 16) | offset_high;
     TxHeader.offset_low  = offset_low;
@@ -205,9 +161,7 @@ int iLinkReadReq(struct TransactionContextData *trContext, unsigned short int of
     nBytesToTransfer = sizeof(struct ieee1394_TrPacketHdr) - 4; /* Quadlet reads do not have the data length field. */
 
     if ((result = iLinkSendData(trContext, (unsigned int *)&TxHeader, nBytesToTransfer >> 2, NULL, 0)) >= 0) {
-        result = iLinkSync(trContext, nBytesToTransfer);
-        if (result < 0 && trContext->GenerationNumber != GenerationNumber)
-            result = -1021;
+        result = iLinkSync(nBytesToTransfer);
     }
 
     return result;
@@ -222,9 +176,8 @@ int iLinkWriteReq(struct TransactionContextData *trContext, unsigned short int o
 
     DEBUG_PRINTF("iLinkTrWrite() 0x%08x %08x; nbytes: 0x%08x. Node: 0x%04x.\n", offset_high, offset_low, nBytes, trContext->NodeID);
 
-    tlabel = NextRequestLabel = (NextRequestLabel + 1) % 63; /* 63 belongs to PHT 00. */
-    tCode = IEEE1394_TCODE_WRITEQ;
-    iLinkPrepareResponse(trContext, tlabel, IEEE1394_TCODE_WRITE_RESPONSE, NULL, 0);
+    tlabel               = 1; /* Note: As the tlabel is the same, multiple simultaneous transactions will probably not be possible. */
+    tCode                = IEEE1394_TCODE_WRITEQ;
     TxHeader.header      = (((unsigned int)trContext->speed) << 16) | (((unsigned int)tlabel) << 10) | (1 << 8) | (((unsigned int)tCode) << 4);
     TxHeader.offset_high = (((unsigned int)trContext->NodeID) << 16) | offset_high;
     TxHeader.offset_low  = offset_low;
@@ -233,9 +186,7 @@ int iLinkWriteReq(struct TransactionContextData *trContext, unsigned short int o
     nBytesToTransfer = sizeof(struct ieee1394_TrPacketHdr) - 4; /* Quadlet writes do not have the data length field. */
 
     if ((result = iLinkSendData(trContext, (unsigned int *)&TxHeader, nBytesToTransfer >> 2, buffer, nBytes >> 2)) >= 0) {
-        result = iLinkSync(trContext, nBytesToTransfer);
-        if (result < 0 && trContext->GenerationNumber != GenerationNumber)
-            result = -1021;
+        result = iLinkSync(nBytesToTransfer);
     }
 
     return result;
