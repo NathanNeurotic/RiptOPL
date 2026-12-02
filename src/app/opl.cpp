@@ -1862,8 +1862,11 @@ static void init(void)
     // _loadConfig may move the settings home away from the boot folder: resolve the optional title
     // font only now, from the final settings owner.
     // START is the safe boot: it reads nothing optional from the card before the first frame.
-    if (!safeBoot)
+    if (!safeBoot) {
+        diagLog("boot: loading fallback title font");
         lngInitFallbackFont();
+        diagLog("boot: fallback title font check complete");
+    }
     guiSetBootStatus(_l(_STR_BOOT_READY));
     guiRenderGreetingScreen();
     gBootInProgress = 0;

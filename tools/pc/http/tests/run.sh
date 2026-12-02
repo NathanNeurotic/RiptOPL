@@ -42,4 +42,5 @@ echo "== catalog parser vs the Python reference =="
 python3 "$root/tools/pc/http/tests/compare_catalog.py" --bin "$out-catalog"
 
 python3 "$root/tools/pc/http/tests/test_catalog_limits.py"
+python3 "$root/tools/pc/http/tests/test_source_startup.py"
 python3 "$root/tools/pc/http/tests/test_conformance.py"

@@ -315,6 +315,14 @@ AFL-3.0): it checks the GIF and display state before it draws, which does not pr
 are safe. **Cards may flicker or freeze a game; if one does, turn the setting off. NOT TESTED on
 hardware.** POPStarter PS1 unlocks stay on the companion.
 
+If xeRAbora shows an unlock but the TV stays the same, record the game serial, loader core
+(OPL or Neutrino), game device and xeRAbora version. For an OPL-core game, enable TV notices in
+xeRAbora and look for `console acknowledged unlock notice` in its log. An acknowledgement
+with a positive DMA ID shows the console accepted the notice and queued it for the EE. If the
+game still shows no notice, try with Experimental achievement cards Off to isolate the gold pulse.
+xeRAbora's `--test-unlock` option can exercise the OPL-core notification path without earning
+another achievement. See [#623](https://github.com/NathanNeurotic/RiptOPL/issues/623).
+
 ### Network gamepad (experimental)
 
 **Settings → RetroAchievements → RA network gamepad (experimental)** (Off by default, saved as

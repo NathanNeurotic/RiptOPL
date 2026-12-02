@@ -1096,7 +1096,8 @@ static void ra_handle_pc(char *rx, int got)
         if (got <= 5 || rx[5] < '0' || rx[5] > '9')
             return;
         id = ra_dec_at(&rx[5], got - 5);
-        if (!id)
+        /* xeRAbora's --test-unlock sends ID 0. Still reject overflowed IDs. */
+        if (!id && !(got > 6 && rx[5] == '0' && rx[6] == ' '))
             return;
         points = 0;
         {

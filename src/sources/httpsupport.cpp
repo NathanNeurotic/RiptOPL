@@ -510,9 +510,6 @@ public:
     HttpSource()
         : GameSource(HTTP_MODE, 0, 0, MENU_MIN_INACTIVE_FRAMES, HTTP_MODE_UPDATE_DELAY, 0)
     {
-        // The positional initializer this replaced put MODE_FLAG_NO_UPDATE in the `enabled` slot (and 0 in `flags`).
-        // Behaviour is preserved as it was; init() sets enabled = 1 when the source starts.
-        enabled = MODE_FLAG_NO_UPDATE;
     }
 
     char * prefix(item_list_t *itemList) override;

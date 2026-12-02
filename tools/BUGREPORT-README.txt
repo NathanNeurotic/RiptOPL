@@ -40,6 +40,10 @@ How to use it
    PS2BBL) keeps starting RIPTOPL.ELF until you point its entry at RIPTOPL-BUGREPORT.ELF or add one.
 3. Do what went wrong before.
 
+If holding START gets past a settings-load freeze, reproduce the freeze without holding START
+so the report captures the saved-settings path. START skips the saved settings and optional
+title font. Avoid saving during a START boot, since the running settings are defaults.
+
 What to send
 ------------
 - If it stops while starting: a photo of the screen, showing the numbered lines or the colour.

@@ -1623,6 +1623,7 @@ void _loadConfig()
     const char *temp;
     // The diagLog lines through this function time each step of the settings load in DIAG.TXT
     // (every line is timestamped), so a slow boot shows which step the seconds went to.
+    diagLog("settings: resolving boot directory");
     resolveBootDirToMass(); // usb0:/ata0:/mx4sio0:/APPS -> mass0:/APPS (boot-device massN:) before the first read
     diagLog("settings: boot dir %s", gBootDir);
     // Discover the resolved CWD (and CWD/LNG) before restoring the saved language.
@@ -1633,6 +1634,7 @@ void _loadConfig()
 
     if (lscstatus & CONFIG_OPL) {
         if (!(result & CONFIG_OPL)) {
+            diagLog("settings: probing other devices");
             result = tryAlternateDevice(lscstatus);
             diagLog("settings: other devices tried, now 0x%x from %s", result, configGetLoadDir());
         }
