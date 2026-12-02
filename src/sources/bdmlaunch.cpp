@@ -112,9 +112,12 @@ void BdmLauncher::launchCue(item_list_t *itemList, const char *cueName, config_s
     // and the GUI are still live. A miss never blocks the launch.
     cuePrepareRetroGemBarcode(ps1Prefix, cueName);
 
-    // UNMOUNT_EXCEPTION is load-bearing here, not defensive: Ember never resets the IOP, so the
-    // device it reads its game from must still be mounted when it starts.
-    host::app().deinit(UNMOUNT_EXCEPTION, itemList->mode);
+    // Ember needs the game device to stay mounted. For USB, match Ember's launcher
+    // by closing our pad ports and leaving the IOP pad server running.
+    int exception = UNMOUNT_EXCEPTION;
+    if (pDeviceData->bdmDeviceType == BDM_TYPE_USB)
+        exception |= KEEPIOP_EXCEPTION;
+    host::app().deinit(exception, itemList->mode);
     sysLaunchEmber(emberElf, launchName);
 }
 
