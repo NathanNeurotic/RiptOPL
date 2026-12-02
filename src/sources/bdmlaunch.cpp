@@ -113,8 +113,9 @@ void BdmLauncher::launchCue(item_list_t *itemList, const char *cueName, config_s
     cuePrepareRetroGemBarcode(ps1Prefix, cueName);
 
     // UNMOUNT_EXCEPTION is load-bearing here, not defensive: Ember never resets the IOP, so the
-    // device it reads its game from must still be mounted when it starts.
-    host::app().deinit(UNMOUNT_EXCEPTION, itemList->mode);
+    // device it reads its game from must still be mounted when it starts. KEEPIOP_EXCEPTION keeps
+    // the IOP pad RPC alive (unloadPadsEx(1)) instead of calling padEnd() on a keep-IOP handoff.
+    host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, itemList->mode);
     sysLaunchEmber(emberElf, launchName);
 }
 

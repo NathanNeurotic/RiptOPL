@@ -54,7 +54,7 @@ assert "if ((exception & UNMOUNT_EXCEPTION) == 0)\n            gEthSupport.smbDi
 assert "if ((exception & UNMOUNT_EXCEPTION) == 0)\n        ethDeinitModules();" in clean
 assert "NetManDeinit();" in function(net, "void NetSupport::deinitModules(")
 assert "ps2ip_deinit();" in function(net, "void NetSupport::deinitModules(")
-assert "host::app().deinit(UNMOUNT_EXCEPTION, itemList->mode);" in launch
+assert "host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, itemList->mode);" in launch
 assert launch.index("cuePrepareLaunch(") < launch.index("host::app().deinit(")
 assert "sysLaunchEmber(emberElf, launchName);" in launch
 handoff = function(system, "void sysLaunchEmber(")

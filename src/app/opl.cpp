@@ -2220,6 +2220,13 @@ static void setBootDir(const char *bootPath)
     snprintf(gBootLaunchDir, sizeof(gBootLaunchDir), "%s", gBootDir);
 }
 
+// Ember's Exit Game (and any no-reset launcher) hands off an un-reset IOP via
+// ExecPS2(). libcglue's default _libcglue_init() runs before main() and calls
+// _libcglue_timezone_update() and _libcglue_rtc_update() (SIF/CDVD RPCs), which
+// hang on an inherited IOP before sysReset() can reboot it. Defer both to sysReset().
+extern "C" void _libcglue_timezone_update(void) {}
+extern "C" void _libcglue_rtc_update(void) {}
+
 int main(int argc, char *argv[])
 {
 #ifdef __DECI2_DEBUG

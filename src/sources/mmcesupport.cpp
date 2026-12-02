@@ -1189,7 +1189,8 @@ void MmceSource::launchCue(item_list_t *itemList, const char *cueName, config_se
     cuePrepareRetroGemBarcode(ps1Root, cueName);
 
     // UNMOUNT_EXCEPTION is load-bearing: Ember cannot remount the card it reads the game from.
-    host::app().deinit(UNMOUNT_EXCEPTION, itemList->mode);
+    // KEEPIOP_EXCEPTION keeps the IOP pad RPC alive instead of calling padEnd() on a keep-IOP handoff.
+    host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, itemList->mode);
     sysLaunchEmber(emberElf, launchName);
 }
 
