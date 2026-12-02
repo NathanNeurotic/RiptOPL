@@ -15,7 +15,6 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--source-dir', type=Path)
 args = parser.parse_args()
 managers = [args.source_dir] if args.source_dir else [
-    ROOT / 'modules/ilink/iLinkman/src',
     ROOT / 'modules/bdmassault/ilink_bd_assault/src/iLinkman/src',
 ]
 

@@ -1567,8 +1567,9 @@ void bdmLoadBlockDeviceModules(void)
 
             // The drivers' own account of the search, when they have one: r bus resets, n nodes on the bus,
             // u SBP-2 units, s the step the last unit reached and e its result (SBP2_DIAG_* in sbp2_disk.h);
-            // t answers to the drivers' requests taken, d not taken, o requests that timed out. Before LOGIN,
-            // c finished searches and x why the last answer was not taken (ILINK_DIAG_* in iLink_internal.h);
+            // t answers to the drivers' requests, f errors the link controller reported (InvAck, RetEx, UResp),
+            // o requests that timed out. Before LOGIN, c finished searches and x the controller's interrupt
+            // bits at the last of those errors (struct iLinkDiag in iLink_internal.h);
             // from LOGIN on, w the LOGIN pointer write's result and st the LOGIN status quadlet. The line stays
             // short enough for the screen. waitedMs counts the 250 ms sleeps only, not the root checks between them.
             if (!bdmDiagIlinkBlock("iLINK_HW_Manager", 0x57534E41, m, 4)) // ILINK_DIAG_TAG1
@@ -1577,10 +1578,10 @@ void bdmLoadBlockDeviceModules(void)
                 snprintf(status, sizeof(status), "ILINK man=%d bd=%d drive %s, slept %d ms", bdmDiagIlinkManResult,
                          bdmDiagIlinkBdResult, waitedMs < 3000 ? "found" : "NOT found", waitedMs);
             else if (d[3] < 6) // SBP2_DIAG_LOGIN not reached
-                snprintf(status, sizeof(status), "ILINK %s r%d n%d u%d s%d e%d c%d t%d d%d o%d x%08x", found, d[0], d[1],
+                snprintf(status, sizeof(status), "ILINK %s r%d n%d u%d s%d e%d c%d t%d f%d o%d x%08x", found, d[0], d[1],
                          d[2], d[3], d[4], d[7], m[0], m[1], m[2], (unsigned int)m[3]);
             else
-                snprintf(status, sizeof(status), "ILINK %s r%d n%d u%d s%d e%d w%d st%08x t%d d%d o%d", found, d[0],
+                snprintf(status, sizeof(status), "ILINK %s r%d n%d u%d s%d e%d w%d st%08x t%d f%d o%d", found, d[0],
                          d[1], d[2], d[3], d[4], d[5], (unsigned int)d[6], m[0], m[1], m[2]);
             host::ui().bootStatusStickyCopy(status);
         }

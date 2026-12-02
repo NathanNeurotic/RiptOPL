@@ -126,7 +126,6 @@
 #define iLinkEventDMATransEnd  0x00000020
 #define iLinkEventBusReset     0x00000040
 #define iLinkEventURx          0x00000080
-#define iLinkEventRequestError 0x00000100 /* Outgoing request error; response TX must not clear it. */
 #define iLinkEventError        0x80000000
 
 /* Structures. */
@@ -323,26 +322,16 @@ extern void PHTSendResponse(unsigned short int NodeID, unsigned short RcvdBusID,
 extern int iLinkReadPHTReq(struct TransactionContextData *trContext, unsigned short int offset_high, unsigned int offset_low, void *buffer, unsigned int nBytes);
 extern int iLinkWritePHTReq(struct TransactionContextData *trContext, unsigned short int offset_high, unsigned int offset_low, void *buffer, unsigned int nBytes);
 
-extern void iLinkPrepareResponse(struct TransactionContextData *context, unsigned char label, unsigned char code, void *buffer, unsigned int length);
-extern void iLinkFinishRequest(void);
-extern int iLinkResponsePending(void);
-
-/* RiptOPL: what became of the answers to this manager's requests, for the diagnostic build's boot line,
- * which finds the block in IOP memory by its two tag words (src/sources/bdmsupport.cpp). An answer that
- * completed nothing records why in `last`: ILINK_DIAG_* << 27 | tcode << 22 | label << 16 | source node. */
-#define ILINK_DIAG_TAG0     0x4B4C4952 /* "RILK" */
-#define ILINK_DIAG_TAG1     0x57534E41 /* "ANSW" */
-#define ILINK_DIAG_IDLE     1          /* no request of this bus generation was waiting: late or unasked */
-#define ILINK_DIAG_NODE     2          /* from another node than the request went to */
-#define ILINK_DIAG_LABEL    4          /* another label: the answer to an earlier, different request */
-#define ILINK_DIAG_TCODE    8          /* another kind of answer than the request needs */
-#define ILINK_DIAG_REFUSED  16         /* the right answer, but an error code or the wrong length */
+/* RiptOPL: counts for the diagnostic build's boot line, which finds the block in IOP memory by its two
+ * tag words (src/sources/bdmsupport.cpp). They only count; they change nothing the manager does. */
+#define ILINK_DIAG_TAG0 0x4B4C4952 /* "RILK" */
+#define ILINK_DIAG_TAG1 0x57534E41 /* "ANSW" */
 struct iLinkDiag
 {
     unsigned int tag[2];
-    unsigned int taken;    /* answers that completed their request */
-    unsigned int dropped;  /* answers that did not */
+    unsigned int taken;    /* answers that ended a request */
+    unsigned int errors;   /* requests the controller ended with InvAck, RetEx or UResp */
     unsigned int timeouts; /* requests whose answer did not come in time */
-    unsigned int last;     /* the last answer that did not, see above */
+    unsigned int last;     /* interrupt 0 bits of the last such error */
 };
 extern struct iLinkDiag iLinkDiag;

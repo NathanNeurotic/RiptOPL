@@ -43,6 +43,8 @@ extern int nNodes;
 extern int NodeCapabilities;
 
 int IntrEventFlag, UBUFTxSema, UBUFThreadID;
+/* RiptOPL: one outgoing request at a time. The SDK manager has one TargetBuffer and one set of request
+ * events, and RiptOPL's IEEE1394_bd can look for a drive while another drive's I/O runs. */
 static int RequestSema;
 
 extern unsigned char IsBusRoot;
@@ -71,8 +73,6 @@ static inline unsigned int GetBIOSVersion(void)
     return strtoul(romver_str, NULL, 16);
 }
 #endif
-
-int _exit(int argc, char *argv[]);
 
 int _start(int argc, char *argv[])
 {
@@ -112,19 +112,7 @@ int _start(int argc, char *argv[])
     CallBackFunction = NULL;
     IntrEventFlag    = CreateEventFlag(&EventFlagData);
     UBUFTxSema       = CreateMutex(IOP_MUTEX_UNLOCKED);
-    RequestSema = CreateMutex(IOP_MUTEX_UNLOCKED);
-    if (RequestSema < 0 || UBUFTxSema < 0 || IntrEventFlag < 0) {
-        if (RequestSema >= 0)
-            DeleteSema(RequestSema);
-        if (UBUFTxSema >= 0)
-            DeleteSema(UBUFTxSema);
-        if (IntrEventFlag >= 0)
-            DeleteEventFlag(IntrEventFlag);
-        iLinkShutdownHW();
-        FreeSysMemory(ConfigurationROM);
-        return MODULE_NO_RESIDENT_END;
-    }
-
+    RequestSema      = CreateMutex(IOP_MUTEX_UNLOCKED);
 
     ThreadData.attr      = TH_C;
     ThreadData.option    = 0;
@@ -132,17 +120,7 @@ int _start(int argc, char *argv[])
     ThreadData.stacksize = 0x350;
     ThreadData.priority  = 0x60;
 
-    UBUFThreadID = CreateThread(&ThreadData);
-    if (UBUFThreadID < 0 || StartThread(UBUFThreadID, NULL) < 0) {
-        if (UBUFThreadID >= 0)
-            DeleteThread(UBUFThreadID);
-        DeleteSema(RequestSema);
-        DeleteSema(UBUFTxSema);
-        DeleteEventFlag(IntrEventFlag);
-        iLinkShutdownHW();
-        FreeSysMemory(ConfigurationROM);
-        return MODULE_NO_RESIDENT_END;
-    }
+    StartThread(UBUFThreadID = CreateThread(&ThreadData), NULL);
 
     RegisterIntrHandler(IOP_IRQ_ILINK, 1, &iLinkIntrHandler, NULL);
     EnableIntr(IOP_IRQ_ILINK);
@@ -152,11 +130,7 @@ int _start(int argc, char *argv[])
 
     DEBUG_PRINTF("Initialization complete.\n");
 
-    if (RegisterLibraryEntries(&_exp_iLinkman) != 0) {
-        _exit(argc, argv);
-        return MODULE_NO_RESIDENT_END;
-    }
-    return MODULE_RESIDENT_END;
+    return ((RegisterLibraryEntries(&_exp_iLinkman) != 0) ? MODULE_NO_RESIDENT_END : MODULE_RESIDENT_END);
 }
 
 int _exit(int argc, char *argv[])
@@ -213,48 +187,20 @@ void iLinkTrFree(int trContext)
 
 int iLinkTrWrite(int trContext, unsigned short int offset_high, unsigned int offset_low, void *buffer, unsigned int nBytes)
 {
-    struct TransactionContextData context;
-    int result, state;
+    int result;
 
-    if (trContext < 0 || trContext >= MAX_CONCURRENT_TRANSACTIONS ||
-        buffer == NULL || nBytes == 0 || nBytes > 0xffff)
-        return -1002;
-    CpuSuspendIntr(&state);
-    context = TransactionContexts[trContext];
-    CpuResumeIntr(state);
-    if (!context.IsConnected)
-        return -1002;
-
-    // PHT 00, TargetBuffer and request error state have one outgoing owner.
-    // The receive thread's SendResponse uses UBUFTxSema independently.
     WaitSema(RequestSema);
-    result = (nBytes == 4) ? iLinkWriteReq(&context, offset_high, offset_low, buffer, nBytes)
-                           : iLinkWritePHTReq(&context, offset_high, offset_low, buffer, nBytes);
-    iLinkFinishRequest();
+    result = (nBytes == 4) ? iLinkWriteReq(&TransactionContexts[trContext], offset_high, offset_low, buffer, nBytes) : iLinkWritePHTReq(&TransactionContexts[trContext], offset_high, offset_low, buffer, nBytes);
     SignalSema(RequestSema);
     return result;
 }
 
 int iLinkTrRead(int trContext, unsigned short int offset_high, unsigned int offset_low, void *buffer, unsigned int nBytes)
 {
-    struct TransactionContextData context;
-    int result, state;
+    int result;
 
-    if (trContext < 0 || trContext >= MAX_CONCURRENT_TRANSACTIONS ||
-        buffer == NULL || nBytes == 0 || nBytes > 0xffff)
-        return -1002;
-    CpuSuspendIntr(&state);
-    context = TransactionContexts[trContext];
-    CpuResumeIntr(state);
-    if (!context.IsConnected)
-        return -1002;
-
-    // PHT 00, TargetBuffer and request error state have one outgoing owner.
-    // The receive thread's SendResponse uses UBUFTxSema independently.
     WaitSema(RequestSema);
-    result = (nBytes == 4) ? iLinkReadReq(&context, offset_high, offset_low, buffer, nBytes)
-                           : iLinkReadPHTReq(&context, offset_high, offset_low, buffer, nBytes);
-    iLinkFinishRequest();
+    result = (nBytes == 4) ? iLinkReadReq(&TransactionContexts[trContext], offset_high, offset_low, buffer, nBytes) : iLinkReadPHTReq(&TransactionContexts[trContext], offset_high, offset_low, buffer, nBytes);
     SignalSema(RequestSema);
     return result;
 }
