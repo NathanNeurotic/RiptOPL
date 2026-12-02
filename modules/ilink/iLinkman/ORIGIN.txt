@@ -15,6 +15,10 @@ at the commit above, plus only these RiptOPL lines:
 - iLink_crom.c: iLinkFindUnit returns ILINK_FIND_UNIT_RETRY (iLinkman.h) when a
   configuration ROM read fails, so IEEE1394_bd tries the drive again without waiting
   for a bus reset (#484), and -1 for the console's own node, which is never read.
+  BuildConfigurationROM publishes the ROM size together with the new ROM, so a failed
+  malloc keeps the old pointer and size (the ROM's bytes are the SDK's).
+- iLink_TxRx.c: iLinkSendData gives UBUFTxSema back when a bus reset stops a send
+  (-1021); the SDK returns holding it and every later send waits forever.
 - iLink_intr.c, iLink_TxRx.c, include/iLink_internal.h: struct iLinkDiag counts answers,
   controller errors (InvAck, RetEx, UResp) and timeouts for the diagnostic build's boot
   line. Counting only.

@@ -41,8 +41,10 @@ static int iLinkSendData(struct TransactionContextData *trContext, unsigned int 
 
     /* Transmit the header... */
     for (i = 0; i < HeaderLength; i++) {
-        if ((trContext != NULL) && (trContext->GenerationNumber != GenerationNumber))
+        if ((trContext != NULL) && (trContext->GenerationNumber != GenerationNumber)) {
+            SignalSema(UBUFTxSema); /* RiptOPL: give the transmit lock back, or every later send waits forever. */
             return (-1021);
+        }
 
         ILINKRegisterBase->ubufTransmitNext = *data;
         data++;
@@ -52,8 +54,10 @@ static int iLinkSendData(struct TransactionContextData *trContext, unsigned int 
     if (PayloadLength > 0) {
         data = payload;
         for (i = 0; i < PayloadLength; i++) {
-            if ((trContext != NULL) && (trContext->GenerationNumber != GenerationNumber))
+            if ((trContext != NULL) && (trContext->GenerationNumber != GenerationNumber)) {
+                SignalSema(UBUFTxSema); /* RiptOPL: as above. */
                 return (-1021);
+            }
             ILINKRegisterBase->ubufTransmitNext = *data;
             data++;
         }

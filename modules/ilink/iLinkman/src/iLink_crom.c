@@ -291,9 +291,7 @@ static void BuildConfigurationROM(void)
     CROMSize = CROMSize + sizeof(struct DirectoryHeader) + sizeof(struct ModelID_Textual_Descriptor);
     CROMSize = CROMSize + sizeof(struct DirectoryHeader) + sizeof(struct Node_Unique_Id);
 
-    ConfigurationROMSize = CROMSize;
-
-    if ((CROM_Buffer = malloc(CROMSize)) == NULL)
+    if ((CROM_Buffer = malloc(CROMSize)) == NULL) /* RiptOPL: the size is published with the new ROM below, so a failed malloc keeps the old pair. */
         return;
 
     memset(CROM_Buffer, 0, CROMSize);
@@ -393,4 +391,5 @@ static void BuildConfigurationROM(void)
     if (ConfigurationROM != NULL)
         free(ConfigurationROM);
     ConfigurationROM = (unsigned int *)CROM_Buffer;
+    ConfigurationROMSize = CROMSize;
 }
