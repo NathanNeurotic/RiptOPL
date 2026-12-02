@@ -447,6 +447,8 @@ void sysReset(int modload_mask)
 #endif
 
     fileXioInit();
+    _libcglue_timezone_update_impl();
+    _libcglue_rtc_update_impl();
     poweroffInit();
     poweroffSetCallback(&poweroffHandler, NULL);
 }

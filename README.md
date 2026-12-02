@@ -8,7 +8,7 @@
 <!-- experimental-notice:start (same words on the site, the wiki and every release description) -->
 > [!WARNING]
 > ## RetroAchievements and IGR Menu are Experimental, Regular Build Kit Recommended for Best Reliability and Compatibility.
->
+> ## 1.0.3 Stable has a updater bug, and 1.0.4 must be manually downloaded. Sorry about that!
 > Regular Build Kit: `RIPTOPL-<version>.zip` from the [latest release](https://github.com/NathanNeurotic/RiptOPL/releases/latest).
 <!-- experimental-notice:end -->
 
@@ -20,7 +20,6 @@
 ## Community Contributors
 
 A heartfelt thank you to developers who have contributed pull requests directly to this fork. Anyone who opens a pull request against RiptOPL is featured here at the top of the README in recognition of their support for the project and solidarity with its maintainer:
-### [@akilluminati47](https://gitlab.com/akilluminati247) of [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2)
 ### [@techwritescode](https://github.com/techwritescode)
 - **[#1](https://github.com/NathanNeurotic/RiptOPL/pull/1)** (`ps2build`, closed) — initial ps2build migration proposal covering build definitions, CI, and packaging. [PR commits](https://github.com/NathanNeurotic/RiptOPL/pull/1/commits)
 - **[#9](https://github.com/NathanNeurotic/RiptOPL/pull/9), [#10](https://github.com/NathanNeurotic/RiptOPL/pull/10)** (`ps2build`): two steps of the ps2build port, game sources as classes with the Settings shell, and the SourceRegistry.

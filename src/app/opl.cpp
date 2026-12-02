@@ -1862,8 +1862,11 @@ static void init(void)
     // _loadConfig may move the settings home away from the boot folder: resolve the optional title
     // font only now, from the final settings owner.
     // START is the safe boot: it reads nothing optional from the card before the first frame.
-    if (!safeBoot)
+    if (!safeBoot) {
+        diagLog("boot: loading fallback title font");
         lngInitFallbackFont();
+        diagLog("boot: fallback title font check complete");
+    }
     guiSetBootStatus(_l(_STR_BOOT_READY));
     guiRenderGreetingScreen();
     gBootInProgress = 0;
@@ -2225,6 +2228,19 @@ static void setBootDir(const char *bootPath)
         }
     }
     snprintf(gBootLaunchDir, sizeof(gBootLaunchDir), "%s", gBootDir);
+}
+
+// libcglue's default _libcglue_init() runs before main() and calls
+// _libcglue_timezone_update() and _libcglue_rtc_update(); the second reads the
+// clock over a SIF/CDVD RPC and waits for the IOP to answer. After Ember's Exit
+// Game (which resets the IOP to ROM defaults and then calls ExecPS2()) that
+// wait can hang before sysReset() runs: a black screen. Ember's own launcher.elf
+// stubs the same two hooks. Defer both to sysReset(), after the IOP reset.
+extern "C" {
+void _libcglue_timezone_update(void);
+void _libcglue_rtc_update(void);
+void _libcglue_timezone_update(void) {}
+void _libcglue_rtc_update(void) {}
 }
 
 int main(int argc, char *argv[])
