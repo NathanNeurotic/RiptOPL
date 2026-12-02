@@ -59,6 +59,13 @@ void *RA_PulseEventBuffer(void)
     return &ra_pulse_event;
 }
 
+/* The card's fallback (ra_overlay.c): play the pulse from this frame. */
+void RA_PulseStart(unsigned int frames)
+{
+    ra_ovl_start = frames;
+    ra_ovl_running = 1;
+}
+
 /* The GS paints BGCOLOR in the border too, so the colour follows the blend
    curve: full at the deepest point, black at either end. k is 0..256. */
 static unsigned int ra_ovl_scale(unsigned int colour, int k)
