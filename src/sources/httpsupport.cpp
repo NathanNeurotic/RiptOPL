@@ -504,15 +504,24 @@ void httpTestServer(const int *ip, int port, const char *base, char *msg, size_t
 // item_list_t
 // ---------------------------------------------------------------------------
 
+// The endpoint the source talks to is whatever the Network page holds now.
+static void httpSyncEndpoint(void)
+{
+    httpNormalizeBasePath(gHttpBasePath, sizeof(gHttpBasePath));
+    gHttpSupport.setEndpoint(gHttpServerIp, gHttpPort, gHttpBasePath);
+}
+
 class HttpSource : public GameSource
 {
 public:
     HttpSource()
         : GameSource(HTTP_MODE, 0, 0, MENU_MIN_INACTIVE_FRAMES, HTTP_MODE_UPDATE_DELAY, 0)
     {
-        // The positional initializer this replaced put MODE_FLAG_NO_UPDATE in the `enabled` slot (and 0 in `flags`).
-        // Behaviour is preserved as it was; init() sets enabled = 1 when the source starts.
-        enabled = MODE_FLAG_NO_UPDATE;
+        // `enabled` stays 0 (GameSource's value) until init() starts the source. The positional initializer this
+        // replaced put MODE_FLAG_NO_UPDATE (4) in the `enabled` slot, so the page counted as already started:
+        // initSupport() never called init() (Auto start skips a page that is enabled), the Start Device hint never
+        // showed, and every fetch went to the zeroed endpoint 0.0.0.0:0 -- Test connection (which reads the
+        // typed values) passed while the list stayed empty (#621).
     }
 
     char * prefix(item_list_t *itemList) override;
@@ -561,8 +570,7 @@ void HttpSource::init(item_list_t *itemList)
     (void)itemList;
     LOG("HTTPSUPPORT Init\n");
 
-    httpNormalizeBasePath(gHttpBasePath, sizeof(gHttpBasePath));
-    gHttpSupport.setEndpoint(gHttpServerIp, gHttpPort, gHttpBasePath);
+    httpSyncEndpoint();
     enabled = 1;
     gHttpSupport.setRefreshPending(1);
 }
@@ -587,6 +595,9 @@ int HttpSource::update(item_list_t *itemList)
 
     if (gNetworkProtocol != NET_PROTO_HTTP)
         return 0;
+
+    // The server may have been changed on the Network page since the source started: Refresh reads it again.
+    httpSyncEndpoint();
 
     if (netLoadInitModules(NET_PROTO_HTTP) != 0) {
         LOG("HTTPSUPPORT: network stack unavailable\n");

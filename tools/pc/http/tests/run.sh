@@ -43,3 +43,5 @@ python3 "$root/tools/pc/http/tests/compare_catalog.py" --bin "$out-catalog"
 
 python3 "$root/tools/pc/http/tests/test_catalog_limits.py"
 python3 "$root/tools/pc/http/tests/test_conformance.py"
+
+python3 "$root/tools/pc/http/tests/test_source_start.py"
