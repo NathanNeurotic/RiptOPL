@@ -695,3 +695,345 @@ translations:
   GLC_HDD_APA: "      Intern HDD (APA)"
   ADV_HDD_CACHE: "      Intern HDD (APA)"
   ADV_SMB_CACHE: "      Netværk (SMB/NFS)"
+  VCD_USB_MODE_EXFAT: exFAT
+  VCD_USB_MODE_FAT32: fat32
+  BDMA_SRC_ILINK: iLink
+  BDMA_MODE_ILINK: iLink
+  RA_NA_HDD: HDLoader-spil har ingen billedfil at hashe
+  RA_NA_HDD2: Byg .wl-filen i xeRAbora, og læg den i RA/ på delingen
+  HINT_POPS_GAMEID_DIR: Navngiv hvert spils gemmemappe efter diskens ID, f.eks. POPS/SLUS_123.45/. Kopiér først dens SLOT0/SLOT1.VMC derhen.
+  HINT_POPS_DISCS_DIR: Én gemmemappe til alle diske i et spil, fra POPS/DISCS_DIR.TXT på serveren. Kopiér først dens SLOT0/SLOT1.VMC derhen.
+  HINT_POPS_CHEATS_WS: Læs CHEATS_WS.TXT i stedet for CHEATS.TXT, når spilmappen har en.
+  POPS_PATHMAP_ERR: Kunne ikke skrive mc?:/POPSTARTER/PATHMAP.INI (kræver en POPSTARTER-mappe, højst 512 byte).
+  HINT_AUTO_CREATE_VMC: Uden kort tildelt plads 1 oprettes et 8 MB-kort på spillets enhed og tildeles. Eksisterende kort bevares. Ikke tilgængeligt for HTTP- eller interne HDD-spil under Neutrino.
+  AUTO_VMC_TIMEOUT: Oprettelsen af VMC blev ikke færdig. Start annulleret.
+  AUTO_VMC_INVALID: Spillets eksisterende VMC kan ikke bruges af denne loader. Det er bevaret. Vælg et kort i Spilindstillinger.
+  AUTO_VMC_STILL_RUNNING: VMC oprettes stadig. Bliv i menuen, og vent før du prøver igen.
+  NEUTRINO_DVR_QUICKBOOT: DVR-start kræver nulstilling i PSX-tilstand. Fjern aktive -qb-indstillinger.
+  NEUTRINO_DVR_FILE_MISSING: DVR-tillægget til Neutrino er ufuldstændigt. En nødvendig fil mangler, eller stien er for lang
+  ERR_VMC_LBA_RANGE_CONTINUE: VMC %s i plads %d ligger uden for det diskområde, den indbyggede kerne understøtter. Fortsæt uden dette kort?
+  ERR_VMC_LAYOUT_CONTINUE: Disklayoutet for VMC %s i plads %d kunne ikke bekræftes. Fortsæt uden dette kort?
+  ERR_VMC_PFS_LIMIT_CONTINUE: VMC %s i plads %d overskrider den indbyggede kernes grænse for PFS-blokkort. Fortsæt uden dette kort?
+  VMC_PFS_LIMIT_ON_CREATE: VMC oprettet, men HDD'en gemte det i flere stykker, end den indbyggede kerne kan håndtere, så det springes over ved start, og det rigtige kort bruges. Frigør plads på OPL-partitionen, og opret det igen.
+  MODE8: Tilstand 8
+  HINT_MODE8: Langsom læsning -- præcis læsning begrænset til CD-hastighed (~900KB/s) for DVD-spil, hvis lyd går i stykker i tilstand 1
+  BDMA_ERR_OLD: Enhedens POPS-mappe har gamle BDMA-drivere -- kopiér denne udgaves POPS-mappe derhen.
+  NEUTRINO_VMC_FRAG_BUDGET_CONTINUE: Spil- og VMC-filer bruger %d/%d fragmenter, hvilket overskrider Neutrinos fælles grænse. Spring VMC %s over, og brug det fysiske hukommelseskort i plads %d?
+  VMC_REBUILD: Genopbyg
+  HINT_VMC_REBUILD: Kopierer kortet til én sammenhængende fil, som den indbyggede kerne kan bruge. Kræver fri plads til én kopi, mens det kører.
+  VMC_FILE_NEEDS_REBUILD: For fragmenteret til den indbyggede kerne
+  VMC_REBUILD_CONFIRM: Genopbyg dette VMC? Gemte data kopieres til en ny fil i ét stykke og kontrolleres byte for byte, før den erstatter kortet. Der laves ingen sikkerhedskopi.
+  VMC_REBUILD_DONE: VMC genopbygget i ét stykke.
+  VMC_REBUILD_NO_ROOM: Ikke nok sammenhængende fri plads til at genopbygge dette VMC. Intet blev ændret. Frigør plads på enheden, og prøv igen.
+  VMC_REBUILD_FAILED: VMC kunne ikke genopbygges. Intet blev ændret.
+  VMC_REBUILD_ABORTED: Genopbygning annulleret. Intet blev ændret.
+  VMC_REBUILD_STUCK: VMC blev kopieret, men kunne ikke skiftes ind. Dine gemte data er i .new-filen i VMC-mappen -- hvis kortet ikke kommer tilbage, omdøb filen til .bin på en pc.
+  VMC_REBUILD_UNSYNCED: VMC blev genopbygget, men HDD'en kunne ikke bekræfte, at ændringen blev gemt. Tjek kortets gemte data, før du stoler på det.
+  EMBER_SELECT_DISC: Vælg startdisk
+  EMBER_DISC_ENTRY: 'Disk %d: %s'
+  EMBER_DISCS_INVALID: Kunne ikke læse discs.txt. Brug ét CUE-filnavn pr. linje (op til 16), med alle diske i spilmappen.
+  EMBER_DISC_ARGS_TOO_LONG: Den valgte disks startargument er for langt. Forkort spilmappen eller CUE-filnavnet.
+  VMC_SAVES: Gemte data
+  HINT_VMC_SAVES: De gemte data på dette kort. Kopiér dem til en mappe på drevet, kopiér gemte data tilbage, eller slet et.
+  VMC_ON_CARD: På kortet
+  HINT_VMC_ON_CARD: Vælg gemte data på kortet med Venstre og Højre, og derefter Kopiér ud eller Slet.
+  VMC_FREE: Fri
+  VMC_IN_FOLDER: I mappen
+  HINT_VMC_IN_FOLDER: Vælg en gemmemappe eller .psu-fil med Venstre og Højre, og derefter Kopiér ind.
+  VMC_FOLDER: Mappe
+  VMC_EXPORT: Kopiér ud
+  HINT_VMC_EXPORT: Kopierer de valgte gemte data til mappen som deres egen gemmemappe. Kortet ændres ikke.
+  VMC_IMPORT: Kopiér ind
+  HINT_VMC_IMPORT: Kopierer den valgte gemmemappe eller .psu-fil til kortet.
+  HINT_VMC_SAVE_DELETE: Sletter de valgte gemte data fra kortet.
+  VMC_SAVE_EXPORTED: '%s blev kopieret til %s.'
+  VMC_SAVE_IMPORTED: '%s blev kopieret til kortet.'
+  VMC_SAVE_DELETE_CONFIRM: Slet %s fra dette kort? Det kan ikke fortrydes.
+  VMC_SAVES_ERR_NOT_CARD: Denne fil er ikke et PS2-hukommelseskortbillede, der kan læses.
+  VMC_SAVES_ERR_READ_ONLY: Dette kortbillede har ECC-data (et PCSX2-kort). Dets gemte data kan kopieres ud, men det kan ikke ændres her.
+  VMC_SAVES_ERR_NO_ROOM: Der er ikke nok fri plads på kortet til disse gemte data.
+  VMC_SAVES_ERR_EXISTS: Der findes allerede gemte data med det navn.
+  VMC_SAVES_ERR_TOO_BIG: Disse gemte data er for store til et hukommelseskort, har mere end 64 filer eller et navn på over 32 tegn.
+  VMC_SAVES_ERR_WRITE: De gemte data kunne ikke skrives. Er drevet fuldt eller skrivebeskyttet?
+  VMC_SAVES_ERR_READ: Kortbilledet kunne ikke læses, eller dets tabeller er beskadigede.
+  FONT_SIZE: Skriftstørrelse
+  HINT_FONT_SIZE: Størrelsen på almindelig menutekst. Temaskrifttyper med andre punktstørrelser beholder deres størrelse.
+  GLYPH_SET: Knapsymboler
+  HINT_GLYPH_SET: Knapbillederne i tipsene. Tema bruger temaets egne (eller dets glyph_set-nøgle); de andre erstatter dem i alle temaer.
+  GLYPHS_BUILTIN: Indbygget
+  GLYPHS_STANDARD: Standard
+  GLYPHS_WHITE: Hvid
+  RA_BADGE_POS: RA-mærke i spillisten
+  RA_BADGE_PREFIX: Præfiks
+  RA_BADGE_SUFFIX: Suffiks
+  HINT_RA_BADGE_SUFFIX: Præfiks sætter "RA " foran navnet. Suffiks sætter " [RA]" efter det. Begge bevarer alfabetisk orden.
+  HINT_SMB_PORT: 'Pc''ens SMB-port. Windows, Samba og en NAS bruger 445. PS2 Servers: porten, som dens kort viser. Markér den, og tryk på Trekant for at skrive tallet.'
+  NEUTRINO_DVR_BACKEND_OVERRIDE: DVR-start vælger sin egen backend. Fjern -bsd= og -bsdfs= fra globale og spilspecifikke Neutrino-argumenter.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino sporer ikke achievements for HDD-spil (HD Loader). Starter uden achievements. OPL-kernen sporer dem.
+  MMCE_GAMEID_CARD_WAIT: MMCE gør spillets hukommelseskort klar (%d s). Spillet starter, når det er færdigt; START starter det nu.
+  POPS_FILES_MISSING: 'POPSTARTER skal bruge Sonys POPS-filer, og disse mangler: %s (i %s%s). Uden dem viser spillet sort skærm. Start alligevel?'
+  SORT_AZ: A til Å
+  SORT_LAST_PLAYED: Sidst spillet
+  VIEW_RECENT: Viser senest spillede
+  RANDOM_GAME: Tilfældigt spil
+  RANDOM_GAME_NONE: Ingen spil på denne side at vælge imellem.
+  ALL_GAMES: Alle spil
+  ALL_GAMES_LIST: Liste over alle spil
+  HINT_ALL_GAMES: Én side viser spillene fra alle startede enheder, PS2, PS1 og apps samlet. Enhedsfanerne træder til side, når deres spil er med. Et spil på to enheder viser hver enheds navn. L3 skifter mellem Alle, PS2, PS1, Apps, Favoritter og Seneste.
+  VIEW_ALL_GAMES: Viser alle spil
+  VIEW_FAVORITES: Viser favoritter
+  HIDE_GAME: Skjul spil
+  UNHIDE_GAME: Vis spil igen
+  HIDE_GAME_CONFIRM: Skjul %s? Det forsvinder fra alle lister, også Alle spil og Favoritter. Indstillinger > Bibliotek > Lister > Vis skjulte spil viser det igen.
+  GAME_HIDDEN: 'Skjult: %s'
+  GAME_UNHIDDEN: 'Vises igen: %s'
+  HIDDEN_SAVE_FAILED: Listen over skjulte spil kunne ikke skrives til spillets enhed. Er den skrivebeskyttet?
+  HIDDEN_NO_LIST: Denne enhed kan ikke gemme en liste over skjulte spil.
+  SHOW_HIDDEN_GAMES: Vis skjulte spil
+  HINT_SHOW_HIDDEN_GAMES: Viser spil skjult med Skjul spil, så et kan vises igen fra sin menu. Hver enhed har sin egen hidden.txt.
+  DELETE_GAME_PLAN: 'Slet %s? Forsvinder: %d spilfil(er), %d indstillingsfil(er), %d billede(r) og %d snydefil(er). Bevares: dets VMC-data.'
+  DELETE_GAME_SHARED: Der er en anden kopi af spillet på denne enhed, så dets indstillinger, billeder og snyd bevares.
+  DELETE_GAME_LAST_CHECK: 'Sidste tjek: %s slettes for altid og kan ikke gendannes. Slet det?'
+  GAME_DELETED: 'Slettet: %s'
+  GAME_DELETED_PARTLY: '%s blev slettet, men nogle af dets indstillings-, billed- eller snydefiler kunne ikke fjernes.'
+  GAME_DELETE_FAILED: '%s kunne ikke slettes. Er enheden skrivebeskyttet?'
+  POPS_COPY_OFFER: Sonys POPS-filer ligger i %s. Kopiér %s til %s%s og start?
+  POPS_COPYING: Kopierer %s...
+  POPS_COPY_FAILED: '%s kunne ikke kopieres til %s%s. Er drevet fuldt eller skrivebeskyttet?'
+  DRIVE_STATUS: Drevstatus
+  DRIVE_STATUS_SCANNING: Undersøger drevene...
+  DRIVE_STATUS_SPACE: '%s fri af %s (%s, %s klynger)'
+  DRIVE_STATUS_EXFAT_HDD: intern HDD (exFAT)
+  DRIVE_STATUS_UNKNOWN: et drev af ukendt type
+  DRIVE_STATUS_HDD: 'Intern HDD (APA): %s fri af %s'
+  DRIVE_STATUS_MC: 'Hukommelseskort %d: %d KB fri'
+  DRIVE_STATUS_NONE: Intet drev er startet endnu. Start et fra dets side, eller sæt det til Auto i Indstillinger.
+  DRIVE_STATUS_SETTINGS: 'Indstillinger: %s'
+  SAVE_DIAGNOSTICS: Gem diagnostik
+  HINT_SAVE_DIAGNOSTICS: Skriver, hvad RiptOPL har noteret om controllere, drev, MMCE-kort og de seneste starter, til DIAG.TXT i indstillingsmappen. Send den med en fejlrapport.
+  DIAG_SAVED: Diagnostikken ligger i %s.
+  DIAG_SAVE_FAILED: Diagnostikken kunne ikke skrives til %s. Er enheden skrivebeskyttet?
+  ERR_VMC_FRAGMENTS_CONTINUE: VMC %s består af %d fragmenter. Fortsæt med hukommelseskortet i plads %d?
+  VMC_DEFRAGMENT_HINT: Tag en sikkerhedskopi af VMC'et på en pc, fjern det fra enheden, og kopiér det tilbage. Er det stadig fragmenteret, så frigør plads og prøv igen. Slet aldrig din eneste kopi.
+  IGR_MENU: Menu i spillet (beta)
+  HINT_IGR_MENU: 'IGR-kombinationen sætter spillet på pause under en menu: Fortsæt, Snyd, Afslut spil, Sluk. Kun OPL-kernens spil på en rigtig PS2; hvor den ikke kan tegne, forlader kombinationen spillet som før.'
+  IGR_ALT_COMBO: IGR-kombination
+  HINT_IGR_ALT_COMBO: 'Knapperne, der forlader et spil (OPL-kernens spil). Tryk for at optage din egen: hold mindst 3 knapper i 3 sekunder. Med din egen kombination overlades de sædvanlige til spillet, og kun IGR-slukkombinationen (hvis sat) eller tænd/sluk-knappen slukker.'
+  IGR_POWER_COMBO: IGR-slukkombination
+  HINT_IGR_POWER_COMBO: 'Fra som standard. Tryk for at optage knapper, der slukker konsollen fra et spil (OPL-kernens spil): hold mindst 3 knapper i 3 sekunder. Den skal være forskellig fra IGR-kombinationen.'
+  IGR_POWER_COMBO_RECORD: Hold knapperne til din slukkombination (mindst 3) i 3 sekunder. Hold Trekant alene i 5 sekunder for at slå den fra. Hold Cirkel alene i 5 sekunder for at annullere.
+  IGR_COMBO_TAKEN: IGR-kombinationen og IGR-slukkombinationen skal bruge forskellige knapper. Intet blev ændret.
+  IGR_COMBO_RECORD: Hold knapperne til din IGR-kombination (mindst 3) i 3 sekunder. Hold Trekant alene i 5 sekunder for at gå tilbage til den sædvanlige (L1+L2+R1+R2+Start+Select). Hold Cirkel alene i 5 sekunder for at annullere.
+  IGR_COMBO_USE_DEFAULT: Tilbage til den sædvanlige kombination
+  IGR_COMBO_TURN_OFF: Slå fra
+  GRID_LAYOUT: Gitterlayout
+  HINT_GRID_LAYOUT: 'Omslag pr. side i gittervisningen: temaets eget eller en forudindstilling. Et 16:9-billede rummer flere kolonner, og hver forudindstilling viser den form, den har på billedet nu. Gitter (7x2) beholder sin form.'
+  GRID_COMPACT: Kompakt
+  LIBRARY: Bibliotek
+  LIBRARY_PAGES: Sider
+  HINT_LIBRARY: Sider giver hver enhed sin egen fane. Liste over alle spil samler spillene fra alle startede enheder, PS2, PS1 og apps, på én side. Samme indstilling som Liste over alle spil under Spilkilder.
+  VMC_EXPORT_PSU: Kopiér ud som PSU
+  HINT_VMC_EXPORT_PSU: Kopierer de valgte gemte data til mappen som én .psu-fil, det gemmeformat uLaunchELF, EMS og Apollo bruger. Kortet ændres ikke.
+  VMC_SAVES_ERR_PSU: Denne .psu-fil er afkortet eller ikke PS2-gemte data.
+  FILE_MANAGER: Filhåndtering
+  FM_DRIVES: Drev
+  FM_UP: .. (én mappe op)
+  FM_PAGE: Side %d af %d, %d elementer
+  FM_EMPTY: Denne mappe er tom.
+  FM_CANT_OPEN: '%s kunne ikke åbnes.'
+  FM_CLIP_COPY: 'Udklipsholder: %d at kopiere'
+  FM_CLIP_CUT: 'Udklipsholder: %d at flytte'
+  FM_MARKED: '%d markeret'
+  FM_PASTE: Indsæt her
+  FM_NEW_FOLDER: Ny mappe
+  FM_OPEN: Åbn
+  FM_COPY: Kopiér
+  FM_CUT: Klip
+  FM_MARK: Markér
+  FM_UNMARK: Fjern markering
+  FM_PASTE_PSU: Indsæt som PSU
+  FM_NO_SAVES: Intet i udklipsholderen er en gemmemappe (en mappe med icon.sys).
+  FM_UNPACK_PSU: Pak PSU ud her
+  HINT_FM_ROW: Kryds åbner en mappe eller viser, hvad der kan gøres med en fil. Firkant markerer den. Trekant viser, hvad der kan gøres med den. L1/R1 bladrer, Cirkel går én mappe op.
+  HINT_FM_PASTE: 'Kopierer eller flytter indholdet af udklipsholderen til denne mappe. Et navn, der allerede findes, erstattes aldrig: det springes over og nævnes. En gemmemappe indsat på et hukommelseskort havner i kortets rod, og en .psu indsat der pakkes ud til sine gemte data.'
+  HINT_FM_NEW_FOLDER: Opretter en mappe her med et navn, du skriver.
+  HINT_FM_COPY: Lægger de markerede elementer, eller dette, hvis ingen er markeret, i udklipsholderen. Indsæt her kopierer dem.
+  HINT_FM_CUT: Lægger de markerede elementer, eller dette, hvis ingen er markeret, i udklipsholderen. Indsæt her flytter dem; hvert forlader først sin gamle plads, når det er helt på den nye.
+  HINT_FM_RENAME: Giver dette element et nyt navn, skrevet på tastaturet.
+  HINT_FM_DELETE: Sletter de markerede elementer, eller dette, hvis ingen er markeret, mapper med alt indhold. Du bliver spurgt først.
+  HINT_FM_PASTE_PSU: 'Laver én .psu-fil her af hver gemmemappe i udklipsholderen (en mappe med icon.sys): det gemmeformat uLaunchELF, EMS og Apollo bruger. Selve de gemte data ændres ikke.'
+  HINT_FM_UNPACK_PSU: Pakker denne .psu ud til sin gemmemappe her. På et hukommelseskort havner de gemte data i kortets rod, hvor spillene leder.
+  HINT_FM_OPEN: Åbner denne mappe.
+  HINT_FM_RUN: Starter denne ELF, som en app på Apps-siden starter.
+  HINT_FM_MARK: Markerer dette element, så Kopiér, Klip og Slet virker på alle markerede. Firkant på en række gør det samme.
+  FM_DELETE_CONFIRM: Slet %s? Det kan ikke fortrydes.
+  FM_DELETE_MARKED_CONFIRM: Slet de %d markerede elementer? Det kan ikke fortrydes.
+  FM_WORKING: Kopierer %s... %d%%
+  FM_DELETING: Sletter %s...
+  FM_FAILED: '%s: %s'
+  FM_ERR_EXISTS: Der findes allerede noget med det navn.
+  FM_ERR_INSIDE: En mappe kan ikke lægges i sig selv.
+  FM_ERR_NAME: Det navn kan ikke bruges her.
+  FM_ERR_READ: Det kunne ikke læses.
+  FM_ERR_WRITE: Det kunne ikke skrives. Er drevet fuldt eller skrivebeskyttet?
+  FM_ERR_DELETE: Det kunne ikke fjernes.
+  FM_ERR_DEEP: Dets mapper går for dybt.
+  FM_ERR_MEMORY: Der er ikke nok hukommelse.
+  FM_READ_ONLY: Slå Skrivehandlinger til i Indstillinger for at ændre filer.
+  FM_RUN_HDD: En ELF på den interne HDD startes fra Apps-siden.
+  ALT_BACKGROUND: Alternativ baggrund
+  HINT_ALT_BACKGROUND: Viser temaets alternative baggrund (alt= i dets conf_theme.cfg) i stedet for standardbaggrunden. Temaer uden en ændres ikke.
+  VMC_KIND_SERIES: 'Seriekort: spillene i denne serie bruger dette navn som standard, så gemte data på det kan følge med mellem dem.'
+  VMC_KIND_GAME: 'Spilkort: opkaldt efter spillets ID.'
+  VMC_KIND_GENERIC: 'Generelt kort: deles af alle spil, der er sat til det samme generelle kort.'
+  NEUTRINO_SMB_UNSUPPORTED: Denne Neutrino har ingen SMB-understøttelse -- starter med OPL-kernen.
+  NEUTRINO_SMB_PORT: Neutrino når kun SMB på port 445 -- starter med OPL-kernen.
+  NEUTRINO_SMB_DIALECT: Denne server tilbyder ikke SMB 3.0, som Neutrino kræver -- starter med OPL-kernen.
+  NEUTRINO_SMB_VMC: Neutrino kan ikke skrive et VMC på SMB-delingen -- starter med OPL-kernen.
+  NEUTRINO_SMB_LIMITS: Disse SMB-indstillinger ligger uden for Neutrinos grænser -- starter med OPL-kernen.
+  MENU_ROW_CHANGED: Spillisten ændrede sig, mens dette var åbent, så intet blev gjort. Prøv igen.
+  BOOT_THEME_WAIT: Ventetid på tema ved start
+  HINT_BOOT_THEME_WAIT: 'Sekunder startskærmen venter på dit gemte tema, mens dets drev starter. 0 = Fra: menuen åbner straks, og dit tema vises, så snart det findes.'
+  PS1_DUPLICATES: PS1-dubletter
+  HINT_PS1_DUPLICATES: 'Et PS1-spil, der både er en POPSTARTER-VCD og et Ember-billede. Begge: to rækker. Ember: kun Ember. POPSTARTER: kun VCD. Samme titel, uden hensyn til store/små bogstaver og et indledende disk-ID, er samme spil. Kun visning.'
+  PS1_DUPLICATES_BOTH: Begge
+  LIST_CFG_TEXT: Titel og beskrivelse i listen
+  HINT_LIST_CFG_TEXT: 'Titel og beskrivelse fra spillets CFG, som et tema viser ved spillisten. Tema: som temaet angiver. Til: vises, selv hvis temaet slår dem fra. Fra: skjult. Infosiden viser dem under alle omstændigheder.'
+  APP_HANDOFF_PATH: Sti givet til app
+  HINT_APP_HANDOFF_PATH: 'Ældre: BDM-apps får massN:/...; andre enheder beholder deres normale stier. Typet: understøttede BDM-apps får usbN:/..., ataN:/..., ilinkN:/... eller mx4sioN:/..., når den er identificeret, ellers massN:. Kun stien til appen ændres; ELF-indlæsning er uændret. Cfg pr. app: HANDOFFPATH=LEGACY eller TYPED.'
+  APP_HANDOFF_LEGACY: Ældre (mass)
+  APP_HANDOFF_TYPED: Typet (usb0:, ata0:)
+  CONSOLE_ILINK_ID: Konsollens i.LINK-ID
+  HINT_CONSOLE_ILINK_ID: Kun den indbyggede OPL-kerne; Neutrino ignorerer det. Indtast 16 hexadecimale cifre i byterækkefølge. Tom eller kun nuller bruger denne konsols ID. Ændrer ikke i.LINK-lagerhardware.
+  INVALID_CONSOLE_ILINK_ID: Konsollens i.LINK-ID skal være tomt eller præcis 16 hexadecimale cifre (0-9, A-F). Indstillingerne blev ikke gemt.
+  LAUNCH_CONSOLE_ILINK_ID_FALLBACK: Det gemte i.LINK-ID for konsollen er ugyldigt og blev ignoreret. Spillet bruger konsollens rigtige ID.
+  NETWORK_SMB2_FALLBACK: '%d: SMB2-driveren blev ikke indlæst. Browser med SMBv1 i stedet indtil næste start.'
+  NETCFG_PROTOCOL: Protokol
+  NETCFG_ACCESS: Adgang
+  NETCFG_SMB_VERSION: SMB-version
+  BDM_DEVICES_START_MODE: Starttilstand for BDM-enheder
+  SOURCE_BDM_HDD: '      Intern HDD (exFAT)'
+  SOURCE_USB: '      USB'
+  SOURCE_MX4SIO: '      MX4SIO'
+  SOURCE_PCCF: '      PC CARD CF (eksperimentel)'
+  SOURCE_DVR: '      DESR DVR (eksperimentel)'
+  SOURCE_ILINK: '      iLink'
+  NET_CONNECTIVITY: Netværksforbindelse
+  SOURCE_NET_PROTOCOL: '      Protokol'
+  APPS_START_MODE: Starttilstand for Apps-siden
+  FAV_START_MODE: Starttilstand for Favoritter-siden
+  VCD_LIST_SETTINGS: Indstillinger for VCD-spillisten
+  MMCE_SEND_GAMEID: Send GameID ved start
+  DISCART: Diskbillede
+  BGART: Baggrundsbillede
+  ART_DELAY: Billedforsinkelse
+  APPLYGAMEID_BARCODE: Vis GameID-stregkode (Pixel FX)
+  NEUTRINO_ADV_ARGS: Avancerede Neutrino-argumenter
+  ADV_HDD_SPINDOWN: HDD-nedspinding
+  ADV_BDM_CACHE: '      USB, MX4SIO, iLink, UDPBD'
+  SEL_COLORED: 'Markering: farvet'
+  HINT_SEL_COLORED: Tegner den valgte række i markeringsfarven. Fra tegner den i samme farve som de andre rækker.
+  SEL_CURSOR: 'Markering: markør'
+  HINT_SEL_CURSOR: Tegner den lille bjælke ved venstre kant af den valgte række. Temaer, der understreger rækken, har ingen markør.
+  SEL_HIGHLIGHT: 'Markering: fremhævning'
+  HINT_SEL_HIGHLIGHT: Tegner bjælken bag den valgte række, eller linjen under den i temaer, der bruger en.
+  SHOW_LEGEND: Vis forklaring
+  HINT_SHOW_LEGEND: Viser knapforklaringen nederst i menuen og på infosiden. Fra skjuler den i alle temaer; knapperne virker stadig.
+  WALLPAPER: Eget baggrundsbillede
+  HINT_WALLPAPER: Tegner wallpaper.png fra mappen, hvor dine indstillinger gemmes, bag menusiderne i alle temaer. Højst 512x512, 8-bit palet (256 farver).
+  AMBIENT_EFFECTS: Stemningseffekter
+  HINT_AMBIENT_EFFECTS: Viser den sømløse krystallysscene og en kort sammentrækning ved start. Fra beholder statiske baggrunde og den oprindelige starttoning.
+  WALLPAPER_MISSING: 'Eget baggrundsbillede: ingen wallpaper.png i indstillingsmappen. Temaets baggrund vises.'
+  WALLPAPER_REJECTED: 'Eget baggrundsbillede: wallpaper.png må højst være 512x512 med 8-bit palet (256 farver). Temaets baggrund vises.'
+  POPSTARTER_SMB_V1: POPSTARTER forbinder med SMBv1 til dette spil. Serveren i POPSTARTERs netværksindstillinger skal acceptere SMBv1.
+  EXIT_MENU: Afslut til
+  HINT_EXIT_MENU: 'PS2-browser: åbner browseren og beholder kortets menuprogram (FMCB, OSDMenu), når det er muligt. OSDSYS (spring opdatering over): konsollens menu uden kortets menuprogram. OSDSYS (med opdatering): konsollens egen afslutning. BOOT-valg: kør den navngivne ELF fra mc0:/BOOT, derefter mc1:/BOOT om nødvendigt.'
+  EXIT_MENU_CONSOLE: OSDSYS (med opdatering)
+  EXIT_MENU_BROWSER: PS2-browser
+  EXIT_MENU_OSDSYS_SKIPMC: OSDSYS (spring opdatering over)
+  CONFIRMATION_EXIT_APP: Afslut RiptOPL?
+  UPDATE_CHECK: Søg efter opdateringer
+  UPDATE_CHECKING: Søger efter opdateringer...
+  UPDATE_NEWEST: Du har den nyeste version (%d).
+  UPDATE_AGAIN: Hent den igen alligevel?
+  UPDATE_AVAILABLE: Version %d er tilgængelig (du har %d). Hent og installér?
+  UPDATE_DOWNLOADING: Henter opdateringen... %d KB
+  UPDATE_DONE: Opdateret til version %d. Den starter næste gang, du åbner RiptOPL.
+  UPDATE_ERR_PLACE: Kunne ikke identificere den kørende ELF til en sikker opdatering. Start den fra et hukommelseskort, MMCE, USB/exFAT eller en fuld APA-partitionssti.
+  UPDATE_ERR_UNVERSIONED: Denne version har intet versionsnummer at sammenligne med udgivelsen. Hent i stedet udgivelsen fra GitHub.
+  UPDATE_ERR_NETBUSY: Netværket bruges af UDPBD eller UDPFS. Vælg SMB, HTTP eller Fra som netværksprotokol, genstart RiptOPL, og prøv igen.
+  UPDATE_ERR_NETWORK: Intet netværk. Tjek kablet og netværksindstillingerne.
+  UPDATE_ERR_CLOCK: Indstil konsollens ur under Dato og tid i hovedmenuen. Sikre forbindelser kræver det.
+  UPDATE_ERR_GITHUB: Sikker forbindelse til GitHub mislykkedes (fejl %d).
+  UPDATE_ERR_WRITE: Kunne ikke skrive opdateringen. Er enheden fuld? RiptOPL blev ikke ændret.
+  UPDATE_ERR_VERIFY: Overførslen matchede ikke udgivelsens kontrolsum. RiptOPL blev ikke ændret.
+  UPDATE_ERR_SWAP: Kunne ikke erstatte ELF'en. Hvis RiptOPL ikke starter, så kopiér den til enheden igen.
+  UPDATE_ERR_RESTORE: Kunne ikke erstatte ELF'en eller lægge den tilbage. Den gamle er %s.BAK ved siden af. Omdøb den tilbage med en filhåndtering.
+  DATE_TIME: Dato og tid
+  HINT_DATE_TIME: Indstiller konsollens ur i den tidszone, der er valgt i konsollens systemkonfiguration.
+  DATE: Dato
+  TIME: Tid
+  DATE_TIME_ERROR: Uret blev ikke indstillet. Tjek datoen, og prøv igen.
+  DATE_TIME_SYNC: Indstil fra internettet
+  HINT_DATE_TIME_SYNC: Indstiller konsollens ur fra internettet. Rækken Tidszone afgør, hvordan det vises.
+  DATE_TIME_SYNCING: Henter tiden fra internettet...
+  DATE_TIME_SYNCED: Uret blev indstillet fra internettet.
+  DATE_TIME_SYNC_ERROR: Ingen tidsserver svarede. Tjek kablet og netværksindstillingerne, og prøv igen.
+  CAT_NFS_SERVER: '- NFS-server -'
+  NFS_EXPORT: NFS-eksport
+  HINT_NFS_EXPORT: Eksporten på NFS-serveren, f.eks. /srv/ps2, eller / for hele serveren. RiptOPL taler NFS version 4.0 på port 2049.
+  NFS_WRITES: NFS-skrivning
+  HINT_NFS_WRITES: 'Fra: RiptOPL læser kun eksporten, uanset hvad serveren tillader, gemmer spilindstillinger ved sine egne og bruger intet VMC der. Til: omdøbning, sletning, gemning og VMC''er på eksporten, hvor serveren tillader det.'
+  NFS_ERROR_CONN: '%d: Kan ikke forbinde til NFS-serveren. Den skal tilbyde NFS version 4.0 på port 2049.'
+  NFS_ERROR_ACCESS: '%d: NFS-serveren afviste denne PS2.'
+  NFS_ERROR_EXPORT: '%d: Kan ikke åbne NFS-eksporten. Tjek NFS-eksport og serveradressen.'
+  NFS_NEUTRINO_UNSUPPORTED: Denne Neutrino har ingen NFS-understøttelse -- starter med OPL-kernen.
+  NEUTRINO_NFS_VMC: Neutrino kan ikke skrive et VMC på NFS-eksporten -- starter med OPL-kernen.
+  NFS_LIMITS: Disse NFS-indstillinger ligger uden for Neutrinos grænser -- starter med OPL-kernen.
+  NFS_READ_ONLY_VMC: NFS-skrivning er slået fra, så intet VMC kan bruges på eksporten. Spillet gemmer på det rigtige hukommelseskort.
+  NFS_NO_PS1: POPSTARTER kan ikke starte via NFS. Brug Ember eller SMB til dette spil.
+  NFS_EMBER_NO_SAVES: NFS-skrivning er slået fra, så Ember kan ikke gemme hukommelseskortdata i spillets mappe.
+  EXIT_MENU_BOOT2: mc?:/BOOT/BOOT2.ELF
+  EXIT_MENU_BOOT: mc?:/BOOT/BOOT.ELF
+  POPSTARTER_MMCE_TWO_CARDS: POPStarter bruger MMCE plads 1, mens det er tilsluttet. Fjern det kort for at starte spillet fra plads 2.
+  L3_VIEW_FILTER: Visning/Filter
+  L3_HOLD_FOR_THEME: Hold for tema
+  L3_TAP_FOR_FILTER: Tryk for filter
+  UPDATE_OPEN_CLOCK: Søg efter opdateringer kræver PS2'ens ur. Åbn Dato og tid nu?
+  UPDATE_ERR_CONNECT: Kunne ikke forbinde til GitHub (fejl %d). Tjek netværkets DNS og internetadgang.
+  UPDATE_ERR_CERTIFICATE: Kunne ikke bekræfte GitHubs certifikat (fejl %d). Tjek Dato og tid i hovedmenuen.
+  UPDATE_ERR_RESPONSE: GitHub returnerede et ubrugeligt opdateringssvar (fejl %d).
+  UPDATE_ERR_TIMEOUT: Opdateringsforespørgslen til GitHub fik timeout (fejl %d).
+  THEME_SETTINGS: Temaindstillinger
+  LAYOUT_SETTINGS: Layoutindstillinger
+  HINT_LAYOUT_SETTINGS: Justér Coverflow-størrelse, animation og dæmpning, eller vælg et gitterlayout.
+  UPDATE_RELAUNCH: Start den nu?
+  UPDATE_RELAUNCH_FAILED: Opdateringen er installeret. Åbn RiptOPL igen fra din starter.
+  UPDATE_ERR_METADATA: ELF'en blev installeret, men version.txt kunne ikke skrives (fejl %d). Søg efter opdateringer for kun at prøve den fil igen.
+  UPDATE_METADATA_RETRY: Skriver version.txt...
+  PROJECT_HOME: 'Projektets hjemmeside:'
+  TIME_ZONE: Tidszone
+  HINT_TIME_ZONE: Konsol følger tidszonen og sommertiden i konsollens systemkonfiguration. Vælg en anden for at vise uret i den zone i stedet.
+  TIME_ZONE_CONSOLE: Konsol
+  SUMMER_TIME: Sommertid
+  HINT_SUMMER_TIME: Lægger én time til den valgte tidszone.
+  RA_GAME_OFF: RetroAchievements fra
+  HINT_RA_GAME_OFF: Start dette spil uden RetroAchievements. Spillet starter som med RetroAchievements slået fra. Andre spil beholder det.
+  GLC_UDPBD: '      UDPBD'
+  GLC_MMCE: '      MMCE'
+  GLC_NETWORK: '      Netværk (SMB/NFS)'
+  GLC_UDPFS: '      UDPFS'
+  COVER_SHAPE: Omslagsform
+  HINT_COVER_SHAPE: 'Blandet tegner hvert omslag i sin egen boks. PS2, PS1 eller APP tegner alle omslag i den boks, billedet beskåret: i PS2 mister PS1-billeder logostriben til venstre; i PS1 mister PS2-billeder logobåndet foroven.'
+  COVER_ART_SOURCE: Omslagsbillede
+  HINT_COVER_ART_SOURCE: Normal bruger ART/<game ID>_COV. PSBBN bruger de kvadratiske PSBBN Art Database-billeder i ART/PSBBN/<game ID>.png, som LUNA gør, og Normal-omslaget til spil uden et der. Beskær fjerner logostriben fra alle Normal-omslag og fylder en PS2-æskes boks med hvert.
+  APPS_ART_SOURCE: Billedkilde for apps
+  HINT_APPS_ART_SOURCE: 'Hvor APPS-billederne kommer fra. Appens enhed læser dem fra den enhed, hver app ligger på. Alle andre valg læser alle apps'' billeder fra den enheds ART-mappe og starter enheden første gang, de skal bruges, hvis dens starttilstand er Manuel. En enhed, der er Fra, startes ikke: appens egen enhed bruges.'
+  RA_NETPAD: RA-netværkscontroller (eksperimentel)
+  HINT_RA_NETPAD: 'Knapper fra xeRAboras PAD-fane: i denne menu og på port 1 i sporede spil efter 30 sekunder'
+  NETPAD_MODE: Netværk (xeRAbora)
+  UPDATE_INSTALLING: Installerer... (%d / %d KB)
+  UPDATE_FINISHING_ELF: Afslutter skrivningen af ELF'en...
+  UPDATE_STALLED_RESTART: Overførslen af opdateringen fik timeout før installationen. Genstart RiptOPL, hvis konsollen stadig er optaget.
+  DATE_TIME_SYNC_DNS: PS2'en har en netværksadresse, men kunne ikke slå tidsserverne op. Den skal have adgang til internettet, f.eks. et kabel til routeren eller til en pc, der deler sin forbindelse. Med statisk adresse, tjek Gateway og DNS i Netværksindstillinger.
+  VCD_NAME_NOT_READABLE: POPSTARTER kan ikke åbne et navn med disse tegn. Omdøb spillet.

@@ -700,3 +700,345 @@ translations:
   GLC_HDD_APA: "      Interni HDD (APA)"
   ADV_HDD_CACHE: "      Interni HDD (APA)"
   ADV_SMB_CACHE: "      Mreža (SMB/NFS)"
+  VCD_USB_MODE_EXFAT: exFAT
+  VCD_USB_MODE_FAT32: fat32
+  BDMA_SRC_ILINK: iLink
+  BDMA_MODE_ILINK: iLink
+  RA_NA_HDD: HDLoader igre nemaju datoteku slike za izračun hasha
+  RA_NA_HDD2: Izradite .wl u xeRAbori i stavite ga u RA/ na dijeljenoj mapi
+  HINT_POPS_GAMEID_DIR: Mapa spremanja svake igre nosi ID diska, npr. POPS/SLUS_123.45/. Najprije onamo kopirajte njezin SLOT0/SLOT1.VMC.
+  HINT_POPS_DISCS_DIR: Jedna mapa spremanja za sve diskove igre, prema POPS/DISCS_DIR.TXT na poslužitelju. Najprije onamo kopirajte njezin SLOT0/SLOT1.VMC.
+  HINT_POPS_CHEATS_WS: Čita CHEATS_WS.TXT umjesto CHEATS.TXT kada ga mapa igre ima.
+  POPS_PATHMAP_ERR: Nije moguće zapisati mc?:/POPSTARTER/PATHMAP.INI (potrebna je mapa POPSTARTER, najviše 512 bajtova).
+  HINT_AUTO_CREATE_VMC: Ako utoru 1 nije dodijeljena kartica, stvara karticu od 8 MB na uređaju igre i dodjeljuje je. Postojeće kartice se čuvaju. Nije dostupno za HTTP igre ni igre na internom HDD-u pod Neutrinom.
+  AUTO_VMC_TIMEOUT: Stvaranje VMC-a nije dovršeno. Pokretanje otkazano.
+  AUTO_VMC_INVALID: Postojeći VMC ove igre ovaj učitavač ne može koristiti. Sačuvan je. Odaberite karticu u Postavkama igre.
+  AUTO_VMC_STILL_RUNNING: Stvaranje VMC-a još traje. Ostanite u izborniku i pričekajte prije novog pokušaja.
+  NEUTRINO_DVR_QUICKBOOT: DVR pokretanja zahtijevaju ponovno pokretanje u PSX načinu. Uklonite aktivne -qb opcije.
+  NEUTRINO_DVR_FILE_MISSING: DVR dodatak za Neutrino je nepotpun. Nedostaje potrebna datoteka ili je putanja preduga
+  ERR_VMC_LBA_RANGE_CONTINUE: VMC %s u utoru %d izvan je raspona diska koji podržava izvorna jezgra. Nastaviti bez ove kartice?
+  ERR_VMC_LAYOUT_CONTINUE: Raspored VMC-a %s na disku u utoru %d nije moguće provjeriti. Nastaviti bez ove kartice?
+  ERR_VMC_PFS_LIMIT_CONTINUE: VMC %s u utoru %d premašuje ograničenje PFS mape blokova izvorne jezgre. Nastaviti bez ove kartice?
+  VMC_PFS_LIMIT_ON_CREATE: VMC je stvoren, ali ga je HDD spremio u više dijelova nego što izvorna jezgra može mapirati, pa će se pri pokretanju preskočiti i koristit će se prava kartica. Oslobodite prostor na OPL particiji i stvorite ga ponovno.
+  MODE8: Način 8
+  HINT_MODE8: Sporo čitanje -- točno čitanje ograničeno na brzinu CD-a (~900KB/s) za DVD igre čiji se zvuk kvari u načinu 1
+  BDMA_ERR_OLD: Mapa POPS na uređaju ima stare BDMA upravljačke programe -- kopirajte onamo mapu POPS iz ovog izdanja.
+  NEUTRINO_VMC_FRAG_BUDGET_CONTINUE: Datoteke igre i VMC-a koriste %d/%d fragmenata, što premašuje zajedničko ograničenje Neutrina. Preskočiti VMC %s i koristiti fizičku memorijsku karticu u utoru %d?
+  VMC_REBUILD: Ponovno izgradi
+  HINT_VMC_REBUILD: Kopira ovu karticu u jednu neprekinutu datoteku koju izvorna jezgra može koristiti. Dok radi, treba slobodnog prostora za jednu kopiju.
+  VMC_FILE_NEEDS_REBUILD: Previše fragmentirano za izvornu jezgru
+  VMC_REBUILD_CONFIRM: Ponovno izgraditi ovaj VMC? Spremanja se kopiraju u novu datoteku u jednom komadu i provjeravaju bajt po bajt prije nego što zamijeni karticu. Sigurnosna kopija se ne izrađuje.
+  VMC_REBUILD_DONE: VMC ponovno izgrađen u jednom komadu.
+  VMC_REBUILD_NO_ROOM: Nema dovoljno neprekinutog slobodnog prostora za ponovnu izgradnju ovog VMC-a. Ništa nije promijenjeno. Oslobodite prostor na uređaju i pokušajte ponovno.
+  VMC_REBUILD_FAILED: VMC nije bilo moguće ponovno izgraditi. Ništa nije promijenjeno.
+  VMC_REBUILD_ABORTED: Ponovna izgradnja otkazana. Ništa nije promijenjeno.
+  VMC_REBUILD_STUCK: VMC je kopiran, ali ga nije bilo moguće zamijeniti. Vaša spremanja su u .new datoteci u mapi VMC -- ako se kartica ne vrati, na računalu preimenujte tu datoteku u .bin.
+  VMC_REBUILD_UNSYNCED: VMC je ponovno izgrađen, ali HDD nije mogao potvrditi da je promjena spremljena. Provjerite spremanja na kartici prije nego što se na nju oslonite.
+  EMBER_SELECT_DISC: Odaberite početni disk
+  EMBER_DISC_ENTRY: 'Disk %d: %s'
+  EMBER_DISCS_INVALID: Nije moguće pročitati discs.txt. Navedite jedan naziv CUE datoteke po retku (do 16), sa svim diskovima u mapi igre.
+  EMBER_DISC_ARGS_TOO_LONG: Argument pokretanja odabranog diska je predug. Skratite mapu igre ili naziv CUE datoteke.
+  VMC_SAVES: Spremanja
+  HINT_VMC_SAVES: Spremanja na ovoj kartici. Kopirajte ih u mapu na pogonu, kopirajte spremanja natrag ili izbrišite jedno.
+  VMC_ON_CARD: Na kartici
+  HINT_VMC_ON_CARD: Odaberite spremanje na kartici tipkama Lijevo i Desno, zatim Kopiraj van ili Izbriši.
+  VMC_FREE: Slobodno
+  VMC_IN_FOLDER: U mapi
+  HINT_VMC_IN_FOLDER: Odaberite mapu spremanja ili .psu datoteku tipkama Lijevo i Desno, zatim Kopiraj unutra.
+  VMC_FOLDER: Mapa
+  VMC_EXPORT: Kopiraj van
+  HINT_VMC_EXPORT: Kopira odabrano spremanje u mapu, kao zasebnu mapu spremanja. Kartica se ne mijenja.
+  VMC_IMPORT: Kopiraj unutra
+  HINT_VMC_IMPORT: Kopira odabranu mapu spremanja ili .psu datoteku na karticu.
+  HINT_VMC_SAVE_DELETE: Briše odabrano spremanje s kartice.
+  VMC_SAVE_EXPORTED: '%s kopirano u %s.'
+  VMC_SAVE_IMPORTED: '%s kopirano na karticu.'
+  VMC_SAVE_DELETE_CONFIRM: Izbrisati %s s ove kartice? To se ne može poništiti.
+  VMC_SAVES_ERR_NOT_CARD: Ova datoteka nije slika PS2 memorijske kartice koju je moguće pročitati.
+  VMC_SAVES_ERR_READ_ONLY: Ova slika kartice ima ECC podatke (PCSX2 kartica). Njezina spremanja mogu se kopirati van, ali ovdje se ne može mijenjati.
+  VMC_SAVES_ERR_NO_ROOM: Na kartici nema dovoljno slobodnog prostora za ovo spremanje.
+  VMC_SAVES_ERR_EXISTS: Spremanje s tim nazivom već postoji.
+  VMC_SAVES_ERR_TOO_BIG: Ovo spremanje je preveliko za memorijsku karticu, ima više od 64 datoteke ili naziv dulji od 32 znaka.
+  VMC_SAVES_ERR_WRITE: Spremanje nije bilo moguće zapisati. Je li pogon pun ili zaštićen od pisanja?
+  VMC_SAVES_ERR_READ: Sliku kartice nije moguće pročitati ili su joj tablice oštećene.
+  FONT_SIZE: Veličina fonta
+  HINT_FONT_SIZE: Veličina standardnog teksta izbornika. Fontovi teme s drugim veličinama zadržavaju svoju izvornu veličinu.
+  GLYPH_SET: Ikone tipki
+  HINT_GLYPH_SET: Slike tipki u savjetima. Tema koristi vlastite slike teme (ili njezin ključ glyph_set); ostale ih zamjenjuju u svakoj temi.
+  GLYPHS_BUILTIN: Ugrađene
+  GLYPHS_STANDARD: Standardne
+  GLYPHS_WHITE: Bijele
+  RA_BADGE_POS: RA oznaka u popisu igara
+  RA_BADGE_PREFIX: Prefiks
+  RA_BADGE_SUFFIX: Sufiks
+  HINT_RA_BADGE_SUFFIX: Prefiks stavlja "RA " ispred naziva. Sufiks stavlja " [RA]" iza njega. Oba zadržavaju abecedni redoslijed.
+  HINT_SMB_PORT: 'SMB priključak računala. Windows, Samba i NAS koriste 445. PS2 Servers: priključak koji prikazuje njegova kartica. Odaberite ga, zatim pritisnite Trokut za unos broja.'
+  NEUTRINO_DVR_BACKEND_OVERRIDE: DVR pokretanje bira vlastiti pozadinski sustav. Uklonite -bsd= i -bsdfs= iz globalnih argumenata Neutrina i argumenata po igri.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino ne prati postignuća za HDD (HD Loader) igre. Pokretanje bez postignuća. OPL jezgra ih prati.
+  MMCE_GAMEID_CARD_WAIT: MMCE priprema memorijsku karticu ove igre (%d s). Igra se pokreće kada završi; START je pokreće odmah.
+  POPS_FILES_MISSING: 'POPSTARTER treba Sonyjeve POPS datoteke, a ove nedostaju: %s (u %s%s). Bez njih igra prikazuje crni zaslon. Ipak pokrenuti?'
+  SORT_AZ: Od A do Ž
+  SORT_LAST_PLAYED: Zadnje igrano
+  VIEW_RECENT: Prikaz nedavno igranih
+  RANDOM_GAME: Nasumična igra
+  RANDOM_GAME_NONE: Na ovoj stranici nema igara za odabir.
+  ALL_GAMES: Sve igre
+  ALL_GAMES_LIST: Popis svih igara
+  HINT_ALL_GAMES: Jedna stranica prikazuje igre sa svih pokrenutih uređaja, PS2, PS1 i aplikacije zajedno. Kartice uređaja povlače se kada su njihove igre ovdje. Igra na dva uređaja prikazuje naziv svakog uređaja. L3 izmjenjuje Sve, PS2, PS1, Aplikacije, Omiljene i Nedavne.
+  VIEW_ALL_GAMES: Prikaz svih igara
+  VIEW_FAVORITES: Prikaz omiljenih
+  HIDE_GAME: Sakrij igru
+  UNHIDE_GAME: Ponovno prikaži igru
+  HIDE_GAME_CONFIRM: Sakriti %s? Nestaje sa svih popisa, i iz Svih igara i Omiljenih. Postavke > Biblioteka > Popisi > Prikaži skrivene igre ponovno je prikazuje.
+  GAME_HIDDEN: 'Skriveno: %s'
+  GAME_UNHIDDEN: 'Ponovno prikazano: %s'
+  HIDDEN_SAVE_FAILED: Popis skrivenih nije bilo moguće zapisati na uređaj igre. Je li zaštićen od pisanja?
+  HIDDEN_NO_LIST: Ovaj uređaj ne može čuvati popis skrivenih.
+  SHOW_HIDDEN_GAMES: Prikaži skrivene igre
+  HINT_SHOW_HIDDEN_GAMES: Prikazuje igre skrivene naredbom Sakrij igru, kako bi se jedna mogla ponovno prikazati iz svog izbornika. Svaki uređaj ima vlastiti hidden.txt.
+  DELETE_GAME_PLAN: 'Izbrisati %s? Briše se: %d datoteka igre, %d datoteka postavki, %d slika i %d datoteka varki. Ostaje: njezina VMC spremanja.'
+  DELETE_GAME_SHARED: Na ovom uređaju postoji još jedna kopija ove igre, pa njezine postavke, slike i varke ostaju.
+  DELETE_GAME_LAST_CHECK: 'Zadnja provjera: %s briše se zauvijek i ne može se vratiti. Izbrisati?'
+  GAME_DELETED: 'Izbrisano: %s'
+  GAME_DELETED_PARTLY: '%s je izbrisana, ali neke njezine datoteke postavki, slika ili varki nije bilo moguće ukloniti.'
+  GAME_DELETE_FAILED: '%s nije bilo moguće izbrisati. Je li uređaj zaštićen od pisanja?'
+  POPS_COPY_OFFER: Sonyjeve POPS datoteke nalaze se u %s. Kopirati %s u %s%s i pokrenuti?
+  POPS_COPYING: Kopiranje %s...
+  POPS_COPY_FAILED: '%s nije bilo moguće kopirati u %s%s. Je li pogon pun ili zaštićen od pisanja?'
+  DRIVE_STATUS: Stanje pogona
+  DRIVE_STATUS_SCANNING: Pregled pogona...
+  DRIVE_STATUS_SPACE: '%s slobodno od %s (%s, %s klastera)'
+  DRIVE_STATUS_EXFAT_HDD: interni HDD (exFAT)
+  DRIVE_STATUS_UNKNOWN: pogon nepoznate vrste
+  DRIVE_STATUS_HDD: 'Interni HDD (APA): %s slobodno od %s'
+  DRIVE_STATUS_MC: 'Memorijska kartica %d: %d KB slobodno'
+  DRIVE_STATUS_NONE: Još nije pokrenut nijedan pogon. Pokrenite jedan s njegove stranice ili ga u Postavkama postavite na Automatski.
+  DRIVE_STATUS_SETTINGS: 'Postavke: %s'
+  SAVE_DIAGNOSTICS: Spremi dijagnostiku
+  HINT_SAVE_DIAGNOSTICS: Zapisuje što je RiptOPL zabilježio o kontrolerima, pogonima, MMCE karticama i zadnjim pokretanjima u DIAG.TXT u mapi postavki. Pošaljite ga uz prijavu greške.
+  DIAG_SAVED: Dijagnostika je u %s.
+  DIAG_SAVE_FAILED: Dijagnostiku nije bilo moguće zapisati u %s. Je li uređaj zaštićen od pisanja?
+  ERR_VMC_FRAGMENTS_CONTINUE: VMC %s je u %d fragmenata. Nastaviti s memorijskom karticom u utoru %d?
+  VMC_DEFRAGMENT_HINT: Napravite sigurnosnu kopiju VMC-a na računalu, uklonite ga s uređaja, a zatim ga kopirajte natrag. Ako je i dalje fragmentiran, oslobodite prostor i pokušajte ponovno. Nikada ne brišite svoju jedinu kopiju.
+  IGR_MENU: Izbornik u igri (beta)
+  HINT_IGR_MENU: 'IGR kombinacija pauzira igru ispod izbornika: Nastavi, Varke, Izlaz iz igre, Isključi. Samo igre OPL jezgre na pravom PS2; gdje ne može crtati, kombinacija izlazi iz igre kao i prije.'
+  IGR_ALT_COMBO: IGR kombinacija
+  HINT_IGR_ALT_COMBO: 'Tipke koje izlaze iz igre (igre OPL jezgre). Pritisnite za snimanje vlastite: držite najmanje 3 tipke 3 sekunde. S vlastitom kombinacijom uobičajene ostaju igri, a isključuje samo IGR kombinacija isključivanja (ako je postavljena) ili tipka napajanja.'
+  IGR_POWER_COMBO: IGR kombinacija isključivanja
+  HINT_IGR_POWER_COMBO: 'Zadano isključeno. Pritisnite za snimanje tipki koje isključuju konzolu iz igre (igre OPL jezgre): držite najmanje 3 tipke 3 sekunde. Mora se razlikovati od IGR kombinacije.'
+  IGR_POWER_COMBO_RECORD: Držite tipke za kombinaciju isključivanja (najmanje 3) 3 sekunde. Držite samo Trokut 5 sekundi za isključivanje. Držite samo Krug 5 sekundi za odustajanje.
+  IGR_COMBO_TAKEN: IGR kombinacija i IGR kombinacija isključivanja moraju koristiti različite tipke. Ništa nije promijenjeno.
+  IGR_COMBO_RECORD: Držite tipke za IGR kombinaciju (najmanje 3) 3 sekunde. Držite samo Trokut 5 sekundi za povratak na uobičajenu (L1+L2+R1+R2+Start+Select). Držite samo Krug 5 sekundi za odustajanje.
+  IGR_COMBO_USE_DEFAULT: Natrag na uobičajenu kombinaciju
+  IGR_COMBO_TURN_OFF: Isključi
+  GRID_LAYOUT: Raspored mreže
+  HINT_GRID_LAYOUT: 'Omoti po stranici u prikazu mreže: vlastiti od teme ili unaprijed zadani. Slika 16:9 prima više stupaca, a svaka postavka pokazuje oblik koji sada ima na slici. Mreža (7x2) zadržava svoj oblik.'
+  GRID_COMPACT: Zbijeno
+  LIBRARY: Biblioteka
+  LIBRARY_PAGES: Stranice
+  HINT_LIBRARY: Stranice daju svakom uređaju vlastitu karticu. Popis svih igara stavlja igre svih pokrenutih uređaja, PS2, PS1 i aplikacije, na jednu stranicu. Ista postavka kao Popis svih igara pod Izvorima igara.
+  VMC_EXPORT_PSU: Kopiraj van kao PSU
+  HINT_VMC_EXPORT_PSU: Kopira odabrano spremanje u mapu kao jednu .psu datoteku, datoteku spremanja koju koriste uLaunchELF, EMS i Apollo. Kartica se ne mijenja.
+  VMC_SAVES_ERR_PSU: Ova .psu datoteka je skraćena ili nije PS2 spremanje.
+  FILE_MANAGER: Upravitelj datoteka
+  FM_DRIVES: Pogoni
+  FM_UP: .. (mapu više)
+  FM_PAGE: Stranica %d od %d, %d stavki
+  FM_EMPTY: Ova mapa je prazna.
+  FM_CANT_OPEN: '%s nije bilo moguće otvoriti.'
+  FM_CLIP_COPY: 'Međuspremnik: %d za kopiranje'
+  FM_CLIP_CUT: 'Međuspremnik: %d za premještanje'
+  FM_MARKED: '%d označeno'
+  FM_PASTE: Zalijepi ovdje
+  FM_NEW_FOLDER: Nova mapa
+  FM_OPEN: Otvori
+  FM_COPY: Kopiraj
+  FM_CUT: Izreži
+  FM_MARK: Označi
+  FM_UNMARK: Ukloni oznaku
+  FM_PASTE_PSU: Zalijepi kao PSU
+  FM_NO_SAVES: Ništa u međuspremniku nije mapa spremanja (mapa s icon.sys).
+  FM_UNPACK_PSU: Raspakiraj PSU ovdje
+  HINT_FM_ROW: Križić otvara mapu ili pokazuje što se može učiniti s datotekom. Kvadrat je označava. Trokut pokazuje što se s njom može učiniti. L1/R1 listaju stranice, Krug ide mapu više.
+  HINT_FM_PASTE: 'Kopira ili premješta sadržaj međuspremnika u ovu mapu. Naziv koji već postoji nikad se ne zamjenjuje: preskače se i navodi. Mapa spremanja zalijepljena na memorijsku karticu ide u korijen kartice, a .psu zalijepljen na nju raspakirava se u svoje spremanje.'
+  HINT_FM_NEW_FOLDER: Stvara mapu ovdje, s nazivom koji upišete.
+  HINT_FM_COPY: Stavlja označene stavke, ili ovu ako ništa nije označeno, u međuspremnik. Zalijepi ovdje ih kopira.
+  HINT_FM_CUT: Stavlja označene stavke, ili ovu ako ništa nije označeno, u međuspremnik. Zalijepi ovdje ih premješta; svaka napušta staro mjesto tek kada je cijela na novom.
+  HINT_FM_RENAME: Daje ovoj stavci novi naziv, upisan na tipkovnici.
+  HINT_FM_DELETE: Briše označene stavke, ili ovu ako ništa nije označeno, mape sa svim sadržajem. Najprije ćete biti upitani.
+  HINT_FM_PASTE_PSU: 'Ovdje stvara jednu .psu datoteku od svake mape spremanja u međuspremniku (mapa s icon.sys): datoteku spremanja koju koriste uLaunchELF, EMS i Apollo. Sama spremanja se ne mijenjaju.'
+  HINT_FM_UNPACK_PSU: Raspakirava ovaj .psu u njegovu mapu spremanja ovdje. Na memorijskoj kartici spremanje ide u korijen kartice, gdje ga igre traže.
+  HINT_FM_OPEN: Otvara ovu mapu.
+  HINT_FM_RUN: Pokreće ovaj ELF, kao što se pokreće aplikacija na stranici Aplikacije.
+  HINT_FM_MARK: Označava ovu stavku, pa Kopiraj, Izreži i Izbriši djeluju na svaku označenu. Kvadrat na retku čini isto.
+  FM_DELETE_CONFIRM: Izbrisati %s? To se ne može poništiti.
+  FM_DELETE_MARKED_CONFIRM: Izbrisati %d označenih stavki? To se ne može poništiti.
+  FM_WORKING: Kopiranje %s... %d%%
+  FM_DELETING: Brisanje %s...
+  FM_FAILED: '%s: %s'
+  FM_ERR_EXISTS: Nešto s tim nazivom već postoji.
+  FM_ERR_INSIDE: Mapa ne može ići u samu sebe.
+  FM_ERR_NAME: Taj se naziv ovdje ne može koristiti.
+  FM_ERR_READ: Nije bilo moguće pročitati.
+  FM_ERR_WRITE: Nije bilo moguće zapisati. Je li pogon pun ili zaštićen od pisanja?
+  FM_ERR_DELETE: Nije bilo moguće ukloniti.
+  FM_ERR_DEEP: Njezine mape idu preduboko.
+  FM_ERR_MEMORY: Nema dovoljno memorije.
+  FM_READ_ONLY: Uključite Operacije pisanja u Postavkama za mijenjanje datoteka.
+  FM_RUN_HDD: ELF na internom HDD-u pokreće se sa stranice Aplikacije.
+  ALT_BACKGROUND: Zamjenska pozadina
+  HINT_ALT_BACKGROUND: Prikazuje zamjensku pozadinu teme (alt= u njezinom conf_theme.cfg) umjesto zadane. Teme bez nje se ne mijenjaju.
+  VMC_KIND_SERIES: 'Kartica serijala: igre ovog serijala zadano koriste ovaj naziv, pa se spremanja na njoj mogu prenositi između njih.'
+  VMC_KIND_GAME: 'Kartica igre: nazvana po ID-u ove igre.'
+  VMC_KIND_GENERIC: 'Opća kartica: dijele je sve igre postavljene na istu opću karticu.'
+  NEUTRINO_SMB_UNSUPPORTED: Ovaj Neutrino nema podršku za SMB -- pokretanje s OPL jezgrom.
+  NEUTRINO_SMB_PORT: Neutrino doseže SMB samo na priključku 445 -- pokretanje s OPL jezgrom.
+  NEUTRINO_SMB_DIALECT: Ovaj poslužitelj ne nudi SMB 3.0, koji Neutrino treba -- pokretanje s OPL jezgrom.
+  NEUTRINO_SMB_VMC: Neutrino ne može zapisati VMC na SMB dijeljenu mapu -- pokretanje s OPL jezgrom.
+  NEUTRINO_SMB_LIMITS: Ove SMB postavke prelaze ograničenja Neutrina -- pokretanje s OPL jezgrom.
+  MENU_ROW_CHANGED: Popis igara promijenio se dok je ovo bilo otvoreno, pa ništa nije učinjeno. Pokušajte ponovno.
+  BOOT_THEME_WAIT: Čekanje teme pri pokretanju
+  HINT_BOOT_THEME_WAIT: 'Koliko sekundi početni zaslon čeka spremljenu temu dok se njezin pogon pokreće. 0 = Isključeno: izbornik se otvara odmah, a tema se pojavi čim se pronađe.'
+  PS1_DUPLICATES: PS1 duplikati
+  HINT_PS1_DUPLICATES: 'PS1 igra koja je i POPSTARTER VCD i Ember slika. Oboje: dva retka. Ember: samo Ember. POPSTARTER: samo VCD. Isti naslov, bez obzira na velika slova i početni ID diska, ista je igra. Samo prikaz.'
+  PS1_DUPLICATES_BOTH: Oboje
+  LIST_CFG_TEXT: Naslov i opis u popisu
+  HINT_LIST_CFG_TEXT: 'Naslov i opis iz CFG-a igre koje tema prikazuje uz popis igara. Tema: kako ih tema postavlja. Uključeno: prikazano i ako ih tema isključi. Isključeno: skriveno. Stranica s informacijama ih uvijek prikazuje.'
+  APP_HANDOFF_PATH: Putanja predana aplikaciji
+  HINT_APP_HANDOFF_PATH: 'Naslijeđeno: BDM aplikacije dobivaju massN:/...; ostali uređaji zadržavaju uobičajene putanje. Tipizirano: podržane BDM aplikacije dobivaju usbN:/..., ataN:/..., ilinkN:/... ili mx4sioN:/... kada je prepoznato, inače massN:. Mijenja se samo putanja predana aplikaciji; učitavanje ELF-a ostaje isto. Cfg po aplikaciji: HANDOFFPATH=LEGACY ili TYPED.'
+  APP_HANDOFF_LEGACY: Naslijeđeno (mass)
+  APP_HANDOFF_TYPED: Tipizirano (usb0:, ata0:)
+  CONSOLE_ILINK_ID: i.LINK ID konzole
+  HINT_CONSOLE_ILINK_ID: Samo izvorna OPL jezgra; Neutrino ga zanemaruje. Unesite 16 heksadecimalnih znamenki redoslijedom bajtova. Prazno ili same nule koriste ID ove konzole. Ne mijenja i.LINK hardver za pohranu.
+  INVALID_CONSOLE_ILINK_ID: i.LINK ID konzole mora biti prazan ili točno 16 heksadecimalnih znamenki (0-9, A-F). Postavke nisu spremljene.
+  LAUNCH_CONSOLE_ILINK_ID_FALLBACK: Spremljeni i.LINK ID konzole nije valjan i zanemaren je. Ova igra koristit će pravi ID konzole.
+  NETWORK_SMB2_FALLBACK: '%d: SMB2 upravljački program nije učitan. Pregledavanje putem SMBv1 do sljedećeg pokretanja.'
+  NETCFG_PROTOCOL: Protokol
+  NETCFG_ACCESS: Pristup
+  NETCFG_SMB_VERSION: Verzija SMB-a
+  BDM_DEVICES_START_MODE: Način pokretanja BDM uređaja
+  SOURCE_BDM_HDD: '      Interni HDD (exFAT)'
+  SOURCE_USB: '      USB'
+  SOURCE_MX4SIO: '      MX4SIO'
+  SOURCE_PCCF: '      PC CARD CF (eksperimentalno)'
+  SOURCE_DVR: '      DESR DVR (eksperimentalno)'
+  SOURCE_ILINK: '      iLink'
+  NET_CONNECTIVITY: Mrežna povezanost
+  SOURCE_NET_PROTOCOL: '      Protokol'
+  APPS_START_MODE: Način pokretanja stranice Aplikacije
+  FAV_START_MODE: Način pokretanja stranice Omiljene
+  VCD_LIST_SETTINGS: Postavke popisa VCD igara
+  MMCE_SEND_GAMEID: Pošalji GameID pri pokretanju
+  DISCART: Slika diska
+  BGART: Pozadinska slika
+  ART_DELAY: Odgoda slika
+  APPLYGAMEID_BARCODE: Prikaži GameID crtični kod (Pixel FX)
+  NEUTRINO_ADV_ARGS: Napredni argumenti Neutrina
+  ADV_HDD_SPINDOWN: Zaustavljanje HDD-a
+  ADV_BDM_CACHE: '      USB, MX4SIO, iLink, UDPBD'
+  SEL_COLORED: 'Odabir: u boji'
+  HINT_SEL_COLORED: Crta odabrani redak u boji odabira. Isključeno ga crta u istoj boji kao ostale retke.
+  SEL_CURSOR: 'Odabir: pokazivač'
+  HINT_SEL_CURSOR: Crta malu traku na lijevom rubu odabranog retka. Teme koje podcrtavaju redak nemaju pokazivač.
+  SEL_HIGHLIGHT: 'Odabir: isticanje'
+  HINT_SEL_HIGHLIGHT: Crta traku iza odabranog retka, ili crtu ispod njega u temama koje je koriste.
+  SHOW_LEGEND: Prikaži legendu
+  HINT_SHOW_LEGEND: Prikazuje legendu tipki na dnu izbornika i stranice s informacijama. Isključeno je skriva u svakoj temi; tipke i dalje rade.
+  WALLPAPER: Korisnička pozadina
+  HINT_WALLPAPER: Crta wallpaper.png iz mape u kojoj se spremaju vaše postavke iza stranica izbornika, u svakoj temi. Najviše 512x512, 8-bitna paleta (256 boja).
+  AMBIENT_EFFECTS: Ambijentalni efekti
+  HINT_AMBIENT_EFFECTS: Prikazuje neprekinutu scenu kristalnog svjetla i kratko sažimanje pri pokretanju. Isključeno zadržava statične pozadine i izvorno blijeđenje pri pokretanju.
+  WALLPAPER_MISSING: 'Korisnička pozadina: u mapi postavki nema wallpaper.png. Prikazuje se pozadina teme.'
+  WALLPAPER_REJECTED: 'Korisnička pozadina: wallpaper.png smije biti najviše 512x512 s 8-bitnom paletom (256 boja). Prikazuje se pozadina teme.'
+  POPSTARTER_SMB_V1: POPSTARTER se za ovu igru povezuje putem SMBv1. Poslužitelj u mrežnim postavkama POPSTARTER-a mora prihvaćati SMBv1.
+  EXIT_MENU: Izlaz u
+  HINT_EXIT_MENU: 'PS2 preglednik: otvara preglednik, zadržavajući program izbornika s kartice (FMCB, OSDMenu) kad god to dopušta. OSDSYS (preskoči ažuriranje): izbornik konzole bez programa izbornika s kartice. OSDSYS (s ažuriranjem): vlastiti izlaz konzole. BOOT izbori: pokreću navedeni ELF iz mc0:/BOOT, zatim po potrebi iz mc1:/BOOT.'
+  EXIT_MENU_CONSOLE: OSDSYS (s ažuriranjem)
+  EXIT_MENU_BROWSER: PS2 preglednik
+  EXIT_MENU_OSDSYS_SKIPMC: OSDSYS (preskoči ažuriranje)
+  CONFIRMATION_EXIT_APP: Izaći iz RiptOPL-a?
+  UPDATE_CHECK: Provjeri ažuriranja
+  UPDATE_CHECKING: Provjera ažuriranja...
+  UPDATE_NEWEST: Imate najnoviju verziju (%d).
+  UPDATE_AGAIN: Ipak je ponovno preuzeti?
+  UPDATE_AVAILABLE: Dostupna je verzija %d (imate %d). Preuzeti i instalirati?
+  UPDATE_DOWNLOADING: Preuzimanje ažuriranja... %d KB
+  UPDATE_DONE: Ažurirano na verziju %d. Pokrenut će se sljedeći put kada otvorite RiptOPL.
+  UPDATE_ERR_PLACE: Nije moguće prepoznati pokrenuti ELF za sigurno ažuriranje. Pokrenite ga s memorijske kartice, MMCE-a, USB/exFAT-a ili pune putanje APA particije.
+  UPDATE_ERR_UNVERSIONED: Ova verzija nema broj za usporedbu s izdanjem. Umjesto toga preuzmite izdanje s GitHuba.
+  UPDATE_ERR_NETBUSY: Mrežu koristi UDPBD ili UDPFS. Kao mrežni protokol odaberite SMB, HTTP ili Isključeno, ponovno pokrenite RiptOPL i pokušajte ponovno.
+  UPDATE_ERR_NETWORK: Nema mreže. Provjerite kabel i mrežne postavke.
+  UPDATE_ERR_CLOCK: Postavite sat konzole u Datum i vrijeme u glavnom izborniku. Sigurne veze to zahtijevaju.
+  UPDATE_ERR_GITHUB: Sigurna veza s GitHubom nije uspjela (greška %d).
+  UPDATE_ERR_WRITE: Nije moguće zapisati ažuriranje. Je li uređaj pun? RiptOPL nije promijenjen.
+  UPDATE_ERR_VERIFY: Preuzimanje se ne podudara s kontrolnim zbrojem izdanja. RiptOPL nije promijenjen.
+  UPDATE_ERR_SWAP: Nije moguće zamijeniti ELF. Ako se RiptOPL ne pokrene, ponovno ga kopirajte na uređaj.
+  UPDATE_ERR_RESTORE: Nije moguće zamijeniti ELF ni vratiti ga. Stari je %s.BAK pokraj njega. Preimenujte ga natrag upraviteljem datoteka.
+  DATE_TIME: Datum i vrijeme
+  HINT_DATE_TIME: Postavlja sat konzole u vremenskoj zoni odabranoj u konfiguraciji sustava konzole.
+  DATE: Datum
+  TIME: Vrijeme
+  DATE_TIME_ERROR: Sat nije postavljen. Provjerite datum i pokušajte ponovno.
+  DATE_TIME_SYNC: Postavi s interneta
+  HINT_DATE_TIME_SYNC: Postavlja sat konzole s interneta. Redak Vremenska zona određuje kako se prikazuje.
+  DATE_TIME_SYNCING: Dohvaćanje vremena s interneta...
+  DATE_TIME_SYNCED: Sat je postavljen s interneta.
+  DATE_TIME_SYNC_ERROR: Nijedan poslužitelj vremena nije odgovorio. Provjerite kabel i mrežne postavke, zatim pokušajte ponovno.
+  CAT_NFS_SERVER: '- NFS poslužitelj -'
+  NFS_EXPORT: NFS izvoz
+  HINT_NFS_EXPORT: Izvoz na NFS poslužitelju, na primjer /srv/ps2, ili / za cijeli poslužitelj. RiptOPL koristi NFS verziju 4.0 na priključku 2049.
+  NFS_WRITES: NFS pisanje
+  HINT_NFS_WRITES: 'Isključeno: RiptOPL samo čita izvoz, bez obzira na to što poslužitelj dopušta, postavke igara drži uz svoje i tamo ne koristi VMC. Uključeno: preimenovanje, brisanje, spremanje i VMC-ovi na izvozu, gdje poslužitelj dopušta.'
+  NFS_ERROR_CONN: '%d: Nije moguće povezati se s NFS poslužiteljem. Mora nuditi NFS verziju 4.0 na priključku 2049.'
+  NFS_ERROR_ACCESS: '%d: NFS poslužitelj odbio je ovaj PS2.'
+  NFS_ERROR_EXPORT: '%d: Nije moguće otvoriti NFS izvoz. Provjerite NFS izvoz i adresu poslužitelja.'
+  NFS_NEUTRINO_UNSUPPORTED: Ovaj Neutrino nema podršku za NFS -- pokretanje s OPL jezgrom.
+  NEUTRINO_NFS_VMC: Neutrino ne može zapisati VMC na NFS izvoz -- pokretanje s OPL jezgrom.
+  NFS_LIMITS: Ove NFS postavke prelaze ograničenja Neutrina -- pokretanje s OPL jezgrom.
+  NFS_READ_ONLY_VMC: NFS pisanje je isključeno, pa se na izvozu ne može koristiti VMC. Igra sprema na pravu memorijsku karticu.
+  NFS_NO_PS1: POPSTARTER ne može pokretati preko NFS-a. Za ovu igru koristite Ember ili SMB.
+  NFS_EMBER_NO_SAVES: NFS pisanje je isključeno, pa Ember ne može čuvati spremanja memorijske kartice u mapi ove igre.
+  EXIT_MENU_BOOT2: mc?:/BOOT/BOOT2.ELF
+  EXIT_MENU_BOOT: mc?:/BOOT/BOOT.ELF
+  POPSTARTER_MMCE_TWO_CARDS: POPStarter koristi MMCE utor 1 dok je spojen. Uklonite tu karticu za pokretanje ove igre iz utora 2.
+  L3_VIEW_FILTER: Prikaz/Filtar
+  L3_HOLD_FOR_THEME: Držite za temu
+  L3_TAP_FOR_FILTER: Dodirnite za filtar
+  UPDATE_OPEN_CLOCK: Provjera ažuriranja treba sat PS2-a. Otvoriti sada Datum i vrijeme?
+  UPDATE_ERR_CONNECT: Nije moguće povezati se s GitHubom (greška %d). Provjerite DNS mreže i pristup internetu.
+  UPDATE_ERR_CERTIFICATE: Nije moguće provjeriti GitHubov certifikat (greška %d). Provjerite Datum i vrijeme u glavnom izborniku.
+  UPDATE_ERR_RESPONSE: GitHub je vratio neupotrebljiv odgovor o ažuriranju (greška %d).
+  UPDATE_ERR_TIMEOUT: Zahtjev za ažuriranje s GitHuba je istekao (greška %d).
+  THEME_SETTINGS: Postavke teme
+  LAYOUT_SETTINGS: Postavke rasporeda
+  HINT_LAYOUT_SETTINGS: Prilagodite veličinu, animaciju i zatamnjenje Coverflowa ili odaberite raspored mreže.
+  UPDATE_RELAUNCH: Pokrenuti sada?
+  UPDATE_RELAUNCH_FAILED: Ažuriranje je instalirano. Ponovno otvorite RiptOPL iz svog pokretača.
+  UPDATE_ERR_METADATA: ELF je instaliran, ali version.txt nije bilo moguće zapisati (greška %d). Provjera ažuriranja ponovno pokušava samo tu datoteku.
+  UPDATE_METADATA_RETRY: Zapisivanje version.txt...
+  PROJECT_HOME: 'Početna stranica projekta:'
+  TIME_ZONE: Vremenska zona
+  HINT_TIME_ZONE: Konzola prati vremensku zonu i ljetno vrijeme postavljene u konfiguraciji sustava konzole. Odaberite drugu za prikaz sata u toj zoni.
+  TIME_ZONE_CONSOLE: Konzola
+  SUMMER_TIME: Ljetno vrijeme
+  HINT_SUMMER_TIME: Dodaje jedan sat odabranoj vremenskoj zoni.
+  RA_GAME_OFF: RetroAchievements isključeno
+  HINT_RA_GAME_OFF: Pokreće ovu igru bez RetroAchievementsa. Igra se pokreće kao s isključenim RetroAchievementsom. Ostale igre ga zadržavaju.
+  GLC_UDPBD: '      UDPBD'
+  GLC_MMCE: '      MMCE'
+  GLC_NETWORK: '      Mreža (SMB/NFS)'
+  GLC_UDPFS: '      UDPFS'
+  COVER_SHAPE: Oblik omota
+  HINT_COVER_SHAPE: 'Mješovito crta svaki omot u vlastitom okviru. PS2, PS1 ili APP crta svaki omot u tom okviru, sliku obrezanu: u PS2 PS1 slike gube traku logotipa lijevo; u PS1 PS2 slike gube pojas logotipa gore.'
+  COVER_ART_SOURCE: Slika omota
+  HINT_COVER_ART_SOURCE: Normalno koristi ART/<game ID>_COV. PSBBN koristi kvadratne slike PSBBN Art Database u ART/PSBBN/<game ID>.png, kao LUNA, i Normalni omot za igru koja ondje nema sliku. Obreži odrezuje traku logotipa sa svakog Normalnog omota i njime ispunjava okvir PS2 kutije.
+  APPS_ART_SOURCE: Izvor slika aplikacija
+  HINT_APPS_ART_SOURCE: 'Odakle dolaze slike APLIKACIJA. Uređaj aplikacije čita ih s uređaja na kojem je pojedina aplikacija. Svaki drugi izbor čita slike svih aplikacija iz mape ART tog uređaja i pokreće ga prvi put kad zatrebaju ako mu je način pokretanja Ručno. Isključen uređaj se ne pokreće: koristi se uređaj aplikacije.'
+  RA_NETPAD: RA mrežni kontroler (eksperimentalno)
+  HINT_RA_NETPAD: 'Tipke s kartice PAD u xeRAbori: u ovom izborniku i na priključku 1 u praćenim igrama nakon 30 sekundi'
+  NETPAD_MODE: Mreža (xeRAbora)
+  UPDATE_INSTALLING: Instaliranje... (%d / %d KB)
+  UPDATE_FINISHING_ELF: Dovršavanje zapisa ELF-a...
+  UPDATE_STALLED_RESTART: Preuzimanje ažuriranja isteklo je prije instalacije. Ponovno pokrenite RiptOPL ako je konzola još zauzeta.
+  DATE_TIME_SYNC_DNS: PS2 ima mrežnu adresu, ali nije mogao pronaći poslužitelje vremena. Treba put do interneta, npr. kabel do usmjerivača ili do računala koje dijeli vezu. Sa statičkom adresom provjerite Pristupnik i DNS u Mrežnim postavkama.
+  VCD_NAME_NOT_READABLE: POPSTARTER ne može otvoriti naziv s ovim znakovima. Preimenujte igru.
