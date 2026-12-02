@@ -852,7 +852,7 @@ translations:
   DELETE_GAME_SHARED: ມີສຳເນົາອື່ນຂອງເກມນີ້ໃນອຸປະກອນນີ້ ສະນັ້ນການຕັ້ງຄ່າ ຮູບ ແລະ ໂກງຂອງມັນຍັງຢູ່.
   DELETE_GAME_LAST_CHECK: 'ກວດຄັ້ງສຸດທ້າຍ: %s ຈະຖືກລົບຖາວອນ ແລະ ກູ້ຄືນບໍ່ໄດ້. ລົບບໍ?'
   GAME_DELETED: 'ລົບແລ້ວ: %s'
-  GAME_DELETED_PARTLY: ລົບ %s ແລ້ວ ແຕ່ບາງໄຟລ໌ຕັ້ງຄ່າ ຮູບ ຫຼື ໂກງ ລົບບໍ່ໄດ້.
+  GAME_DELETED_PARTLY: 'ລົບ %s ແລ້ວ ແຕ່ບາງໄຟລ໌ລົບບໍ່ໄດ້.'
   GAME_DELETE_FAILED: ລົບ %s ບໍ່ໄດ້. ອຸປະກອນຖືກປ້ອງກັນການຂຽນບໍ?
   POPS_COPY_OFFER: ໄຟລ໌ POPS ຂອງ Sony ຢູ່ໃນ %s. ສຳເນົາ %s ໄປ %s%s ແລ້ວເປີດບໍ?
   POPS_COPYING: ກຳລັງສຳເນົາ %s...
