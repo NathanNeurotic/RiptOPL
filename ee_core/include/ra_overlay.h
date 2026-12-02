@@ -12,6 +12,7 @@ void *RA_OverlayEventBuffer(void);
 void RA_OverlaySetPacketBuffer(void *buffer);
 void *RA_PulseEventBuffer(void);
 void RA_PulseOnVblank(unsigned int frames);
+void RA_PulseStart(unsigned int frames); /* a card this display cannot take */
 
 /* Per-frame hook, called from RA_OnVblank() with the frame counter that
    ra.c keeps. Picks up new events and runs the pulse, or experimental card
