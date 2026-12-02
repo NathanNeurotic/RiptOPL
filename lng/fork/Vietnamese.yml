@@ -727,3 +727,345 @@ translations:
   GLC_HDD_APA: "      Ổ cứng trong (APA)"
   ADV_HDD_CACHE: "      Ổ cứng trong (APA)"
   ADV_SMB_CACHE: "      Mạng (SMB/NFS)"
+  VCD_USB_MODE_EXFAT: exFAT
+  VCD_USB_MODE_FAT32: fat32
+  BDMA_SRC_ILINK: iLink
+  BDMA_MODE_ILINK: iLink
+  RA_NA_HDD: Game HDLoader không có tệp ảnh để tính hash
+  RA_NA_HDD2: Tạo tệp .wl trong xeRAbora và đặt vào RA/ trên thư mục chia sẻ
+  HINT_POPS_GAMEID_DIR: Đặt tên thư mục lưu của mỗi game theo ID đĩa, vd. POPS/SLUS_123.45/. Chép SLOT0/SLOT1.VMC của game vào đó trước.
+  HINT_POPS_DISCS_DIR: Một thư mục lưu cho mọi đĩa của một game, theo POPS/DISCS_DIR.TXT trên máy chủ. Chép SLOT0/SLOT1.VMC của game vào đó trước.
+  HINT_POPS_CHEATS_WS: Đọc CHEATS_WS.TXT thay cho CHEATS.TXT khi thư mục game có tệp này.
+  POPS_PATHMAP_ERR: Không thể ghi mc?:/POPSTARTER/PATHMAP.INI (cần thư mục POPSTARTER, tối đa 512 byte).
+  HINT_AUTO_CREATE_VMC: Khi khe 1 chưa có thẻ, tạo thẻ 8 MB trên thiết bị của game và gán nó. Thẻ có sẵn được giữ nguyên. Không dùng được cho game HTTP hoặc HDD trong dưới Neutrino.
+  AUTO_VMC_TIMEOUT: Việc tạo VMC chưa xong. Đã hủy khởi chạy.
+  AUTO_VMC_INVALID: VMC có sẵn của game này không dùng được với trình nạp này. Nó được giữ nguyên. Hãy chọn thẻ trong Cài đặt game.
+  AUTO_VMC_STILL_RUNNING: Vẫn đang tạo VMC. Hãy ở lại menu và chờ trước khi thử lại.
+  NEUTRINO_DVR_QUICKBOOT: Khởi chạy DVR cần khởi động lại ở chế độ PSX. Hãy bỏ các tùy chọn -qb đang bật.
+  NEUTRINO_DVR_FILE_MISSING: Bộ đi kèm DVR của Neutrino chưa đủ. Thiếu tệp cần thiết hoặc đường dẫn quá dài
+  ERR_VMC_LBA_RANGE_CONTINUE: VMC %s ở khe %d nằm ngoài vùng đĩa mà lõi gốc hỗ trợ. Tiếp tục mà không có thẻ này?
+  ERR_VMC_LAYOUT_CONTINUE: Không thể xác minh bố cục đĩa của VMC %s ở khe %d. Tiếp tục mà không có thẻ này?
+  ERR_VMC_PFS_LIMIT_CONTINUE: VMC %s ở khe %d vượt giới hạn bản đồ khối PFS của lõi gốc. Tiếp tục mà không có thẻ này?
+  VMC_PFS_LIMIT_ON_CREATE: Đã tạo VMC, nhưng HDD lưu nó thành nhiều mảnh hơn mức lõi gốc ánh xạ được, nên nó sẽ bị bỏ qua khi khởi chạy và thẻ thật sẽ được dùng. Hãy giải phóng chỗ trên phân vùng OPL rồi tạo lại.
+  MODE8: Chế độ 8
+  HINT_MODE8: Đọc chậm -- Đọc chính xác giới hạn ở tốc độ CD (~900KB/s) cho game DVD bị hỏng âm thanh ở Chế độ 1
+  BDMA_ERR_OLD: Thư mục POPS của thiết bị có trình điều khiển BDMA cũ -- hãy chép thư mục POPS của bản phát hành này vào đó.
+  NEUTRINO_VMC_FRAG_BUDGET_CONTINUE: Tệp game và VMC dùng %d/%d mảnh, vượt giới hạn chung của Neutrino. Bỏ qua VMC %s và dùng Thẻ nhớ thật ở khe %d?
+  VMC_REBUILD: Dựng lại
+  HINT_VMC_REBUILD: Chép thẻ này thành một tệp liền mạch mà lõi gốc dùng được. Cần chỗ trống cho một bản sao trong lúc chạy.
+  VMC_FILE_NEEDS_REBUILD: Quá phân mảnh cho lõi gốc
+  VMC_REBUILD_CONFIRM: Dựng lại VMC này? Các bản lưu được chép vào tệp mới liền một khối và được kiểm tra từng byte trước khi thay thẻ. Không tạo tệp sao lưu.
+  VMC_REBUILD_DONE: Đã dựng lại VMC liền một khối.
+  VMC_REBUILD_NO_ROOM: Không đủ chỗ trống liền mạch để dựng lại VMC này. Không có gì thay đổi. Hãy giải phóng chỗ trên thiết bị rồi thử lại.
+  VMC_REBUILD_FAILED: Không thể dựng lại VMC. Không có gì thay đổi.
+  VMC_REBUILD_ABORTED: Đã hủy dựng lại. Không có gì thay đổi.
+  VMC_REBUILD_STUCK: Đã chép VMC nhưng không thể thay vào. Bản lưu của bạn nằm trong tệp .new ở thư mục VMC -- nếu thẻ không trở lại, hãy đổi tên tệp đó thành .bin trên máy tính.
+  VMC_REBUILD_UNSYNCED: Đã dựng lại VMC, nhưng HDD không xác nhận được thay đổi đã lưu. Hãy kiểm tra bản lưu trên thẻ trước khi tin dùng.
+  EMBER_SELECT_DISC: Chọn đĩa bắt đầu
+  EMBER_DISC_ENTRY: 'Đĩa %d: %s'
+  EMBER_DISCS_INVALID: Không đọc được discs.txt. Mỗi dòng một tên tệp CUE (tối đa 16), mọi đĩa nằm trong thư mục game.
+  EMBER_DISC_ARGS_TOO_LONG: Tham số khởi chạy của đĩa đã chọn quá dài. Hãy rút ngắn thư mục game hoặc tên tệp CUE.
+  VMC_SAVES: Bản lưu
+  HINT_VMC_SAVES: Các bản lưu trên thẻ này. Chép chúng ra thư mục trên ổ, chép bản lưu vào lại, hoặc xóa một bản.
+  VMC_ON_CARD: Trên thẻ
+  HINT_VMC_ON_CARD: Chọn bản lưu trên thẻ bằng Trái và Phải, rồi Chép ra hoặc Xóa.
+  VMC_FREE: Trống
+  VMC_IN_FOLDER: Trong thư mục
+  HINT_VMC_IN_FOLDER: Chọn thư mục lưu hoặc tệp .psu bằng Trái và Phải, rồi Chép vào.
+  VMC_FOLDER: Thư mục
+  VMC_EXPORT: Chép ra
+  HINT_VMC_EXPORT: Chép bản lưu đã chọn vào thư mục, thành thư mục lưu riêng. Thẻ không thay đổi.
+  VMC_IMPORT: Chép vào
+  HINT_VMC_IMPORT: Chép thư mục lưu hoặc tệp .psu đã chọn vào thẻ.
+  HINT_VMC_SAVE_DELETE: Xóa bản lưu đã chọn khỏi thẻ.
+  VMC_SAVE_EXPORTED: Đã chép %s vào %s.
+  VMC_SAVE_IMPORTED: Đã chép %s vào thẻ.
+  VMC_SAVE_DELETE_CONFIRM: Xóa %s khỏi thẻ này? Không thể hoàn tác.
+  VMC_SAVES_ERR_NOT_CARD: Tệp này không phải ảnh thẻ nhớ PS2 có thể đọc được.
+  VMC_SAVES_ERR_READ_ONLY: Ảnh thẻ này có dữ liệu ECC (thẻ PCSX2). Có thể chép bản lưu ra, nhưng không thể sửa ở đây.
+  VMC_SAVES_ERR_NO_ROOM: Thẻ không đủ chỗ trống cho bản lưu này.
+  VMC_SAVES_ERR_EXISTS: Đã có bản lưu cùng tên.
+  VMC_SAVES_ERR_TOO_BIG: Bản lưu này quá lớn cho thẻ nhớ, có hơn 64 tệp, hoặc có tên dài hơn 32 ký tự.
+  VMC_SAVES_ERR_WRITE: Không ghi được bản lưu. Ổ đầy hay bị chống ghi?
+  VMC_SAVES_ERR_READ: Không đọc được ảnh thẻ, hoặc bảng của nó bị hỏng.
+  FONT_SIZE: Cỡ chữ
+  HINT_FONT_SIZE: Cỡ chữ menu thông thường. Phông của giao diện có cỡ khác vẫn giữ cỡ gốc.
+  GLYPH_SET: Biểu tượng nút
+  HINT_GLYPH_SET: Hình nút trong gợi ý. Giao diện dùng hình riêng của giao diện (hoặc khóa glyph_set); các lựa chọn khác thay chúng trong mọi giao diện.
+  GLYPHS_BUILTIN: Có sẵn
+  GLYPHS_STANDARD: Tiêu chuẩn
+  GLYPHS_WHITE: Trắng
+  RA_BADGE_POS: Dấu RA trong danh sách game
+  RA_BADGE_PREFIX: Tiền tố
+  RA_BADGE_SUFFIX: Hậu tố
+  HINT_RA_BADGE_SUFFIX: Tiền tố đặt "RA " trước tên. Hậu tố đặt " [RA]" sau tên. Cả hai giữ thứ tự chữ cái.
+  HINT_SMB_PORT: 'Cổng SMB của máy tính. Windows, Samba và NAS dùng 445. PS2 Servers: cổng hiện trên thẻ của nó. Chọn mục này, rồi nhấn Tam giác để nhập số.'
+  NEUTRINO_DVR_BACKEND_OVERRIDE: Khởi chạy DVR tự chọn backend. Hãy bỏ -bsd= và -bsdfs= khỏi tham số Neutrino chung và riêng từng game.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino không theo dõi thành tích cho game HDD (HD Loader). Khởi chạy không có thành tích. Lõi OPL có theo dõi.
+  MMCE_GAMEID_CARD_WAIT: MMCE đang chuẩn bị thẻ nhớ cho game này (%d giây). Game bắt đầu khi xong; START để bắt đầu ngay.
+  POPS_FILES_MISSING: 'POPSTARTER cần các tệp POPS của Sony và đang thiếu: %s (trong %s%s). Không có chúng game sẽ hiện màn hình đen. Vẫn khởi chạy?'
+  SORT_AZ: A đến Z
+  SORT_LAST_PLAYED: Chơi gần nhất
+  VIEW_RECENT: Đang hiện game chơi gần đây
+  RANDOM_GAME: Game ngẫu nhiên
+  RANDOM_GAME_NONE: Trang này không có game để chọn.
+  ALL_GAMES: Tất cả game
+  ALL_GAMES_LIST: Danh sách tất cả game
+  HINT_ALL_GAMES: Một trang liệt kê game của mọi thiết bị đã khởi động, PS2, PS1 và ứng dụng chung với nhau. Thẻ thiết bị lui sang bên khi game của chúng đã ở đây. Game trên hai thiết bị hiện tên của từng thiết bị. L3 chuyển Tất cả, PS2, PS1, Ứng dụng, Yêu thích và Gần đây.
+  VIEW_ALL_GAMES: Đang hiện tất cả game
+  VIEW_FAVORITES: Đang hiện mục yêu thích
+  HIDE_GAME: Ẩn game
+  UNHIDE_GAME: Hiện lại game
+  HIDE_GAME_CONFIRM: Ẩn %s? Game sẽ rời mọi danh sách, kể cả Tất cả game và Yêu thích. Cài đặt > Thư viện > Danh sách > Hiện game đã ẩn sẽ liệt kê lại.
+  GAME_HIDDEN: 'Đã ẩn: %s'
+  GAME_UNHIDDEN: 'Đã hiện lại: %s'
+  HIDDEN_SAVE_FAILED: Không ghi được danh sách ẩn vào thiết bị của game. Thiết bị có bị chống ghi không?
+  HIDDEN_NO_LIST: Thiết bị này không thể giữ danh sách ẩn.
+  SHOW_HIDDEN_GAMES: Hiện game đã ẩn
+  HINT_SHOW_HIDDEN_GAMES: Liệt kê các game đã ẩn bằng Ẩn game, để có thể hiện lại từ menu của nó. Mỗi thiết bị giữ hidden.txt riêng.
+  DELETE_GAME_PLAN: 'Xóa %s? Sẽ xóa: %d tệp game, %d tệp cài đặt, %d ảnh và %d tệp mã gian lận. Giữ lại: bản lưu VMC.'
+  DELETE_GAME_SHARED: Có bản sao khác của game này trên thiết bị, nên cài đặt, ảnh và mã gian lận được giữ lại.
+  DELETE_GAME_LAST_CHECK: 'Kiểm tra cuối: %s sẽ bị xóa vĩnh viễn và không thể khôi phục. Xóa?'
+  GAME_DELETED: 'Đã xóa: %s'
+  GAME_DELETED_PARTLY: Đã xóa %s, nhưng không thể xóa một số tệp cài đặt, ảnh hoặc mã gian lận của nó.
+  GAME_DELETE_FAILED: Không thể xóa %s. Thiết bị có bị chống ghi không?
+  POPS_COPY_OFFER: Tệp POPS của Sony nằm trong %s. Chép %s vào %s%s và khởi chạy?
+  POPS_COPYING: Đang chép %s...
+  POPS_COPY_FAILED: Không thể chép %s vào %s%s. Ổ đầy hay bị chống ghi?
+  DRIVE_STATUS: Trạng thái ổ
+  DRIVE_STATUS_SCANNING: Đang xem các ổ...
+  DRIVE_STATUS_SPACE: Trống %s / %s (%s, %s cụm)
+  DRIVE_STATUS_EXFAT_HDD: HDD trong (exFAT)
+  DRIVE_STATUS_UNKNOWN: ổ không rõ loại
+  DRIVE_STATUS_HDD: 'HDD trong (APA): trống %s / %s'
+  DRIVE_STATUS_MC: 'Thẻ nhớ %d: trống %d KB'
+  DRIVE_STATUS_NONE: Chưa có ổ nào được khởi động. Hãy khởi động một ổ từ trang của nó, hoặc đặt Tự động trong Cài đặt.
+  DRIVE_STATUS_SETTINGS: 'Cài đặt: %s'
+  SAVE_DIAGNOSTICS: Lưu chẩn đoán
+  HINT_SAVE_DIAGNOSTICS: Ghi những gì RiptOPL ghi nhận về tay cầm, ổ, thẻ MMCE và các lần khởi chạy gần nhất vào DIAG.TXT trong thư mục cài đặt. Hãy gửi kèm báo cáo lỗi.
+  DIAG_SAVED: Bản chẩn đoán nằm trong %s.
+  DIAG_SAVE_FAILED: Không ghi được bản chẩn đoán vào %s. Thiết bị có bị chống ghi không?
+  ERR_VMC_FRAGMENTS_CONTINUE: VMC %s có %d mảnh. Tiếp tục với Thẻ nhớ ở khe %d?
+  VMC_DEFRAGMENT_HINT: Sao lưu VMC sang máy tính, xóa khỏi thiết bị, rồi chép lại. Nếu vẫn phân mảnh, hãy giải phóng chỗ và thử lại. Đừng bao giờ xóa bản duy nhất của bạn.
+  IGR_MENU: Menu trong game (Beta)
+  HINT_IGR_MENU: 'Tổ hợp IGR tạm dừng game dưới một menu: Tiếp tục, Gian lận, Thoát game, Tắt máy. Chỉ game lõi OPL trên PS2 thật; nơi không vẽ được, tổ hợp thoát game như trước.'
+  IGR_ALT_COMBO: Tổ hợp IGR
+  HINT_IGR_ALT_COMBO: 'Các nút để thoát game (game lõi OPL). Nhấn để ghi tổ hợp riêng: giữ ít nhất 3 nút trong 3 giây. Với tổ hợp riêng, các tổ hợp thường được để cho game, và chỉ Tổ hợp tắt máy IGR (nếu đặt) hoặc nút nguồn mới tắt máy.'
+  IGR_POWER_COMBO: Tổ hợp tắt máy IGR
+  HINT_IGR_POWER_COMBO: 'Mặc định tắt. Nhấn để ghi các nút tắt máy từ trong game (game lõi OPL): giữ ít nhất 3 nút trong 3 giây. Phải khác Tổ hợp IGR.'
+  IGR_POWER_COMBO_RECORD: Giữ các nút của tổ hợp tắt máy (ít nhất 3) trong 3 giây. Chỉ giữ Tam giác 5 giây để tắt nó. Chỉ giữ Tròn 5 giây để hủy.
+  IGR_COMBO_TAKEN: Tổ hợp IGR và Tổ hợp tắt máy IGR phải dùng nút khác nhau. Không có gì thay đổi.
+  IGR_COMBO_RECORD: Giữ các nút của tổ hợp IGR (ít nhất 3) trong 3 giây. Chỉ giữ Tam giác 5 giây để về tổ hợp thường (L1+L2+R1+R2+Start+Select). Chỉ giữ Tròn 5 giây để hủy.
+  IGR_COMBO_USE_DEFAULT: Về tổ hợp thường
+  IGR_COMBO_TURN_OFF: Tắt
+  GRID_LAYOUT: Bố cục lưới
+  HINT_GRID_LAYOUT: 'Số bìa mỗi trang ở chế độ Lưới: của giao diện, hoặc một mẫu đặt sẵn. Hình 16:9 chứa nhiều cột hơn, và mỗi mẫu hiện hình dạng của nó trên hình hiện tại. Lưới (7x2) giữ hình dạng riêng.'
+  GRID_COMPACT: Gọn
+  LIBRARY: Thư viện
+  LIBRARY_PAGES: Trang
+  HINT_LIBRARY: Trang cho mỗi thiết bị một thẻ riêng. Danh sách tất cả game đặt game của mọi thiết bị đã khởi động, PS2, PS1 và ứng dụng, vào một trang. Giống cài đặt Danh sách tất cả game trong Nguồn game.
+  VMC_EXPORT_PSU: Chép ra dạng PSU
+  HINT_VMC_EXPORT_PSU: Chép bản lưu đã chọn vào thư mục thành một tệp .psu, dạng tệp lưu mà uLaunchELF, EMS và Apollo dùng. Thẻ không thay đổi.
+  VMC_SAVES_ERR_PSU: Tệp .psu này bị cụt hoặc không phải bản lưu PS2.
+  FILE_MANAGER: Quản lý tệp
+  FM_DRIVES: Ổ
+  FM_UP: .. (lên một thư mục)
+  FM_PAGE: Trang %d / %d, %d mục
+  FM_EMPTY: Thư mục này trống.
+  FM_CANT_OPEN: Không thể mở %s.
+  FM_CLIP_COPY: 'Bộ nhớ tạm: %d để chép'
+  FM_CLIP_CUT: 'Bộ nhớ tạm: %d để chuyển'
+  FM_MARKED: Đã đánh dấu %d
+  FM_PASTE: Dán vào đây
+  FM_NEW_FOLDER: Thư mục mới
+  FM_OPEN: Mở
+  FM_COPY: Chép
+  FM_CUT: Cắt
+  FM_MARK: Đánh dấu
+  FM_UNMARK: Bỏ đánh dấu
+  FM_PASTE_PSU: Dán dạng PSU
+  FM_NO_SAVES: Không có gì trong bộ nhớ tạm là thư mục lưu (thư mục có icon.sys).
+  FM_UNPACK_PSU: Giải nén PSU vào đây
+  HINT_FM_ROW: Chéo mở thư mục, hoặc hiện những gì làm được với tệp. Vuông đánh dấu nó. Tam giác hiện những gì làm được với nó. L1/R1 lật trang, Tròn lên một thư mục.
+  HINT_FM_PASTE: 'Chép hoặc chuyển nội dung bộ nhớ tạm vào thư mục này. Tên đã có không bao giờ bị thay: nó được bỏ qua và nêu tên. Thư mục lưu dán vào thẻ nhớ sẽ vào gốc thẻ, còn .psu dán vào đó sẽ giải nén thành bản lưu.'
+  HINT_FM_NEW_FOLDER: Tạo thư mục ở đây, với tên bạn nhập.
+  HINT_FM_COPY: Đưa các mục đã đánh dấu, hoặc mục này nếu chưa đánh dấu mục nào, vào bộ nhớ tạm. Dán vào đây sẽ chép chúng.
+  HINT_FM_CUT: Đưa các mục đã đánh dấu, hoặc mục này nếu chưa đánh dấu mục nào, vào bộ nhớ tạm. Dán vào đây sẽ chuyển chúng; mỗi mục chỉ rời chỗ cũ khi đã đầy đủ ở chỗ mới.
+  HINT_FM_RENAME: Đặt tên mới cho mục này, nhập bằng bàn phím.
+  HINT_FM_DELETE: Xóa các mục đã đánh dấu, hoặc mục này nếu chưa đánh dấu mục nào, kể cả thư mục cùng mọi thứ bên trong. Bạn sẽ được hỏi trước.
+  HINT_FM_PASTE_PSU: 'Tạo ở đây một tệp .psu từ mỗi thư mục lưu trong bộ nhớ tạm (thư mục có icon.sys): dạng tệp lưu mà uLaunchELF, EMS và Apollo dùng. Bản lưu gốc không thay đổi.'
+  HINT_FM_UNPACK_PSU: Giải nén tệp .psu này thành thư mục lưu ở đây. Trên thẻ nhớ, bản lưu vào gốc thẻ, nơi game tìm nó.
+  HINT_FM_OPEN: Mở thư mục này.
+  HINT_FM_RUN: Chạy ELF này, như một ứng dụng trên trang Ứng dụng.
+  HINT_FM_MARK: Đánh dấu mục này, để Chép, Cắt và Xóa áp dụng cho mọi mục đã đánh dấu. Vuông trên một dòng cũng vậy.
+  FM_DELETE_CONFIRM: Xóa %s? Không thể hoàn tác.
+  FM_DELETE_MARKED_CONFIRM: Xóa %d mục đã đánh dấu? Không thể hoàn tác.
+  FM_WORKING: Đang chép %s... %d%%
+  FM_DELETING: Đang xóa %s...
+  FM_FAILED: '%s: %s'
+  FM_ERR_EXISTS: Đã có mục cùng tên.
+  FM_ERR_INSIDE: Không thể đặt thư mục vào chính nó.
+  FM_ERR_NAME: Không thể dùng tên đó ở đây.
+  FM_ERR_READ: Không đọc được.
+  FM_ERR_WRITE: Không ghi được. Ổ đầy hay bị chống ghi?
+  FM_ERR_DELETE: Không xóa được.
+  FM_ERR_DEEP: Thư mục lồng quá sâu.
+  FM_ERR_MEMORY: Không đủ bộ nhớ.
+  FM_READ_ONLY: Bật Thao tác ghi trong Cài đặt để sửa tệp.
+  FM_RUN_HDD: ELF trên HDD trong được chạy từ trang Ứng dụng.
+  ALT_BACKGROUND: Nền thay thế
+  HINT_ALT_BACKGROUND: Hiện nền thay thế của giao diện (alt= trong conf_theme.cfg) thay cho nền mặc định. Giao diện không có nền thay thế không đổi.
+  VMC_KIND_SERIES: 'Thẻ loạt game: các game trong loạt này mặc định dùng tên này, nên bản lưu trên đó có thể dùng qua lại giữa chúng.'
+  VMC_KIND_GAME: 'Thẻ game: đặt theo ID của game này.'
+  VMC_KIND_GENERIC: 'Thẻ chung: dùng chung cho mọi game đặt cùng một thẻ chung.'
+  NEUTRINO_SMB_UNSUPPORTED: Neutrino này không hỗ trợ SMB -- khởi chạy bằng lõi OPL.
+  NEUTRINO_SMB_PORT: Neutrino chỉ tới được SMB qua cổng 445 -- khởi chạy bằng lõi OPL.
+  NEUTRINO_SMB_DIALECT: Máy chủ này không cung cấp SMB 3.0 mà Neutrino cần -- khởi chạy bằng lõi OPL.
+  NEUTRINO_SMB_VMC: Neutrino không thể ghi VMC trên thư mục chia sẻ SMB -- khởi chạy bằng lõi OPL.
+  NEUTRINO_SMB_LIMITS: Các cài đặt SMB này vượt giới hạn của Neutrino -- khởi chạy bằng lõi OPL.
+  MENU_ROW_CHANGED: Danh sách game đã thay đổi khi mục này đang mở, nên không có gì được thực hiện. Vui lòng thử lại.
+  BOOT_THEME_WAIT: Chờ giao diện khi khởi động
+  HINT_BOOT_THEME_WAIT: 'Số giây màn hình khởi động chờ giao diện đã lưu trong lúc ổ của nó khởi động. 0 = Tắt: menu mở ngay và giao diện hiện ra ngay khi tìm thấy.'
+  PS1_DUPLICATES: Bản trùng PS1
+  HINT_PS1_DUPLICATES: 'Game PS1 vừa là VCD POPSTARTER vừa là ảnh Ember. Cả hai: hai dòng. Ember: chỉ Ember. POPSTARTER: chỉ VCD. Cùng tiêu đề, bỏ qua chữ hoa/thường và ID đĩa ở đầu, là cùng một game. Chỉ ảnh hưởng hiển thị.'
+  PS1_DUPLICATES_BOTH: Cả hai
+  LIST_CFG_TEXT: Tiêu đề và mô tả trong danh sách
+  HINT_LIST_CFG_TEXT: 'Tiêu đề và Mô tả từ CFG của game mà giao diện hiện cạnh danh sách. Giao diện: theo cài đặt của giao diện. Bật: hiện kể cả khi giao diện tắt. Tắt: ẩn. Trang thông tin luôn hiện chúng.'
+  APP_HANDOFF_PATH: Đường dẫn giao cho ứng dụng
+  HINT_APP_HANDOFF_PATH: 'Kiểu cũ: ứng dụng BDM nhận massN:/...; thiết bị khác giữ đường dẫn thường. Theo loại: ứng dụng BDM được hỗ trợ nhận usbN:/..., ataN:/..., ilinkN:/... hoặc mx4sioN:/... khi nhận diện được, nếu không thì massN:. Chỉ đường dẫn giao cho ứng dụng thay đổi; việc nạp ELF giữ nguyên. Cfg từng ứng dụng: HANDOFFPATH=LEGACY hoặc TYPED.'
+  APP_HANDOFF_LEGACY: Kiểu cũ (mass)
+  APP_HANDOFF_TYPED: Theo loại (usb0:, ata0:)
+  CONSOLE_ILINK_ID: ID i.LINK của máy
+  HINT_CONSOLE_ILINK_ID: Chỉ lõi OPL gốc; Neutrino bỏ qua. Nhập 16 chữ số thập lục phân theo thứ tự byte. Để trống hoặc toàn số 0 sẽ dùng ID của máy này. Không thay đổi phần cứng lưu trữ i.LINK.
+  INVALID_CONSOLE_ILINK_ID: ID i.LINK của máy phải để trống hoặc đúng 16 chữ số thập lục phân (0-9, A-F). Cài đặt chưa được lưu.
+  LAUNCH_CONSOLE_ILINK_ID_FALLBACK: ID i.LINK của máy đã lưu không hợp lệ và bị bỏ qua. Game này sẽ dùng ID thật của máy.
+  NETWORK_SMB2_FALLBACK: '%d: Không nạp được trình điều khiển SMB2. Duyệt bằng SMBv1 cho tới lần khởi động sau.'
+  NETCFG_PROTOCOL: Giao thức
+  NETCFG_ACCESS: Truy cập
+  NETCFG_SMB_VERSION: Phiên bản SMB
+  BDM_DEVICES_START_MODE: Chế độ khởi động thiết bị BDM
+  SOURCE_BDM_HDD: '      HDD trong (exFAT)'
+  SOURCE_USB: '      USB'
+  SOURCE_MX4SIO: '      MX4SIO'
+  SOURCE_PCCF: '      PC CARD CF (thử nghiệm)'
+  SOURCE_DVR: '      DESR DVR (thử nghiệm)'
+  SOURCE_ILINK: '      iLink'
+  NET_CONNECTIVITY: Kết nối mạng
+  SOURCE_NET_PROTOCOL: '      Giao thức'
+  APPS_START_MODE: Chế độ khởi động trang Ứng dụng
+  FAV_START_MODE: Chế độ khởi động trang Yêu thích
+  VCD_LIST_SETTINGS: Cài đặt danh sách game VCD
+  MMCE_SEND_GAMEID: Gửi GameID khi khởi chạy
+  DISCART: Ảnh đĩa
+  BGART: Ảnh nền
+  ART_DELAY: Độ trễ ảnh
+  APPLYGAMEID_BARCODE: Hiện mã vạch GameID (Pixel FX)
+  NEUTRINO_ADV_ARGS: Tham số nâng cao của Neutrino
+  ADV_HDD_SPINDOWN: Dừng quay HDD
+  ADV_BDM_CACHE: '      USB, MX4SIO, iLink, UDPBD'
+  SEL_COLORED: 'Lựa chọn: có màu'
+  HINT_SEL_COLORED: Vẽ dòng đang chọn bằng Màu lựa chọn. Tắt thì vẽ cùng màu với các dòng khác.
+  SEL_CURSOR: 'Lựa chọn: con trỏ'
+  HINT_SEL_CURSOR: Vẽ thanh nhỏ ở mép trái dòng đang chọn. Giao diện gạch chân dòng không có con trỏ.
+  SEL_HIGHLIGHT: 'Lựa chọn: tô sáng'
+  HINT_SEL_HIGHLIGHT: Vẽ thanh phía sau dòng đang chọn, hoặc đường kẻ dưới nó ở giao diện dùng kiểu đó.
+  SHOW_LEGEND: Hiện chú thích
+  HINT_SHOW_LEGEND: Hiện chú thích nút ở cuối menu và trang thông tin. Tắt thì ẩn trong mọi giao diện; các nút vẫn hoạt động.
+  WALLPAPER: Hình nền riêng
+  HINT_WALLPAPER: Vẽ wallpaper.png từ thư mục lưu cài đặt phía sau các trang menu, với mọi giao diện. Tối đa 512x512, bảng màu 8-bit (256 màu).
+  AMBIENT_EFFECTS: Hiệu ứng không gian
+  HINT_AMBIENT_EFFECTS: Hiện cảnh ánh sáng pha lê liền mạch, cùng hiệu ứng hội tụ ngắn khi khởi chạy. Tắt thì giữ nền tĩnh và hiệu ứng mờ dần gốc.
+  WALLPAPER_MISSING: 'Hình nền riêng: không có wallpaper.png trong thư mục cài đặt. Đang hiện nền của giao diện.'
+  WALLPAPER_REJECTED: 'Hình nền riêng: wallpaper.png phải tối đa 512x512 với bảng màu 8-bit (256 màu). Đang hiện nền của giao diện.'
+  POPSTARTER_SMB_V1: POPSTARTER kết nối bằng SMBv1 cho game này. Máy chủ trong Cài đặt mạng POPSTARTER phải chấp nhận SMBv1.
+  EXIT_MENU: Thoát về
+  HINT_EXIT_MENU: 'Trình duyệt PS2: mở Trình duyệt, giữ chương trình menu trên thẻ (FMCB, OSDMenu) khi có thể. OSDSYS (Bỏ qua cập nhật): menu máy không có chương trình menu trên thẻ. OSDSYS (Có cập nhật): cách thoát riêng của máy. Lựa chọn BOOT: chạy ELF có tên từ mc0:/BOOT, rồi mc1:/BOOT nếu cần.'
+  EXIT_MENU_CONSOLE: OSDSYS (Có cập nhật)
+  EXIT_MENU_BROWSER: Trình duyệt PS2
+  EXIT_MENU_OSDSYS_SKIPMC: OSDSYS (Bỏ qua cập nhật)
+  CONFIRMATION_EXIT_APP: Thoát RiptOPL?
+  UPDATE_CHECK: Kiểm tra cập nhật
+  UPDATE_CHECKING: Đang kiểm tra cập nhật...
+  UPDATE_NEWEST: Bạn đang có bản mới nhất (%d).
+  UPDATE_AGAIN: Vẫn tải lại?
+  UPDATE_AVAILABLE: Đã có bản %d (bạn đang có %d). Tải về và cài đặt?
+  UPDATE_DOWNLOADING: Đang tải bản cập nhật... %d KB
+  UPDATE_DONE: Đã cập nhật lên bản %d. Bản này chạy vào lần sau bạn mở RiptOPL.
+  UPDATE_ERR_PLACE: Không xác định được ELF đang chạy để cập nhật an toàn. Hãy chạy từ thẻ nhớ, MMCE, USB/exFAT hoặc đường dẫn phân vùng APA đầy đủ.
+  UPDATE_ERR_UNVERSIONED: Bản này không có số bản dựng để so với bản phát hành. Hãy tải bản phát hành từ GitHub.
+  UPDATE_ERR_NETBUSY: Mạng đang được UDPBD hoặc UDPFS dùng. Chọn SMB, HTTP hoặc Tắt làm giao thức mạng, khởi động lại RiptOPL, rồi thử lại.
+  UPDATE_ERR_NETWORK: Không có mạng. Kiểm tra cáp và cài đặt mạng.
+  UPDATE_ERR_CLOCK: Đặt đồng hồ máy trong Ngày và giờ ở menu chính. Kết nối bảo mật cần điều này.
+  UPDATE_ERR_GITHUB: Kết nối bảo mật tới GitHub thất bại (lỗi %d).
+  UPDATE_ERR_WRITE: Không ghi được bản cập nhật. Thiết bị có đầy không? RiptOPL không bị thay đổi.
+  UPDATE_ERR_VERIFY: Tệp tải về không khớp mã kiểm tra của bản phát hành. RiptOPL không bị thay đổi.
+  UPDATE_ERR_SWAP: Không thể thay ELF. Nếu RiptOPL không chạy, hãy chép lại vào thiết bị.
+  UPDATE_ERR_RESTORE: Không thể thay ELF hoặc khôi phục nó. Bản cũ là %s.BAK nằm cạnh. Hãy đổi tên lại bằng trình quản lý tệp.
+  DATE_TIME: Ngày và giờ
+  HINT_DATE_TIME: Đặt đồng hồ máy, theo múi giờ đã chọn trong Cấu hình hệ thống của máy.
+  DATE: Ngày
+  TIME: Giờ
+  DATE_TIME_ERROR: Chưa đặt được đồng hồ. Hãy kiểm tra ngày và thử lại.
+  DATE_TIME_SYNC: Đặt từ Internet
+  HINT_DATE_TIME_SYNC: Đặt đồng hồ máy từ Internet. Dòng Múi giờ quyết định cách hiển thị.
+  DATE_TIME_SYNCING: Đang lấy giờ từ Internet...
+  DATE_TIME_SYNCED: Đã đặt đồng hồ từ Internet.
+  DATE_TIME_SYNC_ERROR: Không máy chủ thời gian nào trả lời. Kiểm tra cáp và cài đặt mạng, rồi thử lại.
+  CAT_NFS_SERVER: '- Máy chủ NFS -'
+  NFS_EXPORT: Export NFS
+  HINT_NFS_EXPORT: Export trên máy chủ NFS, ví dụ /srv/ps2, hoặc / cho toàn bộ máy chủ. RiptOPL dùng NFS phiên bản 4.0 qua cổng 2049.
+  NFS_WRITES: Ghi NFS
+  HINT_NFS_WRITES: 'Tắt: RiptOPL chỉ đọc export, dù máy chủ cho phép gì, giữ cài đặt game cạnh cài đặt của nó và không dùng VMC ở đó. Bật: đổi tên, xóa, lưu và VMC trên export, nơi máy chủ cho phép.'
+  NFS_ERROR_CONN: '%d: Không thể kết nối máy chủ NFS. Máy chủ phải cung cấp NFS phiên bản 4.0 qua cổng 2049.'
+  NFS_ERROR_ACCESS: '%d: Máy chủ NFS từ chối PS2 này.'
+  NFS_ERROR_EXPORT: '%d: Không mở được export NFS. Hãy kiểm tra Export NFS và địa chỉ máy chủ.'
+  NFS_NEUTRINO_UNSUPPORTED: Neutrino này không hỗ trợ NFS -- khởi chạy bằng lõi OPL.
+  NEUTRINO_NFS_VMC: Neutrino không thể ghi VMC trên export NFS -- khởi chạy bằng lõi OPL.
+  NFS_LIMITS: Các cài đặt NFS này vượt giới hạn của Neutrino -- khởi chạy bằng lõi OPL.
+  NFS_READ_ONLY_VMC: Ghi NFS đang tắt, nên không thể dùng VMC trên export. Game lưu vào thẻ nhớ thật.
+  NFS_NO_PS1: POPSTARTER không thể khởi chạy qua NFS. Hãy dùng Ember, hoặc SMB, cho game này.
+  NFS_EMBER_NO_SAVES: Ghi NFS đang tắt, nên Ember không thể giữ bản lưu thẻ nhớ trong thư mục của game này.
+  EXIT_MENU_BOOT2: mc?:/BOOT/BOOT2.ELF
+  EXIT_MENU_BOOT: mc?:/BOOT/BOOT.ELF
+  POPSTARTER_MMCE_TWO_CARDS: POPStarter dùng MMCE Khe 1 khi nó được kết nối. Hãy rút thẻ đó để khởi chạy game này từ Khe 2.
+  L3_VIEW_FILTER: Chế độ xem/Lọc
+  L3_HOLD_FOR_THEME: Giữ để đổi giao diện
+  L3_TAP_FOR_FILTER: Chạm để lọc
+  UPDATE_OPEN_CLOCK: Kiểm tra cập nhật cần đồng hồ PS2. Mở Ngày và giờ ngay?
+  UPDATE_ERR_CONNECT: Không kết nối được GitHub (lỗi %d). Kiểm tra DNS và truy cập Internet của mạng.
+  UPDATE_ERR_CERTIFICATE: Không xác minh được chứng chỉ của GitHub (lỗi %d). Kiểm tra Ngày và giờ ở menu chính.
+  UPDATE_ERR_RESPONSE: GitHub trả về phản hồi cập nhật không dùng được (lỗi %d).
+  UPDATE_ERR_TIMEOUT: Yêu cầu cập nhật tới GitHub đã hết thời gian (lỗi %d).
+  THEME_SETTINGS: Cài đặt giao diện
+  LAYOUT_SETTINGS: Cài đặt bố cục
+  HINT_LAYOUT_SETTINGS: Chỉnh kích thước, hoạt ảnh và độ mờ Coverflow, hoặc chọn bố cục Lưới.
+  UPDATE_RELAUNCH: Chạy ngay?
+  UPDATE_RELAUNCH_FAILED: Đã cài bản cập nhật. Hãy mở lại RiptOPL từ trình khởi chạy của bạn.
+  UPDATE_ERR_METADATA: Đã cài ELF, nhưng không ghi được version.txt (lỗi %d). Kiểm tra cập nhật để chỉ thử lại tệp đó.
+  UPDATE_METADATA_RETRY: Đang ghi version.txt...
+  PROJECT_HOME: 'Trang dự án:'
+  TIME_ZONE: Múi giờ
+  HINT_TIME_ZONE: Máy theo múi giờ và giờ mùa hè đặt trong Cấu hình hệ thống của máy. Chọn múi khác để hiện đồng hồ theo múi đó.
+  TIME_ZONE_CONSOLE: Máy
+  SUMMER_TIME: Giờ mùa hè
+  HINT_SUMMER_TIME: Cộng thêm một giờ vào múi giờ đã chọn.
+  RA_GAME_OFF: Tắt RetroAchievements
+  HINT_RA_GAME_OFF: Khởi chạy game này không có RetroAchievements. Game chạy như khi RetroAchievements tắt. Các game khác vẫn giữ.
+  GLC_UDPBD: '      UDPBD'
+  GLC_MMCE: '      MMCE'
+  GLC_NETWORK: '      Mạng (SMB/NFS)'
+  GLC_UDPFS: '      UDPFS'
+  COVER_SHAPE: Hình dạng bìa
+  HINT_COVER_SHAPE: 'Hỗn hợp vẽ mỗi bìa trong khung riêng. PS2, PS1 hoặc APP vẽ mọi bìa trong khung đó, ảnh được cắt cho vừa: ở PS2, ảnh PS1 mất dải logo bên trái; ở PS1, ảnh PS2 mất dải logo phía trên.'
+  COVER_ART_SOURCE: Ảnh bìa
+  HINT_COVER_ART_SOURCE: Thường dùng ART/<game ID>_COV. PSBBN dùng ảnh vuông PSBBN Art Database trong ART/PSBBN/<game ID>.png, như LUNA, và bìa Thường cho game không có ở đó. Cắt bỏ dải logo khỏi mọi bìa Thường và lấp đầy khung hộp PS2 bằng nó.
+  APPS_ART_SOURCE: Nguồn ảnh ứng dụng
+  HINT_APPS_ART_SOURCE: 'Nơi lấy ảnh ỨNG DỤNG. Thiết bị của ứng dụng đọc từ thiết bị chứa từng ứng dụng. Lựa chọn khác đọc ảnh của mọi ứng dụng từ thư mục ART của thiết bị đó, và khởi động thiết bị lần đầu cần đến nếu chế độ khởi động là Thủ công. Thiết bị đang Tắt không được khởi động: dùng thiết bị của chính ứng dụng.'
+  RA_NETPAD: Tay cầm mạng RA (thử nghiệm)
+  HINT_RA_NETPAD: 'Nút từ thẻ PAD của xeRAbora: trong menu này, và ở cổng 1 trong game được theo dõi sau 30 giây'
+  NETPAD_MODE: Mạng (xeRAbora)
+  UPDATE_INSTALLING: Đang cài... (%d / %d KB)
+  UPDATE_FINISHING_ELF: Đang hoàn tất ghi ELF...
+  UPDATE_STALLED_RESTART: Tải bản cập nhật hết thời gian trước khi cài. Hãy khởi động lại RiptOPL nếu máy vẫn bận.
+  DATE_TIME_SYNC_DNS: PS2 có địa chỉ mạng nhưng không tìm được máy chủ thời gian. Nó cần đường ra Internet, như cáp tới router hoặc tới máy tính chia sẻ kết nối. Với địa chỉ tĩnh, hãy kiểm tra Cổng mạng và DNS trong Cài đặt mạng.
+  VCD_NAME_NOT_READABLE: POPSTARTER không mở được tên có các ký tự này. Hãy đổi tên game.
