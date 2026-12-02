@@ -223,6 +223,11 @@ int main(void) {
     ra_handle_pc(padded,128);assert(events==5 && !ra_event.title[0] && RA_EVENT_POINTS(ra_event.kind)==10);
     ra_handle_pc("RAU1 4294967296 5 Bad",21);assert(events==5);
     ra_handle_pc("RAU1 ",5);assert(events==5);
+    char test_unlock[] = "RAU1 0 0"; /* xeRAbora --test-unlock sends this unpadded */
+    ra_handle_pc(test_unlock, sizeof(test_unlock) - 1);
+    assert(events == 6 && control_acks == 6 && ra_event.kind == RA_EVENT_UNLOCK && ra_event.arg == 0);
+    ra_handle_pc(test_unlock, sizeof(test_unlock) - 1);
+    assert(events == 6); /* the unicast and broadcast copies give one pulse */
     puts("PASS: title/points, richer duplicate upgrade, padded legacy notices, DMA ownership and overflowing IDs");
     puts("PASS: read-cost fields, PC reset event, unlock deduplication and unknown-event rejection");
 
