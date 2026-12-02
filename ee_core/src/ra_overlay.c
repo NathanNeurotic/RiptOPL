@@ -411,10 +411,13 @@ void RA_OverlayOnVblank(unsigned int frames)
     }
     /* A busy GIF path returns 1 and is retried next frame. 0 means this display
        cannot take a card at all (no tracked framebuffer, an unsupported format or
-       size): show the unlock as the gold pulse instead of nothing. */
+       size): show the unlock as the gold pulse instead of nothing. The pulse
+       blends circuit 1 against BGCOLOR with circuit 2 off, so a game that shows
+       circuit 2 keeps its picture and gets no notice. */
     if (!draw_card()) {
         ra_ovl_running = 0;
-        RA_PulseStart(frames);
+        if (!(GSMSourceGSRegs.pmode & 2))
+            RA_PulseStart(frames);
     }
 }
 #endif

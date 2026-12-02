@@ -115,11 +115,20 @@ int main(void) {
   assert(pulse_starts==0);
   RA_OverlayOnVblank(500);assert(!ra_ovl_running && pulse_starts==1);
   RA_OverlayOnVblank(501);assert(pulse_starts==1);
+  /* A game showing circuit 2: the pulse would turn its picture off, so no
+     fallback there. */
+  GSMSourceGSRegs.pmode=2;
+  event->seq=11;event->commit=11;
+  RA_OverlayOnVblank(502);assert(!ra_ovl_running && pulse_starts==1);
+  GSMSourceGSRegs.pmode=3;
+  event->seq=12;event->commit=12;
+  RA_OverlayOnVblank(503);assert(!ra_ovl_running && pulse_starts==1);
+  GSMSourceGSRegs.pmode=1;
  }
  RA_OverlaySetPacketBuffer(NULL);assert(!draw_card());
  assert(RA_OverlayEventBuffer()==pulse_buffer);
  {unsigned before=pulses;RA_OverlayOnVblank(221);assert(pulses==before+1 && pulse_starts==1);}
- puts("PASS: card bounds, sliced rasterization, GIF state refusal, CT32/CT16 packet lengths, torn events, reset, an untitled (xeRAbora) card, the pulse for an undrawable display and the pulse fallback");
+ puts("PASS: card bounds, sliced rasterization, GIF state refusal, CT32/CT16 packet lengths, torn events, reset, an untitled (xeRAbora) card, the pulse for an undrawable display (circuit 1 only) and the pulse fallback");
 }
 """
 fallback_tests=r"""
