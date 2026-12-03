@@ -441,7 +441,7 @@ static void usb_config_set(int result, int count, void *arg)
         for (i = 0; i < GIP_INPUT_LEN; i++)
             zero[i] = 0;
         translate_pad_gip(zero, &ds34pad[pad].ds2); // neutral until the first report arrives
-        gip_ds2_raw[pad] = ds34pad[pad].ds2;        // same neutral state for the per-poll macro source
+        mips_memcpy(&gip_ds2_raw[pad], &ds34pad[pad].ds2, sizeof(gip_ds2_raw[pad])); // same neutral state for the per-poll macro source
 
         if (UsbInterruptTransfer(ds34pad[pad].outEndp, gip_power_on, sizeof(gip_power_on), gip_out_cb, NULL) != USB_RC_OK) {
             SignalSema(ds34pad[pad].sema);
@@ -707,7 +707,7 @@ int ds34usb_get_data(u8 *dst, int size, int port)
         ret = ds34pad[port].analog_btn & 1;
         gip_send_rumble(port, ds34pad[port].lrum, ds34pad[port].rrum);
         CpuSuspendIntr(&state);
-        processed = gip_ds2_raw[port];
+        mips_memcpy(&processed, &gip_ds2_raw[port], sizeof(processed));
         CpuResumeIntr(state);
         padMacroPerform(&processed, 0); // the Guide button is a separate GIP packet and is not read
         mips_memcpy(dst, &processed, size);
