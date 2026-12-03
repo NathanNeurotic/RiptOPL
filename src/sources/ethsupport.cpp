@@ -1128,7 +1128,7 @@ void EthSource::launchCue(item_list_t *itemList, const char *cueName, config_set
 
 // SMB through Neutrino (-bsd=smb -dvd=smb:<path>, ps2max32/neutrino PR #236 by Ronnie Sahlberg).
 // SMB follows the global core unless the game overrides it. Neutrino has limits the OPL core
-// does not (port 445, SMB 3.0 dialect only, read-only, no VMC on the share). Each limit
+// does not (port 445, its own SMB 3.0 connection, read-only, no VMC on the share). Each limit
 // is checked here, before anything is prepared, and a miss says why and returns 0: the caller goes on
 // with the OPL core. 1 = handled (handed off to Neutrino, or the user backed out of a dialog).
 // NFS (-bsd=nfs -dvd=nfs:<path>, ps2max32/neutrino PR #240) is the same, with nfs_cdvdman as its OPL core.
@@ -1176,18 +1176,9 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
         host::ui().warning(_l(_STR_NEUTRINO_SMB_PORT), NEUTRINO_FALLBACK_WARNING);
         return 0;
     }
-    // usmb2 offers only the 3.0 dialect; a server that negotiated lower cannot serve a launch.
-    // Ask the driver for the live dialect (a keepalive reconnect can have renegotiated), and fall
-    // back to the cached value only when the driver cannot answer (smbman: -EINVAL; session lost).
-    if (!nfs) {
-        int dialect = fileXioDevctl(gEthSupport.base(), SMB2_DEVCTL_GETDIALECT, NULL, 0, NULL, 0);
-        if (dialect <= 0)
-            dialect = gEthSupport.smbNegotiatedDialect();
-        if (dialect > 0 && dialect < 0x0300) {
-            host::ui().warning(_l(_STR_NEUTRINO_SMB_DIALECT), NEUTRINO_FALLBACK_WARNING);
-            return 0;
-        }
-    }
+    // No dialect check here: the browse connection's dialect says nothing about Neutrino's. smb2man
+    // offers 2.0.2/2.1 first, so a server that also speaks 3.0 (Windows, Samba, PS2 Servers) answered 2.1
+    // and every Neutrino launch went to the OPL core. Neutrino dials its own SMB 3.0 connection.
     // smb_ioman/smb_fhi (nfs_ioman/nfs_fhi) are read-only: a VMC on the share cannot be written. An enabled
     // VMC keeps the game on the OPL core, whose smb_mcemu writes it. With NFS Writes Off there is none to keep.
     if (itemList->flags & MODE_FLAG_READ_ONLY)
