@@ -350,6 +350,12 @@ def source_checks():
           inst.index("suWriteElf(target.path, SU_FIO_CREAT | SU_FIO_TRUNC, f)") < version_pos and
           version_pos < success_pos,
           "the direct ELF install completes before the validated revision write, which precedes success")
+    check("ram_reserve_checked", "SU_RAM_RESERVE" in src and "malloc(SU_RAM_RESERVE)" in src,
+          "the RAM download must reserve heap headroom before accepting the ELF")
+    ioman = (ROOT / "src/platform/ioman.cpp").read_text(encoding="utf-8")
+    m_stack = re.search(r"THREAD_STACK_SIZE\s*=\s*\(\s*(\d+)\s*\*\s*1024\s*\)", ioman)
+    check("io_worker_stack_size", m_stack is not None and int(m_stack.group(1)) >= 128,
+          "the I/O worker stack must be at least 128 KB for TLS and fileXio")
     labels = re.findall(r"^\s*(?:-\s*)?label:\s*(\S+)\s*$", (ROOT / "lng/tmpl/_base.yml").read_text(encoding="utf-8"), re.M)
     check("update_labels_append", labels.index("UPDATE_RELAUNCH") > labels.index("UPDATE_ERR_RESTORE") and
           labels.index("UPDATE_RELAUNCH_FAILED") > labels.index("UPDATE_ERR_RESTORE"),

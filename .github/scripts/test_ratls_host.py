@@ -50,6 +50,8 @@ assert "(clock_t)(clock() - start) >= (clock_t)ms * (CLOCKS_PER_SEC / 1000)" in 
 assert "int ms = RATLS_DEADLINE_MS" in _ps2
 assert "> bio->deadline" not in _ps2 and "RATLS_DEADLINE_MS * CLOCKS_PER_SEC" not in _ps2
 assert _get.index("clock_t start = clock();") < _get.index("gethostbyname(")
+assert "FIONBIO" in _ps2 and "ps2ipc_select(" in _ps2 and "ps2ipc_getpeername(" in _ps2
+assert "0x08 | 0x01" not in _ps2 and "ratlsTcpRecv" not in _ps2
 
 
 checks = 0
