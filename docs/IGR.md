@@ -214,19 +214,20 @@ into the picture the game is showing, which it finds through the same GS write b
 * In the **RetroAchievements** editions `ee_core` has no room for the menu beside RA, so there the menu is a
   small program of its own, `igrovl.elf`, that the loader copies into the top 16 KB of the module area
   (0xCC000 to 0xD0000) only for a launch with *In-Game Menu* on. With the menu off nothing is copied and the
-  module area is what it always was. A game whose modules are moved elsewhere (`mod_storage_location_list`),
-  or run past 0xCC000, gets the plain combo in those editions, and with **Debug Colors** on the combo blinks
-  grey first. The modules run past it when a launch carries many of them beside RetroAchievements telemetry
-  (212 KB lie below the menu; the IGR worker's stack takes 4 KB of them, and the experimental achievement cards
-  alone take 30 KB).
+  module area is what it always was. A launch whose modules run past 0xCC000 gets the plain combo in those
+  editions, and with **Debug Colors** on the combo blinks grey first. (The two games whose modules are moved
+  elsewhere get no IGR at all; see *When the launch has no room for IGR* above.) The modules run past it when a
+  launch carries many of them beside RetroAchievements telemetry (212 KB lie below the menu; the IGR worker's
+  stack takes 4 KB of them, and the experimental achievement cards alone take 30 KB).
 * The IGR worker's 4 KB stack sits after the modules and before the cheats, the achievements list and the menu,
   so in the menu builds those have 4 KB less room below the menu than before. A launch that was close to the
   limit may now get the grey "no room" blink, or the menu without its CHEATS or ACHIEVEMENTS page, a little more
   often.
 * Not in the IGS (`-extra1`), freeze-report and EE SIO debug builds: `ee_core` has no room for both. Those
   keep the plain combo and have no *In-Game Menu* row.
-* The CHEATS page needs a game whose modules sit at the usual address; a few games moved elsewhere
-  (`mod_storage_location_list`) get the menu without it, and their cheats run as ticked before launch.
+* The CHEATS page needs a game whose modules sit at the usual address. The games moved elsewhere
+  (`mod_storage_location_list`) get no IGR worker and so no menu at all (see *When the launch has no room
+  for IGR* above); their cheats run as ticked before launch.
 
 The menu is **[RIPPS2](https://gitlab.com/akilluminati247/RIPPS2)'s** (by **[akilluminati47](https://gitlab.com/akilluminati247)**), itself built on ORBIT's [Neutrino](https://github.com/ps2max32/neutrino) in-game menu
 (danielnuld/ps2-launcher, AFL-3.0); the silent pause and the exact picture are [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2)'s too (build 108,
