@@ -55,7 +55,7 @@ typedef struct
     void *inflater;
 } SuZip;
 
-int suZipBegin(SuZip *zip, SuZipFile *files, int count); /* 0, or -1 out of memory */
+int suZipBegin(SuZip *zip, SuZipFile *files, int count);       /* 0, or -1 out of memory */
 int suZipFeed(SuZip *zip, const unsigned char *data, int len); /* 0, or -1: not an archive this reads */
 int suZipDone(const SuZip *zip);                               /* 1 once every entry has been read */
 void suZipEnd(SuZip *zip);                                     /* frees the reader, not the files kept */
