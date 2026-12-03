@@ -99,6 +99,11 @@ static int suRemoteRev;    /* the release's build number */
 static int suInstalledRev; /* a build installed this session: the running ELF is older than the file */
 static int suVersionPending; /* the ELF is installed; only version.txt still needs a retry */
 static unsigned char suSha[32];
+static int suLangsFound;           /* the release carries RIPTOPL-LANGS-<version>.zip */
+static char suLangsName[96];
+static unsigned char suLangsSha[32];
+static int suLangsWanted, suLangsWritten; /* language files the archive had, and those written */
+static const int SU_LANGS_MAX = 32 * 1024 * 1024; /* read as it arrives, never held whole; about 8 MB now */
 
 struct SuBuffers
 {
@@ -377,6 +382,7 @@ static void suCheckWorker(void)
     SuSums sums = {static_cast<char *>(malloc(SU_SUMS_MAX)), 0};
 
     suResult = SU_ERR_MEMORY;
+    suLangsFound = 0;
     if (b != NULL && sums.text != NULL && (suResult = suNetworkUp()) == SU_OK) {
         int rc = suFetch(b, SU_RELEASE_PATH "SHA256SUMS.txt", SU_SUMS_MAX,
                          suSumsSink, &sums);
@@ -390,6 +396,8 @@ static void suCheckWorker(void)
 #endif
         else
             suResult = suRemoteRev > suRevision(OPL_VERSION) && suRemoteRev > suInstalledRev ? SU_OK : SU_NEWEST;
+        if (suResult == SU_OK || suResult == SU_NEWEST)
+            suLangsFound = suFindLanguages(sums.text, sums.len, suLangsName, sizeof(suLangsName), suLangsSha) == 0;
     }
     free(sums.text);
     free(b);
@@ -570,6 +578,111 @@ done:
     suBusy = 0;
 }
 
+/* The language files the menu found (lang_<name>.lng, one per language) are taken from the release's
+   language archive and written over the same files. Nothing is written unless the whole archive
+   matched its SHA-256; a language the archive does not carry is left alone. */
+struct SuLangs
+{
+    SuZip zip;
+    mbedtls_sha256_context sha;
+};
+
+static int suLangsSink(void *ctx, const char *data, int len)
+{
+    if (suPhase == SuInstallPhase::Cancelled)
+        return -1;
+    SuLangs *l = static_cast<SuLangs *>(ctx);
+    mbedtls_sha256_update(&l->sha, reinterpret_cast<const unsigned char *>(data), len);
+    if (suZipFeed(&l->zip, reinterpret_cast<const unsigned char *>(data), len) < 0)
+        return -1;
+    DIntr();
+    if (suPhase == SuInstallPhase::Downloading) {
+        guiWaitBarTotal = raTlsBodyLength > 0 ? raTlsBodyLength : 0;
+        guiWaitBarDone += len;
+    }
+    EIntr();
+    return 0;
+}
+
+static int suWriteFile(const char *path, const unsigned char *data, int size)
+{
+    int fd = fileXioOpen(path, SU_FIO_WRONLY | SU_FIO_CREAT | SU_FIO_TRUNC, 0777);
+    if (fd < 0)
+        return fd;
+    int off = 0;
+    while (off < size) {
+        int written = fileXioWrite(fd, data + off, size - off);
+        if (written <= 0)
+            break;
+        off += written;
+    }
+    int rc = fileXioClose(fd);
+    if (off == size && rc >= 0 && !strncmp(path, "pfs", 3) && strchr(path, ':') == path + 4) {
+        char device[6];
+        snprintf(device, sizeof(device), "%.5s", path);
+        rc = fileXioSync(device, 0);
+    }
+    return off == size && rc >= 0 ? 0 : -1;
+}
+
+static void suLangsWorker(void)
+{
+    char **names = lngGetGuiList(); /* English first, then each language found */
+    int count = 0;
+    while (names != NULL && names[count + 1] != NULL)
+        count++;
+    SuBuffers *b = static_cast<SuBuffers *>(malloc(sizeof(SuBuffers)));
+    SuLangs *l = static_cast<SuLangs *>(malloc(sizeof(SuLangs)));
+    SuZipFile *files = static_cast<SuZipFile *>(calloc(count > 0 ? count : 1, sizeof(SuZipFile)));
+    char url[sizeof(SU_RELEASE_PATH) + sizeof(suLangsName)];
+    unsigned char sha[32];
+
+    suResult = SU_ERR_MEMORY;
+    suLangsWanted = suLangsWritten = 0;
+    if (b != NULL && l != NULL && files != NULL && count > 0 && suZipBegin(&l->zip, files, count) == 0) {
+        for (int i = 0; i < count; i++) {
+            const char *path = lngGetFilePath(i + 1), *base = path;
+            for (const char *p = path; *p; p++)
+                if (*p == '/' || *p == '\\' || *p == ':')
+                    base = p + 1;
+            files[i].name = base;
+        }
+        mbedtls_sha256_init(&l->sha);
+        mbedtls_sha256_starts(&l->sha, 0);
+        snprintf(url, sizeof(url), "%s%s", SU_RELEASE_PATH, suLangsName);
+        int rc = suFetch(b, url, SU_LANGS_MAX, suLangsSink, l, suDownloadActivity);
+        mbedtls_sha256_finish(&l->sha, sha);
+        mbedtls_sha256_free(&l->sha);
+        const int whole = suZipDone(&l->zip);
+        suZipEnd(&l->zip);
+        if (rc < 0)
+            suResult = suFromTls(rc);
+        else if (!whole || memcmp(sha, suLangsSha, sizeof(sha)))
+            suResult = SU_ERR_VERIFY;
+        else if (suBeginWriting()) {
+            int total = 0;
+            for (int i = 0; i < count; i++)
+                total += files[i].data != NULL ? files[i].size : 0;
+            guiWaitBarTotal = total;
+            for (int i = 0; i < count; i++) {
+                if (files[i].data == NULL)
+                    continue;
+                suLangsWanted++;
+                if (suWriteFile(lngGetFilePath(i + 1), files[i].data, files[i].size) == 0)
+                    suLangsWritten++;
+                guiWaitBarDone += files[i].size;
+            }
+            suResult = SU_OK;
+        }
+    }
+    for (int i = 0; files != NULL && i < count; i++)
+        free(files[i].data);
+    free(files);
+    free(l);
+    free(b);
+    suBusy = 0;
+}
+
 static bool suCancelStalledDownload()
 {
     if (suPhase != SuInstallPhase::Downloading)
@@ -714,6 +827,28 @@ static void suRelaunch(void)
     guiMsgBox(_l(_STR_UPDATE_RELAUNCH_FAILED), 0, NULL);
 }
 
+/* After the ELF is installed: the language files are offered when the release has them and the menu
+   found some. A failure here leaves them as they were; the new ELF is installed either way. */
+static void suOfferLanguages(void)
+{
+    char text[256];
+    char **names = lngGetGuiList();
+
+    if (!suLangsFound || names == NULL || names[0] == NULL || names[1] == NULL ||
+        !guiMsgBox(_l(_STR_UPDATE_LANGUAGES_ASK), 1, NULL))
+        return;
+    snprintf(text, sizeof(text), _l(_STR_UPDATE_DOWNLOADING), 0);
+    suWait(&suLangsWorker, text, true);
+    if (selfUpdateDownloadCancelling())
+        suReport();
+    else if (suPhase == SuInstallPhase::Cancelled || suResult != SU_OK)
+        guiMsgBox(_l(_STR_UPDATE_LANGUAGES_FAILED), 0, NULL);
+    else if (suLangsWritten < suLangsWanted) {
+        snprintf(text, sizeof(text), _l(_STR_UPDATE_LANGUAGES_PARTIAL), suLangsWritten, suLangsWanted);
+        guiMsgBox(text, 0, NULL);
+    }
+}
+
 static void suOffer(int local)
 {
     char text[256];
@@ -753,6 +888,7 @@ static void suOffer(int local)
             suReport();
             return;
         }
+        suOfferLanguages();
     }
     if (suVersionPending && suResult != SU_OK) {
         suReport();
