@@ -669,7 +669,7 @@ COLORS_HARNESS = r"""
 #include <stdio.h>
 #include <string.h>
 typedef unsigned long long u64;
-struct UIItem { int id; unsigned char rgb[3]; int value; const char **names; };
+struct UIItem { int id; unsigned char rgb[3]; int value, defaultValue; const char **names; };
 enum { UIID_BTN_CANCEL = 0, UIID_BTN_OK, UICFG_BGCOL, UICFG_UICOL, UICFG_TITLECOL, UICFG_TXTCOL, UICFG_SELCOL, UICFG_PLASCOL, UICFG_RESETCOL, UICFG_COLOR_SCHEME };
 enum { _STR_COLOR_CUSTOM, _STR_COLOR_RED, _STR_COLOR_GREEN, _STR_COLOR_PURPLE, _STR_COLOR_ORANGE, _STR_COLOR_TEAL, _STR_COLOR_PINK, _STR_COLOR_GRAY };
 static const char *_l(int id) { static const char *n[] = {"Custom", "Red", "Green", "Purple", "Orange", "Teal", "Pink", "Gray"}; return n[id]; }
@@ -685,7 +685,7 @@ static int diaSetColor(struct UIItem *ui, int id, const unsigned char *c) { memc
 static int diaSetU64Color(struct UIItem *ui, int id, u64 c) { (void)ui; (void)id; (void)c; return 1; }
 static int diaGetColor(struct UIItem *ui, int id, unsigned char *c) { memcpy(c, ui[id].rgb, 3); return 1; }
 static int diaSetEnum(struct UIItem *ui, int id, const char **names) { ui[id].names = names; return 1; }
-static int diaSetInt(struct UIItem *ui, int id, int v) { ui[id].value = v; return 1; }
+static int diaSetInt(struct UIItem *ui, int id, int v) { ui[id].defaultValue = ui[id].value = v; return 1; }
 static int diaGetInt(struct UIItem *ui, int id, int *v) { *v = ui[id].value; return 1; }
 static int schemeOnOpen;
 static int diaExecuteDialog(struct UIItem *ui, int id, short menu, int (*up)(int))
@@ -699,6 +699,7 @@ static int diaExecuteDialog(struct UIItem *ui, int id, short menu, int (*up)(int
         ui[UICFG_COLOR_SCHEME].value = 8; up(1);
         if (edit == 3) { ui[UICFG_COLOR_SCHEME].value = 0; up(1); }
         if (edit == 4) { ui[UICFG_TXTCOL].rgb[1] = 0x55; up(1); }
+        if (edit == 5) { ui[UICFG_COLOR_SCHEME].value = ui[UICFG_COLOR_SCHEME].defaultValue; up(1); }
     }
     return pressed;
 }
@@ -761,6 +762,9 @@ int main(void)
     riptopl(); edit = 4;
     guiShowColorsConfig();
     check("a colour changed by hand shows Custom", diaColorsConfig[UICFG_COLOR_SCHEME].value == 0 && gDefaultTextColor[1] == 0x55 && gDefaultBgColor[0] == 0x50);
+    riptopl(); edit = 5; pressed = UIID_BTN_CANCEL; applied = 0;
+    guiShowColorsConfig();
+    check("canceling a focused scheme preview restores the opening palette", diaColorsConfig[UICFG_COLOR_SCHEME].value == 1 && applied == 0);
     if (!fails)
         printf("settings back: Theme Colors keeps a change on Back; Color Scheme sets all six colours\n");
     return fails ? 1 : 0;

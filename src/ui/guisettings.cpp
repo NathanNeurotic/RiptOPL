@@ -1818,7 +1818,9 @@ static int guiColorsUpdater(int modified)
         for (int i = 0; i < COLOR_ROWS; i++)
             diaGetColor(diaColorsConfig, colorIds[i], colorCustom[i]);
     }
-    diaSetInt(diaColorsConfig, UICFG_COLOR_SCHEME, scheme);
+    // diaSetInt also changes the value restored by Cancel. Leave it alone while browsing schemes.
+    if (selected != scheme)
+        diaSetInt(diaColorsConfig, UICFG_COLOR_SCHEME, scheme);
     colorSchemeShown = scheme;
     return 0;
 }
