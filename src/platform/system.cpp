@@ -1471,6 +1471,25 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     LOG("SYSTEM LaunchLoaderElf loading modules\n");
     ModuleStorageSize = (sendIrxKernelRAM(filename, mode_str, modules, ModuleStorage, size_cdvdman_irx, cdvdman_irx, size_mcemu_irx, mcemu_irx) + 0x3F) & ~0x3F;
 
+    /* ee_core's IGR worker stack (EECoreConfig_t.igrStack) goes straight after the modules, before the RA work area
+       and the menu's data, kept for the whole game like them: everything IGR does (the combos, the PC reset, the
+       In-Game Menu) runs on it, so it takes its 4 KB first. Not with Mode 6 (no IGR), and only at the default address:
+       the games whose storage is moved (mod_storage_location_list) put their own stack over it. Only below 0xD0000
+       (above it some games keep data, see ee_core/linkfile). Without it ee_core does not start the IGR worker (see
+       docs/IGR.md). ModuleStorageSize is 64-byte aligned, so the stack is too. */
+    void *igrStack = NULL;
+    if (compatflags & COMPAT_MODE_6)
+        LOG("IGR stack not placed: Mode 6 disables IGR\n");
+    else if (ModuleStorage != (void *)OPL_MOD_STORAGE)
+        LOG("IGR stack not placed: %s moves module storage to %p, a known limit: no IGR worker for this game\n", filename, ModuleStorage);
+    else if ((u32)ModuleStorage + ModuleStorageSize + EECORE_IGR_STACK_BYTES > 0xD0000)
+        LOG("IGR stack not placed: the modules end at %p, no room below 0xD0000; the IGR worker will not start\n", (u8 *)ModuleStorage + ModuleStorageSize);
+    else {
+        igrStack = (u8 *)ModuleStorage + ModuleStorageSize;
+        ModuleStorageSize += EECORE_IGR_STACK_BYTES;
+        LOG("IGR stack: %u bytes at %p\n", EECORE_IGR_STACK_BYTES, igrStack);
+    }
+
 #ifdef RETROACHIEVEMENTS
     /* ee_core's RetroAchievements buffers live at the end of module storage,
        not in its .bss -- see EECoreConfig_t.raWorkArea. ModuleStorageSize is
@@ -1483,20 +1502,6 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
         ModuleStorageSize += (raWorkBytes + 0x3F) & ~0x3F;
     }
 #endif
-
-    /* ee_core's IGR worker stack (EECoreConfig_t.igrStack) goes after the modules, kept for the whole game like them.
-       Not with Mode 6 (no IGR), and only at the default address: the games whose storage is moved
-       (mod_storage_location_list) put their own stack over it. Only below 0xD0000 (above it some games keep data, see
-       ee_core/linkfile). Without it ee_core does not start the IGR worker. ModuleStorageSize is 64-byte aligned, so
-       the stack is too. */
-    void *igrStack = NULL;
-    if (!(compatflags & COMPAT_MODE_6) && ModuleStorage == (void *)OPL_MOD_STORAGE &&
-        (u32)ModuleStorage + ModuleStorageSize + EECORE_IGR_STACK_BYTES <= 0xD0000) {
-        igrStack = (u8 *)ModuleStorage + ModuleStorageSize;
-        ModuleStorageSize += EECORE_IGR_STACK_BYTES;
-        LOG("IGR stack: %u bytes at %p\n", EECORE_IGR_STACK_BYTES, igrStack);
-    } else
-        LOG("IGR stack not placed: the IGR worker will not start\n");
 
 #ifdef IGR_MENU
     /* The in-game menu's CHEATS page (ee_core igrmenu.c): every cheat of the game's file goes after the modules,
