@@ -186,6 +186,30 @@ class ConfigurationTests(unittest.TestCase):
             self.assertFalse((root / "dist/releases").exists())
 
 
+class NeutrinoIconTests(unittest.TestCase):
+    def test_stage_icon_for_browser(self):
+        with tempfile.TemporaryDirectory(dir=TEMP_DIR) as directory:
+            dest = Path(directory)
+            package_edition.stage_neutrino_icon(dest)
+            icon = (dest / "icon.sys").read_bytes()
+            self.assertEqual(len(icon), 964)
+            self.assertEqual(icon[:4], b"PS2D")
+            self.assertEqual(icon[6:8], b"\0\0")
+            title = icon[0xc0:0x104].rstrip(b"\0").decode("shift_jis")
+            self.assertEqual(title, "Ｎｅｕｔｒｉｎｏ")
+            for offset in (0x104, 0x144, 0x184):
+                name = icon[offset:offset + 64].rstrip(b"\0").decode("ascii")
+                self.assertEqual((dest / name).read_bytes(), package_edition.ICN.read_bytes())
+
+    def test_preserve_supplied_icon(self):
+        with tempfile.TemporaryDirectory(dir=TEMP_DIR) as directory:
+            dest = Path(directory)
+            (dest / "icon.sys").write_bytes(b"upstream")
+            package_edition.stage_neutrino_icon(dest)
+            self.assertEqual((dest / "icon.sys").read_bytes(), b"upstream")
+            self.assertFalse((dest / "neutrino.icn").exists())
+
+
 class LanguagePackTests(unittest.TestCase):
     def test_pack_layout_fonts_and_missing_languages(self):
         with tempfile.TemporaryDirectory(dir=TEMP_DIR) as directory:

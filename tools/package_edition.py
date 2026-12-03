@@ -14,6 +14,7 @@ import zipfile
 
 from build_edition import EDITIONS, ROOT, edition_display_name, git, kit_archive_name, update_channel
 from install_ports import download
+from make_save_icon import ICN, icon_sys_bytes
 
 spec = importlib.util.spec_from_file_location("app_packager", ROOT / ".github/scripts/package_release_app.py")
 app = importlib.util.module_from_spec(spec)
@@ -24,6 +25,20 @@ ORBIT_PIN = ROOT / "third_party/orbit-neutrino/release.json"
 # Every RiptOPL ELF embeds the smb2man driver over usmb2 (MIT), so its licence text travels
 # with every kit, bundle and standalone loader download, the way the RA kit carries mbedTLS's.
 USMB2_LICENCE = ROOT / "modules/network/smb2man/usmb2/LICENSE"
+
+
+def stage_neutrino_icon(destination):
+    """Give the companion folder a PS2 Browser entry if it has no supplied icon."""
+    icon_sys = destination / "icon.sys"
+    if icon_sys.exists():
+        return
+    icon = bytearray(icon_sys_bytes(("Ｎｅｕｔｒｉｎｏ", "")))
+    # The view, copy and delete fields can all reference the same artwork.
+    icon_name = b"neutrino.icn".ljust(64, b"\0")
+    icon[0x104:0x1c4] = icon_name * 3
+    with (destination / "neutrino.icn").open("xb") as output:
+        output.write(ICN.read_bytes())
+    icon_sys.write_bytes(icon)
 
 
 def stage_orbit(archive, destination, pin):
@@ -59,7 +74,7 @@ def stage_orbit(archive, destination, pin):
         "NULD (formerly ORBIT) Neutrino RA runtime by Daniel (danielnuld), based on Neutrino by Maximus32\n"
         "and xeRAbora's protocol by hacan359. AFL-3.0; see LICENSE.\n"
         f"Source: https://github.com/{pin['repository']}/tree/{pin['source_commit']}/third_party/neutrino-igr\n"
-        "Pinned release and archive SHA-256: see ORBIT-RA.json.\n", encoding="utf-8")
+        "Pinned release and archive SHA-256: see ORBIT-RA.json.\n", encoding="utf-8", newline="\n")
     (destination / "RA-EDITION-NEUTRINO.txt").write_text(
         "THIS neutrino/ FOLDER BELONGS TO THE RIPTOPL RETROACHIEVEMENTS EDITION.\n"
         "\n"
@@ -171,6 +186,7 @@ def package(edition, neutrino_archive, orbit_archive=None, compiler=None):
                 if line.startswith(("Symbolic Link = ", "Hard Link = ")):
                     raise ValueError("Neutrino archive contains a link")
             subprocess.run([extractor, "x", "-y", "-o" + str(kit / "neutrino"), str(neutrino_archive)], check=True, stdout=subprocess.DEVNULL)
+        stage_neutrino_icon(kit / "neutrino")
         shutil.copyfile(ROOT / "ship/neutrino/bsd-udpfsbd.toml", kit / "neutrino/config/bsd-udpfsbd.toml")
         # i.LINK: Neutrino's own IEEE1394_bd_mini.irx loses its login after an IOP reset (original
         # #1018). Replace it AND its manager with RiptOPL's builds -- the pair the ELF embeds; the
