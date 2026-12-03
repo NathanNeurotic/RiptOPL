@@ -113,8 +113,14 @@ static UsbInterfaceDescriptor *ds34_find_interface(UsbConfigDescriptor *config)
         UsbInterfaceDescriptor *h = (UsbInterfaceDescriptor *)p;
         if (h->bLength == 0)
             return NULL;
-        if (h->bDescriptorType == USB_DT_INTERFACE)
+        if (h->bDescriptorType == USB_DT_INTERFACE) {
+            // Only accept the interface if its whole descriptor fits inside the configuration:
+            // usb_is_gip reads bInterfaceClass/SubClass/Protocol, so a header that stops short of
+            // wTotalLength would read class/subclass/protocol past the buffer.
+            if (p + sizeof(UsbInterfaceDescriptor) > end)
+                return NULL;
             return h;
+        }
         p += h->bLength;
     }
     return NULL;
@@ -437,9 +443,15 @@ static void usb_config_set(int result, int count, void *arg)
             usb_release(pad);
             return;
         }
-        // Xbox One S pads need a second init packet (xpad.c).
-        if (ds34pad[pad].vid == 0x045e && (ds34pad[pad].pid == 0x02ea || ds34pad[pad].pid == 0x0b00))
-            UsbInterruptTransfer(ds34pad[pad].outEndp, gip_s_init, sizeof(gip_s_init), gip_out_cb, NULL);
+        // Xbox One S pads need a second init packet (xpad.c). Treat its failure like the power-on
+        // one: without it the pad stays silent, so free the slot rather than leave it half-initialised.
+        if (ds34pad[pad].vid == 0x045e && (ds34pad[pad].pid == 0x02ea || ds34pad[pad].pid == 0x0b00)) {
+            if (UsbInterruptTransfer(ds34pad[pad].outEndp, gip_s_init, sizeof(gip_s_init), gip_out_cb, NULL) != USB_RC_OK) {
+                SignalSema(ds34pad[pad].sema);
+                usb_release(pad);
+                return;
+            }
+        }
 
         ds34pad[pad].analog_btn = 1; // no PS button to switch modes, so start in analog mode
         ds34pad[pad].status |= DS34USB_STATE_RUNNING;
