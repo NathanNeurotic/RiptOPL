@@ -2977,3 +2977,33 @@ gui_strings:
 - comment: Check for Updates. The release's language files were downloaded, but none of them is a language this device has. Nothing was changed.
   label: UPDATE_LANGUAGES_NONE
   string: The release has none of your language files. They were not changed.
+- comment: Settings > Theme > Colors. A row whose choices set all the colours at once.
+  label: COLOR_SCHEME
+  string: Color Scheme
+- comment: Settings > Theme > Colors, hint for the Color Scheme row.
+  label: HINT_COLOR_SCHEME
+  string: Set all the colors below at once. Custom keeps your own.
+- comment: Settings > Theme > Colors, Color Scheme choice. The colors you set yourself.
+  label: COLOR_CUSTOM
+  string: Custom
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_RED
+  string: Red
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_GREEN
+  string: Green
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_PURPLE
+  string: Purple
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_ORANGE
+  string: Orange
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_TEAL
+  string: Teal
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_PINK
+  string: Pink
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_GRAY
+  string: Gray

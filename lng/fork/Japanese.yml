@@ -1021,3 +1021,13 @@ translations:
   UPDATE_STALLED_RESTART: インストール前にアップデートのダウンロードがタイムアウトしました。本体がまだ処理中ならRiptOPLを再起動してください。
   DATE_TIME_SYNC_DNS: PS2にネットワークアドレスはありますが、タイムサーバーを見つけられませんでした。ルーターや接続を共有するPCへのケーブルなど、インターネットへの経路が必要です。固定アドレスならネットワーク設定のゲートウェイとDNSを確認してください。
   VCD_NAME_NOT_READABLE: POPSTARTERはこの文字を含む名前を開けません。ゲーム名を変更してください。
+  COLOR_SCHEME: "カラースキーム"
+  HINT_COLOR_SCHEME: "下の色をまとめて設定します。カスタムは自分で決めた色のままです。"
+  COLOR_CUSTOM: "カスタム"
+  COLOR_RED: "レッド"
+  COLOR_GREEN: "グリーン"
+  COLOR_PURPLE: "パープル"
+  COLOR_ORANGE: "オレンジ"
+  COLOR_TEAL: "ティール"
+  COLOR_PINK: "ピンク"
+  COLOR_GRAY: "グレー"

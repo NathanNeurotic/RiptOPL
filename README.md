@@ -1121,3 +1121,11 @@ If you want the canonical, actively-maintained project, it lives at
 **[ps2homebrew/Open-PS2-Loader](https://github.com/ps2homebrew/Open-PS2-Loader)** — please
 support it. This fork is a downstream labor of love, not a replacement, and it exists only
 because that upstream work is open for everyone to learn from.
+
+## Special thanks: zackcage6
+
+A special thank-you to **[zackcage6](https://github.com/zackcage6)**, RiptOPL's number one tester.
+Since the very first builds, zack has put in hours of testing on a real PS2, checking fix after
+fix and rolling build after rolling build, and kept coming back with clear, honest feedback.
+Much of how RiptOPL looks and works today was shaped by those reports. Thank you, zack, for
+sticking with the project and helping get it here.

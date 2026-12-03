@@ -1050,3 +1050,13 @@ translations:
   UPDATE_STALLED_RESTART: Nag-time out ang download sa update sa wala pa ma-install. I-restart ang RiptOPL kung busy pa ang console.
   DATE_TIME_SYNC_DNS: Ang PS2 adunay network address, apan dili makit-an ang mga time server. Kinahanglan kini ug agianan ngadto sa Internet, sama sa cable sa router o sa PC nga nagpaambit sa koneksyon. Kung static ang address, susiha ang Gateway ug DNS sa Network Settings.
   VCD_NAME_NOT_READABLE: Ang POPSTARTER dili makaabli sa ngalan nga adunay ingon niini nga mga character. Usba ang ngalan sa dula.
+  COLOR_SCHEME: "Laraw sa Kolor"
+  HINT_COLOR_SCHEME: "Ibutang dungan ang tanang kolor sa ubos. Ang Custom magpabilin sa imong kaugalingon."
+  COLOR_CUSTOM: "Custom"
+  COLOR_RED: "Pula"
+  COLOR_GREEN: "Berde"
+  COLOR_PURPLE: "Lila"
+  COLOR_ORANGE: "Kahel"
+  COLOR_TEAL: "Teal"
+  COLOR_PINK: "Rosas"
+  COLOR_GRAY: "Abuhon"

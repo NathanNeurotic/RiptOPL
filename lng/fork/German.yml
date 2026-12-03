@@ -1024,3 +1024,13 @@ translations:
   UPDATE_STALLED_RESTART: Der Update-Download hat vor der Installation das Zeitlimit überschritten. Starte RiptOPL neu, wenn die Konsole noch beschäftigt ist.
   DATE_TIME_SYNC_DNS: Die PS2 hat eine Netzwerkadresse, konnte aber die Zeitserver nicht finden. Sie braucht einen Weg ins Internet, etwa ein Kabel zum Router oder zu einem PC, der seine Verbindung teilt. Bei statischer Adresse prüfe Gateway und DNS in den Netzwerkeinstellungen.
   VCD_NAME_NOT_READABLE: POPSTARTER kann keinen Namen mit diesen Zeichen öffnen. Benenne das Spiel um.
+  COLOR_SCHEME: "Farbschema"
+  HINT_COLOR_SCHEME: "Setzt alle Farben darunter auf einmal. Benutzerdefiniert behält deine eigenen."
+  COLOR_CUSTOM: "Benutzerdefiniert"
+  COLOR_RED: "Rot"
+  COLOR_GREEN: "Grün"
+  COLOR_PURPLE: "Lila"
+  COLOR_ORANGE: "Orange"
+  COLOR_TEAL: "Petrol"
+  COLOR_PINK: "Rosa"
+  COLOR_GRAY: "Grau"

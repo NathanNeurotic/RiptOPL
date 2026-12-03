@@ -1069,3 +1069,13 @@ translations:
   UPDATE_STALLED_RESTART: Tải bản cập nhật hết thời gian trước khi cài. Hãy khởi động lại RiptOPL nếu máy vẫn bận.
   DATE_TIME_SYNC_DNS: PS2 có địa chỉ mạng nhưng không tìm được máy chủ thời gian. Nó cần đường ra Internet, như cáp tới router hoặc tới máy tính chia sẻ kết nối. Với địa chỉ tĩnh, hãy kiểm tra Cổng mạng và DNS trong Cài đặt mạng.
   VCD_NAME_NOT_READABLE: POPSTARTER không mở được tên có các ký tự này. Hãy đổi tên game.
+  COLOR_SCHEME: "Bảng màu"
+  HINT_COLOR_SCHEME: "Đặt tất cả màu bên dưới cùng lúc. Tùy chỉnh giữ màu của riêng bạn."
+  COLOR_CUSTOM: "Tùy chỉnh"
+  COLOR_RED: "Đỏ"
+  COLOR_GREEN: "Xanh lá"
+  COLOR_PURPLE: "Tím"
+  COLOR_ORANGE: "Cam"
+  COLOR_TEAL: "Xanh mòng két"
+  COLOR_PINK: "Hồng"
+  COLOR_GRAY: "Xám"

@@ -1218,6 +1218,11 @@ struct UIItem diaColorsConfig[] = {
     {UI_HEADER, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_COLORS_SETTINGS}}},
     {UI_SPLITTER},
 
+    {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_COLOR_SCHEME}}},
+    {UI_SPACER},
+    {UI_ENUM, UICFG_COLOR_SCHEME, 1, 1, _STR_HINT_COLOR_SCHEME, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
     {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_TXTCOLOR}}},
     {UI_SPACER},
     {UI_COLOUR, UICFG_TXTCOL, 1, 1, _STR_HINT_TXTCOLOR, -10, 17, {.colourvalue = {0, 0}}},

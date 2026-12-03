@@ -1764,10 +1764,74 @@ static int artDelayToEnum(int delay)
     return 3;
 }
 
+// Colour schemes for the Colors page: all six colours in one press. In colorIds' order; the text colours are
+// stored at half what the screen shows (the GS doubles them). The first is RiptOPL's own (setDefaultColors).
+static const int colorIds[] = {UICFG_BGCOL, UICFG_UICOL, UICFG_TITLECOL, UICFG_TXTCOL, UICFG_SELCOL, UICFG_PLASCOL};
+constexpr int COLOR_ROWS = sizeof(colorIds) / sizeof(colorIds[0]);
+static const unsigned char colorSchemes[][COLOR_ROWS][3] = {
+    {{0x0C, 0x3A, 0xA8}, {0x4F, 0x5A, 0x74}, {0x47, 0x52, 0x6C}, {0x47, 0x52, 0x6C}, {0xFF, 0xFF, 0xFF}, {0x00, 0x02, 0x0A}}, // RiptOPL
+    {{0xA8, 0x18, 0x2C}, {0x74, 0x52, 0x56}, {0x6C, 0x4A, 0x4E}, {0x6C, 0x4A, 0x4E}, {0xFF, 0xFF, 0xFF}, {0x0A, 0x00, 0x02}}, // Red
+    {{0x12, 0x8A, 0x3A}, {0x52, 0x70, 0x5A}, {0x4A, 0x68, 0x52}, {0x4A, 0x68, 0x52}, {0xFF, 0xFF, 0xFF}, {0x00, 0x0A, 0x03}}, // Green
+    {{0x5A, 0x20, 0xA8}, {0x62, 0x56, 0x74}, {0x5A, 0x4E, 0x6C}, {0x5A, 0x4E, 0x6C}, {0xFF, 0xFF, 0xFF}, {0x05, 0x00, 0x0A}}, // Purple
+    {{0xB8, 0x5A, 0x10}, {0x74, 0x60, 0x4E}, {0x6C, 0x58, 0x46}, {0x6C, 0x58, 0x46}, {0xFF, 0xFF, 0xFF}, {0x0A, 0x04, 0x00}}, // Orange
+    {{0x0C, 0x8A, 0x8A}, {0x4E, 0x6E, 0x70}, {0x46, 0x66, 0x68}, {0x46, 0x66, 0x68}, {0xFF, 0xFF, 0xFF}, {0x00, 0x08, 0x08}}, // Teal
+    {{0xB0, 0x30, 0x7A}, {0x74, 0x56, 0x66}, {0x6C, 0x4E, 0x5E}, {0x6C, 0x4E, 0x5E}, {0xFF, 0xFF, 0xFF}, {0x0A, 0x00, 0x06}}, // Pink
+    {{0x50, 0x54, 0x5C}, {0x60, 0x60, 0x62}, {0x58, 0x58, 0x5A}, {0x58, 0x58, 0x5A}, {0xFF, 0xFF, 0xFF}, {0x04, 0x04, 0x04}}, // Gray
+};
+constexpr int COLOR_SCHEMES = sizeof(colorSchemes) / sizeof(colorSchemes[0]);
+
+static unsigned char colorCustom[COLOR_ROWS][3]; // the colours as they were before a scheme was tried: "Custom"
+static int colorSchemeShown;                     // the Scheme row's value as the updater last saw it
+
+// The Scheme row's value for the colours on the page: 1 + the scheme they are, or 0 (Custom).
+static int colorSchemeOfRows(void)
+{
+    unsigned char rows[COLOR_ROWS][3];
+    for (int i = 0; i < COLOR_ROWS; i++)
+        diaGetColor(diaColorsConfig, colorIds[i], rows[i]);
+    for (int s = 0; s < COLOR_SCHEMES; s++) {
+        if (memcmp(rows, colorSchemes[s], sizeof(rows)) == 0)
+            return s + 1;
+    }
+    return 0;
+}
+
+static void colorSetRows(const unsigned char (*colors)[3])
+{
+    for (int i = 0; i < COLOR_ROWS; i++)
+        diaSetColor(diaColorsConfig, colorIds[i], colors[i]);
+}
+
+// A scheme picked sets the six colours, Custom puts back the ones from before; a colour changed by hand
+// shows which scheme the page now is, or Custom.
+static int guiColorsUpdater(int modified)
+{
+    if (!modified)
+        return 0;
+    int selected;
+    diaGetInt(diaColorsConfig, UICFG_COLOR_SCHEME, &selected);
+    const bool pickedScheme = selected != colorSchemeShown;
+    if (pickedScheme)
+        colorSetRows(selected > 0 && selected <= COLOR_SCHEMES ? colorSchemes[selected - 1] : colorCustom);
+    const int scheme = colorSchemeOfRows();
+    if (!pickedScheme && scheme == 0) {
+        for (int i = 0; i < COLOR_ROWS; i++)
+            diaGetColor(diaColorsConfig, colorIds[i], colorCustom[i]);
+    }
+    // diaSetInt also changes the value restored by Cancel. Leave it alone while browsing schemes.
+    if (selected != scheme)
+        diaSetInt(diaColorsConfig, UICFG_COLOR_SCHEME, scheme);
+    colorSchemeShown = scheme;
+    return 0;
+}
+
 void guiShowColorsConfig(void)
 {
     int themeID = thmGetGuiValue();
     int editable = thmGetFilePath(themeID) == NULL; // <OPL> and the built-in flows take the picker's palette
+    static const char *schemeNames[COLOR_SCHEMES + 2];
+    static const int schemeLabels[COLOR_SCHEMES] = {-1, _STR_COLOR_RED, _STR_COLOR_GREEN, _STR_COLOR_PURPLE,
+                                                    _STR_COLOR_ORANGE, _STR_COLOR_TEAL, _STR_COLOR_PINK, _STR_COLOR_GRAY};
 
     if (editable) {
         // Display the default theme's colours.
@@ -1794,19 +1858,29 @@ void guiShowColorsConfig(void)
     diaSetEnabled(diaColorsConfig, UICFG_PLASCOL, editable);
     diaSetEnabled(diaColorsConfig, UICFG_RESETCOL, editable);
 
+    schemeNames[0] = _l(_STR_COLOR_CUSTOM);
+    for (int i = 0; i < COLOR_SCHEMES; i++)
+        schemeNames[i + 1] = schemeLabels[i] < 0 ? "RiptOPL" : _l(schemeLabels[i]);
+    schemeNames[COLOR_SCHEMES + 1] = NULL;
+    diaSetEnum(diaColorsConfig, UICFG_COLOR_SCHEME, schemeNames);
+    for (int i = 0; i < COLOR_ROWS; i++)
+        diaGetColor(diaColorsConfig, colorIds[i], colorCustom[i]);
+    colorSchemeShown = colorSchemeOfRows();
+    diaSetInt(diaColorsConfig, UICFG_COLOR_SCHEME, colorSchemeShown);
+    diaSetEnabled(diaColorsConfig, UICFG_COLOR_SCHEME, editable);
+
     // Back keeps what was changed, as OK does and as the Theme page itself does (FifthFox). Only a
     // change applies the theme again: backing out of an untouched picker costs nothing.
-    int ret = diaExecuteDialog(diaColorsConfig, -1, 1, NULL);
+    int ret = diaExecuteDialog(diaColorsConfig, -1, 1, editable ? guiColorsUpdater : NULL);
     if (ret == -1)
         return;
     int changed = 0;
     if (editable) {
-        static const int ids[] = {UICFG_BGCOL, UICFG_UICOL, UICFG_TITLECOL, UICFG_TXTCOL, UICFG_SELCOL, UICFG_PLASCOL};
         unsigned char *colors[] = {gDefaultBgColor, gDefaultUITextColor, gDefaultTitleColor, gDefaultTextColor, gDefaultSelTextColor, gDefaultPlasBlendColor};
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < COLOR_ROWS; i++) {
             unsigned char was[3];
             memcpy(was, colors[i], 3);
-            diaGetColor(diaColorsConfig, ids[i], colors[i]);
+            diaGetColor(diaColorsConfig, colorIds[i], colors[i]);
             changed |= memcmp(was, colors[i], 3) != 0;
         }
     }

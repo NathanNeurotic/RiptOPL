@@ -1031,3 +1031,13 @@ translations:
   UPDATE_STALLED_RESTART: 更新下載在安裝前逾時。如果主機仍然忙碌，請重新啟動 RiptOPL。
   DATE_TIME_SYNC_DNS: PS2 有網絡位址，但找不到時間伺服器。它需要通往網際網路的路徑，例如接到路由器或分享連線的電腦的網路線。使用靜態位址時，請檢查網絡設置中的閘道和 DNS。
   VCD_NAME_NOT_READABLE: POPSTARTER 無法開啟含這些字元的名稱。請重新命名遊戲。
+  COLOR_SCHEME: "配色方案"
+  HINT_COLOR_SCHEME: "一次設定下面所有顏色。自訂保留你自己的顏色。"
+  COLOR_CUSTOM: "自訂"
+  COLOR_RED: "紅色"
+  COLOR_GREEN: "綠色"
+  COLOR_PURPLE: "紫色"
+  COLOR_ORANGE: "橙色"
+  COLOR_TEAL: "青色"
+  COLOR_PINK: "粉紅色"
+  COLOR_GRAY: "灰色"
