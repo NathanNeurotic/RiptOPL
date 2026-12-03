@@ -44,6 +44,8 @@ static int special_calls, fail_stage, exits, loads, wipes, sleeps, ticks;
 static unsigned last_payload_length;
 static char last_payload[RESET_ARG_MAX + 1];
 static unsigned int ra_snap_iop;
+static int igr_stack_bytes[4];
+static struct {void *igrStack;} g_ee_core_config;
 static int _end;
 static void SifInitRpc(int n) {(void)n;}
 static int Reset_Iop(const char *s,int n) {(void)s;(void)n;return 1;}
@@ -91,7 +93,7 @@ static void SleepThread(void) {sleeps++;}
 static void prepare(int stage) {
  fail_stage=stage;special_calls=exits=loads=wipes=sleeps=ticks=0;
  iop_reboot_count=1;set_reg_disabled=1;set_reg_hook=0;ra_snap_iop=99;
- disable_padOpen_hook=0;g_compat_mask=COMPAT_MODE_6;
+ disable_padOpen_hook=0;g_compat_mask=COMPAT_MODE_6;g_ee_core_config.igrStack=igr_stack_bytes;
  pad_buffer_live=1;invalidations=hook_scans=igr_installs=0;padOpen_hooked=0;
 }
 int main(void) {
@@ -149,6 +151,15 @@ int main(void) {
  prepare(0);g_compat_mask=0;padOpen_hooked=1;
  assert(New_SifSetDma(&dma,1)==1 && igr_installs==1 && hook_scans==0);
  assert(New_SifSetDma(&dma,1)==1 && igr_installs==2 && hook_scans==0);
+ /* No IGR stack (igrStack NULL): Install_IGR starts no worker and adds no VBLANK handler, so a
+    tracked game outside Mode 6 gets the RA-only tick; with a stack the worker's handler ticks instead. */
+ prepare(0);g_compat_mask=0;padOpen_hooked=1;g_ee_core_config.igrStack=NULL;
+ assert(New_SifSetDma(&dma,1)==1 && igr_installs==1);
+#ifdef RETROACHIEVEMENTS
+ assert(ticks==1);
+#else
+ assert(ticks==0);
+#endif
  prepare(1);sysLoadElf("game.elf",0,NULL);
  assert(wipes==0 && loads==0 && sleeps==1 && set_reg_disabled==1);
  prepare(0);sysLoadElf("game.elf",0,NULL);

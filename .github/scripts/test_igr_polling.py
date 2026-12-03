@@ -210,6 +210,7 @@ typedef struct {
 struct cfg { int EnableGSMOp; int GameMode; int gCheatList; int MMCEIGRSettings; int IgrAltCombo; int IgrPowerCombo; };
 static struct cfg g_cfg;
 #define USE_LOCAL_EECORE_CONFIG struct cfg *config = &g_cfg;
+#define g_ee_core_config g_cfg /* New_SifSetDma reads igrStack from the core config */
 
 /* Fake hardware. The GS reset bit clears itself on the next read, as the real GS does. */
 static volatile u32 dmaReg[16];

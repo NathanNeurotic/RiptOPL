@@ -70,10 +70,12 @@ u32 New_SifSetDma(SifDmaTransfer_t *sdd, s32 len)
     }
 
 #ifdef RETROACHIEVEMENTS
-    /* Mode 6 suppresses Install_IGR. Start the independent snapshot tick
-       only after reset/module setup succeeds; failed or disabled telemetry
-       must not introduce a VBLANK handler into the running game. */
-    if ((g_compat_mask & COMPAT_MODE_6) && ra_snap_iop != 0)
+    /* Without an IGR worker (Mode 6, or no room for its stack: igrStack
+       NULL) Install_IGR adds no VBLANK handler, so start the independent
+       snapshot tick. With a worker its handler already ticks, so never
+       both. Only after reset/module setup succeeds; failed or disabled
+       telemetry must not introduce a VBLANK handler into the running game. */
+    if (((g_compat_mask & COMPAT_MODE_6) || g_ee_core_config.igrStack == NULL) && ra_snap_iop != 0)
         Install_RA_Vblank();
 #endif
 
