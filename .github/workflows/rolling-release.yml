@@ -38,42 +38,10 @@ jobs:
         # Each channel's kit, plus the configurations for RiptOPL's VARIANTS, DEBUG, BUGREPORT (diag, unpacked)
         # and RetroAchievements' RA-VARIANTS bundles.
         target:
-          # rolling: RiptOPL (LLVM)
-          - {edition: riptopl, configuration: standard, toolchain: llvm}
-          - {edition: riptopl, configuration: pademu0, toolchain: llvm}
-          - {edition: riptopl, configuration: ds5, toolchain: llvm}
-          - {edition: riptopl, configuration: extras, toolchain: llvm}
-          - {edition: riptopl, configuration: extras_ds5, toolchain: llvm}
-          - {edition: riptopl, configuration: dtl, toolchain: llvm}
-          - {edition: riptopl, configuration: diag, toolchain: llvm}
-          - {edition: riptopl, configuration: debug, toolchain: llvm}
-          - {edition: riptopl, configuration: debug_uart, toolchain: llvm}
-          - {edition: riptopl, configuration: ingame_debug, toolchain: llvm}
-          - {edition: riptopl, configuration: iopcore_debug, toolchain: llvm}
-          - {edition: riptopl, configuration: eesio_debug, toolchain: llvm}
-          - {edition: riptopl, configuration: ingame_debug_uart, toolchain: llvm}
-          - {edition: riptopl, configuration: iopcore_debug_uart, toolchain: llvm}
-          - {edition: riptopl, configuration: ingamediag, toolchain: llvm}
-          # rolling-ra: RetroAchievements (GCC)
-          - {edition: ra, configuration: standard, toolchain: gcc}
-          - {edition: ra, configuration: pademu0, toolchain: gcc}
-          # rolling-lite: one RiptOPLite build per game device, standard and RetroAchievements (GCC, tools/lite_devices.py).
+          # MEASUREMENT ONLY (not for merge)
           - {edition: lite, configuration: standard, device: usb, toolchain: gcc}
-          - {edition: lite, configuration: standard, device: mx4sio, toolchain: gcc}
-          - {edition: lite, configuration: standard, device: ilink, toolchain: gcc}
-          - {edition: lite, configuration: standard, device: hdd, toolchain: gcc}
-          - {edition: lite, configuration: standard, device: smb, toolchain: gcc}
-          - {edition: lite, configuration: standard, device: udpbd, toolchain: gcc}
-          - {edition: lite, configuration: standard, device: udpfs, toolchain: gcc}
-          - {edition: lite, configuration: standard, device: mmce, toolchain: gcc}
-          - {edition: lite_ra, configuration: standard, device: usb, toolchain: gcc}
-          - {edition: lite_ra, configuration: standard, device: mx4sio, toolchain: gcc}
-          - {edition: lite_ra, configuration: standard, device: ilink, toolchain: gcc}
-          - {edition: lite_ra, configuration: standard, device: hdd, toolchain: gcc}
-          - {edition: lite_ra, configuration: standard, device: smb, toolchain: gcc}
-          - {edition: lite_ra, configuration: standard, device: udpbd, toolchain: gcc}
-          - {edition: lite_ra, configuration: standard, device: udpfs, toolchain: gcc}
-          - {edition: lite_ra, configuration: standard, device: mmce, toolchain: gcc}
+          - {edition: lite, configuration: standard, device: netbase, toolchain: gcc}
+          - {edition: lite, configuration: standard, device: all, toolchain: gcc}
     env:
       PS2BUILD_HOME: ${{ github.workspace }}/.ps2dev
       PS2DEV_INSTALL_DIR: ${{ github.workspace }}/.ps2dev
