@@ -32,7 +32,8 @@ NOTES:
 #include <thbase.h>
 #include <intrman.h>
 #include <ps2ip.h>
-#include <ps2ip_rpc.h>
+/* Use our EE/IOP wire format even when SDK/common comes first in -I paths. */
+#include "ps2ip_rpc.h"
 
 #define MODNAME	"TCP/IP_Stack_RPC"
 IRX_ID(MODNAME, 1, 1);
@@ -42,45 +43,11 @@ IRX_ID(MODNAME, 1, 1);
 #define MIN(a, b)	(((a)<(b))?(a):(b))
 #define RDOWN_64(a)	(((a) >> 6) << 6)
 
-/* RA fix: the EE side receives the rests_pkt into _intr_data[32] (int)
-   in libps2ips/ps2ipc.c -- 128 bytes -- while sizeof(rests_pkt) is 144.
-   In the linked OPL the next object in .bss is __ps2ipc_fdman_ops_socket,
-   the table of function pointers behind every socket call on the EE; its
-   first four entries (getfd, getfilename, close, read) occupy exactly
-   bytes 128..143. The stock 144-byte transfer overwrites them, so close()
-   silently skips the IOP call, the lwIP socket leaks, and once the UDP
-   PCB pool is exhausted the next socket() fails -- one network operation
-   per boot in the OPL menu.
-
-   The EE-side buffer size lives in libps2ips and cannot be changed from
-   here, so the rule is: never transfer more than RESTS_DMA_MAX bytes into
-   intr_data. The tail buffer then has RESTS_EBUF_MAX usable bytes, so a
-   receive must end where its unaligned tail fits. do_recv and
-   do_recvfrom peek first and then take only that much (rests_fit): a TCP
-   stream keeps the rest for the next call, and a UDP datagram is cut
-   short as if the caller's buffer were smaller. Until 2026-10-27 they
-   took everything and lowered the returned length afterwards, so a TCP
-   stream silently lost up to 15 bytes. */
-#define RESTS_DMA_MAX	128
-#define RESTS_EBUF_MAX	(RESTS_DMA_MAX - 16 - 64) /* header + sbuffer */
-
-/* RA fix: the most of len bytes received at ee_addr whose unaligned tail
-   fits in RESTS_EBUF_MAX. A receive of 64 bytes or fewer has no tail. */
-static int rests_fit(void *ee_addr, int len)
-{
-	int erest = ((int)ee_addr + len) & 0x3F;
-
-	if(len > 64 && erest > RESTS_EBUF_MAX)
-		len -= erest - RESTS_EBUF_MAX;
-	return len;
-}
-
 static SifRpcDataQueue_t ps2ips_queue;
 static SifRpcServerData_t ps2ips_server;
 static u8 _rpc_buffer[512 * 4] __attribute__((__aligned__(4)));
 
-/* RA fix: ps2sdk allocates BUFF_SIZE + 32. A receive with s_offset = 64
-   and recvlen = 1024 overruns that by 32 bytes. */
+/* Transfers can start up to one full cache line into this buffer. */
 static char lwip_buffer[BUFF_SIZE + 64];
 static rests_pkt rests;
 
@@ -89,7 +56,9 @@ static void do_accept( void * rpcBuffer, int size )
 	int *ptr = rpcBuffer;
 	cmd_pkt *pkt = (cmd_pkt *)ptr;
 	struct sockaddr addr;
-	int addrlen, ret;
+	int addrlen = sizeof(addr), ret;
+
+	memset(&addr, 0, sizeof(addr));
 
 	(void)size;
 
@@ -180,19 +149,10 @@ static void do_recv( void * rpcBuffer, int size )
 	recvlen = MIN(BUFF_SIZE, recv_pkt->length);
 
 	// Do actual TCP recv
-	/* RA fix: peek, then take only what the rests packet can return (see
-	   RESTS_DMA_MAX). The second call finds the peeked data still queued,
-	   so it returns exactly what it asks for. */
-	rlen = recv(recv_pkt->socket, lwip_buffer + s_offset, recvlen, recv_pkt->flags | MSG_PEEK);
-	if(rlen > 0)
-		rlen = recv(recv_pkt->socket, lwip_buffer + s_offset, rests_fit(recv_pkt->ee_addr, rlen), recv_pkt->flags);
-	else if(rlen == 0 && !(recv_pkt->flags & MSG_PEEK))
-		/* The peek left an empty UDP datagram (or one a 0-byte request does
-		   not take) queued: consume it, or the socket returns 0 forever.
-		   On TCP this finds the same end of stream; the result stays 0. */
-		recv(recv_pkt->socket, lwip_buffer + s_offset, 0, recv_pkt->flags | MSG_DONTWAIT);
+	memset(&rests, 0, sizeof(rests));
+	rlen = recv(recv_pkt->socket, lwip_buffer + s_offset, recvlen, recv_pkt->flags);
 
-	if(rlen <= 0) goto recv_end;
+	if(rlen <= 0) goto send_rest;
 	if(rlen <= 64) srest = rlen;
 
 	// fill sbuffer, calculate align buffer & erest valules, fill ebuffer
@@ -235,28 +195,24 @@ static void do_recv( void * rpcBuffer, int size )
 	}
 
 	// Fill rest of rests structure, dma back
-	if(erest > RESTS_EBUF_MAX) /* RA fix: unreachable after rests_fit; keeps intr_data safe */
-	{
-		rlen -= erest - RESTS_EBUF_MAX;
-		erest = RESTS_EBUF_MAX;
-	}
 	rests.ssize = srest;
 	rests.esize = erest;
 	rests.sbuf = recv_pkt->ee_addr;
 	rests.ebuf = aebuffer;
 
+send_rest:
 	while(sceSifDmaStat(dma_id) >= 0);
 
 	sifdma.src = &rests;
 	sifdma.dest = recv_pkt->intr_data;
-	/* RA fix: 80 bytes without a tail, 128 with one; never the full 144. */
-	sifdma.size = (erest > 0) ? RESTS_DMA_MAX : (sizeof(rests_pkt) - 64);
+	sifdma.size = sizeof(rests_pkt);
 	sifdma.attr = 0;
 	CpuSuspendIntr(&intr_stat);
 	dma_id = sceSifSetDma(&sifdma, 1);
 	CpuResumeIntr(intr_stat);
 
-recv_end:
+	/* The EE callback reads this metadata as soon as the RPC completes. */
+	while(sceSifDmaStat(dma_id) >= 0);
 	ret_pkt->ret = rlen;
 }
 
@@ -270,28 +226,12 @@ static void do_recvfrom( void * rpcBuffer, int size )
 	int intr_stat;
 	s_recv_pkt *recv_pkt = (s_recv_pkt *)rpcBuffer;
 	r_recv_pkt *ret_pkt = (r_recv_pkt *)rpcBuffer;
-	/* RA fix: recv_pkt and ret_pkt alias the same RPC buffer. ps2sdk
-	   copies the sockaddr into ret_pkt->sockaddr (bytes 4..19) and only
-	   then reads recv_pkt->ee_addr (12..15) and intr_data (16..19), which
-	   that copy has already overwritten with the zero tail of a
-	   sockaddr_in. The rests packet then goes to EE address 0, and the
-	   data of a datagram over 64 bytes to an address below 64, so UDP
-	   receive on the EE never worked through this module. The TCP path
-	   in do_recv has no sockaddr copy and is unaffected. The fix reads
-	   the request fields into locals before anything is written to the
-	   reply. */
-	void *ee_addr, *intr_data;
 	static struct t_SifDmaTransfer sifdma;
 	static struct sockaddr sockaddr;
-	/* RA fix: fromlen must be initialized. lwIP 2.x copies
-	   min(*fromlen, 16) bytes of the address; a garbage value below 16
-	   left the sender address zeroed. */
-	int fromlen = sizeof(struct sockaddr);
+	int fromlen = sizeof(sockaddr);
 
 	(void)size;
-
-	ee_addr = recv_pkt->ee_addr;
-	intr_data = recv_pkt->intr_data;
+	memset(&sockaddr, 0, sizeof(sockaddr));
 
 	if(recv_pkt->length <= 64)
 	{
@@ -299,28 +239,21 @@ static void do_recvfrom( void * rpcBuffer, int size )
 
 	} else {
 
-		if( ((int)ee_addr & 0x3F) == 0 ) // ee address is aligned
+		if( ((int)recv_pkt->ee_addr & 0x3F) == 0 ) // ee address is aligned
 			srest = 0;
 		else
-			srest = RDOWN_64((int)ee_addr) - (int)ee_addr + 64;
+			srest = RDOWN_64((int)recv_pkt->ee_addr) - (int)recv_pkt->ee_addr + 64;
 	}
 
 	s_offset = 64 - srest;
 	recvlen = MIN(BUFF_SIZE, recv_pkt->length);
 
 	// Do actual UDP recvfrom
-	/* RA fix: as in do_recv. */
-	rlen = recvfrom(recv_pkt->socket, lwip_buffer + s_offset, recvlen, recv_pkt->flags | MSG_PEEK, &sockaddr, &fromlen);
-	if(rlen > 0)
-		rlen = recvfrom(recv_pkt->socket, lwip_buffer + s_offset, rests_fit(ee_addr, rlen), recv_pkt->flags, &sockaddr, &fromlen);
-	else if(rlen == 0 && !(recv_pkt->flags & MSG_PEEK))
-		recvfrom(recv_pkt->socket, lwip_buffer + s_offset, 0, recv_pkt->flags | MSG_DONTWAIT, &sockaddr, &fromlen); // as in do_recv
+	memset(&rests, 0, sizeof(rests));
+	rlen = recvfrom(recv_pkt->socket, lwip_buffer + s_offset, recvlen, recv_pkt->flags, &sockaddr, &fromlen);
 
-	if(rlen <= 0) goto recv_end;
+	if(rlen <= 0) goto send_rest;
 	if(rlen <= 64) srest = rlen;
-
-	// copy sockaddr struct to return packet
-	memcpy((void *)&ret_pkt->sockaddr, (void *)&sockaddr, sizeof(struct sockaddr));
 
 	// fill sbuffer, calculate align buffer & erest valules, fill ebuffer
 	if(srest)
@@ -328,12 +261,12 @@ static void do_recvfrom( void * rpcBuffer, int size )
 
 	if(rlen > 64)
 	{
-		abuffer = ee_addr + srest; // aligned buffer (round up)
-		aebuffer = (void *)RDOWN_64((int)ee_addr + rlen); // aligned buffer end (round down)
+		abuffer = recv_pkt->ee_addr + srest; // aligned buffer (round up)
+		aebuffer = (void *)RDOWN_64((int)recv_pkt->ee_addr + rlen); // aligned buffer end (round down)
 
 		asize = (int)aebuffer - (int)abuffer;
 
-		erest = ee_addr + rlen - aebuffer;
+		erest = recv_pkt->ee_addr + rlen - aebuffer;
 
 		if(erest)
 			memcpy((void *)rests.ebuffer, (void *)(lwip_buffer + 64 + asize), erest);
@@ -362,29 +295,26 @@ static void do_recvfrom( void * rpcBuffer, int size )
 	}
 
 	// Fill rest of rests structure, dma back
-	if(erest > RESTS_EBUF_MAX) /* RA fix: unreachable after rests_fit; keeps intr_data safe */
-	{
-		rlen -= erest - RESTS_EBUF_MAX;
-		erest = RESTS_EBUF_MAX;
-	}
 	rests.ssize = srest;
 	rests.esize = erest;
-	rests.sbuf = ee_addr;   /* RA fix: local copy; the packet field is clobbered by now */
+	rests.sbuf = recv_pkt->ee_addr;
 	rests.ebuf = aebuffer;
 
+send_rest:
 	while(sceSifDmaStat(dma_id) >= 0);
 
 	sifdma.src = &rests;
-	sifdma.dest = intr_data; /* RA fix: local copy */
-	/* RA fix: 80 bytes without a tail, 128 with one; never the full 144
-	   (see RESTS_DMA_MAX). */
-	sifdma.size = (erest > 0) ? RESTS_DMA_MAX : (sizeof(rests_pkt) - 64);
+	sifdma.dest = recv_pkt->intr_data;
+	sifdma.size = sizeof(rests_pkt);
 	sifdma.attr = 0;
 	CpuSuspendIntr(&intr_stat);
 	dma_id = sceSifSetDma(&sifdma, 1);
 	CpuResumeIntr(intr_stat);
 
-recv_end:
+	while(sceSifDmaStat(dma_id) >= 0);
+	/* Request and reply share rpcBuffer. The sockaddr overlaps ee_addr and
+	 * intr_data: copy it only after all DMA destinations have been consumed. */
+	memcpy(&ret_pkt->sockaddr, &sockaddr, sizeof(sockaddr));
 	ret_pkt->ret = rlen;
 }
 
@@ -528,7 +458,9 @@ static void do_getsockname( void *rpcBuffer, int size )
 	int *ptr = rpcBuffer;
 	cmd_pkt *pkt = (cmd_pkt *)ptr;
 	struct sockaddr addr;
-	int addrlen, ret;
+	int addrlen = sizeof(addr), ret;
+
+	memset(&addr, 0, sizeof(addr));
 
 	(void)size;
 
@@ -544,7 +476,9 @@ static void do_getpeername( void *rpcBuffer, int size )
 	int *ptr = rpcBuffer;
 	cmd_pkt *pkt = (cmd_pkt *)ptr;
 	struct sockaddr addr;
-	int addrlen, ret;
+	int addrlen = sizeof(addr), ret;
+
+	memset(&addr, 0, sizeof(addr));
 
 	(void)size;
 
@@ -589,6 +523,10 @@ static void do_setsockopt( void *rpcBuffer, int size )
 	level	= ((setsockopt_pkt*)rpcBuffer)->level;
 	optname	= ((setsockopt_pkt*)rpcBuffer)->optname;
 	optlen	= ((setsockopt_pkt*)rpcBuffer)->optlen;
+	if (optlen < 0 || optlen > (int)sizeof(optval)) {
+		ptr[0] = -1;
+		return;
+	}
 	memcpy(optval, ((setsockopt_pkt*)rpcBuffer)->buffer, optlen);
 
 	ret = setsockopt(s, level, optname, optval, optlen);
@@ -603,13 +541,14 @@ static void do_gethostbyname( void *rpcBuffer, int size )
 
 	(void)size;
 
-	if((ret = gethostbyname((char*)_rpc_buffer)) != NULL)
+	if((ret = gethostbyname((char*)_rpc_buffer)) != NULL &&
+	   ret->h_addr_list != NULL && ret->h_addr_list[0] != NULL &&
+	   ret->h_length == (int)sizeof(resPtr->hostent.address))
 	{
 		resPtr->result = 0;
 		resPtr->hostent.h_addrtype = ret->h_addrtype;
 		resPtr->hostent.h_length = ret->h_length;
-		/* h_addr_list[0] POINTS AT the address (lwIP); copying &h_addr_list[0] sent the pointer. */
-		memcpy(&resPtr->hostent.h_addr, ret->h_addr_list[0], sizeof(resPtr->hostent.h_addr));
+		memcpy(&resPtr->hostent.address, ret->h_addr_list[0], sizeof(resPtr->hostent.address));
 	}else{
 		resPtr->result = -1;
 	}
@@ -746,7 +685,10 @@ int _start( int argc, char *argv[])
 	}
 	else
 	{
-		StartThread( threadId, NULL );
+		if (StartThread(threadId, NULL) < 0) {
+			DeleteThread(threadId);
+			return MODULE_NO_RESIDENT_END;
+		}
 		return MODULE_RESIDENT_END;
 	}
 }

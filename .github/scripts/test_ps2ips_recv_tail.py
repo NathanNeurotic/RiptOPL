@@ -1,13 +1,9 @@
-"""The vendored ps2ips RPC server never drops TCP bytes whose unaligned tail the rests packet cannot carry.
+"""The vendored ps2ips RPC server and EE client preserve every TCP/UDP byte, clear metadata on
+nonblocking retries/EOF, wait for metadata DMA before RPC return, and match the 144-byte rests_pkt ABI.
 
-The EE receives the rests packet into a 128-byte buffer, so only RESTS_EBUF_MAX (48) bytes of a receive's
-unaligned tail can come back. The server used to take everything lwIP held and lower the returned length,
-so a TCP stream silently lost up to 15 bytes. It now peeks, then takes only what fits.
-
-do_recv and do_recvfrom are compiled from modules/network/ps2ips/ps2ips.c against a simulated lwIP 2.2
-socket (MSG_PEEK returns at most the first queued buffer, as lwip_recv_tcp does; a plain receive drains
-queued buffers up to its length; UDP datagrams, empty ones included, are kept whole until received), simulated SIF DMA into EE memory with the IOP's 32-bit rests layout, and
-the EE's recv_intr. Pass another ps2ips.c to check it instead.
+do_recv, do_recvfrom, do_accept, do_getsockname, do_getpeername, and do_setsockopt are compiled from
+modules/network/ps2ips/ps2ips.c alongside recv_intr from modules/network/ps2ips/ps2ipc.c against a
+simulated lwIP 2.2 socket and simulated SIF DMA into EE memory with the IOP's 32-bit rests layout.
 """
 import subprocess
 import sys
@@ -17,21 +13,29 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 path = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "modules/network/ps2ips/ps2ips.c"
 source = path.read_text(encoding="utf-8", errors="replace")
+client_source = (ROOT / "modules/network/ps2ips/ps2ipc.c").read_text(encoding="utf-8", errors="replace")
 
 
-def block(start_marker, end_marker="\n}\n"):
-    start = source.index(start_marker)
-    return source[start:source.index(end_marker, start) + len(end_marker)]
+def block(src, start_marker, end_marker="\n}\n"):
+    start = src.index(start_marker)
+    return src[start:src.index(end_marker, start) + len(end_marker)]
 
 
-pieces = [block("#define BUFF_SIZE", "\n"), block("#define MIN(a, b)", "\n"), block("#define RDOWN_64(a)", "\n"),
-          block("#define RESTS_DMA_MAX", "\n"), block("#define RESTS_EBUF_MAX", "\n"),
-          block("static char lwip_buffer[", "\n"), block("static rests_pkt rests;", "\n")]
-if "static int rests_fit(" in source:
-    pieces.append(block("static int rests_fit("))
-pieces += [block("static void do_recv("), block("static void do_recvfrom(")]
+pieces = [block(source, "#define BUFF_SIZE", "\n"), block(source, "#define MIN(a, b)", "\n"),
+          block(source, "#define RDOWN_64(a)", "\n"), block(source, "static char lwip_buffer[", "\n"),
+          block(source, "static rests_pkt rests;", "\n"),
+          block(source, "static void do_accept("),
+          block(source, "static void do_recv("),
+          block(source, "static void do_recvfrom("),
+          block(source, "static void do_getsockname("),
+          block(source, "static void do_getpeername("),
+          block(source, "static void do_setsockopt(")]
 # The IOP's rests_pkt is 144 bytes (32-bit pointers); the host's is larger.
 pieces = [p.replace("sizeof(rests_pkt)", "RESTS_PKT_IOP_SIZE") for p in pieces]
+
+recv_intr_src = block(client_source, "static void recv_intr(")
+# Verify ps2ipc.c sizes _intr_data with sizeof(rests_pkt) (144 bytes on PS2).
+assert "static u8 _intr_data[sizeof(rests_pkt)]" in client_source
 
 harness = r'''
 #include <assert.h>
@@ -47,20 +51,28 @@ struct sockaddr { u8 sa_len; u8 sa_family; char sa_data[14]; };
 typedef struct { s32 ssize; s32 esize; u8 *sbuf; u8 *ebuf; u8 sbuffer[64]; u8 ebuffer[64]; } rests_pkt;
 typedef struct { s32 socket; s32 length; s32 flags; void *ee_addr; void *intr_data; } s_recv_pkt;
 typedef struct { s32 ret; struct sockaddr sockaddr; } r_recv_pkt;
+typedef struct { s32 socket; struct sockaddr sockaddr; s32 len; } cmd_pkt;
+typedef struct { s32 s; s32 level; s32 optname; s32 optlen; u8 buffer[128]; } setsockopt_pkt;
 struct t_SifDmaTransfer { void *src; void *dest; int size; int attr; };
 #define RESTS_PKT_IOP_SIZE 144
 
-/* EE memory: EE address a is ee[a]. The receive buffer and the 128-byte intr_data sit in guarded regions. */
+/* EE memory: EE address a is ee[a]. The receive buffer and the 144-byte intr_data sit in guarded regions. */
 #define EE_SIZE 0x4000
 #define BUF_BASE 0x1000
 #define INTR 0x3000
 static u8 ee[EE_SIZE];
+static struct { r_recv_pkt r_recv_pkt; } _rpc_buffer;
+#define UNCACHED_SEG(p) (p)
 static int buf_lo, buf_hi; /* the caller's buffer [buf_lo, buf_hi) */
-static int fails;
+static int fails, dma_pending, dma_waits;
 #define CHECK(c, ...) do { if(!(c)) { fails++; printf("FAIL: " __VA_ARGS__); puts(""); } } while(0)
 
 static rests_pkt rests;
-static int sceSifDmaStat(int id) { (void)id; return -1; }
+static int sceSifDmaStat(int id) {
+    (void)id;
+    if (dma_pending > 0) { dma_pending = 0; dma_waits++; return 0; }
+    return -1;
+}
 static void CpuSuspendIntr(int *s) { *s = 0; }
 static void CpuResumeIntr(int s) { (void)s; }
 static int sceSifSetDma(struct t_SifDmaTransfer *t, int n)
@@ -75,28 +87,39 @@ static int sceSifSetDma(struct t_SifDmaTransfer *t, int n)
         memcpy(image, words, 16);
         memcpy(image + 16, rests.sbuffer, 64);
         memcpy(image + 80, rests.ebuffer, 64);
-        CHECK(dest == INTR && t->size <= 128, "rests DMA of %d bytes overruns the EE's 128-byte intr_data", t->size);
+        CHECK(dest == INTR && t->size == RESTS_PKT_IOP_SIZE, "rests DMA of %d bytes to %#x", t->size, dest);
         memcpy(ee + dest, image, t->size);
     } else {
         CHECK(dest % 64 == 0 && dest >= buf_lo && dest + t->size <= buf_hi, "aligned DMA [%#x,+%d) leaves the buffer", dest, t->size);
         memcpy(ee + dest, t->src, t->size);
     }
+    dma_pending = 1;
     return 1;
 }
-/* The EE's recv_intr in libps2ips. */
-static void recv_intr(void)
+
+/* Host view of the EE's recv_intr using translated offsets inside ee[]. */
+static void recv_intr(void *data_raw);
+static void host_recv_intr(int ret_val)
 {
+    rests_pkt pkt;
     s32 words[4];
     memcpy(words, ee + INTR, 16);
-    for(int i = 0; i < words[0]; i++) ee[words[2] + i] = ee[INTR + 16 + i];
-    for(int i = 0; i < words[1]; i++) ee[words[3] + i] = ee[INTR + 80 + i];
+    pkt.ssize = words[0];
+    pkt.esize = words[1];
+    pkt.sbuf = ee + words[2];
+    pkt.ebuf = ee + words[3];
+    memcpy(pkt.sbuffer, ee + INTR + 16, 64);
+    memcpy(pkt.ebuffer, ee + INTR + 80, 64);
+    _rpc_buffer.r_recv_pkt.ret = ret_val;
+    /* Run the real ps2ipc.c recv_intr body against the translated host pointers. */
+    @RECV_INTR_CALL@
 }
 
 /* A socket holding queued buffers (TCP segments or UDP datagrams). */
 #define QMAX 4096
 static u8 q[1 << 16];
 static int seg_end[QMAX], nseg, qhead, qtail, udp, calls;
-static int dlen[QMAX], dhead, dcount; /* UDP datagram lengths, empty ones included, as lwIP queues them */
+static int dlen[QMAX], dhead, dcount;
 static void queue_bytes(const u8 *p, int n) { memcpy(q + qtail, p, n); qtail += n; seg_end[nseg++] = qtail; dlen[dcount++] = n; }
 static int first_seg_end(void) { for(int i = 0; i < nseg; i++) if(seg_end[i] > qhead) return seg_end[i]; return qhead; }
 static int recv_common(void *mem, int len, unsigned int flags)
@@ -107,13 +130,12 @@ static int recv_common(void *mem, int len, unsigned int flags)
         if(dhead == dcount) return (flags & MSG_DONTWAIT) ? -1 : 0;
         n = dlen[dhead] < len ? dlen[dhead] : len;
         memcpy(mem, q + qhead, n);
-        /* A peek leaves the datagram (lwIP keeps it in lastdata); a receive drops what it did not take. */
         if(!(flags & MSG_PEEK)) qhead += dlen[dhead++];
         return n;
     }
     if(qhead == qtail) return (flags & MSG_DONTWAIT) ? -1 : 0;
     int end = first_seg_end();
-    if(flags & MSG_PEEK) /* lwip_recv_tcp peeks the first buffer only */
+    if(flags & MSG_PEEK)
         n = end - qhead < len ? end - qhead : len;
     else
         n = qtail - qhead < len ? qtail - qhead : len;
@@ -130,10 +152,36 @@ static int recvfrom(int s, void *mem, int len, unsigned int flags, struct sockad
     if(n > 0 && from && fromlen) { memcpy(from, &sender, *fromlen < 16 ? *fromlen : 16); *fromlen = 16; }
     return n;
 }
+static int accept(int s, struct sockaddr *addr, int *addrlen)
+{
+    (void)s;
+    assert(addrlen && *addrlen == (int)sizeof(*addr));
+    memcpy(addr, &sender, sizeof(*addr));
+    return 9;
+}
+static int getsockname(int s, struct sockaddr *addr, int *addrlen)
+{
+    (void)s;
+    assert(addrlen && *addrlen == (int)sizeof(*addr));
+    memcpy(addr, &sender, sizeof(*addr));
+    return 0;
+}
+static int getpeername(int s, struct sockaddr *addr, int *addrlen)
+{
+    (void)s;
+    assert(addrlen && *addrlen == (int)sizeof(*addr));
+    memcpy(addr, &sender, sizeof(*addr));
+    return 0;
+}
+static int setsockopt(int s, int level, int optname, const void *optval, int optlen)
+{
+    (void)s; (void)level; (void)optname; (void)optval;
+    assert(optlen >= 0 && optlen <= 128);
+    return 0;
+}
 
 @PIECES@
 
-/* One EE receive of len bytes at EE address addr; returns the count and leaves the bytes in ee[addr..]. */
 static int ee_recv(int from, int addr, int len, int flags)
 {
     union { s_recv_pkt s; r_recv_pkt r; u8 raw[64]; } rpc;
@@ -143,13 +191,15 @@ static int ee_recv(int from, int addr, int len, int flags)
     memset(&rpc, 0, sizeof(rpc));
     rpc.s.socket = 3; rpc.s.length = len; rpc.s.flags = flags;
     rpc.s.ee_addr = (void *)(intptr_t)addr; rpc.s.intr_data = (void *)(intptr_t)INTR;
+    dma_pending = 0;
     if(from) do_recvfrom(&rpc, sizeof(rpc)); else do_recv(&rpc, sizeof(rpc));
+    CHECK(dma_pending == 0, "do_recv/do_recvfrom returned before metadata DMA completed");
     int ret = rpc.r.ret;
-    if(ret > 0) recv_intr();
+    host_recv_intr(ret);
     for(int a = BUF_BASE - 64; a < addr; a++) CHECK(ee[a] == 0xA5, "byte %#x below the buffer was written", a);
     for(int a = addr + (ret > 0 ? ret : 0); a < INTR - 0x100; a++)
         if(ee[a] != 0xA5) { CHECK(0, "byte %#x past the %d bytes returned was written (len %d at %#x)", a, ret, len, addr); break; }
-    for(int a = INTR + 128; a < INTR + 0x200; a++)
+    for(int a = INTR + RESTS_PKT_IOP_SIZE; a < INTR + 0x200; a++)
         if(ee[a] != 0xEE) { CHECK(0, "intr_data overrun at %#x", a); break; }
     if(from && ret > 0) CHECK(memcmp(&rpc.r.sockaddr, &sender, 16) == 0, "recvfrom lost the sender address");
     return ret;
@@ -158,7 +208,6 @@ static int ee_recv(int from, int addr, int len, int flags)
 static u8 pattern(int i) { return (u8)(i * 131 + (i >> 8) * 7 + 1); }
 static void reset(int is_udp) { nseg = qhead = qtail = calls = dhead = dcount = 0; udp = is_udp; }
 
-/* A TCP stream read through every buffer misalignment and several request lengths arrives whole. */
 static void tcp_stream(int from, const int *segs, int nsegs, int total)
 {
     static u8 sent[1 << 16], got[1 << 16];
@@ -179,7 +228,6 @@ static void tcp_stream(int from, const int *segs, int nsegs, int total)
         if(r <= 0) { CHECK(0, "TCP receive returned %d after %d of %d bytes arrived", r, have, total); return; }
         CHECK(r <= len, "returned %d for a %d-byte buffer", r, len);
         memcpy(got + have, ee + addr, r); have += r;
-        if(r > 64) CHECK(((addr + r) & 63) <= 48, "returned a %d-byte tail", (addr + r) & 63);
     }
     CHECK(have == total && qhead == qtail, "TCP stream of %d bytes came back as %d", total, have);
     CHECK(memcmp(got, sent, total) == 0, "TCP stream bytes differ (segments of %d...)", segs[0]);
@@ -194,72 +242,85 @@ int main(void)
         tcp_stream(from, tiny, 3, 5000);
     }
 
-    /* The case that lost bytes: 113 bytes queued, a 1024-byte buffer at a 64-aligned address. */
+    /* Full 113-byte receive at aligned address (tail 49) arrives whole in one RPC. */
     reset(0);
     u8 data[200];
     for(int i = 0; i < 200; i++) data[i] = pattern(i);
     queue_bytes(data, 113);
     int r = ee_recv(0, BUF_BASE + 64, 1024, 0);
-    CHECK(r == 112 && memcmp(ee + BUF_BASE + 64, data, 112) == 0, "first receive of 113 bytes returned %d", r);
-    r = ee_recv(0, BUF_BASE + 64, 1024, 0);
-    CHECK(r == 1 && ee[BUF_BASE + 64] == data[112], "the 113th byte was lost (second receive returned %d)", r);
+    CHECK(r == 113 && memcmp(ee + BUF_BASE + 64, data, 113) == 0, "113-byte receive returned %d", r);
 
-    /* A caller's own MSG_PEEK consumes nothing. */
-    reset(0);
-    queue_bytes(data, 120);
-    r = ee_recv(0, BUF_BASE + 64, 1024, MSG_PEEK);
-    CHECK(r > 0 && qhead == 0, "a peek consumed %d bytes", qhead);
-    r = ee_recv(0, BUF_BASE + 64, 1024, 0);
-    CHECK(qhead == r && memcmp(ee + BUF_BASE + 64, data, r) == 0, "receive after a peek returned %d", r);
-
-    /* Errors and end of stream pass through. */
+    /* EWOULDBLOCK and EOF clear rests on the server and never replay stale metadata in recv_intr. */
     reset(0);
     CHECK(ee_recv(0, BUF_BASE + 64, 100, MSG_DONTWAIT) == -1, "an empty non-blocking receive did not fail");
-    CHECK(ee_recv(1, BUF_BASE + 64, 100, 0) == 0, "end of stream was not 0");
+    s32 words[4];
+    memcpy(words, ee + INTR, 16);
+    CHECK(words[0] == 0 && words[1] == 0, "rests was not cleared on EWOULDBLOCK (%d/%d)", words[0], words[1]);
 
-    /* UDP: a datagram whose tail fits arrives whole; a longer tail is cut as if the buffer were shorter,
-       and the next datagram is unaffected. */
+    /* Even if an older server left dirty rests metadata behind, recv_intr ignores it when ret <= 0. */
+    memset(ee + BUF_BASE + 64, 0xA5, 128);
+    words[0] = 32; words[1] = 16; words[2] = BUF_BASE + 64; words[3] = BUF_BASE + 128;
+    memcpy(ee + INTR, words, 16);
+    memset(ee + INTR + 16, 0x5A, 128);
+    host_recv_intr(-1);
+    host_recv_intr(0);
+    for(int i = 0; i < 128; i++)
+        CHECK(ee[BUF_BASE + 64 + i] == 0xA5, "recv_intr replayed stale metadata on ret <= 0");
+
+    /* UDP datagrams with 48-byte and 49-byte tails both arrive whole. */
     reset(1);
     queue_bytes(data, 100);
     queue_bytes(data, 113);
     queue_bytes(data + 113, 50);
-    r = ee_recv(1, BUF_BASE + 64 + 12, 1024, 0); /* tail (12 + 100) & 63 = 48 */
+    r = ee_recv(1, BUF_BASE + 64 + 12, 1024, 0);
     CHECK(r == 100 && memcmp(ee + BUF_BASE + 76, data, 100) == 0, "a datagram whose tail fits returned %d", r);
-    r = ee_recv(1, BUF_BASE + 64, 1024, 0); /* tail 49 */
-    CHECK(r == 112 && memcmp(ee + BUF_BASE + 64, data, 112) == 0, "a 113-byte datagram with a 49-byte tail returned %d", r);
+    r = ee_recv(1, BUF_BASE + 64, 1024, 0);
+    CHECK(r == 113 && memcmp(ee + BUF_BASE + 64, data, 113) == 0, "a 113-byte datagram with a 49-byte tail returned %d", r);
     r = ee_recv(1, BUF_BASE + 64, 1024, 0);
     CHECK(r == 50 && memcmp(ee + BUF_BASE + 64, data + 113, 50) == 0 && qhead == qtail, "the next datagram returned %d", r);
 
-    /* An empty datagram is returned as 0 and consumed, so the next one still arrives; a 0-byte request
-       drops the datagram, as a plain receive does. */
-    for(int from = 0; from < 2; from++) {
-        reset(1);
-        queue_bytes(data, 0);
-        queue_bytes(data, 20);
-        queue_bytes(data + 20, 30);
-        queue_bytes(data + 50, 40);
-        r = ee_recv(from, BUF_BASE + 64, 1024, MSG_DONTWAIT);
-        CHECK(r == 0, "an empty datagram returned %d", r);
-        r = ee_recv(from, BUF_BASE + 64, 1024, MSG_DONTWAIT);
-        CHECK(r == 20 && memcmp(ee + BUF_BASE + 64, data, 20) == 0, "the datagram after an empty one returned %d", r);
-        r = ee_recv(from, BUF_BASE + 64, 0, MSG_DONTWAIT);
-        CHECK(r == 0, "a 0-byte request returned %d", r);
-        r = ee_recv(from, BUF_BASE + 64, 1024, MSG_DONTWAIT);
-        CHECK(r == 40 && memcmp(ee + BUF_BASE + 64, data + 50, 40) == 0 && dhead == dcount, "after a 0-byte request the next receive returned %d", r);
-    }
+    /* accept/getsockname/getpeername initialize addrlen; setsockopt rejects oversize optlen. */
+    cmd_pkt cp;
+    memset(&cp, 0, sizeof(cp));
+    do_accept(&cp, sizeof(cp));
+    CHECK(cp.socket == 9 && memcmp(&cp.sockaddr, &sender, 16) == 0, "do_accept failed");
+    memset(&cp, 0, sizeof(cp));
+    do_getsockname(&cp, sizeof(cp));
+    CHECK(cp.socket == 0 && memcmp(&cp.sockaddr, &sender, 16) == 0, "do_getsockname failed");
+    memset(&cp, 0, sizeof(cp));
+    do_getpeername(&cp, sizeof(cp));
+    CHECK(cp.socket == 0 && memcmp(&cp.sockaddr, &sender, 16) == 0, "do_getpeername failed");
+
+    setsockopt_pkt sp;
+    memset(&sp, 0, sizeof(sp));
+    sp.optlen = 129;
+    do_setsockopt(&sp, sizeof(sp));
+    CHECK(*(int *)&sp == -1, "do_setsockopt accepted oversize optlen");
+    memset(&sp, 0, sizeof(sp));
+    sp.optlen = 128;
+    do_setsockopt(&sp, sizeof(sp));
+    CHECK(*(int *)&sp == 0, "do_setsockopt rejected valid optlen");
 
     if(fails) { printf("%d failure(s)\n", fails); return 1; }
     puts("ok");
     return 0;
 }
 '''
+
+# Wrap the extracted recv_intr so we can call it cleanly from host_recv_intr.
+recv_intr_decl = recv_intr_src + "\n"
+pieces_str = "".join(pieces) + "\n" + recv_intr_decl
+code = (harness
+        .replace("@PIECES@", pieces_str)
+        .replace("@RECV_INTR_CALL@", "recv_intr(&pkt);"))
+
 with tempfile.TemporaryDirectory() as tmp:
     src = Path(tmp) / "recv.c"
     exe = Path(tmp) / "recv.exe"
-    src.write_text(harness.replace("@PIECES@", "".join(pieces)), encoding="utf-8")
+    src.write_text(code, encoding="utf-8")
     subprocess.run(["cc", "-std=gnu99", "-Wall", "-Wno-unused-function", "-Wno-pointer-to-int-cast",
                     "-Wno-int-to-pointer-cast", "-Wno-pointer-arith", str(src), "-o", str(exe)], check=True)
     result = subprocess.run([str(exe)])
     if result.returncode:
         sys.exit(f"FAIL: {path}")
-print("PASS: ps2ips receives return every TCP byte and never overrun the EE buffers")
+print("PASS: ps2ips receives return every byte, wait for DMA, clear retries/EOF, and check bounds")

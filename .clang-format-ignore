@@ -2,7 +2,7 @@
 ./modules/isofs/lz4.h
 ./modules/network/lwNBD
 ./third_party/clang-format-lint-action
-./modules/network/ps2ips/ps2ips.c
+./modules/network/ps2ips
 ./src/platform/md5.c
 ./include/md5.h
 ./modules/network/smbman-ra

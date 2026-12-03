@@ -27,6 +27,9 @@
 #include "include/host.h"
 #include "include/selfupdate.h"
 #include "include/sound.h"
+#ifdef RETROACHIEVEMENTS
+#include "include/ranet.h"
+#endif
 #include "include/supportbase.h"
 #include "include/system.h"
 #include "include/texcache.h" /* cacheHoldArtStarts / cacheResumeArtStarts */
@@ -86,6 +89,7 @@ static const int SU_BUF = 16 * 1024;           /* request, headers and each piec
 static const int SU_LOCATION = 2048;           /* GitHub's signed download redirects run to about 900 bytes */
 static const int SU_SUMS_MAX = 32 * 1024;      /* bounds the release's complete checksum list (publish_stable.py) */
 static const int SU_ELF_MAX = 8 * 1024 * 1024; /* RIPTOPL.ELF is about 2.3 MB */
+static const int SU_RAM_RESERVE = 2 * 1024 * 1024; /* heap headroom beside the RAM download */
 static const int SU_MC_NAME_MAX = 31;          /* a memory card entry name */
 
 enum class SuInstallPhase { Idle, Downloading, Cancelled, Writing, Closing, Metadata };
@@ -313,6 +317,13 @@ static int suFileSink(void *ctx, const char *data, int len)
             return -1; /* not an ELF: stop before writing anything */
         if (raTlsBodyLength <= 0 || raTlsBodyLength > SU_ELF_MAX || (f->data = static_cast<unsigned char *>(malloc(raTlsBodyLength))) == NULL)
             return -1;
+        void *reserve = malloc(SU_RAM_RESERVE);
+        if (reserve == NULL) {
+            free(f->data);
+            f->data = NULL;
+            return -1;
+        }
+        free(reserve);
         f->cap = raTlsBodyLength;
         memcpy(f->data, f->head, f->headLen);
         mbedtls_sha256_update(&f->sha, f->head, f->headLen);
@@ -717,7 +728,16 @@ static void suRelaunch(void)
 static void suOffer(int local)
 {
     char text[256];
+#ifdef RETROACHIEVEMENTS
+    struct PadMenuGuard
+    {
+        PadMenuGuard() { raNetPadMenuStop(); }
+        ~PadMenuGuard() { raNetPadMenuStart(); }
+    } padGuard;
+#endif
 
+    if (isBgmPlaying())
+        bgmStop();
     if (suInstalledRev > local)
         local = suInstalledRev; /* the file on the device is already that build */
     if (suVersionPending) {
