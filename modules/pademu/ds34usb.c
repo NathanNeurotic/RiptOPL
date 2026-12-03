@@ -63,6 +63,10 @@ static u8 gip_power_on[] __attribute((aligned(64))) = {GIP_CMD_POWER, GIP_OPT_IN
 // Xbox One S pads (045e:02ea, 045e:0b00) need this follow-up packet after the power-on one (xpad.c).
 static u8 gip_s_init[] __attribute((aligned(64))) = {GIP_CMD_POWER, GIP_OPT_INTERNAL, 0x00, 0x0f, 0x06};
 static u8 gip_buf[MAX_PADS][MAX_BUFFER_SIZE] __attribute((aligned(64)));
+// Latest translated-but-not-macro'd report per pad. A GIP pad reports only when its state changes,
+// so the macro layer must run on each poll (see ds34usb_get_data), not once in gip_in_cb: otherwise
+// a held autofire/turbo macro never advances while the pad sends nothing.
+static struct ds2report gip_ds2_raw[MAX_PADS];
 // Rumble state, per pad (see gip_send_rumble). Declared here so usb_release() can reset it.
 static u8 gip_rumble_buf[MAX_PADS][16] __attribute__((aligned(64)));
 static u8 gip_rumble_last[MAX_PADS][2];
@@ -352,13 +356,13 @@ static void gip_in_cb(int resultCode, int bytes, void *arg)
 
     // Other packets (announce, virtual key, firmware) carry no pad state and are skipped.
     if (resultCode == USB_RC_OK && bytes >= GIP_INPUT_LEN && gip_buf[pad][0] == GIP_CMD_INPUT) {
-        // Translate and run the macro layer on a local snapshot, then publish it under an interrupt
-        // mask: this runs in USBD callback context while ds34usb_get_data() memcpys ds34pad[pad].ds2,
-        // so a field-by-field write here could hand the reader a torn 18-byte frame.
+        // Store the raw translated report under an interrupt mask: this runs in USBD callback context
+        // while ds34usb_get_data() reads gip_ds2_raw[pad], so a field-by-field write here could hand
+        // the reader a torn 18-byte frame. The macro layer runs per poll in ds34usb_get_data(), not
+        // here: the pad reports only on state change, so running it once would freeze held macros.
         translate_pad_gip(gip_buf[pad], &snapshot);
-        padMacroPerform(&snapshot, 0); // the Guide button is a separate GIP packet and is not read
         CpuSuspendIntr(&state);
-        mips_memcpy(&ds34pad[pad].ds2, &snapshot, sizeof(snapshot));
+        mips_memcpy(&gip_ds2_raw[pad], &snapshot, sizeof(snapshot));
         CpuResumeIntr(state);
     }
 }
@@ -437,6 +441,7 @@ static void usb_config_set(int result, int count, void *arg)
         for (i = 0; i < GIP_INPUT_LEN; i++)
             zero[i] = 0;
         translate_pad_gip(zero, &ds34pad[pad].ds2); // neutral until the first report arrives
+        gip_ds2_raw[pad] = ds34pad[pad].ds2;        // same neutral state for the per-poll macro source
 
         if (UsbInterruptTransfer(ds34pad[pad].outEndp, gip_power_on, sizeof(gip_power_on), gip_out_cb, NULL) != USB_RC_OK) {
             SignalSema(ds34pad[pad].sema);
@@ -692,14 +697,20 @@ int ds34usb_get_data(u8 *dst, int size, int port)
 
     if (ds34pad[port].type == GIP) {
         // The read is queued per poll (see gip_in_cb); serve the latest state without waiting on USB.
-        // Mask interrupts around the copy: gip_in_cb publishes ds2 from USBD callback context.
+        // Run the macro layer here, once per poll, on a fresh copy of the raw report: the pad reports
+        // only when its state changes, so a per-poll macro (autofire/turbo) must advance on every poll
+        // even while no new report arrives. Mask interrupts around the read of gip_ds2_raw[port]:
+        // gip_in_cb publishes it from USBD callback context.
         int state;
+        struct ds2report processed;
         gip_arm(port);
         ret = ds34pad[port].analog_btn & 1;
         gip_send_rumble(port, ds34pad[port].lrum, ds34pad[port].rrum);
         CpuSuspendIntr(&state);
-        mips_memcpy(dst, ds34pad[port].data, size);
+        processed = gip_ds2_raw[port];
         CpuResumeIntr(state);
+        padMacroPerform(&processed, 0); // the Guide button is a separate GIP packet and is not read
+        mips_memcpy(dst, &processed, size);
         SignalSema(ds34pad[port].sema);
         return ret;
     }

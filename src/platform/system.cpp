@@ -1411,7 +1411,10 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     elf_pheader_t *eph;
     void *pdata;
     int argc, i;
-    char ElfPath[32];
+    // "cdrom0:\" + the BOOT2 path (up to a 64-byte disc path, e.g. cdrom0:\BOOT\DIR\SLUS_123.45;1,
+    // whose relative part the disc launcher passes here) + ";1" + NUL. [32] truncated subdirectory
+    // BOOT2 paths, so the selected executable could not load.
+    char ElfPath[8 + 64 + 2 + 1];
     char *argv[4];
     void *eeloadCopy, *initUserMemory;
 
@@ -1710,7 +1713,14 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
         }
     }
 
-    snprintf(ElfPath, sizeof(ElfPath), "cdrom0:\\%s;1", filename);
+    {
+        int pathLen = snprintf(ElfPath, sizeof(ElfPath), "cdrom0:\\%s;1", filename);
+        if (pathLen < 0 || pathLen >= (int)sizeof(ElfPath)) {
+            // Truncated or failed: launching a chopped path would load the wrong (or no) executable.
+            LOG("sysLaunchLoaderElf: boot path too long for ElfPath, aborting launch: %s\n", filename);
+            return;
+        }
+    }
     argv[argc] = ElfPath;
     argc++;
 
