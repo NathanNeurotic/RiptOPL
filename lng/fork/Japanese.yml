@@ -679,3 +679,345 @@ translations:
   GLC_HDD_APA: "      内蔵HDD (APA)"
   ADV_HDD_CACHE: "      内蔵HDD (APA)"
   ADV_SMB_CACHE: "      ネットワーク (SMB/NFS)"
+  VCD_USB_MODE_EXFAT: exFAT
+  VCD_USB_MODE_FAT32: fat32
+  BDMA_SRC_ILINK: iLink
+  BDMA_MODE_ILINK: iLink
+  RA_NA_HDD: HDLoaderのゲームにはハッシュ計算用のイメージファイルがありません
+  RA_NA_HDD2: xeRAboraで.wlを作成し、共有フォルダのRA/に置いてください
+  HINT_POPS_GAMEID_DIR: 各ゲームのセーブフォルダをディスクIDの名前にします（例：POPS/SLUS_123.45/）。先にそのゲームのSLOT0/SLOT1.VMCをそこへコピーしてください。
+  HINT_POPS_DISCS_DIR: サーバーのPOPS/DISCS_DIR.TXTに従い、ゲームの全ディスクで一つのセーブフォルダを使います。先にそのゲームのSLOT0/SLOT1.VMCをそこへコピーしてください。
+  HINT_POPS_CHEATS_WS: ゲームフォルダにCHEATS_WS.TXTがあれば、CHEATS.TXTの代わりに読み込みます。
+  POPS_PATHMAP_ERR: mc?:/POPSTARTER/PATHMAP.INIを書き込めませんでした（POPSTARTERフォルダが必要、最大512バイト）。
+  HINT_AUTO_CREATE_VMC: スロット1にカードが割り当てられていない場合、ゲームのデバイスに8MBのカードを作成して割り当てます。既存のカードは保持されます。HTTPのゲームとNeutrinoでの内蔵HDDのゲームでは使えません。
+  AUTO_VMC_TIMEOUT: VMCの作成が完了しませんでした。起動を中止しました。
+  AUTO_VMC_INVALID: このゲームの既存のVMCはこのローダーでは使えません。VMCは保持されています。ゲーム設定でカードを選んでください。
+  AUTO_VMC_STILL_RUNNING: VMCの作成がまだ進行中です。メニューのまま待ってから再試行してください。
+  NEUTRINO_DVR_QUICKBOOT: DVRからの起動にはPSXモードのリセットが必要です。有効な-qbオプションを外してください。
+  NEUTRINO_DVR_FILE_MISSING: DVR用Neutrinoの付属ファイルが不完全です。必要なファイルがないか、パスが長すぎます
+  ERR_VMC_LBA_RANGE_CONTINUE: VMC %s（スロット%d）はネイティブコアが対応するディスク範囲外です。このカードなしで続けますか？
+  ERR_VMC_LAYOUT_CONTINUE: VMC %sのディスク上の配置（スロット%d）を確認できませんでした。このカードなしで続けますか？
+  ERR_VMC_PFS_LIMIT_CONTINUE: VMC %s（スロット%d）はネイティブコアのPFSブロックマップの上限を超えています。このカードなしで続けますか？
+  VMC_PFS_LIMIT_ON_CREATE: VMCを作成しましたが、HDDがネイティブコアで扱える数より多くの断片に分けて保存したため、起動時はスキップされ本物のカードが使われます。OPLパーティションの空きを増やして作り直してください。
+  MODE8: モード8
+  HINT_MODE8: 低速読み込み -- モード1で音声が崩れるDVDゲーム向けに、正確な読み込みをCD速度（約900KB/s）に制限
+  BDMA_ERR_OLD: デバイスのPOPSフォルダに古いBDMAドライバーがあります -- このリリースのPOPSフォルダをコピーしてください。
+  NEUTRINO_VMC_FRAG_BUDGET_CONTINUE: ゲームとVMCのファイルが%d/%dの断片を使い、Neutrinoの共有上限を超えています。VMC %sを使わず、スロット%dの本物のメモリーカードを使いますか？
+  VMC_REBUILD: 再構築
+  HINT_VMC_REBUILD: このカードをネイティブコアが使える一続きのファイルにコピーします。実行中は1つ分の空き容量が必要です。
+  VMC_FILE_NEEDS_REBUILD: ネイティブコアには断片化しすぎです
+  VMC_REBUILD_CONFIRM: このVMCを再構築しますか？セーブは一続きの新しいファイルにコピーされ、カードを置き換える前に1バイトずつ確認されます。バックアップファイルは作られません。
+  VMC_REBUILD_DONE: VMCを一続きに再構築しました。
+  VMC_REBUILD_NO_ROOM: このVMCを再構築する連続した空き容量がありません。何も変更していません。デバイスの空きを増やして再試行してください。
+  VMC_REBUILD_FAILED: VMCを再構築できませんでした。何も変更していません。
+  VMC_REBUILD_ABORTED: 再構築を中止しました。何も変更していません。
+  VMC_REBUILD_STUCK: VMCはコピーされましたが入れ替えできませんでした。セーブはVMCフォルダの.newファイルにあります -- カードが戻らない場合はPCでそのファイル名を.binに変えてください。
+  VMC_REBUILD_UNSYNCED: VMCを再構築しましたが、HDDが変更の保存を確認できませんでした。使う前にカードのセーブを確認してください。
+  EMBER_SELECT_DISC: 開始ディスクを選択
+  EMBER_DISC_ENTRY: ディスク%d：%s
+  EMBER_DISCS_INVALID: discs.txtを読み込めませんでした。1行に1つのCUEファイル名（最大16）、全ディスクをゲームフォルダに置いてください。
+  EMBER_DISC_ARGS_TOO_LONG: 選んだディスクの起動引数が長すぎます。ゲームフォルダ名かCUEファイル名を短くしてください。
+  VMC_SAVES: セーブ
+  HINT_VMC_SAVES: このカードのセーブです。ドライブのフォルダへコピー、セーブを書き戻し、または削除できます。
+  VMC_ON_CARD: カード内
+  HINT_VMC_ON_CARD: 左右でカード上のセーブを選び、外へコピーか削除を選びます。
+  VMC_FREE: 空き
+  VMC_IN_FOLDER: フォルダ内
+  HINT_VMC_IN_FOLDER: 左右でセーブフォルダか.psuファイルを選び、中へコピーを選びます。
+  VMC_FOLDER: フォルダ
+  VMC_EXPORT: 外へコピー
+  HINT_VMC_EXPORT: 選んだセーブを独立したセーブフォルダとしてフォルダへコピーします。カードは変更されません。
+  VMC_IMPORT: 中へコピー
+  HINT_VMC_IMPORT: 選んだセーブフォルダか.psuファイルをカードへコピーします。
+  HINT_VMC_SAVE_DELETE: 選んだセーブをカードから削除します。
+  VMC_SAVE_EXPORTED: '%sを%sへコピーしました。'
+  VMC_SAVE_IMPORTED: '%sをカードへコピーしました。'
+  VMC_SAVE_DELETE_CONFIRM: '%sをこのカードから削除しますか？元に戻せません。'
+  VMC_SAVES_ERR_NOT_CARD: このファイルは読み込めるPS2メモリーカードイメージではありません。
+  VMC_SAVES_ERR_READ_ONLY: このカードイメージにはECCデータがあります（PCSX2のカード）。セーブを外へコピーできますが、ここでは変更できません。
+  VMC_SAVES_ERR_NO_ROOM: カードにこのセーブ用の空きがありません。
+  VMC_SAVES_ERR_EXISTS: 同じ名前のセーブがすでにあります。
+  VMC_SAVES_ERR_TOO_BIG: このセーブはメモリーカードには大きすぎるか、ファイルが64個を超えるか、名前が32文字を超えています。
+  VMC_SAVES_ERR_WRITE: セーブを書き込めませんでした。ドライブがいっぱいか書き込み禁止ではありませんか？
+  VMC_SAVES_ERR_READ: カードイメージを読み込めないか、テーブルが壊れています。
+  FONT_SIZE: 文字サイズ
+  HINT_FONT_SIZE: 標準のメニュー文字の大きさです。他のポイントサイズのテーマフォントは元の大きさのままです。
+  GLYPH_SET: ボタン記号
+  HINT_GLYPH_SET: ヒントに出るボタンの絵です。テーマはテーマ自身のもの（またはglyph_setキー）を使い、他の選択肢はどのテーマでも置き換えます。
+  GLYPHS_BUILTIN: 内蔵
+  GLYPHS_STANDARD: 標準
+  GLYPHS_WHITE: 白
+  RA_BADGE_POS: ゲーム一覧のRA表示
+  RA_BADGE_PREFIX: 前に付ける
+  RA_BADGE_SUFFIX: 後に付ける
+  HINT_RA_BADGE_SUFFIX: 前に付けるは名前の前に"RA "を、後に付けるは後に" [RA]"を付けます。どちらも五十音・アルファベット順を保ちます。
+  HINT_SMB_PORT: PCのSMBポートです。Windows、Samba、NASは445。PS2 Serversはカードに表示されるポート。選んで△を押すと数字を入力できます。
+  NEUTRINO_DVR_BACKEND_OVERRIDE: DVRからの起動はバックエンドを自動で選びます。Neutrinoの共通引数とゲーム別引数から-bsd=と-bsdfs=を外してください。
+  RA_NEUTRINO_HDL_UNTRACKED: NeutrinoはHDD（HD Loader）のゲームの実績を記録しません。実績なしで起動します。OPLコアなら記録します。
+  MMCE_GAMEID_CARD_WAIT: MMCEがこのゲームのメモリーカードを準備しています（%d秒）。完了するとゲームが始まります。STARTで今すぐ始めます。
+  POPS_FILES_MISSING: POPSTARTERにはソニーのPOPSファイルが必要ですが、次がありません：%s（%s%s内）。ないと黒い画面になります。それでも起動しますか？
+  SORT_AZ: AからZ
+  SORT_LAST_PLAYED: 最近遊んだ順
+  VIEW_RECENT: 最近遊んだゲームを表示中
+  RANDOM_GAME: ランダムなゲーム
+  RANDOM_GAME_NONE: このページには選べるゲームがありません。
+  ALL_GAMES: すべてのゲーム
+  ALL_GAMES_LIST: すべてのゲーム一覧
+  HINT_ALL_GAMES: 起動中の全デバイスのゲームをPS2、PS1、アプリまとめて1ページに表示します。ゲームがここに入ったデバイスのタブは隠れます。2つのデバイスにあるゲームはそれぞれのデバイス名を表示します。L3ですべて、PS2、PS1、アプリ、お気に入り、最近を切り替えます。
+  VIEW_ALL_GAMES: すべてのゲームを表示中
+  VIEW_FAVORITES: お気に入りを表示中
+  HIDE_GAME: ゲームを隠す
+  UNHIDE_GAME: ゲームを再表示
+  HIDE_GAME_CONFIRM: '%sを隠しますか？すべての一覧、すべてのゲームとお気に入りからも消えます。設定 > ライブラリ > 一覧 > 隠したゲームを表示で再び表示されます。'
+  GAME_HIDDEN: 非表示：%s
+  GAME_UNHIDDEN: 再表示：%s
+  HIDDEN_SAVE_FAILED: 非表示リストをゲームのデバイスに書き込めませんでした。書き込み禁止ではありませんか？
+  HIDDEN_NO_LIST: このデバイスは非表示リストを保存できません。
+  SHOW_HIDDEN_GAMES: 隠したゲームを表示
+  HINT_SHOW_HIDDEN_GAMES: ゲームを隠すで隠したゲームを一覧に出し、そのメニューから再表示できるようにします。各デバイスが自分のhidden.txtを持ちます。
+  DELETE_GAME_PLAN: '%sを削除しますか？削除：ゲームファイル%d個、設定ファイル%d個、画像%d枚、チートファイル%d個。残るもの：VMCのセーブ。'
+  DELETE_GAME_SHARED: このデバイスに同じゲームの別のコピーがあるため、設定、画像、チートは残ります。
+  DELETE_GAME_LAST_CHECK: 最終確認：%sは完全に削除され、元に戻せません。削除しますか？
+  GAME_DELETED: 削除しました：%s
+  GAME_DELETED_PARTLY: '%sを削除しましたが、設定、画像、チートファイルの一部を削除できませんでした。'
+  GAME_DELETE_FAILED: '%sを削除できませんでした。デバイスが書き込み禁止ではありませんか？'
+  POPS_COPY_OFFER: ソニーのPOPSファイルが%sにあります。%sを%s%sへコピーして起動しますか？
+  POPS_COPYING: '%sをコピー中...'
+  POPS_COPY_FAILED: '%sを%s%sへコピーできませんでした。ドライブがいっぱいか書き込み禁止ではありませんか？'
+  DRIVE_STATUS: ドライブの状態
+  DRIVE_STATUS_SCANNING: ドライブを確認中...
+  DRIVE_STATUS_SPACE: 空き%s／全体%s（%s、%sクラスタ）
+  DRIVE_STATUS_EXFAT_HDD: 内蔵HDD（exFAT）
+  DRIVE_STATUS_UNKNOWN: 種類不明のドライブ
+  DRIVE_STATUS_HDD: 内蔵HDD（APA）：空き%s／全体%s
+  DRIVE_STATUS_MC: メモリーカード%d：空き%d KB
+  DRIVE_STATUS_NONE: まだどのドライブも起動していません。そのページから起動するか、設定で自動にしてください。
+  DRIVE_STATUS_SETTINGS: 設定：%s
+  SAVE_DIAGNOSTICS: 診断情報を保存
+  HINT_SAVE_DIAGNOSTICS: コントローラー、ドライブ、MMCEカード、直近の起動についてRiptOPLが記録した内容を、設定フォルダのDIAG.TXTに書き込みます。不具合報告に添えてください。
+  DIAG_SAVED: 診断情報は%sにあります。
+  DIAG_SAVE_FAILED: 診断情報を%sに書き込めませんでした。デバイスが書き込み禁止ではありませんか？
+  ERR_VMC_FRAGMENTS_CONTINUE: VMC %sは%d個に断片化しています。スロット%dのメモリーカードで続けますか？
+  VMC_DEFRAGMENT_HINT: VMCをPCにバックアップし、デバイスから削除してからコピーし直してください。まだ断片化していれば空きを増やして再試行してください。唯一のコピーは決して削除しないでください。
+  IGR_MENU: ゲーム内メニュー（ベータ）
+  HINT_IGR_MENU: IGRコンボでゲームを一時停止し、メニューを表示します：再開、チート、ゲーム終了、電源オフ。実機PS2のOPLコアのゲームのみ。描画できない場合は従来どおりゲームを終了します。
+  IGR_ALT_COMBO: IGRコンボ
+  HINT_IGR_ALT_COMBO: ゲームを終了するボタン（OPLコアのゲーム）。押して自分のコンボを記録：3つ以上のボタンを3秒押し続けます。自分のコンボ使用時は通常のコンボはゲームに任され、電源を切るのはIGR電源オフコンボ（設定時）か電源ボタンだけです。
+  IGR_POWER_COMBO: IGR電源オフコンボ
+  HINT_IGR_POWER_COMBO: 初期設定はオフ。押すと、ゲーム中に本体の電源を切るボタン（OPLコアのゲーム）を記録します：3つ以上のボタンを3秒押し続けます。IGRコンボとは別にする必要があります。
+  IGR_POWER_COMBO_RECORD: 電源オフコンボのボタン（3つ以上）を3秒押し続けてください。△だけを5秒押すとオフにします。○だけを5秒押すとキャンセルします。
+  IGR_COMBO_TAKEN: IGRコンボとIGR電源オフコンボは別のボタンにする必要があります。何も変更していません。
+  IGR_COMBO_RECORD: IGRコンボのボタン（3つ以上）を3秒押し続けてください。△だけを5秒押すと通常のコンボ（L1+L2+R1+R2+Start+Select）に戻ります。○だけを5秒押すとキャンセルします。
+  IGR_COMBO_USE_DEFAULT: 通常のコンボに戻す
+  IGR_COMBO_TURN_OFF: オフにする
+  GRID_LAYOUT: グリッドの配置
+  HINT_GRID_LAYOUT: グリッド表示の1ページのカバー数：テーマ独自か、プリセット。16:9の画面は列が多く入り、各プリセットは今の画面での形を表示します。グリッド（7x2）は独自の形を保ちます。
+  GRID_COMPACT: コンパクト
+  LIBRARY: ライブラリ
+  LIBRARY_PAGES: ページ
+  HINT_LIBRARY: ページは各デバイスに専用タブを与えます。すべてのゲーム一覧は起動中の全デバイスのゲーム（PS2、PS1、アプリ）を1ページにまとめます。ゲームソースのすべてのゲーム一覧と同じ設定です。
+  VMC_EXPORT_PSU: PSUとして外へコピー
+  HINT_VMC_EXPORT_PSU: 選んだセーブを1つの.psuファイルとしてフォルダへコピーします。uLaunchELF、EMS、Apolloが使う形式です。カードは変更されません。
+  VMC_SAVES_ERR_PSU: この.psuファイルは途中で切れているか、PS2のセーブではありません。
+  FILE_MANAGER: ファイルマネージャー
+  FM_DRIVES: ドライブ
+  FM_UP: ..（1つ上のフォルダ）
+  FM_PAGE: '%d／%dページ、%d項目'
+  FM_EMPTY: このフォルダは空です。
+  FM_CANT_OPEN: '%sを開けませんでした。'
+  FM_CLIP_COPY: クリップボード：コピー%d件
+  FM_CLIP_CUT: クリップボード：移動%d件
+  FM_MARKED: '%d件選択中'
+  FM_PASTE: ここに貼り付け
+  FM_NEW_FOLDER: 新しいフォルダ
+  FM_OPEN: 開く
+  FM_COPY: コピー
+  FM_CUT: 切り取り
+  FM_MARK: 選択
+  FM_UNMARK: 選択解除
+  FM_PASTE_PSU: PSUとして貼り付け
+  FM_NO_SAVES: クリップボードにセーブフォルダ（icon.sysのあるフォルダ）がありません。
+  FM_UNPACK_PSU: ここにPSUを展開
+  HINT_FM_ROW: ×でフォルダを開くか、ファイルでできる操作を表示。□で選択。△で操作を表示。L1/R1でページ送り、○で1つ上のフォルダへ。
+  HINT_FM_PASTE: クリップボードの内容をこのフォルダへコピーまたは移動します。同じ名前があっても置き換えず、スキップして名前を示します。メモリーカードに貼り付けたセーブフォルダはカードのルートへ、.psuはそのセーブとして展開されます。
+  HINT_FM_NEW_FOLDER: 入力した名前でここにフォルダを作ります。
+  HINT_FM_COPY: 選択した項目（なければこの項目）をクリップボードに入れます。ここに貼り付けでコピーします。
+  HINT_FM_CUT: 選択した項目（なければこの項目）をクリップボードに入れます。ここに貼り付けで移動します。各項目は新しい場所に完全に入ってから元の場所を離れます。
+  HINT_FM_RENAME: この項目にキーボードで入力した新しい名前を付けます。
+  HINT_FM_DELETE: 選択した項目（なければこの項目）を削除します。フォルダは中身ごと削除。先に確認します。
+  HINT_FM_PASTE_PSU: クリップボードの各セーブフォルダ（icon.sysのあるフォルダ）から.psuファイルをここに1つずつ作ります。uLaunchELF、EMS、Apolloが使う形式です。セーブ自体は変更されません。
+  HINT_FM_UNPACK_PSU: この.psuをここのセーブフォルダに展開します。メモリーカードでは、ゲームが探すカードのルートに入ります。
+  HINT_FM_OPEN: このフォルダを開きます。
+  HINT_FM_RUN: アプリページのアプリと同じようにこのELFを起動します。
+  HINT_FM_MARK: この項目を選択し、コピー、切り取り、削除を選択中の全項目に適用します。行で□を押しても同じです。
+  FM_DELETE_CONFIRM: '%sを削除しますか？元に戻せません。'
+  FM_DELETE_MARKED_CONFIRM: 選択中の%d件を削除しますか？元に戻せません。
+  FM_WORKING: '%sをコピー中... %d%%'
+  FM_DELETING: '%sを削除中...'
+  FM_FAILED: '%s：%s'
+  FM_ERR_EXISTS: 同じ名前のものがすでにあります。
+  FM_ERR_INSIDE: フォルダを自分自身の中には入れられません。
+  FM_ERR_NAME: その名前はここでは使えません。
+  FM_ERR_READ: 読み込めませんでした。
+  FM_ERR_WRITE: 書き込めませんでした。ドライブがいっぱいか書き込み禁止ではありませんか？
+  FM_ERR_DELETE: 削除できませんでした。
+  FM_ERR_DEEP: フォルダの階層が深すぎます。
+  FM_ERR_MEMORY: メモリが足りません。
+  FM_READ_ONLY: ファイルを変更するには設定で書き込み操作をオンにしてください。
+  FM_RUN_HDD: 内蔵HDDのELFはアプリページから起動します。
+  ALT_BACKGROUND: 別の背景
+  HINT_ALT_BACKGROUND: テーマの既定の背景の代わりに別の背景（conf_theme.cfgのalt=）を表示します。別の背景のないテーマは変わりません。
+  VMC_KIND_SERIES: シリーズカード：このシリーズのゲームは既定でこの名前を使うため、セーブを引き継げます。
+  VMC_KIND_GAME: ゲームカード：このゲームのIDの名前です。
+  VMC_KIND_GENERIC: 共通カード：同じ共通カードに設定した全ゲームで共有します。
+  NEUTRINO_SMB_UNSUPPORTED: このNeutrinoはSMBに対応していません -- OPLコアで起動します。
+  NEUTRINO_SMB_PORT: NeutrinoはSMBにポート445でしか接続できません -- OPLコアで起動します。
+  NEUTRINO_SMB_DIALECT: このサーバーはNeutrinoに必要なSMB 3.0を提供していません -- OPLコアで起動します。
+  NEUTRINO_SMB_VMC: NeutrinoはSMB共有にVMCを書き込めません -- OPLコアで起動します。
+  NEUTRINO_SMB_LIMITS: このSMB設定はNeutrinoの制限を超えています -- OPLコアで起動します。
+  MENU_ROW_CHANGED: 開いている間にゲーム一覧が変わったため、何もしていません。もう一度お試しください。
+  BOOT_THEME_WAIT: 起動時のテーマ待ち
+  HINT_BOOT_THEME_WAIT: 保存したテーマのドライブが起動するまで、起動画面が待つ秒数です。0 = オフ：メニューはすぐ開き、テーマは見つかり次第表示されます。
+  PS1_DUPLICATES: PS1の重複
+  HINT_PS1_DUPLICATES: POPSTARTERのVCDとEmberのイメージの両方があるPS1ゲーム。両方：2行。Ember：Emberのみ。POPSTARTER：VCDのみ。大文字小文字と先頭のディスクIDを無視して同じタイトルなら同じゲームです。表示のみ。
+  PS1_DUPLICATES_BOTH: 両方
+  LIST_CFG_TEXT: 一覧のタイトルと説明
+  HINT_LIST_CFG_TEXT: テーマがゲーム一覧の横に表示する、ゲームのCFGのタイトルと説明です。テーマ：テーマの設定どおり。オン：テーマがオフにしても表示。オフ：非表示。情報ページではどちらでも表示されます。
+  APP_HANDOFF_PATH: アプリに渡すパス
+  HINT_APP_HANDOFF_PATH: 従来：BDMアプリはmassN:/...を受け取り、他のデバイスは通常の起動パスのまま。種類別：対応BDMアプリは識別できればusbN:/...、ataN:/...、ilinkN:/...、mx4sioN:/...を、それ以外はmassN:を受け取ります。変わるのはアプリに渡すパスだけで、ELFの読み込みは同じです。アプリ別cfg：HANDOFFPATH=LEGACYまたはTYPED。
+  APP_HANDOFF_LEGACY: 従来（mass）
+  APP_HANDOFF_TYPED: 種類別（usb0:、ata0:）
+  CONSOLE_ILINK_ID: 本体のi.LINK ID
+  HINT_CONSOLE_ILINK_ID: ネイティブOPLコアのみ。Neutrinoは無視します。バイト順に16桁の16進数を入力。空欄か全部0ならこの本体のIDを使います。i.LINKストレージのハードウェアは変わりません。
+  INVALID_CONSOLE_ILINK_ID: 本体のi.LINK IDは空欄か、ちょうど16桁の16進数（0-9、A-F）にしてください。設定は保存されていません。
+  LAUNCH_CONSOLE_ILINK_ID_FALLBACK: 保存された本体のi.LINK IDが無効なため無視しました。このゲームは本体の実際のIDを使います。
+  NETWORK_SMB2_FALLBACK: '%d：SMB2ドライバーを読み込めませんでした。次の起動までSMBv1で閲覧します。'
+  NETCFG_PROTOCOL: プロトコル
+  NETCFG_ACCESS: アクセス
+  NETCFG_SMB_VERSION: SMBバージョン
+  BDM_DEVICES_START_MODE: BDMデバイスの起動モード
+  SOURCE_BDM_HDD: '      内蔵HDD（exFAT）'
+  SOURCE_USB: '      USB'
+  SOURCE_MX4SIO: '      MX4SIO'
+  SOURCE_PCCF: '      PC CARD CF（実験的）'
+  SOURCE_DVR: '      DESR DVR（実験的）'
+  SOURCE_ILINK: '      iLink'
+  NET_CONNECTIVITY: ネットワーク接続
+  SOURCE_NET_PROTOCOL: '      プロトコル'
+  APPS_START_MODE: アプリページの起動モード
+  FAV_START_MODE: お気に入りページの起動モード
+  VCD_LIST_SETTINGS: VCDゲーム一覧の設定
+  MMCE_SEND_GAMEID: 起動時にGameIDを送信
+  DISCART: ディスク画像
+  BGART: 背景画像
+  ART_DELAY: 画像の表示遅延
+  APPLYGAMEID_BARCODE: GameIDバーコードを表示（Pixel FX）
+  NEUTRINO_ADV_ARGS: Neutrinoの詳細引数
+  ADV_HDD_SPINDOWN: HDDスピンダウン
+  ADV_BDM_CACHE: '      USB, MX4SIO, iLink, UDPBD'
+  SEL_COLORED: 選択：色付き
+  HINT_SEL_COLORED: 選択中の行を選択色で描きます。オフでは他の行と同じ色で描きます。
+  SEL_CURSOR: 選択：カーソル
+  HINT_SEL_CURSOR: 選択中の行の左端に小さなバーを描きます。行に下線を引くテーマにはカーソルがありません。
+  SEL_HIGHLIGHT: 選択：ハイライト
+  HINT_SEL_HIGHLIGHT: 選択中の行の後ろにバーを、または下線を使うテーマではその下に線を描きます。
+  SHOW_LEGEND: ボタン説明を表示
+  HINT_SHOW_LEGEND: メニューと情報ページの下にボタン説明を表示します。オフにするとどのテーマでも隠れますが、ボタンは使えます。
+  WALLPAPER: ユーザー壁紙
+  HINT_WALLPAPER: 設定を保存しているフォルダのwallpaper.pngを、どのテーマでもメニューページの後ろに描きます。最大512x512、8ビット（256色）パレット。
+  AMBIENT_EFFECTS: 環境エフェクト
+  HINT_AMBIENT_EFFECTS: 途切れない水晶の光の演出と、起動時の短い収束を表示します。オフでは静止した背景と元の起動フェードのままです。
+  WALLPAPER_MISSING: ユーザー壁紙：設定フォルダにwallpaper.pngがありません。テーマの背景を表示します。
+  WALLPAPER_REJECTED: ユーザー壁紙：wallpaper.pngは最大512x512、8ビット（256色）パレットにしてください。テーマの背景を表示します。
+  POPSTARTER_SMB_V1: POPSTARTERはこのゲームでSMBv1で接続します。POPSTARTERのネットワーク設定のサーバーがSMBv1を受け付ける必要があります。
+  EXIT_MENU: 終了先
+  HINT_EXIT_MENU: PS2ブラウザ：可能ならカードのメニュープログラム（FMCB、OSDMenu）を保ったままブラウザを開きます。OSDSYS（更新なし）：カードのメニュープログラムなしで本体メニューへ。OSDSYS（更新あり）：本体の通常の終了。BOOT系：mc0:/BOOT、必要ならmc1:/BOOTから指定のELFを実行します。
+  EXIT_MENU_CONSOLE: OSDSYS（更新あり）
+  EXIT_MENU_BROWSER: PS2ブラウザ
+  EXIT_MENU_OSDSYS_SKIPMC: OSDSYS（更新なし）
+  CONFIRMATION_EXIT_APP: RiptOPLを終了しますか？
+  UPDATE_CHECK: アップデートを確認
+  UPDATE_CHECKING: アップデートを確認中...
+  UPDATE_NEWEST: 最新のビルド（%d）です。
+  UPDATE_AGAIN: それでも再ダウンロードしますか？
+  UPDATE_AVAILABLE: ビルド%dがあります（現在%d）。ダウンロードしてインストールしますか？
+  UPDATE_DOWNLOADING: アップデートをダウンロード中... %d KB
+  UPDATE_DONE: ビルド%dに更新しました。次にRiptOPLを開いたときから使われます。
+  UPDATE_ERR_PLACE: 安全に更新するための実行中ELFを特定できません。メモリーカード、MMCE、USB/exFAT、またはAPAパーティションのフルパスから起動してください。
+  UPDATE_ERR_UNVERSIONED: このビルドにはリリースと比べるビルド番号がありません。GitHubからリリースをダウンロードしてください。
+  UPDATE_ERR_NETBUSY: ネットワークをUDPBDかUDPFSが使用中です。ネットワークプロトコルをSMB、HTTP、オフのいずれかにし、RiptOPLを再起動してから再試行してください。
+  UPDATE_ERR_NETWORK: ネットワークがありません。ケーブルとネットワーク設定を確認してください。
+  UPDATE_ERR_CLOCK: メインメニューの日付と時刻で本体の時計を合わせてください。安全な接続に必要です。
+  UPDATE_ERR_GITHUB: GitHubへの安全な接続に失敗しました（エラー%d）。
+  UPDATE_ERR_WRITE: アップデートを書き込めませんでした。デバイスがいっぱいではありませんか？RiptOPLは変更されていません。
+  UPDATE_ERR_VERIFY: ダウンロードがリリースのチェックサムと一致しませんでした。RiptOPLは変更されていません。
+  UPDATE_ERR_SWAP: ELFを置き換えられませんでした。RiptOPLが起動しない場合はデバイスへコピーし直してください。
+  UPDATE_ERR_RESTORE: ELFを置き換えることも戻すこともできませんでした。古いものは隣の%s.BAKです。ファイルマネージャーで名前を戻してください。
+  DATE_TIME: 日付と時刻
+  HINT_DATE_TIME: 本体の本体設定で選んだタイムゾーンで、本体の時計を合わせます。
+  DATE: 日付
+  TIME: 時刻
+  DATE_TIME_ERROR: 時計を合わせられませんでした。日付を確認して再試行してください。
+  DATE_TIME_SYNC: インターネットから設定
+  HINT_DATE_TIME_SYNC: インターネットから本体の時計を合わせます。表示はタイムゾーンの行で決まります。
+  DATE_TIME_SYNCING: インターネットから時刻を取得中...
+  DATE_TIME_SYNCED: インターネットから時計を合わせました。
+  DATE_TIME_SYNC_ERROR: どのタイムサーバーも応答しませんでした。ケーブルとネットワーク設定を確認して再試行してください。
+  CAT_NFS_SERVER: '- NFSサーバー -'
+  NFS_EXPORT: NFSエクスポート
+  HINT_NFS_EXPORT: NFSサーバーのエクスポート（例：/srv/ps2、サーバー全体なら/）。RiptOPLはポート2049でNFSバージョン4.0を使います。
+  NFS_WRITES: NFS書き込み
+  HINT_NFS_WRITES: オフ：サーバーの許可に関わらずRiptOPLはエクスポートを読むだけで、ゲーム設定は自分の設定の隣に保存し、VMCは使いません。オン：サーバーが許可する範囲で、エクスポート上の名前変更、削除、保存、VMCが可能。
+  NFS_ERROR_CONN: '%d：NFSサーバーに接続できません。ポート2049でNFSバージョン4.0を提供している必要があります。'
+  NFS_ERROR_ACCESS: '%d：NFSサーバーがこのPS2を拒否しました。'
+  NFS_ERROR_EXPORT: '%d：NFSエクスポートを開けません。NFSエクスポートとサーバーのアドレスを確認してください。'
+  NFS_NEUTRINO_UNSUPPORTED: このNeutrinoはNFSに対応していません -- OPLコアで起動します。
+  NEUTRINO_NFS_VMC: NeutrinoはNFSエクスポートにVMCを書き込めません -- OPLコアで起動します。
+  NFS_LIMITS: このNFS設定はNeutrinoの制限を超えています -- OPLコアで起動します。
+  NFS_READ_ONLY_VMC: NFS書き込みがオフのため、エクスポート上のVMCは使えません。ゲームは本物のメモリーカードに保存します。
+  NFS_NO_PS1: POPSTARTERはNFS経由で起動できません。このゲームにはEmberかSMBを使ってください。
+  NFS_EMBER_NO_SAVES: NFS書き込みがオフのため、Emberはこのゲームのフォルダにメモリーカードのセーブを保存できません。
+  EXIT_MENU_BOOT2: mc?:/BOOT/BOOT2.ELF
+  EXIT_MENU_BOOT: mc?:/BOOT/BOOT.ELF
+  POPSTARTER_MMCE_TWO_CARDS: POPStarterは接続中はMMCEのスロット1を使います。スロット2からこのゲームを起動するにはそのカードを外してください。
+  L3_VIEW_FILTER: 表示/絞り込み
+  L3_HOLD_FOR_THEME: 長押しでテーマ
+  L3_TAP_FOR_FILTER: 押して絞り込み
+  UPDATE_OPEN_CLOCK: アップデートの確認にはPS2の時計が必要です。日付と時刻を開きますか？
+  UPDATE_ERR_CONNECT: GitHubに接続できませんでした（エラー%d）。ネットワークのDNSとインターネット接続を確認してください。
+  UPDATE_ERR_CERTIFICATE: GitHubの証明書を確認できませんでした（エラー%d）。メインメニューの日付と時刻を確認してください。
+  UPDATE_ERR_RESPONSE: GitHubから使えないアップデート応答が返りました（エラー%d）。
+  UPDATE_ERR_TIMEOUT: GitHubへのアップデート要求がタイムアウトしました（エラー%d）。
+  THEME_SETTINGS: テーマ設定
+  LAYOUT_SETTINGS: レイアウト設定
+  HINT_LAYOUT_SETTINGS: Coverflowのサイズ、アニメーション、暗さを調整、またはグリッドの配置を選びます。
+  UPDATE_RELAUNCH: 今すぐ起動しますか？
+  UPDATE_RELAUNCH_FAILED: アップデートをインストールしました。ランチャーからRiptOPLを開き直してください。
+  UPDATE_ERR_METADATA: ELFはインストールしましたが、version.txtを書き込めませんでした（エラー%d）。アップデートを確認するとそのファイルだけ再試行します。
+  UPDATE_METADATA_RETRY: version.txtを書き込み中...
+  PROJECT_HOME: プロジェクトのページ：
+  TIME_ZONE: タイムゾーン
+  HINT_TIME_ZONE: 本体：本体設定のタイムゾーンとサマータイムに従います。別のものを選ぶとそのゾーンで時計を表示します。
+  TIME_ZONE_CONSOLE: 本体
+  SUMMER_TIME: サマータイム
+  HINT_SUMMER_TIME: 選んだタイムゾーンに1時間加えます。
+  RA_GAME_OFF: RetroAchievementsオフ
+  HINT_RA_GAME_OFF: このゲームをRetroAchievementsなしで起動します。RetroAchievementsをオフにした時と同じように始まります。他のゲームはそのままです。
+  GLC_UDPBD: '      UDPBD'
+  GLC_MMCE: '      MMCE'
+  GLC_NETWORK: '      ネットワーク（SMB/NFS）'
+  GLC_UDPFS: '      UDPFS'
+  COVER_SHAPE: カバーの形
+  HINT_COVER_SHAPE: 混在は各カバーをそれぞれの枠で描きます。PS2、PS1、APPは全カバーをその枠で描き、画像を切り取って合わせます：PS2ではPS1の画像の左のロゴ帯が、PS1ではPS2の画像の上のロゴ帯が消えます。
+  COVER_ART_SOURCE: カバー画像
+  HINT_COVER_ART_SOURCE: 通常はART/<game ID>_COVを使います。PSBBNはLUNAと同様にART/PSBBN/<game ID>.pngのPSBBN Art Databaseの正方形画像を使い、ないゲームには通常のカバーを使います。切り取りは通常のカバーのロゴ帯を切ってPS2ケースの枠を埋めます。
+  APPS_ART_SOURCE: アプリ画像の取得元
+  HINT_APPS_ART_SOURCE: APPSの画像の取得元です。アプリのデバイスは各アプリがあるデバイスから読みます。他の選択肢は全アプリの画像をそのデバイスのARTフォルダから読み、起動モードが手動なら初めて必要になった時に起動します。オフのデバイスは起動せず、アプリ自身のデバイスを使います。
+  RA_NETPAD: RAネットワークゲームパッド（実験的）
+  HINT_RA_NETPAD: xeRAboraのPADタブからのボタン：このメニューと、記録中のゲームでは30秒後にポート1で使えます
+  NETPAD_MODE: ネットワーク（xeRAbora）
+  UPDATE_INSTALLING: インストール中...（%d / %d KB）
+  UPDATE_FINISHING_ELF: ELFの書き込みを完了中...
+  UPDATE_STALLED_RESTART: インストール前にアップデートのダウンロードがタイムアウトしました。本体がまだ処理中ならRiptOPLを再起動してください。
+  DATE_TIME_SYNC_DNS: PS2にネットワークアドレスはありますが、タイムサーバーを見つけられませんでした。ルーターや接続を共有するPCへのケーブルなど、インターネットへの経路が必要です。固定アドレスならネットワーク設定のゲートウェイとDNSを確認してください。
+  VCD_NAME_NOT_READABLE: POPSTARTERはこの文字を含む名前を開けません。ゲーム名を変更してください。

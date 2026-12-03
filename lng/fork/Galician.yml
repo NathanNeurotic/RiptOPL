@@ -601,3 +601,351 @@ translations:
   GLC_HDD_APA: "      HDD interno (APA)"
   ADV_HDD_CACHE: "      HDD interno (APA)"
   ADV_SMB_CACHE: "      Rede (SMB/NFS)"
+  HDD_HINT: Só se permite un HDD; activalo bloquea APA ou GPT.
+  HINT_DEFAULT_CORE: Núcleo predeterminado global para os xogos co Núcleo do cargador por xogo en Predeterminado. <OPL> é o núcleo nativo; Neutrino encadea o neutrino.elf externo. Unha escolla por xogo sempre ten prioridade.
+  HINT_POPSTARTER_RETROGEM_GAMEID: Mostra un código de barras óptico para Pixel FX / RetroGEM / PS2Digital ao iniciar un VCD de PS1
+  POPSTARTER_RETROGEM_GAMEID: Game ID de RetroGEM
+  GAMEID_MODE_POPSTARTER: Activado (só POPSTARTER)
+  VCD_USB_MODE_EXFAT: exFAT
+  VCD_USB_MODE_FAT32: fat32
+  NET_UDPFS_TAB_HINT: UDPFS activado -- abre a nova lapela UDPFS e preme Confirmar para conectar. No PC execútase udpfsd -fsroot <cartafol de xogos>.
+  BDMA_SRC_ILINK: iLink
+  BDMA_MODE_ILINK: iLink
+  RA_NA_HDD: Os xogos HDLoader non teñen ficheiro de imaxe para calcular o hash
+  RA_NA_HDD2: Crea o .wl en xeRAbora e ponno en RA/ no recurso compartido
+  HINT_POPS_GAMEID_DIR: Dálle ao cartafol de partidas de cada xogo o ID do disco, p. ex. POPS/SLUS_123.45/. Copia antes alí o seu SLOT0/SLOT1.VMC.
+  HINT_POPS_DISCS_DIR: Un cartafol de partidas para todos os discos dun xogo, desde POPS/DISCS_DIR.TXT no servidor. Copia antes alí o seu SLOT0/SLOT1.VMC.
+  HINT_POPS_CHEATS_WS: Le CHEATS_WS.TXT en vez de CHEATS.TXT cando o cartafol do xogo ten un.
+  POPS_PATHMAP_ERR: Non se puido escribir mc?:/POPSTARTER/PATHMAP.INI (precisa un cartafol POPSTARTER, 512 bytes como máximo).
+  HINT_AUTO_CREATE_VMC: Se non hai tarxeta asignada á rañura 1, crea unha tarxeta de 8 MB no dispositivo do xogo e asígnaa. As tarxetas existentes consérvanse. Non dispoñible para xogos HTTP ou do HDD interno con Neutrino.
+  AUTO_VMC_TIMEOUT: A creación da VMC non rematou. Inicio cancelado.
+  AUTO_VMC_INVALID: Este cargador non pode usar a VMC existente deste xogo. Conservouse. Escolle unha tarxeta en Axustes do xogo.
+  AUTO_VMC_STILL_RUNNING: A creación da VMC aínda está en curso. Queda no menú e agarda antes de tentalo de novo.
+  NEUTRINO_DVR_QUICKBOOT: Os inicios DVR precisan o reinicio en modo PSX. Quita as opcións -qb activas.
+  NEUTRINO_DVR_FILE_MISSING: O complemento DVR de Neutrino está incompleto. Falta un ficheiro necesario ou a ruta é longa de máis
+  ERR_VMC_LBA_RANGE_CONTINUE: A VMC %s na rañura %d está fóra do rango de disco que admite o núcleo nativo. Continuar sen esta tarxeta?
+  ERR_VMC_LAYOUT_CONTINUE: Non se puido verificar a disposición en disco da VMC %s na rañura %d. Continuar sen esta tarxeta?
+  ERR_VMC_PFS_LIMIT_CONTINUE: A VMC %s na rañura %d supera o límite do mapa de bloques PFS do núcleo nativo. Continuar sen esta tarxeta?
+  VMC_PFS_LIMIT_ON_CREATE: A VMC creouse, pero o HDD gardouna en máis anacos dos que o núcleo nativo pode mapear, así que se omitirá ao iniciar e usarase a tarxeta real. Libera espazo na partición OPL e créaa de novo.
+  MODE8: Modo 8
+  HINT_MODE8: Lecturas lentas -- Lecturas precisas limitadas á velocidade de CD (~900KB/s) para xogos DVD cuxo audio falla co Modo 1
+  BDMA_ERR_OLD: O cartafol POPS do dispositivo ten drivers BDMA antigos -- copia alí o cartafol POPS desta versión.
+  NEUTRINO_VMC_FRAG_BUDGET_CONTINUE: Os ficheiros do xogo e da VMC usan %d/%d fragmentos, máis do límite compartido de Neutrino. Omitir a VMC %s e usar a Memory Card física da rañura %d?
+  VMC_REBUILD: Reconstruír
+  HINT_VMC_REBUILD: Copia esta tarxeta nun único ficheiro continuo que o núcleo nativo pode usar. Precisa espazo libre para unha copia mentres se executa.
+  VMC_FILE_NEEDS_REBUILD: Demasiado fragmentada para o núcleo nativo
+  VMC_REBUILD_CONFIRM: Reconstruír esta VMC? As partidas cópianse a un ficheiro novo continuo e compróbanse byte a byte antes de substituír a tarxeta. Non se fai copia de seguridade.
+  VMC_REBUILD_DONE: VMC reconstruída nunha soa peza.
+  VMC_REBUILD_NO_ROOM: Non hai espazo libre continuo abondo para reconstruír esta VMC. Non se cambiou nada. Libera espazo no dispositivo e téntao de novo.
+  VMC_REBUILD_FAILED: Non se puido reconstruír a VMC. Non se cambiou nada.
+  VMC_REBUILD_ABORTED: Reconstrución cancelada. Non se cambiou nada.
+  VMC_REBUILD_STUCK: A VMC copiouse pero non se puido intercambiar. As túas partidas están no ficheiro .new do cartafol VMC -- se a tarxeta non volve, renomea ese ficheiro a .bin nun PC.
+  VMC_REBUILD_UNSYNCED: A VMC reconstruíuse, pero o HDD non puido confirmar que o cambio se gardou. Revisa as partidas da tarxeta antes de fiarte dela.
+  EMBER_SELECT_DISC: Seleccionar o disco inicial
+  EMBER_DISC_ENTRY: 'Disco %d: %s'
+  EMBER_DISCS_INVALID: Non se puido ler discs.txt. Usa un nome de ficheiro CUE por liña (ata 16), con todos os discos no cartafol do xogo.
+  EMBER_DISC_ARGS_TOO_LONG: O argumento de inicio do disco seleccionado é longo de máis. Acurta o cartafol do xogo ou o nome do ficheiro CUE.
+  VMC_SAVES: Partidas
+  HINT_VMC_SAVES: As partidas desta tarxeta. Cópiaas a un cartafol da unidade, copia partidas de volta ou borra unha.
+  VMC_ON_CARD: Na tarxeta
+  HINT_VMC_ON_CARD: Escolle unha partida da tarxeta con Esquerda e Dereita, despois Copiar fóra ou Borrar.
+  VMC_FREE: Libre
+  VMC_IN_FOLDER: No cartafol
+  HINT_VMC_IN_FOLDER: Escolle un cartafol de partida ou un ficheiro .psu con Esquerda e Dereita, despois Copiar dentro.
+  VMC_FOLDER: Cartafol
+  VMC_EXPORT: Copiar fóra
+  HINT_VMC_EXPORT: Copia a partida escollida ao cartafol, como un cartafol de partida propio. A tarxeta non cambia.
+  VMC_IMPORT: Copiar dentro
+  HINT_VMC_IMPORT: Copia o cartafol de partida ou o ficheiro .psu escollido á tarxeta.
+  HINT_VMC_SAVE_DELETE: Borra a partida escollida da tarxeta.
+  VMC_SAVE_EXPORTED: '%s copiouse a %s.'
+  VMC_SAVE_IMPORTED: '%s copiouse á tarxeta.'
+  VMC_SAVE_DELETE_CONFIRM: Borrar %s desta tarxeta? Non se pode desfacer.
+  VMC_SAVES_ERR_NOT_CARD: Este ficheiro non é unha imaxe de Memory Card de PS2 lexible.
+  VMC_SAVES_ERR_READ_ONLY: Esta imaxe de tarxeta ten datos ECC (unha tarxeta de PCSX2). As partidas pódense copiar fóra, pero non se pode modificar aquí.
+  VMC_SAVES_ERR_NO_ROOM: Non hai espazo libre abondo na tarxeta para esta partida.
+  VMC_SAVES_ERR_EXISTS: Xa hai unha partida con ese nome.
+  VMC_SAVES_ERR_TOO_BIG: Esta partida é grande de máis para unha Memory Card, ten máis de 64 ficheiros ou un nome de máis de 32 caracteres.
+  VMC_SAVES_ERR_WRITE: Non se puido escribir a partida. A unidade está chea ou protexida contra escritura?
+  VMC_SAVES_ERR_READ: Non se puido ler a imaxe da tarxeta, ou as súas táboas están danadas.
+  FONT_SIZE: Tamaño da letra
+  HINT_FONT_SIZE: Tamaño do texto normal do menú. As fontes de tema con outros tamaños manteñen o seu tamaño orixinal.
+  GLYPH_SET: Iconas dos botóns
+  HINT_GLYPH_SET: As imaxes dos botóns nas axudas. Tema usa as do propio tema (ou a súa chave glyph_set); as outras substitúenas en todos os temas.
+  GLYPHS_BUILTIN: Integradas
+  GLYPHS_STANDARD: Estándar
+  GLYPHS_WHITE: Brancas
+  RA_BADGE_POS: Marca RA na lista de xogos
+  RA_BADGE_PREFIX: Prefixo
+  RA_BADGE_SUFFIX: Sufixo
+  HINT_RA_BADGE_SUFFIX: Prefixo pon "RA " antes do nome. Sufixo pon " [RA]" despois. Ambos manteñen a orde alfabética.
+  HINT_SMB_PORT: 'O porto SMB do PC. Windows, Samba e un NAS usan 445. PS2 Servers: o porto que amosa a súa tarxeta. Selecciónao e preme Triángulo para escribir o número.'
+  NEUTRINO_DVR_BACKEND_OVERRIDE: O inicio DVR escolle o seu propio backend. Quita -bsd= e -bsdfs= dos argumentos de Neutrino globais e por xogo.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino non rexistra logros nos xogos do HDD (HD Loader). Iniciando sen logros. O núcleo OPL si os rexistra.
+  MMCE_GAMEID_CARD_WAIT: A MMCE está a preparar a Memory Card deste xogo (%d s). O xogo comeza cando remate; START iníciao xa.
+  POPS_FILES_MISSING: 'POPSTARTER precisa os ficheiros POPS de Sony e faltan estes: %s (en %s%s). Sen eles o xogo amosa unha pantalla negra. Iniciar igualmente?'
+  SORT_AZ: Da A á Z
+  SORT_LAST_PLAYED: Último xogado
+  VIEW_RECENT: Amosando xogados recentemente
+  RANDOM_GAME: Xogo ao chou
+  RANDOM_GAME_NONE: Non hai xogos nesta páxina para escoller.
+  ALL_GAMES: Todos os xogos
+  ALL_GAMES_LIST: Lista de todos os xogos
+  HINT_ALL_GAMES: Unha páxina lista os xogos de todos os dispositivos iniciados, PS2, PS1 e aplicacións xuntos. As lapelas dos dispositivos apártanse cando os seus xogos están nela. Un xogo en dous dispositivos amosa o nome de cada un. L3 alterna Todos, PS2, PS1, Apps, Favoritos e Recentes.
+  VIEW_ALL_GAMES: Amosando todos os xogos
+  VIEW_FAVORITES: Amosando favoritos
+  HIDE_GAME: Agochar xogo
+  UNHIDE_GAME: Amosar o xogo de novo
+  HIDE_GAME_CONFIRM: Agochar %s? Sae de todas as listas, tamén de Todos os xogos e Favoritos. Axustes > Biblioteca > Listas > Amosar xogos agochados vólveo listar.
+  GAME_HIDDEN: 'Agochado: %s'
+  GAME_UNHIDDEN: 'Visible de novo: %s'
+  HIDDEN_SAVE_FAILED: Non se puido escribir a lista de agochados no dispositivo do xogo. Está protexido contra escritura?
+  HIDDEN_NO_LIST: Este dispositivo non pode gardar unha lista de agochados.
+  SHOW_HIDDEN_GAMES: Amosar xogos agochados
+  HINT_SHOW_HIDDEN_GAMES: Lista os xogos agochados con Agochar xogo, para poder volver amosar un desde o seu menú. Cada dispositivo garda o seu propio hidden.txt.
+  DELETE_GAME_PLAN: 'Borrar %s? Van: %d ficheiro(s) de xogo, %d ficheiro(s) de axustes, %d imaxe(s) e %d ficheiro(s) de trucos. Quedan: as súas partidas VMC.'
+  DELETE_GAME_SHARED: Hai outra copia deste xogo neste dispositivo, así que os seus axustes, imaxes e trucos quedan.
+  DELETE_GAME_LAST_CHECK: 'Última comprobación: %s bórrase para sempre e non se pode recuperar. Borralo?'
+  GAME_DELETED: 'Borrado: %s'
+  GAME_DELETED_PARTLY: Borrouse %s, pero algúns dos seus ficheiros de axustes, imaxes ou trucos non se puideron eliminar.
+  GAME_DELETE_FAILED: Non se puido borrar %s. O dispositivo está protexido contra escritura?
+  POPS_COPY_OFFER: Os ficheiros POPS de Sony están en %s. Copiar %s a %s%s e iniciar?
+  POPS_COPYING: Copiando %s...
+  POPS_COPY_FAILED: Non se puido copiar %s a %s%s. A unidade está chea ou protexida contra escritura?
+  DRIVE_STATUS: Estado das unidades
+  DRIVE_STATUS_SCANNING: Revisando as unidades...
+  DRIVE_STATUS_SPACE: '%s libres de %s (%s, clústeres de %s)'
+  DRIVE_STATUS_EXFAT_HDD: HDD interno (exFAT)
+  DRIVE_STATUS_UNKNOWN: unha unidade de tipo descoñecido
+  DRIVE_STATUS_HDD: 'HDD interno (APA): %s libres de %s'
+  DRIVE_STATUS_MC: 'Memory Card %d: %d KB libres'
+  DRIVE_STATUS_NONE: Aínda non hai ningunha unidade iniciada. Inicia unha desde a súa páxina, ou ponla en Auto en Axustes.
+  DRIVE_STATUS_SETTINGS: 'Axustes: %s'
+  SAVE_DIAGNOSTICS: Gardar diagnóstico
+  HINT_SAVE_DIAGNOSTICS: Escribe o que RiptOPL anotou sobre os mandos, as unidades, as tarxetas MMCE e os últimos inicios en DIAG.TXT no cartafol de axustes. Envíao cun informe de erro.
+  DIAG_SAVED: O diagnóstico está en %s.
+  DIAG_SAVE_FAILED: Non se puido escribir o diagnóstico en %s. O dispositivo está protexido contra escritura?
+  ERR_VMC_FRAGMENTS_CONTINUE: A VMC %s está en %d fragmentos. Continuar coa Memory Card da rañura %d?
+  VMC_DEFRAGMENT_HINT: Fai unha copia da VMC nun PC, quítaa do dispositivo e cópiaa de volta. Se segue fragmentada, libera espazo e téntao de novo. Nunca borres a túa única copia.
+  IGR_MENU: Menú no xogo (Beta)
+  HINT_IGR_MENU: 'A combinación IGR pausa o xogo baixo un menú: Continuar, Trucos, Saír do xogo, Apagar. Só xogos do núcleo OPL nunha PS2 real; onde non pode debuxar, a combinación sae do xogo coma antes.'
+  IGR_ALT_COMBO: Combinación IGR
+  HINT_IGR_ALT_COMBO: 'Os botóns que saen dun xogo (xogos do núcleo OPL). Preme para gravar a túa: mantén polo menos 3 botóns durante 3 segundos. Coa túa combinación, as habituais quedan para o xogo, e só a Combinación IGR de apagado (se está definida) ou o botón de acendido apagan.'
+  IGR_POWER_COMBO: Combinación IGR de apagado
+  HINT_IGR_POWER_COMBO: 'Desactivada por defecto. Preme para gravar botóns que apagan a consola desde un xogo (xogos do núcleo OPL): mantén polo menos 3 botóns durante 3 segundos. Debe ser distinta da Combinación IGR.'
+  IGR_POWER_COMBO_RECORD: Mantén os botóns da túa combinación de apagado (polo menos 3) durante 3 segundos. Mantén só Triángulo 5 segundos para desactivala. Mantén só Círculo 5 segundos para cancelar.
+  IGR_COMBO_TAKEN: A Combinación IGR e a Combinación IGR de apagado deben usar botóns distintos. Non se cambiou nada.
+  IGR_COMBO_RECORD: Mantén os botóns da túa combinación IGR (polo menos 3) durante 3 segundos. Mantén só Triángulo 5 segundos para volver á combinación habitual (L1+L2+R1+R2+Start+Select). Mantén só Círculo 5 segundos para cancelar.
+  IGR_COMBO_USE_DEFAULT: Volver á combinación habitual
+  IGR_COMBO_TURN_OFF: Desactivar
+  GRID_LAYOUT: Disposición da grella
+  HINT_GRID_LAYOUT: 'Portadas por páxina na vista Grella: a do tema, ou un predefinido. Unha imaxe 16:9 colle máis columnas, e cada predefinido amosa a forma que ten na imaxe actual. Grella (7x2) mantén a súa forma.'
+  GRID_COMPACT: Compacta
+  LIBRARY: Biblioteca
+  LIBRARY_PAGES: Páxinas
+  HINT_LIBRARY: Páxinas dálle a cada dispositivo a súa propia lapela. Lista de todos os xogos pon os xogos de todos os dispositivos iniciados, PS2, PS1 e aplicacións, nunha páxina. O mesmo axuste que Lista de todos os xogos en Fontes de xogos.
+  VMC_EXPORT_PSU: Copiar fóra como PSU
+  HINT_VMC_EXPORT_PSU: Copia a partida escollida ao cartafol como un ficheiro .psu, o formato que usan uLaunchELF, EMS e Apollo. A tarxeta non cambia.
+  VMC_SAVES_ERR_PSU: Este ficheiro .psu está incompleto ou non é unha partida de PS2.
+  FILE_MANAGER: Xestor de ficheiros
+  FM_DRIVES: Unidades
+  FM_UP: .. (subir un cartafol)
+  FM_PAGE: Páxina %d de %d, %d elementos
+  FM_EMPTY: Este cartafol está baleiro.
+  FM_CANT_OPEN: Non se puido abrir %s.
+  FM_CLIP_COPY: 'Portapapeis: %d para copiar'
+  FM_CLIP_CUT: 'Portapapeis: %d para mover'
+  FM_MARKED: '%d marcados'
+  FM_PASTE: Pegar aquí
+  FM_NEW_FOLDER: Novo cartafol
+  FM_OPEN: Abrir
+  FM_COPY: Copiar
+  FM_CUT: Cortar
+  FM_MARK: Marcar
+  FM_UNMARK: Desmarcar
+  FM_PASTE_PSU: Pegar como PSU
+  FM_NO_SAVES: Nada no portapapeis é un cartafol de partida (un cartafol con icon.sys).
+  FM_UNPACK_PSU: Desempaquetar PSU aquí
+  HINT_FM_ROW: Aspa abre un cartafol, ou amosa que se pode facer cun ficheiro. Cadrado márcao. Triángulo amosa que se pode facer con el. L1/R1 pasan páxina, Círculo sobe un cartafol.
+  HINT_FM_PASTE: 'Copia ou move o que hai no portapapeis a este cartafol. Un nome que xa está aquí nunca se substitúe: omítese e indícase. Un cartafol de partida pegado nunha Memory Card vai á raíz da tarxeta, e un .psu pegado nela desempaquétase na súa partida.'
+  HINT_FM_NEW_FOLDER: Crea aquí un cartafol, co nome que escribas.
+  HINT_FM_COPY: Pon os elementos marcados, ou este se non hai ningún marcado, no portapapeis. Pegar aquí cópiaos.
+  HINT_FM_CUT: Pon os elementos marcados, ou este se non hai ningún marcado, no portapapeis. Pegar aquí móveos; cada un deixa o seu sitio antigo só cando está enteiro no novo.
+  HINT_FM_RENAME: Dálle a este elemento un nome novo, escrito co teclado.
+  HINT_FM_DELETE: Borra os elementos marcados, ou este se non hai ningún marcado, cartafoles con todo o seu contido. Pídese confirmación antes.
+  HINT_FM_PASTE_PSU: 'Crea aquí un ficheiro .psu de cada cartafol de partida do portapapeis (un cartafol con icon.sys): o formato que usan uLaunchELF, EMS e Apollo. As partidas en si non cambian.'
+  HINT_FM_UNPACK_PSU: Desempaqueta este .psu no seu cartafol de partida aquí. Nunha Memory Card a partida vai á raíz da tarxeta, onde a buscan os xogos.
+  HINT_FM_OPEN: Abre este cartafol.
+  HINT_FM_RUN: Inicia este ELF, como se inicia unha aplicación da páxina Apps.
+  HINT_FM_MARK: Marca este elemento, para que Copiar, Cortar e Borrar actúen sobre todos os marcados. Cadrado nunha fila fai o mesmo.
+  FM_DELETE_CONFIRM: Borrar %s? Non se pode desfacer.
+  FM_DELETE_MARKED_CONFIRM: Borrar os %d elementos marcados? Non se pode desfacer.
+  FM_WORKING: Copiando %s... %d%%
+  FM_DELETING: Borrando %s...
+  FM_FAILED: '%s: %s'
+  FM_ERR_EXISTS: Xa hai algo con ese nome.
+  FM_ERR_INSIDE: Un cartafol non pode ir dentro de si mesmo.
+  FM_ERR_NAME: Ese nome non se pode usar aquí.
+  FM_ERR_READ: Non se puido ler.
+  FM_ERR_WRITE: Non se puido escribir. A unidade está chea ou protexida contra escritura?
+  FM_ERR_DELETE: Non se puido eliminar.
+  FM_ERR_DEEP: Os seus cartafoles son demasiado profundos.
+  FM_ERR_MEMORY: Non hai memoria abonda.
+  FM_READ_ONLY: Activa Operacións de escritura en Axustes para modificar ficheiros.
+  FM_RUN_HDD: Un ELF do HDD interno iníciase desde a páxina Apps.
+  ALT_BACKGROUND: Fondo alternativo
+  HINT_ALT_BACKGROUND: Amosa o fondo alternativo do tema (alt= no seu conf_theme.cfg) en vez do predeterminado. Os temas sen un non cambian.
+  VMC_KIND_SERIES: 'Tarxeta de serie: os xogos desta serie usan este nome por defecto, así que as partidas poden pasar dun a outro.'
+  VMC_KIND_GAME: 'Tarxeta de xogo: co nome do ID deste xogo.'
+  VMC_KIND_GENERIC: 'Tarxeta xenérica: compartida por todos os xogos coa mesma tarxeta xenérica.'
+  NEUTRINO_SMB_UNSUPPORTED: Este Neutrino non admite SMB -- iniciando co núcleo OPL.
+  NEUTRINO_SMB_PORT: Neutrino só chega a SMB polo porto 445 -- iniciando co núcleo OPL.
+  NEUTRINO_SMB_DIALECT: Este servidor non ofrece SMB 3.0, que Neutrino precisa -- iniciando co núcleo OPL.
+  NEUTRINO_SMB_VMC: Neutrino non pode escribir unha VMC no recurso SMB -- iniciando co núcleo OPL.
+  NEUTRINO_SMB_LIMITS: Estes axustes SMB superan os límites de Neutrino -- iniciando co núcleo OPL.
+  MENU_ROW_CHANGED: A lista de xogos cambiou mentres isto estaba aberto, así que non se fixo nada. Téntao de novo.
+  BOOT_THEME_WAIT: Espera do tema no arranque
+  HINT_BOOT_THEME_WAIT: 'Segundos que a pantalla de inicio agarda polo teu tema gardado mentres arranca a súa unidade. 0 = Desactivado: o menú ábrese de inmediato e o tema aparece en canto se atopa.'
+  PS1_DUPLICATES: Duplicados de PS1
+  HINT_PS1_DUPLICATES: 'Un xogo de PS1 que é á vez un VCD de POPSTARTER e unha imaxe de Ember. Ambos: dúas filas. Ember: só o de Ember. POPSTARTER: só o VCD. O mesmo título, sen distinguir maiúsculas nin un ID de disco ao comezo, é o mesmo xogo. Só visualización.'
+  PS1_DUPLICATES_BOTH: Ambos
+  LIST_CFG_TEXT: Título e descrición na lista
+  HINT_LIST_CFG_TEXT: 'O Título e a Descrición do CFG dun xogo que un tema amosa xunto á lista. Tema: como os pon o tema. Activado: amósanse aínda que o tema os agoche. Desactivado: agochados. A páxina de información amósaos sempre.'
+  APP_HANDOFF_PATH: Ruta entregada á aplicación
+  HINT_APP_HANDOFF_PATH: 'Herdada: as aplicacións BDM reciben massN:/...; os demais dispositivos manteñen as súas rutas normais. Tipada: as aplicacións BDM compatibles reciben usbN:/..., ataN:/..., ilinkN:/... ou mx4sioN:/... cando se identifican, se non massN:. Só cambia a ruta entregada; a carga do ELF non cambia. cfg por aplicación: HANDOFFPATH=LEGACY ou TYPED.'
+  APP_HANDOFF_LEGACY: Herdada (mass)
+  APP_HANDOFF_TYPED: Tipada (usb0:, ata0:)
+  CONSOLE_ILINK_ID: ID i.LINK da consola
+  HINT_CONSOLE_ILINK_ID: Só núcleo OPL nativo; Neutrino ignórao. Introduce 16 díxitos hexadecimais na orde dos bytes. Baleiro ou todo ceros usa o ID desta consola. Non cambia o hardware de almacenamento i.LINK.
+  INVALID_CONSOLE_ILINK_ID: O ID i.LINK da consola debe estar baleiro ou ter exactamente 16 díxitos hexadecimais (0-9, A-F). Os axustes non se gardaron.
+  LAUNCH_CONSOLE_ILINK_ID_FALLBACK: O ID i.LINK da consola gardado non é válido e ignorouse. Este xogo usará o ID real da consola.
+  NETWORK_SMB2_FALLBACK: '%d: O driver SMB2 non se cargou. Navégase con SMBv1 ata o próximo arranque.'
+  NETCFG_PROTOCOL: Protocolo
+  NETCFG_ACCESS: Acceso
+  NETCFG_SMB_VERSION: Versión SMB
+  BDM_DEVICES_START_MODE: Modo de inicio dos dispositivos BDM
+  SOURCE_BDM_HDD: '      HDD interno (exFAT)'
+  SOURCE_USB: '      USB'
+  SOURCE_MX4SIO: '      MX4SIO'
+  SOURCE_PCCF: '      PC CARD CF (experimental)'
+  SOURCE_DVR: '      DESR DVR (experimental)'
+  SOURCE_ILINK: '      iLink'
+  NET_CONNECTIVITY: Conectividade de rede
+  SOURCE_NET_PROTOCOL: '      Protocolo'
+  APPS_START_MODE: Modo de inicio da páxina Apps
+  FAV_START_MODE: Modo de inicio da páxina Favoritos
+  VCD_LIST_SETTINGS: Axustes da lista de xogos VCD
+  MMCE_SEND_GAMEID: Enviar GameID ao iniciar
+  DISCART: Imaxe do disco
+  BGART: Imaxe de fondo
+  ART_DELAY: Atraso das imaxes
+  APPLYGAMEID_BARCODE: Amosar código de barras GameID (Pixel FX)
+  NEUTRINO_ADV_ARGS: Argumentos avanzados de Neutrino
+  ADV_HDD_SPINDOWN: Repouso do HDD
+  ADV_BDM_CACHE: '      USB, MX4SIO, iLink, UDPBD'
+  SEL_COLORED: 'Selección: coloreada'
+  HINT_SEL_COLORED: Debuxa a fila seleccionada na Cor de selección. Desactivado debúxaa da mesma cor que as outras filas.
+  SEL_CURSOR: 'Selección: cursor'
+  HINT_SEL_CURSOR: Debuxa a pequena barra no bordo esquerdo da fila seleccionada. Os temas que subliñan a fila non teñen cursor.
+  SEL_HIGHLIGHT: 'Selección: resalte'
+  HINT_SEL_HIGHLIGHT: Debuxa a barra detrás da fila seleccionada, ou a liña debaixo nos temas que usan unha.
+  SHOW_LEGEND: Amosar lenda
+  HINT_SHOW_LEGEND: Amosa a lenda dos botóns ao pé do menú e da páxina de información. Desactivado agóchaa en todos os temas; os botóns seguen funcionando.
+  WALLPAPER: Fondo de pantalla propio
+  HINT_WALLPAPER: Debuxa wallpaper.png do cartafol onde se gardan os teus axustes detrás das páxinas do menú, en calquera tema. Como máximo 512x512, paleta de 8 bits (256 cores).
+  AMBIENT_EFFECTS: Efectos de ambiente
+  HINT_AMBIENT_EFFECTS: Amosa a escena continua de luz de cristal, máis unha breve converxencia ao iniciar. Desactivado mantén fondos estáticos e o esvaecemento orixinal.
+  WALLPAPER_MISSING: 'Fondo de pantalla propio: non hai wallpaper.png no cartafol de axustes. Amósase o fondo do tema.'
+  WALLPAPER_REJECTED: 'Fondo de pantalla propio: wallpaper.png debe ser de 512x512 como máximo con paleta de 8 bits (256 cores). Amósase o fondo do tema.'
+  POPSTARTER_SMB_V1: POPSTARTER conéctase con SMBv1 para este xogo. O servidor en Axustes de rede de POPSTARTER debe aceptar SMBv1.
+  EXIT_MENU: Saír a
+  HINT_EXIT_MENU: 'Navegador de PS2: abre o Navegador, mantendo o programa de menú da tarxeta (FMCB, OSDMenu) sempre que o permite. OSDSYS (Sen actualización): o menú da consola sen o programa de menú da tarxeta. OSDSYS (Con actualización): a saída propia da consola. Opcións BOOT: executan o ELF indicado de mc0:/BOOT, e despois de mc1:/BOOT se fai falta.'
+  EXIT_MENU_CONSOLE: OSDSYS (Con actualización)
+  EXIT_MENU_BROWSER: Navegador de PS2
+  EXIT_MENU_OSDSYS_SKIPMC: OSDSYS (Sen actualización)
+  CONFIRMATION_EXIT_APP: Saír de RiptOPL?
+  UPDATE_CHECK: Buscar actualizacións
+  UPDATE_CHECKING: Buscando actualizacións...
+  UPDATE_NEWEST: Tes a versión máis recente (%d).
+  UPDATE_AGAIN: Descargala de novo igualmente?
+  UPDATE_AVAILABLE: A versión %d está dispoñible (tes a %d). Descargala e instalala?
+  UPDATE_DOWNLOADING: Descargando a actualización... %d KB
+  UPDATE_DONE: Actualizado á versión %d. Iniciarase a próxima vez que abras RiptOPL.
+  UPDATE_ERR_PLACE: Non se puido identificar o ELF en execución para unha actualización segura. Iníciao desde unha Memory Card, MMCE, USB/exFAT ou unha ruta completa de partición APA.
+  UPDATE_ERR_UNVERSIONED: Esta versión non ten número de compilación para comparar coa publicación. Descarga a versión desde GitHub.
+  UPDATE_ERR_NETBUSY: A rede está en uso por UDPBD ou UDPFS. Escolle SMB, HTTP ou Desactivado como protocolo de rede, reinicia RiptOPL e téntao de novo.
+  UPDATE_ERR_NETWORK: Sen rede. Revisa o cable e os axustes de rede.
+  UPDATE_ERR_CLOCK: Axusta o reloxo da consola en Data e hora no menú principal. As conexións seguras precísano.
+  UPDATE_ERR_GITHUB: Fallou a conexión segura con GitHub (erro %d).
+  UPDATE_ERR_WRITE: Non se puido escribir a actualización. O dispositivo está cheo? RiptOPL non se modificou.
+  UPDATE_ERR_VERIFY: A descarga non coincide coa suma de verificación da versión. RiptOPL non se modificou.
+  UPDATE_ERR_SWAP: Non se puido substituír o ELF. Se RiptOPL non arranca, cópiao de novo ao dispositivo.
+  UPDATE_ERR_RESTORE: Non se puido substituír nin restaurar o ELF. O antigo é %s.BAK, ao seu carón. Renoméao de volta cun xestor de ficheiros.
+  DATE_TIME: Data e hora
+  HINT_DATE_TIME: Axusta o reloxo da consola, no fuso horario escollido na Configuración do sistema da consola.
+  DATE: Data
+  TIME: Hora
+  DATE_TIME_ERROR: O reloxo non se axustou. Revisa a data e téntao de novo.
+  DATE_TIME_SYNC: Axustar desde Internet
+  HINT_DATE_TIME_SYNC: Axusta o reloxo da consola desde Internet. A fila Fuso horario decide como se amosa.
+  DATE_TIME_SYNCING: Obtendo a hora de Internet...
+  DATE_TIME_SYNCED: O reloxo axustouse desde Internet.
+  DATE_TIME_SYNC_ERROR: Ningún servidor de hora respondeu. Revisa o cable e os axustes de rede e téntao de novo.
+  CAT_NFS_SERVER: '- Servidor NFS -'
+  NFS_EXPORT: Exportación NFS
+  HINT_NFS_EXPORT: A exportación do servidor NFS, por exemplo /srv/ps2, ou / para todo o servidor. RiptOPL usa NFS versión 4.0 no porto 2049.
+  NFS_WRITES: Escritura NFS
+  HINT_NFS_WRITES: 'Desactivado: RiptOPL só le a exportación, permita o que permita o servidor, garda os axustes dos xogos xunto aos seus e non usa VMC alí. Activado: renomear, borrar, gardar e VMC na exportación, onde o servidor o permita.'
+  NFS_ERROR_CONN: '%d: Non se pode conectar ao servidor NFS. Debe ofrecer NFS versión 4.0 no porto 2049.'
+  NFS_ERROR_ACCESS: '%d: O servidor NFS rexeitou esta PS2.'
+  NFS_ERROR_EXPORT: '%d: Non se pode abrir a exportación NFS. Revisa Exportación NFS e o enderezo do servidor.'
+  NFS_NEUTRINO_UNSUPPORTED: Este Neutrino non admite NFS -- iniciando co núcleo OPL.
+  NEUTRINO_NFS_VMC: Neutrino non pode escribir unha VMC na exportación NFS -- iniciando co núcleo OPL.
+  NFS_LIMITS: Estes axustes NFS superan os límites de Neutrino -- iniciando co núcleo OPL.
+  NFS_READ_ONLY_VMC: Escritura NFS está desactivada, así que non se pode usar ningunha VMC na exportación. O xogo garda na Memory Card real.
+  NFS_NO_PS1: POPSTARTER non pode iniciar por NFS. Usa Ember, ou SMB, para este xogo.
+  NFS_EMBER_NO_SAVES: Escritura NFS está desactivada, así que Ember non pode gardar partidas de Memory Card no cartafol deste xogo.
+  EXIT_MENU_BOOT2: mc?:/BOOT/BOOT2.ELF
+  EXIT_MENU_BOOT: mc?:/BOOT/BOOT.ELF
+  POPSTARTER_MMCE_TWO_CARDS: POPStarter usa a rañura 1 de MMCE mentres está conectada. Quita esa tarxeta para iniciar este xogo desde a rañura 2.
+  L3_VIEW_FILTER: Vista/Filtro
+  L3_HOLD_FOR_THEME: Manter para tema
+  L3_TAP_FOR_FILTER: Premer para filtro
+  UPDATE_OPEN_CLOCK: Buscar actualizacións precisa o reloxo da PS2. Abrir Data e hora agora?
+  UPDATE_ERR_CONNECT: Non se puido conectar con GitHub (erro %d). Revisa o DNS da rede e o acceso a Internet.
+  UPDATE_ERR_CERTIFICATE: Non se puido verificar o certificado de GitHub (erro %d). Revisa Data e hora no menú principal.
+  UPDATE_ERR_RESPONSE: GitHub devolveu unha resposta de actualización non válida (erro %d).
+  UPDATE_ERR_TIMEOUT: A solicitude de actualización a GitHub esgotou o tempo (erro %d).
+  THEME_SETTINGS: Axustes do tema
+  LAYOUT_SETTINGS: Axustes da disposición
+  HINT_LAYOUT_SETTINGS: Axusta o tamaño, a animación e o escurecemento de Coverflow, ou escolle unha disposición en Grella.
+  UPDATE_RELAUNCH: Inicialo agora?
+  UPDATE_RELAUNCH_FAILED: A actualización está instalada. Abre RiptOPL de novo desde o teu lanzador.
+  UPDATE_ERR_METADATA: O ELF instalouse, pero non se puido escribir version.txt (erro %d). Busca actualizacións para reintentar só ese ficheiro.
+  UPDATE_METADATA_RETRY: Escribindo version.txt...
+  PROJECT_HOME: 'Páxina do proxecto:'
+  TIME_ZONE: Fuso horario
+  HINT_TIME_ZONE: Consola segue o fuso horario e o horario de verán da Configuración do sistema da consola. Escolle outro para amosar o reloxo nese fuso.
+  TIME_ZONE_CONSOLE: Consola
+  SUMMER_TIME: Horario de verán
+  HINT_SUMMER_TIME: Suma unha hora ao fuso horario escollido.
+  RA_GAME_OFF: RetroAchievements desactivado
+  HINT_RA_GAME_OFF: Inicia este xogo sen RetroAchievements. O xogo comeza como se RetroAchievements estivese desactivado. Os demais xogos mantéñeno.
+  GLC_UDPBD: '      UDPBD'
+  GLC_MMCE: '      MMCE'
+  GLC_NETWORK: '      Rede (SMB/NFS)'
+  GLC_UDPFS: '      UDPFS'
+  COVER_SHAPE: Forma da portada
+  HINT_COVER_SHAPE: 'Mixta debuxa cada portada na súa propia caixa. PS2, PS1 ou APP debuxa todas nesa caixa, recortando a imaxe para que caiba: en PS2, a imaxe de PS1 perde a franxa do logo á esquerda; en PS1, a de PS2 perde a banda do logo arriba.'
+  COVER_ART_SOURCE: Portada
+  HINT_COVER_ART_SOURCE: Normal usa ART/<game ID>_COV. PSBBN usa as imaxes cadradas da PSBBN Art Database en ART/PSBBN/<game ID>.png, como LUNA, e a portada Normal para un xogo que non teña alí. Recortar quita a franxa do logo de cada portada Normal e enche con ela a caixa de PS2.
+  APPS_ART_SOURCE: Orixe das imaxes das apps
+  HINT_APPS_ART_SOURCE: 'De onde veñen as imaxes das APPS. Dispositivo da app leas do dispositivo onde está cada app. Calquera outra opción le as imaxes de todas as apps do cartafol ART dese dispositivo, e iníciao a primeira vez que fan falta se o seu modo de inicio é Manual. Un dispositivo Desactivado non se inicia: úsase o da propia app.'
+  RA_NETPAD: Mando de rede RA (experimental)
+  HINT_RA_NETPAD: 'Botóns da lapela PAD de xeRAbora: neste menú, e no porto 1 nos xogos rexistrados tras 30 segundos'
+  NETPAD_MODE: Rede (xeRAbora)
+  UPDATE_INSTALLING: Instalando... (%d / %d KB)
+  UPDATE_FINISHING_ELF: Rematando de escribir o ELF...
+  UPDATE_STALLED_RESTART: A descarga da actualización esgotou o tempo antes de instalarse. Reinicia RiptOPL se a consola segue ocupada.
+  DATE_TIME_SYNC_DNS: A PS2 ten un enderezo de rede, pero non puido atopar os servidores de hora. Precisa saída a Internet, como un cable ao router ou a un PC que comparta a súa conexión. Cun enderezo estático, revisa Pasarela e DNS en Axustes de rede.
+  VCD_NAME_NOT_READABLE: POPSTARTER non pode abrir un nome con estes caracteres. Cambia o nome do xogo.

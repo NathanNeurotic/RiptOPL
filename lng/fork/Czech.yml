@@ -678,3 +678,345 @@ translations:
   GLC_HDD_APA: "      Interní HDD (APA)"
   ADV_HDD_CACHE: "      Interní HDD (APA)"
   ADV_SMB_CACHE: "      Síť (SMB/NFS)"
+  VCD_USB_MODE_EXFAT: exFAT
+  VCD_USB_MODE_FAT32: fat32
+  BDMA_SRC_ILINK: iLink
+  BDMA_MODE_ILINK: iLink
+  RA_NA_HDD: Hry HDLoader nemají soubor obrazu k výpočtu hashe
+  RA_NA_HDD2: Vytvořte .wl v xeRAbora a uložte ho do RA/ na sdílené složce
+  HINT_POPS_GAMEID_DIR: Pojmenuje složku uložených pozic každé hry podle ID disku, např. POPS/SLUS_123.45/. Nejdřív tam zkopírujte její SLOT0/SLOT1.VMC.
+  HINT_POPS_DISCS_DIR: Jedna složka uložených pozic pro všechny disky hry, podle POPS/DISCS_DIR.TXT na serveru. Nejdřív tam zkopírujte její SLOT0/SLOT1.VMC.
+  HINT_POPS_CHEATS_WS: Čte CHEATS_WS.TXT místo CHEATS.TXT, pokud ho složka hry má.
+  POPS_PATHMAP_ERR: Nelze zapsat mc?:/POPSTARTER/PATHMAP.INI (vyžaduje složku POPSTARTER, nejvýše 512 bajtů).
+  HINT_AUTO_CREATE_VMC: Když slot 1 nemá přiřazenou kartu, vytvoří 8MB kartu na zařízení hry a přiřadí ji. Stávající karty zůstanou zachovány. Nedostupné pro hry přes HTTP a z interního HDD pod Neutrinem.
+  AUTO_VMC_TIMEOUT: Vytváření VMC nebylo dokončeno. Spuštění zrušeno.
+  AUTO_VMC_INVALID: Stávající VMC této hry nemůže tento loader použít. Byla zachována. Vyberte kartu v Nastavení hry.
+  AUTO_VMC_STILL_RUNNING: VMC se stále vytváří. Zůstaňte v menu a počkejte, než to zkusíte znovu.
+  NEUTRINO_DVR_QUICKBOOT: Spuštění DVR vyžaduje reset v režimu PSX. Odstraňte aktivní volby -qb.
+  NEUTRINO_DVR_FILE_MISSING: Doplněk DVR pro Neutrino je neúplný. Chybí potřebný soubor nebo je cesta příliš dlouhá
+  ERR_VMC_LBA_RANGE_CONTINUE: VMC %s ve slotu %d leží mimo rozsah disku podporovaný nativním jádrem. Pokračovat bez této karty?
+  ERR_VMC_LAYOUT_CONTINUE: Rozložení VMC %s ve slotu %d na disku nelze ověřit. Pokračovat bez této karty?
+  ERR_VMC_PFS_LIMIT_CONTINUE: VMC %s ve slotu %d překračuje limit mapy bloků PFS nativního jádra. Pokračovat bez této karty?
+  VMC_PFS_LIMIT_ON_CREATE: VMC byla vytvořena, ale HDD ji uložil do více kusů, než nativní jádro dokáže namapovat, takže bude při spuštění přeskočena a použije se skutečná karta. Uvolněte místo na oddílu OPL a vytvořte ji znovu.
+  MODE8: Režim 8
+  HINT_MODE8: Pomalé čtení -- Přesné čtení omezené na rychlost CD (~900KB/s) pro DVD hry, jejichž zvuk v Režimu 1 vypadává
+  BDMA_ERR_OLD: Složka POPS na zařízení má staré ovladače BDMA -- zkopírujte tam složku POPS z této verze.
+  NEUTRINO_VMC_FRAG_BUDGET_CONTINUE: Soubory hry a VMC používají %d/%d fragmentů, což překračuje sdílený limit Neutrina. Přeskočit VMC %s a použít fyzickou paměťovou kartu ve slotu %d?
+  VMC_REBUILD: Přestavět
+  HINT_VMC_REBUILD: Zkopíruje tuto kartu do jednoho souvislého souboru, který nativní jádro může použít. Během práce potřebuje volné místo na jednu kopii.
+  VMC_FILE_NEEDS_REBUILD: Příliš fragmentovaná pro nativní jádro
+  VMC_REBUILD_CONFIRM: Přestavět tuto VMC? Uložené pozice se zkopírují do nového souvislého souboru a zkontrolují bajt po bajtu, než nahradí kartu. Záloha se nevytváří.
+  VMC_REBUILD_DONE: VMC přestavěna v jednom kuse.
+  VMC_REBUILD_NO_ROOM: Nedostatek souvislého volného místa pro přestavbu této VMC. Nic se nezměnilo. Uvolněte místo na zařízení a zkuste to znovu.
+  VMC_REBUILD_FAILED: VMC nelze přestavět. Nic se nezměnilo.
+  VMC_REBUILD_ABORTED: Přestavba zrušena. Nic se nezměnilo.
+  VMC_REBUILD_STUCK: VMC byla zkopírována, ale nešla vyměnit. Vaše pozice jsou v souboru .new ve složce VMC -- pokud se karta nevrátí, přejmenujte ten soubor na PC na .bin.
+  VMC_REBUILD_UNSYNCED: VMC byla přestavěna, ale HDD nepotvrdil uložení změny. Než se na kartu spolehnete, zkontrolujte její pozice.
+  EMBER_SELECT_DISC: Vyberte startovní disk
+  EMBER_DISC_ENTRY: 'Disk %d: %s'
+  EMBER_DISCS_INVALID: Nelze přečíst discs.txt. Uveďte jeden název souboru CUE na řádek (až 16), se všemi disky ve složce hry.
+  EMBER_DISC_ARGS_TOO_LONG: Spouštěcí argument vybraného disku je příliš dlouhý. Zkraťte složku hry nebo název souboru CUE.
+  VMC_SAVES: Uložené pozice
+  HINT_VMC_SAVES: Uložené pozice na této kartě. Zkopírujte je do složky na disku, zkopírujte pozice zpět nebo jednu smažte.
+  VMC_ON_CARD: Na kartě
+  HINT_VMC_ON_CARD: Vyberte pozici na kartě šipkami vlevo a vpravo, pak Kopírovat ven nebo Smazat.
+  VMC_FREE: Volno
+  VMC_IN_FOLDER: Ve složce
+  HINT_VMC_IN_FOLDER: Vyberte složku pozice nebo soubor .psu šipkami vlevo a vpravo, pak Kopírovat dovnitř.
+  VMC_FOLDER: Složka
+  VMC_EXPORT: Kopírovat ven
+  HINT_VMC_EXPORT: Zkopíruje vybranou pozici do složky jako samostatnou složku pozice. Karta se nemění.
+  VMC_IMPORT: Kopírovat dovnitř
+  HINT_VMC_IMPORT: Zkopíruje vybranou složku pozice nebo soubor .psu na kartu.
+  HINT_VMC_SAVE_DELETE: Smaže vybranou pozici z karty.
+  VMC_SAVE_EXPORTED: '%s bylo zkopírováno do %s.'
+  VMC_SAVE_IMPORTED: '%s bylo zkopírováno na kartu.'
+  VMC_SAVE_DELETE_CONFIRM: Smazat %s z této karty? Nelze vrátit zpět.
+  VMC_SAVES_ERR_NOT_CARD: Tento soubor není čitelný obraz paměťové karty PS2.
+  VMC_SAVES_ERR_READ_ONLY: Tento obraz karty obsahuje data ECC (karta PCSX2). Pozice lze zkopírovat ven, ale kartu zde nelze měnit.
+  VMC_SAVES_ERR_NO_ROOM: Na kartě není dost volného místa pro tuto pozici.
+  VMC_SAVES_ERR_EXISTS: Pozice s tímto názvem už existuje.
+  VMC_SAVES_ERR_TOO_BIG: Tato pozice je pro paměťovou kartu příliš velká, má víc než 64 souborů nebo název delší než 32 znaků.
+  VMC_SAVES_ERR_WRITE: Pozici nelze zapsat. Je disk plný nebo chráněný proti zápisu?
+  VMC_SAVES_ERR_READ: Obraz karty nelze přečíst, nebo jsou jeho tabulky poškozené.
+  FONT_SIZE: Velikost písma
+  HINT_FONT_SIZE: Velikost běžného textu menu. Písma motivů s jinou velikostí si ponechají svou velikost.
+  GLYPH_SET: Ikony tlačítek
+  HINT_GLYPH_SET: Obrázky tlačítek v nápovědách. Motiv použije ikony motivu (nebo jeho klíč glyph_set); ostatní je nahradí v každém motivu.
+  GLYPHS_BUILTIN: Vestavěné
+  GLYPHS_STANDARD: Standardní
+  GLYPHS_WHITE: Bílé
+  RA_BADGE_POS: Značka RA v seznamu her
+  RA_BADGE_PREFIX: Předpona
+  RA_BADGE_SUFFIX: Přípona
+  HINT_RA_BADGE_SUFFIX: Předpona dá "RA " před název. Přípona dá " [RA]" za něj. Obě zachovají abecední pořadí.
+  HINT_SMB_PORT: 'Port SMB počítače. Windows, Samba a NAS používají 445. PS2 Servers: port uvedený na jeho kartě. Vyberte ho a stiskněte Trojúhelník pro zadání čísla.'
+  NEUTRINO_DVR_BACKEND_OVERRIDE: Spuštění DVR si volí vlastní backend. Odstraňte -bsd= a -bsdfs= z globálních i herních argumentů Neutrina.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino nesleduje úspěchy u her z HDD (HD Loader). Spouští se bez úspěchů. Jádro OPL je sleduje.
+  MMCE_GAMEID_CARD_WAIT: MMCE připravuje paměťovou kartu této hry (%d s). Hra se spustí po dokončení; START ji spustí hned.
+  POPS_FILES_MISSING: 'POPSTARTER potřebuje soubory POPS od Sony a tyto chybí: %s (v %s%s). Bez nich hra ukáže černou obrazovku. Přesto spustit?'
+  SORT_AZ: A až Z
+  SORT_LAST_PLAYED: Naposledy hráno
+  VIEW_RECENT: Naposledy hrané
+  RANDOM_GAME: Náhodná hra
+  RANDOM_GAME_NONE: Na této stránce nejsou žádné hry k výběru.
+  ALL_GAMES: Všechny hry
+  ALL_GAMES_LIST: Seznam všech her
+  HINT_ALL_GAMES: Jedna stránka ukazuje hry všech spuštěných zařízení, PS2, PS1 i aplikace dohromady. Karty zařízení ustoupí, jakmile jsou jejich hry na ní. Hra na dvou zařízeních ukazuje název každého. L3 přepíná Vše, PS2, PS1, Aplikace, Oblíbené a Nedávné.
+  VIEW_ALL_GAMES: Všechny hry
+  VIEW_FAVORITES: Oblíbené
+  HIDE_GAME: Skrýt hru
+  UNHIDE_GAME: Znovu zobrazit hru
+  HIDE_GAME_CONFIRM: Skrýt %s? Zmizí ze všech seznamů, i ze Všech her a Oblíbených. Nastavení > Knihovna > Seznamy > Zobrazit skryté hry ji znovu ukáže.
+  GAME_HIDDEN: 'Skryto: %s'
+  GAME_UNHIDDEN: 'Znovu zobrazeno: %s'
+  HIDDEN_SAVE_FAILED: Seznam skrytých nelze zapsat na zařízení hry. Je chráněné proti zápisu?
+  HIDDEN_NO_LIST: Toto zařízení nemůže uchovat seznam skrytých.
+  SHOW_HIDDEN_GAMES: Zobrazit skryté hry
+  HINT_SHOW_HIDDEN_GAMES: Ukáže hry skryté funkcí Skrýt hru, aby šlo jednu znovu zobrazit z jejího menu. Každé zařízení má vlastní hidden.txt.
+  DELETE_GAME_PLAN: 'Smazat %s? Odstraní se: %d soubor(ů) hry, %d soubor(ů) nastavení, %d obrázk(ů) a %d soubor(ů) cheatů. Zůstanou: její pozice ve VMC.'
+  DELETE_GAME_SHARED: Na tomto zařízení je další kopie této hry, takže nastavení, obrázky a cheaty zůstanou.
+  DELETE_GAME_LAST_CHECK: 'Poslední kontrola: %s bude smazána navždy a nepůjde obnovit. Smazat?'
+  GAME_DELETED: 'Smazáno: %s'
+  GAME_DELETED_PARTLY: '%s smazáno, ale některé soubory nastavení, obrázků nebo cheatů nešlo odstranit.'
+  GAME_DELETE_FAILED: '%s nelze smazat. Je zařízení chráněné proti zápisu?'
+  POPS_COPY_OFFER: Soubory POPS od Sony jsou v %s. Zkopírovat %s do %s%s a spustit?
+  POPS_COPYING: Kopíruje se %s...
+  POPS_COPY_FAILED: '%s nelze zkopírovat do %s%s. Je disk plný nebo chráněný proti zápisu?'
+  DRIVE_STATUS: Stav disků
+  DRIVE_STATUS_SCANNING: Prohlížení disků...
+  DRIVE_STATUS_SPACE: '%s volno z %s (%s, clustery %s)'
+  DRIVE_STATUS_EXFAT_HDD: interní HDD (exFAT)
+  DRIVE_STATUS_UNKNOWN: disk neznámého typu
+  DRIVE_STATUS_HDD: 'Interní HDD (APA): %s volno z %s'
+  DRIVE_STATUS_MC: 'Paměťová karta %d: %d KB volno'
+  DRIVE_STATUS_NONE: Zatím není spuštěn žádný disk. Spusťte ho z jeho stránky nebo ho v Nastavení přepněte na Auto.
+  DRIVE_STATUS_SETTINGS: 'Nastavení: %s'
+  SAVE_DIAGNOSTICS: Uložit diagnostiku
+  HINT_SAVE_DIAGNOSTICS: Zapíše, co RiptOPL zaznamenal o ovladačích, discích, kartách MMCE a posledních spuštěních, do DIAG.TXT ve složce nastavení. Pošlete ho s hlášením chyby.
+  DIAG_SAVED: Diagnostika je v %s.
+  DIAG_SAVE_FAILED: Diagnostiku nelze zapsat do %s. Je zařízení chráněné proti zápisu?
+  ERR_VMC_FRAGMENTS_CONTINUE: VMC %s je v %d fragmentech. Pokračovat s paměťovou kartou ve slotu %d?
+  VMC_DEFRAGMENT_HINT: Zálohujte VMC na PC, odstraňte ji ze zařízení a zkopírujte zpět. Pokud je stále fragmentovaná, uvolněte místo a zkuste znovu. Nikdy nemažte svou jedinou kopii.
+  IGR_MENU: Menu ve hře (beta)
+  HINT_IGR_MENU: 'Kombinace IGR pozastaví hru pod menu: Pokračovat, Cheaty, Ukončit hru, Vypnout. Jen hry jádra OPL na skutečné PS2; kde kreslit nemůže, kombinace ukončí hru jako dřív.'
+  IGR_ALT_COMBO: Kombinace IGR
+  HINT_IGR_ALT_COMBO: 'Tlačítka, která ukončí hru (hry jádra OPL). Stiskněte pro nahrání vlastní: držte aspoň 3 tlačítka 3 sekundy. S vlastní kombinací zůstanou obvyklé hře a vypíná jen Kombinace IGR pro vypnutí (je-li nastavena) nebo vypínač.'
+  IGR_POWER_COMBO: Kombinace IGR pro vypnutí
+  HINT_IGR_POWER_COMBO: 'Ve výchozím stavu vypnuto. Stiskněte pro nahrání tlačítek, která vypnou konzoli ze hry (hry jádra OPL): držte aspoň 3 tlačítka 3 sekundy. Musí se lišit od Kombinace IGR.'
+  IGR_POWER_COMBO_RECORD: Držte tlačítka kombinace pro vypnutí (aspoň 3) 3 sekundy. Držte jen Trojúhelník 5 sekund pro její vypnutí. Držte jen Kolečko 5 sekund pro zrušení.
+  IGR_COMBO_TAKEN: Kombinace IGR a Kombinace IGR pro vypnutí musí používat různá tlačítka. Nic se nezměnilo.
+  IGR_COMBO_RECORD: Držte tlačítka kombinace IGR (aspoň 3) 3 sekundy. Držte jen Trojúhelník 5 sekund pro návrat k obvyklé kombinaci (L1+L2+R1+R2+Start+Select). Držte jen Kolečko 5 sekund pro zrušení.
+  IGR_COMBO_USE_DEFAULT: Zpět na obvyklou kombinaci
+  IGR_COMBO_TURN_OFF: Vypnout
+  GRID_LAYOUT: Rozložení mřížky
+  HINT_GRID_LAYOUT: 'Obalů na stránku v zobrazení Mřížka: podle motivu nebo předvolby. Obraz 16:9 pojme víc sloupců a každá předvolba ukazuje tvar, jaký má na aktuálním obrazu. Mřížka (7x2) si drží svůj tvar.'
+  GRID_COMPACT: Kompaktní
+  LIBRARY: Knihovna
+  LIBRARY_PAGES: Stránky
+  HINT_LIBRARY: Stránky dají každému zařízení vlastní kartu. Seznam všech her dá hry všech spuštěných zařízení, PS2, PS1 i aplikace, na jednu stránku. Stejné nastavení jako Seznam všech her ve Zdrojích her.
+  VMC_EXPORT_PSU: Kopírovat ven jako PSU
+  HINT_VMC_EXPORT_PSU: Zkopíruje vybranou pozici do složky jako jeden soubor .psu, formát, který používají uLaunchELF, EMS a Apollo. Karta se nemění.
+  VMC_SAVES_ERR_PSU: Tento soubor .psu je zkrácený nebo to není pozice PS2.
+  FILE_MANAGER: Správce souborů
+  FM_DRIVES: Disky
+  FM_UP: .. (o složku výš)
+  FM_PAGE: Stránka %d z %d, %d položek
+  FM_EMPTY: Tato složka je prázdná.
+  FM_CANT_OPEN: '%s nelze otevřít.'
+  FM_CLIP_COPY: 'Schránka: %d ke kopírování'
+  FM_CLIP_CUT: 'Schránka: %d k přesunu'
+  FM_MARKED: 'Označeno: %d'
+  FM_PASTE: Vložit sem
+  FM_NEW_FOLDER: Nová složka
+  FM_OPEN: Otevřít
+  FM_COPY: Kopírovat
+  FM_CUT: Vyjmout
+  FM_MARK: Označit
+  FM_UNMARK: Zrušit označení
+  FM_PASTE_PSU: Vložit jako PSU
+  FM_NO_SAVES: Nic ve schránce není složka pozice (složka s icon.sys).
+  FM_UNPACK_PSU: Rozbalit PSU sem
+  HINT_FM_ROW: Křížek otevře složku nebo ukáže, co lze se souborem dělat. Čtverec ho označí. Trojúhelník ukáže, co s ním lze dělat. L1/R1 listují, Kolečko jde o složku výš.
+  HINT_FM_PASTE: 'Zkopíruje nebo přesune obsah schránky do této složky. Existující název se nikdy nenahradí: přeskočí se a uvede. Složka pozice vložená na paměťovou kartu jde do kořene karty a .psu vložený na ni se rozbalí do své pozice.'
+  HINT_FM_NEW_FOLDER: Vytvoří zde složku se zadaným názvem.
+  HINT_FM_COPY: Dá označené položky, nebo tuto, není-li nic označeno, do schránky. Vložit sem je zkopíruje.
+  HINT_FM_CUT: Dá označené položky, nebo tuto, není-li nic označeno, do schránky. Vložit sem je přesune; každá opustí staré místo, až když je celá na novém.
+  HINT_FM_RENAME: Dá této položce nový název zadaný na klávesnici.
+  HINT_FM_DELETE: Smaže označené položky, nebo tuto, není-li nic označeno, složky i s obsahem. Nejdřív se zeptá.
+  HINT_FM_PASTE_PSU: 'Vytvoří zde soubor .psu z každé složky pozice ve schránce (složka s icon.sys): formát, který používají uLaunchELF, EMS a Apollo. Samotné pozice se nemění.'
+  HINT_FM_UNPACK_PSU: Rozbalí tento .psu sem do jeho složky pozice. Na paměťové kartě jde pozice do kořene karty, kde ji hry hledají.
+  HINT_FM_OPEN: Otevře tuto složku.
+  HINT_FM_RUN: Spustí tento ELF, jako se spouští aplikace na stránce Aplikace.
+  HINT_FM_MARK: Označí tuto položku, aby Kopírovat, Vyjmout a Smazat působily na všechny označené. Čtverec na řádku dělá totéž.
+  FM_DELETE_CONFIRM: Smazat %s? Nelze vrátit zpět.
+  FM_DELETE_MARKED_CONFIRM: Smazat %d označených položek? Nelze vrátit zpět.
+  FM_WORKING: Kopíruje se %s... %d%%
+  FM_DELETING: Maže se %s...
+  FM_FAILED: '%s: %s'
+  FM_ERR_EXISTS: Něco s tímto názvem už existuje.
+  FM_ERR_INSIDE: Složka nemůže jít sama do sebe.
+  FM_ERR_NAME: Tento název zde nelze použít.
+  FM_ERR_READ: Nelze přečíst.
+  FM_ERR_WRITE: Nelze zapsat. Je disk plný nebo chráněný proti zápisu?
+  FM_ERR_DELETE: Nelze odstranit.
+  FM_ERR_DEEP: Složky jsou vnořené příliš hluboko.
+  FM_ERR_MEMORY: Nedostatek paměti.
+  FM_READ_ONLY: Pro změny souborů zapněte v Nastavení Operace zápisu.
+  FM_RUN_HDD: ELF na interním HDD se spouští ze stránky Aplikace.
+  ALT_BACKGROUND: Alternativní pozadí
+  HINT_ALT_BACKGROUND: Zobrazí alternativní pozadí motivu (alt= v jeho conf_theme.cfg) místo výchozího. Motivy bez něj se nemění.
+  VMC_KIND_SERIES: 'Karta série: hry této série používají ve výchozím stavu tento název, takže pozice mohou přecházet mezi nimi.'
+  VMC_KIND_GAME: 'Karta hry: pojmenovaná podle ID této hry.'
+  VMC_KIND_GENERIC: 'Obecná karta: sdílená všemi hrami nastavenými na stejnou obecnou kartu.'
+  NEUTRINO_SMB_UNSUPPORTED: Toto Neutrino nepodporuje SMB -- spouští se s jádrem OPL.
+  NEUTRINO_SMB_PORT: Neutrino se k SMB dostane jen přes port 445 -- spouští se s jádrem OPL.
+  NEUTRINO_SMB_DIALECT: Tento server nenabízí SMB 3.0, které Neutrino potřebuje -- spouští se s jádrem OPL.
+  NEUTRINO_SMB_VMC: Neutrino nemůže zapsat VMC na sdílenou složku SMB -- spouští se s jádrem OPL.
+  NEUTRINO_SMB_LIMITS: Tato nastavení SMB překračují limity Neutrina -- spouští se s jádrem OPL.
+  MENU_ROW_CHANGED: Seznam her se změnil, zatímco bylo toto otevřené, takže se nic neprovedlo. Zkuste to znovu.
+  BOOT_THEME_WAIT: Čekání na motiv při startu
+  HINT_BOOT_THEME_WAIT: 'Sekundy, po které úvodní obrazovka čeká na uložený motiv, zatímco se jeho disk spouští. 0 = Vypnuto: menu se otevře hned a motiv se objeví, jakmile se najde.'
+  PS1_DUPLICATES: Duplikáty PS1
+  HINT_PS1_DUPLICATES: 'Hra PS1, která je zároveň VCD pro POPSTARTER i obraz Ember. Obě: dva řádky. Ember: jen ta pro Ember. POPSTARTER: jen VCD. Stejný název, bez ohledu na velikost písmen a úvodní ID disku, je stejná hra. Jen zobrazení.'
+  PS1_DUPLICATES_BOTH: Obě
+  LIST_CFG_TEXT: Název a popis v seznamu
+  HINT_LIST_CFG_TEXT: 'Název a Popis z CFG hry, které motiv ukazuje vedle seznamu her. Motiv: jak je nastaví motiv. Zap.: zobrazené, i když je motiv vypne. Vyp.: skryté. Informační stránka je ukazuje vždy.'
+  APP_HANDOFF_PATH: Cesta předávaná aplikacím
+  HINT_APP_HANDOFF_PATH: 'Starší: aplikace BDM dostanou massN:/...; ostatní zařízení si ponechají běžné cesty. Typová: podporované aplikace BDM dostanou usbN:/..., ataN:/..., ilinkN:/... nebo mx4sioN:/..., jsou-li rozpoznány, jinak massN:. Mění se jen cesta předaná aplikaci; načítání ELF zůstává. cfg aplikace: HANDOFFPATH=LEGACY nebo TYPED.'
+  APP_HANDOFF_LEGACY: Starší (mass)
+  APP_HANDOFF_TYPED: Typová (usb0:, ata0:)
+  CONSOLE_ILINK_ID: i.LINK ID konzole
+  HINT_CONSOLE_ILINK_ID: Jen nativní jádro OPL; Neutrino ho ignoruje. Zadejte 16 šestnáctkových číslic v pořadí bajtů. Prázdné nebo samé nuly použije ID této konzole. Nemění úložný hardware i.LINK.
+  INVALID_CONSOLE_ILINK_ID: i.LINK ID konzole musí být prázdné nebo mít přesně 16 šestnáctkových číslic (0-9, A-F). Nastavení nebylo uloženo.
+  LAUNCH_CONSOLE_ILINK_ID_FALLBACK: Uložené i.LINK ID konzole je neplatné a bylo ignorováno. Tato hra použije skutečné ID konzole.
+  NETWORK_SMB2_FALLBACK: '%d: Ovladač SMB2 se nenačetl. Až do dalšího startu se prochází přes SMBv1.'
+  NETCFG_PROTOCOL: Protokol
+  NETCFG_ACCESS: Přístup
+  NETCFG_SMB_VERSION: Verze SMB
+  BDM_DEVICES_START_MODE: Režim spuštění zařízení BDM
+  SOURCE_BDM_HDD: '      Interní HDD (exFAT)'
+  SOURCE_USB: '      USB'
+  SOURCE_MX4SIO: '      MX4SIO'
+  SOURCE_PCCF: '      PC CARD CF (experimentální)'
+  SOURCE_DVR: '      DESR DVR (experimentální)'
+  SOURCE_ILINK: '      iLink'
+  NET_CONNECTIVITY: Síťové připojení
+  SOURCE_NET_PROTOCOL: '      Protokol'
+  APPS_START_MODE: Režim spuštění stránky Aplikace
+  FAV_START_MODE: Režim spuštění stránky Oblíbené
+  VCD_LIST_SETTINGS: Nastavení seznamu her VCD
+  MMCE_SEND_GAMEID: Posílat GameID při spuštění
+  DISCART: Obrázek disku
+  BGART: Obrázek pozadí
+  ART_DELAY: Zpoždění obrázků
+  APPLYGAMEID_BARCODE: Zobrazit čárový kód GameID (Pixel FX)
+  NEUTRINO_ADV_ARGS: Pokročilé argumenty Neutrina
+  ADV_HDD_SPINDOWN: Uspání HDD
+  ADV_BDM_CACHE: '      USB, MX4SIO, iLink, UDPBD'
+  SEL_COLORED: 'Výběr: barevný'
+  HINT_SEL_COLORED: Vykreslí vybraný řádek Barvou výběru. Vyp. ho vykreslí stejnou barvou jako ostatní řádky.
+  SEL_CURSOR: 'Výběr: kurzor'
+  HINT_SEL_CURSOR: Vykreslí malý pruh u levého okraje vybraného řádku. Motivy, které řádek podtrhují, kurzor nemají.
+  SEL_HIGHLIGHT: 'Výběr: zvýraznění'
+  HINT_SEL_HIGHLIGHT: Vykreslí pruh za vybraným řádkem, nebo čáru pod ním v motivech, které ji používají.
+  SHOW_LEGEND: Zobrazit legendu
+  HINT_SHOW_LEGEND: Zobrazí legendu tlačítek dole v menu a na informační stránce. Vyp. ji skryje v každém motivu; tlačítka dál fungují.
+  WALLPAPER: Vlastní tapeta
+  HINT_WALLPAPER: Vykreslí wallpaper.png ze složky s nastavením za stránky menu, v jakémkoli motivu. Nejvýše 512x512, 8bitová paleta (256 barev).
+  AMBIENT_EFFECTS: Efekty prostředí
+  HINT_AMBIENT_EFFECTS: Zobrazí plynulou scénu krystalového světla a krátké sbíhání při spuštění. Vyp. ponechá statická pozadí a původní prolínání.
+  WALLPAPER_MISSING: 'Vlastní tapeta: ve složce nastavení není wallpaper.png. Zobrazuje se pozadí motivu.'
+  WALLPAPER_REJECTED: 'Vlastní tapeta: wallpaper.png smí mít nejvýše 512x512 a 8bitovou paletu (256 barev). Zobrazuje se pozadí motivu.'
+  POPSTARTER_SMB_V1: POPSTARTER se pro tuto hru připojuje přes SMBv1. Server v Nastavení sítě POPSTARTER musí SMBv1 přijímat.
+  EXIT_MENU: Ukončit do
+  HINT_EXIT_MENU: 'Prohlížeč PS2: otevře Prohlížeč a kde to jde, ponechá program menu karty (FMCB, OSDMenu). OSDSYS (Bez aktualizace): menu konzole bez programu menu karty. OSDSYS (S aktualizací): vlastní ukončení konzole. Volby BOOT: spustí uvedený ELF z mc0:/BOOT, podle potřeby pak z mc1:/BOOT.'
+  EXIT_MENU_CONSOLE: OSDSYS (S aktualizací)
+  EXIT_MENU_BROWSER: Prohlížeč PS2
+  EXIT_MENU_OSDSYS_SKIPMC: OSDSYS (Bez aktualizace)
+  CONFIRMATION_EXIT_APP: Ukončit RiptOPL?
+  UPDATE_CHECK: Hledat aktualizace
+  UPDATE_CHECKING: Hledají se aktualizace...
+  UPDATE_NEWEST: Máte nejnovější sestavení (%d).
+  UPDATE_AGAIN: Přesto stáhnout znovu?
+  UPDATE_AVAILABLE: Je k dispozici sestavení %d (máte %d). Stáhnout a nainstalovat?
+  UPDATE_DOWNLOADING: Stahuje se aktualizace... %d KB
+  UPDATE_DONE: Aktualizováno na sestavení %d. Spustí se při příštím otevření RiptOPL.
+  UPDATE_ERR_PLACE: Nelze určit běžící ELF pro bezpečnou aktualizaci. Spusťte ho z paměťové karty, MMCE, USB/exFAT nebo z úplné cesty oddílu APA.
+  UPDATE_ERR_UNVERSIONED: Toto sestavení nemá číslo sestavení k porovnání s vydáním. Stáhněte vydání z GitHubu.
+  UPDATE_ERR_NETBUSY: Síť používá UDPBD nebo UDPFS. Zvolte jako síťový protokol SMB, HTTP nebo Vyp., restartujte RiptOPL a zkuste znovu.
+  UPDATE_ERR_NETWORK: Žádná síť. Zkontrolujte kabel a nastavení sítě.
+  UPDATE_ERR_CLOCK: Nastavte hodiny konzole v Datum a čas v hlavním menu. Zabezpečená spojení je potřebují.
+  UPDATE_ERR_GITHUB: Zabezpečené spojení s GitHubem selhalo (chyba %d).
+  UPDATE_ERR_WRITE: Aktualizaci nelze zapsat. Je zařízení plné? RiptOPL se nezměnil.
+  UPDATE_ERR_VERIFY: Stažený soubor neodpovídá kontrolnímu součtu vydání. RiptOPL se nezměnil.
+  UPDATE_ERR_SWAP: ELF nelze nahradit. Pokud RiptOPL nenaběhne, zkopírujte ho znovu na zařízení.
+  UPDATE_ERR_RESTORE: ELF nelze nahradit ani obnovit. Starý je %s.BAK vedle něj. Přejmenujte ho zpět ve správci souborů.
+  DATE_TIME: Datum a čas
+  HINT_DATE_TIME: Nastaví hodiny konzole v časovém pásmu zvoleném v Konfiguraci systému konzole.
+  DATE: Datum
+  TIME: Čas
+  DATE_TIME_ERROR: Hodiny nebyly nastaveny. Zkontrolujte datum a zkuste znovu.
+  DATE_TIME_SYNC: Nastavit z internetu
+  HINT_DATE_TIME_SYNC: Nastaví hodiny konzole z internetu. Řádek Časové pásmo určuje, jak se zobrazí.
+  DATE_TIME_SYNCING: Získává se čas z internetu...
+  DATE_TIME_SYNCED: Hodiny byly nastaveny z internetu.
+  DATE_TIME_SYNC_ERROR: Žádný časový server neodpověděl. Zkontrolujte kabel a nastavení sítě, pak zkuste znovu.
+  CAT_NFS_SERVER: '- Server NFS -'
+  NFS_EXPORT: Export NFS
+  HINT_NFS_EXPORT: Export na serveru NFS, například /srv/ps2, nebo / pro celý server. RiptOPL používá NFS verze 4.0 na portu 2049.
+  NFS_WRITES: Zápis NFS
+  HINT_NFS_WRITES: 'Vyp.: RiptOPL export jen čte, ať server dovolí cokoli, nastavení her drží u svých a VMC tam nepoužívá. Zap.: přejmenování, mazání, ukládání a VMC na exportu, kde to server dovolí.'
+  NFS_ERROR_CONN: '%d: Nelze se připojit k serveru NFS. Musí nabízet NFS verze 4.0 na portu 2049.'
+  NFS_ERROR_ACCESS: '%d: Server NFS tuto PS2 odmítl.'
+  NFS_ERROR_EXPORT: '%d: Nelze otevřít export NFS. Zkontrolujte Export NFS a adresu serveru.'
+  NFS_NEUTRINO_UNSUPPORTED: Toto Neutrino nepodporuje NFS -- spouští se s jádrem OPL.
+  NEUTRINO_NFS_VMC: Neutrino nemůže zapsat VMC na export NFS -- spouští se s jádrem OPL.
+  NFS_LIMITS: Tato nastavení NFS překračují limity Neutrina -- spouští se s jádrem OPL.
+  NFS_READ_ONLY_VMC: Zápis NFS je vypnutý, takže na exportu nelze použít žádnou VMC. Hra ukládá na skutečnou paměťovou kartu.
+  NFS_NO_PS1: POPSTARTER nemůže spouštět přes NFS. Pro tuto hru použijte Ember nebo SMB.
+  NFS_EMBER_NO_SAVES: Zápis NFS je vypnutý, takže Ember nemůže uchovávat pozice paměťové karty ve složce této hry.
+  EXIT_MENU_BOOT2: mc?:/BOOT/BOOT2.ELF
+  EXIT_MENU_BOOT: mc?:/BOOT/BOOT.ELF
+  POPSTARTER_MMCE_TWO_CARDS: POPStarter používá slot MMCE 1, dokud je připojený. Vyjměte tu kartu, chcete-li tuto hru spustit ze slotu 2.
+  L3_VIEW_FILTER: Zobrazení/Filtr
+  L3_HOLD_FOR_THEME: Podržet pro motiv
+  L3_TAP_FOR_FILTER: Ťuknout pro filtr
+  UPDATE_OPEN_CLOCK: Hledání aktualizací potřebuje hodiny PS2. Otevřít teď Datum a čas?
+  UPDATE_ERR_CONNECT: Nelze se připojit ke GitHubu (chyba %d). Zkontrolujte DNS sítě a přístup k internetu.
+  UPDATE_ERR_CERTIFICATE: Nelze ověřit certifikát GitHubu (chyba %d). Zkontrolujte Datum a čas v hlavním menu.
+  UPDATE_ERR_RESPONSE: GitHub vrátil nepoužitelnou odpověď aktualizace (chyba %d).
+  UPDATE_ERR_TIMEOUT: Požadavek na aktualizaci z GitHubu vypršel (chyba %d).
+  THEME_SETTINGS: Nastavení motivu
+  LAYOUT_SETTINGS: Nastavení rozložení
+  HINT_LAYOUT_SETTINGS: Upravte velikost, animaci a ztmavení Coverflow, nebo zvolte rozložení Mřížka.
+  UPDATE_RELAUNCH: Spustit hned?
+  UPDATE_RELAUNCH_FAILED: Aktualizace je nainstalována. Otevřete RiptOPL znovu ze svého spouštěče.
+  UPDATE_ERR_METADATA: ELF byl nainstalován, ale version.txt nešlo zapsat (chyba %d). Hledáním aktualizací zopakujete jen tento soubor.
+  UPDATE_METADATA_RETRY: Zapisuje se version.txt...
+  PROJECT_HOME: 'Stránka projektu:'
+  TIME_ZONE: Časové pásmo
+  HINT_TIME_ZONE: Konzole se řídí časovým pásmem a letním časem z Konfigurace systému konzole. Zvolte jiné pro zobrazení hodin v tom pásmu.
+  TIME_ZONE_CONSOLE: Konzole
+  SUMMER_TIME: Letní čas
+  HINT_SUMMER_TIME: Přidá hodinu ke zvolenému časovému pásmu.
+  RA_GAME_OFF: RetroAchievements vyp.
+  HINT_RA_GAME_OFF: Spustí tuto hru bez RetroAchievements. Hra se spustí jako s vypnutými RetroAchievements. Ostatní hry je ponechají.
+  GLC_UDPBD: '      UDPBD'
+  GLC_MMCE: '      MMCE'
+  GLC_NETWORK: '      Síť (SMB/NFS)'
+  GLC_UDPFS: '      UDPFS'
+  COVER_SHAPE: Tvar obalu
+  HINT_COVER_SHAPE: 'Smíšený kreslí každý obal v jeho vlastním rámečku. PS2, PS1 nebo APP kreslí každý obal v tom rámečku s oříznutým obrázkem: u PS2 ztratí obrázek PS1 pruh loga vlevo; u PS1 ztratí obrázek PS2 pás loga nahoře.'
+  COVER_ART_SOURCE: Obaly
+  HINT_COVER_ART_SOURCE: Normální používá ART/<game ID>_COV. PSBBN používá čtvercové obrázky z PSBBN Art Database v ART/PSBBN/<game ID>.png, jako LUNA, a Normální obal pro hru, která tam žádný nemá. Oříznout odstraní pruh loga z každého Normálního obalu a vyplní jím rámeček PS2.
+  APPS_ART_SOURCE: Zdroj obrázků aplikací
+  HINT_APPS_ART_SOURCE: 'Odkud se berou obrázky APPS. Zařízení aplikace je čte ze zařízení, na kterém je každá aplikace. Každá jiná volba čte obrázky všech aplikací ze složky ART toho zařízení a při první potřebě ho spustí, je-li jeho režim spuštění Ručně. Zařízení Vyp. se nespouští: použije se zařízení aplikace.'
+  RA_NETPAD: Síťový ovladač RA (experimentální)
+  HINT_RA_NETPAD: 'Tlačítka z karty PAD v xeRAbora: v tomto menu a na portu 1 ve sledovaných hrách po 30 sekundách'
+  NETPAD_MODE: Síť (xeRAbora)
+  UPDATE_INSTALLING: Instaluje se... (%d / %d KB)
+  UPDATE_FINISHING_ELF: Dokončuje se zápis ELF...
+  UPDATE_STALLED_RESTART: Stahování aktualizace vypršelo před instalací. Pokud je konzole stále zaneprázdněná, restartujte RiptOPL.
+  DATE_TIME_SYNC_DNS: PS2 má síťovou adresu, ale nenašla časové servery. Potřebuje cestu do internetu, například kabel k routeru nebo k PC, které sdílí připojení. Se statickou adresou zkontrolujte Bránu a DNS v Nastavení sítě.
+  VCD_NAME_NOT_READABLE: POPSTARTER nedokáže otevřít název s těmito znaky. Přejmenujte hru.

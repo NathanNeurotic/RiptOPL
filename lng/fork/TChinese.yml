@@ -689,3 +689,345 @@ translations:
   GLC_HDD_APA: "      內置硬碟 (APA)"
   ADV_HDD_CACHE: "      內置硬碟 (APA)"
   ADV_SMB_CACHE: "      網路 (SMB/NFS)"
+  VCD_USB_MODE_EXFAT: exFAT
+  VCD_USB_MODE_FAT32: fat32
+  BDMA_SRC_ILINK: iLink
+  BDMA_MODE_ILINK: iLink
+  RA_NA_HDD: HDLoader 遊戲沒有可用於計算雜湊的映像檔
+  RA_NA_HDD2: 在 xeRAbora 中產生 .wl 檔，並放到共享資料夾的 RA/ 中
+  HINT_POPS_GAMEID_DIR: 每個遊戲的存檔資料夾以光碟 ID 命名，例如 POPS/SLUS_123.45/。請先把該遊戲的 SLOT0/SLOT1.VMC 複製進去。
+  HINT_POPS_DISCS_DIR: 依伺服器上的 POPS/DISCS_DIR.TXT，一個遊戲的所有光碟共用一個存檔資料夾。請先把該遊戲的 SLOT0/SLOT1.VMC 複製進去。
+  HINT_POPS_CHEATS_WS: 遊戲資料夾中有 CHEATS_WS.TXT 時，讀取它而不是 CHEATS.TXT。
+  POPS_PATHMAP_ERR: 無法寫入 mc?:/POPSTARTER/PATHMAP.INI（需要 POPSTARTER 資料夾，最多 512 位元組）。
+  HINT_AUTO_CREATE_VMC: 插槽 1 未指定記憶卡時，在遊戲所在裝置上建立 8 MB 記憶卡並指定。已有記憶卡會保留。Neutrino 下的 HTTP 遊戲和內建硬碟遊戲不可用。
+  AUTO_VMC_TIMEOUT: VMC 建立未完成。已取消啟動。
+  AUTO_VMC_INVALID: 此載入器無法使用該遊戲現有的 VMC。它已保留。請在遊戲設置中選擇一張記憶卡。
+  AUTO_VMC_STILL_RUNNING: VMC 仍在建立中。請留在選單中等待後再試。
+  NEUTRINO_DVR_QUICKBOOT: 從 DVR 啟動需要 PSX 模式重設。請移除已啟用的 -qb 選項。
+  NEUTRINO_DVR_FILE_MISSING: DVR 用 Neutrino 配套檔案不完整。缺少必需檔案或路徑過長
+  ERR_VMC_LBA_RANGE_CONTINUE: VMC %s（插槽 %d）超出原生核心支援的磁碟範圍。不使用此卡繼續嗎？
+  ERR_VMC_LAYOUT_CONTINUE: 無法驗證 VMC %s（插槽 %d）在磁碟上的配置。不使用此卡繼續嗎？
+  ERR_VMC_PFS_LIMIT_CONTINUE: VMC %s（插槽 %d）超出原生核心的 PFS 區塊對應上限。不使用此卡繼續嗎？
+  VMC_PFS_LIMIT_ON_CREATE: VMC 已建立，但硬碟將其存成的片段數超過原生核心能對應的數量，因此啟動時會略過它並使用實體記憶卡。請在 OPL 分割區騰出空間後重新建立。
+  MODE8: 模式 8
+  HINT_MODE8: 慢速讀取 -- 對模式 1 下音訊出錯的 DVD 遊戲，將精確讀取限制為 CD 速度（約 900KB/s）
+  BDMA_ERR_OLD: 裝置的 POPS 資料夾中是舊版 BDMA 驅動程式 -- 請把此版本的 POPS 資料夾複製過去。
+  NEUTRINO_VMC_FRAG_BUDGET_CONTINUE: 遊戲和 VMC 檔案共占 %d/%d 個片段，超出 Neutrino 的共用上限。略過 VMC %s，改用插槽 %d 的實體記憶卡嗎？
+  VMC_REBUILD: 重建
+  HINT_VMC_REBUILD: 將此卡複製為原生核心可用的單一連續檔案。執行時需要一份副本的空間。
+  VMC_FILE_NEEDS_REBUILD: 片段過多，原生核心無法使用
+  VMC_REBUILD_CONFIRM: 重建此 VMC 嗎？存檔會複製到一個連續的新檔案中，並在取代記憶卡前逐位元組檢查。不會產生備份檔。
+  VMC_REBUILD_DONE: VMC 已重建為連續檔案。
+  VMC_REBUILD_NO_ROOM: 沒有足夠的連續可用空間重建此 VMC。未做任何變更。請在裝置上騰出空間後重試。
+  VMC_REBUILD_FAILED: 無法重建 VMC。未做任何變更。
+  VMC_REBUILD_ABORTED: 重建已取消。未做任何變更。
+  VMC_REBUILD_STUCK: VMC 已複製但無法替換。存檔在 VMC 資料夾的 .new 檔中 -- 如果記憶卡沒有恢復，請在電腦上將該檔改名為 .bin。
+  VMC_REBUILD_UNSYNCED: VMC 已重建，但硬碟未能確認變更已儲存。依賴它之前請檢查卡中的存檔。
+  EMBER_SELECT_DISC: 選擇起始光碟
+  EMBER_DISC_ENTRY: 光碟 %d：%s
+  EMBER_DISCS_INVALID: 無法讀取 discs.txt。每行一個 CUE 檔名（最多 16 個），所有光碟都放在遊戲資料夾中。
+  EMBER_DISC_ARGS_TOO_LONG: 所選光碟的啟動參數過長。請縮短遊戲資料夾名稱或 CUE 檔名。
+  VMC_SAVES: 存檔
+  HINT_VMC_SAVES: 此卡上的存檔。可複製到磁碟機上的資料夾、複製回卡中，或刪除其中一個。
+  VMC_ON_CARD: 卡中
+  HINT_VMC_ON_CARD: 用左右鍵選擇卡中的存檔，然後選擇複製出或刪除。
+  VMC_FREE: 剩餘
+  VMC_IN_FOLDER: 資料夾中
+  HINT_VMC_IN_FOLDER: 用左右鍵選擇存檔資料夾或 .psu 檔，然後選擇複製入。
+  VMC_FOLDER: 資料夾
+  VMC_EXPORT: 複製出
+  HINT_VMC_EXPORT: 將所選存檔作為獨立的存檔資料夾複製到資料夾中。記憶卡不變。
+  VMC_IMPORT: 複製入
+  HINT_VMC_IMPORT: 將所選存檔資料夾或 .psu 檔複製到卡中。
+  HINT_VMC_SAVE_DELETE: 從卡中刪除所選存檔。
+  VMC_SAVE_EXPORTED: '%s 已複製到 %s。'
+  VMC_SAVE_IMPORTED: '%s 已複製到卡中。'
+  VMC_SAVE_DELETE_CONFIRM: 從此卡刪除 %s 嗎？此操作無法復原。
+  VMC_SAVES_ERR_NOT_CARD: 此檔案不是可讀取的 PS2 記憶卡映像檔。
+  VMC_SAVES_ERR_READ_ONLY: 此卡映像檔含 ECC 資料（PCSX2 記憶卡）。可以複製出存檔，但無法在此修改。
+  VMC_SAVES_ERR_NO_ROOM: 卡上沒有足夠空間存放此存檔。
+  VMC_SAVES_ERR_EXISTS: 已有同名存檔。
+  VMC_SAVES_ERR_TOO_BIG: 此存檔對記憶卡來說太大、檔案超過 64 個，或名稱超過 32 個字元。
+  VMC_SAVES_ERR_WRITE: 無法寫入存檔。磁碟機已滿或防寫？
+  VMC_SAVES_ERR_READ: 無法讀取卡映像檔，或其表格已損壞。
+  FONT_SIZE: 字型大小
+  HINT_FONT_SIZE: 標準選單文字的大小。其他字級的主題字型保持原大小。
+  GLYPH_SET: 按鍵圖示
+  HINT_GLYPH_SET: 提示中的按鍵圖片。主題使用主題自帶的（或其 glyph_set 鍵）；其他選項在所有主題中取代它們。
+  GLYPHS_BUILTIN: 內建
+  GLYPHS_STANDARD: 標準
+  GLYPHS_WHITE: 白色
+  RA_BADGE_POS: 遊戲清單中的 RA 標記
+  RA_BADGE_PREFIX: 前綴
+  RA_BADGE_SUFFIX: 後綴
+  HINT_RA_BADGE_SUFFIX: 前綴在名稱前加上 "RA "，後綴在名稱後加上 " [RA]"。兩者都保持字母順序。
+  HINT_SMB_PORT: 電腦的 SMB 連接埠。Windows、Samba 和 NAS 使用 445。PS2 Servers：其卡片上顯示的連接埠。選取後按三角鍵輸入數字。
+  NEUTRINO_DVR_BACKEND_OVERRIDE: DVR 啟動會自行選擇後端。請從 Neutrino 的全域和個別遊戲參數中移除 -bsd= 和 -bsdfs=。
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino 不追蹤硬碟（HD Loader）遊戲的成就。將不帶成就啟動。OPL 核心會追蹤。
+  MMCE_GAMEID_CARD_WAIT: MMCE 正在準備此遊戲的記憶卡（%d 秒）。完成後遊戲開始；按 START 立即開始。
+  POPS_FILES_MISSING: POPSTARTER 需要 Sony 的 POPS 檔案，以下缺失：%s（位於 %s%s）。缺少它們遊戲會黑畫面。仍然啟動嗎？
+  SORT_AZ: A 到 Z
+  SORT_LAST_PLAYED: 最近遊玩
+  VIEW_RECENT: 正在顯示最近遊玩
+  RANDOM_GAME: 隨機遊戲
+  RANDOM_GAME_NONE: 此頁面沒有可選的遊戲。
+  ALL_GAMES: 全部遊戲
+  ALL_GAMES_LIST: 全部遊戲清單
+  HINT_ALL_GAMES: 一個頁面列出所有已啟動裝置的遊戲，PS2、PS1 和應用程式都在一起。遊戲已在此處的裝置分頁會隱藏。同一遊戲在兩個裝置上時會顯示各自的裝置名稱。L3 在全部、PS2、PS1、應用程式、我的最愛和最近之間切換。
+  VIEW_ALL_GAMES: 正在顯示全部遊戲
+  VIEW_FAVORITES: 正在顯示我的最愛
+  HIDE_GAME: 隱藏遊戲
+  UNHIDE_GAME: 重新顯示遊戲
+  HIDE_GAME_CONFIRM: 隱藏 %s 嗎？它會從所有清單中消失，包括全部遊戲和我的最愛。設置 > 遊戲庫 > 清單 > 顯示隱藏的遊戲 可重新列出。
+  GAME_HIDDEN: 已隱藏：%s
+  GAME_UNHIDDEN: 已重新顯示：%s
+  HIDDEN_SAVE_FAILED: 無法將隱藏清單寫入遊戲所在裝置。是否防寫？
+  HIDDEN_NO_LIST: 此裝置無法保存隱藏清單。
+  SHOW_HIDDEN_GAMES: 顯示隱藏的遊戲
+  HINT_SHOW_HIDDEN_GAMES: 列出用隱藏遊戲隱藏的遊戲，以便從其選單重新顯示。每個裝置有自己的 hidden.txt。
+  DELETE_GAME_PLAN: 刪除 %s 嗎？將刪除：%d 個遊戲檔案、%d 個設置檔、%d 張圖片和 %d 個金手指檔。保留：其 VMC 存檔。
+  DELETE_GAME_SHARED: 此裝置上還有該遊戲的另一份副本，因此其設置、圖片和金手指保留。
+  DELETE_GAME_LAST_CHECK: 最後確認：%s 將被永久刪除，無法復原。刪除嗎？
+  GAME_DELETED: 已刪除：%s
+  GAME_DELETED_PARTLY: 已刪除 %s，但部分設置、圖片或金手指檔未能移除。
+  GAME_DELETE_FAILED: 無法刪除 %s。裝置是否防寫？
+  POPS_COPY_OFFER: Sony 的 POPS 檔案位於 %s。將 %s 複製到 %s%s 並啟動嗎？
+  POPS_COPYING: 正在複製 %s...
+  POPS_COPY_FAILED: 無法將 %s 複製到 %s%s。磁碟機已滿或防寫？
+  DRIVE_STATUS: 磁碟機狀態
+  DRIVE_STATUS_SCANNING: 正在檢視磁碟機...
+  DRIVE_STATUS_SPACE: 剩餘 %s / 共 %s（%s，%s 個叢集）
+  DRIVE_STATUS_EXFAT_HDD: 內建硬碟（exFAT）
+  DRIVE_STATUS_UNKNOWN: 類型不明的磁碟機
+  DRIVE_STATUS_HDD: 內建硬碟（APA）：剩餘 %s / 共 %s
+  DRIVE_STATUS_MC: 記憶卡 %d：剩餘 %d KB
+  DRIVE_STATUS_NONE: 尚未啟動任何磁碟機。請在其頁面上啟動，或在設置中設為自動。
+  DRIVE_STATUS_SETTINGS: 設置：%s
+  SAVE_DIAGNOSTICS: 儲存診斷資訊
+  HINT_SAVE_DIAGNOSTICS: 將 RiptOPL 記錄的手把、磁碟機、MMCE 卡和最近啟動的資訊寫入設置資料夾中的 DIAG.TXT。回報錯誤時請附上。
+  DIAG_SAVED: 診斷資訊位於 %s。
+  DIAG_SAVE_FAILED: 無法將診斷資訊寫入 %s。裝置是否防寫？
+  ERR_VMC_FRAGMENTS_CONTINUE: VMC %s 有 %d 個片段。使用插槽 %d 的記憶卡繼續嗎？
+  VMC_DEFRAGMENT_HINT: 把 VMC 備份到電腦，從裝置上刪除，再複製回去。如果仍有片段，請騰出空間後重試。切勿刪除唯一的副本。
+  IGR_MENU: 遊戲內選單（測試版）
+  HINT_IGR_MENU: IGR 組合鍵會暫停遊戲並顯示選單：繼續、金手指、離開遊戲、關機。僅限實機 PS2 上的 OPL 核心遊戲；無法繪製時，組合鍵照舊離開遊戲。
+  IGR_ALT_COMBO: IGR 組合鍵
+  HINT_IGR_ALT_COMBO: 離開遊戲的按鍵（OPL 核心遊戲）。按下以錄製自己的組合：按住至少 3 個鍵 3 秒。使用自訂組合時，常用組合鍵留給遊戲，只有 IGR 關機組合鍵（若已設置）或電源鍵能關機。
+  IGR_POWER_COMBO: IGR 關機組合鍵
+  HINT_IGR_POWER_COMBO: 預設關閉。按下以錄製在遊戲中關閉主機的按鍵（OPL 核心遊戲）：按住至少 3 個鍵 3 秒。必須與 IGR 組合鍵不同。
+  IGR_POWER_COMBO_RECORD: 按住關機組合的按鍵（至少 3 個）3 秒。單獨按住三角鍵 5 秒可關閉它。單獨按住圓圈鍵 5 秒取消。
+  IGR_COMBO_TAKEN: IGR 組合鍵和 IGR 關機組合鍵必須使用不同的按鍵。未做任何變更。
+  IGR_COMBO_RECORD: 按住 IGR 組合的按鍵（至少 3 個）3 秒。單獨按住三角鍵 5 秒恢復常用組合（L1+L2+R1+R2+Start+Select）。單獨按住圓圈鍵 5 秒取消。
+  IGR_COMBO_USE_DEFAULT: 恢復常用組合
+  IGR_COMBO_TURN_OFF: 關閉
+  GRID_LAYOUT: 格狀版面
+  HINT_GRID_LAYOUT: 格狀檢視每頁的封面數：主題自帶或預設組態。16:9 畫面可容納更多欄，每個預設組態會顯示其在目前畫面上的形狀。格狀（7x2）保持自身形狀。
+  GRID_COMPACT: 緊湊
+  LIBRARY: 遊戲庫
+  LIBRARY_PAGES: 分頁
+  HINT_LIBRARY: 分頁為每個裝置提供獨立分頁標籤。全部遊戲清單把所有已啟動裝置的遊戲（PS2、PS1 和應用程式）放在一頁。與遊戲來源中的全部遊戲清單是同一設置。
+  VMC_EXPORT_PSU: 以 PSU 複製出
+  HINT_VMC_EXPORT_PSU: 將所選存檔以單一 .psu 檔複製到資料夾，即 uLaunchELF、EMS 和 Apollo 使用的存檔檔案。記憶卡不變。
+  VMC_SAVES_ERR_PSU: 此 .psu 檔不完整或不是 PS2 存檔。
+  FILE_MANAGER: 檔案管理員
+  FM_DRIVES: 磁碟機
+  FM_UP: ..（上一層資料夾）
+  FM_PAGE: 第 %d 頁，共 %d 頁，%d 項
+  FM_EMPTY: 此資料夾是空的。
+  FM_CANT_OPEN: 無法開啟 %s。
+  FM_CLIP_COPY: 剪貼簿：%d 項待複製
+  FM_CLIP_CUT: 剪貼簿：%d 項待移動
+  FM_MARKED: 已標記 %d 項
+  FM_PASTE: 貼到此處
+  FM_NEW_FOLDER: 新增資料夾
+  FM_OPEN: 開啟
+  FM_COPY: 複製
+  FM_CUT: 剪下
+  FM_MARK: 標記
+  FM_UNMARK: 取消標記
+  FM_PASTE_PSU: 以 PSU 貼上
+  FM_NO_SAVES: 剪貼簿中沒有存檔資料夾（含 icon.sys 的資料夾）。
+  FM_UNPACK_PSU: 在此解開 PSU
+  HINT_FM_ROW: 叉鍵開啟資料夾，或顯示可對檔案執行的操作。方塊鍵標記。三角鍵顯示可執行的操作。L1/R1 翻頁，圓圈鍵回到上一層。
+  HINT_FM_PASTE: 將剪貼簿內容複製或移動到此資料夾。已有的同名項目不會被取代：會略過並提示。貼到記憶卡的存檔資料夾放在卡的根目錄，.psu 會解開為其存檔。
+  HINT_FM_NEW_FOLDER: 在此新增一個資料夾，名稱由你輸入。
+  HINT_FM_COPY: 將已標記的項目（若無標記則為此項）放入剪貼簿。貼到此處會複製它們。
+  HINT_FM_CUT: 將已標記的項目（若無標記則為此項）放入剪貼簿。貼到此處會移動它們；每一項在新位置完整後才離開原位置。
+  HINT_FM_RENAME: 用鍵盤為此項目輸入新名稱。
+  HINT_FM_DELETE: 刪除已標記的項目（若無標記則為此項），資料夾連同其中所有內容。會先詢問。
+  HINT_FM_PASTE_PSU: 為剪貼簿中每個存檔資料夾（含 icon.sys 的資料夾）在此產生一個 .psu 檔，即 uLaunchELF、EMS 和 Apollo 使用的存檔檔案。存檔本身不變。
+  HINT_FM_UNPACK_PSU: 將此 .psu 解開到此處的存檔資料夾。在記憶卡上，存檔放在遊戲尋找的卡根目錄。
+  HINT_FM_OPEN: 開啟此資料夾。
+  HINT_FM_RUN: 像應用程式頁面中的應用程式一樣啟動此 ELF。
+  HINT_FM_MARK: 標記此項目，使複製、剪下和刪除作用於所有已標記項目。在列上按方塊鍵效果相同。
+  FM_DELETE_CONFIRM: 刪除 %s 嗎？此操作無法復原。
+  FM_DELETE_MARKED_CONFIRM: 刪除已標記的 %d 項嗎？此操作無法復原。
+  FM_WORKING: 正在複製 %s... %d%%
+  FM_DELETING: 正在刪除 %s...
+  FM_FAILED: '%s：%s'
+  FM_ERR_EXISTS: 已有同名項目。
+  FM_ERR_INSIDE: 資料夾不能放入自身。
+  FM_ERR_NAME: 此處不能使用該名稱。
+  FM_ERR_READ: 無法讀取。
+  FM_ERR_WRITE: 無法寫入。磁碟機已滿或防寫？
+  FM_ERR_DELETE: 無法移除。
+  FM_ERR_DEEP: 資料夾層級過深。
+  FM_ERR_MEMORY: 記憶體不足。
+  FM_READ_ONLY: 請在設置中開啟寫入操作以修改檔案。
+  FM_RUN_HDD: 內建硬碟上的 ELF 從應用程式頁面啟動。
+  ALT_BACKGROUND: 替代背景
+  HINT_ALT_BACKGROUND: 顯示主題的替代背景（其 conf_theme.cfg 中的 alt=）代替預設背景。沒有替代背景的主題不變。
+  VMC_KIND_SERIES: 系列卡：此系列的遊戲預設使用此名稱，因此卡上的存檔可在它們之間沿用。
+  VMC_KIND_GAME: 遊戲卡：以此遊戲的 ID 命名。
+  VMC_KIND_GENERIC: 通用卡：所有設為同一通用卡的遊戲共用。
+  NEUTRINO_SMB_UNSUPPORTED: 此 Neutrino 不支援 SMB -- 使用 OPL 核心啟動。
+  NEUTRINO_SMB_PORT: Neutrino 只能透過連接埠 445 連線 SMB -- 使用 OPL 核心啟動。
+  NEUTRINO_SMB_DIALECT: 此伺服器不提供 Neutrino 所需的 SMB 3.0 -- 使用 OPL 核心啟動。
+  NEUTRINO_SMB_VMC: Neutrino 無法在 SMB 共享上寫入 VMC -- 使用 OPL 核心啟動。
+  NEUTRINO_SMB_LIMITS: 這些 SMB 設置超出 Neutrino 的限制 -- 使用 OPL 核心啟動。
+  MENU_ROW_CHANGED: 開啟期間遊戲清單已變化，因此未執行任何操作。請重試。
+  BOOT_THEME_WAIT: 啟動時等待主題
+  HINT_BOOT_THEME_WAIT: 啟動畫面在主題所在磁碟機啟動時等待已儲存主題的秒數。0 = 關閉：選單立即開啟，找到主題後立即顯示。
+  PS1_DUPLICATES: PS1 重複項目
+  HINT_PS1_DUPLICATES: 同時存在 POPSTARTER VCD 和 Ember 映像檔的 PS1 遊戲。兩者：兩列。Ember：僅 Ember。POPSTARTER：僅 VCD。忽略大小寫和開頭光碟 ID 後標題相同即為同一遊戲。僅影響顯示。
+  PS1_DUPLICATES_BOTH: 兩者
+  LIST_CFG_TEXT: 清單標題和說明
+  HINT_LIST_CFG_TEXT: 主題在遊戲清單旁顯示的遊戲 CFG 中的標題和說明。主題：依主題設置。開：即使主題關閉也顯示。關：隱藏。資訊頁面一律顯示。
+  APP_HANDOFF_PATH: 傳給應用程式的路徑
+  HINT_APP_HANDOFF_PATH: 傳統：BDM 應用程式收到 massN:/...；其他裝置保持其一般啟動路徑。分類型：支援的 BDM 應用程式在辨識出裝置時收到 usbN:/...、ataN:/...、ilinkN:/... 或 mx4sioN:/...，否則為 massN:。只改變傳給應用程式的路徑；ELF 載入不變。個別應用程式 cfg：HANDOFFPATH=LEGACY 或 TYPED。
+  APP_HANDOFF_LEGACY: 傳統（mass）
+  APP_HANDOFF_TYPED: 分類型（usb0:、ata0:）
+  CONSOLE_ILINK_ID: 主機 i.LINK ID
+  HINT_CONSOLE_ILINK_ID: 僅原生 OPL 核心；Neutrino 忽略。依位元組順序輸入 16 位十六進位數字。留空或全為零則使用本機 ID。不會改變 i.LINK 儲存硬體。
+  INVALID_CONSOLE_ILINK_ID: 主機 i.LINK ID 必須為空或恰好 16 位十六進位數字（0-9、A-F）。設置未儲存。
+  LAUNCH_CONSOLE_ILINK_ID_FALLBACK: 儲存的主機 i.LINK ID 無效，已忽略。此遊戲將使用實際主機 ID。
+  NETWORK_SMB2_FALLBACK: '%d：SMB2 驅動程式未載入。下次啟動前改用 SMBv1 瀏覽。'
+  NETCFG_PROTOCOL: 通訊協定
+  NETCFG_ACCESS: 存取
+  NETCFG_SMB_VERSION: SMB 版本
+  BDM_DEVICES_START_MODE: BDM 裝置啟動模式
+  SOURCE_BDM_HDD: '      內建硬碟（exFAT）'
+  SOURCE_USB: '      USB'
+  SOURCE_MX4SIO: '      MX4SIO'
+  SOURCE_PCCF: '      PC CARD CF（實驗性）'
+  SOURCE_DVR: '      DESR DVR（實驗性）'
+  SOURCE_ILINK: '      iLink'
+  NET_CONNECTIVITY: 網絡連線
+  SOURCE_NET_PROTOCOL: '      通訊協定'
+  APPS_START_MODE: 應用程式頁面啟動模式
+  FAV_START_MODE: 我的最愛頁面啟動模式
+  VCD_LIST_SETTINGS: VCD 遊戲清單設置
+  MMCE_SEND_GAMEID: 啟動時傳送 GameID
+  DISCART: 光碟圖片
+  BGART: 背景圖片
+  ART_DELAY: 圖片延遲
+  APPLYGAMEID_BARCODE: 顯示 GameID 條碼（Pixel FX）
+  NEUTRINO_ADV_ARGS: Neutrino 進階參數
+  ADV_HDD_SPINDOWN: 硬碟停轉
+  ADV_BDM_CACHE: '      USB, MX4SIO, iLink, UDPBD'
+  SEL_COLORED: 選取：著色
+  HINT_SEL_COLORED: 用選取顏色繪製選取列。關閉時與其他列顏色相同。
+  SEL_CURSOR: 選取：游標
+  HINT_SEL_CURSOR: 在選取列左邊緣繪製小直條。為列加底線的主題沒有游標。
+  SEL_HIGHLIGHT: 選取：醒目提示
+  HINT_SEL_HIGHLIGHT: 在選取列後方繪製橫條，或在使用底線的主題中繪製其下方的線。
+  SHOW_LEGEND: 顯示按鍵說明
+  HINT_SHOW_LEGEND: 在選單和資訊頁面底部顯示按鍵說明。關閉後所有主題都隱藏；按鍵仍然有效。
+  WALLPAPER: 使用者桌布
+  HINT_WALLPAPER: 在任何主題中，於選單頁面後方繪製設置資料夾中的 wallpaper.png。最大 512x512，8 位元（256 色）調色盤。
+  AMBIENT_EFFECTS: 環境效果
+  HINT_AMBIENT_EFFECTS: 顯示無縫的水晶光影場景，啟動時還有短暫的匯聚效果。關閉則保留靜態背景和原來的啟動淡出。
+  WALLPAPER_MISSING: 使用者桌布：設置資料夾中沒有 wallpaper.png。顯示主題背景。
+  WALLPAPER_REJECTED: 使用者桌布：wallpaper.png 最大 512x512，須為 8 位元（256 色）調色盤。顯示主題背景。
+  POPSTARTER_SMB_V1: POPSTARTER 對此遊戲使用 SMBv1 連線。POPSTARTER 網絡設置中的伺服器必須接受 SMBv1。
+  EXIT_MENU: 離開到
+  HINT_EXIT_MENU: PS2 瀏覽器：開啟瀏覽器，在允許時保留記憶卡的選單程式（FMCB、OSDMenu）。OSDSYS（略過更新）：不經記憶卡選單程式的主機選單。OSDSYS（含更新）：主機本身的離開方式。BOOT 選項：從 mc0:/BOOT 執行指定 ELF，必要時再從 mc1:/BOOT。
+  EXIT_MENU_CONSOLE: OSDSYS（含更新）
+  EXIT_MENU_BROWSER: PS2 瀏覽器
+  EXIT_MENU_OSDSYS_SKIPMC: OSDSYS（略過更新）
+  CONFIRMATION_EXIT_APP: 離開 RiptOPL 嗎？
+  UPDATE_CHECK: 檢查更新
+  UPDATE_CHECKING: 正在檢查更新...
+  UPDATE_NEWEST: 已是最新版本（%d）。
+  UPDATE_AGAIN: 仍要重新下載嗎？
+  UPDATE_AVAILABLE: 有新版本 %d（目前 %d）。下載並安裝嗎？
+  UPDATE_DOWNLOADING: 正在下載更新... %d KB
+  UPDATE_DONE: 已更新到版本 %d。下次開啟 RiptOPL 時生效。
+  UPDATE_ERR_PLACE: 無法辨識正在執行的 ELF 以安全更新。請從記憶卡、MMCE、USB/exFAT 或完整的 APA 分割區路徑啟動。
+  UPDATE_ERR_UNVERSIONED: 此版本沒有可與發行版比較的版本號。請改從 GitHub 下載發行版。
+  UPDATE_ERR_NETBUSY: 網絡正被 UDPBD 或 UDPFS 占用。請將網絡通訊協定設為 SMB、HTTP 或關閉，重新啟動 RiptOPL 後重試。
+  UPDATE_ERR_NETWORK: 沒有網絡。請檢查網路線和網絡設置。
+  UPDATE_ERR_CLOCK: 請在主選單的日期和時間中設置主機時鐘。安全連線需要它。
+  UPDATE_ERR_GITHUB: GitHub 安全連線失敗（錯誤 %d）。
+  UPDATE_ERR_WRITE: 無法寫入更新。裝置已滿？RiptOPL 未變更。
+  UPDATE_ERR_VERIFY: 下載內容與發行版總和檢查碼不符。RiptOPL 未變更。
+  UPDATE_ERR_SWAP: 無法取代 ELF。如果 RiptOPL 無法啟動，請重新複製到裝置。
+  UPDATE_ERR_RESTORE: 無法取代或還原 ELF。舊檔是旁邊的 %s.BAK。請用檔案管理員改回原名。
+  DATE_TIME: 日期和時間
+  HINT_DATE_TIME: 依主機系統設定中選擇的時區設置主機時鐘。
+  DATE: 日期
+  TIME: 時間
+  DATE_TIME_ERROR: 時鐘未設置。請檢查日期後重試。
+  DATE_TIME_SYNC: 從網際網路設置
+  HINT_DATE_TIME_SYNC: 從網際網路設置主機時鐘。顯示方式由時區一列決定。
+  DATE_TIME_SYNCING: 正在從網際網路取得時間...
+  DATE_TIME_SYNCED: 已從網際網路設置時鐘。
+  DATE_TIME_SYNC_ERROR: 沒有時間伺服器回應。請檢查網路線和網絡設置後重試。
+  CAT_NFS_SERVER: '- NFS 伺服器 -'
+  NFS_EXPORT: NFS 匯出
+  HINT_NFS_EXPORT: NFS 伺服器上的匯出目錄，例如 /srv/ps2，或 / 表示整個伺服器。RiptOPL 在連接埠 2049 使用 NFS 4.0 版。
+  NFS_WRITES: NFS 寫入
+  HINT_NFS_WRITES: 關：無論伺服器允許什麼，RiptOPL 都只讀取匯出目錄，遊戲設置保存在自身設置旁，不在那裡使用 VMC。開：在伺服器允許時，可在匯出目錄上重新命名、刪除、儲存和使用 VMC。
+  NFS_ERROR_CONN: '%d：無法連線 NFS 伺服器。它必須在連接埠 2049 提供 NFS 4.0 版。'
+  NFS_ERROR_ACCESS: '%d：NFS 伺服器拒絕了此 PS2。'
+  NFS_ERROR_EXPORT: '%d：無法開啟 NFS 匯出。請檢查 NFS 匯出和伺服器位址。'
+  NFS_NEUTRINO_UNSUPPORTED: 此 Neutrino 不支援 NFS -- 使用 OPL 核心啟動。
+  NEUTRINO_NFS_VMC: Neutrino 無法在 NFS 匯出上寫入 VMC -- 使用 OPL 核心啟動。
+  NFS_LIMITS: 這些 NFS 設置超出 Neutrino 的限制 -- 使用 OPL 核心啟動。
+  NFS_READ_ONLY_VMC: NFS 寫入已關閉，因此匯出目錄上不能使用 VMC。遊戲會存到實體記憶卡。
+  NFS_NO_PS1: POPSTARTER 無法透過 NFS 啟動。此遊戲請使用 Ember 或 SMB。
+  NFS_EMBER_NO_SAVES: NFS 寫入已關閉，因此 Ember 無法在此遊戲的資料夾中保存記憶卡存檔。
+  EXIT_MENU_BOOT2: mc?:/BOOT/BOOT2.ELF
+  EXIT_MENU_BOOT: mc?:/BOOT/BOOT.ELF
+  POPSTARTER_MMCE_TWO_CARDS: POPStarter 在連接時使用 MMCE 插槽 1。請取下該卡以從插槽 2 啟動此遊戲。
+  L3_VIEW_FILTER: 檢視/篩選
+  L3_HOLD_FOR_THEME: 長按切換主題
+  L3_TAP_FOR_FILTER: 短按切換篩選
+  UPDATE_OPEN_CLOCK: 檢查更新需要 PS2 時鐘。現在開啟日期和時間嗎？
+  UPDATE_ERR_CONNECT: 無法連線 GitHub（錯誤 %d）。請檢查網絡的 DNS 和網際網路存取。
+  UPDATE_ERR_CERTIFICATE: 無法驗證 GitHub 的憑證（錯誤 %d）。請檢查主選單中的日期和時間。
+  UPDATE_ERR_RESPONSE: GitHub 傳回了無法使用的更新回應（錯誤 %d）。
+  UPDATE_ERR_TIMEOUT: GitHub 更新請求逾時（錯誤 %d）。
+  THEME_SETTINGS: 主題設置
+  LAYOUT_SETTINGS: 版面設置
+  HINT_LAYOUT_SETTINGS: 調整 Coverflow 的大小、動畫和變暗，或選擇格狀版面。
+  UPDATE_RELAUNCH: 現在啟動嗎？
+  UPDATE_RELAUNCH_FAILED: 更新已安裝。請從啟動器重新開啟 RiptOPL。
+  UPDATE_ERR_METADATA: ELF 已安裝，但無法寫入 version.txt（錯誤 %d）。檢查更新可只重試該檔案。
+  UPDATE_METADATA_RETRY: 正在寫入 version.txt...
+  PROJECT_HOME: 專案首頁：
+  TIME_ZONE: 時區
+  HINT_TIME_ZONE: 主機：依主機系統設定中的時區和夏令時間。選擇其他時區則以該時區顯示時鐘。
+  TIME_ZONE_CONSOLE: 主機
+  SUMMER_TIME: 夏令時間
+  HINT_SUMMER_TIME: 為所選時區加一小時。
+  RA_GAME_OFF: 關閉 RetroAchievements
+  HINT_RA_GAME_OFF: 不使用 RetroAchievements 啟動此遊戲。遊戲的啟動方式與關閉 RetroAchievements 時相同。其他遊戲不受影響。
+  GLC_UDPBD: '      UDPBD'
+  GLC_MMCE: '      MMCE'
+  GLC_NETWORK: '      網絡（SMB/NFS）'
+  GLC_UDPFS: '      UDPFS'
+  COVER_SHAPE: 封面形狀
+  HINT_COVER_SHAPE: 混合：每個封面繪製在各自的框中。PS2、PS1 或 APP：所有封面都繪製在該框中，圖片裁切以符合：PS2 中，PS1 圖片失去左側標誌條；PS1 中，PS2 圖片失去頂部標誌帶。
+  COVER_ART_SOURCE: 封面圖片
+  HINT_COVER_ART_SOURCE: 一般使用 ART/<game ID>_COV。PSBBN 與 LUNA 一樣使用 ART/PSBBN/<game ID>.png 中的 PSBBN Art Database 方形圖片，沒有的遊戲使用一般封面。裁切會切掉每個一般封面的標誌條，並填滿 PS2 盒框。
+  APPS_ART_SOURCE: 應用程式圖片來源
+  HINT_APPS_ART_SOURCE: APPS 圖片的來源。應用程式所在裝置：從每個應用程式所在裝置讀取。其他選項：從該裝置的 ART 資料夾讀取所有應用程式的圖片，若其啟動模式為手動，則在首次需要時啟動該裝置。關閉的裝置不會啟動：改用應用程式本身的裝置。
+  RA_NETPAD: RA 網絡手把（實驗性）
+  HINT_RA_NETPAD: 來自 xeRAbora PAD 分頁的按鍵：在此選單中，以及追蹤中的遊戲 30 秒後在連接埠 1 上
+  NETPAD_MODE: 網絡（xeRAbora）
+  UPDATE_INSTALLING: 正在安裝...（%d / %d KB）
+  UPDATE_FINISHING_ELF: 正在完成 ELF 寫入...
+  UPDATE_STALLED_RESTART: 更新下載在安裝前逾時。如果主機仍然忙碌，請重新啟動 RiptOPL。
+  DATE_TIME_SYNC_DNS: PS2 有網絡位址，但找不到時間伺服器。它需要通往網際網路的路徑，例如接到路由器或分享連線的電腦的網路線。使用靜態位址時，請檢查網絡設置中的閘道和 DNS。
+  VCD_NAME_NOT_READABLE: POPSTARTER 無法開啟含這些字元的名稱。請重新命名遊戲。

@@ -718,3 +718,345 @@ translations:
   GLC_HDD_APA: "      Internal HDD (APA)"
   ADV_HDD_CACHE: "      Internal HDD (APA)"
   ADV_SMB_CACHE: "      Network (SMB/NFS)"
+  VCD_USB_MODE_EXFAT: exFAT
+  VCD_USB_MODE_FAT32: fat32
+  BDMA_SRC_ILINK: iLink
+  BDMA_MODE_ILINK: iLink
+  RA_NA_HDD: Walang image file ang mga HDLoader game na mahahash
+  RA_NA_HDD2: Gawin ang .wl sa xeRAbora at ilagay sa RA/ ng share
+  HINT_POPS_GAMEID_DIR: Pangalanan ang save folder ng bawat laro ayon sa disc ID nito, hal. POPS/SLUS_123.45/. Kopyahin muna roon ang SLOT0/SLOT1.VMC nito.
+  HINT_POPS_DISCS_DIR: Iisang save folder para sa lahat ng disc ng laro, mula sa POPS/DISCS_DIR.TXT sa server. Kopyahin muna roon ang SLOT0/SLOT1.VMC nito.
+  HINT_POPS_CHEATS_WS: Basahin ang CHEATS_WS.TXT sa halip na CHEATS.TXT kapag mayroon nito ang folder ng laro.
+  POPS_PATHMAP_ERR: Hindi maisulat ang mc?:/POPSTARTER/PATHMAP.INI (kailangan ng POPSTARTER folder, hanggang 512 byte).
+  HINT_AUTO_CREATE_VMC: Kapag walang card sa slot 1, gagawa ng 8 MB na card sa device ng laro at itatalaga ito. Hindi gagalawin ang mga kasalukuyang card. Hindi available para sa HTTP o internal HDD na laro sa Neutrino.
+  AUTO_VMC_TIMEOUT: Hindi natapos ang paggawa ng VMC. Kinansela ang paglunsad.
+  AUTO_VMC_INVALID: Hindi magamit ng loader na ito ang kasalukuyang VMC ng laro. Iniwan ito. Pumili ng card sa Game Settings.
+  AUTO_VMC_STILL_RUNNING: Ginagawa pa ang VMC. Manatili sa menu at maghintay bago subukan ulit.
+  NEUTRINO_DVR_QUICKBOOT: Kailangan ng PSX-mode reset ang paglunsad sa DVR. Alisin ang mga aktibong -qb na opsyon.
+  NEUTRINO_DVR_FILE_MISSING: Kulang ang DVR companion ng Neutrino. May nawawalang kailangang file o masyadong mahaba ang path
+  ERR_VMC_LBA_RANGE_CONTINUE: Ang VMC %s sa slot %d ay labas sa saklaw ng disk na suportado ng native core. Ituloy nang wala ang card na ito?
+  ERR_VMC_LAYOUT_CONTINUE: Hindi ma-verify ang layout sa disk ng VMC %s sa slot %d. Ituloy nang wala ang card na ito?
+  ERR_VMC_PFS_LIMIT_CONTINUE: Ang VMC %s sa slot %d ay lampas sa limitasyon ng PFS block-map ng native core. Ituloy nang wala ang card na ito?
+  VMC_PFS_LIMIT_ON_CREATE: Nagawa ang VMC, pero hinati ito ng HDD sa mas maraming piraso kaysa kayang i-map ng native core, kaya lalaktawan ito sa paglunsad at ang totoong card ang gagamitin. Magbakante ng espasyo sa OPL partition at gawin itong muli.
+  MODE8: Mode 8
+  HINT_MODE8: Mabagal na pagbasa -- Tumpak na pagbasa na limitado sa bilis ng CD (~900KB/s) para sa DVD na laro na nasisira ang audio sa Mode 1
+  BDMA_ERR_OLD: Luma ang mga BDMA driver sa POPS folder ng device -- kopyahin doon ang POPS folder ng release na ito.
+  NEUTRINO_VMC_FRAG_BUDGET_CONTINUE: Gumagamit ang mga file ng laro at VMC ng %d/%d fragment, lampas sa pinagsasaluhang limitasyon ng Neutrino. Laktawan ang VMC %s at gamitin ang totoong Memory Card sa slot %d?
+  VMC_REBUILD: I-rebuild
+  HINT_VMC_REBUILD: Kinokopya ang card na ito sa iisang buong file na magagamit ng native core. Kailangan ng bakanteng espasyo para sa isang kopya habang tumatakbo.
+  VMC_FILE_NEEDS_REBUILD: Masyadong pira-piraso para sa native core
+  VMC_REBUILD_CONFIRM: I-rebuild ang VMC na ito? Kokopyahin ang mga save sa bagong file nang buo at susuriin bawat byte bago nito palitan ang card. Walang backup file na gagawin.
+  VMC_REBUILD_DONE: Na-rebuild ang VMC nang buo.
+  VMC_REBUILD_NO_ROOM: Kulang ang tuloy-tuloy na bakanteng espasyo para i-rebuild ang VMC na ito. Walang binago. Magbakante ng espasyo sa device at subukan ulit.
+  VMC_REBUILD_FAILED: Hindi ma-rebuild ang VMC. Walang binago.
+  VMC_REBUILD_ABORTED: Kinansela ang rebuild. Walang binago.
+  VMC_REBUILD_STUCK: Nakopya ang VMC pero hindi maipalit. Nasa .new na file sa VMC folder ang iyong mga save -- kung hindi bumalik ang card, palitan ang pangalan ng file na iyon sa .bin sa isang PC.
+  VMC_REBUILD_UNSYNCED: Na-rebuild ang VMC, pero hindi makumpirma ng HDD na na-save ang pagbabago. Suriin ang mga save ng card bago ito asahan.
+  EMBER_SELECT_DISC: Piliin ang unang disc
+  EMBER_DISC_ENTRY: 'Disc %d: %s'
+  EMBER_DISCS_INVALID: Hindi mabasa ang discs.txt. Isang CUE filename bawat linya (hanggang 16), at lahat ng disc ay nasa folder ng laro.
+  EMBER_DISC_ARGS_TOO_LONG: Masyadong mahaba ang launch argument ng napiling disc. Paikliin ang folder ng laro o ang CUE filename.
+  VMC_SAVES: Mga save
+  HINT_VMC_SAVES: Ang mga save sa card na ito. Kopyahin ang mga ito sa isang folder sa drive, ibalik ang mga save, o burahin ang isa.
+  VMC_ON_CARD: Nasa card
+  HINT_VMC_ON_CARD: Pumili ng save sa card gamit ang Kaliwa at Kanan, saka Kopyahin palabas o Burahin.
+  VMC_FREE: Bakante
+  VMC_IN_FOLDER: Nasa folder
+  HINT_VMC_IN_FOLDER: Pumili ng save folder o .psu file gamit ang Kaliwa at Kanan, saka Kopyahin papasok.
+  VMC_FOLDER: Folder
+  VMC_EXPORT: Kopyahin palabas
+  HINT_VMC_EXPORT: Kinokopya ang napiling save sa folder, bilang sariling save folder. Hindi binabago ang card.
+  VMC_IMPORT: Kopyahin papasok
+  HINT_VMC_IMPORT: Kinokopya ang napiling save folder o .psu file sa card.
+  HINT_VMC_SAVE_DELETE: Binubura ang napiling save mula sa card.
+  VMC_SAVE_EXPORTED: Nakopya ang %s sa %s.
+  VMC_SAVE_IMPORTED: Nakopya ang %s sa card.
+  VMC_SAVE_DELETE_CONFIRM: Burahin ang %s mula sa card na ito? Hindi na ito maibabalik.
+  VMC_SAVES_ERR_NOT_CARD: Hindi ito PS2 memory card image na mababasa nito.
+  VMC_SAVES_ERR_READ_ONLY: May ECC data ang card image na ito (PCSX2 card). Makokopya palabas ang mga save nito, pero hindi ito mababago rito.
+  VMC_SAVES_ERR_NO_ROOM: Kulang ang bakanteng espasyo sa card para sa save na ito.
+  VMC_SAVES_ERR_EXISTS: May save na sa pangalang iyon.
+  VMC_SAVES_ERR_TOO_BIG: Masyadong malaki ang save na ito para sa memory card, may higit sa 64 na file, o may pangalang lampas sa 32 character.
+  VMC_SAVES_ERR_WRITE: Hindi maisulat ang save. Puno ba ang drive o naka-write-protect?
+  VMC_SAVES_ERR_READ: Hindi mabasa ang card image, o sira ang mga table nito.
+  FONT_SIZE: Laki ng font
+  HINT_FONT_SIZE: Laki ng karaniwang teksto ng menu. Mananatili sa orihinal na laki ang mga theme font na iba ang point size.
+  GLYPH_SET: Mga icon ng button
+  HINT_GLYPH_SET: Ang mga larawan ng button sa mga hint. Ang Theme ay gumagamit ng sariling larawan ng theme (o ng glyph_set key nito); pinapalitan ng iba ang mga ito sa bawat theme.
+  GLYPHS_BUILTIN: Built-in
+  GLYPHS_STANDARD: Standard
+  GLYPHS_WHITE: Puti
+  RA_BADGE_POS: Marka ng RA sa listahan ng laro
+  RA_BADGE_PREFIX: Unlapi
+  RA_BADGE_SUFFIX: Hulapi
+  HINT_RA_BADGE_SUFFIX: Ang Unlapi ay naglalagay ng "RA " bago ang pangalan. Ang Hulapi ay naglalagay ng " [RA]" pagkatapos nito. Parehong napapanatili ang alpabetikong ayos.
+  HINT_SMB_PORT: 'Ang SMB port ng PC. Gumagamit ng 445 ang Windows, Samba at NAS. PS2 Servers: ang port na ipinapakita ng card nito. Piliin ito, saka pindutin ang Triangle para i-type ang numero.'
+  NEUTRINO_DVR_BACKEND_OVERRIDE: Ang DVR launch ay pumipili ng sariling backend. Alisin ang -bsd= at -bsdfs= sa global at per-game na Neutrino argument.
+  RA_NEUTRINO_HDL_UNTRACKED: Hindi sinusubaybayan ng Neutrino ang achievements para sa HDD (HD Loader) na laro. Ilulunsad nang walang achievements. Sinusubaybayan ito ng OPL core.
+  MMCE_GAMEID_CARD_WAIT: Inihahanda ng MMCE ang memory card ng larong ito (%d s). Magsisimula ang laro kapag tapos na; sinisimulan ito agad ng START.
+  POPS_FILES_MISSING: 'Kailangan ng POPSTARTER ang POPS files ng Sony at nawawala ang mga ito: %s (sa %s%s). Kung wala ang mga ito, itim na screen ang laro. Ilunsad pa rin?'
+  SORT_AZ: A hanggang Z
+  SORT_LAST_PLAYED: Huling nilaro
+  VIEW_RECENT: Ipinapakita ang mga kamakailang nilaro
+  RANDOM_GAME: Random na laro
+  RANDOM_GAME_NONE: Walang larong mapipili sa pahinang ito.
+  ALL_GAMES: Lahat ng laro
+  ALL_GAMES_LIST: Listahan ng lahat ng laro
+  HINT_ALL_GAMES: Isang pahina ang naglilista ng mga laro ng bawat nakabukas na device, PS2, PS1 at apps nang magkakasama. Umaatras ang mga device tab kapag nandito na ang mga laro nila. Ipinapakita ng laro sa dalawang device ang pangalan ng bawat device. Nagpapalit ang L3 sa Lahat, PS2, PS1, Apps, Favorites at Recent.
+  VIEW_ALL_GAMES: Ipinapakita ang lahat ng laro
+  VIEW_FAVORITES: Ipinapakita ang mga paborito
+  HIDE_GAME: Itago ang laro
+  UNHIDE_GAME: Ipakita muli ang laro
+  HIDE_GAME_CONFIRM: Itago ang %s? Mawawala ito sa bawat listahan, pati sa Lahat ng laro at Favorites. Ililista itong muli ng Settings > Library > Lists > Ipakita ang nakatagong laro.
+  GAME_HIDDEN: 'Itinago: %s'
+  GAME_UNHIDDEN: 'Ipinakita muli: %s'
+  HIDDEN_SAVE_FAILED: Hindi maisulat ang listahan ng nakatago sa device ng laro. Naka-write-protect ba ito?
+  HIDDEN_NO_LIST: Hindi makapag-iingat ng listahan ng nakatago ang device na ito.
+  SHOW_HIDDEN_GAMES: Ipakita ang nakatagong laro
+  HINT_SHOW_HIDDEN_GAMES: Inililista ang mga larong itinago gamit ang Itago ang laro, para maipakita muli ang isa mula sa menu nito. May sariling hidden.txt ang bawat device.
+  DELETE_GAME_PLAN: 'Burahin ang %s? Mabubura: %d game file, %d settings file, %d larawan at %d cheat file. Maiiwan: ang mga VMC save nito.'
+  DELETE_GAME_SHARED: May isa pang kopya ng larong ito sa device na ito, kaya maiiwan ang settings, larawan at cheat nito.
+  DELETE_GAME_LAST_CHECK: 'Huling tanong: tuluyang mabubura ang %s at hindi na maibabalik. Burahin ito?'
+  GAME_DELETED: 'Binura: %s'
+  GAME_DELETED_PARTLY: Binura ang %s, pero may ilang settings, larawan o cheat file nito na hindi maalis.
+  GAME_DELETE_FAILED: Hindi mabura ang %s. Naka-write-protect ba ang device?
+  POPS_COPY_OFFER: Nasa %s ang POPS files ng Sony. Kopyahin ang %s sa %s%s at ilunsad?
+  POPS_COPYING: Kinokopya ang %s...
+  POPS_COPY_FAILED: Hindi makopya ang %s sa %s%s. Puno ba ang drive o naka-write-protect?
+  DRIVE_STATUS: Status ng drive
+  DRIVE_STATUS_SCANNING: Tinitingnan ang mga drive...
+  DRIVE_STATUS_SPACE: '%s bakante sa %s (%s, %s cluster)'
+  DRIVE_STATUS_EXFAT_HDD: internal HDD (exFAT)
+  DRIVE_STATUS_UNKNOWN: drive na hindi kilala ang uri
+  DRIVE_STATUS_HDD: 'Internal HDD (APA): %s bakante sa %s'
+  DRIVE_STATUS_MC: 'Memory card %d: %d KB bakante'
+  DRIVE_STATUS_NONE: Wala pang nakabukas na drive. Buksan ang isa mula sa pahina nito, o itakda ito sa Auto sa Settings.
+  DRIVE_STATUS_SETTINGS: 'Settings: %s'
+  SAVE_DIAGNOSTICS: I-save ang diagnostics
+  HINT_SAVE_DIAGNOSTICS: Isinusulat ang naitala ng RiptOPL tungkol sa mga controller, drive, MMCE card at mga huling paglunsad sa DIAG.TXT sa settings folder. Ipadala ito kasama ng bug report.
+  DIAG_SAVED: Nasa %s ang diagnostics.
+  DIAG_SAVE_FAILED: Hindi maisulat ang diagnostics sa %s. Naka-write-protect ba ang device?
+  ERR_VMC_FRAGMENTS_CONTINUE: Ang VMC %s ay nasa %d fragment. Ituloy gamit ang Memory Card sa slot %d?
+  VMC_DEFRAGMENT_HINT: I-back up ang VMC sa PC, alisin ito sa device, saka kopyahin pabalik. Kung pira-piraso pa rin, magbakante ng espasyo at subukan ulit. Huwag kailanman burahin ang nag-iisa mong kopya.
+  IGR_MENU: In-Game Menu (Beta)
+  HINT_IGR_MENU: 'Pinapahinto ng IGR combo ang laro sa ilalim ng menu: Resume, Cheats, Exit Game, Power Off. OPL core na laro sa totoong PS2 lang; kung hindi ito makapag-drawing, lalabas ang combo sa laro gaya ng dati.'
+  IGR_ALT_COMBO: IGR Combo
+  HINT_IGR_ALT_COMBO: 'Ang mga button na naglalabas sa laro (OPL core na laro). Pindutin para i-record ang sarili mo: hawakan ang hindi bababa sa 3 button nang 3 segundo. Sa sariling combo, maiiwan sa laro ang karaniwang combo, at ang IGR Power-Off Combo (kung nakatakda) o power button lang ang magpapatay.'
+  IGR_POWER_COMBO: IGR Power-Off Combo
+  HINT_IGR_POWER_COMBO: 'Naka-off bilang default. Pindutin para i-record ang mga button na papatay sa console mula sa laro (OPL core na laro): hawakan ang hindi bababa sa 3 button nang 3 segundo. Dapat iba ito sa IGR Combo.'
+  IGR_POWER_COMBO_RECORD: Hawakan ang mga button ng iyong power-off combo (hindi bababa sa 3) nang 3 segundo. Hawakan ang Triangle lang nang 5 segundo para i-off ito. Hawakan ang Circle lang nang 5 segundo para kanselahin.
+  IGR_COMBO_TAKEN: Dapat magkaiba ang button ng IGR Combo at IGR Power-Off Combo. Walang binago.
+  IGR_COMBO_RECORD: Hawakan ang mga button ng iyong IGR combo (hindi bababa sa 3) nang 3 segundo. Hawakan ang Triangle lang nang 5 segundo para bumalik sa karaniwang combo (L1+L2+R1+R2+Start+Select). Hawakan ang Circle lang nang 5 segundo para kanselahin.
+  IGR_COMBO_USE_DEFAULT: Bumalik sa karaniwang combo
+  IGR_COMBO_TURN_OFF: I-off
+  GRID_LAYOUT: Grid layout
+  HINT_GRID_LAYOUT: 'Mga cover bawat pahina sa Grid view: ang sa theme, o isang preset. Mas maraming column ang kasya sa 16:9 na larawan, at ipinapakita ng bawat preset ang hugis nito sa larawan ngayon. Napapanatili ng Grid (7x2) ang sariling hugis.'
+  GRID_COMPACT: Siksik
+  LIBRARY: Library
+  LIBRARY_PAGES: Mga pahina
+  HINT_LIBRARY: Binibigyan ng Mga pahina ang bawat device ng sariling tab. Inilalagay ng Listahan ng lahat ng laro ang mga laro ng bawat nakabukas na device, PS2, PS1 at apps, sa iisang pahina. Kapareho ng Listahan ng lahat ng laro sa Game Sources.
+  VMC_EXPORT_PSU: Kopyahin palabas bilang PSU
+  HINT_VMC_EXPORT_PSU: Kinokopya ang napiling save sa folder bilang iisang .psu file, ang save file na ginagamit ng uLaunchELF, EMS at Apollo. Hindi binabago ang card.
+  VMC_SAVES_ERR_PSU: Putol ang .psu file na ito o hindi ito PS2 save.
+  FILE_MANAGER: File Manager
+  FM_DRIVES: Mga drive
+  FM_UP: .. (umakyat ng isang folder)
+  FM_PAGE: Pahina %d ng %d, %d entry
+  FM_EMPTY: Walang laman ang folder na ito.
+  FM_CANT_OPEN: Hindi mabuksan ang %s.
+  FM_CLIP_COPY: 'Clipboard: %d kokopyahin'
+  FM_CLIP_CUT: 'Clipboard: %d ililipat'
+  FM_MARKED: '%d minarkahan'
+  FM_PASTE: I-paste dito
+  FM_NEW_FOLDER: Bagong folder
+  FM_OPEN: Buksan
+  FM_COPY: Kopyahin
+  FM_CUT: I-cut
+  FM_MARK: Markahan
+  FM_UNMARK: Alisin ang marka
+  FM_PASTE_PSU: I-paste bilang PSU
+  FM_NO_SAVES: Walang save folder sa clipboard (folder na may icon.sys).
+  FM_UNPACK_PSU: I-unpack ang PSU dito
+  HINT_FM_ROW: Binubuksan ng Cross ang folder, o ipinapakita ang magagawa sa file. Minamarkahan ito ng Square. Ipinapakita ng Triangle ang magagawa rito. Naglilipat-pahina ang L1/R1, umaakyat ng isang folder ang Circle.
+  HINT_FM_PASTE: 'Kinokopya o inililipat ang laman ng clipboard sa folder na ito. Hindi kailanman pinapalitan ang pangalang nandito na: nilalaktawan at binabanggit ito. Ang save folder na na-paste sa memory card ay napupunta sa root ng card, at ang .psu na na-paste roon ay na-a-unpack sa save nito.'
+  HINT_FM_NEW_FOLDER: Gumagawa ng folder dito, gamit ang pangalang ita-type mo.
+  HINT_FM_COPY: Inilalagay sa clipboard ang mga minarkahan, o ito kung walang minarkahan. Kinokopya sila ng I-paste dito.
+  HINT_FM_CUT: Inilalagay sa clipboard ang mga minarkahan, o ito kung walang minarkahan. Inililipat sila ng I-paste dito; aalis lang ang bawat isa sa dating lugar kapag buo na ito sa bago.
+  HINT_FM_RENAME: Binibigyan ang entry na ito ng bagong pangalan, na ita-type sa keyboard.
+  HINT_FM_DELETE: Binubura ang mga minarkahan, o ito kung walang minarkahan, kasama ang lahat ng laman ng mga folder. Tatanungin ka muna.
+  HINT_FM_PASTE_PSU: 'Gumagawa rito ng isang .psu file mula sa bawat save folder sa clipboard (folder na may icon.sys): ang save file na ginagamit ng uLaunchELF, EMS at Apollo. Hindi binabago ang mismong mga save.'
+  HINT_FM_UNPACK_PSU: Ina-unpack ang .psu na ito sa save folder nito dito. Sa memory card, napupunta ang save sa root ng card, kung saan ito hinahanap ng mga laro.
+  HINT_FM_OPEN: Binubuksan ang folder na ito.
+  HINT_FM_RUN: Sinisimulan ang ELF na ito, gaya ng pagsisimula ng app sa Apps page.
+  HINT_FM_MARK: Minamarkahan ang entry na ito, para gumana ang Kopyahin, I-cut at Burahin sa bawat minarkahan. Pareho ang ginagawa ng Square sa isang row.
+  FM_DELETE_CONFIRM: Burahin ang %s? Hindi na ito maibabalik.
+  FM_DELETE_MARKED_CONFIRM: Burahin ang %d minarkahang entry? Hindi na ito maibabalik.
+  FM_WORKING: Kinokopya ang %s... %d%%
+  FM_DELETING: Binubura ang %s...
+  FM_FAILED: '%s: %s'
+  FM_ERR_EXISTS: May bagay na sa pangalang iyon.
+  FM_ERR_INSIDE: Hindi maaaring ilagay ang folder sa loob ng sarili nito.
+  FM_ERR_NAME: Hindi magagamit dito ang pangalang iyon.
+  FM_ERR_READ: Hindi ito mabasa.
+  FM_ERR_WRITE: Hindi ito maisulat. Puno ba ang drive o naka-write-protect?
+  FM_ERR_DELETE: Hindi ito maalis.
+  FM_ERR_DEEP: Masyadong malalim ang mga folder nito.
+  FM_ERR_MEMORY: Kulang ang memory.
+  FM_READ_ONLY: I-on ang Write Operations sa Settings para baguhin ang mga file.
+  FM_RUN_HDD: Ang ELF sa internal HDD ay sinisimulan mula sa Apps page.
+  ALT_BACKGROUND: Alternatibong background
+  HINT_ALT_BACKGROUND: Ipinapakita ang alternatibong background ng theme (alt= sa conf_theme.cfg nito) sa halip na default. Hindi nagbabago ang mga theme na wala nito.
+  VMC_KIND_SERIES: 'Series card: default na ginagamit ng mga laro sa seryeng ito ang pangalang ito, kaya maaaring dalhin ang mga save nito sa pagitan nila.'
+  VMC_KIND_GAME: 'Game card: ipinangalan sa ID ng larong ito.'
+  VMC_KIND_GENERIC: 'Generic card: pinagsasaluhan ng bawat larong nakatakda sa parehong generic card.'
+  NEUTRINO_SMB_UNSUPPORTED: Walang suporta sa SMB ang Neutrino na ito -- ilulunsad gamit ang OPL core.
+  NEUTRINO_SMB_PORT: Sa port 445 lang naaabot ng Neutrino ang SMB -- ilulunsad gamit ang OPL core.
+  NEUTRINO_SMB_DIALECT: Hindi nag-aalok ng SMB 3.0 ang server na ito, na kailangan ng Neutrino -- ilulunsad gamit ang OPL core.
+  NEUTRINO_SMB_VMC: Hindi makasulat ang Neutrino ng VMC sa SMB share -- ilulunsad gamit ang OPL core.
+  NEUTRINO_SMB_LIMITS: Lampas sa limitasyon ng Neutrino ang mga SMB setting na ito -- ilulunsad gamit ang OPL core.
+  MENU_ROW_CHANGED: Nagbago ang listahan ng laro habang bukas ito, kaya walang ginawa. Pakisubukan ulit.
+  BOOT_THEME_WAIT: Paghihintay sa theme sa boot
+  HINT_BOOT_THEME_WAIT: 'Ilang segundo maghihintay ang start-up screen sa naka-save mong theme habang bumubukas ang drive nito. 0 = Off: agad bubukas ang menu at lalabas ang theme mo kapag nakita na.'
+  PS1_DUPLICATES: PS1 duplicate
+  HINT_PS1_DUPLICATES: 'PS1 na laro na parehong POPSTARTER VCD at Ember image. Pareho: dalawang row. Ember: Ember lang. POPSTARTER: VCD lang. Ang parehong pamagat, hindi pinapansin ang laki ng titik at ang disc ID sa unahan, ay parehong laro. Display lang.'
+  PS1_DUPLICATES_BOTH: Pareho
+  LIST_CFG_TEXT: Pamagat at paglalarawan sa listahan
+  HINT_LIST_CFG_TEXT: 'Ang Title at Description mula sa CFG ng laro na ipinapakita ng theme sa tabi ng listahan. Theme: ayon sa theme. On: ipinapakita kahit i-off ng theme. Off: nakatago. Ipinapakita pa rin ito ng info page.'
+  APP_HANDOFF_PATH: Path na ibinibigay sa app
+  HINT_APP_HANDOFF_PATH: 'Legacy: tumatanggap ang BDM apps ng massN:/...; normal na path ang sa ibang device. Typed: tumatanggap ang suportadong BDM apps ng usbN:/..., ataN:/..., ilinkN:/... o mx4sioN:/... kapag natukoy, kung hindi ay massN:. Ang path lang sa app ang nagbabago; hindi ang pag-load ng ELF. Per-app cfg: HANDOFFPATH=LEGACY o TYPED.'
+  APP_HANDOFF_LEGACY: Legacy (mass)
+  APP_HANDOFF_TYPED: Typed (usb0:, ata0:)
+  CONSOLE_ILINK_ID: i.LINK ID ng console
+  HINT_CONSOLE_ILINK_ID: Native OPL core lang; hindi ito pinapansin ng Neutrino. Maglagay ng 16 na hexadecimal digit ayon sa byte order. Kapag blangko o puro zero, ID ng console na ito ang gagamitin. Hindi nito binabago ang i.LINK storage hardware.
+  INVALID_CONSOLE_ILINK_ID: Dapat blangko o eksaktong 16 na hexadecimal digit (0-9, A-F) ang i.LINK ID ng console. Hindi na-save ang settings.
+  LAUNCH_CONSOLE_ILINK_ID_FALLBACK: Hindi valid ang naka-save na i.LINK ID ng console at hindi ito pinansin. Ang totoong ID ng console ang gagamitin ng larong ito.
+  NETWORK_SMB2_FALLBACK: '%d: Hindi na-load ang SMB2 driver. SMBv1 muna ang gagamitin hanggang sa susunod na pagbukas.'
+  NETCFG_PROTOCOL: Protocol
+  NETCFG_ACCESS: Access
+  NETCFG_SMB_VERSION: Bersyon ng SMB
+  BDM_DEVICES_START_MODE: Start mode ng BDM device
+  SOURCE_BDM_HDD: '      Internal HDD (exFAT)'
+  SOURCE_USB: '      USB'
+  SOURCE_MX4SIO: '      MX4SIO'
+  SOURCE_PCCF: '      PC CARD CF (eksperimental)'
+  SOURCE_DVR: '      DESR DVR (eksperimental)'
+  SOURCE_ILINK: '      iLink'
+  NET_CONNECTIVITY: Koneksiyon sa network
+  SOURCE_NET_PROTOCOL: '      Protocol'
+  APPS_START_MODE: Start mode ng Apps page
+  FAV_START_MODE: Start mode ng Favorites page
+  VCD_LIST_SETTINGS: Settings ng listahan ng VCD
+  MMCE_SEND_GAMEID: Ipadala ang GameID sa paglunsad
+  DISCART: Larawan ng disc
+  BGART: Larawan ng background
+  ART_DELAY: Antala ng larawan
+  APPLYGAMEID_BARCODE: Ipakita ang GameID barcode (Pixel FX)
+  NEUTRINO_ADV_ARGS: Advanced na argument ng Neutrino
+  ADV_HDD_SPINDOWN: HDD spindown
+  ADV_BDM_CACHE: '      USB, MX4SIO, iLink, UDPBD'
+  SEL_COLORED: 'Pagpili: may kulay'
+  HINT_SEL_COLORED: Iginuguhit ang napiling row sa Selected Color. Kapag Off, kapareho ng kulay ng ibang row.
+  SEL_CURSOR: 'Pagpili: cursor'
+  HINT_SEL_CURSOR: Iginuguhit ang maliit na bar sa kaliwang gilid ng napiling row. Walang cursor ang mga theme na nilalagyan ng salungguhit ang row.
+  SEL_HIGHLIGHT: 'Pagpili: highlight'
+  HINT_SEL_HIGHLIGHT: Iginuguhit ang bar sa likod ng napiling row, o ang linya sa ilalim nito sa mga theme na gumagamit nito.
+  SHOW_LEGEND: Ipakita ang legend
+  HINT_SHOW_LEGEND: Ipinapakita ang legend ng button sa ibaba ng menu at info page. Kapag Off, nakatago ito sa bawat theme; gumagana pa rin ang mga button.
+  WALLPAPER: Sariling wallpaper
+  HINT_WALLPAPER: Iginuguhit ang wallpaper.png mula sa folder ng iyong settings sa likod ng mga pahina ng menu, sa anumang theme. Hanggang 512x512, 8-bit (256 na kulay) na palette.
+  AMBIENT_EFFECTS: Ambient effects
+  HINT_AMBIENT_EFFECTS: Ipinapakita ang tuloy-tuloy na eksena ng kristal na liwanag, at maikling convergence sa paglunsad. Kapag Off, static na background at ang orihinal na launch fade.
+  WALLPAPER_MISSING: 'Sariling wallpaper: walang wallpaper.png sa settings folder. Background ng theme ang ipinapakita.'
+  WALLPAPER_REJECTED: 'Sariling wallpaper: dapat hanggang 512x512 ang wallpaper.png na may 8-bit (256 na kulay) na palette. Background ng theme ang ipinapakita.'
+  POPSTARTER_SMB_V1: Kumokonekta ang POPSTARTER gamit ang SMBv1 para sa larong ito. Dapat tumanggap ng SMBv1 ang server sa POPSTARTER Network Settings.
+  EXIT_MENU: Lumabas sa
+  HINT_EXIT_MENU: 'PS2 Browser: binubuksan ang Browser, pinapanatili ang menu program ng card (FMCB, OSDMenu) kapag pinapayagan. OSDSYS (Skip Update): ang menu ng console nang wala ang menu program ng card. OSDSYS (With Update): ang sariling exit ng console. BOOT: pinapatakbo ang ELF mula sa mc0:/BOOT, saka mc1:/BOOT kung kailangan.'
+  EXIT_MENU_CONSOLE: OSDSYS (With Update)
+  EXIT_MENU_BROWSER: PS2 Browser
+  EXIT_MENU_OSDSYS_SKIPMC: OSDSYS (Skip Update)
+  CONFIRMATION_EXIT_APP: Lumabas sa RiptOPL?
+  UPDATE_CHECK: Tingnan ang mga update
+  UPDATE_CHECKING: Tinitingnan ang mga update...
+  UPDATE_NEWEST: Nasa pinakabagong build ka (%d).
+  UPDATE_AGAIN: I-download pa rin ulit?
+  UPDATE_AVAILABLE: Available ang build %d (nasa %d ka). I-download at i-install?
+  UPDATE_DOWNLOADING: Dina-download ang update... %d KB
+  UPDATE_DONE: Na-update sa build %d. Magsisimula ito sa susunod mong pagbukas ng RiptOPL.
+  UPDATE_ERR_PLACE: Hindi matukoy ang tumatakbong ELF para sa ligtas na update. Simulan ito mula sa memory card, MMCE, USB/exFAT o buong APA partition path.
+  UPDATE_ERR_UNVERSIONED: Walang build number ang build na ito na maihahambing sa release. I-download na lang ang release mula sa GitHub.
+  UPDATE_ERR_NETBUSY: Ginagamit ng UDPBD o UDPFS ang network. Piliin ang SMB, HTTP o Off bilang network protocol, i-restart ang RiptOPL, saka subukan ulit.
+  UPDATE_ERR_NETWORK: Walang network. Suriin ang cable at network settings.
+  UPDATE_ERR_CLOCK: Itakda ang orasan ng console mula sa Petsa at oras sa main menu. Kailangan ito ng secure na koneksiyon.
+  UPDATE_ERR_GITHUB: Pumalya ang secure na koneksiyon sa GitHub (error %d).
+  UPDATE_ERR_WRITE: Hindi maisulat ang update. Puno ba ang device? Hindi binago ang RiptOPL.
+  UPDATE_ERR_VERIFY: Hindi tugma ang download sa checksum ng release. Hindi binago ang RiptOPL.
+  UPDATE_ERR_SWAP: Hindi mapalitan ang ELF. Kung hindi magsimula ang RiptOPL, kopyahin ito ulit sa device.
+  UPDATE_ERR_RESTORE: Hindi mapalitan o maibalik ang ELF. Ang luma ay %s.BAK sa tabi nito. Ibalik ang pangalan nito gamit ang file manager.
+  DATE_TIME: Petsa at oras
+  HINT_DATE_TIME: Itinatakda ang orasan ng console, sa time zone na pinili sa System Configuration ng console.
+  DATE: Petsa
+  TIME: Oras
+  DATE_TIME_ERROR: Hindi naitakda ang orasan. Suriin ang petsa at subukan ulit.
+  DATE_TIME_SYNC: Itakda mula sa Internet
+  HINT_DATE_TIME_SYNC: Itinatakda ang orasan ng console mula sa Internet. Ang row na Time Zone ang nagpapasya kung paano ito ipapakita.
+  DATE_TIME_SYNCING: Kinukuha ang oras mula sa Internet...
+  DATE_TIME_SYNCED: Naitakda ang orasan mula sa Internet.
+  DATE_TIME_SYNC_ERROR: Walang time server na sumagot. Suriin ang cable at network settings, saka subukan ulit.
+  CAT_NFS_SERVER: '- NFS Server -'
+  NFS_EXPORT: NFS export
+  HINT_NFS_EXPORT: Ang export sa NFS server, halimbawa /srv/ps2, o / para sa buong server. Gumagamit ang RiptOPL ng NFS bersyon 4.0 sa port 2049.
+  NFS_WRITES: NFS writes
+  HINT_NFS_WRITES: 'Off: binabasa lang ng RiptOPL ang export, anuman ang payagan ng server, iniingatan ang game settings katabi ng sarili nito at walang VMC doon. On: pagpapalit ng pangalan, pagbura, pag-save at VMC sa export, kung saan pinapayagan ng server.'
+  NFS_ERROR_CONN: '%d: Hindi makakonekta sa NFS server. Dapat itong mag-alok ng NFS bersyon 4.0 sa port 2049.'
+  NFS_ERROR_ACCESS: '%d: Tinanggihan ng NFS server ang PS2 na ito.'
+  NFS_ERROR_EXPORT: '%d: Hindi mabuksan ang NFS export. Suriin ang NFS export at ang address ng server.'
+  NFS_NEUTRINO_UNSUPPORTED: Walang suporta sa NFS ang Neutrino na ito -- ilulunsad gamit ang OPL core.
+  NEUTRINO_NFS_VMC: Hindi makasulat ang Neutrino ng VMC sa NFS export -- ilulunsad gamit ang OPL core.
+  NFS_LIMITS: Lampas sa limitasyon ng Neutrino ang mga NFS setting na ito -- ilulunsad gamit ang OPL core.
+  NFS_READ_ONLY_VMC: Naka-off ang NFS writes, kaya walang VMC na magagamit sa export. Sa totoong memory card magse-save ang laro.
+  NFS_NO_PS1: Hindi makapaglunsad ang POPSTARTER sa NFS. Gamitin ang Ember, o SMB, para sa larong ito.
+  NFS_EMBER_NO_SAVES: Naka-off ang NFS writes, kaya hindi makapag-iingat ang Ember ng memory card save sa folder ng larong ito.
+  EXIT_MENU_BOOT2: mc?:/BOOT/BOOT2.ELF
+  EXIT_MENU_BOOT: mc?:/BOOT/BOOT.ELF
+  POPSTARTER_MMCE_TWO_CARDS: Ginagamit ng POPStarter ang MMCE Slot 1 habang nakakonekta ito. Alisin ang card na iyon para ilunsad ang larong ito mula sa Slot 2.
+  L3_VIEW_FILTER: View/Filter
+  L3_HOLD_FOR_THEME: Hawakan para sa theme
+  L3_TAP_FOR_FILTER: Pindutin para sa filter
+  UPDATE_OPEN_CLOCK: Kailangan ng Tingnan ang mga update ang orasan ng PS2. Buksan ang Petsa at oras ngayon?
+  UPDATE_ERR_CONNECT: Hindi makakonekta sa GitHub (error %d). Suriin ang DNS at internet access ng network.
+  UPDATE_ERR_CERTIFICATE: Hindi ma-verify ang certificate ng GitHub (error %d). Suriin ang Petsa at oras sa main menu.
+  UPDATE_ERR_RESPONSE: Hindi magamit na sagot sa update ang ibinalik ng GitHub (error %d).
+  UPDATE_ERR_TIMEOUT: Nag-time out ang request sa update ng GitHub (error %d).
+  THEME_SETTINGS: Settings ng theme
+  LAYOUT_SETTINGS: Settings ng layout
+  HINT_LAYOUT_SETTINGS: Ayusin ang laki, animation at pagdilim ng Coverflow, o pumili ng Grid layout.
+  UPDATE_RELAUNCH: Ilunsad ngayon?
+  UPDATE_RELAUNCH_FAILED: Naka-install na ang update. Buksan ulit ang RiptOPL mula sa iyong launcher.
+  UPDATE_ERR_METADATA: Na-install ang ELF, pero hindi maisulat ang version.txt (error %d). Ang Tingnan ang mga update ay susubok ulit sa file na iyon lang.
+  UPDATE_METADATA_RETRY: Isinusulat ang version.txt...
+  PROJECT_HOME: 'Home ng proyekto:'
+  TIME_ZONE: Time zone
+  HINT_TIME_ZONE: Sinusunod ng Console ang time zone at summer time sa System Configuration ng console. Pumili ng iba para ipakita ang orasan sa zone na iyon.
+  TIME_ZONE_CONSOLE: Console
+  SUMMER_TIME: Summer time
+  HINT_SUMMER_TIME: Nagdadagdag ng isang oras sa napiling time zone.
+  RA_GAME_OFF: RetroAchievements off
+  HINT_RA_GAME_OFF: Ilunsad ang larong ito nang walang RetroAchievements. Magsisimula ang laro gaya nang naka-off ang RetroAchievements. Mananatili ito sa ibang laro.
+  GLC_UDPBD: '      UDPBD'
+  GLC_MMCE: '      MMCE'
+  GLC_NETWORK: '      Network (SMB/NFS)'
+  GLC_UDPFS: '      UDPFS'
+  COVER_SHAPE: Hugis ng cover
+  HINT_COVER_SHAPE: 'Iginuguhit ng Mixed ang bawat cover sa sariling kahon. Iginuguhit ng PS2, PS1 o APP ang bawat cover sa kahong iyon, ginugupit ang larawan: sa PS2, nawawala sa PS1 art ang logo strip sa kaliwa; sa PS1, nawawala sa PS2 art ang logo band sa itaas.'
+  COVER_ART_SOURCE: Larawan ng cover
+  HINT_COVER_ART_SOURCE: Gumagamit ang Normal ng ART/<game ID>_COV. Gumagamit ang PSBBN ng parisukat na larawan ng PSBBN Art Database sa ART/PSBBN/<game ID>.png, gaya ng LUNA, at ng Normal na cover para sa larong wala roon. Ginugupit ng Crop ang logo strip ng bawat Normal na cover at pinupuno nito ang kahon ng PS2 case.
+  APPS_ART_SOURCE: Pinagmulan ng larawan ng apps
+  HINT_APPS_ART_SOURCE: 'Kung saan galing ang mga larawan ng APPS. Binabasa ng App Device ang mga ito mula sa device ng bawat app. Ang ibang pagpipilian ay bumabasa ng larawan ng bawat app mula sa ART folder ng device na iyon, at binubuksan ito sa unang kailangan kung Manual ang start mode nito. Hindi binubuksan ang device na Off: ang sariling device ng app ang gagamitin.'
+  RA_NETPAD: RA network gamepad (eksperimental)
+  HINT_RA_NETPAD: 'Mga button mula sa PAD tab ng xeRAbora: sa menu na ito, at sa port 1 sa mga sinusubaybayang laro pagkalipas ng 30 segundo'
+  NETPAD_MODE: Network (xeRAbora)
+  UPDATE_INSTALLING: Ini-install... (%d / %d KB)
+  UPDATE_FINISHING_ELF: Tinatapos ang pagsulat ng ELF...
+  UPDATE_STALLED_RESTART: Nag-time out ang download ng update bago ang pag-install. I-restart ang RiptOPL kung abala pa ang console.
+  DATE_TIME_SYNC_DNS: May network address ang PS2, pero hindi nito mahanap ang mga time server. Kailangan nito ng daan sa Internet, gaya ng cable sa router o sa PC na nagbabahagi ng koneksiyon. Kung static ang address, suriin ang Gateway at DNS sa Network Settings.
+  VCD_NAME_NOT_READABLE: Hindi mabuksan ng POPSTARTER ang pangalang may ganitong mga character. Palitan ang pangalan ng laro.

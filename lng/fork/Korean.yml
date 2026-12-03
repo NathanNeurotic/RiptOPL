@@ -679,3 +679,345 @@ translations:
   GLC_HDD_APA: "      내장 HDD (APA)"
   ADV_HDD_CACHE: "      내장 HDD (APA)"
   ADV_SMB_CACHE: "      네트워크 (SMB/NFS)"
+  VCD_USB_MODE_EXFAT: exFAT
+  VCD_USB_MODE_FAT32: fat32
+  BDMA_SRC_ILINK: iLink
+  BDMA_MODE_ILINK: iLink
+  RA_NA_HDD: HDLoader 게임에는 해시를 계산할 이미지 파일이 없습니다
+  RA_NA_HDD2: xeRAbora에서 .wl을 만들어 공유 폴더의 RA/에 넣으세요
+  HINT_POPS_GAMEID_DIR: '각 게임의 세이브 폴더 이름을 디스크 ID로 지정합니다(예: POPS/SLUS_123.45/). 먼저 해당 게임의 SLOT0/SLOT1.VMC를 그곳에 복사하세요.'
+  HINT_POPS_DISCS_DIR: 서버의 POPS/DISCS_DIR.TXT에 따라 한 게임의 모든 디스크가 세이브 폴더 하나를 씁니다. 먼저 해당 게임의 SLOT0/SLOT1.VMC를 그곳에 복사하세요.
+  HINT_POPS_CHEATS_WS: 게임 폴더에 CHEATS_WS.TXT가 있으면 CHEATS.TXT 대신 읽습니다.
+  POPS_PATHMAP_ERR: mc?:/POPSTARTER/PATHMAP.INI를 쓸 수 없습니다(POPSTARTER 폴더 필요, 최대 512바이트).
+  HINT_AUTO_CREATE_VMC: 슬롯 1에 카드가 지정되지 않았으면 게임 장치에 8MB 카드를 만들어 지정합니다. 기존 카드는 유지됩니다. HTTP 게임과 Neutrino의 내장 HDD 게임에서는 사용할 수 없습니다.
+  AUTO_VMC_TIMEOUT: VMC 생성이 끝나지 않았습니다. 실행이 취소되었습니다.
+  AUTO_VMC_INVALID: 이 게임의 기존 VMC는 이 로더에서 쓸 수 없습니다. VMC는 보존되었습니다. 게임 설정에서 카드를 고르세요.
+  AUTO_VMC_STILL_RUNNING: VMC 생성이 아직 진행 중입니다. 메뉴에서 기다린 뒤 다시 시도하세요.
+  NEUTRINO_DVR_QUICKBOOT: DVR 실행에는 PSX 모드 리셋이 필요합니다. 활성화된 -qb 옵션을 제거하세요.
+  NEUTRINO_DVR_FILE_MISSING: DVR용 Neutrino 동반 파일이 불완전합니다. 필요한 파일이 없거나 경로가 너무 깁니다
+  ERR_VMC_LBA_RANGE_CONTINUE: VMC %s(슬롯 %d)가 네이티브 코어가 지원하는 디스크 범위를 벗어났습니다. 이 카드 없이 계속할까요?
+  ERR_VMC_LAYOUT_CONTINUE: VMC %s(슬롯 %d)의 디스크 배치를 확인할 수 없습니다. 이 카드 없이 계속할까요?
+  ERR_VMC_PFS_LIMIT_CONTINUE: VMC %s(슬롯 %d)가 네이티브 코어의 PFS 블록 맵 한도를 넘습니다. 이 카드 없이 계속할까요?
+  VMC_PFS_LIMIT_ON_CREATE: VMC를 만들었지만 HDD가 네이티브 코어가 처리할 수 있는 것보다 많은 조각으로 저장해, 실행 시 건너뛰고 실제 카드를 씁니다. OPL 파티션의 공간을 확보한 뒤 다시 만드세요.
+  MODE8: 모드 8
+  HINT_MODE8: 느린 읽기 -- 모드 1에서 소리가 깨지는 DVD 게임용으로 정확한 읽기를 CD 속도(~900KB/s)로 제한
+  BDMA_ERR_OLD: 장치의 POPS 폴더에 오래된 BDMA 드라이버가 있습니다 -- 이 릴리스의 POPS 폴더를 그곳에 복사하세요.
+  NEUTRINO_VMC_FRAG_BUDGET_CONTINUE: 게임과 VMC 파일이 조각 %d/%d개를 써서 Neutrino의 공용 한도를 넘습니다. VMC %s를 건너뛰고 슬롯 %d의 실제 메모리 카드를 쓸까요?
+  VMC_REBUILD: 재구성
+  HINT_VMC_REBUILD: 이 카드를 네이티브 코어가 쓸 수 있는 연속된 파일 하나로 복사합니다. 실행 중에는 사본 하나만큼의 공간이 필요합니다.
+  VMC_FILE_NEEDS_REBUILD: 네이티브 코어에 비해 너무 조각났습니다
+  VMC_REBUILD_CONFIRM: 이 VMC를 재구성할까요? 세이브를 연속된 새 파일로 복사하고 카드를 교체하기 전에 바이트 단위로 검사합니다. 백업 파일은 만들지 않습니다.
+  VMC_REBUILD_DONE: VMC를 한 덩어리로 재구성했습니다.
+  VMC_REBUILD_NO_ROOM: 이 VMC를 재구성할 연속된 빈 공간이 부족합니다. 아무것도 바뀌지 않았습니다. 장치 공간을 확보하고 다시 시도하세요.
+  VMC_REBUILD_FAILED: VMC를 재구성할 수 없습니다. 아무것도 바뀌지 않았습니다.
+  VMC_REBUILD_ABORTED: 재구성을 취소했습니다. 아무것도 바뀌지 않았습니다.
+  VMC_REBUILD_STUCK: VMC를 복사했지만 교체하지 못했습니다. 세이브는 VMC 폴더의 .new 파일에 있습니다 -- 카드가 돌아오지 않으면 PC에서 그 파일 이름을 .bin으로 바꾸세요.
+  VMC_REBUILD_UNSYNCED: VMC를 재구성했지만 HDD가 변경 저장을 확인하지 못했습니다. 사용하기 전에 카드의 세이브를 확인하세요.
+  EMBER_SELECT_DISC: 시작 디스크 선택
+  EMBER_DISC_ENTRY: '디스크 %d: %s'
+  EMBER_DISCS_INVALID: discs.txt를 읽을 수 없습니다. 한 줄에 CUE 파일 이름 하나(최대 16개), 모든 디스크는 게임 폴더에 두세요.
+  EMBER_DISC_ARGS_TOO_LONG: 선택한 디스크의 실행 인수가 너무 깁니다. 게임 폴더나 CUE 파일 이름을 줄이세요.
+  VMC_SAVES: 세이브
+  HINT_VMC_SAVES: 이 카드의 세이브입니다. 드라이브의 폴더로 복사하거나, 세이브를 다시 넣거나, 하나를 삭제할 수 있습니다.
+  VMC_ON_CARD: 카드에 있음
+  HINT_VMC_ON_CARD: 좌우로 카드의 세이브를 고른 뒤 밖으로 복사 또는 삭제를 선택하세요.
+  VMC_FREE: 여유
+  VMC_IN_FOLDER: 폴더에 있음
+  HINT_VMC_IN_FOLDER: 좌우로 세이브 폴더나 .psu 파일을 고른 뒤 안으로 복사를 선택하세요.
+  VMC_FOLDER: 폴더
+  VMC_EXPORT: 밖으로 복사
+  HINT_VMC_EXPORT: 고른 세이브를 별도의 세이브 폴더로 폴더에 복사합니다. 카드는 바뀌지 않습니다.
+  VMC_IMPORT: 안으로 복사
+  HINT_VMC_IMPORT: 고른 세이브 폴더나 .psu 파일을 카드에 복사합니다.
+  HINT_VMC_SAVE_DELETE: 고른 세이브를 카드에서 삭제합니다.
+  VMC_SAVE_EXPORTED: '%s을(를) %s에 복사했습니다.'
+  VMC_SAVE_IMPORTED: '%s을(를) 카드에 복사했습니다.'
+  VMC_SAVE_DELETE_CONFIRM: 이 카드에서 %s을(를) 삭제할까요? 되돌릴 수 없습니다.
+  VMC_SAVES_ERR_NOT_CARD: 이 파일은 읽을 수 있는 PS2 메모리 카드 이미지가 아닙니다.
+  VMC_SAVES_ERR_READ_ONLY: 이 카드 이미지에는 ECC 데이터가 있습니다(PCSX2 카드). 세이브를 밖으로 복사할 수는 있지만 여기서 바꿀 수는 없습니다.
+  VMC_SAVES_ERR_NO_ROOM: 카드에 이 세이브를 넣을 공간이 부족합니다.
+  VMC_SAVES_ERR_EXISTS: 같은 이름의 세이브가 이미 있습니다.
+  VMC_SAVES_ERR_TOO_BIG: 이 세이브는 메모리 카드에 너무 크거나, 파일이 64개를 넘거나, 이름이 32자보다 깁니다.
+  VMC_SAVES_ERR_WRITE: 세이브를 쓸 수 없습니다. 드라이브가 가득 찼거나 쓰기 금지 상태인가요?
+  VMC_SAVES_ERR_READ: 카드 이미지를 읽을 수 없거나 테이블이 손상되었습니다.
+  FONT_SIZE: 글꼴 크기
+  HINT_FONT_SIZE: 기본 메뉴 글자의 크기입니다. 다른 포인트 크기의 테마 글꼴은 원래 크기를 유지합니다.
+  GLYPH_SET: 버튼 기호
+  HINT_GLYPH_SET: 도움말의 버튼 그림입니다. 테마는 테마 자체의 것(또는 glyph_set 키)을 쓰고, 나머지는 모든 테마에서 이를 대체합니다.
+  GLYPHS_BUILTIN: 내장
+  GLYPHS_STANDARD: 표준
+  GLYPHS_WHITE: 흰색
+  RA_BADGE_POS: 게임 목록의 RA 표시
+  RA_BADGE_PREFIX: 앞에 붙이기
+  RA_BADGE_SUFFIX: 뒤에 붙이기
+  HINT_RA_BADGE_SUFFIX: 앞에 붙이기는 이름 앞에 "RA "를, 뒤에 붙이기는 뒤에 " [RA]"를 붙입니다. 둘 다 가나다/알파벳 순서를 유지합니다.
+  HINT_SMB_PORT: PC의 SMB 포트입니다. Windows, Samba, NAS는 445를 씁니다. PS2 Servers는 카드에 표시된 포트입니다. 선택 후 세모를 눌러 숫자를 입력하세요.
+  NEUTRINO_DVR_BACKEND_OVERRIDE: DVR 실행은 백엔드를 스스로 고릅니다. Neutrino의 공통 및 게임별 인수에서 -bsd=와 -bsdfs=를 제거하세요.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino는 HDD(HD Loader) 게임의 업적을 기록하지 않습니다. 업적 없이 실행합니다. OPL 코어는 기록합니다.
+  MMCE_GAMEID_CARD_WAIT: MMCE가 이 게임의 메모리 카드를 준비하는 중입니다(%d초). 끝나면 게임이 시작되며, START로 지금 시작합니다.
+  POPS_FILES_MISSING: 'POPSTARTER에는 소니의 POPS 파일이 필요한데 다음이 없습니다: %s(%s%s 안). 없으면 검은 화면만 나옵니다. 그래도 실행할까요?'
+  SORT_AZ: A부터 Z
+  SORT_LAST_PLAYED: 최근 플레이 순
+  VIEW_RECENT: 최근 플레이한 게임 표시 중
+  RANDOM_GAME: 무작위 게임
+  RANDOM_GAME_NONE: 이 페이지에는 고를 게임이 없습니다.
+  ALL_GAMES: 모든 게임
+  ALL_GAMES_LIST: 모든 게임 목록
+  HINT_ALL_GAMES: 시작된 모든 장치의 게임을 PS2, PS1, 앱 구분 없이 한 페이지에 보여줍니다. 게임이 여기에 있는 장치의 탭은 숨겨집니다. 두 장치에 있는 게임은 각 장치 이름을 표시합니다. L3로 전체, PS2, PS1, 앱, 즐겨찾기, 최근을 전환합니다.
+  VIEW_ALL_GAMES: 모든 게임 표시 중
+  VIEW_FAVORITES: 즐겨찾기 표시 중
+  HIDE_GAME: 게임 숨기기
+  UNHIDE_GAME: 게임 다시 표시
+  HIDE_GAME_CONFIRM: '%s을(를) 숨길까요? 모든 목록, 모든 게임과 즐겨찾기에서도 사라집니다. 설정 > 라이브러리 > 목록 > 숨긴 게임 표시에서 다시 보입니다.'
+  GAME_HIDDEN: '숨김: %s'
+  GAME_UNHIDDEN: '다시 표시: %s'
+  HIDDEN_SAVE_FAILED: 숨김 목록을 게임 장치에 쓸 수 없습니다. 쓰기 금지 상태인가요?
+  HIDDEN_NO_LIST: 이 장치는 숨김 목록을 저장할 수 없습니다.
+  SHOW_HIDDEN_GAMES: 숨긴 게임 표시
+  HINT_SHOW_HIDDEN_GAMES: 게임 숨기기로 숨긴 게임을 보여주어 해당 메뉴에서 다시 표시할 수 있게 합니다. 장치마다 자체 hidden.txt를 가집니다.
+  DELETE_GAME_PLAN: '%s을(를) 삭제할까요? 삭제: 게임 파일 %d개, 설정 파일 %d개, 이미지 %d개, 치트 파일 %d개. 유지: VMC 세이브.'
+  DELETE_GAME_SHARED: 이 장치에 같은 게임의 다른 사본이 있어 설정, 이미지, 치트는 유지됩니다.
+  DELETE_GAME_LAST_CHECK: '마지막 확인: %s은(는) 영구 삭제되어 되돌릴 수 없습니다. 삭제할까요?'
+  GAME_DELETED: '삭제됨: %s'
+  GAME_DELETED_PARTLY: '%s을(를) 삭제했지만 일부 설정, 이미지, 치트 파일은 지우지 못했습니다.'
+  GAME_DELETE_FAILED: '%s을(를) 삭제할 수 없습니다. 장치가 쓰기 금지 상태인가요?'
+  POPS_COPY_OFFER: 소니의 POPS 파일이 %s에 있습니다. %s을(를) %s%s에 복사하고 실행할까요?
+  POPS_COPYING: '%s 복사 중...'
+  POPS_COPY_FAILED: '%s을(를) %s%s에 복사할 수 없습니다. 드라이브가 가득 찼거나 쓰기 금지 상태인가요?'
+  DRIVE_STATUS: 드라이브 상태
+  DRIVE_STATUS_SCANNING: 드라이브 확인 중...
+  DRIVE_STATUS_SPACE: 여유 %s / 전체 %s(%s, 클러스터 %s)
+  DRIVE_STATUS_EXFAT_HDD: 내장 HDD(exFAT)
+  DRIVE_STATUS_UNKNOWN: 알 수 없는 종류의 드라이브
+  DRIVE_STATUS_HDD: '내장 HDD(APA): 여유 %s / 전체 %s'
+  DRIVE_STATUS_MC: '메모리 카드 %d: 여유 %d KB'
+  DRIVE_STATUS_NONE: 아직 시작된 드라이브가 없습니다. 해당 페이지에서 시작하거나 설정에서 자동으로 지정하세요.
+  DRIVE_STATUS_SETTINGS: '설정: %s'
+  SAVE_DIAGNOSTICS: 진단 정보 저장
+  HINT_SAVE_DIAGNOSTICS: RiptOPL이 컨트롤러, 드라이브, MMCE 카드, 최근 실행에 대해 기록한 내용을 설정 폴더의 DIAG.TXT에 씁니다. 버그 신고 때 함께 보내세요.
+  DIAG_SAVED: 진단 정보는 %s에 있습니다.
+  DIAG_SAVE_FAILED: 진단 정보를 %s에 쓸 수 없습니다. 장치가 쓰기 금지 상태인가요?
+  ERR_VMC_FRAGMENTS_CONTINUE: VMC %s이(가) %d조각으로 나뉘어 있습니다. 슬롯 %d의 메모리 카드로 계속할까요?
+  VMC_DEFRAGMENT_HINT: VMC를 PC에 백업하고 장치에서 지운 다음 다시 복사하세요. 여전히 조각나 있으면 공간을 확보하고 다시 시도하세요. 유일한 사본은 절대 지우지 마세요.
+  IGR_MENU: 게임 내 메뉴(베타)
+  HINT_IGR_MENU: 'IGR 조합으로 게임을 일시 정지하고 메뉴를 띄웁니다: 계속, 치트, 게임 종료, 전원 끄기. 실제 PS2의 OPL 코어 게임만 해당하며, 그릴 수 없는 곳에서는 예전처럼 게임을 종료합니다.'
+  IGR_ALT_COMBO: IGR 조합
+  HINT_IGR_ALT_COMBO: '게임을 나가는 버튼(OPL 코어 게임). 눌러서 나만의 조합을 기록하세요: 버튼 3개 이상을 3초간 누릅니다. 나만의 조합을 쓰면 기본 조합은 게임에 맡기고, IGR 전원 끄기 조합(설정 시)이나 전원 버튼만 전원을 끕니다.'
+  IGR_POWER_COMBO: IGR 전원 끄기 조합
+  HINT_IGR_POWER_COMBO: '기본값은 꺼짐. 눌러서 게임 중 본체 전원을 끄는 버튼(OPL 코어 게임)을 기록하세요: 버튼 3개 이상을 3초간 누릅니다. IGR 조합과 달라야 합니다.'
+  IGR_POWER_COMBO_RECORD: 전원 끄기 조합 버튼(3개 이상)을 3초간 누르세요. 세모만 5초 누르면 끕니다. 동그라미만 5초 누르면 취소합니다.
+  IGR_COMBO_TAKEN: IGR 조합과 IGR 전원 끄기 조합은 서로 다른 버튼이어야 합니다. 아무것도 바뀌지 않았습니다.
+  IGR_COMBO_RECORD: IGR 조합 버튼(3개 이상)을 3초간 누르세요. 세모만 5초 누르면 기본 조합(L1+L2+R1+R2+Start+Select)으로 돌아갑니다. 동그라미만 5초 누르면 취소합니다.
+  IGR_COMBO_USE_DEFAULT: 기본 조합으로 돌아가기
+  IGR_COMBO_TURN_OFF: 끄기
+  GRID_LAYOUT: 격자 배치
+  HINT_GRID_LAYOUT: '격자 보기의 페이지당 표지 수: 테마 자체 또는 프리셋. 16:9 화면은 열이 더 많이 들어가며, 각 프리셋은 현재 화면에서의 모양을 보여줍니다. 격자(7x2)는 자체 모양을 유지합니다.'
+  GRID_COMPACT: 촘촘하게
+  LIBRARY: 라이브러리
+  LIBRARY_PAGES: 페이지
+  HINT_LIBRARY: 페이지는 장치마다 자체 탭을 줍니다. 모든 게임 목록은 시작된 모든 장치의 게임(PS2, PS1, 앱)을 한 페이지에 모읍니다. 게임 소스의 모든 게임 목록과 같은 설정입니다.
+  VMC_EXPORT_PSU: PSU로 밖으로 복사
+  HINT_VMC_EXPORT_PSU: 고른 세이브를 .psu 파일 하나로 폴더에 복사합니다. uLaunchELF, EMS, Apollo가 쓰는 세이브 파일입니다. 카드는 바뀌지 않습니다.
+  VMC_SAVES_ERR_PSU: 이 .psu 파일은 잘렸거나 PS2 세이브가 아닙니다.
+  FILE_MANAGER: 파일 관리자
+  FM_DRIVES: 드라이브
+  FM_UP: ..(상위 폴더)
+  FM_PAGE: '%d / %d페이지, 항목 %d개'
+  FM_EMPTY: 이 폴더는 비어 있습니다.
+  FM_CANT_OPEN: '%s을(를) 열 수 없습니다.'
+  FM_CLIP_COPY: '클립보드: 복사할 항목 %d개'
+  FM_CLIP_CUT: '클립보드: 이동할 항목 %d개'
+  FM_MARKED: '%d개 선택됨'
+  FM_PASTE: 여기에 붙여넣기
+  FM_NEW_FOLDER: 새 폴더
+  FM_OPEN: 열기
+  FM_COPY: 복사
+  FM_CUT: 잘라내기
+  FM_MARK: 선택
+  FM_UNMARK: 선택 해제
+  FM_PASTE_PSU: PSU로 붙여넣기
+  FM_NO_SAVES: 클립보드에 세이브 폴더(icon.sys가 있는 폴더)가 없습니다.
+  FM_UNPACK_PSU: 여기에 PSU 풀기
+  HINT_FM_ROW: X는 폴더를 열거나 파일로 할 수 있는 작업을 보여줍니다. 네모는 선택합니다. 세모는 할 수 있는 작업을 보여줍니다. L1/R1은 페이지를 넘기고 동그라미는 상위 폴더로 갑니다.
+  HINT_FM_PASTE: 클립보드의 내용을 이 폴더로 복사하거나 이동합니다. 이미 있는 이름은 절대 덮어쓰지 않고 건너뛴 뒤 알려줍니다. 메모리 카드에 붙여넣은 세이브 폴더는 카드 루트로, .psu는 해당 세이브로 풀립니다.
+  HINT_FM_NEW_FOLDER: 입력한 이름으로 여기에 폴더를 만듭니다.
+  HINT_FM_COPY: 선택한 항목(없으면 이 항목)을 클립보드에 넣습니다. 여기에 붙여넣기로 복사합니다.
+  HINT_FM_CUT: 선택한 항목(없으면 이 항목)을 클립보드에 넣습니다. 여기에 붙여넣기로 이동하며, 각 항목은 새 위치에 완전히 들어간 뒤에야 원래 위치를 떠납니다.
+  HINT_FM_RENAME: 이 항목에 키보드로 입력한 새 이름을 붙입니다.
+  HINT_FM_DELETE: 선택한 항목(없으면 이 항목)을 삭제하며, 폴더는 안의 내용까지 지웁니다. 먼저 확인합니다.
+  HINT_FM_PASTE_PSU: 클립보드의 각 세이브 폴더(icon.sys가 있는 폴더)로 여기에 .psu 파일을 하나씩 만듭니다. uLaunchELF, EMS, Apollo가 쓰는 세이브 파일입니다. 세이브 자체는 바뀌지 않습니다.
+  HINT_FM_UNPACK_PSU: 이 .psu를 여기의 세이브 폴더로 풉니다. 메모리 카드에서는 게임이 찾는 카드 루트에 들어갑니다.
+  HINT_FM_OPEN: 이 폴더를 엽니다.
+  HINT_FM_RUN: 앱 페이지의 앱처럼 이 ELF를 실행합니다.
+  HINT_FM_MARK: 이 항목을 선택해 복사, 잘라내기, 삭제가 선택된 모든 항목에 적용되게 합니다. 행에서 네모를 눌러도 같습니다.
+  FM_DELETE_CONFIRM: '%s을(를) 삭제할까요? 되돌릴 수 없습니다.'
+  FM_DELETE_MARKED_CONFIRM: 선택한 항목 %d개를 삭제할까요? 되돌릴 수 없습니다.
+  FM_WORKING: '%s 복사 중... %d%%'
+  FM_DELETING: '%s 삭제 중...'
+  FM_FAILED: '%s: %s'
+  FM_ERR_EXISTS: 같은 이름의 항목이 이미 있습니다.
+  FM_ERR_INSIDE: 폴더를 자기 자신 안에 넣을 수 없습니다.
+  FM_ERR_NAME: 그 이름은 여기서 쓸 수 없습니다.
+  FM_ERR_READ: 읽을 수 없습니다.
+  FM_ERR_WRITE: 쓸 수 없습니다. 드라이브가 가득 찼거나 쓰기 금지 상태인가요?
+  FM_ERR_DELETE: 지울 수 없습니다.
+  FM_ERR_DEEP: 폴더가 너무 깊이 중첩되어 있습니다.
+  FM_ERR_MEMORY: 메모리가 부족합니다.
+  FM_READ_ONLY: 파일을 바꾸려면 설정에서 쓰기 작업을 켜세요.
+  FM_RUN_HDD: 내장 HDD의 ELF는 앱 페이지에서 실행합니다.
+  ALT_BACKGROUND: 대체 배경
+  HINT_ALT_BACKGROUND: 테마의 기본 배경 대신 대체 배경(conf_theme.cfg의 alt=)을 보여줍니다. 대체 배경이 없는 테마는 바뀌지 않습니다.
+  VMC_KIND_SERIES: '시리즈 카드: 이 시리즈의 게임은 기본적으로 이 이름을 써서 세이브를 서로 이어 쓸 수 있습니다.'
+  VMC_KIND_GAME: '게임 카드: 이 게임의 ID로 이름 지어졌습니다.'
+  VMC_KIND_GENERIC: '공용 카드: 같은 공용 카드로 지정된 모든 게임이 함께 씁니다.'
+  NEUTRINO_SMB_UNSUPPORTED: 이 Neutrino는 SMB를 지원하지 않습니다 -- OPL 코어로 실행합니다.
+  NEUTRINO_SMB_PORT: Neutrino는 포트 445로만 SMB에 접속합니다 -- OPL 코어로 실행합니다.
+  NEUTRINO_SMB_DIALECT: 이 서버는 Neutrino에 필요한 SMB 3.0을 제공하지 않습니다 -- OPL 코어로 실행합니다.
+  NEUTRINO_SMB_VMC: Neutrino는 SMB 공유에 VMC를 쓸 수 없습니다 -- OPL 코어로 실행합니다.
+  NEUTRINO_SMB_LIMITS: 이 SMB 설정은 Neutrino의 한도를 넘습니다 -- OPL 코어로 실행합니다.
+  MENU_ROW_CHANGED: 열려 있는 동안 게임 목록이 바뀌어 아무것도 하지 않았습니다. 다시 시도하세요.
+  BOOT_THEME_WAIT: 부팅 시 테마 대기
+  HINT_BOOT_THEME_WAIT: '저장된 테마의 드라이브가 시작되는 동안 시작 화면이 기다리는 시간(초)입니다. 0 = 끄기: 메뉴가 바로 열리고 테마는 찾는 즉시 나타납니다.'
+  PS1_DUPLICATES: PS1 중복
+  HINT_PS1_DUPLICATES: 'POPSTARTER VCD와 Ember 이미지가 모두 있는 PS1 게임. 둘 다: 두 줄. Ember: Ember만. POPSTARTER: VCD만. 대소문자와 앞의 디스크 ID를 무시하고 제목이 같으면 같은 게임입니다. 표시 전용.'
+  PS1_DUPLICATES_BOTH: 둘 다
+  LIST_CFG_TEXT: 목록 제목과 설명
+  HINT_LIST_CFG_TEXT: '테마가 게임 목록 옆에 보여주는 게임 CFG의 제목과 설명입니다. 테마: 테마 설정대로. 켜기: 테마가 꺼도 표시. 끄기: 숨김. 정보 페이지는 어느 쪽이든 보여줍니다.'
+  APP_HANDOFF_PATH: 앱에 넘기는 경로
+  HINT_APP_HANDOFF_PATH: '레거시: BDM 앱은 massN:/...을 받고, 다른 장치는 기존 실행 경로를 유지합니다. 유형별: 지원하는 BDM 앱은 장치가 식별되면 usbN:/..., ataN:/..., ilinkN:/..., mx4sioN:/...을, 아니면 massN:을 받습니다. 앱에 넘기는 경로만 바뀌고 ELF 로딩은 같습니다. 앱별 cfg: HANDOFFPATH=LEGACY 또는 TYPED.'
+  APP_HANDOFF_LEGACY: 레거시(mass)
+  APP_HANDOFF_TYPED: 유형별(usb0:, ata0:)
+  CONSOLE_ILINK_ID: 본체 i.LINK ID
+  HINT_CONSOLE_ILINK_ID: 네이티브 OPL 코어 전용이며 Neutrino는 무시합니다. 바이트 순서로 16진수 16자리를 입력하세요. 비우거나 모두 0이면 이 본체의 ID를 씁니다. i.LINK 저장 장치 하드웨어는 바뀌지 않습니다.
+  INVALID_CONSOLE_ILINK_ID: 본체 i.LINK ID는 비어 있거나 정확히 16진수 16자리(0-9, A-F)여야 합니다. 설정이 저장되지 않았습니다.
+  LAUNCH_CONSOLE_ILINK_ID_FALLBACK: 저장된 본체 i.LINK ID가 잘못되어 무시했습니다. 이 게임은 실제 본체 ID를 씁니다.
+  NETWORK_SMB2_FALLBACK: '%d: SMB2 드라이버를 불러오지 못했습니다. 다음 시작까지 SMBv1로 탐색합니다.'
+  NETCFG_PROTOCOL: 프로토콜
+  NETCFG_ACCESS: 접근
+  NETCFG_SMB_VERSION: SMB 버전
+  BDM_DEVICES_START_MODE: BDM 장치 시작 모드
+  SOURCE_BDM_HDD: '      내장 HDD(exFAT)'
+  SOURCE_USB: '      USB'
+  SOURCE_MX4SIO: '      MX4SIO'
+  SOURCE_PCCF: '      PC CARD CF(실험적)'
+  SOURCE_DVR: '      DESR DVR(실험적)'
+  SOURCE_ILINK: '      iLink'
+  NET_CONNECTIVITY: 네트워크 연결
+  SOURCE_NET_PROTOCOL: '      프로토콜'
+  APPS_START_MODE: 앱 페이지 시작 모드
+  FAV_START_MODE: 즐겨찾기 페이지 시작 모드
+  VCD_LIST_SETTINGS: VCD 게임 목록 설정
+  MMCE_SEND_GAMEID: 실행 시 GameID 전송
+  DISCART: 디스크 이미지
+  BGART: 배경 이미지
+  ART_DELAY: 이미지 표시 지연
+  APPLYGAMEID_BARCODE: GameID 바코드 표시(Pixel FX)
+  NEUTRINO_ADV_ARGS: Neutrino 고급 인수
+  ADV_HDD_SPINDOWN: HDD 스핀다운
+  ADV_BDM_CACHE: '      USB, MX4SIO, iLink, UDPBD'
+  SEL_COLORED: '선택: 색상'
+  HINT_SEL_COLORED: 선택한 행을 선택 색상으로 그립니다. 끄면 다른 행과 같은 색으로 그립니다.
+  SEL_CURSOR: '선택: 커서'
+  HINT_SEL_CURSOR: 선택한 행의 왼쪽 끝에 작은 막대를 그립니다. 행에 밑줄을 긋는 테마에는 커서가 없습니다.
+  SEL_HIGHLIGHT: '선택: 강조'
+  HINT_SEL_HIGHLIGHT: 선택한 행 뒤에 막대를, 또는 밑줄을 쓰는 테마에서는 아래에 선을 그립니다.
+  SHOW_LEGEND: 버튼 안내 표시
+  HINT_SHOW_LEGEND: 메뉴와 정보 페이지 아래에 버튼 안내를 표시합니다. 끄면 모든 테마에서 숨지만 버튼은 계속 작동합니다.
+  WALLPAPER: 사용자 배경화면
+  HINT_WALLPAPER: 설정이 저장된 폴더의 wallpaper.png를 어떤 테마에서든 메뉴 페이지 뒤에 그립니다. 최대 512x512, 8비트(256색) 팔레트.
+  AMBIENT_EFFECTS: 주변 효과
+  HINT_AMBIENT_EFFECTS: 끊김 없는 수정빛 장면과 실행 시 짧은 수렴 효과를 보여줍니다. 끄면 정지된 배경과 원래 실행 페이드를 유지합니다.
+  WALLPAPER_MISSING: '사용자 배경화면: 설정 폴더에 wallpaper.png가 없습니다. 테마 배경을 표시합니다.'
+  WALLPAPER_REJECTED: '사용자 배경화면: wallpaper.png는 최대 512x512, 8비트(256색) 팔레트여야 합니다. 테마 배경을 표시합니다.'
+  POPSTARTER_SMB_V1: POPSTARTER는 이 게임에서 SMBv1로 접속합니다. POPSTARTER 네트워크 설정의 서버가 SMBv1을 허용해야 합니다.
+  EXIT_MENU: 나가기 대상
+  HINT_EXIT_MENU: 'PS2 브라우저: 가능하면 카드의 메뉴 프로그램(FMCB, OSDMenu)을 유지한 채 브라우저를 엽니다. OSDSYS(업데이트 생략): 카드 메뉴 프로그램 없이 본체 메뉴로. OSDSYS(업데이트 포함): 본체 기본 종료. BOOT 항목: mc0:/BOOT, 필요하면 mc1:/BOOT에서 지정한 ELF를 실행합니다.'
+  EXIT_MENU_CONSOLE: OSDSYS(업데이트 포함)
+  EXIT_MENU_BROWSER: PS2 브라우저
+  EXIT_MENU_OSDSYS_SKIPMC: OSDSYS(업데이트 생략)
+  CONFIRMATION_EXIT_APP: RiptOPL을 종료할까요?
+  UPDATE_CHECK: 업데이트 확인
+  UPDATE_CHECKING: 업데이트 확인 중...
+  UPDATE_NEWEST: 최신 빌드(%d)입니다.
+  UPDATE_AGAIN: 그래도 다시 다운로드할까요?
+  UPDATE_AVAILABLE: 빌드 %d이(가) 있습니다(현재 %d). 다운로드해 설치할까요?
+  UPDATE_DOWNLOADING: 업데이트 다운로드 중... %d KB
+  UPDATE_DONE: 빌드 %d(으)로 업데이트했습니다. 다음에 RiptOPL을 열 때 적용됩니다.
+  UPDATE_ERR_PLACE: 안전한 업데이트를 위해 실행 중인 ELF를 확인할 수 없습니다. 메모리 카드, MMCE, USB/exFAT 또는 APA 파티션 전체 경로에서 실행하세요.
+  UPDATE_ERR_UNVERSIONED: 이 빌드에는 릴리스와 비교할 빌드 번호가 없습니다. GitHub에서 릴리스를 받으세요.
+  UPDATE_ERR_NETBUSY: 네트워크를 UDPBD 또는 UDPFS가 사용 중입니다. 네트워크 프로토콜을 SMB, HTTP, 끄기 중 하나로 고르고 RiptOPL을 다시 시작한 뒤 다시 시도하세요.
+  UPDATE_ERR_NETWORK: 네트워크가 없습니다. 케이블과 네트워크 설정을 확인하세요.
+  UPDATE_ERR_CLOCK: 메인 메뉴의 날짜와 시간에서 본체 시계를 맞추세요. 보안 연결에 필요합니다.
+  UPDATE_ERR_GITHUB: GitHub 보안 연결에 실패했습니다(오류 %d).
+  UPDATE_ERR_WRITE: 업데이트를 쓸 수 없습니다. 장치가 가득 찼나요? RiptOPL은 바뀌지 않았습니다.
+  UPDATE_ERR_VERIFY: 다운로드가 릴리스의 체크섬과 맞지 않습니다. RiptOPL은 바뀌지 않았습니다.
+  UPDATE_ERR_SWAP: ELF를 교체할 수 없습니다. RiptOPL이 시작되지 않으면 장치에 다시 복사하세요.
+  UPDATE_ERR_RESTORE: ELF를 교체하거나 되돌릴 수 없습니다. 이전 파일은 옆의 %s.BAK입니다. 파일 관리자로 이름을 되돌리세요.
+  DATE_TIME: 날짜와 시간
+  HINT_DATE_TIME: 본체의 시스템 설정에서 고른 시간대로 본체 시계를 맞춥니다.
+  DATE: 날짜
+  TIME: 시간
+  DATE_TIME_ERROR: 시계를 맞추지 못했습니다. 날짜를 확인하고 다시 시도하세요.
+  DATE_TIME_SYNC: 인터넷에서 설정
+  HINT_DATE_TIME_SYNC: 인터넷에서 본체 시계를 맞춥니다. 표시 방식은 시간대 행이 정합니다.
+  DATE_TIME_SYNCING: 인터넷에서 시간을 가져오는 중...
+  DATE_TIME_SYNCED: 인터넷에서 시계를 맞췄습니다.
+  DATE_TIME_SYNC_ERROR: 응답한 시간 서버가 없습니다. 케이블과 네트워크 설정을 확인하고 다시 시도하세요.
+  CAT_NFS_SERVER: '- NFS 서버 -'
+  NFS_EXPORT: NFS 내보내기
+  HINT_NFS_EXPORT: 'NFS 서버의 내보내기 경로입니다(예: /srv/ps2, 서버 전체는 /). RiptOPL은 포트 2049에서 NFS 버전 4.0을 씁니다.'
+  NFS_WRITES: NFS 쓰기
+  HINT_NFS_WRITES: '끄기: 서버가 무엇을 허용하든 RiptOPL은 내보내기를 읽기만 하고, 게임 설정은 자체 설정 옆에 두며 그곳의 VMC는 쓰지 않습니다. 켜기: 서버가 허용하면 내보내기에서 이름 변경, 삭제, 저장, VMC 사용.'
+  NFS_ERROR_CONN: '%d: NFS 서버에 연결할 수 없습니다. 포트 2049에서 NFS 버전 4.0을 제공해야 합니다.'
+  NFS_ERROR_ACCESS: '%d: NFS 서버가 이 PS2를 거부했습니다.'
+  NFS_ERROR_EXPORT: '%d: NFS 내보내기를 열 수 없습니다. NFS 내보내기와 서버 주소를 확인하세요.'
+  NFS_NEUTRINO_UNSUPPORTED: 이 Neutrino는 NFS를 지원하지 않습니다 -- OPL 코어로 실행합니다.
+  NEUTRINO_NFS_VMC: Neutrino는 NFS 내보내기에 VMC를 쓸 수 없습니다 -- OPL 코어로 실행합니다.
+  NFS_LIMITS: 이 NFS 설정은 Neutrino의 한도를 넘습니다 -- OPL 코어로 실행합니다.
+  NFS_READ_ONLY_VMC: NFS 쓰기가 꺼져 있어 내보내기에서 VMC를 쓸 수 없습니다. 게임은 실제 메모리 카드에 저장합니다.
+  NFS_NO_PS1: POPSTARTER는 NFS로 실행할 수 없습니다. 이 게임에는 Ember나 SMB를 쓰세요.
+  NFS_EMBER_NO_SAVES: NFS 쓰기가 꺼져 있어 Ember는 이 게임 폴더에 메모리 카드 세이브를 둘 수 없습니다.
+  EXIT_MENU_BOOT2: mc?:/BOOT/BOOT2.ELF
+  EXIT_MENU_BOOT: mc?:/BOOT/BOOT.ELF
+  POPSTARTER_MMCE_TWO_CARDS: POPStarter는 연결되어 있는 동안 MMCE 슬롯 1을 씁니다. 슬롯 2에서 이 게임을 실행하려면 그 카드를 빼세요.
+  L3_VIEW_FILTER: 보기/필터
+  L3_HOLD_FOR_THEME: 길게 눌러 테마
+  L3_TAP_FOR_FILTER: 눌러서 필터
+  UPDATE_OPEN_CLOCK: 업데이트 확인에는 PS2 시계가 필요합니다. 지금 날짜와 시간을 열까요?
+  UPDATE_ERR_CONNECT: GitHub에 연결할 수 없습니다(오류 %d). 네트워크의 DNS와 인터넷 접속을 확인하세요.
+  UPDATE_ERR_CERTIFICATE: GitHub 인증서를 확인할 수 없습니다(오류 %d). 메인 메뉴의 날짜와 시간을 확인하세요.
+  UPDATE_ERR_RESPONSE: GitHub가 쓸 수 없는 업데이트 응답을 보냈습니다(오류 %d).
+  UPDATE_ERR_TIMEOUT: GitHub 업데이트 요청 시간이 초과되었습니다(오류 %d).
+  THEME_SETTINGS: 테마 설정
+  LAYOUT_SETTINGS: 배치 설정
+  HINT_LAYOUT_SETTINGS: Coverflow 크기, 애니메이션, 어둡게 하기를 조정하거나 격자 배치를 고릅니다.
+  UPDATE_RELAUNCH: 지금 실행할까요?
+  UPDATE_RELAUNCH_FAILED: 업데이트를 설치했습니다. 런처에서 RiptOPL을 다시 여세요.
+  UPDATE_ERR_METADATA: ELF는 설치했지만 version.txt를 쓰지 못했습니다(오류 %d). 업데이트 확인으로 그 파일만 다시 시도하세요.
+  UPDATE_METADATA_RETRY: version.txt 쓰는 중...
+  PROJECT_HOME: '프로젝트 홈:'
+  TIME_ZONE: 시간대
+  HINT_TIME_ZONE: '본체: 본체 시스템 설정의 시간대와 서머타임을 따릅니다. 다른 것을 고르면 그 시간대로 시계를 표시합니다.'
+  TIME_ZONE_CONSOLE: 본체
+  SUMMER_TIME: 서머타임
+  HINT_SUMMER_TIME: 고른 시간대에 한 시간을 더합니다.
+  RA_GAME_OFF: RetroAchievements 끄기
+  HINT_RA_GAME_OFF: 이 게임을 RetroAchievements 없이 실행합니다. RetroAchievements를 끈 것과 같이 시작합니다. 다른 게임은 그대로입니다.
+  GLC_UDPBD: '      UDPBD'
+  GLC_MMCE: '      MMCE'
+  GLC_NETWORK: '      네트워크(SMB/NFS)'
+  GLC_UDPFS: '      UDPFS'
+  COVER_SHAPE: 표지 모양
+  HINT_COVER_SHAPE: '혼합은 각 표지를 자체 틀에 그립니다. PS2, PS1, APP는 모든 표지를 그 틀에 맞춰 잘라 그립니다: PS2에서는 PS1 표지의 왼쪽 로고 띠가, PS1에서는 PS2 표지의 위쪽 로고 띠가 잘립니다.'
+  COVER_ART_SOURCE: 표지 이미지
+  HINT_COVER_ART_SOURCE: 일반은 ART/<game ID>_COV를 씁니다. PSBBN은 LUNA처럼 ART/PSBBN/<game ID>.png의 PSBBN Art Database 정사각형 그림을 쓰고, 없는 게임은 일반 표지를 씁니다. 자르기는 모든 일반 표지의 로고 띠를 잘라 PS2 케이스 틀을 채웁니다.
+  APPS_ART_SOURCE: 앱 이미지 출처
+  HINT_APPS_ART_SOURCE: APPS 그림을 가져오는 곳입니다. 앱 장치는 각 앱이 있는 장치에서 읽습니다. 다른 선택은 모든 앱의 그림을 그 장치의 ART 폴더에서 읽고, 시작 모드가 수동이면 처음 필요할 때 그 장치를 시작합니다. 꺼진 장치는 시작하지 않고 앱 자체의 장치를 씁니다.
+  RA_NETPAD: RA 네트워크 게임패드(실험적)
+  HINT_RA_NETPAD: 'xeRAbora PAD 탭의 버튼: 이 메뉴에서, 그리고 기록 중인 게임에서는 30초 후 포트 1에서'
+  NETPAD_MODE: 네트워크(xeRAbora)
+  UPDATE_INSTALLING: 설치 중...(%d / %d KB)
+  UPDATE_FINISHING_ELF: ELF 쓰기 마무리 중...
+  UPDATE_STALLED_RESTART: 설치 전에 업데이트 다운로드 시간이 초과되었습니다. 본체가 아직 바쁘면 RiptOPL을 다시 시작하세요.
+  DATE_TIME_SYNC_DNS: PS2에 네트워크 주소는 있지만 시간 서버를 찾지 못했습니다. 공유기나 연결을 공유하는 PC로 가는 케이블처럼 인터넷으로 가는 경로가 필요합니다. 고정 주소라면 네트워크 설정의 게이트웨이와 DNS를 확인하세요.
+  VCD_NAME_NOT_READABLE: POPSTARTER는 이런 문자가 든 이름을 열 수 없습니다. 게임 이름을 바꾸세요.

@@ -704,6 +704,348 @@ translations:
   GLC_HDD_APA: "      HDD Internal (APA)"
   ADV_HDD_CACHE: "      HDD Internal (APA)"
   ADV_SMB_CACHE: "      Jaringan (SMB/NFS)"
+  VCD_USB_MODE_EXFAT: exFAT
+  VCD_USB_MODE_FAT32: fat32
+  BDMA_SRC_ILINK: iLink
+  BDMA_MODE_ILINK: iLink
+  RA_NA_HDD: Game HDLoader tidak punya berkas image untuk di-hash
+  RA_NA_HDD2: Buat .wl di xeRAbora lalu taruh di RA/ pada folder berbagi
+  HINT_POPS_GAMEID_DIR: Beri nama folder simpanan tiap game sesuai ID disknya, mis. POPS/SLUS_123.45/. Salin dulu SLOT0/SLOT1.VMC ke sana.
+  HINT_POPS_DISCS_DIR: Satu folder simpanan untuk semua disk game, dari POPS/DISCS_DIR.TXT di server. Salin dulu SLOT0/SLOT1.VMC ke sana.
+  HINT_POPS_CHEATS_WS: Baca CHEATS_WS.TXT alih-alih CHEATS.TXT bila folder game memilikinya.
+  POPS_PATHMAP_ERR: Tidak dapat menulis mc?:/POPSTARTER/PATHMAP.INI (perlu folder POPSTARTER, maksimal 512 byte).
+  HINT_AUTO_CREATE_VMC: Bila slot 1 tidak diberi kartu, buat kartu 8 MB di perangkat game lalu tetapkan. Kartu yang ada tetap disimpan. Tidak tersedia untuk game HTTP atau HDD internal di Neutrino.
+  AUTO_VMC_TIMEOUT: Pembuatan VMC tidak selesai. Peluncuran dibatalkan.
+  AUTO_VMC_INVALID: VMC yang ada untuk game ini tidak bisa dipakai loader ini. VMC itu tetap disimpan. Pilih kartu di Pengaturan Game.
+  AUTO_VMC_STILL_RUNNING: Pembuatan VMC masih berjalan. Tetap di menu dan tunggu sebelum mencoba lagi.
+  NEUTRINO_DVR_QUICKBOOT: Peluncuran DVR memerlukan reset mode PSX. Hapus opsi -qb yang aktif.
+  NEUTRINO_DVR_FILE_MISSING: Pendamping DVR Neutrino tidak lengkap. Berkas yang diperlukan hilang atau jalurnya terlalu panjang
+  ERR_VMC_LBA_RANGE_CONTINUE: VMC %s di slot %d berada di luar rentang disk yang didukung core bawaan. Lanjutkan tanpa kartu ini?
+  ERR_VMC_LAYOUT_CONTINUE: Tata letak disk VMC %s di slot %d tidak dapat diverifikasi. Lanjutkan tanpa kartu ini?
+  ERR_VMC_PFS_LIMIT_CONTINUE: VMC %s di slot %d melebihi batas peta blok PFS core bawaan. Lanjutkan tanpa kartu ini?
+  VMC_PFS_LIMIT_ON_CREATE: VMC dibuat, tetapi HDD menyimpannya dalam lebih banyak potongan daripada yang dapat dipetakan core bawaan, jadi akan dilewati saat peluncuran dan kartu asli yang dipakai. Kosongkan ruang di partisi OPL lalu buat lagi.
+  MODE8: Mode 8
+  HINT_MODE8: Baca lambat -- Baca akurat dibatasi kecepatan CD (~900KB/s) untuk game DVD yang audionya rusak di Mode 1
+  BDMA_ERR_OLD: Folder POPS di perangkat berisi driver BDMA lama -- salin folder POPS dari rilis ini ke sana.
+  NEUTRINO_VMC_FRAG_BUDGET_CONTINUE: Berkas game dan VMC memakai %d/%d fragmen, melebihi batas bersama Neutrino. Lewati VMC %s dan pakai Memory Card fisik di slot %d?
+  VMC_REBUILD: Bangun ulang
+  HINT_VMC_REBUILD: Menyalin kartu ini ke satu berkas utuh yang bisa dipakai core bawaan. Perlu ruang kosong untuk satu salinan selama berjalan.
+  VMC_FILE_NEEDS_REBUILD: Terlalu terfragmentasi untuk core bawaan
+  VMC_REBUILD_CONFIRM: Bangun ulang VMC ini? Simpanannya disalin ke berkas baru dalam satu potongan dan diperiksa byte demi byte sebelum menggantikan kartu. Tidak ada berkas cadangan yang dibuat.
+  VMC_REBUILD_DONE: VMC dibangun ulang dalam satu potongan.
+  VMC_REBUILD_NO_ROOM: Ruang kosong utuh tidak cukup untuk membangun ulang VMC ini. Tidak ada yang diubah. Kosongkan ruang di perangkat lalu coba lagi.
+  VMC_REBUILD_FAILED: VMC tidak dapat dibangun ulang. Tidak ada yang diubah.
+  VMC_REBUILD_ABORTED: Pembangunan ulang dibatalkan. Tidak ada yang diubah.
+  VMC_REBUILD_STUCK: VMC sudah disalin tetapi tidak dapat ditukar. Simpanan Anda ada di berkas .new di folder VMC -- jika kartu tidak kembali, ganti nama berkas itu menjadi .bin di PC.
+  VMC_REBUILD_UNSYNCED: VMC dibangun ulang, tetapi HDD tidak dapat memastikan perubahan tersimpan. Periksa simpanan kartu sebelum mengandalkannya.
+  EMBER_SELECT_DISC: Pilih disk awal
+  EMBER_DISC_ENTRY: 'Disk %d: %s'
+  EMBER_DISCS_INVALID: Tidak dapat membaca discs.txt. Gunakan satu nama berkas CUE per baris (hingga 16), dengan semua disk di folder game.
+  EMBER_DISC_ARGS_TOO_LONG: Argumen peluncuran disk yang dipilih terlalu panjang. Persingkat folder game atau nama berkas CUE.
+  VMC_SAVES: Simpanan
+  HINT_VMC_SAVES: Simpanan di kartu ini. Salin ke folder di drive, salin simpanan kembali, atau hapus satu.
+  VMC_ON_CARD: Di kartu
+  HINT_VMC_ON_CARD: Pilih simpanan di kartu dengan Kiri dan Kanan, lalu Salin keluar atau Hapus.
+  VMC_FREE: Kosong
+  VMC_IN_FOLDER: Di folder
+  HINT_VMC_IN_FOLDER: Pilih folder simpanan atau berkas .psu dengan Kiri dan Kanan, lalu Salin masuk.
+  VMC_FOLDER: Folder
+  VMC_EXPORT: Salin keluar
+  HINT_VMC_EXPORT: Menyalin simpanan yang dipilih ke folder, sebagai folder simpanan tersendiri. Kartu tidak diubah.
+  VMC_IMPORT: Salin masuk
+  HINT_VMC_IMPORT: Menyalin folder simpanan atau berkas .psu yang dipilih ke kartu.
+  HINT_VMC_SAVE_DELETE: Menghapus simpanan yang dipilih dari kartu.
+  VMC_SAVE_EXPORTED: '%s disalin ke %s.'
+  VMC_SAVE_IMPORTED: '%s disalin ke kartu.'
+  VMC_SAVE_DELETE_CONFIRM: Hapus %s dari kartu ini? Tidak dapat dibatalkan.
+  VMC_SAVES_ERR_NOT_CARD: Berkas ini bukan image memory card PS2 yang dapat dibaca.
+  VMC_SAVES_ERR_READ_ONLY: Image kartu ini memiliki data ECC (kartu PCSX2). Simpanannya bisa disalin keluar, tetapi tidak dapat diubah di sini.
+  VMC_SAVES_ERR_NO_ROOM: Ruang kosong di kartu tidak cukup untuk simpanan ini.
+  VMC_SAVES_ERR_EXISTS: Simpanan dengan nama itu sudah ada.
+  VMC_SAVES_ERR_TOO_BIG: Simpanan ini terlalu besar untuk memory card, berisi lebih dari 64 berkas, atau namanya lebih dari 32 karakter.
+  VMC_SAVES_ERR_WRITE: Simpanan tidak dapat ditulis. Apakah drive penuh atau dilindungi tulis?
+  VMC_SAVES_ERR_READ: Image kartu tidak dapat dibaca, atau tabelnya rusak.
+  FONT_SIZE: Ukuran font
+  HINT_FONT_SIZE: Ukuran teks menu standar. Font tema dengan ukuran poin lain tetap pada ukuran aslinya.
+  GLYPH_SET: Ikon tombol
+  HINT_GLYPH_SET: Gambar tombol pada petunjuk. Tema memakai milik tema (atau kunci glyph_set-nya); pilihan lain menggantinya di semua tema.
+  GLYPHS_BUILTIN: Bawaan
+  GLYPHS_STANDARD: Standar
+  GLYPHS_WHITE: Putih
+  RA_BADGE_POS: Tanda RA di daftar game
+  RA_BADGE_PREFIX: Awalan
+  RA_BADGE_SUFFIX: Akhiran
+  HINT_RA_BADGE_SUFFIX: Awalan menaruh "RA " sebelum nama. Akhiran menaruh " [RA]" sesudahnya. Keduanya menjaga urutan abjad.
+  HINT_SMB_PORT: 'Port SMB PC. Windows, Samba, dan NAS memakai 445. PS2 Servers: port yang ditampilkan kartunya. Pilih, lalu tekan Segitiga untuk mengetik angkanya.'
+  NEUTRINO_DVR_BACKEND_OVERRIDE: Peluncuran DVR memilih backend-nya sendiri. Hapus -bsd= dan -bsdfs= dari argumen Neutrino global dan per game.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino tidak melacak pencapaian untuk game HDD (HD Loader). Meluncurkan tanpa pencapaian. Core OPL melacaknya.
+  MMCE_GAMEID_CARD_WAIT: MMCE sedang menyiapkan memory card game ini (%d dtk). Game mulai saat selesai; START memulainya sekarang.
+  POPS_FILES_MISSING: 'POPSTARTER memerlukan berkas POPS milik Sony dan ini hilang: %s (di %s%s). Tanpanya game menampilkan layar hitam. Tetap luncurkan?'
+  SORT_AZ: A ke Z
+  SORT_LAST_PLAYED: Terakhir dimainkan
+  VIEW_RECENT: Menampilkan yang baru dimainkan
+  RANDOM_GAME: Game acak
+  RANDOM_GAME_NONE: Tidak ada game di halaman ini untuk dipilih.
+  ALL_GAMES: Semua game
+  ALL_GAMES_LIST: Daftar semua game
+  HINT_ALL_GAMES: Satu halaman mencantumkan game dari setiap perangkat yang aktif, PS2, PS1, dan aplikasi bersama. Tab perangkat menyingkir saat gamenya sudah di sana. Game di dua perangkat menampilkan nama tiap perangkat. L3 berganti Semua, PS2, PS1, Aplikasi, Favorit, dan Terbaru.
+  VIEW_ALL_GAMES: Menampilkan semua game
+  VIEW_FAVORITES: Menampilkan favorit
+  HIDE_GAME: Sembunyikan game
+  UNHIDE_GAME: Tampilkan game lagi
+  HIDE_GAME_CONFIRM: Sembunyikan %s? Game ini hilang dari semua daftar, termasuk Semua game dan Favorit. Pengaturan > Pustaka > Daftar > Tampilkan game tersembunyi menampilkannya lagi.
+  GAME_HIDDEN: 'Disembunyikan: %s'
+  GAME_UNHIDDEN: 'Ditampilkan lagi: %s'
+  HIDDEN_SAVE_FAILED: Daftar tersembunyi tidak dapat ditulis ke perangkat game. Apakah dilindungi tulis?
+  HIDDEN_NO_LIST: Perangkat ini tidak dapat menyimpan daftar tersembunyi.
+  SHOW_HIDDEN_GAMES: Tampilkan game tersembunyi
+  HINT_SHOW_HIDDEN_GAMES: Mencantumkan game yang disembunyikan dengan Sembunyikan game, agar bisa ditampilkan lagi dari menunya. Tiap perangkat menyimpan hidden.txt sendiri.
+  DELETE_GAME_PLAN: 'Hapus %s? Dihapus: %d berkas game, %d berkas pengaturan, %d gambar, dan %d berkas cheat. Disimpan: simpanan VMC-nya.'
+  DELETE_GAME_SHARED: Ada salinan lain game ini di perangkat ini, jadi pengaturan, gambar, dan cheat-nya tetap.
+  DELETE_GAME_LAST_CHECK: 'Pemeriksaan terakhir: %s dihapus permanen dan tidak dapat dikembalikan. Hapus?'
+  GAME_DELETED: 'Dihapus: %s'
+  GAME_DELETED_PARTLY: '%s dihapus, tetapi beberapa berkas pengaturan, gambar, atau cheat-nya tidak dapat dihapus.'
+  GAME_DELETE_FAILED: '%s tidak dapat dihapus. Apakah perangkat dilindungi tulis?'
+  POPS_COPY_OFFER: Berkas POPS milik Sony ada di %s. Salin %s ke %s%s lalu luncurkan?
+  POPS_COPYING: Menyalin %s...
+  POPS_COPY_FAILED: '%s tidak dapat disalin ke %s%s. Apakah drive penuh atau dilindungi tulis?'
+  DRIVE_STATUS: Status drive
+  DRIVE_STATUS_SCANNING: Memeriksa drive...
+  DRIVE_STATUS_SPACE: '%s kosong dari %s (%s, %s kluster)'
+  DRIVE_STATUS_EXFAT_HDD: HDD internal (exFAT)
+  DRIVE_STATUS_UNKNOWN: drive jenis tak dikenal
+  DRIVE_STATUS_HDD: 'HDD internal (APA): %s kosong dari %s'
+  DRIVE_STATUS_MC: 'Memory card %d: %d KB kosong'
+  DRIVE_STATUS_NONE: Belum ada drive yang aktif. Aktifkan satu dari halamannya, atau setel ke Otomatis di Pengaturan.
+  DRIVE_STATUS_SETTINGS: 'Pengaturan: %s'
+  SAVE_DIAGNOSTICS: Simpan diagnostik
+  HINT_SAVE_DIAGNOSTICS: Menulis catatan RiptOPL tentang stik, drive, kartu MMCE, dan peluncuran terakhir ke DIAG.TXT di folder pengaturan. Kirimkan bersama laporan bug.
+  DIAG_SAVED: Diagnostik ada di %s.
+  DIAG_SAVE_FAILED: Diagnostik tidak dapat ditulis ke %s. Apakah perangkat dilindungi tulis?
+  ERR_VMC_FRAGMENTS_CONTINUE: VMC %s terdiri dari %d fragmen. Lanjutkan dengan Memory Card di slot %d?
+  VMC_DEFRAGMENT_HINT: Cadangkan VMC ke PC, hapus dari perangkat, lalu salin kembali. Jika masih terfragmentasi, kosongkan ruang lalu coba lagi. Jangan pernah menghapus satu-satunya salinan Anda.
+  IGR_MENU: Menu dalam game (Beta)
+  HINT_IGR_MENU: 'Kombinasi IGR menjeda game di bawah menu: Lanjutkan, Cheat, Keluar game, Matikan. Hanya game core OPL di PS2 asli; bila tidak bisa menggambar, kombinasi keluar dari game seperti sebelumnya.'
+  IGR_ALT_COMBO: Kombinasi IGR
+  HINT_IGR_ALT_COMBO: 'Tombol untuk keluar dari game (game core OPL). Tekan untuk merekam milik Anda: tahan minimal 3 tombol selama 3 detik. Dengan kombinasi sendiri, kombinasi biasa diserahkan ke game, dan hanya Kombinasi IGR mati (jika diatur) atau tombol daya yang mematikan.'
+  IGR_POWER_COMBO: Kombinasi IGR mati
+  HINT_IGR_POWER_COMBO: 'Mati secara bawaan. Tekan untuk merekam tombol yang mematikan konsol dari game (game core OPL): tahan minimal 3 tombol selama 3 detik. Harus berbeda dari Kombinasi IGR.'
+  IGR_POWER_COMBO_RECORD: Tahan tombol untuk kombinasi mati Anda (minimal 3) selama 3 detik. Tahan Segitiga saja 5 detik untuk menonaktifkannya. Tahan Lingkaran saja 5 detik untuk membatalkan.
+  IGR_COMBO_TAKEN: Kombinasi IGR dan Kombinasi IGR mati harus memakai tombol berbeda. Tidak ada yang diubah.
+  IGR_COMBO_RECORD: Tahan tombol untuk kombinasi IGR Anda (minimal 3) selama 3 detik. Tahan Segitiga saja 5 detik untuk kembali ke kombinasi biasa (L1+L2+R1+R2+Start+Select). Tahan Lingkaran saja 5 detik untuk membatalkan.
+  IGR_COMBO_USE_DEFAULT: Kembali ke kombinasi biasa
+  IGR_COMBO_TURN_OFF: Nonaktifkan
+  GRID_LAYOUT: Tata letak kisi
+  HINT_GRID_LAYOUT: 'Sampul per halaman di tampilan Kisi: milik tema, atau preset. Gambar 16:9 memuat lebih banyak kolom, dan tiap preset menampilkan bentuknya pada gambar saat ini. Kisi (7x2) mempertahankan bentuknya.'
+  GRID_COMPACT: Rapat
+  LIBRARY: Pustaka
+  LIBRARY_PAGES: Halaman
+  HINT_LIBRARY: Halaman memberi tiap perangkat tab sendiri. Daftar semua game menaruh game dari setiap perangkat aktif, PS2, PS1, dan aplikasi, dalam satu halaman. Sama dengan Daftar semua game di Sumber Game.
+  VMC_EXPORT_PSU: Salin keluar sebagai PSU
+  HINT_VMC_EXPORT_PSU: Menyalin simpanan yang dipilih ke folder sebagai satu berkas .psu, format simpanan yang dipakai uLaunchELF, EMS, dan Apollo. Kartu tidak diubah.
+  VMC_SAVES_ERR_PSU: Berkas .psu ini terpotong atau bukan simpanan PS2.
+  FILE_MANAGER: Pengelola berkas
+  FM_DRIVES: Drive
+  FM_UP: .. (naik satu folder)
+  FM_PAGE: Halaman %d dari %d, %d entri
+  FM_EMPTY: Folder ini kosong.
+  FM_CANT_OPEN: '%s tidak dapat dibuka.'
+  FM_CLIP_COPY: 'Papan klip: %d untuk disalin'
+  FM_CLIP_CUT: 'Papan klip: %d untuk dipindah'
+  FM_MARKED: '%d ditandai'
+  FM_PASTE: Tempel di sini
+  FM_NEW_FOLDER: Folder baru
+  FM_OPEN: Buka
+  FM_COPY: Salin
+  FM_CUT: Potong
+  FM_MARK: Tandai
+  FM_UNMARK: Hapus tanda
+  FM_PASTE_PSU: Tempel sebagai PSU
+  FM_NO_SAVES: Tidak ada isi papan klip yang berupa folder simpanan (folder dengan icon.sys).
+  FM_UNPACK_PSU: Bongkar PSU di sini
+  HINT_FM_ROW: Silang membuka folder, atau menampilkan apa yang bisa dilakukan pada berkas. Kotak menandainya. Segitiga menampilkan apa yang bisa dilakukan padanya. L1/R1 berganti halaman, Lingkaran naik satu folder.
+  HINT_FM_PASTE: 'Menyalin atau memindahkan isi papan klip ke folder ini. Nama yang sudah ada tidak pernah diganti: dilewati dan disebutkan. Folder simpanan yang ditempel ke memory card masuk ke root kartu, dan .psu yang ditempel di sana dibongkar menjadi simpanannya.'
+  HINT_FM_NEW_FOLDER: Membuat folder di sini, dengan nama yang Anda ketik.
+  HINT_FM_COPY: Menaruh entri yang ditandai, atau yang ini bila tak ada yang ditandai, ke papan klip. Tempel di sini menyalinnya.
+  HINT_FM_CUT: Menaruh entri yang ditandai, atau yang ini bila tak ada yang ditandai, ke papan klip. Tempel di sini memindahkannya; tiap entri baru meninggalkan tempat lama setelah utuh di tempat baru.
+  HINT_FM_RENAME: Memberi nama baru pada entri ini, diketik dengan papan ketik.
+  HINT_FM_DELETE: Menghapus entri yang ditandai, atau yang ini bila tak ada yang ditandai, folder beserta seluruh isinya. Anda ditanya dulu.
+  HINT_FM_PASTE_PSU: 'Membuat satu berkas .psu di sini dari tiap folder simpanan di papan klip (folder dengan icon.sys): format simpanan yang dipakai uLaunchELF, EMS, dan Apollo. Simpanannya sendiri tidak diubah.'
+  HINT_FM_UNPACK_PSU: Membongkar .psu ini ke folder simpanannya di sini. Di memory card, simpanan masuk ke root kartu, tempat game mencarinya.
+  HINT_FM_OPEN: Membuka folder ini.
+  HINT_FM_RUN: Menjalankan ELF ini, seperti aplikasi di halaman Aplikasi dijalankan.
+  HINT_FM_MARK: Menandai entri ini, agar Salin, Potong, dan Hapus berlaku pada semua yang ditandai. Kotak pada baris melakukan hal yang sama.
+  FM_DELETE_CONFIRM: Hapus %s? Tidak dapat dibatalkan.
+  FM_DELETE_MARKED_CONFIRM: Hapus %d entri yang ditandai? Tidak dapat dibatalkan.
+  FM_WORKING: Menyalin %s... %d%%
+  FM_DELETING: Menghapus %s...
+  FM_FAILED: '%s: %s'
+  FM_ERR_EXISTS: Sesuatu dengan nama itu sudah ada.
+  FM_ERR_INSIDE: Folder tidak dapat masuk ke dalam dirinya sendiri.
+  FM_ERR_NAME: Nama itu tidak dapat dipakai di sini.
+  FM_ERR_READ: Tidak dapat dibaca.
+  FM_ERR_WRITE: Tidak dapat ditulis. Apakah drive penuh atau dilindungi tulis?
+  FM_ERR_DELETE: Tidak dapat dihapus.
+  FM_ERR_DEEP: Foldernya terlalu dalam.
+  FM_ERR_MEMORY: Memori tidak cukup.
+  FM_READ_ONLY: Aktifkan Operasi Tulis di Pengaturan untuk mengubah berkas.
+  FM_RUN_HDD: ELF di HDD internal dijalankan dari halaman Aplikasi.
+  ALT_BACKGROUND: Latar alternatif
+  HINT_ALT_BACKGROUND: Menampilkan latar alternatif tema (alt= di conf_theme.cfg-nya) alih-alih latar bawaannya. Tema tanpa latar alternatif tidak berubah.
+  VMC_KIND_SERIES: 'Kartu seri: game dalam seri ini memakai nama ini secara bawaan, jadi simpanan di dalamnya bisa dibawa antar game.'
+  VMC_KIND_GAME: 'Kartu game: dinamai sesuai ID game ini.'
+  VMC_KIND_GENERIC: 'Kartu umum: dipakai bersama semua game yang disetel ke kartu umum yang sama.'
+  NEUTRINO_SMB_UNSUPPORTED: Neutrino ini tidak mendukung SMB -- meluncurkan dengan core OPL.
+  NEUTRINO_SMB_PORT: Neutrino hanya menjangkau SMB di port 445 -- meluncurkan dengan core OPL.
+  NEUTRINO_SMB_DIALECT: Server ini tidak menawarkan SMB 3.0, yang diperlukan Neutrino -- meluncurkan dengan core OPL.
+  NEUTRINO_SMB_VMC: Neutrino tidak dapat menulis VMC di folder berbagi SMB -- meluncurkan dengan core OPL.
+  NEUTRINO_SMB_LIMITS: Pengaturan SMB ini melampaui batas Neutrino -- meluncurkan dengan core OPL.
+  MENU_ROW_CHANGED: Daftar game berubah saat ini terbuka, jadi tidak ada yang dilakukan. Silakan coba lagi.
+  BOOT_THEME_WAIT: Tunggu tema saat boot
+  HINT_BOOT_THEME_WAIT: 'Detik layar awal menunggu tema tersimpan Anda saat drive-nya menyala. 0 = Mati: menu langsung terbuka dan tema muncul begitu ditemukan.'
+  PS1_DUPLICATES: Duplikat PS1
+  HINT_PS1_DUPLICATES: 'Game PS1 yang sekaligus VCD POPSTARTER dan image Ember. Keduanya: dua baris. Ember: hanya Ember. POPSTARTER: hanya VCD. Judul yang sama, mengabaikan huruf besar/kecil dan ID disk di depan, adalah game yang sama. Hanya tampilan.'
+  PS1_DUPLICATES_BOTH: Keduanya
+  LIST_CFG_TEXT: Judul dan deskripsi daftar
+  HINT_LIST_CFG_TEXT: 'Judul dan Deskripsi dari CFG game yang ditampilkan tema di samping daftar game. Tema: sesuai setelan tema. Nyala: tampil meski tema mematikannya. Mati: disembunyikan. Halaman info tetap menampilkannya.'
+  APP_HANDOFF_PATH: Jalur yang diberikan ke aplikasi
+  HINT_APP_HANDOFF_PATH: 'Lama: aplikasi BDM menerima massN:/...; perangkat lain tetap memakai jalur biasa. Bertipe: aplikasi BDM yang didukung menerima usbN:/..., ataN:/..., ilinkN:/... atau mx4sioN:/... bila dikenali, jika tidak massN:. Hanya jalur ke aplikasi yang berubah; pemuatan ELF tetap. Cfg per aplikasi: HANDOFFPATH=LEGACY atau TYPED.'
+  APP_HANDOFF_LEGACY: Lama (mass)
+  APP_HANDOFF_TYPED: Bertipe (usb0:, ata0:)
+  CONSOLE_ILINK_ID: ID i.LINK konsol
+  HINT_CONSOLE_ILINK_ID: Hanya core OPL bawaan; Neutrino mengabaikannya. Masukkan 16 digit heksadesimal sesuai urutan byte. Kosong atau semua nol memakai ID konsol ini. Tidak mengubah perangkat keras penyimpanan i.LINK.
+  INVALID_CONSOLE_ILINK_ID: ID i.LINK konsol harus kosong atau tepat 16 digit heksadesimal (0-9, A-F). Pengaturan tidak disimpan.
+  LAUNCH_CONSOLE_ILINK_ID_FALLBACK: ID i.LINK konsol yang tersimpan tidak valid dan diabaikan. Game ini akan memakai ID konsol yang asli.
+  NETWORK_SMB2_FALLBACK: '%d: Driver SMB2 tidak termuat. Menjelajah dengan SMBv1 sampai mulai berikutnya.'
+  NETCFG_PROTOCOL: Protokol
+  NETCFG_ACCESS: Akses
+  NETCFG_SMB_VERSION: Versi SMB
+  BDM_DEVICES_START_MODE: Mode mulai perangkat BDM
+  SOURCE_BDM_HDD: '      HDD internal (exFAT)'
+  SOURCE_USB: '      USB'
+  SOURCE_MX4SIO: '      MX4SIO'
+  SOURCE_PCCF: '      PC CARD CF (eksperimental)'
+  SOURCE_DVR: '      DESR DVR (eksperimental)'
+  SOURCE_ILINK: '      iLink'
+  NET_CONNECTIVITY: Konektivitas jaringan
+  SOURCE_NET_PROTOCOL: '      Protokol'
+  APPS_START_MODE: Mode mulai halaman Aplikasi
+  FAV_START_MODE: Mode mulai halaman Favorit
+  VCD_LIST_SETTINGS: Pengaturan daftar game VCD
+  MMCE_SEND_GAMEID: Kirim GameID saat peluncuran
+  DISCART: Gambar disk
+  BGART: Gambar latar
+  ART_DELAY: Jeda gambar
+  APPLYGAMEID_BARCODE: Tampilkan barcode GameID (Pixel FX)
+  NEUTRINO_ADV_ARGS: Argumen lanjutan Neutrino
+  ADV_HDD_SPINDOWN: Spindown HDD
+  ADV_BDM_CACHE: '      USB, MX4SIO, iLink, UDPBD'
+  SEL_COLORED: 'Pilihan: berwarna'
+  HINT_SEL_COLORED: Menggambar baris terpilih dengan Warna Pilihan. Mati menggambarnya dengan warna yang sama seperti baris lain.
+  SEL_CURSOR: 'Pilihan: kursor'
+  HINT_SEL_CURSOR: Menggambar bilah kecil di tepi kiri baris terpilih. Tema yang menggarisbawahi baris tidak memiliki kursor.
+  SEL_HIGHLIGHT: 'Pilihan: sorotan'
+  HINT_SEL_HIGHLIGHT: Menggambar bilah di belakang baris terpilih, atau garis di bawahnya pada tema yang memakainya.
+  SHOW_LEGEND: Tampilkan legenda
+  HINT_SHOW_LEGEND: Menampilkan legenda tombol di bawah menu dan halaman info. Mati menyembunyikannya di semua tema; tombol tetap berfungsi.
+  WALLPAPER: Wallpaper pengguna
+  HINT_WALLPAPER: Menggambar wallpaper.png dari folder tempat pengaturan Anda disimpan di belakang halaman menu, di tema apa pun. Maksimal 512x512, palet 8-bit (256 warna).
+  AMBIENT_EFFECTS: Efek suasana
+  HINT_AMBIENT_EFFECTS: Menampilkan adegan cahaya kristal yang mulus, plus konvergensi singkat saat peluncuran. Mati mempertahankan latar statis dan transisi peluncuran asli.
+  WALLPAPER_MISSING: 'Wallpaper pengguna: tidak ada wallpaper.png di folder pengaturan. Latar tema ditampilkan.'
+  WALLPAPER_REJECTED: 'Wallpaper pengguna: wallpaper.png harus maksimal 512x512 dengan palet 8-bit (256 warna). Latar tema ditampilkan.'
+  POPSTARTER_SMB_V1: POPSTARTER terhubung dengan SMBv1 untuk game ini. Server di Pengaturan Jaringan POPSTARTER harus menerima SMBv1.
+  EXIT_MENU: Keluar ke
+  HINT_EXIT_MENU: 'Browser PS2: membuka Browser, mempertahankan program menu kartu (FMCB, OSDMenu) bila memungkinkan. OSDSYS (Lewati pembaruan): menu konsol tanpa program menu kartu. OSDSYS (Dengan pembaruan): keluar bawaan konsol. Pilihan BOOT: jalankan ELF yang disebut dari mc0:/BOOT, lalu mc1:/BOOT bila perlu.'
+  EXIT_MENU_CONSOLE: OSDSYS (Dengan pembaruan)
+  EXIT_MENU_BROWSER: Browser PS2
+  EXIT_MENU_OSDSYS_SKIPMC: OSDSYS (Lewati pembaruan)
+  CONFIRMATION_EXIT_APP: Keluar dari RiptOPL?
+  UPDATE_CHECK: Periksa pembaruan
+  UPDATE_CHECKING: Memeriksa pembaruan...
+  UPDATE_NEWEST: Anda memakai build terbaru (%d).
+  UPDATE_AGAIN: Tetap unduh lagi?
+  UPDATE_AVAILABLE: Build %d tersedia (Anda punya %d). Unduh dan pasang?
+  UPDATE_DOWNLOADING: Mengunduh pembaruan... %d KB
+  UPDATE_DONE: Diperbarui ke build %d. Akan dimulai saat Anda membuka RiptOPL berikutnya.
+  UPDATE_ERR_PLACE: ELF yang berjalan tidak dapat dikenali untuk pembaruan aman. Jalankan dari memory card, MMCE, USB/exFAT, atau jalur partisi APA lengkap.
+  UPDATE_ERR_UNVERSIONED: Build ini tidak memiliki nomor build untuk dibandingkan dengan rilis. Unduh rilis dari GitHub saja.
+  UPDATE_ERR_NETBUSY: Jaringan sedang dipakai UDPBD atau UDPFS. Pilih SMB, HTTP, atau Mati sebagai protokol jaringan, mulai ulang RiptOPL, lalu coba lagi.
+  UPDATE_ERR_NETWORK: Tidak ada jaringan. Periksa kabel dan pengaturan jaringan.
+  UPDATE_ERR_CLOCK: Setel jam konsol dari Tanggal dan Waktu di menu utama. Koneksi aman memerlukannya.
+  UPDATE_ERR_GITHUB: Koneksi aman GitHub gagal (galat %d).
+  UPDATE_ERR_WRITE: Pembaruan tidak dapat ditulis. Apakah perangkat penuh? RiptOPL tidak diubah.
+  UPDATE_ERR_VERIFY: Unduhan tidak cocok dengan checksum rilis. RiptOPL tidak diubah.
+  UPDATE_ERR_SWAP: ELF tidak dapat diganti. Jika RiptOPL tidak mau mulai, salin lagi ke perangkat.
+  UPDATE_ERR_RESTORE: ELF tidak dapat diganti atau dikembalikan. Yang lama adalah %s.BAK di sebelahnya. Ganti namanya kembali dengan pengelola berkas.
+  DATE_TIME: Tanggal dan waktu
+  HINT_DATE_TIME: Menyetel jam konsol, dalam zona waktu yang dipilih di Konfigurasi Sistem konsol.
+  DATE: Tanggal
+  TIME: Waktu
+  DATE_TIME_ERROR: Jam tidak disetel. Periksa tanggal lalu coba lagi.
+  DATE_TIME_SYNC: Setel dari internet
+  HINT_DATE_TIME_SYNC: Menyetel jam konsol dari internet. Baris Zona waktu menentukan cara tampilnya.
+  DATE_TIME_SYNCING: Mengambil waktu dari internet...
+  DATE_TIME_SYNCED: Jam disetel dari internet.
+  DATE_TIME_SYNC_ERROR: Tidak ada server waktu yang menjawab. Periksa kabel dan pengaturan jaringan, lalu coba lagi.
+  CAT_NFS_SERVER: '- Server NFS -'
+  NFS_EXPORT: Ekspor NFS
+  HINT_NFS_EXPORT: Ekspor di server NFS, misalnya /srv/ps2, atau / untuk seluruh server. RiptOPL memakai NFS versi 4.0 di port 2049.
+  NFS_WRITES: Tulis NFS
+  HINT_NFS_WRITES: 'Mati: RiptOPL hanya membaca ekspor, apa pun yang diizinkan server, menyimpan pengaturan game di samping miliknya, dan tidak memakai VMC di sana. Nyala: ganti nama, hapus, simpan, dan VMC di ekspor, bila server mengizinkan.'
+  NFS_ERROR_CONN: '%d: Tidak dapat terhubung ke server NFS. Server harus menawarkan NFS versi 4.0 di port 2049.'
+  NFS_ERROR_ACCESS: '%d: Server NFS menolak PS2 ini.'
+  NFS_ERROR_EXPORT: '%d: Tidak dapat membuka ekspor NFS. Periksa Ekspor NFS dan alamat server.'
+  NFS_NEUTRINO_UNSUPPORTED: Neutrino ini tidak mendukung NFS -- meluncurkan dengan core OPL.
+  NEUTRINO_NFS_VMC: Neutrino tidak dapat menulis VMC di ekspor NFS -- meluncurkan dengan core OPL.
+  NFS_LIMITS: Pengaturan NFS ini melampaui batas Neutrino -- meluncurkan dengan core OPL.
+  NFS_READ_ONLY_VMC: Tulis NFS mati, jadi VMC tidak dapat dipakai di ekspor. Game menyimpan ke memory card asli.
+  NFS_NO_PS1: POPSTARTER tidak dapat meluncurkan lewat NFS. Pakai Ember, atau SMB, untuk game ini.
+  NFS_EMBER_NO_SAVES: Tulis NFS mati, jadi Ember tidak dapat menyimpan data memory card di folder game ini.
+  EXIT_MENU_BOOT2: mc?:/BOOT/BOOT2.ELF
+  EXIT_MENU_BOOT: mc?:/BOOT/BOOT.ELF
+  POPSTARTER_MMCE_TWO_CARDS: POPStarter memakai Slot 1 MMCE selama terhubung. Lepas kartu itu untuk meluncurkan game ini dari Slot 2.
+  L3_VIEW_FILTER: Tampilan/Filter
+  L3_HOLD_FOR_THEME: Tahan untuk tema
+  L3_TAP_FOR_FILTER: Ketuk untuk filter
+  UPDATE_OPEN_CLOCK: Periksa pembaruan memerlukan jam PS2. Buka Tanggal dan Waktu sekarang?
+  UPDATE_ERR_CONNECT: Tidak dapat terhubung ke GitHub (galat %d). Periksa DNS jaringan dan akses internet.
+  UPDATE_ERR_CERTIFICATE: Sertifikat GitHub tidak dapat diverifikasi (galat %d). Periksa Tanggal dan Waktu di menu utama.
+  UPDATE_ERR_RESPONSE: GitHub mengembalikan respons pembaruan yang tidak dapat dipakai (galat %d).
+  UPDATE_ERR_TIMEOUT: Permintaan pembaruan GitHub habis waktu (galat %d).
+  THEME_SETTINGS: Pengaturan tema
+  LAYOUT_SETTINGS: Pengaturan tata letak
+  HINT_LAYOUT_SETTINGS: Atur ukuran, animasi, dan peredupan Coverflow, atau pilih tata letak Kisi.
+  UPDATE_RELAUNCH: Jalankan sekarang?
+  UPDATE_RELAUNCH_FAILED: Pembaruan terpasang. Buka RiptOPL lagi dari launcher Anda.
+  UPDATE_ERR_METADATA: ELF terpasang, tetapi version.txt tidak dapat ditulis (galat %d). Periksa pembaruan untuk mencoba ulang berkas itu saja.
+  UPDATE_METADATA_RETRY: Menulis version.txt...
+  PROJECT_HOME: 'Beranda proyek:'
+  TIME_ZONE: Zona waktu
+  HINT_TIME_ZONE: Konsol mengikuti zona waktu dan waktu musim panas di Konfigurasi Sistem konsol. Pilih yang lain untuk menampilkan jam di zona itu.
+  TIME_ZONE_CONSOLE: Konsol
+  SUMMER_TIME: Waktu musim panas
+  HINT_SUMMER_TIME: Menambah satu jam pada zona waktu yang dipilih.
+  RA_GAME_OFF: RetroAchievements mati
+  HINT_RA_GAME_OFF: Luncurkan game ini tanpa RetroAchievements. Game dimulai seperti saat RetroAchievements dimatikan. Game lain tetap memakainya.
+  GLC_UDPBD: '      UDPBD'
+  GLC_MMCE: '      MMCE'
+  GLC_NETWORK: '      Jaringan (SMB/NFS)'
+  GLC_UDPFS: '      UDPFS'
+  COVER_SHAPE: Bentuk sampul
+  HINT_COVER_SHAPE: 'Campuran menggambar tiap sampul di kotaknya sendiri. PS2, PS1, atau APP menggambar semua sampul di kotak itu, gambarnya dipotong agar pas: di PS2, gambar PS1 kehilangan strip logo di kiri; di PS1, gambar PS2 kehilangan pita logo di atas.'
+  COVER_ART_SOURCE: Gambar sampul
+  HINT_COVER_ART_SOURCE: Normal memakai ART/<game ID>_COV. PSBBN memakai gambar persegi PSBBN Art Database di ART/PSBBN/<game ID>.png, seperti LUNA, dan sampul Normal untuk game yang tidak punya di sana. Potong memangkas strip logo dari tiap sampul Normal dan mengisi kotak casing PS2 dengannya.
+  APPS_ART_SOURCE: Sumber gambar aplikasi
+  HINT_APPS_ART_SOURCE: 'Asal gambar APLIKASI. Perangkat aplikasi membacanya dari perangkat tempat tiap aplikasi berada. Pilihan lain membaca gambar semua aplikasi dari folder ART perangkat itu, dan menyalakan perangkat itu saat pertama diperlukan bila mode mulainya Manual. Perangkat yang Mati tidak dinyalakan: perangkat aplikasi sendiri yang dipakai.'
+  RA_NETPAD: Gamepad jaringan RA (eksperimental)
+  HINT_RA_NETPAD: 'Tombol dari tab PAD xeRAbora: di menu ini, dan di port 1 pada game yang dilacak setelah 30 detik'
+  NETPAD_MODE: Jaringan (xeRAbora)
+  UPDATE_INSTALLING: Memasang... (%d / %d KB)
+  UPDATE_FINISHING_ELF: Menyelesaikan penulisan ELF...
+  UPDATE_STALLED_RESTART: Unduhan pembaruan habis waktu sebelum pemasangan. Mulai ulang RiptOPL jika konsol masih sibuk.
+  DATE_TIME_SYNC_DNS: PS2 punya alamat jaringan, tetapi tidak dapat mencari server waktu. Perlu jalur ke internet, misalnya kabel ke router atau ke PC yang berbagi koneksinya. Dengan alamat statis, periksa Gateway dan DNS di Pengaturan Jaringan.
+  VCD_NAME_NOT_READABLE: POPSTARTER tidak dapat membuka nama dengan karakter ini. Ganti nama game.
 # Corrections reviewed by a native Indonesian speaker (2026-11). These replace the upstream
 # OPL language pack strings too; see lng/README.md.
 overrides:
