@@ -275,6 +275,7 @@ argv = (args + b'\0').split(b'\0')[:-1]  # IOP modload splits the argument block
 parser = one(r'(struct ArgOption\n\{.*?\n\};\n\nstatic inline void ParseOptionInput\(.*?\n\}\n)', usbd, 'ParseOptionInput', re.S)
 table = one(r'(    static const struct ArgOption SupportedArgs\[\] = \{.*?NULL\}\};\n)', usbd, 'SupportedArgs table', re.S)
 loop = one(r'(    for \(i = 1; i < argc; i\+\+\) \{\n        for \(option = 0; SupportedArgs\[option\]\.param != NULL; option\+\+\) \{.*?\n    \}\n)', usbd, 'argument loop', re.S)
+scan_init = one(r'(    int scanRootPorts = [^;]+;\n)', usbd, 'root-port scan default')
 cfg = one(r'#else\nUsbdConfig usbConfig = \{\n(.*?)\n\};', usbd, 'MINI_DRIVER usbConfig', re.S)
 defaults = [int(x, 0) for x in re.findall(r'^\s*(0x[0-9A-Fa-f]+|\d+),?\s*//', cfg, re.M)]
 if len(defaults) != 10:
@@ -283,13 +284,13 @@ if len(defaults) != 10:
 FIELDS = ['maxDevices', 'maxEndpoints', 'maxTransfDesc', 'maxIsoTransfDesc', 'maxIoReqs', 'maxStaticDescSize',
           'maxHubDevices', 'maxPortsPerHub', 'hcdThreadPrio', 'cbThreadPrio']
 harness = (
-    '#include <stdio.h>\n'
+    '#include <stdio.h>\n#include <string.h>\n'
     'typedef struct {\n' + ''.join('    int %s;\n' % f for f in FIELDS) + '} UsbdConfig;\n'
     'static UsbdConfig usbConfig = {' + ', '.join(str(d) for d in defaults) + '};\n'
     + parser +
     'int main(int argc, char *argv[])\n{\n' + table +
-    '    const char *pArgs, *pParam;\n    int i, option;\n' + loop +
-    '    printf("' + ' '.join('%d' for _ in FIELDS) + '\\n", ' + ', '.join('usbConfig.' + f for f in FIELDS) + ');\n'
+    '    const char *pArgs, *pParam;\n    int i, option;\n' + scan_init + loop +
+    '    printf("%d ' + ' '.join('%d' for _ in FIELDS) + '\\n", scanRootPorts, ' + ', '.join('usbConfig.' + f for f in FIELDS) + ');\n'
     '    return 0;\n}\n')
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -300,8 +301,12 @@ with tempfile.TemporaryDirectory() as tmp:
     cc = subprocess.run(['gcc', '-std=gnu99', '-w', '-o', exe, src], capture_output=True, text=True)
     if cc.returncode:
         sys.exit('harness failed to compile:\n' + cc.stderr)
-    out = subprocess.run([exe] + [a.decode() for a in argv], capture_output=True, text=True, check=True).stdout
-got = dict(zip(FIELDS, (int(x) for x in out.split())))
+    for opts, expected_scan in (([], 1), (['thpri=2,3'], 1), ([a.decode() for a in argv], 0)):
+        out = subprocess.run([exe, *opts], capture_output=True, text=True, check=True).stdout
+        scan, *pool = map(int, out.split())
+        if scan != expected_scan:
+            fail('USBD root-port scan is %d with arguments %s, expected %d' % (scan, opts, expected_scan))
+got = dict(zip(FIELDS, pool))
 mini = dict(zip(FIELDS, defaults))
 print('usbd_mini parsed', argv, '->', got)
 
