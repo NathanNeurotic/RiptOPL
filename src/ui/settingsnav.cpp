@@ -30,9 +30,10 @@
 extern unsigned char settings_ui_png[];
 extern unsigned int size_settings_ui_png;
 
-// gfx/settings_ui.png (tools/make_settings_ui.py): a filled circle and a ring for the rounded corners, then one
-// white glyph per category.
-constexpr float SETUI_DISC_U = 2.0f, SETUI_RING_U = 22.0f, SETUI_ROUND_V = 2.0f, SETUI_ROUND = 16.0f;
+// gfx/settings_ui.png (tools/make_settings_ui.py): an 18x18 filled rounded square and an 18x18 ring
+// (8 px corner radius plus a 2 px flat stretch band) for 9-slice boxes, then one white glyph per category.
+constexpr float SETUI_DISC_U = 2.0f, SETUI_RING_U = 24.0f, SETUI_ROUND_V = 2.0f, SETUI_ROUND = 18.0f;
+constexpr float SETUI_SLICE_A = 8.5f, SETUI_SLICE_B = 9.5f;
 constexpr float SETUI_GLYPH_U = 2.0f, SETUI_GLYPH_V = 24.0f, SETUI_GLYPH_PITCH = 25.0f, SETUI_GLYPH = 24.0f;
 constexpr int SETUI_RADIUS = 8;
 constexpr int SETUI_BADGE = 22;
@@ -63,18 +64,25 @@ static void setuiQuad(float *xy, float *uv, u64 *col, int n, float x0, float y0,
         col[n * 6 + i] = color;
 }
 
-// The four corners of a box, each a quarter of the round picture at u.
-static void setuiCorners(GSTEXTURE *tex, float u, int x, int y, int w, int h, int rx, int ry, u64 color)
+// Append a 9-slice grid (or its 8-piece perimeter when `hollow` is set) from the 18x18 shape at u.
+static int setuiSlice(float *xy, float *uv, u64 *col, int quads, float u,
+                      const float xs[4], const float ys[4], u64 color, int hollow)
 {
-    float xy[48], uv[48];
-    u64 col[24];
-    const float half = SETUI_ROUND / 2, v = SETUI_ROUND_V, x1 = x + w, y1 = y + h;
+    const float us[4] = {u, u + SETUI_SLICE_A, u + SETUI_SLICE_B, u + SETUI_ROUND};
+    const float vs[4] = {SETUI_ROUND_V, SETUI_ROUND_V + SETUI_SLICE_A,
+                         SETUI_ROUND_V + SETUI_SLICE_B, SETUI_ROUND_V + SETUI_ROUND};
 
-    setuiQuad(xy, uv, col, 0, x, y, x + rx, y + ry, u, v, u + half, v + half, color);
-    setuiQuad(xy, uv, col, 1, x1 - rx, y, x1, y + ry, u + half, v, u + SETUI_ROUND, v + half, color);
-    setuiQuad(xy, uv, col, 2, x, y1 - ry, x + rx, y1, u, v + half, u + half, v + SETUI_ROUND, color);
-    setuiQuad(xy, uv, col, 3, x1 - rx, y1 - ry, x1, y1, u + half, v + half, u + SETUI_ROUND, v + SETUI_ROUND, color);
-    rmDrawBlendedTriangles(tex, 8, xy, uv, col);
+    for (int row = 0; row < 3; row++) {
+        if (ys[row + 1] <= ys[row])
+            continue;
+        for (int c = 0; c < 3; c++) {
+            if (xs[c + 1] <= xs[c] || (hollow && row == 1 && c == 1))
+                continue;
+            setuiQuad(xy, uv, col, quads++, xs[c], ys[row], xs[c + 1], ys[row + 1],
+                      us[c], vs[row], us[c + 1], vs[row + 1], color);
+        }
+    }
+    return quads;
 }
 
 static u64 setuiWithAlpha(u64 color, int alpha)
@@ -141,20 +149,18 @@ void setuiBox(int x, int y, int w, int h, u64 fill, u64 rim)
         return;
     }
 
-    setuiCorners(tex, SETUI_DISC_U, x, y, w, h, rx, ry, fill);
-    rmDrawRect(x + rx, y, w - 2 * rx, ry, fill);
-    if (h > 2 * ry)
-        rmDrawRect(x, y + ry, w, h - 2 * ry, fill);
-    rmDrawRect(x + rx, y + h - ry, w - 2 * rx, ry, fill);
-    if ((rim >> 24) & 0xFF) {
-        setuiCorners(tex, SETUI_RING_U, x, y, w, h, rx, ry, rim);
-        rmDrawRect(x + rx, y, w - 2 * rx, 1, rim);
-        rmDrawRect(x + rx, y + h - 1, w - 2 * rx, 1, rim);
-        if (h > 2 * ry) {
-            rmDrawRect(x, y + ry, 1, h - 2 * ry, rim);
-            rmDrawRect(x + w - 1, y + ry, 1, h - 2 * ry, rim);
-        }
-    }
+    const float xs[4] = {(float)x, (float)(x + rx), (float)(x + w - rx), (float)(x + w)};
+    const float ys[4] = {(float)y, (float)(y + ry), (float)(y + h - ry), (float)(y + h)};
+    float xy[17 * 12], uv[17 * 12];
+    u64 col[17 * 6];
+    int quads = 0;
+
+    if ((fill >> 24) & 0xFF)
+        quads = setuiSlice(xy, uv, col, quads, SETUI_DISC_U, xs, ys, fill, 0);
+    if ((rim >> 24) & 0xFF)
+        quads = setuiSlice(xy, uv, col, quads, SETUI_RING_U, xs, ys, rim, 1);
+    if (quads > 0)
+        rmDrawBlendedTriangles(tex, quads * 2, xy, uv, col);
 }
 
 static u64 setuiAlpha(u64 color, int percent)
