@@ -625,20 +625,26 @@ static int suPutFile(const char *path, const unsigned char *data, int size)
     return off == size && rc >= 0 ? 0 : -1;
 }
 
-/* Writes the language file over itself, in place. If that fails part way, its old contents are
-   written back, so a full or failing device keeps the file it had. */
+/* Writes the language file over itself, in place. Its old contents are read first; if the write then
+   fails part way they are written back, so a full or failing device keeps the file it had. A file
+   whose old contents cannot be read whole is left untouched. */
 static int suWriteFile(const char *path, const unsigned char *data, int size)
 {
-    int fd = fileXioOpen(path, 0x0001, 0), oldSize, got = -1;
+    int fd = fileXioOpen(path, 0x0001, 0), oldSize, got = 0;
     if (fd < 0)
         return fd;
     oldSize = fileXioLseek(fd, 0, SEEK_END);
-    unsigned char *old = oldSize > 0 && oldSize <= SU_ZIP_FILE_MAX ? static_cast<unsigned char *>(malloc(oldSize)) : NULL;
-    if (old != NULL && fileXioLseek(fd, 0, SEEK_SET) == 0)
+    unsigned char *old = NULL;
+    if (oldSize > 0 && oldSize <= SU_ZIP_FILE_MAX && (old = static_cast<unsigned char *>(malloc(oldSize))) != NULL &&
+        fileXioLseek(fd, 0, SEEK_SET) == 0)
         got = fileXioRead(fd, old, oldSize);
     fileXioClose(fd);
+    if (oldSize < 0 || got != oldSize) {
+        free(old);
+        return -1;
+    }
     int rc = suPutFile(path, data, size);
-    if (rc != 0 && got == oldSize) {
+    if (rc != 0) {
         LOG("SELFUPDATE: %s could not be written; putting its old contents back\n", path);
         suPutFile(path, old, oldSize);
     }

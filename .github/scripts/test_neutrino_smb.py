@@ -343,8 +343,13 @@ if -1 in positions or positions != sorted(positions):
     failures.append("ethTryNeutrino: every fallback check comes before sbPrepare, and the hand-off last (%r)" % positions)
 # Every fallback before sbPrepare returns 0 (the OPL core runs the game); nothing after it does.
 before, after = leg[:leg.index("sbPrepare(")], leg[leg.index("sbPrepare("):]
-# The one back-out before sbPrepare: the player says No to starting without the network VMC.
-before = before.replace("return 1; // back to the menu", "", 1)
+# The one back-out before sbPrepare: the player says No to starting without the network VMC. It is asked
+# after the last fallback (sysNeutrinoPreflight), so Yes always starts Neutrino.
+vmcAsk = re.search(r"if \(host::ui\(\)\.active\(\) && !host::ui\(\)\.confirmId\(_STR_NEUTRINO_NET_VMC_WARN, NULL\)\)\s*return 1;", before)
+if vmcAsk is None or vmcAsk.start() < before.find("sysNeutrinoPreflight(driver"):
+    failures.append("ethTryNeutrino: the network VMC question comes after sysNeutrinoPreflight and before sbPrepare")
+else:
+    before = before[:vmcAsk.start()] + before[vmcAsk.end():]
 if "return 1;" in before.split("ethSmbNeutrinoRequested")[1] or "return 0;" in after:
     failures.append("ethTryNeutrino: fallbacks return 0 before sbPrepare, back-outs return 1 after it")
 if 'snprintf(partname, sizeof(partname), "%s:%s", driver, sharePath);' not in leg:
