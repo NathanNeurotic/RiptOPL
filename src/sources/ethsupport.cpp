@@ -1171,23 +1171,21 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
         host::ui().warning(_l(_STR_NEUTRINO_NOT_FOUND), NEUTRINO_FALLBACK_WARNING);
         return 0;
     }
-    // usmb2 always dials port 445.
-    if (!nfs && gPCPort != NEUTRINO_SMB_PORT) {
-        host::ui().warning(_l(_STR_NEUTRINO_SMB_PORT), NEUTRINO_FALLBACK_WARNING);
-        return 0;
-    }
+    // usmb2 always dials port 445. The core stays the one the user picked: warn, then start it.
+    if (!nfs && gPCPort != NEUTRINO_SMB_PORT)
+        host::ui().warning(_l(_STR_NEUTRINO_SMB_PORT_WARN), NEUTRINO_FALLBACK_WARNING);
     // No dialect check here: the browse connection's dialect says nothing about Neutrino's. smb2man
     // offers 2.0.2/2.1 first, so a server that also speaks 3.0 (Windows, Samba, PS2 Servers) answered 2.1
     // and every Neutrino launch went to the OPL core. Neutrino dials its own SMB 3.0 connection.
-    // smb_ioman/smb_fhi (nfs_ioman/nfs_fhi) are read-only: a VMC on the share cannot be written. An enabled
-    // VMC keeps the game on the OPL core, whose smb_mcemu writes it. With NFS Writes Off there is none to keep.
+    // smb_ioman/smb_fhi (nfs_ioman/nfs_fhi) are read-only: a VMC on the share cannot be written. The game
+    // still starts on Neutrino, without the VMC, after a warning. With NFS Writes Off there is none to keep.
     if (itemList->flags & MODE_FLAG_READ_ONLY)
         LOG("[NEUTRINO] VMC not used: NFS Writes is Off\n");
     else
         sbBuildVmcNeutrinoArgs(configSet, gEthSupport.prefix(), &neutrinoVmc);
     if (neutrinoVmc.arg[0][0] || neutrinoVmc.arg[1][0]) {
-        host::ui().warning(_l(nfs ? _STR_NEUTRINO_NFS_VMC : _STR_NEUTRINO_SMB_VMC), NEUTRINO_FALLBACK_WARNING);
-        return 0;
+        host::ui().warning(_l(_STR_NEUTRINO_NET_VMC_WARN), NEUTRINO_FALLBACK_WARNING);
+        memset(&neutrinoVmc, 0, sizeof(neutrinoVmc));
     }
 
     // The game's path on the share, "<prefix>/DVD/<name>.iso" (the scan's own composer, with no device).

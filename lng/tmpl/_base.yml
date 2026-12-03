@@ -2968,3 +2968,9 @@ gui_strings:
 - comment: Check for Updates. 1st %d the language files written, 2nd %d the language files the release had for this device.
   label: UPDATE_LANGUAGES_PARTIAL
   string: Updated %d of %d language files. The others could not be written.
+- comment: SMB game set to Neutrino, but the SMB port is not 445, the only one Neutrino uses. Neutrino still starts.
+  label: NEUTRINO_SMB_PORT_WARN
+  string: Neutrino reaches SMB on port 445 only. Starting Neutrino anyway; if it cannot reach the share, set the game to the OPL core.
+- comment: Network (SMB or NFS) game set to Neutrino with a VMC on the share, which Neutrino cannot write. Neutrino still starts, without the VMC.
+  label: NEUTRINO_NET_VMC_WARN
+  string: Neutrino cannot write a VMC on the network share. Starting Neutrino without the VMC; saves go to the memory card.
