@@ -748,7 +748,13 @@ int main(void)
     check("other colours open as Custom", schemeOnOpen == 0);
     riptopl(); edit = 2; applied = 0;
     guiShowColorsConfig();
-    check("a scheme picked sets every colour", gDefaultBgColor[0] == 0x50 && gDefaultPlasBlendColor[0] == 0x04 && gDefaultTextColor[0] == 0x58 && applied == 1);
+    check("a scheme picked sets every colour", applied == 1 &&
+          !memcmp(gDefaultBgColor, "\x50\x54\x5C", 3) && !memcmp(gDefaultUITextColor, "\x60\x60\x62", 3) &&
+          !memcmp(gDefaultTitleColor, "\x58\x58\x5A", 3) && !memcmp(gDefaultTextColor, "\x58\x58\x5A", 3) &&
+          !memcmp(gDefaultSelTextColor, "\xFF\xFF\xFF", 3) && !memcmp(gDefaultPlasBlendColor, "\x04\x04\x04", 3));
+    riptopl(); edit = 3;
+    guiShowColorsConfig();
+    check("restoring preset colours shows their scheme", diaColorsConfig[UICFG_COLOR_SCHEME].value == 1);
     riptopl(); gDefaultBgColor[0] = 0x01; edit = 3; applied = 0;
     guiShowColorsConfig();
     check("Custom puts back the colours from before", gDefaultBgColor[0] == 0x01 && gDefaultBgColor[1] == 0x3A && gDefaultTextColor[0] == 0x47 && applied == 1);

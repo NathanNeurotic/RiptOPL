@@ -122,12 +122,16 @@ u64 setuiAccent(int alpha)
     return setuiShown(gTheme->selTextColor, alpha);
 }
 
+static int setuiLuma(u64 color)
+{
+    return (color & 0xFF) * 3 + ((color >> 8) & 0xFF) * 6 + ((color >> 16) & 0xFF);
+}
+
 // The background colour at about a third of its light; with dark text (a light scheme), two thirds of the
 // way to white instead, so the text still stands off it.
 u64 setuiPanel(int alpha)
 {
-    const u64 ink = setuiInk(0);
-    const int light = (int)(ink & 0xFF) * 3 + (int)((ink >> 8) & 0xFF) * 6 + (int)((ink >> 16) & 0xFF) < 1100;
+    const int light = setuiLuma(setuiInk(0)) < 1100;
     int c[3];
     for (int i = 0; i < 3; i++)
         c[i] = light ? 255 - (255 - gTheme->bgColor[i]) * 9 / 26 : gTheme->bgColor[i] * 9 / 26;
@@ -213,12 +217,26 @@ static int setuiBadge(int glyph, int open, int x, int y)
 
     if (tex == NULL)
         return 0;
-    setuiBox(x, y, w, SETUI_BADGE, setuiInk(open ? 0x30 : 0x16), open ? setuiAccent(0x60) : 0);
+    u64 fill = setuiInk(0x16);
+    u64 glyphColor = setuiInk(0x70);
+    if (open) {
+        // Use an opaque fill so the icon has predictable contrast on both the list highlight and the header.
+        const u64 panel = setuiPanel(0x80), ink = setuiInk(0x80);
+        fill = GS_SETREG_RGBA(((panel & 0xFF) * 5 + (ink & 0xFF) * 3) / 8,
+                              (((panel >> 8) & 0xFF) * 5 + ((ink >> 8) & 0xFF) * 3) / 8,
+                              (((panel >> 16) & 0xFF) * 5 + ((ink >> 16) & 0xFF) * 3) / 8, 0x80);
+        glyphColor = setuiAccent(0x80);
+        const int fillLuma = setuiLuma(fill);
+        const int contrast = setuiLuma(glyphColor) - fillLuma;
+        if (contrast > -800 && contrast < 800)
+            glyphColor = fillLuma < 1275 ? GS_SETREG_RGBA(255, 255, 255, 0x80) : GS_SETREG_RGBA(0, 0, 0, 0x80);
+    }
+    setuiBox(x, y, w, SETUI_BADGE, fill, open ? setuiAccent(0x60) : 0);
     float xy[12], uv[12];
     u64 col[6];
     const float u = SETUI_GLYPH_U + glyph * SETUI_GLYPH_PITCH;
     setuiQuad(xy, uv, col, 0, x, y, x + w, y + SETUI_BADGE, u + 0.5f, SETUI_GLYPH_V + 0.5f,
-              u + SETUI_GLYPH - 0.5f, SETUI_GLYPH_V + SETUI_GLYPH - 0.5f, open ? setuiAccent(0x80) : setuiInk(0x70));
+              u + SETUI_GLYPH - 0.5f, SETUI_GLYPH_V + SETUI_GLYPH - 0.5f, glyphColor);
     rmDrawBlendedTriangles(tex, 2, xy, uv, col);
     return w;
 }

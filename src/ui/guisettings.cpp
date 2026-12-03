@@ -1808,18 +1808,17 @@ static int guiColorsUpdater(int modified)
 {
     if (!modified)
         return 0;
-    int scheme;
-    diaGetInt(diaColorsConfig, UICFG_COLOR_SCHEME, &scheme);
-    if (scheme != colorSchemeShown) {
-        colorSetRows(scheme > 0 && scheme <= COLOR_SCHEMES ? colorSchemes[scheme - 1] : colorCustom);
-    } else {
-        scheme = colorSchemeOfRows();
-        if (scheme == 0) {
-            for (int i = 0; i < COLOR_ROWS; i++)
-                diaGetColor(diaColorsConfig, colorIds[i], colorCustom[i]);
-        }
-        diaSetInt(diaColorsConfig, UICFG_COLOR_SCHEME, scheme);
+    int selected;
+    diaGetInt(diaColorsConfig, UICFG_COLOR_SCHEME, &selected);
+    const bool pickedScheme = selected != colorSchemeShown;
+    if (pickedScheme)
+        colorSetRows(selected > 0 && selected <= COLOR_SCHEMES ? colorSchemes[selected - 1] : colorCustom);
+    const int scheme = colorSchemeOfRows();
+    if (!pickedScheme && scheme == 0) {
+        for (int i = 0; i < COLOR_ROWS; i++)
+            diaGetColor(diaColorsConfig, colorIds[i], colorCustom[i]);
     }
+    diaSetInt(diaColorsConfig, UICFG_COLOR_SCHEME, scheme);
     colorSchemeShown = scheme;
     return 0;
 }
