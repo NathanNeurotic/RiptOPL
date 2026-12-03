@@ -24,6 +24,7 @@ def block(src, start_marker, end_marker="\n}\n"):
 pieces = [block(source, "#define BUFF_SIZE", "\n"), block(source, "#define MIN(a, b)", "\n"),
           block(source, "#define RDOWN_64(a)", "\n"), block(source, "static char lwip_buffer[", "\n"),
           block(source, "static rests_pkt rests;", "\n"),
+          block(source, "static int sif_send("),
           block(source, "static void do_accept("),
           block(source, "static void do_recv("),
           block(source, "static void do_recvfrom("),
@@ -64,7 +65,7 @@ static u8 ee[EE_SIZE];
 static struct { r_recv_pkt r_recv_pkt; } _rpc_buffer;
 #define UNCACHED_SEG(p) (p)
 static int buf_lo, buf_hi; /* the caller's buffer [buf_lo, buf_hi) */
-static int fails, dma_pending, dma_waits;
+static int fails, dma_pending, dma_waits, queue_full, refused, delays;
 #define CHECK(c, ...) do { if(!(c)) { fails++; printf("FAIL: " __VA_ARGS__); puts(""); } } while(0)
 
 static rests_pkt rests;
@@ -75,10 +76,14 @@ static int sceSifDmaStat(int id) {
 }
 static void CpuSuspendIntr(int *s) { *s = 0; }
 static void CpuResumeIntr(int s) { (void)s; }
+static void DelayThread(int us) { (void)us; delays++; }
 static int sceSifSetDma(struct t_SifDmaTransfer *t, int n)
 {
     int dest = (int)(intptr_t)t->dest;
     (void)n;
+    /* SIFMAN's tag queue is full: the first try of each submission is declined with 0. */
+    if(queue_full && !refused) { refused = 1; return 0; }
+    refused = 0;
     CHECK(dest % 16 == 0 && t->size % 16 == 0, "DMA of %d bytes to %#x is not quadword-aligned", t->size, dest);
     if(t->src == &rests) {
         /* The IOP's layout: four 32-bit words, then sbuffer and ebuffer. */
@@ -242,6 +247,13 @@ int main(void)
         tcp_stream(from, tiny, 3, 5000);
     }
 
+    /* A full SIF tag queue declines each submission once: the bytes still arrive, after a yield. */
+    queue_full = 1;
+    for(int from = 0; from < 2; from++)
+        tcp_stream(from, mixed, 9, 20000);
+    CHECK(delays > 0, "a declined SIF DMA submission was not retried");
+    queue_full = 0;
+
     /* Full 113-byte receive at aligned address (tail 49) arrives whole in one RPC. */
     reset(0);
     u8 data[200];
@@ -323,4 +335,4 @@ with tempfile.TemporaryDirectory() as tmp:
     result = subprocess.run([str(exe)])
     if result.returncode:
         sys.exit(f"FAIL: {path}")
-print("PASS: ps2ips receives return every byte, wait for DMA, clear retries/EOF, and check bounds")
+print("PASS: ps2ips receives return every byte, retry a full SIF queue, wait for DMA, clear retries/EOF, and check bounds")

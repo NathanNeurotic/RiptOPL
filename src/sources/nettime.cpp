@@ -80,33 +80,45 @@ static int netTimeRemainingMs(clock_t start)
     return rem > 0 ? rem : 1;
 }
 
+/* Waits up to timeoutMs, at most one second per ps2ipc_select(): each select holds the ps2ipc client lock
+   for its whole wait, and the menu's network gamepad listener needs that lock for its own receives. */
 static int netTimeSocketWait(int sock, int wantWrite, int timeoutMs)
 {
     fd_set readfds, writefds, exceptfds;
     struct timeval tv;
+    const clock_t start = clock();
+    const clock_t limit = static_cast<clock_t>(timeoutMs) * (CLOCKS_PER_SEC / 1000);
+    clock_t elapsed = 0;
 
     if (sock < 0 || sock >= FD_SETSIZE || timeoutMs <= 0)
         return -1;
-    FD_ZERO(&readfds);
-    FD_ZERO(&writefds);
-    FD_ZERO(&exceptfds);
-    if (wantWrite)
-        FD_SET(sock, &writefds);
-    else
-        FD_SET(sock, &readfds);
-    FD_SET(sock, &exceptfds);
+    do {
+        const int remMs = static_cast<int>((limit - elapsed) / (CLOCKS_PER_SEC / 1000));
+        const int sliceMs = remMs > 1000 ? 1000 : (remMs > 0 ? remMs : 1);
+        FD_ZERO(&readfds);
+        FD_ZERO(&writefds);
+        FD_ZERO(&exceptfds);
+        if (wantWrite)
+            FD_SET(sock, &writefds);
+        else
+            FD_SET(sock, &readfds);
+        FD_SET(sock, &exceptfds);
 
-    tv.tv_sec = timeoutMs / 1000;
-    tv.tv_usec = (timeoutMs % 1000) * 1000;
-    int r = ps2ipc_select(sock + 1,
-                          wantWrite ? NULL : &readfds,
-                          wantWrite ? &writefds : NULL,
-                          &exceptfds, &tv);
-    if (r <= 0)
-        return r;
-    if (FD_ISSET(sock, &exceptfds))
-        return -1;
-    return FD_ISSET(sock, wantWrite ? &writefds : &readfds) ? 1 : 0;
+        tv.tv_sec = sliceMs / 1000;
+        tv.tv_usec = (sliceMs % 1000) * 1000;
+        int r = ps2ipc_select(sock + 1,
+                              wantWrite ? NULL : &readfds,
+                              wantWrite ? &writefds : NULL,
+                              &exceptfds, &tv);
+        if (r < 0)
+            return r;
+        if (r > 0) {
+            if (FD_ISSET(sock, &exceptfds))
+                return -1;
+            return FD_ISSET(sock, wantWrite ? &writefds : &readfds) ? 1 : 0;
+        }
+    } while ((elapsed = static_cast<clock_t>(clock() - start)) < limit);
+    return 0;
 }
 
 /* One non-blocking HEAD request bounded by NETTIME_DEADLINE_MS. Returns 1 with the time, 0 when the

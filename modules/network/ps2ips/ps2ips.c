@@ -119,6 +119,23 @@ static void do_listen( void * rpcBuffer, int size )
 	ptr[0] = ret;
 }
 
+/* sceSifSetDma returns 0 while SIFMAN's tag queue is full. The queue only drains from the SIF0 DMA
+ * completion interrupt, so retry with interrupts on and yield in between, as cdvdman's streaming.c does.
+ * A refused submission must never be reported as received bytes. */
+static int sif_send(struct t_SifDmaTransfer *t)
+{
+	int id, intr_stat;
+
+	for (;;) {
+		CpuSuspendIntr(&intr_stat);
+		id = sceSifSetDma(t, 1);
+		CpuResumeIntr(intr_stat);
+		if (id != 0)
+			return id;
+		DelayThread(500);
+	}
+}
+
 static void do_recv( void * rpcBuffer, int size )
 {
 	int srest, erest, asize; // size of unaligned portion, remainder portion, aligned portion
@@ -126,7 +143,6 @@ static void do_recv( void * rpcBuffer, int size )
 	int s_offset; // offset into lwip_buffer of srest data
 	int rlen, recvlen;
 	int dma_id = 0;
-	int intr_stat;
 	s_recv_pkt *recv_pkt = (s_recv_pkt *)rpcBuffer;
 	r_recv_pkt *ret_pkt = (r_recv_pkt *)rpcBuffer;
 	struct t_SifDmaTransfer sifdma;
@@ -189,9 +205,7 @@ static void do_recv( void * rpcBuffer, int size )
 		sifdma.dest = abuffer;
 		sifdma.size = asize;
 		sifdma.attr = 0;
-		CpuSuspendIntr(&intr_stat);
-		dma_id = sceSifSetDma(&sifdma, 1);
-		CpuResumeIntr(intr_stat);
+		dma_id = sif_send(&sifdma);
 	}
 
 	// Fill rest of rests structure, dma back
@@ -207,9 +221,7 @@ send_rest:
 	sifdma.dest = recv_pkt->intr_data;
 	sifdma.size = sizeof(rests_pkt);
 	sifdma.attr = 0;
-	CpuSuspendIntr(&intr_stat);
-	dma_id = sceSifSetDma(&sifdma, 1);
-	CpuResumeIntr(intr_stat);
+	dma_id = sif_send(&sifdma);
 
 	/* The EE callback reads this metadata as soon as the RPC completes. */
 	while(sceSifDmaStat(dma_id) >= 0);
@@ -223,7 +235,6 @@ static void do_recvfrom( void * rpcBuffer, int size )
 	int s_offset; // offset into lwip_buffer of srest data
 	int rlen, recvlen;
 	int dma_id = 0;
-	int intr_stat;
 	s_recv_pkt *recv_pkt = (s_recv_pkt *)rpcBuffer;
 	r_recv_pkt *ret_pkt = (r_recv_pkt *)rpcBuffer;
 	static struct t_SifDmaTransfer sifdma;
@@ -289,9 +300,7 @@ static void do_recvfrom( void * rpcBuffer, int size )
 		sifdma.dest = abuffer;
 		sifdma.size = asize;
 		sifdma.attr = 0;
-		CpuSuspendIntr(&intr_stat);
-		dma_id = sceSifSetDma(&sifdma, 1);
-		CpuResumeIntr(intr_stat);
+		dma_id = sif_send(&sifdma);
 	}
 
 	// Fill rest of rests structure, dma back
@@ -307,9 +316,7 @@ send_rest:
 	sifdma.dest = recv_pkt->intr_data;
 	sifdma.size = sizeof(rests_pkt);
 	sifdma.attr = 0;
-	CpuSuspendIntr(&intr_stat);
-	dma_id = sceSifSetDma(&sifdma, 1);
-	CpuResumeIntr(intr_stat);
+	dma_id = sif_send(&sifdma);
 
 	while(sceSifDmaStat(dma_id) >= 0);
 	/* Request and reply share rpcBuffer. The sockaddr overlaps ee_addr and

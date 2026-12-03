@@ -95,6 +95,12 @@ int ps2ip_init(void)
 	sema.option = (u32)"ps2ipc";
 	sema.attr = 0;
 	lock_sema = CreateSema(&sema);
+	if (lock_sema < 0) {
+		/* Without the lock every call would share _rpc_buffer unguarded: stay unbound so a later call retries. */
+		lock_sema = 0;
+		memset(&_ps2ip, 0, sizeof(_ps2ip));
+		return -1;
+	}
 
 	_ps2sdk_ps2ipc_init();
 
