@@ -1042,3 +1042,13 @@ translations:
   UPDATE_STALLED_RESTART: Nedladdningen av uppdateringen tog för lång tid före installationen. Starta om RiptOPL om konsolen fortfarande är upptagen.
   DATE_TIME_SYNC_DNS: PS2:n har en nätverksadress men kunde inte slå upp tidsservrarna. Den behöver en väg till internet, som en kabel till routern eller till en dator som delar sin anslutning. Med statisk adress, kontrollera Gateway och DNS i Nätverksinställningar.
   VCD_NAME_NOT_READABLE: POPSTARTER kan inte öppna ett namn med dessa tecken. Byt namn på spelet.
+  COLOR_SCHEME: "Färgschema"
+  HINT_COLOR_SCHEME: "Ställer in alla färger nedan på en gång. Anpassad behåller dina egna."
+  COLOR_CUSTOM: "Anpassad"
+  COLOR_RED: "Röd"
+  COLOR_GREEN: "Grön"
+  COLOR_PURPLE: "Lila"
+  COLOR_ORANGE: "Orange"
+  COLOR_TEAL: "Blågrön"
+  COLOR_PINK: "Rosa"
+  COLOR_GRAY: "Grå"

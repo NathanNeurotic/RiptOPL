@@ -1078,3 +1078,13 @@ translations:
   UPDATE_STALLED_RESTART: انتهت مهلة تنزيل التحديث قبل التثبيت. أعد تشغيل RiptOPL إن كان الجهاز ما زال مشغولاً.
   DATE_TIME_SYNC_DNS: لدى PS2 عنوان شبكة، لكنه لم يستطع إيجاد خوادم الوقت. يحتاج طريقاً إلى الإنترنت، مثل كابل إلى الراوتر أو إلى حاسوب يشارك اتصاله. مع عنوان ثابت، افحص البوابة وDNS في إعدادات الشبكة.
   VCD_NAME_NOT_READABLE: لا يستطيع POPSTARTER فتح اسم بهذه الأحرف. أعد تسمية اللعبة.
+  COLOR_SCHEME: "نظام الألوان"
+  HINT_COLOR_SCHEME: "اضبط كل الألوان أدناه دفعة واحدة. مخصص يحتفظ بألوانك."
+  COLOR_CUSTOM: "مخصص"
+  COLOR_RED: "أحمر"
+  COLOR_GREEN: "أخضر"
+  COLOR_PURPLE: "بنفسجي"
+  COLOR_ORANGE: "برتقالي"
+  COLOR_TEAL: "أزرق مخضر"
+  COLOR_PINK: "وردي"
+  COLOR_GRAY: "رمادي"

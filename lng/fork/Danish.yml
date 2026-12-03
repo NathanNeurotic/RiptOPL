@@ -1037,3 +1037,13 @@ translations:
   UPDATE_STALLED_RESTART: Overførslen af opdateringen fik timeout før installationen. Genstart RiptOPL, hvis konsollen stadig er optaget.
   DATE_TIME_SYNC_DNS: PS2'en har en netværksadresse, men kunne ikke slå tidsserverne op. Den skal have adgang til internettet, f.eks. et kabel til routeren eller til en pc, der deler sin forbindelse. Med statisk adresse, tjek Gateway og DNS i Netværksindstillinger.
   VCD_NAME_NOT_READABLE: POPSTARTER kan ikke åbne et navn med disse tegn. Omdøb spillet.
+  COLOR_SCHEME: "Farveskema"
+  HINT_COLOR_SCHEME: "Sætter alle farverne herunder på én gang. Brugerdefineret beholder dine egne."
+  COLOR_CUSTOM: "Brugerdefineret"
+  COLOR_RED: "Rød"
+  COLOR_GREEN: "Grøn"
+  COLOR_PURPLE: "Lilla"
+  COLOR_ORANGE: "Orange"
+  COLOR_TEAL: "Blågrøn"
+  COLOR_PINK: "Lyserød"
+  COLOR_GRAY: "Grå"

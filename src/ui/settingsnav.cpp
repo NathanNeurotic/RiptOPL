@@ -202,8 +202,10 @@ void setuiSwitch(int x, int y, int on, int dim, int live)
     rmDrawRect(x + pad + at, y + pad, size, size, on ? setuiAccent(a) : setuiInk(a * 5 / 8));
 }
 
-// A category's badge, rounded, with its glyph: filled with the selected colour for the category that is open,
-// faint with the glyph in the text colour for the others. Returns the width drawn.
+// A category's badge, rounded, with its glyph in the text colour on a faint box; the open category's is lit:
+// a stronger box with a rim, and its glyph in the selected colour, as its name is. (It was a box filled
+// with the selected colour and the glyph cut out in the panel's: with the default white selection that
+// read as a black and white picture among blue ones, zackcage6.) Returns the width drawn.
 static int setuiBadge(int glyph, int open, int x, int y)
 {
     GSTEXTURE *tex = setuiAtlas();
@@ -211,12 +213,12 @@ static int setuiBadge(int glyph, int open, int x, int y)
 
     if (tex == NULL)
         return 0;
-    setuiBox(x, y, w, SETUI_BADGE, open ? setuiAccent(0x80) : setuiInk(0x16), 0);
+    setuiBox(x, y, w, SETUI_BADGE, setuiInk(open ? 0x30 : 0x16), open ? setuiAccent(0x60) : 0);
     float xy[12], uv[12];
     u64 col[6];
     const float u = SETUI_GLYPH_U + glyph * SETUI_GLYPH_PITCH;
     setuiQuad(xy, uv, col, 0, x, y, x + w, y + SETUI_BADGE, u + 0.5f, SETUI_GLYPH_V + 0.5f,
-              u + SETUI_GLYPH - 0.5f, SETUI_GLYPH_V + SETUI_GLYPH - 0.5f, open ? setuiPanel(0x80) : setuiInk(0x70));
+              u + SETUI_GLYPH - 0.5f, SETUI_GLYPH_V + SETUI_GLYPH - 0.5f, open ? setuiAccent(0x80) : setuiInk(0x70));
     rmDrawBlendedTriangles(tex, 2, xy, uv, col);
     return w;
 }

@@ -937,3 +937,13 @@ translations:
   UPDATE_STALLED_RESTART: Preuzimanje ažuriranja je isteklo pre instalacije. Ponovo pokrenite RiptOPL ako je konzola još zauzeta.
   DATE_TIME_SYNC_DNS: PS2 ima mrežnu adresu, ali nije mogao da pronađe servere vremena. Potreban mu je put do interneta, npr. kabl do rutera ili do računara koji deli vezu. Sa statičkom adresom proverite Mrežni prolaz i DNS u Mrežnim podešavanjima.
   VCD_NAME_NOT_READABLE: POPSTARTER ne može da otvori naziv sa ovim znakovima. Preimenujte igru.
+  COLOR_SCHEME: "Šema boja"
+  HINT_COLOR_SCHEME: "Postavlja sve boje ispod odjednom. Prilagođeno zadržava vaše."
+  COLOR_CUSTOM: "Prilagođeno"
+  COLOR_RED: "Crvena"
+  COLOR_GREEN: "Zelena"
+  COLOR_PURPLE: "Ljubičasta"
+  COLOR_ORANGE: "Narandžasta"
+  COLOR_TEAL: "Tirkizna"
+  COLOR_PINK: "Roze"
+  COLOR_GRAY: "Siva"

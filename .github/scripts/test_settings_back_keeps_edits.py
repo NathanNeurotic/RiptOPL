@@ -669,9 +669,11 @@ COLORS_HARNESS = r"""
 #include <stdio.h>
 #include <string.h>
 typedef unsigned long long u64;
-struct UIItem { int id; unsigned char rgb[3]; };
-enum { UIID_BTN_CANCEL = 0, UIID_BTN_OK, UICFG_BGCOL, UICFG_UICOL, UICFG_TITLECOL, UICFG_TXTCOL, UICFG_SELCOL, UICFG_PLASCOL, UICFG_RESETCOL };
-static struct UIItem diaColorsConfig[UICFG_RESETCOL + 1];
+struct UIItem { int id; unsigned char rgb[3]; int value; const char **names; };
+enum { UIID_BTN_CANCEL = 0, UIID_BTN_OK, UICFG_BGCOL, UICFG_UICOL, UICFG_TITLECOL, UICFG_TXTCOL, UICFG_SELCOL, UICFG_PLASCOL, UICFG_RESETCOL, UICFG_COLOR_SCHEME };
+enum { _STR_COLOR_CUSTOM, _STR_COLOR_RED, _STR_COLOR_GREEN, _STR_COLOR_PURPLE, _STR_COLOR_ORANGE, _STR_COLOR_TEAL, _STR_COLOR_PINK, _STR_COLOR_GRAY };
+static const char *_l(int id) { static const char *n[] = {"Custom", "Red", "Green", "Purple", "Orange", "Teal", "Pink", "Gray"}; return n[id]; }
+static struct UIItem diaColorsConfig[UICFG_COLOR_SCHEME + 1];
 static unsigned char gDefaultBgColor[3], gDefaultUITextColor[3], gDefaultTitleColor[3], gDefaultTextColor[3],
     gDefaultSelTextColor[3], gDefaultPlasBlendColor[3];
 static struct { unsigned char bgColor[3], plasBlendColor[3]; u64 uiTextColor, titleColor, textColor, selTextColor; } theme, *gTheme = &theme;
@@ -682,17 +684,32 @@ static void diaSetEnabled(struct UIItem *ui, int id, int on) { (void)ui; (void)i
 static int diaSetColor(struct UIItem *ui, int id, const unsigned char *c) { memcpy(ui[id].rgb, c, 3); return 1; }
 static int diaSetU64Color(struct UIItem *ui, int id, u64 c) { (void)ui; (void)id; (void)c; return 1; }
 static int diaGetColor(struct UIItem *ui, int id, unsigned char *c) { memcpy(c, ui[id].rgb, 3); return 1; }
+static int diaSetEnum(struct UIItem *ui, int id, const char **names) { ui[id].names = names; return 1; }
+static int diaSetInt(struct UIItem *ui, int id, int v) { ui[id].value = v; return 1; }
+static int diaGetInt(struct UIItem *ui, int id, int *v) { *v = ui[id].value; return 1; }
+static int schemeOnOpen;
 static int diaExecuteDialog(struct UIItem *ui, int id, short menu, int (*up)(int))
 {
-    (void)id; (void)menu; (void)up;
-    if (edit)
+    (void)id; (void)menu;
+    schemeOnOpen = ui[UICFG_COLOR_SCHEME].value;
+    if (edit == 1)
         ui[UICFG_TXTCOL].rgb[1] = 0x55; /* the user changed one colour */
+    if (edit >= 2 && up) { /* Color Scheme: Red, then Gray, then (3) back to Custom; (4) then a colour by hand */
+        ui[UICFG_COLOR_SCHEME].value = 2; up(1);
+        ui[UICFG_COLOR_SCHEME].value = 8; up(1);
+        if (edit == 3) { ui[UICFG_COLOR_SCHEME].value = 0; up(1); }
+        if (edit == 4) { ui[UICFG_TXTCOL].rgb[1] = 0x55; up(1); }
+    }
     return pressed;
 }
 static void setDefaultColors(void) { resets++; }
 static void applyConfig(int theme, int lang, int force) { (void)theme; (void)lang; (void)force; applied++; }
 @FUNCTION@
 static int fails;
+static void check(const char *what, int ok)
+{
+    if (!ok) { printf("FAIL %s\n", what); fails++; }
+}
 static void run(const char *what, int disk, int press, int edited, int wantKept, int wantApplied)
 {
     diskTheme = disk; pressed = press; edit = edited; applied = 0;
@@ -703,6 +720,12 @@ static void run(const char *what, int disk, int press, int edited, int wantKept,
         fails++;
     }
 }
+static void riptopl(void)
+{
+    static const unsigned char bg[] = {0x0C, 0x3A, 0xA8}, ui[] = {0x4F, 0x5A, 0x74}, txt[] = {0x47, 0x52, 0x6C}, sel[] = {0xFF, 0xFF, 0xFF}, pl[] = {0x00, 0x02, 0x0A};
+    memcpy(gDefaultBgColor, bg, 3); memcpy(gDefaultUITextColor, ui, 3); memcpy(gDefaultTitleColor, txt, 3);
+    memcpy(gDefaultTextColor, txt, 3); memcpy(gDefaultSelTextColor, sel, 3); memcpy(gDefaultPlasBlendColor, pl, 3);
+}
 int main(void)
 {
     run("OK with a change", 0, UIID_BTN_OK, 1, 1, 1);
@@ -712,14 +735,38 @@ int main(void)
     run("Back on a disk theme (read-only)", 1, UIID_BTN_CANCEL, 0, 0, 0);
     run("Reset", 0, UICFG_RESETCOL, 0, 0, 1);
     if (resets != 1) { printf("FAIL Reset ran %d times\n", resets); fails++; }
+
+    /* Color Scheme */
+    riptopl(); pressed = UIID_BTN_OK; diskTheme = 0; edit = 0;
+    guiShowColorsConfig();
+    check("RiptOPL's own colours open as the RiptOPL scheme", schemeOnOpen == 1);
+    check("the scheme names start with Custom, RiptOPL", diaColorsConfig[UICFG_COLOR_SCHEME].names &&
+          !strcmp(diaColorsConfig[UICFG_COLOR_SCHEME].names[0], "Custom") && !strcmp(diaColorsConfig[UICFG_COLOR_SCHEME].names[1], "RiptOPL") &&
+          diaColorsConfig[UICFG_COLOR_SCHEME].names[9] == NULL);
+    gDefaultBgColor[0] = 0x01; edit = 0;
+    guiShowColorsConfig();
+    check("other colours open as Custom", schemeOnOpen == 0);
+    riptopl(); edit = 2; applied = 0;
+    guiShowColorsConfig();
+    check("a scheme picked sets every colour", gDefaultBgColor[0] == 0x50 && gDefaultPlasBlendColor[0] == 0x04 && gDefaultTextColor[0] == 0x58 && applied == 1);
+    riptopl(); gDefaultBgColor[0] = 0x01; edit = 3; applied = 0;
+    guiShowColorsConfig();
+    check("Custom puts back the colours from before", gDefaultBgColor[0] == 0x01 && gDefaultBgColor[1] == 0x3A && gDefaultTextColor[0] == 0x47 && applied == 1);
+    riptopl(); edit = 4;
+    guiShowColorsConfig();
+    check("a colour changed by hand shows Custom", diaColorsConfig[UICFG_COLOR_SCHEME].value == 0 && gDefaultTextColor[1] == 0x55 && gDefaultBgColor[0] == 0x50);
     if (!fails)
-        printf("settings back: Theme Colors keeps a change on Back\n");
+        printf("settings back: Theme Colors keeps a change on Back; Color Scheme sets all six colours\n");
     return fails ? 1 : 0;
 }
 """
+colors_start = gui_c.find('static const int colorIds[]')
+colors_end = gui_c.find('void guiShowColorsConfig(')
+if colors_start < 0 or colors_end < colors_start:
+    failures.append('src/ui/guisettings.cpp: the colour schemes (colorIds..guiShowColorsConfig) not found')
 colors = function_text(gui_c, 'src/ui/guisettings.cpp', 'void guiShowColorsConfig(')
-if colors:
-    compile_and_run('theme_colors', COLORS_HARNESS.replace('@FUNCTION@', colors))
+if colors and colors_start >= 0:
+    compile_and_run('theme_colors', COLORS_HARNESS.replace('@FUNCTION@', gui_c[colors_start:colors_end] + colors), cpp=True)
 
 if failures:
     print('Settings back checks FAILED:')

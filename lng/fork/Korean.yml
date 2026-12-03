@@ -1021,3 +1021,13 @@ translations:
   UPDATE_STALLED_RESTART: 설치 전에 업데이트 다운로드 시간이 초과되었습니다. 본체가 아직 바쁘면 RiptOPL을 다시 시작하세요.
   DATE_TIME_SYNC_DNS: PS2에 네트워크 주소는 있지만 시간 서버를 찾지 못했습니다. 공유기나 연결을 공유하는 PC로 가는 케이블처럼 인터넷으로 가는 경로가 필요합니다. 고정 주소라면 네트워크 설정의 게이트웨이와 DNS를 확인하세요.
   VCD_NAME_NOT_READABLE: POPSTARTER는 이런 문자가 든 이름을 열 수 없습니다. 게임 이름을 바꾸세요.
+  COLOR_SCHEME: "색상 구성"
+  HINT_COLOR_SCHEME: "아래 색상을 한 번에 모두 설정합니다. 사용자 지정은 직접 정한 색상을 유지합니다."
+  COLOR_CUSTOM: "사용자 지정"
+  COLOR_RED: "빨강"
+  COLOR_GREEN: "초록"
+  COLOR_PURPLE: "보라"
+  COLOR_ORANGE: "주황"
+  COLOR_TEAL: "청록"
+  COLOR_PINK: "분홍"
+  COLOR_GRAY: "회색"
