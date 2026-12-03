@@ -1,6 +1,6 @@
-"""Execute the production IGR install and IOP reset hook when the launcher placed no IGR stack.
+"""Execute the IGR install and IOP reset hook with an unresolved worker stack.
 
-With EECoreConfig_t.igrStack NULL (no room below 0xD0000, or a game that moves module storage) ee_core must
+Normal launches resolve the stack before these hooks. If EECoreConfig_t.igrStack is still NULL ee_core must
 start no IGR worker and add no IGR VBLANK handler, the PC's reset must not arm a worker that is not there, and a
 tracked game must still get its RetroAchievements snapshot tick, exactly once. With a stack the worker's own
 handler ticks, so the RA-only handler is never added beside it.

@@ -138,10 +138,8 @@ struct EECoreConfig_t
        it blinks grey first, as for a menu that was not there to run (padhook.c IGR_Thread, docs/IGR.md). */
     int IgrMenuNoRoom;
 #endif
-    /* The IGR worker's stack, EECORE_IGR_STACK_BYTES (16-byte aligned), carved out of module storage by the launcher
-       instead of sitting in ee_core's .bss, for the same reason as raWorkArea: ee_core's stack is what ram84 leaves
-       above .bss (ee_core/linkfile). APPENDED, like the above. NULL: the IGR worker is not started (Mode 6, module
-       storage moved for the game, or no room below 0xD0000). */
+    /* The launcher's module-storage stack, or NULL. Before the first SetupThread,
+       the EE core resolves NULL to its own fallback unless Mode 6 disables IGR. */
     void *igrStack;
 };
 

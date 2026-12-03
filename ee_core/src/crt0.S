@@ -18,8 +18,8 @@
    .type  _fini, @function
 
    .extern   _heap_size
-   .extern   _stack
-   .extern   _stack_size
+   .extern   _end
+   .extern   IGR_SetupStack
    .extern   _isInit
 
    .set   noat
@@ -58,13 +58,15 @@ zerobss:
 
 setupthread:
    # setup current thread
-
-   la   $4, _gp
-   la   $5, _stack
-   la   $6, _stack_size
+   la   $sp, _end
+   la   $gp, _gp
+   jal  IGR_SetupStack
+   nop
+   move $5, $2
+   subu $6, $sp, $5
+   move $4, $gp
    la   $7, _args
    la   $8, _root
-   move   $gp, $4
    addiu   $3, $0, 60
    syscall         # SetupThread(_gp, _stack, _stack_size, _args, _root)
    move   $sp, $2

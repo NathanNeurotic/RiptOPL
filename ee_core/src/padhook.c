@@ -201,8 +201,8 @@ static void IGR_ResumeGame(void) // the pause, undone in reverse
 }
 #endif
 
-// Load home ELF
-static void t_loadElf(void)
+// Load the configured exit ELF after IGR_ExitElfEntry switched stacks.
+void IGR_LoadExitElf(void)
 {
     USE_LOCAL_EECORE_CONFIG;
     int ret;
@@ -210,7 +210,7 @@ static void t_loadElf(void)
     t_ExecData elf;
 
     if (EnableDebug)
-        DBGCOL(0x80FF00, LOADELF, "t_loadElf() begins");
+        DBGCOL(0x80FF00, LOADELF, "IGR_LoadExitElf() begins");
 
     // Init RPC & CMD
     SifInitRpc(0);
@@ -655,7 +655,7 @@ void IGR_Exit(s32 exit_code)
     USE_LOCAL_EECORE_CONFIG;
     // Execute home loader
     if (config->ExitPath[0] != '\0')
-        ExecPS2(t_loadElf, &_gp, 0, NULL);
+        ExecPS2(IGR_ExitElfEntry, &_gp, 0, NULL);
 
     // Return to PS2 Browser
     Exit(exit_code);
@@ -816,7 +816,7 @@ void Install_IGR(void)
         // Create and start IGR thread
         thread_param.gp_reg = &_gp;
         thread_param.func = IGR_Thread;
-        // The stack is in module storage (config->igrStack); the launcher leaves it NULL when it had no room for it
+        // crt0 has resolved the worker stack for this launch.
         thread_param.stack = config->igrStack;
         thread_param.stack_size = EECORE_IGR_STACK_BYTES;
         thread_param.initial_priority = 127;
