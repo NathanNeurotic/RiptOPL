@@ -24,6 +24,7 @@ DRIVER = r"""
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <zlib.h>
 #include "include/selfupdate.h"
 
 #define APA_IDMAX 32
@@ -58,6 +59,42 @@ int main(int argc, char **argv)
         for (i = 0; rc == 0 && i < 32; i++)
             printf("%02x", sha[i]);
         printf("\n");
+    } else if (argc == 3 && !strcmp(argv[1], "langs")) {
+        unsigned char sha[32];
+        char name[96];
+        int len, i, rc;
+        char *text = slurp(argv[2], &len);
+        rc = text ? suFindLanguages(text, len, name, sizeof(name), sha) : -9;
+        printf("rc=%d", rc);
+        if (rc == 0) {
+            printf(" %s ", name);
+            for (i = 0; i < 32; i++)
+                printf("%02x", sha[i]);
+        }
+        printf("\n");
+    } else if (argc >= 4 && !strcmp(argv[1], "zip")) {
+        /* zip <file> <piece size> <wanted name>...: each name's size and CRC-32, or -1 */
+        int len, piece = atoi(argv[3]), count = argc - 4, rc = 0, i;
+        unsigned char *data = (unsigned char *)slurp(argv[2], &len);
+        SuZipFile files[8];
+        SuZip zip;
+        memset(files, 0, sizeof(files));
+        for (i = 0; i < count && i < 8; i++)
+            files[i].name = argv[4 + i];
+        if (count > 8 || data == NULL || suZipBegin(&zip, files, count) != 0)
+            return 3;
+        for (i = 0; i < len && rc == 0; i += piece)
+            rc = suZipFeed(&zip, data + i, len - i < piece ? len - i : piece);
+        printf("rc=%d done=%d", rc, suZipDone(&zip));
+        suZipEnd(&zip);
+        for (i = 0; i < count; i++) {
+            printf(" %d", files[i].data ? files[i].size : -1);
+            if (files[i].data)
+                printf(":%08lx", crc32(0, files[i].data, (unsigned int)files[i].size));
+            free(files[i].data);
+        }
+        printf("\n");
+        free(data);
     } else if (argc == 4 && !strcmp(argv[1], "url")) {
         char host[SU_HOST_MAX];
         const char *path = suSplitUrl(argv[2], host, atoi(argv[3]));
@@ -341,7 +378,7 @@ def main():
         (tmp / "driver.c").write_text(DRIVER.replace("@APA_BOOT_PARSER@", parser))
         exe = tmp / ("driver.exe" if os.name == "nt" else "driver")
         subprocess.run([CC, "-O1", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT), str(tmp / "driver.c"),
-                        str(ROOT / "src/platform/selfupdate.c"), "-o", str(exe)], check=True)
+                        str(ROOT / "src/platform/selfupdate.c"), "-lz", "-o", str(exe)], check=True)
 
         for version, rev in (("v1.2.0-Beta-4256-6faabe3-PS2BUILD-Korium-GCC", 4256), ("v1.2.0-4256", 4256),
                              ("v1.2.0-Beta-4257-6faabe3-dirty", 4257), ("v1.2.0-Beta-4257-1234567-LLVM", 4257),
@@ -395,6 +432,45 @@ def main():
         ):
             out = run(exe, "url", url, 64)
             check(f"url {url[:48]}", out == want, out)
+        # The language archive: found by name in each channel's checksums, read in any size of piece.
+        for channel in ("rolling-korium", "rolling-incebtion", "rolling-ra", "rolling-llvm"):
+            path = FIX / f"{channel}.txt"
+            name = re.search(r"RIPTOPL-LANGS-v[\w.-]+\.zip", path.read_text()).group(0)
+            out = run(exe, "langs", path)
+            check(f"langs {channel}", out == f"rc=0 {name} {sums_line(path, name)}", out)
+        (tmp / "nolangs.txt").write_text("".join(l + "\n" for l in base.splitlines() if "LANGS" not in l))
+        check("langs_none", run(exe, "langs", tmp / "nolangs.txt") == "rc=-1")
+
+        import zipfile
+        import zlib
+        lng = {"lang_Portuguese.lng": "".join(f"line {i}\n" for i in range(4000)).encode(),
+               "lang_German.lng": b"Zeile\n" * 3000, "font_German.ttf": bytes(range(256)) * 200}
+        archive = tmp / "langs.zip"
+        with zipfile.ZipFile(archive, "w") as z:
+            for i, (n, d) in enumerate(lng.items()):
+                z.writestr(f"{n.split('.')[0]}-v1.2.0-Beta-4432/{n}", d,
+                           zipfile.ZIP_STORED if i == 1 else zipfile.ZIP_DEFLATED)
+        want = " ".join(f"{len(d)}:{zlib.crc32(d):08x}" for d in (lng["lang_Portuguese.lng"], lng["lang_German.lng"]))
+        for piece in (1, 7, 4096, 1 << 24):
+            out = run(exe, "zip", archive, piece, "lang_Portuguese.lng", "LANG_GERMAN.LNG", "lang_Klingon.lng")
+            check(f"zip_piece_{piece}", out == f"rc=0 done=1 {want} -1", out)
+        whole = archive.read_bytes()
+        (tmp / "short.zip").write_bytes(whole[:len(whole) // 2])
+        out = run(exe, "zip", tmp / "short.zip", 4096, "lang_German.lng")
+        check("zip_truncated_not_done", " done=0" in out, out)
+        bad = bytearray(whole)
+        bad[30 + int.from_bytes(whole[26:28], "little") + 10] ^= 0xFF  # inside the first entry's deflate data
+        (tmp / "bad.zip").write_bytes(bytes(bad))
+        out = run(exe, "zip", tmp / "bad.zip", 4096, "lang_Portuguese.lng")
+        check("zip_corrupt_refused", out.startswith("rc=-1 done=0"), out)
+        eocd = whole.rindex(b"PK\x05\x06")
+        (tmp / "nofooter.zip").write_bytes(whole[:eocd])  # every entry and the central directory, no end record
+        out = run(exe, "zip", tmp / "nofooter.zip", 7, "lang_German.lng")
+        check("zip_no_footer_not_done", out.startswith("rc=0 done=0"), out)
+        (tmp / "nodir.zip").write_bytes(whole[:whole.index(b"PK\x01\x02")])
+        check("zip_no_directory_not_done", run(exe, "zip", tmp / "nodir.zip", 4096, "x").startswith("rc=0 done=0"))
+        check("zip_not_an_archive", run(exe, "zip", FIX / "rolling-ra.txt", 4096, "x").startswith("rc=-1"))
+
         check("url_host_buffer_too_small", run(exe, "url", "https://github.com/x", 10) == "NULL")
 
         for args, want in ((("mc0:", "RIPTOPL.ELF", ".NEW", 64), "mc0:RIPTOPL.ELF.NEW"),
@@ -469,7 +545,7 @@ def main():
                             "-o", str(tmp / "selfupdate.o")], check=True)
             version_exe = tmp / ("version-driver.exe" if os.name == "nt" else "version-driver")
             subprocess.run([os.environ.get("CXX", "c++"), "-O1", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT),
-                            str(tmp / "version-driver.cpp"), str(tmp / "selfupdate.o"), "-o", str(version_exe)], check=True)
+                            str(tmp / "version-driver.cpp"), str(tmp / "selfupdate.o"), "-lz", "-o", str(version_exe)], check=True)
             subprocess.run([str(version_exe)], check=True)
             check("version_metadata_behavior", True)
         else:
@@ -483,7 +559,7 @@ def main():
         (tmp / "target-driver.cpp").write_text(target_driver)
         target_exe = tmp / ("target-driver.exe" if os.name == "nt" else "target-driver")
         subprocess.run([os.environ.get("CXX", "c++"), "-O1", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT),
-                        str(tmp / "target-driver.cpp"), str(tmp / "selfupdate.o"), "-o", str(target_exe)], check=True)
+                        str(tmp / "target-driver.cpp"), str(tmp / "selfupdate.o"), "-lz", "-o", str(target_exe)], check=True)
         ran = subprocess.run([str(target_exe)], capture_output=True, text=True)
         check("apa_launch_identity_after_settings_transition", ran.returncode == 0, ran.stdout + ran.stderr)
 

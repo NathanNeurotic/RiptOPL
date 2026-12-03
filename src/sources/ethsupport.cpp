@@ -1128,7 +1128,7 @@ void EthSource::launchCue(item_list_t *itemList, const char *cueName, config_set
 
 // SMB through Neutrino (-bsd=smb -dvd=smb:<path>, ps2max32/neutrino PR #236 by Ronnie Sahlberg).
 // SMB follows the global core unless the game overrides it. Neutrino has limits the OPL core
-// does not (port 445, SMB 3.0 dialect only, read-only, no VMC on the share). Each limit
+// does not (port 445, its own SMB 3.0 connection, read-only, no VMC on the share). Each limit
 // is checked here, before anything is prepared, and a miss says why and returns 0: the caller goes on
 // with the OPL core. 1 = handled (handed off to Neutrino, or the user backed out of a dialog).
 // NFS (-bsd=nfs -dvd=nfs:<path>, ps2max32/neutrino PR #240) is the same, with nfs_cdvdman as its OPL core.
@@ -1171,33 +1171,19 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
         host::ui().warning(_l(_STR_NEUTRINO_NOT_FOUND), NEUTRINO_FALLBACK_WARNING);
         return 0;
     }
-    // usmb2 always dials port 445.
-    if (!nfs && gPCPort != NEUTRINO_SMB_PORT) {
-        host::ui().warning(_l(_STR_NEUTRINO_SMB_PORT), NEUTRINO_FALLBACK_WARNING);
-        return 0;
-    }
-    // usmb2 offers only the 3.0 dialect; a server that negotiated lower cannot serve a launch.
-    // Ask the driver for the live dialect (a keepalive reconnect can have renegotiated), and fall
-    // back to the cached value only when the driver cannot answer (smbman: -EINVAL; session lost).
-    if (!nfs) {
-        int dialect = fileXioDevctl(gEthSupport.base(), SMB2_DEVCTL_GETDIALECT, NULL, 0, NULL, 0);
-        if (dialect <= 0)
-            dialect = gEthSupport.smbNegotiatedDialect();
-        if (dialect > 0 && dialect < 0x0300) {
-            host::ui().warning(_l(_STR_NEUTRINO_SMB_DIALECT), NEUTRINO_FALLBACK_WARNING);
-            return 0;
-        }
-    }
-    // smb_ioman/smb_fhi (nfs_ioman/nfs_fhi) are read-only: a VMC on the share cannot be written. An enabled
-    // VMC keeps the game on the OPL core, whose smb_mcemu writes it. With NFS Writes Off there is none to keep.
+    // usmb2 always dials port 445. The core stays the one the user picked: warn, then start it.
+    if (!nfs && gPCPort != NEUTRINO_SMB_PORT)
+        host::ui().warning(_l(_STR_NEUTRINO_SMB_PORT_WARN), NEUTRINO_FALLBACK_WARNING);
+    // No dialect check here: the browse connection's dialect says nothing about Neutrino's. smb2man
+    // offers 2.0.2/2.1 first, so a server that also speaks 3.0 (Windows, Samba, PS2 Servers) answered 2.1
+    // and every Neutrino launch went to the OPL core. Neutrino dials its own SMB 3.0 connection.
+    // smb_ioman/smb_fhi (nfs_ioman/nfs_fhi) are read-only: a VMC on the share cannot be written. The player
+    // chooses: start Neutrino without the VMC, or go back to the menu. The core is never switched. With no menu
+    // to ask (autolaunch) it starts. With NFS Writes Off there is no VMC to keep.
     if (itemList->flags & MODE_FLAG_READ_ONLY)
         LOG("[NEUTRINO] VMC not used: NFS Writes is Off\n");
     else
         sbBuildVmcNeutrinoArgs(configSet, gEthSupport.prefix(), &neutrinoVmc);
-    if (neutrinoVmc.arg[0][0] || neutrinoVmc.arg[1][0]) {
-        host::ui().warning(_l(nfs ? _STR_NEUTRINO_NFS_VMC : _STR_NEUTRINO_SMB_VMC), NEUTRINO_FALLBACK_WARNING);
-        return 0;
-    }
 
     // The game's path on the share, "<prefix>/DVD/<name>.iso" (the scan's own composer, with no device).
     char gamePath[256];
@@ -1255,6 +1241,13 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
     }
     if (sysNeutrinoPreflight(driver, neutrinoPath, 0, NULL, -1) < 0)
         return 0; // it has shown its toast
+
+    // Asked after every check that can still switch to the OPL core, so Yes always starts Neutrino.
+    if (neutrinoVmc.arg[0][0] || neutrinoVmc.arg[1][0]) {
+        if (host::ui().active() && !host::ui().confirmId(_STR_NEUTRINO_NET_VMC_WARN, NULL))
+            return 1; // back to the menu: nothing has been started or torn down yet
+        memset(&neutrinoVmc, 0, sizeof(neutrinoVmc));
+    }
 
     if (gRememberLastPlayed) {
         configSetStr(configGetByType(CONFIG_LAST), "last_played", game->startup);
