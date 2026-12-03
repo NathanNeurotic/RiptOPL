@@ -69,7 +69,7 @@ already back on its boot image by the time the next thing loads.
 
 ## When IGR is not available
 
-IGR is not universal. It is worth knowing the three cases where the combinations will do nothing, so
+IGR is not universal. It is worth knowing the four cases where the combinations will do nothing, so
 you do not spend time hunting a fault that is not there.
 
 **Before the game opens a controller.** The hook attaches by patching the game's own
@@ -85,6 +85,18 @@ losing IGR for that game.
 Fatal Fury: Battle Archives Volume 2 (USA, `SLUS_217.23`) black-screens with the hook installed
 (upstream OPL #1762), so it starts with Mode 6 already set. Clearing the mode in its settings and
 saving brings IGR back for that game.
+
+**When the launch has no room for IGR.** The IGR worker runs on a 4 KB stack that the loader places in
+the module area, straight after the game's modules and before anything else it puts there. When it cannot
+place it, `ee_core` starts no IGR worker: no reset combo, no power-off combo, no reset from the PC, no
+In-Game Menu and no grey blink. Achievements are still tracked. This happens:
+
+* for the two games whose modules are moved elsewhere (`mod_storage_location_list`): Virtua Quest
+  (`SLUS_209.77`) and Virtua Fighter Cyber Generation: Judgment Six No Yabou (`SLPM_656.32`). They put their
+  own stack over the place it would go, so this is a known limit, and the log says so at each launch;
+* when the modules alone run to within 4 KB of 0xD0000. A large RetroAchievements watch list does not cause
+  this: the stack is placed before the watch list, so a large list takes room from the In-Game Menu instead
+  (see *Where it works* below).
 
 **Under the Neutrino core.** Neutrino has no IGR at all. This is not a RiptOPL limitation but a
 property of that loader, and it is why Mode 6 is greyed out whenever the Loader Core is set to
@@ -205,7 +217,12 @@ into the picture the game is showing, which it finds through the same GS write b
   module area is what it always was. A game whose modules are moved elsewhere (`mod_storage_location_list`),
   or run past 0xCC000, gets the plain combo in those editions, and with **Debug Colors** on the combo blinks
   grey first. The modules run past it when a launch carries many of them beside RetroAchievements telemetry
-  (212 KB lie below the menu; the experimental achievement cards alone take 30 KB of them).
+  (212 KB lie below the menu; the IGR worker's stack takes 4 KB of them, and the experimental achievement cards
+  alone take 30 KB).
+* The IGR worker's 4 KB stack sits after the modules and before the cheats, the achievements list and the menu,
+  so in the menu builds those have 4 KB less room below the menu than before. A launch that was close to the
+  limit may now get the grey "no room" blink, or the menu without its CHEATS or ACHIEVEMENTS page, a little more
+  often.
 * Not in the IGS (`-extra1`), freeze-report and EE SIO debug builds: `ee_core` has no room for both. Those
   keep the plain combo and have no *In-Game Menu* row.
 * The CHEATS page needs a game whose modules sit at the usual address; a few games moved elsewhere
@@ -286,7 +303,10 @@ edition with **Debug Colors** off, had no room for the menu.
 | `include/iosupport.h` | `COMPAT_MODE_6` — the Disable IGR flag |
 
 IOP-reset interception in `ee_core/src/syshook.c` ensures the existing IGR
-worker/handler is installed whenever Mode 6 is off. A retained PadOpen patch
+worker/handler is installed whenever Mode 6 is off and the loader placed the
+worker's stack (`EECoreConfig_t.igrStack`). Without a worker (Mode 6, or no
+stack) a tracked RetroAchievements game gets a VBLANK handler of its own for
+the snapshots, never both. A retained PadOpen patch
 is not proof that those kernel objects survived. The installer is idempotent;
 the pad-memory scan still runs only when the patch is missing. This follows
 original `dc04f59c`; migration console verification remains separate.
