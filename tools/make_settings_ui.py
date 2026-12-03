@@ -2,8 +2,8 @@
 """Draws gfx/settings_ui.png, the picture the Settings layout cuts its rounded corners and category glyphs from
 (src/ui/settingsnav.cpp, whose SETUI_* constants name the places below).
 
-  2, 2   a filled 16 px circle      the corners of every box, and the switch's knob
- 22, 2   a 16 px ring, 1 px wide    the corners of a box's rim
+  2, 2   a filled 18 px rounded square (radius 8, 2 px center band)   fill 9-slice of every box
+ 24, 2   an 18 px rounded ring, 1.25 px wide (radius 8, 2 px band)  rim 9-slice of every box
   2, 24  ten 24 px glyphs, 25 px apart, white, in the order of the categories:
          Library, Devices, Network, Display, Theme & Artwork, PS2 Games, PS1 Games, Controller, Sound, System
 
@@ -145,13 +145,13 @@ GLYPHS = [glyph_library, glyph_devices, glyph_network, glyph_display, glyph_them
 def main():
     alpha = Image.new("L", (W, H), 0)
 
-    img, d = canvas(16)
-    d.ellipse((0, 0, 16 * SS - 1, 16 * SS - 1), fill=255)
-    alpha.paste(done(img, 16), (2, 2))
+    img, d = canvas(18)
+    d.rounded_rectangle((0, 0, 18 * SS - 1, 18 * SS - 1), radius=8 * SS, fill=255)
+    alpha.paste(img.resize((18, 18), Image.BOX), (2, 2))
 
-    img, d = canvas(16)
-    d.ellipse((0, 0, 16 * SS - 1, 16 * SS - 1), outline=255, width=SS)
-    alpha.paste(done(img, 16), (22, 2))
+    img, d = canvas(18)
+    d.rounded_rectangle((0, 0, 18 * SS - 1, 18 * SS - 1), radius=8 * SS, outline=255, width=s(1.25))
+    alpha.paste(img.resize((18, 18), Image.BOX), (24, 2))
 
     for i, draw in enumerate(GLYPHS):
         img, d = canvas(24)
@@ -162,7 +162,8 @@ def main():
     # 128, not 255: a texture's colour is multiplied by the drawing colour with 128 as one, so a box's
     # round corners come out the same colour as its plain middle.
     out.putpalette([128, 128, 128] * 256)
-    out.save(OUT, transparency=bytes(range(256)), optimize=True)
+    # Omit 255 from tRNS so texPrepareClut assigns full PS2 GS opacity 0x80 instead of 255 >> 1 = 0x7F.
+    out.save(OUT, transparency=bytes(range(255)), optimize=True)
     print("wrote", os.path.relpath(OUT, ROOT), os.path.getsize(OUT), "bytes")
 
 
