@@ -610,6 +610,7 @@ targets:
     libs: [patches, kernel, gcc]
     linkfile: ee_core/linkfile
     opt: -Os
+    cflags: [-fdata-sections]
     ldflags: [-nostartfiles, -nostdlib, "-Wl,-Map,eecore.map"]
 
   - name: elfldr

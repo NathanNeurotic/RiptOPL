@@ -68,8 +68,11 @@ jobs:
           done
       - name: Check C++ Coverflow page navigation
         run: python3 .github/scripts/test_page_animation.py
-      - name: Check RA-only Mode 6 snapshot handler and registration retries
-        run: python3 .github/scripts/test_ra_mode6.py
+      - name: Check IGR stack placement and achievement snapshot fallback
+        run: |
+          python3 .github/scripts/test_igr_stack_placement.py
+          python3 .github/scripts/test_ra_mode6.py
+          python3 .github/scripts/test_igr_no_stack.py
       - name: Check UDP NIC reservation, DEV9 failure/retry and queued IP conflict notice
         run: python3 .github/scripts/test_network_parity_922.py
       - name: Check the USB storage driver with two drives at once, an offline drive and a read cut short

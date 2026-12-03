@@ -104,10 +104,6 @@ static volatile int IGR_PcReset = 0;
 #define IGR_FROM_PC 0
 #endif
 
-/* IGR thread stack & stack size */
-#define IGR_STACK_SIZE (4 * 1024)
-static u8 IGR_Stack[IGR_STACK_SIZE] __attribute__((aligned(16)));
-
 /* Extern symbol */
 extern void *_gp;
 extern void *_end;
@@ -205,8 +201,8 @@ static void IGR_ResumeGame(void) // the pause, undone in reverse
 }
 #endif
 
-// Load home ELF
-static void t_loadElf(void)
+// Load the configured exit ELF after IGR_ExitElfEntry switched stacks.
+void IGR_LoadExitElf(void)
 {
     USE_LOCAL_EECORE_CONFIG;
     int ret;
@@ -214,7 +210,7 @@ static void t_loadElf(void)
     t_ExecData elf;
 
     if (EnableDebug)
-        DBGCOL(0x80FF00, LOADELF, "t_loadElf() begins");
+        DBGCOL(0x80FF00, LOADELF, "IGR_LoadExitElf() begins");
 
     // Init RPC & CMD
     SifInitRpc(0);
@@ -659,7 +655,7 @@ void IGR_Exit(s32 exit_code)
     USE_LOCAL_EECORE_CONFIG;
     // Execute home loader
     if (config->ExitPath[0] != '\0')
-        ExecPS2(t_loadElf, &_gp, 0, NULL);
+        ExecPS2(IGR_ExitElfEntry, &_gp, 0, NULL);
 
     // Return to PS2 Browser
     Exit(exit_code);
@@ -800,6 +796,8 @@ static void Set_libpad_Params(void *addr)
 // Install IGR thread, and Pad interrupt handler
 void Install_IGR(void)
 {
+    USE_LOCAL_EECORE_CONFIG;
+
     // Initialize only on first installation. Reset interception and pad reopen
     // must not erase a pending combo or an in-progress power-button sequence.
     if (IGR_Thread_ID < 0) {
@@ -818,10 +816,14 @@ void Install_IGR(void)
         // Create and start IGR thread
         thread_param.gp_reg = &_gp;
         thread_param.func = IGR_Thread;
-        thread_param.stack = (void *)IGR_Stack;
-        thread_param.stack_size = IGR_STACK_SIZE;
+        // crt0 has resolved the worker stack for this launch.
+        thread_param.stack = config->igrStack;
+        thread_param.stack_size = EECORE_IGR_STACK_BYTES;
         thread_param.initial_priority = 127;
-        IGR_Thread_ID = CreateThread(&thread_param);
+        if (config->igrStack != NULL)
+            IGR_Thread_ID = CreateThread(&thread_param);
+        else
+            IGR_Thread_ID = -1;
 
         if (IGR_Thread_ID >= 0 && StartThread(IGR_Thread_ID, NULL) < 0) {
             DeleteThread(IGR_Thread_ID);

@@ -197,19 +197,17 @@ into the picture the game is showing, which it finds through the same GS write b
   that leaves the IOP too little free memory (up to 315 KB for a 640-wide picture) gets the old behaviour:
   the panel stays until the game draws over it. If the IOP has no room for `igrmbox.irx` itself, the
   menu still opens, but with neither the silent pause nor the exact picture.
-* With *In-Game Menu* off, `igrmbox.irx` is not packed or loaded at all, so a game sees exactly the modules
-  and memory it always did.
+* With *In-Game Menu* off, `igrmbox.irx` is left out of the game's module set.
 * In the **RetroAchievements** editions `ee_core` has no room for the menu beside RA, so there the menu is a
   small program of its own, `igrovl.elf`, that the loader copies into the top 16 KB of the module area
-  (0xCC000 to 0xD0000) only for a launch with *In-Game Menu* on. With the menu off nothing is copied and the
-  module area is what it always was. A game whose modules are moved elsewhere (`mod_storage_location_list`),
-  or run past 0xCC000, gets the plain combo in those editions, and with **Debug Colors** on the combo blinks
-  grey first. The modules run past it when a launch carries many of them beside RetroAchievements telemetry
-  (212 KB lie below the menu; the experimental achievement cards alone take 30 KB of them).
+  (0xCC000 to 0xD0000) only for a launch with *In-Game Menu* on. A game whose modules are moved elsewhere
+  (`mod_storage_location_list`), or whose launch data runs past 0xCC000, gets the plain combo in those
+  editions. With **Debug Colors** on, the combo blinks grey first.
 * Not in the IGS (`-extra1`), freeze-report and EE SIO debug builds: `ee_core` has no room for both. Those
   keep the plain combo and have no *In-Game Menu* row.
-* The CHEATS page needs a game whose modules sit at the usual address; a few games moved elsewhere
-  (`mod_storage_location_list`) get the menu without it, and their cheats run as ticked before launch.
+* The CHEATS page needs a game whose modules sit at the usual address. The games moved elsewhere
+  (`mod_storage_location_list`) get the menu without this page in editions that embed it in the EE core.
+  Their cheats run as ticked before launch.
 
 The menu is **[RIPPS2](https://gitlab.com/akilluminati247/RIPPS2)'s** (by **[akilluminati47](https://gitlab.com/akilluminati247)**), itself built on ORBIT's [Neutrino](https://github.com/ps2max32/neutrino) in-game menu
 (danielnuld/ps2-launcher, AFL-3.0); the silent pause and the exact picture are [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2)'s too (build 108,
@@ -285,8 +283,17 @@ edition with **Debug Colors** off, had no room for the menu.
 | `src/core/cheatman.cpp` | `igrCheatsPack` / `set_cheats_list_live`: the launcher's side of live cheats |
 | `include/iosupport.h` | `COMPAT_MODE_6` — the Disable IGR flag |
 
-IOP-reset interception in `ee_core/src/syshook.c` ensures the existing IGR
-worker/handler is installed whenever Mode 6 is off. A retained PadOpen patch
+With Mode 6 off, the launcher places the 4 KiB IGR worker stack after the game
+modules, the RetroAchievements work area and the menu's page data. It uses only
+spare room below 0xD0000 or below a loaded menu overlay. When that space is full
+or the modules have moved, as in Virtua Quest and Virtua Fighter Cyber
+Generation, the EE core gives the worker the bottom 4 KiB of its own stack
+region at startup. Its linker keeps at least 3 KiB for the main stack in that
+case. The Exit ELF entry switches to the main stack before wiping module storage.
+
+IOP-reset interception in `ee_core/src/syshook.c` ensures the IGR worker and
+handler are installed whenever Mode 6 is off. In Mode 6, a tracked
+RetroAchievements game gets a VBLANK handler of its own for snapshots. A retained PadOpen patch
 is not proof that those kernel objects survived. The installer is idempotent;
 the pad-memory scan still runs only when the patch is missing. This follows
 original `dc04f59c`; migration console verification remains separate.

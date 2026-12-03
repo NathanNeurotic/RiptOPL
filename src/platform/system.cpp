@@ -11,6 +11,7 @@
 #endif
 
 #include <delaythread.h> // DelayThread for the bounded disc re-detect polls in sysLaunchDisc
+#include <stdint.h>
 #include <time.h>        // clock()/CLOCKS_PER_SEC -- the disc waits are budgeted by wall clock
 
 // Disc-probe budgets (issue #465). All are TOTAL wall-clock caps, not per-poll ones.
@@ -1395,6 +1396,19 @@ int sysAddHistoryRecord(const char *filename)
 #endif
 }
 
+static void *sysReserveIgrStack(void *storage, unsigned int &size, unsigned int limit, unsigned int compatflags)
+{
+    if ((compatflags & COMPAT_MODE_6) || storage != (void *)OPL_MOD_STORAGE)
+        return NULL;
+
+    const uintptr_t end = (uintptr_t)storage + size;
+    if (end > limit || limit - end < EECORE_IGR_STACK_BYTES)
+        return NULL;
+
+    size += EECORE_IGR_STACK_BYTES;
+    return (void *)end;
+}
+
 void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdvdman_irx, void **cdvdman_irx, int size_mcemu_irx, void **mcemu_irx, int EnablePS2Logo, unsigned int compatflags)
 {
     unsigned int modules, ModuleStorageSize;
@@ -1489,8 +1503,8 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 #ifdef IGR_MENU
     /* The in-game menu's CHEATS page (ee_core igrmenu.c): every cheat of the game's file goes after the modules,
        for the whole game, as RIPPS2 carries its menu's data. Only at the default address and only below 0xD0000
-       (above it some games keep data, see ee_core/linkfile): a game moved lower (mod_storage_location_list) or a
-       storage too full for it gets the menu without the page, and its cheats run as ticked before the launch. */
+       (above it some games keep data, see ee_core/linkfile). With relocated or full storage the menu has no
+       CHEATS page, and cheats run as ticked before the launch. */
     if (ModuleStorage == (void *)OPL_MOD_STORAGE && !(compatflags & COMPAT_MODE_6)) {
         u8 *at = (u8 *)ModuleStorage + ModuleStorageSize;
 #ifdef IGR_OVERLAY
@@ -1533,13 +1547,29 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     if (gIgrMenu && !(compatflags & COMPAT_MODE_6) && ModuleStorage == (void *)OPL_MOD_STORAGE &&
         (u32)ModuleStorage + ModuleStorageSize <= IGROVL_BASE)
         igrOvlPlaced = sysPlaceIgrOverlay();
-    if (igrOvlPlaced) {
-        ModuleStorageSize = IGROVL_BASE + IGROVL_SIZE - (u32)ModuleStorage;
+    if (igrOvlPlaced)
         LOG("IGR menu overlay at 0x%x\n", IGROVL_BASE);
-    } else if (gIgrMenu && !(compatflags & COMPAT_MODE_6))
+    else if (gIgrMenu && !(compatflags & COMPAT_MODE_6))
         LOG("IGR menu overlay not placed, module storage %p-%p\n", ModuleStorage, (u8 *)ModuleStorage + ModuleStorageSize);
 #endif
 
+    // The worker uses spare room after the existing launch data and below any
+    // placed overlay. With moved or full storage, crt0 reserves its fallback.
+    unsigned int igrStackLimit = 0xD0000;
+#ifdef IGR_OVERLAY
+    if (igrOvlPlaced)
+        igrStackLimit = IGROVL_BASE;
+#endif
+    void *igrStack = sysReserveIgrStack(ModuleStorage, ModuleStorageSize, igrStackLimit, compatflags);
+    if (igrStack != NULL)
+        LOG("IGR stack: %u bytes at %p\n", (unsigned int)EECORE_IGR_STACK_BYTES, igrStack);
+    else if (!(compatflags & COMPAT_MODE_6))
+        LOG("IGR stack: using the EE-core fallback\n");
+
+#ifdef IGR_OVERLAY
+    if (igrOvlPlaced)
+        ModuleStorageSize = IGROVL_BASE + IGROVL_SIZE - (u32)ModuleStorage;
+#endif
     ModuleStorageEnd = (void *)((u8 *)ModuleStorage + ModuleStorageSize);
 
     // NB: LOADER.ELF is embedded
@@ -1643,6 +1673,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 
     config->ModStorageStart = ModuleStorage;
     config->ModStorageEnd = ModuleStorageEnd;
+    config->igrStack = igrStack;
 
     snprintf(config->GameID, sizeof(config->GameID), "%s", filename);
 

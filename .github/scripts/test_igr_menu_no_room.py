@@ -88,7 +88,7 @@ if grey is None:
 grey = grey.group(1) if grey else '0'
 
 # --- 3. the field, appended ----------------------------------------------------------------------------------------
-if not re.search(r'int IgrRaUnlocked;\s*(?:/\*(?:(?!\*/).)*\*/\s*)?int IgrMenuNoRoom;\s*#endif\s*\};', coreconfig,
+if not re.search(r'int IgrRaUnlocked;\s*(?:/\*(?:(?!\*/).)*\*/\s*)?int IgrMenuNoRoom;\s*#endif\s*(?:/\*(?:(?!\*/).)*\*/\s*)?void \*igrStack;\s*\};', coreconfig,
                  re.S):
     failures.append('coreconfig.h: int IgrMenuNoRoom; must be the last field, after IgrRaUnlocked (RA editions)')
 if not re.search(r'\| \*\*Grey\*\* \|[^\n]*no room', docs):
@@ -327,6 +327,9 @@ typedef struct {
 } ee_thread_t;
 static int _gp, threads;
 static unsigned char IGR_Stack[IGR_STACK_SIZE];
+#define EECORE_IGR_STACK_BYTES IGR_STACK_SIZE
+static struct { void *igrStack; } g_cfg = { IGR_Stack };
+#define USE_LOCAL_EECORE_CONFIG __typeof__(g_cfg) *config = &g_cfg;
 static void IGR_Thread(void *arg) { (void)arg; }
 static int IGR_Intc_Handler(int cause) { (void)cause; return 0; }
 static int CreateThread(ee_thread_t *thread) { return thread->func == IGR_Thread ? 7 + threads++ : -1; }
