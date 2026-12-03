@@ -17,6 +17,7 @@ static struct UIString diaStr_NETCFG_SHARE_USERNAME __attribute__((unused)) = {"
 static struct UIString diaStr_NETCFG_SHARE_PASSWORD __attribute__((unused)) = {};
 static struct UIString diaStr_NETCFG_HTTP_BASE __attribute__((unused)) = {"/", "/"};
 static struct UIString diaStr_NETCFG_NFS_EXPORT __attribute__((unused)) = {"/", "/"};
+static struct UIString diaStr_NETCFG_NFS_EMBER_EXPORT __attribute__((unused)) = {};
 static struct UIString diaStr_NETCFG_POPS_SMB_SHARE __attribute__((unused)) = {};
 static struct UIString diaStr_NETCFG_POPS_SMB_USER __attribute__((unused)) = {};
 static struct UIString diaStr_NETCFG_POPS_SMB_PASS __attribute__((unused)) = {};
@@ -240,6 +241,11 @@ struct UIItem diaNetConfig[] = {
     {UI_LABEL, NETCFG_LBL_NFS_EXPORT, 1, 1, -1, -40, 0, {.label = {NULL, _STR_NFS_EXPORT}}},
     {UI_SPACER},
     {UI_STRING, NETCFG_NFS_EXPORT, 1, 1, _STR_HINT_NFS_EXPORT, 0, 0, DIA_STRING(diaStr_NETCFG_NFS_EXPORT, &guiNfsExportHandler)},
+    {UI_BREAK},
+
+    {UI_LABEL, NETCFG_LBL_NFS_EMBER_EXPORT, 1, 1, -1, -40, 0, {.label = {NULL, _STR_NFS_EMBER_EXPORT}}},
+    {UI_SPACER},
+    {UI_STRING, NETCFG_NFS_EMBER_EXPORT, 1, 1, _STR_HINT_NFS_EMBER_EXPORT, 0, 0, DIA_STRING(diaStr_NETCFG_NFS_EMBER_EXPORT, &guiNfsEmberExportHandler)},
     {UI_BREAK},
 
     {UI_LABEL, NETCFG_LBL_NFS_WRITES, 1, 1, -1, -40, 0, {.label = {NULL, _STR_NFS_WRITES}}},

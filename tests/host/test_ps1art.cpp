@@ -36,6 +36,7 @@ int GameSource::rowView(item_list_t *, int) { return 0; }
 int GameSource::sourceId(item_list_t *, int id) { return id; }
 int GameSource::saveCueSettings(item_list_t *, int, const char *, config_set_t *) { return 0; }
 char *GameSource::rowPrefix(item_list_t *, int) { return NULL; }
+char *GameSource::altArtPrefix(item_list_t *) { return NULL; }
 int GameSource::ps1SaveDir(item_list_t *, int, const char *, int *, char *, int, char *, int) { return 0; }
 void GameSource::ps1Size(item_list_t *, base_game_info_t *, config_set_t *) {}
 int appGetArtMode(const char *, int *chosen)
@@ -48,7 +49,7 @@ int favGetArtMode(const char *) { return -1; }
 int hddGetArtArchivePath(item_list_t *, char *, int) { return 0; }
 int bdmModeIsSIO2(int) { return 0; }
 int bgmDiscretionaryIoAllowed(void) { return 1; }
-void bgmFocusGame(const char *) {}
+void bgmFocusGame(const char *, const char *) {}
 int getKeyPressed(int) { return 0; }
 void artIndexSetOwnerThread(int) {}
 void rmUnloadTexture(GSTEXTURE *) {}

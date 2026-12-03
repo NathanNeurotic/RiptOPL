@@ -274,7 +274,7 @@ static const short navNetConsole[] = {NETCFG_PS2_IP_ADDR_TYPE, NETCFG_PS2_IP_ADD
                                       NETCFG_PS2_GATEWAY_0, NETCFG_PS2_DNS_0, 0};
 static const short navNetServer[] = {NETCFG_SHARE_ADDR_TYPE, NETCFG_SHARE_IP_ADDR_0, NETCFG_SHARE_PORT,
                                      NETCFG_SHARE_NAME, NETCFG_SHARE_USERNAME, NETCFG_SHARE_PASSWORD,
-                                     NETCFG_NFS_EXPORT, NETCFG_NFS_WRITES, NETCFG_HTTP_IP_0, NETCFG_HTTP_PORT,
+                                     NETCFG_NFS_EXPORT, NETCFG_NFS_EMBER_EXPORT, NETCFG_NFS_WRITES, NETCFG_HTTP_IP_0, NETCFG_HTTP_PORT,
                                      NETCFG_HTTP_BASE, NETCFG_HTTP_TEST, 0};
 static const short navDispScreen[] = {UICFG_VMODE, UICFG_WIDESCREEN, UICFG_XOFF, UICFG_YOFF, UICFG_OVERSCAN,
                                       CFG_APPLYGAMEID, 0};

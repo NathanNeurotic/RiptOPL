@@ -609,9 +609,10 @@ int BgmPlayer::tryLoadPath(const char *bgmPath, const char *source)
 
 // Per-game music (see bgmFocusGame in sound.h). sGamePath is the game file the player plays instead of
 // the theme music, "" for none; it changes only under the BGM lock, once the old player has stopped.
-// sWantPath/sWantFrame/sWantDirty are the highlighted game's candidate file, GUI thread only.
+// sWantPath/sWantAlt/sWantFrame/sWantDirty are the highlighted game's candidate files, GUI thread only.
 static char sGamePath[256];
 static char sWantPath[256];
+static char sWantAlt[256]; // tried when sWantPath is not there, "" for none
 static int sWantFrame;
 static unsigned char sWantDirty;
 // Record the generation sampled before loading, so a concurrent change cannot cache an old miss
@@ -1012,6 +1013,7 @@ void bgmQuiesce(void)
 // sets sReqPending; it does not touch either again until the worker has cleared sReqPending. sReqFailed
 // asks the GUI thread to try the same selection again later.
 static char sReqPath[256];
+static char sReqAlt[256];
 static volatile unsigned char sReqPending, sReqFailed;
 static int (*sArtBusy)(void); // set by bgmFocusTick before it queues a switch
 static int (*sArtMayExist)(const char *);
@@ -1032,11 +1034,15 @@ static void bgmFocusSwitch(void)
         return;
     }
 
-    if (sReqPath[0] != '\0' && (sArtMayExist == NULL || sArtMayExist(sReqPath))) {
-        int fd = open(sReqPath, O_RDONLY);
-        if (fd >= 0) {
-            close(fd);
-            snprintf(next, sizeof(next), "%s", sReqPath);
+    const char *candidates[2] = {sReqPath, sReqAlt};
+    for (int c = 0; c < 2 && next[0] == '\0'; c++) {
+        const char *want = candidates[c];
+        if (want[0] != '\0' && (sArtMayExist == NULL || sArtMayExist(want))) {
+            int fd = open(want, O_RDONLY);
+            if (fd >= 0) {
+                close(fd);
+                snprintf(next, sizeof(next), "%s", want);
+            }
         }
     }
 
@@ -1078,12 +1084,14 @@ static void bgmFocusSwitch(void)
     sReqPending = 0;
 }
 
-void bgmFocusGame(const char *path)
+void bgmFocusGame(const char *path, const char *altPath)
 {
     const char *p = path != NULL ? path : "";
-    if (strcmp(p, sWantPath) == 0)
+    const char *a = path != NULL && altPath != NULL ? altPath : "";
+    if (strcmp(p, sWantPath) == 0 && strcmp(a, sWantAlt) == 0)
         return;
     snprintf(sWantPath, sizeof(sWantPath), "%s", p);
+    snprintf(sWantAlt, sizeof(sWantAlt), "%s", a);
     sWantFrame = guiFrameId;
     sWantDirty = 1;
 }
@@ -1117,6 +1125,7 @@ void bgmFocusTick(int (*artBusy)(void), int (*artMayExist)(const char *))
     sArtMayExist = artMayExist;
 
     snprintf(sReqPath, sizeof(sReqPath), "%s", sWantPath);
+    snprintf(sReqAlt, sizeof(sReqAlt), "%s", sWantAlt);
     sReqPending = 1;
     if (ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&bgmFocusSwitch)) != IO_OK) {
         sReqPending = 0; // IO blocked (a launch or a device reset): keep the selection pending
