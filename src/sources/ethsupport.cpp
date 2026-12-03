@@ -208,7 +208,7 @@ int EthSupport::smbDisconnect(void)
     int shareRet, logoffRet;
 
     if (nfs()) { // nothing is kept on the server: forgetting the exports closes their connections
-        emberPrefix_[0] = '\0';
+        emberConnected_ = 0;
         return fileXioDevctl("nfs:", NFS_DEVCTL_DISCONNECT_ALL, NULL, 0, NULL, 0) < 0 ? -1 : 0;
     }
 
@@ -343,10 +343,9 @@ static int ethNfsEmberTarget(const char *setting, unsigned char ip[4], const cha
 // "?ro", so the driver itself refuses every change whatever the server allows, and the page is read-only
 // (Rename/Delete hidden, a game's settings saved next to OPL's own). The server is SMB's address row: an
 // IP, or a NetBIOS name resolved now, as smbConnect does (nfsman takes an address).
-// With an NFS Ember Export, that export is connected next to it as nfs:/EMBER/, with the same NFS Writes, and
-// the Ember games come from there (ps1Prefix). nfsman holds both at once; Ember inherits the live mount, so it
-// reaches its game there too. Only the NFS Export decides whether the page connected: an Ember export that
-// does not answer leaves the PS2 games as they are and lists no Ember games.
+// With an NFS Ember Export, that export is connected next to it as nfs:/EMBER/ (nfsConnectEmber), and the Ember
+// games come from there (ps1Prefix). nfsman holds both at once; Ember inherits the live mount, so it reaches its
+// game there too. Only the NFS Export decides whether the page connected.
 void EthSupport::nfsConnect()
 {
     unsigned char ip[4];
@@ -355,6 +354,7 @@ void EthSupport::nfsConnect()
     item_list_t *page = ethInstance();
 
     emberPrefix_[0] = '\0';
+    emberConnected_ = 0;
     page->flags = readOnly ? (page->flags | MODE_FLAG_READ_ONLY) : (page->flags & ~MODE_FLAG_READ_ONLY);
     for (int k = 0; k < 4; k++)
         ip[k] = (unsigned char)pc_ip[k];
@@ -380,18 +380,43 @@ void EthSupport::nfsConnect()
         gNetworkStartup = 0;
         for (int k = 0; k < 4; k++)
             pc_ip[k] = ip[k]; // the address that answered, as smbConnect keeps it
-        const char *emberPath;
-        if (gNfsEmberExport[0] != '\0' && ethNfsEmberTarget(gNfsEmberExport, ip, &emberPath)) {
-            strcpy(in.name, "EMBER");
-            snprintf(in.url, sizeof(in.url), "nfs://%u.%u.%u.%u%s%s%s", ip[0], ip[1], ip[2], ip[3],
-                     emberPath[0] == '/' ? "" : "/", emberPath, readOnly ? "?ro" : "");
-            rv = fileXioDevctl("nfs:", NFS_DEVCTL_CONNECT, &in, sizeof(in), NULL, 0);
-            LOG("ETHSUPPORT NFS Ember connect %s: %d\n", in.url, rv);
-            if (rv == 0)
-                strcpy(emberPrefix_, "nfs:/EMBER/");
-        } else if (gNfsEmberExport[0] != '\0')
-            LOG("ETHSUPPORT NFS Ember export %s: server not found\n", gNfsEmberExport);
+        nfsConnectEmber();
     }
+}
+
+// The NFS Ember Export, connected as nfs:/EMBER/ beside a connected NFS Export, with the same NFS Writes. Called
+// after nfsConnect's own connect, and again by an explicit Refresh while it is not connected: that connects only
+// this export and leaves the NFS Export's connection alone. A set export that does not answer keeps ps1Prefix on
+// nfs:/EMBER/, so the page lists no Ember games instead of the NFS Export's, and the PS2 games stay as they are.
+void EthSupport::nfsConnectEmber()
+{
+    if (gNfsEmberExport[0] == '\0') {
+        emberPrefix_[0] = '\0';
+        emberConnected_ = 0;
+        return;
+    }
+    snprintf(emberPrefix_, sizeof(emberPrefix_), "%s", "nfs:/EMBER/");
+    if (emberConnected_)
+        return;
+
+    unsigned char ip[4];
+    const char *path;
+    for (int k = 0; k < 4; k++)
+        ip[k] = (unsigned char)pc_ip[k]; // the NFS Export's server, as it answered
+    if (!ethNfsEmberTarget(gNfsEmberExport, ip, &path)) {
+        LOG("ETHSUPPORT NFS Ember export %s: server not found\n", gNfsEmberExport);
+        return;
+    }
+
+    nfsConnect_in_t in;
+    memset(&in, 0, sizeof(in));
+    snprintf(in.name, sizeof(in.name), "%s", "EMBER");
+    snprintf(in.url, sizeof(in.url), "nfs://%u.%u.%u.%u%s%s%s", ip[0], ip[1], ip[2], ip[3], path[0] == '/' ? "" : "/", path,
+             gNfsWrites ? "" : "?ro");
+    in.seed = (unsigned int)time(NULL);
+    int rv = fileXioDevctl("nfs:", NFS_DEVCTL_CONNECT, &in, sizeof(in), NULL, 0);
+    LOG("ETHSUPPORT NFS Ember connect %s: %d\n", in.url, rv);
+    emberConnected_ = rv == 0 || rv == -EEXIST;
 }
 
 // Which browse driver the next load uses: nfsman for NFS, smbman/smb2man for SMB, and its base device.
@@ -731,6 +756,9 @@ void EthSupport::checkedRefreshSmb()
         reconnectSmb();
         return;
     }
+    // An NFS Ember Export that did not connect (its server was down, say) is tried again here, on its own.
+    if (nfs())
+        nfsConnectEmber();
     // A healthy session keeps its open ART/BGM handles. Refresh either PS1 or PS2 backing view.
     ps1Rescan_ = 1;
     host::library().markDirty(ETH_MODE);
