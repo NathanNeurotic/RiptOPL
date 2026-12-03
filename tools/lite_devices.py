@@ -41,14 +41,6 @@ DEVICES = {
     "mmce": {"title": "MMCE", "define": "RIPTOPLITE_MMCE", "keep": ()},
 }
 
-# MEASUREMENT ONLY (not for merge): the modular-Lite baseline (USB + every network source) and every source.
-DEVICES["netbase"] = {"title": "NETBASE", "define": "RIPTOPLITE_USB",
-                      "keep": tuple(dict.fromkeys(DEVICES["usb"]["keep"] + DEVICES["smb"]["keep"] + DEVICES["udpbd"]["keep"]
-                                                  + DEVICES["udpfs"]["keep"] + ("http_cdvdman", "nfsman", "nfs_cdvdman")))}
-DEVICES["all"] = {"title": "ALL", "define": "RIPTOPLITE_USB",
-                  "keep": tuple(dict.fromkeys(k for d in list(DEVICES.values()) for k in d["keep"]))
-                  + ("http_cdvdman", "nfsman", "nfs_cdvdman", "pccf_cdvdman", "pccf_bd", "pccf_game")}
-
 # The modules only some device needs. HTTP, PC Card CF and NFS have no lite build: their modules go everywhere.
 DEVICE_SPECIFIC = frozenset(name for options in DEVICES.values() for name in options["keep"]) | {
     "http_cdvdman", "pccf_cdvdman", "pccf_bd", "pccf_game", "nfsman", "nfs_cdvdman"}
