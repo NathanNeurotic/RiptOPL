@@ -1004,3 +1004,6 @@ translations:
   UPDATE_STALLED_RESTART: "インストール前に更新のダウンロードがタイムアウトしました。本体がまだ動作中ならRiptOPLを再起動してください。"
   DATE_TIME_SYNC_DNS: "PS2にネットワークアドレスはありますが、時刻サーバーを見つけられません。ルーターや接続を共有するPCへのケーブルなど、インターネットへの経路が必要です。固定アドレスの場合はネットワーク設定のゲートウェイとDNSを確認してください。"
   VCD_NAME_NOT_READABLE: "POPSTARTERはこれらの文字を含む名前を開けません。ゲーム名を変えてください。"
+  ERR_VMC_LBA_RANGE_CONTINUE: "VMC %s (スロット%d) は内蔵コアが扱えるディスク範囲の外にあります。このカードなしで続けますか？"
+  ERR_VMC_LAYOUT_CONTINUE: "VMC %s (スロット%d) のディスク配置を確認できません。このカードなしで続けますか？"
+  ERR_VMC_PFS_LIMIT_CONTINUE: "VMC %s (スロット%d) は内蔵コアのPFSブロックマップの上限を超えています。このカードなしで続けますか？"
