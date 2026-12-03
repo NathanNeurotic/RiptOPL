@@ -2974,3 +2974,6 @@ gui_strings:
 - comment: Network (SMB or NFS) game set to Neutrino with a VMC on the share, which Neutrino cannot write. Neutrino still starts, without the VMC.
   label: NEUTRINO_NET_VMC_WARN
   string: Neutrino cannot write a VMC on the network share. Starting Neutrino without the VMC; saves go to the memory card.
+- comment: Check for Updates. The release's language files were downloaded, but none of them is a language this device has. Nothing was changed.
+  label: UPDATE_LANGUAGES_NONE
+  string: The release has none of your language files. They were not changed.

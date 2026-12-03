@@ -216,7 +216,8 @@ int suFindLanguages(const char *text, int len, char *name, int name_size, unsign
 }
 
 /* The archive is read front to back: each local header (30 bytes), its name and extra field, then
-   its data. The central directory that follows the last entry ends the reading. */
+   its data; then each central directory record (46 bytes, then its name, extra field and comment).
+   The end of central directory record (22 bytes) ends the reading. */
 enum { ZIP_HEAD,
        ZIP_NAME,
        ZIP_SKIP,
@@ -301,7 +302,7 @@ static int zipEndEntry(SuZip *zip)
         zip->current = -1;
     }
     zip->have = 0;
-    zip->need = 30;
+    zip->need = 4; /* the signature says how long the record is */
     zip->state = ZIP_HEAD;
     return 0;
 }
@@ -353,13 +354,33 @@ int suZipFeed(SuZip *zip, const unsigned char *data, int len)
                 break;
             if (zip->state == ZIP_HEAD) {
                 uint32_t sig = readLe32(zip->head);
-                if (sig == 0x02014b50 || sig == 0x06054b50) {
-                    zip->state = ZIP_END; /* the central directory: every entry has been read */
+                int whole = 0; /* the record's fixed part */
+                if (sig == 0x04034b50)
+                    whole = 30;
+                else if (sig == 0x02014b50)
+                    whole = 46;
+                else if (sig == 0x06054b50)
+                    whole = 22;
+                else
+                    return zipFail(zip);
+                if (zip->have < whole) {
+                    zip->need = whole;
+                    continue;
+                }
+                if (sig == 0x06054b50) {
+                    zip->state = ZIP_END; /* the whole archive has been read */
                     break;
+                }
+                if (sig == 0x02014b50) { /* skip the record's name, extra field and comment */
+                    zip->current = -1;
+                    zip->left = (unsigned int)readLe16(zip->head + 28) + readLe16(zip->head + 30) + readLe16(zip->head + 32);
+                    zip->dataLeft = 0;
+                    zip->state = ZIP_SKIP;
+                    continue;
                 }
                 zip->method = readLe16(zip->head + 8);
                 /* encrypted, or sizes only after the data: not how the release packs it */
-                if (sig != 0x04034b50 || (readLe16(zip->head + 6) & 9) != 0 || (zip->method != 0 && zip->method != 8))
+                if ((readLe16(zip->head + 6) & 9) != 0 || (zip->method != 0 && zip->method != 8))
                     return zipFail(zip);
                 zip->size = (int)readLe32(zip->head + 22);
                 if (readLe32(zip->head + 22) > 0x7fffffff)
@@ -402,7 +423,7 @@ int suZipBegin(SuZip *zip, SuZipFile *files, int count)
     zip->files = files;
     zip->count = count;
     zip->current = -1;
-    zip->need = 30;
+    zip->need = 4; /* the signature says how long the record is */
     zip->state = ZIP_HEAD;
     zip->inflater = malloc(sizeof(z_stream));
     return zip->inflater != NULL ? 0 : -1;

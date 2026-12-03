@@ -604,9 +604,9 @@ static int suLangsSink(void *ctx, const char *data, int len)
     return 0;
 }
 
-static int suWriteFile(const char *path, const unsigned char *data, int size)
+static int suPutFile(const char *path, const unsigned char *data, int size)
 {
-    int fd = fileXioOpen(path, SU_FIO_WRONLY | SU_FIO_CREAT | SU_FIO_TRUNC, 0777);
+    int fd = fileXioOpen(path, SU_FIO_WRONLY | SU_FIO_TRUNC, 0777); /* only a file that is still there */
     if (fd < 0)
         return fd;
     int off = 0;
@@ -623,6 +623,27 @@ static int suWriteFile(const char *path, const unsigned char *data, int size)
         rc = fileXioSync(device, 0);
     }
     return off == size && rc >= 0 ? 0 : -1;
+}
+
+/* Writes the language file over itself, in place. If that fails part way, its old contents are
+   written back, so a full or failing device keeps the file it had. */
+static int suWriteFile(const char *path, const unsigned char *data, int size)
+{
+    int fd = fileXioOpen(path, 0x0001, 0), oldSize, got = -1;
+    if (fd < 0)
+        return fd;
+    oldSize = fileXioLseek(fd, 0, SEEK_END);
+    unsigned char *old = oldSize > 0 && oldSize <= SU_ZIP_FILE_MAX ? static_cast<unsigned char *>(malloc(oldSize)) : NULL;
+    if (old != NULL && fileXioLseek(fd, 0, SEEK_SET) == 0)
+        got = fileXioRead(fd, old, oldSize);
+    fileXioClose(fd);
+    int rc = suPutFile(path, data, size);
+    if (rc != 0 && got == oldSize) {
+        LOG("SELFUPDATE: %s could not be written; putting its old contents back\n", path);
+        suPutFile(path, old, oldSize);
+    }
+    free(old);
+    return rc;
 }
 
 static void suLangsWorker(void)
@@ -843,6 +864,8 @@ static void suOfferLanguages(void)
         suReport();
     else if (suPhase == SuInstallPhase::Cancelled || suResult != SU_OK)
         guiMsgBox(_l(_STR_UPDATE_LANGUAGES_FAILED), 0, NULL);
+    else if (suLangsWanted == 0)
+        guiMsgBox(_l(_STR_UPDATE_LANGUAGES_NONE), 0, NULL);
     else if (suLangsWritten < suLangsWanted) {
         snprintf(text, sizeof(text), _l(_STR_UPDATE_LANGUAGES_PARTIAL), suLangsWritten, suLangsWanted);
         guiMsgBox(text, 0, NULL);
@@ -888,12 +911,12 @@ static void suOffer(int local)
             suReport();
             return;
         }
-        suOfferLanguages();
     }
     if (suVersionPending && suResult != SU_OK) {
         suReport();
         return;
     }
+    suOfferLanguages(); /* also after a metadata retry: the release check of this session found them */
     snprintf(text, sizeof(text), _l(_STR_UPDATE_DONE), suRemoteRev);
     size_t used = strlen(text);
     snprintf(text + used, sizeof(text) - used, " %s", _l(_STR_UPDATE_RELAUNCH));

@@ -81,7 +81,7 @@ int main(int argc, char **argv)
         memset(files, 0, sizeof(files));
         for (i = 0; i < count && i < 8; i++)
             files[i].name = argv[4 + i];
-        if (data == NULL || suZipBegin(&zip, files, count) != 0)
+        if (count > 8 || data == NULL || suZipBegin(&zip, files, count) != 0)
             return 3;
         for (i = 0; i < len && rc == 0; i += piece)
             rc = suZipFeed(&zip, data + i, len - i < piece ? len - i : piece);
@@ -462,7 +462,13 @@ def main():
         bad[30 + int.from_bytes(whole[26:28], "little") + 10] ^= 0xFF  # inside the first entry's deflate data
         (tmp / "bad.zip").write_bytes(bytes(bad))
         out = run(exe, "zip", tmp / "bad.zip", 4096, "lang_Portuguese.lng")
-        check("zip_corrupt_refused", out.startswith("rc=-1") or out.endswith(" -1"), out)
+        check("zip_corrupt_refused", out.startswith("rc=-1 done=0"), out)
+        eocd = whole.rindex(b"PK\x05\x06")
+        (tmp / "nofooter.zip").write_bytes(whole[:eocd])  # every entry and the central directory, no end record
+        out = run(exe, "zip", tmp / "nofooter.zip", 7, "lang_German.lng")
+        check("zip_no_footer_not_done", out.startswith("rc=0 done=0"), out)
+        (tmp / "nodir.zip").write_bytes(whole[:whole.index(b"PK\x01\x02")])
+        check("zip_no_directory_not_done", run(exe, "zip", tmp / "nodir.zip", 4096, "x").startswith("rc=0 done=0"))
         check("zip_not_an_archive", run(exe, "zip", FIX / "rolling-ra.txt", 4096, "x").startswith("rc=-1"))
 
         check("url_host_buffer_too_small", run(exe, "url", "https://github.com/x", 10) == "NULL")
