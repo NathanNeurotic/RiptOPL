@@ -93,4 +93,7 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(['g++', '-Wall', '-Werror', '-o', str(t / 'h'), str(t / 'h.cpp')], check=True)
     subprocess.run([str(t / 'h')], cwd=tmp, check=True)
 
+# The warning's own snprintf must take workDir, the folder that was checked.
+warn = re.search(r'snprintf\(ilinkMsg,[^;]*"The Neutrino in %s has an older i\.LINK driver[^;]*?,\s*workDir\);', launch)
+assert warn, 'the warning must name the Neutrino folder it checked'
 print('PASS: i.LINK Neutrino launches compare the install\'s i.LINK pair with the embedded fixed pair')
