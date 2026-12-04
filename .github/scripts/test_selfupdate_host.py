@@ -235,15 +235,17 @@ int main() {
     startDownload();
     ticks = limit - 1;
     assert(!suCancelStalledDownload());
-    assert(suDownloadActivity()); // The first connection reaches the redirect.
+    assert(suDownloadActivity(1)); // The first connection reaches the redirect.
     ticks += limit - 1;
-    assert(suDownloadActivity()); // TCP is active while there are still zero ELF bytes.
+    assert(suDownloadActivity(1)); // TCP is active while there are still zero ELF bytes.
     assert(!suCancelStalledDownload() && guiWaitBarDone == 0);
     ticks += limit - 1;
+    assert(suDownloadActivity(0)); // Polling without bytes must not extend the deadline.
     assert(!suCancelStalledDownload());
     ++ticks;
+    assert(suDownloadActivity(0));
     assert(suCancelStalledDownload());
-    assert(suBusy && suPhase == SuInstallPhase::Cancelled && !suBeginWriting() && !suDownloadActivity());
+    assert(suBusy && suPhase == SuInstallPhase::Cancelled && !suBeginWriting() && !suDownloadActivity(1));
 
     startDownload();
     ticks = limit;
@@ -254,7 +256,7 @@ int main() {
 
     startDownload();
     ticks = limit;
-    beforeLock = [] { assert(suDownloadActivity()); };
+    beforeLock = [] { assert(suDownloadActivity(1)); };
     assert(!suCancelStalledDownload() && suPhase == SuInstallPhase::Downloading);
     assert(!suCancelStalledDownload());
     ticks += limit;
@@ -301,7 +303,8 @@ def source_checks():
           "leaving the GUI wait must keep the active worker's completion flag set")
     tls = (ROOT / "src/sources/ratls_ps2.cpp").read_text(encoding="utf-8")
     check("watchdog_tracks_tls_activity", "suFileSink, &f, suDownloadActivity" in inst and
-          src.count("SU_LOCATION, activity)") == 4 and "if (bio->activity && !bio->activity())" in tls,
+          src.count("SU_LOCATION, activity)") == 4 and "if (bio->activity && !bio->activity(0))" in tls and
+          "if (bio->activity && !bio->activity(1))" in tls and "active && progressed" in src,
           "each redirect, retry and active TCP receive must reach the download watchdog")
     nettime = (ROOT / "src/sources/nettime.cpp").read_text(encoding="utf-8")
     check("waits_count_seconds", "download ? &suUpdateStatus : &guiWaitSecondsStatus" in src and
@@ -352,6 +355,9 @@ def source_checks():
           "the direct ELF install completes before the validated revision write, which precedes success")
     check("ram_reserve_checked", "SU_RAM_RESERVE" in src and "malloc(SU_RAM_RESERVE)" in src,
           "the RAM download must reserve heap headroom before accepting the ELF")
+    check("ram_failure_reported", "f.outOfMemory ? SU_ERR_MEMORY : suFromTls(rc)" in inst and
+          src.count("f->outOfMemory = true;") == 2,
+          "ELF allocation and reserve failures must report memory exhaustion, not a write error")
     ioman = (ROOT / "src/platform/ioman.cpp").read_text(encoding="utf-8")
     m_stack = re.search(r"THREAD_STACK_SIZE\s*=\s*\(\s*(\d+)\s*\*\s*1024\s*\)", ioman)
     check("io_worker_stack_size", m_stack is not None and int(m_stack.group(1)) >= 128,
