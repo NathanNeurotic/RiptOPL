@@ -21,6 +21,12 @@ RiptOPLite RA adds its required pinned RA companion runtime in each device ZIP.
 The supported Lite game transports are USB, MX4SIO, i.LINK, HDD, SMB,
 UDPBD, UDPFS and MMCE (eight standard and eight RA builds).
 
+Modular Lite adds 64 standard and 32 RA configurations in the same channels.
+They always include USB and standard memory-card support. Feature codes in
+order are `N` Networking, `H` HDD, `X` MX4SIO, `I` i.LINK, `S` special hardware
+and `M` MMCE. `CORE` adds none of these features. RA requires `N`, and DVR
+support requires `H` and `S` plus a compatible Neutrino companion.
+
 All editions use the same theme configuration, code and embedded theme assets,
 regardless of compiler. GCC and LLVM validation is not a substitute for
 testing the actual devices, launch cores, VMC and IGR paths on a PS2.
@@ -40,6 +46,8 @@ python tools/build_edition.py riptopl
 python tools/build_edition.py ra
 python tools/build_edition.py lite --device usb
 python tools/build_edition.py lite_ra --device usb
+python tools/build_edition.py lite --device CORE
+python tools/build_edition.py lite_ra --device NHXISM
 ```
 
 By default, `riptopl` selects LLVM and `ra`, `lite` and `lite_ra`
@@ -60,6 +68,14 @@ The manifest records source SHA, clean/dirty state,
 edition, ps2build version, installed component versions, compiler choice,
 definition/ELF hashes and CI run URL. Dirty builds are useful development probes
 but are rejected by release packaging.
+
+Pull requests build six representative modular configurations. Integration
+pushes and manual release workflow runs build the full matrix in batches of
+four configurations per runner. Each configuration produces packed and
+unpacked ELFs and PSUs. RA also produces ZIPs with the pinned runtime. The
+release preserves the existing `SHA256SUMS.txt` entries and adds the modular
+ELFs with an updater within the 32 KiB limit of installed loaders. The
+`SHA256SUMS-ALL.txt` download lists every asset, including offline Lite builds.
 
 For a standard full RiptOPL kit, download the official Neutrino
 `latest` release's `neutrino_*.7z` archive and package:

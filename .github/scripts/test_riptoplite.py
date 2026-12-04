@@ -115,7 +115,7 @@ class ChannelTests(unittest.TestCase):
     VERSION = '#define OPL_VERSION "v1.2.0-Beta-4000-abcdef0-PS2BUILD-Korium-GCC"\n'
     SUITE = {"ps2build_version": "ps2build 1", "components": {"ps2sdk": "abc"}, "ports": {"libogg": "def"}}
 
-    def make_root(self, root, sha, tamper=None):
+    def make_root(self, root, sha, tamper=None, modular=None):
         kit = {**self.SUITE, "version": self.VERSION}
         write_manifest(root / "release-ra", **kit)
         (root / "release-ra" / "LICENSE-USMB2.txt").write_text("lgpl", encoding="utf-8")
@@ -125,28 +125,30 @@ class ChannelTests(unittest.TestCase):
                          "neutrino/ORBIT-RA.json", "neutrino/LICENSE", *publish_lite.RA_KIT_FILES):
                 z.writestr(name, name)
             z.writestr("APPS/APP_RIPTOPL-RA/RIPTOPL-RA.ELF", "full")
-        for edition, options in editions.LITES.items():
-            for device in lite.DEVICES:
-                name = lite.elf_name(device, options["ra"])
-                elf = b"\x7fELF" + f"{edition}-{device}".encode()
-                stage = root / f"{edition}-{device}"
-                manifest = {"repository": "NathanNeurotic/RiptOPL", "source_commit": sha, "dirty": False,
-                            "edition": edition, "device": device, "compiler": "gcc", "configuration": "standard",
-                            "theme": options["theme"], "ra": options["ra"], **self.SUITE, "elf": name,
-                            "elf_sha256": hashlib.sha256(elf).hexdigest(),
-                            "unpacked_elf": publish_lite.unpacked_name(device, options["ra"]),
-                            "unpacked_elf_sha256": hashlib.sha256(elf + b"-unpakt").hexdigest(),
-                            # Each build names its edition and device in LOCALVERSION (build_edition.py).
-                            "version": self.VERSION.replace("Korium-GCC", f"{options['title']}-{lite.DEVICES[device]['title']}-GCC")}
-                if tamper == (edition, device):
-                    manifest["source_commit"] = "b" * 40
-                elif tamper == ("ports", edition, device):
-                    manifest["ports"] = {"libogg": "cached"}
-                elif tamper == ("version", edition, device):
-                    manifest["version"] = manifest["version"].replace("4000", "4001")
-                write_manifest(stage, **manifest)
-                (stage / name).write_bytes(elf)
-                (stage / publish_lite.unpacked_name(device, options["ra"])).write_bytes(elf + b"-unpakt")
+        for ra, device in publish_lite.release_builds(modular):
+            edition = editions.LITE_RA if ra else editions.LITE
+            options = editions.LITES[edition]
+            name = lite.elf_name(device, options["ra"])
+            elf = b"\x7fELF" + f"{edition}-{device}".encode()
+            stage_root = root if device in lite.DEVICES else root / "lite-batch-fixture"
+            stage = stage_root / f"{edition}-{device}"
+            manifest = {"repository": "NathanNeurotic/RiptOPL", "source_commit": sha, "dirty": False,
+                        "edition": edition, "device": device, "compiler": "gcc", "configuration": "standard",
+                        "theme": options["theme"], "ra": options["ra"], **self.SUITE, "elf": name,
+                        "elf_sha256": hashlib.sha256(elf).hexdigest(),
+                        "unpacked_elf": publish_lite.unpacked_name(device, options["ra"]),
+                        "unpacked_elf_sha256": hashlib.sha256(elf + b"-unpakt").hexdigest(),
+                        # Each build names its edition and device in LOCALVERSION (build_edition.py).
+                        "version": self.VERSION.replace("Korium-GCC", f"{options['title']}-{lite.device_title(device)}-GCC")}
+            if tamper == (edition, device):
+                manifest["source_commit"] = "b" * 40
+            elif tamper == ("ports", edition, device):
+                manifest["ports"] = {"libogg": "cached"}
+            elif tamper == ("version", edition, device):
+                manifest["version"] = manifest["version"].replace("4000", "4001")
+            write_manifest(stage, **manifest)
+            (stage / name).write_bytes(elf)
+            (stage / publish_lite.unpacked_name(device, options["ra"])).write_bytes(elf + b"-unpakt")
 
     def test_channel_holds_all_elfs_and_ra_install_zips(self):
         sha = "a" * 40
@@ -190,6 +192,36 @@ class ChannelTests(unittest.TestCase):
                     self.assertIn(f'SET "ELF" "{elf}"', files["APPINFO.PBT"].decode())
                     self.assertIn(f'SET "SAS" "{folder}"', files["APPINFO.PBT"].decode())
             self.assertIn("LICENSE-MBEDTLS.txt", sums)
+
+    def test_modular_preview_packages_and_full_updater_index(self):
+        version = "v1.2.0-Beta-4000"
+        sha = "a" * 40
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.make_root(root, sha, modular="preview")
+            path, sums = publish_lite.assemble(root, sha, modular="preview")
+            self.assertEqual(publish_lite.verify(path, "preview"), sums)
+            raw = "RIPTOPLITE-RA-NHXISM-UNPAKT.ELF"
+            archive = raw.removesuffix(".ELF") + ".zip"
+            folder = publish_lite.app_folder(raw)
+            with zipfile.ZipFile(path / archive) as kit:
+                self.assertEqual(kit.read(f"APPS/{folder}/{raw}"), (path / raw).read_bytes())
+                self.assertIn("neutrino/modules/raagent.irx", kit.namelist())
+            (path / "RIPTOPLITE-CORE.ELF").write_bytes(b"corrupt")
+            with self.assertRaisesRegex(ValueError, "checksum mismatch"):
+                publish_lite.verify(path, "preview")
+
+        full = publish_lite.modular_downloads(version)
+        updates = publish_lite.modular_updates()
+        legacy = publish_lite.expected_assets()
+        self.assertEqual(len(full), 448)
+        self.assertEqual(len(updates), 128)
+        self.assertTrue(legacy.isdisjoint(full))
+        self.assertTrue(updates <= full)
+        lines = [f"{'a' * 64}  {name}\n" for name in sorted(legacy | full)]
+        compact = publish_lite.updater_sums(lines, version, "full")
+        self.assertEqual({line[66:] for line in compact.splitlines()}, legacy | updates)
+        self.assertLess(len(compact.encode()), publish_lite.SUMS_LIMIT)
 
     def test_a_build_from_another_commit_is_refused(self):
         with tempfile.TemporaryDirectory() as temp:

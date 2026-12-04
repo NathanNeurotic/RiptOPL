@@ -96,6 +96,20 @@ def modular_network(device):
     return device.startswith("N")
 
 
+def modular_release_builds(mode):
+    """The modular build and packaging matrix, with a smaller pull request preview."""
+    for ra in (False, True):
+        if mode == "full":
+            devices = MODULAR_DEVICES
+        elif mode == "preview":
+            devices = ("CORE", "N", "HS", "NHXISM")
+        else:
+            raise ValueError(f"unknown modular release mode: {mode}")
+        for device in devices:
+            if not ra or modular_network(device):
+                yield ra, device
+
+
 def split(entry):
     """`target[:symbol]` -> (target, symbol); the symbol is what extern_irx.h names `<symbol>_irx`."""
     target, _, symbol = entry.partition(":")
