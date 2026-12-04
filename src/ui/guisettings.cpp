@@ -2669,6 +2669,16 @@ reshow_language:
             applyConfig(-1, langID, 1);
             configSetStr(configGetByType(CONFIG_OPL), CONFIG_OPL_LANGUAGE, langNamesSnap[langID]);
             menuReinitMainMenu();
+        } else if (langID == 0) {
+            // English may only be showing because the saved translation's drive is missing.
+            // Picking English here is a choice: clear the saved translation.
+            config_set_t *opl = configGetByType(CONFIG_OPL);
+            const char *saved;
+            if (configGetStr(opl, CONFIG_OPL_LANGUAGE, &saved) && strcmp(saved, langNamesSnap[0])) {
+                lngHoldPick();
+                configSetStr(opl, CONFIG_OPL_LANGUAGE, langNamesSnap[0]);
+                gSettingsShell.markSavePending();
+            }
         }
     }
 

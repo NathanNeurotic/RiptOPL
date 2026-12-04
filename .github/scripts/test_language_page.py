@@ -51,6 +51,7 @@ page = function(gui, "static int guiSettingsShowLanguage(")
 for needle in ("guiCopyNameList((const char **)lngGetGuiList())", "if (langNamesSnap == NULL)",
                "guiGameShowOSDLanguageConfig(1);\n        gSettingsShell.markSavePending();",
                "if (langID != lngGetGuiValue())", "applyConfig(-1, langID, 1);",
+               "} else if (langID == 0) {", "configSetStr(opl, CONFIG_OPL_LANGUAGE, langNamesSnap[0]);",
                "guiFreeNameList(langNamesSnap);", "gSettingsShell.endDialog();",
                "return gSettingsShell.pageResult(result);"):
     if needle not in page:
