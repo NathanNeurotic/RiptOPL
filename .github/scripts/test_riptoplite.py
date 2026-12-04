@@ -209,6 +209,13 @@ class ChannelTests(unittest.TestCase):
                 self.assertFalse((path / alias.replace(".ELF", ".zip")).exists())
             self.assertEqual(len(publish_lite.network_update_aliases()), 12)
             self.assertEqual(len(publish_lite.expected_assets("full")), 513)
+            self.assertTrue(all(device not in publish_lite.NETWORK_LEGACY_DEVICES
+                                for _, device in publish_lite.release_builds("full")))
+            versioned_sums = [f"{digest}  {name.replace('.zip', f'-{version}.zip')}\n"
+                              for name, digest in sums.items()]
+            compact = publish_lite.updater_sums(versioned_sums, version, "preview")
+            compact_names = {line[66:] for line in compact.splitlines()}
+            self.assertLessEqual(set(publish_lite.network_update_aliases()), compact_names)
             raw = "RIPTOPLITE-RA-NHXISM-UNPAKT.ELF"
             archive = raw.removesuffix(".ELF") + ".zip"
             folder = publish_lite.app_folder(raw)
