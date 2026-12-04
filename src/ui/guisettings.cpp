@@ -2631,14 +2631,22 @@ static int guiSettingsShowGeneral(void)
     return gSettingsShell.pageResult(result);
 }
 
-// Set when the player moves the language picker on this visit. Leaving the page through the
-// Settings shell is not a pick, so only a moved picker can clear an unavailable translation.
-static int guiLanguagePickerMoved;
+// Only an accepted pick of English can clear an unavailable translation. Leaving the page through
+// the Settings shell is not a pick, and neither is a cancelled picker: cancel restores the value but
+// still reports it as modified.
+static int guiLanguagePickPending;  // the picker stepped since it took focus
+static int guiLanguagePickAccepted; // a step was confirmed on this visit
 
 static int guiSettingsLanguageUpdater(int modified)
 {
-    if (modified)
-        guiLanguagePickerMoved = 1;
+    if (getKeyOn(guiCancelKey()))
+        guiLanguagePickPending = 0;
+    else if (modified)
+        guiLanguagePickPending = 1;
+    else if (guiLanguagePickPending && getKeyOn(guiConfirmKey())) {
+        guiLanguagePickPending = 0;
+        guiLanguagePickAccepted = 1;
+    }
     return 0;
 }
 
@@ -2664,7 +2672,8 @@ static int guiSettingsShowLanguage(void)
     diaSetEnum(ui, UICFG_LANG, langNamesSnap);
     diaSetInt(ui, UICFG_LANG, lngGetGuiValue());
     gSettingsShell.beginDialog(ui);
-    guiLanguagePickerMoved = 0;
+    guiLanguagePickPending = 0;
+    guiLanguagePickAccepted = 0;
 
 reshow_language:
     result = diaExecuteDialog(ui, -1, 1, &guiSettingsLanguageUpdater);
@@ -2681,9 +2690,9 @@ reshow_language:
             applyConfig(-1, langID, 1);
             configSetStr(configGetByType(CONFIG_OPL), CONFIG_OPL_LANGUAGE, langNamesSnap[langID]);
             menuReinitMainMenu();
-        } else if (langID == 0 && guiLanguagePickerMoved) {
+        } else if (langID == 0 && guiLanguagePickAccepted) {
             // English may only be showing because the saved translation's drive is missing.
-            // Moving the picker back to English is a choice: clear the saved translation.
+            // Picking English and confirming it is a choice: clear the saved translation.
             config_set_t *opl = configGetByType(CONFIG_OPL);
             const char *saved;
             if (configGetStr(opl, CONFIG_OPL_LANGUAGE, &saved) && strcmp(saved, langNamesSnap[0])) {
