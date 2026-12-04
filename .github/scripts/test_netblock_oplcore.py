@@ -1,4 +1,4 @@
-"""UDPBD and UDPFS IMG games boot the OPL core when their own Loader Core says <OPL> (YAOPL b3ff109).
+"""UDPBD and UDPFS IMG games boot either core, by the same Loader Core rule as every device (YAOPL b3ff109).
 
 The udp BDM device used to be Neutrino-only. Now the native launch picks a ninth CDVDMAN variant
 (bdm_udp_cdvdman, which exports dev9 and bdm), hands the EE core BDM_UDP_MODE or BDM_UFS_MODE, and the
@@ -46,12 +46,14 @@ extern_irx = read('include/extern_irx.h')
 menusys = read('src/ui/menusys.cpp')
 guigame = read('src/ui/guigame.cpp')
 
-# 1. The core picker: Neutrino unless the game's own key is <OPL> (0). Compiled from the source.
+# 1. The core picker: the game's own key, else the global Default Loader Core (<OPL> out of the box),
+# exactly as on every other device. Compiled from the source.
 picker = function(bdm, 'int bdmNetBlockCoreLoader(config_set_t *configSet)', 'src/sources/bdmsupport.cpp')
 harness = r'''
 #include <assert.h>
 #include <stddef.h>
 #define CONFIG_ITEM_CORE_LOADER "$CoreLoader"
+static int gDefaultCoreLoader = 0;
 typedef struct { int present, value; } config_set_t;
 static int configGetInt(config_set_t *c, const char *key, int *v)
 {
@@ -64,14 +66,19 @@ static int configGetInt(config_set_t *c, const char *key, int *v)
 int main(void)
 {
     config_set_t c = {0, 0};
-    assert(bdmNetBlockCoreLoader(NULL) == 1);
-    assert(bdmNetBlockCoreLoader(&c) == 1);  /* Default: Neutrino, whatever the global core */
-    c.present = 1; c.value = 1;
-    assert(bdmNetBlockCoreLoader(&c) == 1);  /* Neutrino */
-    c.value = 0;
-    assert(bdmNetBlockCoreLoader(&c) == 0);  /* <OPL> */
-    c.value = 7;
-    assert(bdmNetBlockCoreLoader(&c) == 1);  /* anything else stays on Neutrino */
+    int g;
+    for (g = 0; g <= 1; g++) {
+        gDefaultCoreLoader = g;
+        c.present = 0;
+        assert(bdmNetBlockCoreLoader(NULL) == g);  /* no config: the global core */
+        assert(bdmNetBlockCoreLoader(&c) == g);    /* no key ("Default"): the global core */
+        c.present = 1; c.value = 2;
+        assert(bdmNetBlockCoreLoader(&c) == g);    /* a stored "Default": the global core */
+        c.value = 1;
+        assert(bdmNetBlockCoreLoader(&c) == 1);    /* Neutrino, whatever the global */
+        c.value = 0;
+        assert(bdmNetBlockCoreLoader(&c) == 0);    /* <OPL>, whatever the global */
+    }
     return 0;
 }
 '''.replace('@PICKER@', picker)
@@ -98,12 +105,11 @@ check('return abortLaunch(isUdp ? 1 : failResult, configSet);' in neutrino,
       'Neutrino leg: a failed preflight (bsd toml) on udp aborts, as its toast says')
 check('_STR_NET_NEEDS_NEUTRINO' not in neutrino,
       'NeutrinoLauncher::tryLaunch: udp games are no longer Neutrino-only')
-check(menusys.count('bdmNetBlockCoreLoader(itemConfig)') == 1,
-      'gameMenuCoreIsNeutrino: the udp branch (direct and Favourites, by source mode) uses the picker')
-check(guigame.count('bdmNetBlockCoreLoader(configSet)') == 1,
-      'guigame.cpp: the auto-VMC core uses the picker for udp')
-check('if (sourceMode == UDPFS_MODE || bdmSupportIsUDPBD(support) || bdmModeIsUDPBD(sourceMode))\n        core = key == 0 ? 0 : 1;' in guigame,
-      'guigame.cpp: the effective core applies the picker\'s rule to whichever config it read')
+# The menu and the game settings screen have no udp exception left: they follow the global core.
+check('bdmNetBlockCoreLoader' not in menusys and 'bdmNetBlockCoreLoader' not in guigame,
+      'menusys.cpp / guigame.cpp: no udp-only core rule (udp follows the global core like every device)')
+check('coreDefaultNeutrino' not in guigame,
+      'guigame.cpp: the Loader row\'s "Default" names the global core on udp too')
 
 # 3. The native launch: the udp CDVDMAN variant, DEV9/SMAP faked, the mode chosen from the resident chain.
 check('irx = &bdm_udp_cdvdman_irx;' in launch and 'irx_size = size_bdm_udp_cdvdman_irx;' in launch,

@@ -894,16 +894,18 @@ int bdmEnsureTypedSource(int bdmType, u32 timeoutMs)
 }
 
 // The core a UDPBD / UDPFS game (block, or UDPFS Files) launches with: 1 = Neutrino, 0 = the OPL core.
-// These games booted only through Neutrino until the OPL core learned to reload their network chain, so
-// Neutrino stays their default whatever the global core is; only the game's own Loader Core set to
-// <OPL> picks the OPL core. Before that, a "Default" game here was always a Neutrino game.
+// The same rule as every other device: the game's own Loader Core, else the global Default Loader Core
+// (<OPL> unless the user changed it). These games used to default to Neutrino whatever the global was,
+// a leftover from before the OPL core could reload their network chain.
 int bdmNetBlockCoreLoader(config_set_t *configSet)
 {
-    int coreLoader = 1;
+    int coreLoader = gDefaultCoreLoader;
 
-    if (configSet != NULL && configGetInt(configSet, CONFIG_ITEM_CORE_LOADER, &coreLoader) && coreLoader == 0)
-        return 0;
-    return 1;
+    if (configSet != NULL)
+        configGetInt(configSet, CONFIG_ITEM_CORE_LOADER, &coreLoader);
+    if (coreLoader == 2)
+        coreLoader = gDefaultCoreLoader;
+    return coreLoader == 1;
 }
 
 // True when this support's device is the UDPBD block device (UDPBD or UDPFS block protocol).
