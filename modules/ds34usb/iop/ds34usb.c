@@ -7,6 +7,7 @@
 #include "usbd_macro.h"
 #include "thbase.h"
 #include "thsemap.h"
+#include "intrman.h"
 #include "ds34usb.h"
 
 IRX_ID("ds34usb", 1, 1);
@@ -61,12 +62,26 @@ static u8 link_key[] = // for ds4 authorisation
 
 static u8 usb_buf[MAX_BUFFER_SIZE + 32] __attribute((aligned(4))) = {0};
 
+// GIP pads: the power-on packet an Xbox One pad needs before it reports, a read buffer per pad, and
+// whether a read is queued.
+static u8 gip_power_on[] __attribute((aligned(64))) = {GIP_CMD_POWER, GIP_OPT_INTERNAL, 0x00, 0x01, 0x00};
+// Xbox One S pads (045e:02ea, 045e:0b00) need this follow-up packet after the power-on one (xpad.c).
+static u8 gip_s_init[] __attribute((aligned(64))) = {GIP_CMD_POWER, GIP_OPT_INTERNAL, 0x00, 0x0f, 0x06};
+static u8 gip_buf[MAX_PADS][MAX_BUFFER_SIZE] __attribute((aligned(64)));
+static volatile u8 gip_pending[MAX_PADS];
+// Rumble state, per pad (see gip_send_rumble). Declared here so usb_release() can reset it.
+static u8 gip_rumble_buf[MAX_PADS][16] __attribute__((aligned(64)));
+static u8 gip_rumble_last[MAX_PADS][2];
+static volatile u8 gip_rumble_inflight[MAX_PADS];
+static u8 gip_rumble_seq[MAX_PADS];
+
 int usb_probe(int devId);
 int usb_connect(int devId);
 int usb_disconnect(int devId);
 
 static void usb_release(int pad);
 static void usb_config_set(int result, int count, void *arg);
+static void gip_arm(int pad);
 
 UsbDriver usb_driver = {NULL, NULL, "ds34usb", usb_probe, usb_connect, usb_disconnect};
 
@@ -77,9 +92,52 @@ static int Rumble(u8 lrum, u8 rrum, int pad);
 
 ds34usb_device ds34pad[MAX_PADS];
 
+// A GIP pad carries class 0xFF, subclass 0x47, protocol 0xD0 on its first interface.
+static int usb_is_gip(const UsbInterfaceDescriptor *interface)
+{
+    return interface != NULL &&
+           interface->bInterfaceClass == GIP_INTF_CLASS &&
+           interface->bInterfaceSubClass == GIP_INTF_SUBCLASS &&
+           interface->bInterfaceProtocol == GIP_INTF_PROTOCOL;
+}
+
+// Find the first interface descriptor inside a configuration. A composite device can place an
+// Interface Association Descriptor (or other class-specific descriptors) before the first
+// interface, so (char *)config + config->bLength is not always the interface -- walk by bLength
+// until a USB_DT_INTERFACE is reached, and stop on a zero bLength to avoid an endless loop on a
+// malformed descriptor.
+static UsbInterfaceDescriptor *ds34_find_interface(UsbConfigDescriptor *config)
+{
+    char *p, *end;
+
+    if (config == NULL || config->bLength == 0)
+        return NULL;
+
+    p = (char *)config + config->bLength;
+    end = (char *)config + config->wTotalLength;
+    // bLength and bDescriptorType share offsets 0 and 1 in every descriptor, so any descriptor
+    // pointer reads them. +2 ensures both bytes are inside the buffer before dereferencing.
+    while (p + 2 <= end) {
+        UsbInterfaceDescriptor *h = (UsbInterfaceDescriptor *)p;
+        if (h->bLength == 0)
+            return NULL;
+        if (h->bDescriptorType == USB_DT_INTERFACE) {
+            // Only accept the interface if its whole descriptor fits inside the configuration:
+            // usb_is_gip reads bInterfaceClass/SubClass/Protocol, so a header that stops short of
+            // wTotalLength would read class/subclass/protocol past the buffer.
+            if (p + sizeof(UsbInterfaceDescriptor) > end)
+                return NULL;
+            return h;
+        }
+        p += h->bLength;
+    }
+    return NULL;
+}
+
 int usb_probe(int devId)
 {
     UsbDeviceDescriptor *device = NULL;
+    UsbConfigDescriptor *gip_config;
 
     DPRINTF("DS34USB: probe: devId=%i\n", devId);
 
@@ -88,6 +146,10 @@ int usb_probe(int devId)
         DPRINTF("DS34USB: Error - Couldn't get device descriptor\n");
         return 0;
     }
+
+    gip_config = (UsbConfigDescriptor *)UsbGetDeviceStaticDescriptor(devId, device, USB_DT_CONFIG);
+    if (gip_config != NULL && usb_is_gip(ds34_find_interface(gip_config)))
+        return 1;
 
     if (device->idVendor == DS34_VID && (device->idProduct == DS3_PID || device->idProduct == DS4_PID || device->idProduct == DS4_PID_SLIM
 #ifdef DS5_ENABLE
@@ -132,9 +194,19 @@ int usb_connect(int devId)
 
     device = (UsbDeviceDescriptor *)UsbGetDeviceStaticDescriptor(devId, NULL, USB_DT_DEVICE);
     config = (UsbConfigDescriptor *)UsbGetDeviceStaticDescriptor(devId, device, USB_DT_CONFIG);
-    interface = (UsbInterfaceDescriptor *)((char *)config + config->bLength);
+    interface = ds34_find_interface(config);
+    if (interface == NULL) {
+        usb_release(pad);
+        return 1;
+    }
 
-    if (device->idVendor == SHANWAN_VID && device->idProduct == SHANWAN_PS3_PID) {
+    ds34pad[pad].vid = device->idVendor;
+    ds34pad[pad].pid = device->idProduct;
+
+    if (usb_is_gip(interface)) {
+        ds34pad[pad].type = GIP; // checked first: a GIP pad has no DS3/DS4 PID
+        epCount = interface->bNumEndpoints - 1;
+    } else if (device->idVendor == SHANWAN_VID && device->idProduct == SHANWAN_PS3_PID) {
         ds34pad[pad].type = SHANWAN;
         epCount = interface->bNumEndpoints - 1;
     } else if (device->idProduct == DS3_PID) {
@@ -183,7 +255,12 @@ int usb_connect(int devId)
 
     ds34pad[pad].status |= DS34USB_STATE_CONNECTED;
 
-    UsbSetDeviceConfiguration(ds34pad[pad].controlEndp, config->bConfigurationValue, usb_config_set, (void *)pad);
+    if (UsbSetDeviceConfiguration(ds34pad[pad].controlEndp, config->bConfigurationValue, usb_config_set, (void *)pad) != USB_RC_OK) {
+        // Nothing will call usb_config_set, so the slot would stay occupied forever.
+        SignalSema(ds34pad[pad].sema);
+        usb_release(pad);
+        return 1;
+    }
     SignalSema(ds34pad[pad].sema);
 
     return 0;
@@ -221,6 +298,10 @@ static void usb_release(int pad)
     ds34pad[pad].outEndp = -1;
     ds34pad[pad].devId = -1;
     ds34pad[pad].status = DS34USB_STATE_DISCONNECTED;
+    gip_pending[pad] = 0;
+    gip_rumble_inflight[pad] = 0;
+    gip_rumble_last[pad][0] = 0xFF; // force a resend after a reconnect
+    gip_rumble_last[pad][1] = 0xFF;
 
     SignalSema(ds34pad[pad].sema);
 }
@@ -250,6 +331,92 @@ static void usb_cmd_cb(int resultCode, int bytes, void *arg)
     SignalSema(ds34pad[pad].cmd_sema);
 }
 
+static void gip_out_cb(int resultCode, int bytes, void *arg)
+{
+    // The power-on packet passes arg == NULL; a rumble transfer passes (pad + 1) so it can clear
+    // the in-flight flag. On error, invalidate the cached last-sent state so the next poll resends.
+    if (arg != NULL) {
+        int pad = (int)arg - 1;
+        if (pad >= 0 && pad < MAX_PADS) {
+            gip_rumble_inflight[pad] = 0;
+            if (resultCode != USB_RC_OK) {
+                gip_rumble_last[pad][0] = 0xFF;
+                gip_rumble_last[pad][1] = 0xFF;
+            }
+        }
+    }
+}
+
+// A GIP pad reports on its own schedule, and only when its state changes, so one read is queued per
+// poll (see ds34usb_get_data) and the completion only parses the report. Nothing waits on USB, which
+// keeps the menu responsive even while the pad is idle.
+static void gip_in_cb(int resultCode, int bytes, void *arg)
+{
+    int pad = (int)arg;
+    struct ds2report snapshot;
+    int state;
+
+    gip_pending[pad] = 0;
+
+    // Other packets (announce, virtual key, firmware) carry no pad state and are skipped.
+    if (resultCode == USB_RC_OK && bytes >= GIP_INPUT_LEN && gip_buf[pad][0] == GIP_CMD_INPUT) {
+        // Translate into a local snapshot, then publish it under an interrupt mask: this runs in
+        // USBD callback context while ds34usb_get_data() memcpys ds34pad[pad].ds2, so a field-by-
+        // field write here could hand the reader a torn 18-byte button/stick frame.
+        translate_pad_gip(gip_buf[pad], &snapshot);
+        CpuSuspendIntr(&state);
+        mips_memcpy(&ds34pad[pad].ds2, &snapshot, sizeof(snapshot));
+        CpuResumeIntr(state);
+    }
+}
+
+// Vibration for a GIP pad: GIP_CMD_RUMBLE 0x09, nine payload bytes, motors 0x0F, strong motor at
+// payload byte 4 and weak at byte 5 (as xpad.c). Sent only when the values change.
+// Per-pad buffer and in-flight flag (declared near the top): a single shared buffer would be
+// overwritten by a second pad (or a rapid update) while USBD is still transmitting it.
+static void gip_send_rumble(int pad, u8 strong, u8 weak)
+{
+    int ret;
+
+    if (ds34pad[pad].type != GIP || ds34pad[pad].outEndp < 0 || !(ds34pad[pad].status & DS34USB_STATE_RUNNING))
+        return;
+    if (gip_rumble_last[pad][0] == strong && gip_rumble_last[pad][1] == weak)
+        return;
+    if (gip_rumble_inflight[pad]) // a prior transfer still owns the buffer
+        return;
+
+    for (int i = 0; i < 16; i++)
+        gip_rumble_buf[pad][i] = 0;
+    gip_rumble_buf[pad][0] = 0x09;                  /* GIP_CMD_RUMBLE */
+    gip_rumble_buf[pad][2] = gip_rumble_seq[pad]++; /* sequence: firmware drops repeated numbers */
+    gip_rumble_buf[pad][3] = 0x09;                  /* payload length */
+    gip_rumble_buf[pad][5] = 0x0F;                  /* all motors */
+    gip_rumble_buf[pad][8] = strong;
+    gip_rumble_buf[pad][9] = weak;
+    gip_rumble_buf[pad][10] = 0xFF;                           /* on-duration */
+    gip_rumble_buf[pad][12] = (strong || weak) ? 0xEB : 0x00; /* repeat: sustain until next packet */
+
+    gip_rumble_inflight[pad] = 1;
+    ret = UsbInterruptTransfer(ds34pad[pad].outEndp, gip_rumble_buf[pad], 13, gip_out_cb, (void *)(pad + 1));
+    if (ret != USB_RC_OK) {
+        gip_rumble_inflight[pad] = 0;
+        return;
+    }
+    // Record the state only once the transfer was accepted, so a failure resends next poll.
+    gip_rumble_last[pad][0] = strong;
+    gip_rumble_last[pad][1] = weak;
+}
+
+static void gip_arm(int pad)
+{
+    if (gip_pending[pad] || ds34pad[pad].interruptEndp < 0 || !(ds34pad[pad].status & DS34USB_STATE_RUNNING))
+        return;
+
+    gip_pending[pad] = 1;
+    if (UsbInterruptTransfer(ds34pad[pad].interruptEndp, gip_buf[pad], MAX_BUFFER_SIZE, gip_in_cb, (void *)pad) != USB_RC_OK)
+        gip_pending[pad] = 0;
+}
+
 static void usb_config_set(int result, int count, void *arg)
 {
     int pad = (int)arg;
@@ -257,7 +424,43 @@ static void usb_config_set(int result, int count, void *arg)
 
     PollSema(ds34pad[pad].sema);
 
+    if (result != USB_RC_OK) {
+        // Configuration failed: free the slot rather than leaving it half-initialised.
+        SignalSema(ds34pad[pad].sema);
+        usb_release(pad);
+        return;
+    }
+
     ds34pad[pad].status |= DS34USB_STATE_CONFIGURED;
+
+    if (ds34pad[pad].type == GIP) {
+        // An Xbox One pad stays silent until it gets the power-on packet. No LED or rumble reports.
+        u8 zero[GIP_INPUT_LEN];
+        int i;
+        for (i = 0; i < GIP_INPUT_LEN; i++)
+            zero[i] = 0;
+        translate_pad_gip(zero, &ds34pad[pad].ds2); // neutral until the first report arrives
+
+        if (UsbInterruptTransfer(ds34pad[pad].outEndp, gip_power_on, sizeof(gip_power_on), gip_out_cb, NULL) != USB_RC_OK) {
+            SignalSema(ds34pad[pad].sema);
+            usb_release(pad);
+            return;
+        }
+        // Xbox One S pads need a second init packet (xpad.c). Treat its failure like the power-on
+        // one: without it the pad stays silent, so free the slot rather than leave it half-initialised.
+        if (ds34pad[pad].vid == 0x045e && (ds34pad[pad].pid == 0x02ea || ds34pad[pad].pid == 0x0b00)) {
+            if (UsbInterruptTransfer(ds34pad[pad].outEndp, gip_s_init, sizeof(gip_s_init), gip_out_cb, NULL) != USB_RC_OK) {
+                SignalSema(ds34pad[pad].sema);
+                usb_release(pad);
+                return;
+            }
+        }
+
+        ds34pad[pad].status |= DS34USB_STATE_RUNNING;
+        SignalSema(ds34pad[pad].sema);
+        gip_arm(pad);
+        return;
+    }
 
     if (ds34pad[pad].type == SHANWAN) {
         // It answers neither the DS3 enable report nor the LED/rumble report, and sending them can
@@ -299,6 +502,7 @@ static void DS3USB_init(int pad)
 
 static void readReport(u8 *data, int pad)
 {
+    // GIP pads are parsed in gip_in_cb (under an interrupt mask), not here.
     if (ds34pad[pad].type == SHANWAN) { // no report ID: data[0] is a button byte and can be 0
         translate_pad_shanwan(data, &ds34pad[pad].ds2);
         return;
@@ -655,7 +859,9 @@ static int LEDRUM(u8 *led, u8 lrum, u8 rrum, int pad)
 
     WaitSema(ds34pad[pad].sema);
 
-    if (ds34pad[pad].type == SHANWAN) { // no LED, no motors: keep the request, send nothing
+    if (ds34pad[pad].type == SHANWAN || ds34pad[pad].type == GIP) {
+        // SHANWAN has no motors; GIP stores the levels here and sends them asynchronously via
+        // gip_send_rumble() during ds34usb_get_data(). Either way, nothing goes out on this call.
         ds34pad[pad].lrum = lrum;
         ds34pad[pad].rrum = rrum;
     } else if (ds34pad[pad].update_rum) {
@@ -707,6 +913,19 @@ void ds34usb_get_data(char *dst, int size, int port)
 
     WaitSema(ds34pad[port].sema);
 
+    if (ds34pad[port].type == GIP) {
+        // Queue the next read and serve the latest state without waiting on USB. Mask interrupts
+        // around the copy: gip_in_cb publishes ds2 from USBD callback context (see gip_in_cb).
+        int state;
+        gip_arm(port);
+        gip_send_rumble(port, ds34pad[port].lrum, ds34pad[port].rrum);
+        CpuSuspendIntr(&state);
+        mips_memcpy(dst, ds34pad[port].data, size);
+        CpuResumeIntr(state);
+        SignalSema(ds34pad[port].sema);
+        return;
+    }
+
     PollSema(ds34pad[port].sema);
 
     ret = UsbInterruptTransfer(ds34pad[port].interruptEndp, usb_buf, MAX_BUFFER_SIZE, usb_data_cb, (void *)port);
@@ -733,7 +952,7 @@ int ds34usb_get_bdaddr(u8 *data, int port)
     if (port >= MAX_PADS)
         return 0;
 
-    if (ds34pad[port].type == SHANWAN) // not a Bluetooth pad: no pairing address to read
+    if (ds34pad[port].type == SHANWAN || ds34pad[port].type == GIP) // not a Bluetooth pad: no pairing address to read
         return 0;
 
     if (ds34pad[port].update_rum) {
@@ -803,7 +1022,7 @@ void ds34usb_set_bdaddr(u8 *data, int port)
 {
     int i, ret;
 
-    if (port >= MAX_PADS || ds34pad[port].type == SHANWAN) // not a Bluetooth pad: nothing to pair
+    if (port >= MAX_PADS || ds34pad[port].type == SHANWAN || ds34pad[port].type == GIP) // not a Bluetooth pad: nothing to pair
         return;
 
     WaitSema(ds34pad[port].sema);

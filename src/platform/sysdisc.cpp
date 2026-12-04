@@ -258,11 +258,39 @@ int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void))
     return 0;
 }
 
+static int sDiscCfgGiven = 0;
+static int sDiscPadEnable = 1;
+static unsigned int sDiscPadSettings = 0x010100; // port 1 emulated from USB, vibration on port 1
+static unsigned int sDiscMacroSettings = 0;
+
+void sysSetDiscPadConfig(int enable, unsigned int padSettings, unsigned int macroSettings)
+{
+    sDiscCfgGiven = 1;
+    sDiscPadEnable = enable;
+    sDiscPadSettings = padSettings;
+    sDiscMacroSettings = macroSettings;
+}
+
 int sysLaunchDisc(int (*progress)(void))
 {
     char path[64];
+    char gameid[32];
     char *args[1];
     int result;
+
+    // Consume the per-disc pad override exactly once: snapshot it into locals and clear the statics
+    // up front, so a launch that bails (no disc, cancelled, malformed "disc,..." arg) cannot leave a
+    // stale override for a later manual Launch Disc. Launchstation sets it immediately before each
+    // call, so this launch still sees the value meant for it.
+    const int discCfgGiven = sDiscCfgGiven;
+    const int discPadEnable = sDiscPadEnable;
+    const unsigned int discPadSettings = sDiscPadSettings;
+    const unsigned int discMacroSettings = sDiscMacroSettings;
+    sDiscCfgGiven = 0;
+    sDiscPadEnable = 1;
+    sDiscPadSettings = 0x010100;
+    sDiscMacroSettings = 0;
+
 #ifdef RETROACHIEVEMENTS
     if (host::launch().discCheckBusy())
         return -1;
@@ -290,7 +318,6 @@ int sysLaunchDisc(int (*progress)(void))
         if (colon > sep)
             sep = colon;
         const char *idStart = (sep != NULL) ? sep + 1 : path;
-        char gameid[32];
         int i = 0;
         while (idStart[i] != '\0' && idStart[i] != ';' && i < (int)sizeof(gameid) - 1) {
             gameid[i] = idStart[i];
@@ -302,6 +329,53 @@ int sysLaunchDisc(int (*progress)(void))
             mmceSendGameID(gameid, NULL, 0);
         }
     }
+
+#if (defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)) && defined(PADEMU)
+    // With pad emulation on, boot through the EE core (DISC_MODE) rather than the direct PS2LOGO
+    // boot below: DISC_MODE keeps the game's own IOP resets from dropping PADEMU.
+    //
+    // discCfgGiven (the override consumed above) tells the two callers apart. Launchstation calls
+    // sysSetDiscPadConfig() first, so the disc's own saved pad settings apply. RiptOPL's own Launch
+    // Disc has no per-disc CFG, so it follows the user's global PADEMU settings and does NOT force
+    // port-1 USB on a DualShock 2 user who left pad emulation off.
+    {
+        int padOn = discCfgGiven ? discPadEnable : gEnablePadEmu;
+
+        if (padOn && gameid[0] != '\0') {
+            if (discCfgGiven) {
+                gEnablePadEmu = 1; // the disc's own CFG asked for it
+                gPadEmuSettings = (int)discPadSettings;
+                gPadMacroSettings = (int)discMacroSettings;
+            }
+            // Without a disc CFG, gEnablePadEmu/gPadEmuSettings/gPadMacroSettings keep their global values.
+            // sysLaunchLoaderElf rebuilds the boot path as "cdrom0:\<arg>;1", so the arg must be the
+            // BOOT2 path RELATIVE to the disc root, not the basename: SYSTEM.CNF can point at a
+            // subdirectory (cdrom0:\BOOT\GAME.ELF;1) and gameid (basename) would boot the wrong path.
+            // Strip the "cdrom0:" prefix, a leading slash and the ";1" version suffix from path[];
+            // an executable in the root reduces to the basename, so root discs still work.
+            const char *bootArg = path;
+            if (strncmp(bootArg, "cdrom0:", 7) == 0)
+                bootArg += 7;
+            if (*bootArg == '\\' || *bootArg == '/')
+                bootArg++;
+            char bootElf[sizeof(path)];
+            int bi = 0;
+            while (bootArg[bi] != '\0' && bootArg[bi] != ';' && bi < (int)sizeof(bootElf) - 1) {
+                bootElf[bi] = bootArg[bi];
+                bi++;
+            }
+            bootElf[bi] = '\0';
+            if (bootElf[0] == '\0') { // no usable path (unexpected): fall back to the game id
+                strncpy(bootElf, gameid, sizeof(bootElf) - 1);
+                bootElf[sizeof(bootElf) - 1] = '\0';
+            }
+            LOG("[DISC] booting %s through the EE core (DISC_MODE) with PADEMU\n", bootElf);
+            host::app().deinit(NO_EXCEPTION, IO_MODE_SELECTED_ALL);
+            sysLaunchLoaderElf(bootElf, "DISC_MODE", 0, NULL, 0, NULL, 1, 0);
+            return 0; // unreachable on success
+        }
+    }
+#endif
 
     host::app().deinit(NO_EXCEPTION, IO_MODE_SELECTED_ALL); // tear OPL down (mirrors sysExecExit)
 

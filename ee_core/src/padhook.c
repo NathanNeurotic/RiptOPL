@@ -344,7 +344,7 @@ static void IGR_CheckInputs(void)
         }
     }
 
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
     // ROM CDVDMAN has no OPL shutdown RPC. Ignore the power-off combo before
     // suspending game threads, and leave the physical power button to the ROM.
     if (config->GameMode == DISC_MODE) {
@@ -530,7 +530,7 @@ static void IGR_Thread(void *arg)
         // not hang IGR before the report is written. Without a report this is oplIGRShutdown(0).
         FreezeDiag_FetchAndShutdown();
 #else
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
         // The shutdown RPC belongs to OPL CDVDMAN, absent in physical-disc mode.
         if (config->GameMode != DISC_MODE)
 #endif
@@ -642,7 +642,7 @@ static void IGR_Thread(void *arg)
             DBGCOL(0x0000FF, IGR, "oplIGRShutdown(1)");
 
             // If combo is R3 + L3, Poweroff PS2
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
         // The shutdown RPC belongs to OPL CDVDMAN, absent in physical-disc mode.
         if (config->GameMode != DISC_MODE)
 #endif

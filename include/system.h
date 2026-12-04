@@ -26,6 +26,8 @@ void sysExecExit(int toMenuChoice);
 // slow or unresponsive drive can always be escaped by the user rather than only by the budget.
 #define SYS_DISC_CANCELLED (-4)
 int sysLaunchDisc(int (*progress)(void));
+// Pad-emulator choice for the next sysLaunchDisc (from Launchstation's per-disc settings).
+void sysSetDiscPadConfig(int enable, unsigned int padSettings, unsigned int macroSettings);
 int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void));
 
 #define NEUTRINO_PATH     "mc0:NEUTRINO/neutrino.elf"

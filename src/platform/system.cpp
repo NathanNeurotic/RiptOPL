@@ -808,7 +808,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
     int i, modcount;
     unsigned int curIrxSize, size_ioprp_image, total_size;
 
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
     if (!strcmp(mode_str, "DISC_MODE")) {
         // No emulated storage driver for the physical drive.
     } else
@@ -863,7 +863,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
     irxtable = (irxtab_t *)ModuleStorage;
     irxptr_tab = (irxptr_t *)((unsigned char *)irxtable + sizeof(irxtab_t));
     size_ioprp_image = size_IOPRP_img + size_cdvdman_irx + size_cdvdfsv_irx + size_eesync_irx + 256;
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
     if (!strcmp(mode_str, "DISC_MODE"))
         size_ioprp_image = patch_IOPRP_image_disc_size();
 #endif
@@ -875,7 +875,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
         LOG("IOPRP image allocation failed (%d bytes)\n", size_ioprp_image);
         size_ioprp_image = 0;
     } else {
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
         if (!strcmp(mode_str, "DISC_MODE"))
             size_ioprp_image = patch_IOPRP_image_disc(ioprp_image);
         else
@@ -968,6 +968,12 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
     if (!strcmp(mode_str, "DISC_MODE") && (modules & CORE_IRX_ETH)) {
         irxptr_tab[modcount].info = size_ps2dev9_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_DEV9);
         irxptr_tab[modcount++].ptr = (void *)&ps2dev9_irx;
+    }
+#endif
+#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
+    // PADEMU is built with USE_SMSUTILS and fails to link (-200) without it. The disc path has no
+    // OPL CDVDMAN to provide it, so it is packed here whenever PADEMU or the network needs it.
+    if (!strcmp(mode_str, "DISC_MODE") && ((modules & CORE_IRX_ETH) PADEMU_ARG)) {
         irxptr_tab[modcount].info = size_smsutils_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_SMSUTILS);
         irxptr_tab[modcount++].ptr = (void *)&smsutils_irx;
     }
@@ -1054,7 +1060,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
 #endif
 #endif
 
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
     if (strcmp(mode_str, "DISC_MODE") != 0)
 #endif
         modcount += addIopPatch(mode_str, startup, &irxptr_tab[modcount]);
@@ -1419,7 +1425,10 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     elf_pheader_t *eph;
     void *pdata;
     int argc, i;
-    char ElfPath[32];
+    // "cdrom0:\" + the BOOT2 path (up to a 64-byte disc path, e.g. cdrom0:\BOOT\DIR\SLUS_123.45;1,
+    // whose relative part the disc launcher passes here) + ";1" + NUL. [32] truncated subdirectory
+    // BOOT2 paths, so the selected executable could not load.
+    char ElfPath[8 + 64 + 2 + 1];
     char *argv[4];
     void *eeloadCopy, *initUserMemory;
 
@@ -1467,7 +1476,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 #endif
     }
 
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
     const int discMode = !strcmp(mode_str, "DISC_MODE");
 #else
     const int discMode = 0;
@@ -1652,7 +1661,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 
 
 #ifdef PADEMU
-    config->EnablePadEmuOp = !discMode && gEnablePadEmu;
+    config->EnablePadEmuOp = gEnablePadEmu; // carried into DISC_MODE too, not only ISO launches
     config->PadEmuSettings = (unsigned int)(gPadEmuSettings >> 8);
     config->PadMacroSettings = (unsigned int)(gPadMacroSettings);
 #endif
@@ -1735,7 +1744,14 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
         }
     }
 
-    snprintf(ElfPath, sizeof(ElfPath), "cdrom0:\\%s;1", filename);
+    {
+        int pathLen = snprintf(ElfPath, sizeof(ElfPath), "cdrom0:\\%s;1", filename);
+        if (pathLen < 0 || pathLen >= (int)sizeof(ElfPath)) {
+            // Truncated or failed: launching a chopped path would load the wrong (or no) executable.
+            LOG("sysLaunchLoaderElf: boot path too long for ElfPath, aborting launch: %s\n", filename);
+            return;
+        }
+    }
     argv[argc] = ElfPath;
     argc++;
 
