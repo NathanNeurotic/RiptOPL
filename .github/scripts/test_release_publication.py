@@ -65,7 +65,11 @@ class PublicationTests(unittest.TestCase):
             self.assertTrue(body.startswith(
                 "> [!WARNING]\n> ## RetroAchievements and IGR Menu are Experimental, Regular Build Kit Recommended "
                 f"for Best Reliability and Compatibility.\n>\n> Regular Build Kit: [RIPTOPL-v1.2.0-Beta-3925.zip]({regular})"
-                f"\n\n**{display}** "), body[:300])
+                "\n\n"), body[:300])
+            hub = "## [Download RiptOPL — Find Your Build](https://nathanneurotic.github.io/RiptOPL/releases.html)"
+            self.assertIn(hub, body)
+            self.assertIn("https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite", body)
+            self.assertLess(body.index(hub), body.index(f"**{display}** "))
             # The recommended downloads lead the notes: the full kit, then the loader for an existing install.
             kit = publisher.versioned(publisher.kit_archive_name(options), "v1.2.0-Beta-3925")
             downloads = f"https://github.com/NathanNeurotic/RiptOPL/releases/download/{options['tag']}"
