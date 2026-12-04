@@ -18,7 +18,7 @@ with its GitHub SHA-256 verified at packaging time. It ships under [Neutrino](ht
 Neutrino ships `udpfs_bd.irx` without a matching `-bsd` token and RiptOPL launches UDPFS as
 `-bsd=udpfsbd` — and replace the i.LINK pair: `modules/IEEE1394_bd_mini.irx` and its manager
 `modules/iLinkman.irx` are RiptOPL's builds of the same ps2sdk modules (`modules/ilink/IEEE1394_bd` and
-`modules/ilink/iLinkman`, see their `ORIGIN.txt`). The manager carries the transmit-cancel, alarm and
+`modules/ilink/iLinkman`, see their `ORIGIN.txt`). Every kit, RetroAchievements included, and Launchstation's kit ship the same pinned build of the two, the standard edition's (`ship/neutrino-ilink/`), so one `neutrino/` folder works with every edition. The manager carries the transmit-cancel, alarm and
 receive-FIFO fixes the driver relies on. The stock driver gives up logging in to an i.LINK drive before the drive lets go of the login held
 across an IOP reset, so i.LINK games never started. Packaging fails rather than ship the stock
 files. Nothing else of [rickgaiser](https://github.com/rickgaiser)'s is altered or removed. Not yet confirmed on hardware.
