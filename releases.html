@@ -99,7 +99,7 @@
   </nav>
   <main class="content">
 <h1>Releases and packages</h1>
-<p>For a first installation, choose the full <a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling">RiptOPL kit</a>. Choose the <a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-ra">RetroAchievements kit</a> if you use xeRAbora. <a href="#riptoplite">Choose a RiptOPLite download</a> for an existing installation that uses one game device. All three channels use the built-in PSBBN theme, with List, Grid, Coverflow and PSBBN Flow views.</p>
+<p>For a first installation, choose the full <a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling">RiptOPL kit</a>. Choose the <a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-ra">RetroAchievements kit</a> if you use xeRAbora. <a href="#riptoplite">Choose a RiptOPLite download</a> for an existing installation. All three channels use the built-in PSBBN theme, with List, Grid, Coverflow and PSBBN Flow views.</p>
 
 <h2 id="channels">Editions and channels</h2>
 <table><thead><tr><th>Edition</th><th>Channel</th><th>Download</th></tr></thead><tbody>
@@ -117,9 +117,32 @@
 <p>For the supported options and exact toolchains, see <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/BUILD-CONFIGURATIONS.md">Build configurations</a> and the <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/ROLLING_RELEASE.md">release contract</a>.</p>
 
 <h2 id="riptoplite">Choose a RiptOPLite download</h2>
-<p>Choose the device you load your games from. RiptOPLite ships one game-device build at a time. Memory-card and network modules used by the loader remain available.</p>
 <section id="lite-selector" class="lite-selector" aria-label="RiptOPLite download selector" hidden>
-  <fieldset>
+  <div class="lite-options">
+    <label for="lite-family">Build family</label>
+    <select id="lite-family">
+      <option value="modular">Modular</option>
+      <option value="single">Single-device</option>
+    </select>
+    <label for="lite-channel">Release channel</label>
+    <select id="lite-channel">
+      <option value="stable">Stable</option>
+      <option value="rolling">Rolling preview</option>
+    </select>
+  </div>
+  <fieldset id="lite-modular">
+    <legend>Optional features</legend>
+    <p>Every modular build supports USB games and standard PS2 memory cards.</p>
+    <div class="lite-devices">
+      <label><input type="checkbox" name="lite-feature" value="N" id="lite-network" aria-describedby="lite-network-required"><span><b>Networking</b><small>Network game sources, tools, and updates.</small></span></label>
+      <label><input type="checkbox" name="lite-feature" value="H"><span><b>Internal HDD</b><small>APA/PFS and BDM/exFAT.</small></span></label>
+      <label><input type="checkbox" name="lite-feature" value="X"><span><b>MX4SIO</b><small>SD card in an MX4SIO adapter.</small></span></label>
+      <label><input type="checkbox" name="lite-feature" value="I"><span><b>i.LINK / FireWire</b><small>IEEE 1394 drive on a compatible PS2.</small></span></label>
+      <label><input type="checkbox" name="lite-feature" value="S"><span><b>Special hardware</b><small>PC Card CF and PSX DESR/DVR. DVR also requires Internal HDD. CF game launches have no live achievement telemetry.</small></span></label>
+      <label><input type="checkbox" name="lite-feature" value="M"><span><b>MMCE</b><small>Game loading from compatible memory-card adapters.</small></span></label>
+    </div>
+  </fieldset>
+  <fieldset id="lite-single" hidden>
     <legend>Game device</legend>
     <div class="lite-devices">
       <label><input type="radio" name="lite-device" value="USB" checked><span><b>USB</b><small>USB flash drive or external disk.</small></span></label>
@@ -133,16 +156,12 @@
     </div>
   </fieldset>
   <div class="lite-options">
-    <label for="lite-channel">Release channel</label>
-    <select id="lite-channel">
-      <option value="stable">Stable</option>
-      <option value="rolling">Rolling preview</option>
-    </select>
-    <label><input id="lite-ra" type="checkbox"> RetroAchievements</label>
+    <label><input id="lite-ra" type="checkbox" aria-describedby="lite-network-required"> RetroAchievements</label>
     <label><input id="lite-unpakt" type="checkbox"> Unpacked ELF (UNPAKT)</label>
   </div>
+  <p id="lite-network-required" hidden>RetroAchievements requires Networking. Clear RetroAchievements to change Networking.</p>
   <div class="lite-result">
-    <p role="status"><code id="lite-filename"></code></p>
+    <p role="status"><code id="lite-filename"></code> <span id="lite-status"></span></p>
     <p id="lite-ra-note" hidden>Use the RA ZIP for the matching runtime. The ELF and PSU are for installations that already have it.</p>
     <div class="btn-row">
       <a class="btn" id="lite-zip" hidden>Find RA ZIP on GitHub</a>
@@ -152,7 +171,7 @@
   </div>
 </section>
 <p><a id="lite-stable-release" href="https://github.com/NathanNeurotic/RiptOPL/releases/latest">Stable release assets</a> &middot; <a id="lite-rolling-release" href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-lite">Rolling Lite assets</a></p>
-<p>HTTP and PC Card CF have no lite build. A standard Lite ELF can replace <code>RIPTOPL.ELF</code> in an existing RiptOPL installation. Keep the companion folders for any cores you use. RetroAchievements needs files outside the loader (NULD's Neutrino RA runtime, formerly ORBIT), so each RA lite download is a ZIP with the
+<p>A standard Lite ELF can replace <code>RIPTOPL.ELF</code> in an existing RiptOPL installation. Keep the companion folders for any cores you use. RetroAchievements needs files outside the loader (NULD's Neutrino RA runtime, formerly ORBIT), so each RA lite download is a ZIP with the
 ELF, <code>neutrino/</code>, the xeRAbora shortcut, licences, manifest and a README saying where each goes. A lite loader shares the full
 loader's settings file and leaves the device settings it has no drivers for unchanged; it cannot read settings from such a device, so keep them
 on its own device, a memory card or a USB stick. The channel also carries <code>BUILD-MANIFEST.json</code>, <code>SHA256SUMS.txt</code> and
