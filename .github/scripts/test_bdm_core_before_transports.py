@@ -20,7 +20,7 @@ body = source[start:source.index('\n}', start)]
 
 core = body.find('bdmLoadCoreModules(0);')
 assert core >= 0, 'the driver pass never loads the BDM core'
-for driver in ('bdmLoadUsbMassBd()', '&iLinkman_irx', '&IEEE1394_bd_irx', '&mx4sio_bd_irx', 'hddDiagLoadModulesReady()'):
+for driver in ('bdmLoadUsbMassBd()', '&iLinkman_sdk_irx', '&IEEE1394_bd_sdk_irx', '&mx4sio_bd_irx', 'hddDiagLoadModulesReady()'):
     at = body.find(driver)
     assert at >= 0, driver + ' is no longer loaded in this pass; update this test'
     assert core < at, 'the BDM core must be loaded before ' + driver

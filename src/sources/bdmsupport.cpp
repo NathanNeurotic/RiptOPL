@@ -1356,10 +1356,13 @@ void bdmLoadBlockDeviceModules(void)
 #ifdef __OPLDIAG
         bdmDiagIlinkFailShown = 0; // each load attempt that fails gets its own on-screen line
 #endif
-        // Load iLink Block Device drivers
-        if (!iLinkManModLoaded && (bdmDiagIlinkManResult = bdmDiagLoadOptionalModule("iLinkman", "ILINKMAN", &iLinkman_irx, size_iLinkman_irx)) >= 0)
+        // Load iLink Block Device drivers. The menu loads the PS2SDK's own pair (iLinkman, IEEE1394_bd_mini),
+        // the pair Launchstation build 972 has: the only one that finds FifthFox's drive (SCPH-39001).
+        // Ember keeps these. Games that reset the IOP load RiptOPL's pair (system.cpp), which waits out
+        // the drive's login hold after the reset (modules/ilink/IEEE1394_bd/ORIGIN.txt).
+        if (!iLinkManModLoaded && (bdmDiagIlinkManResult = bdmDiagLoadOptionalModule("iLinkman", "ILINKMAN", &iLinkman_sdk_irx, size_iLinkman_sdk_irx)) >= 0)
             iLinkManModLoaded = 1;
-        if (iLinkManModLoaded && !ieee1394ModLoaded && (bdmDiagIlinkBdResult = bdmDiagLoadOptionalModule("IEEE1394_bd", "IEEE1394_BD", &IEEE1394_bd_irx, size_IEEE1394_bd_irx)) >= 0)
+        if (iLinkManModLoaded && !ieee1394ModLoaded && (bdmDiagIlinkBdResult = bdmDiagLoadOptionalModule("IEEE1394_bd", "IEEE1394_BD", &IEEE1394_bd_sdk_irx, size_IEEE1394_bd_sdk_irx)) >= 0)
             ieee1394ModLoaded = 1;
 
         iLinkModLoaded = iLinkManModLoaded && ieee1394ModLoaded;
