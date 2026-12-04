@@ -202,6 +202,13 @@ class ChannelTests(unittest.TestCase):
             self.make_root(root, sha, modular="preview")
             path, sums = publish_lite.assemble(root, sha, modular="preview")
             self.assertEqual(publish_lite.verify(path, "preview"), sums)
+            for alias, canonical in publish_lite.network_update_aliases().items():
+                self.assertEqual((path / alias).read_bytes(), (path / canonical).read_bytes())
+                self.assertEqual(sums[alias], sums[canonical])
+                self.assertFalse((path / f"APP_{alias[:-4]}.psu").exists())
+                self.assertFalse((path / alias.replace(".ELF", ".zip")).exists())
+            self.assertEqual(len(publish_lite.network_update_aliases()), 12)
+            self.assertEqual(len(publish_lite.expected_assets("full")), 513)
             raw = "RIPTOPLITE-RA-NHXISM-UNPAKT.ELF"
             archive = raw.removesuffix(".ELF") + ".zip"
             folder = publish_lite.app_folder(raw)
@@ -258,6 +265,8 @@ class ChannelTests(unittest.TestCase):
         self.assertNotIn("RIPTOPLITE-CORE.ELF)", body)
         self.assertIn("RIPTOPLITE-USB.ELF)", body)
         self.assertIn("SHA256SUMS-ALL.txt", body)
+        self.assertNotIn("RIPTOPLITE-SMB.ELF)", body)
+        self.assertIn("update-only aliases", body)
         legacy = publish_lite.release_notes("a" * 40, version, lambda *a: "b" * 40 + "\x00Add lite")
         self.assertIn(selector, legacy)
         self.assertNotIn("SHA256SUMS-ALL.txt", legacy)
