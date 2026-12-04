@@ -10,7 +10,7 @@ else — talking to the RetroAchievements servers, deciding what unlocked, your 
 PC.
 
 Based on the RetroAchievements implementation by **[hacan359 (yoba)](https://github.com/hacan359/Open-PS2-Loader/pull/1)**.
-Use **[xeRAbora v2.2.0](https://github.com/hacan359/xerabora/releases/tag/v2.2.0)** with the matching RiptOPL RA build. Install both updates, then run **RA: check game support** again for the games you play. The client can compile Remember/Recall reads into RAN2 chains. The native PS2 runtime accepts up to 512 nodes, and USB POPStarter accepts up to 256. The same snapshot byte limit applies.
+Use **[xeRAbora v2.4.0](https://github.com/hacan359/xerabora/releases/tag/v2.4.0)** with the matching RiptOPL RA build. Install both updates, then run **RA: check game support** again for the games you play. The client can compile Remember/Recall reads into RAN2 chains. The native PS2 runtime accepts up to 512 nodes, and USB POPStarter accepts up to 256. The same snapshot byte limit applies.
 
 RiptOPL's real-hardware stabilization was contributed by **[oMrRexD](https://github.com/oMrRexD)** through
 PRs **#702–#705**, covering the ee_core stack squeeze, MMCE DEV9 dependency, cold-launch network
@@ -51,7 +51,7 @@ as finished.
 ### First tracked game
 
 1. Start **RIPTOPL-RA.ELF** from the RetroAchievements kit (`rolling-ra`). The standard RiptOPL kit runs without achievement telemetry or a companion PC.
-2. Run **xeRAbora v2.2.0** on the companion PC and sign in to your RetroAchievements
+2. Run **xeRAbora v2.4.0** on the companion PC and sign in to your RetroAchievements
    account in its Settings page. Keep it running.
 3. In **Settings → RetroAchievements**, leave **RA Mode** on **Xerabora**, turn **RetroAchievements
    telemetry** on and save. Telemetry is Off on a fresh start. Give the PS2 working network
@@ -265,6 +265,25 @@ Put a stock `POPS/POPSTARTER.ELF` and the `.VCD` games in the USB device's root 
 Host tests cover the hashing, module ownership, the handoff and the reader; **none of this
 is tested on a console**, and POPS compatibility is not established by a build.
 
+## Game patches
+
+In an RA build paired with xeRAbora 2.4, open **Game patches** from the PS2
+game menu, turn on the options you want, and confirm. xeRAbora looks up the
+boot executable's serial and checksum in its PCSX2 patch catalog. The
+companion needs an available achievement watch list to deliver the patch
+data in this protocol. Once saved, the patch plan can run offline.
+
+Use a local PS2 ISO or an APA HDLoader game with the native OPL core and
+a writable data home. RiptOPL checks the boot executable again before
+applying a saved plan. Turning every option off deletes the plan. If the
+companion is offline, the same menu offers to remove existing patches.
+
+The EE core applies selected patches during play. RiptOPL suspends achievement
+tracking for that launch. With all options off, normal achievement tracking
+can resume. Patch choices are stored separately from the game's achievement
+watch list. The standard editions, Neutrino, POPStarter and original-disc
+launches have no Game patches option. [xeRAbora 2.4 wire format](https://github.com/hacan359/xerabora/blob/v2.4.0/protocol/PROTOCOL.md)
+
 ## Networking
 
 Telemetry is UDP, sent by an IOP module that builds Ethernet frames by hand rather than going through
@@ -444,7 +463,7 @@ PS2 save manager for a memory-card installation, then copy the other folders sep
 
 The channel also carries `RIPTOPL-RA-VARIANTS-<version>.zip` with a `pademu0` loader (pad emulation
 compiled out) and unpacked standard and `pademu0` loaders. The kit also carries **`xeRAbora.url`** (pointing directly to the paired
-[v2.2.0 release](https://github.com/hacan359/xerabora/releases/tag/v2.2.0)),
+[v2.4.0 release](https://github.com/hacan359/xerabora/releases/tag/v2.4.0)),
 because the loader does nothing without the PC client.
 
 The standard editions are unaffected: every RA source file and call site is behind

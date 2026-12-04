@@ -9,7 +9,8 @@ start = pad.index("#ifdef RETROACHIEVEMENTS\n/* Compatibility Mode 6")
 handlers = pad[start:pad.index("// Hook function for libpad", start)]
 assert "#ifdef RETROACHIEVEMENTS\nstatic int RA_Intc_ID = -1;\n#endif" in pad
 hooks = (ROOT / "ee_core/src/syshook.c").read_text(encoding="utf-8")
-assert "if (((g_compat_mask & COMPAT_MODE_6) || g_ee_core_config.igrStack == NULL) && ra_snap_iop != 0)" in hooks
+assert "if (((g_compat_mask & COMPAT_MODE_6) || g_ee_core_config.igrStack == NULL) &&" in hooks
+assert "(ra_snap_iop != 0 || RA_PatchesActive()))" in hooks
 program = r'''
 #include <assert.h>
 #include <stdio.h>
@@ -57,8 +58,8 @@ with tempfile.TemporaryDirectory() as directory:
 # The regular IGR handler also runs in untracked games. Compile the production callback
 # and prove it does no per-frame work in an untracked game, and keeps running in a tracked one.
 ra = (ROOT / "ee_core/src/ra.c").read_text(encoding="utf-8")
-start = ra.index("void RA_OnVblank(void)")
-brace = ra.index("{", start)
+start = ra.index("static int ra_patch_holds(")
+brace = ra.index("{", ra.index("void RA_OnVblank(void)"))
 depth = 0
 for end in range(brace, len(ra)):
     if ra[end] == "{":
@@ -71,12 +72,22 @@ callback = ra[start:end + 1]
 program = r'''
 #include <assert.h>
 #include <stdio.h>
+#include "modules/network/common/ra_patch.h"
 typedef unsigned int u32;
+typedef unsigned char u8;
 #define RA_START_DELAY 600
 #define RA_PROBE 0
 static void *ra_snap_buf;
 static unsigned int ra_snap_iop, ra_frames, ra_snap_every = 1, ra_last_vblank_ticks, ra_frame_ticks;
 static int ticks, overlays, sends;
+static const struct ra_patch *ra_patches;
+static unsigned int ra_patch_count;
+static int ra_patch_first_done, flushes;
+static unsigned char ram[16];
+#define UNCACHED_SEG(address) (ram + ((address) - 0x00100000u))
+#define WRITEBACK_DCACHE 0
+#define INVALIDATE_ICACHE 1
+static void iFlushCache(int operation) { assert(operation == flushes % 2); flushes++; }
 static u32 ra_ticks(void) { ticks++; return (u32)(ticks * 100); }
 static void RA_OverlayOnVblank(unsigned int frame) { assert(frame == ra_frames); overlays++; }
 static void ra_snap_send(void) { sends++; }
@@ -100,6 +111,23 @@ int main(void)
     ra_frames = RA_START_DELAY;
     RA_OnVblank();
     assert(ticks == 3 && overlays == 3 && ra_frames == RA_START_DELAY + 1 && sends == 1);
+    static const struct ra_patch patches[] = {
+        {0x08100000, 0x77}, // byte, first frame
+        {0x30100001, 0x00010001}, // next EXT write only when byte == 1
+        {0x24100004, 0x12345678},
+        {0x10100008, 0x4455},
+    };
+    ra_patches = patches;
+    ra_patch_count = sizeof(patches) / sizeof(*patches);
+    RA_OnVblank();
+    assert(ram[0] == 0x77 && ram[4] == 0 && ram[8] == 0x55 && ram[9] == 0x44 && flushes == 2);
+    ram[0] = 0;
+    ram[1] = 1;
+    RA_OnVblank();
+    assert(ram[0] == 0 && ram[4] == 0x78 && ram[7] == 0x12 && flushes == 4);
+    RA_OnVblank();
+    assert(flushes == 4 && sends == 1 && overlays == 3 && ticks == 3);
+    puts("PASS: RAX1 patches apply only when armed and send no achievement samples");
     puts("PASS: RA VBLANK polling is inactive in an untracked game and keeps running through a tracked game's IOP reset");
 }
 '''
@@ -107,5 +135,5 @@ with tempfile.TemporaryDirectory() as directory:
     src = Path(directory) / "ra_tick.c"
     exe = Path(directory) / "ra_tick"
     src.write_text(program, encoding="utf-8")
-    subprocess.run(["gcc", "-std=c99", "-Wall", "-Wextra", "-Werror", str(src), "-o", str(exe)], check=True)
+    subprocess.run(["gcc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT), str(src), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True, timeout=10)

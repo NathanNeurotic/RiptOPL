@@ -13,6 +13,7 @@
 #include "../ee_core/include/coreconfig.h"
 #ifdef RETROACHIEVEMENTS
 #include "include/rawatch.h"
+#include "include/rapatch.h"
 #include "include/discsupport.h"
 #include "include/ranet.h"
 #include "modules/network/common/ra_snap.h"
@@ -141,10 +142,20 @@ public:
     unsigned int raWorkBytes(const void *at) override
     {
 #ifdef RETROACHIEVEMENTS
+        const unsigned int patchCount = raPatchLaunchCount();
+        const unsigned int start = (unsigned int)(uintptr_t)at;
+        if (patchCount) {
+            // RAX1 writes at and above 1 MB. Keep the entire patch plan below it.
+            const unsigned int bytes = patchCount * sizeof(struct ra_patch);
+            if (start < 0x00100000 && raCardOffset(bytes) <= 0x00100000 - start)
+                return bytes;
+            raLaunchNote("patches-no-room", bytes, start);
+            return 0;
+        }
         const unsigned int list = raListBytes();
         // The kernel keeps module storage from the game. Below 1 MB it must stay below 1 MB, where
         // games load; without room the cards fall back to the pulse.
-        const unsigned int start = (unsigned int)(uintptr_t)at, limit = start < 0x00100000 ? 0x00100000 : 0x02000000;
+        const unsigned int limit = start < 0x00100000 ? 0x00100000 : 0x02000000;
         const unsigned int alignedList = raCardOffset(list);
         if (list == 0 || start > limit || alignedList > limit - start)
             return 0;
@@ -185,6 +196,11 @@ public:
         config->raNodeCount = GetNodeCount();
         config->raWorkArea = raWorkArea;
         config->raWorkBytes = raWorkBytes;
+        const unsigned int patchCount = raPatchLaunchCount();
+        if (raWorkArea && patchCount) {
+            config->raPatches = raPatchLaunchEntries();
+            config->raPatchCount = patchCount;
+        }
         // Only an active card opt-in with a matching reservation exposes the packet.
         const unsigned int list = raListBytes();
         const bool cardsReserved = RA_EXPERIMENTAL_CARD_DMA && gRATelemetry && gRAExperimentalCards == 1 &&

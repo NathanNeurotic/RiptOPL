@@ -40,6 +40,7 @@ typedef uint32_t u32;
 typedef uint64_t u64;
 #define RETROACHIEVEMENTS
 #include "modules/network/common/ra_snap.h"
+#include "modules/network/common/ra_patch.h"
 '''
 state = core[core.index('static u8 *ra_snap_buf'):core.index('#define RA_RAM_HIGH')]
 state += '#define RA_RAM_HIGH 0x02000000\n'
@@ -55,6 +56,9 @@ static void *uncached(uintptr_t address) {return address<sizeof(gameRam) ? gameR
 #define UNCACHED_SEG(address) uncached((uintptr_t)(address))
 #define RA_START_DELAY 600
 #define RA_PROBE 0
+#define WRITEBACK_DCACHE 0
+#define INVALIDATE_ICACHE 1
+static void iFlushCache(int) { assert(!"Unexpected patch in snapshot budget test"); }
 unsigned int ra_snap_iop=0x1000;
 typedef struct {void *src,*dest;int size,attr;} SifDmaTransfer_t;
 static int transfers, overlays, dmaBusy;
@@ -68,7 +72,8 @@ static int isceSifSetDma(SifDmaTransfer_t *dma,int count) {
 }
 static void RA_OverlayOnVblank(unsigned) {overlays++;}
 ''' + state + '\n' + '\n'.join(function(core_functions,s) for s in
-    ('int RA_SnapBytes(', 'void RA_SetupWatchList(', 'static void ra_snap_send(', 'void RA_OnVblank(')) + r'''
+    ('int RA_SnapBytes(', 'void RA_SetupWatchList(', 'static void ra_snap_send(', 'static int ra_patch_holds(',
+     'static int ra_patch_walk(', 'void RA_OnVblank(')) + r'''
 static u8 work[RA_EE_WORK_BYTES(RA_WATCH_MAX,RA_NODE_MAX)+128] __attribute__((aligned(64)));
 static u32 entries[RA_WATCH_MAX];
 static ra_node nodes[RA_NODE_MAX];
@@ -309,6 +314,7 @@ static int count,bytes,nodes,gRATelemetry=1,gRAMode,gRAExperimentalCards,notes;
 #define RA_MODE_CADUCEUS 1
 #include "include/ra_features.h"
 static void raLaunchNote(const char *,int,int) {notes++;}
+static unsigned int raPatchLaunchCount() {return 0;}
 unsigned int *GetWatchList() {return entries;}
 int GetWatchCount() {return count;}
 int GetWatchBytes() {return bytes;}

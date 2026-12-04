@@ -6,6 +6,9 @@
 #include "include/gui.h"
 #include "include/pad.h" // readPads/getKeyOn: START skips the Game ID card wait
 #include "include/supportbase.h"
+#ifdef RETROACHIEVEMENTS
+#include "include/rapatch.h"
+#endif
 #include "include/nativevmc.h"
 #include "include/mmcesupport.h"
 #include "include/vcdsupport.h"
@@ -1397,7 +1400,11 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     mmcePrepareVmcSlots(slot->prefix, configSet, vmc_fds, &size_mcemu_irx);
 
 #ifdef RETROACHIEVEMENTS
-    if (!sbGameRAOff(configSet))
+    const bool iso = !coreLoader && (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO);
+    if (iso)
+        sbCreatePath(game, partname, slot->prefix, "/", 0);
+    RaPatchLaunch patch(slot->prefix, game->startup, configSet, iso ? partname : NULL);
+    if (!patch.active() && !sbGameRAOff(configSet))
         sbLoadWatchList(slot->prefix, game->startup);
 #endif
     if ((result = sbLoadCheats(slot->prefix, game->startup, configSet)) < 0) {

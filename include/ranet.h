@@ -7,6 +7,20 @@ struct sockaddr_in;
 
 // Ceiling for the watch list one ask can bring in (src/sources/ranet.cpp).
 constexpr int RA_MAX_BYTES = (24 * 1024); // 4,096 direct entries, 512 PS2 nodes, headers and hash
+constexpr int RA_PATCH_REPLY_MAX = (33 * 1024); // Includes up to 1,024 patch entries.
+
+struct RaPatchKind
+{
+    unsigned int bit;
+    char name[48];
+};
+
+struct RaPatchRequest
+{
+    unsigned int host;
+    unsigned int checksum;
+    unsigned int kinds;
+};
 
 // The menu-side PC client exchange (src/sources/ranet.cpp): discovery, the
 // hash -> watch-list ask, the telemetry network bring-up and the link test.
@@ -28,7 +42,8 @@ public:
        Older PC clients report only the total, so info2 is then just
        "76 achievements". */
     int askPc(const char *hash, const char *serial, const char *savepath,
-              char *info, int infosz, char *info2, int info2sz);
+              char *info, int infosz, char *info2, int info2sz, const RaPatchRequest *patch = NULL);
+    int patchKinds(const char *serial, unsigned int checksum, unsigned int *host, RaPatchKind *out);
 
     /* Brings the menu network up for a telemetry launch. */
     void launchNetworkUp();
@@ -97,7 +112,7 @@ private:
 
     /* Alignment is mandatory: DMA delivery rule 1 in ranet.cpp. */
     char rx_[2048] __attribute__((aligned(64)));
-    unsigned char wl_[RA_MAX_BYTES];
+    unsigned char wl_[RA_PATCH_REPLY_MAX];
     mstack_xchg_req_t xreq_ __attribute__((aligned(64)));
     mstack_xchg_reply_t xreply_ __attribute__((aligned(64)));
     unsigned int replyIP_ = 0; // last responder, network order; not yet verified

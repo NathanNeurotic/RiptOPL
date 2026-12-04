@@ -141,6 +141,10 @@ struct EECoreConfig_t
     /* The launcher's module-storage stack, or NULL. Before the first SetupThread,
        the EE core resolves NULL to its own fallback unless Mode 6 disables IGR. */
     void *igrStack;
+#ifdef RETROACHIEVEMENTS
+    const struct ra_patch *raPatches;
+    u32 raPatchCount;
+#endif
 };
 
 #define EECORE_IGR_STACK_BYTES (4 * 1024)

@@ -21,6 +21,7 @@
 #include <stdint.h>
 #include "../../modules/network/common/ra_snap.h"
 #include "../../modules/network/common/ra_watch.h"
+#include "../../modules/network/common/ra_patch.h"
 
 /* Interrupt-safe SIF DMA entry points. libkernel.a exports them, but
    sifdma.h does not declare them. */
@@ -45,6 +46,9 @@ static unsigned int ra_snap_skip = 0;
 static unsigned int ra_snap_fail = 0;
 static unsigned int ra_frames = 0;
 static unsigned int ra_snap_every = 1;
+static const struct ra_patch *ra_patches;
+static unsigned int ra_patch_count;
+static int ra_patch_first_done;
 
 /* COP0 Count, for the cost of the reads. The clock is not assumed: the
    PC gets the ticks per frame alongside. */
@@ -116,6 +120,11 @@ int RA_SnapBytes(void)
     return ra_snap_bytes; /* RA_SetupWatchList sets it only for an accepted list */
 }
 
+int RA_PatchesActive(void)
+{
+    return ra_patch_count != 0;
+}
+
 void RA_SetupWatchList(void)
 {
     USE_LOCAL_EECORE_CONFIG;
@@ -129,6 +138,27 @@ void RA_SetupWatchList(void)
     ra_snap_every = 1;
     ra_snap_buf = NULL;
     ra_watch = NULL;
+    ra_patches = NULL;
+    ra_patch_count = 0;
+    ra_patch_first_done = 0;
+
+    if (config->raPatchCount != 0) {
+        const unsigned int base = (uintptr_t)config->raWorkArea;
+        const unsigned int count = config->raPatchCount;
+        if (config->raPatches == NULL || base == 0 || (base & 63) != 0 || base >= 0x00100000 ||
+            count > RA_PATCH_MAX || count * sizeof(struct ra_patch) > config->raWorkBytes ||
+            count * sizeof(struct ra_patch) > 0x00100000 - base)
+            return;
+        struct ra_patch *plan = (struct ra_patch *)config->raWorkArea;
+        for (i = 0; i < (int)count; i++) {
+            if (!raPatchValid(config->raPatches[i]))
+                return;
+            plan[i] = config->raPatches[i];
+        }
+        ra_patches = plan;
+        ra_patch_count = count;
+        return; // A patched session never exposes achievement memory.
+    }
 
     if (config->raWatchList == NULL || config->raWatchCount <= 0)
         return;
@@ -391,8 +421,69 @@ static void ra_snap_send(void)
 }
 
 
+/* xeRAbora 2.4's RAX1 interpreter, adapted from hacan359's OPL agent.
+   The complete plan was validated at setup, outside interrupt context. */
+static int ra_patch_holds(unsigned int kind, u32 current, u32 value)
+{
+    switch (kind) {
+        case 0: return current == value;
+        case 1: return current != value;
+        case 2: return current < value;
+        case 3: return current > value;
+        case 4: return (current & value) == 0;
+        default: return (current & value) != 0;
+    }
+}
+
+static int ra_patch_walk(int write)
+{
+    unsigned int i, skip = 0;
+    int changed = 0;
+    for (i = 0; i < ra_patch_count; i++) {
+        const struct ra_patch patch = ra_patches[i];
+        const unsigned int op = RA_PATCH_OP(patch.word);
+        const unsigned int width = raPatchWidth(patch);
+        const u32 value = patch.value & (0xffffffffu >> (32 - width * 8));
+        volatile u8 *memory = (volatile u8 *)UNCACHED_SEG(RA_PATCH_ADDR(patch.word));
+        unsigned int j;
+        u32 current = 0;
+
+        if ((patch.word & RA_PATCH_EXT) && skip) {
+            skip--;
+            continue;
+        }
+        if (op != RA_PATCH_COND && (patch.word & RA_PATCH_ONCE) && ra_patch_first_done)
+            continue;
+        for (j = 0; j < width; j++)
+            current |= (u32)memory[j] << (j * 8);
+        if (op == RA_PATCH_COND) {
+            if (!ra_patch_holds(RA_PATCH_COND_KIND(patch.value), current, value)) {
+                skip = patch.value >> 24;
+                if (!skip)
+                    skip = 1;
+            }
+        } else if (current != value) {
+            changed = 1;
+            if (write) {
+                for (j = 0; j < width; j++)
+                    memory[j] = (u8)(value >> (j * 8));
+            }
+        }
+    }
+    return changed;
+}
+
 void RA_OnVblank(void)
 {
+    if (ra_patch_count) {
+        if (ra_patch_walk(0)) {
+            iFlushCache(WRITEBACK_DCACHE);
+            ra_patch_walk(1);
+            iFlushCache(INVALIDATE_ICACHE);
+        }
+        ra_patch_first_done = 1;
+        return;
+    }
     /* No watch area means the game is not tracked: raudp is never loaded for it
        (RA_SnapBytes() stays 0), so no event can arrive. Keep such games out of the
        per-frame polling and GS overlay path. A tracked game keeps counting while

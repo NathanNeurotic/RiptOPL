@@ -3027,3 +3027,22 @@ gui_strings:
 
 - label: HINT_DIAGNOSTICS_SECTION
   string: Select this row, then use Left or Right to change section. Select again to return to the other controls.
+
+- label: RA_PATCHES
+  string: Game patches
+- label: RA_PATCH_NONE
+  string: The companion has no patches for this game version.
+- label: RA_PATCH_LOOKUP_FAILED
+  string: Could not look up patches. Check the image and xeRAbora connection.
+- label: RA_PATCH_UNAVAILABLE
+  string: Game patches need a local PS2 image and the OPL core.
+- label: RA_PATCH_REMOVE
+  string: Patch catalog unavailable. Remove the saved patches?
+- label: RA_PATCH_SAVED
+  string: Patches saved. RetroAchievements is off during patched play.
+- label: RA_PATCH_REMOVED
+  string: Saved patches removed.
+- label: RA_PATCH_SAVE_FAILED
+  string: Could not update the saved patches.
+- label: RA_PATCH_IMAGE_CHANGED
+  string: Saved patches skipped. Check the game version in Game patches.
