@@ -3023,4 +3023,4 @@ gui_strings:
   string: Ember Defaults
 
 - label: HINT_DIAGNOSTICS_SECTION
-  string: Use Left and Right to change section. Save Diagnostics writes every section and the recent log to DIAG.TXT.
+  string: Select this row, then use Left or Right to change section. Select again to return to the other controls.
