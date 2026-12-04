@@ -149,8 +149,8 @@ paths are no longer limited to 31 characters.
 | iLink / IEEE 1394 (**FAT PS2 models only**) | ⚠️ supported and wired; the post-2692 build adds quick boot for RiptOPL's inherited-stack handoff, pending hardware retest | ⚠️ `-mcN=massN:…VMC/<name>.bin` is emitted; the overall iLink launch is pending retest |
 | Internal HDD (APA → HDL) | ✅ | ❌ **games boot, VMC is dropped with a warning** — Neutrino has no APA/pfs backing store to open the `.bin` from (NHDDL's HDL backend has the same no-VMC rule). The OPL core honors the same VMC normally. |
 | MMCE | ✅ | ✅ `-mcN=mmceN:/…VMC/<name>.bin` |
-| UDPFS (network boot — Files or Image) | ✅ **default** for Files and Image — Neutrino unless the game's Loader Core is `<OPL>` (see §4). On `<OPL>`, Files reads the ISO through the in-game `udpfs_fhi` module and keeps VMCs on the server (`mmce_mcemu`, shared with MMCE); **not tested on hardware** | ✅ `-mcN=udpfs:/VMC/<name>.bin` — the PC server must **not** run read-only, or saves fail. Same rule on `<OPL>`: a VMC the server will not open read-write offers the usual skip prompt |
-| UDPBD (network boot — served disk image) | ✅ **default** — Neutrino unless the game's Loader Core is `<OPL>` (see §4). Hardware-confirmed 2026-09-26: Kingdom Hearts on PS2-Servers, with every Neutrino setting at its default (neutrino.elf found inside the served image, no per-game filesystem or args) | ⚠️ `-mcN=massN:…VMC/<name>.bin` is emitted; not yet tested on hardware |
+| UDPFS (network boot — Files or Image) | ✅ — **Default** follows the global **Loader Core** (`<OPL>` unless you change it), with per-game **Neutrino** / **<OPL>** overrides (see §4). On `<OPL>`, Files reads the ISO through the in-game `udpfs_fhi` module and keeps VMCs on the server (`mmce_mcemu`, shared with MMCE); **not tested on hardware** | ✅ `-mcN=udpfs:/VMC/<name>.bin` — the PC server must **not** run read-only, or saves fail. Same rule on `<OPL>`: a VMC the server will not open read-write offers the usual skip prompt |
+| UDPBD (network boot — served disk image) | ✅ — **Default** follows the global **Loader Core** (`<OPL>` unless you change it), with per-game **Neutrino** / **<OPL>** overrides (see §4). Neutrino hardware-confirmed 2026-09-26: Kingdom Hearts on PS2-Servers, with every Neutrino setting at its default (neutrino.elf found inside the served image, no per-game filesystem or args) | ⚠️ `-mcN=massN:…VMC/<name>.bin` is emitted; not yet tested on hardware |
 | SMB / ETH | ⚠️ **experimental, needs a Neutrino build with SMB support** — **Default** follows the global **Loader Core**, with per-game **Neutrino** / **<OPL>** overrides. See [SMB through Neutrino](#smb-through-neutrino-experimental). **Not tested on hardware** | ❌ the SMB driver is read-only: with a VMC set, the menu asks whether to start Neutrino with the physical memory card or go back. The core is never switched |
 | USB Extreme split images (`.ul`) | ❌ (falls back to `<OPL>`) | n/a |
 | Compressed ISO (`.zso`) | ❌ (falls back to `<OPL>`) | n/a |
@@ -356,7 +356,7 @@ Connectivity** row (**Off** / Manual / Auto) plus the **Protocol** selector — 
 UDPBD / HTTP / NFS** — shown indented under it and on **Network** (one setting, both places). HTTP uses OPL’s core and has its own [guide](HTTP.md). **NFS** works like SMB, with its own **NFS Export** and **NFS Writes** rows and no login; Neutrino runs it only with a build that has the NFS backend (see [NFS through Neutrino](#nfs-through-neutrino-experimental)). **UDPFS** is the modern
 network-boot protocol ([Rick Gaiser](https://github.com/rickgaiser)'s **UDPRDMA** transport); **UDPBD** is the older SUDPBDv2 protocol,
 kept for users still running the `udpbd-server`. Both appear in OPL as their own games list — with
-covers and per-game settings — and boot via the external [Neutrino](https://github.com/ps2max32/neutrino) core. **SMB** uses
+covers and per-game settings — and boot on either core: OPL's own by default, or the external [Neutrino](https://github.com/ps2max32/neutrino) core per game or globally. **SMB** uses
 a mounted SMB file share served by OPL's **own** core (Neutrino only per game, experimental: see below), and it keeps its own address /
 port / share / credentials fields plus an **SMB Version** row (**SMB2/3** on a new install, or **SMBv1**).
 SMB2 changes **both** browsing and in-game reading. The SMB2 browse driver and the in-game reader
@@ -369,8 +369,8 @@ driver cannot load, browsing falls back to SMBv1.
 |---|---|---|---|---|
 | **Network Connectivity: Off** | — | no network device (default) | — | — |
 | **SMB** | SMB 2.0.2/2.1 with **SMB2/3** (new installs) or SMBv1 (OPL core); SMB 3.0 on port 445 (Neutrino core) | a mounted file share | OPL's *own* core; Neutrino per game (experimental) | [PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers) (recommended: SMBv2 card for OPL on SMB2, SMBv1 card on SMBv1, SMBv3 card for Neutrino) / Samba |
-| **UDPFS** | UDPRDMA | a games source served over UDP (see **UDPFS Access** below) | Files and Image: Neutrino by default, `<OPL>` per game | [PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers) (recommended, PC) / [udpfs-server](https://github.com/YouKnow-sys/udpfs-server) (Android) / [`udpfsd`](https://github.com/pcm720/udpfsd) |
-| **UDPBD** | SUDPBDv2 | a served disk image mounted as `massN:` | Neutrino by default, `<OPL>` per game | [PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers) (recommended) / [`udpbd-server`](https://github.com/israpps/udpbd-server) |
+| **UDPFS** | UDPRDMA | a games source served over UDP (see **UDPFS Access** below) | Files and Image: either core, following the Loader Core (`<OPL>` unless changed) | [PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers) (recommended, PC) / [udpfs-server](https://github.com/YouKnow-sys/udpfs-server) (Android) / [`udpfsd`](https://github.com/pcm720/udpfsd) |
+| **UDPBD** | SUDPBDv2 | a served disk image mounted as `massN:` | either core, following the Loader Core (`<OPL>` unless changed) | [PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers) (recommended) / [`udpbd-server`](https://github.com/israpps/udpbd-server) |
 | **HTTP** | HTTP byte ranges | a `games.csv` catalog and ISO streams | OPL's own core | [Docmine17's server](https://github.com/Docmine17/Open-PS2-Loader-HTTP) or a server meeting the [HTTP profile](HTTP.md) |
 
 > **SMB2 means SMB 2.0.2 or 2.1, with an SMB 3.0/3.0.2 fallback.** The menu and the in-game
@@ -454,9 +454,9 @@ effect** (OPL shows the usual restart-to-apply notice).
 ### UDPBD and UDPFS Image on the `<OPL>` core
 
 The OPL core can also run games from the UDP block device, that is UDPBD and UDPFS in Image mode
-(ported from [YAOPL](https://github.com/belomaxorka/yaopl)). Neutrino stays the default there: a game
-launches with Neutrino unless its own **Loader Core** is set to `<OPL>`; the global Game Launching
-default does not change that. When the Neutrino launch cannot start (no `neutrino.elf`, a `.zso`
+(ported from [YAOPL](https://github.com/belomaxorka/yaopl)). The core follows the same rule as every other
+device: the game's own **Loader Core**, else the global default (`<OPL>` unless you change it). These games
+used to default to Neutrino whatever the global was. When the Neutrino launch cannot start (no `neutrino.elf`, a `.zso`
 image, too many fragments), the game falls back to the OPL core instead of returning to the menu.
 A missing or unwritable bsd toml is the exception: that launch returns to the menu with its message.
 
@@ -478,9 +478,9 @@ On the OPL core:
 
 ### UDPFS Files on the `<OPL>` core
 
-UDPFS **Files** games can run on the OPL core too. As with Image, Neutrino stays the default: a game
-uses the OPL core when its own **Loader Core** is `<OPL>`, or when Neutrino cannot run it (no
-`neutrino.elf`, a `.zso` image).
+UDPFS **Files** games can run on the OPL core too. As with Image, the core follows the game's own
+**Loader Core**, else the global default (`<OPL>` unless you change it). A game set to Neutrino still
+uses the OPL core when Neutrino cannot run it (no `neutrino.elf`, a `.zso` image).
 
 How it works, following Neutrino's own `udpfs_fhi` design:
 

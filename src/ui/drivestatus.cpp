@@ -102,7 +102,6 @@ static void dsScan(void)
     unsigned int o[4];
     int i;
 
-    guiRenderTextScreen(_l(_STR_DRIVE_STATUS_SCANNING));
     dsCount = 0;
 
     for (i = 0; i < MAX_BDM_DEVICES; i++) {
@@ -165,6 +164,32 @@ static void dsScan(void)
         snprintf(line, DS_LINE_SIZE, "%s", _l(_STR_DRIVE_STATUS_NONE));
     if ((line = dsAdd()) != NULL)
         snprintf(line, DS_LINE_SIZE, _l(_STR_DRIVE_STATUS_SETTINGS), configGetHomePath());
+}
+
+// Keep the menu responsive while a drive starts or reports its storage information.
+static void (*dsScanJob)(void);
+static volatile int dsScanBusy, dsScanDone;
+
+static void dsScanWorker(void)
+{
+    dsScanJob();
+    dsScanDone = 1;
+    dsScanBusy = 0;
+}
+
+void dsRunScan(void (*scan)(void))
+{
+    const char *message = _l(_STR_DRIVE_STATUS_SCANNING);
+
+    dsScanJob = scan;
+    dsScanDone = 0;
+    dsScanBusy = 1;
+    guiWaitSecondsBegin(message);
+    guiHandleDeferedIO(&dsScanBusy, message, IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&dsScanWorker), 0, &guiWaitSecondsStatus);
+    if (!dsScanDone) { // the request could not be queued: scan here, as before
+        guiRenderTextScreen(message);
+        scan();
+    }
 }
 
 static void dsSet(int section, int line, const char *format, ...)
@@ -303,7 +328,7 @@ void guiShowDriveStatus(void)
     }
     diaSetEnum(diaDriveStatus, DSTAT_SECTION, snapshot != NULL ? snapshot : sections);
     diaSetInt(diaDriveStatus, DSTAT_SECTION, DS_DEVICES);
-    dsScan();
+    dsRunScan(&dsScan);
     dsCaptureSummary();
     diagLog("drive status: %d lines", dsCount);
     dsShowSection(DS_DEVICES);

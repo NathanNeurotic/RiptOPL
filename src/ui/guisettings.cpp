@@ -2927,8 +2927,10 @@ static int guiSettingsShowInterface(void)
     gSettingsShell.beginDialog(ui);
     const int result = diaExecuteDialog(ui, -1, 1, &guiSettingsDisplayUpdater);
 
-    padRumbleFlush();
     if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.looked(ui, result)) {
+        // Only before the work below. A tab or category move that changed nothing goes straight on, and a
+        // flush there cancelled the vibration its press had just armed: these two pages went silent.
+        padRumbleFlush();
         int previousSort = gAutosort;
         diaGetInt(ui, UICFG_AUTOSORT, &gAutosort);
         diaGetInt(ui, UICFG_AUTOREFRESH, &gAutoRefresh);
@@ -3076,8 +3078,8 @@ static int guiSettingsShowTheme(void)
             guiShowColorsConfig();
     }
 
-    padRumbleFlush();
     if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.looked(ui, result)) {
+        padRumbleFlush(); // only before the work below, as on the Interface page
         int themeID = previousTheme;
         diaGetInt(ui, UICFG_THEME, &themeID);
         diaGetInt(ui, UICFG_COVERART, &gEnableArt);

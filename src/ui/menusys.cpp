@@ -45,7 +45,7 @@
 #include "include/folderbrowse.h" // menuFolderResetLeaving -- leave a device page at its folder root
 #include "include/vcdsupport.h"   // VCD launches never use Neutrino
 #include "include/libview.h"      // libViewActive / libListViewActive -- which list this page shows
-#include "include/bdmsupport.h"   // bdmSupportIsUDPBD() / bdmNetBlockCoreLoader() -- UDPBD games default to Neutrino
+#include "include/bdmsupport.h"   // bdmModeIsPCCF() and the other BDM device checks
 #include "include/hddsupport.h"   // hdl_game_info_t -- the RA check hashes an HDLoader install
 #ifdef RIPTOPL_UPDATER
 #include "include/selfupdate.h" // selfUpdateMenu -- Check for Updates
@@ -3337,8 +3337,7 @@ static int gameMenuCoreIsNeutrino(void)
     // inherit a Neutrino global default here, or its Cheats/GSM/OSD menu entries get blocked with
     // the wrong "not available under Neutrino" message. SMB follows the global core with
     // per-game overrides, just like its launch leg (ethTryNeutrino).
-    // HTTP and CF are native-only too; UDPFS (Files and IMG) and UDPBD are Neutrino unless the game's own
-    // key says <OPL>.
+    // HTTP and CF are native-only too; UDPFS (Files and IMG) and UDPBD follow the global core like SMB.
     // Favorites follow the device that owns the row.
     if (selected_item != NULL && selected_item->item != NULL) {
         item_list_t *support = (item_list_t *)selected_item->item->userdata;
@@ -3346,8 +3345,6 @@ static int gameMenuCoreIsNeutrino(void)
             int sourceMode = menuConfigSourceMode(support);
             if (menuSelectedRowView(support) == LIB_VIEW_PS1 || sourceMode == HTTP_MODE || bdmModeIsPCCF(sourceMode))
                 return 0;
-            if (sourceMode == UDPFS_MODE || bdmModeIsUDPBD(sourceMode))
-                return bdmNetBlockCoreLoader(itemConfig);
         }
     }
     return coreLoader;
