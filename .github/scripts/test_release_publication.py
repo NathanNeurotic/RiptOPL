@@ -17,6 +17,31 @@ import publish_editions as publisher
 
 
 class PublicationTests(unittest.TestCase):
+    def test_check_renders_notes_for_the_full_modular_inventory(self):
+        sha = "a" * 40
+        version = "v1.2.0-Beta-4445"
+        lite = publisher.publish_lite
+        with tempfile.TemporaryDirectory() as temp:
+            stage = Path(temp)
+            names = [publisher.versioned(name, version) for name in lite.expected_assets("full")]
+            for name in (*names, "SHA256SUMS.txt", lite.ALL_SUMS):
+                (stage / name).touch()
+            candidate = (publisher.LITE, {"tag": lite.TAG}, stage, {})
+
+            with patch.object(sys, "argv", ["publish_editions.py", temp, "--check", "--modular", "full"]), \
+                    patch.object(publisher, "git", side_effect=[sha, "b" * 40 + "\x00Add modular Lite"]), \
+                    patch.object(publisher, "bundle_configurations"), \
+                    patch.object(publisher, "verify", return_value=[]), \
+                    patch.object(publisher, "lite_candidates", return_value=[candidate]), \
+                    patch.object(publisher, "release_version", return_value=version), \
+                    patch.object(publisher, "name_assets"), \
+                    patch.object(lite, "split_checksums"), \
+                    patch.object(lite, "release_notes", wraps=lite.release_notes) as notes, \
+                    patch.object(publisher, "gh") as gh:
+                publisher.main()
+                notes.assert_called_once()
+                gh.assert_not_called()
+
     def test_concise_notes_for_all_three_editions(self):
         sha = "a" * 40
         history = "b" * 40 + "\x00Fix [launch] <edge>"

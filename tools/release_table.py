@@ -39,7 +39,8 @@ OTHER = (
     (r"BUILD-MANIFEST(-RA|-LITE)?\.json", "How it was built: commit, SDK, compiler and every file's hash."),
     (r"LICENSE-USMB2(-RA|-LITE)?\.txt", "usmb2 licence (MIT): every loader embeds usmb2 by Ronnie Sahlberg."),
     (r"LICENSE-MBEDTLS(-RA|-LITE)?\.txt", "Mbed TLS licence (Apache-2.0)."),
-    (r"SHA256SUMS\.txt", "SHA-256 of every file here. Check for Updates reads it."),
+    (r"SHA256SUMS\.txt", "SHA-256 index read by Check for Updates."),
+    (r"SHA256SUMS-ALL\.txt", "SHA-256 of every package, including offline modular builds."),
     (r"RIPTOPL-STABLE\.txt", "Marks this release as stable for Check for Updates."),
 )
 
