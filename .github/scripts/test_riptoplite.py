@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -276,6 +277,45 @@ class DefaultsOffTests(unittest.TestCase):
         settings = (ROOT / "src/core/settings.cpp").read_text()
         self.assertRegex(settings, r"intSetting\(CONFIG_OPL_LITE_START_MODE, &gLiteStartMode, START_MODE_DISABLED\)")
         self.assertIn("CFG_LITEMODE", (ROOT / "src/ui/dialogs.cpp").read_text())
+
+    def test_saving_a_supported_default_replaces_the_hidden_preference(self):
+        src = (ROOT / "src/core/riptlite.cpp").read_text()
+        start = src.index("void liteRestoreDeviceKeys(")
+        restore = src[start:src.index("\n}\n", start) + 3]
+        harness = r"""
+#include <cassert>
+#include <cstddef>
+#define RIPTOPLITE_MODULAR
+#define CONFIG_OPL_DEFAULT_DEVICE "default_device"
+enum { BDM_MODE, ETH_MODE, APP_MODE };
+struct config_set_t { int device; };
+static int gDefaultDevice = BDM_MODE;
+static int gOmittedDefaultDevice = ETH_MODE;
+static const char *kDeviceKeys[] = {nullptr};
+static bool gPresent[1];
+static char gRemembered[1][16];
+static void configSetInt(config_set_t *cfg, const char *, int value) { cfg->device = value; }
+static void configSetStr(config_set_t *, const char *, const char *) { assert(false); }
+static void configRemoveKey(config_set_t *, const char *) { assert(false); }
+""" + restore + r"""
+int main() {
+    config_set_t cfg{BDM_MODE};
+    liteRestoreDeviceKeys(&cfg); // An unrelated save preserves the hidden network page.
+    assert(cfg.device == ETH_MODE);
+    cfg.device = gDefaultDevice = APP_MODE;
+    liteRestoreDeviceKeys(&cfg);
+    assert(cfg.device == APP_MODE);
+    cfg.device = gDefaultDevice = BDM_MODE;
+    liteRestoreDeviceKeys(&cfg);
+    assert(cfg.device == BDM_MODE);
+}
+"""
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "default_device.cpp"
+            exe = Path(temp) / "default_device"
+            source.write_text(harness, encoding="utf-8")
+            subprocess.run(["g++", "-std=c++17", "-Wall", "-Wextra", "-Werror", str(source), "-o", str(exe)], check=True)
+            subprocess.run([str(exe)], check=True)
 
 
 if __name__ == "__main__":

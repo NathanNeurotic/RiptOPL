@@ -202,7 +202,9 @@ void liteRestoreDeviceKeys(config_set_t *configOPL)
     if (configOPL == NULL)
         return;
 #ifdef RIPTOPLITE_MODULAR
-    if (gOmittedDefaultDevice >= 0 && gDefaultDevice == BDM_MODE)
+    if (gDefaultDevice != BDM_MODE)
+        gOmittedDefaultDevice = -1; // A saved choice supersedes the default hidden by this build.
+    else if (gOmittedDefaultDevice >= 0)
         configSetInt(configOPL, CONFIG_OPL_DEFAULT_DEVICE, gOmittedDefaultDevice);
 #endif
     for (unsigned i = 0; kDeviceKeys[i]; i++) {
