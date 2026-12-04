@@ -468,7 +468,14 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
         (!neutrinoIlinkModuleIsOurs(workDir, "iLinkman.irx", (const unsigned char *)iLinkman_irx, size_iLinkman_irx) ||
          !neutrinoIlinkModuleIsOurs(workDir, "IEEE1394_bd_mini.irx", (const unsigned char *)IEEE1394_bd_irx, size_IEEE1394_bd_irx))) {
         LOG("[NEUTRINO] %s: its i.LINK driver pair is not this release's fixed pair\n", workDir);
-        host::ui().warning("This Neutrino has an older i.LINK driver. Copy neutrino/modules/iLinkman.irx and IEEE1394_bd_mini.irx from this RiptOPL release.", 8);
+        // Name the folder: the game's own drive is searched before the memory cards and other drives
+        // (sbResolveNeutrinoPath), so an older copy there is the one used even after the kit's copy
+        // was put somewhere else.
+        char ilinkMsg[400];
+        snprintf(ilinkMsg, sizeof(ilinkMsg),
+                 "The Neutrino in %s has an older i.LINK driver. Copy neutrino/modules/iLinkman.irx and IEEE1394_bd_mini.irx from this RiptOPL release into its modules folder.",
+                 workDir);
+        host::ui().warning(ilinkMsg, 8);
     }
     configGetInt(configSet, CONFIG_ITEM_NEUTRINO_VIDEO, &neutrinoVideo);
     configGetInt(configSet, CONFIG_ITEM_NEUTRINO_GSMCOMP, &neutrinoGsmComp);
