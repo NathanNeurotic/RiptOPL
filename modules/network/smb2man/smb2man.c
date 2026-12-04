@@ -1666,10 +1666,11 @@ static int smb2man_share_entries(uint8_t *stub, int len, smbGetShareList_in_t *i
             break; // the reply was longer than SHARELIST_BUF: the shares before this one stand
         if (rd32(ent + 8) && smb2man_ndr_string(&str, end, entry->ShareComment, sizeof(entry->ShareComment)) < 0)
             entry->ShareComment[0] = '\0';
-        // Type 0 is a disk share, 0x40000000 a temporary one; IPC$, printers and the hidden admin shares
-        // (C$) have other types. The menu keeps 31 bytes of a share's name: a longer one could not be
-        // opened from the list.
-        if ((rd32(ent + 4) & ~0x40000000u) != 0 || entry->ShareName[0] == '\0' || strlen(entry->ShareName) > 31)
+        // The low bits are the share's kind: 0 a disk share, the drive roots (C$, ADMIN$) included, which
+        // only add the special (0x80000000) or temporary (0x40000000) flag; IPC$, printers and devices
+        // are other kinds. The menu keeps 31 bytes of a share's name: a longer one could not be opened
+        // from the list.
+        if ((rd32(ent + 4) & 0x0fffffffu) != 0 || entry->ShareName[0] == '\0' || strlen(entry->ShareName) > 31)
             continue;
         smb2man_send_ee(entry, sizeof(*entry), (uint8_t *)in->EE_addr + n * sizeof(*entry));
         n++;
