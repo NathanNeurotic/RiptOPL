@@ -32,6 +32,7 @@
 #endif
 #include "include/supportbase.h"
 #include "include/system.h"
+#include "include/udpfssupport.h"
 #include "include/texcache.h" /* cacheHoldArtStarts / cacheResumeArtStarts */
 
 #include "mbedtls/sha256.h"
@@ -598,6 +599,27 @@ struct SuLangs
     mbedtls_sha256_context sha;
 };
 
+/* The I/O worker owns this batch until the archive is verified. Keep the
+   original paths across the IOP reset, which can rediscover language files. */
+static SuZipFile *suLangFiles;
+static char **suLangPaths;
+static int suLangCount;
+
+static void suClearLanguages()
+{
+    for (int i = 0; i < suLangCount; i++) {
+        if (suLangFiles != NULL)
+            free(suLangFiles[i].data);
+        if (suLangPaths != NULL)
+            free(suLangPaths[i]);
+    }
+    free(suLangFiles);
+    free(suLangPaths);
+    suLangFiles = NULL;
+    suLangPaths = NULL;
+    suLangCount = 0;
+}
+
 static int suLangsSink(void *ctx, const char *data, int len)
 {
     if (suPhase == SuInstallPhase::Cancelled)
@@ -647,18 +669,22 @@ static int suWriteFile(const char *path, const unsigned char *data, int size)
     oldSize = fileXioLseek(fd, 0, SEEK_END);
     unsigned char *old = NULL;
     if (oldSize > 0 && oldSize <= SU_ZIP_FILE_MAX && (old = static_cast<unsigned char *>(malloc(oldSize))) != NULL &&
-        fileXioLseek(fd, 0, SEEK_SET) == 0)
-        got = fileXioRead(fd, old, oldSize);
+        fileXioLseek(fd, 0, SEEK_SET) == 0) {
+        while (got < oldSize) {
+            int read = fileXioRead(fd, old + got, oldSize - got);
+            if (read <= 0)
+                break;
+            got += read;
+        }
+    }
     fileXioClose(fd);
     if (oldSize < 0 || got != oldSize) {
         free(old);
         return -1;
     }
     int rc = suPutFile(path, data, size);
-    if (rc != 0) {
-        LOG("SELFUPDATE: %s could not be written; putting its old contents back\n", path);
-        suPutFile(path, old, oldSize);
-    }
+    if (rc != 0 && suPutFile(path, old, oldSize) != 0)
+        LOG("SELFUPDATE: could not restore the old contents of %s\n", path);
     free(old);
     return rc;
 }
@@ -671,20 +697,29 @@ static void suLangsWorker(void)
         count++;
     SuBuffers *b = static_cast<SuBuffers *>(malloc(sizeof(SuBuffers)));
     SuLangs *l = static_cast<SuLangs *>(malloc(sizeof(SuLangs)));
-    SuZipFile *files = static_cast<SuZipFile *>(calloc(count > 0 ? count : 1, sizeof(SuZipFile)));
     char url[sizeof(SU_RELEASE_PATH) + sizeof(suLangsName)];
     unsigned char sha[32];
 
     suResult = SU_ERR_MEMORY;
     suLangsWanted = suLangsWritten = 0;
-    if (b != NULL && l != NULL && files != NULL && count > 0 && suZipBegin(&l->zip, files, count) == 0) {
-        for (int i = 0; i < count; i++) {
-            const char *path = lngGetFilePath(i + 1), *base = path;
-            for (const char *p = path; *p; p++)
-                if (*p == '/' || *p == '\\' || *p == ':')
-                    base = p + 1;
-            files[i].name = base;
-        }
+    if (count <= 0)
+        goto done;
+    suLangFiles = static_cast<SuZipFile *>(calloc(count, sizeof(*suLangFiles)));
+    suLangPaths = static_cast<char **>(calloc(count, sizeof(*suLangPaths)));
+    suLangCount = count;
+    if (b == NULL || l == NULL || suLangFiles == NULL || suLangPaths == NULL)
+        goto done;
+    for (int i = 0; i < count; i++) {
+        const char *path = suLangPaths[i] = strdup(lngGetFilePath(i + 1));
+        if (path == NULL)
+            goto done;
+        const char *base = path;
+        for (const char *p = path; *p; p++)
+            if (*p == '/' || *p == '\\' || *p == ':')
+                base = p + 1;
+        suLangFiles[i].name = base;
+    }
+    if (suZipBegin(&l->zip, suLangFiles, count) == 0) {
         mbedtls_sha256_init(&l->sha);
         mbedtls_sha256_starts(&l->sha, 0);
         snprintf(url, sizeof(url), "%s%s", SU_RELEASE_PATH, suLangsName);
@@ -697,27 +732,37 @@ static void suLangsWorker(void)
             suResult = suFromTls(rc);
         else if (!whole || memcmp(sha, suLangsSha, sizeof(sha)))
             suResult = SU_ERR_VERIFY;
-        else if (suBeginWriting()) {
-            int total = 0;
-            for (int i = 0; i < count; i++)
-                total += files[i].data != NULL ? files[i].size : 0;
-            guiWaitBarTotal = total;
-            for (int i = 0; i < count; i++) {
-                if (files[i].data == NULL)
-                    continue;
-                suLangsWanted++;
-                if (suWriteFile(lngGetFilePath(i + 1), files[i].data, files[i].size) == 0)
-                    suLangsWritten++;
-                guiWaitBarDone += files[i].size;
-            }
+        else if (suBeginWriting())
             suResult = SU_OK;
-        }
     }
-    for (int i = 0; files != NULL && i < count; i++)
-        free(files[i].data);
-    free(files);
+done:
+    if (suResult != SU_OK)
+        suClearLanguages();
     free(l);
     free(b);
+    suBusy = 0;
+}
+
+static void suWriteLanguagesWorker()
+{
+    int udpfsReady = -1;
+    for (int i = 0; i < suLangCount; i++) {
+        const auto &file = suLangFiles[i];
+        if (file.data == NULL)
+            continue;
+        suLangsWanted++;
+        const char *path = suLangPaths[i];
+        const bool udpfs = !strncmp(path, "udpfs:", 6);
+        if (udpfs && udpfsReady < 0)
+            udpfsReady = udpfsEnsureReady(5000);
+        int rc = udpfs && udpfsReady == 0 ? -ENODEV : suWriteFile(path, file.data, file.size);
+        if (rc == 0)
+            suLangsWritten++;
+        else
+            LOG("SELFUPDATE: could not update %s (%d)\n", path, rc);
+    }
+    suClearLanguages();
+    suResult = SU_OK;
     suBusy = 0;
 }
 
@@ -867,7 +912,7 @@ static void suRelaunch(void)
 
 /* After the ELF is installed: the language files are offered when the release has them and the menu
    found some. A failure here leaves them as they were; the new ELF is installed either way. */
-static void suOfferLanguages(void)
+static void suOfferLanguages(bool &nicTaken)
 {
     char text[256];
     char **names = lngGetGuiList();
@@ -877,11 +922,29 @@ static void suOfferLanguages(void)
         return;
     snprintf(text, sizeof(text), _l(_STR_UPDATE_DOWNLOADING), 0);
     suWait(&suLangsWorker, text, true);
-    if (selfUpdateDownloadCancelling())
+    if (selfUpdateDownloadCancelling()) {
         suReport();
-    else if (suPhase == SuInstallPhase::Cancelled || suResult != SU_OK)
+        return;
+    }
+    if (suPhase == SuInstallPhase::Cancelled || suResult != SU_OK) {
         guiMsgBox(_l(_STR_UPDATE_LANGUAGES_FAILED), 0, NULL);
-    else if (suLangsWanted == 0)
+        return;
+    }
+    if (nicTaken) {
+        // HTTPS uses a different IOP network stack from UDPFS. Restore the
+        // previous stack before touching any paths from the language registry.
+        nicTaken = false;
+        if (!selfUpdateGiveNic()) {
+            suClearLanguages();
+            guiMsgBox(_l(_STR_UPDATE_LANGUAGES_FAILED), 0, NULL);
+            return;
+        }
+    }
+    suWait(&suWriteLanguagesWorker, _l(_STR_PLEASE_WAIT));
+    if (suResult != SU_OK) {
+        suClearLanguages();
+        guiMsgBox(_l(_STR_UPDATE_LANGUAGES_FAILED), 0, NULL);
+    } else if (suLangsWanted == 0)
         guiMsgBox(_l(_STR_UPDATE_LANGUAGES_NONE), 0, NULL);
     else if (suLangsWritten < suLangsWanted) {
         snprintf(text, sizeof(text), _l(_STR_UPDATE_LANGUAGES_PARTIAL), suLangsWritten, suLangsWanted);
@@ -889,7 +952,7 @@ static void suOfferLanguages(void)
     }
 }
 
-static void suOffer(int local)
+static void suOffer(int local, bool &nicTaken)
 {
     char text[256];
 #ifdef RETROACHIEVEMENTS
@@ -942,7 +1005,7 @@ static void suOffer(int local)
         suReport();
         return;
     }
-    suOfferLanguages(); /* also after a metadata retry: the release check of this session found them */
+    suOfferLanguages(nicTaken); /* also after a metadata retry: the release check of this session found them */
     snprintf(text, sizeof(text), _l(_STR_UPDATE_DONE), suRemoteRev);
     size_t used = strlen(text);
     snprintf(text + used, sizeof(text) - used, " %s", _l(_STR_UPDATE_RELAUNCH));
@@ -960,19 +1023,20 @@ int selfUpdateTakeNic(void)
     return !selfUpdateDownloadCancelling() && oplSwapNicForUpdate(1) == 0;
 }
 
-void selfUpdateGiveNic(void)
+int selfUpdateGiveNic(void)
 {
     if (selfUpdateDownloadCancelling()) {
         oplSwapNicForUpdate(0, true);
         guiMsgBox(_l(_STR_NETBOOT_RESTART), 0, NULL);
-        return;
+        return 0;
     }
     /* each try waits for the menu's work to drain; the saved protocol is already back, so a restart applies it */
     for (int tries = 0; oplSwapNicForUpdate(0) != 0;)
         if (++tries == 10) {
             guiMsgBox(_l(_STR_NETBOOT_RESTART), 0, NULL);
-            break;
+            return 0;
         }
+    return 1;
 }
 
 void selfUpdateMenu(void)
@@ -989,14 +1053,15 @@ void selfUpdateMenu(void)
     }
     /* UDPBD or UDPFS holds the network adapter: reset the IOP to take it for the update, and again after to
        give it back, as Launchstation does when it switches network stacks. */
-    if (!ratlsNicBusy()) {
-        suOffer(local);
-        return;
+    bool nicTaken = false;
+    if (ratlsNicBusy()) {
+        if (!selfUpdateTakeNic()) {
+            guiMsgBox(_l(_STR_UPDATE_ERR_NETBUSY), 0, NULL);
+            return;
+        }
+        nicTaken = true;
     }
-    if (!selfUpdateTakeNic()) {
-        guiMsgBox(_l(_STR_UPDATE_ERR_NETBUSY), 0, NULL);
-        return;
-    }
-    suOffer(local);
-    selfUpdateGiveNic();
+    suOffer(local, nicTaken);
+    if (nicTaken)
+        selfUpdateGiveNic();
 }

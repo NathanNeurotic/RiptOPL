@@ -254,6 +254,12 @@ net_page = function_text(gui_c, 'src/ui/guisettings.cpp', 'int guiShowNetConfig(
 if net_page and not re.search(r'if \(gSettingsShell\.isShellResult\(result\)\)\s*gSettingsShell\.markSavePending\(\);', net_page):
     failures.append('guiShowNetConfig: a Back/L1/R1 that applies a change must mark the save pending')
 
+ps1_page = function_text(gui_c, 'src/ui/guisettings.cpp', 'static int guiSettingsShowPopstarter(')
+bdma_rows = function_text(gui_c, 'src/ui/guisettings.cpp', 'static void guiSetBdmaSettings(')
+if 'gSettingsShell.beginDialog(ui);\n    guiSetBdmaSettings(ui);' not in ps1_page or not re.search(
+        r'if \(modeRow != NULL && !modeRow->tabHidden\)\s*gBdmaMode = vcdReadBdmaMode\(\);', bdma_rows):
+    failures.append('PS1 settings must filter the tab before probing the equipped BDMA mode')
+
 # --- every page applies its rows for DIA_RESULT_INDEX ------------------------------------------
 
 PAGES = ('static int guiSettingsShowGeneral(', 'static int guiSettingsShowSources(', 'int guiShowNetConfig(',

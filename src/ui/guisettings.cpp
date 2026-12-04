@@ -13,6 +13,7 @@
 #include "include/gui.h"
 #include "include/cuesupport.h"
 #include "include/guiint.h"
+#include "include/diaint.h"
 #include "include/settingshell.h"
 #ifdef RETROACHIEVEMENTS
 #include "include/ranet.h" // raNetForgetPeer
@@ -1184,7 +1185,10 @@ static void guiSetBdmaSettings(struct UIItem *ui)
     vcdUsbBdmaStrs[1] = _l(_STR_VCD_USB_MODE_EXFAT);
     vcdUsbBdmaStrs[2] = _l(_STR_VCD_USB_MODE_FAT32);
 
-    gBdmaMode = vcdReadBdmaMode();
+    // Only Drivers shows the equipped mode. Checking it waits for a card RPC.
+    const struct UIItem *modeRow = diaFindByID(ui, CFG_BDMAMODE);
+    if (modeRow != NULL && !modeRow->tabHidden)
+        gBdmaMode = vcdReadBdmaMode();
     diaSetEnum(ui, CFG_BDMASOURCE, bdmaSourceStrs);
     diaSetEnum(ui, CFG_BDMAMODE, bdmaModeStrs);
     diaSetEnum(ui, CFG_VCD_USB_BDMA, vcdUsbBdmaStrs);
@@ -2645,6 +2649,25 @@ static int guiSettingsShowGeneral(void)
     return gSettingsShell.pageResult(result);
 }
 
+// Only an accepted pick of English can clear an unavailable translation. Leaving the page through
+// the Settings shell is not a pick, and neither is a cancelled picker: cancel restores the value but
+// still reports it as modified.
+static int guiLanguagePickPending;  // the picker stepped since it took focus
+static int guiLanguagePickAccepted; // a step was confirmed on this visit
+
+static int guiSettingsLanguageUpdater(int modified)
+{
+    if (getKeyOn(guiCancelKey()))
+        guiLanguagePickPending = 0;
+    else if (modified)
+        guiLanguagePickPending = 1;
+    else if (guiLanguagePickPending && getKeyOn(guiConfirmKey())) {
+        guiLanguagePickPending = 0;
+        guiLanguagePickAccepted = 1;
+    }
+    return 0;
+}
+
 // The one menu-language picker, plus the game-facing OSD defaults (original #1043).
 static int guiSettingsShowLanguage(void)
 {
@@ -2667,9 +2690,11 @@ static int guiSettingsShowLanguage(void)
     diaSetEnum(ui, UICFG_LANG, langNamesSnap);
     diaSetInt(ui, UICFG_LANG, lngGetGuiValue());
     gSettingsShell.beginDialog(ui);
+    guiLanguagePickPending = 0;
+    guiLanguagePickAccepted = 0;
 
 reshow_language:
-    result = diaExecuteDialog(ui, -1, 1, NULL);
+    result = diaExecuteDialog(ui, -1, 1, &guiSettingsLanguageUpdater);
     if (result == LAUNCH_OSD_DEFAULTS_BUTTON) {
         guiGameShowOSDLanguageConfig(1);
         gSettingsShell.markSavePending();
@@ -2681,7 +2706,18 @@ reshow_language:
         if (langID != lngGetGuiValue()) {
             lngHoldPick(); // before the switch, so a device publish already waiting cannot undo it
             applyConfig(-1, langID, 1);
+            configSetStr(configGetByType(CONFIG_OPL), CONFIG_OPL_LANGUAGE, langNamesSnap[langID]);
             menuReinitMainMenu();
+        } else if (langID == 0 && guiLanguagePickAccepted) {
+            // English may only be showing because the saved translation's drive is missing.
+            // Picking English and confirming it is a choice: clear the saved translation.
+            config_set_t *opl = configGetByType(CONFIG_OPL);
+            const char *saved;
+            if (configGetStr(opl, CONFIG_OPL_LANGUAGE, &saved) && strcmp(saved, langNamesSnap[0])) {
+                lngHoldPick();
+                configSetStr(opl, CONFIG_OPL_LANGUAGE, langNamesSnap[0]);
+                gSettingsShell.markSavePending();
+            }
         }
     }
 
@@ -3324,8 +3360,8 @@ static int guiSettingsShowPopstarter(void)
 
     guiCorePathBegin(ui, CFG_POPSTARTER_PATH, popstarterPathEdit, sizeof(popstarterPathEdit), gPopstarterPath);
     diaSetInt(ui, CFG_POPSTARTER_RETROGEM_GAMEID, gPopstarterRetroGemGameID);
-    guiSetBdmaSettings(ui);
     gSettingsShell.beginDialog(ui);
+    guiSetBdmaSettings(ui);
 
 reshow_popstarter:
     result = diaExecuteDialog(ui, -1, 1, &guiSettingsPopstarterUpdater);

@@ -151,7 +151,7 @@ paths are no longer limited to 31 characters.
 | MMCE | ✅ | ✅ `-mcN=mmceN:/…VMC/<name>.bin` |
 | UDPFS (network boot — Files or Image) | ✅ **default** for Files and Image — Neutrino unless the game's Loader Core is `<OPL>` (see §4). On `<OPL>`, Files reads the ISO through the in-game `udpfs_fhi` module and keeps VMCs on the server (`mmce_mcemu`, shared with MMCE); **not tested on hardware** | ✅ `-mcN=udpfs:/VMC/<name>.bin` — the PC server must **not** run read-only, or saves fail. Same rule on `<OPL>`: a VMC the server will not open read-write offers the usual skip prompt |
 | UDPBD (network boot — served disk image) | ✅ **default** — Neutrino unless the game's Loader Core is `<OPL>` (see §4). Hardware-confirmed 2026-09-26: Kingdom Hearts on PS2-Servers, with every Neutrino setting at its default (neutrino.elf found inside the served image, no per-game filesystem or args) | ⚠️ `-mcN=massN:…VMC/<name>.bin` is emitted; not yet tested on hardware |
-| SMB / ETH | ⚠️ **experimental, needs a Neutrino build with SMB support** — **Default** follows the global **Loader Core**, with per-game **Neutrino** / **<OPL>** overrides. See [SMB through Neutrino](#smb-through-neutrino-experimental). **Not tested on hardware** | ❌ the SMB driver is read-only: a game with a VMC launches with `<OPL>` and a warning |
+| SMB / ETH | ⚠️ **experimental, needs a Neutrino build with SMB support** — **Default** follows the global **Loader Core**, with per-game **Neutrino** / **<OPL>** overrides. See [SMB through Neutrino](#smb-through-neutrino-experimental). **Not tested on hardware** | ❌ the SMB driver is read-only: with a VMC set, the menu asks whether to start Neutrino with the physical memory card or go back. The core is never switched |
 | USB Extreme split images (`.ul`) | ❌ (falls back to `<OPL>`) | n/a |
 | Compressed ISO (`.zso`) | ❌ (falls back to `<OPL>`) | n/a |
 
@@ -176,7 +176,8 @@ Neutrino's SMB backend was merged on 2026-10-31 in
 `smb_ioman.irx` reads the game in Neutrino's loader and `smb_fhi.irx` reads it in the game. It needs a
 **whole Neutrino folder built after that merge**, including `config/bsd-smb.toml` and both SMB modules.
 [Neutrino v1.9.0-beta](https://github.com/ps2max32/neutrino/releases/tag/v1.9.0-beta) is the
-first official release to include this backend and is selected by the standard kit build. An installed folder
+first official release to include this backend. Check the release notes for the version included in
+your standard kit. An installed folder
 without the SMB files falls back to `<OPL>` with a warning. The RetroAchievements kit uses the pinned
 NULD (formerly ORBIT) runtime and needs its own SMB backend update. **Hardware validation is pending.**
 
@@ -196,14 +197,21 @@ Each of these keeps the game on `<OPL>`, with a warning saying why:
 
 | Limit | Why |
 |---|---|
-| SMB port is not **445** | usmb2 always dials 445. Use PS2-Servers' **SMBv3** card on 445 (its normal default is 1445); SMBv1 and the SMBv2 card cannot negotiate this backend |
-| A VMC is set for the game | the driver is read-only, so it cannot write the card |
 | `.zso` or USB Extreme (`ul.*`) images | Neutrino reads one plain ISO |
 | neutrino.elf only on the SMB share | Neutrino loads its modules after the share is closed; keep it on a memory card or USB |
 | User or password over 31 characters, share over 63, or path on the share over 127 | the driver's own limits |
 | `bsd-smb.toml` missing, read-only or not in the stock shape | the settings could not be handed over |
 
-The server must offer the **SMB 3.0** dialect (usmb2 asks for no other) with NTLM login, and no signing or encryption. Use ASCII usernames and passwords of at most 31 characters, because usmb2 hashes password bytes rather than decoding UTF-8. OPL's **SMB Version** setting does not apply to this path. RetroAchievements are not
+The server must offer the **SMB 3.0** dialect (usmb2 asks for no other) on **TCP 445**
+with NTLM login and without requiring signing or encryption. For PS2-Servers, use
+its **SMBv3** card on port 445 and browse with RiptOPL's **SMB2/3** setting. That
+server card can negotiate SMB 2.1 while browsing and SMB 3.0 when Neutrino opens
+its own connection. The SMBv2 card stops at 2.1. RiptOPL warns about a browse
+port other than 445 and still starts Neutrino. If a VMC is configured, the menu
+asks whether to start Neutrino with the physical memory card or return, because
+Neutrino's SMB driver is read-only.
+
+Use ASCII usernames and passwords of at most 31 characters, because usmb2 hashes password bytes rather than decoding UTF-8. OPL's **SMB Version** setting does not apply to Neutrino's connection. RetroAchievements are not
 carried on this path yet. `bsd-smb.toml` holds the SMB password in plain text, like
 `conf_network.cfg` already does.
 
