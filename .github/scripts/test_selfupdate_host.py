@@ -207,6 +207,7 @@ DOWNLOAD_WAIT_DRIVER = r"""
 static volatile SuInstallPhase suPhase;
 static volatile int suBusy = 1;
 static volatile int guiWaitBarDone;
+static volatile int guiWaitBarTotal;
 static volatile clock_t suLastProgressTick;
 static clock_t ticks;
 @IDLE_LIMIT@
@@ -229,6 +230,7 @@ int main() {
         suPhase = SuInstallPhase::Downloading;
         suBusy = 1;
         guiWaitBarDone = 0;
+        guiWaitBarTotal = 0;
         ticks = 0;
         suLastProgressTick = 0;
     };
@@ -246,6 +248,28 @@ int main() {
     assert(suDownloadActivity(0));
     assert(suCancelStalledDownload());
     assert(suBusy && suPhase == SuInstallPhase::Cancelled && !suBeginWriting() && !suDownloadActivity(1));
+
+    // After the body starts, even genuine TCP activity cannot hide a stalled sink.
+    startDownload();
+    assert(suBodyProgress(1024, 4096));
+    assert(guiWaitBarDone == 1024 && guiWaitBarTotal == 4096);
+    ticks = limit - 1;
+    assert(suDownloadActivity(1));
+    assert(suBodyProgress(1024, 4096)); // no newly accepted bytes
+    ++ticks;
+    assert(suCancelStalledDownload());
+    assert(!suBodyProgress(2048, 4096));
+    assert(guiWaitBarDone == 1024);
+
+    // Slow but advancing bodies keep their full idle budget.
+    startDownload();
+    assert(suBodyProgress(1024, 4096));
+    ticks = limit - 1;
+    assert(suBodyProgress(2048, 4096));
+    ++ticks;
+    assert(!suCancelStalledDownload());
+    ticks += limit - 1;
+    assert(suCancelStalledDownload());
 
     startDownload();
     ticks = limit;
@@ -304,7 +328,8 @@ def source_checks():
     tls = (ROOT / "src/sources/ratls_ps2.cpp").read_text(encoding="utf-8")
     check("watchdog_tracks_tls_activity", "suFileSink, &f, suDownloadActivity" in inst and
           src.count("SU_LOCATION, activity)") == 4 and "if (bio->activity && !bio->activity(0))" in tls and
-          "if (bio->activity && !bio->activity(1))" in tls and "active && progressed" in src,
+          "if (bio->activity && !bio->activity(1))" in tls and "active && progressed && guiWaitBarDone == 0" in src and
+          "suBodyProgress(f->written, f->cap)" in src and "suBodyProgress(guiWaitBarDone + len," in src,
           "each redirect, retry and active TCP receive must reach the download watchdog")
     nettime = (ROOT / "src/sources/nettime.cpp").read_text(encoding="utf-8")
     check("waits_count_seconds", "download ? &suUpdateStatus : &guiWaitSecondsStatus" in src and
@@ -551,7 +576,7 @@ def main():
                        .replace("@PHASE@", re.search(r"^enum class SuInstallPhase.*", updater, re.M).group(0))
                        .replace("@IDLE_LIMIT@", re.search(r"^constexpr int SU_DOWNLOAD_IDLE_MS.*", updater, re.M).group(0))
                        .replace("@GUARDS@", "\n".join(updater_function(sig) for sig in
-                                                     ("static int suDownloadActivity(", "static bool suBeginWriting(",
+                                                     ("static int suDownloadActivity(", "static bool suBodyProgress(", "static bool suBeginWriting(",
                                                       "static bool suCancelStalledDownload("))))
         wait_src = tmp / "download-wait.cpp"
         wait_src.write_text(wait_driver)
