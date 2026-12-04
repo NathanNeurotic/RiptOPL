@@ -30,13 +30,15 @@ assert 'coreLoader = guiGameResolveEffectiveCore(configSet, support, id);' in sr
 print("PASS: guiGameResolveEffectiveCore resolves effective core in VMC dialogs")
 
 # 3. Execute the production NeutrinoLauncher::fragBudgetOk from src/sources/bdmlaunch.cpp
-start = src_bdm.index('int NeutrinoLauncher::fragBudgetOk(')
-production_fn = src_bdm[start:src_bdm.index('\n}\n', start) + 3]
+start = src_bdm.index('static int neutrinoCountFileFragments(')
+budget_start = src_bdm.index('int NeutrinoLauncher::fragBudgetOk(', start)
+production_fn = src_bdm[start:src_bdm.index('\n}\n', budget_start) + 3]
 budget_message = json.loads(re.search(r'^- label: NEUTRINO_VMC_FRAG_BUDGET_CONTINUE\n  string: (".*")$',
                                       (root / 'lng/tmpl/_base.yml').read_text(encoding='utf-8'), re.M).group(1))
 
 harness = r"""
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -55,6 +57,7 @@ enum { _STR_ERR_VMC_FRAGMENTED_CONTINUE = 1, _STR_NEUTRINO_TOO_FRAGMENTED, _STR_
        _STR_NEUTRINO_VMC_FRAG_BUDGET_CONTINUE, _STR_NEUTRINO_FRAGMAP_FAILED };
 static int msgBoxResponse = 1, msgBoxCalled = 0, lastWarningId = 0;
 static char lastMsgBox[256];
+static char lastWarning[256];
 static const char *_l(int id) {
     assert(id != _STR_ERR_VMC_FRAGMENTED_CONTINUE);
     // Neither failure may promise the OPL core: the launch stops in the menu (FifthFox, 2026-12-04).
@@ -65,14 +68,20 @@ static const char *_l(int id) {
 namespace host {
 struct Ui {
     int msgBox(const char *text, int, void *) { msgBoxCalled++; snprintf(lastMsgBox, sizeof(lastMsgBox), "%s", text); return msgBoxResponse; }
-    void warning(const char *, int) {}
+    void warning(const char *text, int) { snprintf(lastWarning, sizeof(lastWarning), "%s", text); }
 };
 static Ui instance;
 static Ui &ui() { return instance; }
 }
 static void *gAutoLaunchBDMGame = NULL;
-static int stubIsoFrags, stubVmc0Frags, stubVmc1Frags;
-static int open(const char *path, int) { return !strcmp(path, "iso") ? 10 : strstr(path, "slot0") ? 20 : strstr(path, "slot1") ? 21 : 30; }
+static int stubIsoFrags, stubVmc0Frags, stubVmc1Frags, failOpenFd = -1;
+static int open(const char *path, int) {
+    int fd = !strcmp(path, "iso") ? 10 : strstr(path, "slot0") ? 20 : strstr(path, "slot1") ? 21 : 30;
+    if (fd != failOpenFd)
+        return fd;
+    errno = ENOENT;
+    return -1;
+}
 static int close(int) { return 0; }
 static int ps2sdk_get_iop_fd(int fd) { return fd; }
 static int fileXioIoctl2(int fd, int, void *, int, void *, int) { return fd == 10 ? stubIsoFrags : fd == 20 ? stubVmc0Frags : fd == 21 ? stubVmc1Frags : 0; }
@@ -105,6 +114,14 @@ int main(void) {
     TWO(); assert(budget(&vmc, -5, 1, 1) == -1 && lastWarningId == _STR_NEUTRINO_FRAGMAP_FAILED);
     assert(budget(&vmc, 1, -5, 1) == -1 && lastWarningId == _STR_NEUTRINO_FRAGMAP_FAILED);
     assert(budget(&vmc, 1, 1, -5) == -1 && lastWarningId == _STR_NEUTRINO_FRAGMAP_FAILED);
+    char missing[40];
+    snprintf(missing, sizeof(missing), "Neutrino: error %d", -ENOENT);
+    const int fileDescriptors[] = {10, 20, 21};
+    for (int fd : fileDescriptors) {
+        failOpenFd = fd;
+        assert(budget(&vmc, 1, 1, 1) == -1 && lastWarningId == _STR_NEUTRINO_FRAGMAP_FAILED);
+        assert(!strcmp(lastWarning, missing));
+    }
     assert(!msgBoxCalled && vmc.arg[0][0] && vmc.arg[1][0]);
     return 0;
 }

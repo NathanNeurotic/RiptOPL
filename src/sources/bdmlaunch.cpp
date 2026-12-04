@@ -278,47 +278,47 @@ void bdmLaunchVcd(item_list_t *itemList, const char *vcdName, config_set_t *conf
 // support files), including both udp block transports (udpbd + udpfsbd depend on i_bdm), so the
 // ioctl is always valid here. The budget itself is NeutrinoLauncher::kMaxFrags
 // (include/neutrinolauncher.h): NOT OPL's BDM_MAX_FRAGS -- same value today, different owner.
-// A failure stops the launch with a message instead of handing the game to the OPL core: OPL reads the
-// same fragment list with the same 64-entry limit for the ISO, so it would only fail again, as
-// "the game is fragmented", after the user was switched to a core they did not pick.
+static int neutrinoCountFileFragments(const char *path)
+{
+    int fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return -errno;
+
+    int count = fileXioIoctl2(ps2sdk_get_iop_fd(fd), USBMASS_IOCTL_GET_FRAGLIST, NULL, 0, NULL, 0);
+    close(fd);
+    return count;
+}
+
+// Failure stops the launch in the menu. The native core also reads this fragment list and
+// has the same 64-entry limit for the ISO.
 int NeutrinoLauncher::fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmcArgs)
 {
-    int isoFrags = 0, total = 0, i;
     char msg[256]; // headroom for the lng/fork overlay's longer translations
     int vmcFrags[NEUTRINO_VMC_SLOTS] = {0};
     const char *vmcPaths[NEUTRINO_VMC_SLOTS] = {NULL};
 
-    int fd = open(isoPath, O_RDONLY);
-    if (fd >= 0) {
-        isoFrags = fileXioIoctl2(ps2sdk_get_iop_fd(fd), USBMASS_IOCTL_GET_FRAGLIST, NULL, 0, NULL, 0);
-        close(fd);
-        if (isoFrags < 0) {
-            LOG("[NEUTRINO] ISO fragment mapping failed: %d\n", isoFrags);
-            snprintf(msg, sizeof(msg), _l(_STR_NEUTRINO_FRAGMAP_FAILED), isoFrags);
-            host::ui().warning(msg, 6);
-            return -1;
-        }
+    int isoFrags = neutrinoCountFileFragments(isoPath);
+    if (isoFrags < 0) {
+        LOG("[NEUTRINO] ISO fragment mapping failed: %d\n", isoFrags);
+        snprintf(msg, sizeof(msg), _l(_STR_NEUTRINO_FRAGMAP_FAILED), isoFrags);
+        host::ui().warning(msg, 6);
+        return -1;
     }
-    total = isoFrags;
+    int total = isoFrags;
 
-    for (i = 0; i < NEUTRINO_VMC_SLOTS; i++) {
+    for (int i = 0; i < NEUTRINO_VMC_SLOTS; i++) {
         const char *eq = (vmcArgs != NULL && vmcArgs->arg[i][0]) ? strchr(vmcArgs->arg[i], '=') : NULL;
         if (eq != NULL && eq[1] != '\0') {
             vmcPaths[i] = eq + 1; // "-mcN=<path>"; Δ2 already verified the file exists
-            fd = open(vmcPaths[i], O_RDONLY);
-            if (fd >= 0) {
-                int frags = fileXioIoctl2(ps2sdk_get_iop_fd(fd), USBMASS_IOCTL_GET_FRAGLIST, NULL, 0, NULL, 0);
-                close(fd);
-                if (frags < 0) {
-                    LOG("[NEUTRINO] VMC slot %d fragment mapping failed: %d\n", i, frags);
-                    snprintf(msg, sizeof(msg), _l(_STR_NEUTRINO_FRAGMAP_FAILED), frags);
-                    host::ui().warning(msg, 6);
-                    return -1;
-                }
-                if (frags > 0)
-                    vmcFrags[i] = frags;
+            int frags = neutrinoCountFileFragments(vmcPaths[i]);
+            if (frags < 0) {
+                LOG("[NEUTRINO] VMC slot %d fragment mapping failed: %d\n", i, frags);
+                snprintf(msg, sizeof(msg), _l(_STR_NEUTRINO_FRAGMAP_FAILED), frags);
+                host::ui().warning(msg, 6);
+                return -1;
             }
-            total += vmcFrags[i];
+            vmcFrags[i] = frags;
+            total += frags;
         }
     }
 
@@ -329,11 +329,11 @@ int NeutrinoLauncher::fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmc
         // If the ISO itself fits within the budget, but VMCs pushed it over:
         if (isoFrags <= kMaxFrags && (vmcFrags[0] > 0 || vmcFrags[1] > 0)) {
             int only = -1;
-            for (i = 0; i < NEUTRINO_VMC_SLOTS; i++)
+            for (int i = 0; i < NEUTRINO_VMC_SLOTS; i++)
                 if (vmcFrags[i] > 0 && total - vmcFrags[i] <= kMaxFrags &&
                     (only < 0 || vmcFrags[i] < vmcFrags[only]))
                     only = i;
-            for (i = 0; i < NEUTRINO_VMC_SLOTS && total > kMaxFrags; i++) {
+            for (int i = 0; i < NEUTRINO_VMC_SLOTS && total > kMaxFrags; i++) {
                 if (vmcFrags[i] > 0 && (only < 0 || i == only)) {
                     char vmcName[32];
                     const char *slash = strrchr(vmcPaths[i], '/');
