@@ -13,6 +13,7 @@
 #include "include/gui.h"
 #include "include/cuesupport.h"
 #include "include/guiint.h"
+#include "include/diaint.h"
 #include "include/settingshell.h"
 #ifdef RETROACHIEVEMENTS
 #include "include/ranet.h" // raNetForgetPeer
@@ -1166,7 +1167,10 @@ static void guiSetBdmaSettings(struct UIItem *ui)
     vcdUsbBdmaStrs[1] = _l(_STR_VCD_USB_MODE_EXFAT);
     vcdUsbBdmaStrs[2] = _l(_STR_VCD_USB_MODE_FAT32);
 
-    gBdmaMode = vcdReadBdmaMode();
+    // Only Drivers shows the equipped mode. Checking it waits for a card RPC.
+    const struct UIItem *modeRow = diaFindByID(ui, CFG_BDMAMODE);
+    if (modeRow != NULL && !modeRow->tabHidden)
+        gBdmaMode = vcdReadBdmaMode();
     diaSetEnum(ui, CFG_BDMASOURCE, bdmaSourceStrs);
     diaSetEnum(ui, CFG_BDMAMODE, bdmaModeStrs);
     diaSetEnum(ui, CFG_VCD_USB_BDMA, vcdUsbBdmaStrs);
@@ -3307,8 +3311,8 @@ static int guiSettingsShowPopstarter(void)
 
     guiCorePathBegin(ui, CFG_POPSTARTER_PATH, popstarterPathEdit, sizeof(popstarterPathEdit), gPopstarterPath);
     diaSetInt(ui, CFG_POPSTARTER_RETROGEM_GAMEID, gPopstarterRetroGemGameID);
-    guiSetBdmaSettings(ui);
     gSettingsShell.beginDialog(ui);
+    guiSetBdmaSettings(ui);
 
 reshow_popstarter:
     result = diaExecuteDialog(ui, -1, 1, &guiSettingsPopstarterUpdater);
