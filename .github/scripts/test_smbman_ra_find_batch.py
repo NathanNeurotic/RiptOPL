@@ -162,7 +162,7 @@ code += function(fio, "int smb_dread(")
 dopen = function(fio, "int smb_dopen(")
 start = dopen.index("    // test if the dir exists")
 dopen = dopen[:start] + dopen[dopen.index("    fh = smbman_getfilefreeslot();"):]
-dopen = dopen.replace("char *path = prepare_path(dirname, smb_curpath, SMB_PATH_MAX);", "const char *path = dirname;")
+dopen = dopen.replace("char *path = prepare_path(smb_unit(f), dirname, smb_curpath, SMB_PATH_MAX);", "const char *path = dirname;")
 dopen = dopen.replace("    PathInformation_t info;\n", "")
 code += function(fio, "static FHANDLE *smbman_getfilefreeslot(") + dopen
 code += r"""

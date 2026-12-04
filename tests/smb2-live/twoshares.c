@@ -73,20 +73,21 @@ static int echo(iop_file_t *on)
     return OPS->devctl(on, "", SMB_DEVCTL_ECHO, NULL, 0, NULL, 0);
 }
 
-// The folder `name` is in the root of the unit's share, as a directory.
+// The folder `name` is in the root of the unit's share, as a directory: 1 if it is, 0 if a listing
+// that ran to its end has no such folder, -1 if the share could not be listed to its end.
 static int has_dir(int unit, const char *name)
 {
     iop_file_t d = {0};
     iox_dirent_t de;
-    int found = 0;
+    int found = 0, r;
 
     d.unit = unit;
     if (OPS->dopen(&d, "\\") != 0)
         return -1;
-    while (OPS->dread(&d, &de) > 0)
+    while ((r = OPS->dread(&d, &de)) > 0)
         found |= !strcmp(de.name, name) && (de.stat.mode & FIO_S_IFDIR);
     OPS->dclose(&d);
-    return found;
+    return r < 0 ? -1 : found;
 }
 
 static void tick(void)
