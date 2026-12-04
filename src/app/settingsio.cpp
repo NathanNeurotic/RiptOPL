@@ -1566,6 +1566,7 @@ void configReadNetwork(config_set_t *configNet)
     httpNormalizeBasePath(gHttpBasePath, sizeof(gHttpBasePath));
 
     configGetStrCopy(configNet, CONFIG_NET_NFS_EXPORT, gNfsExport, sizeof(gNfsExport));
+    configGetStrCopy(configNet, CONFIG_NET_NFS_EMBER_EXPORT, gNfsEmberExport, sizeof(gNfsEmberExport));
     configGetInt(configNet, CONFIG_NET_NFS_WRITES, &gNfsWrites);
     gNfsWrites = gNfsWrites == 1; // anything but an explicit On stays Off
 
@@ -2353,6 +2354,7 @@ static void _saveConfig()
         configSetInt(configNet, CONFIG_NET_HTTP_PORT, gHttpPort);
         configSetStr(configNet, CONFIG_NET_HTTP_BASE_PATH, gHttpBasePath);
         configSetStr(configNet, CONFIG_NET_NFS_EXPORT, gNfsExport);
+        configSetStr(configNet, CONFIG_NET_NFS_EMBER_EXPORT, gNfsEmberExport);
         configSetInt(configNet, CONFIG_NET_NFS_WRITES, gNfsWrites);
         configSetStr(configNet, CONFIG_NET_SMB_SHARE, gPCShareName);
         configSetStr(configNet, CONFIG_NET_SMB_USER, gPCUserName);

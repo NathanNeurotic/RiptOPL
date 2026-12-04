@@ -75,6 +75,14 @@ public:
     // Reference accessors: the EthSource page methods own the list-scan protocol and reset/publish
     // this state in place.
     char *prefix() { return prefix_; }
+    // Where the Ember (PS1 CUE) games are: the NFS Ember Export (nfs:/EMBER/) whenever one is set, else
+    // prefix(). Their scan, launch, settings, saves and rename use it; their art and music are looked for
+    // under prefix() first and then here (see EthSource::image), as those requests carry no row. A set
+    // export that is not connected stays the answer: nothing under nfs:/EMBER/ opens then, so the page
+    // lists no Ember games, rather than ones from the NFS Export.
+    char *ps1Prefix() { return emberPrefix_[0] != '\0' ? emberPrefix_ : prefix_; }
+    // The NFS Ember Export's root while one is set, else NULL.
+    char *emberPrefix() { return emberPrefix_[0] != '\0' ? emberPrefix_ : NULL; }
     char *base() const { return base_; }
     void setBase(const char *base) { base_ = const_cast<char *>(base); }
     int &ulSizePrev() { return ulSizePrev_; }
@@ -110,6 +118,7 @@ public:
     bool protocolLive() const;
     void smbConnect();
     void nfsConnect();
+    void nfsConnectEmber();
     int smbDisconnect();
     void initSmb();
     void loadModules();
@@ -119,7 +128,9 @@ public:
     void checkedRefreshSmb();
 
 private:
-    char prefix_[48] = {}; // Contains the full path to the folder where all the games are ("nfs:/NFS/" + 31 + "\\").
+    char prefix_[48] = {};             // Contains the full path to the folder where all the games are ("nfs:/NFS/" + 31 + "\\").
+    char emberPrefix_[16] = {};        // "nfs:/EMBER/" while an NFS Ember Export is set, else empty
+    unsigned char emberConnected_ = 0; // the set NFS Ember Export is connected; Refresh retries it when not
     char *base_ = NULL;
     int ulSizePrev_ = -2;
     time_t modifiedCDPrev_ = 0;

@@ -706,6 +706,8 @@ static int netConfigUpdater(int modified)
         diaSetVisible(diaNetConfig, NETCFG_SHARE_NB_ADDR, isServer && isNetBIOS);
         diaSetVisible(diaNetConfig, NETCFG_LBL_NFS_EXPORT, isNFS);
         diaSetVisible(diaNetConfig, NETCFG_NFS_EXPORT, isNFS);
+        diaSetVisible(diaNetConfig, NETCFG_LBL_NFS_EMBER_EXPORT, isNFS);
+        diaSetVisible(diaNetConfig, NETCFG_NFS_EMBER_EXPORT, isNFS);
         diaSetVisible(diaNetConfig, NETCFG_LBL_NFS_WRITES, isNFS);
         diaSetVisible(diaNetConfig, NETCFG_NFS_WRITES, isNFS);
 
@@ -769,7 +771,7 @@ static int netConfigUpdater(int modified)
 typedef struct
 {
     int dhcp, ps2Ip[4], netmask[4], gateway[4], dns[4], pcIp[4], pcPort, pcNetBIOS, opMode, protocol, smbDialect, nfsWrites;
-    char pcNBAddress[17], shareName[32], userName[32], password[32], nfsExport[NFS_EXPORT_MAX];
+    char pcNBAddress[17], shareName[32], userName[32], password[32], nfsExport[NFS_EXPORT_MAX], nfsEmberExport[NFS_EXPORT_MAX];
 } gui_smb_link_t;
 
 static void guiSmbLinkCapture(gui_smb_link_t *link)
@@ -792,6 +794,7 @@ static void guiSmbLinkCapture(gui_smb_link_t *link)
     snprintf(link->password, sizeof(link->password), "%s", gPCPassword);
     link->nfsWrites = gNfsWrites;
     snprintf(link->nfsExport, sizeof(link->nfsExport), "%s", gNfsExport);
+    snprintf(link->nfsEmberExport, sizeof(link->nfsEmberExport), "%s", gNfsEmberExport);
 }
 
 // The NFS export row, as the core path rows: the row shows the first UI_STRING_SIZE - 1 characters,
@@ -803,6 +806,17 @@ int guiNfsExportHandler(char *text, int maxLen)
     if (!guiShowKeyboard(nfsExportEdit, sizeof(nfsExportEdit)))
         return 0;
     snprintf(text, maxLen, "%s", nfsExportEdit);
+    return 1;
+}
+
+// The Ember export row, the same way. Empty is a value here: no second export.
+static char nfsEmberExportEdit[NFS_EXPORT_MAX];
+
+int guiNfsEmberExportHandler(char *text, int maxLen)
+{
+    if (!guiShowKeyboard(nfsEmberExportEdit, sizeof(nfsEmberExportEdit)))
+        return 0;
+    snprintf(text, maxLen, "%s", nfsEmberExportEdit);
     return 1;
 }
 
@@ -896,6 +910,8 @@ int guiShowNetConfig(void)
     diaSetString(diaNetConfig, NETCFG_HTTP_BASE, gHttpBasePath);
     snprintf(nfsExportEdit, sizeof(nfsExportEdit), "%s", gNfsExport);
     diaSetString(diaNetConfig, NETCFG_NFS_EXPORT, nfsExportEdit);
+    snprintf(nfsEmberExportEdit, sizeof(nfsEmberExportEdit), "%s", gNfsEmberExport);
+    diaSetString(diaNetConfig, NETCFG_NFS_EMBER_EXPORT, nfsEmberExportEdit);
     diaSetInt(diaNetConfig, NETCFG_NFS_WRITES, gNfsWrites);
     diaSetInt(diaNetConfig, CFG_NETPROTOCOL, netProtoVal);
     diaSetInt(diaNetConfig, CFG_UDPFSMODE, netAccessVal);
@@ -940,6 +956,7 @@ reshow_network:
     // The updater snaps the Access and IP Address Type rows (def too) on a protocol switch, so a pending
     // UDPFS Access or DHCP choice made before switching back is invisible to diaHasChanges: check it here.
     if (result && (!gSettingsShell.leftUntouched(diaNetConfig, result, nfsExportEdit, gNfsExport) ||
+                   strcmp(nfsEmberExportEdit, gNfsEmberExport) != 0 ||
                    netConfigUdpfsAccess != gUdpfsAccessMode || netConfigDhcpPreference != ps2_ip_use_dhcp)) {
         // Back/L1/R1 reach here only with something changed, and neither a long NFS export nor the two
         // choices above need show as a changed row. OK and Reconnect are settled at the end of the page.
@@ -980,6 +997,7 @@ reshow_network:
         diaGetString(diaNetConfig, NETCFG_SHARE_USERNAME, gPCUserName, sizeof(gPCUserName));
         diaGetString(diaNetConfig, NETCFG_SHARE_PASSWORD, gPCPassword, sizeof(gPCPassword));
         snprintf(gNfsExport, sizeof(gNfsExport), "%s", nfsExportEdit[0] ? nfsExportEdit : "/");
+        snprintf(gNfsEmberExport, sizeof(gNfsEmberExport), "%s", nfsEmberExportEdit);
         diaGetInt(diaNetConfig, NETCFG_NFS_WRITES, &gNfsWrites);
         gNfsWrites = gNfsWrites ? 1 : 0;
 

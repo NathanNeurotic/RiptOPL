@@ -146,6 +146,10 @@ extern char gHttpBasePath[HTTP_BASE_PATH_MAX]; // leading '/', trailing '/' norm
 // Neutrino's limit (its export=, and FHI_NFS_PATH_MAX for the game's path).
 #define NFS_EXPORT_MAX 128
 extern char gNfsExport[NFS_EXPORT_MAX];
+// NFS Ember Export, empty by default: a second export that holds EMBER/ (and an ART/ for those games), as
+// "/export" on the NFS Export's server or "server:/export" (IPv4 or NetBIOS name) on another. Connected next to
+// the NFS Export, as nfs:/EMBER/; empty, Ember games come from the NFS Export.
+extern char gNfsEmberExport[NFS_EXPORT_MAX];
 // NFS Writes, Off by default: Off, the menu connects the export read-only (nfsman refuses every
 // change) and keeps per-game settings in its own home folder, as HTTP does. On, as SMB.
 extern int gNfsWrites;

@@ -167,7 +167,7 @@ static item_list_t source;
 static item_list_t *ethInstance() { return &source; }
 static int gNetworkProtocol, gETHStartMode, gNetworkStartup, gArtDelay;
 static int semaResult, echoResult, queueResult, semas, echoes, queues, rebuilds, dirty, reconnects;
-static int favReloads, hddInvalidations, hdlRescans, sounds, view;
+static int favReloads, hddInvalidations, hdlRescans, sounds, view, emberConnects;
 static void (*pending)();
 static void (*duringEcho)();
 static int netInitSema() { ++semas; return semaResult; }
@@ -195,6 +195,7 @@ static void sfxPlay(int) { ++sounds; }
 #undef private
 static EthSupport gEthSupport;
 void EthSupport::reconnectSmb() { ++reconnects; reconnectQueued_ = reconnectRequested_ = 0; }
+void EthSupport::nfsConnectEmber() { ++emberConnects; }
 ''' + '\n'.join(function(eth, s) for s in (
     'bool EthSupport::protocolLive(', 'static void ethReconnectSMB(', 'static void ethCheckedRefreshSMB(',
     'void EthSupport::checkedRefreshSmb(', 'void EthSupport::requestCheckedRefresh(',
@@ -203,7 +204,7 @@ void EthSupport::reconnectSmb() { ++reconnects; reconnectQueued_ = reconnectRequ
 static void reset() {
     gNetworkProtocol = NET_PROTO_SMB; gETHStartMode = 1; gNetworkStartup = 0;
     semaResult = echoResult = queueResult = semas = echoes = queues = rebuilds = dirty = reconnects = 0;
-    favReloads = hddInvalidations = hdlRescans = sounds = 0; pending = duringEcho = nullptr; source = item_list_t{};
+    favReloads = hddInvalidations = hdlRescans = sounds = emberConnects = 0; pending = duringEcho = nullptr; source = item_list_t{};
     gEthSupport.smbModuleLoaded_ = 1; gEthSupport.reconnectQueued_ = 0; gEthSupport.setBase("smb0:");
     gEthSupport.reconnectRequested_ = 0; gEthSupport.nfs_ = 0;
 }
@@ -222,6 +223,7 @@ int main() {
     gEthSupport.requestCheckedRefresh(); gEthSupport.requestCheckedRefresh();
     assert(queues == 1); dispatch();
     assert(echoes == 1 && !reconnects && rebuilds == 1 && dirty == 1 && !gEthSupport.reconnectQueued_);
+    assert(!emberConnects); // SMB has no Ember export to reconnect
     assert(gEthSupport.games() == &game && gEthSupport.gameCount() == 1);
     reset(); gEthSupport.requestCheckedRefresh(); gEthSupport.requestReconnect(); assert(queues == 1); dispatch();
     assert(reconnects == 1 && echoes == 0); // Settings reconnect upgrades a queued healthy-session probe.
@@ -250,8 +252,9 @@ int main() {
     reset(); gNetworkProtocol = NET_PROTO_NFS; gEthSupport.nfs_ = 1; gEthSupport.setBase("nfs:/NFS/");
     gEthSupport.requestCheckedRefresh(); assert(queues == 1); dispatch();
     assert(!echoes && !reconnects && rebuilds == 1 && dirty == 1 && !gEthSupport.reconnectQueued_);
+    assert(emberConnects == 1); // a healthy NFS Refresh retries only the NFS Ember Export, not DISCONNECT_ALL
     reset(); gNetworkProtocol = NET_PROTO_NFS; gEthSupport.nfs_ = 1; gNetworkStartup = 1;
-    gEthSupport.requestCheckedRefresh(); dispatch(); assert(!echoes && reconnects == 1);
+    gEthSupport.requestCheckedRefresh(); dispatch(); assert(!echoes && reconnects == 1 && !emberConnects);
     reset(); gEthSupport.nfs_ = 1; gEthSupport.requestCheckedRefresh(); gEthSupport.requestReconnect(); assert(!queues && !semas);
     reset(); gNetworkProtocol = NET_PROTO_NFS; gEthSupport.smbModuleLoaded_ = 0; gEthSupport.requestReconnect(); assert(queues == 1);
     reset(); menu_item menu{&source}; itemExecRefresh(&menu); assert(queues == 1 && sounds == 1); dispatch(); assert(echoes == 1);
