@@ -10,6 +10,7 @@ enum {
     DSTAT_SAVE_DIAG = 900,
     DSTAT_LINE_FIRST,
     DSTAT_LINE_LAST = DSTAT_LINE_FIRST + DSTAT_LINES - 1,
+    DSTAT_SECTION,
 };
 
 void guiShowDriveStatus(void);

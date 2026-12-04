@@ -17,7 +17,7 @@
 
 #define DIAG_SIZE (16 * 1024) // as large as the ring, so a copy holds all of it
 
-int diagSave(const char *dir, char *path, int pathSize)
+int diagSaveReport(const char *dir, char *path, int pathSize, int (*writeSummary)(int fd))
 {
     static char copy[DIAG_SIZE];
     char head[400];
@@ -29,7 +29,9 @@ int diagSave(const char *dir, char *path, int pathSize)
     if (dir == NULL)
         dir = configGetHomePath(); // the settings folder; configGetDir() is only its device
     dirLen = strlen(dir);
-    snprintf(path, pathSize, "%s%sDIAG.TXT", dir, dirLen == 0 || dir[dirLen - 1] == '/' || dir[dirLen - 1] == ':' ? "" : "/");
+    len = snprintf(path, pathSize, "%s%sDIAG.TXT", dir, dirLen == 0 || dir[dirLen - 1] == '/' || dir[dirLen - 1] == ':' ? "" : "/");
+    if (len < 0 || len >= pathSize)
+        return 0;
     len = diagCopy(copy, sizeof(copy), &wrapped);
     padGetFaultCounters(&notReady, &empty);
     snprintf(head, sizeof(head),
@@ -40,9 +42,14 @@ int diagSave(const char *dir, char *path, int pathSize)
              wrapped ? "(the oldest lines have rolled out of the log)" : "");
     if ((fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666)) < 0)
         return 0;
-    ok = write(fd, head, strlen(head)) == (int)strlen(head) && write(fd, copy, len) == len;
-    close(fd);
-    return ok;
+    ok = write(fd, head, strlen(head)) == (int)strlen(head) &&
+         (writeSummary == NULL || writeSummary(fd)) && write(fd, copy, len) == len;
+    return close(fd) == 0 && ok;
+}
+
+int diagSave(const char *dir, char *path, int pathSize)
+{
+    return diagSaveReport(dir, path, pathSize, NULL);
 }
 
 void diagSaveBeforeLaunch(void)

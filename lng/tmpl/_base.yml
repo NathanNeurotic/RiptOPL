@@ -3012,3 +3012,15 @@ gui_strings:
   string: Ember Export
 - label: HINT_NFS_EMBER_EXPORT
   string: "Optional. An export with the EMBER folder for Ember PS1 games, and their ART folder: /export on the same server, or server:/export on another one (an IP address or NetBIOS name). Empty: Ember games are read from the NFS Export."
+
+- label: DIAGNOSTICS_DEVICES
+  string: Devices
+
+- label: DIAGNOSTICS_HARDWARE
+  string: Hardware
+
+- label: DIAGNOSTICS_EMBER
+  string: Ember Defaults
+
+- label: HINT_DIAGNOSTICS_SECTION
+  string: Use Left and Right to change section. Save Diagnostics writes every section and the recent log to DIAG.TXT.

@@ -2193,12 +2193,14 @@ struct UIItem diaFileActions[] = {
     // end of dialog
     {UI_TERMINATOR}};
 
-// Drive Status (main menu; RIPPS2 build 114 by akilluminati47): one line per drive, set by guiShowDriveStatus; unused
-// lines are hidden and take no room
+// Drive Status (main menu; RIPPS2 build 114 by akilluminati47). Each section reuses the same labels.
 struct UIItem diaDriveStatus[] = {
     {UI_HEADER, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_DRIVE_STATUS}}},
     {UI_SPLITTER},
 
+    {UI_ENUM, DSTAT_SECTION, 1, 1, _STR_HINT_DIAGNOSTICS_SECTION, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+    {UI_SPLITTER},
     {UI_LABEL, DSTAT_LINE_FIRST + 0, 1, 1, -1, 0, 0, {.label = {NULL, -1}}},
     {UI_BREAK},
     {UI_LABEL, DSTAT_LINE_FIRST + 1, 1, 1, -1, 0, 0, {.label = {NULL, -1}}},
