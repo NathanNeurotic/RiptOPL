@@ -49,15 +49,18 @@ typedef struct { char arg[NEUTRINO_VMC_SLOTS][160]; } neutrino_vmc_args_t;
 class NeutrinoLauncher {
 public:
     static constexpr int kMaxFrags = 64;
-    int fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmcArgs, int isUdp);
+    int fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmcArgs);
 };
 enum { _STR_ERR_VMC_FRAGMENTED_CONTINUE = 1, _STR_NEUTRINO_TOO_FRAGMENTED, _STR_NEUTRINO_TOO_FRAGMENTED_NET,
-       _STR_NEUTRINO_VMC_FRAG_BUDGET_CONTINUE };
-static int msgBoxResponse = 1, msgBoxCalled = 0;
+       _STR_NEUTRINO_VMC_FRAG_BUDGET_CONTINUE, _STR_NEUTRINO_FRAGMAP_FAILED };
+static int msgBoxResponse = 1, msgBoxCalled = 0, lastWarningId = 0;
 static char lastMsgBox[256];
 static const char *_l(int id) {
     assert(id != _STR_ERR_VMC_FRAGMENTED_CONTINUE);
-    return id == _STR_NEUTRINO_VMC_FRAG_BUDGET_CONTINUE ? @BUDGET_MESSAGE@ : "Neutrino: %d/%d fragments";
+    // Neither failure may promise the OPL core: the launch stops in the menu (FifthFox, 2026-12-04).
+    assert(id != _STR_NEUTRINO_TOO_FRAGMENTED);
+    lastWarningId = id;
+    return id == _STR_NEUTRINO_VMC_FRAG_BUDGET_CONTINUE ? @BUDGET_MESSAGE@ : id == _STR_NEUTRINO_FRAGMAP_FAILED ? "Neutrino: error %d" : "Neutrino: %d/%d fragments";
 }
 namespace host {
 struct Ui {
@@ -75,10 +78,10 @@ static int ps2sdk_get_iop_fd(int fd) { return fd; }
 static int fileXioIoctl2(int fd, int, void *, int, void *, int) { return fd == 10 ? stubIsoFrags : fd == 20 ? stubVmc0Frags : fd == 21 ? stubVmc1Frags : 0; }
 @PRODUCTION_FUNCTION@
 static NeutrinoLauncher launcher;
-static int budget(neutrino_vmc_args_t *vmc, int iso, int v0, int v1, int udp = 0)
+static int budget(neutrino_vmc_args_t *vmc, int iso, int v0, int v1)
 {
-    stubIsoFrags = iso; stubVmc0Frags = v0; stubVmc1Frags = v1;
-    return launcher.fragBudgetOk("iso", vmc, udp);
+    stubIsoFrags = iso; stubVmc0Frags = v0; stubVmc1Frags = v1; lastWarningId = 0;
+    return launcher.fragBudgetOk("iso", vmc);
 }
 int main(void) {
     neutrino_vmc_args_t vmc;
@@ -88,7 +91,8 @@ int main(void) {
     ONE(); msgBoxResponse = 1; assert(budget(&vmc, 58, 8, 0) == 1 && msgBoxCalled == 1 && !vmc.arg[0][0] && strstr(lastMsgBox, "slot0"));
     ONE(); msgBoxResponse = 0; assert(budget(&vmc, 58, 8, 0) == -1 && msgBoxCalled == 1);
     msgBoxResponse = 1;
-    ONE(); assert(budget(&vmc, 65, 2, 0) == 0 && !msgBoxCalled);
+    // An ISO over the limit stops the launch: the OPL core's table holds 64 ISO fragments too.
+    ONE(); assert(budget(&vmc, 65, 2, 0) == -1 && !msgBoxCalled && lastWarningId == _STR_NEUTRINO_TOO_FRAGMENTED_NET);
     TWO(); assert(budget(&vmc, 40, 2, 30) == 1 && msgBoxCalled == 1 && strstr(lastMsgBox, "slot1") && vmc.arg[0][0] && !vmc.arg[1][0]);
     TWO(); assert(budget(&vmc, 60, 5, 5) == 1 && msgBoxCalled == 2 && !vmc.arg[0][0] && !vmc.arg[1][0]);
     // A contiguous VMC can overflow a full ISO budget: explain the shared limit, not "fragmented" (original #983).
@@ -97,9 +101,10 @@ int main(void) {
     assert(strstr(lastMsgBox, "slot0") && !strstr(lastMsgBox, "is fragmented"));
     ONE(); assert(budget(&vmc, 61, 3, 0) == 1 && !msgBoxCalled && vmc.arg[0][0]);
     // Mapping failures are not zero-fragment successes (original #991): no drop, no prompt.
-    TWO(); assert(budget(&vmc, -5, 1, 1) == 0 && budget(&vmc, -5, 1, 1, 1) == 0);
-    assert(budget(&vmc, 1, -5, 1) == 0 && budget(&vmc, 1, -5, 1, 1) == 0);
-    assert(budget(&vmc, 1, 1, -5) == 0 && budget(&vmc, 1, 1, -5, 1) == 0);
+    // They stop the launch with their own message instead of switching to the OPL core.
+    TWO(); assert(budget(&vmc, -5, 1, 1) == -1 && lastWarningId == _STR_NEUTRINO_FRAGMAP_FAILED);
+    assert(budget(&vmc, 1, -5, 1) == -1 && lastWarningId == _STR_NEUTRINO_FRAGMAP_FAILED);
+    assert(budget(&vmc, 1, 1, -5) == -1 && lastWarningId == _STR_NEUTRINO_FRAGMAP_FAILED);
     assert(!msgBoxCalled && vmc.arg[0][0] && vmc.arg[1][0]);
     return 0;
 }
