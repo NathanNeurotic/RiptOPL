@@ -207,6 +207,8 @@ jobs:
         run: python3 .github/scripts/test_smb2_negotiate_retry.py
       - name: Check the in-game SMB2 logon sends the menu's user, domain and NTLMv2 AV pairs, the server's target name included, and computes its proof from the same credentials (fake server)
         run: python3 .github/scripts/test_smb2_logon_parity.py
+      - name: Check the SMB share list from a real server's 9-share reply, and that the menu's share array is DMA-aligned
+        run: python3 .github/scripts/test_smb_share_list.py
       - name: Check the in-game SMB2 reader's UTF-8 to UTF-16 conversion (tests/smb2-live/utf16.c)
         run: |
           cc -fsanitize=address,undefined -fno-sanitize-recover=undefined -g -O1 -Wall -Wno-unused-parameter \
