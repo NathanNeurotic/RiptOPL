@@ -2293,7 +2293,11 @@ static void _saveConfig()
             configSetStr(configOPL, CONFIG_OPL_THEME_VIEW, thmViewName(gThemeViewRequest));
         else
             configRemoveKey(configOPL, CONFIG_OPL_THEME_VIEW);
-        configSetStr(configOPL, CONFIG_OPL_LANGUAGE, lngGetValue());
+        const char *savedLanguage;
+        // The selected translation can live on a drive that has not mounted
+        // yet. Other settings may be saved while the menu is showing English.
+        if (lngGetGuiValue() != 0 || !configGetStr(configOPL, CONFIG_OPL_LANGUAGE, &savedLanguage))
+            configSetStr(configOPL, CONFIG_OPL_LANGUAGE, lngGetValue());
         configSetInt(configOPL, CONFIG_OPL_MMCE_PACING_MIGR, 1);
         configSetInt(configOPL, CONFIG_OPL_MMCE_GAMEID_MIGR, 1);
         emberSaveSettings(configOPL);

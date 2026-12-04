@@ -83,7 +83,7 @@ int oplSwapNicForUpdate(int take, bool restoreSettingsOnly = false);
 /* The same swap for the menu (GUI thread): take returns 1 when the adapter was taken; give retries while the
    menu drains and asks for a restart if it never does. Check for Updates and Date and Time's Set from Internet. */
 int selfUpdateTakeNic(void);
-void selfUpdateGiveNic(void);
+int selfUpdateGiveNic(void);
 #endif
 
 #endif
