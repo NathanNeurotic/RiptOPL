@@ -569,6 +569,7 @@ void initAllSupport(int force_reinit)
     if (gBootInProgress)
         diagLog("boot: BDM start stage done (enabled drivers may still be loading in the background)");
 
+#if LITE_HAS_TCPIP
     guiSetBootStatus(_l(_STR_BOOT_SCANNING_NET));
     if (gBootInProgress)
         guiRenderGreetingScreen();
@@ -581,16 +582,20 @@ void initAllSupport(int force_reinit)
     initSupport(httpGetObject(0), HTTP_MODE, force_reinit);
     if (gBootInProgress)
         diagLog("boot: network start stage done (enabled drivers may still be loading in the background)");
+#endif
 
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
     guiSetBootStatus(_l(_STR_BOOT_SCANNING_HDD));
     if (gBootInProgress)
         guiRenderGreetingScreen();
     initSupport(hddGetObject(0), HDD_MODE, force_reinit);
+#endif
     initSupport(appGetObject(0), APP_MODE, force_reinit);
     initSupport(favGetObject(0), FAV_MODE, force_reinit);
     if (gBootInProgress)
         diagLog("boot: HDD, apps and favourites start stage done (enabled drivers may still be loading in the background)");
 
+#if LITE_HAS_MMCE_TOOLS
     guiSetBootStatus(_l(_STR_BOOT_SCANNING_MC));
     if (gBootInProgress)
         guiRenderGreetingScreen();
@@ -604,6 +609,7 @@ void initAllSupport(int force_reinit)
     // of deferring it to itemLaunchMMCE.
     if (gMMCEEnableGameID && !gBootInProgress)
         mmceArmGameIDTransport();
+#endif
 
 #ifdef RETROACHIEVEMENTS
     // deinitAllSupport stopped the menu's network gamepad (NBD server, NIC swap): bring it back.

@@ -21,6 +21,29 @@ def embedded(config):
 
 
 class DefinitionTests(unittest.TestCase):
+    def test_modular_definitions_match_the_selected_features(self):
+        self.assertEqual(64, len(lite.MODULAR_DEVICES))
+        required_core = {"bdm_cdvdman", "bdm_mcemu", "usbmass_bd_mini_fork", "mcman", "mcserv"}
+        for code in lite.MODULAR_DEVICES:
+            network = lite.modular_network(code)
+            for edition in ([editions.LITE, editions.LITE_RA] if network else [editions.LITE]):
+                with self.subTest(edition=edition, code=code):
+                    main, names = embedded(editions.definition(edition, device=code))
+                    self.assertIn("RIPTOPLITE_MODULAR", main["defines"])
+                    self.assertLessEqual(required_core, names)
+                    for feature, (define, modules) in lite.MODULAR_FEATURES.items():
+                        enabled = code != "CORE" and feature in code
+                        self.assertEqual(enabled, define in main["defines"])
+                        self.assertEqual(modules if enabled else set(), modules & names)
+                    self.assertEqual(lite.DVR if "H" in code and "S" in code else set(), lite.DVR & names)
+                    self.assertEqual(network, "RIPTOPL_UPDATER" in main["defines"])
+                    self.assertEqual(network, "mbedtls" in main["libs"])
+                    self.assertLessEqual(len(editions.update_asset(edition, device=code, unpacked=True)), 31)
+
+    def test_modular_ra_requires_networking(self):
+        with self.assertRaisesRegex(ValueError, "RetroAchievements requires Networking"):
+            editions.definition(editions.LITE_RA, device="CORE")
+
     def test_each_device_keeps_its_drivers_and_the_backbone(self):
         _, full = embedded(editions.definition("riptopl"))
         for edition in editions.LITES:

@@ -87,6 +87,8 @@ static int gBootHddCommonFallback = 0;
 
 static int checkLoadConfigMMCE(int types)
 {
+    if (!LITE_HAS_MMCE_TOOLS)
+        return 0;
     int value;
     DIR *dir = opendir("mmce0:");
     if (dir != NULL) {
@@ -1708,6 +1710,7 @@ void _loadConfig()
             // the AUTO fallback for an APA/PFS boot that already mounted and served OPL itself.
             if (gBootHomeApa && gHDDStartMode == START_MODE_DISABLED)
                 gHDDStartMode = START_MODE_AUTO;
+#if LITE_HAS_MMCE_TOOLS
             // SIO2 pacing migration: silently upgrade the 0/0 defaults to 5/1
             {
                 int pacingMigrated = 0;
@@ -1734,6 +1737,7 @@ void _loadConfig()
             }
             if (gMMCEEnableGameID < MMCE_GAMEID_OFF || gMMCEEnableGameID > MMCE_GAMEID_BOTH)
                 gMMCEEnableGameID = MMCE_GAMEID_OFF;
+#endif
             gCfgTitlesInLists = gCfgTitlesInLists ? 1 : 0;
             if (gPs1Duplicates < PS1_DUP_BOTH || gPs1Duplicates > PS1_DUP_POPSTARTER)
                 gPs1Duplicates = PS1_DUP_BOTH;
@@ -2041,6 +2045,8 @@ void _loadConfig()
 
 static int trySaveConfigMMCE(int types)
 {
+    if (!LITE_HAS_MMCE_TOOLS)
+        return -ENOENT;
     DIR *dir = opendir("mmce0:");
     if (dir != NULL) {
         closedir(dir);
@@ -2294,8 +2300,10 @@ static void _saveConfig()
         else
             configRemoveKey(configOPL, CONFIG_OPL_THEME_VIEW);
         configSetStr(configOPL, CONFIG_OPL_LANGUAGE, lngGetValue());
+#if LITE_HAS_MMCE_TOOLS
         configSetInt(configOPL, CONFIG_OPL_MMCE_PACING_MIGR, 1);
         configSetInt(configOPL, CONFIG_OPL_MMCE_GAMEID_MIGR, 1);
+#endif
         emberSaveSettings(configOPL);
         configSetInt(configOPL, CONFIG_OPL_POPSTARTER_DEVICE, gPopstarterDevice);
         configSetInt(configOPL, CONFIG_OPL_POPSTARTER_RETROGEM_GAMEID, gPopstarterRetroGemGameID);

@@ -17,6 +17,7 @@ namespace
 // read here when the file is read and written back over whatever the lite build set before it is
 // saved, so running a lite build never changes which sources the full one uses.
 const char *const kDeviceKeys[] = {
+#if LITE_SINGLE_DEVICE
     CONFIG_OPL_DEFAULT_DEVICE,
     CONFIG_OPL_BDM_MODE,
     CONFIG_OPL_HDD_MODE,
@@ -35,6 +36,40 @@ const char *const kDeviceKeys[] = {
     CONFIG_OPL_NET_START_MODE,
     CONFIG_OPL_NET_PROTOCOL_PICK,
     CONFIG_OPL_NET_BOOT_PROTOCOL,
+#else
+#if !LITE_HAS_APA
+    CONFIG_OPL_HDD_MODE,
+    CONFIG_OPL_ENABLE_BDMHDD,
+#endif
+#if !LITE_HAS_MMCE_GAMES
+    CONFIG_OPL_MMCE_MODE,
+    CONFIG_OPL_MMCEIGR_SLOT,
+    CONFIG_OPL_MMCE_GAMEID,
+#endif
+#if !LITE_HAS_ILINK
+    CONFIG_OPL_ENABLE_ILINK,
+#endif
+#if !LITE_HAS_MX4SIO
+    CONFIG_OPL_ENABLE_MX4SIO,
+#endif
+#if !LITE_HAS_PCCF
+    CONFIG_OPL_ENABLE_PCCF,
+#endif
+#if !LITE_HAS_DVR
+    CONFIG_OPL_ENABLE_DVR,
+#endif
+#if !LITE_HAS_TCPIP
+    CONFIG_OPL_ETH_MODE,
+    CONFIG_OPL_ENABLE_UDPBD,
+    CONFIG_OPL_SMB_DIALECT,
+    CONFIG_OPL_UDPFS_ACCESS,
+    CONFIG_OPL_NETWORK_PROTOCOL,
+    CONFIG_OPL_NET_START_MODE,
+    CONFIG_OPL_NET_PROTOCOL_PICK,
+    CONFIG_OPL_NET_BOOT_PROTOCOL,
+#endif
+#endif
+    nullptr,
 };
 constexpr unsigned kDeviceKeyCount = sizeof(kDeviceKeys) / sizeof(kDeviceKeys[0]);
 
@@ -42,10 +77,22 @@ constexpr unsigned kDeviceKeyCount = sizeof(kDeviceKeys) / sizeof(kDeviceKeys[0]
 char gRemembered[kDeviceKeyCount][16];
 unsigned char gPresent[kDeviceKeyCount];
 
+#ifdef RIPTOPLITE_MODULAR
+int gOmittedDefaultDevice = -1;
+
+bool omittedDefaultDevice(int mode)
+{
+    return (!LITE_HAS_APA && mode == HDD_MODE) ||
+           (!LITE_HAS_MMCE_GAMES && isMmceMode(mode)) ||
+           (!LITE_HAS_NET_SOURCE && (mode == ETH_MODE || mode == UDPFS_MODE || mode == HTTP_MODE));
+}
+#endif
+
 } // namespace
 
 void liteApplyDeviceMask(void)
 {
+#if LITE_SINGLE_DEVICE
     gEnableUSB = LITE_HAS_USB;
     gEnableMX4SIO = LITE_HAS_MX4SIO;
     gEnableILK = LITE_HAS_ILINK;
@@ -104,11 +151,44 @@ void liteApplyDeviceMask(void)
         gDefaultDevice = BDM_MODE;
 #endif
     }
+#else
+    if (!LITE_HAS_APA) {
+        gHDDStartMode = START_MODE_DISABLED;
+        gEnableBdmHDD = 0;
+    }
+    if (!LITE_HAS_MMCE_TOOLS) {
+        gMMCEStartMode = START_MODE_DISABLED;
+        gMMCEIGRSlot = 0;
+        gMMCEEnableGameID = 0;
+    }
+    if (!LITE_HAS_MX4SIO)
+        gEnableMX4SIO = 0;
+    if (!LITE_HAS_ILINK)
+        gEnableILK = 0;
+    if (!LITE_HAS_PCCF)
+        gEnablePCCF = 0;
+    if (!LITE_HAS_DVR)
+        gEnableDVR = 0;
+    if (!LITE_HAS_TCPIP) {
+        gNetStartMode = gETHStartMode = START_MODE_DISABLED;
+        gNetworkProtocol = NET_PROTO_OFF;
+        gEnableUDPBD = 0;
+    }
+    if (omittedDefaultDevice(gDefaultDevice))
+        gDefaultDevice = BDM_MODE;
+#endif
 }
 
 void liteRememberDeviceKeys(config_set_t *configOPL)
 {
-    for (unsigned i = 0; i < kDeviceKeyCount; i++) {
+#ifdef RIPTOPLITE_MODULAR
+    int defaultDevice;
+    gOmittedDefaultDevice = -1;
+    if (configOPL && configGetInt(configOPL, CONFIG_OPL_DEFAULT_DEVICE, &defaultDevice) &&
+        omittedDefaultDevice(defaultDevice))
+        gOmittedDefaultDevice = defaultDevice;
+#endif
+    for (unsigned i = 0; kDeviceKeys[i]; i++) {
         const char *value = NULL;
         gPresent[i] = configOPL != NULL && configGetStr(configOPL, kDeviceKeys[i], &value) && value != NULL &&
                       strlen(value) < sizeof(gRemembered[i]);
@@ -121,7 +201,11 @@ void liteRestoreDeviceKeys(config_set_t *configOPL)
 {
     if (configOPL == NULL)
         return;
-    for (unsigned i = 0; i < kDeviceKeyCount; i++) {
+#ifdef RIPTOPLITE_MODULAR
+    if (gOmittedDefaultDevice >= 0 && gDefaultDevice == BDM_MODE)
+        configSetInt(configOPL, CONFIG_OPL_DEFAULT_DEVICE, gOmittedDefaultDevice);
+#endif
+    for (unsigned i = 0; kDeviceKeys[i]; i++) {
         if (gPresent[i])
             configSetStr(configOPL, kDeviceKeys[i], gRemembered[i]);
         else
