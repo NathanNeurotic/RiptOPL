@@ -337,7 +337,7 @@ archive SHA-256 ship beside it (<code>neutrino/ORBIT-RA.json</code>). Standard k
 and an ELF-only update does not install this runtime: copy the RA kit's whole <code>neutrino/</code> folder.
 <code>neutrino/RA-EDITION-NEUTRINO.txt</code> labels it. ORBIT is built on <strong>Neutrino v1.8.0</strong>, so every Neutrino
 launch in the RA edition lacks later upstream changes, Neutrino cheats included. RiptOPL replaces only its
-i.LINK pair, <code>IEEE1394_bd_mini.irx</code> and <code>iLinkman.irx</code>, with the same builds as the standard kit.</p>
+i.LINK pair, <code>IEEE1394_bd_mini.irx</code> and <code>iLinkman.irx</code>, with the same files as the standard kit (<code>ship/neutrino-ilink/</code>).</p>
 <p>For a game with a saved watch list, RiptOPL writes <code>ript-ra.wl</code> and <code>ript-ra.toml</code> next to the cheats file
 (<code>config/</code> under the effective <code>-cwd</code>, or beside <code>neutrino.elf</code> without one) and adds <code>-cfg=ript-ra -ra=...</code>;
 the generated config keeps the user's <code>-cfg</code> and the cheats config through <code>depends</code>. That folder must be
