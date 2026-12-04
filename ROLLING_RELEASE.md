@@ -18,8 +18,7 @@ The full RiptOPL and RetroAchievements editions retain their install kits,
 language packs, release bundles, verified Neutrino companions and separate
 compiler provenance. RiptOPLite carries device-specific standalone ELFs;
 RiptOPLite RA adds its required pinned RA companion runtime in each device ZIP.
-The supported Lite game transports are USB, MX4SIO, i.LINK, HDD, SMB,
-UDPBD, UDPFS and MMCE (eight standard and eight RA builds).
+The single-device storage builds are USB, MX4SIO, i.LINK, HDD and MMCE (five standard and five RA builds). Networking uses the unified modular `N` build, not separate SMB, UDPFS and UDPBD builds. The old network ELF names remain byte-identical updater aliases of `N`, including RA and UNPAKT.
 
 Modular Lite adds 64 standard and 32 RA configurations in the same channels.
 They always include USB and standard memory-card support. Feature codes in
@@ -141,7 +140,7 @@ before retrying. No historical production releases are deleted or rewritten.
 
 A stable release is one versioned GitHub release, tagged `v<version>` (for example `v1.3.0`),
 holding every build the three rolling channels carry, from one commit: both full install kits,
-every RiptOPL and RetroAchievements variant, debug and bug-report bundles, all sixteen RiptOPLite
+every RiptOPL and RetroAchievements variant, debug and bug-report bundles, all current RiptOPLite
 builds (the RA ones as ZIPs with their runtime), languages, sources, manifests, licences and one
 `SHA256SUMS.txt`. Each RiptOPLite ELF is there a second time under the name RiptOPLite 1.0.0's
 Check for Updates asks for (`1-USB.ELF` for `RIPTOPLITE-USB.ELF`, `build_edition.LITE_1_0_0_NAMES`),
