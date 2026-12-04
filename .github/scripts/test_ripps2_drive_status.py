@@ -236,16 +236,25 @@ scan = function(ds, 'static void dsScan(')
 assert 'fileXioDopen(root)' in scan and 'bdmReadDriverName(dir, driver, sizeof(driver))' in scan, 'the driver name the safe way'
 assert 'BDM_DEVCTL_VOLINFO' in scan and 'hddGetSpace(&total, &freeS)' in scan and 'HDIOC_FREESECTOR, NULL, 0, &freeCount, sizeof(freeCount)' in read('src/platform/hdd.cpp') and 'mcGetInfo(' in scan and '"mmce%d:/"' in scan
 section = function(ds, 'static void dsShowSection(')
-assert 'diaSetVisible(diaDriveStatus, DSTAT_LINE_FIRST + i,' in section and 'dsRow(section, i)' in section, 'unused lines hidden'
+assert 'diaSetVisible(diaDriveStatus, DSTAT_LINE_FIRST + i,' in section, 'unused lines hidden'
+assert 'dsRow(section, i)' in section
 assert '_l(_STR_DRIVE_STATUS_SETTINGS), configGetHomePath())' in scan, 'the settings folder, not only its device'
 mmce = read('src/sources/mmcesupport.cpp')
 assert mmce.count('diagSaveBeforeLaunch();') == 3, 'saved before the Game ID switch and again after its wait, on both cores'
 show = function(ds, 'void guiShowDriveStatus(')
-assert '== DSTAT_SAVE_DIAG' in show and 'diagSaveReport(NULL, where, sizeof(where), dsWriteSummary)' in show
+assert '== DSTAT_SAVE_DIAG' in show
+assert 'diagSaveReport(NULL, where, sizeof(where), dsWriteSummary)' in show
 assert 'diaExecuteDialog(diaDriveStatus, DSTAT_SECTION, 1, dsUpdateSection)' in show
+assert show.index('guiLock()') < show.index('_l(sectionIds[i])') < show.index('guiCopyNameList(sections)') < show.index('guiUnlock()')
+assert 'snapshot != NULL ? snapshot : sections' in show
+assert 'internalEnglish[sectionIds[i]]' in show
+assert show.index('diaExecuteDialog(') < show.index('diaSetEnum(diaDriveStatus, DSTAT_SECTION, NULL)') < show.index('guiFreeNameList(snapshot)')
 dialogs = read('src/ui/dialogs.cpp')
 dia = function(dialogs, 'struct UIItem diaDriveStatus[] =')
-assert dia.count('DSTAT_LINE_FIRST + ') == 16 and 'DSTAT_SAVE_DIAG' in dia and '_STR_HINT_SAVE_DIAGNOSTICS' in dia and '{UI_ENUM, DSTAT_SECTION,' in dia
+assert dia.count('DSTAT_LINE_FIRST + ') == 16
+assert 'DSTAT_SAVE_DIAG' in dia
+assert '_STR_HINT_SAVE_DIAGNOSTICS' in dia
+assert '{UI_ENUM, DSTAT_SECTION,' in dia
 assert 'DSTAT_LINES 16' in read('include/drivestatus.h')
 menu = read('src/ui/menusys.cpp')
 assert 'MENU_DRIVE_STATUS, _STR_DRIVE_STATUS' in menu and 'guiShowDriveStatus();' in menu

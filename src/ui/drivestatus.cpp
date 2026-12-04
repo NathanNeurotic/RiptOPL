@@ -19,6 +19,7 @@
 
 #include "include/opl.h"
 #include "include/gui.h"
+#include "include/guiint.h"
 #include "include/lang.h"
 #include "include/dialogs.h"
 #include "include/config.h"
@@ -32,8 +33,8 @@
 #include "include/pad.h"
 #include "modules/vmc/genvmc/vmc_alloc.h" // BDM_DEVCTL_VOLINFO, shared with the driver
 
-#define DS_LINE_SIZE 160
-#define DS_SUMMARY_LINES 7
+#define DS_LINE_SIZE         160
+#define DS_SUMMARY_LINES     7
 #define DS_SUMMARY_LINE_SIZE 112
 
 enum {
@@ -286,12 +287,21 @@ static int dsWriteSummary(int fd)
 
 void guiShowDriveStatus(void)
 {
-    static const char *sections[DS_SECTION_COUNT + 1];
-    sections[DS_DEVICES] = _l(_STR_DIAGNOSTICS_DEVICES);
-    sections[DS_HARDWARE] = _l(_STR_DIAGNOSTICS_HARDWARE);
-    sections[DS_NEUTRINO] = _l(_STR_NEUTRINO_DEFAULTS);
-    sections[DS_EMBER] = _l(_STR_DIAGNOSTICS_EMBER);
-    diaSetEnum(diaDriveStatus, DSTAT_SECTION, sections);
+    const unsigned int sectionIds[] = {_STR_DIAGNOSTICS_DEVICES, _STR_DIAGNOSTICS_HARDWARE, _STR_NEUTRINO_DEFAULTS, _STR_DIAGNOSTICS_EMBER};
+    const char *sections[DS_SECTION_COUNT + 1] = {};
+
+    // The IO thread may replace the language table while this dialog is open.
+    guiLock();
+    for (int i = 0; i < DS_SECTION_COUNT; i++)
+        sections[i] = _l(sectionIds[i]);
+    const char **snapshot = guiCopyNameList(sections);
+    guiUnlock();
+
+    if (snapshot == NULL) {
+        for (int i = 0; i < DS_SECTION_COUNT; i++)
+            sections[i] = internalEnglish[sectionIds[i]];
+    }
+    diaSetEnum(diaDriveStatus, DSTAT_SECTION, snapshot != NULL ? snapshot : sections);
     diaSetInt(diaDriveStatus, DSTAT_SECTION, DS_DEVICES);
     dsScan();
     dsCaptureSummary();
@@ -303,4 +313,6 @@ void guiShowDriveStatus(void)
         snprintf(msg, sizeof(msg), _l(ok ? _STR_DIAG_SAVED : _STR_DIAG_SAVE_FAILED), where);
         guiMsgBox(msg, 0, NULL);
     }
+    diaSetEnum(diaDriveStatus, DSTAT_SECTION, NULL);
+    guiFreeNameList(snapshot);
 }
