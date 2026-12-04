@@ -22,6 +22,7 @@
 #include "include/ratls.h"
 #include "include/nettime.h"
 #include "include/guiwait.h"
+#include "include/diaglog.h"
 #include "include/hdd.h"
 #include "include/hddint.h"
 #include "include/host.h"
@@ -264,8 +265,24 @@ static int suDownloadActivity(int progressed)
     const clock_t now = clock();
     DIntr();
     const bool active = suPhase == SuInstallPhase::Downloading;
-    if (active && progressed)
+    // Before the body starts, connections and TLS traffic count as progress. Once it
+    // starts, only bytes accepted by the sink may extend the download deadline.
+    if (active && progressed && guiWaitBarDone == 0)
         suLastProgressTick = now;
+    EIntr();
+    return active;
+}
+
+static bool suBodyProgress(int done, int total)
+{
+    const clock_t now = clock();
+    DIntr();
+    const bool active = suPhase == SuInstallPhase::Downloading;
+    if (active && done > guiWaitBarDone) {
+        guiWaitBarDone = done;
+        guiWaitBarTotal = total;
+        suLastProgressTick = now;
+    }
     EIntr();
     return active;
 }
@@ -341,20 +358,20 @@ static int suFileSink(void *ctx, const char *data, int len)
         memcpy(f->data, f->head, f->headLen);
         mbedtls_sha256_update(&f->sha, f->head, f->headLen);
         f->written = f->headLen;
+        diagLog("Update: RAM allocated, ELF size %d, spare probe %d", f->cap, SU_RAM_RESERVE);
         if (len == 0)
-            return 0;
+            return suBodyProgress(f->written, f->cap) ? 0 : -1;
     }
     if (f->written + len > f->cap)
         return -1;
     memcpy(f->data + f->written, data, len);
     mbedtls_sha256_update(&f->sha, reinterpret_cast<const unsigned char *>(data), len);
+    const int previous = f->written;
     f->written += len;
-    DIntr();
-    if (suPhase == SuInstallPhase::Downloading) {
-        guiWaitBarTotal = f->cap;
-        guiWaitBarDone = f->written;
-    }
-    EIntr();
+    if (!suBodyProgress(f->written, f->cap))
+        return -1;
+    if (previous / (256 * 1024) != f->written / (256 * 1024) || f->written == f->cap)
+        diagLog("Update: ELF bytes %d/%d", f->written, f->cap);
     return 0;
 }
 
@@ -538,6 +555,7 @@ static void suInstallWorker(void)
     {
         snprintf(url, sizeof(url), "%s%s", SU_RELEASE_PATH, suAsset);
         int rc = suFetch(b, url, SU_ELF_MAX, suFileSink, &f, suDownloadActivity);
+        diagLog("Update: HTTPS returned %d, ELF bytes %d/%d, memory failure %d", rc, f.written, f.cap, (int)f.outOfMemory);
         mbedtls_sha256_finish(&f.sha, sha);
         mbedtls_sha256_free(&f.sha);
         if (rc >= 0 && f.written == 0)
@@ -555,6 +573,7 @@ static void suInstallWorker(void)
         goto done;
     }
 
+    diagLog("Update: SHA-256 and ELF format verified");
     if (!suBeginWriting()) {
         free(f.data);
         goto done;
@@ -581,6 +600,7 @@ static void suInstallWorker(void)
         }
     }
     suPhase = SuInstallPhase::Metadata;
+    diagLog("Update: ELF write/close complete; saving revision %d", suRemoteRev);
     versionRc = suWriteVersion(target.path);
     if (versionRc < 0) {
         suResult = SU_ERR_METADATA;
@@ -595,6 +615,7 @@ static void suInstallWorker(void)
 done:
     target.close();
     free(b);
+    diagLog("Update: installer finished, result %d, installed revision %d", suResult, suInstalledRev);
     suBusy = 0;
 }
 
@@ -636,13 +657,7 @@ static int suLangsSink(void *ctx, const char *data, int len)
     mbedtls_sha256_update(&l->sha, reinterpret_cast<const unsigned char *>(data), len);
     if (suZipFeed(&l->zip, reinterpret_cast<const unsigned char *>(data), len) < 0)
         return -1;
-    DIntr();
-    if (suPhase == SuInstallPhase::Downloading) {
-        guiWaitBarTotal = raTlsBodyLength > 0 ? raTlsBodyLength : 0;
-        guiWaitBarDone += len;
-    }
-    EIntr();
-    return 0;
+    return suBodyProgress(guiWaitBarDone + len, raTlsBodyLength > 0 ? raTlsBodyLength : 0) ? 0 : -1;
 }
 
 static int suPutFile(const char *path, const unsigned char *data, int size)
@@ -792,14 +807,17 @@ static bool suCancelStalledDownload()
 
 static bool suUpdateStatus(char *text, int size)
 {
-    if (suCancelStalledDownload())
+    if (suCancelStalledDownload()) {
+        diagLog("Update: watchdog cancelled download at %d/%d bytes", (int)guiWaitBarDone, (int)guiWaitBarTotal);
         return false;
+    }
 
     // Copy the stage and progress before formatting on the GUI thread.
     DIntr();
     const SuInstallPhase phase = suPhase;
     const int done = guiWaitBarDone;
     const int total = guiWaitBarTotal;
+    const clock_t lastProgress = suLastProgressTick;
     EIntr();
     switch (phase) {
         case SuInstallPhase::Writing:
@@ -813,6 +831,12 @@ static bool suUpdateStatus(char *text, int size)
             break;
         default:
             snprintf(text, size, _l(_STR_UPDATE_DOWNLOADING), done / 1024);
+            if (phase == SuInstallPhase::Downloading) {
+                const int seconds = (int)((clock_t)(clock() - lastProgress) / CLOCKS_PER_SEC);
+                const size_t used = strlen(text);
+                if (seconds >= 2 && used < (size_t)size)
+                    snprintf(text + used, size - used, " (%d s)", seconds);
+            }
             break;
     }
     return true;
