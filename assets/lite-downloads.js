@@ -27,13 +27,19 @@
     if (!assets[key]) {
       assets[key] = fetch(api + key)
         .then(response => response.ok ? response.json() : null)
-        .then(release => Array.isArray(release?.assets)
-          ? new Set(release.assets.filter(asset => asset.state === "uploaded").map(asset => asset.name))
-          : null)
+        .then(release => {
+          if (!Array.isArray(release?.assets)) return null;
+          if (isStable ? !/^v\d+\.\d+\.\d+$/.test(release.tag_name) : release.tag_name !== "rolling-lite") {
+            return { tag: null, names: new Set() };
+          }
+          const listed = release.assets.filter(asset => asset.state === "uploaded" && typeof asset.name === "string");
+          listed.sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
+          return { tag: release.tag_name, names: new Set(listed.map(asset => asset.name)) };
+        })
         .catch(() => null)
-        .then(names => {
-          if (names === null) delete assets[key];
-          return names;
+        .then(inventory => {
+          if (inventory === null) delete assets[key];
+          return inventory;
         });
     }
     return assets[key];
@@ -57,7 +63,6 @@
     const psuName = "APP_" + stem + ".psu";
     const isStable = channel.value === "stable";
     const release = isStable ? stable : rolling;
-    const base = isStable ? stable + "/download/" : rolling.replace("/tag/", "/download/") + "/";
 
     filename.textContent = "";
     status.textContent = "Checking the selected release for this build…";
@@ -67,12 +72,16 @@
       link.removeAttribute("href");
     }
 
-    const names = await releaseAssets(isStable);
+    const inventory = await releaseAssets(isStable);
     if (request !== selection) return;
-    if (isModular && names === null) {
+    if (isModular && inventory === null) {
       status.textContent = "GitHub’s release assets could not be checked. Try again or open the release below.";
       return;
     }
+    const names = inventory?.names;
+    const base = isStable
+      ? (inventory ? stable.replace(/\/latest$/, "/download/" + inventory.tag) + "/" : stable + "/download/")
+      : rolling.replace("/tag/", "/download/") + "/";
     if (names && !names.has(elfName)) {
       status.textContent = isModular
         ? "This configuration is unavailable in the selected channel. Try the other channel or choose Single-device."
@@ -85,7 +94,7 @@
     elf.href = base + elfName;
     elf.hidden = false;
     elf.classList.toggle("ghost", ra.checked);
-    if (names === null || names.has(psuName)) {
+    if (!names || names.has(psuName)) {
       psu.href = base + psuName;
       psu.hidden = false;
     }
