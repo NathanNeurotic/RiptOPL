@@ -25,9 +25,10 @@ void sysExecExit(int toMenuChoice);
 // A progress callback that returns non-zero ABANDONS the wait and yields SYS_DISC_CANCELLED, so a
 // slow or unresponsive drive can always be escaped by the user rather than only by the budget.
 #define SYS_DISC_CANCELLED (-4)
-int sysLaunchDisc(int (*progress)(void));
-// Pad-emulator choice for the next sysLaunchDisc (from Launchstation's per-disc settings).
-void sysSetDiscPadConfig(int enable, unsigned int padSettings, unsigned int macroSettings);
+#ifdef __cplusplus
+// Launchstation may pass disc,<enabled>,<pad settings>,<macro settings> for this launch.
+int sysLaunchDisc(int (*progress)(void), const char *discArg = nullptr);
+#endif
 int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void));
 
 #define NEUTRINO_PATH     "mc0:NEUTRINO/neutrino.elf"
@@ -131,7 +132,9 @@ void sysPowerOff(void);
 int sysInitDECI2(void);
 #endif
 
-void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdvdman_irx, void **cdvdman_irx, int size_mcemu_irx, void **mcemu_irx, int EnablePS2Logo, unsigned int compatflags);
+#ifdef __cplusplus
+void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdvdman_irx, void **cdvdman_irx, int size_mcemu_irx, void **mcemu_irx, int EnablePS2Logo, unsigned int compatflags, const char *discBootPath = nullptr);
+#endif
 // Write the OSD history record now instead of in sysLaunchLoaderElf (a launch path whose device reacts to the write).
 int sysAddHistoryRecord(const char *filename); // 1 when a record was written
 

@@ -61,34 +61,6 @@ static int eecoreInit(int argc, char **argv)
     DINIT();
     DPRINTF("OPL EE core start!\n");
 
-    if (!_strncmp(config->GameModeDesc, "BDM_ILK_MODE", 12))
-        config->GameMode = BDM_ILK_MODE;
-    else if (!_strncmp(config->GameModeDesc, "BDM_M4S_MODE", 12))
-        config->GameMode = BDM_M4S_MODE;
-    else if (!_strncmp(config->GameModeDesc, "BDM_USB_MODE", 12))
-        config->GameMode = BDM_USB_MODE;
-    else if (!_strncmp(config->GameModeDesc, "BDM_CF_MODE", 11))
-        config->GameMode = BDM_CF_MODE;
-    else if (!_strncmp(config->GameModeDesc, "BDM_ATA_MODE", 12))
-        config->GameMode = BDM_HDD_MODE;
-    else if (!_strncmp(config->GameModeDesc, "BDM_UDP_MODE", 12))
-        config->GameMode = BDM_UDP_MODE;
-    else if (!_strncmp(config->GameModeDesc, "BDM_UFS_MODE", 12))
-        config->GameMode = BDM_UFS_MODE;
-    else if (!_strncmp(config->GameModeDesc, "UDPFS_MODE", 10))
-        config->GameMode = UDPFS_FILE_MODE;
-    else if (!_strncmp(config->GameModeDesc, "HTTP_MODE", 9))
-        config->GameMode = HTTP_MODE;
-    else if (!_strncmp(config->GameModeDesc, "ETH_MODE", 8))
-        config->GameMode = ETH_MODE;
-    else if (!_strncmp(config->GameModeDesc, "HDD_MODE", 8))
-        config->GameMode = HDD_MODE;
-    else if (!_strncmp(config->GameModeDesc, "MMCE_MODE", 9))
-        config->GameMode = MMCE_MODE;
-#ifdef RETROACHIEVEMENTS
-    else if (!_strncmp(config->GameModeDesc, "DISC_MODE", 9))
-        config->GameMode = DISC_MODE;
-#endif
     DPRINTF("Game Mode = %d %s\n", config->GameMode, config->GameModeDesc);
 
     EnableDebug = config->EnableDebug;

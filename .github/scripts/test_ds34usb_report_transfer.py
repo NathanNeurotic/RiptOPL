@@ -9,6 +9,8 @@ and started a new report transfer while a timed-out one was still queued on the 
 (belomaxorka/YAOPL 1ef5b49c, 4b1106e4, c4a82e95).
 """
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -120,6 +122,120 @@ class ReportTransferTests(unittest.TestCase):
         body = function(self.text, 'usb_release')
         self.assertIn('ds34pad[pad].data_pending = 0;', body)
         self.assertIn('PollSema(ds34pad[pad].data_sema);', body)
+
+
+class GipTransferTests(unittest.TestCase):
+    def test_completion_and_retries_are_connection_local(self):
+        for path in (PADEMU, MENU):
+            with self.subTest(path=path):
+                text = strip_comments(path.read_text())
+                state = re.findall(r"^static (?:const |volatile )?(?:u8|unsigned int|struct ds2report) gip_[^\n]+;$", text, re.M)
+                logic = "".join(function(text, name) for name in (
+                    "gip_callback_arg", "gip_callback_pad", "gip_out_cb", "gip_in_cb",
+                    "gip_send_rumble", "gip_submit_init", "gip_init_cb"))
+                self.run_transfer_harness(path == MENU, "\n".join(state) + logic)
+
+    def run_transfer_harness(self, menu, source):
+        prefix = r'''
+#include <assert.h>
+#include <stdint.h>
+#include <string.h>
+#include "include/ds34common.h"
+
+typedef uint8_t u8;
+enum { MAX_BUFFER_SIZE = 64, MAX_PADS = 2, GIP = 5, USB_RC_OK = 0, DS34USB_STATE_RUNNING = 8 };
+static struct {
+    int type, status, outEndp, vid, pid, analog_btn;
+    u8 data_pending;
+    struct ds2report ds2;
+} ds34pad[MAX_PADS];
+#define mips_memcpy memcpy
+static void CpuSuspendIntr(int *state) { *state = 0; }
+static void CpuResumeIntr(int state) { assert(state == 0); }
+static void gip_init_cb(int, int, void *);
+
+static int attempts, release_count, refuse;
+static u8 *wire;
+static unsigned wire_size;
+static void *argument;
+static void (*complete)(int, int, void *);
+static void usb_release(int pad) { ds34pad[pad].status = 0; release_count++; }
+static int UsbInterruptTransfer(int endpoint, void *data, unsigned size, void (*callback)(int, int, void *), void *arg)
+{
+    assert(endpoint == 91);
+    attempts++;
+    if (refuse)
+        return 1;
+    wire = data;
+    wire_size = size;
+    argument = arg;
+    complete = callback;
+    return USB_RC_OK;
+}
+'''
+        test = r'''
+int main(void)
+{
+    ds34pad[0].outEndp = 91;
+    ds34pad[0].type = GIP;
+    ds34pad[0].vid = 0x045e;
+    ds34pad[0].pid = 0x02ea;
+
+    assert(gip_submit_init(0) && attempts == 1 && wire_size == 5 && wire[2] == 0);
+    complete(1, 0, argument);
+    assert(attempts == 2 && wire[2] == 1 && !ds34pad[0].status);
+    complete(USB_RC_OK, 5, argument);
+    assert(attempts == 3 && wire[3] == 0x0f && wire[2] == 2 && !ds34pad[0].status);
+    complete(USB_RC_OK, 5, argument);
+    assert(ds34pad[0].status == DS34USB_STATE_RUNNING && !release_count);
+
+    // The full-scale request is a value, never the invalid-cache sentinel.
+    gip_send_rumble(0, 0xFF, 0xFF);
+    assert(attempts == 4 && gip_rumble_inflight[0] && wire_size == 13 && wire[8] == 0xFF && wire[9] == 0xFF);
+    void *older = argument;
+    gip_send_rumble(0, 0, 0);
+    assert(attempts == 4 && wire[8] == 0xFF);
+    complete(1, 0, argument);
+    gip_send_rumble(0, 0xFF, 0xFF);
+    assert(attempts == 5 && wire[2] == 4);
+    complete(USB_RC_OK, 13, argument);
+    gip_send_rumble(0, 0xFF, 0xFF);
+    assert(attempts == 5);
+    gip_send_rumble(0, 0, 0);
+    assert(attempts == 6 && wire[8] == 0 && wire[9] == 0 && wire[12] == 0);
+
+    // Simulate a reconnect while an old callback is queued.
+    gip_generation[0] += MAX_PADS;
+    complete(USB_RC_OK, 13, older);
+    assert(gip_rumble_inflight[0]);
+    PENDING = 1;
+    gip_buf[0][0] = GIP_CMD_INPUT;
+    gip_buf[0][4] = 0x10;
+    gip_buf[0][6] = 0xff;
+    gip_buf[0][7] = 0x03;
+    gip_buf[0][11] = 0x80;
+    gip_in_cb(USB_RC_OK, GIP_INPUT_LEN, older);
+    assert(PENDING);
+    gip_in_cb(USB_RC_OK, GIP_INPUT_LEN, gip_callback_arg(0));
+    assert(!PENDING && REPORT.nCross == 0 && REPORT.PressureL2 == 255 && REPORT.LeftStickX == 0);
+    assert(!ds34pad[1].status);
+
+    refuse = 1;
+    gip_init_attempts[0] = 0;
+    assert(!gip_submit_init(0) && attempts == 8);
+    gip_init_cb(1, 0, gip_callback_arg(0));
+    assert(release_count == 1);
+}
+'''
+        report = "ds34pad[0].ds2" if menu else "gip_ds2_raw[0]"
+        pending = "gip_pending[0]" if menu else "ds34pad[0].data_pending"
+        with tempfile.TemporaryDirectory(prefix="gip-transfer-") as directory:
+            main = Path(directory) / "transfer.c"
+            exe = Path(directory) / "transfer"
+            main.write_text(prefix + source + test.replace("REPORT", report).replace("PENDING", pending))
+            subprocess.run(["gcc", "-std=gnu99", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT),
+                            str(main), "-o", str(exe)], check=True)
+            subprocess.run([str(exe)], check=True)
 
 
 if __name__ == '__main__':

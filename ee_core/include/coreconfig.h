@@ -11,6 +11,33 @@
 #define EE_CORE_MAGIC_1 (0x4D616731)
 // #include "ee_core.h"
 
+// Shared loader-to-EE-core mode values. The launcher's source IDs have
+// different values, so keep the two enums in separate scopes there.
+#ifdef __cplusplus
+namespace eeCore
+{
+#endif
+enum GAME_MODE {
+    BDM_ILK_MODE,
+    BDM_M4S_MODE,
+    BDM_USB_MODE,
+    BDM_HDD_MODE,
+    ETH_MODE,
+    HDD_MODE,
+    MMCE_MODE,
+    HTTP_MODE,
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
+    DISC_MODE,
+#endif
+    BDM_CF_MODE = 32,
+    BDM_UDP_MODE,    // OPL-core UDPBD game: smap_udpbd after the reset
+    BDM_UFS_MODE,    // OPL-core UDPFS (block) game: udpfs_smap + udpfs_ministack + udpfs_bd after the reset
+    UDPFS_FILE_MODE, // OPL-core UDPFS Files game: udpfs_smap + udpfs_ministack + udpfs_fhi after the reset
+};
+#ifdef __cplusplus
+}
+#endif
+
 struct GsmConfig_t
 {
     s16 interlace;

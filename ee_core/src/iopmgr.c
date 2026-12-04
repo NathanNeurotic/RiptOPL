@@ -162,21 +162,23 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
 
     DPRINTF("Loading extra IOP modules...\n");
 
-#ifdef RETROACHIEVEMENTS
-    // Physical discs use ROM CDVDMAN, which provides neither DEV9 nor SMSUTILS, so DISC_MODE loads
-    // them here: DEV9 when the network comes up (RA telemetry, or a debug build that loads
-    // SMAP/SMSTCPIP below), SMSUTILS for the network and for PADEMU, which imports it.
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
+    // ROM CDVDMAN provides neither DEV9 nor SMSUTILS. Load both ahead of the
+    // network stack when needed. PADEMU also imports SMSUTILS on its own.
     if (config->GameMode == DISC_MODE) {
-        int network = RA_TelemetryWanted(config);
-#if defined(__LOAD_DEBUG_MODULES) && !defined(TTY_PPC)
-        network = 1;
+        int discNetwork = 0;
+#ifdef RETROACHIEVEMENTS
+        discNetwork = RA_TelemetryWanted(config);
 #endif
-        if (network)
+#if defined(__LOAD_DEBUG_MODULES) && !defined(TTY_PPC)
+        discNetwork = 1;
+#endif
+        if (discNetwork)
             LoadOPLModule(OPL_MODULE_ID_DEV9, 0, 0, NULL);
 #ifdef PADEMU
-        if (network || config->EnablePadEmuOp)
+        if (discNetwork || config->EnablePadEmuOp)
 #else
-        if (network)
+        if (discNetwork)
 #endif
             LoadOPLModule(OPL_MODULE_ID_SMSUTILS, 0, 0, NULL);
     }
@@ -282,7 +284,7 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
             break;
         case HDD_MODE:
             break;
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
         case DISC_MODE:
             break; // ROM CDVDMAN serves the optical drive.
 #endif

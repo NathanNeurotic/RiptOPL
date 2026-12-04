@@ -16,7 +16,8 @@ def function(signature):
 # Stop before physical-button registers and teardown; execute the actual input reads the VBLANK_END
 # handler makes (IGR_CheckInputs). The handler's own RA snapshot call is covered by test_igr_polling.py.
 handler = function("static void IGR_CheckInputs(")
-handler = handler[:handler.index("#ifdef RETROACHIEVEMENTS", handler.index("if (Pad_Data.pad_buf"))]
+disc_guard = handler.index("    // ROM CDVDMAN", handler.index("if (Pad_Data.pad_buf"))
+handler = handler[:handler.rindex("\n#if", 0, disc_guard) + 1]
 handler = handler.replace("static void IGR_CheckInputs(void)", "static int IGR_Intc_Handler(int cause)")
 handler = handler.replace("    int intr = DI();", "    (void)cause;")
 handler += "    return Pad_Data.combo_type;\n}\n"

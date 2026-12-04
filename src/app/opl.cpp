@@ -2318,14 +2318,8 @@ int main(int argc, char *argv[])
     /* Launched by Launchstation for a disc in the drive: boot it now. Returns only when the disc cannot
      * boot, and then the menu opens as usual. */
     /* argv[1] is "disc" or "disc,<pad emulator 0/1>,<PadEmuSettings>,<PadMacroSettings>" (decimal). */
-    if (argc == 2 && !strncmp(argv[1], "disc", 4) && (argv[1][4] == '\0' || argv[1][4] == ',')) {
-        if (argv[1][4] == ',') {
-            unsigned int en = 0, pad = 0, mac = 0;
-            if (sscanf(argv[1] + 5, "%u,%u,%u", &en, &pad, &mac) == 3)
-                sysSetDiscPadConfig(en != 0, pad, mac);
-        }
-        sysLaunchDisc(discLaunchProgress);
-    }
+    if (argc == 2 && !strncmp(argv[1], "disc", 4) && (argv[1][4] == '\0' || argv[1][4] == ','))
+        sysLaunchDisc(discLaunchProgress, argv[1]);
     menuWatchStep(MENUWATCH_BOOT_INTRO);
 
     // until this point in the code is reached, only PREINIT_LOG macro should be used

@@ -321,6 +321,78 @@ int main(void) {
 }
 ''')
 
+
+# A Launchstation process gets one override, and a nested BOOT2 keeps both
+# its executable path and the basename used for loader compatibility checks.
+s = (root / 'src/platform/sysdisc.cpp').read_text(encoding='utf-8')
+s = s[s.index('#ifdef PADEMU\nstatic bool sysParseDiscPadConfig'):]
+run('launchstation_disc', r'''
+#define PADEMU 1
+#include <assert.h>
+#include <errno.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define LOG(...) ((void)0)
+enum { NO_EXCEPTION, IO_MODE_SELECTED_ALL };
+static int gEnablePadEmu, gPadEmuSettings, gPadMacroSettings;
+static int original, core, deinitCalls, discResult;
+static unsigned corePad, coreMacros;
+static const char *boot = "cdrom0:\\BOOT\\SLUS_201.74;2";
+static int sysGetDiscBootPath(char *path, int size, int (*)(void))
+{
+    snprintf(path, size, "%s", boot);
+    return discResult;
+}
+static void mmceSendGameID(const char *id, void *, int) { assert(strcmp(id, "SLUS_201.74") == 0); }
+static void deinit(int, int) { deinitCalls++; }
+static void LoadExecPS2(const char *elf, int argc, char **argv)
+{
+    assert(strcmp(elf, "rom0:PS2LOGO") == 0 && argc == 1 && strcmp(argv[0], boot) == 0);
+    original++;
+}
+static void sysLaunchLoaderElf(const char *id, const char *mode, int, void *, int, void *,
+                               int logo, unsigned flags, const char *path)
+{
+    assert(strcmp(id, "SLUS_201.74") == 0 && strcmp(mode, "DISC_MODE") == 0);
+    assert(strcmp(path, boot) == 0 && logo == 1 && flags == 0 && gEnablePadEmu == 1);
+    core++;
+    corePad = static_cast<unsigned>(gPadEmuSettings);
+    coreMacros = static_cast<unsigned>(gPadMacroSettings);
+}
+''' + s + r'''
+int main()
+{
+    bool enabled = false;
+    unsigned pad = 0, macros = 0;
+    assert(sysParseDiscPadConfig("disc,1,65792,4294967295", enabled, pad, macros));
+    assert(enabled && pad == 65792 && macros == UINT32_MAX);
+    const char *invalid[] = {nullptr, "disc", "disc,", "disc,1", "disc,01,0,0", "disc,2,0,0",
+        "disc,1,4294967296,0", "disc,1,0,4294967296", "disc,1,0,+1", "disc,0, 0,0",
+        "disc,1,,0", "disc,1,0,0 ", "disc,1,0,0,1", "disc,1,0,0garbage"};
+    for (const char *arg : invalid) {
+        assert(!sysParseDiscPadConfig(arg, enabled, pad, macros));
+        assert(enabled && pad == 65792 && macros == UINT32_MAX);
+    }
+    discResult = -4;
+    assert(sysLaunchDisc(nullptr, "disc,1,65792,1") == -4 && deinitCalls == 0);
+    discResult = 0;
+    assert(sysLaunchDisc(nullptr, "disc") == 0 && original == 1 && core == 0);
+    assert(sysLaunchDisc(nullptr, "disc,1,65793,4294967295") == -1);
+    assert(core == 1 && corePad == 65793 && coreMacros == UINT32_MAX);
+    assert(!gEnablePadEmu && !gPadEmuSettings && !gPadMacroSettings);
+    gEnablePadEmu = 1;
+    gPadEmuSettings = 65792;
+    gPadMacroSettings = 7;
+    assert(sysLaunchDisc(nullptr, "disc,0,65792,0") == 0 && original == 2 && core == 1);
+    assert(sysLaunchDisc(nullptr, "disc,1,65794,0") == 0 && original == 3 && core == 1);
+    assert(sysLaunchDisc(nullptr, "disc,0,0,0junk") == -1 && core == 2);
+    assert(corePad == 65792 && coreMacros == 7 && deinitCalls == 5);
+    puts("PASS: Launchstation disc arguments, one-shot defaults, network fallback and exact BOOT2");
+}
+''')
+
 s=(root/'src/sources/supportbase.cpp').read_text(encoding='utf-8')
 s=s[s.index('static char ra_hash_path'):s.index('static void sbTestPCLinkWorker')]
 # Queue mechanics are the subject here; the real HDL hash is covered by test_ra_ps1.py.

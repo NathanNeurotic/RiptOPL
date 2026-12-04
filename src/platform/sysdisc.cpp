@@ -11,6 +11,9 @@
 #endif
 
 #include <delaythread.h> // DelayThread for the bounded disc re-detect polls in sysLaunchDisc
+#include <errno.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include <time.h>        // clock()/CLOCKS_PER_SEC -- the disc waits are budgeted by wall clock
 
 // Disc-probe budgets (issue #465). All are TOTAL wall-clock caps, not per-poll ones.
@@ -258,41 +261,39 @@ int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void))
     return 0;
 }
 
-static int sDiscCfgGiven = 0;
-static int sDiscPadEnable = 1;
-static unsigned int sDiscPadSettings = 0x010100; // port 1 emulated from USB, vibration on port 1
-static unsigned int sDiscMacroSettings = 0;
-
-void sysSetDiscPadConfig(int enable, unsigned int padSettings, unsigned int macroSettings)
+#ifdef PADEMU
+static bool sysParseDiscPadConfig(const char *arg, bool &enabled, unsigned int &pad, unsigned int &macros)
 {
-    sDiscCfgGiven = 1;
-    sDiscPadEnable = enable;
-    sDiscPadSettings = padSettings;
-    sDiscMacroSettings = macroSettings;
-}
+    if (arg == NULL || strncmp(arg, "disc,", 5) != 0 ||
+        (arg[5] != '0' && arg[5] != '1') || arg[6] != ',')
+        return false;
 
-int sysLaunchDisc(int (*progress)(void))
+    const char *cursor = arg + 7;
+    unsigned long fields[2];
+    for (int i = 0; i < 2; i++) {
+        char *end;
+        if (*cursor < '0' || *cursor > '9')
+            return false;
+        errno = 0;
+        fields[i] = strtoul(cursor, &end, 10);
+        if (errno != 0 || fields[i] > UINT32_MAX || *end != (i == 0 ? ',' : '\0'))
+            return false;
+        cursor = end + 1;
+    }
+
+    enabled = arg[5] == '1';
+    pad = fields[0];
+    macros = fields[1];
+    return true;
+}
+#endif
+
+int sysLaunchDisc(int (*progress)(void), const char *discArg)
 {
     char path[64];
     char gameid[32];
     char *args[1];
     int result;
-
-    // Consume the per-disc pad override exactly once: snapshot it into locals and clear the statics
-    // up front, so a launch that bails (no disc, cancelled, malformed "disc,..." arg) cannot leave a
-    // stale override for a later manual Launch Disc. Launchstation sets it immediately before each
-    // call, so this launch still sees the value meant for it. Only RA editions boot discs with
-    // PADEMU (their ee_core has DISC_MODE); the others just drop the override.
-#if defined(RETROACHIEVEMENTS) && defined(PADEMU)
-    const int discCfgGiven = sDiscCfgGiven;
-    const int discPadEnable = sDiscPadEnable;
-    const unsigned int discPadSettings = sDiscPadSettings;
-    const unsigned int discMacroSettings = sDiscMacroSettings;
-#endif
-    sDiscCfgGiven = 0;
-    sDiscPadEnable = 1;
-    sDiscPadSettings = 0x010100;
-    sDiscMacroSettings = 0;
 
 #ifdef RETROACHIEVEMENTS
     if (host::launch().discCheckBusy())
@@ -316,9 +317,9 @@ int sysLaunchDisc(int (*progress)(void))
         const char *sep = strrchr(path, '\\');
         const char *fwd = strrchr(path, '/');
         const char *colon = strrchr(path, ':');
-        if (fwd > sep)
+        if (fwd != NULL && (sep == NULL || fwd > sep))
             sep = fwd;
-        if (colon > sep)
+        if (colon != NULL && (sep == NULL || colon > sep))
             sep = colon;
         const char *idStart = (sep != NULL) ? sep + 1 : path;
         int i = 0;
@@ -333,51 +334,35 @@ int sysLaunchDisc(int (*progress)(void))
         }
     }
 
-#if defined(RETROACHIEVEMENTS) && defined(PADEMU)
-    // With pad emulation on, boot through the EE core (DISC_MODE) rather than the direct PS2LOGO
-    // boot below: DISC_MODE keeps the game's own IOP resets from dropping PADEMU.
-    //
-    // discCfgGiven (the override consumed above) tells the two callers apart. Launchstation calls
-    // sysSetDiscPadConfig() first, so the disc's own saved pad settings apply. RiptOPL's own Launch
-    // Disc has no per-disc CFG, so it follows the user's global PADEMU settings and does NOT force
-    // port-1 USB on a DualShock 2 user who left pad emulation off.
-    {
-        int padOn = discCfgGiven ? discPadEnable : gEnablePadEmu;
-
-        if (padOn && gameid[0] != '\0') {
-            if (discCfgGiven) {
-                gEnablePadEmu = 1; // the disc's own CFG asked for it
-                gPadEmuSettings = (int)discPadSettings;
-                gPadMacroSettings = (int)discMacroSettings;
-            }
-            // Without a disc CFG, gEnablePadEmu/gPadEmuSettings/gPadMacroSettings keep their global values.
-            // sysLaunchLoaderElf rebuilds the boot path as "cdrom0:\<arg>;1", so the arg must be the
-            // BOOT2 path RELATIVE to the disc root, not the basename: SYSTEM.CNF can point at a
-            // subdirectory (cdrom0:\BOOT\GAME.ELF;1) and gameid (basename) would boot the wrong path.
-            // Strip the "cdrom0:" prefix, a leading slash and the ";1" version suffix from path[];
-            // an executable in the root reduces to the basename, so root discs still work.
-            const char *bootArg = path;
-            if (strncmp(bootArg, "cdrom0:", 7) == 0)
-                bootArg += 7;
-            if (*bootArg == '\\' || *bootArg == '/')
-                bootArg++;
-            char bootElf[sizeof(path)];
-            int bi = 0;
-            while (bootArg[bi] != '\0' && bootArg[bi] != ';' && bi < (int)sizeof(bootElf) - 1) {
-                bootElf[bi] = bootArg[bi];
-                bi++;
-            }
-            bootElf[bi] = '\0';
-            if (bootElf[0] == '\0') { // no usable path (unexpected): fall back to the game id
-                strncpy(bootElf, gameid, sizeof(bootElf) - 1);
-                bootElf[sizeof(bootElf) - 1] = '\0';
-            }
-            LOG("[DISC] booting %s through the EE core (DISC_MODE) with PADEMU\n", bootElf);
-            host::app().deinit(NO_EXCEPTION, IO_MODE_SELECTED_ALL);
-            sysLaunchLoaderElf(bootElf, "DISC_MODE", 0, NULL, 0, NULL, 1, 0);
-            return 0; // unreachable on success
+#ifdef PADEMU
+    // An override applies to this launch only. Bare "disc" and malformed settings
+    // follow the user's global PADEMU settings, like Launch Disc in the menu.
+    bool enabled;
+    unsigned int pad, macros;
+    const bool override = sysParseDiscPadConfig(discArg, enabled, pad, macros);
+    const unsigned int source = (override ? pad : (unsigned int)gPadEmuSettings) & 0xFF;
+    // The RA network pad needs the separate Achievements disc path, which prepares telemetry.
+    if ((override ? enabled : gEnablePadEmu) && source <= 1 && gameid[0] != '\0') {
+        const int previousEnable = gEnablePadEmu;
+        const int previousPad = gPadEmuSettings;
+        const int previousMacros = gPadMacroSettings;
+        if (override) {
+            gEnablePadEmu = 1;
+            gPadEmuSettings = pad;
+            gPadMacroSettings = macros;
         }
+        // Keep the game ID for compatibility fixes and pass BOOT2 separately so
+        // directory components and ISO9660 version suffixes survive the handoff.
+        LOG("[DISC] booting %s through the EE core (DISC_MODE) with PADEMU\n", path);
+        host::app().deinit(NO_EXCEPTION, IO_MODE_SELECTED_ALL);
+        sysLaunchLoaderElf(gameid, "DISC_MODE", 0, NULL, 0, NULL, 1, 0, path);
+        gEnablePadEmu = previousEnable;
+        gPadEmuSettings = previousPad;
+        gPadMacroSettings = previousMacros;
+        return -1; // a successful handoff never returns
     }
+#else
+    (void)discArg;
 #endif
 
     host::app().deinit(NO_EXCEPTION, IO_MODE_SELECTED_ALL); // tear OPL down (mirrors sysExecExit)
