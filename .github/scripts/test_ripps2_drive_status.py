@@ -213,7 +213,17 @@ print('ok   sizes (an 8 TB drive: 7.2 TB, not 3.9 TB), room for a copy, drivers 
 scan = function(ds, 'static void dsScan(')
 assert 'fileXioDopen(root)' in scan and 'bdmReadDriverName(dir, driver, sizeof(driver))' in scan, 'the driver name the safe way'
 assert 'BDM_DEVCTL_VOLINFO' in scan and 'hddGetSpace(&total, &freeS)' in scan and 'HDIOC_FREESECTOR, NULL, 0, &freeCount, sizeof(freeCount)' in read('src/platform/hdd.cpp') and 'mcGetInfo(' in scan and '"mmce%d:/"' in scan
-assert 'diaSetVisible(diaDriveStatus, DSTAT_LINE_FIRST + i, i < dsCount)' in scan, 'unused lines hidden'
+show = function(ds, 'void guiShowDriveStatus(')
+assert 'diaSetVisible(diaDriveStatus, DSTAT_LINE_FIRST + i, i < dsCount)' in show, 'unused lines hidden'
+# The scan runs on the I/O thread with a seconds count on screen; the dialog is filled after it, here.
+assert 'guiRenderTextScreen' not in scan and 'diaSet' not in scan, 'no drawing or dialog writes from the I/O thread'
+assert show.index('dsRunScan(&dsScan);') < show.index('diaSetLabel('), 'the lines are set once the scan is done'
+runner = function(ds, 'void dsRunScan(')
+assert 'guiHandleDeferedIO(&dsScanBusy, message, IO_CUSTOM_SIMPLEACTION' in runner and '&guiWaitSecondsStatus)' in runner
+assert 'if (!dsScanDone) {' in runner and 'scan();' in runner, 'a scan that could not be queued still runs'
+fm = read('src/ui/guifilemgr.cpp')
+fmscan = function(fm, 'static void fmScanDrives(')
+assert 'guiRenderTextScreen' not in fmscan and 'dsRunScan(&fmScanDrives);' in fm, 'the File Manager drive list counts the seconds too'
 assert '_l(_STR_DRIVE_STATUS_SETTINGS), configGetHomePath())' in scan, 'the settings folder, not only its device'
 mmce = read('src/sources/mmcesupport.cpp')
 assert mmce.count('diagSaveBeforeLaunch();') == 3, 'saved before the Game ID switch and again after its wait, on both cores'

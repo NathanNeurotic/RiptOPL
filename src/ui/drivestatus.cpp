@@ -80,7 +80,6 @@ static void dsScan(void)
     unsigned int o[4];
     int i;
 
-    guiRenderTextScreen(_l(_STR_DRIVE_STATUS_SCANNING));
     dsCount = 0;
 
     for (i = 0; i < MAX_BDM_DEVICES; i++) {
@@ -143,18 +142,44 @@ static void dsScan(void)
         snprintf(line, DS_LINE_SIZE, "%s", _l(_STR_DRIVE_STATUS_NONE));
     if ((line = dsAdd()) != NULL)
         snprintf(line, DS_LINE_SIZE, _l(_STR_DRIVE_STATUS_SETTINGS), configGetHomePath());
+}
 
-    for (i = 0; i < DSTAT_LINES; i++) {
-        diaSetLabel(diaDriveStatus, DSTAT_LINE_FIRST + i, i < dsCount ? dsLines[i] : "");
-        diaSetVisible(diaDriveStatus, DSTAT_LINE_FIRST + i, i < dsCount);
+// A drive can take seconds to answer. The scan runs on the I/O thread while this thread redraws
+// "Looking at the drives... (N s)", so a slow drive shows a count going up instead of a frozen screen.
+static void (*dsScanJob)(void);
+static volatile int dsScanBusy, dsScanDone;
+
+static void dsScanWorker(void)
+{
+    dsScanJob();
+    dsScanDone = 1;
+    dsScanBusy = 0;
+}
+
+void dsRunScan(void (*scan)(void))
+{
+    const char *message = _l(_STR_DRIVE_STATUS_SCANNING);
+
+    dsScanJob = scan;
+    dsScanDone = 0;
+    dsScanBusy = 1;
+    guiWaitSecondsBegin(message);
+    guiHandleDeferedIO(&dsScanBusy, message, IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&dsScanWorker), 0, &guiWaitSecondsStatus);
+    if (!dsScanDone) { // the request could not be queued: scan here, as before
+        guiRenderTextScreen(message);
+        scan();
     }
 }
 
 void guiShowDriveStatus(void)
 {
-    int ret;
+    int ret, i;
 
-    dsScan();
+    dsRunScan(&dsScan);
+    for (i = 0; i < DSTAT_LINES; i++) {
+        diaSetLabel(diaDriveStatus, DSTAT_LINE_FIRST + i, i < dsCount ? dsLines[i] : "");
+        diaSetVisible(diaDriveStatus, DSTAT_LINE_FIRST + i, i < dsCount);
+    }
     diagLog("drive status: %d lines", dsCount);
     while ((ret = diaExecuteDialog(diaDriveStatus, -1, 1, NULL)) == DSTAT_SAVE_DIAG) {
         char where[300], msg[400];

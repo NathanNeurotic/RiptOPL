@@ -176,7 +176,6 @@ static void fmScanDrives(void)
     char root[16], driver[32], words[FM_ROW_TEXT], a[24], b[24];
     int i;
 
-    guiRenderTextScreen(_l(_STR_DRIVE_STATUS_SCANNING));
     fmCount = 0;
     for (i = 0; i < MAX_BDM_DEVICES; i++) {
         const char *label;
@@ -245,7 +244,7 @@ static void fmLoad(void)
     fmOpenFailed = 0;
     memset(fmMarked, 0, FM_MAX);
     if (!fmInFolder()) {
-        fmScanDrives();
+        dsRunScan(&fmScanDrives);
         return;
     }
     fmCount = fmList(fmDir, fmList_, FM_MAX);
