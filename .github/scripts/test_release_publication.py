@@ -546,22 +546,73 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(publisher.versioned("RIPTOPL-RA.ELF", version), "RIPTOPL-RA.ELF")
 
     def test_previous_builds_archives_are_removed_after_publication(self):
+        expected = {"RIPTOPLITE-N.ELF", "RIPTOPLITE-RA-N-v1.2.0-Beta-3925.zip",
+                    "SHA256SUMS.txt", "LICENSE-USMB2.txt"}
+        stale = {"RIPTOPLITE-RA-N-v1.2.0-Beta-3924.zip", "RIPTOPLITE-RA-SMB-v1.2.0-Beta-3923.zip",
+                 "APP_RIPTOPLITE-OLD.psu", "RIPTOPLITE-OLD.ELF", "LICENSE-LIBSMB2.txt", "RIPTOPLITE.zip"}
+        state = expected | stale
         calls = []
 
         def fake(*args, retry=True):
-            calls.append(args)
             if args[:2] == ("release", "view"):
-                return json.dumps(dict(assets=[{"name": n} for n in (
-                    "RIPTOPL.ELF", "RIPTOPL.zip", "RIPTOPL-v1.2.0-Beta-3924.zip",
-                    "RIPTOPL-v1.2.0-Beta-3925.zip", "notes.txt", "RIPTOPL-DEBUG.ELF",
-                    "APP_RIPTOPL-OLD.psu", "LICENSE-USMB2.txt")]))
+                return json.dumps(dict(assets=[{"name": n} for n in state]))
+            if args[:2] == ("release", "delete-asset"):
+                self.assertFalse(retry)
+                calls.append(args[3])
+                state.remove(args[3])
             return ""
 
         with patch.object(publisher, "gh", side_effect=fake):
-            publisher.remove_stale_archives("owner/repo", "rolling", ["RIPTOPL.ELF", "RIPTOPL-v1.2.0-Beta-3925.zip"])
-        deleted = [c[3] for c in calls if c[:2] == ("release", "delete-asset")]
-        # An unpublished loader is an old build the description does not list (Launchstation issue 394).
-        self.assertEqual(deleted, ["APP_RIPTOPL-OLD.psu", "RIPTOPL-DEBUG.ELF", "RIPTOPL-v1.2.0-Beta-3924.zip"])
+            publisher.remove_stale_archives("owner/repo", "rolling-lite", expected)
+        self.assertEqual(calls, sorted(stale))
+        self.assertEqual(state, expected)
+
+    def test_cleanup_retries_only_remaining_assets_after_failed_responses(self):
+        expected = {"RIPTOPL.ELF"}
+        state = expected | {"RIPTOPL-a.zip", "RIPTOPL-b.zip"}
+        deletes = []
+
+        def fake(*args, retry=True):
+            if args[:2] == ("release", "view"):
+                return json.dumps(dict(assets=[{"name": n} for n in state]))
+            name = args[3]
+            deletes.append(name)
+            if name == "RIPTOPL-a.zip":
+                state.remove(name)  # GitHub committed DELETE despite returning a 502
+                raise subprocess.CalledProcessError(1, "gh")
+            if deletes.count(name) == 1:
+                raise subprocess.CalledProcessError(1, "gh")
+            state.remove(name)
+            return ""
+
+        with patch.object(publisher, "gh", side_effect=fake), patch.object(publisher.time, "sleep") as sleep:
+            publisher.remove_stale_archives("owner/repo", "rolling", expected)
+        self.assertEqual(deletes, ["RIPTOPL-a.zip", "RIPTOPL-b.zip", "RIPTOPL-b.zip"])
+        self.assertEqual(state, expected)
+        sleep.assert_called_once_with(publisher.RETRY_DELAYS[0])
+
+    def test_cleanup_fails_closed_on_missing_unrecognized_or_undeletable_assets(self):
+        expected = {"RIPTOPL.ELF"}
+        for state, error, attempts in (
+                ({"RIPTOPL-old.zip"}, "missing before cleanup", 0),
+                (expected | {"manual-notes.txt"}, "manual review", 0),
+                (expected | {"RIPTOPL-old.zip"}, "final inventory", 1 + len(publisher.RETRY_DELAYS))):
+            with self.subTest(state=state):
+                def fake(*args, retry=True):
+                    if args[:2] == ("release", "view"):
+                        return json.dumps(dict(assets=[{"name": n} for n in state]))
+                    raise subprocess.CalledProcessError(1, "gh")
+
+                with patch.object(publisher, "gh", side_effect=fake) as gh, patch.object(publisher.time, "sleep"):
+                    with self.assertRaisesRegex(ValueError, error):
+                        publisher.remove_stale_archives("owner/repo", "rolling", expected)
+                self.assertEqual(sum(c.args[:2] == ("release", "delete-asset") for c in gh.call_args_list), attempts)
+        with patch.object(publisher, "gh") as gh:
+            with self.assertRaisesRegex(ValueError, "non-rolling"):
+                publisher.remove_stale_archives("owner/repo", "v1.3.0", expected)
+            with self.assertRaisesRegex(ValueError, "empty publication"):
+                publisher.remove_stale_archives("owner/repo", "rolling", [])
+            gh.assert_not_called()
 
     def refresh(self, fail=None, stays_draft=False, moves=True):
         calls = self.calls = []
