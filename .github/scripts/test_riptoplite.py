@@ -245,6 +245,22 @@ class ChannelTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "different versions"):
                 publish_lite.assemble(root, "a" * 40)
 
+    def test_modular_notes_lead_with_the_anchored_selector(self):
+        version = "v1.2.0-Beta-4000"
+        names = [n.replace(".zip", f"-{version}.zip") for n in publish_lite.expected_assets("full")]
+        names += ["SHA256SUMS.txt", "SHA256SUMS-ALL.txt"]
+        body = publish_lite.release_notes("a" * 40, version, lambda *a: "b" * 40 + "\x00Add lite", names=names)
+        selector = "## [Download RiptOPLite — Open the Build Selector](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite)"
+        self.assertIn(selector, body)
+        self.assertLess(body.index(selector), body.index("## Recommended downloads"))
+        self.assertIn("You do not need to browse the GitHub Assets list.", body)
+        self.assertIn("RetroAchievements requires Networking.", body)
+        self.assertNotIn("RIPTOPLITE-CORE.ELF)", body)
+        self.assertIn("RIPTOPLITE-USB.ELF)", body)
+        self.assertIn("SHA256SUMS-ALL.txt", body)
+        legacy = publish_lite.release_notes("a" * 40, version, lambda *a: "b" * 40 + "\x00Add lite")
+        self.assertNotIn(selector, legacy)
+
     def test_notes_link_every_download(self):
         body = publish_lite.release_notes("a" * 40, "v1.2.0-Beta-4000", lambda *a: "b" * 40 + "\x00Add [lite]")
         for options in lite.DEVICES.values():
