@@ -128,6 +128,7 @@ struct SuFile
     int cap;
     int written;
     int headLen; /* the first bytes, held until the ELF header can be checked */
+    bool outOfMemory;
     unsigned char head[20];
     mbedtls_sha256_context sha;
 };
@@ -257,13 +258,13 @@ static bool suInternetTime(void)
     return true;
 }
 
-static int suDownloadActivity()
+static int suDownloadActivity(int progressed)
 {
     // The GUI can give up while the worker is inside a synchronous PS2 socket RPC.
     const clock_t now = clock();
     DIntr();
     const bool active = suPhase == SuInstallPhase::Downloading;
-    if (active)
+    if (active && progressed)
         suLastProgressTick = now;
     EIntr();
     return active;
@@ -271,7 +272,7 @@ static int suDownloadActivity()
 
 /* Follows up to three redirects, to GitHub's hosts only. The body length, or RATLS_ERR_*. */
 static int suFetch(SuBuffers *b, const char *path, int max_body, ratls_sink_t sink, void *ctx,
-                   int (*activity)(void) = nullptr)
+                   int (*activity)(int progressed) = nullptr)
 {
     char host[SU_HOST_MAX] = "github.com";
     int hop, rc = RATLS_ERR_HTTP;
@@ -279,7 +280,7 @@ static int suFetch(SuBuffers *b, const char *path, int max_body, ratls_sink_t si
     for (hop = 0; hop < 4; hop++) {
         char *location = b->location[hop & 1]; /* path may point into the other one */
         rc = raHttpsDownload(host, path, b->buf, SU_BUF, max_body, sink, ctx, location, SU_LOCATION, activity);
-        if (rc == RATLS_ERR_CLOCK && (!activity || activity()) && suInternetTime()) /* refused before anything was sent */
+        if (rc == RATLS_ERR_CLOCK && (!activity || activity(0)) && suInternetTime()) /* refused before anything was sent */
             rc = raHttpsDownload(host, path, b->buf, SU_BUF, max_body, sink, ctx, location, SU_LOCATION, activity);
         if (rc == RATLS_ERR_NET && hop == 0) { /* the first lookup or connect after the network came up */
             DelayThread(1000 * 1000);
@@ -321,10 +322,16 @@ static int suFileSink(void *ctx, const char *data, int len)
             return 0;
         if (!suLooksLikeElf(f->head, f->headLen))
             return -1; /* not an ELF: stop before writing anything */
-        if (raTlsBodyLength <= 0 || raTlsBodyLength > SU_ELF_MAX || (f->data = static_cast<unsigned char *>(malloc(raTlsBodyLength))) == NULL)
+        if (raTlsBodyLength <= 0 || raTlsBodyLength > SU_ELF_MAX)
             return -1;
+        f->data = static_cast<unsigned char *>(malloc(raTlsBodyLength));
+        if (f->data == NULL) {
+            f->outOfMemory = true;
+            return -1;
+        }
         void *reserve = malloc(SU_RAM_RESERVE);
         if (reserve == NULL) {
+            f->outOfMemory = true;
             free(f->data);
             f->data = NULL;
             return -1;
@@ -525,6 +532,7 @@ static void suInstallWorker(void)
     f.cap = 0;
     f.written = 0;
     f.headLen = 0;
+    f.outOfMemory = false;
     mbedtls_sha256_init(&f.sha);
     mbedtls_sha256_starts(&f.sha, 0);
     {
@@ -536,7 +544,7 @@ static void suInstallWorker(void)
             rc = RATLS_ERR_SINK; /* shorter than an ELF header */
         if (rc < 0) {
             free(f.data);
-            suResult = suFromTls(rc);
+            suResult = f.outOfMemory ? SU_ERR_MEMORY : suFromTls(rc);
             goto done;
         }
     }
