@@ -370,6 +370,7 @@ int _start(int argc, char *argv[])
     iop_sema_t sema;
     const char *pArgs, *pParam;
     int i, option;
+    int scanRootPorts = argc < 2 || !strcmp(argv[1], "thpri=2,3");
 
     for (i = 1; i < argc; i++) {
         for (option = 0; SupportedArgs[option].param != NULL; option++) {
@@ -385,6 +386,8 @@ int _start(int argc, char *argv[])
 
             if (*pParam == '\0') {
                 ParseOptionInput(&SupportedArgs[option], pArgs);
+                if (i > 1)
+                    scanRootPorts = 0; // pad-only loads supply extra pool settings
             }
         }
     }
@@ -405,8 +408,9 @@ int _start(int argc, char *argv[])
     sema.max     = 1;
     usbdSema     = CreateSema(&sema);
 
-    /* RiptOPL: when loaded without options (the menu, and the IGR Path's USB pair), look at the
-       root-hub ports once after start-up. An IOP reboot does not reset the USB host controller or
+    /* Check the root ports once for the menu, IGR USB and native USB games. The
+       native USB reset passes only its thread priorities; pad-only launches
+       also pass reduced pool sizes. An IOP reboot does not reset the USB host controller or
        its root hub. A stick left plugged in across one stays connected with its change bits
        already cleared by the driver that ran before, so this driver gets no root-hub interrupt for
        it and the stick stays missing until it is unplugged and plugged back in. Both ports are
@@ -415,9 +419,8 @@ int _start(int argc, char *argv[])
        interrupt's own handler: it sees the connected port and starts the normal attach, whose port
        resets go one at a time (delayResets), so two sticks are never both at address 0.
        Current ps2sdk usbd reaches the same end by resetting both root ports at IOP reboot
-       (usbdRebootInner, hub_resets.c). In game USBD is always loaded with options (ee_core
-       iopmgr.c), so a game is not affected. */
-    if (hcdInit() == 0 && argc < 2) {
+       (usbdRebootInner, hub_resets.c). */
+    if (hcdInit() == 0 && scanRootPorts) {
         memPool.ohciRegs->HcRhPortStatus[0] = BIT(PORT_CONNECTION);
         memPool.ohciRegs->HcRhPortStatus[1] = BIT(PORT_CONNECTION);
         usbdLock();
