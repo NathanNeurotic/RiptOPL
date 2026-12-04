@@ -2631,6 +2631,17 @@ static int guiSettingsShowGeneral(void)
     return gSettingsShell.pageResult(result);
 }
 
+// Set when the player moves the language picker on this visit. Leaving the page through the
+// Settings shell is not a pick, so only a moved picker can clear an unavailable translation.
+static int guiLanguagePickerMoved;
+
+static int guiSettingsLanguageUpdater(int modified)
+{
+    if (modified)
+        guiLanguagePickerMoved = 1;
+    return 0;
+}
+
 // The one menu-language picker, plus the game-facing OSD defaults (original #1043).
 static int guiSettingsShowLanguage(void)
 {
@@ -2653,9 +2664,10 @@ static int guiSettingsShowLanguage(void)
     diaSetEnum(ui, UICFG_LANG, langNamesSnap);
     diaSetInt(ui, UICFG_LANG, lngGetGuiValue());
     gSettingsShell.beginDialog(ui);
+    guiLanguagePickerMoved = 0;
 
 reshow_language:
-    result = diaExecuteDialog(ui, -1, 1, NULL);
+    result = diaExecuteDialog(ui, -1, 1, &guiSettingsLanguageUpdater);
     if (result == LAUNCH_OSD_DEFAULTS_BUTTON) {
         guiGameShowOSDLanguageConfig(1);
         gSettingsShell.markSavePending();
@@ -2669,9 +2681,9 @@ reshow_language:
             applyConfig(-1, langID, 1);
             configSetStr(configGetByType(CONFIG_OPL), CONFIG_OPL_LANGUAGE, langNamesSnap[langID]);
             menuReinitMainMenu();
-        } else if (langID == 0) {
+        } else if (langID == 0 && guiLanguagePickerMoved) {
             // English may only be showing because the saved translation's drive is missing.
-            // Picking English here is a choice: clear the saved translation.
+            // Moving the picker back to English is a choice: clear the saved translation.
             config_set_t *opl = configGetByType(CONFIG_OPL);
             const char *saved;
             if (configGetStr(opl, CONFIG_OPL_LANGUAGE, &saved) && strcmp(saved, langNamesSnap[0])) {
