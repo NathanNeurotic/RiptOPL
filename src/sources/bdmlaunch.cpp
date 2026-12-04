@@ -423,8 +423,8 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
         return 0;
     int coreLoader = gDefaultCoreLoader; // no per-game $CoreLoader key -> follow the global default core
     configGetInt(configSet, CONFIG_ITEM_CORE_LOADER, &coreLoader);
-    // The "udp" BDM device (UDPBD or UDPFS block) defaults to Neutrino, not to the global core; the
-    // OPL core runs it only when the game's Loader Core says <OPL> (bdmNetBlockCoreLoader).
+    // The "udp" BDM device (UDPBD or UDPFS block): the game's Loader Core, else the global core
+    // (bdmNetBlockCoreLoader).
     int isUdp = bdmDriverIsUDPBD(pDeviceData->bdmDriver);
     if (isUdp)
         coreLoader = bdmNetBlockCoreLoader(configSet);

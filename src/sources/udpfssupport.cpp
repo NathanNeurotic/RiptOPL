@@ -1064,8 +1064,8 @@ void UdpfsSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
         return;
     }
 
-    // Neutrino by default; the OPL core when the game's own Loader Core is <OPL> (bdmNetBlockCoreLoader),
-    // or when Neutrino cannot run it (no neutrino.elf, a .zso image), as on the udp BDM device and MMCE.
+    // The game's Loader Core, else the global core (bdmNetBlockCoreLoader); the OPL core also when
+    // Neutrino cannot run it (no neutrino.elf, a .zso image), as on the udp BDM device and MMCE.
     // NB: Neutrino's VMC emulation is emitted as discrete -mcN args (sbBuildVmcNeutrinoArgs below); the
     // OPL core leg uses mmce_mcemu (udpfsLaunchOplCore).
 

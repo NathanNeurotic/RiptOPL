@@ -161,7 +161,7 @@ edition is merged, including the RA browser, client and ORBIT integration; see t
 - **HTTP:** implemented and host-tested, but not yet tested on PS2 hardware. ISO only; no VMC, Neutrino or PS1. DVD9 probing is implemented but unproven. [HTTP guide](docs/HTTP.md).
 - **RetroAchievements:** a separate development package; the console integration has not been hardware-tested. It requires [xeRAbora v2.2.0](https://github.com/hacan359/xerabora/releases/tag/v2.2.0) or v1.0.1 (alpha.17 or later) on a PC and OPL-core launching. Update the loader and PC client together and run **RA: check game support** again for each game. The RA build includes main-menu actions to check and launch a physical PS2 disc with achievements; this path also needs hardware validation. Keep games you play with achievements on a local device — upstream reports on hardware that a game with an achievement set stops loading about a minute in from a network share. [RA guide](docs/RETROACHIEVEMENTS.md).
 - **i.LINK:** native OPL, the bundled Neutrino driver and POPStarter retry transient configuration ROM reads after reset. The reported enclosure still needs a passing console retest. Use the current kit's `neutrino/` and `POPS/` folders when testing. [i.LINK issue](https://github.com/NathanNeurotic/RiptOPL/issues/86).
-- **Core switching is source-dependent:** HTTP uses OPL; SMB and NFS follow the global Loader Core (`<OPL>` unless you change it) unless a game picks its own; the Neutrino core is experimental there (see [SMB through Neutrino](docs/NEUTRINO.md#smb-through-neutrino-experimental) and [NFS through Neutrino](docs/NEUTRINO.md#nfs-through-neutrino-experimental)); UDPFS (Files and IMG) and UDPBD default to Neutrino and can use OPL per game. See the [source table](#introduction).
+- **Core switching is source-dependent:** HTTP uses OPL; SMB and NFS follow the global Loader Core (`<OPL>` unless you change it) unless a game picks its own; the Neutrino core is experimental there (see [SMB through Neutrino](docs/NEUTRINO.md#smb-through-neutrino-experimental) and [NFS through Neutrino](docs/NEUTRINO.md#nfs-through-neutrino-experimental)); UDPFS (Files and IMG) and UDPBD follow the same Loader Core rule. See the [source table](#introduction).
 - **Neutrino over SMB or NFS is experimental.** Standard kits now select the newest published upstream archive, including [v1.9.0-beta](https://github.com/ps2max32/neutrino/releases/tag/v1.9.0-beta), which includes both drivers. Games fall back to the OPL core if the installed Neutrino is missing the required backend or the game needs an unsupported image or VMC.
 - **NFS:** new, host-tested against PS2-Servers' NFS server only; not tested on hardware, in PCSX2 or against other NFS servers. POPSTARTER cannot launch over NFS (Ember can). See [NFS](#nfs).
 
@@ -176,7 +176,7 @@ the PS2 and supported backward-compatible PS3 units (see [PS3 BC](#ps3-bc)). Rip
 | Internal HDD, APA | OPL or Neutrino | HDLoader partitions | OPL supports VMC; Neutrino drops APA/PFS VMC with a warning |
 | SMB | OPL; Neutrino per game or by global Loader Core (experimental: needs a Neutrino build with its SMB backend and an SMB 3.0 server on port 445) | ISO, ZSO, UL (Neutrino: plain ISO only) | Server must permit writes for VMC saves; a game with a VMC stays on OPL |
 | NFS (version 4.0) | OPL; Neutrino per game or by global Loader Core (experimental: needs a Neutrino build with its NFS backend) | ISO, ZSO, UL (Neutrino: plain ISO only) | Only with **NFS Writes** On and a server that allows writes; Off (the default) means no VMC, saves go to the real memory card |
-| UDPFS Files / IMG and UDPBD | Neutrino (`<OPL>` per game) | Files under `CD/` / `DVD/`, or a served FAT/exFAT disk image | Depends on backend and write access; see [Neutrino](docs/NEUTRINO.md) |
+| UDPFS Files / IMG and UDPBD | Either; follows Loader Core (`<OPL>` unless changed) | Files under `CD/` / `DVD/`, or a served FAT/exFAT disk image | Depends on backend and write access; see [Neutrino](docs/NEUTRINO.md) |
 | HTTP | OPL | ISO listed in `games.csv`; compressed images refuse to launch | No VMC; use physical memory cards |
 | PC CARD CF (experimental, off by default) | OPL only | ISO on MBR FAT32/exFAT CF, same `CD/`/`DVD/` layout; read-only | CF VMCs refused; use a physical memory card. Japanese SCPH-10000/15000/18000 only; see [PC CARD CF](docs/PC-CARD-CF.md) |
 | PSX DESR DVR ISOs (experimental, off by default) | Neutrino (DVR companion build) | `.iso` files on the DVR partitions, mounted read-only | Needs `bsd-dvr.toml` plus the `dvrdrv`/`dvrfile` modules; see [DESR DVR](docs/DESR-DVR.md) |
@@ -685,7 +685,7 @@ game's folder and says so before launch. **POPSTARTER** (`.VCD`) cannot launch o
 the I/O processor and has no NFS driver (on the network it reaches SMB, and UDPFS Files through UDPFS Assault); use SMB for those. Switching between SMB and NFS needs a restart.
 RiptOPLite has no NFS. NOT TESTED on hardware or in PCSX2, and only tested against PS2-Servers' NFS server.
 
-### UDPFS (Neutrino, or the OPL core per game)
+### UDPFS (OPL core or Neutrino)
 
 UDPFS is a newer network transport (Neutrino's UDPRDMA) offered
 alongside UDPBD. **Game Sources** holds the **Network Connectivity** row (Off / Manual / Auto) with
@@ -696,17 +696,17 @@ your protocol: turning it back on brings the same one back. **Network** also hol
 and **Access** (Files / IMG — locked to Files
 for SMB/HTTP/NFS and to IMG for UDPBD, free only for UDPFS). **Default Menu → ETH Games** opens
 whichever page that protocol's games are on (for UDPBD / UDPFS IMG, the network drive's page if it
-has attached by the time the menu appears). UDPFS Files launches with Neutrino's stock `-bsd=udpfs`; UDPFS IMG launches with
+has attached by the time the menu appears). On Neutrino, UDPFS Files launches with Neutrino's stock `-bsd=udpfs`; UDPFS IMG launches with
 `-bsd=udpfsbd` and the bundled `bsd-udpfsbd.toml`. Use the
 **[PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers)** all-in-one PC launcher for UDPFS,
 SMB and UDPBD; advanced users can run **[pcm720/udpfsd](https://github.com/pcm720/udpfsd)** directly.
 Same static-IP and SMB-exclusivity rules as UDPBD.
 
-### UDPBD (Neutrino, or the OPL core per game)
+### UDPBD (OPL core or Neutrino)
 
 UDPBD streams games from a PC over the LAN as a network block
 device — they show up as a **UDPBD Games** list with full covers and per-game settings, just
-like a local drive. UDPBD launches via Neutrino unless a game's Loader Core is `<OPL>`, is mutually exclusive with SMB (they share
+like a local drive. UDPBD games follow the Loader Core like every other device (`<OPL>` unless you change it, Neutrino per game). UDPBD is mutually exclusive with SMB (they share
 the one network adapter), and needs a static PS2 IP (the default is `192.168.1.10`); the
 fork's **network protocol defaults to Off** — pick UDPFS or UDPBD in **Network** and it
 loads live (a restart is only needed to *switch away* from a protocol already loaded). Confirming
