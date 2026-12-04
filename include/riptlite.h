@@ -4,7 +4,7 @@
 // RiptOPLite carries the drivers selected by tools/lite_devices.py. Legacy
 // Lite editions select one game source. Modular editions always carry USB.
 //
-// The build passes RIPTOPLITE plus exactly one RIPTOPLITE_<DEVICE>. Every other source's IRX is
+// A legacy build passes RIPTOPLITE plus exactly one RIPTOPLITE_<DEVICE>. Every omitted source's IRX is
 // left out of the ELF (tools/lite_devices.py lists what each device keeps); its symbols resolve to
 // empty stubs that sysLoadModuleBuffer refuses, so a stray load fails instead of starting garbage.
 // What keeps those paths unreachable is this header: the LITE_HAS_* gates below compile the
@@ -13,8 +13,8 @@
 //
 // A full build defines none of this and every LITE_HAS_* is 1, so nothing changes there.
 //
-// MMCE's modules and the menu's network stack (netman, SMAP, ps2ip, the NBD server) stay in every
-// lite build: Game ID, the MMCE IGR boot-card switch and the network tools need them. Only
+// MMCE's modules and the menu's network stack (netman, SMAP, ps2ip, the NBD server) stay in legacy
+// Lite builds for Game ID, the MMCE IGR boot-card switch and the network tools. On those builds only
 // RIPTOPLITE_MMCE adds the MMCE games page; only SMB/UDPBD/UDPFS add a network games source.
 
 #ifdef RIPTOPLITE_MODULAR
@@ -31,18 +31,18 @@
 #define LITE_HAS_ILINK 0
 #endif
 #ifdef RIPTOPLITE_HDD
-#define LITE_HAS_APA 1
+#define LITE_HAS_APA    1
 #define LITE_HAS_BDMHDD 1
 #else
-#define LITE_HAS_APA 0
+#define LITE_HAS_APA    0
 #define LITE_HAS_BDMHDD 0
 #endif
 #ifdef RIPTOPLITE_SPECIAL
 #define LITE_HAS_PCCF 1
-#define LITE_HAS_DVR LITE_HAS_APA
+#define LITE_HAS_DVR  LITE_HAS_APA
 #else
 #define LITE_HAS_PCCF 0
-#define LITE_HAS_DVR 0
+#define LITE_HAS_DVR  0
 #endif
 #ifdef RIPTOPLITE_MMCE
 #define LITE_HAS_MMCE_GAMES 1
@@ -51,19 +51,19 @@
 #endif
 #define LITE_HAS_MMCE_TOOLS LITE_HAS_MMCE_GAMES
 #ifdef RIPTOPLITE_NETWORK
-#define LITE_HAS_SMB 1
+#define LITE_HAS_SMB   1
 #define LITE_HAS_UDPBD 1
 #define LITE_HAS_UDPFS 1
-#define LITE_HAS_HTTP 1
-#define LITE_HAS_NFS 1
-#define LITE_HAS_NBD 1
+#define LITE_HAS_HTTP  1
+#define LITE_HAS_NFS   1
+#define LITE_HAS_NBD   1
 #else
-#define LITE_HAS_SMB 0
+#define LITE_HAS_SMB   0
 #define LITE_HAS_UDPBD 0
 #define LITE_HAS_UDPFS 0
-#define LITE_HAS_HTTP 0
-#define LITE_HAS_NFS 0
-#define LITE_HAS_NBD 0
+#define LITE_HAS_HTTP  0
+#define LITE_HAS_NFS   0
+#define LITE_HAS_NBD   0
 #ifdef RETROACHIEVEMENTS
 #error "Modular RetroAchievements requires Networking"
 #endif

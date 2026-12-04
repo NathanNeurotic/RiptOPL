@@ -371,27 +371,33 @@ with tempfile.TemporaryDirectory() as tmp:
 #include <cassert>
 #include <vector>
 #include <cstddef>
+static std::vector<int> events;
+static void libViewMarkAllDirty(){events.push_back(100);}
+static void oplQueueLibraryDeviceUpdates(){events.push_back(101);}
+#if LITE_HAS_TCPIP
 struct item_list_t {int enabled,mode;};
 static item_list_t http{1,14};
 static bool present=true;
-static std::vector<int> events;
 enum {IO_MENU_UPDATE_DEFFERED=1};
-static void libViewMarkAllDirty(){events.push_back(100);}
-static void oplQueueLibraryDeviceUpdates(){events.push_back(101);}
 static item_list_t *httpGetObject(int){return present?&http:nullptr;}
 static void ioPutRequest(int type,int *mode){assert(type==1);events.push_back(*mode);}
+#endif
 static void loadFavourites(){events.push_back(102);}
 ''' + helper + r'''
 int main(){
+#if LITE_HAS_TCPIP
  guiRefreshCfgTitles(); assert((events==std::vector<int>{100,101,14,102}));
  events.clear();http.enabled=0;
  guiRefreshCfgTitles(); assert((events==std::vector<int>{100,101,102}));
  events.clear();present=false;
+#endif
  guiRefreshCfgTitles(); assert((events==std::vector<int>{100,101,102}));
 }
 ''', encoding="utf-8")
-    subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", str(cpp), "-o", str(exe)], check=True)
-    subprocess.run([str(exe)], check=True)
+    for network in (0, 1):
+        subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", f"-DLITE_HAS_TCPIP={network}",
+                        str(cpp), "-o", str(exe)], check=True)
+        subprocess.run([str(exe)], check=True)
 
 # Source rebuilds precede Favorites resolution even for HTTP, and toggling does
 # not depend on automatic refresh or the PS1-capable-only device queue.
