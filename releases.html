@@ -127,18 +127,18 @@
     <label for="lite-channel">Release channel</label>
     <select id="lite-channel">
       <option value="stable">Stable</option>
-      <option value="rolling">Rolling preview</option>
+      <option value="rolling" selected>Rolling preview</option>
     </select>
   </div>
   <fieldset id="lite-modular">
     <legend>Optional features</legend>
-    <p>Every modular build supports USB games and standard PS2 memory cards.</p>
+    <p>USB games and standard PS2 memory cards are included. Leave every box clear for Core, or select the features you want.</p>
     <div class="lite-devices">
-      <label><input type="checkbox" name="lite-feature" value="N" id="lite-network" aria-describedby="lite-network-required"><span><b>Networking</b><small>Network game sources, tools, and updates.</small></span></label>
-      <label><input type="checkbox" name="lite-feature" value="H"><span><b>Internal HDD</b><small>APA/PFS and BDM/exFAT.</small></span></label>
+      <label><input type="checkbox" name="lite-feature" value="N" id="lite-network"><span><b>Networking</b><small>SMB, NFS, UDPFS, UDPBD, HTTP, network tools, and in-app updates.</small></span></label>
+      <label><input type="checkbox" name="lite-feature" value="H"><span><b>Internal HDD</b><small>ATA/exFAT and APA/PFS storage.</small></span></label>
       <label><input type="checkbox" name="lite-feature" value="X"><span><b>MX4SIO</b><small>SD card in an MX4SIO adapter.</small></span></label>
       <label><input type="checkbox" name="lite-feature" value="I"><span><b>i.LINK / FireWire</b><small>IEEE 1394 drive on a compatible PS2.</small></span></label>
-      <label><input type="checkbox" name="lite-feature" value="S"><span><b>Special hardware</b><small>PC Card CF and PSX DESR/DVR. DVR also requires Internal HDD. CF game launches have no live achievement telemetry.</small></span></label>
+      <label><input type="checkbox" name="lite-feature" value="S"><span><b>PSX / PC Card CF</b><small>PC Card CompactFlash and PSX DESR support. DVR game loading also needs Internal HDD and a DVR-capable Neutrino.</small></span></label>
       <label><input type="checkbox" name="lite-feature" value="M"><span><b>MMCE</b><small>Game loading from compatible memory-card adapters.</small></span></label>
     </div>
   </fieldset>
@@ -159,7 +159,7 @@
     <label><input id="lite-ra" type="checkbox" aria-describedby="lite-network-required"> RetroAchievements</label>
     <label><input id="lite-unpakt" type="checkbox"> Unpacked ELF (UNPAKT)</label>
   </div>
-  <p id="lite-network-required" hidden>RetroAchievements requires Networking. Clear RetroAchievements to change Networking.</p>
+  <p id="lite-network-required" hidden>Choose Networking to make RetroAchievements available.</p>
   <div class="lite-result">
     <p role="status"><code id="lite-filename"></code> <span id="lite-status"></span></p>
     <p id="lite-ra-note" hidden>Use the RA ZIP for the matching runtime. The ELF and PSU are for installations that already have it.</p>

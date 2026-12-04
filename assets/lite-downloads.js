@@ -50,10 +50,9 @@
     const isModular = family.value === "modular";
     modular.hidden = !isModular;
     single.hidden = isModular;
-    const requireNetwork = isModular && ra.checked;
-    if (requireNetwork) network.checked = true;
-    network.disabled = requireNetwork;
-    networkRequired.hidden = !requireNetwork;
+    ra.disabled = isModular && !network.checked;
+    if (ra.disabled) ra.checked = false;
+    networkRequired.hidden = !ra.disabled;
 
     const variant = isModular
       ? Array.from(modular.querySelectorAll('input[name="lite-feature"]:checked'), input => input.value).join("") || "CORE"
