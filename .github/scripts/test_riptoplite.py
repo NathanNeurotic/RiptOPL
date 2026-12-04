@@ -259,7 +259,8 @@ class ChannelTests(unittest.TestCase):
         self.assertIn("RIPTOPLITE-USB.ELF)", body)
         self.assertIn("SHA256SUMS-ALL.txt", body)
         legacy = publish_lite.release_notes("a" * 40, version, lambda *a: "b" * 40 + "\x00Add lite")
-        self.assertNotIn(selector, legacy)
+        self.assertIn(selector, legacy)
+        self.assertNotIn("SHA256SUMS-ALL.txt", legacy)
 
     def test_notes_link_every_download(self):
         body = publish_lite.release_notes("a" * 40, "v1.2.0-Beta-4000", lambda *a: "b" * 40 + "\x00Add [lite]")
