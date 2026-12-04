@@ -254,6 +254,12 @@ net_page = function_text(gui_c, 'src/ui/guisettings.cpp', 'int guiShowNetConfig(
 if net_page and not re.search(r'if \(gSettingsShell\.isShellResult\(result\)\)\s*gSettingsShell\.markSavePending\(\);', net_page):
     failures.append('guiShowNetConfig: a Back/L1/R1 that applies a change must mark the save pending')
 
+ps1_page = function_text(gui_c, 'src/ui/guisettings.cpp', 'static int guiSettingsShowPopstarter(')
+bdma_rows = function_text(gui_c, 'src/ui/guisettings.cpp', 'static void guiSetBdmaSettings(')
+if 'gSettingsShell.beginDialog(ui);\n    guiSetBdmaSettings(ui);' not in ps1_page or not re.search(
+        r'if \(modeRow != NULL && !modeRow->tabHidden\)\s*gBdmaMode = vcdReadBdmaMode\(\);', bdma_rows):
+    failures.append('PS1 settings must filter the tab before probing the equipped BDMA mode')
+
 # --- every page applies its rows for DIA_RESULT_INDEX ------------------------------------------
 
 PAGES = ('static int guiSettingsShowGeneral(', 'static int guiSettingsShowSources(', 'int guiShowNetConfig(',
@@ -579,6 +585,7 @@ char gPCShareNBAddress[17], gPCShareName[32], gPCUserName[32], gPCPassword[32];
 #define NFS_EXPORT_MAX 128
 int gNfsWrites;
 char gNfsExport[NFS_EXPORT_MAX];
+char gNfsEmberExport[NFS_EXPORT_MAX];
 
 @TYPES@
 @FUNCTIONS@
@@ -606,6 +613,7 @@ static void seed(void)
     strcpy(gPCPassword, "");
     gNfsWrites = 0;
     strcpy(gNfsExport, "/");
+    strcpy(gNfsEmberExport, "");
 }
 static void expect(const char *what, void (*change)(void), int want)
 {
@@ -629,6 +637,7 @@ static void dialect(void) { gSMBDialect = 1; }
 static void sameString(void) { strcpy(gPCUserName, "GUEST"); }
 static void nfsExport(void) { strcpy(gNfsExport, "/srv/ps2"); }
 static void nfsWrites(void) { gNfsWrites = 1; }
+static void nfsEmberExport(void) { strcpy(gNfsEmberExport, "/srv/ember"); }
 
 int main(void)
 {
@@ -643,6 +652,7 @@ int main(void)
     expect("SMB dialect", dialect, 1);
     expect("NFS export", nfsExport, 1);
     expect("NFS Writes", nfsWrites, 1);
+    expect("NFS Ember Export", nfsEmberExport, 1);
     if (!fails)
         printf("settings back: the Network page reconnects only when the SMB link changed\n");
     return fails ? 1 : 0;

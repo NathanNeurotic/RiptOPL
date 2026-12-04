@@ -894,16 +894,18 @@ int bdmEnsureTypedSource(int bdmType, u32 timeoutMs)
 }
 
 // The core a UDPBD / UDPFS game (block, or UDPFS Files) launches with: 1 = Neutrino, 0 = the OPL core.
-// These games booted only through Neutrino until the OPL core learned to reload their network chain, so
-// Neutrino stays their default whatever the global core is; only the game's own Loader Core set to
-// <OPL> picks the OPL core. Before that, a "Default" game here was always a Neutrino game.
+// The same rule as every other device: the game's own Loader Core, else the global Default Loader Core
+// (<OPL> unless the user changed it). These games used to default to Neutrino whatever the global was,
+// a leftover from before the OPL core could reload their network chain.
 int bdmNetBlockCoreLoader(config_set_t *configSet)
 {
-    int coreLoader = 1;
+    int coreLoader = gDefaultCoreLoader;
 
-    if (configSet != NULL && configGetInt(configSet, CONFIG_ITEM_CORE_LOADER, &coreLoader) && coreLoader == 0)
-        return 0;
-    return 1;
+    if (configSet != NULL)
+        configGetInt(configSet, CONFIG_ITEM_CORE_LOADER, &coreLoader);
+    if (coreLoader == 2)
+        coreLoader = gDefaultCoreLoader;
+    return coreLoader == 1;
 }
 
 // True when this support's device is the UDPBD block device (UDPBD or UDPFS block protocol).
@@ -1356,10 +1358,13 @@ void bdmLoadBlockDeviceModules(void)
 #ifdef __OPLDIAG
         bdmDiagIlinkFailShown = 0; // each load attempt that fails gets its own on-screen line
 #endif
-        // Load iLink Block Device drivers
-        if (!iLinkManModLoaded && (bdmDiagIlinkManResult = bdmDiagLoadOptionalModule("iLinkman", "ILINKMAN", &iLinkman_irx, size_iLinkman_irx)) >= 0)
+        // Load iLink Block Device drivers. The menu loads the PS2SDK's own pair (iLinkman, IEEE1394_bd_mini),
+        // the pair Launchstation build 972 has: the only one that finds FifthFox's drive (SCPH-39001).
+        // Ember keeps these. Games that reset the IOP load RiptOPL's pair (system.cpp), which waits out
+        // the drive's login hold after the reset (modules/ilink/IEEE1394_bd/ORIGIN.txt).
+        if (!iLinkManModLoaded && (bdmDiagIlinkManResult = bdmDiagLoadOptionalModule("iLinkman", "ILINKMAN", &iLinkman_sdk_irx, size_iLinkman_sdk_irx)) >= 0)
             iLinkManModLoaded = 1;
-        if (iLinkManModLoaded && !ieee1394ModLoaded && (bdmDiagIlinkBdResult = bdmDiagLoadOptionalModule("IEEE1394_bd", "IEEE1394_BD", &IEEE1394_bd_irx, size_IEEE1394_bd_irx)) >= 0)
+        if (iLinkManModLoaded && !ieee1394ModLoaded && (bdmDiagIlinkBdResult = bdmDiagLoadOptionalModule("IEEE1394_bd", "IEEE1394_BD", &IEEE1394_bd_sdk_irx, size_IEEE1394_bd_sdk_irx)) >= 0)
             ieee1394ModLoaded = 1;
 
         iLinkModLoaded = iLinkManModLoaded && ieee1394ModLoaded;
@@ -1504,43 +1509,23 @@ void bdmLoadBlockDeviceModules(void)
         }
     }
 
-    // USB initial discovery -- the SAME double tap, for the same reason, and USB needs it MORE than
-    // MX4SIO does since fa1a18d4.
-    //
-    // USBMASS_BD is now loaded in bdmLoadCoreModules(), i.e. BEFORE this function runs. So
-    // iUSBModLoaded is already set on entry, USB is counted in both modsWere and modsNow, and the
-    // "a driver that arrived late needs one more look" refresh above can NEVER fire for it. USB
-    // silently lost the mechanism every other transport still has.
-    //
-    // A stick has real enumeration latency of its own -- bus reset, SET_ADDRESS, descriptors, SCSI
-    // INQUIRY/READ CAPACITY, then the FAT mount. The failure this produces is counter-intuitive and
-    // matches the hardware report exactly: a SLOW stick finishes late, its mount event lands while
-    // the device list and menu loop are up, and it publishes normally. A FAST stick finishes during
-    // early init -- its event is spent before anything can act on it -- and then nothing ever asks
-    // again, so it stays invisible until the user physically replugs it to manufacture a new event.
-    //
-    // One bounded settle and exactly one refresh, one-shot, so an absent or already-found stick
-    // never costs a later call anything.
-    // UNCONDITIONAL, unlike the MX4SIO probe above, and the difference is deliberate. MX4SIO asks
-    // "did any card show up?" because there is only ever one. USB can have SEVERAL sticks, and the
-    // reported failure is one of two going missing while the other is present -- so a
-    // "did any USB root answer?" guard would find the working stick, conclude all is well, and skip
-    // the very refresh the missing one needs. Ask again regardless of what is already mounted.
-    /* ONE settle, one probe, one refresh -- deliberately NOT a retry loop.
-     *
-     * A four-pass version (4 x 700 ms) was tried and did not help: the stick that needs a replug
-     * still needed one. That result matters more than the theory behind it, which was that a modern
-     * high-speed stick negotiating down to the PS2's USB 1.1 controller simply needed longer. If
-     * extra time were the missing ingredient, four passes would have found it.
-     *
-     * So do not reintroduce a loop or raise a pass count here. Up to 2.8 s of io-worker sleep at
-     * every boot, on every console, is a real cost paid by everyone -- and it bought nothing. The
-     * remaining fault is something other than "not enough time", and adding delay only hides how
-     * little is understood about it. */
+    // Initial USB enumeration may finish before the menu can publish the attach event.
+    // Wait for the USB filesystem to answer, with the same two-second startup budget
+    // as Launchstation. Leave the later mount events and normal device refresh in charge.
     static int usbSecondProbeDone = 0;
     if (iUSBModLoaded && !usbSecondProbeDone && !bdmAutoLaunch) {
         usbSecondProbeDone = 1;
-        DelayThread(600 * 1000);               // bounded settle for USB enumeration + FAT mount
+        for (int waited = 0; waited < 2000; waited += 100) {
+            int dir = fileXioDopen("usb0:/");
+            if (dir >= 0) {
+                fileXioDclose(dir);
+                // Preserve the short window for a second USB volume to enumerate.
+                if (waited < 600)
+                    DelayThread((600 - waited) * 1000);
+                break;
+            }
+            DelayThread(100 * 1000);
+        }
         bdmProbeMassSlots("after-usb-settle"); // forces FatFs's lazy mount on every slot
         bdmForceDeviceRefresh();               // exactly one second probe, covering every slot
     }

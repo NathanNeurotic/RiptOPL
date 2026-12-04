@@ -1568,6 +1568,7 @@ void configReadNetwork(config_set_t *configNet)
     httpNormalizeBasePath(gHttpBasePath, sizeof(gHttpBasePath));
 
     configGetStrCopy(configNet, CONFIG_NET_NFS_EXPORT, gNfsExport, sizeof(gNfsExport));
+    configGetStrCopy(configNet, CONFIG_NET_NFS_EMBER_EXPORT, gNfsEmberExport, sizeof(gNfsEmberExport));
     configGetInt(configNet, CONFIG_NET_NFS_WRITES, &gNfsWrites);
     gNfsWrites = gNfsWrites == 1; // anything but an explicit On stays Off
 
@@ -2299,7 +2300,11 @@ static void _saveConfig()
             configSetStr(configOPL, CONFIG_OPL_THEME_VIEW, thmViewName(gThemeViewRequest));
         else
             configRemoveKey(configOPL, CONFIG_OPL_THEME_VIEW);
-        configSetStr(configOPL, CONFIG_OPL_LANGUAGE, lngGetValue());
+        const char *savedLanguage;
+        // The selected translation can live on a drive that has not mounted
+        // yet. Other settings may be saved while the menu is showing English.
+        if (lngGetGuiValue() != 0 || !configGetStr(configOPL, CONFIG_OPL_LANGUAGE, &savedLanguage))
+            configSetStr(configOPL, CONFIG_OPL_LANGUAGE, lngGetValue());
 #if LITE_HAS_MMCE_TOOLS
         configSetInt(configOPL, CONFIG_OPL_MMCE_PACING_MIGR, 1);
         configSetInt(configOPL, CONFIG_OPL_MMCE_GAMEID_MIGR, 1);
@@ -2361,6 +2366,7 @@ static void _saveConfig()
         configSetInt(configNet, CONFIG_NET_HTTP_PORT, gHttpPort);
         configSetStr(configNet, CONFIG_NET_HTTP_BASE_PATH, gHttpBasePath);
         configSetStr(configNet, CONFIG_NET_NFS_EXPORT, gNfsExport);
+        configSetStr(configNet, CONFIG_NET_NFS_EMBER_EXPORT, gNfsEmberExport);
         configSetInt(configNet, CONFIG_NET_NFS_WRITES, gNfsWrites);
         configSetStr(configNet, CONFIG_NET_SMB_SHARE, gPCShareName);
         configSetStr(configNet, CONFIG_NET_SMB_USER, gPCUserName);

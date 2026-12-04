@@ -196,7 +196,7 @@ with tempfile.TemporaryDirectory() as directory:
 LEGS = (
     ('src/sources/bdmlaunch.cpp', 'void BdmLauncher::launchCue(', 'ps1Prefix'),
     ('src/sources/mmcesupport.cpp', 'void MmceSource::launchCue(', 'ps1Root'),
-    ('src/sources/ethsupport.cpp', 'void EthSource::launchCue(', 'gEthSupport.prefix()'),
+    ('src/sources/ethsupport.cpp', 'void EthSource::launchCue(', 'gEthSupport.ps1Prefix()'),
     ('src/sources/udpfssupport.cpp', 'void UdpfsSource::launchCue(', 'udpfsPrefix'),
     ('src/sources/hddsupport.cpp', 'static void hddDoLaunchEmber(', '"pfs0:/"'),
 )

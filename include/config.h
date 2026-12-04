@@ -273,6 +273,7 @@ enum CONFIG_INDEX {
 #define CONFIG_NET_HTTP_PORT          "http_port"
 #define CONFIG_NET_HTTP_BASE_PATH     "http_base_path"
 #define CONFIG_NET_NFS_EXPORT         "nfs_export"
+#define CONFIG_NET_NFS_EMBER_EXPORT   "nfs_ember_export"
 #define CONFIG_NET_NFS_WRITES         "nfs_writes"
 #define CONFIG_NET_NBD_DEFAULT_EXPORT "nbd_default_export"
 

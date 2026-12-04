@@ -44,14 +44,20 @@ void ArtWorker::updateFocus(item_list_t *list, const char *value)
     // filesystem prefix (favourites proxies, HTTP) get the theme music. Same guards as the rest of
     // RiptOPL (gamemanage.cpp, favsupport.cpp): not every list has a source, and not every source a
     // prefix.
-    char *prefix = NULL;
+    // A source with a second ART root (ETH's NFS Ember Export) names it too: the music is played from
+    // there when the first is not there, as its covers are.
+    char *prefix = NULL, *alt = NULL;
     if (list != NULL && list->source != NULL && list->mode != FAV_MODE && list->mode != HTTP_MODE &&
-        list->mode != APP_MODE && gsOf(list)->hasPrefix())
+        list->mode != APP_MODE && gsOf(list)->hasPrefix()) {
         prefix = gsOf(list)->prefix(list);
+        alt = gsOf(list)->altArtPrefix(list);
+    }
     if (prefix != NULL && prefix[0] != '\0') {
-        char bgmPath[256];
+        char bgmPath[256], altPath[256];
         snprintf(bgmPath, sizeof(bgmPath), "%sART/%s_BGM.ogg", prefix, value);
-        bgmFocusGame(bgmPath);
+        if (alt != NULL && alt[0] != '\0')
+            snprintf(altPath, sizeof(altPath), "%sART/%s_BGM.ogg", alt, value);
+        bgmFocusGame(bgmPath, alt != NULL && alt[0] != '\0' ? altPath : NULL);
     } else
         bgmFocusGame(NULL);
 

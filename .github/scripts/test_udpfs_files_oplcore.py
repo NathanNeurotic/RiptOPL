@@ -62,7 +62,8 @@ mcemu_make = read('modules/mcemu/Makefile')
 mcemu_dev = read('modules/mcemu/device-mmce.c')
 udpfs_h = read('include/udpfssupport.h')
 
-# 1. The launch: Neutrino by default, the OPL core from the game's own <OPL> key or when Neutrino cannot run it.
+# 1. The launch: the game's own Loader Core, else the global core (bdmNetBlockCoreLoader); the OPL core also
+# when Neutrino cannot run it.
 launch = function(udpfs, 'void UdpfsSource::launch(item_list_t *itemList, int id, config_set_t *configSet)', 'udpfssupport.cpp')
 check('int coreLoader = bdmNetBlockCoreLoader(configSet);' in launch, 'launch: the core comes from bdmNetBlockCoreLoader')
 pick = launch.find('int coreLoader = bdmNetBlockCoreLoader(configSet);')
@@ -120,14 +121,12 @@ check('udpfsIomanModLoaded = 0' not in cleanup and 'fileXioUmount' not in cleanu
       'UdpfsSource::cleanUp leaves the udpfs_ioman chain (and the open ISO) alone')
 
 # 2. The menu side resolves the same core everywhere; both cores use the game's VMCs.
-check('if (backing->mode == UDPFS_MODE || bdmSupportIsUDPBD(backing) || bdmModeIsUDPBD(backing->mode))\n        loader = bdmNetBlockCoreLoader(configSet);' in guigame,
-      'guiGameAutoCreateVmc: UDPFS Files takes its core from the picker')
+check('bdmNetBlockCoreLoader' not in guigame and 'bdmNetBlockCoreLoader' not in menusys,
+      'guigame.cpp / menusys.cpp: UDPFS Files follows the global core, like every device')
 check('backing->mode == UDPFS_MODE && loader == 0' not in guigame,
       'guiGameAutoCreateVmc: a UDPFS Files game on the OPL core gets its automatic VMC too (mmce_mcemu)')
-check('coreDefaultNeutrino = sourceMode == UDPFS_MODE ||' in guigame, 'compat dialog: UDPFS Files "Default" means Neutrino')
+check('coreDefaultNeutrino' not in guigame, 'compat dialog: UDPFS Files "Default" names the global core')
 check('} else if (sourceMode == UDPFS_MODE) {' not in guigame, 'compat dialog: the UDPFS Files Loader row is no longer locked')
-check('if (sourceMode == UDPFS_MODE || bdmModeIsUDPBD(sourceMode))\n                return bdmNetBlockCoreLoader(itemConfig);' in menusys,
-      'gameMenuCoreIsNeutrino: UDPFS Files takes its core from the picker')
 
 # 3. The menu packs the in-game chain and treats the mode as a net-block mode (no second SMAP, no RA, static IP).
 check('!strcmp(mode_str, "UDPFS_MODE")' in function(system, 'static int sysModeIsNetBlock(', 'system.cpp'),

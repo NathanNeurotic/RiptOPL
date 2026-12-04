@@ -13,6 +13,7 @@
 #include "include/gui.h"
 #include "include/cuesupport.h"
 #include "include/guiint.h"
+#include "include/diaint.h"
 #include "include/settingshell.h"
 #ifdef RETROACHIEVEMENTS
 #include "include/ranet.h" // raNetForgetPeer
@@ -695,6 +696,8 @@ static int netConfigUpdater(int modified)
         diaSetVisible(diaNetConfig, NETCFG_SHARE_NB_ADDR, isServer && isNetBIOS);
         diaSetVisible(diaNetConfig, NETCFG_LBL_NFS_EXPORT, isNFS);
         diaSetVisible(diaNetConfig, NETCFG_NFS_EXPORT, isNFS);
+        diaSetVisible(diaNetConfig, NETCFG_LBL_NFS_EMBER_EXPORT, isNFS);
+        diaSetVisible(diaNetConfig, NETCFG_NFS_EMBER_EXPORT, isNFS);
         diaSetVisible(diaNetConfig, NETCFG_LBL_NFS_WRITES, isNFS);
         diaSetVisible(diaNetConfig, NETCFG_NFS_WRITES, isNFS);
 
@@ -758,7 +761,7 @@ static int netConfigUpdater(int modified)
 typedef struct
 {
     int dhcp, ps2Ip[4], netmask[4], gateway[4], dns[4], pcIp[4], pcPort, pcNetBIOS, opMode, protocol, smbDialect, nfsWrites;
-    char pcNBAddress[17], shareName[32], userName[32], password[32], nfsExport[NFS_EXPORT_MAX];
+    char pcNBAddress[17], shareName[32], userName[32], password[32], nfsExport[NFS_EXPORT_MAX], nfsEmberExport[NFS_EXPORT_MAX];
 } gui_smb_link_t;
 
 static void guiSmbLinkCapture(gui_smb_link_t *link)
@@ -781,6 +784,7 @@ static void guiSmbLinkCapture(gui_smb_link_t *link)
     snprintf(link->password, sizeof(link->password), "%s", gPCPassword);
     link->nfsWrites = gNfsWrites;
     snprintf(link->nfsExport, sizeof(link->nfsExport), "%s", gNfsExport);
+    snprintf(link->nfsEmberExport, sizeof(link->nfsEmberExport), "%s", gNfsEmberExport);
 }
 
 // The NFS export row, as the core path rows: the row shows the first UI_STRING_SIZE - 1 characters,
@@ -792,6 +796,17 @@ int guiNfsExportHandler(char *text, int maxLen)
     if (!guiShowKeyboard(nfsExportEdit, sizeof(nfsExportEdit)))
         return 0;
     snprintf(text, maxLen, "%s", nfsExportEdit);
+    return 1;
+}
+
+// The Ember export row, the same way. Empty is a value here: no second export.
+static char nfsEmberExportEdit[NFS_EXPORT_MAX];
+
+int guiNfsEmberExportHandler(char *text, int maxLen)
+{
+    if (!guiShowKeyboard(nfsEmberExportEdit, sizeof(nfsEmberExportEdit)))
+        return 0;
+    snprintf(text, maxLen, "%s", nfsEmberExportEdit);
     return 1;
 }
 
@@ -885,6 +900,8 @@ int guiShowNetConfig(void)
     diaSetString(diaNetConfig, NETCFG_HTTP_BASE, gHttpBasePath);
     snprintf(nfsExportEdit, sizeof(nfsExportEdit), "%s", gNfsExport);
     diaSetString(diaNetConfig, NETCFG_NFS_EXPORT, nfsExportEdit);
+    snprintf(nfsEmberExportEdit, sizeof(nfsEmberExportEdit), "%s", gNfsEmberExport);
+    diaSetString(diaNetConfig, NETCFG_NFS_EMBER_EXPORT, nfsEmberExportEdit);
     diaSetInt(diaNetConfig, NETCFG_NFS_WRITES, gNfsWrites);
     diaSetInt(diaNetConfig, CFG_NETPROTOCOL, netProtoVal);
     diaSetInt(diaNetConfig, CFG_UDPFSMODE, netAccessVal);
@@ -929,6 +946,7 @@ reshow_network:
     // The updater snaps the Access and IP Address Type rows (def too) on a protocol switch, so a pending
     // UDPFS Access or DHCP choice made before switching back is invisible to diaHasChanges: check it here.
     if (result && (!gSettingsShell.leftUntouched(diaNetConfig, result, nfsExportEdit, gNfsExport) ||
+                   strcmp(nfsEmberExportEdit, gNfsEmberExport) != 0 ||
                    netConfigUdpfsAccess != gUdpfsAccessMode || netConfigDhcpPreference != ps2_ip_use_dhcp)) {
         // Back/L1/R1 reach here only with something changed, and neither a long NFS export nor the two
         // choices above need show as a changed row. OK and Reconnect are settled at the end of the page.
@@ -969,6 +987,7 @@ reshow_network:
         diaGetString(diaNetConfig, NETCFG_SHARE_USERNAME, gPCUserName, sizeof(gPCUserName));
         diaGetString(diaNetConfig, NETCFG_SHARE_PASSWORD, gPCPassword, sizeof(gPCPassword));
         snprintf(gNfsExport, sizeof(gNfsExport), "%s", nfsExportEdit[0] ? nfsExportEdit : "/");
+        snprintf(gNfsEmberExport, sizeof(gNfsEmberExport), "%s", nfsEmberExportEdit);
         diaGetInt(diaNetConfig, NETCFG_NFS_WRITES, &gNfsWrites);
         gNfsWrites = gNfsWrites ? 1 : 0;
 
@@ -1155,7 +1174,10 @@ static void guiSetBdmaSettings(struct UIItem *ui)
     vcdUsbBdmaStrs[1] = _l(_STR_VCD_USB_MODE_EXFAT);
     vcdUsbBdmaStrs[2] = _l(_STR_VCD_USB_MODE_FAT32);
 
-    gBdmaMode = vcdReadBdmaMode();
+    // Only Drivers shows the equipped mode. Checking it waits for a card RPC.
+    const struct UIItem *modeRow = diaFindByID(ui, CFG_BDMAMODE);
+    if (modeRow != NULL && !modeRow->tabHidden)
+        gBdmaMode = vcdReadBdmaMode();
     diaSetEnum(ui, CFG_BDMASOURCE, bdmaSourceStrs);
     diaSetEnum(ui, CFG_BDMAMODE, bdmaModeStrs);
     diaSetEnum(ui, CFG_VCD_USB_BDMA, vcdUsbBdmaStrs);
@@ -2620,6 +2642,25 @@ static int guiSettingsShowGeneral(void)
     return gSettingsShell.pageResult(result);
 }
 
+// Only an accepted pick of English can clear an unavailable translation. Leaving the page through
+// the Settings shell is not a pick, and neither is a cancelled picker: cancel restores the value but
+// still reports it as modified.
+static int guiLanguagePickPending;  // the picker stepped since it took focus
+static int guiLanguagePickAccepted; // a step was confirmed on this visit
+
+static int guiSettingsLanguageUpdater(int modified)
+{
+    if (getKeyOn(guiCancelKey()))
+        guiLanguagePickPending = 0;
+    else if (modified)
+        guiLanguagePickPending = 1;
+    else if (guiLanguagePickPending && getKeyOn(guiConfirmKey())) {
+        guiLanguagePickPending = 0;
+        guiLanguagePickAccepted = 1;
+    }
+    return 0;
+}
+
 // The one menu-language picker, plus the game-facing OSD defaults (original #1043).
 static int guiSettingsShowLanguage(void)
 {
@@ -2642,9 +2683,11 @@ static int guiSettingsShowLanguage(void)
     diaSetEnum(ui, UICFG_LANG, langNamesSnap);
     diaSetInt(ui, UICFG_LANG, lngGetGuiValue());
     gSettingsShell.beginDialog(ui);
+    guiLanguagePickPending = 0;
+    guiLanguagePickAccepted = 0;
 
 reshow_language:
-    result = diaExecuteDialog(ui, -1, 1, NULL);
+    result = diaExecuteDialog(ui, -1, 1, &guiSettingsLanguageUpdater);
     if (result == LAUNCH_OSD_DEFAULTS_BUTTON) {
         guiGameShowOSDLanguageConfig(1);
         gSettingsShell.markSavePending();
@@ -2656,7 +2699,18 @@ reshow_language:
         if (langID != lngGetGuiValue()) {
             lngHoldPick(); // before the switch, so a device publish already waiting cannot undo it
             applyConfig(-1, langID, 1);
+            configSetStr(configGetByType(CONFIG_OPL), CONFIG_OPL_LANGUAGE, langNamesSnap[langID]);
             menuReinitMainMenu();
+        } else if (langID == 0 && guiLanguagePickAccepted) {
+            // English may only be showing because the saved translation's drive is missing.
+            // Picking English and confirming it is a choice: clear the saved translation.
+            config_set_t *opl = configGetByType(CONFIG_OPL);
+            const char *saved;
+            if (configGetStr(opl, CONFIG_OPL_LANGUAGE, &saved) && strcmp(saved, langNamesSnap[0])) {
+                lngHoldPick();
+                configSetStr(opl, CONFIG_OPL_LANGUAGE, langNamesSnap[0]);
+                gSettingsShell.markSavePending();
+            }
         }
     }
 
@@ -2875,8 +2929,10 @@ static int guiSettingsShowInterface(void)
     gSettingsShell.beginDialog(ui);
     const int result = diaExecuteDialog(ui, -1, 1, &guiSettingsDisplayUpdater);
 
-    padRumbleFlush();
     if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.looked(ui, result)) {
+        // Only before the work below. A tab or category move that changed nothing goes straight on, and a
+        // flush there cancelled the vibration its press had just armed: these two pages went silent.
+        padRumbleFlush();
         int previousSort = gAutosort;
         diaGetInt(ui, UICFG_AUTOSORT, &gAutosort);
         diaGetInt(ui, UICFG_AUTOREFRESH, &gAutoRefresh);
@@ -3024,8 +3080,8 @@ static int guiSettingsShowTheme(void)
             guiShowColorsConfig();
     }
 
-    padRumbleFlush();
     if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.looked(ui, result)) {
+        padRumbleFlush(); // only before the work below, as on the Interface page
         int themeID = previousTheme;
         diaGetInt(ui, UICFG_THEME, &themeID);
         diaGetInt(ui, UICFG_COVERART, &gEnableArt);
@@ -3319,8 +3375,8 @@ static int guiSettingsShowPopstarter(void)
 
     guiCorePathBegin(ui, CFG_POPSTARTER_PATH, popstarterPathEdit, sizeof(popstarterPathEdit), gPopstarterPath);
     diaSetInt(ui, CFG_POPSTARTER_RETROGEM_GAMEID, gPopstarterRetroGemGameID);
-    guiSetBdmaSettings(ui);
     gSettingsShell.beginDialog(ui);
+    guiSetBdmaSettings(ui);
 
 reshow_popstarter:
     result = diaExecuteDialog(ui, -1, 1, &guiSettingsPopstarterUpdater);

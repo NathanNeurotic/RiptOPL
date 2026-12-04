@@ -51,10 +51,18 @@ page = function(gui, "static int guiSettingsShowLanguage(")
 for needle in ("guiCopyNameList((const char **)lngGetGuiList())", "if (langNamesSnap == NULL)",
                "guiGameShowOSDLanguageConfig(1);\n        gSettingsShell.markSavePending();",
                "if (langID != lngGetGuiValue())", "applyConfig(-1, langID, 1);",
+               "} else if (langID == 0 && guiLanguagePickAccepted) {",
+               "result = diaExecuteDialog(ui, -1, 1, &guiSettingsLanguageUpdater);", "configSetStr(opl, CONFIG_OPL_LANGUAGE, langNamesSnap[0]);",
                "guiFreeNameList(langNamesSnap);", "gSettingsShell.endDialog();",
                "return gSettingsShell.pageResult(result);"):
     if needle not in page:
         failures.append(f"guiSettingsShowLanguage missing: {needle}")
+# A cancelled picker restores the value but still reports it modified: only a confirmed step is a pick.
+upd = function(gui, "static int guiSettingsLanguageUpdater(")
+for needle in ("if (getKeyOn(guiCancelKey()))\n        guiLanguagePickPending = 0;\n    else if (modified)\n        guiLanguagePickPending = 1;",
+               "else if (guiLanguagePickPending && getKeyOn(guiConfirmKey())) {"):
+    if needle not in upd:
+        failures.append(f"guiSettingsLanguageUpdater missing: {needle}")
 if page and page.index("guiCopyNameList(") > page.index("guiUnlock();"):
     failures.append("the name snapshot must be taken under the GUI lock")
 

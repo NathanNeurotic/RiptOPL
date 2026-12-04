@@ -1802,7 +1802,7 @@ gui_strings:
 - label: HINT_SMBCACHE
   string: "Only matters while a game is running, and has nothing to do with game lists. The game's small disc reads come from a buffer of this many 2 KB blocks (16 = 32 KB). 0 turns it off. Leave it at 16 unless a game misbehaves."
 - label: HINT_CORE_LOADER
-  string: "Core for this game where both are supported. HTTP is <OPL>-only. Default follows Game Launching, except on UDPFS/UDPBD, where it means Neutrino."
+  string: "Core for this game where both are supported. HTTP is <OPL>-only. Default follows Game Launching."
 - label: HINT_DMA_MODE
   string: "Internal HDD transfer mode for this game. Lower it if the game stutters or freezes."
 - label: HINT_DNAS_GAMEID
@@ -3007,3 +3007,8 @@ gui_strings:
 - comment: Settings > Theme > Colors, Color Scheme choice.
   label: COLOR_GRAY
   string: Gray
+- comment: Network page, NFS. An optional second export that holds the EMBER folder (Ember PS1 games) and their ART folder. Keep "server:/export" as it is.
+  label: NFS_EMBER_EXPORT
+  string: Ember Export
+- label: HINT_NFS_EMBER_EXPORT
+  string: "Optional. An export with the EMBER folder for Ember PS1 games, and their ART folder: /export on the same server, or server:/export on another one (an IP address or NetBIOS name). Empty: Ember games are read from the NFS Export."

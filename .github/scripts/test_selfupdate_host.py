@@ -364,6 +364,18 @@ def source_checks():
           "a boot ELF named version.txt in any case must be rejected before update writes")
     check("metadata_retry_result_checked", "suVersionPending && suResult != SU_OK" in src,
           "a failed metadata retry must report instead of reaching UPDATE_DONE")
+    download_langs = src[src.index("static void suLangsWorker("):src.index("static void suWriteLanguagesWorker(")]
+    offer_langs = src[src.index("static void suOfferLanguages("):src.index("static void suOffer(")]
+    check("restore_source_before_language_writes",
+          "suWriteFile(" not in download_langs and "strdup(lngGetFilePath(" in download_langs and
+          download_langs.index("memcmp(sha, suLangsSha") < download_langs.index("suResult = SU_OK") and
+          offer_langs.index("if (!selfUpdateGiveNic())") < offer_langs.index("suWait(&suWriteLanguagesWorker"),
+          "verified language data and its original paths must survive the IOP reset before any write")
+    lang_writer = src[src.index("static void suWriteLanguagesWorker("):src.index("static bool suCancelStalledDownload(")]
+    check("wait_for_udpfs_language_source",
+          lang_writer.index("udpfsEnsureReady(") < lang_writer.index("suWriteFile(") and
+          "udpfs && udpfsReady == 0 ? -ENODEV" in lang_writer,
+          "the updater must wait for UDPFS to reconnect and skip its paths when it remains unavailable")
     check("metadata_retry_is_separate", "suVersionPending" in src and "_STR_UPDATE_ERR_METADATA" in src and
           "suVersionPending = 1" in inst,
           "metadata failure is distinct and records a retry without another ELF install")

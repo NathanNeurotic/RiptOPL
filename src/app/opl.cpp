@@ -172,6 +172,7 @@ int gHttpServerIp[4];
 int gHttpPort;
 char gHttpBasePath[HTTP_BASE_PATH_MAX];
 char gNfsExport[NFS_EXPORT_MAX];
+char gNfsEmberExport[NFS_EXPORT_MAX];
 int gNfsWrites;
 char gPCShareNBAddress[17];
 char gPCShareName[32];
@@ -1670,6 +1671,7 @@ static void setDefaults(void)
     gHttpPort = 1100;
     strcpy(gHttpBasePath, "/");
     strcpy(gNfsExport, "/"); // PS2-Servers' NFS card exports its folder as "/"
+    gNfsEmberExport[0] = '\0'; // none: Ember games come from the NFS Export
     gNfsWrites = 0;
     // Fork's opinionated first-boot defaults: the overwhelmingly common SMB setup is a share named
     // "games" with guest access, so a fresh install can connect after typing only the host IP.

@@ -1,7 +1,8 @@
 # nfsman (the `nfs:` device, NFSv4.0)
 
 The menu's NFS browse driver, loaded instead of smbman or smb2man when Settings > Network >
-Network Protocol is NFS. RiptOPL connects one export, as `nfs:/NFS/`. Built by `ps2.yaml` (target
+Network Protocol is NFS. RiptOPL connects the NFS Export as `nfs:/NFS/` and, when Settings > Network >
+Ember Export is set, that export too as `nfs:/EMBER/`. Built by `ps2.yaml` (target
 `nfsman`) and embedded in full builds only (no RiptOPLite carries NFS).
 
 | | |

@@ -144,6 +144,7 @@ HTTP and [RETROACHIEVEMENTS.md](RETROACHIEVEMENTS.md) for the RA rows.
 | Port | SMB port (Advanced Options). | `smb_port` *(net)* |
 | Share, User, Password | The share and its login (SMB only; NFS has no login). Leave Share empty to pick from a list of the server's shares. | `smb_share`, `smb_user`, `smb_pass` *(net)* |
 | NFS Export | NFS only: the exported folder, for example `/srv/ps2`, or `/` (the default) for the whole server. NFS version 4.0 on TCP 2049. | `nfs_export` *(net)* |
+| Ember Export | NFS only, optional: a second export with the `EMBER/` folder for Ember PS1 games and an `ART/` folder for them, as `/export` on the same server or `server:/export` (IP address or NetBIOS name) on another. Empty (the default): Ember games come from the NFS Export. | `nfs_ember_export` *(net)* |
 | NFS Writes | NFS only. Off (the default): read only, no Rename or Delete, no VMC on the export, game settings kept next to RiptOPL's own. On: writes where the server allows them. | `nfs_writes` *(net)* |
 | HTTP server, HTTP port, HTTP base path | HTTP only: the catalogue server. | `http_ip`, `http_port`, `http_base_path` *(net)* |
 | Test HTTP server *(button)* | Fetches the catalogue once and reports the result. | |

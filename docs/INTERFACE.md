@@ -210,7 +210,7 @@ still start any game on the list. Behind the password:
 
 * **Settings**, and the per-game / per-app settings screens (Triangle on a title)
 * **Rename** and **Delete** on a game entry
-* **Network compatibility update** and **Start NBD Server**
+* **Check for Updates**, **Date and Time**, **File Manager**, and **Start NBD Server**
 
 > It is not a content filter. If your aim is to stop a particular game being played, the parental
 > lock will not do it — it stops the library being *changed*, not played.
