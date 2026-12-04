@@ -257,9 +257,7 @@ def note_assets(names, version):
     modular = modular_downloads(version)
     if not modular.intersection(names):
         return names, ""
-    selector = "https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite"
     return ([name for name in names if name not in modular],
-            f"## [Download RiptOPLite — Open the Build Selector]({selector})\n\n"
             "Choose Modular or Single-device, your release channel, the features you need, and packed "
             "or unpacked. The selector shows matching ELF, PSU and RetroAchievements ZIP downloads "
             "when available. You do not need to browse the GitHub Assets list.\n\n"
@@ -288,7 +286,7 @@ def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
                    (elf_name("usb", True).replace(".ELF", f"-{version}.zip"),
                     "RetroAchievements on a USB drive: take the ZIP, it carries the RA runtime the loader needs.")]
     return (
-        release_table.notice(kit)
+        release_table.notice(kit, lite=True)
         + f"**RiptOPLite** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
         + modular_note
         + ("Modular builds always include USB games and standard PS2 memory cards. Other features, including "
