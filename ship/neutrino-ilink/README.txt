@@ -4,8 +4,9 @@ The one i.LINK pair every Neutrino kit ships
 Every RiptOPL install kit (standard and RetroAchievements, and so the RiptOPLite RA
 ZIPs, which take the RA kit's neutrino/ folder) replaces neutrino/modules/iLinkman.irx
 and neutrino/modules/IEEE1394_bd_mini.irx with these two files. Launchstation's kit
-ships the same two files (its ship/neutrino-ilink/), so one neutrino/ folder works
-with every RiptOPL edition and with Launchstation.
+ships the same two files (its ship/neutrino-ilink/), so these two modules are the same
+in every kit. The rest of neutrino/ is not interchangeable: the RA edition needs the RA
+kit's NULD runtime (RA-EDITION-NEUTRINO.txt), so keep each folder with its own loader.
 
 Why one pinned copy: the editions are built with different compilers (the standard
 edition with LLVM, the RA and Lite editions with GCC), so each edition's own build of
