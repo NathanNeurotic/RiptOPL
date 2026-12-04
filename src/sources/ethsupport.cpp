@@ -934,7 +934,10 @@ int EthSource::update(item_list_t *itemList)
         }
     } else {
         int i, count;
-        static ShareEntry_t sharelist[128]; // static: smb2man's worker thread writes it, and may outlast a wait given up
+        // static: smb2man's worker thread writes it, and may outlast a wait given up. The driver DMAs each
+        // entry here: the EE DMA drops an address's low 4 bits, so the array must start on a 16-byte
+        // boundary (64, a cache line, for the cache calls below) or every name arrives shifted and reads empty.
+        static ShareEntry_t sharelist[128] __attribute__((aligned(64)));
         smbGetShareList_in_t getsharelist;
 
         if (gNetworkStartup < ERROR_ETH_SMB_OPENSHARE)
@@ -943,7 +946,9 @@ int EthSource::update(item_list_t *itemList)
         getsharelist.EE_addr = (void *)&sharelist[0];
         getsharelist.maxent = 128;
 
+        SifWriteBackDCache(sharelist, sizeof(sharelist)); // no dirty cache line may land on the entries
         count = smbGetShareList(gEthSupport.base(), &getsharelist);
+        SifWriteBackDCache(sharelist, sizeof(sharelist)); // nor a stale one be read in their place
         if (count > 0) {
             free(gEthSupport.games());
             gEthSupport.games() = (base_game_info_t *)malloc(sizeof(base_game_info_t) * count);
