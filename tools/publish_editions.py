@@ -694,10 +694,20 @@ def main():
     name_assets(candidates, version)
     if args.modular:
         publish_lite.split_checksums(lite[0][2], version, args.modular)
+    repo = "NathanNeurotic/RiptOPL"
+    releases = []
+    for edition, options, path, _ in candidates:
+        files = sorted(p for p in path.iterdir() if p.is_file())
+        names = [p.name for p in files]
+        if edition == LITE:
+            notes = publish_lite.release_notes(sha, version, git, repo, names)
+        else:
+            manifest = json.loads((path / "BUILD-MANIFEST.json").read_text(encoding="utf-8"))
+            notes = release_notes(options, sha, bundled_neutrino(manifest), version, repo, names)
+        releases.append((edition, options, files, notes))
     if args.check:
         print(f"Verified all channels at {sha} ({version})")
         return
-    repo = "NathanNeurotic/RiptOPL"
     if not publication_allowed(os.environ, sha):
         raise ValueError("publication requires an integration push or explicit dispatch at rebuild/main")
     current = json.loads(gh("api", f"repos/{repo}/branches/rebuild/main"))["commit"]["sha"]
@@ -710,20 +720,14 @@ def main():
               f"The newer head publishes from {successor}")
         return
     stable_exists = stable_release_exists(repo)
-    for edition, options, path, sums in candidates:
+    for edition, options, files, notes in releases:
         tag = options["tag"]
-        manifest = json.loads((path / "BUILD-MANIFEST.json").read_text(encoding="utf-8"))
-        names = [p.name for p in path.iterdir() if p.is_file()]
-        if edition == LITE:
-            notes = publish_lite.release_notes(sha, version, git, repo, names)
-        else:
-            notes = release_notes(options, sha, bundled_neutrino(manifest), version, repo, names)
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".md", delete=False) as stream:
             stream.write(notes)
             notes_path = Path(stream.name)
         try:
             exists = subprocess.run(["gh", "release", "view", tag, "--repo", repo], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
-            assets = [str(p) for p in sorted(path.iterdir()) if p.is_file()]
+            assets = [str(p) for p in files]
             upload_verified(repo, tag, sha, "RiptOPLite" if edition == LITE else options["title"], notes_path, assets, exists)
             update_tag(repo, tag, sha)
             flags = channel_flags(edition, stable_exists)
@@ -735,7 +739,7 @@ def main():
             reference = json.loads(gh("api", f"repos/{repo}/git/ref/tags/{tag}"))
             if reference["object"]["sha"] != sha:
                 raise ValueError(f"release tag drifted: {tag}")
-            remove_stale_archives(repo, tag, [Path(a).name for a in assets])
+            remove_stale_archives(repo, tag, [p.name for p in files])
             print(f"Published and verified {tag} at {sha}")
         finally:
             notes_path.unlink()
