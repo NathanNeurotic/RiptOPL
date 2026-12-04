@@ -456,8 +456,9 @@ effect** (OPL shows the usual restart-to-apply notice).
 The OPL core can also run games from the UDP block device, that is UDPBD and UDPFS in Image mode
 (ported from [YAOPL](https://github.com/belomaxorka/yaopl)). The core follows the same rule as every other
 device: the game's own **Loader Core**, else the global default (`<OPL>` unless you change it). These games
-used to default to Neutrino whatever the global was. When the Neutrino launch cannot start (no `neutrino.elf`, a `.zso`
-image, too many fragments), the game falls back to the OPL core instead of returning to the menu.
+used to default to Neutrino whatever the global was. When the Neutrino launch cannot start (no `neutrino.elf` or a `.zso`
+image), the game falls back to the OPL core instead of returning to the menu. Too many fragments, or a fragment list the
+drive cannot report, returns to the menu with its message: the OPL core has the same 64-fragment limit for the image.
 A missing or unwritable bsd toml is the exception: that launch returns to the menu with its message.
 
 On the OPL core:
@@ -596,8 +597,9 @@ Rules that follow from Neutrino's design (verified against Neutrino's source, no
   fragments before IOP reset. If the ISO alone fits within 64 extents but VMCs exceed the budget,
   OPL prompts to proceed with the physical memory card. If accepted, the fragmented VMC argument
   is dropped and Neutrino boots cleanly. If declined, the launch aborts cleanly to the menu.
-  If the ISO itself exceeds 64 extents, local launches fall back to the native core while UDP
-  launches abort with a fragmentation warning.
+  If the ISO itself exceeds 64 extents, or the drive cannot report the fragment list, the launch
+  returns to the menu with a message on every device. It does not switch to the OPL core, whose
+  table holds 64 fragments for the image as well, so that launch would only fail again.
 - **Upstream caveats** (Neutrino's `mc_emu`, as of mid-2026): only **port 1 (`-mc0`) is actually
   emulated** — `-mc1` is accepted and opened but the second port's emulation is left inactive —
   and the advertised card geometry is hardcoded (8192 pages ≈ first 4 MB of the image addressed)
