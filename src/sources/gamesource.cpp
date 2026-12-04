@@ -33,6 +33,7 @@ int GameSource::rowView(item_list_t *, int) { return 0; }
 int GameSource::sourceId(item_list_t *, int id) { return id; }
 int GameSource::saveCueSettings(item_list_t *, int, const char *, config_set_t *) { return 0; }
 char *GameSource::rowPrefix(item_list_t *itemList, int) { return hasPrefix() ? prefix(itemList) : NULL; }
+char *GameSource::altArtPrefix(item_list_t *) { return NULL; }
 int GameSource::ps1SaveDir(item_list_t *, int, const char *, int *, char *, int, char *, int) { return 0; }
 void GameSource::ps1Size(item_list_t *itemList, base_game_info_t *game, config_set_t *config)
 {

@@ -47,8 +47,9 @@ void bgmUnMute(void);
 // path, no I/O, so it is safe to call on every focus change. bgmFocusTick() runs once per GUI frame:
 // once the focus has rested for a moment (and BGM and art I/O allow it) it queues the existence check and
 // the track switch on the IO worker, which plays that game's music, or the theme music when the game has
-// none. Neither blocks the GUI thread. Both are GUI thread only.
-void bgmFocusGame(const char *path);
+// none. Neither blocks the GUI thread. Both are GUI thread only. altPath, when not NULL, is played if
+// path is not there (the same file under a second device root, see GameSource::altArtPrefix).
+void bgmFocusGame(const char *path, const char *altPath = NULL);
 // Art cache queries are supplied by the caller to keep the audio player independent of gfx.
 void bgmFocusTick(int (*artBusy)(void), int (*artMayExist)(const char *));
 

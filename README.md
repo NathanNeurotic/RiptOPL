@@ -663,6 +663,12 @@ then fill in the **Network** page:
   user or password.
 - **NFS Export** is the exported folder, for example `/srv/ps2`, or `/` for the whole server. The default
   `/` is what PS2-Servers' NFS card exports.
+- **Ember Export** (optional, empty by default) is a second export that holds the `EMBER/` folder for Ember
+  PS1 games, with an `ART/` folder for their covers and music: `/export` on the same server, or
+  `server:/export` on another one (an IP address or a NetBIOS name). RiptOPL connects both, so the page lists
+  the PS2 games of the NFS Export and the Ember games of this one together; **ETH Prefix Path** applies to the
+  NFS Export only, so `EMBER/` and `ART/` sit at the top of this export. Empty: Ember games come from the
+  NFS Export, as before.
 - **NFS Writes** (default **Off**). Off: RiptOPL only reads the export, whatever the server allows. The page
   has no Rename or Delete, a game's settings are kept next to RiptOPL's own, and no VMC is used on either
   core, so games save to the real memory card. On: renaming, deleting, saving and VMCs on the export, where

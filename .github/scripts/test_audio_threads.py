@@ -389,7 +389,7 @@ static unsigned char bgmThreadRunning, bgmIoThreadRunning;
 static bool gAudioInitialized = true, gEnableBGM = true, indexMaybe, defaultPresent, gamePresent;
 static int gBGMVolume, attempts, creates, deletes, signals, mutes, opens, fallbackProbes;
 static int failAt = -1, owners[4], statuses[4];
-static char gDefaultBGMPath[256], sGamePath[256], sReqPath[256];
+static char gDefaultBGMPath[256], sGamePath[256], sReqPath[256], sReqAlt[256];
 static unsigned int sMissingDefaultGeneration;
 static volatile unsigned int sDefaultGeneration = 1;
 static unsigned char sBgmQuiesced, sBgmStopDeferred, sReqFailed, sReqPending;

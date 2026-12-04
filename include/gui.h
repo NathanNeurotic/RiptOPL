@@ -148,6 +148,7 @@ int guiNeutrinoPathHandler(char *text, int maxLen);
 int guiPopstarterPathHandler(char *text, int maxLen);
 int guiExitPathHandler(char *text, int maxLen);
 int guiNfsExportHandler(char *text, int maxLen);
+int guiNfsEmberExportHandler(char *text, int maxLen);
 int guiShowNeutrinoArgsConfig(char *argsBuf, int bufSize); // 1 when the saved args changed
 // The usual IGR combo as PAD_* bits: L1 + L2 + R1 + R2 + Start + Select.
 #define IGR_COMBO_DEFAULT_MASK 0x0F09

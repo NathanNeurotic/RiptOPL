@@ -431,6 +431,9 @@ enum UI_ITEMS {
     CFG_GLC_UDPFS,
 
     UICFG_COLOR_SCHEME, // Colors page: a colour scheme for all six colours. Appended last so no earlier id moves.
+    // Network page, NFS: the optional Ember export (gNfsEmberExport). Appended last so no earlier id moves.
+    NETCFG_LBL_NFS_EMBER_EXPORT,
+    NETCFG_NFS_EMBER_EXPORT,
 };
 
 constexpr int COMPAT_NOEXIT = 0x70000000;
