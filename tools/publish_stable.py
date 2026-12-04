@@ -43,7 +43,7 @@ REPO = "NathanNeurotic/RiptOPL"
 ROLLING_TAGS = ("rolling", "rolling-ra", "rolling-lite")
 MARKER = "RIPTOPL-STABLE.txt"
 # src/ui/selfupdate.cpp SU_SUMS_MAX: the updater refuses a longer SHA256SUMS.txt.
-SUMS_LIMIT = 32 * 1024
+SUMS_LIMIT = rolling.publish_lite.SUMS_LIMIT
 # Where each channel's files land in the one release, and the label a colliding name takes.
 LABELS = {"riptopl": "", "ra": "RA", LITE: "LITE"}
 
@@ -210,17 +210,25 @@ def check_naming(out):
                     check_app_folder(f"{path.name}/{parent}", folder, files)
 
 
-def check_release(out, version):
+def check_release(out, version, modular=None):
     """The checks a stable build's updater depends on, before anything reaches GitHub."""
     check_naming(out)
     text = (out / "SHA256SUMS.txt").read_text(encoding="utf-8")
     if len(text.encode()) > SUMS_LIMIT:
         raise ValueError(f"SHA256SUMS.txt is {len(text.encode())} bytes; the updater reads at most {SUMS_LIMIT}")
-    names = {line.split("  ", 1)[1] for line in text.splitlines()}
-    if names != {p.name for p in out.iterdir() if p.is_file()} - {"SHA256SUMS.txt"}:
+    full = out / rolling.publish_lite.ALL_SUMS
+    all_text = full.read_text(encoding="utf-8") if modular else text
+    names = {line.split("  ", 1)[1] for line in all_text.splitlines()}
+    indexes = {"SHA256SUMS.txt", full.name} if modular else {"SHA256SUMS.txt"}
+    if names != {p.name for p in out.iterdir() if p.is_file()} - indexes:
         raise ValueError("stable checksums do not list exactly the release's files")
+    if modular and text != rolling.publish_lite.updater_sums(all_text.splitlines(keepends=True), version, modular):
+        raise ValueError("stable updater checksums differ from the full download checksums")
     build = int(version.rsplit("-", 1)[1])
-    for name in sorted(expected_update_assets() | set(LITE_1_0_0_NAMES) | {MARKER}):
+    updates = expected_update_assets() | set(LITE_1_0_0_NAMES) | {MARKER}
+    if modular:
+        updates |= rolling.publish_lite.modular_updates(modular)
+    for name in sorted(updates):
         view = updater_view(text, name)
         if view is None or view[1] != build:
             raise ValueError(f"Check for Updates would not find {name} at build {build}")
@@ -271,13 +279,14 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
     downloads = f"{base}/releases/download/v{stable}"
     v = lambda name: rolling.versioned(name, version)  # noqa: E731
     names = [p.name for p in out.iterdir() if p.is_file()]
+    names, modular_note = rolling.publish_lite.note_assets(names, version)
     recommended = [
         (v(kit_archive_name(EDITIONS["ra"])), "RiptOPL with RetroAchievements, with the RA runtime it needs."),
         ("RIPTOPL.ELF", "already installed: replace your RIPTOPL.ELF, or use Check for Updates in RiptOPL.")]
     return (
         release_table.notice(f"{downloads}/{v(kit_archive_name(EDITIONS['riptopl']))}")
         + f"**RiptOPL {stable}** (`{version}`) - stable release, built from [{sha[:8]}]({base}/commit/{sha}).\n\n"
-        + release_table.tables(names, downloads, version, v(kit_archive_name(EDITIONS["riptopl"])), recommended,
+        + modular_note + release_table.tables(names, downloads, version, v(kit_archive_name(EDITIONS["riptopl"])), recommended,
                                "A console that plays from one device only? RiptOPLite, in the table below, is "
                                "smaller and starts faster. Everything else here is optional.")
         + "## Updating\n\n"
@@ -388,7 +397,10 @@ def main():
     parser.add_argument("artifacts", type=Path)
     parser.add_argument("--version", required=True, help="the stable version, 1.3.0")
     parser.add_argument("--check", action="store_true", help="verify only; never contact GitHub")
+    parser.add_argument("--modular", choices=("preview", "full"), help="include the modular Lite builds")
     args = parser.parse_args()
+    if args.modular == "preview" and not args.check:
+        parser.error("a modular preview cannot be published")
     stable = args.version.strip()
     if not STABLE_VERSION.fullmatch(stable):
         raise ValueError(f"stable version must look like 1.3.0, not {stable!r}")
@@ -397,13 +409,15 @@ def main():
     sha = git("rev-parse", "HEAD")
     rolling.bundle_configurations(args.artifacts, sha, channel="stable")
     candidates = (rolling.fold_companions(rolling.verify(args.artifacts, sha, channel="stable"))
-                  + rolling.lite_candidates(args.artifacts, sha, channel="stable"))
+                  + rolling.lite_candidates(args.artifacts, sha, channel="stable", modular=args.modular))
     version = stable_release_version(candidates, stable)
     rolling.name_assets(candidates, version)
     neutrino = {edition: rolling.bundled_neutrino(json.loads((path / "BUILD-MANIFEST.json").read_text(encoding="utf-8")))
                 for edition, _, path, _ in candidates if edition in EDITIONS}
     out = merge(candidates, args.artifacts, version)
-    check_release(out, version)
+    if args.modular:
+        rolling.publish_lite.split_checksums(out, version, args.modular)
+    check_release(out, version, args.modular)
     notes = release_notes(stable, version, sha, out, neutrino["riptopl"], neutrino["ra"])
     print(f"Verified stable v{stable} ({version}) at {sha}: {len(list(out.iterdir()))} files")
     if args.check:

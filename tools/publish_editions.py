@@ -644,10 +644,10 @@ def successor_run(repo, polls=SUCCESSOR_POLLS, workflow="rolling-release.yml"):
     return None
 
 
-def lite_candidates(root, sha, compiler="gcc", channel="rolling"):
+def lite_candidates(root, sha, compiler="gcc", channel="rolling", modular=None):
     """rolling-lite: the RiptOPLite ELFs and RA ZIPs, checked against the same commit and SDK as the kits."""
-    path, _ = publish_lite.assemble(root, sha, compiler=compiler, channel=channel)
-    return [(LITE, LITES[LITE], path, publish_lite.verify(path))]
+    path, _ = publish_lite.assemble(root, sha, compiler=compiler, channel=channel, modular=modular)
+    return [(LITE, LITES[LITE], path, publish_lite.verify(path, modular))]
 
 
 def latest_release_arg(edition, stable_exists=False):
@@ -681,12 +681,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("artifacts", type=Path)
     parser.add_argument("--check", action="store_true", help="verify only; never contact GitHub")
+    parser.add_argument("--modular", choices=("preview", "full"), help="include the modular Lite builds")
     args = parser.parse_args()
+    if args.modular == "preview" and not args.check:
+        parser.error("a modular preview cannot be published")
     sha = git("rev-parse", "HEAD")
     bundle_configurations(args.artifacts, sha)
-    candidates = fold_companions(verify(args.artifacts, sha)) + lite_candidates(args.artifacts, sha)
+    candidates = fold_companions(verify(args.artifacts, sha))
+    lite = lite_candidates(args.artifacts, sha, modular=args.modular)
+    candidates += lite
     version = release_version(candidates)
     name_assets(candidates, version)
+    if args.modular:
+        publish_lite.split_checksums(lite[0][2], version, args.modular)
     if args.check:
         print(f"Verified all channels at {sha} ({version})")
         return

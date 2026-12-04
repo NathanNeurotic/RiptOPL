@@ -18,6 +18,7 @@
 #include <fileXio_rpc.h>
 
 #include "include/opl.h"
+#include "include/riptlite.h"
 #include "include/gui.h"
 #include "include/guiint.h"
 #include "include/lang.h"
@@ -132,6 +133,7 @@ static void dsScan(void)
         }
     }
 
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
     {
         u32 total = 0, freeS = 0;
         if (hddModulesAreLoaded() && hddGetSpace(&total, &freeS) && (line = dsAdd()) != NULL) {
@@ -140,7 +142,9 @@ static void dsScan(void)
             snprintf(line, DS_LINE_SIZE, _l(_STR_DRIVE_STATUS_HDD), a, b);
         }
     }
+#endif
 
+#if LITE_HAS_MMCE_TOOLS
     for (i = 0; i < 2; i++) {
         DIR *d;
         snprintf(root, sizeof(root), "mmce%d:/", i);
@@ -150,6 +154,7 @@ static void dsScan(void)
         if ((line = dsAdd()) != NULL)
             snprintf(line, DS_LINE_SIZE, "%s  MMCE", root);
     }
+#endif
 
     for (i = 0; i < 2; i++) {
         int type = 0, freeClusters = -1, format = 0, result = -1;

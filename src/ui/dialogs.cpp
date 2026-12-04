@@ -109,7 +109,7 @@ struct UIItem diaNetConfig[] = {
     // (Files/IMG) qualify the Game Sources "Network Start Mode" row. netConfigUpdater greys Access
     // for SMB and locks it to IMG for UDPBD (same rules guiDeviceUpdater used to apply).
     // RiptOPLite carries one protocol (include/riptlite.h): no picker, and Access only for UDPFS.
-#if !defined(RIPTOPLITE)
+#if !LITE_SINGLE_DEVICE
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_NETCFG_PROTOCOL}}},
     {UI_SPACER},
     {UI_ENUM, CFG_NETPROTOCOL, 1, 1, _STR_HINT_NET_PROTOCOL, 0, 0, {.intvalue = {0, 0}}},
@@ -514,7 +514,7 @@ struct UIItem diaDeviceConfig[] = {
 
     // RiptOPLite: no default page or start-mode rows for sources it does not carry. Its one source gets a
     // single Start Mode row (Off by default; liteApplyDeviceMask). The MMCE Settings button stays (Game ID).
-#if defined(RIPTOPLITE)
+#if LITE_SINGLE_DEVICE
 #if LITE_HAS_APA
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_HDDMODE}}},
     {UI_SPACER},
@@ -539,19 +539,24 @@ struct UIItem diaDeviceConfig[] = {
     {UI_ENUM, CFG_DEFDEVICE, 1, 1, _STR_HINT_DEFDEVICE, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
+#if LITE_HAS_APA
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_HDDMODE}}},
     {UI_SPACER},
     {UI_ENUM, CFG_HDDMODE, 1, 1, _STR_HDD_HINT, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
+#endif
 
+#if LITE_HAS_MMCE_GAMES
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_MMCEMODE}}},
     {UI_SPACER},
     {UI_ENUM, CFG_MMCEMODE, 1, 1, _STR_HINT_MMCE_MODE, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 #endif
+#endif
 
-    // Indented under MMCE Start Mode, like the BDM transports below. RiptOPLite has no MMCE Start Mode row.
-#if !defined(RIPTOPLITE)
+    // Indented under MMCE Start Mode when the menu exposes it.
+#if LITE_HAS_MMCE_TOOLS
+#if !LITE_SINGLE_DEVICE
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_MMCE_SETTINGS}}},
 #else
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_MMCE_SETTINGS}}},
@@ -559,8 +564,9 @@ struct UIItem diaDeviceConfig[] = {
     {UI_SPACER},
     {UI_BUTTON, MMCE_SETTINGS_BUTTON, 1, 1, _STR_HINT_MMCE_SETTINGS_BUTTON, 0, 0, {.label = {NULL, _STR_MODIFY}}},
     {UI_BREAK},
+#endif
 
-#if !defined(RIPTOPLITE)
+#if !LITE_SINGLE_DEVICE
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_BDM_DEVICES_START_MODE}}},
     {UI_SPACER},
     {UI_ENUM, CFG_BDMMODE, 1, 1, _STR_HINT_BDM_START, 0, 0, {.intvalue = {0, 0}}},
@@ -568,24 +574,30 @@ struct UIItem diaDeviceConfig[] = {
     // The four transports below are part of BDM, so they are indented under it the same way Protocol
     // sits under Network Connectivity.
 
+#if LITE_HAS_BDMHDD
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_BDM_HDD}}},
     {UI_SPACER},
     {UI_BOOL, CFG_ENABLEBDMHDD, 1, 1, _STR_HDD_HINT, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
+#endif
 
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_USB}}},
     {UI_SPACER},
     {UI_BOOL, CFG_ENABLEUSB, 1, 1, _STR_HINT_ENABLE_USB, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
+#if LITE_HAS_MX4SIO
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_MX4SIO}}},
     {UI_SPACER},
     {UI_BOOL, CFG_ENABLEMX4SIO, 1, 1, _STR_HINT_ENABLE_MX4SIO, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
+#endif
+#if LITE_HAS_PCCF
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_PCCF}}},
     {UI_SPACER},
     {UI_BOOL, CFG_ENABLEPCCF, 1, 1, _STR_HINT_ENABLE_PCCF, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
+#endif
 #endif
 #if LITE_HAS_DVR
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_DVR}}},
@@ -593,13 +605,14 @@ struct UIItem diaDeviceConfig[] = {
     {UI_BOOL, CFG_ENABLEDVR, 1, 1, _STR_HINT_ENABLE_DVR, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 #endif
-#if !defined(RIPTOPLITE)
-
+#if !LITE_SINGLE_DEVICE && LITE_HAS_ILINK
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_ILINK}}},
     {UI_SPACER},
     {UI_BOOL, CFG_ENABLEILK, 1, 1, _STR_HINT_ENABLE_ILINK, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
+#endif
 
+#if !LITE_SINGLE_DEVICE && LITE_HAS_NET_SOURCE
     // Network Start Mode (Off/Manual/Auto) gates whether/when the stack loads. The indented Protocol
     // row under it is the SAME setting as the Network page's Protocol row (both read and write
     // gNetworkProtocol), shown here so the two network choices sit together; it greys while
@@ -690,10 +703,12 @@ struct UIItem diaVcdConfig[] = {
     {UI_SPACER},
     {UI_BUTTON, VCD_LIST_BUTTON, 1, 1, _STR_HINT_VCD_LIST_BUTTON, 0, 0, {.label = {NULL, _STR_MODIFY}}},
     {UI_BREAK},
+#if LITE_HAS_TCPIP
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_POPSTARTER_NETWORK_SETTINGS}}},
     {UI_SPACER},
     {UI_BUTTON, VCD_NET_BUTTON, 1, 1, _STR_HINT_POPS_NET_BUTTON, 0, 0, {.label = {NULL, _STR_MODIFY}}},
     {UI_BREAK},
+#endif
 
     // buttons
     {UI_OK, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_OK}}},
@@ -948,8 +963,10 @@ struct UIItem diaDateTimeConfig[] = {
     {UI_BOOL, DATETIME_SUMMER, 1, 1, _STR_HINT_SUMMER_TIME, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
+#if LITE_HAS_TCPIP
     {UI_BUTTON, DATETIME_SYNC, 1, 1, _STR_HINT_DATE_TIME_SYNC, 0, 0, {.label = {NULL, _STR_DATE_TIME_SYNC}}},
     {UI_BREAK},
+#endif
 
     {UI_OK, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_OK}}},
     {UI_BREAK},
@@ -1415,15 +1432,19 @@ struct UIItem diaAdvancedConfig[] = {
     {UI_SPACER},
     {UI_STRING, CFG_BDMPREFIX, 1, 1, _STR_HINT_BDMPREFIX, 0, 0, DIA_STRING(diaStr_CFG_BDMPREFIX, NULL)},
     {UI_BREAK},
+#if LITE_HAS_TCPIP
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ETH_PREFIX}}},
     {UI_SPACER},
     {UI_STRING, CFG_ETHPREFIX, 1, 1, _STR_HINT_ETHPREFIX, 0, 0, DIA_STRING(diaStr_CFG_ETHPREFIX, NULL)},
     {UI_BREAK},
+#endif
 
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ADV_HDD_SPINDOWN}}},
     {UI_SPACER},
     {UI_INT, CFG_HDDSPINDOWN, 1, 1, _STR_HINT_SPINDOWN, 0, 0, {.intvalue = {20, 20, 0, 20}}},
     {UI_BREAK},
+#endif
 
     {UI_BREAK},
 
@@ -1431,10 +1452,12 @@ struct UIItem diaAdvancedConfig[] = {
     // key (hdd_game_list_cache); the others are game_list_cache bits. All off by default.
     {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_CACHE_GAME_LIST}}},
     {UI_BREAK},
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_GLC_HDD_APA}}},
     {UI_SPACER},
     {UI_BOOL, CFG_HDDGAMELISTCACHE, 1, 1, _STR_HINT_HDDGAMELISTCACHE, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
+#endif
 #if LITE_HAS_BDMHDD
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_BDM_HDD}}},
     {UI_SPACER},
@@ -1497,15 +1520,19 @@ struct UIItem diaAdvancedConfig[] = {
     {UI_INT, CFG_BDMCACHE, 1, 1, _STR_HINT_BDMCACHE, 0, 0, {.intvalue = {16, 8, 0, 32, NULL}}},
     {UI_BREAK},
 
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ADV_HDD_CACHE}}},
     {UI_SPACER},
     {UI_INT, CFG_HDDCACHE, 1, 1, _STR_HINT_HDDCACHE, 0, 0, {.intvalue = {8, 0, 0, 32, NULL}}},
     {UI_BREAK},
+#endif
 
+#if LITE_HAS_TCPIP
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ADV_SMB_CACHE}}},
     {UI_SPACER},
     {UI_INT, CFG_SMBCACHE, 1, 1, _STR_HINT_SMBCACHE, 0, 0, {.intvalue = {16, 4, 0, 32, NULL}}},
     {UI_BREAK},
+#endif
 
     // buttons
     {UI_OK, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_OK}}},

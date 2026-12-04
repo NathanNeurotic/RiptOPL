@@ -89,42 +89,27 @@ static int guiShowMmceConfig(void);
 // globals/config sets; these buffers are only views, never a second configuration store.
 SettingsShell gSettingsShell;
 
-static int guiDeviceTypeToIoMode(int deviceType)
-{
-    // Translates an index into deviceNames into an IO mode index used internally.
-    if (deviceType == 0)
-        return BDM_MODE;
-    else if (deviceType == 1)
-        return MMCE_MODE;
-    else if (deviceType == 2)
-        return HDD_MODE;
-    else if (deviceType == 3)
-        return ETH_MODE;
-    else if (deviceType == 4)
-        return APP_MODE;
-    else if (deviceType == 5)
-        return FAV_MODE;
-    else
-        return APP_MODE; // safe fallback for unexpected indices: Apps is always present, FAV may be disabled
-}
+struct DefaultDevice {
+    int mode;
+    int label;
+};
 
-static int guiIoModeToDeviceType(int ioMode)
-{
-    if (ioMode >= BDM_MODE && ioMode < ETH_MODE)
-        return 0;
-    if (isMmceMode(ioMode))
-        return 1;
-    if (ioMode == HDD_MODE)
-        return 2;
-    if (ioMode == ETH_MODE)
-        return 3;
-    if (ioMode == APP_MODE)
-        return 4;
-    if (ioMode == FAV_MODE)
-        return 5;
+static constexpr DefaultDevice defaultDevices[] = {
+    {BDM_MODE, _STR_BDM_GAMES},
+#if LITE_HAS_MMCE_GAMES
+    {MMCE_MODE, _STR_MMCE},
+#endif
+#if LITE_HAS_APA
+    {HDD_MODE, _STR_HDD_GAMES},
+#endif
+#if LITE_HAS_NET_SOURCE
+    {ETH_MODE, _STR_NET_GAMES},
+#endif
+    {APP_MODE, _STR_APPS},
+    {FAV_MODE, _STR_FAV},
+};
 
-    return 0;
-}
+static constexpr int defaultDeviceCount = sizeof(defaultDevices) / sizeof(defaultDevices[0]);
 
 // IGR Path gets the full-size backing buffer the core path fields use (below). gExitPath and the
 // core's ExitPath both hold 255 characters, but a UI_STRING row holds 31: the keyboard stopped at
@@ -174,6 +159,8 @@ static int guiGetResidentNetProtocol(void)
 // nagged to restart for a change that is no longer a change.
 int guiNetProtocolNeedsRestart(void)
 {
+    if (!LITE_HAS_TCPIP)
+        return 0;
     int resident = guiGetResidentNetProtocol();
 
     if (resident == NET_PROTO_OFF)
@@ -592,9 +579,11 @@ static void guiRefreshCfgTitles(void)
 {
     libViewMarkAllDirty();
     oplQueueLibraryDeviceUpdates();
+#if LITE_HAS_TCPIP
     item_list_t *http = httpGetObject(0);
     if (http != NULL && http->enabled)
         ioPutRequest(IO_MENU_UPDATE_DEFFERED, &http->mode);
+#endif
     loadFavourites();
 }
 
@@ -2395,6 +2384,7 @@ static int guiClockLocalOffset(void)
 }
 
 // Set from Internet runs on the I/O thread, as the network settings do; the GUI shows a wait message.
+#if LITE_HAS_TCPIP
 static int guiClockSyncBusy, guiClockSyncResult, guiClockSyncTime[6];
 
 static void guiClockSyncWorker(void)
@@ -2402,6 +2392,7 @@ static void guiClockSyncWorker(void)
     guiClockSyncResult = netTimeFetch(guiClockSyncTime);
     guiClockSyncBusy = 0;
 }
+#endif
 
 // The CD/DVD controller refuses a command while busy: one retry. The reply overwrites clk.
 static int guiClockWrite(const int t[5], int second)
@@ -2540,6 +2531,7 @@ int guiShowDateTime(void)
     }
 
     while ((result = diaExecuteDialog(diaDateTimeConfig, -1, 1, &guiClockZoneUpdater)) == UIID_BTN_OK || result == DATETIME_SYNC) {
+#if LITE_HAS_TCPIP
         if (result == DATETIME_SYNC) {
 #ifdef RIPTOPL_UPDATER
             // UDPBD or UDPFS holds the network adapter: reset the IOP to take it for the request and again
@@ -2575,6 +2567,7 @@ int guiShowDateTime(void)
             }
             continue;
         }
+#endif
         for (i = 0; i < 5; i++)
             diaGetInt(diaDateTimeConfig, ids[i], &t[i]);
         // Only a new time zone: the clock is right already and keeps its seconds.
@@ -2732,7 +2725,7 @@ static int guiSettingsSourcesUpdater(int modified)
 {
     struct UIItem *activeDialog = gSettingsShell.activeDialog();
 
-    if (modified && activeDialog != NULL)
+    if (LITE_HAS_TCPIP && modified && activeDialog != NULL)
         guiSourcesNetRowsUpdate(activeDialog);
     return 0;
 }
@@ -2740,7 +2733,7 @@ static int guiSettingsSourcesUpdater(int modified)
 static int guiSettingsShowSources(void)
 {
     const struct UIItem *parts[] = {diaDeviceConfig};
-    const char *deviceNames[] = {_l(_STR_BDM_GAMES), _l(_STR_MMCE), _l(_STR_HDD_GAMES), _l(_STR_NET_GAMES), _l(_STR_APPS), _l(_STR_FAV), NULL};
+    const char *deviceNames[defaultDeviceCount + 1] = {};
     const char *deviceModes[] = {_l(_STR_OFF), _l(_STR_MANUAL), _l(_STR_AUTO), NULL};
     struct UIItem *ui = gSettingsShell.compose(parts, 1, NULL, 0, -1, 0);
     int deviceModeIndex;
@@ -2749,12 +2742,18 @@ static int guiSettingsShowSources(void)
     if (ui == NULL)
         return 0;
 
+    deviceModeIndex = 0;
+    const int defaultMode = isMmceMode(gDefaultDevice) ? MMCE_MODE : gDefaultDevice;
+    for (int i = 0; i < defaultDeviceCount; ++i) {
+        deviceNames[i] = _l(defaultDevices[i].label);
+        if (defaultDevices[i].mode == defaultMode)
+            deviceModeIndex = i;
+    }
     diaSetEnum(ui, CFG_DEFDEVICE, deviceNames);
     diaSetEnum(ui, CFG_BDMMODE, deviceModes);
     diaSetEnum(ui, CFG_HDDMODE, deviceModes);
     diaSetEnum(ui, CFG_APPMODE, deviceModes);
     diaSetEnum(ui, CFG_FAVMODE, deviceModes);
-    deviceModeIndex = guiIoModeToDeviceType(gDefaultDevice);
     diaSetInt(ui, CFG_DEFDEVICE, deviceModeIndex);
     diaSetInt(ui, CFG_BDMMODE, gBDMStartMode);
     diaSetInt(ui, CFG_HDDMODE, gHDDStartMode);
@@ -2769,7 +2768,8 @@ static int guiSettingsShowSources(void)
     diaSetInt(ui, CFG_ENABLEBDMHDD, gEnableBdmHDD);
     diaSetEnabled(ui, CFG_ENABLEBDMHDD, 1);
     diaSetEnabled(ui, CFG_HDDMODE, 1);
-    guiSourcesNetRowsBegin(ui, deviceModes);
+    if (LITE_HAS_TCPIP)
+        guiSourcesNetRowsBegin(ui, deviceModes);
     diaSetEnum(ui, CFG_MMCEMODE, deviceModes);
     diaSetInt(ui, CFG_MMCEMODE, gMMCEStartMode);
     diaSetEnabled(ui, CFG_MMCEMODE, 1);
@@ -2793,8 +2793,9 @@ reshow_sources:
     }
 
     if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.leftUntouched(ui, result, NULL, NULL)) {
-        diaGetInt(ui, CFG_DEFDEVICE, &deviceModeIndex);
-        gDefaultDevice = guiDeviceTypeToIoMode(deviceModeIndex);
+        if (diaGetInt(ui, CFG_DEFDEVICE, &deviceModeIndex))
+            gDefaultDevice = deviceModeIndex >= 0 && deviceModeIndex < defaultDeviceCount
+                                 ? defaultDevices[deviceModeIndex].mode : APP_MODE;
         diaGetInt(ui, CFG_BDMMODE, &gBDMStartMode);
         diaGetInt(ui, CFG_HDDMODE, &gHDDStartMode);
         diaGetInt(ui, CFG_APPMODE, &gAPPStartMode);
@@ -2812,7 +2813,8 @@ reshow_sources:
             bdmRequestPccfProbe();
         diaGetInt(ui, CFG_ENABLEDVR, &gEnableDVR);
         diaGetInt(ui, CFG_ENABLEBDMHDD, &gEnableBdmHDD);
-        guiSourcesNetRowsRead(ui);
+        if (LITE_HAS_TCPIP)
+            guiSourcesNetRowsRead(ui);
 
         bdmForceDeviceRefresh();
         applyConfig(-1, -1, 0);
@@ -3103,10 +3105,21 @@ static int guiSettingsShowTheme(void)
         diaGetInt(ui, UICFG_ART_DELAY, &artDelayIdx);
         if (artDelayIdx != displayedArtDelay && artDelayIdx >= 0 && artDelayIdx < (int)(sizeof(artDelayValues) / sizeof(artDelayValues[0]))) {
             gArtDelay = artDelayValues[artDelayIdx];
-            item_list_t *lists[] = {appGetObject(1), hddGetObject(1), ethGetObject(1), mmceGetSlotObject(0, 1), mmceGetSlotObject(1, 1), udpfsGetObject(1), favGetObject(1)};
-            for (int i = 0; i < 7; i++) {
-                if (lists[i] != NULL)
-                    lists[i]->delay = gArtDelay;
+            item_list_t *lists[] = {
+                appGetObject(1), favGetObject(1),
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
+                hddGetObject(1),
+#endif
+#if LITE_HAS_TCPIP
+                ethGetObject(1), udpfsGetObject(1),
+#endif
+#if LITE_HAS_MMCE_TOOLS
+                mmceGetSlotObject(0, 1), mmceGetSlotObject(1, 1),
+#endif
+            };
+            for (auto *list : lists) {
+                if (list != NULL)
+                    list->delay = gArtDelay;
             }
         }
         diaGetInt(ui, UICFG_BOOT_THEME_WAIT, &gBootThemeWait);
@@ -3367,10 +3380,12 @@ static int guiSettingsShowPopstarter(void)
 
 reshow_popstarter:
     result = diaExecuteDialog(ui, -1, 1, &guiSettingsPopstarterUpdater);
+#if LITE_HAS_TCPIP
     if (result == VCD_NET_BUTTON) {
         guiShowPopsNetConfig();
         goto reshow_popstarter;
     }
+#endif
     if (result == VCD_LIST_BUTTON) {
         // The VCD-list editor owns its globals and returns to the caller, so Circle resumes this page.
         guiShowVcdListConfig();
@@ -3530,8 +3545,10 @@ int guiSettingsRunPage(int page)
             return guiSettingsShowLanguage();
         case SETTINGS_SOURCES:
             return guiSettingsShowSources();
+#if LITE_HAS_TCPIP
         case SETTINGS_NETWORK:
             return guiShowNetConfig();
+#endif
 #ifdef RETROACHIEVEMENTS
         case SETTINGS_RA:
             return guiShowRAConfig();

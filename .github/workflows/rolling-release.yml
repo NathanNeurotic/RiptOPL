@@ -29,8 +29,41 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  modular-matrix:
+    runs-on: ubuntu-24.04
+    outputs:
+      include: ${{ steps.plan.outputs.include }}
+      mode: ${{ steps.plan.outputs.mode }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          MODULAR_MODE: ${{ github.event_name == 'pull_request' && 'preview' || 'full' }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, sys
+          from itertools import batched
+          sys.path.insert(0, 'tools')
+          from lite_devices import modular_release_builds
+
+          mode = os.environ['MODULAR_MODE']
+          variants = list(modular_release_builds(mode))
+          include = []
+          for ra, edition in ((False, 'lite'), (True, 'lite_ra')):
+              devices = [device for uses_ra, device in variants if uses_ra == ra]
+              for index, batch in enumerate(batched(devices, 4), 1):
+                  include.append({'target': {'edition': edition, 'configuration': 'standard',
+                                              'toolchain': 'gcc', 'batch': f'{edition}-{index}',
+                                              'devices': ' '.join(batch)}})
+          print('include=' + json.dumps(include))
+          print('mode=' + mode)
+          PY
+
   build:
-    name: ${{ matrix.target.edition }} / ${{ matrix.target.configuration }}${{ matrix.target.device && format(' / {0}', matrix.target.device) || '' }} (${{ matrix.target.toolchain }})
+    needs: modular-matrix
+    name: ${{ matrix.target.edition }} / ${{ matrix.target.configuration }}${{ (matrix.target.device || matrix.target.batch) && format(' / {0}', matrix.target.device || matrix.target.batch) || '' }} (${{ matrix.target.toolchain }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -74,6 +107,7 @@ jobs:
           - {edition: lite_ra, configuration: standard, device: udpbd, toolchain: gcc}
           - {edition: lite_ra, configuration: standard, device: udpfs, toolchain: gcc}
           - {edition: lite_ra, configuration: standard, device: mmce, toolchain: gcc}
+        include: ${{ fromJSON(needs.modular-matrix.outputs.include) }}
     env:
       PS2BUILD_HOME: ${{ github.workspace }}/.ps2dev
       PS2DEV_INSTALL_DIR: ${{ github.workspace }}/.ps2dev
@@ -128,12 +162,29 @@ jobs:
           path: ${{ github.workspace }}/.ps2dev
           key: ps2build-sdk-${{ runner.os }}-${{ matrix.target.toolchain }}-${{ steps.sdk.outputs.key }}
       - name: Build the edition
+        if: '!matrix.target.batch'
         shell: bash
         run: |
           mkdir -p build
           device=()
           if [ -n '${{ matrix.target.device }}' ]; then device=(--device '${{ matrix.target.device }}'); fi
           python tools/build_edition.py '${{ matrix.target.edition }}' --configuration '${{ matrix.target.configuration }}' --toolchain '${{ matrix.target.toolchain }}' "${device[@]}" 2>&1 | tee build/edition.log
+      - name: Build the modular Lite batch
+        if: matrix.target.batch
+        shell: bash
+        env:
+          LITE_EDITION: ${{ matrix.target.edition }}
+          LITE_DEVICES: ${{ matrix.target.devices }}
+        run: |
+          set -euo pipefail
+          mkdir -p build dist/modular
+          read -ra devices <<< "$LITE_DEVICES"
+          prefix=""
+          if [[ "$LITE_EDITION" == 'lite_ra' ]]; then prefix='ra-'; fi
+          for device in "${devices[@]}"; do
+            python tools/build_edition.py "$LITE_EDITION" --device "$device" --toolchain gcc 2>&1 | tee -a build/edition.log
+            mv "dist/lite/${prefix}${device}-gcc" "dist/modular/${LITE_EDITION}-${device}"
+          done
       - name: Reject mixed GCC and LLVM objects in the linked loader
         if: matrix.target.toolchain == 'llvm'
         shell: bash
@@ -164,9 +215,16 @@ jobs:
           name: ${{ matrix.target.edition }}-${{ matrix.target.device }}-attempt${{ github.run_attempt }}
           path: dist/lite/${{ matrix.target.edition == 'lite_ra' && 'ra-' || '' }}${{ matrix.target.device }}-${{ matrix.target.toolchain }}/
           if-no-files-found: error
+      - name: Retain the modular Lite batch
+        if: matrix.target.batch
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lite-batch-${{ matrix.target.batch }}-attempt${{ github.run_attempt }}
+          path: dist/modular/
+          if-no-files-found: error
       - name: Download the official companion core
         # RA packaging uses its pinned ORBIT ZIP; the upstream .7z is not read.
-        if: matrix.target.configuration == 'standard' && !matrix.target.device && !startsWith(matrix.target.edition, 'ra')
+        if: matrix.target.configuration == 'standard' && matrix.target.edition == 'riptopl'
         timeout-minutes: 7
         shell: bash
         run: |
@@ -179,7 +237,7 @@ jobs:
           archive="$(timeout 120s bash .github/scripts/neutrino_release.sh build/companion)"
           echo "NEUTRINO_ARCHIVE=$archive" >> "$GITHUB_ENV"
       - name: Package and verify the full install kit
-        if: matrix.target.configuration == 'standard' && !matrix.target.device
+        if: matrix.target.configuration == 'standard' && (matrix.target.edition == 'riptopl' || matrix.target.edition == 'ra')
         timeout-minutes: 8
         shell: bash
         run: |
@@ -191,7 +249,7 @@ jobs:
             python tools/package_edition.py '${{ matrix.target.edition }}' --neutrino-archive "$NEUTRINO_ARCHIVE" --compiler '${{ matrix.target.toolchain }}'
           fi
       - name: Retain verified release candidate
-        if: matrix.target.configuration == 'standard' && !matrix.target.device
+        if: matrix.target.configuration == 'standard' && (matrix.target.edition == 'riptopl' || matrix.target.edition == 'ra')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ matrix.target.edition }}-attempt${{ github.run_attempt }}
@@ -201,17 +259,18 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-log-${{ matrix.target.edition }}-${{ matrix.target.configuration }}${{ matrix.target.device && format('-{0}', matrix.target.device) || '' }}
+          name: release-log-${{ matrix.target.edition }}-${{ matrix.target.configuration }}${{ (matrix.target.device || matrix.target.batch) && format('-{0}', matrix.target.device || matrix.target.batch) || '' }}
           path: build/edition.log
 
   verify:
     name: Verify all three release channels (never publishes)
-    needs: build
+    needs: [build, modular-matrix]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
     env:
       RIPTOPL_STABLE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.stable_version || '' }}
+      MODULAR_MODE: ${{ needs.modular-matrix.outputs.mode }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -237,10 +296,10 @@ jobs:
         run: python -S tools/newest_attempts.py dist/attempts dist/downloaded
       - name: Verify channel provenance, checksums and archive integrity
         if: env.RIPTOPL_STABLE_VERSION == ''
-        run: python tools/publish_editions.py dist/downloaded --check
+        run: python tools/publish_editions.py dist/downloaded --modular "$MODULAR_MODE" --check
       - name: Verify the stable release
         if: env.RIPTOPL_STABLE_VERSION != ''
-        run: python tools/publish_stable.py dist/downloaded --version "$RIPTOPL_STABLE_VERSION" --check
+        run: python tools/publish_stable.py dist/downloaded --version "$RIPTOPL_STABLE_VERSION" --modular "$MODULAR_MODE" --check
 
   publish:
     needs: [build, verify]
@@ -277,7 +336,7 @@ jobs:
         run: python -S tools/newest_attempts.py dist/attempts dist/downloaded
       - name: Verify and publish the three channels
         if: env.RIPTOPL_STABLE_VERSION == ''
-        run: python tools/publish_editions.py dist/downloaded
+        run: python tools/publish_editions.py dist/downloaded --modular full
       - name: Verify and publish the stable release (makes it Latest, the rolling channels pre-releases)
         if: env.RIPTOPL_STABLE_VERSION != ''
-        run: python tools/publish_stable.py dist/downloaded --version "$RIPTOPL_STABLE_VERSION"
+        run: python tools/publish_stable.py dist/downloaded --version "$RIPTOPL_STABLE_VERSION" --modular full

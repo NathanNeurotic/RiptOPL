@@ -401,9 +401,9 @@ class StableReleaseTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/rolling-release.yml").read_text(encoding="utf-8")
         self.assertIn("stable_version:", workflow)
         self.assertEqual(workflow.count("RIPTOPL_STABLE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.stable_version || '' }}"), 3)
-        self.assertIn('python tools/publish_stable.py dist/downloaded --version "$RIPTOPL_STABLE_VERSION" --check', workflow)
-        self.assertIn('python tools/publish_stable.py dist/downloaded --version "$RIPTOPL_STABLE_VERSION"\n', workflow)
-        self.assertIn("if: env.RIPTOPL_STABLE_VERSION == ''\n        run: python tools/publish_editions.py dist/downloaded\n", workflow)
+        self.assertIn('python tools/publish_stable.py dist/downloaded --version "$RIPTOPL_STABLE_VERSION" --modular "$MODULAR_MODE" --check', workflow)
+        self.assertIn('python tools/publish_stable.py dist/downloaded --version "$RIPTOPL_STABLE_VERSION" --modular full\n', workflow)
+        self.assertIn("if: env.RIPTOPL_STABLE_VERSION == ''\n        run: python tools/publish_editions.py dist/downloaded --modular full\n", workflow)
 
 
 if __name__ == "__main__":

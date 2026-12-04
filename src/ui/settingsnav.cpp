@@ -24,6 +24,7 @@
 #include "include/pad.h"
 #include "include/sound.h"
 #include "include/hddsupport.h" // hddDiscardOplHomeSelection
+#include "include/riptlite.h"
 
 // ------------------------------- the picture -------------------------------
 
@@ -348,7 +349,9 @@ constexpr int NAV_PS1_FIRST = 14 + NAV_PS2_TABS;
 static const NavCat navCats[] = {
     {_STR_LIBRARY, _STR_SETNAV_ABOUT_LIBRARY, 0, 3},
     {_STR_SETNAV_DEVICES, _STR_SETNAV_ABOUT_DEVICES, 3, 3},
+#if LITE_HAS_TCPIP
     {_STR_MENU_NETWORK, _STR_SETNAV_ABOUT_NETWORK, 6, 3},
+#endif
     {_STR_DISPLAY_SETTINGS, _STR_SETNAV_ABOUT_DISPLAY, 9, 2},
     {_STR_SETNAV_THEME_ART, _STR_SETNAV_ABOUT_THEME, 11, 3},
     {_STR_SETNAV_PS2_GAMES, _STR_SETNAV_ABOUT_PS2, 14, NAV_PS2_TABS},
@@ -359,6 +362,12 @@ static const NavCat navCats[] = {
 };
 constexpr int NAV_CATS = sizeof(navCats) / sizeof(navCats[0]);
 static_assert(NAV_PS1_FIRST + 7 == sizeof(navTabs) / sizeof(navTabs[0]), "navCats must cover every tab");
+
+static int navBadgeIndex(int category)
+{
+    // The Network glyph stays in the atlas even when the category is hidden.
+    return category + (!LITE_HAS_TCPIP && category >= 2);
+}
 
 static int navCat, navTab;
 
@@ -857,7 +866,7 @@ static int navChrome(int rowsFocus, int hintId, int editing)
         const int y = top + 6 + i * pitch, cy = y + (pitch - 2) / 2;
         const int here = i == navCat;
         x = NAV_MARGIN + 12;
-        x += setuiBadge(i, here, x, cy - SETUI_BADGE / 2) + 8;
+        x += setuiBadge(navBadgeIndex(i), here, x, cy - SETUI_BADGE / 2) + 8;
         if (namesAlpha < 0x10)
             continue;
         fntRenderStringFit(font, x, cy, ALIGN_VCENTER, NAV_MARGIN + navListW - 22 - x, _l(navCats[i].name),
@@ -871,7 +880,7 @@ static int navChrome(int rowsFocus, int hintId, int editing)
     const int px = navPanelX(), pw = navPanelW();
     setuiBox(px, top, pw, height, setuiPanel(0x62), setuiInk(0x1C));
     x = px + NAV_PAD;
-    x += setuiBadge(navCat, 1, x, top + 10) + 8;
+    x += setuiBadge(navBadgeIndex(navCat), 1, x, top + 10) + 8;
     fntRenderStringFit(font, x, top + 10 + SETUI_BADGE / 2, ALIGN_VCENTER, px + pw - NAV_PAD - x, _l(cat->name), setuiText(), 0);
     if (cat->tabCount > 1)
         navDrawTabs(px + NAV_PAD, top + 42, pw - 2 * NAV_PAD);

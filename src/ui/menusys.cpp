@@ -9,6 +9,7 @@
 #include "include/drivestatus.h" // Drive Status (RIPPS2 build 114)
 #include "include/guifilemgr.h"  // File Manager (after RIPPS2's Memory Files)
 #include "include/opl.h"
+#include "include/riptlite.h"
 #include "include/cfgtitle.h"
 #include "include/diag.h"
 #include "include/menusys.h"
@@ -1293,7 +1294,9 @@ static void menuInitMainMenu(void)
     submenuAppendItem(&mainMenu, -1, NULL, MENU_RA_DISC_CHECK, _STR_RA_DISC_CHECK);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_RA_DISC_LAUNCH, _STR_RA_DISC_LAUNCH);
 #endif
+#if LITE_HAS_NBD
     submenuAppendItem(&mainMenu, -1, NULL, MENU_NBD, _STR_STARTNBD);
+#endif
     submenuAppendItem(&mainMenu, -1, NULL, MENU_DRIVE_STATUS, _STR_DRIVE_STATUS);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_FILE_MANAGER, _STR_FILE_MANAGER);
 #ifdef RIPTOPL_UPDATER
@@ -2505,9 +2508,11 @@ void menuHandleInputMenu()
         } else if (id == MENU_SETTINGS) {
             if (menuCheckParentalLock() == 0)
                 guiShowSettings();
+#if LITE_HAS_NBD
         } else if (id == MENU_NBD) {
             if (menuCheckParentalLock() == 0)
                 handleLwnbdSrv();
+#endif
         } else if (id == MENU_DRIVE_STATUS) {
             guiShowDriveStatus();
         } else if (id == MENU_FILE_MANAGER) {
