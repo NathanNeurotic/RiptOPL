@@ -112,13 +112,13 @@ static int list(uintptr_t base, const char *names[], int *n)
 
 int main(void)
 {
-    const char *disk[] = { "D", "OPL", "PS3" };
+    const char *disk[] = { "ADMIN$", "C$", "D", "D$", "E$", "H$", "OPL", "PS3" };
     uint8_t *p, *end;
     char s[256];
     int n, count = 0;
 
-    // The parser: the 3 disk shares of 9, in order; ADMIN$, C$, D$, E$, H$ (0x80000000) and IPC$ dropped.
-    assert(list(0x1000, disk, &n) && n == 3);
+    // The parser: the 8 disk shares of 9, in order, the drive roots (0x80000000) included; IPC$ dropped.
+    assert(list(0x1000, disk, &n) && n == 8);
 
     // Every name and comment, Portuguese ones included, decodes to the UTF-8 the test expects.
     p = stub + 24 + 9 * 12;
@@ -128,11 +128,11 @@ int main(void)
     assert(count == 18);
 
     // The released menu's array sat 12 bytes past a 16-byte boundary: every name read empty.
-    assert(!list(0x100c, disk, &n) && n == 3);
+    assert(!list(0x100c, disk, &n) && n == 8);
     assert(((ShareEntry_t *)(ee + 0x100c))->ShareName[0] == '\0');
 
     // Any 16-byte-aligned array gets the names whole.
-    assert(list(0x1010, disk, &n) && n == 3);
+    assert(list(0x1010, disk, &n) && n == 8);
     puts("ok");
     return 0;
 }
@@ -156,4 +156,4 @@ with tempfile.TemporaryDirectory() as tmp:
     assert out[:18] == expected, out
     assert out[18] == "ok"
 
-print("SMB share list: the tester's 9-share reply lists D, OPL and PS3; the menu's array is DMA-aligned")
+print("SMB share list: the tester's 9-share reply lists its 8 disk shares, drive roots included; the menu's array is DMA-aligned")
