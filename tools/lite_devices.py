@@ -23,7 +23,7 @@ DEVICES = {
     "usb": {"title": "USB", "define": "RIPTOPLITE_USB", "keep": BDM_GAME},
     "mx4sio": {"title": "MX4SIO", "define": "RIPTOPLITE_MX4SIO", "keep": BDM_GAME + ("mx4sio_bd_mini_fork",)},
     "ilink": {"title": "ILINK", "define": "RIPTOPLITE_ILINK",
-              "keep": BDM_GAME + ("iLinkman_fork", "IEEE1394_bd_mini_fork")},
+              "keep": BDM_GAME + ("iLinkman_fork", "IEEE1394_bd_mini_fork", "iLinkman", "IEEE1394_bd_mini")},
     # The internal drive in both formats (APA/PFS and exFAT) and DESR DVR ISOs.
     "hdd": {"title": "HDD", "define": "RIPTOPLITE_HDD",
             "keep": BDM_GAME + ("bdm_ata_cdvdman", "xhdd", "hdpro_atad", "ps2hdd_osd", "fs-osd", "hdd_cdvdman",
