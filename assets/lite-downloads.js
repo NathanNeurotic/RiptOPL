@@ -30,7 +30,7 @@
         .then(release => {
           if (!Array.isArray(release?.assets)) return null;
           if (isStable ? !/^v\d+\.\d+\.\d+$/.test(release.tag_name) : release.tag_name !== "rolling-lite") {
-            return { tag: null, names: new Set() };
+            return null;
           }
           const listed = release.assets.filter(asset => asset.state === "uploaded" && typeof asset.name === "string");
           listed.sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
@@ -73,15 +73,15 @@
 
     const inventory = await releaseAssets(isStable);
     if (request !== selection) return;
-    if (isModular && inventory === null) {
+    if (inventory === null) {
       status.textContent = "GitHub’s release assets could not be checked. Try again or open the release below.";
       return;
     }
-    const names = inventory?.names;
+    const { names, tag } = inventory;
     const base = isStable
-      ? (inventory ? stable.replace(/\/latest$/, "/download/" + inventory.tag) + "/" : stable + "/download/")
+      ? stable.replace(/\/latest$/, "/download/" + tag) + "/"
       : rolling.replace("/tag/", "/download/") + "/";
-    if (names && !names.has(elfName)) {
+    if (!names.has(elfName)) {
       status.textContent = isModular
         ? "This configuration is unavailable in the selected channel. Try the other channel or choose Single-device."
         : "This build is unavailable in the selected channel. Choose another build or channel.";
@@ -93,12 +93,12 @@
     elf.href = base + elfName;
     elf.hidden = false;
     elf.classList.toggle("ghost", ra.checked);
-    if (!names || names.has(psuName)) {
+    if (names.has(psuName)) {
       psu.href = base + psuName;
       psu.hidden = false;
     }
     if (ra.checked) {
-      const match = names && Array.from(names).find(name => name.startsWith(stem + "-v") && /^[\w.-]+\.zip$/.test(name));
+      const match = Array.from(names).find(name => name.startsWith(stem + "-v") && /^[\w.-]+\.zip$/.test(name));
       zip.href = match ? base + match : release;
       zip.textContent = match ? "Download RA ZIP" : "Find RA ZIP on GitHub";
       zip.hidden = raNote.hidden = false;
