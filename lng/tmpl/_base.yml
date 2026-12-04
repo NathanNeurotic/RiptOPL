@@ -3015,3 +3015,15 @@ gui_strings:
 - comment: Neutrino launch stopped because the drive could not report where the game's file (or its VMC) sits. %d is the error number.
   label: NEUTRINO_FRAGMAP_FAILED
   string: "Could not read where this game's files sit on the drive (error %d). Check the drive on the PC; launch aborted."
+
+- label: DIAGNOSTICS_DEVICES
+  string: Devices
+
+- label: DIAGNOSTICS_HARDWARE
+  string: Hardware
+
+- label: DIAGNOSTICS_EMBER
+  string: Ember Defaults
+
+- label: HINT_DIAGNOSTICS_SECTION
+  string: Select this row, then use Left or Right to change section. Select again to return to the other controls.

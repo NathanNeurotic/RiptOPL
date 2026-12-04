@@ -19,6 +19,9 @@ int diagCopy(char *out, int size, int *wrapped);
 // DIAG.TXT in dir (the settings folder when NULL). 1 when written; the file's path goes into path either way.
 int diagSave(const char *dir, char *path, int pathSize);
 
+// The manual report also writes a snapshot ahead of the log. The writer returns 1 on success.
+int diagSaveReport(const char *dir, char *path, int pathSize, int (*writeSummary)(int fd));
+
 // Just before a launch, and only with Debug on: DIAG.TXT in the settings folder, so a launch that hangs still
 // leaves its steps behind. Never to a memory card or an MMCE card, where a write could hold up the launch.
 void diagSaveBeforeLaunch(void);

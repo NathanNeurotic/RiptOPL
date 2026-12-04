@@ -2,34 +2,56 @@
   Drive Status, ported from RIPPS2 build 114 (akilluminati47/RIPPS2, ripps2status.c: DRIVES and SAVE DIAGNOSTICS).
 
   Every drive RiptOPL sees, with the space it says it has: each started BDM drive by its driver (format, free space,
-  cluster size), the APA HDD, MMCE cards and memory cards, then where the settings live. Save Diagnostics writes the
-  hardware log to DIAG.TXT (diaglog.cpp). RIPPS2's launcher, boot loader and sounds sections are its own and stay there.
+  cluster size), the APA HDD, MMCE cards and memory cards, then where the settings live. The other sections show
+  hardware and loader defaults. Save Diagnostics writes the whole snapshot and recent log to DIAG.TXT.
 */
 
 #define NEWLIB_PORT_AWARE // fileXioDopen and fileXioDevctl: the driver name and the devctls have no POSIX call
 
+#include <fcntl.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 #include <dirent.h>
 #include <libmc.h>
 #include <fileXio_rpc.h>
 
 #include "include/opl.h"
 #include "include/gui.h"
+#include "include/guiint.h"
 #include "include/lang.h"
 #include "include/dialogs.h"
 #include "include/config.h"
 #include "include/sound.h"
 #include "include/bdmsupport.h"
 #include "include/hddsupport.h"
+#include "include/iosupport.h"
 #include "include/diaglog.h"
 #include "include/drivestatus.h"
+#include "include/mmcesupport.h"
+#include "include/pad.h"
 #include "modules/vmc/genvmc/vmc_alloc.h" // BDM_DEVCTL_VOLINFO, shared with the driver
 
-#define DS_LINE_SIZE 160
+#define DS_LINE_SIZE         160
+#define DS_SUMMARY_LINES     7
+#define DS_SUMMARY_LINE_SIZE 112
+
+enum {
+    DS_DEVICES,
+    DS_HARDWARE,
+    DS_NEUTRINO,
+    DS_EMBER,
+    DS_SECTION_COUNT
+};
 
 static char dsLines[DSTAT_LINES][DS_LINE_SIZE];
 static int dsCount;
+// Devices needs more rows and wider lines than the short hardware and loader summaries.
+static char dsSummary[DS_SECTION_COUNT - 1][DS_SUMMARY_LINES][DS_SUMMARY_LINE_SIZE];
+static int dsSection;
+
+static const char *const dsReportTitles[] = {"Devices", "Hardware", "Neutrino defaults", "Ember defaults"};
 
 // "12.3 GB" from KB
 void dsSizeText(unsigned long long kb, char *out, int size)
@@ -144,8 +166,7 @@ static void dsScan(void)
         snprintf(line, DS_LINE_SIZE, _l(_STR_DRIVE_STATUS_SETTINGS), configGetHomePath());
 }
 
-// A drive can take seconds to answer. The scan runs on the I/O thread while this thread redraws
-// "Looking at the drives... (N s)", so a slow drive shows a count going up instead of a frozen screen.
+// Keep the menu responsive while a drive starts or reports its storage information.
 static void (*dsScanJob)(void);
 static volatile int dsScanBusy, dsScanDone;
 
@@ -171,20 +192,152 @@ void dsRunScan(void (*scan)(void))
     }
 }
 
+static void dsSet(int section, int line, const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    vsnprintf(dsSummary[section - 1][line], DS_SUMMARY_LINE_SIZE, format, args);
+    va_end(args);
+}
+
+template <size_t Count>
+static const char *dsOption(const char *const (&options)[Count], int value)
+{
+    return (unsigned)value < Count ? options[value] : "Unknown";
+}
+
+static const char *dsOnOff(int enabled)
+{
+    return enabled ? "On" : "Off";
+}
+
+static void dsCaptureSummary(void)
+{
+    const char *const startModes[] = {"Off", "Manual", "Auto"};
+    const char *const protocols[] = {"Off", "SMB", "UDPFS (files)", "UDPFS (image)", "UDPBD", "HTTP", "NFS"};
+    const char *const neutrinoVideo[] = {"Off", "240p", "480p", "1080i x1", "1080i x2", "1080i x3"};
+    const char *const neutrinoGsm[] = {"Off", "Type 1 (GSM/OPL)", "Type 2", "Type 3"};
+    const char *const emberDisplay[] = {"Ember default", "240p", "480i", "480p"};
+    const char *const emberTiming[] = {"Ember default", "Auto", "NTSC", "PAL"};
+    const char *const emberDither[] = {"Ember default", "On", "Off"};
+    const char *const emberShading[] = {"Ember default", "15-bit", "24-bit"};
+    const char *const emberController[] = {"Ember default", "Auto", "Analog", "D2A"};
+    char romver[15] = {0};
+    u32 missed = 0, empty = 0;
+    int fd = open("rom0:ROMVER", O_RDONLY);
+
+    if (fd >= 0) {
+        if (read(fd, romver, sizeof(romver) - 1) != sizeof(romver) - 1 ||
+            strspn(romver, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ") != sizeof(romver) - 1)
+            romver[0] = '\0';
+        close(fd);
+    }
+    padGetFaultCounters(&missed, &empty);
+    dsSet(DS_HARDWARE, 0, "Build: %s", OPL_VERSION);
+    dsSet(DS_HARDWARE, 1, "ROM version: %s", romver[0] ? romver : "Unavailable");
+    dsSet(DS_HARDWARE, 2, "Pad reads, longest streak: %u missed, %u empty", (unsigned)missed, (unsigned)empty);
+    dsSet(DS_HARDWARE, 3, "MMCE Game ID: %s", mmceGameIdModeLabel(gMMCEEnableGameID));
+    dsSet(DS_HARDWARE, 4, "Start: BDM %s, APA HDD %s, MMCE %s",
+          dsOption(startModes, gBDMStartMode), dsOption(startModes, gHDDStartMode), dsOption(startModes, gMMCEStartMode));
+    dsSet(DS_HARDWARE, 5, "BDM: USB %s, i.LINK %s, MX4SIO %s, PC Card %s",
+          dsOnOff(gEnableUSB), dsOnOff(gEnableILK), dsOnOff(gEnableMX4SIO), dsOnOff(gEnablePCCF));
+    dsSet(DS_HARDWARE, 6, "exFAT HDD %s, DVR %s, Network: %s (%s)",
+          dsOnOff(gEnableBdmHDD), dsOnOff(gEnableDVR), dsOption(protocols, gNetworkProtocol), dsOption(startModes, gNetStartMode));
+
+    dsSet(DS_NEUTRINO, 0, "Default PS2 core: %s", gDefaultCoreLoader == 1 ? "Neutrino" : "OPL");
+    dsSet(DS_NEUTRINO, 1, "ELF location: %s", gNeutrinoPath[0] ? "Custom path configured" : "Auto (game device, then memory card)");
+    dsSet(DS_NEUTRINO, 2, "Video: %s", dsOption(neutrinoVideo, gNeutrinoVideoDefault));
+    dsSet(DS_NEUTRINO, 3, "GSM compatibility: %s", gNeutrinoVideoDefault ? dsOption(neutrinoGsm, gNeutrinoGsmCompDefault) : "Inactive");
+    dsSet(DS_NEUTRINO, 4, "Auto -elf argument: %s", dsOnOff(gNeutrinoElfArg));
+    dsSet(DS_NEUTRINO, 5, "Show launch arguments: %s", dsOnOff(gNeutrinoShowArgs));
+    dsSet(DS_NEUTRINO, 6, "Extra launch arguments: %s", gNeutrinoArgs[0] ? "Configured" : "None");
+
+    // Unset and explicitly Default both pass the choice through to Ember.
+    dsSet(DS_EMBER, 0, "Display: %s", dsOption(emberDisplay, gEmberDisplay == EMBER_SETTING_UNSET ? 0 : gEmberDisplay));
+    dsSet(DS_EMBER, 1, "Timing: %s", dsOption(emberTiming, gEmberTiming == EMBER_SETTING_UNSET ? 0 : gEmberTiming));
+    dsSet(DS_EMBER, 2, "Dither: %s", dsOption(emberDither, gEmberDither == EMBER_SETTING_UNSET ? 0 : gEmberDither));
+    dsSet(DS_EMBER, 3, "Shading: %s", dsOption(emberShading, gEmberShading == EMBER_SETTING_UNSET ? 0 : gEmberShading));
+    dsSet(DS_EMBER, 4, "Controller: %s", dsOption(emberController, gEmberController == EMBER_SETTING_UNSET ? 0 : gEmberController));
+}
+
+static const char *dsRow(int section, int index)
+{
+    if (section == DS_DEVICES)
+        return index < dsCount ? dsLines[index] : "";
+    return index < DS_SUMMARY_LINES ? dsSummary[section - 1][index] : "";
+}
+
+static void dsShowSection(int section)
+{
+    dsSection = section;
+    for (int i = 0; i < DSTAT_LINES; i++) {
+        const char *row = dsRow(section, i);
+        diaSetLabel(diaDriveStatus, DSTAT_LINE_FIRST + i, row);
+        diaSetVisible(diaDriveStatus, DSTAT_LINE_FIRST + i, row[0] != '\0');
+    }
+}
+
+static int dsUpdateSection(int modified)
+{
+    if (modified) {
+        int section = dsSection;
+        diaGetInt(diaDriveStatus, DSTAT_SECTION, &section);
+        if (section != dsSection)
+            dsShowSection(section);
+    }
+    return 0;
+}
+
+static int dsWriteLine(int fd, const char *line)
+{
+    const int len = strlen(line);
+    return write(fd, line, len) == len && write(fd, "\r\n", 2) == 2;
+}
+
+static int dsWriteSummary(int fd)
+{
+    for (int section = 0; section < DS_SECTION_COUNT; section++) {
+        if (!dsWriteLine(fd, dsReportTitles[section]))
+            return 0;
+        for (int i = 0; i < DSTAT_LINES; i++) {
+            const char *row = dsRow(section, i);
+            if (row[0] && !dsWriteLine(fd, row))
+                return 0;
+        }
+        if (!dsWriteLine(fd, ""))
+            return 0;
+    }
+    return dsWriteLine(fd, "Recent log");
+}
+
 void guiShowDriveStatus(void)
 {
-    int ret, i;
+    const unsigned int sectionIds[] = {_STR_DIAGNOSTICS_DEVICES, _STR_DIAGNOSTICS_HARDWARE, _STR_NEUTRINO_DEFAULTS, _STR_DIAGNOSTICS_EMBER};
+    const char *sections[DS_SECTION_COUNT + 1] = {};
 
-    dsRunScan(&dsScan);
-    for (i = 0; i < DSTAT_LINES; i++) {
-        diaSetLabel(diaDriveStatus, DSTAT_LINE_FIRST + i, i < dsCount ? dsLines[i] : "");
-        diaSetVisible(diaDriveStatus, DSTAT_LINE_FIRST + i, i < dsCount);
+    // The IO thread may replace the language table while this dialog is open.
+    guiLock();
+    for (int i = 0; i < DS_SECTION_COUNT; i++)
+        sections[i] = _l(sectionIds[i]);
+    const char **snapshot = guiCopyNameList(sections);
+    guiUnlock();
+
+    if (snapshot == NULL) {
+        for (int i = 0; i < DS_SECTION_COUNT; i++)
+            sections[i] = internalEnglish[sectionIds[i]];
     }
+    diaSetEnum(diaDriveStatus, DSTAT_SECTION, snapshot != NULL ? snapshot : sections);
+    diaSetInt(diaDriveStatus, DSTAT_SECTION, DS_DEVICES);
+    dsRunScan(&dsScan);
+    dsCaptureSummary();
     diagLog("drive status: %d lines", dsCount);
-    while ((ret = diaExecuteDialog(diaDriveStatus, -1, 1, NULL)) == DSTAT_SAVE_DIAG) {
+    dsShowSection(DS_DEVICES);
+    while (diaExecuteDialog(diaDriveStatus, DSTAT_SECTION, 1, dsUpdateSection) == DSTAT_SAVE_DIAG) {
         char where[300], msg[400];
-        int ok = diagSave(NULL, where, sizeof(where));
+        int ok = diagSaveReport(NULL, where, sizeof(where), dsWriteSummary);
         snprintf(msg, sizeof(msg), _l(ok ? _STR_DIAG_SAVED : _STR_DIAG_SAVE_FAILED), where);
         guiMsgBox(msg, 0, NULL);
     }
+    diaSetEnum(diaDriveStatus, DSTAT_SECTION, NULL);
+    guiFreeNameList(snapshot);
 }
