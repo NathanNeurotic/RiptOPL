@@ -32,6 +32,7 @@ A heartfelt thank you to developers who have contributed pull requests directly 
 - **[#563](https://github.com/NathanNeurotic/RiptOPL/pull/563)** (`Updater`): fixes the RiptOPLite updater's release asset names.
 ### [@sahlberg](https://github.com/sahlberg) (Ronnie Sahlberg)
 - **[#564](https://github.com/NathanNeurotic/RiptOPL/pull/564)** (`Game music`, merged) — added per-game background music from `ART/<name>_BGM.ogg`, with pop-fe installing it. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/18dcfe558189e80f3f94421739da3cbecc83e5b1)
+- **[#638](https://github.com/NathanNeurotic/RiptOPL/pull/638)** (`NFS Ember export`, merged) — added an optional second NFS export for Ember games, so PS2 and Ember libraries on separate exports both list. Tested by him on a PS2 slim. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/2f21af5ad7b22e5f6d203894b34ea7c992dd1ff7)
 ### [@mistys13](https://github.com/mistys13)
 - **[#596](https://github.com/NathanNeurotic/RiptOPL/pull/596)** (`RetroAchievements`, merged) — made telemetry strictly opt-in, gated polling and card updates on a valid runtime, and added regression coverage. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/4b0f127b3ae83da42f6d2458b8d798e4a8317434)
 ### [@seaweedflow](https://github.com/seaweedflow)
