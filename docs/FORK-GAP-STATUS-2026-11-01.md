@@ -1,5 +1,8 @@
 # Fork-gap status - November 1, 2026
 
+> **FACT — OUT OF DATE as of 2026-11-29.** This historical snapshot last changed in `2baaf3d7706737c59f1081b3db6b6236b6694f73` (2026-11-18T18:47:46-08:00). Its original text is retained unchanged below and does not describe current code. Use the [current RiptOPL register](FORK-GAPS.md) at `e4d4fd3010300a03dd714c3cb76b48cc374da8d5`; every row there is **NOT PS2 tested** unless it cites an exact current-pin console result.
+
+
 This refresh re-reads every record of the [October 29 register](FORK-GAP-FULL-REFRESH-2026-10-29.md) against the code as it stands today, rechecks every tracked upstream head, and names the wins taken since. It supersedes the availability conclusions of the October 29 refresh; the October 29 document stays as dated evidence and its 301 records keep their IDs. Differences are comparison opportunities with shared work credited; they are not promised ports or a defect count.
 
 ## Implementation checkpoint - November 9, 2026
