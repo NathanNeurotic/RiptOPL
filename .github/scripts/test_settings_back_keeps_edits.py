@@ -581,7 +581,7 @@ LINK_HARNESS = r'''
 
 int ps2_ip_use_dhcp, ps2_ip[4], ps2_netmask[4], ps2_gateway[4], ps2_dns[4], pc_ip[4];
 int gPCPort, gPCShareAddressIsNetBIOS, gETHOpMode, gNetworkProtocol, gSMBDialect;
-char gPCShareNBAddress[17], gPCShareName[32], gPCUserName[32], gPCPassword[32];
+char gPCShareNBAddress[17], gPCShareName[32], gPCEmberShareName[32], gPCUserName[32], gPCPassword[32];
 #define NFS_EXPORT_MAX 128
 int gNfsWrites;
 char gNfsExport[NFS_EXPORT_MAX];
@@ -609,6 +609,7 @@ static void seed(void)
     gSMBDialect = 0;
     strcpy(gPCShareNBAddress, "PC");
     strcpy(gPCShareName, "PS2SMB");
+    strcpy(gPCEmberShareName, "");
     strcpy(gPCUserName, "GUEST");
     strcpy(gPCPassword, "");
     gNfsWrites = 0;
@@ -630,6 +631,7 @@ static void expect(const char *what, void (*change)(void), int want)
 static void ip(void) { pc_ip[3] = 99; }
 static void port(void) { gPCPort = 1111; }
 static void share(void) { strcpy(gPCShareName, "GAMES"); }
+static void emberShare(void) { strcpy(gPCEmberShareName, "EMBER"); }
 static void password(void) { strcpy(gPCPassword, "x"); }
 static void dhcp(void) { ps2_ip_use_dhcp = 1; }
 static void protocol(void) { gNetworkProtocol = 1; }
@@ -653,6 +655,7 @@ int main(void)
     expect("NFS export", nfsExport, 1);
     expect("NFS Writes", nfsWrites, 1);
     expect("NFS Ember Export", nfsEmberExport, 1);
+    expect("SMB Ember Share", emberShare, 1);
     if (!fails)
         printf("settings back: the Network page reconnects only when the SMB link changed\n");
     return fails ? 1 : 0;

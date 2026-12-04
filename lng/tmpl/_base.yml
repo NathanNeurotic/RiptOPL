@@ -3027,3 +3027,9 @@ gui_strings:
 
 - label: HINT_DIAGNOSTICS_SECTION
   string: Select this row, then use Left or Right to change section. Select again to return to the other controls.
+
+- comment: Network page, SMB. An optional second share on the same server that holds the EMBER folder (Ember PS1 games) and their ART folder.
+  label: SMB_EMBER_SHARE
+  string: Ember Share
+- label: HINT_SMB_EMBER_SHARE
+  string: "Optional. A second share on the same server, with the same user and password, that holds the EMBER folder for Ember PS1 games and their ART folder. Empty: Ember games are read from the Share."

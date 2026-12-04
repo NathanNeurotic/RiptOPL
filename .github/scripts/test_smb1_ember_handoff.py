@@ -44,7 +44,7 @@ assert "case STATUS_OBJECT_PATH_NOT_FOUND:" in qpi_fn
 assert "return -ENOENT;" in qpi_fn
 assert "fh->dir_eos  = (info->EOS != 0);" in function(fio, "int smb_dread(")
 assert "fh->mode != O_DIROPEN &&" in function(fio, "int smb_close(")
-assert "smb_FindClose2(UID, TID, fh->smb_fid);" in function(fio, "int smb_close(")
+assert "smb_FindClose2(UID, tid, fh->smb_fid);" in function(fio, "int smb_close(")
 
 # The selected game device is spared by deinit; SMB also needs the IOP TCP/IP
 # modules and fileXio-backed driver kept alive after the UI and RPC wrappers end.
@@ -78,7 +78,7 @@ typedef struct { int size; } PathInformation_t;
 typedef struct { int size; } iox_stat_t;
 typedef struct { int SID, EOS; PathInformation_t fileInfo; char FileName[256]; } SearchInfo_t;
 typedef struct { iox_stat_t stat; char name[256]; } iox_dirent_t;
-typedef struct iop_file { void *privdata; } iop_file_t;
+typedef struct iop_file { int unit; void *privdata; } iop_file_t;
 typedef struct {
     iop_file_t *f;
     int smb_fid;
@@ -86,6 +86,7 @@ typedef struct {
     unsigned int mode;
     unsigned char dir_eos, dir_stale, dir_buf; /* dir_buf 0: one entry per request, the path under test */
     unsigned short dir_left, dir_off;
+    unsigned char unit; /* 1: on smb1:, the Ember Share */
     char name[SMB_NAME_MAX];
 } FHANDLE;
 #define MAX_FDHANDLES 4
@@ -200,7 +201,7 @@ int main(void)
     return 0;
 }
 """
-program = program.replace("@CLOSE@", function(fio, "int smb_close("))
+program = program.replace("@CLOSE@", "static int TID1 = -1; /* smb1:, the Ember Share: not open */\n" + function(fio, "static int smb_tid(") + function(fio, "int smb_close("))
 program = program.replace("@DREAD@", function(fio, "int smb_dread("))
 with tempfile.TemporaryDirectory() as work:
     src = Path(work) / "ember_smb1.c"
