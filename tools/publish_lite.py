@@ -257,9 +257,12 @@ def note_assets(names, version):
     modular = modular_downloads(version)
     if not modular.intersection(names):
         return names, ""
-    selector = "https://nathanneurotic.github.io/RiptOPL/releases.html"
+    selector = "https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite"
     return ([name for name in names if name not in modular],
-            f"[Choose a modular RiptOPLite build]({selector}). "
+            f"## [Download RiptOPLite — Open the Build Selector]({selector})\n\n"
+            "Choose Modular or Single-device, your release channel, the features you need, and packed "
+            "or unpacked. The selector shows matching ELF, PSU and RetroAchievements ZIP downloads "
+            "when available. You do not need to browse the GitHub Assets list.\n\n"
             "The full download inventory is in `SHA256SUMS-ALL.txt`.\n\n")
 
 
@@ -287,11 +290,15 @@ def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
     return (
         release_table.notice(kit)
         + f"**RiptOPLite** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
-        "One loader per game device, for consoles that only play from one. Each is RiptOPL with "
-        "that device's drivers alone, so it is smaller and starts faster; Memory Card (MMCE) and network "
-        "modules stay in every build. HDD covers both APA and exFAT drives and DESR DVR games; UDPFS covers "
-        "Files and IMG.\n\n"
-        + modular_note + release_table.tables(names, downloads, version, kit, recommended,
+        + modular_note
+        + ("Modular builds always include USB games and standard PS2 memory cards. Other features, including "
+           "Networking and MMCE, are optional. RetroAchievements requires Networking. Single-device builds "
+           "remain available.\n\n" if modular_note else
+           "One loader per game device, for consoles that only play from one. Each is RiptOPL with "
+           "that device's drivers alone, so it is smaller and starts faster; Memory Card (MMCE) and network "
+           "modules stay in every build. HDD covers both APA and exFAT drives and DESR DVR games; UDPFS covers "
+           "Files and IMG.\n\n")
+        + release_table.tables(names, downloads, version, kit, recommended,
                                kit_why="Not sure what to pick? Take the full RiptOPL kit. It plays from every device, "
                                "has everything ready to copy, and this page is optional.")
         + "The first time a RiptOPLite loader starts from its own folder, it reads the full loader's settings from "
