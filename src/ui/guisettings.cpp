@@ -158,6 +158,8 @@ static int guiGetResidentNetProtocol(void)
 // nagged to restart for a change that is no longer a change.
 int guiNetProtocolNeedsRestart(void)
 {
+    if (!LITE_HAS_TCPIP)
+        return 0;
     int resident = guiGetResidentNetProtocol();
 
     if (resident == NET_PROTO_OFF)
@@ -576,9 +578,11 @@ static void guiRefreshCfgTitles(void)
 {
     libViewMarkAllDirty();
     oplQueueLibraryDeviceUpdates();
+#if LITE_HAS_TCPIP
     item_list_t *http = httpGetObject(0);
     if (http != NULL && http->enabled)
         ioPutRequest(IO_MENU_UPDATE_DEFFERED, &http->mode);
+#endif
     loadFavourites();
 }
 
@@ -2667,7 +2671,7 @@ static int guiSettingsSourcesUpdater(int modified)
 {
     struct UIItem *activeDialog = gSettingsShell.activeDialog();
 
-    if (modified && activeDialog != NULL)
+    if (LITE_HAS_TCPIP && modified && activeDialog != NULL)
         guiSourcesNetRowsUpdate(activeDialog);
     return 0;
 }
@@ -2710,7 +2714,8 @@ static int guiSettingsShowSources(void)
     diaSetInt(ui, CFG_ENABLEBDMHDD, gEnableBdmHDD);
     diaSetEnabled(ui, CFG_ENABLEBDMHDD, 1);
     diaSetEnabled(ui, CFG_HDDMODE, 1);
-    guiSourcesNetRowsBegin(ui, deviceModes);
+    if (LITE_HAS_TCPIP)
+        guiSourcesNetRowsBegin(ui, deviceModes);
     diaSetEnum(ui, CFG_MMCEMODE, deviceModes);
     diaSetInt(ui, CFG_MMCEMODE, gMMCEStartMode);
     diaSetEnabled(ui, CFG_MMCEMODE, 1);
@@ -2754,7 +2759,8 @@ reshow_sources:
             bdmRequestPccfProbe();
         diaGetInt(ui, CFG_ENABLEDVR, &gEnableDVR);
         diaGetInt(ui, CFG_ENABLEBDMHDD, &gEnableBdmHDD);
-        guiSourcesNetRowsRead(ui);
+        if (LITE_HAS_TCPIP)
+            guiSourcesNetRowsRead(ui);
 
         bdmForceDeviceRefresh();
         applyConfig(-1, -1, 0);

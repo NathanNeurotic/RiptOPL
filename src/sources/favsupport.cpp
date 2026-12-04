@@ -20,6 +20,7 @@
 #include <new>
 #include "include/host.h"
 #include "include/opl.h"
+#include "include/riptlite.h"
 #include "include/iosupport.h"
 #include "include/menusys.h"
 #include "include/ioman.h"
@@ -617,7 +618,7 @@ static int favResolveStoredId(item_list_t *source, int id, const char *text, int
 
     // ETH keeps permanent independent PS2/PS1 backing arrays. Use its direct resolver for the PS2
     // identity so Favorites never depends on the source page's current view or visible mixed index.
-    if (source->mode == ETH_MODE && kind == FAV_KIND_ISO)
+    if (LITE_HAS_TCPIP && source->mode == ETH_MODE && kind == FAV_KIND_ISO)
         return ethResolveIsoFavourite(id, text, outId);
     if (favKindIsNameAddressed(kind) && (source->mode == MMCE_MODE || source->mode == MMCE_MODE1))
         mmceEnsurePs1List(source);
