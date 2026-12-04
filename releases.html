@@ -105,7 +105,7 @@
 <table><thead><tr><th>Edition</th><th>Channel</th><th>Download</th></tr></thead><tbody>
 <tr><td>RiptOPL</td><td><a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling"><code>rolling</code></a></td><td>Standard full kit, built with LLVM/Clang. Choose <code>RIPTOPL-&lt;version&gt;.zip</code>.</td></tr>
 <tr><td>RetroAchievements</td><td><a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-ra"><code>rolling-ra</code></a></td><td>Full GCC kit with the pinned NULD runtime and a xeRAbora shortcut. Choose <code>RIPTOPL-RetroAchievements-&lt;version&gt;.zip</code>.</td></tr>
-<tr><td>RiptOPLite and RiptOPLite RA</td><td><a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-lite"><code>rolling-lite</code></a></td><td>GCC loaders for individual game devices. The standard loaders are ELFs, and RA loaders come in ZIPs with the matching runtime.</td></tr>
+<tr><td>RiptOPLite and RiptOPLite RA</td><td><a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-lite"><code>rolling-lite</code></a></td><td>Smaller GCC loaders: modular builds with the features you pick, or one game device. The standard loaders are ELFs, and RA loaders come in ZIPs with the matching runtime. <a href="#riptoplite">Choose one</a>.</td></tr>
 </tbody></table>
 
 <h2 id="rolling-assets">What each channel carries</h2>
@@ -174,8 +174,9 @@
 <p>A standard Lite ELF can replace <code>RIPTOPL.ELF</code> in an existing RiptOPL installation. Keep the companion folders for any cores you use. RetroAchievements needs files outside the loader (NULD's Neutrino RA runtime, formerly ORBIT), so each RA lite download is a ZIP with the
 ELF, <code>neutrino/</code>, the xeRAbora shortcut, licences, manifest and a README saying where each goes. A lite loader shares the full
 loader's settings file and leaves the device settings it has no drivers for unchanged; it cannot read settings from such a device, so keep them
-on its own device, a memory card or a USB stick. The channel also carries <code>BUILD-MANIFEST.json</code>, <code>SHA256SUMS.txt</code> and
-<code>LICENSE-USMB2.txt</code>. See <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/RIPTOPLITE.md">RIPTOPLITE.md</a>.</p>
+on its own device, a memory card or a USB stick. A modular build with Networking has Check for Updates and updates to the same build;
+a build without Networking has no updater, so get a newer one here. The channel also carries <code>BUILD-MANIFEST.json</code>, <code>SHA256SUMS.txt</code>
+(what the updater reads), <code>SHA256SUMS-ALL.txt</code> (every file) and <code>LICENSE-USMB2.txt</code>. See <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/RIPTOPLITE.md">RIPTOPLITE.md</a>.</p>
 
 <h2 id="riptopllvm">Moving from an earlier edition</h2>
 <p>Older Korium, IncebtIon and RiptOPLLVM installations use earlier channel names. Switch once by downloading and installing the full current kit manually. Back up your settings and saves first. Copy the companion folders with the new kit so the installed loader, Neutrino and POPStarter drivers agree. The standard RiptOPL kit now uses LLVM/Clang.</p>
