@@ -16,7 +16,7 @@ public:
     void invalidateTexture(GSTEXTURE *txt);
     void unloadTexture(GSTEXTURE *txt);
     void startFrame(void);
-    void endFrame(void);
+    void endFrame(bool updaterWait);
     void discardFrame(void);
     void init();
     int setMode(int force);

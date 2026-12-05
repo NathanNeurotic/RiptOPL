@@ -35,7 +35,7 @@ void setuiDialogBox(int x, int y, int w, int h);
 // A message screen: what is behind it, then one glass box around the message.
 enum { SETUI_MSG_PLASMA,
        SETUI_MSG_OVER,
-       SETUI_MSG_BLACK };
+       SETUI_MSG_STILL_PLASMA };
 void setuiMessageFrame(int behind);
 // A centred menu (a game's options, an app's): its panel, and the bar on the row drawn at `selY`.
 void setuiMenuPanel(int top, int bottom, int selY);

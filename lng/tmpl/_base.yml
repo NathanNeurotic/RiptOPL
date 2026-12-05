@@ -3066,3 +3066,7 @@ gui_strings:
   string: Mode 9
 - label: HINT_MODE9
   string: Seek Delay -- waits like a disc seek (100 ms) before a read that jumps, for games that crash or lose sound from fast devices. Always on for Tales of the Abyss (USA)
+- label: UPDATE_ERR_ART_BUSY
+  string: Cover art is still loading. Try the update again after it finishes.
+- label: UPDATE_ERR_IO_QUEUE
+  string: The update could not start because the I/O queue is busy. Try again.

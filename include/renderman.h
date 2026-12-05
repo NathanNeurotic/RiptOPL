@@ -146,7 +146,7 @@ void rmSetFade(u8 alpha, float rise);
 void rmStartFrame(void);
 
 /** Ends the frame - last to call every frame */
-void rmEndFrame(void);
+void rmEndFrame(bool updaterWait = false);
 
 /** Retire the previous HIRES command queue before freeing its texture buffers.
  * Call between frames while holding the GUI lock. Other video modes are already drained by rmEndFrame. */
