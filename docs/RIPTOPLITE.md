@@ -1,8 +1,7 @@
 # RiptOPLite: smaller loaders
 
-`rolling-lite` carries two kinds of smaller RiptOPL loaders. **Modular** builds carry USB games and
-standard memory cards plus the optional features you pick. **Single-device** builds carry one game
-device each. All of them are GCC builds and use the same built-in PSBBN theme as full RiptOPL.
+`rolling-lite` carries modular GCC loaders sharing the built-in PSBBN theme with full RiptOPL.
+USB games and standard memory cards are always included; select only the additional features you need.
 Choose one with the [download picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite).
 
 ## Modular builds
@@ -31,29 +30,26 @@ updater needs; `SHA256SUMS-ALL.txt` lists every file in the release.
 Settings for a feature a build leaves out are hidden and kept unchanged in the shared settings file,
 so the full loader still finds them. Device start modes keep the full loader's defaults (Off).
 
-## Single-device builds
+## Migrating legacy single-device installations
 
-| Device | Standard | RetroAchievements | Game drivers it carries |
-| --- | --- | --- | --- |
-| USB | `RIPTOPLITE-USB.ELF` | `RIPTOPLITE-RA-USB.zip` | BDM, USB mass storage |
-| MX4SIO | `RIPTOPLITE-MX4SIO.ELF` | `RIPTOPLITE-RA-MX4SIO.zip` | BDM, MX4SIO |
-| iLink | `RIPTOPLITE-ILINK.ELF` | `RIPTOPLITE-RA-ILINK.zip` | BDM, iLinkman, IEEE1394 |
-| HDD | `RIPTOPLITE-HDD.ELF` | `RIPTOPLITE-RA-HDD.zip` | APA/PFS, exFAT on the internal drive, HD Pro, DESR DVR |
-| Networking | `RIPTOPLITE-N.ELF` | `RIPTOPLITE-RA-N.zip` | All networking protocols plus USB; the same build as modular `N` |
-| MMCE | `RIPTOPLITE-MMCE.ELF` | `RIPTOPLITE-RA-MMCE.zip` | MMCE games page |
+New releases no longer publish single-device builds or duplicate updater aliases. Existing modular
+installations continue updating as before. An older single-device or `1-*.ELF` installation needs
+one manual ELF replacement; keep its app folder, original ELF filename and configuration files.
 
-Networking includes SMB, NFS, UDPFS, UDPBD and HTTP. The former per-protocol ELF names remain update-only aliases of `N` for installed copies; their separate PSUs and RA ZIPs are no longer published. After updating an older per-protocol build, select your desired protocol and start mode in Settings. PC Card CF is available through modular `S`.
+| Previous game device | Select these features for basic game loading |
+| --- | --- |
+| USB | CORE (no options) |
+| MX4SIO | X |
+| i.LINK | I |
+| Internal HDD | H (add S for DESR DVR) |
+| SMB / UDPFS / UDPBD | N |
+| MMCE | M |
 
-## What every single-device build keeps
-
-- **MMCE modules.** Game ID and the IGR boot-card switch use them whatever the game device.
-- **The network stack.** netman, SMAP, ps2ip, the HTTP client and the NBD server.
-- **BDM core and the USB block driver.** A lite loader started from a USB stick can still read its
-  settings there, and the NBD server's ATA driver needs BDM.
-- **RetroAchievements builds also keep** everything RA uses on any device: the in-game SMAP and
-  SMSTCPIP pair that carries telemetry, the RA modules (raudp, rapull, rapops, the IGR overlay), the
-  Disc page, and the SMB share drivers (smbman, smb2man, NBNS), which the achievements page reads
-  `ART/CADUCEUS.KEY` and badges from.
+Add N to keep in-app updates, networking tools or RetroAchievements; add M to retain MMCE tools
+and the IGR boot-card switch. For RA, choose the matching RA ZIP for the companion runtime.
+The legacy `lite_start_mode` is separate from modular settings: enable the desired sources in
+Game Sources or Network after the replacement. Do not import a PSU over an existing app just to
+migrate; preserve its settings and boot filename. An offline modular build has no in-app updater.
 
 ## Why the RA builds are ZIPs
 
@@ -72,8 +68,8 @@ Every RiptOPL loader has its own folder, named `APP_` plus its ELF name, and a P
 | --- | --- |
 | `RIPTOPL.ELF` | `APP_RIPTOPL` |
 | `RIPTOPL-RA.ELF` | `APP_RIPTOPL-RA` |
-| `RIPTOPLITE-USB.ELF` | `APP_RIPTOPLITE-USB` |
-| `RIPTOPLITE-RA-USB.ELF` | `APP_RIPTOPLITE-RA-USB` |
+| `RIPTOPLITE-CORE.ELF` | `APP_RIPTOPLITE-CORE` |
+| `RIPTOPLITE-RA-N.ELF` | `APP_RIPTOPLITE-RA-N` |
 | `RIPTOPL-PADEMU0.ELF` (variants ZIP) | `APP_RIPTOPL-PADEMU0` |
 
 `APP_RIPTOPLITE-<DEVICE>.psu` and `APP_RIPTOPLITE-RA-<DEVICE>.psu` are published beside the ELFs. Import
@@ -87,10 +83,8 @@ changed or deleted. A RiptOPLite ELF that already lives in `APP_RIPTOPL` keeps w
 
 ## Settings
 
-On a legacy single-device storage build, the game page is fixed by the build, and its rows are not shown on
-Game Sources or Network. The device's **Start Mode** (Off, Manual or Auto) is a single row on Game
-Sources and starts **Off**: turn it on to see your games. It is saved as `lite_start_mode`, apart from
-the full loader's own start modes. Every other setting works as in the full loader.
+Only game-source and network settings supported by the selected build are available. Enable the desired
+included sources in Game Sources or Network; their start modes default to Off.
 
 In its own folder, a lite loader keeps its own settings file, started from a copy of the full
 loader's (see Folders and PSUs). A lite ELF kept in the full loader's folder shares that file: it
@@ -102,8 +96,8 @@ device, a memory card or a USB stick.
 
 ## How it is built
 
-`python tools/build_edition.py lite --device <device>` (and `lite_ra`). `tools/lite_devices.py`
-lists what each device keeps. The other devices' IRX are left out of the ELF; their symbols become
+`python tools/build_edition.py lite --device <feature-code>` (and `lite_ra`). `tools/lite_devices.py`
+lists what each feature keeps. The other devices' IRX are left out of the ELF; their symbols become
 zero-sized stubs that `sysLoadModuleBuffer` refuses. `include/riptlite.h` turns the other devices'
 loaders off at compile time, and `src/core/riptlite.cpp` holds their settings off whatever the
 settings file says. `.github/scripts/test_riptoplite.py` checks each definition and the channel's contents.
