@@ -37,8 +37,8 @@ async function setup() {
     "RIPTOPLITE-RA-USB.ELF", "APP_RIPTOPLITE-RA-USB.psu", "RIPTOPLITE-RA-USB-v1.zip"];
   const fetch = async url => {
     calls.push(url);
-    const data = url.includes("page=1") ? Array.from({length: 100}, (_, i) => asset("other-" + i))
-      : url.includes("page=2") ? wanted.map(asset)
+    const data = url.endsWith("&page=1") ? Array.from({length: 100}, (_, i) => asset("other-" + i))
+      : url.endsWith("&page=2") ? wanted.map(asset)
       : {id: 123, tag_name: "rolling-lite", assets: []};
     return {ok: true, json: async () => data};
   };
