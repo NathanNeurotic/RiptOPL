@@ -113,27 +113,38 @@ static constexpr int defaultDeviceCount = sizeof(defaultDevices) / sizeof(defaul
 
 // A choice row that offers only the values this build can use (a RiptOPLite build leaves devices out). A value
 // the build lacks, saved by the full build in the shared settings file, is kept unless the user picks another.
+// A choice row in a RiptOPLite build lists only what the build supports, plus the saved value when the
+// build lacks it, so an untouched row keeps a value the full loader shares in the settings file.
 struct ChoiceRow {
-    const char *names[8];
+    const char *allNames[8];
+    int allValues[8], allSupported[8], all;
+    const char *names[9];
     int values[8];
     int count, shown;
 };
 
 static void choiceRowAdd(ChoiceRow &row, int supported, int value, const char *name)
 {
-    if (supported && row.count < 7) {
-        row.values[row.count] = value;
-        row.names[row.count++] = name;
+    if (row.all < 8) {
+        row.allNames[row.all] = name;
+        row.allValues[row.all] = value;
+        row.allSupported[row.all++] = supported;
     }
 }
 
 static void choiceRowBegin(struct UIItem *ui, int id, ChoiceRow &row, int current)
 {
-    row.names[row.count] = NULL;
+    row.count = 0;
     row.shown = 0;
-    for (int i = 0; i < row.count; i++)
-        if (row.values[i] == current)
-            row.shown = i;
+    for (int i = 0; i < row.all; i++) {
+        if (!row.allSupported[i] && row.allValues[i] != current)
+            continue;
+        if (row.allValues[i] == current)
+            row.shown = row.count;
+        row.values[row.count] = row.allValues[i];
+        row.names[row.count++] = row.allNames[i];
+    }
+    row.names[row.count] = NULL;
     diaSetEnum(ui, id, row.names);
     diaSetInt(ui, id, row.shown);
 }
@@ -1223,7 +1234,7 @@ static void guiSetBdmaSettings(struct UIItem *ui)
         gBdmaMode = vcdReadBdmaMode();
     // A RiptOPLite build offers the sources it can mount and the drivers of the devices it carries; the mode
     // the card holds now is always shown, whatever build equipped it.
-    bdmaSource.count = 0;
+    bdmaSource.all = 0;
     choiceRowAdd(bdmaSource, LITE_HAS_USB, VCD_BDMA_SRC_USB, bdmaSourceStrs[0]);
     choiceRowAdd(bdmaSource, LITE_HAS_MX4SIO, VCD_BDMA_SRC_MX4SIO, bdmaSourceStrs[1]);
     choiceRowAdd(bdmaSource, LITE_HAS_MMCE_GAMES, VCD_BDMA_SRC_MMCE, bdmaSourceStrs[2]);
@@ -1231,9 +1242,9 @@ static void guiSetBdmaSettings(struct UIItem *ui)
     choiceRowAdd(bdmaSource, LITE_HAS_ILINK, VCD_BDMA_SRC_ILINK, bdmaSourceStrs[4]);
     const int modeSupported[VCD_BDMA_MODE_COUNT] = {1, LITE_HAS_USB, LITE_HAS_MX4SIO, LITE_HAS_MMCE_GAMES,
                                                     LITE_HAS_BDMHDD, LITE_HAS_ILINK, LITE_HAS_UDPFS};
-    bdmaMode.count = 0;
+    bdmaMode.all = 0;
     for (int mode = 0; mode < VCD_BDMA_MODE_COUNT; mode++)
-        choiceRowAdd(bdmaMode, modeSupported[mode] || mode == gBdmaMode, mode, bdmaModeStrs[mode]);
+        choiceRowAdd(bdmaMode, modeSupported[mode], mode, bdmaModeStrs[mode]);
     choiceRowBegin(ui, CFG_BDMASOURCE, bdmaSource, gBdmaSource);
     choiceRowBegin(ui, CFG_BDMAMODE, bdmaMode, gBdmaMode);
     diaSetEnum(ui, CFG_VCD_USB_BDMA, vcdUsbBdmaStrs);
@@ -3102,7 +3113,7 @@ static int guiSettingsShowTheme(void)
     diaSetEnum(ui, UICFG_COVER_ART, coverArtNames);
     diaSetInt(ui, UICFG_COVER_ART, gCoverArt);
     static ChoiceRow appsArt;
-    appsArt.count = 0;
+    appsArt.all = 0;
     choiceRowAdd(appsArt, 1, APPS_ART_SRC_APP, "App Device");
     choiceRowAdd(appsArt, LITE_HAS_USB, APPS_ART_SRC_USB, "USB");
     choiceRowAdd(appsArt, LITE_HAS_APA, APPS_ART_SRC_HDD, "HDD");
