@@ -155,7 +155,7 @@ static int sysLoadELFCommon(const char *filename, const char *partition, int arg
     void *pdata;
     int i;
     int diag = !resetIop && gLaunchDiag;
-    const char *loaderArg = cleanupHdd                             ? (resetIop ? "-la=RH" : "-la=H") :
+    const char *loaderArg = cleanupHdd                             ? (resetIop == SYS_LOAD_ELF_RESET_ROM0_MC ? "-la=RHM" : (resetIop ? "-la=RH" : "-la=H")) :
                             resetIop == SYS_LOAD_ELF_RESET_ROM0_MC ? "-la=RM" :
                             resetIop                               ? "-reset-iop" :
                                                                      NULL;

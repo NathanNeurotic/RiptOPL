@@ -158,8 +158,8 @@ child_harness = r'''
 #define LAUNCHDIAG_CHILD_PAINT(color) ((void)0)
 typedef uintptr_t u32;
 typedef struct { u32 epc, gp; } t_ExecData;
-static int failPrimary, failFallback, resetCalls, execCalls, primaryLoads, fallbackLoads;
-static char execArg0[32], execArg1[32];
+static int failPrimary, failFallback, resetCalls, rom0ResetCalls, hddCleanupCalls, execCalls, primaryLoads, fallbackLoads;
+static char execArg0[64], execArg1[64];
 static int execArgc;
 static int fails(const char *path) {
     return !strncmp(path, "mc0:", 4) ? failPrimary : failFallback;
@@ -170,8 +170,8 @@ static void SifInitRpc(int which) { (void)which; }
 static void SifExitRpc(void) {}
 static void SifLoadFileInit(void) {}
 static void SifLoadFileExit(void) {}
-static void resetIOP(int rom0) { assert(rom0 == 0); resetCalls++; }
-static void cleanupHddForLaunch(void) {}
+static void resetIOP(int rom0) { if (rom0) rom0ResetCalls++; resetCalls++; }
+static void cleanupHddForLaunch(void) { hddCleanupCalls++; }
 static int SifLoadElf(const char *path, t_ExecData *data) {
     if (!strncmp(path, "mc0:", 4)) primaryLoads++; else fallbackLoads++;
     if (fails(path)) return -1;
@@ -206,7 +206,7 @@ static int runChild(int fail0, int fail1, int withFallback, int withReset, int t
     if (withFallback) args[argc++] = (char *)"-fallback=mc1:/BOOT/BOOT.ELF";
     args[argc++] = (char *)(withFallback && withReset ? "-rlopt=2" : (withFallback || withReset ? "-rlopt=1" : "-rlopt=0"));
     failPrimary = fail0; failFallback = fail1;
-    resetCalls = execCalls = primaryLoads = fallbackLoads = 0;
+    resetCalls = rom0ResetCalls = hddCleanupCalls = execCalls = primaryLoads = fallbackLoads = 0;
     execArg0[0] = execArg1[0] = 0;
     execArgc = 0;
     return loaderMain(argc, args);
@@ -223,6 +223,24 @@ int main(void) {
     assert(!strcmp(execArg0, "mc1:/BOOT/BOOT.ELF") && !strcmp(execArg1, "-reset-iop"));
     assert(runChild(0, 0, 0, 0, 1) == 0 && execCalls == 1 && execArgc == 2);
     assert(!strcmp(execArg1, "-reset-iop") && resetCalls == 0); // target flag is never a parent flag
+
+    /* Ordinary Apps loader flags: -la=RM (ROM bootstrap), -la=H (HDD cleanup only),
+     * -la=RH (HDD cleanup + reset), -la=RHM (HDD cleanup + reset + ROM bootstrap). */
+    char *rmArgs[] = {(char *)"mass0:/APPS/TEST.ELF", (char *)"mass0:/APPS/TEST.ELF", (char *)"-la=RM", (char *)"-rlopt=1"};
+    failPrimary = failFallback = 0;
+    resetCalls = rom0ResetCalls = hddCleanupCalls = execCalls = 0;
+    assert(loaderMain(4, rmArgs) == 0 && execCalls == 1 && resetCalls == 1 && rom0ResetCalls == 1 && hddCleanupCalls == 0);
+    assert(execArgc == 1 && !strcmp(execArg0, "mass0:/APPS/TEST.ELF"));
+
+    char *rhmArgs[] = {(char *)"pfs0:", (char *)"hdd0:+OPL:pfs:/APPS/TEST.ELF", (char *)"-la=RHM", (char *)"-rlopt=1"};
+    resetCalls = rom0ResetCalls = hddCleanupCalls = execCalls = 0;
+    assert(loaderMain(4, rhmArgs) == 0 && execCalls == 1 && resetCalls == 1 && rom0ResetCalls == 1 && hddCleanupCalls == 1);
+    assert(execArgc == 1 && !strcmp(execArg0, "hdd0:+OPL:pfs:/APPS/TEST.ELF"));
+
+    char *rhArgs[] = {(char *)"pfs0:", (char *)"hdd0:+OPL:pfs:/APPS/TEST.ELF", (char *)"-la=RH", (char *)"-rlopt=1"};
+    resetCalls = rom0ResetCalls = hddCleanupCalls = execCalls = 0;
+    assert(loaderMain(4, rhArgs) == 0 && execCalls == 1 && resetCalls == 1 && rom0ResetCalls == 0 && hddCleanupCalls == 1);
+
     char *targetFallback[] = {(char *)"mc0:/BOOT/BOOT.ELF", (char *)"mc0:/BOOT/BOOT.ELF",
                               (char *)"-fallback=mc1:/NOT-A-BOOT.ELF", (char *)"-rlopt=0"};
     failPrimary = 1; failFallback = 0; fallbackLoads = 0;
@@ -313,6 +331,25 @@ int main(void) {
     resetParent();
     assert(sysLoadELFAppFallback("mc0:/BOOT/BOOT.ELF", longFallback, "", 1, refused, 1, 0) == -1);
     assert(!execCalls && !wipeCalls);
+
+    /* Ordinary Apps loader flags from sysLoadELFCommon */
+    char *appArgs[] = {(char *)"mass0:/APPS/TEST.ELF"};
+    resetParent();
+    assert(sysLoadELFCommon("mass0:/APPS/TEST.ELF", "", 1, appArgs, SYS_LOAD_ELF_RESET_ROM0_MC, 0, NULL) == 0);
+    assert(capturedArgc == 4 && !strcmp(captured[2], "-la=RM") && !strcmp(captured[3], "-rlopt=1"));
+
+    char *hddArgs[] = {(char *)"hdd0:+OPL:pfs:/APPS/TEST.ELF"};
+    resetParent();
+    assert(sysLoadELFCommon("pfs0:/APPS/TEST.ELF", "", 1, hddArgs, SYS_LOAD_ELF_RESET_ROM0_MC, 1, NULL) == 0);
+    assert(capturedArgc == 4 && !strcmp(captured[0], "pfs0:") && !strcmp(captured[2], "-la=RHM") && !strcmp(captured[3], "-rlopt=1"));
+
+    resetParent();
+    assert(sysLoadELFCommon("pfs0:/APPS/TEST.ELF", "", 1, hddArgs, 1, 1, NULL) == 0);
+    assert(capturedArgc == 4 && !strcmp(captured[0], "pfs0:") && !strcmp(captured[2], "-la=RH") && !strcmp(captured[3], "-rlopt=1"));
+
+    resetParent();
+    assert(sysLoadELFCommon("pfs0:/APPS/TEST.ELF", "", 1, hddArgs, 0, 1, NULL) == 0);
+    assert(capturedArgc == 4 && !strcmp(captured[0], "pfs0:") && !strcmp(captured[2], "-la=H") && !strcmp(captured[3], "-rlopt=1"));
 }
 '''
 with tempfile.TemporaryDirectory(prefix="exit-boot-parent-") as tmp:
