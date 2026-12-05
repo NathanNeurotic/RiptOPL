@@ -3033,3 +3033,22 @@ gui_strings:
   string: Ember Share
 - label: HINT_SMB_EMBER_SHARE
   string: "Optional. A second share on the same server, with the same user and password, that holds the EMBER folder for Ember PS1 games and their ART folder. Empty: Ember games are read from the Share."
+
+- label: RA_PATCHES
+  string: Game patches
+- label: RA_PATCH_NONE
+  string: The companion has no patches for this game version.
+- label: RA_PATCH_LOOKUP_FAILED
+  string: Could not look up patches. Check the image and xeRAbora connection.
+- label: RA_PATCH_UNAVAILABLE
+  string: Game patches need a local PS2 image and the OPL core.
+- label: RA_PATCH_REMOVE
+  string: Patch catalog unavailable. Remove the saved patches?
+- label: RA_PATCH_SAVED
+  string: Patches saved.
+- label: RA_PATCH_REMOVED
+  string: Saved patches removed.
+- label: RA_PATCH_SAVE_FAILED
+  string: Could not update the saved patches.
+- label: RA_PATCH_IMAGE_CHANGED
+  string: Saved patches skipped. Check the game version in Game patches.

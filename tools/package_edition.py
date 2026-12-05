@@ -215,10 +215,10 @@ def package(edition, neutrino_archive, orbit_archive=None, compiler=None):
             ilink.write_bytes(pinned)
         shortcuts = {name: name for name in ("PS2-Servers.url", "OrbitPS2-Manager.url", "OPL-PS1-AIO-Converter-GUI.url", "PS2RD-CHT-Manager.url")}
         shortcuts["android-udpfs-server.url"] = "udpfs-server.url"
+        if options["ra"]:
+            shortcuts["xeRAbora.url"] = "xeRAbora.url"
         for target, source in shortcuts.items():
             shutil.copyfile(ROOT / "tools/pc" / source, kit / target)
-        if options["ra"]:
-            (kit / "xeRAbora.url").write_text("[InternetShortcut]\nURL=https://github.com/hacan359/xerabora/releases/tag/v2.2.0\n", encoding="utf-8")
         display = edition_display_name(options)
         args = SimpleNamespace(package=str(kit), source_elf=str(elf), app_name=app_name, elf_name=elf_name,
             title=display, pbt_title=display,

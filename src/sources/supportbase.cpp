@@ -3185,6 +3185,26 @@ int sbHashGameBusy(void)
     return ra_hash_busy;
 }
 
+static void (*ra_menu_action)();
+
+static void sbRaActionWorker()
+{
+    ra_menu_action();
+    ra_hash_busy = 0;
+}
+
+int sbQueueRAAction(void (*action)())
+{
+    if (ra_hash_busy)
+        return 0;
+    ra_hash_busy = 1;
+    ra_menu_action = action;
+    if (ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&sbRaActionWorker)) == IO_OK)
+        return 1;
+    ra_hash_busy = 0;
+    return 0;
+}
+
 int sbHashGameDeferred(const char *path, const char *name, const char *ext, const char *startup, int format)
 {
     if (ra_hash_busy)

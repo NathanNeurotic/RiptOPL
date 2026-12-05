@@ -4,6 +4,9 @@
 #include "include/lang.h"
 #include "include/gui.h"
 #include "include/supportbase.h"
+#ifdef RETROACHIEVEMENTS
+#include "include/rapatch.h"
+#endif
 #include "include/bdmsupport.h"
 #include "include/bdmint.h"
 #include "include/vcdsupport.h"
@@ -972,9 +975,9 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     settings->common.zso_cache = bdmCacheSize;
 
 #ifdef RETROACHIEVEMENTS
-    // RA: this game's watch list, settled before sysLaunchLoaderElf reads
-    // GetWatchCount() to decide whether the network modules travel with the
-    // launch. Absent is normal -- the game is simply not tracked.
+    const bool localIso = (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO) &&
+                          pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && !bdmDriverIsUDPBD(pDeviceData->bdmDriver);
+    RaPatchLaunch patch(pDeviceData->bdmPrefix, game->startup, configSet, localIso ? partname : NULL);
     if (!sbGameRAOff(configSet))
         sbLoadWatchList(pDeviceData->bdmPrefix, game->startup);
 #endif
