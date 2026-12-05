@@ -405,8 +405,7 @@ def channel_assets(edition, channel="rolling"):
 
 
 def release_notes(options, sha, neutrino, version, repo="NathanNeurotic/RiptOPL", names=None):
-    """Recommended downloads first, then a table of every file the release carries (release_table.py),
-    built from the published names so it cannot drift from the assets; then the changes."""
+    """Release notes followed by the recommended downloads and visible asset tables."""
     base = f"https://github.com/{repo}"
     history = git("log", "--no-merges", "-10", "--format=%H%x00%s", sha, "--")
     changes = []
@@ -429,10 +428,6 @@ def release_notes(options, sha, neutrino, version, repo="NathanNeurotic/RiptOPL"
     return (
         release_table.notice(regular_kit)
         + f"**{display}** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
-        # First, so a reader can take the standard kit without reading on (jolek, 2026-11-10).
-        + release_table.tables(names, downloads, version, kit_zip, recommended,
-                               kit_why=release_table.KIT_WHY + (" RetroAchievements needs this kit: it carries the RA "
-                                                                 "runtime." if options["ra"] else ""))
         # Every published loader links Mbed TLS (RA lookup or Check for Updates): its Apache-2.0 licence,
         # pinned to the built commit, for those who take only the standalone ELF or PSU. The usmb2 licence
         # (MIT), whose notice must travel with copies of the loaders, is LICENSE-USMB2.txt in the table.
@@ -444,7 +439,10 @@ def release_notes(options, sha, neutrino, version, repo="NathanNeurotic/RiptOPL"
         + "## Changes\n\n" + "\n".join(changes)
         + f"\n\n[Full history]({base}/commits/{sha})\n\n"
         "[Installation and guides](https://nathanneurotic.github.io/RiptOPL/) - "
-        f"[Wiki]({base}/wiki)\n"
+        f"[Wiki]({base}/wiki)\n\n"
+        + release_table.tables(names, downloads, version, kit_zip, recommended,
+                               kit_why=release_table.KIT_WHY + (" RetroAchievements needs this kit: it carries the RA "
+                                                                 "runtime." if options["ra"] else ""))
     )
 
 
