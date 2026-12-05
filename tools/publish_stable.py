@@ -281,10 +281,11 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
     names = [p.name for p in out.iterdir() if p.is_file()]
     names, modular_note = rolling.publish_lite.note_assets(names, version)
     recommended = [
-        (v(kit_archive_name(EDITIONS["ra"])), "RiptOPL with RetroAchievements, with the RA runtime it needs."),
+        (v(kit_archive_name(EDITIONS["ra"])), "For RetroAchievements (experimental); includes the required RA runtime."),
         ("RIPTOPL.ELF", "already installed: replace your RIPTOPL.ELF, or use Check for Updates in RiptOPL.")]
     return (
         release_table.notice(f"{downloads}/{v(kit_archive_name(EDITIONS['riptopl']))}")
+        + release_table.CHANGELOG_OPEN
         + f"**RiptOPL {stable}** (`{version}`) - stable release, built from [{sha[:8]}]({base}/commit/{sha}).\n\n"
         + modular_note
         + "## Updating\n\n"
@@ -304,9 +305,9 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
         f"[rolling-lite]({base}/releases/tag/rolling-lite).\n\n"
         "[Installation and guides](https://nathanneurotic.github.io/RiptOPL/) - "
         f"[Wiki]({base}/wiki)\n\n"
+        + release_table.CHANGELOG_CLOSE
         + release_table.tables(names, downloads, version, v(kit_archive_name(EDITIONS["riptopl"])), recommended,
-                               "A console that plays from one device only? RiptOPLite, in the table below, is "
-                               "smaller and starts faster. Everything else here is optional."))
+                               modular=bool(modular_note)))
 
 
 def version_key(tag):
