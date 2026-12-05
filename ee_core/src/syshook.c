@@ -151,12 +151,9 @@ void sysLoadElf(char *filename, int argc, char **argv)
 
         disable_padOpen_hook = 0;
 
-#ifdef RETROACHIEVEMENTS
-        // The game may never reset the IOP again. Arm the tick once its ELF is
-        // loaded so first-frame patches cannot be consumed against old memory.
-        StartStandaloneRaVblank();
-#endif
-
+        /* No RA tick is armed here: ExecPS2 resets the kernel state, so a
+           handler added now would be gone while RA_Intc_ID still claims it,
+           blocking the install at the game's IOP reset (see Reset_Padhook). */
         DPRINTF("t_loadElf: executing...\n");
         CleanExecPS2((void *)elf.epc, (void *)elf.gp, argc, argv);
     }

@@ -188,12 +188,15 @@ int main(void) {
   telemetry_ready=tracked;patches_active=!tracked;
   sysLoadElf("game.elf",0,NULL);
   assert(execs==1 && !igr_installs && !hook_scans);
-#ifdef RETROACHIEVEMENTS
-  assert(ticks_at_exec==1 && ticks==1);
-#else
+  // ExecPS2 resets kernel state: nothing may be armed before the handoff.
   assert(ticks_at_exec==0 && ticks==0);
+  // The game's own IOP reset arms it, for telemetry or a patch-only plan.
+  assert(New_SifSetDma(&dma,1)==1);
+#ifdef RETROACHIEVEMENTS
+  assert(ticks==1);
+#else
+  assert(ticks==0);
 #endif
-  assert(New_SifSetDma(&dma,1)==1 && ticks==ticks_at_exec);
  }
  prepare(0);elf_success=1;telemetry_ready=0;sysLoadElf("game.elf",0,NULL);
  assert(execs==1 && ticks_at_exec==0);

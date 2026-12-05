@@ -18,7 +18,7 @@ bring-up / unusable-IP fallback, and the misplaced RA settings rows.
 
 ## Mode 6 (IGR disabled)
 
-When per-game Compatibility Mode 6 disables IGR, the RA build uses a dedicated VBLANK handler when telemetry starts or the game has a saved patch plan ready to apply. It installs no IGR worker or pad-open hooks. Achievements can still be recorded. Controller IGR and the client's **RESET CONSOLE** are unavailable. A game that rejects a VBLANK handler can still be affected. **NOT TESTED on hardware** in RiptOPL.
+When per-game Compatibility Mode 6 disables IGR, the RA build uses a dedicated VBLANK handler, from the game's own IOP reset, when telemetry starts or the game has a saved patch plan ready to apply. It installs no IGR worker or pad-open hooks. Achievements can still be recorded. Controller IGR and the client's **RESET CONSOLE** are unavailable. A game that rejects a VBLANK handler can still be affected. **NOT TESTED on hardware** in RiptOPL.
 
 ---
 
@@ -273,20 +273,25 @@ boot executable's serial and checksum in its PCSX2 patch catalog. The
 companion needs an available achievement watch list to deliver the patch
 data in this protocol. Once saved, the patch plan can run offline.
 
-Use a local PS2 ISO or an APA HDLoader game with the native OPL core and
-a writable data home. RiptOPL checks the boot executable again before
-applying a saved plan. Turning every option off deletes the plan. If the
-companion is offline, the same menu offers to remove existing patches.
+Use a local PS2 ISO or an APA HDLoader game with the native OPL core, no
+alternate startup ELF set for the game, and a writable data home. With an
+alternate startup, or with Neutrino as the game's core, the entry shows that
+patches are unavailable and a saved plan is not applied. RiptOPL checks the
+boot executable again before applying a saved plan. Turning every option off
+deletes the plan. If the companion is offline, the same menu offers to remove
+existing patches, but only a plan saved for this exact disc revision. A plan
+left from another revision of the same game is skipped at launch; to remove it
+offline, delete `RA/<startup>.rax` (for example `RA/SLUS_123.45.rax`) in
+that device's data home.
 
 The EE core applies selected patches during play and continues sending
 achievement snapshots to xeRAbora, which reports the patch status. Patch choices are stored separately
 from the game's achievement watch list. If the launcher lacks room for both,
 it keeps achievement tracking and skips the patches. Under Compatibility
-Mode 6, the loader starts the patch and snapshot handler after IOP setup
-succeeds and the game ELF is loaded, including games that perform no IOP
-reset of their own. The standard editions,
-Neutrino, POPStarter and original-disc
-launches have no Game patches option. [xeRAbora 2.4 wire format](https://github.com/hacan359/xerabora/blob/v2.4.0/protocol/PROTOCOL.md)
+Mode 6, patches start at the game's own IOP reset, the same point where its
+snapshot handler starts; a game that never resets the IOP runs unpatched in
+that mode. The standard editions, POPStarter and original-disc launches have
+no Game patches option. [xeRAbora 2.4 wire format](https://github.com/hacan359/xerabora/blob/v2.4.0/protocol/PROTOCOL.md)
 
 ## Networking
 
