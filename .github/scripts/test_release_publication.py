@@ -59,17 +59,13 @@ class PublicationTests(unittest.TestCase):
             self.assertIn("/commits/" + sha, body)
             display = publisher.edition_display_name(options)
             self.assertIn(f"**{display}** `v1.2.0-Beta-3925`", body)
-            # The experimental notice opens every channel's page and links the regular (non-RA) kit.
+            # The shared buttons lead, followed by the notice and regular kit.
             regular = ("https://github.com/NathanNeurotic/RiptOPL/releases/download/rolling/"
                        "RIPTOPL-v1.2.0-Beta-3925.zip")
-            self.assertTrue(body.startswith(
+            self.assertTrue(body.startswith(publisher.release_table.download_buttons() +
                 "> [!WARNING]\n> ## RetroAchievements and IGR Menu are Experimental, Regular Build Kit Recommended "
                 f"for Best Reliability and Compatibility.\n>\n> Regular Build Kit: [RIPTOPL-v1.2.0-Beta-3925.zip]({regular})"
                 "\n\n"), body[:300])
-            hub = "## [Download RiptOPL — Find Your Build](https://nathanneurotic.github.io/RiptOPL/releases.html)"
-            self.assertIn(hub, body)
-            self.assertIn("https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite", body)
-            self.assertLess(body.index(hub), body.index(f"**{display}** "))
             # The recommended downloads lead the notes: the full kit, then the loader for an existing install.
             kit = publisher.versioned(publisher.kit_archive_name(options), "v1.2.0-Beta-3925")
             downloads = f"https://github.com/NathanNeurotic/RiptOPL/releases/download/{options['tag']}"

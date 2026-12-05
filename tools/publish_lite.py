@@ -313,7 +313,7 @@ def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
                    (elf_name("usb", True).replace(".ELF", f"-{version}.zip"),
                     "RetroAchievements on a USB drive: take the ZIP, it carries the RA runtime the loader needs.")]
     return (
-        release_table.notice(kit, lite=True)
+        release_table.notice(kit)
         + f"**RiptOPLite** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
         + modular_note
         + ("Modular builds always include USB games and standard PS2 memory cards. Other features, including "

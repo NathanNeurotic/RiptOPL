@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import build_edition as editions
 import lite_devices as lite
 import publish_lite
+import release_table
 
 
 def embedded(config):
@@ -259,14 +260,12 @@ class ChannelTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "different versions"):
                 publish_lite.assemble(root, "a" * 40)
 
-    def test_modular_notes_lead_with_the_anchored_selector(self):
+    def test_modular_notes_lead_with_download_buttons(self):
         version = "v1.2.0-Beta-4000"
         names = [n.replace(".zip", f"-{version}.zip") for n in publish_lite.expected_assets("full")]
         names += ["SHA256SUMS.txt", "SHA256SUMS-ALL.txt"]
         body = publish_lite.release_notes("a" * 40, version, lambda *a: "b" * 40 + "\x00Add lite", names=names)
-        selector = "## [Download RiptOPLite — Open the Build Selector](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite)"
-        self.assertIn(selector, body)
-        self.assertLess(body.index(selector), body.index("## Recommended downloads"))
+        self.assertTrue(body.startswith(release_table.download_buttons()))
         self.assertIn("You do not need to browse the GitHub Assets list.", body)
         self.assertIn("RetroAchievements requires Networking.", body)
         self.assertNotIn("RIPTOPLITE-CORE.ELF)", body)
@@ -275,7 +274,7 @@ class ChannelTests(unittest.TestCase):
         self.assertNotIn("RIPTOPLITE-SMB.ELF)", body)
         self.assertIn("update-only aliases", body)
         legacy = publish_lite.release_notes("a" * 40, version, lambda *a: "b" * 40 + "\x00Add lite")
-        self.assertIn(selector, legacy)
+        self.assertTrue(legacy.startswith(release_table.download_buttons()))
         self.assertNotIn("SHA256SUMS-ALL.txt", legacy)
 
     def test_notes_link_every_download(self):
@@ -289,7 +288,8 @@ class ChannelTests(unittest.TestCase):
         # The full RiptOPL kit leads every release, Lite included: it is the safe pick for anyone unsure.
         self.assertIn("## Recommended downloads\n\n### Start here: [RIPTOPL-v1.2.0-Beta-4000.zip](https://github.com/NathanNeurotic/"
                       "RiptOPL/releases/download/rolling/RIPTOPL-v1.2.0-Beta-4000.zip)\n\nNot sure what to pick?", body)
-        self.assertTrue(body.startswith("> [!WARNING]\n> ## RetroAchievements and IGR Menu are Experimental, "
+        self.assertTrue(body.startswith(release_table.download_buttons() +
+                                        "> [!WARNING]\n> ## RetroAchievements and IGR Menu are Experimental, "
                                         "Regular Build Kit Recommended for Best Reliability and Compatibility."))
         self.assertIn(r"Add \[lite\]", body)
         for link in re.findall(r"\]\((\S+?\.zip)\)", body):
