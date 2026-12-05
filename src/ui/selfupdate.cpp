@@ -85,6 +85,8 @@ enum {
     SU_ERR_PLACE,
     SU_ERR_METADATA,
     SU_ERR_WAIT,
+    SU_ERR_ART_BUSY,
+    SU_ERR_IO_QUEUE,
 };
 
 static const int SU_BUF = 16 * 1024;           /* request, headers and each piece of the body */
@@ -853,9 +855,16 @@ static void suWait(void (*worker)(void), const char *message, bool download = fa
     guiWaitSecondsBegin(message);
     /* Keep cover reads paused while the download is held in RAM or the ELF is being written. */
     cacheHoldArtStarts();
-    guiHandleDeferedIO(&suBusy, message, IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(worker), 0,
-                       download ? &suUpdateStatus : &guiWaitSecondsStatus);
+    diagLog("Update: GUI submitting worker (download %d)", (int)download);
+    const DeferredIoStart started = guiHandleDeferedIO(&suBusy, message, IO_CUSTOM_SIMPLEACTION,
+                                                      reinterpret_cast<void *>(worker), 0,
+                                                      download ? &suUpdateStatus : &guiWaitSecondsStatus, true);
     cacheResumeArtStarts();
+    if (started == DeferredIoStart::ArtworkBusy)
+        suResult = SU_ERR_ART_BUSY;
+    else if (started == DeferredIoStart::Rejected)
+        suResult = SU_ERR_IO_QUEUE;
+    diagLog("Update: GUI observed result %d, phase %d, busy %d", suResult, (int)suPhase, (int)suBusy);
     guiWaitBarTotal = 0;
 }
 
@@ -864,6 +873,12 @@ static void suReport(void)
     char text[256];
 
     switch (suPhase == SuInstallPhase::Cancelled ? SU_ERR_WAIT : suResult) {
+        case SU_ERR_ART_BUSY:
+            snprintf(text, sizeof(text), "%s", _l(_STR_UPDATE_ERR_ART_BUSY));
+            break;
+        case SU_ERR_IO_QUEUE:
+            snprintf(text, sizeof(text), "%s", _l(_STR_UPDATE_ERR_IO_QUEUE));
+            break;
         case SU_ERR_WAIT:
             if (selfUpdateDownloadCancelling())
                 snprintf(text, sizeof(text), "%s", _l(_STR_UPDATE_STALLED_RESTART));
@@ -1038,6 +1053,7 @@ static void suOffer(int local, bool &nicTaken)
         return;
     }
     suOfferLanguages(nicTaken); /* also after a metadata retry: the release check of this session found them */
+    diagLog("Update: GUI opening completion prompt for revision %d", suRemoteRev);
     snprintf(text, sizeof(text), _l(_STR_UPDATE_DONE), suRemoteRev);
     size_t used = strlen(text);
     snprintf(text + used, sizeof(text) - used, " %s", _l(_STR_UPDATE_RELAUNCH));

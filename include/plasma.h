@@ -17,6 +17,8 @@ public:
     // Advance the animation by one frame's worth of rows and draw it full screen.
     // tint = the gradient's high end (theme bgColor), blendColor = its low end (theme plasBlendColor).
     void draw(const unsigned char *tint, const unsigned char *blendColor, int screenWidth, int screenHeight);
+    // Draw the current texture without advancing or invalidating it.
+    void drawStill(int screenWidth, int screenHeight);
     // Quintic ease curve 0..1 (table driven; valid after init()). Also used for screen transitions.
     float ease(float t) const { return smoothStep(t); }
 
