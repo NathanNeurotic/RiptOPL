@@ -22,17 +22,32 @@
   const assets = {};
   let selection = 0;
 
+  // A Lite release may have hundreds of assets. Enumerate the dedicated, paginated
+  // endpoint instead of relying on the assets embedded in the release metadata.
+  async function allReleaseAssets(id) {
+    const listed = [];
+    for (let page = 1; ; page++) {
+      const response = await fetch(api + id + "/assets?per_page=100&page=" + page);
+      if (!response.ok) throw new Error("Release asset lookup failed");
+      const batch = await response.json();
+      if (!Array.isArray(batch)) throw new Error("Invalid release asset inventory");
+      listed.push(...batch);
+      if (batch.length < 100) return listed;
+    }
+  }
+
   function releaseAssets(isStable) {
     const key = isStable ? "latest" : "tags/rolling-lite";
     if (!assets[key]) {
       assets[key] = fetch(api + key)
         .then(response => response.ok ? response.json() : null)
-        .then(release => {
-          if (!Array.isArray(release?.assets)) return null;
+        .then(async release => {
+          if (!Number.isSafeInteger(release?.id)) return null;
           if (isStable ? !/^v\d+\.\d+\.\d+$/.test(release.tag_name) : release.tag_name !== "rolling-lite") {
             return null;
           }
-          const listed = release.assets.filter(asset => asset.state === "uploaded" && typeof asset.name === "string");
+          const listed = (await allReleaseAssets(release.id))
+            .filter(asset => asset.state === "uploaded" && typeof asset.name === "string");
           listed.sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
           return { tag: release.tag_name, names: new Set(listed.map(asset => asset.name)) };
         })
@@ -50,9 +65,13 @@
     const isModular = family.value === "modular";
     modular.hidden = !isModular;
     single.hidden = isModular;
-    ra.disabled = isModular && !network.checked;
-    if (ra.disabled) ra.checked = false;
-    networkRequired.hidden = !ra.disabled;
+    // Single-device builds already retain the network stack used by RA.
+    // Modular RA requires N; selecting RA enables it automatically.
+    ra.disabled = false;
+    if (isModular && ra.checked) network.checked = true;
+    network.disabled = isModular && ra.checked;
+    networkRequired.hidden = !(isModular && ra.checked);
+    document.getElementById("lite-single-ra-info").hidden = isModular || !ra.checked;
 
     const variant = isModular
       ? Array.from(modular.querySelectorAll('input[name="lite-feature"]:checked'), input => input.value).join("") || "CORE"
@@ -82,9 +101,10 @@
       ? stable.replace(/\/latest$/, "/download/" + tag) + "/"
       : rolling.replace("/tag/", "/download/") + "/";
     if (!names.has(elfName)) {
-      status.textContent = isModular
-        ? "This configuration is unavailable in the selected channel. Try the other channel or choose Single-device."
-        : "This build is unavailable in the selected channel. Choose another build or channel.";
+      filename.textContent = elfName;
+      status.textContent = !isModular && variant === "N"
+        ? "The unified Networking build is not published in this channel. Try the other release channel."
+        : "This configuration is not published in this channel. Try the other release channel or another configuration.";
       return;
     }
 
