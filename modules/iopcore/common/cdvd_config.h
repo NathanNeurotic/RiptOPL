@@ -12,6 +12,7 @@
 #define IOPCORE_COMPAT_ACCU_READS    0x0008
 #define IOPCORE_COMPAT_SLOW_READS    0x0010 // with ACCU_READS: DVD media at the CD rate (~900KB/s)
 #define IOPCORE_COMPAT_IOP_PAD       0x0020 // per-game fix: pad IOP allocations past a known overrun (ioplib_util.c)
+#define IOPCORE_COMPAT_SEEK_DELAY    0x0040 // per-game fix: wait like a disc seek before a non-contiguous read (cdvdman.c)
 #define IOPCORE_ENABLE_POFF          0x0100
 #define IOPCORE_SMB_FORMAT_USBLD     0x0200
 
