@@ -44,6 +44,8 @@
 #include <limits.h>
 #include <stdlib.h>
 #include <time.h>
+#include <delaythread.h>
+#include "include/diaglog.h"
 
 #include "include/guiwait.h"
 #include "include/selfupdate.h"
@@ -76,6 +78,14 @@ void DeferredIoWait::runWithMessage()
         // true hardware hang is diagnosable rather than a silent freeze on the
         // unbounded wait below (Codex audit, Medium 1).
         LOG("DeferredIoWait: art drain timed out; deferred IO may stall on stuck storage\n");
+        // An updater may safely be retried before it has touched the ELF.
+        // Do not start its RPCs while an art read still owns the channel.
+        if (updaterWait_ && !cancelOk) {
+            diagLog("Update: art I/O did not drain; updater request not submitted");
+            *flag_ = 0;
+            gLastDeferredTimedOut = 1;
+            return;
+        }
     }
 
     // A rejected request never runs, so nothing will ever clear *flag_ -- without this the loop below
@@ -102,6 +112,7 @@ void DeferredIoWait::runWithMessage()
     clock_t limitTicks = (clock_t)timeoutMs_ * (CLOCKS_PER_SEC / 1000);
     const clock_t updaterDrawInterval = CLOCKS_PER_SEC / 10;
     clock_t lastUpdaterDraw = startTick - updaterDrawInterval;
+    bool drewUpdaterFrame = false;
     gLastDeferredTimedOut = 0;
     while (*flag_) {
         if (timeoutMs_ > 0 && (clock() - startTick) >= limitTicks) {
@@ -123,12 +134,25 @@ void DeferredIoWait::runWithMessage()
                     continue;
                 }
                 lastUpdaterDraw = now;
+                if (!drewUpdaterFrame)
+                    diagLog("Update: first progress frame begin");
             }
             guiRenderTextScreen(status, false, updaterWait_);
+            if (updaterWait_) {
+                if (!drewUpdaterFrame) {
+                    diagLog("Update: first progress frame end");
+                    drewUpdaterFrame = true;
+                }
+                // Also yield after a successful frame, including HIRES. Its
+                // DMA scheduler raises the GUI thread above the I/O worker.
+                DelayThread(10000);
+            }
         } else {
             guiRenderTextScreen(message_);
         }
     }
+    if (updaterWait_)
+        diagLog("Update: GUI wait returned (busy %d)", (int)*flag_);
 }
 
 void DeferredIoWait::runWithDialog()
