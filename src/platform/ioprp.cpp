@@ -117,7 +117,7 @@ static inline void Align_offsets(void *base_address, unsigned int *offset_in, st
     }
 }
 
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
 // Physical-disc reset image: preserve ROM CDVDMAN/CDVDFSV and replace only EESYNC.
 // Based on hacan359's RA disc mode (cb713e68) and Neutrino's DVD reset layout.
 static const struct

@@ -2253,6 +2253,12 @@ void _libcglue_timezone_update(void) {}
 void _libcglue_rtc_update(void) {}
 }
 
+/* Disc launch from Launchstation: no GUI pump, the boot is not cancelled from here. */
+static int discLaunchProgress(void)
+{
+    return 0;
+}
+
 int main(int argc, char *argv[])
 {
 #ifdef __DECI2_DEBUG
@@ -2309,6 +2315,11 @@ int main(int argc, char *argv[])
     }
 
     init();
+    /* Launched by Launchstation for a disc in the drive: boot it now. Returns only when the disc cannot
+     * boot, and then the menu opens as usual. */
+    /* argv[1] is "disc" or "disc,<pad emulator 0/1>,<PadEmuSettings>,<PadMacroSettings>" (decimal). */
+    if (argc == 2 && !strncmp(argv[1], "disc", 4) && (argv[1][4] == '\0' || argv[1][4] == ','))
+        sysLaunchDisc(discLaunchProgress, argv[1]);
     menuWatchStep(MENUWATCH_BOOT_INTRO);
 
     // until this point in the code is reached, only PREINIT_LOG macro should be used

@@ -36,8 +36,7 @@ bdm = read('src/sources/bdmsupport.cpp')
 launch = read('src/sources/bdmlaunch.cpp')
 system = read('src/platform/system.cpp')
 iopmgr = read('ee_core/src/iopmgr.c')
-main_c = read('ee_core/src/main.c')
-ee_core_h = read('ee_core/include/ee_core.h')
+core_config = read('ee_core/include/coreconfig.h')
 modules_h = read('ee_core/include/modules.h')
 cdvdman_make = read('modules/iopcore/cdvdman/Makefile')
 ioplib = read('modules/iopcore/cdvdman/ioplib_util.c')
@@ -149,11 +148,12 @@ check('bdm_ata_cdvdman, bdm_udp_cdvdman, udpfs_cdvdman, pccf_cdvdman' in ps2yaml
 check('IMPORT_BIN2C(bdm_udp_cdvdman_irx);' in extern_irx, 'extern_irx.h: bdm_udp_cdvdman_irx is declared')
 
 # 5. The EE core: both modes parsed and their chains reloaded in order with the static IP.
-check(re.search(r'BDM_CF_MODE = 32,\n\s*BDM_UDP_MODE,[^\n]*\n\s*BDM_UFS_MODE,', ee_core_h) is not None,
-      'ee_core.h: BDM_UDP_MODE and BDM_UFS_MODE follow BDM_CF_MODE')
+check(re.search(r'BDM_CF_MODE = 32,\n\s*BDM_UDP_MODE,[^\n]*\n\s*BDM_UFS_MODE,', core_config) is not None,
+      'coreconfig.h: BDM_UDP_MODE and BDM_UFS_MODE follow BDM_CF_MODE')
 for mode in ('BDM_UDP_MODE', 'BDM_UFS_MODE'):
-    check('!_strncmp(config->GameModeDesc, "%s", 12))\n        config->GameMode = %s;' % (mode, mode) in main_c,
-          'ee_core main.c: %s is parsed' % mode)
+    check('{ "%s", eeCore::%s }' % (mode, mode) in system and
+          'config->GameMode = sysCoreGameMode(mode_str);' in system,
+          'system.cpp: %s is handed to the EE core' % mode)
 check(re.search(r'OPL_MODULE_ID_PCCF = 60,\n(?:\s*//[^\n]*\n|\s*\n)*\s*OPL_MODULE_ID_SMAP_UDPBD,\n\s*OPL_MODULE_ID_UDPFS_SMAP,\n'
                 r'\s*OPL_MODULE_ID_UDPFS_MINISTACK,\n\s*OPL_MODULE_ID_UDPFS_BD,\n\s*OPL_MODULE_ID_UDPFS_FHI,[^\n]*\n\s*OPL_MODULE_ID_COUNT', modules_h) is not None,
       'modules.h: the network block IDs are appended after PCCF')

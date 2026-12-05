@@ -18,8 +18,8 @@
 #include "include/ranet.h"
 #include "modules/network/common/ra_snap.h"
 #include "include/ra_features.h"
-#include "include/supportbase.h" // sbGetRaHunt: the in-game menu's LEFT TO HUNT
 #endif
+#include "include/supportbase.h" // sbGetRaHunt (the in-game menu's LEFT TO HUNT), sbEnsureIgrUsbDrivers
 
 namespace
 {
@@ -317,6 +317,28 @@ public:
         return ::discCheckBusy() != 0;
 #else
         return false;
+#endif
+    }
+
+    bool discPadEmuDefaults(unsigned int &pad, unsigned int &macros) override
+    {
+        int enabled = 0, savedPad = 0, savedMacros = 0;
+#ifdef PADEMU
+        config_set_t *configGame = configGetByType(CONFIG_GAME);
+        configGetInt(configGame, CONFIG_ITEM_ENABLEPADEMU, &enabled);
+        configGetInt(configGame, CONFIG_ITEM_PADEMUSETTINGS, &savedPad);
+        configGetInt(configGame, CONFIG_ITEM_PADMACROSETTINGS, &savedMacros);
+#endif
+        pad = (unsigned int)savedPad;
+        macros = (unsigned int)savedMacros;
+        return enabled != 0;
+    }
+
+    void discCorePrepare() override
+    {
+        sbEnsureIgrUsbDrivers(0);
+#ifdef RETROACHIEVEMENTS
+        ClearWatchList();
 #endif
     }
 };

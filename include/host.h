@@ -126,6 +126,12 @@ public:
     // sbGetRaHunt); NULL when there was none for this file. Always NULL outside RetroAchievements builds.
     virtual const unsigned char *igrRaHunt(const char *file, int *count, int *bytes, int *total, int *unlocked) = 0;
     virtual bool discCheckBusy() = 0;
+    // A disc launched without per-launch PADEMU settings uses the user's saved global ones (conf_game.cfg), never
+    // the runtime globals. Returns whether PADEMU is enabled there; always false in builds without PADEMU.
+    virtual bool discPadEmuDefaults(unsigned int &pad, unsigned int &macros) = 0;
+    // Before a PADEMU disc goes through the EE core: the IGR USB drivers fetched while mc0: is still the boot card,
+    // and no RetroAchievements watch list left from an earlier game (a plain disc launch carries none).
+    virtual void discCorePrepare() = 0;
 };
 
 namespace host

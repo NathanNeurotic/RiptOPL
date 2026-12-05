@@ -162,15 +162,25 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
 
     DPRINTF("Loading extra IOP modules...\n");
 
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
+    // ROM CDVDMAN provides neither DEV9 nor SMSUTILS. Load both ahead of the
+    // network stack when needed. PADEMU also imports SMSUTILS on its own.
+    if (config->GameMode == DISC_MODE) {
+        int discNetwork = 0;
 #ifdef RETROACHIEVEMENTS
-    // Physical discs use ROM CDVDMAN, so DEV9 and SMSUTILS must load separately.
-    if (config->GameMode == DISC_MODE && (RA_TelemetryWanted(config)
-#ifdef __LOAD_DEBUG_MODULES
-                                          || 1
+        discNetwork = RA_TelemetryWanted(config);
 #endif
-                                          )) {
-        LoadOPLModule(OPL_MODULE_ID_DEV9, 0, 0, NULL);
-        LoadOPLModule(OPL_MODULE_ID_SMSUTILS, 0, 0, NULL);
+#if defined(__LOAD_DEBUG_MODULES) && !defined(TTY_PPC)
+        discNetwork = 1;
+#endif
+        if (discNetwork)
+            LoadOPLModule(OPL_MODULE_ID_DEV9, 0, 0, NULL);
+#ifdef PADEMU
+        if (discNetwork || config->EnablePadEmuOp)
+#else
+        if (discNetwork)
+#endif
+            LoadOPLModule(OPL_MODULE_ID_SMSUTILS, 0, 0, NULL);
     }
 #endif
 
@@ -274,7 +284,7 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
             break;
         case HDD_MODE:
             break;
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
         case DISC_MODE:
             break; // ROM CDVDMAN serves the optical drive.
 #endif
@@ -457,6 +467,8 @@ int New_Reset_Iop(const char *arg, int arglen)
 #ifdef PADEMU
     if (iop_reboot_count >= 2 && config->EnablePadEmuOp) {
         char args_for_pademu[8];
+        // ResetIopSpecial already loaded SMSUTILS for DISC_MODE PADEMU launches (ROM CDVDMAN does
+        // not provide it); other modes get it from the OPL CDVDMAN.
         memcpy(args_for_pademu, &config->PadEmuSettings, 4);
         memcpy(args_for_pademu + 4, &config->PadMacroSettings, 4);
         LoadOPLModule(OPL_MODULE_ID_PADEMU, 0, sizeof(args_for_pademu), args_for_pademu);

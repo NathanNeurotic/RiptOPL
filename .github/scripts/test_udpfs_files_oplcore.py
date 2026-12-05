@@ -40,8 +40,7 @@ system = read('src/platform/system.cpp')
 guigame = read('src/ui/guigame.cpp')
 menusys = read('src/ui/menusys.cpp')
 iopmgr = read('ee_core/src/iopmgr.c')
-main_c = read('ee_core/src/main.c')
-ee_core_h = read('ee_core/include/ee_core.h')
+core_config = read('ee_core/include/coreconfig.h')
 modmgr = read('ee_core/src/modmgr.c')
 ps2yaml = read('ps2.yaml')
 extern_irx = read('include/extern_irx.h')
@@ -140,9 +139,10 @@ check(all(i >= 0 for i in ids) and ids == sorted(ids) and '&udpfs_fhi_irx' in bl
       'system.cpp: UDPFS Files packs udpfs_smap, udpfs_ministack and udpfs_fhi (not udpfs_ioman)')
 
 # 4. The EE core parses the mode and loads the chain in order, every module a required transport.
-check(re.search(r'BDM_UFS_MODE,[^\n]*\n\s*UDPFS_FILE_MODE,', ee_core_h) is not None, 'ee_core.h: UDPFS_FILE_MODE follows BDM_UFS_MODE')
-check('!_strncmp(config->GameModeDesc, "UDPFS_MODE", 10))\n        config->GameMode = UDPFS_FILE_MODE;' in main_c,
-      'ee_core main.c: UDPFS_MODE is parsed')
+check(re.search(r'BDM_UFS_MODE,[^\n]*\n\s*UDPFS_FILE_MODE,', core_config) is not None, 'coreconfig.h: UDPFS_FILE_MODE follows BDM_UFS_MODE')
+check('{ "UDPFS_MODE", eeCore::UDPFS_FILE_MODE }' in system and
+      'config->GameMode = sysCoreGameMode(mode_str);' in system,
+      'system.cpp: UDPFS_MODE is handed to the EE core')
 case = iopmgr[iopmgr.find('case BDM_UDP_MODE:'):]
 case = case[:case.find('break;') + 6]
 check('case UDPFS_FILE_MODE: {' in case and

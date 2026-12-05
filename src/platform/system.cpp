@@ -808,7 +808,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
     int i, modcount;
     unsigned int curIrxSize, size_ioprp_image, total_size;
 
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
     if (!strcmp(mode_str, "DISC_MODE")) {
         // No emulated storage driver for the physical drive.
     } else
@@ -863,7 +863,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
     irxtable = (irxtab_t *)ModuleStorage;
     irxptr_tab = (irxptr_t *)((unsigned char *)irxtable + sizeof(irxtab_t));
     size_ioprp_image = size_IOPRP_img + size_cdvdman_irx + size_cdvdfsv_irx + size_eesync_irx + 256;
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
     if (!strcmp(mode_str, "DISC_MODE"))
         size_ioprp_image = patch_IOPRP_image_disc_size();
 #endif
@@ -875,7 +875,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
         LOG("IOPRP image allocation failed (%d bytes)\n", size_ioprp_image);
         size_ioprp_image = 0;
     } else {
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
         if (!strcmp(mode_str, "DISC_MODE"))
             size_ioprp_image = patch_IOPRP_image_disc(ioprp_image);
         else
@@ -964,10 +964,14 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
         irxptr_tab[modcount].info = size_udpfs_fhi_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_UDPFS_FHI);
         irxptr_tab[modcount++].ptr = (void *)&udpfs_fhi_irx;
     }
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
     if (!strcmp(mode_str, "DISC_MODE") && (modules & CORE_IRX_ETH)) {
         irxptr_tab[modcount].info = size_ps2dev9_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_DEV9);
         irxptr_tab[modcount++].ptr = (void *)&ps2dev9_irx;
+    }
+    // PADEMU is built with USE_SMSUTILS and fails to link (-200) without it. The disc path has no
+    // OPL CDVDMAN to provide it, so it is packed here whenever PADEMU or the network needs it.
+    if (!strcmp(mode_str, "DISC_MODE") && ((modules & CORE_IRX_ETH) PADEMU_ARG)) {
         irxptr_tab[modcount].info = size_smsutils_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_SMSUTILS);
         irxptr_tab[modcount++].ptr = (void *)&smsutils_irx;
     }
@@ -1054,7 +1058,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
 #endif
 #endif
 
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
     if (strcmp(mode_str, "DISC_MODE") != 0)
 #endif
         modcount += addIopPatch(mode_str, startup, &irxptr_tab[modcount]);
@@ -1409,7 +1413,37 @@ static void *sysReserveIgrStack(void *storage, unsigned int &size, unsigned int 
     return (void *)end;
 }
 
-void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdvdman_irx, void **cdvdman_irx, int size_mcemu_irx, void **mcemu_irx, int EnablePS2Logo, unsigned int compatflags)
+static char sysCoreGameMode(const char *mode)
+{
+    static const struct
+    {
+        const char *name;
+        eeCore::GAME_MODE value;
+    } modes[] = {
+        { "BDM_ILK_MODE", eeCore::BDM_ILK_MODE },
+        { "BDM_M4S_MODE", eeCore::BDM_M4S_MODE },
+        { "BDM_USB_MODE", eeCore::BDM_USB_MODE },
+        { "BDM_CF_MODE", eeCore::BDM_CF_MODE },
+        { "BDM_ATA_MODE", eeCore::BDM_HDD_MODE },
+        { "BDM_UDP_MODE", eeCore::BDM_UDP_MODE },
+        { "BDM_UFS_MODE", eeCore::BDM_UFS_MODE },
+        { "UDPFS_MODE", eeCore::UDPFS_FILE_MODE },
+        { "HTTP_MODE", eeCore::HTTP_MODE },
+        { "ETH_MODE", eeCore::ETH_MODE },
+        { "HDD_MODE", eeCore::HDD_MODE },
+        { "MMCE_MODE", eeCore::MMCE_MODE },
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
+        { "DISC_MODE", eeCore::DISC_MODE },
+#endif
+    };
+    for (const auto &entry : modes) {
+        if (strcmp(entry.name, mode) == 0)
+            return entry.value;
+    }
+    return eeCore::BDM_ILK_MODE;
+}
+
+void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdvdman_irx, void **cdvdman_irx, int size_mcemu_irx, void **mcemu_irx, int EnablePS2Logo, unsigned int compatflags, const char *discBootPath)
 {
     unsigned int modules, ModuleStorageSize;
     void *ModuleStorage, *ModuleStorageEnd;
@@ -1419,9 +1453,17 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     elf_pheader_t *eph;
     void *pdata;
     int argc, i;
-    char ElfPath[32];
+    char ElfPath[8 + 64 + 2 + 1]; // cdrom0:\ + executable + ;1, or BOOT2 verbatim
     char *argv[4];
     void *eeloadCopy, *initUserMemory;
+
+    const int pathLen = discBootPath != NULL
+                            ? snprintf(ElfPath, sizeof(ElfPath), "%s", discBootPath)
+                            : snprintf(ElfPath, sizeof(ElfPath), "cdrom0:\\%s;1", filename);
+    if (pathLen < 0 || pathLen >= (int)sizeof(ElfPath)) {
+        LOG("sysLaunchLoaderElf: boot path too long: %s\n", filename);
+        return;
+    }
 
     diagLog("launch: OPL core, %s, %s, logo %d, compat 0x%x", mode_str, filename, EnablePS2Logo, compatflags);
 
@@ -1467,7 +1509,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 #endif
     }
 
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
     const int discMode = !strcmp(mode_str, "DISC_MODE");
 #else
     const int discMode = 0;
@@ -1623,6 +1665,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     config->magic[1] = EE_CORE_MAGIC_1;
 
     snprintf(config->ExitPath, sizeof(config->ExitPath), "%s", gExitPath);
+    config->GameMode = sysCoreGameMode(mode_str);
     snprintf(config->GameModeDesc, sizeof(config->GameModeDesc), "%s", mode_str);
 
     config->EnableDebug = gEnableDebug;
@@ -1652,7 +1695,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 
 
 #ifdef PADEMU
-    config->EnablePadEmuOp = !discMode && gEnablePadEmu;
+    config->EnablePadEmuOp = gEnablePadEmu; // carried into DISC_MODE too, not only ISO launches
     config->PadEmuSettings = (unsigned int)(gPadEmuSettings >> 8);
     config->PadMacroSettings = (unsigned int)(gPadMacroSettings);
 #endif
@@ -1735,7 +1778,6 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
         }
     }
 
-    snprintf(ElfPath, sizeof(ElfPath), "cdrom0:\\%s;1", filename);
     argv[argc] = ElfPath;
     argc++;
 
