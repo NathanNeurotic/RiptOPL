@@ -1064,8 +1064,6 @@ void UdpfsSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
         return;
     }
 
-    // The game's Loader Core, else the global core (bdmNetBlockCoreLoader); the OPL core also when
-    // Neutrino cannot run it (no neutrino.elf, a .zso image), as on the udp BDM device and MMCE.
     // NB: Neutrino's VMC emulation is emitted as discrete -mcN args (sbBuildVmcNeutrinoArgs below); the
     // OPL core leg uses mmce_mcemu (udpfsLaunchOplCore).
 
@@ -1081,17 +1079,20 @@ void UdpfsSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     }
     // Resolved while `game`/`configSet` are still valid -- deinit frees them.
     const char *neutrinoPath = NULL;
-    int coreLoader = bdmNetBlockCoreLoader(configSet);
+    int coreLoader = bdmNetBlockCoreLoader(configSet, NET_BOOT_UDPFS);
     if (coreLoader) {
+        const bool requireOplChoice = bdmNetRequiresExplicitOpl(NET_BOOT_UDPFS);
         neutrinoPath = sbResolveNeutrinoPath(udpfsPrefix);
         if (!strcasecmp(game->extension, ".zso")) {
             // game->extension is stored verbatim, so ".ZSO" must reject here too.
-            host::ui().warning(_l(_STR_NEUTRINO_BAD_FORMAT), 6);
+            host::ui().warning(_l(requireOplChoice ? _STR_RA_UDPFS_NEUTRINO_BAD_FORMAT : _STR_NEUTRINO_BAD_FORMAT), 6);
             coreLoader = 0;
         } else if (neutrinoPath == NULL) {
-            host::ui().warning(_l(_STR_NEUTRINO_NOT_FOUND), 6);
+            host::ui().warning(_l(requireOplChoice ? _STR_RA_UDPFS_NEUTRINO_NOT_FOUND : _STR_NEUTRINO_NOT_FOUND), 6);
             coreLoader = 0;
         }
+        if (!coreLoader && requireOplChoice)
+            return;
     }
     if (!coreLoader) {
         udpfsLaunchOplCore(itemList, game, configSet);

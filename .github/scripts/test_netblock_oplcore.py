@@ -45,14 +45,23 @@ extern_irx = read('include/extern_irx.h')
 menusys = read('src/ui/menusys.cpp')
 guigame = read('src/ui/guigame.cpp')
 
-# 1. The core picker: the game's own key, else the global Default Loader Core (<OPL> out of the box),
-# exactly as on every other device. Compiled from the source.
-picker = function(bdm, 'int bdmNetBlockCoreLoader(config_set_t *configSet)', 'src/sources/bdmsupport.cpp')
+# 1. The core picker and source defaults in RA and standard builds, compiled from production.
+picker = '\n'.join(function(bdm, signature, 'src/sources/bdmsupport.cpp') for signature in (
+    'bool bdmNetRequiresExplicitOpl(int protocol)',
+    'int bdmNetBlockCoreLoader(config_set_t *configSet, int protocol)',
+    'int bdmDefaultCoreForMode(int mode)',
+))
 harness = r'''
 #include <assert.h>
+#include <stdbool.h>
 #include <stddef.h>
 #define CONFIG_ITEM_CORE_LOADER "$CoreLoader"
+enum { NET_BOOT_UDPBD, NET_BOOT_UDPFS };
+enum { UDPFS_MODE, BDM_MODE, USB_MODE };
 static int gDefaultCoreLoader = 0;
+static int loadedProtocol;
+static int bdmModeIsUDPBD(int mode) { return mode == BDM_MODE; }
+static int bdmGetLoadedNetProtocol(void) { return loadedProtocol; }
 typedef struct { int present, value; } config_set_t;
 static int configGetInt(config_set_t *c, const char *key, int *v)
 {
@@ -65,18 +74,31 @@ static int configGetInt(config_set_t *c, const char *key, int *v)
 int main(void)
 {
     config_set_t c = {0, 0};
-    int g;
-    for (g = 0; g <= 1; g++) {
+    for (int g = 0; g <= 1; g++) {
         gDefaultCoreLoader = g;
-        c.present = 0;
-        assert(bdmNetBlockCoreLoader(NULL) == g);  /* no config: the global core */
-        assert(bdmNetBlockCoreLoader(&c) == g);    /* no key ("Default"): the global core */
-        c.present = 1; c.value = 2;
-        assert(bdmNetBlockCoreLoader(&c) == g);    /* a stored "Default": the global core */
-        c.value = 1;
-        assert(bdmNetBlockCoreLoader(&c) == 1);    /* Neutrino, whatever the global */
-        c.value = 0;
-        assert(bdmNetBlockCoreLoader(&c) == 0);    /* <OPL>, whatever the global */
+        assert(bdmDefaultCoreForMode(USB_MODE) == g);
+        for (loadedProtocol = NET_BOOT_UDPBD; loadedProtocol <= NET_BOOT_UDPFS; loadedProtocol++) {
+            bool requireOplChoice = false;
+            int filesDefault = g;
+#ifdef RETROACHIEVEMENTS
+            requireOplChoice = loadedProtocol == NET_BOOT_UDPFS;
+            filesDefault = 1;
+#endif
+            const int expected = requireOplChoice ? 1 : g;
+            assert(bdmNetRequiresExplicitOpl(loadedProtocol) == requireOplChoice);
+            assert(bdmDefaultCoreForMode(UDPFS_MODE) == filesDefault);
+            assert(bdmDefaultCoreForMode(BDM_MODE) == expected);
+            c.present = 0;
+            assert(bdmNetBlockCoreLoader(NULL, loadedProtocol) == expected);
+            assert(bdmNetBlockCoreLoader(&c, loadedProtocol) == expected);
+            c.present = 1;
+            c.value = 2;
+            assert(bdmNetBlockCoreLoader(&c, loadedProtocol) == expected);
+            c.value = 1;
+            assert(bdmNetBlockCoreLoader(&c, loadedProtocol) == 1);
+            c.value = 0;
+            assert(bdmNetBlockCoreLoader(&c, loadedProtocol) == 0);
+        }
     }
     return 0;
 }
@@ -86,29 +108,29 @@ if picker:
         c = Path(tmp) / 'picker.c'
         exe = Path(tmp) / ('picker' + ('.exe' if sys.platform == 'win32' else ''))
         c.write_text(harness, encoding='utf-8')
-        build = subprocess.run(['gcc', '-std=c99', '-Wall', '-Wextra', '-Werror', str(c), '-o', str(exe)],
-                               capture_output=True, text=True)
-        if build.returncode != 0:
-            failures.append('core picker harness did not compile:\n' + build.stderr)
-        elif subprocess.run([str(exe)]).returncode != 0:
-            failures.append('bdmNetBlockCoreLoader: wrong core for a config state')
+        for defines in ([], ['-DRETROACHIEVEMENTS']):
+            build = subprocess.run(['gcc', '-std=c99', '-Wall', '-Wextra', '-Werror', *defines, str(c), '-o', str(exe)],
+                                   capture_output=True, text=True)
+            if build.returncode != 0:
+                failures.append('core picker harness did not compile:\n' + build.stderr)
+            elif subprocess.run([str(exe)]).returncode != 0:
+                failures.append(f'core picker: wrong core for a config state with {defines}')
 
 # 2. Every place that resolves the core of a udp game uses the picker (UDPFS Files too, since its OPL
 # core leg; test_udpfs_files_oplcore.py checks that leg).
 neutrino = function(launch, 'int NeutrinoLauncher::tryLaunch(', 'src/sources/bdmlaunch.cpp')
-check('if (isUdp)\n        coreLoader = bdmNetBlockCoreLoader(configSet);' in neutrino,
-      'NeutrinoLauncher::tryLaunch: the udp device must take its core from bdmNetBlockCoreLoader')
-check('int failResult = 0;' in neutrino,
-      'NeutrinoLauncher::tryLaunch: a failed udp Neutrino leg falls back to the OPL core, like local devices')
+check('const int netProtocol = isUdp ? bdmGetLoadedNetProtocol() : -1;' in neutrino and
+      'coreLoader = bdmNetBlockCoreLoader(configSet, netProtocol);' in neutrino,
+      'NeutrinoLauncher::tryLaunch: the udp core picker uses the resident protocol')
+check('const int failResult = bdmNetRequiresExplicitOpl(netProtocol);' in neutrino and
+      neutrino.count('return abortLaunch(failResult, configSet);') == 2,
+      'NeutrinoLauncher::tryLaunch: missing or unsupported Neutrino aborts when OPL requires opt-in')
 check('return abortLaunch(isUdp ? 1 : failResult, configSet);' in neutrino,
       'Neutrino leg: a failed preflight (bsd toml) on udp aborts, as its toast says')
 check('_STR_NET_NEEDS_NEUTRINO' not in neutrino,
       'NeutrinoLauncher::tryLaunch: udp games are no longer Neutrino-only')
-# The menu and the game settings screen have no udp exception left: they follow the global core.
-check('bdmNetBlockCoreLoader' not in menusys and 'bdmNetBlockCoreLoader' not in guigame,
-      'menusys.cpp / guigame.cpp: no udp-only core rule (udp follows the global core like every device)')
-check('coreDefaultNeutrino' not in guigame,
-      'guigame.cpp: the Loader row\'s "Default" names the global core on udp too')
+check('bdmDefaultCoreForMode(sourceMode)' in menusys and 'bdmDefaultCoreForMode(sourceMode)' in guigame,
+      'menusys.cpp / guigame.cpp: the settings use the same source default as launch')
 
 # 3. The native launch: the udp CDVDMAN variant, DEV9/SMAP faked, the mode chosen from the resident chain.
 check('irx = &bdm_udp_cdvdman_irx;' in launch and 'irx_size = size_bdm_udp_cdvdman_irx;' in launch,

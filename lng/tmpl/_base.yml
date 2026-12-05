@@ -3052,3 +3052,7 @@ gui_strings:
   string: Could not update the saved patches.
 - label: RA_PATCH_IMAGE_CHANGED
   string: Saved patches skipped. Check the game version in Game patches.
+- label: RA_UDPFS_NEUTRINO_BAD_FORMAT
+  string: Neutrino cannot run this format. Choose <OPL> in the game's Loader Core to play without achievements.
+- label: RA_UDPFS_NEUTRINO_NOT_FOUND
+  string: Neutrino ELF not found. Install the RA kit's neutrino folder or choose <OPL> to play without achievements.
