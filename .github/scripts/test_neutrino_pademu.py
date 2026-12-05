@@ -31,6 +31,11 @@ def function(path, signature):
 warning = function("src/sources/supportbase.cpp", "void sysNeutrinoWarnPadEmu(")
 core = function("src/ui/menusys.cpp", "static int menuConfigSourceMode(") + "\n" + \
     function("src/ui/menusys.cpp", "static int gameMenuCoreIsNeutrino(")
+picker = "\n".join(function("src/sources/bdmsupport.cpp", signature) for signature in (
+    "bool bdmNetRequiresExplicitOpl(",
+    "int bdmNetBlockCoreLoader(",
+    "int bdmDefaultCoreForMode(",
+))
 legs = {"src/sources/bdmlaunch.cpp": 1, "src/sources/hddsupport.cpp": 2,
         "src/sources/mmcesupport.cpp": 1, "src/sources/udpfssupport.cpp": 1}
 for path, count in legs.items():
@@ -67,6 +72,7 @@ static const char *_l(int) { return "warning"; }
 struct Ui { int msgBox(const char *, int, void *) { notices++; return 1; } };
 namespace host { static Ui ui() { return Ui(); } }
 enum { ETH_MODE=1, HTTP_MODE, UDPFS_MODE, BDM_MODE, FAV_MODE, HDD_MODE, LIB_VIEW_PS1 };
+enum { NET_BOOT_UDPBD, NET_BOOT_UDPFS };
 typedef struct { int mode; } item_list_t;
 typedef struct { struct { int id; } item; } row_t;
 typedef struct { void *userdata; row_t *current; } menu_t;
@@ -76,11 +82,14 @@ static row_t row;
 static menu_t menu = { &support, &row };
 static selected_t selected = { &menu }, *selected_item = &selected;
 static config_set_t *itemConfig = &game;
-static int gDefaultCoreLoader, view, favMode, udpbd, pccf;
+static int gDefaultCoreLoader, view, favMode, udpbd, pccf, netProtocol;
 static int menuSelectedRowView(item_list_t *) { return view; }
 static int favGetItemSourceMode(int) { return favMode; }
 static int bdmModeIsPCCF(int mode) { return mode == BDM_MODE && pccf; }
+static int bdmModeIsUDPBD(int mode) { return mode == BDM_MODE && udpbd; }
+static int bdmGetLoadedNetProtocol(void) { return netProtocol; }
 @WARNING@
+@PICKER@
 @CORE@
 int main(void) {
     global.enabled_present=1; global.enabled=1;
@@ -108,12 +117,18 @@ int main(void) {
                     for (udpbd=0; udpbd<2; udpbd++) {
                         for (pccf=0; pccf<2; pccf++) {
                             if (udpbd && pccf) continue;
-                            view=0;
-                            int expected=(choice<0 || choice==2) ? defaultCore : choice;
-                            if (mode==HTTP_MODE || (mode==BDM_MODE && pccf)) expected=0;
-                            /* UDPFS and UDPBD follow the same rule as every other device */
-                            assert(gameMenuCoreIsNeutrino()==expected);
-                            view=LIB_VIEW_PS1; assert(gameMenuCoreIsNeutrino()==0);
+                            for (netProtocol=NET_BOOT_UDPBD; netProtocol<=NET_BOOT_UDPFS; netProtocol++) {
+                                view=0;
+                                int sourceDefault=defaultCore;
+#ifdef RETROACHIEVEMENTS
+                                if (mode==UDPFS_MODE || (mode==BDM_MODE && udpbd && netProtocol==NET_BOOT_UDPFS))
+                                    sourceDefault=1;
+#endif
+                                int expected=(choice<0 || choice==2) ? sourceDefault : choice;
+                                if (mode==HTTP_MODE || (mode==BDM_MODE && pccf)) expected=0;
+                                assert(gameMenuCoreIsNeutrino()==expected);
+                                view=LIB_VIEW_PS1; assert(gameMenuCoreIsNeutrino()==0);
+                            }
                         }
                     }
                 }
@@ -122,14 +137,15 @@ int main(void) {
     }
     return 0;
 }
-'''.replace("@WARNING@", warning).replace("@CORE@", core)
+'''.replace("@WARNING@", warning).replace("@CORE@", core).replace("@PICKER@", picker)
 
 with tempfile.TemporaryDirectory() as directory:
     path = Path(directory)
     (path / "test.cpp").write_text(program, encoding="utf-8")
-    subprocess.run(["g++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-DPADEMU",
-                    str(path / "test.cpp"), "-o", str(path / "test.exe")], check=True)
-    subprocess.run([str(path / "test.exe")], check=True)
+    for defines in ([], ["-DRETROACHIEVEMENTS"]):
+        subprocess.run(["g++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-DPADEMU", *defines,
+                        str(path / "test.cpp"), "-o", str(path / "test.exe")], check=True)
+        subprocess.run([str(path / "test.exe")], check=True)
     # PADEMU-disabled builds must keep the shared launch calls harmless.
     disabled = "#include <stddef.h>\ntypedef int config_set_t;\n" + warning + "\nint main(void) { sysNeutrinoWarnPadEmu(NULL); return 0; }\n"
     (path / "disabled.cpp").write_text(disabled, encoding="utf-8")

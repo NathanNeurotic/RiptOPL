@@ -3346,26 +3346,25 @@ void menuRenderGameMenu()
 // take effect (checklist item 22's guidance half).
 static int gameMenuCoreIsNeutrino(void)
 {
-    int coreLoader = gDefaultCoreLoader; // no per-game $CoreLoader key -> follow the global default core
+    int coreLoader = 2; // Default
+    int sourceMode = -1;
     if (itemConfig != NULL)
         configGetInt(itemConfig, CONFIG_ITEM_CORE_LOADER, &coreLoader);
-    if (coreLoader == 2)
-        coreLoader = gDefaultCoreLoader;
     // VCD (PS1) games launch ONLY via POPSTARTER -- never Neutrino -- so a keyless VCD must not
     // inherit a Neutrino global default here, or its Cheats/GSM/OSD menu entries get blocked with
     // the wrong "not available under Neutrino" message. SMB follows the global core with
     // per-game overrides, just like its launch leg (ethTryNeutrino).
-    // HTTP and CF are native-only too; UDPFS (Files and IMG) and UDPBD follow the global core like SMB.
+    // HTTP and CF are native-only too.
     // Favorites follow the device that owns the row.
     if (selected_item != NULL && selected_item->item != NULL) {
         item_list_t *support = (item_list_t *)selected_item->item->userdata;
         if (support != NULL) {
-            int sourceMode = menuConfigSourceMode(support);
+            sourceMode = menuConfigSourceMode(support);
             if (menuSelectedRowView(support) == LIB_VIEW_PS1 || sourceMode == HTTP_MODE || bdmModeIsPCCF(sourceMode))
                 return 0;
         }
     }
-    return coreLoader;
+    return coreLoader == 2 ? bdmDefaultCoreForMode(sourceMode) : coreLoader;
 }
 
 #ifdef RETROACHIEVEMENTS

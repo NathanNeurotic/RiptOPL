@@ -247,8 +247,10 @@ static int guiGameVMCUpdater(int modified)
 
 int guiGameResolveEffectiveCore(config_set_t *configSet, item_list_t *support, int id)
 {
-    int key = 2; // the game's own $CoreLoader; 2 = none, follow the global
-    int core;
+    int key = 2; // the game's own $CoreLoader; 2 = use the source's default
+    int sourceMode = support == NULL           ? -1 :
+                     support->mode == FAV_MODE ? favGetItemSourceMode(id) :
+                                                 support->mode;
     if (configSet != NULL)
         configGetInt(configSet, CONFIG_ITEM_CORE_LOADER, &key);
     else if (support != NULL && support->source != NULL) {
@@ -256,10 +258,9 @@ int guiGameResolveEffectiveCore(config_set_t *configSet, item_list_t *support, i
         if (gameConfig != NULL)
             configGetInt(gameConfig, CONFIG_ITEM_CORE_LOADER, &key);
     }
-    core = key == 2 ? gDefaultCoreLoader : key;
     if (support != NULL && libListRowView(support, id) == LIB_VIEW_PS1)
-        core = 0;
-    return core;
+        return 0;
+    return key == 2 ? bdmDefaultCoreForMode(sourceMode) : key;
 }
 
 // <device>VMC/<name>.bin on the row's own device (a favourite's owner) -- the file the native launch
@@ -666,10 +667,10 @@ int guiGameAutoCreateVmc(item_list_t *support, int id, config_set_t *configSet)
     if (backing == NULL || !backing->enabled || !gsOf(backing)->hasCheckVmc() || backing->mode == HTTP_MODE || bdmModeIsPCCF(backing->mode) ||
         bdmModeIsReadOnly(backing->mode) || (backing->mode == ETH_MODE && ethIsReadOnly()))
         return 1;
-    int loader = gDefaultCoreLoader;
+    int loader = 2;
     configGetInt(configSet, CONFIG_ITEM_CORE_LOADER, &loader);
     if (loader == 2)
-        loader = gDefaultCoreLoader;
+        loader = bdmDefaultCoreForMode(backing->mode);
     if (backing->mode == ETH_MODE)
         loader = 0; // a game with a VMC stays on the OPL core on SMB, whatever its key (ethTryNeutrino)
     if (backing->mode == HDD_MODE && loader == 1)
@@ -1575,6 +1576,7 @@ static int ilinkIdNativeCapable = 1;
 // row greyed for a VCD game even when the global default core is Neutrino (the locked "Default" row
 // would otherwise resolve to the global and un-grey them).
 static int coreNeverNeutrino = 0;
+static int compatDefaultCore = 0;
 // The core whose title defaults filled the compatibility checkboxes in guiGameLoadConfig. Saving compares
 // against that core's defaults: the Loader row can change afterwards without refilling the checkboxes.
 static int compatShownNeutrino = 0;
@@ -1650,16 +1652,15 @@ static void guiGameSaveGSMGlobalConfig(config_set_t *configGame)
     configSetInt(configGame, CONFIG_ITEM_GSMFIELDFIX, GSMFIELDFix);
 }
 
-// The core the compatibility dialog's Loader row selects, resolving "Default" to the global core. Sources
-// that boot one core only (see guiGameResolveEffectiveCore) answer for themselves.
-static int guiGameDialogCoreIsNeutrino(int neverNeutrino)
+// Resolve the Compatibility dialog's Loader row against the source's default.
+static int guiGameDialogCoreIsNeutrino(int neverNeutrino, int defaultCore)
 {
     int coreChoice = 0;
 
     if (neverNeutrino)
         return 0;
     diaGetInt(diaCompatConfig, COMPAT_LOADER, &coreChoice);
-    return (coreChoice == 1) || (coreChoice == 2 && gDefaultCoreLoader == 1);
+    return (coreChoice == 1) || (coreChoice == 2 && defaultCore == 1);
 }
 
 /* Read before changing any configuration; an invalid edit must not be saved. */
@@ -1686,14 +1687,8 @@ static int guiGameReadILinkID(char normalized[17])
 
 static void guiGameSetCoreAwareState(void)
 {
-    int coreChoice = 0, neutrino = 0, neutrinoVideo = 0;
-    diaGetInt(diaCompatConfig, COMPAT_LOADER, &coreChoice);
-    // COMPAT_LOADER: 0=<OPL>, 1=Neutrino, 2=Default(follow global). The effective core is Neutrino
-    // iff explicitly Neutrino, OR "Default" while the global gDefaultCoreLoader is Neutrino -- so the
-    // Neutrino-only rows grey correctly even when the game defers its core to the global setting.
-    neutrino = (coreChoice == 1) || (coreChoice == 2 && gDefaultCoreLoader == 1);
-    if (coreNeverNeutrino)
-        neutrino = 0; // VCD (POPSTARTER-only): keep all Neutrino-only rows greyed regardless of the global
+    const int neutrino = guiGameDialogCoreIsNeutrino(coreNeverNeutrino, compatDefaultCore);
+    int neutrinoVideo = 0;
     diaGetInt(diaCompatConfig, COMPAT_NEUTRINO_VIDEO, &neutrinoVideo);
     // Resolve the "Default" row to the global it follows, so the comp-half grey below reflects the
     // EFFECTIVE video mode (a game on "Default" with a non-Off global default has a live comp row).
@@ -1742,10 +1737,7 @@ void guiGameShowCompatConfig(int id, item_list_t *support, config_set_t *configS
     else
         diaSetEnum(diaCompatConfig, COMPAT_DMA, dmaModesNone);
 
-    // Index 0/1 == the stored $CoreLoader value (0=<OPL>, 1=Neutrino); index 2 "Default" = no per-game
-    // key -> follow the global gDefaultCoreLoader. Keeping 0/1 aligned with the stored ints means the
-    // UDPFS Files lock (index 1) and the launch-side value semantics are untouched -- only "Default" is new.
-    // "Default" names the core it resolves to here, filled in below.
+    // Keep 0/1 aligned with the stored $CoreLoader values. "Default" (2) names the source's default.
     static char loaderDefault[48];
     const char *loaders[] = {"<OPL>", "Neutrino", loaderDefault, NULL};
     diaSetEnum(diaCompatConfig, COMPAT_LOADER, loaders);
@@ -1778,12 +1770,13 @@ void guiGameShowCompatConfig(int id, item_list_t *support, config_set_t *configS
     // bus. SMB follows the global core with per-game overrides (ethTryNeutrino).
     ilinkIdNativeCapable = support == NULL || (support->mode != APP_MODE && libListRowView(support, id) == LIB_VIEW_ISO);
     coreNeverNeutrino = (support != NULL && ((libListRowView(support, id) == LIB_VIEW_PS1) || sourceMode == HTTP_MODE || bdmModeIsPCCF(sourceMode)));
+    compatDefaultCore = bdmDefaultCoreForMode(sourceMode);
 
     if (support != NULL && libListRowView(support, id) == LIB_VIEW_PS1) // POPSTARTER: neither core
         snprintf(loaderDefault, sizeof(loaderDefault), "%s", _l(_STR_DEFAULT));
     else
         snprintf(loaderDefault, sizeof(loaderDefault), "%s (%s)", _l(_STR_DEFAULT),
-                 !coreNeverNeutrino && gDefaultCoreLoader == 1 ? "Neutrino" : "<OPL>");
+                 !coreNeverNeutrino && compatDefaultCore == 1 ? "Neutrino" : "<OPL>");
     if (support != NULL && (libListRowView(support, id) == LIB_VIEW_PS1)) {
         // VCD (PS1) games launch ONLY via POPSTARTER -- neither OPL's core nor Neutrino is used, so the
         // Loader Core choice is meaningless. Pin it to the inert "Default" row (index 2 -> no per-game
@@ -1877,7 +1870,7 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
         result = configSetInt(configSet, CONFIG_ITEM_COMPAT, compatMode);
 
     diaGetInt(diaCompatConfig, COMPAT_LOADER, &coreLoader);
-    if (coreLoader == 2) // "Default" -> drop the per-game key so the game follows gDefaultCoreLoader
+    if (coreLoader == 2) // "Default" -> drop the per-game key so the game uses the source's default
         configRemoveKey(configSet, CONFIG_ITEM_CORE_LOADER);
     else // 0=<OPL>, 1=Neutrino -> explicit per-game override (writes even 0 so it beats a Neutrino global)
         result = configSetInt(configSet, CONFIG_ITEM_CORE_LOADER, coreLoader);
@@ -2546,7 +2539,7 @@ void guiGameLoadConfig(int id, item_list_t *support, config_set_t *configSet)
         diaSetInt(diaCompatConfig, COMPAT_DMA, 0);
 
     // COMPAT_LOADER index == the stored $CoreLoader value when present (0=<OPL>, 1=Neutrino); a missing
-    // key maps to index 2 "Default" so the game defers its core to the global gDefaultCoreLoader.
+    // key maps to index 2 "Default" so the game uses the source's default.
     if (!configGetInt(configSet, CONFIG_ITEM_CORE_LOADER, &coreLoader))
         coreLoader = 2;
     diaSetInt(diaCompatConfig, COMPAT_LOADER, coreLoader);
@@ -2555,7 +2548,7 @@ void guiGameLoadConfig(int id, item_list_t *support, config_set_t *configSet)
     // coreNeverNeutrino belongs to the last dialog, so work out the sources that only boot the OPL core here.
     int neverNeutrino = support != NULL && (libListRowView(support, id) == LIB_VIEW_PS1 ||
                                             sourceMode == HTTP_MODE || bdmModeIsPCCF(sourceMode));
-    compatShownNeutrino = guiGameDialogCoreIsNeutrino(neverNeutrino);
+    compatShownNeutrino = guiGameDialogCoreIsNeutrino(neverNeutrino, bdmDefaultCoreForMode(sourceMode));
     compatMode = sbGetCompatModes(configSet, compatShownNeutrino);
     for (i = 0; i < COMPAT_MODE_COUNT; ++i)
         diaSetInt(diaCompatConfig, COMPAT_MODE_BASE + i, (compatMode & (1 << i)) > 0 ? 1 : 0);

@@ -149,7 +149,7 @@ paths are no longer limited to 31 characters.
 | iLink / IEEE 1394 (**FAT PS2 models only**) | ⚠️ supported and wired; the post-2692 build adds quick boot for RiptOPL's inherited-stack handoff, pending hardware retest | ⚠️ `-mcN=massN:…VMC/<name>.bin` is emitted; the overall iLink launch is pending retest |
 | Internal HDD (APA → HDL) | ✅ | ❌ **games boot, VMC is dropped with a warning** — Neutrino has no APA/pfs backing store to open the `.bin` from (NHDDL's HDL backend has the same no-VMC rule). The OPL core honors the same VMC normally. |
 | MMCE | ✅ | ✅ `-mcN=mmceN:/…VMC/<name>.bin` |
-| UDPFS (network boot — Files or Image) | ✅ — **Default** follows the global **Loader Core** (`<OPL>` unless you change it), with per-game **Neutrino** / **<OPL>** overrides (see §4). On `<OPL>`, Files reads the ISO through the in-game `udpfs_fhi` module and keeps VMCs on the server (`mmce_mcemu`, shared with MMCE); **not tested on hardware** | ✅ `-mcN=udpfs:/VMC/<name>.bin` — the PC server must **not** run read-only, or saves fail. Same rule on `<OPL>`: a VMC the server will not open read-write offers the usual skip prompt |
+| UDPFS (network boot — Files or Image) | ✅ — **Default** uses Neutrino in RA editions and follows the global **Loader Core** in other editions. Per-game **Neutrino** / **<OPL>** choices override the default. On `<OPL>`, Files reads the ISO through the in-game `udpfs_fhi` module and keeps VMCs on the server (`mmce_mcemu`, shared with MMCE); **not tested on hardware** | ✅ `-mcN=udpfs:/VMC/<name>.bin` — the PC server must **not** run read-only, or saves fail. Same rule on `<OPL>`: a VMC the server will not open read-write offers the usual skip prompt |
 | UDPBD (network boot — served disk image) | ✅ — **Default** follows the global **Loader Core** (`<OPL>` unless you change it), with per-game **Neutrino** / **<OPL>** overrides (see §4). Neutrino hardware-confirmed 2026-09-26: Kingdom Hearts on PS2-Servers, with every Neutrino setting at its default (neutrino.elf found inside the served image, no per-game filesystem or args) | ⚠️ `-mcN=massN:…VMC/<name>.bin` is emitted; not yet tested on hardware |
 | SMB / ETH | ⚠️ **experimental, needs a Neutrino build with SMB support** — **Default** follows the global **Loader Core**, with per-game **Neutrino** / **<OPL>** overrides. See [SMB through Neutrino](#smb-through-neutrino-experimental). **Not tested on hardware** | ❌ the SMB driver is read-only: with a VMC set, the menu asks whether to start Neutrino with the physical memory card or go back. The core is never switched |
 | USB Extreme split images (`.ul`) | ❌ (falls back to `<OPL>`) | n/a |
@@ -369,7 +369,7 @@ driver cannot load, browsing falls back to SMBv1.
 |---|---|---|---|---|
 | **Network Connectivity: Off** | — | no network device (default) | — | — |
 | **SMB** | SMB 2.0.2/2.1 with **SMB2/3** (new installs) or SMBv1 (OPL core); SMB 3.0 on port 445 (Neutrino core) | a mounted file share | OPL's *own* core; Neutrino per game (experimental) | [PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers) (recommended: SMBv2 card for OPL on SMB2, SMBv1 card on SMBv1, SMBv3 card for Neutrino) / Samba |
-| **UDPFS** | UDPRDMA | a games source served over UDP (see **UDPFS Access** below) | Files and Image: either core, following the Loader Core (`<OPL>` unless changed) | [PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers) (recommended, PC) / [udpfs-server](https://github.com/YouKnow-sys/udpfs-server) (Android) / [`udpfsd`](https://github.com/pcm720/udpfsd) |
+| **UDPFS** | UDPRDMA | a games source served over UDP (see **UDPFS Access** below) | Files and Image: either core. **Default** is Neutrino in RA editions and follows the global Loader Core in other editions | [PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers) (recommended, PC) / [udpfs-server](https://github.com/YouKnow-sys/udpfs-server) (Android) / [`udpfsd`](https://github.com/pcm720/udpfsd) |
 | **UDPBD** | SUDPBDv2 | a served disk image mounted as `massN:` | either core, following the Loader Core (`<OPL>` unless changed) | [PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers) (recommended) / [`udpbd-server`](https://github.com/israpps/udpbd-server) |
 | **HTTP** | HTTP byte ranges | a `games.csv` catalog and ISO streams | OPL's own core | [Docmine17's server](https://github.com/Docmine17/Open-PS2-Loader-HTTP) or a server meeting the [HTTP profile](HTTP.md) |
 
@@ -447,19 +447,18 @@ effect** (OPL shows the usual restart-to-apply notice).
   when either UDP protocol is selected.
 - You can start the server **after** the console: the UDPFS drivers keep re-discovering in the
   background (both Files and Image), so the games page appears when the server comes up — no reboot.
-- When the Neutrino launch cannot start (no `neutrino.elf`, a `.zso` image), UDPFS **Files**, UDPFS
-  **Image** and UDPBD all fall back to the OPL core (below). A missing or unwritable bsd toml is the
-  exception: that still returns to the menu, as its message says.
+- A missing `neutrino.elf` or a `.zso` image triggers the OPL fallback on UDPBD and on UDPFS in
+  editions without RetroAchievements. On UDPFS in RA editions, the same errors return to the menu.
+  To play through OPL without achievements, set that game's **Loader Core** to **<OPL>**.
+  A missing or unwritable bsd toml returns to the menu in every edition.
 
 ### UDPBD and UDPFS Image on the `<OPL>` core
 
 The OPL core can also run games from the UDP block device, that is UDPBD and UDPFS in Image mode
-(ported from [YAOPL](https://github.com/belomaxorka/yaopl)). The core follows the same rule as every other
-device: the game's own **Loader Core**, else the global default (`<OPL>` unless you change it). These games
-used to default to Neutrino whatever the global was. When the Neutrino launch cannot start (no `neutrino.elf` or a `.zso`
-image), the game falls back to the OPL core instead of returning to the menu. Too many fragments, or a fragment list the
-drive cannot report, returns to the menu with its message: the OPL core has the same 64-fragment limit for the image.
-A missing or unwritable bsd toml is the exception: that launch returns to the menu with its message.
+(ported from [YAOPL](https://github.com/belomaxorka/yaopl)). UDPFS Image in RA editions uses Neutrino on
+**Default**. UDPBD and UDPFS Image in other editions follow the global **Loader Core**. A game can
+choose its own core. Too many fragments, or a fragment list the drive cannot report, returns to the
+menu with its message. The OPL core has the same 64-fragment limit for the image.
 
 On the OPL core:
 
@@ -557,8 +556,8 @@ When a game's core is **Neutrino**:
   UDPFS**; the one exception is **APA HDD**, where no `-mc` args can be emitted (Neutrino has no
   APA/pfs backing store — the game boots and OPL warns that the VMC was dropped). See the VMC
   notes below.
-- **UDPFS games** (both Files and Image) have no OPL core backend, so the **Loader Core selector is
-  locked to Neutrino** for them (they always launch via Neutrino regardless).
+- **UDPFS games** (both Files and Image) on RA editions show **Default (Neutrino)** in **Loader Core**.
+  Choose **<OPL>** for individual games that should launch without achievements.
 
 When a game's core is **`<OPL>`** the screen is unchanged from classic OPL, except the Neutrino
 Args field and Neutrino Video picker are greyed (never read on the OPL path).

@@ -46,6 +46,7 @@ static int completionError,cancelAt= -1,completeAt=2,chain=1,contiguous= -1;
 static int completedSize=8,rowCount=3,mutation;
 static bool active=true,ownerPresent=true,cap=true,saveOk=true,statusFails,assignOk=true;
 static bool jobStarted,initialBusy,initialFailure,udpbd;
+static bool raUdpfsDefault;
 static const char *title="SLUS_123.45";
 struct statusVMCparam_t {int VMC_status,VMC_error,VMC_progress;char VMC_msg[64];};
 class GameSource {
@@ -72,6 +73,7 @@ static int libListRowView(item_list_t*,int) {return rowView;}
 [[maybe_unused]] static int bdmSupportIsUDPBD(const item_list_t*) {return udpbd;}
 [[maybe_unused]] static int bdmModeIsUDPBD(int) {return udpbd;}
 [[maybe_unused]] static int bdmModeIsPCCF(int) {return 0;}
+static int bdmDefaultCoreForMode(int mode) {return raUdpfsDefault && mode==UDPFS_MODE ? 1 : gDefaultCoreLoader;}
 static int readOnlyMode;
 static int bdmModeIsReadOnly(int m) {return m==readOnlyMode;}
 static int ethIsReadOnly() {return 0;}
@@ -116,6 +118,7 @@ static void reset() {
     probes=creates=polls=aborts=writes=dialogs=contiguity=completionError=0;contiguous= -1;
     completeAt=2;cancelAt=-1;chain=1;active=ownerPresent=cap=saveOk=assignOk=true;
     statusFails=jobStarted=initialBusy=initialFailure=udpbd=false;readOnlyMode=-1;title="SLUS_123.45";owner={};
+    raUdpfsDefault=false;
     completedSize=8;rowCount=3;mutation=0;
 }
 static void noCard(config_set_t &c) {assert(!c.assigned[0] && !creates && !writes);}
@@ -183,6 +186,8 @@ int main() {
         reset();cfg={};list={};cfg.loader=1;probe=size;
         assert(guiGameAutoCreateVmc(&list,1,&cfg) && writes==1 && !creates);
     }
+    reset();cfg={};list.mode=FAV_MODE;owner.mode=UDPFS_MODE;raUdpfsDefault=true;probe=4;
+    assert(guiGameAutoCreateVmc(&list,1,&cfg) && writes==1 && !creates);
     reset();cfg={};list={};list.mode=ETH_MODE;cfg.loader=1;probe=0;
     assert(guiGameAutoCreateVmc(&list,1,&cfg));noCard(cfg);
     // UDPBD with its own <OPL> key launches native, which refuses the odd-size card like SMB does.

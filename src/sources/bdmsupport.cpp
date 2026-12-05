@@ -893,19 +893,35 @@ int bdmEnsureTypedSource(int bdmType, u32 timeoutMs)
     return bdmEnsureSourceModules(bdmType, timeoutMs);
 }
 
-// The core a UDPBD / UDPFS game (block, or UDPFS Files) launches with: 1 = Neutrino, 0 = the OPL core.
-// The same rule as every other device: the game's own Loader Core, else the global Default Loader Core
-// (<OPL> unless the user changed it). These games used to default to Neutrino whatever the global was,
-// a leftover from before the OPL core could reload their network chain.
-int bdmNetBlockCoreLoader(config_set_t *configSet)
+// NULD supplies in-game achievement telemetry for UDPFS; native OPL cannot share the adapter with it.
+bool bdmNetRequiresExplicitOpl(int protocol)
 {
-    int coreLoader = gDefaultCoreLoader;
+#ifdef RETROACHIEVEMENTS
+    return protocol == NET_BOOT_UDPFS;
+#else
+    (void)protocol;
+    return false;
+#endif
+}
+
+int bdmNetBlockCoreLoader(config_set_t *configSet, int protocol)
+{
+    int coreLoader = 2; // Default
 
     if (configSet != NULL)
         configGetInt(configSet, CONFIG_ITEM_CORE_LOADER, &coreLoader);
     if (coreLoader == 2)
-        coreLoader = gDefaultCoreLoader;
+        return bdmNetRequiresExplicitOpl(protocol) || gDefaultCoreLoader == 1;
     return coreLoader == 1;
+}
+
+int bdmDefaultCoreForMode(int mode)
+{
+    if (mode == UDPFS_MODE)
+        return bdmNetBlockCoreLoader(NULL, NET_BOOT_UDPFS);
+    if (bdmModeIsUDPBD(mode))
+        return bdmNetBlockCoreLoader(NULL, bdmGetLoadedNetProtocol());
+    return gDefaultCoreLoader;
 }
 
 // True when this support's device is the UDPBD block device (UDPBD or UDPFS block protocol).
