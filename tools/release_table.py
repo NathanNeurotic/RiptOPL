@@ -121,7 +121,7 @@ def lite_picker():
             "[![OPEN RIPTOPLITE DOWNLOAD PICKER]"
             "(https://img.shields.io/badge/OPEN%20RIPTOPLITE%20DOWNLOAD%20PICKER-20598a?style=for-the-badge)]"
             "(https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite)\n\n"
-            "Choose your features, release channel and download format. "
+            "Choose your features and download format from the current rolling Lite release. "
             "You do not need to browse the GitHub Assets list.\n\n")
 
 
