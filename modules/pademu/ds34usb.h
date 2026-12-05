@@ -10,6 +10,7 @@
 #define GUITAR_GH 2
 #define GUITAR_RB 3
 #define SHANWAN   4 // ShanWan generic HID pad (SHANWAN_VID/SHANWAN_PS3_PID): input only
+#define GIP       5 // Xbox One / Series wired pad (Game Input Protocol), found by interface class
 
 #define MODEL_GUITAR 1
 #define MODEL_PS2    3
@@ -30,6 +31,8 @@ typedef struct _usb_ds34
     u8 status;
     u8 type;      // 0 - ds3, 1 - ds4, 2 - guitar hero guitar, 3 - rock band guitar, 4 - ShanWan generic HID pad
     u8 oldled[4]; // rgb for ds4 and blink
+    u16 vid;      // GIP: the Xbox One S follow-up init packet is sent only for 045e:02ea / 045e:0b00
+    u16 pid;
     u8 lrum;
     u8 rrum;
     u8 update_rum;

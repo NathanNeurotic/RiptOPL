@@ -128,6 +128,7 @@ static int cdvdman_debug_print_flag = 0;
 unsigned char sync_flag;
 unsigned char cdvdman_cdinited = 0;
 static unsigned int ReadPos = 0; /* Current buffer offset in 2048-byte sectors. */
+static u32 SeekNextLsn = 0;      /* Where the last read ended, for IOPCORE_COMPAT_SEEK_DELAY. */
 
 #ifdef __USE_DEV9
 static int POFFThreadID;
@@ -547,6 +548,14 @@ static int cdvdman_read_sectors(u32 lsn, unsigned int sectors, void *buf)
             return SCECdErREAD;
         }
     }
+
+    /* Per-game fix (IOPCORE_COMPAT_SEEK_DELAY, set by sbPrepare from a title list): a disc drive seeks before
+       a read that does not follow the last one, and some games depend on that time. Tales of the Abyss gets
+       its sound data back too soon from a hard drive and its SPU2 synthesizer module crashes the IOP (#185).
+       100 ms before a read that starts behind the last one, or more than 32 sectors past it, fixed it. */
+    if ((cdvdman_settings.common.flags & IOPCORE_COMPAT_SEEK_DELAY) && (u32)(lsn - SeekNextLsn) > 32)
+        DelayThread(100 * 1000);
+    SeekNextLsn = lsn + sectors;
 
     cdvdman_stat.err = SCECdErNO;
     for (ptr = buf, remaining = sectors; remaining > 0;) {

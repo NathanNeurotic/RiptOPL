@@ -184,6 +184,7 @@ void raHashLogAdd(const char *name, const char *startup, const char *hash);
 void raHashLogClose(void);
 
 int sbHashGameBusy(void);
+int sbQueueRAAction(void (*action)());
 int sbHashGameDeferred(const char *path, const char *name, const char *ext, const char *startup, int format);
 int sbHashHdlDeferred(const char *path, const char *name, const char *startup, unsigned int start_sector);
 // Auto Loading: the support check, run in place, for a game with no saved watch list yet (start_sector: HDL).

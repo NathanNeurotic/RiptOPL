@@ -2,7 +2,7 @@
 
 `rolling-lite` carries modular GCC loaders sharing the built-in PSBBN theme with full RiptOPL.
 USB games and standard memory cards are always included; select only the additional features you need.
-Choose one with the [download picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite).
+The [download picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite) uses only the current `rolling-lite` release.
 
 ## Modular builds
 

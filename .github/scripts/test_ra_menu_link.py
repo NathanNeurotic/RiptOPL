@@ -92,6 +92,12 @@ static int GetWatchCount() { return watchCount; }
 static void ClearWatchList() { cleared++; watchCount = 0; }
 static int parsedBytes;
 static int SetWatchList(const void *, int bytes, const char *) { parsedBytes = bytes; watchCount = 1; return 1; }
+static int raPatchSaveReply(const char *, const char *, const char *, unsigned int, const void *, int) {
+    assert(!"Unexpected patch download"); return -1;
+}
+static int raPatchParseKinds(const char *, int, RaPatchKind *) {
+    assert(!"Unexpected patch lookup"); return -1;
+}
 struct Ui { void warning(const char *text, int) { warnings++; lastWarning = !strcmp(text, "cad untracked"); } };
 namespace host { static Ui ui() { return Ui(); } }
 

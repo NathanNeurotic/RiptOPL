@@ -2346,27 +2346,27 @@ struct UIItem diaAbout[] = {
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"mihhru - misfire - mystyq - nuno6573 - Okeanos - oMrRexD", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"mihhru - misfire - mistys13 - mystyq - nuno6573 - Okeanos", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"pcm720 - Polo35 - RandQalan - reprep - sahlberg - saildot4k", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"oMrRexD - pcm720 - Pentaa555 - Polo35 - RandQalan - reprep", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"seaweedflow - shaan - ShaolinAssassin - SP193 - techwritescode", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"sahlberg - saildot4k - seaweedflow - shaan - ShaolinAssassin", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"TheRealNextria - TnA - V3ditata - Vapor - volca - Volventura", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"SP193 - techwritescode - TheRealNextria - TnA - V3ditata", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Wolf3s - yoshi314 - YouKnow-sys - zackcage6 - zero35", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Vapor - volca - Volventura - WizardDeliki - Wolf3s - yoshi314", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"zokzot", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"YouKnow-sys - zackcage6 - zero35 - zokzot", -1}}},
     {UI_BREAK},
 
     // Build Options

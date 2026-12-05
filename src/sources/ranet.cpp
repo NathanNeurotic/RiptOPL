@@ -85,6 +85,7 @@
 #include "include/bdmsupport.h"   /* bdmIsUDPBDLoaded: the NIC interlock */
 #include "include/udpfssupport.h" /* udpfsGetModulesLoaded: the NIC interlock */
 #include "include/rawatch.h"      /* SetWatchList: list straight into memory */
+#include "include/rapatch.h"
 #include "include/rahash.h"       /* raVcdWatchGuardStore: a VCD list is bound to its content */
 #include "include/gui.h"          /* guiWarning: the untracked-launch notice */
 #include "include/pad.h"          /* padSetRemoteSource: the gamepad's buttons reach the menu */
@@ -551,7 +552,7 @@ static int raParseChunkHeader(const char *reply, int got, int *idx, int *len, in
 // coverage: a short intermediate chunk would leave stale bytes in wl_.
 static int raExpectedChunkLength(int total, int chunks, int index)
 {
-    if (total <= 0 || total > RA_MAX_BYTES || chunks != (total + RA_CHUNK - 1) / RA_CHUNK ||
+    if (total <= 0 || total > RA_PATCH_REPLY_MAX || chunks != (total + RA_CHUNK - 1) / RA_CHUNK ||
         index < 0 || index >= chunks)
         return -1;
     int remaining = total - index * RA_CHUNK;
@@ -559,17 +560,20 @@ static int raExpectedChunkLength(int total, int chunks, int index)
 }
 
 int Ranet::askPc(const char *hash, const char *serial, const char *savepath,
-                 char *info, int infosz, char *info2, int info2sz)
+                 char *info, int infosz, char *info2, int info2sz, const RaPatchRequest *patch)
 {
     struct sockaddr_in to;
-    char req[80];
+    char req[112];
     char myaddr[32];
     unsigned char ip[4];
     int sock, got;
     int total = 0, chunks = 0, received = 0, i;
 
-    /* A failed or mismatched new check must not reuse an old peer. */
-    forgetPeer();
+    /* A failed or mismatched new support check must not reuse an old peer. */
+    if (patch == NULL)
+        forgetPeer();
+    else if (gRAMode != RA_MODE_XERABORA || patch->host == 0 || patch->kinds == 0)
+        return -3;
     if (info != NULL && infosz > 0)
         info[0] = '\0';
     if (info2 != NULL && info2sz > 0)
@@ -586,13 +590,23 @@ int Ranet::askPc(const char *hash, const char *serial, const char *savepath,
     if (sock == RA_LINK_MSTACK)
         raHashStep("6-mstack-link");
 
-    got = pcTarget(sock, &to, hash, rx_, sizeof(rx_));
-    if (got != 0) {
-        closePcLink(sock);
-        return got;
-    }
+    if (patch != NULL) {
+        if (myaddr[0] == '\0') {
+            closePcLink(sock);
+            return -1;
+        }
+        broadcastTarget(&to);
+        to.sin_addr.s_addr = patch->host; // Use the same companion that offered these kinds.
+        snprintf(req, sizeof(req), "RAQ1 %s %s%s %08X %X", hash, serial, myaddr, patch->checksum, patch->kinds);
+    } else {
+        got = pcTarget(sock, &to, hash, rx_, sizeof(rx_));
+        if (got != 0) {
+            closePcLink(sock);
+            return got;
+        }
 
-    snprintf(req, sizeof(req), "RAQ1 %s %s%s", hash, serial, myaddr);
+        snprintf(req, sizeof(req), "RAQ1 %s %s%s", hash, serial, myaddr);
+    }
     LOG("RA: asking the PC about %s\n", hash);
 
     got = raqAsk(sock, &to, req);
@@ -660,6 +674,7 @@ int Ranet::askPc(const char *hash, const char *serial, const char *savepath,
     }
 
     if (sscanf(rx_ + 8, "%d %d", &total, &chunks) != 2 ||
+        (patch == NULL && total > RA_MAX_BYTES) ||
         raExpectedChunkLength(total, chunks, 0) < 0) {
         LOG("RA: malformed reply: %s\n", rx_);
         closePcLink(sock);
@@ -712,6 +727,9 @@ int Ranet::askPc(const char *hash, const char *serial, const char *savepath,
         LOG("RA: chunks add up to %d bytes, expected %d\n", received, total);
         return -6;
     }
+
+    if (patch != NULL)
+        return raPatchSaveReply(savepath, serial, hash, patch->kinds, wl_, total);
 
     /* Into loader memory first. Launching the game then does not depend
        on whether the file reached the medium: on a USB stick writes sit
@@ -1027,6 +1045,29 @@ unsigned int Ranet::xeraboraHost(int sock, const char *myaddr)
         return 0;
     rememberPeer(replyIP_);
     return replyIP_;
+}
+
+int Ranet::patchKinds(const char *serial, unsigned int checksum, unsigned int *host, RaPatchKind *out)
+{
+    struct sockaddr_in to;
+    char address[32], req[96];
+    unsigned char ip[4];
+
+    if (gRAMode != RA_MODE_XERABORA)
+        return -1;
+    const int sock = openPcLink(address, sizeof(address), ip);
+    if (sock < 0)
+        return sock;
+    *host = xeraboraHost(sock, address);
+    int got = -1;
+    if (*host != 0 && address[0]) {
+        broadcastTarget(&to);
+        to.sin_addr.s_addr = *host;
+        snprintf(req, sizeof(req), "RAW1 %s %08X%s", serial, checksum, address);
+        got = ask(sock, &to, req, rx_, sizeof(rx_));
+    }
+    closePcLink(sock);
+    return got > 0 ? raPatchParseKinds(rx_, got, out) : -2;
 }
 
 /* The list itself travels over TCP from the xeRAbora PC's HTTP interface, so this needs the

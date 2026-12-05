@@ -300,7 +300,7 @@ def note_assets(names, version):
         return names, ""
     hidden = set(legacy_update_aliases()) | set(LITE_1_0_0_NAMES)  # update-only names
     return ([name for name in names if name not in modular and name not in hidden],
-            "Choose your release channel, the features you need, and packed "
+            "Choose the features you need from the current rolling Lite release, and packed "
             "or unpacked. The selector shows matching ELF, PSU and RetroAchievements ZIP downloads "
             "when available. You do not need to browse the GitHub Assets list.\n\n"
             "Single-device builds are retired. An installed single-device build still updates in place with "

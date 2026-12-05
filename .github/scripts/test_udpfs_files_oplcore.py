@@ -40,8 +40,7 @@ system = read('src/platform/system.cpp')
 guigame = read('src/ui/guigame.cpp')
 menusys = read('src/ui/menusys.cpp')
 iopmgr = read('ee_core/src/iopmgr.c')
-main_c = read('ee_core/src/main.c')
-ee_core_h = read('ee_core/include/ee_core.h')
+core_config = read('ee_core/include/coreconfig.h')
 modmgr = read('ee_core/src/modmgr.c')
 ps2yaml = read('ps2.yaml')
 extern_irx = read('include/extern_irx.h')
@@ -62,17 +61,17 @@ mcemu_make = read('modules/mcemu/Makefile')
 mcemu_dev = read('modules/mcemu/device-mmce.c')
 udpfs_h = read('include/udpfssupport.h')
 
-# 1. The launch: the game's own Loader Core, else the global core (bdmNetBlockCoreLoader); the OPL core also
-# when Neutrino cannot run it.
+# 1. The launch: the game's own Loader Core, else the UDPFS default.
 launch = function(udpfs, 'void UdpfsSource::launch(item_list_t *itemList, int id, config_set_t *configSet)', 'udpfssupport.cpp')
-check('int coreLoader = bdmNetBlockCoreLoader(configSet);' in launch, 'launch: the core comes from bdmNetBlockCoreLoader')
-pick = launch.find('int coreLoader = bdmNetBlockCoreLoader(configSet);')
+pick = launch.find('int coreLoader = bdmNetBlockCoreLoader(configSet, NET_BOOT_UDPFS);')
 native = launch.find('udpfsLaunchOplCore(itemList, game, configSet);')
 scratch = launch.find('sbPrepare(game, configSet, size_smb_cdvdman_irx, smb_cdvdman_irx, &index, 0)')
 check(0 <= pick < native < scratch, 'launch: the core is chosen, and the OPL core leg taken, before the Neutrino leg borrows the SMB IRX')
 zso = launch.find('!strcasecmp(game->extension, ".zso")')
-check(zso > pick and '_STR_NEUTRINO_BAD_FORMAT' in launch[zso:native] and '_STR_NEUTRINO_NOT_FOUND' in launch[zso:native],
-      'launch: a .zso image or a missing neutrino.elf falls back to the OPL core with the usual toast')
+check(zso > pick and '_STR_NEUTRINO_BAD_FORMAT' in launch[zso:native] and '_STR_NEUTRINO_NOT_FOUND' in launch[zso:native] and
+      'const bool requireOplChoice = bdmNetRequiresExplicitOpl(NET_BOOT_UDPFS);' in launch[pick:zso] and
+      'if (!coreLoader && requireOplChoice)\n            return;' in launch[zso:native],
+      'launch: unsupported files and missing Neutrino stop the launch when OPL requires opt-in')
 check('_STR_NET_NEEDS_NEUTRINO' not in udpfs, 'udpfssupport.cpp: UDPFS Files is no longer Neutrino-only')
 check(launch.find('GAME_FORMAT_USBLD') < pick, 'launch: a split (UL) game is refused before either core')
 
@@ -121,11 +120,12 @@ check('udpfsIomanModLoaded = 0' not in cleanup and 'fileXioUmount' not in cleanu
       'UdpfsSource::cleanUp leaves the udpfs_ioman chain (and the open ISO) alone')
 
 # 2. The menu side resolves the same core everywhere; both cores use the game's VMCs.
-check('bdmNetBlockCoreLoader' not in guigame and 'bdmNetBlockCoreLoader' not in menusys,
-      'guigame.cpp / menusys.cpp: UDPFS Files follows the global core, like every device')
+check('bdmDefaultCoreForMode(sourceMode)' in guigame and 'bdmDefaultCoreForMode(sourceMode)' in menusys,
+      'guigame.cpp / menusys.cpp: the menu resolves the source default')
 check('backing->mode == UDPFS_MODE && loader == 0' not in guigame,
       'guiGameAutoCreateVmc: a UDPFS Files game on the OPL core gets its automatic VMC too (mmce_mcemu)')
-check('coreDefaultNeutrino' not in guigame, 'compat dialog: UDPFS Files "Default" names the global core')
+check('!coreNeverNeutrino && compatDefaultCore == 1 ? "Neutrino" : "<OPL>"' in guigame,
+      'compat dialog: the Default label names the resolved source default')
 check('} else if (sourceMode == UDPFS_MODE) {' not in guigame, 'compat dialog: the UDPFS Files Loader row is no longer locked')
 
 # 3. The menu packs the in-game chain and treats the mode as a net-block mode (no second SMAP, no RA, static IP).
@@ -140,9 +140,10 @@ check(all(i >= 0 for i in ids) and ids == sorted(ids) and '&udpfs_fhi_irx' in bl
       'system.cpp: UDPFS Files packs udpfs_smap, udpfs_ministack and udpfs_fhi (not udpfs_ioman)')
 
 # 4. The EE core parses the mode and loads the chain in order, every module a required transport.
-check(re.search(r'BDM_UFS_MODE,[^\n]*\n\s*UDPFS_FILE_MODE,', ee_core_h) is not None, 'ee_core.h: UDPFS_FILE_MODE follows BDM_UFS_MODE')
-check('!_strncmp(config->GameModeDesc, "UDPFS_MODE", 10))\n        config->GameMode = UDPFS_FILE_MODE;' in main_c,
-      'ee_core main.c: UDPFS_MODE is parsed')
+check(re.search(r'BDM_UFS_MODE,[^\n]*\n\s*UDPFS_FILE_MODE,', core_config) is not None, 'coreconfig.h: UDPFS_FILE_MODE follows BDM_UFS_MODE')
+check('{ "UDPFS_MODE", eeCore::UDPFS_FILE_MODE }' in system and
+      'config->GameMode = sysCoreGameMode(mode_str);' in system,
+      'system.cpp: UDPFS_MODE is handed to the EE core')
 case = iopmgr[iopmgr.find('case BDM_UDP_MODE:'):]
 case = case[:case.find('break;') + 6]
 check('case UDPFS_FILE_MODE: {' in case and

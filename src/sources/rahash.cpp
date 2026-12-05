@@ -78,13 +78,13 @@ public:
        with 64-bit offsets, because a mounted image on USB hangs when reading files
        beyond the 2 GB mark. out33 receives 32 hex digits plus the terminator.
        Returns 0 on success. */
-    int hashIsoDirect(const char *isopath, const char *startup, char *out33);
+    int hashIsoDirect(const char *isopath, const char *startup, char *out33, unsigned int *checksum = NULL);
 
     /* The same boot executable through the ROM filesystem first; direct
        sector reads are the fallback. */
     int hashDisc(const char *bootPath, const char *startup, char *out33);
 
-    int hashHdl(unsigned int start_sector, const char *startup, char *out33);
+    int hashHdl(unsigned int start_sector, const char *startup, char *out33, unsigned int *checksum = NULL);
     int hashVcd(const char *vcdpath, char *boot, int boot_max, char *out33);
     int vcdBootName(const char *vcdpath, char *boot, int boot_max);
 
@@ -105,7 +105,7 @@ private:
     /* Root directory of the volume. */
     int readRoot(const RaSrc &src, unsigned int *root_lba, unsigned int *root_size);
     /* MD5( name || contents of that file ), the way RetroAchievements does it. */
-    int hashBootExec(const RaSrc &src, const char *startup, char *out33);
+    int hashBootExec(const RaSrc &src, const char *startup, char *out33, unsigned int *checksum = NULL);
     int psxBootName(const RaSrc &src, char *boot, int boot_max);
     int hashPsx(const RaSrc &src, char *boot, int boot_max, char *out33);
 
@@ -124,6 +124,11 @@ int raHashIsoDirect(const char *isopath, const char *startup, char *out33)
     return gRaHash.hashIsoDirect(isopath, startup, out33);
 }
 
+int raHashPatchImage(const char *isopath, const char *startup, char *out33, unsigned int *checksum)
+{
+    return gRaHash.hashIsoDirect(isopath, startup, out33, checksum);
+}
+
 int raHashDisc(const char *bootPath, const char *startup, char *out33)
 {
     return gRaHash.hashDisc(bootPath, startup, out33);
@@ -132,6 +137,11 @@ int raHashDisc(const char *bootPath, const char *startup, char *out33)
 int raHashHdl(unsigned int start_sector, const char *startup, char *out33)
 {
     return gRaHash.hashHdl(start_sector, startup, out33);
+}
+
+int raHashPatchHdl(unsigned int start_sector, const char *startup, char *out33, unsigned int *checksum)
+{
+    return gRaHash.hashHdl(start_sector, startup, out33, checksum);
 }
 
 int raHashVcd(const char *vcdpath, char *boot, int boot_max, char *out33)
@@ -501,7 +511,7 @@ int RaHash::readRoot(const RaSrc &src, unsigned int *root_lba, unsigned int *roo
 }
 
 /* MD5( name || contents of that file ), the way RetroAchievements does it. */
-int RaHash::hashBootExec(const RaSrc &src, const char *startup, char *out33)
+int RaHash::hashBootExec(const RaSrc &src, const char *startup, char *out33, unsigned int *checksum)
 {
     md5_state_t md5;
     md5_byte_t digest[16];
@@ -527,6 +537,7 @@ int RaHash::hashBootExec(const RaSrc &src, const char *startup, char *out33)
 
     off = (long long)elf_lba * ISO_SECTOR;
     left = elf_size;
+    unsigned int word = 0, xor32 = 0, shift = 0;
     step("4-reading-elf-directly");
 
     while (left > 0) {
@@ -539,12 +550,25 @@ int RaHash::hashBootExec(const RaSrc &src, const char *startup, char *out33)
         }
 
         md5_append(&md5, (const md5_byte_t *)g_chunk, got);
+        // The PCSX2 checksum XORs complete little-endian words of the boot ELF.
+        if (checksum != NULL) {
+            for (int i = 0; i < got; i++) {
+                word |= (unsigned int)(unsigned char)g_chunk[i] << shift;
+                shift += 8;
+                if (shift == 32) {
+                    xor32 ^= word;
+                    word = shift = 0;
+                }
+            }
+        }
         off += got;
         left -= (unsigned int)got;
     }
 
     md5_finish(&md5, digest);
     md5_hex(digest, out33);
+    if (checksum != NULL)
+        *checksum = xor32;
 
     step("5-hashed-directly");
     LOG("RA: direct hash %s = %s (%u bytes)\n", startup, out33, elf_size);
@@ -552,7 +576,7 @@ int RaHash::hashBootExec(const RaSrc &src, const char *startup, char *out33)
     return 0;
 }
 
-int RaHash::hashIsoDirect(const char *isopath, const char *startup, char *out33)
+int RaHash::hashIsoDirect(const char *isopath, const char *startup, char *out33, unsigned int *checksum)
 {
     int ret;
     RaSrc src = {-1, RA_SRC_ISO, NULL};
@@ -577,7 +601,7 @@ int RaHash::hashIsoDirect(const char *isopath, const char *startup, char *out33)
         return err == EBUSY ? -6 : -1;
     }
 
-    ret = hashBootExec(src, startup, out33);
+    ret = hashBootExec(src, startup, out33, checksum);
     close(src.fd);
 
     return ret;
@@ -587,7 +611,7 @@ int RaHash::hashIsoDirect(const char *isopath, const char *startup, char *out33)
    access through the already resident HDD device; no conversion to ISO,
    partition writes, cache flushing or extra mount. The same ISO9660 walker
    and boot-executable MD5 algorithm as a normal image are reused. */
-int RaHash::hashHdl(unsigned int start_sector, const char *startup, char *out33)
+int RaHash::hashHdl(unsigned int start_sector, const char *startup, char *out33, unsigned int *checksum)
 {
     static hdl_layout_header_t header __attribute__((aligned(64)));
     RaSrc src = {-1, RA_SRC_HDL, &header};
@@ -609,7 +633,7 @@ int RaHash::hashHdl(unsigned int start_sector, const char *startup, char *out33)
         step("hdl-invalid-map");
         return -2;
     }
-    result = hashBootExec(src, startup, out33);
+    result = hashBootExec(src, startup, out33, checksum);
     if (result != 0)
         out33[0] = '\0';
     return result;

@@ -67,6 +67,8 @@ static int AddIntcHandler(int cause, int (*fn)(int), int next) {
 }
 static void EnableIntc(int cause) { assert(cause == kINTC_VBLANK_END); enables++; }
 #ifdef RETROACHIEVEMENTS
+static int patched;
+static int RA_PatchesActive(void) { return patched; }
 static void RA_OnVblank(void) { frames++; }
 static void ExitHandler(void) { exits++; }
 #endif
@@ -77,12 +79,16 @@ static int tracked;
 static int New_Reset_Iop(const char *arg, int len) { (void)arg; (void)len; ra_snap_iop = tracked ? 0x1000 : 0; return 1; }
 @HANDLERS@
 @INSTALL@
+#ifdef RETROACHIEVEMENTS
+@RA_START@
+#endif
 @DMA@
 static void prepare(void *stack, int compat, int is_tracked) {
  g_ee_core_config.igrStack = stack; g_compat_mask = compat; tracked = is_tracked;
  IGR_Thread_ID = IGR_Intc_ID = -1; padOpen_hooked = 0; Pad_Data.combo_type = 0;
 #ifdef RETROACHIEVEMENTS
  RA_Intc_ID = -1;
+ patched = 0;
 #endif
  creates = starts = deletes = igr_handlers = ra_handlers = enables = frames = exits = 0; ra_callback = 0;
 }
@@ -115,6 +121,14 @@ int main(void) {
  assert(New_SifSetDma(&dma, 1) == 1);
  assert(!creates && !igr_handlers && !ra_handlers && !enables);
 
+#ifdef RETROACHIEVEMENTS
+ /* A patch-only launch still needs the tick when no IGR worker is available. */
+ prepare(NULL, 0, 0);
+ patched = 1;
+ assert(New_SifSetDma(&dma, 1) == 1 && New_SifSetDma(&dma, 1) == 1);
+ assert(!ra_snap_iop && !igr_handlers && ra_handlers == 1 && enables == 1);
+#endif
+
  /* With a stack: the worker and its handler, which ticks RA itself, so no RA-only handler beside it. */
  prepare(IGR_Stack, 0, 1);
  assert(New_SifSetDma(&dma, 1) == 1 && New_SifSetDma(&dma, 1) == 1);
@@ -135,6 +149,7 @@ int main(void) {
 '''
 program = program.replace("@HANDLERS@", ra_handlers)
 program = program.replace("@INSTALL@", function(pad, "void Install_IGR("))
+program = program.replace("@RA_START@", function(hooks, "static void StartStandaloneRaVblank("))
 program = program.replace("@DMA@", function(hooks, "u32 New_SifSetDma("))
 
 with tempfile.TemporaryDirectory() as directory:
