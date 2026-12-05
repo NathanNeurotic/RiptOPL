@@ -10,9 +10,10 @@ until you choose the entry: RiptOPL never checks or downloads on its own.
 | --- | --- | --- |
 | RiptOPL (LLVM) | `rolling` | Standard, PadEmu Off, DS5, Extras or Extras+DS5, packed or unpacked |
 | RetroAchievements (GCC) | `rolling-ra` | Standard or PadEmu Off, packed or unpacked |
-| RiptOPLite (GCC) | `rolling-lite` | Selected device and RetroAchievements support (packed only) |
+| RiptOPLite (GCC) | `rolling-lite` | Selected modular features including N, RA or standard, packed or unpacked |
 
-Debug, diagnostic and bug-report builds have no Check for Updates: install them by hand.
+Debug, diagnostic, bug-report and modular Lite builds without Networking have no Check for Updates: install them by hand.
+Legacy single-device Lite and `1-*.ELF` names are retired from new publications. Select a modular replacement using the [Lite picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite); see [migration guidance](RIPTOPLITE.md#migrating-legacy-single-device-installations).
 
 On **stable 1.0.3** and **standard rolling builds 4412 through 4418**, a compiler bug
 can freeze the updater during HTTPS setup. Copy a corrected ELF over by hand once.
