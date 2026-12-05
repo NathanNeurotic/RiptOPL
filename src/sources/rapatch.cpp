@@ -143,7 +143,7 @@ int raPatchSaveReply(const char *root, const char *startup, const char *hash,
     }
     const int bytes = size - offset;
     PatchPlan plan;
-    char path[288], temp[296], backup[296], dir[264];
+    char path[288], dir[264];
     if (bytes < (int)(sizeof(plan.hash) + sizeof(plan.header)) || bytes > (int)sizeof(plan))
         return -1;
     memcpy(&plan, data + offset, bytes);
@@ -153,30 +153,16 @@ int raPatchSaveReply(const char *root, const char *startup, const char *hash,
         return -1;
     snprintf(dir, sizeof(dir), "%sRA", root);
     mkdir(dir, 0777);
-    snprintf(temp, sizeof(temp), "%s.tmp", path);
-    FILE *file = fopen(temp, "wb");
+    // Overwrite in place. readPlan validates the whole file, so a short write is never applied.
+    FILE *file = fopen(path, "wb");
     if (!file)
         return -1;
     const bool written = fwrite(&plan, 1, bytes, file) == (size_t)bytes;
     if (fclose(file) != 0 || !written) {
-        unlink(temp);
+        unlink(path);
         return -1;
     }
-    if (rename(temp, path) == 0)
-        return 0;
-
-    // Some device drivers refuse replacing an existing target via rename.
-    // Keep the previous selection recoverable if the second rename fails.
-    snprintf(backup, sizeof(backup), "%s.bak", path);
-    if (rename(path, backup) == 0) {
-        if (rename(temp, path) == 0) {
-            unlink(backup);
-            return 0;
-        }
-        rename(backup, path);
-    }
-    unlink(temp);
-    return -1;
+    return 0;
 }
 
 RaPatchLaunch::RaPatchLaunch(const char *root, const char *startup, config_set_t *config,
