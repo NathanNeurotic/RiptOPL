@@ -281,7 +281,10 @@ companion is offline, the same menu offers to remove existing patches.
 The EE core applies selected patches during play and continues sending
 achievement snapshots to xeRAbora, which reports the patch status. Patch choices are stored separately
 from the game's achievement watch list. If the launcher lacks room for both,
-it keeps achievement tracking and skips the patches. The standard editions,
+it keeps achievement tracking and skips the patches. Under Compatibility
+Mode 6, patches start at the game's own IOP reset, the same point where its
+snapshot handler starts; a game that never resets the IOP runs unpatched in
+that mode. The standard editions,
 Neutrino, POPStarter and original-disc
 launches have no Game patches option. [xeRAbora 2.4 wire format](https://github.com/hacan359/xerabora/blob/v2.4.0/protocol/PROTOCOL.md)
 
