@@ -13,6 +13,9 @@
 
 /* Please keep these in alphabetical order!  */
 #include "dmacman.h"
+#ifdef INGAMEDIAG
+#include "excepman.h"
+#endif
 #include "intrman.h"
 #include "ioman.h"
 #include "loadcore.h"

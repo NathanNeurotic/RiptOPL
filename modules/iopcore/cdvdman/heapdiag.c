@@ -5,10 +5,17 @@
   the export table, as hookMODLOAD() does for MODLOAD: modules the game loads after CDVDMAN link to
   the hooks, and modules already linked keep calling SYSMEM directly. The hooks pass every call
   through unchanged and only take notes.
+
+  It also installs the IOP's default exception handler. When the IOP crashes (an address error, a bus
+  error...), the handler writes the cause, the faulting address, the address tried and $ra into the
+  record and stops the IOP there, using the last recorded module list. ee_core reads the record straight from IOP
+  RAM, so the freeze page names the crash and the module it happened in with no file to save.
+  From WizardDeliki's Tales of the Abyss diagnostics (#185), which found the SPU2 synthesizer crash this way.
 */
 
 #include "internal.h"
 #include "ioplib_util.h"
+#include <excepman.h>
 #include "../common/heap_diag.h"
 
 heap_diag_iop_t g_heap_diag __attribute__((aligned(16)));
@@ -137,6 +144,59 @@ int hook_FreeSysMemory(void *ptr)
     return result;
 }
 
+// The IOP default exception handler. excepman jumps to funccode with the crashed thread's registers still
+// in place, so the stub takes EPC, Cause, BadVAddr and $ra, moves to a stack of its own and never returns.
+static u32 heap_diag_exc_stack[128] __attribute__((used));
+static struct
+{
+    exception_handler_struct_t *next;
+    int info;
+    u32 funccode[4];
+} heap_diag_exc_handler;
+
+void heap_diag_exc_stub(void);
+__asm__(".text\n"
+        ".globl heap_diag_exc_stub\n"
+        ".set push\n.set noreorder\n.set noat\n"
+        "heap_diag_exc_stub:\n"
+        "mfc0 $4, $14\n" // a0 = EPC
+        "mfc0 $5, $13\n" // a1 = Cause
+        "mfc0 $6, $8\n"  // a2 = BadVAddr
+        "move $7, $31\n" // a3 = $ra
+        "la $29, heap_diag_exc_stack + 504\n"
+        "j heap_diag_exc_c\n"
+        "nop\n"
+        ".set pop\n");
+
+void heap_diag_exc_c(u32 epc, u32 cause, u32 badvaddr, u32 ra)
+{
+    // No loadcore traversal or service call in an exception context: the
+    // module list may be the very data structure that caused the crash.
+    // Publish the raw registers before the marker; use the last cached list.
+    volatile heap_diag_iop_t *record = &g_heap_diag;
+    record->exc_cause = cause;
+    record->exc_epc = epc;
+    record->exc_badvaddr = badvaddr;
+    record->exc_ra = ra;
+    record->exc_count = 1;
+    for (;;)
+        ;
+}
+
+static void heap_diag_install_exc(void)
+{
+    u32 a = (u32)&heap_diag_exc_stub;
+
+    heap_diag_exc_handler.funccode[0] = 0x3C1A0000 | (a >> 16);    // lui  k0, hi
+    heap_diag_exc_handler.funccode[1] = 0x375A0000 | (a & 0xFFFF); // ori  k0, k0, lo
+    heap_diag_exc_handler.funccode[2] = 0x03400008;                // jr   k0
+    heap_diag_exc_handler.funccode[3] = 0;                         // nop
+    FlushIcache();
+    int result = RegisterDefaultExceptionHandler((exception_handler_t)&heap_diag_exc_handler);
+    if (result < 0)
+        printf("heapdiag: exception handler registration failed (%d)\n", result);
+}
+
 // A record left by the CDVDMAN of an earlier IOP session would be found too: wipe every copy but
 // this one before arming it.
 static void heap_diag_wipe_stale(void)
@@ -181,4 +241,6 @@ void heap_diag_install(void)
     // The modules already loaded (and the IOP pad hook's own import, when it is on) go through the
     // record too.
     relinkExports(&info);
+
+    heap_diag_install_exc();
 }
