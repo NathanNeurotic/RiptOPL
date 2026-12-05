@@ -492,6 +492,30 @@ class StableReleaseTests(unittest.TestCase):
             audit_release_links.check_link(base + suffix, inventory)
         with self.assertRaises(ValueError):
             audit_release_links.check_link(base + "/download/rolling/RIPTOPL-RA.ELF", inventory)
+        # Extensionless distributed files (e.g. CREDITS) are assets too.
+        with self.assertRaises(ValueError):
+            audit_release_links.check_link(base + "/download/rolling/CREDITS", inventory)
+        inventory["rolling"].add("CREDITS")
+        audit_release_links.check_link(base + "/download/rolling/CREDITS", inventory)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "links.md").write_text(
+                f"[credits]({base}/download/rolling/CREDITS)\n"
+                f"[example]({base}/download/rolling/RIPTOPL-<version>.zip)\n"
+                f"const url = `{base}/download/rolling/${{asset}}`;\n",
+                encoding="utf-8")
+            self.assertEqual([url for _, _, url in audit_release_links.document_links([root])],
+                             [base + "/download/rolling/CREDITS"])
+
+    def test_release_link_inventory_paginates_and_rejects_bad_state(self):
+        release = {"id": 7, "tag_name": "rolling", "draft": False}
+        pages = [[{"name": "a", "state": "uploaded"}], [{"name": "b", "state": "uploaded"}]]
+        with patch.object(audit_release_links, "api", side_effect=[release, pages]) as api:
+            self.assertEqual(audit_release_links.release_inventory("rolling"), (release, {"a", "b"}))
+            api.assert_called_with(f"repos/{audit_release_links.REPO}/releases/7/assets?per_page=100", paginate=True)
+        for invalid in (pages + [pages[0]], pages + [[{"name": "c", "state": "new"}]]):
+            with patch.object(audit_release_links, "api", side_effect=[release, invalid]), self.assertRaises(ValueError):
+                audit_release_links.release_inventory("rolling")
 
     def test_workflow_cuts_stable_in_one_dispatch(self):
         workflow = (ROOT / ".github/workflows/rolling-release.yml").read_text(encoding="utf-8")

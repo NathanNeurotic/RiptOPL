@@ -11,7 +11,6 @@ REPO = "NathanNeurotic/RiptOPL"
 CHANNELS = ("rolling", "rolling-ra", "rolling-lite")
 BASE = f"https://github.com/{REPO}/releases"
 URL = re.compile(re.escape(BASE) + r"(?:/[A-Za-z0-9_.%/-]+)?")
-ASSET = re.compile(r"[A-Za-z0-9_.-]+\.[A-Za-z0-9]+$")
 STABLE = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+$")
 
 
@@ -43,6 +42,10 @@ def document_links(roots):
                 continue
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
                 for match in URL.finditer(line):
+                    # The scanner also sees JS and documentation examples. Do not
+                    # turn a computed URL or a placeholder into a partial asset name.
+                    if line[match.end():match.end() + 1] in ("$", "{", "<"):
+                        continue
                     yield path, number, unquote(match.group().rstrip("/."))
 
 
@@ -65,7 +68,7 @@ def check_link(url, inventories):
         return  # historical/non-current channel names are not rewritten
     if tag not in inventories:
         inventories[tag] = release_inventory(tag)[1]
-    if name and ASSET.fullmatch(name) and name not in inventories[tag]:
+    if name and name not in inventories[tag]:
         raise ValueError(f"missing asset {tag}/{name}")
 
 
