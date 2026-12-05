@@ -387,13 +387,11 @@ int Ranet::openPcSocket(char *myaddr, int sz, unsigned char ip[4])
 
     myaddr[0] = '\0';
 
-    sock = socket(AF_INET, SOCK_DGRAM, 0);
+    sock = netGetTcpipReady() ? socket(AF_INET, SOCK_DGRAM, 0) : -1;
     if (sock < 0) {
-        /* Record errno and what the module load answered, then retry
-           regardless of that answer: a network that is already up may
-           report "not zero", and giving up on that would skip a socket
-           that would in fact succeed. */
-        int e1 = errno, r;
+        /* A link/IP configuration error can leave a usable RPC client,
+           but a partial module load cannot. Retry only with a ready client. */
+        int e1 = netGetTcpipReady() ? errno : ENODEV, r;
         char crumb[64];
 
         LOG("RA: no socket (errno %d), bringing up the network\n", e1);
@@ -401,6 +399,10 @@ int Ranet::openPcSocket(char *myaddr, int sz, unsigned char ip[4])
         raHashStep(crumb);
 
         r = ethLoadInitModules();
+        if (!netGetTcpipReady()) {
+            raHashStep("6x-ps2ips-not-ready");
+            return -1;
+        }
         sock = socket(AF_INET, SOCK_DGRAM, 0);
 
         if (sock < 0) {
@@ -830,7 +832,7 @@ void Ranet::launchNetworkUp()
         return;
     }
 
-    sock = socket(AF_INET, SOCK_DGRAM, 0);
+    sock = netGetTcpipReady() ? socket(AF_INET, SOCK_DGRAM, 0) : -1;
     if (sock >= 0) {
         /* A resident stack can still have no link after a cable pull. */
         disconnect(sock);
@@ -1256,7 +1258,7 @@ static int padMenuOpen(void)
     struct sockaddr_in me;
     int sock, on = 1;
 
-    if (Ranet::nicReserved() || !netGetModulesLoaded())
+    if (Ranet::nicReserved() || !netGetTcpipReady())
         return -1;
     sock = socket(AF_INET, SOCK_DGRAM, 0);
     if (sock < 0)

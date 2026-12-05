@@ -350,13 +350,39 @@ def source_checks():
           re.search(r"void netTimeForgetDhcp\(void\)\s*\{\s*netTimeDhcp = false;\s*\}", nettime) is not None and
           forget is not None and net_page.index("&ps2_dns[i]);") < forget.start(),
           "settings changed on the Network page must be tried as saved before the router is asked for an address again")
-    wait_run = wait[wait.index("void DeferredIoWait::run()"):wait.index("void guiHandleDeferedIO(")]
+    wait_run = wait[wait.index("DeferredIoStart DeferredIoWait::run()"):wait.index("DeferredIoStart guiHandleDeferedIO(")]
     check("cancelled_worker_blocks_deferred_waits", wait_run.index("selfUpdateDownloadCancelling()") <
-          wait_run.index("runWithMessage();") and wait_run.index("return;") < wait_run.index("runWithDialog();"),
+          wait_run.index("runWithMessage();") and wait_run.index("return DeferredIoStart::Cancelled;") < wait_run.index("runWithDialog();"),
           "a pending cancellation must refuse another synchronous wait on the same worker")
-    check("update_draws_plain_status", "guiRenderTextScreen(status, false)" in wait and
-          re.search(r"if \(drawMenu\)\s*guiShow\(\);", wait) is not None,
-          "update progress must draw without the covered menu")
+    # Update-only scheduling must never change the normal cover-art/menu path.
+    su_wait = src[src.index("static void suWait("):src.index("static void suReport(")]
+    check("updater_art_hold_is_scoped",
+          su_wait.count("cacheHoldArtStarts();") == 1 and su_wait.count("cacheResumeArtStarts();") == 1 and
+          su_wait.index("cacheHoldArtStarts();") < su_wait.index("guiHandleDeferedIO(") <
+          su_wait.index("cacheResumeArtStarts();") and
+          "return;" not in su_wait[su_wait.index("cacheHoldArtStarts();"):su_wait.index("cacheResumeArtStarts();")],
+          "every updater wait must resume normal cover loading after completion or failure")
+    check("updater_preflight_errors",
+          re.search(r"started == DeferredIoStart::ArtworkBusy\)\s*suResult = SU_ERR_ART_BUSY;", su_wait) is not None and
+          re.search(r"started == DeferredIoStart::Rejected\)\s*suResult = SU_ERR_IO_QUEUE;", su_wait) is not None and
+          re.search(r"case SU_ERR_ART_BUSY:\s*snprintf.*_STR_UPDATE_ERR_ART_BUSY", src) is not None and
+          re.search(r"case SU_ERR_IO_QUEUE:\s*snprintf.*_STR_UPDATE_ERR_IO_QUEUE", src) is not None,
+          "artwork and queue failures must have their own dialogs")
+    check("normal_menu_rendering_preserved",
+          re.search(r"if \(!updaterWait\)\s*guiDrawOverlays\(\);", wait) is not None and
+          "updaterWait ? SETUI_MSG_STILL_PLASMA : SETUI_MSG_PLASMA" in wait,
+          "only updater frames may pause the usual background animation and bypass overlays")
+    panel = (ROOT / "src/ui/settingsnav.cpp").read_text(encoding="utf-8").split("void setuiMessageFrame(int behind)", 1)[1].split("\n}\n", 1)[0]
+    plasma = (ROOT / "src/gfx/plasma.cpp").read_text(encoding="utf-8").split("void PlasmaBackground::drawStill(", 1)[1].split("\n}\n", 1)[0]
+    check("update_draws_still_plasma", "guiRenderTextScreen(text, !updateStatus_ && !updaterWait_, updaterWait_)" in wait and
+          "updaterWait ? SETUI_MSG_STILL_PLASMA : SETUI_MSG_PLASMA" in wait and
+          "download ? &suUpdateStatus : &guiWaitSecondsStatus, true" in src and
+          re.search(r"if \(drawMenu\)\s*guiShow\(\);", wait) is not None and
+          "const bool animate = behind == SETUI_MSG_PLASMA;" in panel and
+          "guiDrawBGPlasma(animate);" in panel and
+          re.search(r"if \(animate\)\s*guiDrawAmbientEffects\(\);", panel) is not None and
+          "rmDrawPixmap(&tex_," in plasma and "rmInvalidateTexture" not in plasma,
+          "update progress draws the existing theme texture without regenerating it or drawing ambient effects")
     elf_writer = src[src.index("static int suWriteElf("):src.index("static int suWriteVersion(")]
     check("install_stages_before_io", elf_writer.index("suPhase = SuInstallPhase::Closing") <
           elf_writer.index("return fileXioClose(fd);") and
@@ -416,6 +442,87 @@ def source_checks():
                      if "selfUpdateMenu" in p.read_text(encoding="utf-8", errors="replace"))
     check("no_auto_check", callers == ["src/ui/menusys.cpp", "src/ui/selfupdate.cpp"],
           f"the check runs only from the menu: {callers}")
+
+
+DEFERRED_PROGRESS_DRIVER = r"""
+#include <cassert>
+#include <ctime>
+#include <cstring>
+
+@DEFERRED_START@
+
+static volatile int busy;
+static int gLastDeferredTimedOut, artDrained, submitStatus, submissions, frames, yields;
+static const char *expectedText;
+static bool expectedMenu;
+static clock_t ticks, previousFrame;
+constexpr int IO_OK = 0;
+static clock_t fakeClock() { return ticks; }
+#define clock fakeClock
+#define LOG(...) ((void)0)
+static void diagLog(const char *, ...) {}
+static void padRumbleFlush() {}
+static int cacheAbortMmceImageLoadsTimed(int) { return artDrained; }
+static int cacheCancelPendingImageLoadsTimed(int) { return artDrained; }
+static int ioPutRequest(int, void *) { submissions++; return submitStatus; }
+static bool updateStatus(char *status, int) { std::strcpy(status, "Progress"); return true; }
+static void guiRenderTextScreen(const char *text, bool drawMenu, bool updater) {
+    assert(drawMenu == expectedMenu && !std::strcmp(text, expectedText));
+    if (updater && frames > 0) assert(ticks - previousFrame >= CLOCKS_PER_SEC / 10);
+    previousFrame = ticks;
+    frames++;
+    if (!updater) busy = 0;
+}
+static void DelayThread(int us) {
+    assert(us == 10000 && ++yields <= 40);
+    ticks += CLOCKS_PER_SEC / 100;
+    if (ticks >= 35 * (CLOCKS_PER_SEC / 100)) busy = 0;
+}
+struct DeferredIoWait {
+    volatile int *flag_ = &busy;
+    const char *message_ = "Working";
+    int type_ = 0, timeoutMs_ = 0;
+    void *data_ = nullptr;
+    bool (*updateStatus_)(char *, int) = updateStatus;
+    bool updaterWait_ = true;
+    DeferredIoStart runWithMessage();
+};
+
+@DEFERRED_WAIT@
+
+static void prepare(int drained, int queued) {
+    busy = gLastDeferredTimedOut = 1;
+    artDrained = drained;
+    submitStatus = queued;
+    ticks = previousFrame = submissions = frames = yields = 0;
+    expectedText = "Progress";
+    expectedMenu = false;
+}
+
+int main() {
+    DeferredIoWait wait;
+    prepare(0, IO_OK);
+    assert(wait.runWithMessage() == DeferredIoStart::ArtworkBusy);
+    assert(!busy && gLastDeferredTimedOut && !submissions && !frames && !yields);
+    prepare(1, -1);
+    assert(wait.runWithMessage() == DeferredIoStart::Rejected);
+    assert(!busy && !gLastDeferredTimedOut && submissions == 1 && !frames && !yields);
+    prepare(1, IO_OK);
+    assert(wait.runWithMessage() == DeferredIoStart::Submitted);
+    assert(!busy && !gLastDeferredTimedOut && submissions == 1 && frames == 4 && yields == 35);
+    prepare(1, IO_OK);
+    wait.updateStatus_ = nullptr;
+    expectedText = "Working";
+    assert(wait.runWithMessage() == DeferredIoStart::Submitted);
+    assert(!busy && !gLastDeferredTimedOut && submissions == 1 && frames == 4 && yields == 35);
+    prepare(0, IO_OK);
+    wait.updaterWait_ = false;
+    expectedText = "Working";
+    expectedMenu = true;
+    assert(wait.runWithMessage() == DeferredIoStart::Submitted);
+    assert(!busy && !gLastDeferredTimedOut && submissions == 1 && frames == 1 && !yields);
+}
+"""
 
 
 def main():
@@ -585,6 +692,20 @@ def main():
                        check=True)
         ran = subprocess.run([str(wait_exe)], capture_output=True, text=True)
         check("download_timeout_and_write_races", ran.returncode == 0, ran.stdout + ran.stderr)
+
+        gui_wait = (ROOT / "src/ui/guiwait.cpp").read_text(encoding="utf-8")
+        wait_header = (ROOT / "include/guiwait.h").read_text(encoding="utf-8")
+        start_enum = re.search(r"^enum class DeferredIoStart \{[^}]+\};", wait_header, re.M).group(0)
+        wait_start = gui_wait.index("DeferredIoStart DeferredIoWait::runWithMessage()")
+        wait_end = gui_wait.index("\n}", wait_start) + 2
+        progress_src = tmp / "deferred-progress.cpp"
+        progress_src.write_text(DEFERRED_PROGRESS_DRIVER.replace("@DEFERRED_START@", start_enum)
+                                .replace("@DEFERRED_WAIT@", gui_wait[wait_start:wait_end]))
+        progress_exe = tmp / ("deferred-progress.exe" if os.name == "nt" else "deferred-progress")
+        subprocess.run([os.environ.get("CXX", "c++"), "-O1", "-Wall", "-Wextra", "-Werror",
+                        str(progress_src), "-o", str(progress_exe)], check=True)
+        ran = subprocess.run([str(progress_exe)], capture_output=True, text=True, check=False)
+        check("updater_redraw_and_artwork_scheduling", ran.returncode == 0, ran.stdout + ran.stderr)
 
         if "static int suWriteVersion(" in updater:
             writer = updater[updater.index("static int suWriteVersion("):]

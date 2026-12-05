@@ -1108,7 +1108,8 @@ int sbPrepare(base_game_info_t *game, config_set_t *configSet, int size_cdvdman,
         settings->flags |= IOPCORE_COMPAT_IOP_PAD;
     }
 
-    if (sbNeedsSeekDelay(configSet)) {
+    // Mode 9 lets any game have the seek delay; the listed titles always get it.
+    if ((compatmask & COMPAT_MODE_9) || sbNeedsSeekDelay(configSet)) {
         settings->flags |= IOPCORE_COMPAT_SEEK_DELAY;
     }
 

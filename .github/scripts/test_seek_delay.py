@@ -3,9 +3,9 @@
 From a hard drive the game's reads come back too soon and its SPU2 synthesizer module crashes the IOP
 walking onto the field from Kaitzur; 100 ms before each non-contiguous read fixed it on a real console.
 Compiles the real delay lines from cdvdman_read_sectors() against a fake DelayThread and checks which
-reads wait: the first one, a read behind the last one or more than 32 sectors past it, and none while
-the flag is off. Then checks the flag has a bit of its own, the delay comes after the end-of-media trim
-and before the read loop, and sbPrepare sets it for the listed titles only.
+reads wait: reads more than 32 sectors from the previous end in either direction, and none while the
+flag is off. Then checks the flag bit, placement after the media trim and before the read loop, and
+activation by Mode 9 or the title list.
 """
 from pathlib import Path
 import re
@@ -43,7 +43,7 @@ for name, value in flags.items():
         failures.append('cdvd_config.h: IOPCORE_COMPAT_SEEK_DELAY shares a bit with %s' % name)
 
 read_fn = function(cdvdman, r'^static int cdvdman_read_sectors\(u32 lsn, unsigned int sectors, void \*buf\)\s*\{', 'cdvdman.c')
-delay = re.search(r'\n(    if \(\(cdvdman_settings\.common\.flags & IOPCORE_COMPAT_SEEK_DELAY\).*?\n    SeekNextLsn = lsn \+ sectors;)\n', read_fn, re.S)
+delay = re.search(r'\n(    if \(cdvdman_settings\.common\.flags & IOPCORE_COMPAT_SEEK_DELAY\).*?\n    SeekNextLsn = lsn \+ sectors;)\n', read_fn, re.S)
 if delay is None:
     sys.exit('cdvdman.c: the seek delay block is not in cdvdman_read_sectors')
 if not (read_fn.index('sectors = mediaLsnCount - lsn;') < delay.start() < read_fn.index('for (ptr = buf, remaining = sectors;')):
@@ -77,8 +77,12 @@ int main(void)
     run(1064, 8);   /* 32 sectors past the end: still contiguous */
     run(1105, 8);   /* 33 sectors past the end: seek */
     run(1113, 0);   /* nothing to read, follows: no seek */
-    run(1100, 8);   /* behind the last one: seek */
+    run(1081, 8);   /* 32 sectors behind the end: no seek */
+    run(1056, 8);   /* 33 sectors behind the end: seek */
     run(0xFFFFFFF0u, 8); /* far ahead: seek */
+    run(0xFFFFFFFAu, 1); /* 2 sectors ahead near the unsigned limit: no seek */
+    run(0xFFFFFFF8u, 1); /* 3 sectors back near the unsigned limit: no seek */
+    run(1, 1);           /* far back near the unsigned limit: seek */
     cdvdman_settings.common.flags = 0;
     run(5, 1);      /* flag off: never waits */
     run(900000, 1);
@@ -93,7 +97,7 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(['cc', '-std=gnu99', '-Wall', '-Werror', '-o', str(exe), str(src)], check=True)
     out = subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout.split('\n')
 
-expected = ['100000', '0', '0', '100000', '0', '100000', '100000', '0', '0']
+expected = ['100000', '0', '0', '100000', '0', '0', '100000', '100000', '0', '0', '100000', '0', '0']
 for i, want in enumerate(expected):
     if out[i] != want:
         failures.append('seek delay case %d: waited %s us, want %s' % (i, out[i], want))
@@ -105,12 +109,24 @@ listed = re.findall(r'"([A-Z]{4}_\d{3}\.\d{2})"', titles.group(1))
 if listed != ['SLUS_213.86']:
     failures.append('supportbase.cpp: sbSeekDelayTitles is %s; add a title only with a console report behind it' % listed)
 prepare = function(support, r'^int sbPrepare\(', 'supportbase.cpp')
-if not re.search(r'if \(sbNeedsSeekDelay\(configSet\)\) \{\s*settings->flags \|= IOPCORE_COMPAT_SEEK_DELAY;', prepare):
-    failures.append('supportbase.cpp: sbPrepare does not set IOPCORE_COMPAT_SEEK_DELAY from sbNeedsSeekDelay()')
+if not re.search(r'if \(\(compatmask & COMPAT_MODE_9\) \|\| sbNeedsSeekDelay\(configSet\)\) \{\s*settings->flags \|= IOPCORE_COMPAT_SEEK_DELAY;', prepare):
+    failures.append('supportbase.cpp: sbPrepare must set IOPCORE_COMPAT_SEEK_DELAY from Mode 9 or the title list')
 if prepare.index('settings->flags = 0;') > prepare.index('IOPCORE_COMPAT_SEEK_DELAY'):
     failures.append('supportbase.cpp: the seek delay flag is set before settings->flags is cleared')
 if prepare.count('IOPCORE_COMPAT_SEEK_DELAY') != 1:
-    failures.append('supportbase.cpp: only the title list may set IOPCORE_COMPAT_SEEK_DELAY')
+    failures.append('supportbase.cpp: only Mode 9 and the title list may set IOPCORE_COMPAT_SEEK_DELAY')
+
+# Mode 9 is the user's switch for the same delay on any game, OPL core only.
+iosupport = (root / 'include/iosupport.h').read_text(encoding='utf-8')
+if not re.search(r'#define COMPAT_MODE_9 0x100\b', iosupport) or not re.search(r'#define COMPAT_MODE_COUNT 9\b', iosupport):
+    failures.append('iosupport.h: COMPAT_MODE_9 must be 0x100 and COMPAT_MODE_COUNT 9, or the screen drops Mode 9')
+if '{UI_BOOL, COMPAT_MODE_BASE + 8, 1, 1, _STR_HINT_MODE9,' not in (root / 'src/ui/dialogs.cpp').read_text(encoding='utf-8'):
+    failures.append('dialogs.cpp: the Compatibility screen has no Mode 9 checkbox')
+if 'diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 8, !neutrino);' not in (root / 'src/ui/guigame.cpp').read_text(encoding='utf-8'):
+    failures.append('guigame.cpp: Mode 9 must grey out under Neutrino (only the OPL core has the delay)')
+labels = re.findall(r'^- label: (\S+)', (root / 'lng/tmpl/_base.yml').read_text(encoding='utf-8'), re.M)
+if 'MODE9' not in labels or labels[labels.index('MODE9') + 1] != 'HINT_MODE9':
+    failures.append('lng/tmpl/_base.yml: MODE9 and HINT_MODE9 must be appended together')
 
 if failures:
     print('\n'.join(failures))

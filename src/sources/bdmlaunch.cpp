@@ -308,6 +308,11 @@ int NeutrinoLauncher::fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmc
         host::ui().warning(msg, 6);
         return -1;
     }
+    if (isoFrags == 0) { // an empty image: Neutrino would map nothing and fail after its IOP reset
+        LOG("[NEUTRINO] ISO is empty\n");
+        host::ui().warning(_l(_STR_ERR_GAME_FILE_EMPTY), 6);
+        return -1;
+    }
     int total = isoFrags;
 
     for (int i = 0; i < NEUTRINO_VMC_SLOTS; i++) {
@@ -684,6 +689,27 @@ int bdmCheckNativeVmcLayout(int iop_fd, int size_mb, u64 limit, u64 *start_lba, 
     return *fragments == 1 ? NATIVE_VMC_OK : NATIVE_VMC_FRAGMENTED;
 }
 
+// The OPL core's answer to one part's fragment list, which BdmLauncher::launch() refuses unless it fits
+// the table. These are three different faults and each gets its own message (FifthFox, 2026-12-04: an
+// i.LINK game called "fragmented" right after a defragment). A negative count is the driver failing to
+// follow the file's clusters (a read or transport error, or a damaged allocation table; the guarded
+// walker in modules/bdm/bdmfs_fatfs never returns a short count for those), zero is an empty file, and
+// only a count past the free slots is fragmentation. The count is the file's total even when the table
+// is too small (the driver gates only the copy on its size), so the message gives the real number.
+// Returns 0 when the part fits, else 1 with the message in `out`.
+static int bdmFragMapError(int frags, int used, int limit, char *out, int size)
+{
+    if (frags > 0 && frags <= limit - used)
+        return 0;
+    if (frags < 0)
+        snprintf(out, size, _l(_STR_NEUTRINO_FRAGMAP_FAILED), frags);
+    else if (frags == 0)
+        snprintf(out, size, "%s", _l(_STR_ERR_GAME_FILE_EMPTY));
+    else
+        snprintf(out, size, _l(_STR_ERR_FRAGMENTED_COUNT), used + frags, limit);
+    return 1;
+}
+
 void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet, base_game_info_t *game, bdm_device_data_t *pDeviceData)
 {
     int i, fd, iop_fd, index, compatmask = 0;
@@ -904,13 +930,15 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
 
         // Get fragment list
         int iFragCount = fileXioIoctl2(iop_fd, USBMASS_IOCTL_GET_FRAGLIST, NULL, 0, (void *)&settings->frags[iTotalFragCount], sizeof(bd_fragment_t) * (BDM_MAX_FRAGS - iTotalFragCount));
-        if (iFragCount <= 0 || iFragCount > BDM_MAX_FRAGS - iTotalFragCount) {
+        char fragError[256];
+        if (bdmFragMapError(iFragCount, iTotalFragCount, BDM_MAX_FRAGS, fragError, sizeof(fragError))) {
             // An error, zero mapped extents, or more fragments than remaining slots is not launchable.
             // A negative value would underflow the u8 iTotalFragCount and corrupt the next
             // iteration's destination offset and size.
+            LOG("BDMSUPPORT part %d fragment map: %d (%d of %d slots already used)\n", i, iFragCount, iTotalFragCount, BDM_MAX_FRAGS);
             close(fd);
             sbUnprepare(&settings->common);
-            host::ui().msgBox(_l(_STR_ERR_FRAGMENTED), 0, NULL);
+            host::ui().msgBox(fragError, 0, NULL);
             return;
         }
         iso_frag->frag_count += iFragCount;

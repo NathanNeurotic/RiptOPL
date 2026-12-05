@@ -152,7 +152,7 @@ int NetSupport::applyNetConfig()
     int ret;
 
     lockInit();
-    ret = initApplyConfig();
+    ret = tcpipReady_ ? initApplyConfig() : -1;
     unlockInit();
 
     return ret;
@@ -173,9 +173,14 @@ int netGetModulesLoaded(void)
     return gNetSupport.modulesLoaded();
 }
 
+int netGetTcpipReady(void)
+{
+    return gNetSupport.tcpipReady();
+}
+
 int NetSupport::linkUp()
 {
-    return modulesLoaded_ && netGetNetIFLinkStatus();
+    return tcpipReady_ && netGetNetIFLinkStatus();
 }
 
 int netGetLinkUp(void)
@@ -214,25 +219,30 @@ int NetSupport::loadModules(int protocol)
         residentProtocol_ = protocol;
 
         LOG("[NETMAN]:\n");
-        if (sysLoadModuleBuffer(&netman_irx, size_netman_irx, 0, NULL) >= 0) {
-            NetManInit();
+        if (sysLoadModuleBuffer(&netman_irx, size_netman_irx, 0, NULL) >= 0 && NetManInit() == 0) {
+            netmanReady_ = true;
             LOG("[SMSUTILS]:\n");
-            sysLoadModuleBuffer(&smsutils_irx, size_smsutils_irx, 0, NULL);
+            const int utilsResult = sysLoadModuleBuffer(&smsutils_irx, size_smsutils_irx, 0, NULL);
             LOG("[SMAP]:\n");
-            if (sysLoadModuleBuffer(&smap_irx, size_smap_irx, 0, NULL) >= 0) {
+            if (utilsResult >= 0 && sysLoadModuleBuffer(&smap_irx, size_smap_irx, 0, NULL) >= 0) {
                 // Before the network stack is loaded, attempt to set the link settings in order to avoid needing double-initialization of the IF.
                 // But do not fail here because there is currently no way to re-start initialization.
                 applyNetifConfig();
                 LOG("[PS2IP]:\n");
                 if (sysLoadModuleBuffer(&ps2ip_irx, size_ps2ip_irx, 0, NULL) >= 0) {
                     LOG("[PS2IPS]:\n");
-                    sysLoadModuleBuffer(&ps2ips_irx, size_ps2ips_irx, 0, NULL);
+                    const int socketResult = sysLoadModuleBuffer(&ps2ips_irx, size_ps2ips_irx, 0, NULL);
+                    if (socketResult < 0 || ps2ip_init() != 0) {
+                        LOG("NETSUPPORT: PS2IPS load/bind failed (%d)\n", socketResult);
+                        gNetworkStartup = ERROR_ETH_MODULE_NETIF_FAILURE;
+                        return -1;
+                    }
+                    tcpipReady_ = true;
                     LOG("[HTTPCLIENT]:\n");
                     if (sysLoadModuleBuffer(&httpclient_irx, size_httpclient_irx, 0, NULL) >= 0) {
                         if (HttpInit() < 0)
                             LOG("NETSUPPORT: httpclient RPC bind failed; compat update unavailable\n");
                     }
-                    ps2ip_init();
                     LOG("NETSUPPORT Modules loaded\n");
                     if (protocol == NET_PROTO_HTTP && !HttpIsInitialized()) {
                         gNetworkStartup = ERROR_ETH_MODULE_NETIF_FAILURE;
@@ -250,7 +260,7 @@ int NetSupport::loadModules(int protocol)
     // Keep the residency latch: teardown does not unload IRXs, so pretending the NIC is free
     // after an HTTP bind failure would allow another driver to load on top of it. SMB can still
     // use the shared stack when only its optional compatibility HTTP client failed.
-    if (protocol == NET_PROTO_HTTP && !HttpIsInitialized()) {
+    if (!tcpipReady_ || (protocol == NET_PROTO_HTTP && !HttpIsInitialized())) {
         gNetworkStartup = ERROR_ETH_MODULE_NETIF_FAILURE;
         return -1;
     }
@@ -299,7 +309,9 @@ void NetSupport::deinitModules(void (*protocolTeardown)(void))
         // protocol hook sit at the exact position the SMB flag writes used to occupy.
         HttpDeinit();
         nbnsDeinit();
-        NetManDeinit();
+        if (netmanReady_)
+            NetManDeinit();
+        netmanReady_ = false;
         modulesLoaded_ = 0;
         residentProtocol_ = NET_PROTO_OFF;
         // The protocol's own state is cleared HERE, immediately after netModulesLoaded and before
@@ -315,8 +327,11 @@ void NetSupport::deinitModules(void (*protocolTeardown)(void))
         }
 
         // To allow the configuration to be read later on, read the latest version now.
-        readNetConfig();
-        ps2ip_deinit();
+        if (tcpipReady_) {
+            readNetConfig();
+            ps2ip_deinit();
+        }
+        tcpipReady_ = false;
     }
 }
 
@@ -397,7 +412,7 @@ int NetSupport::getConfig(u8 *ip_address, u8 *netmask, u8 *gateway)
     int result;
 
     // Read a cached copy of the settings, if this is read after deinitialization.
-    result = modulesLoaded_ ? readNetConfig() : -1;
+    result = tcpipReady_ ? readNetConfig() : -1;
     ip_address[0] = ip4_addr1(&lastIP_);
     ip_address[1] = ip4_addr2(&lastIP_);
     ip_address[2] = ip4_addr3(&lastIP_);
@@ -501,6 +516,8 @@ int NetSupport::applyIpConfig(void)
 
 int NetSupport::dhcpStatus(void)
 {
+    if (!tcpipReady_)
+        return -1;
     t_ip_info ip_info;
     int result;
 

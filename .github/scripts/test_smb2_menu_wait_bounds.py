@@ -189,4 +189,32 @@ def run(compiler: str, suffix: str, source: str) -> None:
 
 run(os.environ.get("CC", "cc"), "c", sock_harness + socket_calls + sock_main)
 run(os.environ.get("CXX", "c++"), "cpp", net_harness + net_wait + net + net_main)
+# RA's first-contact check may start networking before rmInit() during PSBBN
+# autolaunch. Compile the actual renderer accessor against a minimal mode table.
+renderer = (ROOT / "src/gfx/renderman.cpp").read_text(encoding="utf-8")
+start = renderer.index("unsigned char Renderer::getHsync(void)")
+end = renderer.index("\n}", start) + 2
+renderer_hsync = renderer[start:end]
+run(os.environ.get("CXX", "c++"), "cpp", r'''
+#include <cassert>
+enum { RM_VMODE_AUTO, NUM_RM_VMODES = 3 };
+struct Mode { unsigned char hsync; };
+static const Mode rm_mode_table[NUM_RM_VMODES] = {{16}, {16}, {31}};
+struct Renderer {
+    short vmode_ = -1;
+    unsigned char getHsync(void);
+};
+''' + renderer_hsync + r'''
+int main() {
+    Renderer renderer;
+    assert(renderer.getHsync() == 16);
+    renderer.vmode_ = 2;
+    assert(renderer.getHsync() == 31);
+    renderer.vmode_ = -1;
+    assert(renderer.getHsync() == 16);
+    renderer.vmode_ = NUM_RM_VMODES;
+    assert(renderer.getHsync() == 16);
+    return 0;
+}
+''')
 print("smb2 menu wait bounds: all passed")
