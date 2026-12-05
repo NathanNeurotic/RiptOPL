@@ -924,7 +924,14 @@ static const char *const sbIopPadTitles[] = {
     "SLKA_250.80", // .hack//Infection (Korea)
 };
 
-static int sbNeedsIopPad(config_set_t *configSet)
+// Titles that read their next data too soon when it comes from anything faster than a disc drive. The OPL
+// core's CDVDMAN waits as long as a disc seek before each of their non-contiguous reads
+// (IOPCORE_COMPAT_SEEK_DELAY).
+static const char *const sbSeekDelayTitles[] = {
+    "SLUS_213.86", // Tales of the Abyss (USA): IOP crash in its SPU2 synthesizer module walking onto the field from Kaitzur (#185)
+};
+
+static int sbTitleListed(config_set_t *configSet, const char *const *titles, unsigned int count)
 {
     const char *startup = NULL;
     unsigned int i;
@@ -932,12 +939,22 @@ static int sbNeedsIopPad(config_set_t *configSet)
     if (configSet == NULL || !configGetStr(configSet, CONFIG_ITEM_STARTUP, &startup) || startup == NULL)
         return 0;
 
-    for (i = 0; i < sizeof(sbIopPadTitles) / sizeof(sbIopPadTitles[0]); i++) {
-        if (!strcmp(startup, sbIopPadTitles[i]))
+    for (i = 0; i < count; i++) {
+        if (!strcmp(startup, titles[i]))
             return 1;
     }
 
     return 0;
+}
+
+static int sbNeedsIopPad(config_set_t *configSet)
+{
+    return sbTitleListed(configSet, sbIopPadTitles, sizeof(sbIopPadTitles) / sizeof(sbIopPadTitles[0]));
+}
+
+static int sbNeedsSeekDelay(config_set_t *configSet)
+{
+    return sbTitleListed(configSet, sbSeekDelayTitles, sizeof(sbSeekDelayTitles) / sizeof(sbSeekDelayTitles[0]));
 }
 
 static const struct cdvdman_settings_common cdvdman_settings_common_sample = CDVDMAN_SETTINGS_DEFAULT_COMMON;
@@ -1089,6 +1106,10 @@ int sbPrepare(base_game_info_t *game, config_set_t *configSet, int size_cdvdman,
 
     if (sbNeedsIopPad(configSet)) {
         settings->flags |= IOPCORE_COMPAT_IOP_PAD;
+    }
+
+    if (sbNeedsSeekDelay(configSet)) {
+        settings->flags |= IOPCORE_COMPAT_SEEK_DELAY;
     }
 
     settings->mediaLsnCount = 0; // each device leg measures it after sbPrepare; 0 = trust the PVD
