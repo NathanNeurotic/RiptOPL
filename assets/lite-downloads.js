@@ -2,10 +2,8 @@
   "use strict";
 
   const selector = document.getElementById("lite-selector");
-  const family = document.getElementById("lite-family");
   const channel = document.getElementById("lite-channel");
   const modular = document.getElementById("lite-modular");
-  const single = document.getElementById("lite-single");
   const network = document.getElementById("lite-network");
   const ra = document.getElementById("lite-ra");
   const networkRequired = document.getElementById("lite-network-required");
@@ -62,20 +60,13 @@
 
   async function showDownload() {
     const request = ++selection;
-    const isModular = family.value === "modular";
-    modular.hidden = !isModular;
-    single.hidden = isModular;
-    // Single-device builds already retain the network stack used by RA.
-    // Modular RA requires N; selecting RA enables it automatically.
+    // RA requires networking; every Lite build is now modular.
     ra.disabled = false;
-    if (isModular && ra.checked) network.checked = true;
-    network.disabled = isModular && ra.checked;
-    networkRequired.hidden = !(isModular && ra.checked);
-    document.getElementById("lite-single-ra-info").hidden = isModular || !ra.checked;
+    if (ra.checked) network.checked = true;
+    network.disabled = ra.checked;
+    networkRequired.hidden = !ra.checked;
 
-    const variant = isModular
-      ? Array.from(modular.querySelectorAll('input[name="lite-feature"]:checked'), input => input.value).join("") || "CORE"
-      : single.querySelector('input[name="lite-device"]:checked').value;
+    const variant = Array.from(modular.querySelectorAll('input[name="lite-feature"]:checked'), input => input.value).join("") || "CORE";
     const stem = "RIPTOPLITE-" + (ra.checked ? "RA-" : "") + variant + (unpacked.checked ? "-UNPAKT" : "");
     const elfName = stem + ".ELF";
     const psuName = "APP_" + stem + ".psu";
@@ -102,9 +93,7 @@
       : rolling.replace("/tag/", "/download/") + "/";
     if (!names.has(elfName)) {
       filename.textContent = elfName;
-      status.textContent = !isModular && variant === "N"
-        ? "The unified Networking build is not published in this channel. Try the other release channel."
-        : "This configuration is not published in this channel. Try the other release channel or another configuration.";
+      status.textContent = "This configuration is not published in this channel. Try the other release channel or another configuration.";
       return;
     }
 
