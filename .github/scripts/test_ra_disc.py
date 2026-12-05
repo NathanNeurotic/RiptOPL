@@ -346,17 +346,15 @@ static int sysGetDiscBootPath(char *path, int size, int (*)(void))
     return discResult;
 }
 // The saved global settings (conf_game.cfg); the runtime globals must never stand in for them.
-enum { CONFIG_GAME = 1, CONFIG_ITEM_ENABLEPADEMU, CONFIG_ITEM_PADEMUSETTINGS, CONFIG_ITEM_PADMACROSETTINGS };
-typedef struct config_set config_set_t;
 static int savedEnable, savedPad, savedMacros, igrDrivers, mmceCalls;
-static config_set_t *configGetByType(int type) { assert(type == CONFIG_GAME); return nullptr; }
-static int configGetInt(config_set_t *, int key, int *value)
+static bool discPadEmuDefaults(unsigned &pad, unsigned &macros)
 {
-    *value = key == CONFIG_ITEM_ENABLEPADEMU ? savedEnable : key == CONFIG_ITEM_PADEMUSETTINGS ? savedPad : savedMacros;
-    return 1;
+    pad = static_cast<unsigned>(savedPad);
+    macros = static_cast<unsigned>(savedMacros);
+    return savedEnable != 0;
 }
 // The IGR USB drivers are fetched while mc0: is still the boot card: before the MMCE switch.
-static void sbEnsureIgrUsbDrivers(int compat) { assert(compat == 0 && mmceCalls == 0); igrDrivers++; }
+static void discCorePrepare() { assert(mmceCalls == 0); igrDrivers++; }
 static void mmceSendGameID(const char *id, void *, int) { assert(strcmp(id, "SLUS_201.74") == 0); mmceCalls++; }
 static void deinit(int, int) { deinitCalls++; mmceCalls = 0; }
 static void LoadExecPS2(const char *elf, int argc, char **argv)

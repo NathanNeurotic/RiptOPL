@@ -333,22 +333,14 @@ int sysLaunchDisc(int (*progress)(void), const char *discArg)
     // a fresh boot and hold the last game's own settings after one.
     bool enabled;
     unsigned int pad, macros;
-    if (!sysParseDiscPadConfig(discArg, enabled, pad, macros)) {
-        config_set_t *configGame = configGetByType(CONFIG_GAME);
-        int savedEnable = 0, savedPad = 0, savedMacros = 0;
-        configGetInt(configGame, CONFIG_ITEM_ENABLEPADEMU, &savedEnable);
-        configGetInt(configGame, CONFIG_ITEM_PADEMUSETTINGS, &savedPad);
-        configGetInt(configGame, CONFIG_ITEM_PADMACROSETTINGS, &savedMacros);
-        enabled = savedEnable != 0;
-        pad = (unsigned int)savedPad;
-        macros = (unsigned int)savedMacros;
-    }
+    if (!sysParseDiscPadConfig(discArg, enabled, pad, macros))
+        enabled = host::launch().discPadEmuDefaults(pad, macros);
     // The RA network pad needs the separate Achievements disc path, which prepares telemetry.
     const bool padEmuDisc = enabled && (pad & 0xFF) <= 1 && gameid[0] != '\0';
-    // The EE core's IGR exit needs the USB drivers on the boot card: fetch them while mc0: still is one,
-    // before the MMCE switch below (as discLaunch does). PS2LOGO launches never return to OPL.
+    // Before the MMCE switch below: the EE core's IGR exit needs the USB drivers fetched while mc0: is still
+    // the boot card (as discLaunch does). PS2LOGO launches never return to OPL.
     if (padEmuDisc)
-        sbEnsureIgrUsbDrivers(0);
+        host::launch().discCorePrepare();
 #else
     (void)discArg;
 #endif
@@ -368,11 +360,6 @@ int sysLaunchDisc(int (*progress)(void), const char *discArg)
         gEnablePadEmu = 1;
         gPadEmuSettings = (int)pad;
         gPadMacroSettings = (int)macros;
-#ifdef RETROACHIEVEMENTS
-        // A plain disc launch carries no achievements (the Achievements disc action does): never hand
-        // the core a watch list loaded for an earlier game.
-        ClearWatchList();
-#endif
         // Keep the game ID for compatibility fixes and pass BOOT2 separately so
         // directory components and ISO9660 version suffixes survive the handoff.
         LOG("[DISC] booting %s through the EE core (DISC_MODE) with PADEMU\n", path);
