@@ -25,7 +25,7 @@ public:
     void show();
     void showToast(const char *text, int iconId);
     void showToastId(int strId);
-    void drawBackground();
+    void drawBackground(bool animate);
     void drawAmbientEffects();
     void playLaunchTransition();
     void playLaunchCover();

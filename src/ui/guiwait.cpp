@@ -293,7 +293,8 @@ void guiRenderTextScreen(const char *message, bool drawMenu, bool updaterWait)
     // information, so it is hidden. Interactive dialogs keep the translucent overlay only when the
     // caller chose what sits behind them (guiMsgBox with a ui, the prompts over the settings
     // background); the video-mode, remove-settings and cheat-selection screens went opaque too.
-    setuiMessageFrame(updaterWait ? SETUI_MSG_BLACK : SETUI_MSG_PLASMA);
+    // Keep the theme's existing plasma texture while the updater is moving data.
+    setuiMessageFrame(updaterWait ? SETUI_MSG_STILL_PLASMA : SETUI_MSG_PLASMA);
 
     guiDrawMsgText(message);
 

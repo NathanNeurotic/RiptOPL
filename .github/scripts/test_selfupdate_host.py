@@ -364,13 +364,19 @@ def source_checks():
           "every updater wait must resume normal cover loading after completion or failure")
     check("normal_menu_rendering_preserved",
           re.search(r"if \(!updaterWait\)\s*guiDrawOverlays\(\);", wait) is not None and
-          "updaterWait ? SETUI_MSG_BLACK : SETUI_MSG_PLASMA" in wait,
-          "only updater frames may bypass the normal plasma and overlays")
-    check("update_draws_plain_status", "guiRenderTextScreen(status, false, updaterWait_)" in wait and
-          "updaterWait ? SETUI_MSG_BLACK : SETUI_MSG_PLASMA" in wait and
+          "updaterWait ? SETUI_MSG_STILL_PLASMA : SETUI_MSG_PLASMA" in wait,
+          "only updater frames may pause the usual background animation and bypass overlays")
+    panel = (ROOT / "src/ui/settingsnav.cpp").read_text(encoding="utf-8").split("void setuiMessageFrame(int behind)", 1)[1].split("\n}\n", 1)[0]
+    plasma = (ROOT / "src/gfx/plasma.cpp").read_text(encoding="utf-8").split("void PlasmaBackground::drawStill(", 1)[1].split("\n}\n", 1)[0]
+    check("update_draws_still_plasma", "guiRenderTextScreen(status, false, updaterWait_)" in wait and
+          "updaterWait ? SETUI_MSG_STILL_PLASMA : SETUI_MSG_PLASMA" in wait and
           "download ? &suUpdateStatus : &guiWaitSecondsStatus, true" in src and
-          re.search(r"if \(drawMenu\)\s*guiShow\(\);", wait) is not None,
-          "update progress must draw without the covered menu")
+          re.search(r"if \(drawMenu\)\s*guiShow\(\);", wait) is not None and
+          "const bool animate = behind == SETUI_MSG_PLASMA;" in panel and
+          "guiDrawBGPlasma(animate);" in panel and
+          re.search(r"if \(animate\)\s*guiDrawAmbientEffects\(\);", panel) is not None and
+          "rmDrawPixmap(&tex_," in plasma and "rmInvalidateTexture" not in plasma,
+          "update progress draws the existing theme texture without regenerating it or drawing ambient effects")
     elf_writer = src[src.index("static int suWriteElf("):src.index("static int suWriteVersion(")]
     check("install_stages_before_io", elf_writer.index("suPhase = SuInstallPhase::Closing") <
           elf_writer.index("return fileXioClose(fd);") and

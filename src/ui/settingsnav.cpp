@@ -677,16 +677,17 @@ void setuiDialogBox(int x, int y, int w, int h)
     setuiBox(x, y, w, h, setuiPanel(0x62), setuiInk(0x1C));
 }
 
-// A message screen (a question, a warning, a wait): what is behind it, then one glass box where its two white
-// rules used to be. Behind it is the plasma, or SETUI_MSG_OVER a wash across what the caller drew, or
-// SETUI_MSG_BLACK plain black.
+// Draw the message panel over plasma or a dimmed view of what the caller drew.
 void setuiMessageFrame(int behind)
 {
-    if (behind == SETUI_MSG_PLASMA) {
-        guiDrawBGPlasma();
-        guiDrawAmbientEffects();
-    } else
-        rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, behind == SETUI_MSG_OVER ? gColDarker : gColBlack);
+    if (behind == SETUI_MSG_OVER)
+        rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, gColDarker);
+    else {
+        const bool animate = behind == SETUI_MSG_PLASMA;
+        guiDrawBGPlasma(animate);
+        if (animate)
+            guiDrawAmbientEffects();
+    }
     setuiDialogBox(50, 75, gGuiScreenWidth - 100, 336);
 }
 

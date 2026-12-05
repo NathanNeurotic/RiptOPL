@@ -131,7 +131,7 @@ int guiCancelIcon(void);
 void guiUpdateScrollSpeed(void);
 void guiUpdateScreenScale(void);
 
-void guiDrawBGPlasma();
+void guiDrawBGPlasma(bool animate = true);
 void guiDrawAmbientEffects();
 #include "include/uidraw.h" // the hint helpers moved out of gui.cpp
 void guiDrawSubMenuHints(void);

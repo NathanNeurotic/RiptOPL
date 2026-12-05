@@ -148,9 +148,12 @@ void Gui::reloadScreenExtents()
     rmGetScreenExtents(&gGuiScreenWidth, &gGuiScreenHeight);
 }
 
-void Gui::drawBackground()
+void Gui::drawBackground(bool animate)
 {
-    plasma_.draw(gTheme->bgColor, gTheme->plasBlendColor, gGuiScreenWidth, gGuiScreenHeight);
+    if (animate)
+        plasma_.draw(gTheme->bgColor, gTheme->plasBlendColor, gGuiScreenWidth, gGuiScreenHeight);
+    else
+        plasma_.drawStill(gGuiScreenWidth, gGuiScreenHeight);
 }
 
 void Gui::drawAmbientEffects()
@@ -530,7 +533,7 @@ void guiShow() { gGui.show(); }
 void guiShowToast(const char *text, int iconId) { gGui.showToast(text, iconId); }
 void guiShowToastId(int strId) { gGui.showToastId(strId); }
 void guiDrawToast(void) { gNotifications.drawToast(); }
-void guiDrawBGPlasma() { gGui.drawBackground(); }
+void guiDrawBGPlasma(bool animate) { gGui.drawBackground(animate); }
 void guiDrawAmbientEffects() { gGui.drawAmbientEffects(); }
 void guiPlayLaunchTransition() { gGui.playLaunchTransition(); }
 void guiReloadScreenExtents() { gGui.reloadScreenExtents(); }
