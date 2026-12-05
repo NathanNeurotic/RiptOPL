@@ -188,12 +188,28 @@ class StableReleaseTests(unittest.TestCase):
             for old, target in aliases.items():
                 self.assertEqual((out / old).read_bytes(), (out / target).read_bytes(), old)
                 self.assertEqual(publish_stable.updater_view(sums, old)[1], build, old)
-                self.assertNotIn(f"/{old})", notes)
+                self.assertIn(f"/{old})", notes)
+            self.assertIn("Legacy updater compatibility files", notes)
+            linked = set(re.findall(r"/releases/download/v1\.3\.0/([^)\s]+)\)", notes))
+            self.assertEqual(linked, {p.name for p in out.iterdir() if p.is_file()})
             # Versioned releases keep a download table for every modular build (collapsed, below the main tables).
             self.assertIn("RiptOPLite downloads: 64 feature builds", notes)
             for name in publish_lite.modular_downloads(version, "full"):
                 self.assertIn(f"/{name})", notes)
             self.assertLess(len(notes), 125000)  # GitHub's release body limit
+
+    def test_complete_stable_changelog_and_download_table_guard(self):
+        records = [f"{i:040x}\x00Change {i}" for i in range(85)]
+        with patch.object(publish_stable, "git", side_effect=["v1.0.4", "\n".join(records)]) as git:
+            notes = publish_stable.changes(SHA, "v1.0.5", "https://github.com/o/r")
+        self.assertIn("Change 84", notes)
+        self.assertNotIn("-41", git.call_args.args)
+        url = "https://github.com/o/r/releases/download/v1.0.5"
+        publish_stable.validate_download_table(f"[A]({url}/A.ELF)", url, ["A.ELF"])
+        with self.assertRaises(ValueError):
+            publish_stable.validate_download_table(f"[A]({url}/A.ELF)", url, ["A.ELF", "B.ELF"])
+        with self.assertRaises(ValueError):
+            publish_stable.validate_download_table("x" * 125001, url, [])
 
     def test_version_string_and_channel_follow_the_environment(self):
         with patch.dict(os.environ, {"RIPTOPL_STABLE_VERSION": "1.3.0"}):
@@ -402,6 +418,27 @@ class StableReleaseTests(unittest.TestCase):
                 publish_stable.preflight("o/r", "v1.3.0", sha)
                 gh.assert_called_once_with("release", "delete", "v1.3.0", "--repo", "o/r", "--yes")
 
+    def test_verify_draft_assets_paginates_and_refuses_extras(self):
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp)
+            for name in ("A.ELF", "B.ELF"):
+                (out / name).write_bytes(name.encode())
+            def asset(name):
+                return {"name": name, "state": "uploaded", "size": len(name),
+                        "digest": "sha256:" + hashlib.sha256(name.encode()).hexdigest(),
+                        "browser_download_url": f"https://github.com/o/r/releases/download/v1.3.0/{name}"}
+            releases = json.dumps([[{"tag_name": "v1.3.0", "draft": True, "id": 7}]])
+            pages = [[asset("A.ELF")], [asset("B.ELF")]]
+            with patch.object(publish_stable.rolling, "gh", side_effect=[releases, json.dumps(pages)]) as gh:
+                publish_stable.verify_draft_assets("o/r", "v1.3.0", out)
+            gh.assert_called_with("api", "--paginate", "--slurp", "repos/o/r/releases/7/assets?per_page=100")
+            for invalid in (pages[:1], pages + [[asset("STALE.ELF")]], pages + [pages[0]]):
+                with patch.object(publish_stable.rolling, "gh", side_effect=[releases, json.dumps(invalid)]):
+                    with self.assertRaises(ValueError):
+                        publish_stable.verify_draft_assets("o/r", "v1.3.0", out)
+
     def test_publish_marks_stable_latest_then_flips_rolling(self):
         calls = []
 
@@ -413,13 +450,15 @@ class StableReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             out = Path(temp)
             (out / "RIPTOPL.ELF").write_bytes(b"x")
-            with patch.object(publish_stable, "preflight"), patch.object(publish_stable.rolling, "upload_verified") as upload, \
+            with patch.object(publish_stable, "preflight"), patch.object(publish_stable, "verify_draft_assets") as verify, \
+                    patch.object(publish_stable.rolling, "upload_verified") as upload, \
                     patch.object(publish_stable.rolling, "update_tag") as tag, patch.object(publish_stable.rolling, "gh", side_effect=gh), \
                     patch.object(publish_stable, "current_stable", return_value="v1.3.0"), \
                     patch.object(publish_stable, "release_state", return_value="published"), \
                     patch.object(publish_stable.time, "sleep"):
                 publish_stable.publish("o/r", "v1.3.0", SHA, "RiptOPL 1.3.0", "notes", out)
         upload.assert_called_once()
+        verify.assert_called_once_with("o/r", "v1.3.0", out)
         self.assertFalse(upload.call_args[0][6])  # always a new release, never an overwrite
         tag.assert_called_once_with("o/r", "v1.3.0", SHA)
         edits = [c for c in calls if c[:2] == ("release", "edit")]
