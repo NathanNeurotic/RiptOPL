@@ -6,11 +6,10 @@ GitHub release tagged v<version> (v1.3.0):
 
 * RiptOPL (LLVM): install kit, ELF, PSU, VARIANTS, DEBUG and BUGREPORT bundles, languages, source;
 * RetroAchievements (GCC): install kit, ELF, PSU, RA-VARIANTS, languages, source;
-* RiptOPLite and RiptOPLite RA: one ELF per device, and the RA ZIPs with their runtime;
+* Modular RiptOPLite and RiptOPLite RA: one ELF per feature combination and format, and RA ZIPs with their runtime;
 * every ELF Check for Updates downloads, under the same names as the rolling channels, so each build
   replaces itself with the same variant (Lite USB with Lite USB, RA with RA, PADEMU0 with PADEMU0);
-* each RiptOPLite ELF a second time under the name RiptOPLite 1.0.0 asks for (1-USB.ELF,
-  build_edition.LITE_1_0_0_NAMES), so those copies update too.
+* No duplicate legacy Lite asset names; older installations need a one-time manual migration.
 
 Every build was made with RIPTOPL_STABLE_VERSION set (tools/stable_channel.py): its version reads
 v1.3.0-<build>, and its Check for Updates reads only GitHub's Latest release and only one that lists
@@ -54,7 +53,7 @@ from a release that carries it, and only from GitHub's Latest release, which is 
 newest stable one. Stable builds never update from the rolling (development) pre-releases.
 
 Every build in this release updates to the same build: RiptOPL to RiptOPL, RetroAchievements
-to RetroAchievements, each RiptOPLite device to the same device, each variant to that variant.
+to RetroAchievements, each modular RiptOPLite configuration to the same configuration, each variant to that variant.
 """
 
 
@@ -295,7 +294,7 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
         + "## Updating\n\n"
         "Check for Updates in this release installs only the next **stable** release, never a rolling "
         "(development) build, and always the same build you run: RiptOPL stays RiptOPL, RetroAchievements "
-        "stays RetroAchievements, a RiptOPLite build keeps its device, a variant keeps its variant, and a "
+        "stays RetroAchievements, a modular RiptOPLite build keeps its selected features, a variant keeps its variant, and a "
         "packed or unpacked loader stays packed or unpacked.\n\n"
         f"Every loader here links [Mbed TLS](https://github.com/Mbed-TLS/mbedtls), used under the "
         f"[Apache-2.0 licence]({base}/blob/{sha}/third_party/mbedtls/LICENSE), and embeds "
