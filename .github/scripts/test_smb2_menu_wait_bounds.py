@@ -98,7 +98,7 @@ net_wait = function(
 net = function(
     ROOT / "src/sources/netsupport.cpp",
     "int NetSupport::initApplyConfig()",
-    "int NetSupport::applyNetConfig()",
+    "int NetSupport::applyNetConfig(int waitSeconds)",
 )
 
 net_harness = r'''
