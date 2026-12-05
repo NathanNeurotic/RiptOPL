@@ -28,6 +28,14 @@ ORBIT_PIN = ROOT / "third_party/orbit-neutrino/release.json"
 USMB2_LICENCE = ROOT / "modules/network/smb2man/usmb2/LICENSE"
 
 
+def validate_neutrino_ilink_pair(destination):
+    """Require both upstream modules without modifying the companion's bytes."""
+    for module in ("IEEE1394_bd_mini.irx", "iLinkman.irx"):
+        path = destination / "modules" / module
+        if not path.is_file() or path.stat().st_size == 0:
+            raise ValueError(f"neutrino/modules/{module} is missing or empty")
+
+
 def stage_neutrino_icon(destination):
     """Give the companion folder a PS2 Browser entry if it has no supplied icon."""
     icon_sys = destination / "icon.sys"
@@ -192,9 +200,7 @@ def package(edition, neutrino_archive, orbit_archive=None, compiler=None):
         # like the pair the menu and Ember load). RiptOPL's modified pair used to replace them, and with it
         # a drive the stock pair finds was not found (FifthFox, i.LINK). Refuse to package if upstream
         # stopped shipping the files bsd-ilink.toml loads.
-        for module in ("IEEE1394_bd_mini.irx", "iLinkman.irx"):
-            if not (kit / "neutrino/modules" / module).is_file():
-                raise ValueError(f"neutrino/modules/{module} is missing from the Neutrino download")
+        validate_neutrino_ilink_pair(kit / "neutrino")
         shortcuts = {name: name for name in ("PS2-Servers.url", "OrbitPS2-Manager.url", "OPL-PS1-AIO-Converter-GUI.url", "PS2RD-CHT-Manager.url")}
         shortcuts["android-udpfs-server.url"] = "udpfs-server.url"
         if options["ra"]:
