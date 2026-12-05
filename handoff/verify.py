@@ -59,4 +59,11 @@ matches = jsonl("handoff/historical-full-match-candidates.jsonl")
 require(len(matches) == 125, "Direct match count mismatch")
 for row in matches:
     require(row["old"] in keys and row["redo"] in keys, "Unresolved direct match")
+queue = jsonl("handoff/work-queue.jsonl")
+require(len(queue) == 2889, "Work unit count mismatch")
+assigned = [key for unit in queue for key in unit["source_keys"]]
+require(len(assigned) == len(set(assigned)) == 3014 and set(assigned) == keys, "Queue source coverage mismatch")
+require(sum(len(unit["source_keys"]) > 1 for unit in queue) == 103, "Grouped work unit count mismatch")
+owner = {key: unit["unit"] for unit in queue for key in unit["source_keys"]}
+require(all(owner[row["old"]] == owner[row["redo"]] for row in matches), "Direct match split across work units")
 print(f"Verified {total} original files ({size} bytes), {len(keys)} source-qualified records, {len(relationships)} relationship rows and {len(matches)} direct match candidates.")
