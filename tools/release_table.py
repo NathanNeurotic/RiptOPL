@@ -118,7 +118,7 @@ def download_buttons():
     ) + "\n\n"
 
 
-KIT_WHY = ("Not sure what to pick? Take this one. It has everything ready to copy, and the rest of this page "
+KIT_WHY = ("Not sure what to pick? Take this one. It has everything ready to copy, and the remaining downloads "
            "is optional.")
 
 
@@ -171,7 +171,7 @@ def tables(names, downloads, version, kit, recommended=(), advice="", kit_why=KI
         out += ["", f"### Loaders: {len(rows)} builds, packed and unpacked",
                 "",
                 "**ELF** = standalone loader; **PSU** = memory-card install package; **ZIP** = package with companion files. "
-                "Choose Packed normally; Unpacked (UNPAKT) skips decompression at startup. "
+                "Choose Packed normally. "
                 "Each loader goes in its own folder, `APP_` plus its ELF name (`APP_RIPTOPL-DS5/RIPTOPL-DS5.ELF`); "
                 "the PSU makes that folder on a memory card. Unpacked (UNPAKT) loaders skip the decompression step: "
                 "try one if a packed loader shows a black screen from your launcher. Check for Updates keeps every "
