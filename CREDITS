@@ -317,6 +317,10 @@ Code credit:
   - WizardDeliki (Wizard Deliki) - traced the Tales of the Abyss freeze on the internal HDD
     and found and tested on a real PS2 the fix: a disc-like wait before non-contiguous reads
     (issue #185, PR #673).
+  - mistys13 - made RetroAchievements telemetry strictly opt-in and gated polling and card
+    updates on a valid runtime (PR #596).
+  - Pentaa555 - wired Xbox One and Xbox Series controller support in the menu and in-game
+    PADEMU, plus PADEMU for physical PS2 discs (PR #619, merged through #670).
 
 Cheat pack (the standard kit's CHT/cht.tar, tools/cheat_pack.py):
   - El_isra and the OPL-Widescreen-Cheats contributors - master codes and widescreen codes
@@ -388,3 +392,5 @@ row has no confirmed public profile):
   classiphil           https://github.com/classiphil
   seaweedflow          https://github.com/seaweedflow
   WizardDeliki         https://github.com/WizardDeliki
+  mistys13             https://github.com/mistys13
+  Pentaa555            https://github.com/Pentaa555
