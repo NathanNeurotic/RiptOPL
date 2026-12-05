@@ -980,7 +980,11 @@ void Renderer::setFade(u8 alpha, float rise)
 
 unsigned char Renderer::getHsync(void)
 {
-    return rm_mode_table[vmode_].hsync;
+    // External autolaunch can bring up RA networking before rmInit(), and
+    // shutdown resets vmode_ to -1. Use the standard AUTO timing until a
+    // valid renderer mode exists; never index before the mode table.
+    const int mode = (vmode_ >= 0 && vmode_ < NUM_RM_VMODES) ? vmode_ : RM_VMODE_AUTO;
+    return rm_mode_table[mode].hsync;
 }
 
 // ---- rm* API (renderman.h) -------------------------------------------------------------------
