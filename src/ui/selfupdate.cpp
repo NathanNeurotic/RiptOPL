@@ -85,6 +85,8 @@ enum {
     SU_ERR_PLACE,
     SU_ERR_METADATA,
     SU_ERR_WAIT,
+    SU_ERR_ART_BUSY,
+    SU_ERR_IO_QUEUE,
 };
 
 static const int SU_BUF = 16 * 1024;           /* request, headers and each piece of the body */
@@ -854,9 +856,14 @@ static void suWait(void (*worker)(void), const char *message, bool download = fa
     /* Keep cover reads paused while the download is held in RAM or the ELF is being written. */
     cacheHoldArtStarts();
     diagLog("Update: GUI submitting worker (download %d)", (int)download);
-    guiHandleDeferedIO(&suBusy, message, IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(worker), 0,
-                       download ? &suUpdateStatus : &guiWaitSecondsStatus, true);
+    const DeferredIoStart started = guiHandleDeferedIO(&suBusy, message, IO_CUSTOM_SIMPLEACTION,
+                                                      reinterpret_cast<void *>(worker), 0,
+                                                      download ? &suUpdateStatus : &guiWaitSecondsStatus, true);
     cacheResumeArtStarts();
+    if (started == DeferredIoStart::ArtworkBusy)
+        suResult = SU_ERR_ART_BUSY;
+    else if (started == DeferredIoStart::Rejected)
+        suResult = SU_ERR_IO_QUEUE;
     diagLog("Update: GUI observed result %d, phase %d, busy %d", suResult, (int)suPhase, (int)suBusy);
     guiWaitBarTotal = 0;
 }
@@ -866,6 +873,12 @@ static void suReport(void)
     char text[256];
 
     switch (suPhase == SuInstallPhase::Cancelled ? SU_ERR_WAIT : suResult) {
+        case SU_ERR_ART_BUSY:
+            snprintf(text, sizeof(text), "%s", _l(_STR_UPDATE_ERR_ART_BUSY));
+            break;
+        case SU_ERR_IO_QUEUE:
+            snprintf(text, sizeof(text), "%s", _l(_STR_UPDATE_ERR_IO_QUEUE));
+            break;
         case SU_ERR_WAIT:
             if (selfUpdateDownloadCancelling())
                 snprintf(text, sizeof(text), "%s", _l(_STR_UPDATE_STALLED_RESTART));

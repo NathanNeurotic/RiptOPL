@@ -50,7 +50,7 @@
 #include "include/guiwait.h"
 #include "include/selfupdate.h"
 
-void DeferredIoWait::runWithMessage()
+DeferredIoStart DeferredIoWait::runWithMessage()
 {
     gLastDeferredTimedOut = 0;
 
@@ -86,7 +86,7 @@ void DeferredIoWait::runWithMessage()
             diagLog("Update: art I/O did not drain; updater request not submitted");
             *flag_ = 0;
             gLastDeferredTimedOut = 1;
-            return;
+            return DeferredIoStart::ArtworkBusy;
         }
     }
 
@@ -98,7 +98,7 @@ void DeferredIoWait::runWithMessage()
         if (updaterWait_)
             diagLog("Update: worker request rejected (queue status %d)", submitResult);
         *flag_ = 0;
-        return;
+        return DeferredIoStart::Rejected;
     }
 
     // Bound the wait when the caller asks (timeoutMs_ > 0). A deferred IO that never completes -- a
@@ -127,39 +127,40 @@ void DeferredIoWait::runWithMessage()
             gLastDeferredTimedOut = 1;
             break;
         }
+        char status[128];
+        const char *text = message_;
         if (updateStatus_) {
-            char status[128];
             if (!updateStatus_(status, sizeof(status)))
                 break;
-            if (updaterWait_) {
-                const clock_t now = clock();
-                if (now - lastUpdaterDraw < updaterDrawInterval) {
-                    DelayThread(10000);
-                    continue;
-                }
-                lastUpdaterDraw = now;
-                if (!drewUpdaterFrame)
-                    diagLog("Update: first progress frame begin");
-            }
-            guiRenderTextScreen(status, false, updaterWait_);
-            if (updaterWait_) {
-                if (!drewUpdaterFrame) {
-                    diagLog("Update: first progress frame end");
-                    drewUpdaterFrame = true;
-                }
-                // Also yield after a successful frame, including HIRES. Its
-                // DMA scheduler raises the GUI thread above the I/O worker.
+            text = status;
+        }
+        if (updaterWait_) {
+            const clock_t now = clock();
+            if (now - lastUpdaterDraw < updaterDrawInterval) {
                 DelayThread(10000);
+                continue;
             }
-        } else {
-            guiRenderTextScreen(message_);
+            lastUpdaterDraw = now;
+            if (!drewUpdaterFrame)
+                diagLog("Update: first progress frame begin");
+        }
+        guiRenderTextScreen(text, !updateStatus_ && !updaterWait_, updaterWait_);
+        if (updaterWait_) {
+            if (!drewUpdaterFrame) {
+                diagLog("Update: first progress frame end");
+                drewUpdaterFrame = true;
+            }
+            // Yield after a successful frame too, including HIRES, where
+            // the DMA scheduler raises the GUI thread above the I/O worker.
+            DelayThread(10000);
         }
     }
     if (updaterWait_)
         diagLog("Update: GUI wait returned (busy %d)", (int)*flag_);
+    return DeferredIoStart::Submitted;
 }
 
-void DeferredIoWait::runWithDialog()
+DeferredIoStart DeferredIoWait::runWithDialog()
 {
     // Neither of these loops calls readPads(), so the rumble decay is frozen for the whole wait.
     // The IOP LATCHES the actuator state, so a pulse armed by the SFX_CONFIRM that started this
@@ -172,7 +173,7 @@ void DeferredIoWait::runWithDialog()
     // forever. The sibling guiHandleDeferedIO already checks this; this one did not.
     if (ioPutRequest(type_, data_) != IO_OK) {
         *flag_ = 0;
-        return;
+        return DeferredIoStart::Rejected;
     }
 
     while (*flag_) {
@@ -183,21 +184,21 @@ void DeferredIoWait::runWithDialog()
             guiShow();
         guiEndFrame();
     }
+    return DeferredIoStart::Submitted;
 }
 
-void DeferredIoWait::run()
+DeferredIoStart DeferredIoWait::run()
 {
 #ifdef RIPTOPL_UPDATER
     if (selfUpdateDownloadCancelling()) {
         *flag_ = 0;
         gLastDeferredTimedOut = 1;
-        return;
+        return DeferredIoStart::Cancelled;
     }
 #endif
     if (message_ != nullptr)
-        runWithMessage();
-    else
-        runWithDialog();
+        return runWithMessage();
+    return runWithDialog();
 }
 
 /* A network wait can sit on one message for a minute; a count of seconds shows the console is alive. */
@@ -216,11 +217,11 @@ bool guiWaitSecondsStatus(char *text, int size)
     return true;
 }
 
-void guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs,
-                       bool (*updateStatus)(char *, int), bool updaterWait)
+DeferredIoStart guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs,
+                                   bool (*updateStatus)(char *, int), bool updaterWait)
 {
     DeferredIoWait wait(ptr, message, type, data, timeoutMs, updateStatus, updaterWait);
-    wait.run();
+    return wait.run();
 }
 
 void guiGameHandleDeferedIO(int *ptr, struct UIItem *ui, int type, void *data)

@@ -3,6 +3,9 @@
 
 struct UIItem;
 
+// Whether the worker accepted the request. Completion is tracked separately by the caller.
+enum class DeferredIoStart { Submitted, ArtworkBusy, Rejected, Cancelled };
+
 // Hands a request to the I/O thread and keeps the GUI drawing until it clears `*flag`. The flag is a file-static int owned by the
 // caller and `data` a file-static handler, so a late write by a still-blocked I/O thread after a timeout is harmless.
 // A wait screen shows a progress bar while the total is above zero; the I/O worker updates the done count.
@@ -35,11 +38,11 @@ public:
         , timeoutMs_(0)
     {
     }
-    void run();
+    DeferredIoStart run();
 
 private:
-    void runWithMessage();
-    void runWithDialog();
+    DeferredIoStart runWithMessage();
+    DeferredIoStart runWithDialog();
 
     volatile int *flag_;
     const char *message_;

@@ -212,8 +212,9 @@ constexpr int OPL_DEFERRED_IO_TIMEOUT_MS = 30000;
 // Call guiWaitSecondsBegin(message) just before the wait.
 void guiWaitSecondsBegin(const char *message);
 bool guiWaitSecondsStatus(char *text, int size);
-void guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs,
-                        bool (*updateStatus)(char *, int) = nullptr, bool updaterWait = false);
+enum class DeferredIoStart;
+DeferredIoStart guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs,
+                                   bool (*updateStatus)(char *, int) = nullptr, bool updaterWait = false);
 
 void guiGameHandleDeferedIO(int *ptr, struct UIItem *ui, int type, void *data);
 

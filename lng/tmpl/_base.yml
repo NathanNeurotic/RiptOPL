@@ -3056,3 +3056,7 @@ gui_strings:
   string: Neutrino cannot run this format. Choose <OPL> in the game's Loader Core to play without achievements.
 - label: RA_UDPFS_NEUTRINO_NOT_FOUND
   string: Neutrino ELF not found. Install the RA kit's neutrino folder or choose <OPL> to play without achievements.
+- label: UPDATE_ERR_ART_BUSY
+  string: Cover art is still loading. Try the update again after it finishes.
+- label: UPDATE_ERR_IO_QUEUE
+  string: The update could not start because the I/O queue is busy. Try again.
