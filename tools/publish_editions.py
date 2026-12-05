@@ -427,6 +427,7 @@ def release_notes(options, sha, neutrino, version, repo="NathanNeurotic/RiptOPL"
     regular_kit = f"{base}/releases/download/{regular['tag']}/{versioned(kit_archive_name(regular), version)}"
     return (
         release_table.notice(regular_kit)
+        + release_table.CHANGELOG_OPEN
         + f"**{display}** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
         # Every published loader links Mbed TLS (RA lookup or Check for Updates): its Apache-2.0 licence,
         # pinned to the built commit, for those who take only the standalone ELF or PSU. The usmb2 licence
@@ -440,9 +441,10 @@ def release_notes(options, sha, neutrino, version, repo="NathanNeurotic/RiptOPL"
         + f"\n\n[Full history]({base}/commits/{sha})\n\n"
         "[Installation and guides](https://nathanneurotic.github.io/RiptOPL/) - "
         f"[Wiki]({base}/wiki)\n\n"
+        + release_table.CHANGELOG_CLOSE
         + release_table.tables(names, downloads, version, kit_zip, recommended,
-                               kit_why=release_table.KIT_WHY + (" RetroAchievements needs this kit: it carries the RA "
-                                                                 "runtime." if options["ra"] else ""))
+                               kit_why=("For RetroAchievements (experimental); includes required RA runtime." if options["ra"]
+                                        else release_table.KIT_WHY))
     )
 
 
