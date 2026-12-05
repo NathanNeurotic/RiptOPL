@@ -332,8 +332,9 @@ if not (0 <= lean.find('if (prefix == NULL)\n        return sbNeutrinoHandCheats
         lean.find('sbLoadCheats(prefix, startup, configSet)')):
     failures.append('supportbase.cpp: sbNeutrinoLoadCheats must handle a NULL prefix (no data home) before loading')
 
-if 'gCheats[cheat_index].enabled = (gCheatMode == 0) || cheatConfigIsMasterCode(gCheats[cheat_index].name);' not in text('src/core/cheatman.cpp'):
-    failures.append('cheatman.cpp: Select mode must start from the master codes alone')
+if ('gCheats[cheat_index].enabled = (gCheatMode == 0 && !cheatConfigIsOptIn(gCheats[cheat_index].name)) ||\n'
+        '                                                       cheatConfigIsMasterCode(gCheats[cheat_index].name);') not in text('src/core/cheatman.cpp'):
+    failures.append('cheatman.cpp: Select mode must start from the master codes alone, Auto mode must skip opt-in cheats')
 modal = text('src/ui/guimodal.cpp')
 keys, finish = function(modal, 'bool CheatScreen::onKeys('), function(modal, 'int CheatScreen::finish(')
 if keys.count('cheatConfigIsMasterCode(') != 2 or 'strncasecmp' in keys:

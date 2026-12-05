@@ -129,8 +129,8 @@ def definition(edition, configuration="standard", toolchain=None, device=None):
         core["sources"] = [v for v in core["sources"] if v not in ("ee_core/src/igrmenu.c", "ee_core/src/igrmbox.c")]
         add(core, "sources", "ee_core/src/igrovl_stub.c")
         main["embed_irx"].insert(main["embed_irx"].index("eecore") + 1, "igrovl")
-        add(main, "sources", "src/platform/md5.c", *[
-            f"src/sources/{name}.cpp" for name in ("rawatch", "rahash", "ranet", "rabadge", "discsupport", "achievements",
+        add(main, "sources", "src/platform/md5.c", "src/ui/rapatchmenu.cpp", *[
+            f"src/sources/{name}.cpp" for name in ("rawatch", "rahash", "ranet", "rapatch", "rabadge", "discsupport", "achievements",
                                                    "rahunt", "rapopslaunch")])
         # USB PS1 under POPStarter: rapops is written as POPS/MODULE_9.IRX and starts the network
         # modules the loader copies into it, then rapull, which reads the game's RAM from the IOP.

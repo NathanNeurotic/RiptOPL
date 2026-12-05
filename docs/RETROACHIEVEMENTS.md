@@ -10,7 +10,7 @@ else — talking to the RetroAchievements servers, deciding what unlocked, your 
 PC.
 
 Based on the RetroAchievements implementation by **[hacan359 (yoba)](https://github.com/hacan359/Open-PS2-Loader/pull/1)**.
-Use **[xeRAbora v2.2.0](https://github.com/hacan359/xerabora/releases/tag/v2.2.0)** with the matching RiptOPL RA build. Install both updates, then run **RA: check game support** again for the games you play. The client can compile Remember/Recall reads into RAN2 chains. The native PS2 runtime accepts up to 512 nodes, and USB POPStarter accepts up to 256. The same snapshot byte limit applies.
+Use **[xeRAbora v2.4.0](https://github.com/hacan359/xerabora/releases/tag/v2.4.0)** with the matching RiptOPL RA build. Install both updates, then run **RA: check game support** again for the games you play. The client can compile Remember/Recall reads into RAN2 chains. The native PS2 runtime accepts up to 512 nodes, and USB POPStarter accepts up to 256. The same snapshot byte limit applies.
 
 RiptOPL's real-hardware stabilization was contributed by **[oMrRexD](https://github.com/oMrRexD)** through
 PRs **#702–#705**, covering the ee_core stack squeeze, MMCE DEV9 dependency, cold-launch network
@@ -18,7 +18,7 @@ bring-up / unusable-IP fallback, and the misplaced RA settings rows.
 
 ## Mode 6 (IGR disabled)
 
-When per-game Compatibility Mode 6 disables IGR, the RA build keeps the in-game snapshot tick through a dedicated VBLANK handler, but only when telemetry successfully initialized. It installs no IGR worker or pad-open hooks. Achievements can still be recorded; controller IGR and the client's **RESET CONSOLE** are unavailable. Mode 6 does not help a game that rejects a VBLANK handler itself. This follows xeRAbora alpha.17. **NOT TESTED on hardware** in RiptOPL.
+When per-game Compatibility Mode 6 disables IGR, the RA build uses a dedicated VBLANK handler, from the game's own IOP reset, when telemetry starts or the game has a saved patch plan ready to apply. It installs no IGR worker or pad-open hooks. Achievements can still be recorded. Controller IGR and the client's **RESET CONSOLE** are unavailable. A game that rejects a VBLANK handler can still be affected. **NOT TESTED on hardware** in RiptOPL.
 
 ---
 
@@ -51,7 +51,7 @@ as finished.
 ### First tracked game
 
 1. Start **RIPTOPL-RA.ELF** from the RetroAchievements kit (`rolling-ra`). The standard RiptOPL kit runs without achievement telemetry or a companion PC.
-2. Run **xeRAbora v2.2.0** on the companion PC and sign in to your RetroAchievements
+2. Run **xeRAbora v2.4.0** on the companion PC and sign in to your RetroAchievements
    account in its Settings page. Keep it running.
 3. In **Settings → RetroAchievements**, leave **RA Mode** on **Xerabora**, turn **RetroAchievements
    telemetry** on and save. Telemetry is Off on a fresh start. Give the PS2 working network
@@ -265,6 +265,34 @@ Put a stock `POPS/POPSTARTER.ELF` and the `.VCD` games in the USB device's root 
 Host tests cover the hashing, module ownership, the handoff and the reader; **none of this
 is tested on a console**, and POPS compatibility is not established by a build.
 
+## Game patches
+
+In an RA build paired with xeRAbora 2.4, open **Game patches** from the PS2
+game menu, turn on the options you want, and confirm. xeRAbora looks up the
+boot executable's serial and checksum in its PCSX2 patch catalog. The
+companion needs an available achievement watch list to deliver the patch
+data in this protocol. Once saved, the patch plan can run offline.
+
+Use a local PS2 ISO or an APA HDLoader game with the native OPL core, no
+alternate startup ELF set for the game, and a writable data home. With an
+alternate startup, or with Neutrino as the game's core, the entry shows that
+patches are unavailable and a saved plan is not applied. RiptOPL checks the
+boot executable again before applying a saved plan. Turning every option off
+deletes the plan. If the companion is offline, the same menu offers to remove
+existing patches, but only a plan saved for this exact disc revision. A plan
+left from another revision of the same game is skipped at launch; to remove it
+offline, delete `RA/<startup>.rax` (for example `RA/SLUS_123.45.rax`) in
+that device's data home.
+
+The EE core applies selected patches during play and continues sending
+achievement snapshots to xeRAbora, which reports the patch status. Patch choices are stored separately
+from the game's achievement watch list. If the launcher lacks room for both,
+it keeps achievement tracking and skips the patches. Under Compatibility
+Mode 6, patches start at the game's own IOP reset, the same point where its
+snapshot handler starts; a game that never resets the IOP runs unpatched in
+that mode. The standard editions, POPStarter and original-disc launches have
+no Game patches option. [xeRAbora 2.4 wire format](https://github.com/hacan359/xerabora/blob/v2.4.0/protocol/PROTOCOL.md)
+
 ## Networking
 
 Telemetry is UDP, sent by an IOP module that builds Ethernet frames by hand rather than going through
@@ -444,7 +472,7 @@ PS2 save manager for a memory-card installation, then copy the other folders sep
 
 The channel also carries `RIPTOPL-RA-VARIANTS-<version>.zip` with a `pademu0` loader (pad emulation
 compiled out) and unpacked standard and `pademu0` loaders. The kit also carries **`xeRAbora.url`** (pointing directly to the paired
-[v2.2.0 release](https://github.com/hacan359/xerabora/releases/tag/v2.2.0)),
+[v2.4.0 release](https://github.com/hacan359/xerabora/releases/tag/v2.4.0)),
 because the loader does nothing without the PC client.
 
 The standard editions are unaffected: every RA source file and call site is behind
