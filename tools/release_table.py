@@ -115,6 +115,16 @@ def download_buttons():
     ) + "\n\n"
 
 
+def lite_picker():
+    """The dedicated Lite release uses the feature picker rather than a build inventory."""
+    return ("## Download RiptOPLite\n\n"
+            "[![OPEN RIPTOPLITE DOWNLOAD PICKER]"
+            "(https://img.shields.io/badge/OPEN%20RIPTOPLITE%20DOWNLOAD%20PICKER-20598a?style=for-the-badge)]"
+            "(https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite)\n\n"
+            "Choose your features, release channel and download format. "
+            "You do not need to browse the GitHub Assets list.\n\n")
+
+
 CHANGELOG_OPEN = "<details>\n<summary><strong>Changelog and release information</strong></summary>\n\n"
 CHANGELOG_CLOSE = "\n</details>\n\n"
 KIT_WHY = "Complete installation kit; recommended for new users."
