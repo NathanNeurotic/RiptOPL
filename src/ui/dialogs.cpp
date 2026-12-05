@@ -2296,6 +2296,12 @@ struct UIItem diaAbout[] = {
     {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"github.com/NathanNeurotic/RiptOPL", -1}}},
     {UI_BREAK},
 
+    // Build Options
+    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_BUILD_DETAILS}}},
+    {UI_SPACER},
+    {UI_LABEL, ABOUT_BUILD_DETAILS, 1, 1, -1, 0, 0, {.label = {NULL, -1}}},
+    {UI_BREAK},
+
     {UI_SPLITTER},
 
     // One wall of names, no headings: everyone CREDITS, README, CHANGELOG and the docs name, in every build.
@@ -2371,12 +2377,6 @@ struct UIItem diaAbout[] = {
 
     {UI_SPACER},
     {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"YouKnow-sys - zackcage6 - zero35 - zokzot", -1}}},
-    {UI_BREAK},
-
-    // Build Options
-    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_BUILD_DETAILS}}},
-    {UI_SPACER},
-    {UI_LABEL, ABOUT_BUILD_DETAILS, 1, 1, -1, 0, 0, {.label = {NULL, -1}}},
     {UI_BREAK},
 
     // no buttons: any button closes the page (diaShowPage)
