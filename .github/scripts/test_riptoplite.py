@@ -269,38 +269,31 @@ class ChannelTests(unittest.TestCase):
         self.assertIn("You do not need to browse the GitHub Assets list.", body)
         self.assertIn("RetroAchievements requires Networking.", body)
         self.assertNotIn("RIPTOPLITE-CORE.ELF)", body)
-        self.assertIn("RIPTOPLITE-USB.ELF)", body)
-        self.assertIn("SHA256SUMS-ALL.txt", body)
+        self.assertNotIn("RIPTOPLITE-USB.ELF)", body)
+        self.assertIn("/releases/download/rolling-lite/SHA256SUMS-ALL.txt)", body)
         self.assertNotIn("RIPTOPLITE-SMB.ELF)", body)
         self.assertIn("update-only aliases", body)
         legacy = publish_lite.release_notes("a" * 40, version, lambda *a: "b" * 40 + "\x00Add lite")
         self.assertTrue(legacy.startswith(release_table.download_buttons()))
         self.assertNotIn("SHA256SUMS-ALL.txt", legacy)
 
-    def test_notes_link_every_download(self):
+    def test_notes_use_picker_instead_of_loader_table(self):
         body = publish_lite.release_notes("a" * 40, "v1.2.0-Beta-4000", lambda *a: "b" * 40 + "\x00Add [lite]")
-        for options in lite.DEVICES.values():
-            self.assertIn(f"/releases/download/rolling-lite/RIPTOPLITE-{options['title']}.ELF)", body)
-            self.assertIn(f"/releases/download/rolling-lite/RIPTOPLITE-RA-{options['title']}-v1.2.0-Beta-4000.zip)", body)
-            self.assertIn(f"/releases/download/rolling-lite/RIPTOPLITE-{options['title']}-UNPAKT.ELF)", body)
-            self.assertIn(f"/releases/download/rolling-lite/RIPTOPLITE-RA-{options['title']}-UNPAKT-v1.2.0-Beta-4000.zip)", body)
-        self.assertLess(body.index("<details>"), body.index("## Changes"))
-        self.assertLess(body.index("## Changes"), body.index("</details>"))
-        self.assertLess(body.index("</details>"), body.index("## Downloads"))
-        self.assertLess(body.index("## Downloads"), body.index("### Loaders:"))
-        self.assertLess(body.index("### Loaders:"), body.index("### Other files:"))
-        self.assertEqual(body.count("<details>"), 1)
-        self.assertEqual(body.count("</details>"), 1)
-        self.assertTrue(body.rstrip().splitlines()[-1].startswith("|"))
-        self.assertIn("★ [Full RiptOPL install kit](https://github.com/NathanNeurotic/"
-                      "RiptOPL/releases/download/rolling/RIPTOPL-v1.2.0-Beta-4000.zip)", body)
-        self.assertIn("★ [ELF](https://github.com/NathanNeurotic/RiptOPL/releases/download/rolling-lite/RIPTOPLITE-USB.ELF)", body)
         self.assertTrue(body.startswith(release_table.download_buttons() +
                                         "> [!WARNING]\n> ## RetroAchievements and IGR Menu are Experimental, "
                                         "Regular Build Kit Recommended for Best Reliability and Compatibility."))
+        self.assertLess(body.index("<details>"), body.index("## Changes"))
+        self.assertLess(body.index("## Changes"), body.index("</details>"))
+        self.assertLess(body.index("</details>"), body.index("## Download RiptOPLite"))
+        self.assertEqual(body.count("<details>"), 1)
+        self.assertEqual(body.count("</details>"), 1)
+        self.assertTrue(body.endswith(release_table.lite_picker()))
+        self.assertIn("[![OPEN RIPTOPLITE DOWNLOAD PICKER]", body)
+        self.assertIn("https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite", body)
+        self.assertNotIn("### Loaders:", body)
+        self.assertNotIn("|---|", body)
+        self.assertNotIn("/releases/download/rolling-lite/RIPTOPLITE-", body)
         self.assertIn(r"Add \[lite\]", body)
-        for link in re.findall(r"\]\((\S+?\.zip)\)", body):
-            self.assertTrue(link.endswith("-v1.2.0-Beta-4000.zip"), link)
 
 
 class DefaultsOffTests(unittest.TestCase):
