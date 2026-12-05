@@ -3,7 +3,7 @@
 From a hard drive the game's reads come back too soon and its SPU2 synthesizer module crashes the IOP
 walking onto the field from Kaitzur; 100 ms before each non-contiguous read fixed it on a real console.
 Compiles the real delay lines from cdvdman_read_sectors() against a fake DelayThread and checks which
-reads wait: the first one, a read behind the last one or more than 32 sectors past it, and none while
+reads wait: the first one and any read more than 32 sectors away from the end of the last one, either way, and none while
 the flag is off. Then checks the flag has a bit of its own, the delay comes after the end-of-media trim
 and before the read loop, and sbPrepare sets it for the listed titles only.
 """
@@ -77,7 +77,8 @@ int main(void)
     run(1064, 8);   /* 32 sectors past the end: still contiguous */
     run(1105, 8);   /* 33 sectors past the end: seek */
     run(1113, 0);   /* nothing to read, follows: no seek */
-    run(1100, 8);   /* behind the last one: seek */
+    run(1100, 8);   /* 13 sectors behind the end: within 32, no seek */
+    run(1075, 8);   /* 33 sectors behind the end: seek */
     run(0xFFFFFFF0u, 8); /* far ahead: seek */
     cdvdman_settings.common.flags = 0;
     run(5, 1);      /* flag off: never waits */
@@ -93,7 +94,7 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(['cc', '-std=gnu99', '-Wall', '-Werror', '-o', str(exe), str(src)], check=True)
     out = subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout.split('\n')
 
-expected = ['100000', '0', '0', '100000', '0', '100000', '100000', '0', '0']
+expected = ['100000', '0', '0', '100000', '0', '0', '100000', '100000', '0', '0']
 for i, want in enumerate(expected):
     if out[i] != want:
         failures.append('seek delay case %d: waited %s us, want %s' % (i, out[i], want))
