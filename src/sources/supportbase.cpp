@@ -1805,10 +1805,47 @@ int sbLoadCheats(const char *path, const char *file, config_set_t *configSet)
     cheatSearchLog[0] = 0;
 
     if (GetCheatsEnabled()) {
-        // CHT/cht.tar -- a flat ustar of <startup>.cht members at a device root -- is probed FIRST,
-        // cross-device (the tar engine's own device order). The CHT kind's tables have shipped inert
-        // in src/tar.c since the art port; this is what finally uses them. The loose
-        // CHT/<startup>.cht below stays the untouched fallback for any tar miss or failure.
+        /*
+          Try lowercase then UPPERCASE (#265). PFS (HDD) is case-sensitive and the BDM FAT drivers do
+          not fold case on lookup either, so a file saved as "<ID>.CHT" -- which is what several
+          published cheat packs ship -- was simply invisible. Both spellings go into the search log so
+          the user is told exactly what was looked for.
+        */
+        static const char *chtExt[] = {"cht", "CHT"};
+        unsigned int ext;
+
+        cheatMode = -1;
+
+        for (ext = 0; ext < sizeof(chtExt) / sizeof(chtExt[0]); ext++) {
+            snprintf(cheatfile, sizeof(cheatfile), "%sCHT/%s.%s", path, file, chtExt[ext]);
+            LOG("Loading Cheat File %s\n", cheatfile);
+            sbCheatLogAppend(cheatfile);
+
+            if ((cheatMode = load_cheats(cheatfile)) >= 0) {
+                LOG("Cheats found\n");
+                sbCheatsSelect(cheatMode, configSet);
+                return cheatMode;
+            }
+
+            // Distinguish absent from unreadable PER CANDIDATE. Probing only the last spelling tried
+            // called an existing-but-broken "<ID>.cht" absent whenever "<ID>.CHT" was missing.
+            errno = 0;
+            int probe = open(cheatfile, O_RDONLY);
+            if (probe >= 0) {
+                close(probe);
+                foundBroken = 1;
+            } else if (errno == EACCES || errno == EBUSY) {
+                // The driver found the file and refused it (SMB: access denied, or held by a dead
+                // session). NOT EIO: SMB answers a MISSING file with -EIO (smbman-ra smb.c, the
+                // default arm after STATUS_OBJECT_NAME_NOT_FOUND), so counting EIO would prompt on
+                // every cheats-for-all-games launch from a share.
+                foundBroken = 1;
+            }
+        }
+
+        // CHT/cht.tar -- a flat ustar of <startup>.cht members at a device root -- comes AFTER the
+        // game's own loose CHT/<startup>.cht, cross-device (the tar engine's own device order). The
+        // kits ship a cht.tar, so a user's own .cht must win over the shipped pack, never be shadowed.
         char member[64];
         if (snprintf(member, sizeof(member), "%s.cht", file) < (int)sizeof(member)) {
             const TarEntryBase *entry = tarFind(TAR_KIND_CHT, member);
@@ -1821,7 +1858,7 @@ int sbLoadCheats(const char *path, const char *file, config_set_t *configSet)
             if (entry == NULL && snprintf(member, sizeof(member), "%s.CHT", file) < (int)sizeof(member))
                 entry = tarFind(TAR_KIND_CHT, member);
             // A member that is there but empty or over the cap is a source that will not load, not "no
-            // cheats". It still falls through, so it never shadows a valid loose CHT/<id>.cht below.
+            // cheats".
             if (entry != NULL) {
                 if (entry->rawSize > 0 && entry->rawSize <= CHT_TAR_MEMBER_MAX) {
                     // rawSize+1: tar members carry no NUL and the parser needs a terminator.
@@ -1840,58 +1877,18 @@ int sbLoadCheats(const char *path, const char *file, config_set_t *configSet)
                         }
                     }
                 }
-                LOG("Error: cht.tar member is empty, too large or failed to load; trying the loose file\n");
+                LOG("Error: cht.tar member is empty, too large or failed to load\n");
                 foundBroken = 1;
             }
         }
 
-        /*
-          Try lowercase then UPPERCASE (#265). PFS (HDD) is case-sensitive and the BDM FAT drivers do
-          not fold case on lookup either, so a file saved as "<ID>.CHT" -- which is what several
-          published cheat packs ship -- was simply invisible. Both spellings go into the search log so
-          the user is told exactly what was looked for.
-        */
-        static const char *chtExt[] = {"cht", "CHT"};
-        unsigned int ext;
-
-        cheatMode = -1;
-
-        for (ext = 0; ext < sizeof(chtExt) / sizeof(chtExt[0]); ext++) {
-            snprintf(cheatfile, sizeof(cheatfile), "%sCHT/%s.%s", path, file, chtExt[ext]);
-            LOG("Loading Cheat File %s\n", cheatfile);
-            sbCheatLogAppend(cheatfile);
-
-            if ((cheatMode = load_cheats(cheatfile)) >= 0)
-                break;
-
-            // Distinguish absent from unreadable PER CANDIDATE. Probing only the last spelling tried
-            // called an existing-but-broken "<ID>.cht" absent whenever "<ID>.CHT" was missing.
-            errno = 0;
-            int probe = open(cheatfile, O_RDONLY);
-            if (probe >= 0) {
-                close(probe);
-                foundBroken = 1;
-            } else if (errno == EACCES || errno == EBUSY) {
-                // The driver found the file and refused it (SMB: access denied, or held by a dead
-                // session). NOT EIO: SMB answers a MISSING file with -EIO (smbman-ra smb.c, the
-                // default arm after STATUS_OBJECT_NAME_NOT_FOUND), so counting EIO would prompt on
-                // every cheats-for-all-games launch from a share.
-                foundBroken = 1;
-            }
-        }
-
-        if (cheatMode < 0) {
-            // Absent everywhere -> "No cheats found" (which cheats-on-for-all-games skips); anything
-            // that existed and failed -> the "failed to load cheats" message, never -ENOENT.
-            if (!foundBroken)
-                cheatMode = -ENOENT;
-            else if (cheatMode == -ENOENT)
-                cheatMode = -EIO;
-            LOG("Error: failed to load cheats\n");
-        } else {
-            LOG("Cheats found\n");
-            sbCheatsSelect(cheatMode, configSet);
-        }
+        // Absent everywhere -> "No cheats found" (which cheats-on-for-all-games skips); anything
+        // that existed and failed -> the "failed to load cheats" message, never -ENOENT.
+        if (!foundBroken)
+            cheatMode = -ENOENT;
+        else if (cheatMode == -ENOENT)
+            cheatMode = -EIO;
+        LOG("Error: failed to load cheats\n");
     }
 
     return cheatMode;

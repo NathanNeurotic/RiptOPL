@@ -1,9 +1,12 @@
 """A cheat file that exists but will not load must never be reported as "no cheats found".
 
-sbLoadCheats (src/sources/supportbase.c) tries CHT/cht.tar, then CHT/<ID>.cht, then CHT/<ID>.CHT, and returns
+sbLoadCheats (src/sources/supportbase.c) tries CHT/<ID>.cht, then CHT/<ID>.CHT, then CHT/cht.tar, and returns
 -ENOENT only when there is no cheat source at all -- the launch legs show "No cheats found" for that,
 and with cheats switched on for ALL games the launch now continues with no prompt. Anything that
 exists and fails to load must come back as a load failure, which always prompts.
+
+The loose files come first because the kits ship a cht.tar: a user's own CHT/<ID>.cht must win over the
+shipped pack, never be shadowed by it.
 
 It used to probe only the LAST spelling tried, so an existing-but-broken "<ID>.cht" read as absent
 whenever "<ID>.CHT" was missing, and a cht.tar member that failed to parse read as absent whenever
@@ -124,6 +127,7 @@ int main(void)
     scenario("loose .CHT held by a dead session (EBUSY)", 0, -1, -EBUSY, -1, 0, 0, 0,   -1);
     scenario("SMB not-found is EIO: still absent",     -EIO, -1, -EIO, -1, 0, 0, 0,     -ENOENT);
     scenario("broken tar member, good loose file",     1,  0,   0, -1,  1, 64, -1,      0);
+    scenario("good loose file wins over a good tar",   1,  1,   0, -1,  1, 64,  0,      1);
     return fails ? 1 : 0;
 }
 '''
@@ -156,4 +160,4 @@ if failures:
     for failure in failures:
         print(' - ' + failure)
     sys.exit(1)
-print('cheat load: 15 device/tar scenarios OK (absent -> -ENOENT, broken -> load failure)')
+print('cheat load: 16 device/tar scenarios OK (absent -> -ENOENT, broken -> load failure)')

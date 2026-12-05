@@ -14,6 +14,7 @@ import zipfile
 
 from build_edition import EDITIONS, ROOT, edition_display_name, git, kit_archive_name, update_channel
 from install_ports import download
+import cheat_pack
 from make_save_icon import ICN, icon_sys_bytes
 
 spec = importlib.util.spec_from_file_location("app_packager", ROOT / ".github/scripts/package_release_app.py")
@@ -219,6 +220,11 @@ def package(edition, neutrino_archive, orbit_archive=None, compiler=None):
             shortcuts["xeRAbora.url"] = "xeRAbora.url"
         for target, source in shortcuts.items():
             shutil.copyfile(ROOT / "tools/pc" / source, kit / target)
+        # Standard kits: the cheat pack (OPL-Widescreen-Cheats plus PCSX2's game patches as opt-in cheats,
+        # tools/cheat_pack.py) in the device's CHT/ folder. The RA editions apply those patches themselves.
+        if not options["ra"]:
+            pins = json.loads(cheat_pack.PINS.read_text(encoding="utf-8"))
+            manifest["cheat_pack"] = cheat_pack.build(kit / "CHT", *cheat_pack.fetch(pins), pins)
         display = edition_display_name(options)
         args = SimpleNamespace(package=str(kit), source_elf=str(elf), app_name=app_name, elf_name=elf_name,
             title=display, pbt_title=display,
