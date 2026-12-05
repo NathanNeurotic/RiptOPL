@@ -98,7 +98,10 @@ def notice(kit_url):
     """The shared download buttons and compatibility warning."""
     name = kit_url.rsplit("/", 1)[1]
     return (download_buttons() + f"> [!WARNING]\n> ## {EXPERIMENTAL_NOTICE}\n>\n"
-            f"> Regular Build Kit: [{name}]({kit_url})\n\n")
+            f"> Regular Build Kit: [{name}]({kit_url})\n\n"
+            "**Downloads:** [Jump to the download tables](#download-tables) or use the "
+            "[RiptOPLite picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite). "
+            "Use these instead of searching the raw GitHub Assets list.\n\n")
 
 
 def download_buttons():
@@ -120,7 +123,7 @@ KIT_WHY = ("Not sure what to pick? Take this one. It has everything ready to cop
 
 
 def tables(names, downloads, version, kit, recommended=(), advice="", kit_why=KIT_WHY):
-    """The Recommended list, then the loader table and the other-files table, each folded away, as Markdown.
+    """The Recommended list, then visible loader and other-file tables, as Markdown.
 
     kit: the full install kit, always the first recommendation: a file in names, or the https link of the kit
     in another release (RiptOPLite has none of its own). recommended: [(asset name, why)], each a file in names;
@@ -159,18 +162,23 @@ def tables(names, downloads, version, kit, recommended=(), advice="", kit_why=KI
             return " · ".join(link(downloads, files[(unpacked, kind)], kind)
                               for kind in ("ELF", "PSU", "ZIP") if (unpacked, kind) in files) or "-"
         rows.append(f"| {build} | {LOADERS[build]} | {cell(False)} | {cell(True)} |")
-    # Folded (GitHub renders Markdown inside <details> when blank lines surround it): the kit above is
-    # enough for most people, and the full list stays one click away.
+    # Plain Markdown headings and tables stay visible without requiring a click.
+    out += ["", "## Download tables", "",
+            "**Choose your build below.** Use the download links in these tables instead of searching the "
+            "raw GitHub Assets list. For modular RiptOPLite builds, use the "
+            "[RiptOPLite picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite)."]
     if rows:
-        out += ["", "<details>", f"<summary><h3>Loaders: {len(rows)} builds, packed and unpacked (click to open)</h3></summary>",
+        out += ["", f"### Loaders: {len(rows)} builds, packed and unpacked",
                 "",
+                "**ELF** = standalone loader; **PSU** = memory-card install package; **ZIP** = package with companion files. "
+                "Choose Packed normally; Unpacked (UNPAKT) skips decompression at startup. "
                 "Each loader goes in its own folder, `APP_` plus its ELF name (`APP_RIPTOPL-DS5/RIPTOPL-DS5.ELF`); "
                 "the PSU makes that folder on a memory card. Unpacked (UNPAKT) loaders skip the decompression step: "
                 "try one if a packed loader shows a black screen from your launcher. Check for Updates keeps every "
                 "loader on its own build, packed or unpacked.", "",
-                "| Build | What it is | Packed | Unpacked |", "|---|---|---|---|", *rows, "", "</details>"]
+                "| Build | What it is | Packed | Unpacked |", "|---|---|---|---|", *rows]
     if others:
-        out += ["", "<details>", f"<summary><h3>Other files: {len(others)} (click to open)</h3></summary>", "",
+        out += ["", f"### Other files: {len(others)}", "",
                 "| File | What it is |", "|---|---|",
-                *(f"| {link(downloads, name)} | {text} |" for _, text, name in sorted(others)), "", "</details>"]
+                *(f"| {link(downloads, name)} | {text} |" for _, text, name in sorted(others))]
     return "\n".join(out) + "\n\n"
