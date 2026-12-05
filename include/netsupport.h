@@ -39,6 +39,9 @@ int netEnsureModules(int protocol); // SMB or NFS: the protocol the stack is res
 // share, server or session is reachable.
 int netGetModulesLoaded(void);
 
+// A partial load still owns the NIC but must never be used for TCP/IP RPC.
+int netGetTcpipReady(void);
+
 // 1 while the stack is resident and the Ethernet link is up. A cheap check, no waiting.
 int netGetLinkUp(void);
 
@@ -79,6 +82,7 @@ public:
     int initSema();
     int applyNetConfig();
     int modulesLoaded() const { return modulesLoaded_; }
+    int tcpipReady() const { return tcpipReady_; }
     int residentProtocol() const { return residentProtocol_; }
     void deinitModules(void (*protocolTeardown)(void));
     int loadInitModules(int protocol);
@@ -104,6 +108,8 @@ private:
     int applyIpConfig();
 
     unsigned char modulesLoaded_ = 0;
+    bool netmanReady_ = false;
+    bool tcpipReady_ = false;
     int residentProtocol_ = NET_PROTO_OFF;
     struct ip4_addr lastIP_ = {};
     struct ip4_addr lastNM_ = {};

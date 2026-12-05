@@ -19,6 +19,7 @@
 #include <tamtypes.h>
 #include <string.h>
 #include <kernel.h>
+#include <delaythread.h>
 #include <sifrpc.h>
 #include <iopcontrol.h>
 
@@ -79,15 +80,23 @@ int ps2ip_init(void)
 	if (_ps2ip.server)
 		return 0;
 
-	while(1)
+	/* The IRX can fail to register its RPC server (e.g. IOP memory pressure).
+	 * Do not leave an unattended launch in an infinite bind loop. */
+	for (int attempt = 0; attempt < 300; ++attempt)
 	{
-		if(sceSifBindRpc(&_ps2ip, PS2IP_IRX, 0) < 0)
+		if (sceSifBindRpc(&_ps2ip, PS2IP_IRX, 0) < 0) {
+			memset(&_ps2ip, 0, sizeof(_ps2ip));
 			return -1;
+		}
 
-		if(_ps2ip.server != NULL)
+		if (_ps2ip.server != NULL)
 			break;
 
-		nopdelay();
+		DelayThread(10000);
+	}
+	if (_ps2ip.server == NULL) {
+		memset(&_ps2ip, 0, sizeof(_ps2ip));
+		return -1;
 	}
 
 	sema.init_count = 1;
