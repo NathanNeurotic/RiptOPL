@@ -126,9 +126,9 @@ void Gui::startFrame()
     guiFrameId++;
 }
 
-void Gui::endFrame()
+void Gui::endFrame(bool updaterWait)
 {
-    rmEndFrame();
+    rmEndFrame(updaterWait);
     gFrames.endFrame();
 
     unlock();
@@ -525,7 +525,7 @@ void guiEnd() { gGui.shutdown(); }
 void guiLock(void) { gGui.lock(); }
 void guiUnlock(void) { gGui.unlock(); }
 void guiStartFrame(void) { gGui.startFrame(); }
-void guiEndFrame(void) { gGui.endFrame(); }
+void guiEndFrame(bool updaterWait) { gGui.endFrame(updaterWait); }
 void guiShow() { gGui.show(); }
 void guiShowToast(const char *text, int iconId) { gGui.showToast(text, iconId); }
 void guiShowToastId(int strId) { gGui.showToastId(strId); }

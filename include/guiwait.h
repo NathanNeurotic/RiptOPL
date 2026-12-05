@@ -13,7 +13,8 @@ class DeferredIoWait
 {
 public:
     // Wait behind a text screen showing `message`; timeoutMs > 0 bounds the wait (sets gLastDeferredTimedOut on expiry).
-    DeferredIoWait(volatile int *flag, const char *message, int type, void *data, int timeoutMs, bool (*updateStatus)(char *, int))
+    DeferredIoWait(volatile int *flag, const char *message, int type, void *data, int timeoutMs,
+                   bool (*updateStatus)(char *, int), bool updaterWait)
         : flag_(flag)
         , message_(message)
         , ui_(nullptr)
@@ -21,6 +22,7 @@ public:
         , data_(data)
         , timeoutMs_(timeoutMs)
         , updateStatus_(updateStatus)
+        , updaterWait_(updaterWait)
     {
     }
     // Wait behind a dialog (or the current screen when `ui` is NULL); unbounded.
@@ -46,6 +48,7 @@ private:
     void *data_;
     int timeoutMs_;
     bool (*updateStatus_)(char *, int) = nullptr;
+    bool updaterWait_ = false;
 };
 
 #endif

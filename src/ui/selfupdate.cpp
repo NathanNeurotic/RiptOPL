@@ -853,9 +853,11 @@ static void suWait(void (*worker)(void), const char *message, bool download = fa
     guiWaitSecondsBegin(message);
     /* Keep cover reads paused while the download is held in RAM or the ELF is being written. */
     cacheHoldArtStarts();
+    diagLog("Update: GUI submitting worker (download %d)", (int)download);
     guiHandleDeferedIO(&suBusy, message, IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(worker), 0,
-                       download ? &suUpdateStatus : &guiWaitSecondsStatus);
+                       download ? &suUpdateStatus : &guiWaitSecondsStatus, true);
     cacheResumeArtStarts();
+    diagLog("Update: GUI observed result %d, phase %d, busy %d", suResult, (int)suPhase, (int)suBusy);
     guiWaitBarTotal = 0;
 }
 
@@ -1038,6 +1040,7 @@ static void suOffer(int local, bool &nicTaken)
         return;
     }
     suOfferLanguages(nicTaken); /* also after a metadata retry: the release check of this session found them */
+    diagLog("Update: GUI opening completion prompt for revision %d", suRemoteRev);
     snprintf(text, sizeof(text), _l(_STR_UPDATE_DONE), suRemoteRev);
     size_t used = strlen(text);
     snprintf(text + used, sizeof(text) - used, " %s", _l(_STR_UPDATE_RELAUNCH));

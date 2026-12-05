@@ -213,13 +213,13 @@ constexpr int OPL_DEFERRED_IO_TIMEOUT_MS = 30000;
 void guiWaitSecondsBegin(const char *message);
 bool guiWaitSecondsStatus(char *text, int size);
 void guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs,
-                        bool (*updateStatus)(char *, int) = nullptr);
+                        bool (*updateStatus)(char *, int) = nullptr, bool updaterWait = false);
 
 void guiGameHandleDeferedIO(int *ptr, struct UIItem *ui, int type, void *data);
 
 /** Renders a single frame with a specified message on the screen
  */
-void guiRenderTextScreen(const char *message, bool drawMenu = true);
+void guiRenderTextScreen(const char *message, bool drawMenu = true, bool updaterWait = false);
 /* Launch/exit handoff progress: message over a bar at step of GUI_HANDOFF_STEPS, drawn frames times.
    The last one drawn stays on screen until the next program sets up the GS. The last step is the
    next program's own start, so deinit() never fills the bar. */

@@ -8,7 +8,7 @@ extern int gGuiScreenWidth;
 extern int gGuiScreenHeight;
 
 void guiStartFrame(void);
-void guiEndFrame(void);
+void guiEndFrame(bool updaterWait = false);
 void guiDrawOverlays(void);
 void guiResetNotifications(void);
 void guiShow(void);        // one frame of the active screen

@@ -44,12 +44,16 @@
 #include <limits.h>
 #include <stdlib.h>
 #include <time.h>
+#include <delaythread.h>
+#include "include/diaglog.h"
 
 #include "include/guiwait.h"
 #include "include/selfupdate.h"
 
 void DeferredIoWait::runWithMessage()
 {
+    gLastDeferredTimedOut = 0;
+
     // Neither of these loops calls readPads(), so the rumble decay is frozen for the whole wait.
     // The IOP LATCHES the actuator state, so a pulse armed by the SFX_CONFIRM that started this
     // save keeps the motor spinning for the entire blocking operation -- seconds, at full level.
@@ -76,12 +80,23 @@ void DeferredIoWait::runWithMessage()
         // true hardware hang is diagnosable rather than a silent freeze on the
         // unbounded wait below (Codex audit, Medium 1).
         LOG("DeferredIoWait: art drain timed out; deferred IO may stall on stuck storage\n");
+        // An updater may safely be retried before it has touched the ELF.
+        // Do not start its RPCs while an art read still owns the channel.
+        if (updaterWait_ && !cancelOk) {
+            diagLog("Update: art I/O did not drain; updater request not submitted");
+            *flag_ = 0;
+            gLastDeferredTimedOut = 1;
+            return;
+        }
     }
 
     // A rejected request never runs, so nothing will ever clear *flag_ -- without this the loop below
     // would spin forever on a queue-full/failed put. Clear it here so the caller falls into its
     // normal failure path instead of hanging.
-    if (ioPutRequest(type_, data_) != IO_OK) {
+    const int submitResult = ioPutRequest(type_, data_);
+    if (submitResult != IO_OK) {
+        if (updaterWait_)
+            diagLog("Update: worker request rejected (queue status %d)", submitResult);
         *flag_ = 0;
         return;
     }
@@ -100,7 +115,9 @@ void DeferredIoWait::runWithMessage()
     // is single-wrap-safe, unlike an absolute clock()+limit deadline.
     clock_t startTick = clock();
     clock_t limitTicks = (clock_t)timeoutMs_ * (CLOCKS_PER_SEC / 1000);
-    gLastDeferredTimedOut = 0;
+    const clock_t updaterDrawInterval = CLOCKS_PER_SEC / 10;
+    clock_t lastUpdaterDraw = startTick - updaterDrawInterval;
+    bool drewUpdaterFrame = false;
     while (*flag_) {
         if (timeoutMs_ > 0 && (clock() - startTick) >= limitTicks) {
             LOG("DeferredIoWait: deferred IO unfinished after %d ms; storage stuck, abandoning wait\n", timeoutMs_);
@@ -114,11 +131,32 @@ void DeferredIoWait::runWithMessage()
             char status[128];
             if (!updateStatus_(status, sizeof(status)))
                 break;
-            guiRenderTextScreen(status, false);
+            if (updaterWait_) {
+                const clock_t now = clock();
+                if (now - lastUpdaterDraw < updaterDrawInterval) {
+                    DelayThread(10000);
+                    continue;
+                }
+                lastUpdaterDraw = now;
+                if (!drewUpdaterFrame)
+                    diagLog("Update: first progress frame begin");
+            }
+            guiRenderTextScreen(status, false, updaterWait_);
+            if (updaterWait_) {
+                if (!drewUpdaterFrame) {
+                    diagLog("Update: first progress frame end");
+                    drewUpdaterFrame = true;
+                }
+                // Also yield after a successful frame, including HIRES. Its
+                // DMA scheduler raises the GUI thread above the I/O worker.
+                DelayThread(10000);
+            }
         } else {
             guiRenderTextScreen(message_);
         }
     }
+    if (updaterWait_)
+        diagLog("Update: GUI wait returned (busy %d)", (int)*flag_);
 }
 
 void DeferredIoWait::runWithDialog()
@@ -179,9 +217,9 @@ bool guiWaitSecondsStatus(char *text, int size)
 }
 
 void guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs,
-                       bool (*updateStatus)(char *, int))
+                       bool (*updateStatus)(char *, int), bool updaterWait)
 {
-    DeferredIoWait wait(ptr, message, type, data, timeoutMs, updateStatus);
+    DeferredIoWait wait(ptr, message, type, data, timeoutMs, updateStatus, updaterWait);
     wait.run();
 }
 
@@ -240,7 +278,7 @@ void guiRenderHandoffStep(const char *message, int step, int frames)
     }
 }
 
-void guiRenderTextScreen(const char *message, bool drawMenu)
+void guiRenderTextScreen(const char *message, bool drawMenu, bool updaterWait)
 {
     guiStartFrame();
 
@@ -255,7 +293,7 @@ void guiRenderTextScreen(const char *message, bool drawMenu)
     // information, so it is hidden. Interactive dialogs keep the translucent overlay only when the
     // caller chose what sits behind them (guiMsgBox with a ui, the prompts over the settings
     // background); the video-mode, remove-settings and cheat-selection screens went opaque too.
-    setuiMessageFrame(SETUI_MSG_PLASMA);
+    setuiMessageFrame(updaterWait ? SETUI_MSG_BLACK : SETUI_MSG_PLASMA);
 
     guiDrawMsgText(message);
 
@@ -264,7 +302,8 @@ void guiRenderTextScreen(const char *message, bool drawMenu)
     if (barTotal > 0) /* a real bar: a download with a known size */
         guiDrawWaitBar(barDone, barTotal);
 
-    guiDrawOverlays();
+    if (!updaterWait)
+        guiDrawOverlays();
 
-    guiEndFrame();
+    guiEndFrame(updaterWait);
 }

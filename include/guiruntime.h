@@ -19,7 +19,7 @@ public:
     void lock();
     void unlock();
     void startFrame();
-    void endFrame();
+    void endFrame(bool updaterWait = false);
 
     // One frame of the active screen.
     void show();
