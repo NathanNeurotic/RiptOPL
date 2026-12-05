@@ -440,8 +440,9 @@ static void usb_config_set(int result, int count, void *arg)
         int i;
         for (i = 0; i < GIP_INPUT_LEN; i++)
             zero[i] = 0;
-        translate_pad_gip(zero, &ds34pad[pad].ds2); // neutral until the first report arrives
-        mips_memcpy(&gip_ds2_raw[pad], &ds34pad[pad].ds2, sizeof(gip_ds2_raw[pad])); // same neutral state for the per-poll macro source
+        // Neutral until the first report arrives, and the same neutral state for the per-poll macro source.
+        translate_pad_gip(zero, &ds34pad[pad].ds2);
+        mips_memcpy(&gip_ds2_raw[pad], &ds34pad[pad].ds2, sizeof(gip_ds2_raw[pad]));
 
         if (UsbInterruptTransfer(ds34pad[pad].outEndp, gip_power_on, sizeof(gip_power_on), gip_out_cb, NULL) != USB_RC_OK) {
             SignalSema(ds34pad[pad].sema);

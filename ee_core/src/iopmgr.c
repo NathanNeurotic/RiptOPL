@@ -162,34 +162,22 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
 
     DPRINTF("Loading extra IOP modules...\n");
 
-    // Physical discs use ROM CDVDMAN, which provides neither DEV9 nor SMSUTILS, so DISC_MODE must
-    // load them here. DEV9 is only wanted when the network comes up (RA telemetry, or a debug build
-    // that loads SMAP/SMSTCPIP below). SMSUTILS is wanted by any DISC_MODE launch that enables
-    // PADEMU (it imports it) and by the network path; loading it once here keeps New_Reset_Iop from
-    // loading it a second time.
-#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
-    if (config->GameMode == DISC_MODE) {
-        int discSmsutils = 0;
 #ifdef RETROACHIEVEMENTS
-        int discNetwork = 0;
-        if (RA_TelemetryWanted(config)) {
-            discNetwork = 1;
-            discSmsutils = 1;
-        }
-#ifdef __LOAD_DEBUG_MODULES
-#if !defined(TTY_PPC)
-        discNetwork = 1; // debug build brings SMAP/SMSTCPIP up below
-        discSmsutils = 1;
+    // Physical discs use ROM CDVDMAN, which provides neither DEV9 nor SMSUTILS, so DISC_MODE loads
+    // them here: DEV9 when the network comes up (RA telemetry, or a debug build that loads
+    // SMAP/SMSTCPIP below), SMSUTILS for the network and for PADEMU, which imports it.
+    if (config->GameMode == DISC_MODE) {
+        int network = RA_TelemetryWanted(config);
+#if defined(__LOAD_DEBUG_MODULES) && !defined(TTY_PPC)
+        network = 1;
 #endif
-#endif
-        if (discNetwork)
-            LoadOPLModule(OPL_MODULE_ID_DEV9, 0, 0, NULL); // DEV9 id exists only in RA builds
-#endif
+        if (network)
+            LoadOPLModule(OPL_MODULE_ID_DEV9, 0, 0, NULL);
 #ifdef PADEMU
-        if (config->EnablePadEmuOp)
-            discSmsutils = 1; // PADEMU imports smsutils
+        if (network || config->EnablePadEmuOp)
+#else
+        if (network)
 #endif
-        if (discSmsutils)
             LoadOPLModule(OPL_MODULE_ID_SMSUTILS, 0, 0, NULL);
     }
 #endif
@@ -294,7 +282,7 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
             break;
         case HDD_MODE:
             break;
-#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
+#ifdef RETROACHIEVEMENTS
         case DISC_MODE:
             break; // ROM CDVDMAN serves the optical drive.
 #endif

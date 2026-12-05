@@ -50,9 +50,6 @@ enum OPL_MODULE_ID {
     OPL_MODULE_ID_RAUDP,
     OPL_MODULE_ID_DEV9,
     OPL_MODULE_ID_SMSUTILS,
-#elif defined(OPL_DISC_MODE)
-    // Non-RA editions: smsutils for PADEMU in a physical-disc launch (ROM CDVDMAN does not provide it).
-    OPL_MODULE_ID_SMSUTILS,
 #endif
 
 #ifdef IGR_MENU

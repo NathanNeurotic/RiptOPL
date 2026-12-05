@@ -808,7 +808,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
     int i, modcount;
     unsigned int curIrxSize, size_ioprp_image, total_size;
 
-#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
+#ifdef RETROACHIEVEMENTS
     if (!strcmp(mode_str, "DISC_MODE")) {
         // No emulated storage driver for the physical drive.
     } else
@@ -863,7 +863,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
     irxtable = (irxtab_t *)ModuleStorage;
     irxptr_tab = (irxptr_t *)((unsigned char *)irxtable + sizeof(irxtab_t));
     size_ioprp_image = size_IOPRP_img + size_cdvdman_irx + size_cdvdfsv_irx + size_eesync_irx + 256;
-#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
+#ifdef RETROACHIEVEMENTS
     if (!strcmp(mode_str, "DISC_MODE"))
         size_ioprp_image = patch_IOPRP_image_disc_size();
 #endif
@@ -875,7 +875,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
         LOG("IOPRP image allocation failed (%d bytes)\n", size_ioprp_image);
         size_ioprp_image = 0;
     } else {
-#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
+#ifdef RETROACHIEVEMENTS
         if (!strcmp(mode_str, "DISC_MODE"))
             size_ioprp_image = patch_IOPRP_image_disc(ioprp_image);
         else
@@ -969,8 +969,6 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
         irxptr_tab[modcount].info = size_ps2dev9_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_DEV9);
         irxptr_tab[modcount++].ptr = (void *)&ps2dev9_irx;
     }
-#endif
-#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
     // PADEMU is built with USE_SMSUTILS and fails to link (-200) without it. The disc path has no
     // OPL CDVDMAN to provide it, so it is packed here whenever PADEMU or the network needs it.
     if (!strcmp(mode_str, "DISC_MODE") && ((modules & CORE_IRX_ETH) PADEMU_ARG)) {
@@ -1060,7 +1058,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
 #endif
 #endif
 
-#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
+#ifdef RETROACHIEVEMENTS
     if (strcmp(mode_str, "DISC_MODE") != 0)
 #endif
         modcount += addIopPatch(mode_str, startup, &irxptr_tab[modcount]);
@@ -1476,7 +1474,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 #endif
     }
 
-#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
+#ifdef RETROACHIEVEMENTS
     const int discMode = !strcmp(mode_str, "DISC_MODE");
 #else
     const int discMode = 0;

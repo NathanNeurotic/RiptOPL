@@ -330,7 +330,7 @@ int sysLaunchDisc(int (*progress)(void))
         }
     }
 
-#if (defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)) && defined(PADEMU)
+#if defined(RETROACHIEVEMENTS) && defined(PADEMU)
     // With pad emulation on, boot through the EE core (DISC_MODE) rather than the direct PS2LOGO
     // boot below: DISC_MODE keeps the game's own IOP resets from dropping PADEMU.
     //

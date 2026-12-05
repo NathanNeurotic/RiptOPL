@@ -118,9 +118,6 @@ def definition(edition, configuration="standard", toolchain=None, device=None):
     config["targets"] = [copy.deepcopy(t) for t in config["targets"]]
     targets = {t["name"]: t for t in config["targets"]}
     main, core = targets["riptopl"], targets["eecore"]
-    # Physical-disc launch through the EE core (pad emulator and thread hooks kept) is not an RA feature.
-    for target in (main, core):
-        add(target, "defines", "OPL_DISC_MODE")
     if options["ra"]:
         for target in (main, core):
             add(target, "defines", "RETROACHIEVEMENTS")

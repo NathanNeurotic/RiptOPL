@@ -1011,7 +1011,7 @@ int IGR_MenuRun(u16 (*buttons)(void))
     info.confirmCircle = config->IgrConfirmCircle;
     info.gameId = config->GameID; // the launcher's snprintf always ends it inside the field
     info.exitPath = config->ExitPath;
-#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
+#ifdef RETROACHIEVEMENTS
     info.canPowerOff = config->GameMode != DISC_MODE; // ROM CDVDMAN has no OPL power-off RPC in DISC_MODE
 #else
     info.canPowerOff = 1;

@@ -74,7 +74,7 @@ enum GAME_MODE {
     HDD_MODE,
     MMCE_MODE,
     HTTP_MODE,
-#if defined(RETROACHIEVEMENTS) || defined(OPL_DISC_MODE)
+#ifdef RETROACHIEVEMENTS
     DISC_MODE,
 #endif
     BDM_CF_MODE = 32,
