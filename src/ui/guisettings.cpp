@@ -111,6 +111,41 @@ static constexpr DefaultDevice defaultDevices[] = {
 
 static constexpr int defaultDeviceCount = sizeof(defaultDevices) / sizeof(defaultDevices[0]);
 
+// A choice row that offers only the values this build can use (a RiptOPLite build leaves devices out). A value
+// the build lacks, saved by the full build in the shared settings file, is kept unless the user picks another.
+struct ChoiceRow {
+    const char *names[8];
+    int values[8];
+    int count, shown;
+};
+
+static void choiceRowAdd(ChoiceRow &row, int supported, int value, const char *name)
+{
+    if (supported && row.count < 7) {
+        row.values[row.count] = value;
+        row.names[row.count++] = name;
+    }
+}
+
+static void choiceRowBegin(struct UIItem *ui, int id, ChoiceRow &row, int current)
+{
+    row.names[row.count] = NULL;
+    row.shown = 0;
+    for (int i = 0; i < row.count; i++)
+        if (row.values[i] == current)
+            row.shown = i;
+    diaSetEnum(ui, id, row.names);
+    diaSetInt(ui, id, row.shown);
+}
+
+static void choiceRowEnd(struct UIItem *ui, int id, const ChoiceRow &row, int *value)
+{
+    int i = row.shown;
+    diaGetInt(ui, id, &i);
+    if (i != row.shown && i >= 0 && i < row.count)
+        *value = row.values[i];
+}
+
 // IGR Path gets the full-size backing buffer the core path fields use (below). gExitPath and the
 // core's ExitPath both hold 255 characters, but a UI_STRING row holds 31: the keyboard stopped at
 // 31, so an install path such as mass:/APPS/APP_RIPTOPL/RIPTOPL.ELF could not be typed, and the
@@ -1148,6 +1183,8 @@ int guiShowEmberDiscList(const char *folder, const cue_disc_list_t *list)
     return (result >= 1 && result <= list->count) ? result - 1 : -1;
 }
 
+static ChoiceRow bdmaSource, bdmaMode; // shown by guiSetBdmaSettings, read back by guiSaveBdmaSettings
+
 static void guiSetBdmaSettings(struct UIItem *ui)
 {
     static const char *bdmaSourceStrs[] = {NULL, NULL, NULL, NULL, NULL, NULL};
@@ -1178,11 +1215,22 @@ static void guiSetBdmaSettings(struct UIItem *ui)
     const struct UIItem *modeRow = diaFindByID(ui, CFG_BDMAMODE);
     if (modeRow != NULL && !modeRow->tabHidden)
         gBdmaMode = vcdReadBdmaMode();
-    diaSetEnum(ui, CFG_BDMASOURCE, bdmaSourceStrs);
-    diaSetEnum(ui, CFG_BDMAMODE, bdmaModeStrs);
+    // A RiptOPLite build offers the sources it can mount and the drivers of the devices it carries; the mode
+    // the card holds now is always shown, whatever build equipped it.
+    bdmaSource.count = 0;
+    choiceRowAdd(bdmaSource, LITE_HAS_USB, VCD_BDMA_SRC_USB, bdmaSourceStrs[0]);
+    choiceRowAdd(bdmaSource, LITE_HAS_MX4SIO, VCD_BDMA_SRC_MX4SIO, bdmaSourceStrs[1]);
+    choiceRowAdd(bdmaSource, LITE_HAS_MMCE_GAMES, VCD_BDMA_SRC_MMCE, bdmaSourceStrs[2]);
+    choiceRowAdd(bdmaSource, LITE_HAS_BDMHDD, VCD_BDMA_SRC_HDD, bdmaSourceStrs[3]);
+    choiceRowAdd(bdmaSource, LITE_HAS_ILINK, VCD_BDMA_SRC_ILINK, bdmaSourceStrs[4]);
+    const int modeSupported[VCD_BDMA_MODE_COUNT] = {1, LITE_HAS_USB, LITE_HAS_MX4SIO, LITE_HAS_MMCE_GAMES,
+                                                    LITE_HAS_BDMHDD, LITE_HAS_ILINK, LITE_HAS_UDPFS};
+    bdmaMode.count = 0;
+    for (int mode = 0; mode < VCD_BDMA_MODE_COUNT; mode++)
+        choiceRowAdd(bdmaMode, modeSupported[mode] || mode == gBdmaMode, mode, bdmaModeStrs[mode]);
+    choiceRowBegin(ui, CFG_BDMASOURCE, bdmaSource, gBdmaSource);
+    choiceRowBegin(ui, CFG_BDMAMODE, bdmaMode, gBdmaMode);
     diaSetEnum(ui, CFG_VCD_USB_BDMA, vcdUsbBdmaStrs);
-    diaSetInt(ui, CFG_BDMASOURCE, gBdmaSource);
-    diaSetInt(ui, CFG_BDMAMODE, gBdmaMode);
     diaSetInt(ui, CFG_VCD_USB_BDMA, gVcdUsbBdmaMode);
     diaSetInt(ui, CFG_BDMA_APPLY, gBdmaApplyOnLaunch);
     // "VCD BDMA Apply on Launch" ON auto-equips, so hide the manual SOURCE/MODE pickers
@@ -1208,8 +1256,8 @@ static void guiSaveBdmaSettings(struct UIItem *ui)
         // corrupts the card; report it and resync MODE to what's really equipped.
         int oldSrc = gBdmaSource, oldMode = gBdmaMode; // baselines (MODE = card's actual state)
         int newSrc = oldSrc, newMode = oldMode;
-        diaGetInt(ui, CFG_BDMASOURCE, &newSrc);
-        diaGetInt(ui, CFG_BDMAMODE, &newMode);
+        choiceRowEnd(ui, CFG_BDMASOURCE, bdmaSource, &newSrc);
+        choiceRowEnd(ui, CFG_BDMAMODE, bdmaMode, &newMode);
         // Re-equip on any MODE change, and on a SOURCE change only when MODE installs modules. FAT32
         // ignores the source, so a SOURCE-only move while already FAT32 must NOT re-run the pointless work.
         if (newMode != oldMode || (newMode != VCD_BDMA_FAT32 && newSrc != oldSrc)) {
@@ -3047,9 +3095,15 @@ static int guiSettingsShowTheme(void)
     static const char *coverArtNames[] = {"Normal", "PSBBN", "Crop", NULL};
     diaSetEnum(ui, UICFG_COVER_ART, coverArtNames);
     diaSetInt(ui, UICFG_COVER_ART, gCoverArt);
-    static const char *appsArtNames[] = {"App Device", "USB", "HDD", "SMB", "UDPFS", "MMCE", NULL};
-    diaSetEnum(ui, UICFG_APPS_ART_SOURCE, appsArtNames);
-    diaSetInt(ui, UICFG_APPS_ART_SOURCE, gAppsArtSource);
+    static ChoiceRow appsArt;
+    appsArt.count = 0;
+    choiceRowAdd(appsArt, 1, APPS_ART_SRC_APP, "App Device");
+    choiceRowAdd(appsArt, LITE_HAS_USB, APPS_ART_SRC_USB, "USB");
+    choiceRowAdd(appsArt, LITE_HAS_APA, APPS_ART_SRC_HDD, "HDD");
+    choiceRowAdd(appsArt, LITE_HAS_SMB, APPS_ART_SRC_SMB, "SMB");
+    choiceRowAdd(appsArt, LITE_HAS_UDPFS, APPS_ART_SRC_UDPFS, "UDPFS");
+    choiceRowAdd(appsArt, LITE_HAS_MMCE_GAMES, APPS_ART_SRC_MMCE, "MMCE");
+    choiceRowBegin(ui, UICFG_APPS_ART_SOURCE, appsArt, gAppsArtSource);
     diaSetInt(ui, UICFG_ENABLE_DISCART, gEnableDiscArt);
     diaSetInt(ui, UICFG_ENABLE_LOGOART, gEnableLogoArt);
     diaSetInt(ui, UICFG_ENABLE_BGART, gEnableBGArt);
@@ -3089,7 +3143,7 @@ static int guiSettingsShowTheme(void)
         const int previousCoverArt = gCoverArt;
         diaGetInt(ui, UICFG_COVER_ART, &gCoverArt);
         const int previousAppsArtSource = gAppsArtSource;
-        diaGetInt(ui, UICFG_APPS_ART_SOURCE, &gAppsArtSource);
+        choiceRowEnd(ui, UICFG_APPS_ART_SOURCE, appsArt, &gAppsArtSource);
         diaGetInt(ui, UICFG_ENABLE_DISCART, &gEnableDiscArt);
         diaGetInt(ui, UICFG_ENABLE_LOGOART, &gEnableLogoArt);
         diaGetInt(ui, UICFG_ENABLE_BGART, &gEnableBGArt);

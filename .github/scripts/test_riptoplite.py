@@ -302,6 +302,71 @@ class ChannelTests(unittest.TestCase):
         self.assertIn(r"Add \[lite\]", body)
 
 
+def _gated_lines(path):
+    """(line, the #if conditions it sits under) for every line of a C/C++ file."""
+    stack, out = [], []
+    for line in (ROOT / path).read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if stripped.startswith(("#if ", "#ifdef ", "#ifndef ")):
+            stack.append(stripped)
+        elif stripped.startswith(("#elif ", "#else")) and stack:
+            stack[-1] = stack[-1] + " | " + stripped
+        elif stripped.startswith("#endif") and stack:
+            stack.pop()
+        else:
+            out.append((line, " & ".join(stack)))
+    return out
+
+
+class ModularSettingsGateTests(unittest.TestCase):
+    """A modular build shows no setting for a feature it leaves out (user, 2026-12-05: "make sure we aren't
+    including settings or features for builds that can't support them")."""
+
+    # Each device-only row of the static settings pages, and the gate it must sit under.
+    ROWS = {
+        "_STR_SOURCE_MX4SIO": "LITE_HAS_MX4SIO", "_STR_SOURCE_ILINK": "LITE_HAS_ILINK",
+        "_STR_SOURCE_PCCF": "LITE_HAS_PCCF", "_STR_SOURCE_DVR": "LITE_HAS_DVR",
+        "_STR_SOURCE_BDM_HDD": "LITE_HAS_BDMHDD", "_STR_HDDMODE": "LITE_HAS_APA",
+        "_STR_MMCEMODE": "LITE_HAS_MMCE_GAMES", "_STR_GLC_MMCE": "LITE_HAS_MMCE_GAMES",
+        "_STR_SOURCE_MMCE_SETTINGS": "LITE_HAS_MMCE_TOOLS", "_STR_GLC_UDPBD": "LITE_HAS_UDPBD",
+        "_STR_GLC_UDPFS": "LITE_HAS_UDPFS", "_STR_GLC_HDD_APA": "LITE_HAS_APA",
+        "_STR_ADV_HDD_SPINDOWN": "LITE_HAS_APA", "_STR_ADV_HDD_CACHE": "LITE_HAS_APA",
+        "_STR_ETH_PREFIX": "LITE_HAS_TCPIP", "_STR_ADV_SMB_CACHE": "LITE_HAS_TCPIP",
+        "_STR_POPSTARTER_NETWORK_SETTINGS": "LITE_HAS_TCPIP",
+    }
+
+    def test_device_rows_are_compiled_out_without_their_feature(self):
+        lines = _gated_lines("src/ui/dialogs.cpp")
+        for string, gate in self.ROWS.items():
+            uses = [(line, cond) for line, cond in lines if f"{string}}}" in line and "UI_LABEL" in line]
+            self.assertTrue(uses, string)
+            for line, cond in uses:
+                self.assertIn(gate, cond, f"{string} is shown without {gate}")
+
+    def test_choice_rows_offer_only_the_devices_the_build_carries(self):
+        src = (ROOT / "src/ui/guisettings.cpp").read_text(encoding="utf-8")
+        for value, gate in (("APPS_ART_SRC_USB", "LITE_HAS_USB"), ("APPS_ART_SRC_HDD", "LITE_HAS_APA"),
+                            ("APPS_ART_SRC_SMB", "LITE_HAS_SMB"), ("APPS_ART_SRC_UDPFS", "LITE_HAS_UDPFS"),
+                            ("APPS_ART_SRC_MMCE", "LITE_HAS_MMCE_GAMES"),
+                            ("VCD_BDMA_SRC_USB", "LITE_HAS_USB"), ("VCD_BDMA_SRC_MX4SIO", "LITE_HAS_MX4SIO"),
+                            ("VCD_BDMA_SRC_MMCE", "LITE_HAS_MMCE_GAMES"), ("VCD_BDMA_SRC_HDD", "LITE_HAS_BDMHDD"),
+                            ("VCD_BDMA_SRC_ILINK", "LITE_HAS_ILINK")):
+            self.assertRegex(src, rf"choiceRowAdd\(\w+, {gate}, {value},")
+        self.assertIn("LITE_HAS_BDMHDD, LITE_HAS_ILINK, LITE_HAS_UDPFS}", src)  # BDMA driver modes, in enum order
+        self.assertNotIn('{"App Device", "USB", "HDD", "SMB", "UDPFS", "MMCE", NULL}', src)
+        self.assertNotIn("diaSetEnum(ui, CFG_BDMASOURCE, bdmaSourceStrs)", src)
+
+    def test_menu_entries_need_their_feature(self):
+        menu = _gated_lines("src/ui/menusys.cpp")
+        for item, gate in (("MENU_NBD", "LITE_HAS_NBD"), ("MENU_UPDATE", "RIPTOPL_UPDATER")):
+            uses = [cond for line, cond in menu if f"{item}," in line and "submenuAppendItem" in line]
+            self.assertTrue(uses, item)
+            self.assertTrue(all(gate in cond for cond in uses), item)
+        # Check for Updates is compiled only into Networking builds (build_edition.update_channel).
+        self.assertTrue(all(lite.modular_network(device) for device in lite.MODULAR_DEVICES
+                            if editions.update_channel("lite", device=device) is not None))
+
+
 class DefaultsOffTests(unittest.TestCase):
     """Every source starts Off: the user turns on what they want (user rule, 2026-11-17)."""
 
