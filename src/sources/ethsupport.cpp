@@ -618,9 +618,9 @@ void ethDeinitModules(void)
     netDeinitModules(&ethProtocolTeardown);
 }
 
-int ethLoadInitModules(void)
+int ethLoadInitModules(int waitSeconds)
 {
-    return netLoadInitModules(gNetworkProtocol == NET_PROTO_NFS ? NET_PROTO_NFS : NET_PROTO_SMB);
+    return netLoadInitModules(gNetworkProtocol == NET_PROTO_NFS ? NET_PROTO_NFS : NET_PROTO_SMB, waitSeconds);
 }
 
 void EthSupport::displayErrorStatus(void)

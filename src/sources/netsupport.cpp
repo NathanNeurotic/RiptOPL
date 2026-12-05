@@ -147,25 +147,22 @@ int NetSupport::initApplyConfig()
     return 0;
 }
 
-int NetSupport::applyNetConfig()
+int NetSupport::applyNetConfig(int waitSeconds)
 {
     int ret;
 
     lockInit();
+    waitSeconds_ = waitSeconds;
     ret = tcpipReady_ ? initApplyConfig() : -1;
+    waitSeconds_ = 30;
     unlockInit();
 
     return ret;
 }
 
-int netApplyConfig(void)
+int netApplyConfig(int waitSeconds)
 {
-    return gNetSupport.applyNetConfig();
-}
-
-void netSetWaitSeconds(int seconds)
-{
-    gNetSupport.setWaitSeconds(seconds);
+    return gNetSupport.applyNetConfig(waitSeconds);
 }
 
 int netGetModulesLoaded(void)
@@ -340,7 +337,7 @@ void netDeinitModules(void (*protocolTeardown)(void))
     gNetSupport.deinitModules(protocolTeardown);
 }
 
-int NetSupport::loadInitModules(int protocol)
+int NetSupport::loadInitModules(int protocol, int waitSeconds)
 {
     int ret;
 
@@ -349,20 +346,22 @@ int NetSupport::loadInitModules(int protocol)
 
     WaitSema(initSemaId_);
 
+    waitSeconds_ = waitSeconds;
     if ((ret = loadModules(protocol)) == 0) {
         ret = initApplyConfig();
     }
+    waitSeconds_ = 30;
 
     SignalSema(initSemaId_);
 
     return ret;
 }
 
-int netLoadInitModules(int protocol)
+int netLoadInitModules(int protocol, int waitSeconds)
 {
     if (!LITE_HAS_TCPIP)
         return -1;
-    return gNetSupport.loadInitModules(protocol);
+    return gNetSupport.loadInitModules(protocol, waitSeconds);
 }
 
 int NetSupport::ensureModules(int protocol)

@@ -24,7 +24,7 @@
 
 // Bring the stack up and apply the current network configuration (link mode, IP/DHCP).
 // 0 on success. Sets gNetworkStartup on failure.
-int netLoadInitModules(int protocol);
+int netLoadInitModules(int protocol, int waitSeconds = 30);
 
 // Protocol that first made the shared stack resident; independent of mutable settings.
 int netGetResidentProtocol(void);
@@ -51,7 +51,7 @@ int netGetLinkUp(void);
 void netDeinitModules(void (*protocolTeardown)(void));
 
 // Re-apply the current network configuration to a stack that is already up.
-int netApplyConfig(void);
+int netApplyConfig(int waitSeconds = 30);
 
 // Cached-if-down copy of the live address. Returns <0 when the stack is not loaded, in which case
 // the outputs hold the last values read before teardown.
@@ -59,10 +59,6 @@ int netGetConfig(u8 *ip_address, u8 *netmask, u8 *gateway);
 
 // >0 bound, 0 pending, <0 DHCP disabled.
 int netGetDHCPStatus(void);
-
-// Seconds the next bring-up waits for a link and for an address (30 unless set). The network
-// gamepad shortens it so a console without a cable holds the menu up for seconds, not minutes.
-void netSetWaitSeconds(int seconds);
 
 // The stack init lock. ethsupport's SMB entry points take it around their own apply-config calls;
 // anything else that raises or reconfigures the stack must take it too.
@@ -80,17 +76,16 @@ public:
     NetSupport &operator=(const NetSupport &) = delete;
 
     int initSema();
-    int applyNetConfig();
+    int applyNetConfig(int waitSeconds);
     int modulesLoaded() const { return modulesLoaded_; }
     int tcpipReady() const { return tcpipReady_; }
     int residentProtocol() const { return residentProtocol_; }
     void deinitModules(void (*protocolTeardown)(void));
-    int loadInitModules(int protocol);
+    int loadInitModules(int protocol, int waitSeconds);
     int ensureModules(int protocol);
     int getConfig(u8 *ip_address, u8 *netmask, u8 *gateway);
     int dhcpStatus();
     int linkUp();
-    void setWaitSeconds(int seconds) { waitSeconds_ = seconds; }
 
 private:
     static int netGetNetIFLinkStatus(void);
@@ -116,7 +111,7 @@ private:
     struct ip4_addr lastGW_ = {};
     int initSemaId_ = -1;
     int netifCurrentMode_ = NETMAN_NETIF_ETH_LINK_MODE_AUTO; // was the function-local CurrentMode
-    int waitSeconds_ = 30;                                   // waitValidState's limit
+    int waitSeconds_ = 30;                                   // per-stage limit, only changed under init lock
 };
 
 extern NetSupport gNetSupport;

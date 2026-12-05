@@ -20,7 +20,7 @@ typedef struct
 } smb_vmc_infos_t;
 
 void ethDeinitModules(void);   // Module-only deinitialization, without the GUI's knowledge (for specific reasons, otherwise unused).
-int ethLoadInitModules(void);  // Initializes Ethernet and applies configuration.
+int ethLoadInitModules(int waitSeconds = 30);  // Initializes Ethernet and applies configuration.
 int ethGetModulesLoaded(void); // 1 if the SMB NIC stack is loaded (UDPBD must not load on top).
 // The SMB dialect (enum SMB_DIALECT) of the browse driver now resident, or -1 when none is. The
 // Network page compares it with gSMBDialect: smbman and smb2man cannot be swapped live.
