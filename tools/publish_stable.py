@@ -66,7 +66,7 @@ def labelled(name, label):
     return f"{stem}-{label}.{suffix}" if dot else f"{name}-{label}"
 
 
-def expected_update_assets():
+def expected_update_assets(modular=None):
     """Every ELF a stable build's Check for Updates asks for (build_edition.update_channel)."""
     names = set()
     for edition in EDITIONS:
@@ -76,14 +76,17 @@ def expected_update_assets():
             names.add(update_asset(edition, configuration))
             if publishes_unpacked(edition, configuration):
                 names.add(update_asset(edition, configuration, unpacked=True))
-    for edition in LITES:
-        for device in LITE_DEVICES:
-            names.add(update_asset(edition, device=device))
-            names.add(update_asset(edition, device=device, unpacked=True))
+    if modular:
+        names.update(rolling.publish_lite.modular_updates(modular))
+    else:
+        for edition in LITES:
+            for device in LITE_DEVICES:
+                names.add(update_asset(edition, device=device))
+                names.add(update_asset(edition, device=device, unpacked=True))
     return names
 
 
-def merge(candidates, root, version):
+def merge(candidates, root, version, modular=None):
     """One folder holding every channel's files. Same-named files that are byte-identical are kept once;
     others take their channel's label. An ELF or PSU is never renamed: the updater asks for it by name."""
     out = root / "release-stable"
@@ -107,8 +110,9 @@ def merge(candidates, root, version):
                     raise ValueError(f"{name} collides twice")
             shutil.copyfile(file, out / name)
             origin[name] = edition
-    for alias, name in LITE_1_0_0_NAMES.items():  # the names RiptOPLite 1.0.0 asks for (build_edition.py)
-        shutil.copyfile(out / name, out / alias)
+    if not modular:  # Historical fixture support; new publications never duplicate aliases.
+        for alias, name in LITE_1_0_0_NAMES.items():
+            shutil.copyfile(out / name, out / alias)
     (out / MARKER).write_text(MARKER_TEXT.format(version=version), encoding="utf-8")
     sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
                    for p in sorted(out.iterdir()) if p.is_file())
@@ -225,9 +229,9 @@ def check_release(out, version, modular=None):
     if modular and text != rolling.publish_lite.updater_sums(all_text.splitlines(keepends=True), version, modular):
         raise ValueError("stable updater checksums differ from the full download checksums")
     build = int(version.rsplit("-", 1)[1])
-    updates = expected_update_assets() | set(LITE_1_0_0_NAMES) | {MARKER}
-    if modular:
-        updates |= rolling.publish_lite.modular_updates(modular)
+    updates = expected_update_assets(modular) | {MARKER}
+    if not modular:
+        updates |= set(LITE_1_0_0_NAMES)
     for name in sorted(updates):
         view = updater_view(text, name)
         if view is None or view[1] != build:
@@ -399,7 +403,7 @@ def main():
     parser.add_argument("artifacts", type=Path)
     parser.add_argument("--version", required=True, help="the stable version, 1.3.0")
     parser.add_argument("--check", action="store_true", help="verify only; never contact GitHub")
-    parser.add_argument("--modular", choices=("preview", "full"), help="include the modular Lite builds")
+    parser.add_argument("--modular", choices=("preview", "full"), required=True, help="modular Lite build matrix")
     args = parser.parse_args()
     if args.modular == "preview" and not args.check:
         parser.error("a modular preview cannot be published")
@@ -416,7 +420,7 @@ def main():
     rolling.name_assets(candidates, version)
     neutrino = {edition: rolling.bundled_neutrino(json.loads((path / "BUILD-MANIFEST.json").read_text(encoding="utf-8")))
                 for edition, _, path, _ in candidates if edition in EDITIONS}
-    out = merge(candidates, args.artifacts, version)
+    out = merge(candidates, args.artifacts, version, args.modular)
     if args.modular:
         rolling.publish_lite.split_checksums(out, version, args.modular)
     check_release(out, version, args.modular)
