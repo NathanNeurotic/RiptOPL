@@ -267,14 +267,17 @@ class StableReleaseTests(unittest.TestCase):
                       "[RIPTOPL-v1.3.0-4400.zip](https://github.com/NathanNeurotic/RiptOPL/releases/download/v1.3.0/"
                       "RIPTOPL-v1.3.0-4400.zip)\n\n")
             self.assertTrue(notes.startswith(publish_stable.rolling.release_table.download_buttons() + notice))
-            self.assertLess(notes.index("[Jump to the download tables](#download-tables)"), notes.index("## Updating"))
-            self.assertLess(notes.index("## Updating"), notes.index("## Recommended downloads"))
-            self.assertLess(notes.index("## Recommended downloads"), notes.index("## Download tables"))
+            self.assertLess(notes.index("<details>"), notes.index("## Updating"))
+            self.assertLess(notes.index("## Updating"), notes.index("</details>"))
+            self.assertLess(notes.index("</details>"), notes.index("## Downloads"))
+            self.assertLess(notes.index("## Downloads"), notes.index("### Loaders:"))
             self.assertLess(notes.index("### Loaders:"), notes.index("### Other files:"))
-            self.assertNotIn("<details", notes)
+            self.assertEqual(notes.count("<details>"), 1)
+            self.assertEqual(notes.count("</details>"), 1)
             self.assertTrue(notes.rstrip().splitlines()[-1].startswith("|"))
-            self.assertIn("### Start here: [RIPTOPL-v1.3.0-4400.zip]"
-                          "(https://github.com/NathanNeurotic/RiptOPL/releases/download/v1.3.0/RIPTOPL-v1.3.0-4400.zip)\n\nNot sure what to pick?", notes)
+            self.assertIn("★ [Full install kit](https://github.com/NathanNeurotic/RiptOPL/releases/download/v1.3.0/"
+                          "RIPTOPL-v1.3.0-4400.zip)", notes)
+            self.assertIn("★ [RetroAchievements install kit]", notes)
             self.assertIn("| RIPTOPLITE-RA-MX4SIO | ", notes)
             linked = set(re.findall(r"/releases/download/v1\.3\.0/([^)\s]+)\)", notes))
             self.assertEqual(linked, names)  # every file in the release has a link, and nothing else
