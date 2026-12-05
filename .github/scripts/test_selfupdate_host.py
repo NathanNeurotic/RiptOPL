@@ -357,6 +357,18 @@ def source_checks():
     check("updater_aborts_if_art_still_owns_io", "if (updaterWait_ && !cancelOk)" in wait and
           wait.index("updater request not submitted") < wait.index("if (ioPutRequest"),
           "updater must not start a competing RPC after an incomplete art drain")
+    # Update-only scheduling must never change the normal cover-art/menu path.
+    su_wait = src[src.index("static void suWait("):src.index("static void suReport(")]
+    check("updater_art_hold_is_scoped",
+          su_wait.count("cacheHoldArtStarts();") == 1 and su_wait.count("cacheResumeArtStarts();") == 1 and
+          su_wait.index("cacheHoldArtStarts();") < su_wait.index("guiHandleDeferedIO(") <
+          su_wait.index("cacheResumeArtStarts();") and
+          "return;" not in su_wait[su_wait.index("cacheHoldArtStarts();"):su_wait.index("cacheResumeArtStarts();")],
+          "every updater wait must resume normal cover loading after completion or failure")
+    check("normal_menu_rendering_preserved",
+          re.search(r"if \(!updaterWait\)\s*guiDrawOverlays\(\);", wait) is not None and
+          "updaterWait ? SETUI_MSG_BLACK : SETUI_MSG_PLASMA" in wait,
+          "only updater frames may bypass the normal plasma and overlays")
     check("update_draws_plain_status", "guiRenderTextScreen(status, false, updaterWait_)" in wait and
           "updaterWait ? SETUI_MSG_BLACK : SETUI_MSG_PLASMA" in wait and
           "download ? &suUpdateStatus : &guiWaitSecondsStatus, true" in src and
