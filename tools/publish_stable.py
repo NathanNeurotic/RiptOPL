@@ -263,9 +263,11 @@ def changes(sha, tag, base):
     previous = [t for t in git("tag", "--list", "v*.*.*", "--merged", sha, "--sort=-v:refname").splitlines()
                 if rolling.STABLE_TAG.fullmatch(t) and t != tag]
     span = f"{previous[0]}..{sha}" if previous else sha
-    history = git("log", "--no-merges", "-41", "--format=%H%x00%s", span, "--")
+    # Stable-to-stable changelogs are complete; only the initial release is bounded.
+    limit = [] if previous else ["-41"]
+    history = git("log", "--no-merges", *limit, "--format=%H%x00%s", span, "--")
     lines = []
-    for record in history.splitlines()[:40]:
+    for record in (history.splitlines() if previous else history.splitlines()[:40]):
         commit, title = record.split("\x00", 1)
         title = re.sub(r"([\\`*_[\]<>])", r"\\\1", title)
         lines.append(f"- {title} ([{commit[:8]}]({base}/commit/{commit}))")
@@ -277,9 +279,40 @@ def changes(sha, tag, base):
     else:
         more = f"[Full history]({base}/commits/{sha})"
         heading = "## Latest changes\n\nThe first stable release. The newest changes:"
-    if len(history.splitlines()) > 40:
+    if not previous and len(history.splitlines()) > 40:
         lines.append("- ...")
     return f"{heading}\n\n" + "\n".join(lines) + f"\n\n{more}\n"
+
+
+RELEASE_BODY_LIMIT = 125000
+
+
+def compatibility_table(names, downloads):
+    """Show actual legacy update-only assets without offering redundant build choices."""
+    aliases = rolling.publish_lite.legacy_update_aliases()
+    aliases = {**aliases, **{old: aliases[target] for old, target in LITE_1_0_0_NAMES.items()
+                             if target in aliases}}
+    rows = [f"| {link(downloads, old)} | {target} |"
+            for old, target in sorted(aliases.items()) if old in names]
+    if not rows:
+        return ""
+    return ("<details>\n<summary><strong>Legacy updater compatibility files</strong></summary>\n\n"
+            "These are aliases of the same modular builds, not additional configurations. "
+            "Use the modular table above for new installations.\n\n"
+            "| Old updater filename | Matching modular build |\n|---|---|\n"
+            + "\n".join(rows) + "\n\n</details>\n\n")
+
+
+def validate_download_table(notes, downloads, names):
+    """Every actual distributed asset must have a version-pinned link before publication."""
+    linked = set(re.findall(re.escape(downloads + "/") + r"([^\s)]+)\)", notes))
+    expected = set(names)
+    if linked != expected:
+        raise ValueError(f"release download table differs from inventory: "
+                         f"missing={sorted(expected - linked)}, extra={sorted(linked - expected)}")
+    if len(notes) > RELEASE_BODY_LIMIT:
+        raise ValueError("release description exceeds GitHub's 125000-character limit; "
+                         "prepare a version-pinned complete download index before publishing")
 
 
 def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
@@ -292,10 +325,12 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
     names = [p.name for p in out.iterdir() if p.is_file()]
     all_names = names
     names, modular_note = rolling.publish_lite.note_assets(names, version)
+    if modular_note:
+        modular_note = modular_note.replace("the current rolling Lite release", "this stable release")
     recommended = [
         (v(kit_archive_name(EDITIONS["ra"])), "For RetroAchievements (experimental); includes the required RA runtime."),
         ("RIPTOPL.ELF", "already installed: replace your RIPTOPL.ELF, or use Check for Updates in RiptOPL.")]
-    return (
+    notes = (
         release_table.notice(f"{downloads}/{v(kit_archive_name(EDITIONS['riptopl']))}")
         + release_table.CHANGELOG_OPEN
         + f"**RiptOPL {stable}** (`{version}`) - stable release, built from [{sha[:8]}]({base}/commit/{sha}).\n\n"
@@ -320,7 +355,10 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
         + release_table.CHANGELOG_CLOSE
         + release_table.tables(names, downloads, version, v(kit_archive_name(EDITIONS["riptopl"])), recommended,
                                modular=bool(modular_note))
-        + release_table.lite_table(all_names, downloads, version))
+        + release_table.lite_table(all_names, downloads, version)
+        + (compatibility_table(all_names, downloads) if modular_note else ""))
+    validate_download_table(notes, downloads, all_names)
+    return notes
 
 
 def version_key(tag):
@@ -378,6 +416,31 @@ def preflight(repo, tag, sha):
         rolling.gh("release", "delete", tag, "--repo", repo, "--yes")
 
 
+def verify_draft_assets(repo, tag, out):
+    """REST pagination is explicit; fail closed if any uploaded asset is stale or missing."""
+    releases = json.loads(rolling.gh("api", "--paginate", "--slurp",
+                                     f"repos/{repo}/releases?per_page=100"))
+    matches = [release for page in releases for release in page if release["tag_name"] == tag]
+    if len(matches) != 1 or not matches[0]["draft"]:
+        raise ValueError(f"expected exactly one draft release for {tag}")
+    release_id = matches[0]["id"]
+    pages = json.loads(rolling.gh("api", "--paginate", "--slurp",
+                                  f"repos/{repo}/releases/{release_id}/assets?per_page=100"))
+    assets = [asset for page in pages for asset in page]
+    remote = {asset["name"]: asset for asset in assets}
+    local = {path.name: path for path in out.iterdir() if path.is_file()}
+    if len(remote) != len(assets) or set(remote) != set(local):
+        raise ValueError(f"{tag}: remote asset inventory differs from the verified local inventory")
+    downloads = f"https://github.com/{repo}/releases/download/{tag}"
+    for name, path in local.items():
+        asset = remote[name]
+        if (asset.get("state") != "uploaded"
+                or asset.get("browser_download_url") != f"{downloads}/{name}"
+                or not rolling.same_release_asset(asset, path)):
+            raise ValueError(f"{tag}: remote asset failed verification: {name}")
+    print(f"Verified all {len(assets)} uploaded assets across {len(pages)} API pages")
+
+
 def publish(repo, tag, sha, title, notes, out):
     preflight(repo, tag, sha)
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".md", delete=False) as stream:
@@ -386,6 +449,7 @@ def publish(repo, tag, sha, title, notes, out):
     try:
         assets = [str(p) for p in sorted(out.iterdir()) if p.is_file()]
         rolling.upload_verified(repo, tag, sha, title, notes_path, assets, False)
+        verify_draft_assets(repo, tag, out)
         rolling.update_tag(repo, tag, sha)
         rolling.gh("release", "edit", tag, "--repo", repo, "--title", title, "--notes-file", str(notes_path),
                    "--draft=false", "--prerelease=false", "--latest=true")

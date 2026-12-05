@@ -16,7 +16,7 @@ Start with Latest Stable for a first install. Choose Latest Rolling for recent c
 <!-- experimental-notice:start (same words on the site, the wiki and every release description) -->
 > [!WARNING]
 > ## RetroAchievements and IGR Menu are Experimental, Regular Build Kit Recommended for Best Reliability and Compatibility.
-> ## 1.0.3 Stable has a updater bug, and 1.0.4 must be manually downloaded. Sorry about that!
+> **Upgrading from stable 1.0.3?** Its updater can freeze. Manually install the matching build from the [latest stable release](https://github.com/NathanNeurotic/RiptOPL/releases/latest) once; see [Check for Updates](docs/CHECK-FOR-UPDATES.md).
 > Regular Build Kit: `RIPTOPL-<version>.zip` from the [latest release](https://github.com/NathanNeurotic/RiptOPL/releases/latest).
 <!-- experimental-notice:end -->
 

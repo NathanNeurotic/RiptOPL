@@ -11,14 +11,16 @@ until you choose the entry: RiptOPL never checks or downloads on its own.
 | RiptOPL (LLVM) | `rolling` | Standard, PadEmu Off, DS5, Extras or Extras+DS5, packed or unpacked |
 | RetroAchievements (GCC) | `rolling-ra` | Standard or PadEmu Off, packed or unpacked |
 | RiptOPLite (GCC) | `rolling-lite` | Selected modular features including N, RA or standard, packed or unpacked |
+| Stable editions | [Latest stable](https://github.com/NathanNeurotic/RiptOPL/releases/latest) | Same edition, configuration and packing format; never a rolling build |
 
 Debug, diagnostic, bug-report and modular Lite builds without Networking have no Check for Updates: install them by hand.
 An installed single-device Lite build (or a 1.0.0 `1-*.ELF`) still updates: it receives the modular build with the same features ([migration](RIPTOPLITE.md#migrating-legacy-single-device-installations)).
 
 On **stable 1.0.3** and **standard rolling builds 4412 through 4418**, a compiler bug
 can freeze the updater during HTTPS setup. Copy a corrected ELF over by hand once.
-The standard rolling build **4424** includes the fix. To stay on stable, install the
-first stable release after 1.0.3 manually once it is available. See [#620](https://github.com/NathanNeurotic/RiptOPL/issues/620).
+The standard rolling build **4424** and stable **1.0.4** include the fix. To stay on stable,
+install the matching build from the [latest stable release](https://github.com/NathanNeurotic/RiptOPL/releases/latest)
+manually once. See [#620](https://github.com/NathanNeurotic/RiptOPL/issues/620).
 
 Korium, IncebtIon and the old independent LLVM channel are retired. To move
 from one of those channels, install a current standard RiptOPL ELF manually

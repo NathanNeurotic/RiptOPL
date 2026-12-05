@@ -277,6 +277,14 @@ jobs:
       - name: Verify the stable release
         if: env.RIPTOPL_STABLE_VERSION != ''
         run: python tools/publish_stable.py dist/downloaded --version "$RIPTOPL_STABLE_VERSION" --modular "$MODULAR_MODE" --check
+      - name: Audit documentation links before stable publication
+        if: env.RIPTOPL_STABLE_VERSION != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 --branch gh-pages "https://github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/release-site"
+          git clone --depth 1 "https://github.com/${GITHUB_REPOSITORY}.wiki.git" "$RUNNER_TEMP/release-wiki"
+          python tools/audit_release_links.py --version "$RIPTOPL_STABLE_VERSION" --stage dist/downloaded/release-stable --roots . "$RUNNER_TEMP/release-site" "$RUNNER_TEMP/release-wiki"
 
   publish:
     needs: [build, verify]
@@ -317,3 +325,9 @@ jobs:
       - name: Verify and publish the stable release (makes it Latest, the rolling channels pre-releases)
         if: env.RIPTOPL_STABLE_VERSION != ''
         run: python tools/publish_stable.py dist/downloaded --version "$RIPTOPL_STABLE_VERSION" --modular full
+      - name: Audit published stable and documentation links
+        if: env.RIPTOPL_STABLE_VERSION != ''
+        run: |
+          git clone --depth 1 --branch gh-pages "https://github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/release-site"
+          git clone --depth 1 "https://github.com/${GITHUB_REPOSITORY}.wiki.git" "$RUNNER_TEMP/release-wiki"
+          python tools/audit_release_links.py --version "$RIPTOPL_STABLE_VERSION" --roots . "$RUNNER_TEMP/release-site" "$RUNNER_TEMP/release-wiki"
