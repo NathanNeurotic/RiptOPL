@@ -122,13 +122,9 @@
 <p>Using the RetroAchievements kit? Follow the <a href="retroachievements.html">PC companion setup</a>.</p>
 
 <h2 id="riptoplite">Choose a RiptOPLite download</h2>
+<p>USB and standard PS2 memory cards are always included. Select the optional capabilities you need; the loader hides settings for features it does not include.</p>
 <section id="lite-selector" class="lite-selector" aria-label="RiptOPLite download selector" hidden>
   <div class="lite-options">
-    <label for="lite-family">Build family</label>
-    <select id="lite-family">
-      <option value="modular">Modular</option>
-      <option value="single">Single-device</option>
-    </select>
     <label for="lite-channel">Release channel</label>
     <select id="lite-channel">
       <option value="stable">Stable</option>
@@ -147,23 +143,11 @@
       <label><input type="checkbox" name="lite-feature" value="M"><span><b>MMCE</b><small>Game loading from compatible memory-card adapters.</small></span></label>
     </div>
   </fieldset>
-  <fieldset id="lite-single" hidden>
-    <legend>Game device</legend>
-    <div class="lite-devices">
-      <label><input type="radio" name="lite-device" value="USB" checked><span><b>USB</b><small>USB flash drive or external disk.</small></span></label>
-      <label><input type="radio" name="lite-device" value="HDD"><span><b>Internal HDD</b><small>APA/PFS, exFAT or DESR DVR HDD.</small></span></label>
-      <label><input type="radio" name="lite-device" value="MMCE"><span><b>MMCE</b><small>SD2PSX, MemCard PRO2 or compatible adapters.</small></span></label>
-      <label><input type="radio" name="lite-device" value="MX4SIO"><span><b>MX4SIO</b><small>SD card in an MX4SIO adapter.</small></span></label>
-      <label><input type="radio" name="lite-device" value="ILINK"><span><b>i.LINK / FireWire</b><small>IEEE 1394 drive on a compatible PS2.</small></span></label>
-      <label><input type="radio" name="lite-device" value="N"><span><b>Networking (game loading)</b><small>SMB, NFS, UDPFS, UDPBD, HTTP and USB games; includes network tools and in-app updates.</small></span></label>
-    </div>
-  </fieldset>
   <div class="lite-options">
-    <label><input id="lite-ra" type="checkbox" aria-describedby="lite-network-required lite-single-ra-info"> RetroAchievements</label>
+    <label><input id="lite-ra" type="checkbox" aria-describedby="lite-network-required"> RetroAchievements</label>
     <label><input id="lite-unpakt" type="checkbox"> Unpacked ELF (UNPAKT)</label>
   </div>
-  <p id="lite-network-required" hidden>Networking is automatically included and required for modular RetroAchievements.</p>
-  <p id="lite-single-ra-info" hidden>RetroAchievements networking is included in every single-device RA build. Select Networking as your game device only if you also load games over the network.</p>
+  <p id="lite-network-required" hidden>Networking is automatically included and required for RetroAchievements.</p>
   <div class="lite-result">
     <p role="status"><code id="lite-filename"></code> <span id="lite-status"></span></p>
     <p id="lite-ra-note" hidden>Use the RA ZIP for the matching runtime. The ELF and PSU are for installations that already have it.</p>
@@ -175,10 +159,11 @@
   </div>
 </section>
 <p><a id="lite-stable-release" href="https://github.com/NathanNeurotic/RiptOPL/releases/latest">Stable release assets</a> &middot; <a id="lite-rolling-release" href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-lite">Rolling Lite assets</a></p>
+<p><b>Upgrading from a legacy single-device Lite build?</b> Single-device builds are retired. An installed one still updates in place with Check for Updates: it receives the modular build with the same features (its device, Networking and MMCE). USB, SMB, UDPFS, UDPBD and MMCE builds become NM, MX4SIO becomes NXM, i.LINK becomes NIM and Internal HDD becomes NHSM (with DESR DVR). After the update, enable your game source once in Game Sources. To change features, pick them above and replace your ELF using its original filename; your app folder and settings stay. RetroAchievements users should also install the matching runtime from the RA ZIP.</p>
 <p>A standard Lite ELF can replace <code>RIPTOPL.ELF</code> in an existing RiptOPL installation. Keep the companion folders for any cores you use. RetroAchievements needs files outside the loader (NULD's Neutrino RA runtime, formerly ORBIT), so each RA lite download is a ZIP with the
 ELF, <code>neutrino/</code>, the xeRAbora shortcut, licences, manifest and a README saying where each goes. A lite loader shares the full
 loader's settings file and leaves the device settings it has no drivers for unchanged; it cannot read settings from such a device, so keep them
-on its own device, a memory card or a USB stick. A modular build with Networking has Check for Updates and updates to the same build;
+on its own device, a memory card or a USB stick. A Lite build with Networking has Check for Updates and updates to the same build;
 a build without Networking has no updater, so get a newer one here. The channel also carries <code>BUILD-MANIFEST.json</code>, <code>SHA256SUMS.txt</code>
 (what the updater reads), <code>SHA256SUMS-ALL.txt</code> (every file) and <code>LICENSE-USMB2.txt</code>. See <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/RIPTOPLITE.md">RIPTOPLITE.md</a>.</p>
 
@@ -253,6 +238,6 @@ python tools/build_edition.py riptopl --configuration extras</pre>
   <a href="https://nathanneurotic.github.io/POPSLoader/">POPStarter docs</a>.</p>
 </footer>
 <script src="assets/app.js"></script>
-<script src="assets/lite-downloads.js?v=2" defer></script>
+<script src="assets/lite-downloads.js?v=3" defer></script>
 <script src="assets/orbs.js"></script>
 </body></html>
