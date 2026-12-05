@@ -56,7 +56,10 @@ static void raHashStep(const char *) {}
 static int raVcdWatchGuardStore(const char *, const char *, const char *) { return 0; }
 static void DelayThread(int) {}
 static int tcpipReady = 1, ethInitResult, ethInitMakesReady = 1;
-static int ethLoadInitModules() { ethInits++; if (ethInitMakesReady) tcpipReady = 1; return ethInitResult; }
+/* The network wait in force while the stack comes up, and whether an Auto Loading launch is running. */
+static int waitSeconds = 30, waitDuringInit;
+static void *gAutoLaunchGame, *gAutoLaunchBDMGame;
+static int ethLoadInitModules() { ethInits++; waitDuringInit = waitSeconds; if (ethInitMakesReady) tcpipReady = 1; return ethInitResult; }
 static int ethGetNetConfig(u8 *ip, u8 *, u8 *) { for (int i = 0; i < 4; i++) ip[i] = ps2_ip[i]; return 0; }
 static int dhcpState = 1;
 static int ethGetDHCPStatus() { return dhcpState; }
@@ -68,7 +71,7 @@ static int NetManIoctl(int, void *, int, void *, int) { return linkState; }
 static int gRANetPad, netLoaded = 1;
 static int netGetModulesLoaded() { return netLoaded; }
 static int netGetTcpipReady() { return tcpipReady; }
-static void netSetWaitSeconds(int) {}
+static void netSetWaitSeconds(int seconds) { waitSeconds = seconds; }
 static int netGetLinkUp() { return 0; }
 static int netApplyConfig() { return 0; }
 static int netGetConfig(u8 *, u8 *, u8 *) { return -1; }
@@ -228,6 +231,7 @@ static void reset()
     sockets = closed = bindFails = ethInits = devctls = opens = written = unlinked = writeShort = 0;
     warnings = cleared = 0; lastWarning = -1; watchCount = 0; linkState = 1;
     tcpipReady = ethInitMakesReady = 1; ethInitResult = 0;
+    waitSeconds = 30; waitDuringInit = 0;
     dhcpState = 1; ps2_ip_use_dhcp = 0; ps2_ip[0] = 192; ps2_ip[1] = 168; ps2_ip[2] = 1; ps2_ip[3] = 10;
 }
 static int check() { return client.askPc("0123456789abcdef0123456789abcdef", "SLUS_123.45", "mass0:", info, sizeof(info), info2, sizeof(info2)); }
@@ -323,6 +327,18 @@ int main()
     assert(cleared == 1 && lastWarning == 0);
     reset(); watchCount = 1; client.launchNetworkUp(); /* Xerabora sends nothing at launch */
     assert(cleared == 0 && sent.empty());
+
+    /* Auto Loading has no screen up: the bring-up gets a short wait, the menu keeps its 30 s,
+       and the default is back afterwards. Both bring-up points: the launch and the support check. */
+    static int autoLaunchMarker;
+    reset(); watchCount = 1; tcpipReady = 0; client.launchNetworkUp();
+    assert(ethInits == 1 && waitDuringInit == 30 && waitSeconds == 30);
+    reset(); watchCount = 1; tcpipReady = 0; gAutoLaunchBDMGame = &autoLaunchMarker; client.launchNetworkUp();
+    assert(ethInits == 1 && waitDuringInit == RA_UNATTENDED_NET_WAIT_S && waitSeconds == 30);
+    gAutoLaunchBDMGame = nullptr;
+    reset(); tcpipReady = 0; gAutoLaunchGame = &autoLaunchMarker; assert(check() == 0);
+    assert(ethInits == 1 && waitDuringInit == RA_UNATTENDED_NET_WAIT_S && waitSeconds == 30);
+    gAutoLaunchGame = nullptr;
 
     /* Link test. */
     char one[64], two[64];

@@ -147,6 +147,22 @@ constexpr int RA_MSG_PEEK = 0x01; /* lwIP's value, forwarded the same way */
 constexpr int RA_LINK_MSTACK = 0x10000;
 constexpr int RA_LINK_BUSY = -8; /* NIC reserved and no mstack: (UDPBD, or UDPFS not loaded yet) */
 
+/* Auto Loading (PSBBN, a launcher's argv) has no menu on screen and nobody at the pad: the game
+   simply waits on a black screen. The menu's 30-second link and DHCP waits are far too long
+   there, so a console without a cable looked hung. Bring the network up with a short budget
+   instead; with no link the launch goes ahead untracked, as it does from the menu. */
+constexpr int RA_UNATTENDED_NET_WAIT_S = 10;
+
+static int raBringUpNetwork(void)
+{
+    if (gAutoLaunchGame == NULL && gAutoLaunchBDMGame == NULL)
+        return ethLoadInitModules();
+    netSetWaitSeconds(RA_UNATTENDED_NET_WAIT_S);
+    int r = ethLoadInitModules();
+    netSetWaitSeconds(30);
+    return r;
+}
+
 Ranet gRanet;
 
 int raAskPC(const char *hash, const char *serial, const char *savepath,
@@ -398,7 +414,7 @@ int Ranet::openPcSocket(char *myaddr, int sz, unsigned char ip[4])
         snprintf(crumb, sizeof(crumb), "6b-bringing-up-network-errno-%d", e1);
         raHashStep(crumb);
 
-        r = ethLoadInitModules();
+        r = raBringUpNetwork();
         if (!netGetTcpipReady()) {
             raHashStep("6x-ps2ips-not-ready");
             return -1;
@@ -838,7 +854,7 @@ void Ranet::launchNetworkUp()
         disconnect(sock);
         linkUp = NetManIoctl(NETMAN_NETIF_IOCTL_GET_LINK_STATUS, NULL, 0, NULL, 0) == NETMAN_NETIF_ETH_LINK_STATE_UP;
     } else
-        linkUp = ethLoadInitModules() == 0;
+        linkUp = raBringUpNetwork() == 0;
 
     /* A socket and physical link do not mean DHCP succeeded. A failed menu-side
        attempt leaves PS2IP resident, so socket() can work while the console has
