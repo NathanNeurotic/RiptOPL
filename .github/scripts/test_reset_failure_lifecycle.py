@@ -44,6 +44,9 @@ static int special_calls, fail_stage, exits, loads, wipes, sleeps, ticks;
 static unsigned last_payload_length;
 static char last_payload[RESET_ARG_MAX + 1];
 static unsigned int ra_snap_iop;
+#ifdef RETROACHIEVEMENTS
+static int RA_PatchesActive(void) { return 0; }
+#endif
 static int igr_stack_bytes[4];
 static struct {void *igrStack;} g_ee_core_config;
 static int _end;

@@ -72,7 +72,7 @@ static int isceSifSetDma(SifDmaTransfer_t *dma,int count) {
 }
 static void RA_OverlayOnVblank(unsigned) {overlays++;}
 ''' + state + '\n' + '\n'.join(function(core_functions,s) for s in
-    ('int RA_SnapBytes(', 'static void ra_setup_patches(', 'void RA_SetupWatchList(', 'static void ra_snap_send(', 'static int ra_patch_holds(',
+    ('int RA_SnapBytes(', 'void RA_SetupWatchList(', 'static void ra_snap_send(', 'static int ra_patch_holds(',
      'static int ra_patch_walk(', 'void RA_OnVblank(')) + r'''
 static u8 work[RA_EE_WORK_BYTES(RA_WATCH_MAX,RA_NODE_MAX)+128] __attribute__((aligned(64)));
 static u32 entries[RA_WATCH_MAX];

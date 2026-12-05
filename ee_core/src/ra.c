@@ -126,31 +126,6 @@ int RA_PatchesActive(void)
     return ra_patch_count != 0;
 }
 
-static void ra_setup_patches(const struct EECoreConfig_t *config)
-{
-    const unsigned int base = (uintptr_t)config->raWorkArea;
-    const unsigned int offset = config->raPatchOffset;
-    const unsigned int count = config->raPatchCount;
-    if (count == 0 || count > RA_PATCH_MAX || config->raPatches == NULL || base == 0 ||
-        (base & 63) != 0 || (offset & 63) != 0 || base >= 0x00100000)
-        return;
-    const unsigned int bytes = count * sizeof(struct ra_patch);
-    if (offset >= 0x00100000 - base || config->raWorkBytes < offset ||
-        bytes > 0x00100000 - base - offset || bytes > config->raWorkBytes - offset)
-        return;
-
-    for (unsigned int i = 0; i < count; i++) {
-        if (!raPatchValid(config->raPatches[i]))
-            return;
-    }
-
-    struct ra_patch *plan = (struct ra_patch *)((u8 *)config->raWorkArea + offset);
-    for (unsigned int i = 0; i < count; i++)
-        plan[i] = config->raPatches[i];
-    ra_patches = plan;
-    ra_patch_count = count;
-}
-
 void RA_SetupWatchList(void)
 {
     USE_LOCAL_EECORE_CONFIG;
@@ -164,12 +139,12 @@ void RA_SetupWatchList(void)
     ra_snap_every = 1;
     ra_snap_buf = NULL;
     ra_watch = NULL;
-    ra_patches = NULL;
-    ra_patch_count = 0;
+    // The launcher validated the plan and placed it in protected module storage.
+    ra_patches = config->raPatches;
+    ra_patch_count = config->raPatchCount;
     ra_patch_writes = 0;
     ra_patch_first_done = 0;
 
-    ra_setup_patches(config);
     const unsigned int watchCapacity = ra_patch_count ? config->raPatchOffset : config->raWorkBytes;
 
     if (config->raWatchList == NULL || config->raWatchCount <= 0)

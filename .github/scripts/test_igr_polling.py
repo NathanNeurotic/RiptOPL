@@ -93,6 +93,7 @@ static int Install_PadOpen_Hook(u32 a, u32 b, int mode)
 }
 #ifdef RETROACHIEVEMENTS
 static unsigned int ra_snap_iop;
+static int RA_PatchesActive(void) { return 0; }
 static void Install_RA_Vblank(void) {}
 #endif
 '''

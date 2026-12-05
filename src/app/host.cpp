@@ -204,7 +204,9 @@ public:
         const unsigned int patches = raPatchBytes((unsigned int)(uintptr_t)raWorkArea, list);
         const bool patchesReserved = raWorkArea && patches && patchOffset + patches <= raWorkBytes;
         if (patchesReserved) {
-            config->raPatches = raPatchLaunchEntries();
+            auto *plan = reinterpret_cast<struct ra_patch *>((u8 *)raWorkArea + patchOffset);
+            memcpy(plan, raPatchLaunchEntries(), patches);
+            config->raPatches = plan;
             config->raPatchCount = raPatchLaunchCount();
             config->raPatchOffset = patchOffset;
         }
