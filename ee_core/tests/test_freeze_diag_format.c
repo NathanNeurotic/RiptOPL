@@ -253,11 +253,14 @@ int main(void)
 
         h.iop.exc_count = 1;
         h.iop.exc_cause = 4 << 2;
-        h.iop.exc_epc = 0x607EC;
-        h.iop.exc_ra = 0x60C10;
+        h.iop.exc_epc = 0x800607EC;
+        h.iop.exc_ra = 0xA0060C10;
         h.iop.exc_badvaddr = 0xC2203792;
         len = freeze_diag_format_heap(&h, out, sizeof(out));
         CHECK(contains("iop_crash code=4 at=sounddrv+0x000007EC caller=sounddrv+0x00000C10 badvaddr=0xC2203792\n"), "IOP crash listed");
+        h.iop.exc_epc = 0xC00607EC;
+        len = freeze_diag_format_heap(&h, out, sizeof(out));
+        CHECK(contains("iop_crash code=4 at=0xC00607EC"), "invalid EPC remains an address");
     }
 
     if (failures == 0)

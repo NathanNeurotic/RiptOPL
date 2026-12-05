@@ -361,9 +361,9 @@ int freeze_diag_format_heap(const heap_diag_snapshot_t *h, char *out, int cap)
         put_str(&b, "iop_crash code=");
         put_dec(&b, (iop->exc_cause >> 2) & 0x1F);
         put_str(&b, " at=");
-        put_where(&b, iop, iop->exc_epc);
+        put_where(&b, iop, heap_diag_crash_address(iop->exc_epc));
         put_str(&b, " caller=");
-        put_where(&b, iop, iop->exc_ra);
+        put_where(&b, iop, heap_diag_crash_address(iop->exc_ra));
         put_str(&b, " badvaddr=");
         put_hex(&b, iop->exc_badvaddr);
         put_char(&b, '\n');

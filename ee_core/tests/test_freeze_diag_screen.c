@@ -111,8 +111,8 @@ int main(void)
     // An IOP crash (#185: an address error in the game's sound module).
     h.iop.exc_count = 1;
     h.iop.exc_cause = 4 << 2;
-    h.iop.exc_epc = 0x807EC;
-    h.iop.exc_ra = 0x80C10;
+    h.iop.exc_epc = 0x800807EC;
+    h.iop.exc_ra = 0xA0080C10;
     h.iop.exc_badvaddr = 0xC2203792;
     freeze_diag_screen_compose(&r, &h, &p, 0);
     row = find("IOP CRASH CODE 4: ADDRESS ERROR ON LOAD", &colour);
@@ -123,6 +123,9 @@ int main(void)
     h.iop.exc_cause = 10 << 2;
     freeze_diag_screen_compose(&r, &h, &p, 0);
     CHECK(find("IOP CRASH CODE 10: RESERVED INSTRUCTION", NULL) > 0 && find("BAD ADDRESS", NULL) < 0, "no bad address for other codes");
+    h.iop.exc_epc = 0xC00807EC;
+    freeze_diag_screen_compose(&r, &h, &p, 0);
+    CHECK(find("AT C00807EC CALLER gamesnd1+C10", NULL) > 0, "invalid EPC is not misidentified as a module");
     h.iop.exc_count = 0;
     for (i = 0; i < FDS_LINES; i++)
         if (strlen(p.text[i]) > FDS_CHARS)

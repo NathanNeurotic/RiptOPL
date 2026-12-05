@@ -82,7 +82,8 @@ If the I/O processor crashed (an address error, a bus error...), the page says s
 under the game: `IOP CRASH CODE 4: ADDRESS ERROR ON LOAD`, the module and offset it crashed at and
 its caller (`AT SPU2_SYN+87EC CALLER SPU2_SYN+8C10`), and for an address error the address it tried.
 CDVDMAN installs the IOP's default exception handler in this build: on a crash it writes those values
-into the same record and stops the I/O processor there, so the photo is enough even though the file
+into the same record and stops the I/O processor there. Module names use the last cached module list;
+if unavailable, the page shows the raw address. The photo is enough even though the file
 cannot be saved. `RIPTFRZ.TXT` has them as an `iop_crash` line when it can be written. This is
 [WizardDeliki](https://github.com/WizardDeliki)'s diagnostic, the one that found the Tales of the Abyss
 crash (#185).

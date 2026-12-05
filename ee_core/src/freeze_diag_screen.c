@@ -192,9 +192,9 @@ void freeze_diag_screen_compose(const freeze_diag_report_t *r, const heap_diag_s
             fds_put(p, row++, FDS_C_WARN, l.s);
             l.n = 0;
             ln_str(&l, "AT ");
-            ln_where(&l, iop, iop->exc_epc);
+            ln_where(&l, iop, heap_diag_crash_address(iop->exc_epc));
             ln_str(&l, " CALLER ");
-            ln_where(&l, iop, iop->exc_ra);
+            ln_where(&l, iop, heap_diag_crash_address(iop->exc_ra));
             fds_put(p, row++, FDS_C_WARN, l.s);
             if (code == 4 || code == 5) { // an address error: the address it tried
                 l.n = 0;

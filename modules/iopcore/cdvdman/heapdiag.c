@@ -8,7 +8,7 @@
 
   It also installs the IOP's default exception handler. When the IOP crashes (an address error, a bus
   error...), the handler writes the cause, the faulting address, the address tried and $ra into the
-  record, refreshes the module list and stops the IOP there. ee_core reads the record straight from IOP
+  record and stops the IOP there, using the last recorded module list. ee_core reads the record straight from IOP
   RAM, so the freeze page names the crash and the module it happened in with no file to save.
   From WizardDeliki's Tales of the Abyss diagnostics (#185), which found the SPU2 synthesizer crash this way.
 */
@@ -170,12 +170,15 @@ __asm__(".text\n"
 
 void heap_diag_exc_c(u32 epc, u32 cause, u32 badvaddr, u32 ra)
 {
-    g_heap_diag.exc_cause = cause;
-    g_heap_diag.exc_epc = epc & 0x1FFFFF; // IOP RAM, as loadcore lists the modules
-    g_heap_diag.exc_badvaddr = badvaddr;
-    g_heap_diag.exc_ra = ra & 0x1FFFFF;
-    heap_diag_note_modules();
-    g_heap_diag.exc_count++;
+    // No loadcore traversal or service call in an exception context: the
+    // module list may be the very data structure that caused the crash.
+    // Publish the raw registers before the marker; use the last cached list.
+    volatile heap_diag_iop_t *record = &g_heap_diag;
+    record->exc_cause = cause;
+    record->exc_epc = epc;
+    record->exc_badvaddr = badvaddr;
+    record->exc_ra = ra;
+    record->exc_count = 1;
     for (;;)
         ;
 }
@@ -189,7 +192,9 @@ static void heap_diag_install_exc(void)
     heap_diag_exc_handler.funccode[2] = 0x03400008;                // jr   k0
     heap_diag_exc_handler.funccode[3] = 0;                         // nop
     FlushIcache();
-    RegisterDefaultExceptionHandler((exception_handler_t)&heap_diag_exc_handler);
+    int result = RegisterDefaultExceptionHandler((exception_handler_t)&heap_diag_exc_handler);
+    if (result < 0)
+        printf("heapdiag: exception handler registration failed (%d)\n", result);
 }
 
 // A record left by the CDVDMAN of an earlier IOP session would be found too: wipe every copy but

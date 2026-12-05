@@ -65,9 +65,9 @@ typedef struct heap_diag_iop
     // An IOP crash, written by CDVDMAN's default exception handler (heapdiag.c) as the IOP stops.
     unsigned int exc_count;    // 0: no crash
     unsigned int exc_cause;    // COP0 Cause; the exception code is bits 2-6
-    unsigned int exc_epc;      // the instruction that faulted (IOP RAM address)
+    unsigned int exc_epc;      // raw COP0 EPC (may be outside RAM)
     unsigned int exc_badvaddr; // the address a load or store tried, for an address error
-    unsigned int exc_ra;       // $ra at the crash: usually the caller
+    unsigned int exc_ra;       // raw $ra at the crash: usually the caller
     unsigned int exc_reserved;
 
     heap_diag_block_t blocks[HEAP_DIAG_BLOCKS];
@@ -77,6 +77,16 @@ typedef struct heap_diag_iop
 
 // sizeof is checked by the host test; it is copied in 16-byte blocks.
 #define HEAP_DIAG_IOP_SIZE 2128
+
+// Translate only actual RAM aliases. An invalid instruction address must
+// never be truncated into an innocent module's range.
+static inline unsigned int heap_diag_crash_address(unsigned int address)
+{
+    if ((address >= 0x80000000u && address < 0x80200000u) ||
+        (address >= 0xA0000000u && address < 0xA0200000u))
+        return address & 0x1FFFFFu;
+    return address;
+}
 
 // What ee_core keeps after reading the record: the record and, per block, the 0xFF run after it.
 typedef struct heap_diag_snapshot
