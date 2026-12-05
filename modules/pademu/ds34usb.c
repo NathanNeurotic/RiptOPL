@@ -360,9 +360,10 @@ static void gip_config_set(int result, int count, void *arg)
         usb_config_set(result, count, (void *)pad);
 }
 
+static void gip_send_rumble(int pad, u8 strong, u8 weak);
 static void gip_out_cb(int resultCode, int bytes, void *arg)
 {
-    int state;
+    int state, resend = 0;
     CpuSuspendIntr(&state);
     int pad = gip_callback_pad(arg);
     if (pad >= 0) {
@@ -372,8 +373,15 @@ static void gip_out_cb(int resultCode, int bytes, void *arg)
             gip_rumble_last[pad][1] = gip_rumble_buf[pad][9];
         }
         gip_rumble_inflight[pad] = 0;
+        // Levels that changed while this transfer owned the buffer -- a game's last stop before it stops
+        // polling for a load -- go out now, even if this transfer failed. A failed packet that already
+        // carried the current levels is left to the next poll, so a dead pad cannot loop here.
+        resend = gip_rumble_valid[pad] || gip_rumble_buf[pad][8] != ds34pad[pad].lrum ||
+                 gip_rumble_buf[pad][9] != (ds34pad[pad].rrum ? 0xFF : 0);
     }
     CpuResumeIntr(state);
+    if (resend)
+        gip_send_rumble(pad, ds34pad[pad].lrum, ds34pad[pad].rrum);
 }
 
 // A GIP pad reports on its own schedule, and only when its state changes. The game polls the pad
@@ -412,10 +420,16 @@ static void gip_send_rumble(int pad, u8 strong, u8 weak)
     // weak is the DS2 small-motor 1-bit flag (0/1, like the DS4 branch's usb_buf[4] = rrum * 255);
     // expand it to a GIP amplitude so the pad actually buzzes instead of barely twitching.
     weak_amp = weak ? 0xFF : 0;
-    if (gip_rumble_valid[pad] && gip_rumble_last[pad][0] == strong && gip_rumble_last[pad][1] == weak_amp)
+    // Claimed with interrupts off: the completion callback sends too (gip_out_cb).
+    int state;
+    CpuSuspendIntr(&state);
+    if ((gip_rumble_valid[pad] && gip_rumble_last[pad][0] == strong && gip_rumble_last[pad][1] == weak_amp) ||
+        gip_rumble_inflight[pad]) { // unchanged, or a prior transfer still owns the buffer
+        CpuResumeIntr(state);
         return;
-    if (gip_rumble_inflight[pad]) // a prior transfer still owns the buffer
-        return;
+    }
+    gip_rumble_inflight[pad] = 1;
+    CpuResumeIntr(state);
 
     for (int i = 0; i < 16; i++)
         gip_rumble_buf[pad][i] = 0;
@@ -428,7 +442,6 @@ static void gip_send_rumble(int pad, u8 strong, u8 weak)
     gip_rumble_buf[pad][10] = 0xFF;                               /* on-duration */
     gip_rumble_buf[pad][12] = (strong || weak_amp) ? 0xEB : 0x00; /* repeat: sustain until next packet */
 
-    gip_rumble_inflight[pad] = 1;
     ret = UsbInterruptTransfer(ds34pad[pad].outEndp, gip_rumble_buf[pad], 13, gip_out_cb, gip_callback_arg(pad));
     if (ret != USB_RC_OK)
         gip_rumble_inflight[pad] = 0;

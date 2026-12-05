@@ -197,17 +197,14 @@ int main(void)
     RUMBLE(0xFF, WEAK);
     assert(attempts == 4 && gip_rumble_inflight[P] && wire_size == 13 && wire[8] == 0xFF && wire[9] == 0xFF);
     void *older = argument;
-    // A stop requested while that transfer is in flight, and the transfer fails: the menu driver sends
-    // the stop from the callback (after unload nothing polls again); PADEMU leaves it to the next poll.
+    // A stop requested while that transfer is in flight, and the transfer fails: the callback sends the
+    // stop (after the menu's unload, or while a game loads, nothing may poll again).
     RUMBLE(0, 0);
     assert(attempts == 4 && wire[8] == 0xFF);
     complete(1, 0, argument);
-    assert(attempts == 4 + MENU && gip_rumble_inflight[P] == MENU);
-    if (MENU) {
-        assert(wire[8] == 0 && wire[9] == 0 && wire[12] == 0);
-        complete(1, 0, argument); // the stop itself failed: same levels, so no loop on a dead pad
-        assert(attempts == 5 && !gip_rumble_inflight[P]);
-    }
+    assert(attempts == 5 && gip_rumble_inflight[P] && wire[8] == 0 && wire[9] == 0 && wire[12] == 0);
+    complete(1, 0, argument); // the stop itself failed: same levels, so no loop on a dead pad
+    assert(attempts == 5 && !gip_rumble_inflight[P]);
     int sent = attempts;
     RUMBLE(0xFF, WEAK);
     assert(attempts == sent + 1);
@@ -218,12 +215,12 @@ int main(void)
     RUMBLE(0, 0);
     assert(attempts == sent + 2 && wire[8] == 0 && wire[9] == 0 && wire[12] == 0);
 
-    // A change made while a transfer owns the buffer, and the transfer succeeds: the menu driver
-    // sends it as soon as the transfer completes; PADEMU on the next poll.
+    // A change made while a transfer owns the buffer, and the transfer succeeds: it goes out as soon
+    // as the transfer completes.
     RUMBLE(0x40, 0);
     assert(attempts == sent + 2);
     complete(USB_RC_OK, 13, argument);
-    assert(attempts == sent + 2 + MENU && gip_rumble_inflight[P] == MENU);
+    assert(attempts == sent + 3 && gip_rumble_inflight[P]);
     RUMBLE(0x40, 0);
     assert(attempts == sent + 3 && gip_rumble_inflight[P] && wire[8] == 0x40 && wire[9] == 0);
 
@@ -238,8 +235,9 @@ int main(void)
     gip_buf[P][6] = 0xff;
     gip_buf[P][7] = 0x03;
     gip_buf[P][11] = 0x80;
+    memset(&REPORT, 0x55, sizeof(REPORT)); // a sentinel no report produces
     gip_in_cb(USB_RC_OK, GIP_INPUT_LEN, older);
-    assert(PENDING);
+    assert(PENDING && REPORT.nCross == 1 && REPORT.PressureL2 == 0x55 && REPORT.LeftStickX == 0x55);
     gip_in_cb(USB_RC_OK, GIP_INPUT_LEN, gip_callback_arg(P));
     assert(!PENDING && REPORT.nCross == 0 && REPORT.PressureL2 == 255 && REPORT.LeftStickX == 0);
     for (int other = 0; other < MAX_PADS; other++)
@@ -258,7 +256,7 @@ int main(void)
         report = f"ds34pad[{last}].ds2" if menu else f"gip_ds2_raw[{last}]"
         pending = f"gip_pending[{last}]" if menu else f"ds34pad[{last}].data_pending"
         # The menu driver takes full-scale levels; PADEMU gets the DS2 small-motor flag (0/1).
-        defines = (f"\n#define P {last}\n#define MENU {int(menu)}\n#define WEAK {'0xFF' if menu else '1'}\n")
+        defines = (f"\n#define P {last}\n#define WEAK {'0xFF' if menu else '1'}\n")
         with tempfile.TemporaryDirectory(prefix="gip-transfer-") as directory:
             main = Path(directory) / "transfer.c"
             exe = Path(directory) / "transfer"
