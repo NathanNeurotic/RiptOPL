@@ -269,6 +269,14 @@ stores = re.findall(r'DIA_STRING\(diaStr_(\w+),', dialogs)
 if len(stores) != len(set(stores)):
     failures.append('dialogs.cpp: two text rows share one struct UIString')
 
+# Game Settings' last mode row (V3ditata, rolling 4502): with Mode 7 greyed for the OPL core, Mode 8 was its row's
+# only selectable control, so the "one value ends at the right edge" rule moved it far right of Modes 1-6. The rule
+# counts every control drawn on the row, greyed ones too; Left/Right still count only the selectable ones.
+if 'diaRowControls(diaRowFirst(ui, rc), 1) == 1' not in dia:
+    failures.append('diaRenderUI: the right-edge rule must count greyed controls (Mode 8 column)')
+if 'shown ? (diaVisible(it) && it->type >= UI_OK) : diaIsControllable(it)' not in function(dia, 'static int diaRowControls('):
+    failures.append('diaRowControls: shown=1 must count visible controls whether enabled or not')
+
 if failures:
     print('dia text room checks FAILED:')
     for f in failures:

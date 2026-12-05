@@ -104,13 +104,14 @@ static int diaShouldBreakLineAfter(struct UIItem *ui)
 
 // How many controls the line starting at row holds. An IP address is four numbers on one line; the selected row's
 // bar cannot say which of them the cursor is on, so the selected one is underlined (diaRenderItem).
-static int diaRowControls(struct UIItem *row)
+// shown: count every control drawn on the line, greyed ones too (layout); otherwise only those Left/Right reach.
+static int diaRowControls(struct UIItem *row, int shown = 0)
 {
     int n = 0;
     for (struct UIItem *it = row; it->type != UI_TERMINATOR; it++) {
         if (it != row && diaShouldBreakLine(it))
             break;
-        if (diaIsControllable(it))
+        if (shown ? (diaVisible(it) && it->type >= UI_OK) : diaIsControllable(it))
             n++;
         if (diaShouldBreakLineAfter(it))
             break;
@@ -981,12 +982,13 @@ void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFo
             h = rowH;
         } else {
             int renderX = x;
-            // A row's one value ends at the right edge: a switch, a choice, a number. In a dialog of its own, a
+            // A row's one value ends at the right edge: a switch, a choice, a number. A greyed control still
+            // counts, so Mode 8 stays in its column while Mode 7 is greyed for the OPL core. In a dialog of its own, a
             // control with nothing before it on its row is an entry of a list (a file, a card): it stays at the left, as text.
             diaListRow = !pane;
             for (struct UIItem *before = diaRowFirst(ui, rc); diaListRow && before != rc; before++)
                 diaListRow = before->type == UI_BREAK || before->type == UI_SPLITTER;
-            if (rc->type > UI_OK && !diaListRow && !rc->tabHidden && rc->visible && diaRowLast(rc) && diaRowControls(diaRowFirst(ui, rc)) == 1) {
+            if (rc->type > UI_OK && !diaListRow && !rc->tabHidden && rc->visible && diaRowLast(rc) && diaRowControls(diaRowFirst(ui, rc), 1) == 1) {
                 int vx = diaViewRight - diaPaneValueWidth(rc);
                 if (vx > renderX && vx < diaViewRight)
                     renderX = vx;
