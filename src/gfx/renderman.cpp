@@ -7,12 +7,14 @@
 #include <stdio.h>
 #include <time.h>
 #include <kernel.h>
+#include <delaythread.h>
 
 #include "include/opl.h"
 #include "include/renderman.h"
 #include "include/renderer.h"
 #include "include/ioman.h"
 #include "include/texmanager.h"
+#include "include/diaglog.h"
 
 // Allocateable space in vram, as indicated in GsKit's code
 #define __VRAM_SIZE 4194304
@@ -156,6 +158,8 @@ static void waitUpdaterVsync()
     const clock_t start = clock();
     while (!(*GS_CSR & vblank) && (clock_t)(clock() - start) < timeout)
         DelayThread(250);
+    if (!(*GS_CSR & vblank))
+        diagLog("Update: VBLANK deadline expired; presenting completed frame");
 }
 
 void Renderer::endFrame(bool updaterWait)
@@ -174,10 +178,20 @@ void Renderer::endFrame(bool updaterWait)
         gsKit_queue_exec(gsGlobal);
 
         if (updaterWait) {
-            // gsKit_finish spins at GUI priority. Yield to the update worker
-            // while waiting for the same GS FINISH bit.
-            while (!(GS_CSR_FINISH))
+            // Yield to the update worker while the GIF/GS owns this frame.
+            // Do not abandon an unfinished queue: the texture manager must not
+            // release pixels or reuse buffers still referenced by DMA.
+            const clock_t start = clock();
+            bool reported = false;
+            while (!(GS_CSR_FINISH)) {
+                if (!reported && (clock_t)(clock() - start) >= CLOCKS_PER_SEC) {
+                    diagLog("Update: GS FINISH still pending after 1 s");
+                    reported = true;
+                }
                 DelayThread(250);
+            }
+            if (reported)
+                diagLog("Update: GS FINISH recovered");
         } else
             gsKit_finish();
 
