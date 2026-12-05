@@ -13,6 +13,7 @@
 // Storage of the text rows below (struct UIString, include/dia.h): only these rows carry string space.
 static struct UIString diaStr_NETCFG_SHARE_NB_ADDR __attribute__((unused)) = {};
 static struct UIString diaStr_NETCFG_SHARE_NAME __attribute__((unused)) = {"PS2SMB", "PS2SMB"};
+static struct UIString diaStr_NETCFG_SMB_EMBER_SHARE __attribute__((unused)) = {};
 static struct UIString diaStr_NETCFG_SHARE_USERNAME __attribute__((unused)) = {"GUEST", "GUEST"};
 static struct UIString diaStr_NETCFG_SHARE_PASSWORD __attribute__((unused)) = {};
 static struct UIString diaStr_NETCFG_HTTP_BASE __attribute__((unused)) = {"/", "/"};
@@ -224,6 +225,11 @@ struct UIItem diaNetConfig[] = {
     {UI_LABEL, NETCFG_LBL_SHARE_NAME, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SHARE}}},
     {UI_SPACER},
     {UI_STRING, NETCFG_SHARE_NAME, 1, 1, _STR_HINT_SHARENAME, 0, 0, DIA_STRING(diaStr_NETCFG_SHARE_NAME, NULL)},
+    {UI_BREAK},
+
+    {UI_LABEL, NETCFG_LBL_SMB_EMBER_SHARE, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SMB_EMBER_SHARE}}},
+    {UI_SPACER},
+    {UI_STRING, NETCFG_SMB_EMBER_SHARE, 1, 1, _STR_HINT_SMB_EMBER_SHARE, 0, 0, DIA_STRING(diaStr_NETCFG_SMB_EMBER_SHARE, NULL)},
     {UI_BREAK},
 
     {UI_LABEL, NETCFG_LBL_SHARE_USER, 1, 1, -1, -40, 0, {.label = {NULL, _STR_USER}}},

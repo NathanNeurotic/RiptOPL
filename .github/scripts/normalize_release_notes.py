@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-from release_table import download_hub
+from release_table import download_buttons
 
 
 def description(name):
@@ -107,7 +107,7 @@ def render(assets, tag, revision, repository, server, version, neutrino, readme)
     # Neutrino Watch consumes this exact phrase, including the following space.
     marker = f"<!-- Neutrino Included build: {neutrino} -->\n\n" if neutrino else ""
     return (
-        download_hub(lite=tag == "rolling-lite") + header + "\n\n"
+        download_buttons() + header + "\n\n"
         + "<details>\n<summary>Changelog</summary>\n\nLatest 10 commits included in this build:\n\n" + changes
         + f"\n\n[Full changelog]({base}/commits/{sha})\n\n</details>\n\n"
         + "<details>\n<summary>Downloads</summary>\n\n" + "\n".join(downloads)

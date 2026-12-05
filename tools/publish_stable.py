@@ -272,7 +272,7 @@ def changes(sha, tag, base):
 
 
 def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
-    """Recommended downloads first, so a new user picks one; then every file in a table (release_table.py)."""
+    """Stable release notes followed by recommended downloads and visible asset tables."""
     import release_table
 
     base = f"https://github.com/{repo}"
@@ -281,14 +281,13 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
     names = [p.name for p in out.iterdir() if p.is_file()]
     names, modular_note = rolling.publish_lite.note_assets(names, version)
     recommended = [
-        (v(kit_archive_name(EDITIONS["ra"])), "RiptOPL with RetroAchievements, with the RA runtime it needs."),
+        (v(kit_archive_name(EDITIONS["ra"])), "For RetroAchievements (experimental); includes the required RA runtime."),
         ("RIPTOPL.ELF", "already installed: replace your RIPTOPL.ELF, or use Check for Updates in RiptOPL.")]
     return (
         release_table.notice(f"{downloads}/{v(kit_archive_name(EDITIONS['riptopl']))}")
+        + release_table.CHANGELOG_OPEN
         + f"**RiptOPL {stable}** (`{version}`) - stable release, built from [{sha[:8]}]({base}/commit/{sha}).\n\n"
-        + modular_note + release_table.tables(names, downloads, version, v(kit_archive_name(EDITIONS["riptopl"])), recommended,
-                               "A console that plays from one device only? RiptOPLite, in the table below, is "
-                               "smaller and starts faster. Everything else here is optional.")
+        + modular_note
         + "## Updating\n\n"
         "Check for Updates in this release installs only the next **stable** release, never a rolling "
         "(development) build, and always the same build you run: RiptOPL stays RiptOPL, RetroAchievements "
@@ -305,7 +304,10 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
         f"[rolling]({base}/releases/tag/rolling), [rolling-ra]({base}/releases/tag/rolling-ra), "
         f"[rolling-lite]({base}/releases/tag/rolling-lite).\n\n"
         "[Installation and guides](https://nathanneurotic.github.io/RiptOPL/) - "
-        f"[Wiki]({base}/wiki)\n")
+        f"[Wiki]({base}/wiki)\n\n"
+        + release_table.CHANGELOG_CLOSE
+        + release_table.tables(names, downloads, version, v(kit_archive_name(EDITIONS["riptopl"])), recommended,
+                               modular=bool(modular_note)))
 
 
 def version_key(tag):

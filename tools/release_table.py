@@ -6,6 +6,7 @@ left out. Loaders share one row per build (packed and unpacked, ELF, memory-card
 RetroAchievements, the ZIP with its runtime); every other file gets a row of its own.
 """
 import re
+from urllib.parse import quote
 
 from build_edition import LEGACY_UNPACKED, LITE_1_0_0_NAMES, UNPAKT
 from lite_devices import DEVICES
@@ -77,7 +78,7 @@ def describe(name, version):
     """(position, text): files are listed in OTHER's order, the old names last."""
     plain = unversioned(name, version)
     if plain in LEGACY_UNPACKED:
-        return len(OTHER), (f"The same build as {LEGACY_UNPACKED[plain]}, under its old name, so unpacked loaders "
+        return len(OTHER), (f"The same build as {LEGACY_UNPACKED[plain]}, under its old name (updater compatibility only), so unpacked loaders "
                             "installed before the rename still update.")
     if plain in LITE_1_0_0_NAMES:
         return len(OTHER) + 1, (f"The same build as {LITE_1_0_0_NAMES[plain]}, under the name RiptOPLite 1.0.0's "
@@ -88,60 +89,77 @@ def describe(name, version):
     raise ValueError(f"no release-table description for {name}")
 
 
-# The maintainer's notice (2026-11-28): the first thing on every release description, and the same words
-# in the README, on the documentation site and on the wiki Home. Keep the wording exactly as it is.
+# The maintainer's notice (2026-11-28) also appears on the README, site, and wiki.
 EXPERIMENTAL_NOTICE = ("RetroAchievements and IGR Menu are Experimental, Regular Build Kit Recommended for Best "
                        "Reliability and Compatibility.")
 
 
-def notice(kit_url, lite=False):
-    """The opening safety warning and prominent download hub for every release."""
+def notice(kit_url):
+    """The shared download buttons and compatibility warning."""
     name = kit_url.rsplit("/", 1)[1]
-    return (f"> [!WARNING]\n> ## {EXPERIMENTAL_NOTICE}\n>\n"
-            f"> Regular Build Kit: [{name}]({kit_url})\n\n" + download_hub(lite))
+    return (download_buttons() + f"> [!WARNING]\n> ## {EXPERIMENTAL_NOTICE}\n>\n"
+            f"> Regular Build Kit: [{name}]({kit_url})\n\n")
 
 
-DOWNLOADS_URL = "https://nathanneurotic.github.io/RiptOPL/releases.html"
+def download_buttons():
+    releases = "https://github.com/NathanNeurotic/RiptOPL/releases"
+    choices = (
+        ("Latest Stable", releases + "/latest", "176449"),
+        ("Latest Rolling", releases + "/tag/rolling", "395362"),
+        ("RiptOPLite picker", "https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite", "20598a"),
+        ("RetroAchievements Rolling", releases + "/tag/rolling-ra", "783d70"),
+    )
+    return " ".join(
+        f"[![{label}](https://img.shields.io/badge/{quote(label)}-{color}?style=for-the-badge)]({href})"
+        for label, href, color in choices
+    ) + "\n\n"
 
 
-def download_hub(lite=False):
-    if lite:
-        return (f"## [Download RiptOPLite — Open the Build Selector]({DOWNLOADS_URL}#riptoplite)\n\n"
-                f"Find the right Lite build, or [browse all RiptOPL editions]({DOWNLOADS_URL}).\n\n")
-    return (f"## [Download RiptOPL — Find Your Build]({DOWNLOADS_URL})\n\n"
-            "Browse editions and release channels, or "
-            f"[open the RiptOPLite Build Selector]({DOWNLOADS_URL}#riptoplite).\n\n")
+def lite_picker():
+    """The dedicated Lite release uses the feature picker rather than a build inventory."""
+    return ("## Download RiptOPLite\n\n"
+            "[![OPEN RIPTOPLITE DOWNLOAD PICKER]"
+            "(https://img.shields.io/badge/OPEN%20RIPTOPLITE%20DOWNLOAD%20PICKER-20598a?style=for-the-badge)]"
+            "(https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite)\n\n"
+            "Choose your features, release channel and download format. "
+            "You do not need to browse the GitHub Assets list.\n\n")
 
 
-KIT_WHY = ("Not sure what to pick? Take this one. It has everything ready to copy, and the rest of this page "
-           "is optional.")
+CHANGELOG_OPEN = "<details>\n<summary><strong>Changelog and release information</strong></summary>\n\n"
+CHANGELOG_CLOSE = "\n</details>\n\n"
+KIT_WHY = "Complete installation kit; recommended for new users."
 
 
-def tables(names, downloads, version, kit, recommended=(), advice="", kit_why=KIT_WHY):
-    """The Recommended list, then the loader table and the other-files table, each folded away, as Markdown.
-
-    kit: the full install kit, always the first recommendation: a file in names, or the https link of the kit
-    in another release (RiptOPLite has none of its own). recommended: [(asset name, why)], each a file in names;
-    advice: a line after them. Every name gets a link."""
+def tables(names, downloads, version, kit, recommended=(), kit_why=KIT_WHY, modular=False):
+    """Visible download tables; stars identify specific recommended downloads."""
     names = sorted(set(names))
-    if kit.startswith("https://"):
-        kit_link = f"[{kit.rsplit('/', 1)[1]}]({kit})"
-    elif kit in names:
-        kit_link = link(downloads, kit)
-    else:
-        raise ValueError(f"the full kit is not in the release: {kit}")
-    # The kit is a heading of its own so nobody misses it; the other picks stay a plain list under it.
-    out = ["## Recommended downloads\n", f"### Start here: {kit_link}\n", kit_why]
-    if recommended:
-        out.append("")
-    for name, why in recommended:
+    recommendations = dict(recommended)
+    for name in recommendations:
         if name not in names:
             raise ValueError(f"recommended download is not in the release: {name}")
-        out.append(f"- **{link(downloads, name)}** - {why}")
-    if advice:
-        out += ["", advice]
+    if kit.startswith("https://"):
+        kit_link = f"[Full RiptOPL install kit]({kit})"
+    elif kit in names:
+        label = ("RetroAchievements install kit" if unversioned(kit, version) == "RIPTOPL-RetroAchievements.zip"
+                 else "Full install kit")
+        kit_link = link(downloads, kit, label)
+    else:
+        raise ValueError(f"the full kit is not in the release: {kit}")
+    kits = [f"| ★ {kit_link} | {kit_why} |"]
+    package_names = {kit}
+    for name, why in recommended:
+        if unversioned(name, version) == "RIPTOPL-RetroAchievements.zip" and name != kit:
+            kits.append(f"| ★ {link(downloads, name, 'RetroAchievements install kit')} | {why} |")
+            package_names.add(name)
+    out = ["## Downloads", "", "★ = recommended for the stated use. Use these tables instead of GitHub Assets.", "",
+           "| Installation kit | Choose this if… |", "|---|---|", *kits]
+    if modular:
+        out += ["| [RiptOPLite build picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite) | "
+                "Choose custom features; RetroAchievements requires Networking. |"]
     builds, others = {}, []
     for name in names:
+        if name in package_names:
+            continue
         part = loader_part(name, version)
         if part is None:
             others.append((*describe(name, version), name))
@@ -154,21 +172,21 @@ def tables(names, downloads, version, kit, recommended=(), advice="", kit_why=KI
         files = builds[build]
 
         def cell(unpacked):
-            return " · ".join(link(downloads, files[(unpacked, kind)], kind)
+            return " · ".join(("★ " if files[(unpacked, kind)] in recommendations else "") +
+                              link(downloads, files[(unpacked, kind)], kind)
                               for kind in ("ELF", "PSU", "ZIP") if (unpacked, kind) in files) or "-"
-        rows.append(f"| {build} | {LOADERS[build]} | {cell(False)} | {cell(True)} |")
-    # Folded (GitHub renders Markdown inside <details> when blank lines surround it): the kit above is
-    # enough for most people, and the full list stays one click away.
+        description = LOADERS[build]
+        if build in ("RIPTOPL", "RIPTOPL-RA"):
+            description += " ELF for existing installs; PSU for memory-card installation."
+        rows.append(f"| {build} | {description} | {cell(False)} | {cell(True)} |")
     if rows:
-        out += ["", "<details>", f"<summary><h3>Loaders: {len(rows)} builds, packed and unpacked (click to open)</h3></summary>",
+        out += ["", f"### Loaders: {len(rows)} builds, packed and unpacked",
                 "",
-                "Each loader goes in its own folder, `APP_` plus its ELF name (`APP_RIPTOPL-DS5/RIPTOPL-DS5.ELF`); "
-                "the PSU makes that folder on a memory card. Unpacked (UNPAKT) loaders skip the decompression step: "
-                "try one if a packed loader shows a black screen from your launcher. Check for Updates keeps every "
-                "loader on its own build, packed or unpacked.", "",
-                "| Build | What it is | Packed | Unpacked |", "|---|---|---|---|", *rows, "", "</details>"]
+                "**ELF** = standalone loader · **PSU** = memory-card install · **ZIP** = bundled package. "
+                "Packed is the usual choice; UNPAKT skips decompression.", "",
+                "| Build | What it is | Packed | Unpacked |", "|---|---|---|---|", *rows]
     if others:
-        out += ["", "<details>", f"<summary><h3>Other files: {len(others)} (click to open)</h3></summary>", "",
+        out += ["", f"### Other files: {len(others)}", "",
                 "| File | What it is |", "|---|---|",
-                *(f"| {link(downloads, name)} | {text} |" for _, text, name in sorted(others)), "", "</details>"]
+                *(f"| {link(downloads, name)} | {text} |" for _, text, name in sorted(others))]
     return "\n".join(out) + "\n\n"

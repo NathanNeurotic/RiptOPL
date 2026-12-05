@@ -1573,6 +1573,7 @@ void configReadNetwork(config_set_t *configNet)
     gNfsWrites = gNfsWrites == 1; // anything but an explicit On stays Off
 
     configGetStrCopy(configNet, CONFIG_NET_SMB_SHARE, gPCShareName, sizeof(gPCShareName));
+    configGetStrCopy(configNet, CONFIG_NET_SMB_EMBER_SHARE, gPCEmberShareName, sizeof(gPCEmberShareName));
     configGetStrCopy(configNet, CONFIG_NET_SMB_USER, gPCUserName, sizeof(gPCUserName));
     configGetStrCopy(configNet, CONFIG_NET_SMB_PASSW, gPCPassword, sizeof(gPCPassword));
 
@@ -2369,6 +2370,7 @@ static void _saveConfig()
         configSetStr(configNet, CONFIG_NET_NFS_EMBER_EXPORT, gNfsEmberExport);
         configSetInt(configNet, CONFIG_NET_NFS_WRITES, gNfsWrites);
         configSetStr(configNet, CONFIG_NET_SMB_SHARE, gPCShareName);
+        configSetStr(configNet, CONFIG_NET_SMB_EMBER_SHARE, gPCEmberShareName);
         configSetStr(configNet, CONFIG_NET_SMB_USER, gPCUserName);
         configSetStr(configNet, CONFIG_NET_SMB_PASSW, gPCPassword);
     }

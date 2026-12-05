@@ -1203,7 +1203,7 @@ int ps1GameListNeedsRetry(void)
     return ps1ScanIncomplete;
 }
 
-int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount)
+int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount, const char *cuePrefix)
 {
     base_game_info_t *vcdGames = NULL, *cueGames = NULL, *merged = NULL;
     int vcdCount, cueCount, retainedVcd = 0, retainedCue = 0, total, i;
@@ -1213,7 +1213,7 @@ int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int prev
         return 0;
 
     vcdCount = vcdFillGameList(devPrefix, &vcdGames);
-    cueCount = cueFillGameListUnsorted(devPrefix, &cueGames);
+    cueCount = cueFillGameListUnsorted(cuePrefix != NULL ? cuePrefix : devPrefix, &cueGames);
     ps1ScanIncomplete = vcdCount < 0 || cueCount < 0;
     if (vcdCount < 0 && cueCount < 0) {
         // No new data from either core; do not churn the old allocation.
