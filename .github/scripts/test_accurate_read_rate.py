@@ -104,10 +104,11 @@ if not re.search(r'if \(compatmask & COMPAT_MODE_8\) \{\n\s+settings->flags \|= 
 if prepare.count('IOPCORE_COMPAT_SLOW_READS') != 1:
     failures.append('sbPrepare: only Mode 8 may set IOPCORE_COMPAT_SLOW_READS')
 
-# The per-game screen reads and saves bits 0..COMPAT_MODE_COUNT-1, so Mode 8 (bit 7) needs a count of 8.
+# The per-game screen reads and saves bits 0..COMPAT_MODE_COUNT-1, so Mode 8 (bit 7) needs a count of at least 8.
 iosupport = read('include/iosupport.h')
-if not re.search(r'#define COMPAT_MODE_8 0x80\b', iosupport) or not re.search(r'#define COMPAT_MODE_COUNT 8\b', iosupport):
-    failures.append('iosupport.h: COMPAT_MODE_8 must be 0x80 and COMPAT_MODE_COUNT 8, or the screen drops Mode 8')
+count = re.search(r'#define COMPAT_MODE_COUNT (\d+)\b', iosupport)
+if not re.search(r'#define COMPAT_MODE_8 0x80\b', iosupport) or count is None or int(count.group(1)) < 8:
+    failures.append('iosupport.h: COMPAT_MODE_8 must be 0x80 and COMPAT_MODE_COUNT at least 8, or the screen drops Mode 8')
 if '{UI_BOOL, COMPAT_MODE_BASE + 7, 1, 1, _STR_HINT_MODE8,' not in read('src/ui/dialogs.cpp'):
     failures.append('dialogs.cpp: the Compatibility screen has no Mode 8 checkbox')
 if 'diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 7, !neutrino);' not in read('src/ui/guigame.cpp'):

@@ -3056,3 +3056,7 @@ gui_strings:
   string: Neutrino cannot run this format. Choose <OPL> in the game's Loader Core to play without achievements.
 - label: RA_UDPFS_NEUTRINO_NOT_FOUND
   string: Neutrino ELF not found. Install the RA kit's neutrino folder or choose <OPL> to play without achievements.
+- label: MODE9
+  string: Mode 9
+- label: HINT_MODE9
+  string: Seek Delay -- waits like a disc seek (100 ms) before a read that jumps, for games that crash or lose sound from fast devices. Always on for Tales of the Abyss (USA)

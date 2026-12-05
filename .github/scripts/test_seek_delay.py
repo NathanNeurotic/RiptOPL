@@ -106,12 +106,24 @@ listed = re.findall(r'"([A-Z]{4}_\d{3}\.\d{2})"', titles.group(1))
 if listed != ['SLUS_213.86']:
     failures.append('supportbase.cpp: sbSeekDelayTitles is %s; add a title only with a console report behind it' % listed)
 prepare = function(support, r'^int sbPrepare\(', 'supportbase.cpp')
-if not re.search(r'if \(sbNeedsSeekDelay\(configSet\)\) \{\s*settings->flags \|= IOPCORE_COMPAT_SEEK_DELAY;', prepare):
-    failures.append('supportbase.cpp: sbPrepare does not set IOPCORE_COMPAT_SEEK_DELAY from sbNeedsSeekDelay()')
+if not re.search(r'if \(\(compatmask & COMPAT_MODE_9\) \|\| sbNeedsSeekDelay\(configSet\)\) \{\s*settings->flags \|= IOPCORE_COMPAT_SEEK_DELAY;', prepare):
+    failures.append('supportbase.cpp: sbPrepare must set IOPCORE_COMPAT_SEEK_DELAY from Mode 9 or the title list')
 if prepare.index('settings->flags = 0;') > prepare.index('IOPCORE_COMPAT_SEEK_DELAY'):
     failures.append('supportbase.cpp: the seek delay flag is set before settings->flags is cleared')
 if prepare.count('IOPCORE_COMPAT_SEEK_DELAY') != 1:
-    failures.append('supportbase.cpp: only the title list may set IOPCORE_COMPAT_SEEK_DELAY')
+    failures.append('supportbase.cpp: only Mode 9 and the title list may set IOPCORE_COMPAT_SEEK_DELAY')
+
+# Mode 9 is the user's switch for the same delay on any game, OPL core only.
+iosupport = (root / 'include/iosupport.h').read_text(encoding='utf-8')
+if not re.search(r'#define COMPAT_MODE_9 0x100\b', iosupport) or not re.search(r'#define COMPAT_MODE_COUNT 9\b', iosupport):
+    failures.append('iosupport.h: COMPAT_MODE_9 must be 0x100 and COMPAT_MODE_COUNT 9, or the screen drops Mode 9')
+if '{UI_BOOL, COMPAT_MODE_BASE + 8, 1, 1, _STR_HINT_MODE9,' not in (root / 'src/ui/dialogs.cpp').read_text(encoding='utf-8'):
+    failures.append('dialogs.cpp: the Compatibility screen has no Mode 9 checkbox')
+if 'diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 8, !neutrino);' not in (root / 'src/ui/guigame.cpp').read_text(encoding='utf-8'):
+    failures.append('guigame.cpp: Mode 9 must grey out under Neutrino (only the OPL core has the delay)')
+labels = re.findall(r'^- label: (\S+)', (root / 'lng/tmpl/_base.yml').read_text(encoding='utf-8'), re.M)
+if 'MODE9' not in labels or labels[labels.index('MODE9') + 1] != 'HINT_MODE9':
+    failures.append('lng/tmpl/_base.yml: MODE9 and HINT_MODE9 must be appended together')
 
 if failures:
     print('\n'.join(failures))
