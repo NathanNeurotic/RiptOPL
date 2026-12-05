@@ -100,6 +100,8 @@ void DeferredIoWait::runWithMessage()
     // is single-wrap-safe, unlike an absolute clock()+limit deadline.
     clock_t startTick = clock();
     clock_t limitTicks = (clock_t)timeoutMs_ * (CLOCKS_PER_SEC / 1000);
+    const clock_t updaterDrawInterval = CLOCKS_PER_SEC / 10;
+    clock_t lastUpdaterDraw = startTick - updaterDrawInterval;
     gLastDeferredTimedOut = 0;
     while (*flag_) {
         if (timeoutMs_ > 0 && (clock() - startTick) >= limitTicks) {
@@ -114,7 +116,15 @@ void DeferredIoWait::runWithMessage()
             char status[128];
             if (!updateStatus_(status, sizeof(status)))
                 break;
-            guiRenderTextScreen(status, false);
+            if (updaterWait_) {
+                const clock_t now = clock();
+                if (now - lastUpdaterDraw < updaterDrawInterval) {
+                    DelayThread(10000);
+                    continue;
+                }
+                lastUpdaterDraw = now;
+            }
+            guiRenderTextScreen(status, false, updaterWait_);
         } else {
             guiRenderTextScreen(message_);
         }
@@ -179,9 +189,9 @@ bool guiWaitSecondsStatus(char *text, int size)
 }
 
 void guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs,
-                       bool (*updateStatus)(char *, int))
+                       bool (*updateStatus)(char *, int), bool updaterWait)
 {
-    DeferredIoWait wait(ptr, message, type, data, timeoutMs, updateStatus);
+    DeferredIoWait wait(ptr, message, type, data, timeoutMs, updateStatus, updaterWait);
     wait.run();
 }
 
@@ -240,7 +250,7 @@ void guiRenderHandoffStep(const char *message, int step, int frames)
     }
 }
 
-void guiRenderTextScreen(const char *message, bool drawMenu)
+void guiRenderTextScreen(const char *message, bool drawMenu, bool updaterWait)
 {
     guiStartFrame();
 
@@ -255,7 +265,7 @@ void guiRenderTextScreen(const char *message, bool drawMenu)
     // information, so it is hidden. Interactive dialogs keep the translucent overlay only when the
     // caller chose what sits behind them (guiMsgBox with a ui, the prompts over the settings
     // background); the video-mode, remove-settings and cheat-selection screens went opaque too.
-    setuiMessageFrame(SETUI_MSG_PLASMA);
+    setuiMessageFrame(updaterWait ? SETUI_MSG_BLACK : SETUI_MSG_PLASMA);
 
     guiDrawMsgText(message);
 
@@ -264,7 +274,8 @@ void guiRenderTextScreen(const char *message, bool drawMenu)
     if (barTotal > 0) /* a real bar: a download with a known size */
         guiDrawWaitBar(barDone, barTotal);
 
-    guiDrawOverlays();
+    if (!updaterWait)
+        guiDrawOverlays();
 
-    guiEndFrame();
+    guiEndFrame(updaterWait);
 }

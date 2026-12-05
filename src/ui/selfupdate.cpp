@@ -854,7 +854,7 @@ static void suWait(void (*worker)(void), const char *message, bool download = fa
     /* Keep cover reads paused while the download is held in RAM or the ELF is being written. */
     cacheHoldArtStarts();
     guiHandleDeferedIO(&suBusy, message, IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(worker), 0,
-                       download ? &suUpdateStatus : &guiWaitSecondsStatus);
+                       download ? &suUpdateStatus : &guiWaitSecondsStatus, true);
     cacheResumeArtStarts();
     guiWaitBarTotal = 0;
 }

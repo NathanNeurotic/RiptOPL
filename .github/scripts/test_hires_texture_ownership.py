@@ -95,8 +95,8 @@ int main() {
 '''.replace("@PLASMA_SHUTDOWN@", plasma_shutdown)
 
 render_source = (root / "src/gfx/renderman.cpp").read_text(encoding="utf-8").replace("\r\n", "\n")
-start = render_source.index("void Renderer::endFrame(void)")
-brace = render_source.index("{", start)
+start = render_source.index("static void waitUpdaterVsync()")
+brace = render_source.index("{", render_source.index("void Renderer::endFrame(", start))
 depth = 0
 for i in range(brace, len(render_source)):
     if render_source[i] == "{":
@@ -111,6 +111,26 @@ else:
 
 frame_end_program = r'''
 #include <cstdio>
+#include <ctime>
+using u64 = unsigned long long;
+struct Csr {
+    u64 value = 0;
+    operator u64() const { return value; }
+    Csr &operator=(u64 flags) { value &= ~flags; return *this; }
+};
+static Csr csr;
+#define GS_CSR (&csr)
+#define GS_CSR_FINISH ((*GS_CSR) >> 1)&1
+static int sleepsForIo, presented;
+static bool vblankAvailable = true;
+static clock_t ticks;
+static clock_t fakeClock() { return ticks; }
+#define clock fakeClock
+static void DelayThread(int) {
+    ticks += CLOCKS_PER_SEC / 1000;
+    if (++sleepsForIo == 1) csr.value |= 2;
+    if (vblankAvailable && sleepsForIo == 3) csr.value |= 8;
+}
 struct GSQUEUE { int unused; };
 struct GSGLOBAL {
     GSQUEUE *CurQueue;
@@ -123,7 +143,7 @@ static int guiThreadID = 1, cancelled = -1, sleeps;
 static int callerThread = 1;
 static int GetThreadId() { return callerThread; }
 enum { GS_SETTING_ON = 1 };
-class Renderer { public: int hires_ = 1, wakeCount_ = 0; void endFrame(); };
+class Renderer { public: int hires_ = 1, wakeCount_ = 0; void endFrame(bool updaterWait = false); };
 static int starved, syncs, flips, resets, commits, lastCompleted;
 static void gsKit_hires_sync(GSGLOBAL *) { syncs++; }
 static void gsKit_hires_flip(GSGLOBAL *) { flips++; }
@@ -131,13 +151,13 @@ static void gsKit_queue_reset(GSQUEUE *) { resets++; }
 static int gsKit_TexManager_starved() { return starved; }
 static void gsKit_TexManager_commitFrame(int completed) { commits++; lastCompleted = completed; }
 static void gsKit_set_finish(GSGLOBAL *) {}
-static void gsKit_queue_exec(GSGLOBAL *) {}
+static void gsKit_queue_exec(GSGLOBAL *) { csr.value &= ~2ull; }
 static void gsKit_finish() {}
 static void DIntr() {}
 static void EIntr() {}
 static void CancelWakeupThread(int id) { cancelled = id; }
 static void SleepThread() { sleeps++; }
-#define GS_SET_DISPFB2(a,b,c,d,e) ((void)0)
+#define GS_SET_DISPFB2(a,b,c,d,e) (++presented)
 static void gsKit_setactive(GSGLOBAL *) {}
 @FRAME_END@
 static int failures;
@@ -160,6 +180,15 @@ int main() {
     callerThread = 1;
     plain.endFrame();
     CHECK(sleeps == 2 && guiThreadID == 1 && cancelled == 1);
+    // The updater yields to the worker and polls VBLANK without waiting on the GUI interrupt.
+    gsGlobal->DoubleBuffering = GS_SETTING_ON;
+    plain.endFrame(true);
+    CHECK(sleeps == 2 && sleepsForIo == 3 && presented == 1 && gsGlobal->ActiveBuffer == 1);
+    // A missing VBLANK still presents the completed frame and lets the GUI check the worker.
+    sleepsForIo = 0;
+    vblankAvailable = false;
+    plain.endFrame(true);
+    CHECK(sleeps == 2 && sleepsForIo >= 50 && presented == 2 && gsGlobal->ActiveBuffer == 0);
     if (!failures) std::printf("PASS: starved frame resets without flipping, then completes normally; the VSync wakes the thread that drew\n");
     return failures ? 1 : 0;
 }

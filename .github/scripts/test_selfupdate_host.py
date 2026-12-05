@@ -354,7 +354,9 @@ def source_checks():
     check("cancelled_worker_blocks_deferred_waits", wait_run.index("selfUpdateDownloadCancelling()") <
           wait_run.index("runWithMessage();") and wait_run.index("return;") < wait_run.index("runWithDialog();"),
           "a pending cancellation must refuse another synchronous wait on the same worker")
-    check("update_draws_plain_status", "guiRenderTextScreen(status, false)" in wait and
+    check("update_draws_plain_status", "guiRenderTextScreen(status, false, updaterWait_)" in wait and
+          "updaterWait ? SETUI_MSG_BLACK : SETUI_MSG_PLASMA" in wait and
+          "download ? &suUpdateStatus : &guiWaitSecondsStatus, true" in src and
           re.search(r"if \(drawMenu\)\s*guiShow\(\);", wait) is not None,
           "update progress must draw without the covered menu")
     elf_writer = src[src.index("static int suWriteElf("):src.index("static int suWriteVersion(")]
