@@ -3056,3 +3056,9 @@ gui_strings:
   string: Neutrino cannot run this format. Choose <OPL> in the game's Loader Core to play without achievements.
 - label: RA_UDPFS_NEUTRINO_NOT_FOUND
   string: Neutrino ELF not found. Install the RA kit's neutrino folder or choose <OPL> to play without achievements.
+- comment: OPL core launch stopped because the game file is in more pieces on the drive than the core can hold. First %d is the number of pieces, second %d the limit.
+  label: ERR_FRAGMENTED_COUNT
+  string: Too fragmented for the OPL core (%d fragments, limit %d) -- defragment on the PC; launch aborted.
+- comment: Game launch stopped because the game file on the drive is 0 bytes.
+  label: ERR_GAME_FILE_EMPTY
+  string: The game file is empty on the drive. Copy it again; launch aborted.
