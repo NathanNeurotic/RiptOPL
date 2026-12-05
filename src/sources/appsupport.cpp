@@ -1293,6 +1293,13 @@ void AppSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
                 target_argv[0] = appArgv0;
             }
 
+            // Issue #691: restore the original SDK loader's ROM SIO2MAN/MCMAN/MCSERV
+            // bootstrap for ordinary USB Apps that explicitly request an IOP reset.
+            // This is a compatibility candidate, not a change to the keep-IOP contract.
+            // Identify the actual transport, not just the massN: spelling (also used by ATA,
+            // MX4SIO, iLink and UDPBD). Resolve it while the source is still live.
+            const int resetMode = rebootIop && bdmModeIsUSB(mode) ? SYS_LOAD_ELF_RESET_ROM0_MC : rebootIop;
+
             // The child-loader ExecPS2 handoff has one 256-byte kernel argument pool. Count the
             // load path, target argv, the private loader flag and the loader's own marker before
             // tearing down the GUI. An HDD App's load path travels as "pfsN:" alone: its file is
@@ -1306,6 +1313,8 @@ void AppSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
                 argBytes += strlen(altStartup) + 1;
             if (mode == HDD_MODE)
                 argBytes += rebootIop ? sizeof("-la=RH") : sizeof("-la=H");
+            else if (resetMode == SYS_LOAD_ELF_RESET_ROM0_MC)
+                argBytes += sizeof("-la=RM");
             else if (rebootIop)
                 argBytes += sizeof("-reset-iop");
             if (argBytes > 256) {
@@ -1318,7 +1327,7 @@ void AppSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
             // entering the app, regardless of the Reboot IOP choice. This is intentionally NOT
             // used by the dedicated Ember PS1-page path, which requires its inherited live PFS.
             host::app().deinit(UNMOUNT_EXCEPTION | (rebootIop == 0 ? KEEPIOP_EXCEPTION : 0), IO_MODE_SELECTED_ALL_SPARE);
-            sysLoadELFApp(normFilename, partition, target_argc, target_argv, rebootIop, mode == HDD_MODE);
+            sysLoadELFApp(normFilename, partition, target_argc, target_argv, resetMode, mode == HDD_MODE);
         }
     } else {
 #ifdef __OPLDIAG
