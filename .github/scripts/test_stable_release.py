@@ -24,6 +24,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
+import audit_release_links  # noqa: E402
 import build_edition as editions  # noqa: E402
 import lite_devices as lite  # noqa: E402
 import publish_editions  # noqa: E402
@@ -480,6 +481,17 @@ class StableReleaseTests(unittest.TestCase):
         self.assertLess(check.index("suListsStableMarker"), check.index("SU_NEWEST"))
         limit = re.search(r"SU_SUMS_MAX = (\d+) \* 1024", source)
         self.assertEqual(int(limit.group(1)) * 1024, publish_stable.SUMS_LIMIT)
+
+    def test_release_documentation_links_use_matching_inventory(self):
+        base = audit_release_links.BASE
+        inventory = {"latest": {"RIPTOPL.ELF"}, "rolling": {"RIPTOPL.ELF"},
+                     "rolling-ra": {"RIPTOPL-RA.ELF"}, "rolling-lite": {"RIPTOPLITE-CORE.ELF"}}
+        for suffix in ("/latest", "/latest/download/RIPTOPL.ELF",
+                       "/download/rolling/RIPTOPL.ELF", "/download/rolling-ra/RIPTOPL-RA.ELF",
+                       "/download/rolling-lite/RIPTOPLITE-CORE.ELF"):
+            audit_release_links.check_link(base + suffix, inventory)
+        with self.assertRaises(ValueError):
+            audit_release_links.check_link(base + "/download/rolling/RIPTOPL-RA.ELF", inventory)
 
     def test_workflow_cuts_stable_in_one_dispatch(self):
         workflow = (ROOT / ".github/workflows/rolling-release.yml").read_text(encoding="utf-8")

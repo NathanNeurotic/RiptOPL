@@ -154,6 +154,16 @@ its Check for Updates reads only GitHub's **Latest** release, and only one that 
 build: RiptOPL to RiptOPL, RA to RA, each Lite device to that device, each variant to that variant.
 `publish` off builds and verifies the same release without publishing it.
 
+Before dispatching, require green integration CI and successful **Sync Project Links & Badges**
+and **Publish Wiki** runs for the current source and Pages revisions. Review current installation
+links in README, its automatic translations, docs and Pages, leaving historical references and
+upstream dependency pins intact. The stable workflow audits project release URLs in those
+sources and the published wiki against the staged stable inventory and live rolling assets.
+After publication it repeats the audit against the actual Latest release and rolling inventories.
+Check the live Pages deployment and Wiki synchronization, and record the release URL, source
+SHA, asset count, table coverage and outstanding console validation. If a post-publication
+check fails, investigate before declaring the release complete; never rewrite a stable tag.
+
 `tools/publish_stable.py` refuses rolling builds, builds of another version, a version that is
 already released, a tag on another commit and a version that is not newer than the current stable
 release. It also refuses any PSU or ZIP that breaks the naming rule: every loader's folder and PSU
