@@ -78,7 +78,7 @@ def describe(name, version):
     """(position, text): files are listed in OTHER's order, the old names last."""
     plain = unversioned(name, version)
     if plain in LEGACY_UNPACKED:
-        return len(OTHER), (f"The same build as {LEGACY_UNPACKED[plain]}, under its old name, so unpacked loaders "
+        return len(OTHER), (f"The same build as {LEGACY_UNPACKED[plain]}, under its old name (updater compatibility only), so unpacked loaders "
                             "installed before the rename still update.")
     if plain in LITE_1_0_0_NAMES:
         return len(OTHER) + 1, (f"The same build as {LITE_1_0_0_NAMES[plain]}, under the name RiptOPLite 1.0.0's "
@@ -120,7 +120,7 @@ CHANGELOG_CLOSE = "\n</details>\n\n"
 KIT_WHY = "Complete installation kit; recommended for new users."
 
 
-def tables(names, downloads, version, kit, recommended=(), advice="", kit_why=KIT_WHY, modular=False):
+def tables(names, downloads, version, kit, recommended=(), kit_why=KIT_WHY, modular=False):
     """Visible download tables; stars identify specific recommended downloads."""
     names = sorted(set(names))
     recommendations = dict(recommended)
