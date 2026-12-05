@@ -126,6 +126,7 @@ static bool vblankAvailable = true;
 static clock_t ticks;
 static clock_t fakeClock() { return ticks; }
 #define clock fakeClock
+static void diagLog(const char *, ...) {}
 static void DelayThread(int) {
     ticks += CLOCKS_PER_SEC / 1000;
     if (++sleepsForIo == 1) csr.value |= 2;
