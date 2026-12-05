@@ -354,6 +354,9 @@ def source_checks():
     check("cancelled_worker_blocks_deferred_waits", wait_run.index("selfUpdateDownloadCancelling()") <
           wait_run.index("runWithMessage();") and wait_run.index("return;") < wait_run.index("runWithDialog();"),
           "a pending cancellation must refuse another synchronous wait on the same worker")
+    check("updater_aborts_if_art_still_owns_io", "if (updaterWait_ && !cancelOk)" in wait and
+          wait.index("updater request not submitted") < wait.index("if (ioPutRequest"),
+          "updater must not start a competing RPC after an incomplete art drain")
     check("update_draws_plain_status", "guiRenderTextScreen(status, false, updaterWait_)" in wait and
           "updaterWait ? SETUI_MSG_BLACK : SETUI_MSG_PLASMA" in wait and
           "download ? &suUpdateStatus : &guiWaitSecondsStatus, true" in src and
