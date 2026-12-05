@@ -4,7 +4,7 @@ Synthetic builds exercise the publisher's checks and the release layout, not PS2
 * every build carries the stable channel and version, and the two publishers refuse each other's builds;
 * one release holds every channel's files, and Check for Updates in every stable build finds its own
   ELF (same variant) and the stable marker at the release's build number;
-* the notes open with a table and the recommended downloads;
+* the notes link to visible download tables at the end;
 * the rolling channels become pre-releases only once a stable release is Latest;
 * a stable build's updater reads only Latest, and only a release listing the stable marker.
 """
@@ -267,8 +267,12 @@ class StableReleaseTests(unittest.TestCase):
                       "[RIPTOPL-v1.3.0-4400.zip](https://github.com/NathanNeurotic/RiptOPL/releases/download/v1.3.0/"
                       "RIPTOPL-v1.3.0-4400.zip)\n\n")
             self.assertTrue(notes.startswith(publish_stable.rolling.release_table.download_buttons() + notice))
-            self.assertLess(notes.index("## Recommended downloads"), notes.index("<h3>Loaders:"))
-            self.assertLess(notes.index("<h3>Loaders:"), notes.index("## Updating"))
+            self.assertLess(notes.index("[Jump to the download tables](#download-tables)"), notes.index("## Updating"))
+            self.assertLess(notes.index("## Updating"), notes.index("## Recommended downloads"))
+            self.assertLess(notes.index("## Recommended downloads"), notes.index("## Download tables"))
+            self.assertLess(notes.index("### Loaders:"), notes.index("### Other files:"))
+            self.assertNotIn("<details", notes)
+            self.assertTrue(notes.rstrip().splitlines()[-1].startswith("|"))
             self.assertIn("### Start here: [RIPTOPL-v1.3.0-4400.zip]"
                           "(https://github.com/NathanNeurotic/RiptOPL/releases/download/v1.3.0/RIPTOPL-v1.3.0-4400.zip)\n\nNot sure what to pick?", notes)
             self.assertIn("| RIPTOPLITE-RA-MX4SIO | ", notes)
