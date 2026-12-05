@@ -109,7 +109,9 @@ static UsbInterfaceDescriptor *ds34_find_interface(UsbConfigDescriptor *config)
 {
     char *p, *end;
 
-    if (config == NULL || config->bLength < sizeof(*config) || config->bLength > config->wTotalLength)
+    // 9 = a configuration descriptor's wire length. sizeof(*config) is 10: the SDK struct is not packed,
+    // so its u16 wTotalLength pads the tail, and comparing with it rejected every real pad.
+    if (config == NULL || config->bLength < 9 || config->bLength > config->wTotalLength)
         return NULL;
 
     p = (char *)config + config->bLength;
@@ -223,6 +225,13 @@ int usb_connect(int devId)
     }
 
     const char *configEnd = (const char *)config + config->wTotalLength;
+    // A GIP pad's endpoints belong to its first interface: never take one from the next interface. (The DS4
+    // keeps its endpoints past later interfaces, so the limit is GIP's alone.)
+    if (ds34pad[pad].type == GIP) {
+        const char *next = (const char *)UsbGetDeviceStaticDescriptor(devId, interface, USB_DT_INTERFACE);
+        if (next != NULL && next < configEnd)
+            configEnd = next;
+    }
     endpoint = (UsbEndpointDescriptor *)UsbGetDeviceStaticDescriptor(devId, interface, USB_DT_ENDPOINT);
 
     while (endpoint != NULL && epCount-- >= 0) {
@@ -303,6 +312,9 @@ static void usb_release(int pad)
     gip_rumble_inflight[pad] = 0;
     gip_rumble_valid[pad] = 0;
     gip_rumble_seq[pad] = 0;
+    // A replacement pad must not start with this one's motor levels.
+    ds34pad[pad].lrum = 0;
+    ds34pad[pad].rrum = 0;
     PollSema(ds34pad[pad].data_sema); // drop a completion left from this connection
 
     SignalSema(ds34pad[pad].sema);
@@ -453,20 +465,29 @@ static int gip_submit_init(int pad)
 
 static void gip_init_cb(int resultCode, int bytes, void *arg)
 {
+    int state;
+
+    // The token check and the RUNNING store happen with interrupts off, like the other GIP completions:
+    // a disconnect in between would otherwise leave a released slot marked RUNNING.
+    CpuSuspendIntr(&state);
     int pad = gip_callback_pad(arg);
-    if (pad < 0)
+    if (pad < 0) {
+        CpuResumeIntr(state);
         return;
+    }
 
     if (resultCode == USB_RC_OK && bytes == sizeof(gip_power_on)) {
         const int oneS = ds34pad[pad].vid == 0x045e && (ds34pad[pad].pid == 0x02ea || ds34pad[pad].pid == 0x0b00);
         if (!oneS || gip_init_stage[pad] != 0) {
             ds34pad[pad].analog_btn = 1; // GIP does not send the DS analog mode button
             ds34pad[pad].status |= DS34USB_STATE_RUNNING;
+            CpuResumeIntr(state);
             return;
         }
         gip_init_stage[pad] = 1;
         gip_init_attempts[pad] = 0;
     }
+    CpuResumeIntr(state);
 
     if (!gip_submit_init(pad))
         usb_release(pad);

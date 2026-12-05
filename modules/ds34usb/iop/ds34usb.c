@@ -112,7 +112,9 @@ static UsbInterfaceDescriptor *ds34_find_interface(UsbConfigDescriptor *config)
 {
     char *p, *end;
 
-    if (config == NULL || config->bLength < sizeof(*config) || config->bLength > config->wTotalLength)
+    // 9 = a configuration descriptor's wire length. sizeof(*config) is 10: the SDK struct is not packed,
+    // so its u16 wTotalLength pads the tail, and comparing with it rejected every real pad.
+    if (config == NULL || config->bLength < 9 || config->bLength > config->wTotalLength)
         return NULL;
 
     p = (char *)config + config->bLength;
@@ -224,6 +226,13 @@ int usb_connect(int devId)
     }
 
     const char *configEnd = (const char *)config + config->wTotalLength;
+    // A GIP pad's endpoints belong to its first interface: never take one from the next interface. (The DS4
+    // keeps its endpoints past later interfaces, so the limit is GIP's alone.)
+    if (ds34pad[pad].type == GIP) {
+        const char *next = (const char *)UsbGetDeviceStaticDescriptor(devId, interface, USB_DT_INTERFACE);
+        if (next != NULL && next < configEnd)
+            configEnd = next;
+    }
     endpoint = (UsbEndpointDescriptor *)UsbGetDeviceStaticDescriptor(devId, interface, USB_DT_ENDPOINT);
 
     while (endpoint != NULL && epCount-- >= 0) {
@@ -304,6 +313,9 @@ static void usb_release(int pad)
     gip_rumble_inflight[pad] = 0;
     gip_rumble_valid[pad] = 0;
     gip_rumble_seq[pad] = 0;
+    // A replacement pad must not start with this one's motor levels.
+    ds34pad[pad].lrum = 0;
+    ds34pad[pad].rrum = 0;
 
     SignalSema(ds34pad[pad].sema);
 }
@@ -352,13 +364,15 @@ static void gip_config_set(int result, int count, void *arg)
         usb_config_set(result, count, (void *)pad);
 }
 
+static void gip_send_rumble(int pad, u8 strong, u8 weak);
+
 static void gip_out_cb(int resultCode, int bytes, void *arg)
 {
-    int state;
+    int state, sent = 0;
     CpuSuspendIntr(&state);
     int pad = gip_callback_pad(arg);
     if (pad >= 0) {
-        gip_rumble_valid[pad] = resultCode == USB_RC_OK && bytes == 13;
+        gip_rumble_valid[pad] = sent = resultCode == USB_RC_OK && bytes == 13;
         if (gip_rumble_valid[pad]) {
             gip_rumble_last[pad][0] = gip_rumble_buf[pad][8];
             gip_rumble_last[pad][1] = gip_rumble_buf[pad][9];
@@ -366,6 +380,10 @@ static void gip_out_cb(int resultCode, int bytes, void *arg)
         gip_rumble_inflight[pad] = 0;
     }
     CpuResumeIntr(state);
+    // Levels that changed while this transfer owned the buffer -- above all the stop sent on unload, after
+    // which nothing polls -- go out now. Only after a good transfer: a failing pad retries on the next poll.
+    if (sent)
+        gip_send_rumble(pad, ds34pad[pad].lrum, ds34pad[pad].rrum);
 }
 
 // A GIP pad reports on its own schedule, and only when its state changes, so one read is queued per
@@ -399,10 +417,16 @@ static void gip_send_rumble(int pad, u8 strong, u8 weak)
 
     if (ds34pad[pad].type != GIP || ds34pad[pad].outEndp < 0 || !(ds34pad[pad].status & DS34USB_STATE_RUNNING))
         return;
-    if (gip_rumble_valid[pad] && gip_rumble_last[pad][0] == strong && gip_rumble_last[pad][1] == weak)
+    // Claimed with interrupts off: the completion callback sends too (gip_out_cb).
+    int state;
+    CpuSuspendIntr(&state);
+    if ((gip_rumble_valid[pad] && gip_rumble_last[pad][0] == strong && gip_rumble_last[pad][1] == weak) ||
+        gip_rumble_inflight[pad]) { // unchanged, or a prior transfer still owns the buffer
+        CpuResumeIntr(state);
         return;
-    if (gip_rumble_inflight[pad]) // a prior transfer still owns the buffer
-        return;
+    }
+    gip_rumble_inflight[pad] = 1;
+    CpuResumeIntr(state);
 
     for (int i = 0; i < 16; i++)
         gip_rumble_buf[pad][i] = 0;
@@ -415,7 +439,6 @@ static void gip_send_rumble(int pad, u8 strong, u8 weak)
     gip_rumble_buf[pad][10] = 0xFF;                           /* on-duration */
     gip_rumble_buf[pad][12] = (strong || weak) ? 0xEB : 0x00; /* repeat: sustain until next packet */
 
-    gip_rumble_inflight[pad] = 1;
     ret = UsbInterruptTransfer(ds34pad[pad].outEndp, gip_rumble_buf[pad], 13, gip_out_cb, gip_callback_arg(pad));
     if (ret != USB_RC_OK)
         gip_rumble_inflight[pad] = 0;
@@ -452,19 +475,28 @@ static int gip_submit_init(int pad)
 
 static void gip_init_cb(int resultCode, int bytes, void *arg)
 {
+    int state;
+
+    // The token check and the RUNNING store happen with interrupts off, like the other GIP completions:
+    // a disconnect in between would otherwise leave a released slot marked RUNNING.
+    CpuSuspendIntr(&state);
     int pad = gip_callback_pad(arg);
-    if (pad < 0)
+    if (pad < 0) {
+        CpuResumeIntr(state);
         return;
+    }
 
     if (resultCode == USB_RC_OK && bytes == sizeof(gip_power_on)) {
         const int oneS = ds34pad[pad].vid == 0x045e && (ds34pad[pad].pid == 0x02ea || ds34pad[pad].pid == 0x0b00);
         if (!oneS || gip_init_stage[pad] != 0) {
             ds34pad[pad].status |= DS34USB_STATE_RUNNING;
+            CpuResumeIntr(state);
             return;
         }
         gip_init_stage[pad] = 1;
         gip_init_attempts[pad] = 0;
     }
+    CpuResumeIntr(state);
 
     if (!gip_submit_init(pad))
         usb_release(pad);
@@ -900,10 +932,12 @@ static int LEDRUM(u8 *led, u8 lrum, u8 rrum, int pad)
     WaitSema(ds34pad[pad].sema);
 
     if (ds34pad[pad].type == SHANWAN || ds34pad[pad].type == GIP) {
-        // SHANWAN has no motors; GIP stores the levels here and sends them asynchronously via
-        // gip_send_rumble() during ds34usb_get_data(). Either way, nothing goes out on this call.
+        // SHANWAN has no motors. GIP sends the levels at once without waiting (a stop on unload must not
+        // depend on another input poll); a transfer still in flight sends them when it completes.
         ds34pad[pad].lrum = lrum;
         ds34pad[pad].rrum = rrum;
+        if (ds34pad[pad].type == GIP)
+            gip_send_rumble(pad, lrum, rrum);
     } else if (ds34pad[pad].update_rum) {
         ret = LEDRumble(led, lrum, rrum, pad);
 

@@ -133,9 +133,9 @@ class GipTransferTests(unittest.TestCase):
                 logic = "".join(function(text, name) for name in (
                     "gip_callback_arg", "gip_callback_pad", "gip_out_cb", "gip_in_cb",
                     "gip_send_rumble", "gip_submit_init", "gip_init_cb"))
-                self.run_transfer_harness(path == MENU, "\n".join(state) + logic)
+                self.run_transfer_harness(path == MENU, "\n".join(state) + logic, text)
 
-    def run_transfer_harness(self, menu, source):
+    def run_transfer_harness(self, menu, source, source_path_text):
         prefix = r'''
 #include <assert.h>
 #include <stdint.h>
@@ -143,16 +143,17 @@ class GipTransferTests(unittest.TestCase):
 #include "include/ds34common.h"
 
 typedef uint8_t u8;
-enum { MAX_BUFFER_SIZE = 64, MAX_PADS = 2, GIP = 5, USB_RC_OK = 0, DS34USB_STATE_RUNNING = 8 };
+enum { MAX_BUFFER_SIZE = 64, MAX_PADS = PAD_COUNT, GIP = 5, USB_RC_OK = 0, DS34USB_STATE_RUNNING = 8 };
 static struct {
     int type, status, outEndp, vid, pid, analog_btn;
-    u8 data_pending;
+    u8 data_pending, lrum, rrum;
     struct ds2report ds2;
 } ds34pad[MAX_PADS];
 #define mips_memcpy memcpy
 static void CpuSuspendIntr(int *state) { *state = 0; }
 static void CpuResumeIntr(int state) { assert(state == 0); }
 static void gip_init_cb(int, int, void *);
+static void gip_send_rumble(int, u8, u8);
 
 static int attempts, release_count, refuse;
 static u8 *wire;
@@ -174,65 +175,85 @@ static int UsbInterruptTransfer(int endpoint, void *data, unsigned size, void (*
 }
 '''
         test = r'''
+// LEDRUM stores the levels, then sends them; the menu driver also re-sends them on completion.
+#define RUMBLE(strong, weak) (ds34pad[P].lrum = (strong), ds34pad[P].rrum = (weak), gip_send_rumble(P, (strong), (weak)))
+
 int main(void)
 {
-    ds34pad[0].outEndp = 91;
-    ds34pad[0].type = GIP;
-    ds34pad[0].vid = 0x045e;
-    ds34pad[0].pid = 0x02ea;
+    ds34pad[P].outEndp = 91;
+    ds34pad[P].type = GIP;
+    ds34pad[P].vid = 0x045e;
+    ds34pad[P].pid = 0x02ea;
 
-    assert(gip_submit_init(0) && attempts == 1 && wire_size == 5 && wire[2] == 0);
+    assert(gip_submit_init(P) && attempts == 1 && wire_size == 5 && wire[2] == 0);
     complete(1, 0, argument);
-    assert(attempts == 2 && wire[2] == 1 && !ds34pad[0].status);
+    assert(attempts == 2 && wire[2] == 1 && !ds34pad[P].status);
     complete(USB_RC_OK, 5, argument);
-    assert(attempts == 3 && wire[3] == 0x0f && wire[2] == 2 && !ds34pad[0].status);
+    assert(attempts == 3 && wire[3] == 0x0f && wire[2] == 2 && !ds34pad[P].status);
     complete(USB_RC_OK, 5, argument);
-    assert(ds34pad[0].status == DS34USB_STATE_RUNNING && !release_count);
+    assert(ds34pad[P].status == DS34USB_STATE_RUNNING && !release_count);
 
     // The full-scale request is a value, never the invalid-cache sentinel.
-    gip_send_rumble(0, 0xFF, 0xFF);
-    assert(attempts == 4 && gip_rumble_inflight[0] && wire_size == 13 && wire[8] == 0xFF && wire[9] == 0xFF);
+    RUMBLE(0xFF, WEAK);
+    assert(attempts == 4 && gip_rumble_inflight[P] && wire_size == 13 && wire[8] == 0xFF && wire[9] == 0xFF);
     void *older = argument;
-    gip_send_rumble(0, 0, 0);
+    RUMBLE(0, 0);
     assert(attempts == 4 && wire[8] == 0xFF);
-    complete(1, 0, argument);
-    gip_send_rumble(0, 0xFF, 0xFF);
+    complete(1, 0, argument); // a failed transfer never re-sends from the callback
+    assert(attempts == 4 && !gip_rumble_inflight[P]);
+    RUMBLE(0xFF, WEAK);
     assert(attempts == 5 && wire[2] == 4);
     complete(USB_RC_OK, 13, argument);
-    gip_send_rumble(0, 0xFF, 0xFF);
+    assert(attempts == 5 && !gip_rumble_inflight[P]);
+    RUMBLE(0xFF, WEAK);
     assert(attempts == 5);
-    gip_send_rumble(0, 0, 0);
+    RUMBLE(0, 0);
     assert(attempts == 6 && wire[8] == 0 && wire[9] == 0 && wire[12] == 0);
 
+    // A change made while a transfer owns the buffer: the menu driver sends it as soon as the
+    // transfer completes (nothing may poll again, e.g. the stop on unload); PADEMU on the next poll.
+    RUMBLE(0x40, 0);
+    assert(attempts == 6);
+    complete(USB_RC_OK, 13, argument);
+    assert(attempts == (MENU ? 7 : 6) && gip_rumble_inflight[P] == MENU);
+    RUMBLE(0x40, 0);
+    assert(attempts == 7 && gip_rumble_inflight[P] && wire[8] == 0x40 && wire[9] == 0);
+
     // Simulate a reconnect while an old callback is queued.
-    gip_generation[0] += MAX_PADS;
+    gip_generation[P] += MAX_PADS;
     complete(USB_RC_OK, 13, older);
-    assert(gip_rumble_inflight[0]);
+    assert(gip_rumble_inflight[P] && attempts == 7);
     PENDING = 1;
-    gip_buf[0][0] = GIP_CMD_INPUT;
-    gip_buf[0][4] = 0x10;
-    gip_buf[0][6] = 0xff;
-    gip_buf[0][7] = 0x03;
-    gip_buf[0][11] = 0x80;
+    gip_buf[P][0] = GIP_CMD_INPUT;
+    gip_buf[P][4] = 0x10;
+    gip_buf[P][6] = 0xff;
+    gip_buf[P][7] = 0x03;
+    gip_buf[P][11] = 0x80;
     gip_in_cb(USB_RC_OK, GIP_INPUT_LEN, older);
     assert(PENDING);
-    gip_in_cb(USB_RC_OK, GIP_INPUT_LEN, gip_callback_arg(0));
+    gip_in_cb(USB_RC_OK, GIP_INPUT_LEN, gip_callback_arg(P));
     assert(!PENDING && REPORT.nCross == 0 && REPORT.PressureL2 == 255 && REPORT.LeftStickX == 0);
-    assert(!ds34pad[1].status);
+    for (int other = 0; other < MAX_PADS; other++)
+        assert(other == P || (!ds34pad[other].status && !gip_rumble_inflight[other]));
 
     refuse = 1;
-    gip_init_attempts[0] = 0;
-    assert(!gip_submit_init(0) && attempts == 8);
-    gip_init_cb(1, 0, gip_callback_arg(0));
+    gip_init_attempts[P] = 0;
+    assert(!gip_submit_init(P) && attempts == 9);
+    gip_init_cb(1, 0, gip_callback_arg(P));
     assert(release_count == 1);
 }
 '''
-        report = "ds34pad[0].ds2" if menu else "gip_ds2_raw[0]"
-        pending = "gip_pending[0]" if menu else "ds34pad[0].data_pending"
+        pads = int(re.search(r"^#define MAX_PADS\s+(\d+)", source_path_text, re.M).group(1))
+        last = str(pads - 1)
+        report = f"ds34pad[{last}].ds2" if menu else f"gip_ds2_raw[{last}]"
+        pending = f"gip_pending[{last}]" if menu else f"ds34pad[{last}].data_pending"
+        # The menu driver takes full-scale levels; PADEMU gets the DS2 small-motor flag (0/1).
+        defines = (f"\n#define P {last}\n#define MENU {int(menu)}\n#define WEAK {'0xFF' if menu else '1'}\n")
         with tempfile.TemporaryDirectory(prefix="gip-transfer-") as directory:
             main = Path(directory) / "transfer.c"
             exe = Path(directory) / "transfer"
-            main.write_text(prefix + source + test.replace("REPORT", report).replace("PENDING", pending))
+            main.write_text(prefix.replace("PAD_COUNT", str(pads)) + source + defines +
+                            test.replace("REPORT", report).replace("PENDING", pending))
             subprocess.run(["gcc", "-std=gnu99", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT),
                             str(main), "-o", str(exe)], check=True)
             subprocess.run([str(exe)], check=True)
