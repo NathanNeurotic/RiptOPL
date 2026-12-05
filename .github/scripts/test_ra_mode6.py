@@ -82,12 +82,17 @@ static unsigned int ra_snap_iop, ra_frames, ra_snap_every = 1, ra_last_vblank_ti
 static int ticks, overlays, sends;
 static const struct ra_patch *ra_patches;
 static unsigned int ra_patch_count, ra_patch_writes;
-static int ra_patch_first_done, flushes;
+static int ra_patch_first_done, dflushes, iflushes;
 static unsigned char ram[16];
 #define UNCACHED_SEG(address) (ram + ((address) - 0x00100000u))
 #define WRITEBACK_DCACHE 0
 #define INVALIDATE_ICACHE 1
-static void iFlushCache(int operation) { assert(operation == flushes % 2); flushes++; }
+static void iFlushCache(int operation) {
+    if (operation == WRITEBACK_DCACHE)
+        dflushes++;
+    else
+        iflushes++;
+}
 static u32 ra_ticks(void) { ticks++; return (u32)(ticks * 100); }
 static void RA_OverlayOnVblank(unsigned int frame) { assert(frame == ra_frames); overlays++; }
 static void ra_snap_send(void) { sends++; }
@@ -120,19 +125,20 @@ int main(void)
     ra_patches = patches;
     ra_patch_count = sizeof(patches) / sizeof(*patches);
     RA_OnVblank();
-    assert(ram[0] == 0x77 && ram[4] == 0 && ram[8] == 0x55 && ram[9] == 0x44 && flushes == 2);
+    assert(ram[0] == 0x77 && ram[4] == 0 && ram[8] == 0x55 && ram[9] == 0x44 && dflushes == 1 && iflushes == 1);
     assert(sends == 2 && ra_patch_writes == 2);
     ram[0] = 0;
     ram[1] = 1;
     RA_OnVblank();
-    assert(ram[0] == 0 && ram[4] == 0x78 && ram[7] == 0x12 && flushes == 4);
+    assert(ram[0] == 0 && ram[4] == 0x78 && ram[7] == 0x12 && dflushes == 2 && iflushes == 2);
     assert(sends == 3 && ra_patch_writes == 3);
     RA_OnVblank();
-    assert(flushes == 4 && sends == 4 && overlays == 6 && ticks == 6);
+    /* Nothing to change: the dirty lines are written back, the ICache stays. */
+    assert(dflushes == 3 && iflushes == 2 && sends == 4 && overlays == 6 && ticks == 6);
     ra_snap_buf = NULL;
     ram[4] = 0;
     RA_OnVblank();
-    assert(ram[4] == 0x78 && flushes == 6 && sends == 4 && overlays == 6 && ticks == 6);
+    assert(ram[4] == 0x78 && dflushes == 4 && iflushes == 3 && sends == 4 && overlays == 6 && ticks == 6);
     puts("PASS: RAX1 keeps sending achievement samples when tracked and works without telemetry");
     puts("PASS: RA VBLANK polling is inactive in an untracked game and keeps running through a tracked game's IOP reset");
 }

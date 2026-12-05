@@ -430,7 +430,7 @@ static int ra_patch_holds(unsigned int kind, u32 current, u32 value)
     }
 }
 
-static int ra_patch_walk(int write)
+static int ra_patch_walk(void)
 {
     unsigned int i, skip = 0;
     int changed = 0;
@@ -459,12 +459,10 @@ static int ra_patch_walk(int write)
             }
         } else if (current != value) {
             changed = 1;
-            if (write) {
-                for (j = 0; j < width; j++)
-                    memory[j] = (u8)(value >> (j * 8));
-                if (ra_patch_writes < 9998)
-                    ra_patch_writes++;
-            }
+            for (j = 0; j < width; j++)
+                memory[j] = (u8)(value >> (j * 8));
+            if (ra_patch_writes < 9998)
+                ra_patch_writes++;
         }
     }
     return changed;
@@ -473,11 +471,11 @@ static int ra_patch_walk(int write)
 void RA_OnVblank(void)
 {
     if (ra_patch_count) {
-        if (ra_patch_walk(0)) {
-            iFlushCache(WRITEBACK_DCACHE);
-            ra_patch_walk(1);
+        /* One pass through uncached memory: write the game's dirty lines back
+           first, then drop stale instructions only when something changed. */
+        iFlushCache(WRITEBACK_DCACHE);
+        if (ra_patch_walk())
             iFlushCache(INVALIDATE_ICACHE);
-        }
         ra_patch_first_done = 1;
     }
     /* No watch area means the game is not tracked: raudp is never loaded for it
