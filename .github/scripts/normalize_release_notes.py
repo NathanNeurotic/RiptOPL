@@ -15,7 +15,7 @@ from release_table import download_hub
 def description(name):
     fixed = {
         "RIPTOPL.ELF": "Standard loader update; replace your existing ELF.",
-        "RIPTOPL-RA.ELF": "RetroAchievements loader update (requires xeRAbora v1.0.1 or alpha.17+).",
+        "RIPTOPL-RA.ELF": "RetroAchievements loader update (paired with xeRAbora v2.4.0).",
         "APP_RIPTOPL.psu": "Standard app for memory-card import; app files only.",
         "APP_RIPTOPL-RA.psu": "RetroAchievements app for memory-card import; app files only.",
     }
@@ -24,7 +24,7 @@ def description(name):
     if name.endswith("-src.zip"):
         return "Source code snapshot."
     for prefix, text in (
-        ("RIPTOPL-RetroAchievements-", "Full RetroAchievements kit: loader, artwork, PSU and shared cores; requires xeRAbora v1.0.1 or alpha.17+."),
+        ("RIPTOPL-RetroAchievements-", "Full RetroAchievements kit: loader, artwork, PSU and shared cores; paired with xeRAbora v2.4.0."),
         ("RIPTOPL-RA-VARIANTS", "RetroAchievements loader with pad emulation off, and the RA loaders unpacked."),
         ("RIPTOPL-RA-", "RetroAchievements package."),
         # Current bundles are RIPTOPL-VARIANTS.zip/RIPTOPL-DEBUG.zip; older ones carried a version suffix.

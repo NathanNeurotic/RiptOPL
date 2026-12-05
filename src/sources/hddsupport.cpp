@@ -6,6 +6,9 @@
 #include "include/lang.h"
 #include "include/gui.h"
 #include "include/supportbase.h"
+#ifdef RETROACHIEVEMENTS
+#include "include/rapatch.h"
+#endif
 #include "include/hddsupport.h"
 #include "include/diaglog.h"
 #include "include/riptlite.h" // LITE_HAS_*: a RiptOPLite build without this device
@@ -2122,6 +2125,19 @@ void *HddSource::game(item_list_t *itemList, int id)
                                                            (void *)gHddSupport.activeHdl(id);
 }
 
+#ifdef RETROACHIEVEMENTS
+const hdl_game_info_t *hddRaHdlGame(item_list_t *itemList, int id)
+{
+    HddSource *source = hddInstance();
+    if (source->rowView(itemList, id) == LIB_VIEW_PS1)
+        return NULL;
+    id = source->sourceId(itemList, id);
+    if (id < 0 || id >= (int)gHddSupport.hdlGames.count)
+        return NULL;
+    return gHddSupport.activeHdl(id);
+}
+#endif
+
 char *HddSource::name(item_list_t *itemList, int id)
 {
     int ps1 = rowView(itemList, id) == LIB_VIEW_PS1;
@@ -2947,11 +2963,11 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
         return;
     sbEnsureIgrUsbDrivers(compatMode);
 
+#ifdef RETROACHIEVEMENTS
+    RaPatchLaunch patch(gHDDPrefix, game->startup, configSet, NULL, game->start_sector);
+#endif
     if (gHDDPrefix != NULL) {
 #ifdef RETROACHIEVEMENTS
-        // RA: this game's watch list, settled before sysLaunchLoaderElf reads
-        // GetWatchCount() to decide whether the network modules travel with the
-        // launch. Absent is normal -- the game is simply not tracked.
         if (!sbGameRAOff(configSet))
             sbLoadWatchList(gHDDPrefix, game->startup);
 #endif

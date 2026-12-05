@@ -167,8 +167,10 @@ int main(void) {
     assert(packets == 1 && ra_sent_sq == 1 && ra_snap_pending() == 0);
     assert(field(RA_F_RC) == 12345 && field(RA_F_FC) == 9999999);
     puts("PASS: busy and torn snapshots remain pending, then send successfully");
-    reset(); snapshot(41, RA_SNAP_MAX_BYTES); ra_send_one();
+    reset(); snapshot(41, RA_SNAP_MAX_BYTES); ra_snap->pad[0] = 17; ra_send_one();
     assert(packets == 9 && sentBytes == RA_SNAP_MAX_BYTES && field(RA_F_PT) == 8 && field(RA_F_NP) == 9);
+    assert(field(RA_F_W) == 17);
+    snapshot(42, 8); ra_send_one(); assert(field(RA_F_W) == 0);
     puts("PASS: maximum nine-part snapshot includes every byte and its final part");
     for (unsigned fail = 1; fail <= RA_SNAP_PARTS; fail++) {
         reset(); snapshot(41, RA_SNAP_MAX_BYTES); failed_packet = fail;

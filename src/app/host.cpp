@@ -13,6 +13,7 @@
 #include "../ee_core/include/coreconfig.h"
 #ifdef RETROACHIEVEMENTS
 #include "include/rawatch.h"
+#include "include/rapatch.h"
 #include "include/discsupport.h"
 #include "include/ranet.h"
 #include "modules/network/common/ra_snap.h"
@@ -134,26 +135,39 @@ public:
         return RA_EE_WORK_BYTES(count, nodes);
     }
 
-    // Where the card packet starts, cache-line aligned behind the list.
-    static unsigned int raCardOffset(unsigned int listBytes) { return (listBytes + 63) & ~63u; }
+    static unsigned int raWorkAlign(unsigned int bytes) { return (bytes + 63) & ~63u; }
+
+    static unsigned int raPatchBytes(unsigned int start, unsigned int listBytes)
+    {
+        const unsigned int count = raPatchLaunchCount();
+        if (count == 0 || count > RA_PATCH_MAX || start >= 0x00100000)
+            return 0;
+        const unsigned int bytes = count * sizeof(struct ra_patch);
+        // Patches can write at and above 1 MB. Keep the plan below that boundary.
+        return raWorkAlign(raWorkAlign(listBytes) + bytes) <= 0x00100000 - start ? bytes : 0;
+    }
 #endif
 
     unsigned int raWorkBytes(const void *at) override
     {
 #ifdef RETROACHIEVEMENTS
+        const unsigned int start = (unsigned int)(uintptr_t)at;
         const unsigned int list = raListBytes();
         // The kernel keeps module storage from the game. Below 1 MB it must stay below 1 MB, where
         // games load; without room the cards fall back to the pulse.
-        const unsigned int start = (unsigned int)(uintptr_t)at, limit = start < 0x00100000 ? 0x00100000 : 0x02000000;
-        const unsigned int alignedList = raCardOffset(list);
-        if (list == 0 || start > limit || alignedList > limit - start)
+        const unsigned int limit = start < 0x00100000 ? 0x00100000 : 0x02000000;
+        if (start > limit || raWorkAlign(list) > limit - start)
             return 0;
-        if (!RA_EXPERIMENTAL_CARD_DMA || gRAExperimentalCards != 1)
-            return list;
-        const unsigned int total = alignedList + RA_CARD_PACKET_BYTES;
+        const unsigned int patches = raPatchBytes(start, list);
+        if (!patches && raPatchLaunchCount())
+            raLaunchNote("patches-no-room", raPatchLaunchCount() * sizeof(struct ra_patch), start);
+        const unsigned int work = patches ? raWorkAlign(list) + patches : list;
+        if (!list || !RA_EXPERIMENTAL_CARD_DMA || gRAExperimentalCards != 1)
+            return work;
+        const unsigned int total = raWorkAlign(work) + RA_CARD_PACKET_BYTES;
         if (total > limit - start) {
             raLaunchNote("overlay-no-room", RA_CARD_PACKET_BYTES, (int)start);
-            return list;
+            return work;
         }
         return total;
 #else
@@ -185,11 +199,20 @@ public:
         config->raNodeCount = GetNodeCount();
         config->raWorkArea = raWorkArea;
         config->raWorkBytes = raWorkBytes;
-        // Only an active card opt-in with a matching reservation exposes the packet.
         const unsigned int list = raListBytes();
+        const unsigned int patchOffset = raWorkAlign(list);
+        const unsigned int patches = raPatchBytes((unsigned int)(uintptr_t)raWorkArea, list);
+        const bool patchesReserved = raWorkArea && patches && patchOffset + patches <= raWorkBytes;
+        if (patchesReserved) {
+            config->raPatches = raPatchLaunchEntries();
+            config->raPatchCount = raPatchLaunchCount();
+            config->raPatchOffset = patchOffset;
+        }
+        // Only an active card opt-in with a matching reservation exposes the packet.
+        const unsigned int cardOffset = raWorkAlign(patchesReserved ? patchOffset + patches : list);
         const bool cardsReserved = RA_EXPERIMENTAL_CARD_DMA && gRATelemetry && gRAExperimentalCards == 1 &&
-                                   list != 0 && raWorkBytes >= raCardOffset(list) + RA_CARD_PACKET_BYTES;
-        config->raOverlayBuf = cardsReserved ? (u8 *)raWorkArea + raCardOffset(list) : NULL;
+                                   list != 0 && raWorkBytes >= cardOffset + RA_CARD_PACKET_BYTES;
+        config->raOverlayBuf = cardsReserved ? (u8 *)raWorkArea + cardOffset : NULL;
 
         // raudp's companion: the peer the menu verified, else the configured PC, else the
         // share the game streams from (where a passive listener's notices come from).

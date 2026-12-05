@@ -33,6 +33,7 @@
 #include "include/discsupport.h"
 #include "include/achievements.h"
 #include "include/ranet.h"
+#include "include/rapatch.h"
 #include "include/ethsupport.h"
 #include "include/udpfssupport.h"
 #include "include/texcache.h"
@@ -105,6 +106,7 @@ enum GAME_MENU_IDs {
     GAME_RA_CHECK,
     GAME_RA_TEST,
     GAME_RA_ACHIEVEMENTS,
+    GAME_RA_PATCHES,
 #endif
 };
 
@@ -1315,6 +1317,14 @@ void menuReinitMainMenu(void)
     menuInitMainMenu();
 }
 
+#ifdef RETROACHIEVEMENTS
+static bool menuPatchSource(int mode)
+{
+    return mode == HDD_MODE || isMmceMode(mode) ||
+           (mode >= BDM_MODE && mode <= BDM_MODE_LAST && !bdmModeIsPCCF(mode) && !bdmModeIsUDPBD(mode));
+}
+#endif
+
 void menuInitGameMenu(item_list_t *support)
 {
     if (gameMenu)
@@ -1353,6 +1363,9 @@ void menuInitGameMenu(item_list_t *support)
     submenuAppendItem(&gameMenu, -1, NULL, GAME_RA_CHECK, _STR_RA_CHECK_GAME);
     submenuAppendItem(&gameMenu, -1, NULL, GAME_RA_TEST, _STR_RA_TEST_LINK);
     submenuAppendItem(&gameMenu, -1, NULL, GAME_RA_ACHIEVEMENTS, _STR_CAD_VIEW_ACHIEVEMENTS);
+    if (gRAMode == RA_MODE_XERABORA && support &&
+        (menuPatchSource(support->mode) || support->mode == FAV_MODE))
+        submenuAppendItem(&gameMenu, -1, NULL, GAME_RA_PATCHES, _STR_RA_PATCHES);
 #endif
 
     gameMenuCurrent = gameMenu;
@@ -3446,6 +3459,49 @@ static void menuCheckSelectedGameSupport(void)
     guiUnlock();
 }
 
+static void menuPatchSelectedGame()
+{
+    char root[256] = "", startup[16] = "", image[256] = "", alternate[32];
+    unsigned int sector = 0;
+    guiLock();
+    if (selected_item && selected_item->item && selected_item->item->current &&
+        selected_item->item->userdata && gRAMode == RA_MODE_XERABORA && !gameMenuCoreIsNeutrino() &&
+        !(configGetStrCopy(itemConfig, CONFIG_ITEM_ALTSTARTUP, alternate, sizeof(alternate)) && alternate[0])) {
+        item_list_t *support = static_cast<item_list_t *>(selected_item->item->userdata), source;
+        int id = selected_item->item->current->item.id;
+        if (menuSelectedRowView(support) == LIB_VIEW_PS1)
+            support = NULL;
+        if (support && support->mode == FAV_MODE)
+            support = gFavSupport.sourceItem(id, &source, &id);
+        if (support && menuPatchSource(support->mode) && !(support->flags & MODE_FLAG_READ_ONLY) &&
+            gsOf(support)->hasGame() && gsOf(support)->hasPrefix()) {
+            const char *prefix = gsOf(support)->prefix(support);
+            if (prefix && prefix[0]) {
+                snprintf(root, sizeof(root), "%s", prefix);
+                if (support->mode == HDD_MODE) {
+                    const auto *game = hddRaHdlGame(support, id);
+                    if (game) {
+                        sector = game->start_sector;
+                        snprintf(startup, sizeof(startup), "%s", game->startup);
+                    }
+                } else {
+                    const auto *game = static_cast<const base_game_info_t *>(gsOf(support)->game(support, id));
+                    if (game && (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO) &&
+                        !strcasecmp(game->extension, ".iso")) {
+                        sbCreatePath(game, image, root, "/", 0);
+                        snprintf(startup, sizeof(startup), "%s", game->startup);
+                    }
+                }
+            }
+        }
+    }
+    guiUnlock();
+    if (root[0] && startup[0] && (sector || image[0]))
+        raPatchMenu(root, startup, image, sector);
+    else
+        guiShowRANotice(_l(_STR_RA_PATCH_UNAVAILABLE), NULL);
+}
+
 // A USB VCD's set, from the PS1 menu (or a VCD favourite). Other PS1 rows cannot be tracked.
 // Under guiLock, as menuCheckSelectedGameSupportLocked.
 static void menuOpenSelectedVcdAchievementsLocked(void)
@@ -3519,6 +3575,8 @@ void menuHandleInputGameMenu()
 #ifdef RETROACHIEVEMENTS
         if (menuID == GAME_RA_CHECK) {
             menuCheckSelectedGameSupport();
+        } else if (menuID == GAME_RA_PATCHES) {
+            menuPatchSelectedGame();
         } else if (menuID == GAME_RA_ACHIEVEMENTS) {
             // A whole ISO hashes; HDLoader entries and PS1 rows have no image to read here.
             // Under guiLock with the row present, as menuCheckSelectedGameSupport.

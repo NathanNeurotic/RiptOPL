@@ -31,6 +31,7 @@ int disable_padOpen_hook = 1;
 extern void *_end;
 
 #ifdef RETROACHIEVEMENTS
+#include "ra.h"
 /* Set only after the IOP snapshot buffer and RAUDP module are ready. */
 extern unsigned int ra_snap_iop;
 #endif
@@ -75,7 +76,8 @@ u32 New_SifSetDma(SifDmaTransfer_t *sdd, s32 len)
        snapshot tick. With a worker its handler already ticks, so never
        both. Only after reset/module setup succeeds; failed or disabled
        telemetry must not introduce a VBLANK handler into the running game. */
-    if (((g_compat_mask & COMPAT_MODE_6) || g_ee_core_config.igrStack == NULL) && ra_snap_iop != 0)
+    if (((g_compat_mask & COMPAT_MODE_6) || g_ee_core_config.igrStack == NULL) &&
+        (ra_snap_iop != 0 || RA_PatchesActive()))
         Install_RA_Vblank();
 #endif
 

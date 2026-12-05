@@ -31,6 +31,10 @@ typedef struct
     u32 total_size_in_kb;
 } hdl_game_info_t;
 
+#ifdef RETROACHIEVEMENTS
+const hdl_game_info_t *hddRaHdlGame(item_list_t *itemList, int id);
+#endif
+
 typedef struct
 {
     u32 count;

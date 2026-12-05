@@ -21,6 +21,7 @@
 #include <stdint.h>
 #include "../../modules/network/common/ra_snap.h"
 #include "../../modules/network/common/ra_watch.h"
+#include "../../modules/network/common/ra_patch.h"
 
 /* Interrupt-safe SIF DMA entry points. libkernel.a exports them, but
    sifdma.h does not declare them. */
@@ -45,6 +46,10 @@ static unsigned int ra_snap_skip = 0;
 static unsigned int ra_snap_fail = 0;
 static unsigned int ra_frames = 0;
 static unsigned int ra_snap_every = 1;
+static const struct ra_patch *ra_patches;
+static unsigned int ra_patch_count;
+static u32 ra_patch_writes;
+static int ra_patch_first_done;
 
 /* COP0 Count, for the cost of the reads. The clock is not assumed: the
    PC gets the ticks per frame alongside. */
@@ -116,6 +121,36 @@ int RA_SnapBytes(void)
     return ra_snap_bytes; /* RA_SetupWatchList sets it only for an accepted list */
 }
 
+int RA_PatchesActive(void)
+{
+    return ra_patch_count != 0;
+}
+
+static void ra_setup_patches(const struct EECoreConfig_t *config)
+{
+    const unsigned int base = (uintptr_t)config->raWorkArea;
+    const unsigned int offset = config->raPatchOffset;
+    const unsigned int count = config->raPatchCount;
+    if (count == 0 || count > RA_PATCH_MAX || config->raPatches == NULL || base == 0 ||
+        (base & 63) != 0 || (offset & 63) != 0 || base >= 0x00100000)
+        return;
+    const unsigned int bytes = count * sizeof(struct ra_patch);
+    if (offset >= 0x00100000 - base || config->raWorkBytes < offset ||
+        bytes > 0x00100000 - base - offset || bytes > config->raWorkBytes - offset)
+        return;
+
+    for (unsigned int i = 0; i < count; i++) {
+        if (!raPatchValid(config->raPatches[i]))
+            return;
+    }
+
+    struct ra_patch *plan = (struct ra_patch *)((u8 *)config->raWorkArea + offset);
+    for (unsigned int i = 0; i < count; i++)
+        plan[i] = config->raPatches[i];
+    ra_patches = plan;
+    ra_patch_count = count;
+}
+
 void RA_SetupWatchList(void)
 {
     USE_LOCAL_EECORE_CONFIG;
@@ -129,6 +164,13 @@ void RA_SetupWatchList(void)
     ra_snap_every = 1;
     ra_snap_buf = NULL;
     ra_watch = NULL;
+    ra_patches = NULL;
+    ra_patch_count = 0;
+    ra_patch_writes = 0;
+    ra_patch_first_done = 0;
+
+    ra_setup_patches(config);
+    const unsigned int watchCapacity = ra_patch_count ? config->raPatchOffset : config->raWorkBytes;
 
     if (config->raWatchList == NULL || config->raWatchCount <= 0)
         return;
@@ -139,7 +181,7 @@ void RA_SetupWatchList(void)
     if (config->raSnapBytes <= 0 || config->raSnapBytes > RA_SNAP_MAX_BYTES)
         return;
     if (!raWatchEntriesValid(config->raWatchList, config->raWatchCount, config->raSnapBytes) ||
-        config->raWorkBytes < (unsigned int)RA_EE_WORK_BYTES(config->raWatchCount, 0))
+        watchCapacity < (unsigned int)RA_EE_WORK_BYTES(config->raWatchCount, 0))
         return;
 
     ra_snap_buf = (u8 *)config->raWorkArea;
@@ -160,7 +202,7 @@ void RA_SetupWatchList(void)
         return;
     if (config->raNodeCount > RA_NODE_MAX)
         return;
-    if (config->raWorkBytes < (unsigned int)RA_EE_WORK_BYTES(ra_watch_count, config->raNodeCount))
+    if (watchCapacity < (unsigned int)RA_EE_WORK_BYTES(ra_watch_count, config->raNodeCount))
         return;
     if (ra_watch_bytes + config->raNodeCount * RA_NODE_PAIR_BYTES > RA_SNAP_MAX_BYTES)
         return;
@@ -233,6 +275,8 @@ static void ra_snap_send(void)
     /* The client matches count against its own list and reads bytes to
        tell whether this console resolves chains. */
     s->bytes = (unsigned int)ra_snap_bytes;
+    // xeRAbora: zero without patches, otherwise the write count plus one.
+    s->pad[0] = ra_patch_count ? ra_patch_writes + 1 : 0;
 
     for (i = 0; i < (int)sizeof(s->game_id); i++)
         s->game_id[i] = config->GameID[i];
@@ -391,8 +435,76 @@ static void ra_snap_send(void)
 }
 
 
+/* xeRAbora 2.4's RAX1 interpreter, adapted from hacan359's OPL agent.
+   The complete plan was validated at setup, outside interrupt context. */
+static int ra_patch_holds(unsigned int kind, u32 current, u32 value)
+{
+    switch (kind) {
+        case 0:
+            return current == value;
+        case 1:
+            return current != value;
+        case 2:
+            return current < value;
+        case 3:
+            return current > value;
+        case 4:
+            return (current & value) == 0;
+        default:
+            return (current & value) != 0;
+    }
+}
+
+static int ra_patch_walk(int write)
+{
+    unsigned int i, skip = 0;
+    int changed = 0;
+    for (i = 0; i < ra_patch_count; i++) {
+        const struct ra_patch patch = ra_patches[i];
+        const unsigned int op = RA_PATCH_OP(patch.word);
+        const unsigned int width = raPatchWidth(patch);
+        const u32 value = patch.value & (0xffffffffu >> (32 - width * 8));
+        volatile u8 *memory = (volatile u8 *)UNCACHED_SEG(RA_PATCH_ADDR(patch.word));
+        unsigned int j;
+        u32 current = 0;
+
+        if ((patch.word & RA_PATCH_EXT) && skip) {
+            skip--;
+            continue;
+        }
+        if (op != RA_PATCH_COND && (patch.word & RA_PATCH_ONCE) && ra_patch_first_done)
+            continue;
+        for (j = 0; j < width; j++)
+            current |= (u32)memory[j] << (j * 8);
+        if (op == RA_PATCH_COND) {
+            if (!ra_patch_holds(RA_PATCH_COND_KIND(patch.value), current, value)) {
+                skip = patch.value >> 24;
+                if (!skip)
+                    skip = 1;
+            }
+        } else if (current != value) {
+            changed = 1;
+            if (write) {
+                for (j = 0; j < width; j++)
+                    memory[j] = (u8)(value >> (j * 8));
+                if (ra_patch_writes < 9998)
+                    ra_patch_writes++;
+            }
+        }
+    }
+    return changed;
+}
+
 void RA_OnVblank(void)
 {
+    if (ra_patch_count) {
+        if (ra_patch_walk(0)) {
+            iFlushCache(WRITEBACK_DCACHE);
+            ra_patch_walk(1);
+            iFlushCache(INVALIDATE_ICACHE);
+        }
+        ra_patch_first_done = 1;
+    }
     /* No watch area means the game is not tracked: raudp is never loaded for it
        (RA_SnapBytes() stays 0), so no event can arrive. Keep such games out of the
        per-frame polling and GS overlay path. A tracked game keeps counting while
