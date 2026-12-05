@@ -129,6 +129,10 @@ extern int gPCPort;
 // Please keep these string lengths in-sync with the limits within CDVDMAN.
 extern char gPCShareNBAddress[17];
 extern char gPCShareName[32];
+// SMB Ember Share, empty by default: a second share on the same server, with the same login, that holds
+// EMBER/ (and an ART/ for those games). Connected next to the Share as smb1:; empty, Ember games come
+// from the Share.
+extern char gPCEmberShareName[32];
 extern char gPCUserName[32];
 extern char gPCPassword[32];
 

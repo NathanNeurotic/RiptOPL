@@ -53,8 +53,10 @@ static int half(const char **names, int ember, base_game_info_t **out) {
     for (int i = 0; i < n; i++) { snprintf((*out)[i].name, sizeof((*out)[i].name), "%s", names[i]); (*out)[i].ember = ember; snprintf((*out)[i].extension, sizeof((*out)[i].extension), "%s", ember ? ".CUE" : ".VCD"); }
     return n;
 }
-static int vcdFillGameList(const char *p, base_game_info_t **out) { (void)p; return half(vcdNames, 0, out); }
-static int cueFillGameListUnsorted(const char *p, base_game_info_t **out) { (void)p; return half(cueNames, 1, out); }
+static const char *vcdFrom, *cueFrom; /* the roots each half was read from */
+static int vcdFillGameList(const char *p, base_game_info_t **out) { vcdFrom = p; return half(vcdNames, 0, out); }
+static int cueFillGameListUnsorted(const char *p, base_game_info_t **out) { cueFrom = p; return half(cueNames, 1, out); }
+int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount, const char *cuePrefix = NULL); // as cuesupport.h
 static int has(base_game_info_t *rows, int n, const char *name, int ember) {
     for (int i = 0; i < n; i++)
         if (!strcmp(rows[i].name, name) && rows[i].ember == ember) return 1;
@@ -66,6 +68,10 @@ int main(void) {
     gPs1Duplicates = PS1_DUP_BOTH;
     int n = 0;
     assert((n = ps1FillGameList("mass0:/", &rows, n)) == 13);
+    assert(!strcmp(vcdFrom, "mass0:/") && !strcmp(cueFrom, "mass0:/"));
+    /* ETH's SMB Ember Share: the Ember half from smb1:, POPSTARTER's from the Share. */
+    assert((n = ps1FillGameList("smb0:PS2\\", &rows, n, "smb1:")) == 13);
+    assert(!strcmp(vcdFrom, "smb0:PS2\\") && !strcmp(cueFrom, "smb1:"));
     gPs1Duplicates = PS1_DUP_EMBER;
     assert((n = ps1FillGameList("mass0:/", &rows, n)) == 9);
     assert(has(rows, n, "Ape Escape", 1) && has(rows, n, "MediEvil", 1) && !has(rows, n, "XX.SCUS_944.26.Ape Escape", 0));
