@@ -368,21 +368,24 @@ static void gip_send_rumble(int pad, u8 strong, u8 weak);
 
 static void gip_out_cb(int resultCode, int bytes, void *arg)
 {
-    int state, sent = 0;
+    int state, resend = 0;
     CpuSuspendIntr(&state);
     int pad = gip_callback_pad(arg);
     if (pad >= 0) {
-        gip_rumble_valid[pad] = sent = resultCode == USB_RC_OK && bytes == 13;
+        gip_rumble_valid[pad] = resultCode == USB_RC_OK && bytes == 13;
         if (gip_rumble_valid[pad]) {
             gip_rumble_last[pad][0] = gip_rumble_buf[pad][8];
             gip_rumble_last[pad][1] = gip_rumble_buf[pad][9];
         }
         gip_rumble_inflight[pad] = 0;
+        // Levels that changed while this transfer owned the buffer -- above all the stop sent on unload, after
+        // which nothing polls -- go out now, even if this transfer failed. A failed packet that already carried
+        // the current levels is left to the next poll, so a dead pad cannot loop here.
+        resend = gip_rumble_valid[pad] || gip_rumble_buf[pad][8] != ds34pad[pad].lrum ||
+                 gip_rumble_buf[pad][9] != ds34pad[pad].rrum;
     }
     CpuResumeIntr(state);
-    // Levels that changed while this transfer owned the buffer -- above all the stop sent on unload, after
-    // which nothing polls -- go out now. Only after a good transfer: a failing pad retries on the next poll.
-    if (sent)
+    if (resend)
         gip_send_rumble(pad, ds34pad[pad].lrum, ds34pad[pad].rrum);
 }
 

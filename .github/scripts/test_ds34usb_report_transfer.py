@@ -197,32 +197,41 @@ int main(void)
     RUMBLE(0xFF, WEAK);
     assert(attempts == 4 && gip_rumble_inflight[P] && wire_size == 13 && wire[8] == 0xFF && wire[9] == 0xFF);
     void *older = argument;
+    // A stop requested while that transfer is in flight, and the transfer fails: the menu driver sends
+    // the stop from the callback (after unload nothing polls again); PADEMU leaves it to the next poll.
     RUMBLE(0, 0);
     assert(attempts == 4 && wire[8] == 0xFF);
-    complete(1, 0, argument); // a failed transfer never re-sends from the callback
-    assert(attempts == 4 && !gip_rumble_inflight[P]);
+    complete(1, 0, argument);
+    assert(attempts == 4 + MENU && gip_rumble_inflight[P] == MENU);
+    if (MENU) {
+        assert(wire[8] == 0 && wire[9] == 0 && wire[12] == 0);
+        complete(1, 0, argument); // the stop itself failed: same levels, so no loop on a dead pad
+        assert(attempts == 5 && !gip_rumble_inflight[P]);
+    }
+    int sent = attempts;
     RUMBLE(0xFF, WEAK);
-    assert(attempts == 5 && wire[2] == 4);
+    assert(attempts == sent + 1);
     complete(USB_RC_OK, 13, argument);
-    assert(attempts == 5 && !gip_rumble_inflight[P]);
+    assert(attempts == sent + 1 && !gip_rumble_inflight[P]);
     RUMBLE(0xFF, WEAK);
-    assert(attempts == 5);
+    assert(attempts == sent + 1);
     RUMBLE(0, 0);
-    assert(attempts == 6 && wire[8] == 0 && wire[9] == 0 && wire[12] == 0);
+    assert(attempts == sent + 2 && wire[8] == 0 && wire[9] == 0 && wire[12] == 0);
 
-    // A change made while a transfer owns the buffer: the menu driver sends it as soon as the
-    // transfer completes (nothing may poll again, e.g. the stop on unload); PADEMU on the next poll.
+    // A change made while a transfer owns the buffer, and the transfer succeeds: the menu driver
+    // sends it as soon as the transfer completes; PADEMU on the next poll.
     RUMBLE(0x40, 0);
-    assert(attempts == 6);
+    assert(attempts == sent + 2);
     complete(USB_RC_OK, 13, argument);
-    assert(attempts == (MENU ? 7 : 6) && gip_rumble_inflight[P] == MENU);
+    assert(attempts == sent + 2 + MENU && gip_rumble_inflight[P] == MENU);
     RUMBLE(0x40, 0);
-    assert(attempts == 7 && gip_rumble_inflight[P] && wire[8] == 0x40 && wire[9] == 0);
+    assert(attempts == sent + 3 && gip_rumble_inflight[P] && wire[8] == 0x40 && wire[9] == 0);
 
     // Simulate a reconnect while an old callback is queued.
     gip_generation[P] += MAX_PADS;
     complete(USB_RC_OK, 13, older);
-    assert(gip_rumble_inflight[P] && attempts == 7);
+    complete(1, 0, older);
+    assert(gip_rumble_inflight[P] && attempts == sent + 3);
     PENDING = 1;
     gip_buf[P][0] = GIP_CMD_INPUT;
     gip_buf[P][4] = 0x10;
@@ -238,7 +247,8 @@ int main(void)
 
     refuse = 1;
     gip_init_attempts[P] = 0;
-    assert(!gip_submit_init(P) && attempts == 9);
+    sent = attempts;
+    assert(!gip_submit_init(P) && attempts == sent + 2);
     gip_init_cb(1, 0, gip_callback_arg(P));
     assert(release_count == 1);
 }
