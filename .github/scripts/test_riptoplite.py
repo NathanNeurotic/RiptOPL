@@ -284,8 +284,13 @@ class ChannelTests(unittest.TestCase):
             self.assertIn(f"/releases/download/rolling-lite/RIPTOPLITE-RA-{options['title']}-v1.2.0-Beta-4000.zip)", body)
             self.assertIn(f"/releases/download/rolling-lite/RIPTOPLITE-{options['title']}-UNPAKT.ELF)", body)
             self.assertIn(f"/releases/download/rolling-lite/RIPTOPLITE-RA-{options['title']}-UNPAKT-v1.2.0-Beta-4000.zip)", body)
-        self.assertLess(body.index("## Recommended downloads"), body.index("<h3>Loaders:"))
-        # The full RiptOPL kit leads every release, Lite included: it is the safe pick for anyone unsure.
+        self.assertLess(body.index("[Jump to the download tables](#download-tables)"), body.index("## Changes"))
+        self.assertLess(body.index("## Changes"), body.index("## Recommended downloads"))
+        self.assertLess(body.index("## Recommended downloads"), body.index("## Download tables"))
+        self.assertLess(body.index("### Loaders:"), body.index("### Other files:"))
+        self.assertNotIn("<details", body)
+        self.assertTrue(body.rstrip().splitlines()[-1].startswith("|"))
+        # The full RiptOPL kit is still the first recommendation, Lite included.
         self.assertIn("## Recommended downloads\n\n### Start here: [RIPTOPL-v1.2.0-Beta-4000.zip](https://github.com/NathanNeurotic/"
                       "RiptOPL/releases/download/rolling/RIPTOPL-v1.2.0-Beta-4000.zip)\n\nNot sure what to pick?", body)
         self.assertTrue(body.startswith(release_table.download_buttons() +
