@@ -281,11 +281,14 @@ int sysLaunchDisc(int (*progress)(void))
     // Consume the per-disc pad override exactly once: snapshot it into locals and clear the statics
     // up front, so a launch that bails (no disc, cancelled, malformed "disc,..." arg) cannot leave a
     // stale override for a later manual Launch Disc. Launchstation sets it immediately before each
-    // call, so this launch still sees the value meant for it.
+    // call, so this launch still sees the value meant for it. Only RA editions boot discs with
+    // PADEMU (their ee_core has DISC_MODE); the others just drop the override.
+#if defined(RETROACHIEVEMENTS) && defined(PADEMU)
     const int discCfgGiven = sDiscCfgGiven;
     const int discPadEnable = sDiscPadEnable;
     const unsigned int discPadSettings = sDiscPadSettings;
     const unsigned int discMacroSettings = sDiscMacroSettings;
+#endif
     sDiscCfgGiven = 0;
     sDiscPadEnable = 1;
     sDiscPadSettings = 0x010100;
