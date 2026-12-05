@@ -377,19 +377,18 @@ int NeutrinoLauncher::fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmc
 }
 
 // i.LINK: the Neutrino install's own iLinkman.irx / IEEE1394_bd_mini.irx are what its in-game
-// environment loads after the game's IOP reset (config/bsd-ilink.toml). The stock SDK pair never logs
-// out and gives up its LOGIN after about 0.8 s, inside the drive's hold on the menu's login, so a launch
-// boots or black-screens depending on timing. This ELF embeds the fixed pair (ps2.yaml *_fork). Every
-// RiptOPL and Launchstation kit ships one pinned build of it in neutrino/modules/ (ship/neutrino-ilink/,
-// tools/package_edition.py): the standard edition's. The RA and Lite editions are built with GCC, so
-// their embedded build of the same source differs, and the kit's files are accepted by size and CRC-32.
+// environment loads after the game's IOP reset (config/bsd-ilink.toml). Kits used to replace them with
+// RiptOPL's modified pair (ps2.yaml *_fork, which the OPL core still loads); with that pair a drive the
+// stock pair finds was not found (FifthFox). Kits now keep Neutrino's own pair, so a folder that still
+// holds the modified one gets a note. Recognised as this ELF's embedded build or the last pinned kit
+// build (ship/neutrino-ilink/, the standard edition's LLVM build), by size and CRC-32.
 #define KIT_ILINKMAN_SIZE 13791
 #define KIT_ILINKMAN_CRC 0x6edcd775UL
 #define KIT_IEEE1394_BD_SIZE 11503
 #define KIT_IEEE1394_BD_CRC 0xc3ac9b0fUL
 
-// 1 when <workDir>/modules/<name> is this ELF's embedded build (ours/size) or the kit's pinned file.
-// workDir is the folder Neutrino runs in (its -cwd).
+// 1 when <workDir>/modules/<name> is RiptOPL's modified build: this ELF's embedded one (ours/size) or
+// the last pinned kit file. workDir is the folder Neutrino runs in (its -cwd).
 static int neutrinoIlinkModuleIsOurs(const char *workDir, const char *name, const unsigned char *ours, unsigned int size,
                                      unsigned int kitSize, unsigned long kitCrc)
 {
@@ -398,9 +397,9 @@ static int neutrinoIlinkModuleIsOurs(const char *workDir, const char *name, cons
     size_t len = strlen(workDir);
     const char *sep = (len > 0 && (workDir[len - 1] == '/' || workDir[len - 1] == '\\' || workDir[len - 1] == ':')) ? "" : "/";
     if (len == 0)
-        return 1; // no derivable folder: nothing to check against
+        return 0; // no derivable folder: nothing to check
     if (snprintf(path, sizeof(path), "%s%smodules/%s", workDir, sep, name) >= (int)sizeof(path))
-        return 1;
+        return 0;
     int fd = open(path, O_RDONLY);
     if (fd < 0)
         return 0;
@@ -489,21 +488,21 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     char partname[256], bdmCurrentDriver[32];
     compatmask = sbGetCompatModes(configSet, 1); // same source sbPrepare reads; no IRX patch needed
     configGetStrCopy(configSet, CONFIG_ITEM_NEUTRINO_ARGS, neutrinoExtraArgs, sizeof(neutrinoExtraArgs));
-    // Not a gate: an older pair can still boot when the drive's hold has already ended. Checked where
-    // Neutrino will load them: its working directory, so a global or per-game -cwd= is honoured.
+    // Not a gate. Checked where Neutrino will load them: its working directory, so a global or
+    // per-game -cwd= is honoured.
     char workDir[256];
     if (bdmDriverIsIlink(pDeviceData->bdmDriver) && sysNeutrinoWorkDir(neutrinoPath, neutrinoExtraArgs, workDir, sizeof(workDir)) == 0 &&
-        (!neutrinoIlinkModuleIsOurs(workDir, "iLinkman.irx", (const unsigned char *)iLinkman_irx, size_iLinkman_irx,
+        (neutrinoIlinkModuleIsOurs(workDir, "iLinkman.irx", (const unsigned char *)iLinkman_irx, size_iLinkman_irx,
                                     KIT_ILINKMAN_SIZE, KIT_ILINKMAN_CRC) ||
-         !neutrinoIlinkModuleIsOurs(workDir, "IEEE1394_bd_mini.irx", (const unsigned char *)IEEE1394_bd_irx, size_IEEE1394_bd_irx,
+         neutrinoIlinkModuleIsOurs(workDir, "IEEE1394_bd_mini.irx", (const unsigned char *)IEEE1394_bd_irx, size_IEEE1394_bd_irx,
                                     KIT_IEEE1394_BD_SIZE, KIT_IEEE1394_BD_CRC))) {
-        LOG("[NEUTRINO] %s: its i.LINK driver pair is not this release's fixed pair\n", workDir);
+        LOG("[NEUTRINO] %s: its i.LINK driver pair is RiptOPL's modified one\n", workDir);
         // Name the folder: the game's own drive is searched before the memory cards and other drives
-        // (sbResolveNeutrinoPath), so an older copy there is the one used even after the kit's copy
+        // (sbResolveNeutrinoPath), so a copy there is the one used even after the kit's copy
         // was put somewhere else.
-        char ilinkMsg[160 + sizeof(workDir)]; // the text and the longest folder, never cut
+        char ilinkMsg[168 + sizeof(workDir)]; // the text and the longest folder, never cut
         snprintf(ilinkMsg, sizeof(ilinkMsg),
-                 "The Neutrino in %s has an older i.LINK driver. Copy neutrino/modules/iLinkman.irx and IEEE1394_bd_mini.irx from this RiptOPL release into its modules folder.",
+                 "The Neutrino in %s has RiptOPL's older i.LINK driver. Copy neutrino/modules/iLinkman.irx and IEEE1394_bd_mini.irx from this RiptOPL release into its modules folder.",
                  workDir);
         host::ui().warning(ilinkMsg, 8);
     }

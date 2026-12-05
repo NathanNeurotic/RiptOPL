@@ -16,12 +16,11 @@ bundles the newest published archive, including named betas and the moving devel
 with its GitHub SHA-256 verified at packaging time. It ships under [Neutrino](https://github.com/ps2max32/neutrino)'s
 **AFL-3.0** licence. We add one file to that folder — `config/bsd-udpfsbd.toml`, because
 Neutrino ships `udpfs_bd.irx` without a matching `-bsd` token and RiptOPL launches UDPFS as
-`-bsd=udpfsbd` — and replace the i.LINK pair: `modules/IEEE1394_bd_mini.irx` and its manager
-`modules/iLinkman.irx` are RiptOPL's builds of the same ps2sdk modules (`modules/ilink/IEEE1394_bd` and
-`modules/ilink/iLinkman`, see their `ORIGIN.txt`). Every kit, RetroAchievements included, and Launchstation's kit ship the same pinned build of these two modules, the standard edition's (`ship/neutrino-ilink/`). Only the two modules are shared: the RetroAchievements kit's `neutrino/` folder is NULD's RA runtime, so keep each folder with its own loader. The manager carries the transmit-cancel, alarm and
-receive-FIFO fixes the driver relies on. The stock driver gives up logging in to an i.LINK drive before the drive lets go of the login held
-across an IOP reset, so i.LINK games never started. Packaging fails rather than ship the stock
-files. Nothing else of [rickgaiser](https://github.com/rickgaiser)'s is altered or removed. Not yet confirmed on hardware.
+`-bsd=udpfsbd`. The i.LINK pair (`modules/IEEE1394_bd_mini.irx` and `modules/iLinkman.irx`) is
+Neutrino's own, unchanged. Kits built before 2026-12-05 replaced it with RiptOPL's modified pair
+(`ship/neutrino-ilink/`), and with that pair an i.LINK drive the stock pair finds was not found after a
+game's IOP reset. An i.LINK launch from a Neutrino folder that still holds the modified pair shows a note
+to copy the two files from a current kit. Nothing else of [rickgaiser](https://github.com/rickgaiser)'s is altered or removed. Not yet confirmed on hardware.
 
 [Neutrino](https://github.com/ps2max32/neutrino) is deliberately **UI-agnostic**: it has no interface of its own, and that is exactly what
 makes a front-end like this one possible. RiptOPL is one of several — **[LUNA](https://github.com/dnunezx/LUNA)**
