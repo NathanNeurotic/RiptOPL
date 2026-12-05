@@ -240,6 +240,15 @@ def rewrite_url(url, kind, origin, sha, image=False):
 
 
 class Converter(MarkdownConverter):
+    def convert_table(self, el, text, parent_tags):
+        # Pipe tables only support column headers; converting a row header to a
+        # data cell loses its semantics and trips the table structure validator.
+        # Keep such tables as HTML, with the already rewritten links and anchors.
+        # Encode newlines so a blank line cannot terminate the Markdown HTML block.
+        if el.select_one('tbody th, th[scope="row"], th[scope="rowgroup"]'):
+            return "\n\n" + str(el).replace("\n", "&#10;") + "\n\n"
+        return super().convert_table(el, text, parent_tags)
+
     def convert_code(self, el, text, parent_tags):
         result = super().convert_code(el, text, parent_tags)
         if {"td", "th"} & parent_tags:
@@ -298,6 +307,16 @@ def convert_site(path, sha):
         raise ValueError(f"No main.content in {path}")
     for tag in main.select("script, style, button, input, .toc, footer, .fork-gap-controls, .fork-gap-count, .directory-alpha"):
         tag.decompose()
+    # The Lite picker uses adjacent bold labels and small descriptions, visually
+    # separated by CSS. In Markdown, **Name**Description can fail the closing
+    # delimiter rule and expose literal asterisks. Give each option a paragraph
+    # and separate the label from its description without dropping any text.
+    for label in main.select("#lite-selector .lite-devices label"):
+        for title in label.select("b, strong"):
+            description = title.find_next_sibling("small")
+            if description is not None:
+                title.insert_after(" ")
+        label.name = "p"
     # Retain every explicit website anchor, including anchors on containers.
     for tag in list(main.select("[id]")):
         anchor = soup.new_tag("a", attrs={"name": tag["id"]})

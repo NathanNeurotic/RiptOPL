@@ -106,6 +106,9 @@ void EthSupport::smbConnect(void)
     smbOpenShare_in_t openshare;
     int result;
 
+    emberPrefix_[0] = '\0';
+    emberConnected_ = 0;
+
     // open tcp connection with the server / logon to SMB server
     if (gPCShareAddressIsNetBIOS) {
         if (nbnsFindName(gPCShareNBAddress, share_ip_address) != 0) {
@@ -193,6 +196,7 @@ void EthSupport::smbConnect(void)
                     int dialect = fileXioDevctl(base_, SMB2_DEVCTL_GETDIALECT, NULL, 0, NULL, 0);
                     smbNegotiatedDialect_ = dialect > 0 ? dialect : 0;
                     LOG("ETHSUPPORT share open, SMB dialect 0x%04x\n", smbNegotiatedDialect_);
+                    smbConnectEmber();
                 }
             }
         } else {
@@ -216,6 +220,7 @@ int EthSupport::smbDisconnect(void)
     // when LOGON succeeded but OPENSHARE did not; returning early there used to leave that partial
     // session alive, so the next explicit reconnect was not actually a clean retry.
     smbNegotiatedDialect_ = 0;
+    emberConnected_ = 0; // both drivers close smb1:'s share with smb0:'s
     shareRet = fileXioDevctl(base_, SMB_DEVCTL_CLOSESHARE, NULL, 0, NULL, 0);
     logoffRet = fileXioDevctl(base_, SMB_DEVCTL_LOGOFF, NULL, 0, NULL, 0);
     if (shareRet < 0)
@@ -417,6 +422,51 @@ void EthSupport::nfsConnectEmber()
     int rv = fileXioDevctl("nfs:", NFS_DEVCTL_CONNECT, &in, sizeof(in), NULL, 0);
     LOG("ETHSUPPORT NFS Ember connect %s: %d\n", in.url, rv);
     emberConnected_ = rv == 0 || rv == -EEXIST;
+}
+
+/*
+  The SMB Ember Share, opened as smb1: beside the open Share: a second share on the same server and
+  session, so the same user and password (smbman and smb2man both connect it as a second tree on the
+  Share's logon, and both close it with the Share). Called after smbConnect has opened the Share, and
+  again by an explicit Refresh: smb1:'s ECHO tells, without a round trip, whether the driver still has
+  it (a session the driver built again after the server dropped it reopens both shares itself), and a
+  share that is not open is opened again on its own, the Share's connection untouched. A set share that
+  does not open keeps ps1Prefix on smb1:, so the page lists no Ember games instead of the Share's, and
+  the PS2 and POPSTARTER games stay as they are. Ember reads its game through smb1: on the live driver,
+  as it reads smb0: today.
+*/
+void EthSupport::smbConnectEmber()
+{
+    if (gPCEmberShareName[0] == '\0' || gPCShareName[0] == '\0') {
+        emberPrefix_[0] = '\0';
+        emberConnected_ = 0;
+        return;
+    }
+    snprintf(emberPrefix_, sizeof(emberPrefix_), "%s", "smb1:");
+    if (emberConnected_ && fileXioDevctl("smb1:", SMB_DEVCTL_ECHO, NULL, 0, NULL, 0) == 0)
+        return;
+
+    smbOpenShare_in_t openshare;
+    memset(&openshare, 0, sizeof(openshare));
+    snprintf(openshare.ShareName, sizeof(openshare.ShareName), "%s", gPCEmberShareName);
+    // The tree connect's password, as smbConnect gives the Share's (user-level servers ignore it).
+    if (gPCPassword[0] != '\0') {
+        smbGetPasswordHashes_in_t passwd;
+        smbGetPasswordHashes_out_t hashes;
+        strncpy(passwd.password, gPCPassword, sizeof(passwd.password));
+        if (fileXioDevctl(base_, SMB_DEVCTL_GETPASSWORDHASHES, &passwd, sizeof(passwd), &hashes, sizeof(hashes)) == 0) {
+            memcpy(openshare.Password, &hashes, sizeof(hashes));
+            openshare.PasswordType = HASHED_PASSWORD;
+        } else {
+            strncpy(openshare.Password, gPCPassword, sizeof(openshare.Password));
+            openshare.PasswordType = PLAINTEXT_PASSWORD;
+        }
+    } else {
+        openshare.PasswordType = NO_PASSWORD;
+    }
+    int rv = fileXioDevctl("smb1:", SMB_DEVCTL_OPENSHARE, &openshare, sizeof(openshare), NULL, 0);
+    LOG("ETHSUPPORT SMB Ember share %s: %d\n", gPCEmberShareName, rv);
+    emberConnected_ = rv >= 0;
 }
 
 // Which browse driver the next load uses: nfsman for NFS, smbman/smb2man for SMB, and its base device.
@@ -756,9 +806,12 @@ void EthSupport::checkedRefreshSmb()
         reconnectSmb();
         return;
     }
-    // An NFS Ember Export that did not connect (its server was down, say) is tried again here, on its own.
+    // An Ember Export or Share that did not connect (its server was down, or the share was refused) is
+    // tried again here, on its own.
     if (nfs())
         nfsConnectEmber();
+    else
+        smbConnectEmber();
     // A healthy session keeps its open ART/BGM handles. Refresh either PS1 or PS2 backing view.
     ps1Rescan_ = 1;
     host::library().markDirty(ETH_MODE);
@@ -910,11 +963,13 @@ int EthSource::update(item_list_t *itemList)
         const int reusePs1 = host::library().viewPending(itemList->mode) && gEthSupport.ps1Games() != NULL && !gEthSupport.ps1ScanFailed() &&
                              !gEthSupport.ps1Rescan();
         if ((view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED) && !reusePs1) {
-            // SMB: one list, both cores. NFS lists Ember ONLY, as UDPBD does: POPSTARTER resets the IOP and
-            // dials SMB itself, while Ember keeps the live nfs: mount. Keep readable rows while retrying.
+            // SMB: one list, both cores: POPSTARTER's from the Share, Ember's from the Ember Share when one is
+            // set. NFS lists Ember ONLY, as UDPBD does: POPSTARTER resets the IOP and dials SMB itself, while
+            // Ember keeps the live nfs: mount. Keep readable rows while retrying.
             const int nfs = gEthSupport.nfs();
             int r = nfs ? cueFillGameList(gEthSupport.ps1Prefix(), &gEthSupport.ps1Games()) :
-                          ps1FillGameList(gEthSupport.prefix(), &gEthSupport.ps1Games(), gEthSupport.ps1GameCount());
+                          ps1FillGameList(gEthSupport.prefix(), &gEthSupport.ps1Games(), gEthSupport.ps1GameCount(),
+                                          gEthSupport.ps1Prefix());
             if (r >= 0) // r < 0: transient scan failure -> preserve the last-good list
                 gEthSupport.ps1GameCount() = r;
             gEthSupport.ps1ScanFailed() = r < 0 || (!nfs && ps1GameListNeedsRetry());
@@ -1666,7 +1721,7 @@ config_set_t *EthSource::config(item_list_t *itemList, int id)
     const char *readOnlyDir = (itemList->flags & MODE_FLAG_READ_ONLY) ? ethReadOnlyCfgDir(cfgDir, sizeof(cfgDir)) : NULL;
     config_set_t *config = game != NULL ? sbPopulateConfigIn(game, gEthSupport.prefix(), "\\", readOnlyDir) : NULL;
     if (game != NULL && cueIsCueEntry(game))
-        sbResolvePs1Size(game, gEthSupport.ps1Prefix(), config); // the image is on the Ember export, if there is one
+        sbResolvePs1Size(game, gEthSupport.ps1Prefix(), config); // the image is on the Ember export or share, if there is one
     else
         ps1Size(itemList, game, config);
     return config;
@@ -1684,9 +1739,9 @@ int EthSource::image(item_list_t *itemList, char *folder, int isRelative, char *
     // ART LIVES IN THE ART FOLDER, and nowhere else. A PS1 cover is
     // ART/<name>_COV.png -- the same rule as a PS2 title -- which the texDiscoverLoad
     // above already tried. A miss is simply "no cover", with one exception: the NFS Ember
-    // Export has an ART folder of its own for the Ember games. The request does not say
-    // which row it is for, so a miss here is looked for there too -- one more failed open
-    // per missing cover, and only while a second export is connected.
+    // Export and the SMB Ember Share have an ART folder of their own for the Ember games.
+    // The request does not say which row it is for, so a miss here is looked for there too
+    // -- one more failed open per missing cover, and only while one is set.
     char *ember = gEthSupport.emberPrefix();
     if (r == ERR_BAD_FILE && isRelative && ember != NULL) {
         snprintf(path, sizeof(path), "%s%s\\%s_%s", ember, folder, value, suffix);
@@ -1765,7 +1820,7 @@ char *EthSource::prefix(item_list_t *itemList)
     return gEthSupport.prefix();
 }
 
-// An Ember row's device root is the Ember export while one is connected: its disc id is read there.
+// An Ember row's device root is the Ember export or share while one is set: its disc id is read there.
 char *EthSource::rowPrefix(item_list_t *itemList, int id)
 {
     base_game_info_t *game = rowView(itemList, id) == LIB_VIEW_PS1 ? gEthSupport.gameForView(itemList, id) : NULL;

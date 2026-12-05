@@ -111,6 +111,52 @@ static constexpr DefaultDevice defaultDevices[] = {
 
 static constexpr int defaultDeviceCount = sizeof(defaultDevices) / sizeof(defaultDevices[0]);
 
+// A choice row that offers only the values this build can use (a RiptOPLite build leaves devices out). A value
+// the build lacks, saved by the full build in the shared settings file, is kept unless the user picks another.
+// A choice row in a RiptOPLite build lists only what the build supports, plus the saved value when the
+// build lacks it, so an untouched row keeps a value the full loader shares in the settings file.
+struct ChoiceRow {
+    const char *allNames[8];
+    int allValues[8], allSupported[8], all;
+    const char *names[9];
+    int values[8];
+    int count, shown;
+};
+
+static void choiceRowAdd(ChoiceRow &row, int supported, int value, const char *name)
+{
+    if (row.all < 8) {
+        row.allNames[row.all] = name;
+        row.allValues[row.all] = value;
+        row.allSupported[row.all++] = supported;
+    }
+}
+
+static void choiceRowBegin(struct UIItem *ui, int id, ChoiceRow &row, int current)
+{
+    row.count = 0;
+    row.shown = 0;
+    for (int i = 0; i < row.all; i++) {
+        if (!row.allSupported[i] && row.allValues[i] != current)
+            continue;
+        if (row.allValues[i] == current)
+            row.shown = row.count;
+        row.values[row.count] = row.allValues[i];
+        row.names[row.count++] = row.allNames[i];
+    }
+    row.names[row.count] = NULL;
+    diaSetEnum(ui, id, row.names);
+    diaSetInt(ui, id, row.shown);
+}
+
+static void choiceRowEnd(struct UIItem *ui, int id, const ChoiceRow &row, int *value)
+{
+    int i = row.shown;
+    diaGetInt(ui, id, &i);
+    if (i != row.shown && i >= 0 && i < row.count)
+        *value = row.values[i];
+}
+
 // IGR Path gets the full-size backing buffer the core path fields use (below). gExitPath and the
 // core's ExitPath both hold 255 characters, but a UI_STRING row holds 31: the keyboard stopped at
 // 31, so an install path such as mass:/APPS/APP_RIPTOPL/RIPTOPL.ELF could not be typed, and the
@@ -689,6 +735,7 @@ static int netConfigUpdater(int modified)
         diaSetVisible(diaNetConfig, NETCFG_LBL_SHARE_ADDRESS, isServer);
         diaSetVisible(diaNetConfig, NETCFG_LBL_SHARE_PORT, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_LBL_SHARE_NAME, isSMB);
+        diaSetVisible(diaNetConfig, NETCFG_LBL_SMB_EMBER_SHARE, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_LBL_SHARE_USER, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_LBL_SHARE_PASSWORD, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_LBL_SMBDIALECT, isSMB);
@@ -717,6 +764,7 @@ static int netConfigUpdater(int modified)
         diaSetEnabled(diaNetConfig, NETCFG_ETHOPMODE, showAdvancedOptions);
         diaSetVisible(diaNetConfig, NETCFG_SHARE_PORT, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_SHARE_NAME, isSMB);
+        diaSetVisible(diaNetConfig, NETCFG_SMB_EMBER_SHARE, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_SHARE_USERNAME, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_SHARE_PASSWORD, isSMB);
 
@@ -761,7 +809,8 @@ static int netConfigUpdater(int modified)
 typedef struct
 {
     int dhcp, ps2Ip[4], netmask[4], gateway[4], dns[4], pcIp[4], pcPort, pcNetBIOS, opMode, protocol, smbDialect, nfsWrites;
-    char pcNBAddress[17], shareName[32], userName[32], password[32], nfsExport[NFS_EXPORT_MAX], nfsEmberExport[NFS_EXPORT_MAX];
+    char pcNBAddress[17], shareName[32], emberShareName[32], userName[32], password[32], nfsExport[NFS_EXPORT_MAX],
+        nfsEmberExport[NFS_EXPORT_MAX];
 } gui_smb_link_t;
 
 static void guiSmbLinkCapture(gui_smb_link_t *link)
@@ -780,6 +829,7 @@ static void guiSmbLinkCapture(gui_smb_link_t *link)
     link->smbDialect = gSMBDialect;
     snprintf(link->pcNBAddress, sizeof(link->pcNBAddress), "%s", gPCShareNBAddress);
     snprintf(link->shareName, sizeof(link->shareName), "%s", gPCShareName);
+    snprintf(link->emberShareName, sizeof(link->emberShareName), "%s", gPCEmberShareName);
     snprintf(link->userName, sizeof(link->userName), "%s", gPCUserName);
     snprintf(link->password, sizeof(link->password), "%s", gPCPassword);
     link->nfsWrites = gNfsWrites;
@@ -879,6 +929,7 @@ int guiShowNetConfig(void)
 
     diaSetInt(diaNetConfig, NETCFG_SHARE_PORT, gPCPort);
     diaSetString(diaNetConfig, NETCFG_SHARE_NAME, gPCShareName);
+    diaSetString(diaNetConfig, NETCFG_SMB_EMBER_SHARE, gPCEmberShareName);
     diaSetString(diaNetConfig, NETCFG_SHARE_USERNAME, gPCUserName);
     diaSetString(diaNetConfig, NETCFG_SHARE_PASSWORD, gPCPassword);
     diaSetInt(diaNetConfig, NETCFG_ETHOPMODE, gETHOpMode);
@@ -984,6 +1035,7 @@ reshow_network:
         diaGetInt(diaNetConfig, NETCFG_HTTP_PORT, &gHttpPort);
         netConfigHttpBase(gHttpBasePath);
         diaGetString(diaNetConfig, NETCFG_SHARE_NAME, gPCShareName, sizeof(gPCShareName));
+        diaGetString(diaNetConfig, NETCFG_SMB_EMBER_SHARE, gPCEmberShareName, sizeof(gPCEmberShareName));
         diaGetString(diaNetConfig, NETCFG_SHARE_USERNAME, gPCUserName, sizeof(gPCUserName));
         diaGetString(diaNetConfig, NETCFG_SHARE_PASSWORD, gPCPassword, sizeof(gPCPassword));
         snprintf(gNfsExport, sizeof(gNfsExport), "%s", nfsExportEdit[0] ? nfsExportEdit : "/");
@@ -1148,6 +1200,8 @@ int guiShowEmberDiscList(const char *folder, const cue_disc_list_t *list)
     return (result >= 1 && result <= list->count) ? result - 1 : -1;
 }
 
+static ChoiceRow bdmaSource, bdmaMode; // shown by guiSetBdmaSettings, read back by guiSaveBdmaSettings
+
 static void guiSetBdmaSettings(struct UIItem *ui)
 {
     static const char *bdmaSourceStrs[] = {NULL, NULL, NULL, NULL, NULL, NULL};
@@ -1178,11 +1232,22 @@ static void guiSetBdmaSettings(struct UIItem *ui)
     const struct UIItem *modeRow = diaFindByID(ui, CFG_BDMAMODE);
     if (modeRow != NULL && !modeRow->tabHidden)
         gBdmaMode = vcdReadBdmaMode();
-    diaSetEnum(ui, CFG_BDMASOURCE, bdmaSourceStrs);
-    diaSetEnum(ui, CFG_BDMAMODE, bdmaModeStrs);
+    // A RiptOPLite build offers the sources it can mount and the drivers of the devices it carries; the mode
+    // the card holds now is always shown, whatever build equipped it.
+    bdmaSource.all = 0;
+    choiceRowAdd(bdmaSource, LITE_HAS_USB, VCD_BDMA_SRC_USB, bdmaSourceStrs[0]);
+    choiceRowAdd(bdmaSource, LITE_HAS_MX4SIO, VCD_BDMA_SRC_MX4SIO, bdmaSourceStrs[1]);
+    choiceRowAdd(bdmaSource, LITE_HAS_MMCE_GAMES, VCD_BDMA_SRC_MMCE, bdmaSourceStrs[2]);
+    choiceRowAdd(bdmaSource, LITE_HAS_BDMHDD, VCD_BDMA_SRC_HDD, bdmaSourceStrs[3]);
+    choiceRowAdd(bdmaSource, LITE_HAS_ILINK, VCD_BDMA_SRC_ILINK, bdmaSourceStrs[4]);
+    const int modeSupported[VCD_BDMA_MODE_COUNT] = {1, LITE_HAS_USB, LITE_HAS_MX4SIO, LITE_HAS_MMCE_GAMES,
+                                                    LITE_HAS_BDMHDD, LITE_HAS_ILINK, LITE_HAS_UDPFS};
+    bdmaMode.all = 0;
+    for (int mode = 0; mode < VCD_BDMA_MODE_COUNT; mode++)
+        choiceRowAdd(bdmaMode, modeSupported[mode], mode, bdmaModeStrs[mode]);
+    choiceRowBegin(ui, CFG_BDMASOURCE, bdmaSource, gBdmaSource);
+    choiceRowBegin(ui, CFG_BDMAMODE, bdmaMode, gBdmaMode);
     diaSetEnum(ui, CFG_VCD_USB_BDMA, vcdUsbBdmaStrs);
-    diaSetInt(ui, CFG_BDMASOURCE, gBdmaSource);
-    diaSetInt(ui, CFG_BDMAMODE, gBdmaMode);
     diaSetInt(ui, CFG_VCD_USB_BDMA, gVcdUsbBdmaMode);
     diaSetInt(ui, CFG_BDMA_APPLY, gBdmaApplyOnLaunch);
     // "VCD BDMA Apply on Launch" ON auto-equips, so hide the manual SOURCE/MODE pickers
@@ -1208,8 +1273,8 @@ static void guiSaveBdmaSettings(struct UIItem *ui)
         // corrupts the card; report it and resync MODE to what's really equipped.
         int oldSrc = gBdmaSource, oldMode = gBdmaMode; // baselines (MODE = card's actual state)
         int newSrc = oldSrc, newMode = oldMode;
-        diaGetInt(ui, CFG_BDMASOURCE, &newSrc);
-        diaGetInt(ui, CFG_BDMAMODE, &newMode);
+        choiceRowEnd(ui, CFG_BDMASOURCE, bdmaSource, &newSrc);
+        choiceRowEnd(ui, CFG_BDMAMODE, bdmaMode, &newMode);
         // Re-equip on any MODE change, and on a SOURCE change only when MODE installs modules. FAT32
         // ignores the source, so a SOURCE-only move while already FAT32 must NOT re-run the pointless work.
         if (newMode != oldMode || (newMode != VCD_BDMA_FAT32 && newSrc != oldSrc)) {
@@ -3047,9 +3112,15 @@ static int guiSettingsShowTheme(void)
     static const char *coverArtNames[] = {"Normal", "PSBBN", "Crop", NULL};
     diaSetEnum(ui, UICFG_COVER_ART, coverArtNames);
     diaSetInt(ui, UICFG_COVER_ART, gCoverArt);
-    static const char *appsArtNames[] = {"App Device", "USB", "HDD", "SMB", "UDPFS", "MMCE", NULL};
-    diaSetEnum(ui, UICFG_APPS_ART_SOURCE, appsArtNames);
-    diaSetInt(ui, UICFG_APPS_ART_SOURCE, gAppsArtSource);
+    static ChoiceRow appsArt;
+    appsArt.all = 0;
+    choiceRowAdd(appsArt, 1, APPS_ART_SRC_APP, "App Device");
+    choiceRowAdd(appsArt, LITE_HAS_USB, APPS_ART_SRC_USB, "USB");
+    choiceRowAdd(appsArt, LITE_HAS_APA, APPS_ART_SRC_HDD, "HDD");
+    choiceRowAdd(appsArt, LITE_HAS_SMB, APPS_ART_SRC_SMB, "SMB");
+    choiceRowAdd(appsArt, LITE_HAS_UDPFS, APPS_ART_SRC_UDPFS, "UDPFS");
+    choiceRowAdd(appsArt, LITE_HAS_MMCE_GAMES, APPS_ART_SRC_MMCE, "MMCE");
+    choiceRowBegin(ui, UICFG_APPS_ART_SOURCE, appsArt, gAppsArtSource);
     diaSetInt(ui, UICFG_ENABLE_DISCART, gEnableDiscArt);
     diaSetInt(ui, UICFG_ENABLE_LOGOART, gEnableLogoArt);
     diaSetInt(ui, UICFG_ENABLE_BGART, gEnableBGArt);
@@ -3089,7 +3160,7 @@ static int guiSettingsShowTheme(void)
         const int previousCoverArt = gCoverArt;
         diaGetInt(ui, UICFG_COVER_ART, &gCoverArt);
         const int previousAppsArtSource = gAppsArtSource;
-        diaGetInt(ui, UICFG_APPS_ART_SOURCE, &gAppsArtSource);
+        choiceRowEnd(ui, UICFG_APPS_ART_SOURCE, appsArt, &gAppsArtSource);
         diaGetInt(ui, UICFG_ENABLE_DISCART, &gEnableDiscArt);
         diaGetInt(ui, UICFG_ENABLE_LOGOART, &gEnableLogoArt);
         diaGetInt(ui, UICFG_ENABLE_BGART, &gEnableBGArt);

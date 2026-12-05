@@ -49,6 +49,7 @@ static int half(int count,base_game_info_t **out,int tag,const char *ext) {
 }
 static int vcdFillGameList(const char *p,base_game_info_t **out) { (void)p;return half(vc,out,11,".VCD"); }
 static int cueFillGameListUnsorted(const char *p,base_game_info_t **out) { (void)p;return half(cc,out,22,".CUE"); }
+int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount, const char *cuePrefix = NULL); // as cuesupport.h
 ''' + cue[cue.index('int cueIsCueEntry('):cue.index('\n}', cue.index('int cueIsCueEntry(')) + 2] + '\n' + cue[cue.index('static int ps1ScanIncomplete;'):] + '''
 struct MmceSlotState {
     base_game_info_t *ps1Games;

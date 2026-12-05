@@ -4,7 +4,7 @@ Synthetic builds exercise the publisher's checks and the release layout, not PS2
 * every build carries the stable channel and version, and the two publishers refuse each other's builds;
 * one release holds every channel's files, and Check for Updates in every stable build finds its own
   ELF (same variant) and the stable marker at the release's build number;
-* the notes open with a table and the recommended downloads;
+* the notes link to visible download tables at the end;
 * the rolling channels become pre-releases only once a stable release is Latest;
 * a stable build's updater reads only Latest, and only a release listing the stable marker.
 """
@@ -62,7 +62,7 @@ def app_folder(folder, elf, payload):
         return files, (Path(temp) / "out.psu").read_bytes()
 
 
-def make_artifacts(root, channel="stable", stable="1.3.0", tamper=None):
+def make_artifacts(root, channel="stable", stable="1.3.0", tamper=None, modular=None):
     """release-*, variant-* and lite*-* folders as rolling-release.yml downloads them."""
     for edition, options in editions.EDITIONS.items():
         path = root / f"release-{edition}"
@@ -119,18 +119,20 @@ def make_artifacts(root, channel="stable", stable="1.3.0", tamper=None):
                 variant["unpacked_elf_sha256"] = hashlib.sha256(raw).hexdigest()
             (stage / "BUILD-MANIFEST.json").write_text(json.dumps(variant))
     for edition, options in editions.LITES.items():
-        for device in lite.DEVICES:
+        for ra, device in publish_lite.release_builds(modular):
+            if ra != options["ra"]:
+                continue
             name = lite.elf_name(device, options["ra"])
             elf = b"\x7fELF" + f"{edition}-{device}".encode()
-            stage = root / f"{edition}-{device}"
-            stage.mkdir()
+            stage = (root / "lite-batch-fixture" if modular else root) / f"{edition}-{device}"
+            stage.mkdir(parents=True)
             manifest = {"repository": "NathanNeurotic/RiptOPL", "source_commit": SHA, "dirty": False, "edition": edition,
                         "device": device, "compiler": "gcc", "configuration": "standard", "theme": options["theme"],
                         "ra": options["ra"], **SUITE, "elf": name, "elf_sha256": hashlib.sha256(elf).hexdigest(),
                         "unpacked_elf": publish_lite.unpacked_name(device, options["ra"]),
                         "unpacked_elf_sha256": hashlib.sha256(elf + b"-unpakt").hexdigest(),
                         "release_channel": "rolling" if tamper == ("lite", edition, device) else channel,
-                        "version": version_line(f"{options['title']}-{lite.DEVICES[device]['title']}-GCC", stable=stable)}
+                        "version": version_line(f"{options['title']}-{lite.device_title(device)}-GCC", stable=stable)}
             (stage / "BUILD-MANIFEST.json").write_text(json.dumps(manifest))
             (stage / name).write_bytes(elf)
             (stage / publish_lite.unpacked_name(device, options["ra"])).write_bytes(elf + b"-unpakt")
@@ -142,21 +144,57 @@ def history(*args):
     return "b" * 40 + "\x00Fix [launch] <edge>"
 
 
-def cut(root, stable="1.3.0"):
+def cut(root, stable="1.3.0", modular=None):
     """publish_stable.main() up to and including the notes, without GitHub."""
     with patch.object(publish_stable, "git", side_effect=history):
         publish_editions.bundle_configurations(root, SHA, channel="stable")
         candidates = (publish_editions.fold_companions(publish_editions.verify(root, SHA, channel="stable"))
-                      + publish_editions.lite_candidates(root, SHA, channel="stable"))
+                      + publish_editions.lite_candidates(root, SHA, channel="stable", modular=modular))
         version = publish_stable.stable_release_version(candidates, stable)
         publish_editions.name_assets(candidates, version)
-        out = publish_stable.merge(candidates, root, version)
-        publish_stable.check_release(out, version)
+        out = publish_stable.merge(candidates, root, version, modular)
+        if modular:
+            publish_lite.split_checksums(out, version, modular)
+        publish_stable.check_release(out, version, modular)
         notes = publish_stable.release_notes(stable, version, SHA, out, "v1.8.0", Path(PIN["asset"]).stem)
     return version, out, notes
 
 
 class StableReleaseTests(unittest.TestCase):
+    def test_modular_stable_has_no_legacy_assets_and_preserves_updater_revision(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            make_artifacts(root, modular="preview")
+            version, out, notes = cut(root, modular="preview")
+            names = {p.name for p in out.iterdir()}
+            legacy = set(editions.LITE_1_0_0_NAMES) | set(editions.LITE_1_0_0_NAMES.values())
+            self.assertTrue(legacy.isdisjoint(names))
+            sums = (out / "SHA256SUMS.txt").read_text()
+            self.assertIsNotNone(publish_stable.updater_view(sums, "RIPTOPLITE-RA-N.ELF"))
+            self.assertIsNone(publish_stable.updater_view(sums, "RIPTOPLITE-CORE.ELF"))
+            self.assertIn("still updates in place with Check for Updates", notes)
+
+    def test_full_modular_stable_keeps_every_legacy_lite_name_updating(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            make_artifacts(root, modular="full")
+            version, out, notes = cut(root, modular="full")
+            build = int(version.rsplit("-", 1)[1])
+            sums = (out / "SHA256SUMS.txt").read_text()
+            self.assertLessEqual(len(sums.encode()), publish_stable.SUMS_LIMIT)
+            aliases = dict(publish_lite.legacy_update_aliases("full"))
+            aliases.update({old: aliases[name] for old, name in editions.LITE_1_0_0_NAMES.items()})
+            self.assertEqual(len(aliases), 64)
+            for old, target in aliases.items():
+                self.assertEqual((out / old).read_bytes(), (out / target).read_bytes(), old)
+                self.assertEqual(publish_stable.updater_view(sums, old)[1], build, old)
+                self.assertNotIn(f"/{old})", notes)
+            # Versioned releases keep a download table for every modular build (collapsed, below the main tables).
+            self.assertIn("RiptOPLite downloads: 64 feature builds", notes)
+            for name in publish_lite.modular_downloads(version, "full"):
+                self.assertIn(f"/{name})", notes)
+            self.assertLess(len(notes), 125000)  # GitHub's release body limit
+
     def test_version_string_and_channel_follow_the_environment(self):
         with patch.dict(os.environ, {"RIPTOPL_STABLE_VERSION": "1.3.0"}):
             self.assertEqual(stable_channel.release_channel(), "stable")
@@ -267,10 +305,17 @@ class StableReleaseTests(unittest.TestCase):
                       "[RIPTOPL-v1.3.0-4400.zip](https://github.com/NathanNeurotic/RiptOPL/releases/download/v1.3.0/"
                       "RIPTOPL-v1.3.0-4400.zip)\n\n")
             self.assertTrue(notes.startswith(publish_stable.rolling.release_table.download_buttons() + notice))
-            self.assertLess(notes.index("## Recommended downloads"), notes.index("<h3>Loaders:"))
-            self.assertLess(notes.index("<h3>Loaders:"), notes.index("## Updating"))
-            self.assertIn("### Start here: [RIPTOPL-v1.3.0-4400.zip]"
-                          "(https://github.com/NathanNeurotic/RiptOPL/releases/download/v1.3.0/RIPTOPL-v1.3.0-4400.zip)\n\nNot sure what to pick?", notes)
+            self.assertLess(notes.index("<details>"), notes.index("## Updating"))
+            self.assertLess(notes.index("## Updating"), notes.index("</details>"))
+            self.assertLess(notes.index("</details>"), notes.index("## Downloads"))
+            self.assertLess(notes.index("## Downloads"), notes.index("### Loaders:"))
+            self.assertLess(notes.index("### Loaders:"), notes.index("### Other files:"))
+            self.assertEqual(notes.count("<details>"), 1)
+            self.assertEqual(notes.count("</details>"), 1)
+            self.assertTrue(notes.rstrip().splitlines()[-1].startswith("|"))
+            self.assertIn("★ [Full install kit](https://github.com/NathanNeurotic/RiptOPL/releases/download/v1.3.0/"
+                          "RIPTOPL-v1.3.0-4400.zip)", notes)
+            self.assertIn("★ [RetroAchievements install kit]", notes)
             self.assertIn("| RIPTOPLITE-RA-MX4SIO | ", notes)
             linked = set(re.findall(r"/releases/download/v1\.3\.0/([^)\s]+)\)", notes))
             self.assertEqual(linked, names)  # every file in the release has a link, and nothing else

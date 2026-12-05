@@ -1,4 +1,4 @@
-"""The rolling-lite channel: one RiptOPLite build per game device (tools/lite_devices.py).
+"""The rolling-lite channel: one RiptOPLite build per feature combination (tools/lite_devices.py).
 
 * RIPTOPLITE-<DEVICE>.ELF -- standard RiptOPL with only that device's drivers. A bare ELF: it needs
   nothing the standard RiptOPL kit does not already put on the device. Also the update asset.
@@ -20,7 +20,7 @@ import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
-from build_edition import LITE, LITE_RA, LITES, EDITIONS, update_asset
+from build_edition import LITE, LITE_1_0_0_NAMES, LITE_RA, LITES, EDITIONS, update_asset
 from lite_devices import DEVICES, device_title, elf_name, modular_network, modular_release_builds
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -122,26 +122,42 @@ def _common_version(manifest):
 
 
 NETWORK_LEGACY_DEVICES = ("smb", "udpbd", "udpfs")
+# Every retired single-device build had Check for Updates and asks for its own name. Each name stays in
+# the release as an update-only copy of the modular build with everything that device build had: its
+# device, networking (every single-device build carried the menu's network stack, so N keeps the updater),
+# and MMCE (Game ID and the IGR card switch were in all of them). HDD keeps DESR DVR (H+S).
+LEGACY_UPDATE_TARGETS = {"usb": "NM", "mx4sio": "NXM", "ilink": "NIM", "hdd": "NHSM", "mmce": "NM",
+                         "smb": "NM", "udpbd": "NM", "udpfs": "NM"}
 
 
-def network_update_aliases():
-    """Old installed loaders request their original ELF name; give them the unified N build."""
+def legacy_update_aliases(modular="full"):
+    """Retired single-device ELF name -> the modular ELF it receives (update-only, never offered as a download)."""
+    built = set(modular_release_builds(modular)) if modular else set()
     aliases = {}
-    for device in NETWORK_LEGACY_DEVICES:
+    for device, target in LEGACY_UPDATE_TARGETS.items():
         for ra in (False, True):
-            aliases[elf_name(device, ra)] = elf_name("N", ra)
-            aliases[unpacked_name(device, ra)] = unpacked_name("N", ra)
+            if (ra, target) not in built:
+                continue
+            aliases[elf_name(device, ra)] = elf_name(target, ra)
+            aliases[unpacked_name(device, ra)] = unpacked_name(target, ra)
     return aliases
 
 
+def network_update_aliases():
+    """The SMB, UDPBD and UDPFS names among legacy_update_aliases."""
+    names = {elf_name(device, ra) for device in NETWORK_LEGACY_DEVICES for ra in (False, True)}
+    names |= {unpacked_name(device, ra) for device in NETWORK_LEGACY_DEVICES for ra in (False, True)}
+    return {alias: target for alias, target in legacy_update_aliases().items() if alias in names}
+
+
 def release_builds(modular=None):
-    for device in DEVICES:
-        if modular and device in NETWORK_LEGACY_DEVICES:
-            continue
-        yield False, device
-        yield True, device
     if modular:
         yield from modular_release_builds(modular)
+        return
+    # Historical fixture support only; publication CLI requires a modular mode.
+    for device in DEVICES:
+        yield False, device
+        yield True, device
 
 
 def assemble(root, sha, compiler="gcc", channel="rolling", modular=None):
@@ -203,10 +219,9 @@ def assemble(root, sha, compiler="gcc", channel="rolling", modular=None):
                         bundle.writestr(entry, kit.read(entry))
                 manifests[archive.name] = manifest
         (path / "LICENSE-MBEDTLS.txt").write_bytes(kit.read("LICENSE-MBEDTLS.txt"))
-    if modular:
-        for alias, canonical in network_update_aliases().items():
-            (path / alias).write_bytes((path / canonical).read_bytes())
-            manifests[alias] = manifests[canonical]
+    for alias, target in legacy_update_aliases(modular).items():
+        (path / alias).write_bytes((path / target).read_bytes())
+        manifests[alias] = manifests[target]
     versions = {_common_version(m) for m in manifests.values()} | {_common_version(ra_kit_manifest)}
     if len(versions) != 1:
         raise ValueError(f"lite builds carry different versions: {sorted(versions)}")
@@ -227,7 +242,7 @@ def expected_assets(modular=None):
             if ra:
                 names.add(elf.replace(".ELF", ".zip"))
     if modular:
-        names.update(network_update_aliases())
+        names.update(legacy_update_aliases(modular))
     return names
 
 
@@ -243,15 +258,15 @@ def verify(path, modular=None):
         sums[name] = digest
     if set(sums) != expected_assets(modular) or {p.name for p in path.iterdir() if p.is_file()} != set(sums) | {"SHA256SUMS.txt"}:
         raise ValueError("unexpected lite release inventory")
-    if modular:
-        for alias, canonical in network_update_aliases().items():
-            if sums[alias] != sums[canonical]:
-                raise ValueError(f"network update alias differs from its canonical build: {alias}")
+    for alias, target in legacy_update_aliases(modular).items():
+        if sums[alias] != sums[target]:
+            raise ValueError(f"legacy update name differs from its modular build: {alias}")
     return sums
 
 
 def modular_downloads(version, mode="full"):
-    modular = expected_assets(mode) - expected_assets()
+    modular = (expected_assets(mode) - {"BUILD-MANIFEST.json", "LICENSE-MBEDTLS.txt", "LICENSE-USMB2.txt"}
+               - set(legacy_update_aliases(mode)))
     return {f"{name[:-4]}-{version}.zip" if name.endswith(".zip") else name for name in modular}
 
 
@@ -261,9 +276,10 @@ def modular_updates(mode="full"):
 
 
 def updater_sums(lines, version, mode):
-    """Keep the old updater index intact and add only modular ELFs with an updater."""
+    """Keep network-enabled ELFs, the legacy update names and one versioned ZIP for the updater's revision parser."""
     downloads = modular_downloads(version, mode)
-    omit = downloads - modular_updates(mode)
+    revision_anchor = f"RIPTOPLITE-RA-N-{version}.zip"
+    omit = downloads - modular_updates(mode) - {revision_anchor}
     checksums = "".join(line for line in lines if line.rstrip("\n").split("  ", 1)[1] not in omit)
     if len(checksums.encode()) > SUMS_LIMIT:
         raise ValueError(f"SHA256SUMS.txt exceeds the installed updater's {SUMS_LIMIT}-byte limit")
@@ -282,17 +298,19 @@ def note_assets(names, version):
     modular = modular_downloads(version)
     if not modular.intersection(names):
         return names, ""
-    return ([name for name in names if name not in modular and name not in network_update_aliases()],
-            "Choose Modular or Single-device, your release channel, the features you need, and packed "
+    hidden = set(legacy_update_aliases()) | set(LITE_1_0_0_NAMES)  # update-only names
+    return ([name for name in names if name not in modular and name not in hidden],
+            "Choose your release channel, the features you need, and packed "
             "or unpacked. The selector shows matching ELF, PSU and RetroAchievements ZIP downloads "
             "when available. You do not need to browse the GitHub Assets list.\n\n"
-            "Networking is unified in the N build; the old SMB, UDPFS and UDPBD ELF names are update-only aliases. "
-            "Existing installations can update in place, then select their network protocol in Settings. "
+            "Single-device builds are retired. An installed single-device build still updates in place with "
+            "Check for Updates: it receives the modular build with the same features (its device, Networking "
+            "and MMCE). "
             "The full download inventory is in `SHA256SUMS-ALL.txt`.\n\n")
 
 
 def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
-    """Recommended downloads, then every file in a table (release_table.py) built from the published names."""
+    """Compact Lite release: collapsed information and a single prominent download picker."""
     import release_table
 
     base = f"https://github.com/{repo}"
@@ -308,28 +326,28 @@ def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
         names = [n.replace(".zip", f"-{version}.zip") for n in expected_assets()] + ["SHA256SUMS.txt"]
     names, modular_note = note_assets(names, version)
     kit = f"{base}/releases/download/{EDITIONS['riptopl']['tag']}/RIPTOPL-{version}.zip"
-    recommended = [(elf_name("usb"), "a smaller loader for a console that plays from a USB drive only. Every other "
-                    "device has its own row in the Loaders list; take the one your games are on."),
-                   (elf_name("usb", True).replace(".ELF", f"-{version}.zip"),
-                    "RetroAchievements on a USB drive: take the ZIP, it carries the RA runtime the loader needs.")]
+    # Keep direct links to non-loader files for licensing and verification in the collapsed information.
+    support = [name for name in sorted(set(names)) if release_table.loader_part(name, version) is None
+               and name not in release_table.LEGACY_UNPACKED and name not in release_table.LITE_1_0_0_NAMES]
+    support_links = " · ".join(release_table.link(downloads, name) for name in support)
     return (
         release_table.notice(kit)
+        + release_table.CHANGELOG_OPEN
         + f"**RiptOPLite** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
         + modular_note
         + ("Modular builds always include USB games and standard PS2 memory cards. Other features, including "
-           "Networking and MMCE, are optional. RetroAchievements requires Networking. Single-device builds "
-           "remain available.\n\n" if modular_note else
+           "Networking and MMCE, are optional. RetroAchievements requires Networking.\n\n" if modular_note else
            "One loader per game device, for consoles that only play from one. Each is RiptOPL with "
            "that device's drivers alone, so it is smaller and starts faster; Memory Card (MMCE) and network "
            "modules stay in every build. HDD covers both APA and exFAT drives and DESR DVR games; UDPFS covers "
            "Files and IMG.\n\n")
-        + release_table.tables(names, downloads, version, kit, recommended,
-                               kit_why="Not sure what to pick? Take the full RiptOPL kit. It plays from every device, "
-                               "has everything ready to copy, and this page is optional.")
         + "The first time a RiptOPLite loader starts from its own folder, it reads the full loader's settings from "
         "`APP_RIPTOPL` (or `APP_RIPTOPL-RA`) beside it, if there are any, and saves in its own folder from then "
         "on. The full loader's folder is never changed or deleted.\n\n"
         "## Changes\n\n" + "\n".join(changes)
         + f"\n\n[Full history]({base}/commits/{sha})\n\n"
         "[Installation and guides](https://nathanneurotic.github.io/RiptOPL/) - "
-        f"[Wiki]({base}/wiki)\n")
+        f"[Wiki]({base}/wiki)\n\n"
+        + ("**Other files:** " + support_links + "\n\n" if support_links else "")
+        + release_table.CHANGELOG_CLOSE
+        + release_table.lite_picker())

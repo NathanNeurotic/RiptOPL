@@ -660,6 +660,13 @@ are supported using the folder structure above.
 > includes the SMB driver. A game with a VMC, a ZSO or UL
 > image, or any other unmet requirement launches on the OPL core with a warning. See
 > [SMB through Neutrino](docs/NEUTRINO.md#smb-through-neutrino-experimental). NOT TESTED on hardware.
+>
+> **Ember Share (optional, empty by default):** the name of a second share on the same server that holds
+> the `EMBER/` folder for Ember PS1 games, with an `ART/` folder for their covers and music. RiptOPL
+> opens it with the same user and password next to **Share** (both SMB versions), so the page lists the
+> PS2 and POPSTARTER games of **Share** and the Ember games of this one together. **ETH Prefix Path**
+> applies to **Share** only, so `EMBER/` and `ART/` sit at the top of this share. POPSTARTER games stay on
+> **Share**: POPSTARTER connects to it itself. Empty: Ember games come from **Share**, as before.
 
 ### NFS
 

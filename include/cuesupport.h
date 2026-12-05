@@ -225,7 +225,8 @@ int cueFillGameList(const char *devPrefix, base_game_info_t **outGames);
 int ps1GameListNeedsRetry(void);
 // previousCount belongs to *outGames on this exact device; needed to retain the failed core's
 // already-visible rows without introducing a second, permanent per-core cache.
-int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount);
+// cuePrefix, when not NULL, is where the Ember half is read instead (ETH's SMB Ember Share, smb1:).
+int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount, const char *cuePrefix = NULL);
 /* Interface > PS1 Duplicates over rows = vcdCount VCD rows then cueCount Ember rows (PS1_DUP_*).
    Returns the rows kept, packed in order; `parallel` (stride bytes per row, or NULL) follows them. */
 int ps1DropTwins(base_game_info_t *rows, void *parallel, size_t stride, int vcdCount, int cueCount, int prefer);

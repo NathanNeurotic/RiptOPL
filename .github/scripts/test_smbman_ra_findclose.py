@@ -31,7 +31,7 @@ typedef uint16_t u16;
 typedef uint32_t u32;
 typedef uint64_t u64;
 typedef int64_t s64;
-typedef struct { void *privdata; } iop_file_t;
+typedef struct { int unit; void *privdata; } iop_file_t;
 @WIRE_TYPES@
 #define SMB_MAGIC 0x424D53FFu
 #define SMB_COM_FIND_CLOSE2 0x34
@@ -80,6 +80,7 @@ code += fio[start:fio.index("} FHANDLE;", start) + len("} FHANDLE;")] + "\n"
 code += "#define MAX_FDHANDLES 4\nstatic FHANDLE smbman_fdhandles[MAX_FDHANDLES];\nstatic u8 DirBufUsed[4];\n"
 code += function(smb, "int smb_FindClose2(")
 code += function(smb, "int smb_AbortConnection(")
+code += "static int TID1 = -1; /* smb1:, the Ember Share: not open */\n" + function(fio, "static int smb_tid(")
 code += function(fio, "int smb_close(")
 code += r"""
 static void reset_case(int reply) {

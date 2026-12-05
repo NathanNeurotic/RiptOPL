@@ -66,7 +66,8 @@ wire = (''.join(define(smb_h, name, SMB_H) for name in
                   ('SMBHeader_t', 'WriteAndXRequest_t', 'WriteAndXResponse_t'))
         + define(fio, 'SMB_NAME_MAX', FIO) + struct(fio, 'FHANDLE', FIO, ''))
 code = (function(smb, 'int smb_WriteAndX(', SMB) + function(smb, 'int smb_WriteFile(', SMB)
-        + function(fio, 'int smb_write(', FIO))
+        + 'static int TID1 = -1; /* smb1:, the Ember Share: not open */\n'
+        + function(fio, 'static int smb_tid(', FIO) + function(fio, 'int smb_write(', FIO))
 
 HARNESS = r'''
 #include <errno.h>

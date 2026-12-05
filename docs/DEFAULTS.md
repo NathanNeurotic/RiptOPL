@@ -29,6 +29,7 @@ Settings row, the page it is on and the key it is saved under, see
 | SMB Version | SMB2/3 (a settings file from before this row counts as SMBv1) | Settings → Network |
 | NFS Export, NFS Writes | `/`, and Off (read only) | Settings → Network, while Protocol is NFS |
 | Ember Export | Empty (Ember games come from the NFS Export) | Settings → Network, while Protocol is NFS |
+| Ember Share | Empty (Ember games come from the Share) | Settings → Network, while Protocol is SMB |
 | Automatic VMC creation | Off | Settings → Game Launching |
 | All Games List | Off | Settings → Game Sources |
 | Show Hidden Games | Off | Settings → Library → Lists |

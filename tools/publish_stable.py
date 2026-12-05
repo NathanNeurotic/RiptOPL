@@ -6,11 +6,12 @@ GitHub release tagged v<version> (v1.3.0):
 
 * RiptOPL (LLVM): install kit, ELF, PSU, VARIANTS, DEBUG and BUGREPORT bundles, languages, source;
 * RetroAchievements (GCC): install kit, ELF, PSU, RA-VARIANTS, languages, source;
-* RiptOPLite and RiptOPLite RA: one ELF per device, and the RA ZIPs with their runtime;
+* Modular RiptOPLite and RiptOPLite RA: one ELF per feature combination and format, and RA ZIPs with their runtime;
 * every ELF Check for Updates downloads, under the same names as the rolling channels, so each build
   replaces itself with the same variant (Lite USB with Lite USB, RA with RA, PADEMU0 with PADEMU0);
-* each RiptOPLite ELF a second time under the name RiptOPLite 1.0.0 asks for (1-USB.ELF,
-  build_edition.LITE_1_0_0_NAMES), so those copies update too.
+* each retired single-device RiptOPLite name (RIPTOPLITE-USB.ELF) as an update-only copy of the modular
+  build with the same features (publish_lite.legacy_update_aliases), and again under the name RiptOPLite
+  1.0.0 asks for (1-USB.ELF, build_edition.LITE_1_0_0_NAMES), so every installed copy still updates.
 
 Every build was made with RIPTOPL_STABLE_VERSION set (tools/stable_channel.py): its version reads
 v1.3.0-<build>, and its Check for Updates reads only GitHub's Latest release and only one that lists
@@ -54,7 +55,7 @@ from a release that carries it, and only from GitHub's Latest release, which is 
 newest stable one. Stable builds never update from the rolling (development) pre-releases.
 
 Every build in this release updates to the same build: RiptOPL to RiptOPL, RetroAchievements
-to RetroAchievements, each RiptOPLite device to the same device, each variant to that variant.
+to RetroAchievements, each modular RiptOPLite configuration to the same configuration, each variant to that variant.
 """
 
 
@@ -66,7 +67,7 @@ def labelled(name, label):
     return f"{stem}-{label}.{suffix}" if dot else f"{name}-{label}"
 
 
-def expected_update_assets():
+def expected_update_assets(modular=None):
     """Every ELF a stable build's Check for Updates asks for (build_edition.update_channel)."""
     names = set()
     for edition in EDITIONS:
@@ -76,14 +77,20 @@ def expected_update_assets():
             names.add(update_asset(edition, configuration))
             if publishes_unpacked(edition, configuration):
                 names.add(update_asset(edition, configuration, unpacked=True))
-    for edition in LITES:
-        for device in LITE_DEVICES:
-            names.add(update_asset(edition, device=device))
-            names.add(update_asset(edition, device=device, unpacked=True))
+    if modular:
+        names.update(rolling.publish_lite.modular_updates(modular))
+        legacy = rolling.publish_lite.legacy_update_aliases(modular)
+        names.update(legacy)
+        names.update(alias for alias, name in LITE_1_0_0_NAMES.items() if name in legacy)
+    else:
+        for edition in LITES:
+            for device in LITE_DEVICES:
+                names.add(update_asset(edition, device=device))
+                names.add(update_asset(edition, device=device, unpacked=True))
     return names
 
 
-def merge(candidates, root, version):
+def merge(candidates, root, version, modular=None):
     """One folder holding every channel's files. Same-named files that are byte-identical are kept once;
     others take their channel's label. An ELF or PSU is never renamed: the updater asks for it by name."""
     out = root / "release-stable"
@@ -107,8 +114,9 @@ def merge(candidates, root, version):
                     raise ValueError(f"{name} collides twice")
             shutil.copyfile(file, out / name)
             origin[name] = edition
-    for alias, name in LITE_1_0_0_NAMES.items():  # the names RiptOPLite 1.0.0 asks for (build_edition.py)
-        shutil.copyfile(out / name, out / alias)
+    for alias, name in LITE_1_0_0_NAMES.items():
+        if not modular or (out / name).exists():
+            shutil.copyfile(out / name, out / alias)
     (out / MARKER).write_text(MARKER_TEXT.format(version=version), encoding="utf-8")
     sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
                    for p in sorted(out.iterdir()) if p.is_file())
@@ -225,9 +233,12 @@ def check_release(out, version, modular=None):
     if modular and text != rolling.publish_lite.updater_sums(all_text.splitlines(keepends=True), version, modular):
         raise ValueError("stable updater checksums differ from the full download checksums")
     build = int(version.rsplit("-", 1)[1])
-    updates = expected_update_assets() | set(LITE_1_0_0_NAMES) | {MARKER}
-    if modular:
-        updates |= rolling.publish_lite.modular_updates(modular)
+    updates = expected_update_assets(modular) | {MARKER}
+    if not modular:
+        updates |= set(LITE_1_0_0_NAMES)
+    for alias, name in LITE_1_0_0_NAMES.items():
+        if name in updates and (out / alias).read_bytes() != (out / name).read_bytes():
+            raise ValueError(f"{alias} differs from {name}")
     for name in sorted(updates):
         view = updater_view(text, name)
         if view is None or view[1] != build:
@@ -272,27 +283,27 @@ def changes(sha, tag, base):
 
 
 def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
-    """Recommended downloads first, so a new user picks one; then every file in a table (release_table.py)."""
+    """Stable release notes followed by recommended downloads and visible asset tables."""
     import release_table
 
     base = f"https://github.com/{repo}"
     downloads = f"{base}/releases/download/v{stable}"
     v = lambda name: rolling.versioned(name, version)  # noqa: E731
     names = [p.name for p in out.iterdir() if p.is_file()]
+    all_names = names
     names, modular_note = rolling.publish_lite.note_assets(names, version)
     recommended = [
-        (v(kit_archive_name(EDITIONS["ra"])), "RiptOPL with RetroAchievements, with the RA runtime it needs."),
+        (v(kit_archive_name(EDITIONS["ra"])), "For RetroAchievements (experimental); includes the required RA runtime."),
         ("RIPTOPL.ELF", "already installed: replace your RIPTOPL.ELF, or use Check for Updates in RiptOPL.")]
     return (
         release_table.notice(f"{downloads}/{v(kit_archive_name(EDITIONS['riptopl']))}")
+        + release_table.CHANGELOG_OPEN
         + f"**RiptOPL {stable}** (`{version}`) - stable release, built from [{sha[:8]}]({base}/commit/{sha}).\n\n"
-        + modular_note + release_table.tables(names, downloads, version, v(kit_archive_name(EDITIONS["riptopl"])), recommended,
-                               "A console that plays from one device only? RiptOPLite, in the table below, is "
-                               "smaller and starts faster. Everything else here is optional.")
+        + modular_note
         + "## Updating\n\n"
         "Check for Updates in this release installs only the next **stable** release, never a rolling "
         "(development) build, and always the same build you run: RiptOPL stays RiptOPL, RetroAchievements "
-        "stays RetroAchievements, a RiptOPLite build keeps its device, a variant keeps its variant, and a "
+        "stays RetroAchievements, a modular RiptOPLite build keeps its selected features, a variant keeps its variant, and a "
         "packed or unpacked loader stays packed or unpacked.\n\n"
         f"Every loader here links [Mbed TLS](https://github.com/Mbed-TLS/mbedtls), used under the "
         f"[Apache-2.0 licence]({base}/blob/{sha}/third_party/mbedtls/LICENSE), and embeds "
@@ -305,7 +316,11 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
         f"[rolling]({base}/releases/tag/rolling), [rolling-ra]({base}/releases/tag/rolling-ra), "
         f"[rolling-lite]({base}/releases/tag/rolling-lite).\n\n"
         "[Installation and guides](https://nathanneurotic.github.io/RiptOPL/) - "
-        f"[Wiki]({base}/wiki)\n")
+        f"[Wiki]({base}/wiki)\n\n"
+        + release_table.CHANGELOG_CLOSE
+        + release_table.tables(names, downloads, version, v(kit_archive_name(EDITIONS["riptopl"])), recommended,
+                               modular=bool(modular_note))
+        + release_table.lite_table(all_names, downloads, version))
 
 
 def version_key(tag):
@@ -397,7 +412,7 @@ def main():
     parser.add_argument("artifacts", type=Path)
     parser.add_argument("--version", required=True, help="the stable version, 1.3.0")
     parser.add_argument("--check", action="store_true", help="verify only; never contact GitHub")
-    parser.add_argument("--modular", choices=("preview", "full"), help="include the modular Lite builds")
+    parser.add_argument("--modular", choices=("preview", "full"), required=True, help="modular Lite build matrix")
     args = parser.parse_args()
     if args.modular == "preview" and not args.check:
         parser.error("a modular preview cannot be published")
@@ -414,7 +429,7 @@ def main():
     rolling.name_assets(candidates, version)
     neutrino = {edition: rolling.bundled_neutrino(json.loads((path / "BUILD-MANIFEST.json").read_text(encoding="utf-8")))
                 for edition, _, path, _ in candidates if edition in EDITIONS}
-    out = merge(candidates, args.artifacts, version)
+    out = merge(candidates, args.artifacts, version, args.modular)
     if args.modular:
         rolling.publish_lite.split_checksums(out, version, args.modular)
     check_release(out, version, args.modular)

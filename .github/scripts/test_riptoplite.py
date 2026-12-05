@@ -203,20 +203,20 @@ class ChannelTests(unittest.TestCase):
             self.make_root(root, sha, modular="preview")
             path, sums = publish_lite.assemble(root, sha, modular="preview")
             self.assertEqual(publish_lite.verify(path, "preview"), sums)
-            for alias, canonical in publish_lite.network_update_aliases().items():
-                self.assertEqual((path / alias).read_bytes(), (path / canonical).read_bytes())
-                self.assertEqual(sums[alias], sums[canonical])
-                self.assertFalse((path / f"APP_{alias[:-4]}.psu").exists())
-                self.assertFalse((path / alias.replace(".ELF", ".zip")).exists())
-            self.assertEqual(len(publish_lite.network_update_aliases()), 12)
-            self.assertEqual(len(publish_lite.expected_assets("full")), 513)
-            self.assertTrue(all(device not in publish_lite.NETWORK_LEGACY_DEVICES
+            # The preview builds none of the legacy update targets (NM, NXM, NIM, NHSM).
+            self.assertEqual(publish_lite.legacy_update_aliases("preview"), {})
+            for alias in publish_lite.legacy_update_aliases():
+                self.assertNotIn(alias, sums)
+                self.assertFalse((path / alias).exists())
+            self.assertEqual(len(publish_lite.legacy_update_aliases()), 32)
+            self.assertEqual(len(publish_lite.expected_assets("full")), 451 + 32)
+            self.assertTrue(all(device in lite.MODULAR_DEVICES
                                 for _, device in publish_lite.release_builds("full")))
             versioned_sums = [f"{digest}  {name.replace('.zip', f'-{version}.zip')}\n"
                               for name, digest in sums.items()]
             compact = publish_lite.updater_sums(versioned_sums, version, "preview")
             compact_names = {line[66:] for line in compact.splitlines()}
-            self.assertLessEqual(set(publish_lite.network_update_aliases()), compact_names)
+            self.assertIn(f"RIPTOPLITE-RA-N-{version}.zip", compact_names)
             raw = "RIPTOPLITE-RA-NHXISM-UNPAKT.ELF"
             archive = raw.removesuffix(".ELF") + ".zip"
             folder = publish_lite.app_folder(raw)
@@ -229,14 +229,20 @@ class ChannelTests(unittest.TestCase):
 
         full = publish_lite.modular_downloads(version)
         updates = publish_lite.modular_updates()
-        legacy = publish_lite.expected_assets()
+        support = {"BUILD-MANIFEST.json", "LICENSE-MBEDTLS.txt", "LICENSE-USMB2.txt"}
         self.assertEqual(len(full), 448)
         self.assertEqual(len(updates), 128)
-        self.assertTrue(legacy.isdisjoint(full))
+        self.assertTrue(support.isdisjoint(full))
         self.assertTrue(updates <= full)
-        lines = [f"{'a' * 64}  {name}\n" for name in sorted(legacy | full)]
+        aliases = publish_lite.legacy_update_aliases()
+        self.assertTrue(set(aliases).isdisjoint(full))  # never offered as a download
+        self.assertLessEqual(set(aliases.values()), updates)  # each receives an updatable modular build
+        self.assertEqual(aliases["RIPTOPLITE-USB.ELF"], "RIPTOPLITE-NM.ELF")
+        self.assertEqual(aliases["RIPTOPLITE-RA-HDD-UNPAKT.ELF"], "RIPTOPLITE-RA-NHSM-UNPAKT.ELF")
+        lines = [f"{'a' * 64}  {name}\n" for name in sorted(support | full | set(aliases))]
         compact = publish_lite.updater_sums(lines, version, "full")
-        self.assertEqual({line[66:] for line in compact.splitlines()}, legacy | updates)
+        self.assertEqual({line[66:] for line in compact.splitlines()},
+                         support | updates | set(aliases) | {f"RIPTOPLITE-RA-N-{version}.zip"})
         self.assertLess(len(compact.encode()), publish_lite.SUMS_LIMIT)
 
     def test_a_build_from_another_commit_is_refused(self):
@@ -269,31 +275,96 @@ class ChannelTests(unittest.TestCase):
         self.assertIn("You do not need to browse the GitHub Assets list.", body)
         self.assertIn("RetroAchievements requires Networking.", body)
         self.assertNotIn("RIPTOPLITE-CORE.ELF)", body)
-        self.assertIn("RIPTOPLITE-USB.ELF)", body)
-        self.assertIn("SHA256SUMS-ALL.txt", body)
+        self.assertNotIn("RIPTOPLITE-USB.ELF)", body)
+        self.assertIn("/releases/download/rolling-lite/SHA256SUMS-ALL.txt)", body)
         self.assertNotIn("RIPTOPLITE-SMB.ELF)", body)
-        self.assertIn("update-only aliases", body)
+        self.assertIn("still updates in place with Check for Updates", body)
         legacy = publish_lite.release_notes("a" * 40, version, lambda *a: "b" * 40 + "\x00Add lite")
         self.assertTrue(legacy.startswith(release_table.download_buttons()))
         self.assertNotIn("SHA256SUMS-ALL.txt", legacy)
 
-    def test_notes_link_every_download(self):
+    def test_notes_use_picker_instead_of_loader_table(self):
         body = publish_lite.release_notes("a" * 40, "v1.2.0-Beta-4000", lambda *a: "b" * 40 + "\x00Add [lite]")
-        for options in lite.DEVICES.values():
-            self.assertIn(f"/releases/download/rolling-lite/RIPTOPLITE-{options['title']}.ELF)", body)
-            self.assertIn(f"/releases/download/rolling-lite/RIPTOPLITE-RA-{options['title']}-v1.2.0-Beta-4000.zip)", body)
-            self.assertIn(f"/releases/download/rolling-lite/RIPTOPLITE-{options['title']}-UNPAKT.ELF)", body)
-            self.assertIn(f"/releases/download/rolling-lite/RIPTOPLITE-RA-{options['title']}-UNPAKT-v1.2.0-Beta-4000.zip)", body)
-        self.assertLess(body.index("## Recommended downloads"), body.index("<h3>Loaders:"))
-        # The full RiptOPL kit leads every release, Lite included: it is the safe pick for anyone unsure.
-        self.assertIn("## Recommended downloads\n\n### Start here: [RIPTOPL-v1.2.0-Beta-4000.zip](https://github.com/NathanNeurotic/"
-                      "RiptOPL/releases/download/rolling/RIPTOPL-v1.2.0-Beta-4000.zip)\n\nNot sure what to pick?", body)
         self.assertTrue(body.startswith(release_table.download_buttons() +
                                         "> [!WARNING]\n> ## RetroAchievements and IGR Menu are Experimental, "
                                         "Regular Build Kit Recommended for Best Reliability and Compatibility."))
+        self.assertLess(body.index("<details>"), body.index("## Changes"))
+        self.assertLess(body.index("## Changes"), body.index("</details>"))
+        self.assertLess(body.index("</details>"), body.index("## Download RiptOPLite"))
+        self.assertEqual(body.count("<details>"), 1)
+        self.assertEqual(body.count("</details>"), 1)
+        self.assertTrue(body.endswith(release_table.lite_picker()))
+        self.assertIn("[![OPEN RIPTOPLITE DOWNLOAD PICKER]", body)
+        self.assertIn("https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite", body)
+        self.assertNotIn("### Loaders:", body)
+        self.assertNotIn("|---|", body)
+        self.assertNotIn("/releases/download/rolling-lite/RIPTOPLITE-", body)
         self.assertIn(r"Add \[lite\]", body)
-        for link in re.findall(r"\]\((\S+?\.zip)\)", body):
-            self.assertTrue(link.endswith("-v1.2.0-Beta-4000.zip"), link)
+
+
+def _gated_lines(path):
+    """(line, the #if conditions it sits under) for every line of a C/C++ file."""
+    stack, out = [], []
+    for line in (ROOT / path).read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if stripped.startswith(("#if ", "#ifdef ", "#ifndef ")):
+            stack.append(stripped)
+        elif stripped.startswith(("#elif ", "#else")) and stack:
+            stack[-1] = stack[-1] + " | " + stripped
+        elif stripped.startswith("#endif") and stack:
+            stack.pop()
+        else:
+            out.append((line, " & ".join(stack)))
+    return out
+
+
+class ModularSettingsGateTests(unittest.TestCase):
+    """A modular build shows no setting for a feature it leaves out (user, 2026-12-05: "make sure we aren't
+    including settings or features for builds that can't support them")."""
+
+    # Each device-only row of the static settings pages, and the gate it must sit under.
+    ROWS = {
+        "_STR_SOURCE_MX4SIO": "LITE_HAS_MX4SIO", "_STR_SOURCE_ILINK": "LITE_HAS_ILINK",
+        "_STR_SOURCE_PCCF": "LITE_HAS_PCCF", "_STR_SOURCE_DVR": "LITE_HAS_DVR",
+        "_STR_SOURCE_BDM_HDD": "LITE_HAS_BDMHDD", "_STR_HDDMODE": "LITE_HAS_APA",
+        "_STR_MMCEMODE": "LITE_HAS_MMCE_GAMES", "_STR_GLC_MMCE": "LITE_HAS_MMCE_GAMES",
+        "_STR_SOURCE_MMCE_SETTINGS": "LITE_HAS_MMCE_TOOLS", "_STR_GLC_UDPBD": "LITE_HAS_UDPBD",
+        "_STR_GLC_UDPFS": "LITE_HAS_UDPFS", "_STR_GLC_HDD_APA": "LITE_HAS_APA",
+        "_STR_ADV_HDD_SPINDOWN": "LITE_HAS_APA", "_STR_ADV_HDD_CACHE": "LITE_HAS_APA",
+        "_STR_ETH_PREFIX": "LITE_HAS_TCPIP", "_STR_ADV_SMB_CACHE": "LITE_HAS_TCPIP",
+        "_STR_POPSTARTER_NETWORK_SETTINGS": "LITE_HAS_TCPIP",
+    }
+
+    def test_device_rows_are_compiled_out_without_their_feature(self):
+        lines = _gated_lines("src/ui/dialogs.cpp")
+        for string, gate in self.ROWS.items():
+            uses = [(line, cond) for line, cond in lines if f"{string}}}" in line and "UI_LABEL" in line]
+            self.assertTrue(uses, string)
+            for line, cond in uses:
+                self.assertIn(gate, cond, f"{string} is shown without {gate}")
+
+    def test_choice_rows_offer_only_the_devices_the_build_carries(self):
+        src = (ROOT / "src/ui/guisettings.cpp").read_text(encoding="utf-8")
+        for value, gate in (("APPS_ART_SRC_USB", "LITE_HAS_USB"), ("APPS_ART_SRC_HDD", "LITE_HAS_APA"),
+                            ("APPS_ART_SRC_SMB", "LITE_HAS_SMB"), ("APPS_ART_SRC_UDPFS", "LITE_HAS_UDPFS"),
+                            ("APPS_ART_SRC_MMCE", "LITE_HAS_MMCE_GAMES"),
+                            ("VCD_BDMA_SRC_USB", "LITE_HAS_USB"), ("VCD_BDMA_SRC_MX4SIO", "LITE_HAS_MX4SIO"),
+                            ("VCD_BDMA_SRC_MMCE", "LITE_HAS_MMCE_GAMES"), ("VCD_BDMA_SRC_HDD", "LITE_HAS_BDMHDD"),
+                            ("VCD_BDMA_SRC_ILINK", "LITE_HAS_ILINK")):
+            self.assertRegex(src, rf"choiceRowAdd\(\w+, {gate}, {value},")
+        self.assertIn("LITE_HAS_BDMHDD, LITE_HAS_ILINK, LITE_HAS_UDPFS}", src)  # BDMA driver modes, in enum order
+        self.assertNotIn('{"App Device", "USB", "HDD", "SMB", "UDPFS", "MMCE", NULL}', src)
+        self.assertNotIn("diaSetEnum(ui, CFG_BDMASOURCE, bdmaSourceStrs)", src)
+
+    def test_menu_entries_need_their_feature(self):
+        menu = _gated_lines("src/ui/menusys.cpp")
+        for item, gate in (("MENU_NBD", "LITE_HAS_NBD"), ("MENU_UPDATE", "RIPTOPL_UPDATER")):
+            uses = [cond for line, cond in menu if f"{item}," in line and "submenuAppendItem" in line]
+            self.assertTrue(uses, item)
+            self.assertTrue(all(gate in cond for cond in uses), item)
+        # Check for Updates is compiled only into Networking builds (build_edition.update_channel).
+        self.assertTrue(all(lite.modular_network(device) for device in lite.MODULAR_DEVICES
+                            if editions.update_channel("lite", device=device) is not None))
 
 
 class DefaultsOffTests(unittest.TestCase):

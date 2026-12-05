@@ -176,6 +176,7 @@ char gNfsEmberExport[NFS_EXPORT_MAX];
 int gNfsWrites;
 char gPCShareNBAddress[17];
 char gPCShareName[32];
+char gPCEmberShareName[32];
 char gPCUserName[32];
 char gPCPassword[32];
 int gNetworkStartup;
@@ -1677,6 +1678,7 @@ static void setDefaults(void)
     // "games" with guest access, so a fresh install can connect after typing only the host IP.
     // A loaded config still overwrites both.
     strcpy(gPCShareName, "games");
+    gPCEmberShareName[0] = '\0'; // none: Ember games come from the Share
     strcpy(gPCUserName, "guest");
     gPCPassword[0] = '\0';
     gNetworkStartup = ERROR_ETH_NOT_STARTED;
