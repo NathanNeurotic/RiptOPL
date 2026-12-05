@@ -115,6 +115,9 @@ enum ERROR_CODE {
 #define KEEP_PFS_FDS_EXCEPTION    0x08
 // A DVR launch keeps the DVRP's dvr_pfsN: mounts: Neutrino opens its image through them.
 #define KEEP_DVR_MOUNTS_EXCEPTION 0x10
+// Ordinary USB homebrew can keep the IOP/mounts without inheriting OPL's active EE pad DMA session.
+// The SDK freepad RPC servers remain registered after padEnd(); the new ELF can initialize them.
+#define APP_PAD_END_EXCEPTION     0x20
 
 #define MODE_FLAG_NO_COMPAT  0x01 // no compat support
 #define MODE_FLAG_COMPAT_DMA 0x02 // Supports DMA compat flags

@@ -67,6 +67,7 @@ STUBS = r'''
 #define LOG(...)
 #define UNMOUNT_EXCEPTION 1
 #define KEEPIOP_EXCEPTION 2
+#define APP_PAD_END_EXCEPTION 0x20
 #define IO_MODE_SELECTED_ALL_SPARE 99
 #define CONFIG_ITEM_STARTUP 1
 #define CONFIG_ITEM_ALTSTARTUP 2
@@ -357,10 +358,11 @@ int main(void)
     run(massApp, NULL, 1, 0);
     assert(launched == 1 && !errors && got_reset == SYS_LOAD_ELF_RESET_ROM0_MC && !got_cleanup);
     assert(got_argc == 1 && !strcmp(got_path, massApp) && !strcmp(got_argv[0], massApp));
-    assert(!(got_exception & KEEPIOP_EXCEPTION));
+    assert(!(got_exception & (KEEPIOP_EXCEPTION | APP_PAD_END_EXCEPTION)));
     run(massApp, "game", 0, 0);
     assert(launched == 1 && !errors && got_reset == 0 && !sdk_launch && !got_cleanup);
-    assert(got_argc == 2 && !strcmp(got_argv[1], "game") && (got_exception & KEEPIOP_EXCEPTION));
+    assert(got_argc == 2 && !strcmp(got_argv[1], "game"));
+    assert((got_exception & (KEEPIOP_EXCEPTION | APP_PAD_END_EXCEPTION)) == (KEEPIOP_EXCEPTION | APP_PAD_END_EXCEPTION));
     run(massApp, "game", 1, 0);
     assert(got_argc == 2 && !strcmp(got_argv[1], "game") && got_reset == SYS_LOAD_ELF_RESET_ROM0_MC);
     // The actual -la=RM flag (not -reset-iop) is counted, including the marker.
@@ -383,6 +385,12 @@ int main(void)
     usb_source = 0;
     run(massApp, NULL, 1, 0);
     assert(launched == 1 && !errors && got_reset == 1 && !sdk_launch);
+    run(massApp, NULL, 0, 0);
+    assert(launched == 1 && !errors && got_reset == 0 && (got_exception & KEEPIOP_EXCEPTION));
+    assert(!(got_exception & APP_PAD_END_EXCEPTION));
+    run(apa, NULL, 0, 0);
+    assert(launched == 1 && !errors && got_reset == 0 && got_cleanup);
+    assert((got_exception & KEEPIOP_EXCEPTION) && !(got_exception & APP_PAD_END_EXCEPTION));
 
     puts("PASS: APA pfs handoff, HDD cleanup, reset choices, USB legacy bootstrap, optional argv[1], other devices, POPSTARTER, argument boundary, OPLDIAG open failure, App Handoff Path");
     return 0;
