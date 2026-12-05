@@ -94,9 +94,12 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertLess(len(body), 8000)
 
     def test_channels_and_tagged_releases(self):
-        for tag in ("rolling", "rolling-korium", "v1.2.3"):
+        for tag in ("rolling", "rolling-korium", "rolling-lite", "v1.2.3"):
             body = self.render(tag=tag)
             self.assertIn(f"/releases/download/{tag}/RIPTOPL.ELF", body)
+            url = "https://nathanneurotic.github.io/RiptOPL/releases.html"
+            heading = f"## [Download RiptOPLite — Open the Build Selector]({url}#riptoplite)" if tag == "rolling-lite" else f"## [Download RiptOPL — Find Your Build]({url})"
+            self.assertTrue(body.startswith(heading))
             self.assertIn("<summary>Changelog</summary>", body)
             self.assertEqual("Korium Komblete" in body, tag == "rolling-korium")
 

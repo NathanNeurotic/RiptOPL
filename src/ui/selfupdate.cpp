@@ -22,6 +22,7 @@
 #include "include/ratls.h"
 #include "include/nettime.h"
 #include "include/guiwait.h"
+#include "include/diaglog.h"
 #include "include/hdd.h"
 #include "include/hddint.h"
 #include "include/host.h"
@@ -128,6 +129,7 @@ struct SuFile
     int cap;
     int written;
     int headLen; /* the first bytes, held until the ELF header can be checked */
+    bool outOfMemory;
     unsigned char head[20];
     mbedtls_sha256_context sha;
 };
@@ -257,21 +259,37 @@ static bool suInternetTime(void)
     return true;
 }
 
-static int suDownloadActivity()
+static int suDownloadActivity(int progressed)
 {
     // The GUI can give up while the worker is inside a synchronous PS2 socket RPC.
     const clock_t now = clock();
     DIntr();
     const bool active = suPhase == SuInstallPhase::Downloading;
-    if (active)
+    // Before the body starts, connections and TLS traffic count as progress. Once it
+    // starts, only bytes accepted by the sink may extend the download deadline.
+    if (active && progressed && guiWaitBarDone == 0)
         suLastProgressTick = now;
+    EIntr();
+    return active;
+}
+
+static bool suBodyProgress(int done, int total)
+{
+    const clock_t now = clock();
+    DIntr();
+    const bool active = suPhase == SuInstallPhase::Downloading;
+    if (active && done > guiWaitBarDone) {
+        guiWaitBarDone = done;
+        guiWaitBarTotal = total;
+        suLastProgressTick = now;
+    }
     EIntr();
     return active;
 }
 
 /* Follows up to three redirects, to GitHub's hosts only. The body length, or RATLS_ERR_*. */
 static int suFetch(SuBuffers *b, const char *path, int max_body, ratls_sink_t sink, void *ctx,
-                   int (*activity)(void) = nullptr)
+                   int (*activity)(int progressed) = nullptr)
 {
     char host[SU_HOST_MAX] = "github.com";
     int hop, rc = RATLS_ERR_HTTP;
@@ -279,7 +297,7 @@ static int suFetch(SuBuffers *b, const char *path, int max_body, ratls_sink_t si
     for (hop = 0; hop < 4; hop++) {
         char *location = b->location[hop & 1]; /* path may point into the other one */
         rc = raHttpsDownload(host, path, b->buf, SU_BUF, max_body, sink, ctx, location, SU_LOCATION, activity);
-        if (rc == RATLS_ERR_CLOCK && (!activity || activity()) && suInternetTime()) /* refused before anything was sent */
+        if (rc == RATLS_ERR_CLOCK && (!activity || activity(0)) && suInternetTime()) /* refused before anything was sent */
             rc = raHttpsDownload(host, path, b->buf, SU_BUF, max_body, sink, ctx, location, SU_LOCATION, activity);
         if (rc == RATLS_ERR_NET && hop == 0) { /* the first lookup or connect after the network came up */
             DelayThread(1000 * 1000);
@@ -321,10 +339,16 @@ static int suFileSink(void *ctx, const char *data, int len)
             return 0;
         if (!suLooksLikeElf(f->head, f->headLen))
             return -1; /* not an ELF: stop before writing anything */
-        if (raTlsBodyLength <= 0 || raTlsBodyLength > SU_ELF_MAX || (f->data = static_cast<unsigned char *>(malloc(raTlsBodyLength))) == NULL)
+        if (raTlsBodyLength <= 0 || raTlsBodyLength > SU_ELF_MAX)
             return -1;
+        f->data = static_cast<unsigned char *>(malloc(raTlsBodyLength));
+        if (f->data == NULL) {
+            f->outOfMemory = true;
+            return -1;
+        }
         void *reserve = malloc(SU_RAM_RESERVE);
         if (reserve == NULL) {
+            f->outOfMemory = true;
             free(f->data);
             f->data = NULL;
             return -1;
@@ -334,20 +358,20 @@ static int suFileSink(void *ctx, const char *data, int len)
         memcpy(f->data, f->head, f->headLen);
         mbedtls_sha256_update(&f->sha, f->head, f->headLen);
         f->written = f->headLen;
+        diagLog("Update: RAM allocated, ELF size %d, spare probe %d", f->cap, SU_RAM_RESERVE);
         if (len == 0)
-            return 0;
+            return suBodyProgress(f->written, f->cap) ? 0 : -1;
     }
     if (f->written + len > f->cap)
         return -1;
     memcpy(f->data + f->written, data, len);
     mbedtls_sha256_update(&f->sha, reinterpret_cast<const unsigned char *>(data), len);
+    const int previous = f->written;
     f->written += len;
-    DIntr();
-    if (suPhase == SuInstallPhase::Downloading) {
-        guiWaitBarTotal = f->cap;
-        guiWaitBarDone = f->written;
-    }
-    EIntr();
+    if (!suBodyProgress(f->written, f->cap))
+        return -1;
+    if (previous / (256 * 1024) != f->written / (256 * 1024) || f->written == f->cap)
+        diagLog("Update: ELF bytes %d/%d", f->written, f->cap);
     return 0;
 }
 
@@ -525,18 +549,20 @@ static void suInstallWorker(void)
     f.cap = 0;
     f.written = 0;
     f.headLen = 0;
+    f.outOfMemory = false;
     mbedtls_sha256_init(&f.sha);
     mbedtls_sha256_starts(&f.sha, 0);
     {
         snprintf(url, sizeof(url), "%s%s", SU_RELEASE_PATH, suAsset);
         int rc = suFetch(b, url, SU_ELF_MAX, suFileSink, &f, suDownloadActivity);
+        diagLog("Update: HTTPS returned %d, ELF bytes %d/%d, memory failure %d", rc, f.written, f.cap, (int)f.outOfMemory);
         mbedtls_sha256_finish(&f.sha, sha);
         mbedtls_sha256_free(&f.sha);
         if (rc >= 0 && f.written == 0)
             rc = RATLS_ERR_SINK; /* shorter than an ELF header */
         if (rc < 0) {
             free(f.data);
-            suResult = suFromTls(rc);
+            suResult = f.outOfMemory ? SU_ERR_MEMORY : suFromTls(rc);
             goto done;
         }
     }
@@ -547,6 +573,7 @@ static void suInstallWorker(void)
         goto done;
     }
 
+    diagLog("Update: SHA-256 and ELF format verified");
     if (!suBeginWriting()) {
         free(f.data);
         goto done;
@@ -573,6 +600,7 @@ static void suInstallWorker(void)
         }
     }
     suPhase = SuInstallPhase::Metadata;
+    diagLog("Update: ELF write/close complete; saving revision %d", suRemoteRev);
     versionRc = suWriteVersion(target.path);
     if (versionRc < 0) {
         suResult = SU_ERR_METADATA;
@@ -587,6 +615,7 @@ static void suInstallWorker(void)
 done:
     target.close();
     free(b);
+    diagLog("Update: installer finished, result %d, installed revision %d", suResult, suInstalledRev);
     suBusy = 0;
 }
 
@@ -628,13 +657,7 @@ static int suLangsSink(void *ctx, const char *data, int len)
     mbedtls_sha256_update(&l->sha, reinterpret_cast<const unsigned char *>(data), len);
     if (suZipFeed(&l->zip, reinterpret_cast<const unsigned char *>(data), len) < 0)
         return -1;
-    DIntr();
-    if (suPhase == SuInstallPhase::Downloading) {
-        guiWaitBarTotal = raTlsBodyLength > 0 ? raTlsBodyLength : 0;
-        guiWaitBarDone += len;
-    }
-    EIntr();
-    return 0;
+    return suBodyProgress(guiWaitBarDone + len, raTlsBodyLength > 0 ? raTlsBodyLength : 0) ? 0 : -1;
 }
 
 static int suPutFile(const char *path, const unsigned char *data, int size)
@@ -784,14 +807,17 @@ static bool suCancelStalledDownload()
 
 static bool suUpdateStatus(char *text, int size)
 {
-    if (suCancelStalledDownload())
+    if (suCancelStalledDownload()) {
+        diagLog("Update: watchdog cancelled download at %d/%d bytes", (int)guiWaitBarDone, (int)guiWaitBarTotal);
         return false;
+    }
 
     // Copy the stage and progress before formatting on the GUI thread.
     DIntr();
     const SuInstallPhase phase = suPhase;
     const int done = guiWaitBarDone;
     const int total = guiWaitBarTotal;
+    const clock_t lastProgress = suLastProgressTick;
     EIntr();
     switch (phase) {
         case SuInstallPhase::Writing:
@@ -805,6 +831,12 @@ static bool suUpdateStatus(char *text, int size)
             break;
         default:
             snprintf(text, size, _l(_STR_UPDATE_DOWNLOADING), done / 1024);
+            if (phase == SuInstallPhase::Downloading) {
+                const int seconds = (int)((clock_t)(clock() - lastProgress) / CLOCKS_PER_SEC);
+                const size_t used = strlen(text);
+                if (seconds >= 2 && used < (size_t)size)
+                    snprintf(text + used, size - used, " (%d s)", seconds);
+            }
             break;
     }
     return true;

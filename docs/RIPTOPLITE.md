@@ -39,12 +39,10 @@ so the full loader still finds them. Device start modes keep the full loader's d
 | MX4SIO | `RIPTOPLITE-MX4SIO.ELF` | `RIPTOPLITE-RA-MX4SIO.zip` | BDM, MX4SIO |
 | iLink | `RIPTOPLITE-ILINK.ELF` | `RIPTOPLITE-RA-ILINK.zip` | BDM, iLinkman, IEEE1394 |
 | HDD | `RIPTOPLITE-HDD.ELF` | `RIPTOPLITE-RA-HDD.zip` | APA/PFS, exFAT on the internal drive, HD Pro, DESR DVR |
-| SMB | `RIPTOPLITE-SMB.ELF` | `RIPTOPLITE-RA-SMB.zip` | smbman, smb2man, NBNS, in-game SMB |
-| UDPBD | `RIPTOPLITE-UDPBD.ELF` | `RIPTOPLITE-RA-UDPBD.zip` | BDM, SMAP UDPBD |
-| UDPFS | `RIPTOPLITE-UDPFS.ELF` | `RIPTOPLITE-RA-UDPFS.zip` | UDPFS Files and IMG |
+| Networking | `RIPTOPLITE-N.ELF` | `RIPTOPLITE-RA-N.zip` | All networking protocols plus USB; the same build as modular `N` |
 | MMCE | `RIPTOPLITE-MMCE.ELF` | `RIPTOPLITE-RA-MMCE.zip` | MMCE games page |
 
-HTTP and PC Card CF have no lite build.
+Networking includes SMB, NFS, UDPFS, UDPBD and HTTP. The former per-protocol ELF names remain update-only aliases of `N` for installed copies; their separate PSUs and RA ZIPs are no longer published. After updating an older per-protocol build, select your desired protocol and start mode in Settings. PC Card CF is available through modular `S`.
 
 ## What every single-device build keeps
 
@@ -89,7 +87,7 @@ changed or deleted. A RiptOPLite ELF that already lives in `APP_RIPTOPL` keeps w
 
 ## Settings
 
-On a single-device build, the game page and protocol of the one device are fixed by the build, and their rows are not shown on
+On a legacy single-device storage build, the game page is fixed by the build, and its rows are not shown on
 Game Sources or Network. The device's **Start Mode** (Off, Manual or Auto) is a single row on Game
 Sources and starts **Off**: turn it on to see your games. It is saved as `lite_start_mode`, apart from
 the full loader's own start modes. Every other setting works as in the full loader.

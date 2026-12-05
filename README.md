@@ -12,6 +12,10 @@
 > Regular Build Kit: `RIPTOPL-<version>.zip` from the [latest release](https://github.com/NathanNeurotic/RiptOPL/releases/latest).
 <!-- experimental-notice:end -->
 
+## [Download RiptOPL — Find Your Build](https://nathanneurotic.github.io/RiptOPL/releases.html)
+
+Browse RiptOPL, RetroAchievements and RiptOPLite editions and release channels, or [open the RiptOPLite Build Selector](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite) to choose the features and package you need.
+
 <!-- theme-creator-banner:start -->
 <p align="center"><a href="https://nathanneurotic.github.io/RiptOPL/theme-creator.html"><img alt="Make your own RiptOPL theme. Drag things around on a live PS2 preview, drop in your own art and fonts, then download a ready-to-play thm_&lt;Name&gt;.tar. Free, in your browser. Start creating." src="docs/assets/theme-creator-ad.jpg" width="100%" /></a></p>
 <p align="center"><b><a href="https://nathanneurotic.github.io/RiptOPL/theme-creator.html">Open the Theme Creator</a></b> · <a href="https://nathanneurotic.github.io/RiptOPL-Themes/">Browse community themes</a></p>

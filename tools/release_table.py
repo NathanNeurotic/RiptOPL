@@ -94,11 +94,23 @@ EXPERIMENTAL_NOTICE = ("RetroAchievements and IGR Menu are Experimental, Regular
                        "Reliability and Compatibility.")
 
 
-def notice(kit_url):
-    """The warning that opens every release description, linking the regular (non-RA) RiptOPL kit."""
+def notice(kit_url, lite=False):
+    """The opening safety warning and prominent download hub for every release."""
     name = kit_url.rsplit("/", 1)[1]
     return (f"> [!WARNING]\n> ## {EXPERIMENTAL_NOTICE}\n>\n"
-            f"> Regular Build Kit: [{name}]({kit_url})\n\n")
+            f"> Regular Build Kit: [{name}]({kit_url})\n\n" + download_hub(lite))
+
+
+DOWNLOADS_URL = "https://nathanneurotic.github.io/RiptOPL/releases.html"
+
+
+def download_hub(lite=False):
+    if lite:
+        return (f"## [Download RiptOPLite — Open the Build Selector]({DOWNLOADS_URL}#riptoplite)\n\n"
+                f"Find the right Lite build, or [browse all RiptOPL editions]({DOWNLOADS_URL}).\n\n")
+    return (f"## [Download RiptOPL — Find Your Build]({DOWNLOADS_URL})\n\n"
+            "Browse editions and release channels, or "
+            f"[open the RiptOPLite Build Selector]({DOWNLOADS_URL}#riptoplite).\n\n")
 
 
 KIT_WHY = ("Not sure what to pick? Take this one. It has everything ready to copy, and the rest of this page "
