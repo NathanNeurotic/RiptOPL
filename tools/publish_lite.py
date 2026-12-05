@@ -135,13 +135,13 @@ def network_update_aliases():
 
 
 def release_builds(modular=None):
-    for device in DEVICES:
-        if modular and device in NETWORK_LEGACY_DEVICES:
-            continue
-        yield False, device
-        yield True, device
     if modular:
         yield from modular_release_builds(modular)
+        return
+    # Historical fixture support only; publication CLI requires a modular mode.
+    for device in DEVICES:
+        yield False, device
+        yield True, device
 
 
 def assemble(root, sha, compiler="gcc", channel="rolling", modular=None):
@@ -203,10 +203,6 @@ def assemble(root, sha, compiler="gcc", channel="rolling", modular=None):
                         bundle.writestr(entry, kit.read(entry))
                 manifests[archive.name] = manifest
         (path / "LICENSE-MBEDTLS.txt").write_bytes(kit.read("LICENSE-MBEDTLS.txt"))
-    if modular:
-        for alias, canonical in network_update_aliases().items():
-            (path / alias).write_bytes((path / canonical).read_bytes())
-            manifests[alias] = manifests[canonical]
     versions = {_common_version(m) for m in manifests.values()} | {_common_version(ra_kit_manifest)}
     if len(versions) != 1:
         raise ValueError(f"lite builds carry different versions: {sorted(versions)}")
@@ -226,8 +222,6 @@ def expected_assets(modular=None):
             names |= {elf, f"{app_folder(elf)}.psu"}
             if ra:
                 names.add(elf.replace(".ELF", ".zip"))
-    if modular:
-        names.update(network_update_aliases())
     return names
 
 
@@ -243,15 +237,11 @@ def verify(path, modular=None):
         sums[name] = digest
     if set(sums) != expected_assets(modular) or {p.name for p in path.iterdir() if p.is_file()} != set(sums) | {"SHA256SUMS.txt"}:
         raise ValueError("unexpected lite release inventory")
-    if modular:
-        for alias, canonical in network_update_aliases().items():
-            if sums[alias] != sums[canonical]:
-                raise ValueError(f"network update alias differs from its canonical build: {alias}")
     return sums
 
 
 def modular_downloads(version, mode="full"):
-    modular = expected_assets(mode) - expected_assets()
+    modular = expected_assets(mode) - {"BUILD-MANIFEST.json", "LICENSE-MBEDTLS.txt", "LICENSE-USMB2.txt"}
     return {f"{name[:-4]}-{version}.zip" if name.endswith(".zip") else name for name in modular}
 
 
@@ -261,9 +251,10 @@ def modular_updates(mode="full"):
 
 
 def updater_sums(lines, version, mode):
-    """Keep the old updater index intact and add only modular ELFs with an updater."""
+    """Keep network-enabled ELFs and one versioned ZIP for the updater's revision parser."""
     downloads = modular_downloads(version, mode)
-    omit = downloads - modular_updates(mode)
+    revision_anchor = f"RIPTOPLITE-RA-N-{version}.zip"
+    omit = downloads - modular_updates(mode) - {revision_anchor}
     checksums = "".join(line for line in lines if line.rstrip("\n").split("  ", 1)[1] not in omit)
     if len(checksums.encode()) > SUMS_LIMIT:
         raise ValueError(f"SHA256SUMS.txt exceeds the installed updater's {SUMS_LIMIT}-byte limit")
@@ -283,11 +274,11 @@ def note_assets(names, version):
     if not modular.intersection(names):
         return names, ""
     return ([name for name in names if name not in modular and name not in network_update_aliases()],
-            "Choose Modular or Single-device, your release channel, the features you need, and packed "
+            "Choose your release channel, the features you need, and packed "
             "or unpacked. The selector shows matching ELF, PSU and RetroAchievements ZIP downloads "
             "when available. You do not need to browse the GitHub Assets list.\n\n"
-            "Networking is unified in the N build; the old SMB, UDPFS and UDPBD ELF names are update-only aliases. "
-            "Existing installations can update in place, then select their network protocol in Settings. "
+            "Legacy single-device builds and duplicate ELF names are retired. Existing legacy installations "
+            "need a one-time manual ELF replacement; keep your existing app folder and settings. "
             "The full download inventory is in `SHA256SUMS-ALL.txt`.\n\n")
 
 
@@ -318,8 +309,7 @@ def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
         + f"**RiptOPLite** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
         + modular_note
         + ("Modular builds always include USB games and standard PS2 memory cards. Other features, including "
-           "Networking and MMCE, are optional. RetroAchievements requires Networking. Single-device builds "
-           "remain available.\n\n" if modular_note else
+           "Networking and MMCE, are optional. RetroAchievements requires Networking.\n\n" if modular_note else
            "One loader per game device, for consoles that only play from one. Each is RiptOPL with "
            "that device's drivers alone, so it is smaller and starts faster; Memory Card (MMCE) and network "
            "modules stay in every build. HDD covers both APA and exFAT drives and DESR DVR games; UDPFS covers "
