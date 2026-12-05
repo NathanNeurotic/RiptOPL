@@ -54,7 +54,7 @@ public:
     int fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmcArgs);
 };
 enum { _STR_ERR_VMC_FRAGMENTED_CONTINUE = 1, _STR_NEUTRINO_TOO_FRAGMENTED, _STR_NEUTRINO_TOO_FRAGMENTED_NET,
-       _STR_NEUTRINO_VMC_FRAG_BUDGET_CONTINUE, _STR_NEUTRINO_FRAGMAP_FAILED };
+       _STR_NEUTRINO_VMC_FRAG_BUDGET_CONTINUE, _STR_NEUTRINO_FRAGMAP_FAILED, _STR_ERR_GAME_FILE_EMPTY };
 static int msgBoxResponse = 1, msgBoxCalled = 0, lastWarningId = 0;
 static char lastMsgBox[256];
 static char lastWarning[256];
@@ -114,6 +114,8 @@ int main(void) {
     TWO(); assert(budget(&vmc, -5, 1, 1) == -1 && lastWarningId == _STR_NEUTRINO_FRAGMAP_FAILED);
     assert(budget(&vmc, 1, -5, 1) == -1 && lastWarningId == _STR_NEUTRINO_FRAGMAP_FAILED);
     assert(budget(&vmc, 1, 1, -5) == -1 && lastWarningId == _STR_NEUTRINO_FRAGMAP_FAILED);
+    // An empty image is not a zero-fragment success either: Neutrino would map nothing after its IOP reset.
+    TWO(); assert(budget(&vmc, 0, 1, 1) == -1 && lastWarningId == _STR_ERR_GAME_FILE_EMPTY && !msgBoxCalled);
     char missing[40];
     snprintf(missing, sizeof(missing), "Neutrino: error %d", -ENOENT);
     const int fileDescriptors[] = {10, 20, 21};
