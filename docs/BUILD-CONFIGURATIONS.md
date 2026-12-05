@@ -77,7 +77,7 @@ Historical standard manifests without this new field remain verifiable.
 
 The `Rolling Release` PR and integration matrix verifies standard
 RiptOPL and its optional configurations on LLVM, standard and PADEMU0
-RetroAchievements on GCC, and eight standard plus eight RA Lite
+RetroAchievements on GCC, and modular standard and RA Lite
 device configurations on GCC. `ps2build-configurations` independently
 checks additional requested compiler/configuration combinations.
 Not every cross-product is a supported production release.

@@ -10,6 +10,34 @@ import wiki_sync
 
 
 class WikiConversionTests(unittest.TestCase):
+    def test_release_table_preserves_row_headers_and_download_links(self):
+        html = '''<main class="content"><h1>Downloads</h1>
+<table class="full-downloads" id="how-to-pull">
+<thead><tr><th scope="col">Build</th><th scope="col">Full kit (ZIP)</th><th scope="col">Standalone ELF</th></tr></thead>
+
+<tbody><tr id="stable"><th scope="row">Standard Stable</th>
+<td><a href="https://github.com/NathanNeurotic/RiptOPL/releases/latest">Latest stable release</a></td>
+<td><a href="https://github.com/NathanNeurotic/RiptOPL/releases/latest/download/RIPTOPL.ELF">Standard Stable ELF</a></td></tr>
+<tr><th scope="row">Standard Rolling</th><td><a href="releases.html#stable">Rolling release</a></td>
+<td><code>RIPTOPL.ELF</code></td></tr></tbody></table><p>More downloads</p></main>'''
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "releases.html"
+            path.write_text(html, encoding="utf-8")
+            result = wiki_sync.convert_site(path, "abc123")
+        rendered = BeautifulSoup(wiki_sync.MD.render(result), "html.parser")
+        self.assertEqual(len(rendered.select("table")), 1)
+        self.assertEqual(len(rendered.select("td")), 4)
+        self.assertEqual(len(rendered.select("th")), 5)
+        self.assertEqual([el.get_text() for el in rendered.select('th[scope="row"]')],
+                         ["Standard Stable", "Standard Rolling"])
+        self.assertEqual(rendered.select_one("td code").get_text(), "RIPTOPL.ELF")
+        anchors, links = wiki_sync.anchors_and_links(result)
+        self.assertTrue({"how-to-pull", "stable"} <= anchors)
+        self.assertIn(wiki_sync.REPO + "/releases/latest", links)
+        self.assertIn(wiki_sync.REPO + "/releases/latest/download/RIPTOPL.ELF", links)
+        self.assertIn(wiki_sync.WIKI + "Releases#stable", links)
+        wiki_sync.validate({"Releases": result})
+
     def test_lite_picker_preserves_adjacent_labels_and_descriptions(self):
         html = """<main class="content"><h2 id="riptoplite">Choose a download</h2>
 <section id="lite-selector" hidden><fieldset id="lite-modular">
