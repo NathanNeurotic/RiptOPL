@@ -46,6 +46,8 @@ A heartfelt thank you to developers who have contributed pull requests directly 
 ### [@Pentaa555](https://github.com/Pentaa555)
 
 - **[#619](https://github.com/NathanNeurotic/RiptOPL/pull/619)** (`Controllers`, merged via [#670](https://github.com/NathanNeurotic/RiptOPL/pull/670)) — contributed wired Xbox One and Xbox Series controller support in the menu and in-game PADEMU, plus PADEMU for physical PS2 discs. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/145b4ed98a1e74844ba2341ab995918b2aa5c82a)
+### [@WizardDeliki](https://github.com/WizardDeliki) (Wizard Deliki)
+- **[#673](https://github.com/NathanNeurotic/RiptOPL/pull/673)** (`Tales of the Abyss`, merged) — his fix: traced the Tales of the Abyss (SLUS_213.86) freeze on the internal HDD to reads arriving faster than a disc seek, found that a short wait before non-contiguous reads stops it, and tested it on a real PS2 ([#185](https://github.com/NathanNeurotic/RiptOPL/issues/185)). [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/a583e6b11a04451e13322c7ccfc128b13a2bfa32)
 ### [@seaweedflow](https://github.com/seaweedflow)
 - **[#461](https://github.com/NathanNeurotic/RiptOPL/pull/461)** (`HDD PS1 list`, closed): a cached PS1 list for the internal HDD, so L3 flips stop rescanning the drive.
 ### [@oMrRexD](https://github.com/oMrRexD) (MrRexD) of [sd2cloud](https://github.com/oMrRexD/sd2cloud)
