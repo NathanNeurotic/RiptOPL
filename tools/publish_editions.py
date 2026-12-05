@@ -711,7 +711,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("artifacts", type=Path)
     parser.add_argument("--check", action="store_true", help="verify only; never contact GitHub")
-    parser.add_argument("--modular", choices=("preview", "full"), help="include the modular Lite builds")
+    parser.add_argument("--modular", choices=("preview", "full"), required=True, help="modular Lite build matrix")
     args = parser.parse_args()
     if args.modular == "preview" and not args.check:
         parser.error("a modular preview cannot be published")
