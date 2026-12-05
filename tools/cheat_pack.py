@@ -257,10 +257,10 @@ def build(out_dir, cheat_files, patch_source, pins):
     return stats
 
 
-def fetch(pins):
-    """Download both pinned sources (install_ports.download retries)."""
+def fetch_cheats(pins):
+    """The pinned OPL-Widescreen-Cheats CHT/ files (install_ports.download retries)."""
     from install_ports import download
-    ws, px = pins["opl_widescreen_cheats"], pins["pcsx2_patches"]
+    ws = pins["opl_widescreen_cheats"]
     # The public upstream first; the mirror (private) only where this build's token can read it. The
     # content digest, not the host, decides whether the files are the pinned ones.
     for repository in (ws["repository"], ws["mirror"]):
@@ -272,9 +272,19 @@ def fetch(pins):
             if repository == ws["mirror"]:
                 raise
             print(f"{repository}: {error}; trying {ws['mirror']}", flush=True)
-    cheats = cheat_files_from_tarball(tarball)
-    patches = download(f"https://raw.githubusercontent.com/{px['repository']}/{px['commit']}/{px['path']}")
-    return cheats, patches
+    return cheat_files_from_tarball(tarball)
+
+
+def fetch_patches(pins):
+    """The pinned xeRAbora patch_data.c."""
+    from install_ports import download
+    px = pins["pcsx2_patches"]
+    return download(f"https://raw.githubusercontent.com/{px['repository']}/{px['commit']}/{px['path']}")
+
+
+def fetch(pins):
+    """Download both pinned sources."""
+    return fetch_cheats(pins), fetch_patches(pins)
 
 
 def main(argv=None):
@@ -284,11 +294,9 @@ def main(argv=None):
     parser.add_argument("--patch-data", type=Path, help="xeRAbora client/src/patch_data.c (else downloaded)")
     args = parser.parse_args(argv)
     pins = json.loads(PINS.read_text(encoding="utf-8"))
-    cheats, patches = fetch(pins) if not (args.opl_ws and args.patch_data) else (None, None)
-    if args.opl_ws:
-        cheats = cheat_files_from_dir(args.opl_ws)
-    if args.patch_data:
-        patches = args.patch_data.read_bytes()
+    # Each local override replaces only its own download.
+    cheats = cheat_files_from_dir(args.opl_ws) if args.opl_ws else fetch_cheats(pins)
+    patches = args.patch_data.read_bytes() if args.patch_data else fetch_patches(pins)
     try:
         stats = build(args.out, cheats, patches, pins)
     except ValueError as error:
