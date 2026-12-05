@@ -94,12 +94,23 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertLess(len(body), 8000)
 
     def test_channels_and_tagged_releases(self):
+        release = "https://github.com/NathanNeurotic/RiptOPL/releases"
+        choices = [
+            ("Latest Stable", release + "/latest"),
+            ("Latest Rolling", release + "/tag/rolling"),
+            ("RiptOPLite picker", "https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite"),
+            ("RetroAchievements Rolling", release + "/tag/rolling-ra"),
+        ]
         for tag in ("rolling", "rolling-korium", "rolling-lite", "v1.2.3"):
             body = self.render(tag=tag)
             self.assertIn(f"/releases/download/{tag}/RIPTOPL.ELF", body)
-            url = "https://nathanneurotic.github.io/RiptOPL/releases.html"
-            heading = f"## [Download RiptOPLite — Open the Build Selector]({url}#riptoplite)" if tag == "rolling-lite" else f"## [Download RiptOPL — Find Your Build]({url})"
-            self.assertTrue(body.startswith(heading))
+            line = body.splitlines()[0]
+            cursor = 0
+            for label, href in choices:
+                token = f"[![{label}](https://img.shields.io/badge/"
+                self.assertTrue(line.startswith(token, cursor))
+                cursor = line.index(f"?style=for-the-badge)]({href})", cursor) + len(f"?style=for-the-badge)]({href})") + 1
+            self.assertEqual(len(line) + 1, cursor)
             self.assertIn("<summary>Changelog</summary>", body)
             self.assertEqual("Korium Komblete" in body, tag == "rolling-korium")
 

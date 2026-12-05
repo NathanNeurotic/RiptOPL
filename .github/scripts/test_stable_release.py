@@ -261,16 +261,12 @@ class StableReleaseTests(unittest.TestCase):
             self.assertIn("stable", (out / publish_stable.MARKER).read_text())
 
             # Notes: the recommended downloads first, then every file in the generated tables.
-            # The experimental notice opens the page, linking the regular kit of this release.
+            # The shared buttons lead, followed by the notice and this release's regular kit.
             notice = ("> [!WARNING]\n> ## RetroAchievements and IGR Menu are Experimental, Regular Build Kit "
                       "Recommended for Best Reliability and Compatibility.\n>\n> Regular Build Kit: "
                       "[RIPTOPL-v1.3.0-4400.zip](https://github.com/NathanNeurotic/RiptOPL/releases/download/v1.3.0/"
                       "RIPTOPL-v1.3.0-4400.zip)\n\n")
-            self.assertTrue(notes.startswith(notice))
-            hub = "## [Download RiptOPL — Find Your Build](https://nathanneurotic.github.io/RiptOPL/releases.html)"
-            self.assertIn(hub, notes)
-            self.assertIn("https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite", notes)
-            self.assertLess(notes.index(hub), notes.index("**RiptOPL 1.3.0** (`v1.3.0-4400`) - stable release"))
+            self.assertTrue(notes.startswith(publish_stable.rolling.release_table.download_buttons() + notice))
             self.assertLess(notes.index("## Recommended downloads"), notes.index("<h3>Loaders:"))
             self.assertLess(notes.index("<h3>Loaders:"), notes.index("## Updating"))
             self.assertIn("### Start here: [RIPTOPL-v1.3.0-4400.zip]"
