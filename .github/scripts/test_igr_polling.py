@@ -76,6 +76,8 @@ mode6 = ''.join(function_text(sig) for sig in (
 
 # Exercise the reset caller with the real installer, not a successful-call stub.
 syshook = (root / 'ee_core/src/syshook.c').read_text(encoding='utf-8')
+ra_start_at = syshook.index('static void StartStandaloneRaVblank(')
+ra_start = syshook[ra_start_at:syshook.index('\n}', ra_start_at) + 2]
 reset_at = syshook.index('u32 New_SifSetDma(')
 reset_hook = syshook[reset_at:syshook.index('\n}', reset_at) + 2]
 RESET_STUBS = r'''
@@ -714,7 +716,7 @@ def build_and_run(name, defines, code, checks, harness=HARNESS):
 
 
 if not failures:
-    reset_code = RESET_STUBS + reset_hook
+    reset_code = RESET_STUBS + '#ifdef RETROACHIEVEMENTS\n' + ra_start + '\n#endif\n' + reset_hook
     build_and_run('standard', '', common + handler + worker + install + reset + reset_code,
                   STANDARD_CHECKS + RESET_CHECKS + WORKER_CHECKS)
     # nWake counts iWakeupThread for the RA handler too (the stub is shared), so the check compares it.

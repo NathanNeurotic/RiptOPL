@@ -18,7 +18,7 @@ bring-up / unusable-IP fallback, and the misplaced RA settings rows.
 
 ## Mode 6 (IGR disabled)
 
-When per-game Compatibility Mode 6 disables IGR, the RA build keeps the in-game snapshot tick through a dedicated VBLANK handler, but only when telemetry successfully initialized. It installs no IGR worker or pad-open hooks. Achievements can still be recorded; controller IGR and the client's **RESET CONSOLE** are unavailable. Mode 6 does not help a game that rejects a VBLANK handler itself. This follows xeRAbora alpha.17. **NOT TESTED on hardware** in RiptOPL.
+When per-game Compatibility Mode 6 disables IGR, the RA build uses a dedicated VBLANK handler when telemetry starts or the game has a saved patch plan ready to apply. It installs no IGR worker or pad-open hooks. Achievements can still be recorded. Controller IGR and the client's **RESET CONSOLE** are unavailable. A game that rejects a VBLANK handler can still be affected. **NOT TESTED on hardware** in RiptOPL.
 
 ---
 
@@ -282,9 +282,9 @@ The EE core applies selected patches during play and continues sending
 achievement snapshots to xeRAbora, which reports the patch status. Patch choices are stored separately
 from the game's achievement watch list. If the launcher lacks room for both,
 it keeps achievement tracking and skips the patches. Under Compatibility
-Mode 6, patches start at the game's own IOP reset, the same point where its
-snapshot handler starts; a game that never resets the IOP runs unpatched in
-that mode. The standard editions,
+Mode 6, the loader starts the patch and snapshot handler after IOP setup
+succeeds and the game ELF is loaded, including games that perform no IOP
+reset of their own. The standard editions,
 Neutrino, POPStarter and original-disc
 launches have no Game patches option. [xeRAbora 2.4 wire format](https://github.com/hacan359/xerabora/blob/v2.4.0/protocol/PROTOCOL.md)
 

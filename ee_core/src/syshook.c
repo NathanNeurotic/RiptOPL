@@ -45,6 +45,17 @@ void (*Old_Exit)(s32 exit_code);
 void (*Old_SetOsdConfigParam)(ConfigParam *osdconfig);
 void (*Old_GetOsdConfigParam)(ConfigParam *osdconfig);
 
+#ifdef RETROACHIEVEMENTS
+static void StartStandaloneRaVblank(void)
+{
+    // The IGR handler already ticks RA when its worker has a stack.
+    // Patch-only launches also need a tick, even without an IOP snapshot buffer.
+    if (((g_compat_mask & COMPAT_MODE_6) || g_ee_core_config.igrStack == NULL) &&
+        (ra_snap_iop != 0 || RA_PatchesActive()))
+        Install_RA_Vblank();
+}
+#endif
+
 /*----------------------------------------------------------------------------------------*/
 /* This function is called when SifSetDma catches a reboot request.                       */
 /*----------------------------------------------------------------------------------------*/
@@ -71,14 +82,7 @@ u32 New_SifSetDma(SifDmaTransfer_t *sdd, s32 len)
     }
 
 #ifdef RETROACHIEVEMENTS
-    /* With Mode 6 or no resolved IGR stack, Install_IGR adds no
-       VBLANK handler, so start the independent
-       snapshot tick. With a worker its handler already ticks, so never
-       both. Only after reset/module setup succeeds; failed or disabled
-       telemetry must not introduce a VBLANK handler into the running game. */
-    if (((g_compat_mask & COMPAT_MODE_6) || g_ee_core_config.igrStack == NULL) &&
-        (ra_snap_iop != 0 || RA_PatchesActive()))
-        Install_RA_Vblank();
+    StartStandaloneRaVblank();
 #endif
 
     disable_padOpen_hook = 0;
@@ -146,6 +150,12 @@ void sysLoadElf(char *filename, int argc, char **argv)
         SifExitRpc();
 
         disable_padOpen_hook = 0;
+
+#ifdef RETROACHIEVEMENTS
+        // The game may never reset the IOP again. Arm the tick once its ELF is
+        // loaded so first-frame patches cannot be consumed against old memory.
+        StartStandaloneRaVblank();
+#endif
 
         DPRINTF("t_loadElf: executing...\n");
         CleanExecPS2((void *)elf.epc, (void *)elf.gp, argc, argv);

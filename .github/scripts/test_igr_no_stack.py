@@ -79,6 +79,9 @@ static int tracked;
 static int New_Reset_Iop(const char *arg, int len) { (void)arg; (void)len; ra_snap_iop = tracked ? 0x1000 : 0; return 1; }
 @HANDLERS@
 @INSTALL@
+#ifdef RETROACHIEVEMENTS
+@RA_START@
+#endif
 @DMA@
 static void prepare(void *stack, int compat, int is_tracked) {
  g_ee_core_config.igrStack = stack; g_compat_mask = compat; tracked = is_tracked;
@@ -146,6 +149,7 @@ int main(void) {
 '''
 program = program.replace("@HANDLERS@", ra_handlers)
 program = program.replace("@INSTALL@", function(pad, "void Install_IGR("))
+program = program.replace("@RA_START@", function(hooks, "static void StartStandaloneRaVblank("))
 program = program.replace("@DMA@", function(hooks, "u32 New_SifSetDma("))
 
 with tempfile.TemporaryDirectory() as directory:

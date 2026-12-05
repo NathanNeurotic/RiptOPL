@@ -41,11 +41,12 @@ static struct {unsigned int ModStorageStart;} storage;
 static int EnableDebug, iop_reboot_count, set_reg_disabled=1, set_reg_hook;
 static int g_compat_mask, padOpen_hooked, disable_padOpen_hook;
 static int special_calls, fail_stage, exits, loads, wipes, sleeps, ticks;
+static int telemetry_ready, patches_active, elf_success, execs, ticks_at_exec;
 static unsigned last_payload_length;
 static char last_payload[RESET_ARG_MAX + 1];
 static unsigned int ra_snap_iop;
 #ifdef RETROACHIEVEMENTS
-static int RA_PatchesActive(void) { return 0; }
+static int RA_PatchesActive(void) { return patches_active; }
 #endif
 static int igr_stack_bytes[4];
 static struct {void *igrStack;} g_ee_core_config;
@@ -60,7 +61,7 @@ static int ResetIopSpecial(const char *a,unsigned int n) {
  last_payload_length=n;
  if (n) {assert(n<=sizeof(last_payload));memcpy(last_payload,a,n);}
  if (++special_calls==fail_stage) return 0;
- ra_snap_iop=42;return 1;
+ ra_snap_iop=telemetry_ready ? 42 : 0;return 1;
 }
 static void SifExitIopHeap(void) {exits++;}
 static void LoadFileExit(void) {exits++;}
@@ -82,19 +83,34 @@ static int Install_PadOpen_Hook(int a,int b,int c) {
  hook_scans++;return 1;
 }
 #ifdef RETROACHIEVEMENTS
-static void Install_RA_Vblank(void) {ticks++;}
+static void Install_RA_Vblank(void) {if (!ticks) ticks++;}
 #endif
 static void WipeUserMemory(void *a,void *b) {(void)a;(void)b;wipes++;}
 static void FlushCache(int n) {(void)n;}
-static int LoadElf(char *s,t_ExecData *e) {(void)s;(void)e;loads++;return -1;}
+static int LoadElf(char *s,t_ExecData *e) {
+ (void)s;
+ assert(ticks==0);
+ loads++;
+ if (!elf_success) return -1;
+ e->epc=&storage;e->gp=NULL;return 0;
+}
 static void apply_patches(char *s) {(void)s;}
-static void CleanExecPS2(void *e,void *g,int n,char **a) {(void)e;(void)g;(void)n;(void)a;}
+static void CleanExecPS2(void *e,void *g,int n,char **a) {
+ (void)g;(void)n;(void)a;
+ assert(e==&storage);
+ execs++;
+ ticks_at_exec=ticks;
+}
 static void SleepThread(void) {sleeps++;}
 @RESET@
+#ifdef RETROACHIEVEMENTS
+@RA_START@
+#endif
 @DMA@
 @ELF@
 static void prepare(int stage) {
  fail_stage=stage;special_calls=exits=loads=wipes=sleeps=ticks=0;
+ telemetry_ready=1;patches_active=elf_success=execs=ticks_at_exec=0;
  iop_reboot_count=1;set_reg_disabled=1;set_reg_hook=0;ra_snap_iop=99;
  disable_padOpen_hook=0;g_compat_mask=COMPAT_MODE_6;g_ee_core_config.igrStack=igr_stack_bytes;
  pad_buffer_live=1;invalidations=hook_scans=igr_installs=0;padOpen_hooked=0;
@@ -163,13 +179,30 @@ int main(void) {
 #else
  assert(ticks==0);
 #endif
- prepare(1);sysLoadElf("game.elf",0,NULL);
- assert(wipes==0 && loads==0 && sleeps==1 && set_reg_disabled==1);
+ prepare(1);patches_active=elf_success=1;sysLoadElf("game.elf",0,NULL);
+ assert(wipes==0 && loads==0 && sleeps==1 && set_reg_disabled==1 && ticks==0 && execs==0);
  prepare(0);sysLoadElf("game.elf",0,NULL);
- assert(wipes==1 && loads==2 && sleeps==1);
- puts("PASS: reset failure cleanup, DMA result, RA tick and pre-wipe ELF gate");
+ assert(wipes==1 && loads==2 && sleeps==1 && ticks==0 && execs==0);
+ for (int tracked=0;tracked<=1;tracked++) {
+  prepare(0);elf_success=1;
+  telemetry_ready=tracked;patches_active=!tracked;
+  sysLoadElf("game.elf",0,NULL);
+  assert(execs==1 && !igr_installs && !hook_scans);
+#ifdef RETROACHIEVEMENTS
+  assert(ticks_at_exec==1 && ticks==1);
+#else
+  assert(ticks_at_exec==0 && ticks==0);
+#endif
+  assert(New_SifSetDma(&dma,1)==1 && ticks==ticks_at_exec);
+ }
+ prepare(0);elf_success=1;telemetry_ready=0;sysLoadElf("game.elf",0,NULL);
+ assert(execs==1 && ticks_at_exec==0);
+ prepare(0);elf_success=1;g_compat_mask=0;sysLoadElf("game.elf",0,NULL);
+ assert(execs==1 && ticks_at_exec==0);
+ puts("PASS: reset failures and direct launches with telemetry, patches only, or neither");
 }
 '''.replace("@RESET@", function(manager, "int New_Reset_Iop("))
+program = program.replace("@RA_START@", function(hooks, "static void StartStandaloneRaVblank("))
 program = program.replace("@DMA@", function(hooks, "u32 New_SifSetDma("))
 program = program.replace("@ELF@", function(hooks, "void sysLoadElf("))
 
