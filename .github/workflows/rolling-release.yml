@@ -95,17 +95,11 @@ jobs:
           - {edition: lite, configuration: standard, device: mx4sio, toolchain: gcc}
           - {edition: lite, configuration: standard, device: ilink, toolchain: gcc}
           - {edition: lite, configuration: standard, device: hdd, toolchain: gcc}
-          - {edition: lite, configuration: standard, device: smb, toolchain: gcc}
-          - {edition: lite, configuration: standard, device: udpbd, toolchain: gcc}
-          - {edition: lite, configuration: standard, device: udpfs, toolchain: gcc}
           - {edition: lite, configuration: standard, device: mmce, toolchain: gcc}
           - {edition: lite_ra, configuration: standard, device: usb, toolchain: gcc}
           - {edition: lite_ra, configuration: standard, device: mx4sio, toolchain: gcc}
           - {edition: lite_ra, configuration: standard, device: ilink, toolchain: gcc}
           - {edition: lite_ra, configuration: standard, device: hdd, toolchain: gcc}
-          - {edition: lite_ra, configuration: standard, device: smb, toolchain: gcc}
-          - {edition: lite_ra, configuration: standard, device: udpbd, toolchain: gcc}
-          - {edition: lite_ra, configuration: standard, device: udpfs, toolchain: gcc}
           - {edition: lite_ra, configuration: standard, device: mmce, toolchain: gcc}
         include: ${{ fromJSON(needs.modular-matrix.outputs.include) }}
     env:
