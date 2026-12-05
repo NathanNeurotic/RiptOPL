@@ -52,6 +52,8 @@
 
 void DeferredIoWait::runWithMessage()
 {
+    gLastDeferredTimedOut = 0;
+
     // Neither of these loops calls readPads(), so the rumble decay is frozen for the whole wait.
     // The IOP LATCHES the actuator state, so a pulse armed by the SFX_CONFIRM that started this
     // save keeps the motor spinning for the entire blocking operation -- seconds, at full level.
@@ -91,7 +93,10 @@ void DeferredIoWait::runWithMessage()
     // A rejected request never runs, so nothing will ever clear *flag_ -- without this the loop below
     // would spin forever on a queue-full/failed put. Clear it here so the caller falls into its
     // normal failure path instead of hanging.
-    if (ioPutRequest(type_, data_) != IO_OK) {
+    const int submitResult = ioPutRequest(type_, data_);
+    if (submitResult != IO_OK) {
+        if (updaterWait_)
+            diagLog("Update: worker request rejected (queue status %d)", submitResult);
         *flag_ = 0;
         return;
     }
@@ -113,7 +118,6 @@ void DeferredIoWait::runWithMessage()
     const clock_t updaterDrawInterval = CLOCKS_PER_SEC / 10;
     clock_t lastUpdaterDraw = startTick - updaterDrawInterval;
     bool drewUpdaterFrame = false;
-    gLastDeferredTimedOut = 0;
     while (*flag_) {
         if (timeoutMs_ > 0 && (clock() - startTick) >= limitTicks) {
             LOG("DeferredIoWait: deferred IO unfinished after %d ms; storage stuck, abandoning wait\n", timeoutMs_);
