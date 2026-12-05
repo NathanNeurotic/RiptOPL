@@ -125,6 +125,47 @@ def lite_picker():
             "You do not need to browse the GitHub Assets list.\n\n")
 
 
+LITE_FEATURES = {"N": "Networking", "H": "Internal HDD", "X": "MX4SIO", "I": "i.LINK", "S": "PSX / PC Card CF",
+                 "M": "MMCE"}
+
+
+def lite_table(names, downloads, version):
+    """A versioned release's RiptOPLite downloads: one collapsed row per feature combination."""
+    from lite_devices import MODULAR_DEVICES
+
+    names = set(names)
+
+    def cell(*files):
+        return " · ".join(link(downloads, name, text) for text, name in files if name in names) or "-"
+
+    rows = []
+    for code in MODULAR_DEVICES:
+        stem, ra = f"RIPTOPLITE-{code}", f"RIPTOPLITE-RA-{code}"
+        if f"{stem}.ELF" not in names:
+            continue
+        features = ", ".join(LITE_FEATURES[c] for c in code) if code != "CORE" else "Nothing else"
+        if "H" in code and "S" in code:
+            features += " (DESR DVR)"
+        ra_cell = "-"
+        if f"{ra}.ELF" in names:
+            ra_cell = (cell(("ZIP", f"{ra}-{version}.zip"), ("ELF", f"{ra}.ELF"), ("PSU", f"APP_{ra}.psu"))
+                       + "<br>UNPAKT: " + cell(("ZIP", f"{ra}-UNPAKT-{version}.zip"), ("ELF", f"{ra}-UNPAKT.ELF"),
+                                               ("PSU", f"APP_{ra}-UNPAKT.psu")))
+        rows.append(f"| {code} | {features} "
+                    f"| {cell(('ELF', stem + '.ELF'), ('PSU', f'APP_{stem}.psu'))} "
+                    f"| {cell(('ELF', stem + '-UNPAKT.ELF'), ('PSU', f'APP_{stem}-UNPAKT.psu'))} | {ra_cell} |")
+    if not rows:
+        return ""
+    return ("<details>\n<summary><strong>RiptOPLite downloads: " + str(len(rows)) + " feature builds</strong></summary>"
+            "\n\nEvery build plays from USB and uses standard memory cards; the second column is what it adds. "
+            "Pick the smallest build that has your devices, or use the "
+            "[RiptOPLite build picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite). "
+            "**ELF** = standalone loader · **PSU** = memory-card install · UNPAKT skips decompression. "
+            "RetroAchievements needs Networking; take its ZIP, which carries the RA runtime.\n\n"
+            "| Build | Adds | Packed | Unpacked | RetroAchievements (needs N) |\n|---|---|---|---|---|\n"
+            + "\n".join(rows) + "\n\n</details>\n\n")
+
+
 CHANGELOG_OPEN = "<details>\n<summary><strong>Changelog and release information</strong></summary>\n\n"
 CHANGELOG_CLOSE = "\n</details>\n\n"
 KIT_WHY = "Complete installation kit; recommended for new users."

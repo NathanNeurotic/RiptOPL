@@ -166,7 +166,7 @@ class PublicationTests(unittest.TestCase):
         environment = {"GITHUB_REPOSITORY": "NathanNeurotic/RiptOPL", "GITHUB_EVENT_NAME": "push",
                        "GITHUB_REF": "refs/heads/rebuild/main", "GITHUB_SHA": sha}
         for successor in ("https://example/run", None):
-            with patch.object(sys, "argv", ["publish_editions.py", "dist"]), \
+            with patch.object(sys, "argv", ["publish_editions.py", "dist", "--modular", "full"]), \
                     patch.dict(publisher.os.environ, environment, clear=True), \
                     patch.object(publisher, "git", return_value=sha), \
                     patch.object(publisher, "bundle_configurations"), \

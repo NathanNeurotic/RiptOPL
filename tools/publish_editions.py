@@ -711,7 +711,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("artifacts", type=Path)
     parser.add_argument("--check", action="store_true", help="verify only; never contact GitHub")
-    parser.add_argument("--modular", choices=("preview", "full"), help="include the modular Lite builds")
+    parser.add_argument("--modular", choices=("preview", "full"), required=True, help="modular Lite build matrix")
     args = parser.parse_args()
     if args.modular == "preview" and not args.check:
         parser.error("a modular preview cannot be published")
@@ -722,7 +722,7 @@ def main():
     candidates += lite
     version = release_version(candidates)
     name_assets(candidates, version)
-    if args.modular:
+    if lite:
         publish_lite.split_checksums(lite[0][2], version, args.modular)
     repo = "NathanNeurotic/RiptOPL"
     releases = []

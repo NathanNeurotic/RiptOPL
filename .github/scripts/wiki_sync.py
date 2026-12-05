@@ -240,6 +240,15 @@ def rewrite_url(url, kind, origin, sha, image=False):
 
 
 class Converter(MarkdownConverter):
+    def convert_table(self, el, text, parent_tags):
+        # Pipe tables only support column headers; converting a row header to a
+        # data cell loses its semantics and trips the table structure validator.
+        # Keep such tables as HTML, with the already rewritten links and anchors.
+        # Encode newlines so a blank line cannot terminate the Markdown HTML block.
+        if el.select_one('tbody th, th[scope="row"], th[scope="rowgroup"]'):
+            return "\n\n" + str(el).replace("\n", "&#10;") + "\n\n"
+        return super().convert_table(el, text, parent_tags)
+
     def convert_code(self, el, text, parent_tags):
         result = super().convert_code(el, text, parent_tags)
         if {"td", "th"} & parent_tags:
