@@ -290,6 +290,7 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
     downloads = f"{base}/releases/download/v{stable}"
     v = lambda name: rolling.versioned(name, version)  # noqa: E731
     names = [p.name for p in out.iterdir() if p.is_file()]
+    all_names = names
     names, modular_note = rolling.publish_lite.note_assets(names, version)
     recommended = [
         (v(kit_archive_name(EDITIONS["ra"])), "For RetroAchievements (experimental); includes the required RA runtime."),
@@ -318,7 +319,8 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
         f"[Wiki]({base}/wiki)\n\n"
         + release_table.CHANGELOG_CLOSE
         + release_table.tables(names, downloads, version, v(kit_archive_name(EDITIONS["riptopl"])), recommended,
-                               modular=bool(modular_note)))
+                               modular=bool(modular_note))
+        + release_table.lite_table(all_names, downloads, version))
 
 
 def version_key(tag):

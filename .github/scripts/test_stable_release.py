@@ -189,6 +189,11 @@ class StableReleaseTests(unittest.TestCase):
                 self.assertEqual((out / old).read_bytes(), (out / target).read_bytes(), old)
                 self.assertEqual(publish_stable.updater_view(sums, old)[1], build, old)
                 self.assertNotIn(f"/{old})", notes)
+            # Versioned releases keep a download table for every modular build (collapsed, below the main tables).
+            self.assertIn("RiptOPLite downloads: 64 feature builds", notes)
+            for name in publish_lite.modular_downloads(version, "full"):
+                self.assertIn(f"/{name})", notes)
+            self.assertLess(len(notes), 125000)  # GitHub's release body limit
 
     def test_version_string_and_channel_follow_the_environment(self):
         with patch.dict(os.environ, {"RIPTOPL_STABLE_VERSION": "1.3.0"}):
