@@ -12,3 +12,7 @@ The maintained triage and handoff are in [PR #692](https://github.com/NathanNeur
 | [#445](https://github.com/NathanNeurotic/RiptOPL/pull/445) | `Claude-audit/` | 353 | `f52352255dc5d912a633239f58c91590a4eb4fbe` |
 
 Total: 776 original files, 19589442 bytes of Git blob payloads (logical file sizes, not repository storage size). `ARCHIVE-MANIFEST.json` lists every original path, mode, blob SHA, byte size and source commit. No original report content has been edited. Do not delete this archive branch when retiring the original PRs.
+
+## Navigation for the next agent
+
+Read [handoff/README.md](handoff/README.md) first. It links all six numbered-record indexes (3,014 total), the comparison relationship ledger, the 125 direct historical MATCH candidates, and the reproducible archive verification script. The maintained triage register is in [PR #692](https://github.com/NathanNeurotic/RiptOPL/pull/692).
