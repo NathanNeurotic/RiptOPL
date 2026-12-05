@@ -92,6 +92,17 @@
 
   var mb = document.querySelector('.menu-btn'), sb = document.querySelector('.sidebar');
   if (mb && sb) mb.addEventListener('click', function () { sb.classList.toggle('open'); });
+  // Move the existing link, preserving the active state and keyboard/screen-reader order.
+  // Shared by every documentation page; no duplicated entries or page-specific scripts.
+  if (sb) {
+    var releasesLink = sb.querySelector('a[href="releases.html"]');
+    var startHeading = Array.prototype.find.call(sb.querySelectorAll('h4'), function (heading) {
+      return heading.textContent.trim().toLowerCase() === 'start';
+    });
+    if (releasesLink && startHeading && startHeading.nextElementSibling !== releasesLink) {
+      startHeading.insertAdjacentElement('afterend', releasesLink);
+    }
+  }
 
   document.querySelectorAll('table[data-sortable] th').forEach(function (th, ci) {
     th.style.cursor = 'pointer'; th.title = 'Sort';

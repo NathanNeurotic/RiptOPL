@@ -1899,3 +1899,68 @@ footer {
 .lite-result p:first-child { margin-top: 0; }
 .lite-result .btn-row { flex-wrap: wrap; margin-bottom: 0; }
 #lite-filename { overflow-wrap: anywhere; }
+
+/* Release accents: keep the neutral PS2 interface, highlight download destinations.
+   Match channel URLs so existing and future version-independent links share a palette. */
+a[href^="https://github.com/NathanNeurotic/RiptOPL/releases/latest"] {
+  --download-dark: #145441; --download-light: #23795c; --download-edge: #69d7ad; --download-ink: #b6f5d9;
+}
+a:is([href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling"], [href^="https://github.com/NathanNeurotic/RiptOPL/releases/download/rolling/"]) {
+  --download-dark: #23466d; --download-light: #315c90; --download-edge: #83b7ff; --download-ink: #c5e0ff;
+}
+a:is([href="releases.html#riptoplite"], [href="#riptoplite"], [href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-lite"], [href^="https://github.com/NathanNeurotic/RiptOPL/releases/download/rolling-lite/"], #lite-elf, #lite-psu) {
+  --download-dark: #125464; --download-light: #1c7181; --download-edge: #68dce9; --download-ink: #bcf5fb;
+}
+a:is([href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-ra"], [href^="https://github.com/NathanNeurotic/RiptOPL/releases/download/rolling-ra/"], #lite-zip) {
+  --download-dark: #593363; --download-light: #7a4582; --download-edge: #e6a9f4; --download-ink: #f5d7ff;
+}
+a:is([href="releases.html"], [href="./releases.html"]) {
+  --download-dark: #145441; --download-light: #23795c; --download-edge: #69d7ad; --download-ink: #b6f5d9;
+}
+a:is([href^="https://github.com/NathanNeurotic/RiptOPL/releases/download/v"], [href^="https://github.com/NathanNeurotic/RiptOPL/releases/tag/v"]) {
+  --download-dark: #145441; --download-light: #23795c; --download-edge: #69d7ad; --download-ink: #b6f5d9;
+}
+.content a:is([href^="https://github.com/NathanNeurotic/RiptOPL/releases/"], [href="releases.html"], [href="releases.html#riptoplite"], [href="#riptoplite"]) {
+  color: var(--download-ink, var(--ink-bright));
+}
+/* Retain the angular silhouette; use real contrast rather than gray-on-gray ghosts. */
+.download-start a.btn, .topbar-btn.primary[href="releases.html"],
+.lite-result a.btn, .full-downloads td a, a#lite-rolling-release {
+  background: linear-gradient(135deg, var(--download-dark, #23466d), var(--download-light, #315c90));
+  color: #fff;
+  border: 1px solid var(--download-edge, #83b7ff);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18);
+  text-shadow: none;
+  font-weight: 800;
+}
+.full-downloads td a, a#lite-rolling-release {
+  display: inline-block;
+  padding: 6px 10px;
+  margin: 3px 0;
+  line-height: 1.4;
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+.download-start a.btn:hover, .topbar-btn.primary[href="releases.html"]:hover,
+.lite-result a.btn:hover, .full-downloads td a:hover, a#lite-rolling-release:hover {
+  background: var(--download-light, #315c90);
+  color: #fff;
+  filter: brightness(1.14);
+  text-decoration: none;
+}
+.download-start a.btn:focus-visible, .topbar-btn.primary[href="releases.html"]:focus-visible,
+.lite-result a.btn:focus-visible, .full-downloads td a:focus-visible, a#lite-rolling-release:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
+}
+.sidebar a[href="releases.html"] {
+  color: var(--download-ink);
+  background: linear-gradient(90deg, var(--download-dark), transparent);
+  border-left-color: var(--download-edge);
+  font-weight: 800;
+}
+.sidebar a[href="releases.html"] .icon { color: var(--download-edge); }
+.sidebar a[href="releases.html"]:hover, .sidebar a[href="releases.html"].active {
+  color: #fff;
+  background: linear-gradient(90deg, var(--download-light), transparent);
+  border-left-color: var(--download-edge);
+}
