@@ -1,7 +1,8 @@
-"""An i.LINK Neutrino launch checks the install's own i.LINK pair against the fixed pair this ELF embeds.
+"""An i.LINK Neutrino launch notes a Neutrino folder that still holds RiptOPL's former modified pair.
 
 Neutrino's in-game environment loads <install>/modules/iLinkman.irx and IEEE1394_bd_mini.irx after
-the game's IOP reset; the stock pair gives up its LOGIN inside the drive's hold. The real helper is
+the game's IOP reset. Kits now keep Neutrino's own (stock) pair; the old kits' modified pair is
+recognised by this ELF's embedded fork build or the last pinned kit file. The real helper is
 compiled on the host and run against matching, short, long, altered and missing files.
 """
 from pathlib import Path
@@ -13,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 src = (ROOT / 'src/sources/bdmlaunch.cpp').read_text(encoding='utf-8')
 yaml = (ROOT / 'ps2.yaml').read_text(encoding='utf-8')
 
-# The embedded symbols the check compares with are the fork builds, the same ones the kit ships.
+# The embedded symbols the check compares with are the fork builds, the pair old kits shipped.
 assert 'iLinkman_fork:iLinkman' in yaml and 'IEEE1394_bd_mini_fork:IEEE1394_bd' in yaml
 
 helper = re.search(r'static int neutrinoIlinkModuleIsOurs\(.*?\n}\n', src, re.S).group(0)
@@ -27,20 +28,19 @@ launch = src[src.index('int NeutrinoLauncher::tryLaunch('):]
 assert launch.index('bdmDriverIsIlink(pDeviceData->bdmDriver)') < launch.index('sysLaunchNeutrino(')
 # The per-game arguments are read before the check, so a per-game -cwd= is seen by it.
 assert launch.index('CONFIG_ITEM_NEUTRINO_ARGS') < launch.index('sysNeutrinoWorkDir(')
-assert 'neutrinoIlinkModuleIsOurs(workDir, "iLinkman.irx"' in launch
+assert '(neutrinoIlinkModuleIsOurs(workDir, "iLinkman.irx"' in launch
+assert '!neutrinoIlinkModuleIsOurs(' not in launch  # warn on the old pair, never on another one
 assert re.search(r'"iLinkman.irx", \(const unsigned char \*\)iLinkman_irx, size_iLinkman_irx,\s*KIT_ILINKMAN_SIZE, KIT_ILINKMAN_CRC\)', launch)
 assert re.search(r'"IEEE1394_bd_mini.irx", \(const unsigned char \*\)IEEE1394_bd_irx, size_IEEE1394_bd_irx,\s*KIT_IEEE1394_BD_SIZE, KIT_IEEE1394_BD_CRC\)', launch)
 
-# Every kit ships one pinned pair (ship/neutrino-ilink/): the size and CRC-32 the ELF accepts, and the
-# SHA-256 the packager checks, must all describe those exact files.
-import hashlib, zlib
+# The old kits' pinned pair (ship/neutrino-ilink/): the size and CRC-32 the ELF recognises must describe
+# those exact files, and the packager no longer writes them into any kit.
+import zlib
 defines = dict(re.findall(r'#define (KIT_\w+) (0x[0-9a-f]+|\d+)', src))
 for name, prefix in (('iLinkman.irx', 'KIT_ILINKMAN'), ('IEEE1394_bd_mini.irx', 'KIT_IEEE1394_BD')):
     data = (ROOT / 'ship/neutrino-ilink' / name).read_bytes()
     assert int(defines[prefix + '_SIZE'], 0) == len(data), name
     assert int(defines[prefix + '_CRC'], 0) == zlib.crc32(data), name
-    packager = (ROOT / 'tools/package_edition.py').read_text(encoding='utf-8')
-    assert f'"{name}": "{hashlib.sha256(data).hexdigest()}"' in packager, name
 
 program = r'''
 #include <stdio.h>
@@ -71,6 +71,7 @@ int main(void)
     ours[700] ^= 1;
     ok = ok && neutrinoIlinkModuleIsOurs("n/", "same.irx", ours, 1500, 0, 0) == 0;
     ours[700] ^= 1;
+    ok = ok && neutrinoIlinkModuleIsOurs("", "same.irx", ours, 1500, 0, 0) == 0;   // no folder: no note
 
     // Folder A holds the matching file, folder B an altered one: the answer follows the -cwd Neutrino gets.
     put("A/modules/pair.irx", ours, 1500, 0);
@@ -118,13 +119,12 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run([str(t / 'h')], cwd=tmp, check=True)
 
 # The warning's own snprintf must take workDir, the folder that was checked.
-warn = re.search(r'snprintf\(ilinkMsg,[^;]*"The Neutrino in %s has an older i\.LINK driver[^;]*?,\s*workDir\);', launch)
+warn = re.search(r'snprintf\(ilinkMsg,[^;]*"The Neutrino in %s has RiptOPL\'s older i\.LINK driver[^;]*?,\s*workDir\);', launch)
 assert warn, 'the warning must name the Neutrino folder it checked'
-print('PASS: i.LINK Neutrino launches accept the embedded fixed pair or the kit\'s pinned pair, and nothing else')
+print('PASS: i.LINK Neutrino launches note the embedded modified pair or the old kit pair, and nothing else')
 
-# The packager writes the pinned pair into every kit (standard and RA alike) and never an edition's
-# own build, whose bytes depend on its compiler; the standard (LLVM) build must still equal the pin.
+# The packager keeps Neutrino's own i.LINK pair in every kit and only checks that it is there.
 packager = (ROOT / 'tools/package_edition.py').read_text(encoding='utf-8')
-assert 'ilink.write_bytes(pinned)' in packager and 'shutil.copyfile(ours, ilink)' not in packager
-assert 'edition == "riptopl" and compiler == EDITIONS["riptopl"]["compiler"] and manifest[key] != NEUTRINO_ILINK[module]' in packager
-print('PASS: every kit ships the pinned i.LINK pair; the standard build must match it')
+assert 'neutrino-ilink' not in packager and 'write_bytes(pinned)' not in packager
+assert 'for module in ("IEEE1394_bd_mini.irx", "iLinkman.irx"):' in packager
+print('PASS: kits keep Neutrino\'s own i.LINK pair')
