@@ -305,10 +305,7 @@ int sysLaunchDisc(int (*progress)(void), const char *discArg)
 
     LOG("[DISC] booting %s\n", path);
 
-    // Tell the MMCE which game is about to boot (#183). EVERY other launch path already does this --
-    // only Launch Disc was missing it. Without this, physical disc launches on a console with a
-    // PSX MemCard Gen2 / MMCE never switched to the game's folder and the user simply could not save
-    // or load from their card.
+    // The disc's id for the MMCE (#183) and the EE core's compatibility checks.
     // Disc paths are "cdrom0:\SLUS_123.45;1" (see path[] above) -- strip the prefix and semicolon so
     // we pass the pure id. A naive strchr(';') would also match the ";1" if there is NO slash
     // (a leading slash the MMCE would never match) instead of a clean id. Take whichever separator
@@ -328,29 +325,54 @@ int sysLaunchDisc(int (*progress)(void), const char *discArg)
             i++;
         }
         gameid[i] = '\0';
-        if (gameid[0] != '\0') {
-            LOG("[DISC] sending game id '%s' to MMCE\n", gameid);
-            mmceSendGameID(gameid, NULL, 0);
-        }
     }
 
 #ifdef PADEMU
-    // An override applies to this launch only. Bare "disc" and malformed settings
-    // follow the user's global PADEMU settings, like Launch Disc in the menu.
+    // An override applies to this launch only. Bare "disc", malformed settings and Launch Disc in the
+    // menu follow the user's SAVED global PADEMU settings -- never the runtime globals, which are zero on
+    // a fresh boot and hold the last game's own settings after one.
     bool enabled;
     unsigned int pad, macros;
-    const bool override = sysParseDiscPadConfig(discArg, enabled, pad, macros);
-    const unsigned int source = (override ? pad : (unsigned int)gPadEmuSettings) & 0xFF;
+    if (!sysParseDiscPadConfig(discArg, enabled, pad, macros)) {
+        config_set_t *configGame = configGetByType(CONFIG_GAME);
+        int savedEnable = 0, savedPad = 0, savedMacros = 0;
+        configGetInt(configGame, CONFIG_ITEM_ENABLEPADEMU, &savedEnable);
+        configGetInt(configGame, CONFIG_ITEM_PADEMUSETTINGS, &savedPad);
+        configGetInt(configGame, CONFIG_ITEM_PADMACROSETTINGS, &savedMacros);
+        enabled = savedEnable != 0;
+        pad = (unsigned int)savedPad;
+        macros = (unsigned int)savedMacros;
+    }
     // The RA network pad needs the separate Achievements disc path, which prepares telemetry.
-    if ((override ? enabled : gEnablePadEmu) && source <= 1 && gameid[0] != '\0') {
+    const bool padEmuDisc = enabled && (pad & 0xFF) <= 1 && gameid[0] != '\0';
+    // The EE core's IGR exit needs the USB drivers on the boot card: fetch them while mc0: still is one,
+    // before the MMCE switch below (as discLaunch does). PS2LOGO launches never return to OPL.
+    if (padEmuDisc)
+        sbEnsureIgrUsbDrivers(0);
+#else
+    (void)discArg;
+#endif
+
+    // Tell the MMCE which game is about to boot (#183). Without this, physical disc launches on a
+    // console with a PSX MemCard Gen2 / MMCE never switched to the game's folder.
+    if (gameid[0] != '\0') {
+        LOG("[DISC] sending game id '%s' to MMCE\n", gameid);
+        mmceSendGameID(gameid, NULL, 0);
+    }
+
+#ifdef PADEMU
+    if (padEmuDisc) {
         const int previousEnable = gEnablePadEmu;
         const int previousPad = gPadEmuSettings;
         const int previousMacros = gPadMacroSettings;
-        if (override) {
-            gEnablePadEmu = 1;
-            gPadEmuSettings = pad;
-            gPadMacroSettings = macros;
-        }
+        gEnablePadEmu = 1;
+        gPadEmuSettings = (int)pad;
+        gPadMacroSettings = (int)macros;
+#ifdef RETROACHIEVEMENTS
+        // A plain disc launch carries no achievements (the Achievements disc action does): never hand
+        // the core a watch list loaded for an earlier game.
+        ClearWatchList();
+#endif
         // Keep the game ID for compatibility fixes and pass BOOT2 separately so
         // directory components and ISO9660 version suffixes survive the handoff.
         LOG("[DISC] booting %s through the EE core (DISC_MODE) with PADEMU\n", path);
@@ -361,8 +383,6 @@ int sysLaunchDisc(int (*progress)(void), const char *discArg)
         gPadMacroSettings = previousMacros;
         return -1; // a successful handoff never returns
     }
-#else
-    (void)discArg;
 #endif
 
     host::app().deinit(NO_EXCEPTION, IO_MODE_SELECTED_ALL); // tear OPL down (mirrors sysExecExit)

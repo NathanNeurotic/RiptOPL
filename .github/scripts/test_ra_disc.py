@@ -345,8 +345,20 @@ static int sysGetDiscBootPath(char *path, int size, int (*)(void))
     snprintf(path, size, "%s", boot);
     return discResult;
 }
-static void mmceSendGameID(const char *id, void *, int) { assert(strcmp(id, "SLUS_201.74") == 0); }
-static void deinit(int, int) { deinitCalls++; }
+// The saved global settings (conf_game.cfg); the runtime globals must never stand in for them.
+enum { CONFIG_GAME = 1, CONFIG_ITEM_ENABLEPADEMU, CONFIG_ITEM_PADEMUSETTINGS, CONFIG_ITEM_PADMACROSETTINGS };
+typedef struct config_set config_set_t;
+static int savedEnable, savedPad, savedMacros, igrDrivers, mmceCalls;
+static config_set_t *configGetByType(int type) { assert(type == CONFIG_GAME); return nullptr; }
+static int configGetInt(config_set_t *, int key, int *value)
+{
+    *value = key == CONFIG_ITEM_ENABLEPADEMU ? savedEnable : key == CONFIG_ITEM_PADEMUSETTINGS ? savedPad : savedMacros;
+    return 1;
+}
+// The IGR USB drivers are fetched while mc0: is still the boot card: before the MMCE switch.
+static void sbEnsureIgrUsbDrivers(int compat) { assert(compat == 0 && mmceCalls == 0); igrDrivers++; }
+static void mmceSendGameID(const char *id, void *, int) { assert(strcmp(id, "SLUS_201.74") == 0); mmceCalls++; }
+static void deinit(int, int) { deinitCalls++; mmceCalls = 0; }
 static void LoadExecPS2(const char *elf, int argc, char **argv)
 {
     assert(strcmp(elf, "rom0:PS2LOGO") == 0 && argc == 1 && strcmp(argv[0], boot) == 0);
@@ -381,15 +393,22 @@ int main()
     assert(sysLaunchDisc(nullptr, "disc") == 0 && original == 1 && core == 0);
     assert(sysLaunchDisc(nullptr, "disc,1,65793,4294967295") == -1);
     assert(core == 1 && corePad == 65793 && coreMacros == UINT32_MAX);
-    assert(!gEnablePadEmu && !gPadEmuSettings && !gPadMacroSettings);
+    assert(!gEnablePadEmu && !gPadEmuSettings && !gPadMacroSettings && igrDrivers == 1);
+    // Stale runtime globals (a fresh boot's zeros, or the last game's values) are ignored.
     gEnablePadEmu = 1;
     gPadEmuSettings = 65792;
-    gPadMacroSettings = 7;
-    assert(sysLaunchDisc(nullptr, "disc,0,65792,0") == 0 && original == 2 && core == 1);
-    assert(sysLaunchDisc(nullptr, "disc,1,65794,0") == 0 && original == 3 && core == 1);
-    assert(sysLaunchDisc(nullptr, "disc,0,0,0junk") == -1 && core == 2);
-    assert(corePad == 65792 && coreMacros == 7 && deinitCalls == 5);
-    puts("PASS: Launchstation disc arguments, one-shot defaults, network fallback and exact BOOT2");
+    gPadMacroSettings = 9;
+    assert(sysLaunchDisc(nullptr, "disc") == 0 && original == 2 && core == 1 && igrDrivers == 1);
+    savedEnable = 1;
+    savedPad = 65792;
+    savedMacros = 7;
+    gEnablePadEmu = 0;
+    assert(sysLaunchDisc(nullptr, "disc,0,65792,0") == 0 && original == 3 && core == 1);
+    assert(sysLaunchDisc(nullptr, "disc,1,65794,0") == 0 && original == 4 && core == 1);
+    assert(sysLaunchDisc(nullptr, "disc,0,0,0junk") == -1 && core == 2 && igrDrivers == 2);
+    assert(corePad == 65792 && coreMacros == 7 && deinitCalls == 6 && gEnablePadEmu == 0);
+    assert(sysLaunchDisc(nullptr, "disc") == -1 && core == 3 && corePad == 65792 && coreMacros == 7);
+    puts("PASS: Launchstation disc arguments, saved defaults, network fallback, IGR drivers and exact BOOT2");
 }
 ''')
 
