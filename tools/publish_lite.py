@@ -1,4 +1,4 @@
-"""The rolling-lite channel: one RiptOPLite build per game device (tools/lite_devices.py).
+"""The rolling-lite channel: one RiptOPLite build per feature combination (tools/lite_devices.py).
 
 * RIPTOPLITE-<DEVICE>.ELF -- standard RiptOPL with only that device's drivers. A bare ELF: it needs
   nothing the standard RiptOPL kit does not already put on the device. Also the update asset.
@@ -125,7 +125,7 @@ NETWORK_LEGACY_DEVICES = ("smb", "udpbd", "udpfs")
 
 
 def network_update_aliases():
-    """Old installed loaders request their original ELF name; give them the unified N build."""
+    """Historical alias names, retained for tests and filtering old notes, never published."""
     aliases = {}
     for device in NETWORK_LEGACY_DEVICES:
         for ra in (False, True):
