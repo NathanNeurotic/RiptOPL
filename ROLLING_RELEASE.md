@@ -18,7 +18,7 @@ The full RiptOPL and RetroAchievements editions retain their install kits,
 language packs, release bundles, verified Neutrino companions and separate
 compiler provenance. RiptOPLite carries device-specific standalone ELFs;
 RiptOPLite RA adds its required pinned RA companion runtime in each device ZIP.
-RiptOPLite is modular-only: USB and standard memory cards are baseline, with optional features selected by build code. Legacy single-device installations need a one-time manual migration; duplicate ELF aliases are no longer published.
+RiptOPLite is modular-only: USB and standard memory cards are baseline, with optional features selected by build code. Installed single-device builds keep updating in place: their old names stay as update-only copies of the matching modular build ([RIPTOPLITE.md](docs/RIPTOPLITE.md#migrating-legacy-single-device-installations)).
 
 Modular Lite adds 64 standard and 32 RA configurations in the same channels.
 They always include USB and standard memory-card support. Feature codes in

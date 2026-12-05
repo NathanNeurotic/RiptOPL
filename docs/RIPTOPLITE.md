@@ -32,24 +32,25 @@ so the full loader still finds them. Device start modes keep the full loader's d
 
 ## Migrating legacy single-device installations
 
-New releases no longer publish single-device builds or duplicate updater aliases. Existing modular
-installations continue updating as before. An older single-device or `1-*.ELF` installation needs
-one manual ELF replacement; keep its app folder, original ELF filename and configuration files.
+New releases no longer offer single-device builds. An installed single-device build (and a RiptOPLite
+1.0.0 `1-*.ELF`) still updates in place with Check for Updates: the release keeps its old file name as an
+update-only copy of the modular build with the same features. It keeps its app folder, file name and
+settings.
 
-| Previous game device | Select these features for basic game loading |
-| --- | --- |
-| USB | CORE (no options) |
-| MX4SIO | X |
-| i.LINK | I |
-| Internal HDD | H (add S for DESR DVR) |
-| SMB / UDPFS / UDPBD | N |
-| MMCE | M |
+| Installed build | Receives | Features |
+| --- | --- | --- |
+| USB, SMB, UDPFS, UDPBD, MMCE | NM | Networking, MMCE |
+| MX4SIO | NXM | Networking, MX4SIO, MMCE |
+| i.LINK | NIM | Networking, i.LINK, MMCE |
+| Internal HDD | NHSM | Networking, HDD, PC Card/DESR DVR, MMCE |
 
-Add N to keep in-app updates, networking tools or RetroAchievements; add M to retain MMCE tools
-and the IGR boot-card switch. For RA, choose the matching RA ZIP for the companion runtime.
-The legacy `lite_start_mode` is separate from modular settings: enable the desired sources in
-Game Sources or Network after the replacement. Do not import a PSU over an existing app just to
-migrate; preserve its settings and boot filename. An offline modular build has no in-app updater.
+RA builds receive the RA build with the same code. Every single-device build carried the network stack
+and the MMCE tools, so nothing it had is lost, and N keeps Check for Updates working afterwards.
+
+The single-device Start Mode (`lite_start_mode`) is not used by modular builds: after the update, turn
+your game source on once in Game Sources or Network. To move to a smaller build instead, pick one in the
+[picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite) and replace the ELF by hand;
+an offline modular build (no N) has no in-app updater.
 
 ## Why the RA builds are ZIPs
 

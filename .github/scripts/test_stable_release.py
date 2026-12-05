@@ -172,7 +172,23 @@ class StableReleaseTests(unittest.TestCase):
             sums = (out / "SHA256SUMS.txt").read_text()
             self.assertIsNotNone(publish_stable.updater_view(sums, "RIPTOPLITE-RA-N.ELF"))
             self.assertIsNone(publish_stable.updater_view(sums, "RIPTOPLITE-CORE.ELF"))
-            self.assertIn("one-time manual ELF replacement", notes)
+            self.assertIn("still updates in place with Check for Updates", notes)
+
+    def test_full_modular_stable_keeps_every_legacy_lite_name_updating(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            make_artifacts(root, modular="full")
+            version, out, notes = cut(root, modular="full")
+            build = int(version.rsplit("-", 1)[1])
+            sums = (out / "SHA256SUMS.txt").read_text()
+            self.assertLessEqual(len(sums.encode()), publish_stable.SUMS_LIMIT)
+            aliases = dict(publish_lite.legacy_update_aliases("full"))
+            aliases.update({old: aliases[name] for old, name in editions.LITE_1_0_0_NAMES.items()})
+            self.assertEqual(len(aliases), 64)
+            for old, target in aliases.items():
+                self.assertEqual((out / old).read_bytes(), (out / target).read_bytes(), old)
+                self.assertEqual(publish_stable.updater_view(sums, old)[1], build, old)
+                self.assertNotIn(f"/{old})", notes)
 
     def test_version_string_and_channel_follow_the_environment(self):
         with patch.dict(os.environ, {"RIPTOPL_STABLE_VERSION": "1.3.0"}):

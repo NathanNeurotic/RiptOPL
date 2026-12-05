@@ -9,7 +9,9 @@ GitHub release tagged v<version> (v1.3.0):
 * Modular RiptOPLite and RiptOPLite RA: one ELF per feature combination and format, and RA ZIPs with their runtime;
 * every ELF Check for Updates downloads, under the same names as the rolling channels, so each build
   replaces itself with the same variant (Lite USB with Lite USB, RA with RA, PADEMU0 with PADEMU0);
-* No duplicate legacy Lite asset names; older installations need a one-time manual migration.
+* each retired single-device RiptOPLite name (RIPTOPLITE-USB.ELF) as an update-only copy of the modular
+  build with the same features (publish_lite.legacy_update_aliases), and again under the name RiptOPLite
+  1.0.0 asks for (1-USB.ELF, build_edition.LITE_1_0_0_NAMES), so every installed copy still updates.
 
 Every build was made with RIPTOPL_STABLE_VERSION set (tools/stable_channel.py): its version reads
 v1.3.0-<build>, and its Check for Updates reads only GitHub's Latest release and only one that lists
@@ -77,6 +79,9 @@ def expected_update_assets(modular=None):
                 names.add(update_asset(edition, configuration, unpacked=True))
     if modular:
         names.update(rolling.publish_lite.modular_updates(modular))
+        legacy = rolling.publish_lite.legacy_update_aliases(modular)
+        names.update(legacy)
+        names.update(alias for alias, name in LITE_1_0_0_NAMES.items() if name in legacy)
     else:
         for edition in LITES:
             for device in LITE_DEVICES:
@@ -109,8 +114,8 @@ def merge(candidates, root, version, modular=None):
                     raise ValueError(f"{name} collides twice")
             shutil.copyfile(file, out / name)
             origin[name] = edition
-    if not modular:  # Historical fixture support; new publications never duplicate aliases.
-        for alias, name in LITE_1_0_0_NAMES.items():
+    for alias, name in LITE_1_0_0_NAMES.items():
+        if not modular or (out / name).exists():
             shutil.copyfile(out / name, out / alias)
     (out / MARKER).write_text(MARKER_TEXT.format(version=version), encoding="utf-8")
     sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
@@ -231,6 +236,9 @@ def check_release(out, version, modular=None):
     updates = expected_update_assets(modular) | {MARKER}
     if not modular:
         updates |= set(LITE_1_0_0_NAMES)
+    for alias, name in LITE_1_0_0_NAMES.items():
+        if name in updates and (out / alias).read_bytes() != (out / name).read_bytes():
+            raise ValueError(f"{alias} differs from {name}")
     for name in sorted(updates):
         view = updater_view(text, name)
         if view is None or view[1] != build:

@@ -722,7 +722,7 @@ def main():
     candidates += lite
     version = release_version(candidates)
     name_assets(candidates, version)
-    if args.modular:
+    if lite:
         publish_lite.split_checksums(lite[0][2], version, args.modular)
     repo = "NathanNeurotic/RiptOPL"
     releases = []
