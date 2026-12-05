@@ -15,6 +15,7 @@
 
 #include "internal.h"
 #include "ioplib_util.h"
+#include <excepman.h>
 #include "../common/heap_diag.h"
 
 heap_diag_iop_t g_heap_diag __attribute__((aligned(16)));
