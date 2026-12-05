@@ -151,6 +151,7 @@ static int scan(int count, base_game_info_t **out, const char *ext) {
 }
 static int vcdFillGameList(const char*, base_game_info_t **out) { return scan(popsResult, out, ".VCD"); }
 static int cueFillGameListUnsorted(const char*, base_game_info_t **out) { return scan(emberResult, out, ".CUE"); }
+int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount, const char *cuePrefix = NULL); // as cuesupport.h
 static int cueIsCueEntry(const base_game_info_t *g) { return g && strcmp(g->extension, ".CUE") == 0; }
 static void *memalign(size_t, size_t size) { return malloc(size); }
 static int ps1RowCmp(const void*, const void*) { return 0; }

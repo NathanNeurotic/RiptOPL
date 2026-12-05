@@ -724,6 +724,7 @@ static int netConfigUpdater(int modified)
         diaSetVisible(diaNetConfig, NETCFG_LBL_SHARE_ADDRESS, isServer);
         diaSetVisible(diaNetConfig, NETCFG_LBL_SHARE_PORT, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_LBL_SHARE_NAME, isSMB);
+        diaSetVisible(diaNetConfig, NETCFG_LBL_SMB_EMBER_SHARE, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_LBL_SHARE_USER, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_LBL_SHARE_PASSWORD, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_LBL_SMBDIALECT, isSMB);
@@ -752,6 +753,7 @@ static int netConfigUpdater(int modified)
         diaSetEnabled(diaNetConfig, NETCFG_ETHOPMODE, showAdvancedOptions);
         diaSetVisible(diaNetConfig, NETCFG_SHARE_PORT, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_SHARE_NAME, isSMB);
+        diaSetVisible(diaNetConfig, NETCFG_SMB_EMBER_SHARE, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_SHARE_USERNAME, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_SHARE_PASSWORD, isSMB);
 
@@ -796,7 +798,8 @@ static int netConfigUpdater(int modified)
 typedef struct
 {
     int dhcp, ps2Ip[4], netmask[4], gateway[4], dns[4], pcIp[4], pcPort, pcNetBIOS, opMode, protocol, smbDialect, nfsWrites;
-    char pcNBAddress[17], shareName[32], userName[32], password[32], nfsExport[NFS_EXPORT_MAX], nfsEmberExport[NFS_EXPORT_MAX];
+    char pcNBAddress[17], shareName[32], emberShareName[32], userName[32], password[32], nfsExport[NFS_EXPORT_MAX],
+        nfsEmberExport[NFS_EXPORT_MAX];
 } gui_smb_link_t;
 
 static void guiSmbLinkCapture(gui_smb_link_t *link)
@@ -815,6 +818,7 @@ static void guiSmbLinkCapture(gui_smb_link_t *link)
     link->smbDialect = gSMBDialect;
     snprintf(link->pcNBAddress, sizeof(link->pcNBAddress), "%s", gPCShareNBAddress);
     snprintf(link->shareName, sizeof(link->shareName), "%s", gPCShareName);
+    snprintf(link->emberShareName, sizeof(link->emberShareName), "%s", gPCEmberShareName);
     snprintf(link->userName, sizeof(link->userName), "%s", gPCUserName);
     snprintf(link->password, sizeof(link->password), "%s", gPCPassword);
     link->nfsWrites = gNfsWrites;
@@ -914,6 +918,7 @@ int guiShowNetConfig(void)
 
     diaSetInt(diaNetConfig, NETCFG_SHARE_PORT, gPCPort);
     diaSetString(diaNetConfig, NETCFG_SHARE_NAME, gPCShareName);
+    diaSetString(diaNetConfig, NETCFG_SMB_EMBER_SHARE, gPCEmberShareName);
     diaSetString(diaNetConfig, NETCFG_SHARE_USERNAME, gPCUserName);
     diaSetString(diaNetConfig, NETCFG_SHARE_PASSWORD, gPCPassword);
     diaSetInt(diaNetConfig, NETCFG_ETHOPMODE, gETHOpMode);
@@ -1019,6 +1024,7 @@ reshow_network:
         diaGetInt(diaNetConfig, NETCFG_HTTP_PORT, &gHttpPort);
         netConfigHttpBase(gHttpBasePath);
         diaGetString(diaNetConfig, NETCFG_SHARE_NAME, gPCShareName, sizeof(gPCShareName));
+        diaGetString(diaNetConfig, NETCFG_SMB_EMBER_SHARE, gPCEmberShareName, sizeof(gPCEmberShareName));
         diaGetString(diaNetConfig, NETCFG_SHARE_USERNAME, gPCUserName, sizeof(gPCUserName));
         diaGetString(diaNetConfig, NETCFG_SHARE_PASSWORD, gPCPassword, sizeof(gPCPassword));
         snprintf(gNfsExport, sizeof(gNfsExport), "%s", nfsExportEdit[0] ? nfsExportEdit : "/");

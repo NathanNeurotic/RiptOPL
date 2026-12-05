@@ -298,6 +298,16 @@ def convert_site(path, sha):
         raise ValueError(f"No main.content in {path}")
     for tag in main.select("script, style, button, input, .toc, footer, .fork-gap-controls, .fork-gap-count, .directory-alpha"):
         tag.decompose()
+    # The Lite picker uses adjacent bold labels and small descriptions, visually
+    # separated by CSS. In Markdown, **Name**Description can fail the closing
+    # delimiter rule and expose literal asterisks. Give each option a paragraph
+    # and separate the label from its description without dropping any text.
+    for label in main.select("#lite-selector .lite-devices label"):
+        for title in label.select("b, strong"):
+            description = title.find_next_sibling("small")
+            if description is not None:
+                title.insert_after(" ")
+        label.name = "p"
     # Retain every explicit website anchor, including anchors on containers.
     for tag in list(main.select("[id]")):
         anchor = soup.new_tag("a", attrs={"name": tag["id"]})

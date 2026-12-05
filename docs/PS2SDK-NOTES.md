@@ -24,7 +24,7 @@ Each entry gives its evidence:
 
 | Module | ps2sdk source | Our copy | Still in master | Fixed in master since our copy | Our own choices |
 | --- | --- | --- | --- | --- | --- |
-| [smbman](#smbman) | `iop/network/smbman` | [`modules/network/smbman-ra`](../modules/network/smbman-ra/) | 5 | 0 | 1 |
+| [smbman](#smbman) | `iop/network/smbman` | [`modules/network/smbman-ra`](../modules/network/smbman-ra/) | 5 | 0 | 2 |
 | [usbd (usbd_mini)](#usbd-usbd_mini) | `iop/usb/usbd` | [`modules/usb/usbd-ra`](../modules/usb/usbd-ra/) | 2 | 1 | 0 |
 | [ps2ips](#ps2ips) | `iop/tcpip/tcpips` | [`modules/network/ps2ips`](../modules/network/ps2ips/) | 5 | 0 | 0 |
 | [atad (ata_bd)](#atad-ata_bd) | `iop/dev9/atad` | [`modules/hdd/atad`](../modules/hdd/atad/) | 3 | 1 | 1 |
@@ -114,6 +114,18 @@ edition did. Only the menu loads it; in-game SMB access uses RiptOPL's own drive
 Not a ps2sdk defect. An open that writes, creates or truncates does not retry, and a refused open returns
 `-EBUSY` instead of `-EIO`, so the menu can say that the file is held. A distinct errno for a sharing
 violation could go to ps2sdk on its own; the read-only limit is OPL's choice.
+
+### Our choice: smb1: is a second share on the same logon
+
+Not a ps2sdk defect. ps2sdk's smbman holds one share and answers every unit (`smb0:`, `smb1:`, ...) from
+it. Ours connects a second share as `smb1:` (Settings > Network > Ember Share): `SMB_DEVCTL_OPENSHARE` on
+`smb1:` makes a second tree connect on the session `smb0:` logged on, `SMB_DEVCTL_CLOSESHARE` on `smb1:`
+closes it alone, and `SMB_DEVCTL_ECHO` on `smb1:` returns 0 while it is open, without a round trip. Each
+open file and directory keeps its unit, so every request carries its own share's TID. Closing or opening
+`smb0:`'s share, logging off, and the keepalive's logon again close `smb1:` with it; the keepalive opens
+both again. Units other than 1 are still `smb0:`. Marked "RiptOPL" in `smb_fio.c`. smb2man does the
+same over SMB2 ([`tests/smb2-live/twoshares.c`](../tests/smb2-live/twoshares.c)). Not tested on
+hardware.
 
 ### A read is refused while any other handle can write
 
