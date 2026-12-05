@@ -21,7 +21,9 @@ def run(language, source):
         exe = Path(tmp) / "test"
         path.write_text(source, encoding="utf-8")
         command = ["cc", "-std=gnu99", "-Wno-pointer-to-int-cast"] if language == "c" else ["c++", "-std=c++17"]
-        subprocess.run(command + ["-Wall", str(path), "-o", str(exe)], check=True)
+        result = subprocess.run(command + ["-Wall", str(path), "-o", str(exe)], capture_output=True, text=True)
+        if result.returncode:
+            raise RuntimeError("Host test compile failed: " + result.stderr.replace("\n", " | ")[:6000])
         subprocess.run([str(exe)], check=True, timeout=10)
 
 
@@ -63,6 +65,7 @@ net = read("src/sources/netsupport.cpp")
 run("cpp", r'''
 #include <cassert>
 #include <cstddef>
+#include <initializer_list>
 #define LOG(...) ((void)0)
 enum { NET_PROTO_SMB=1, NET_PROTO_HTTP=2, ERROR_ETH_MODULE_NETIF_FAILURE=3 };
 static int gNetworkStartup, dev9 = 1, netman_result, bind_result, bind_calls, http_ready, udp;
@@ -94,6 +97,12 @@ int main() {
         fail_module = nullptr;
         assert(net.loadModules(NET_PROTO_SMB) < 0 && !bind_calls);
     }
+    NetSupport netman; bind_calls=0; netman_result=-1;
+    assert(netman.loadModules(NET_PROTO_SMB)<0 && netman.modulesLoaded_ && !netman.tcpipReady_ && !bind_calls);
+    netman_result=0;
+    NetSupport noDev9; dev9=0;
+    assert(noDev9.loadModules(NET_PROTO_SMB)<0 && !noDev9.modulesLoaded_ && !bind_calls);
+    dev9=1;
     NetSupport a; bind_calls=0; bind_result=-1;
     assert(a.loadModules(NET_PROTO_SMB) < 0 && a.modulesLoaded_ && !a.tcpipReady_ && bind_calls==1);
     assert(a.loadModules(NET_PROTO_SMB) < 0 && bind_calls==1);
@@ -105,7 +114,7 @@ int main() {
     NetSupport d; udp=1;
     assert(d.loadModules(NET_PROTO_SMB)<0 && !d.modulesLoaded_);
 }
-'''.replace("#include <cstddef>", "#include <cstddef>\n#include <initializer_list>"))
+''')
 
 ra = read("src/sources/ranet.cpp")
 socket = function(ra, "int Ranet::openPcSocket(")
