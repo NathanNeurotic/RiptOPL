@@ -308,6 +308,17 @@ def convert_site(path, sha):
             if description is not None:
                 title.insert_after(" ")
         label.name = "p"
+    # A Markdown table has one header row, so a row header below it (<th scope="row">) can only
+    # come back as a plain cell. Make it one first, in bold so it still reads as the row's label.
+    for table in main.select("table"):
+        for row in table.find_all("tr")[1:]:
+            for cell in row.find_all("th", recursive=False):
+                cell.name = "td"
+                if cell.get_text(strip=True):
+                    bold = soup.new_tag("strong")
+                    for child in list(cell.contents):
+                        bold.append(child.extract())
+                    cell.append(bold)
     # Retain every explicit website anchor, including anchors on containers.
     for tag in list(main.select("[id]")):
         anchor = soup.new_tag("a", attrs={"name": tag["id"]})

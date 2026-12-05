@@ -78,6 +78,19 @@ and restart Samba.</td></tr>
         self.assertEqual(len(rendered.select("td")), 4)
         self.assertEqual(rendered.select_one("td pre").get_text(), "keepalive = 0\na|b <x> *em* `c` [l](u) ~~s~~ \\")
 
+    def test_row_headers_become_bold_cells(self):
+        html = '''<main class="content"><table id="how-to-pull"><thead><tr><th scope="col">Build</th>
+<th scope="col">ELF</th></tr></thead><tbody><tr><th scope="row">Standard Stable</th><td>A</td></tr>
+<tr><th scope="row">Standard Rolling</th><td>B</td></tr></tbody></table></main>'''
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "releases.html"
+            path.write_text(html)
+            result = wiki_sync.convert_site(path, "abc123")
+        rendered = BeautifulSoup(wiki_sync.MD.render(result), "html.parser")
+        self.assertEqual([el.get_text() for el in rendered.select("th")], ["Build", "ELF"])
+        self.assertEqual([el.get_text() for el in rendered.select("td strong")], ["Standard Stable", "Standard Rolling"])
+        self.assertEqual(len(rendered.select("td")), 4)
+
     def test_source_index_keeps_duplicate_headings_and_explicit_bookmarks(self):
         with tempfile.TemporaryDirectory() as temp:
             source = Path(temp)
