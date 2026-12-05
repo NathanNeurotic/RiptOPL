@@ -2,7 +2,6 @@
   "use strict";
 
   const selector = document.getElementById("lite-selector");
-  const channel = document.getElementById("lite-channel");
   const modular = document.getElementById("lite-modular");
   const network = document.getElementById("lite-network");
   const ra = document.getElementById("lite-ra");
@@ -14,7 +13,6 @@
   const elf = document.getElementById("lite-elf");
   const psu = document.getElementById("lite-psu");
   const zip = document.getElementById("lite-zip");
-  const stable = document.getElementById("lite-stable-release").href;
   const rolling = document.getElementById("lite-rolling-release").href;
   const api = "https://api.github.com/repos/NathanNeurotic/RiptOPL/releases/";
   const assets = {};
@@ -34,20 +32,20 @@
     }
   }
 
-  function releaseAssets(isStable) {
-    const key = isStable ? "latest" : "tags/rolling-lite";
+  function releaseAssets() {
+    const key = "tags/rolling-lite";
     if (!assets[key]) {
       assets[key] = fetch(api + key)
         .then(response => response.ok ? response.json() : null)
         .then(async release => {
           if (!Number.isSafeInteger(release?.id)) return null;
-          if (isStable ? !/^v\d+\.\d+\.\d+$/.test(release.tag_name) : release.tag_name !== "rolling-lite") {
+          if (release.tag_name !== "rolling-lite") {
             return null;
           }
           const listed = (await allReleaseAssets(release.id))
             .filter(asset => asset.state === "uploaded" && typeof asset.name === "string");
           listed.sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
-          return { tag: release.tag_name, names: new Set(listed.map(asset => asset.name)) };
+          return { names: new Set(listed.map(asset => asset.name)) };
         })
         .catch(() => null)
         .then(inventory => {
@@ -70,30 +68,26 @@
     const stem = "RIPTOPLITE-" + (ra.checked ? "RA-" : "") + variant + (unpacked.checked ? "-UNPAKT" : "");
     const elfName = stem + ".ELF";
     const psuName = "APP_" + stem + ".psu";
-    const isStable = channel.value === "stable";
-    const release = isStable ? stable : rolling;
 
     filename.textContent = "";
-    status.textContent = "Checking the selected release for this build…";
+    status.textContent = "Checking the rolling Lite release for this build…";
     raNote.hidden = true;
     for (const link of [elf, psu, zip]) {
       link.hidden = true;
       link.removeAttribute("href");
     }
 
-    const inventory = await releaseAssets(isStable);
+    const inventory = await releaseAssets();
     if (request !== selection) return;
     if (inventory === null) {
       status.textContent = "GitHub’s release assets could not be checked. Try again or open the release below.";
       return;
     }
-    const { names, tag } = inventory;
-    const base = isStable
-      ? stable.replace(/\/latest$/, "/download/" + tag) + "/"
-      : rolling.replace("/tag/", "/download/") + "/";
+    const { names } = inventory;
+    const base = rolling.replace("/tag/", "/download/") + "/";
     if (!names.has(elfName)) {
       filename.textContent = elfName;
-      status.textContent = "This configuration is not published in this channel. Try the other release channel or another configuration.";
+      status.textContent = "This configuration is not published in the current rolling Lite release. Try another configuration or check the release below.";
       return;
     }
 
@@ -108,7 +102,7 @@
     }
     if (ra.checked) {
       const match = Array.from(names).find(name => name.startsWith(stem + "-v") && /^[\w.-]+\.zip$/.test(name));
-      zip.href = match ? base + match : release;
+      zip.href = match ? base + match : rolling;
       zip.textContent = match ? "Download RA ZIP" : "Find RA ZIP on GitHub";
       zip.hidden = raNote.hidden = false;
     }
