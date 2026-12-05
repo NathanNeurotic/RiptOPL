@@ -1,8 +1,25 @@
 # RiptOPL audit triage
 
-**Status: PARTIAL — initial risk-first consolidation, 2026-12-05.** Do not close the source audit PRs on the strength of this document. This register is an incremental replacement for repeated triage, not a replacement for the original evidence archives.
+**Status: LOSSLESS HANDOFF COMPLETE; CURRENT-SOURCE TRIAGE PARTIAL — 2026-12-05.** All delivered historical evidence and numbered records are independently archived and navigable. Current-code verification and mechanism-level dispositions remain implementation-stage work. Do not close source audit PRs without owner approval.
 
 Current source pin: [`515ca22453ccd51529b28be6e6eb2b645845cccf`](https://github.com/NathanNeurotic/RiptOPL/commit/515ca22453ccd51529b28be6e6eb2b645845cccf) on `rebuild/main` (retrieved 2026-12-05). All current-source links below use that immutable commit. Historical audit pins differ. Findings are scoped to RiptOPL; shared-driver and other-repository claims need independent repository-specific verification.
+
+## Lossless handoff — complete archival and historical navigation
+
+The complete four-PR evidence set is independently retained on [archive/audit-evidence-20261205](https://github.com/NathanNeurotic/RiptOPL/tree/archive/audit-evidence-20261205), pinned for this handoff to [`de708025c2de4e6dda5afbda59cb93e0c7254fd6`](https://github.com/NathanNeurotic/RiptOPL/tree/de708025c2de4e6dda5afbda59cb93e0c7254fd6). This archive is not a runtime branch and must not be merged into mainline.
+
+| Handoff artifact | Coverage |
+| --- | --- |
+| [Original evidence manifest](https://github.com/NathanNeurotic/RiptOPL/blob/de708025c2de4e6dda5afbda59cb93e0c7254fd6/ARCHIVE-MANIFEST.json) | 776/776 original files, 19,589,442 logical bytes; all four directory tree hashes preserved exactly. |
+| [Agent handoff guide](https://github.com/NathanNeurotic/RiptOPL/blob/de708025c2de4e6dda5afbda59cb93e0c7254fd6/handoff/README.md) | Source inventory, ordering, gates, limitations, links to all indexes. |
+| [Consolidated work queue](https://github.com/NathanNeurotic/RiptOPL/blob/de708025c2de4e6dda5afbda59cb93e0c7254fd6/handoff/work-queue.jsonl) | All 3,014 source-qualified numbered records assigned exactly once to 2,889 historical navigation units; 125 direct historical match edges form 103 multi-record groups. |
+| [Historical relationship ledger](https://github.com/NathanNeurotic/RiptOPL/blob/de708025c2de4e6dda5afbda59cb93e0c7254fd6/handoff/historical-relationships.jsonl) | 1,045 ID-bearing comparison/adjudication/context rows, including partial matches and unresolved contextual tokens. |
+| [Direct match candidates](https://github.com/NathanNeurotic/RiptOPL/blob/de708025c2de4e6dda5afbda59cb93e0c7254fd6/handoff/historical-full-match-candidates.jsonl) | 125 explicit two-ID matches, not claims of present-day validity. |
+| [Reproducible verification](https://github.com/NathanNeurotic/RiptOPL/blob/de708025c2de4e6dda5afbda59cb93e0c7254fd6/handoff/verify.py) | Git tree/hash and manifest checks, numbered-record/source-line reconciliation and exact-once queue coverage. |
+
+The six source indexes contain 63 Gemini local/cross records, 1,200 original and 885 redo records from #428, 164 baseline plus 160 continuation records from #435, and 542 provisional records from #445 (21 historically verified and 521 unverified). Every historical record retains its source-qualified identity. No partial or unverified finding is silently discarded or promoted; the queue is a navigation aid, not a count of distinct current defects. Original corrections and raw evidence remain controlling.
+
+**Coverage boundary:** lossless archival and the historical work queue are complete for the four input PRs, not exhaustive current-source triage of 3,014 records. The initial 13 AT records below are the current-source triage starting point. The archive indexes all delivered material but cannot contain the four other-project detailed comparisons referenced by #428 that were absent from that PR. Do not infer those reports' contents. Mainline advanced to `d58735d0460676653f334680063548f426e9ca73` during the handoff; the AT source evidence below remains pinned to its original verification commit and must be rechecked before implementation. The next agent can start from the work queue immediately rather than reconstructing evidence.
 
 ## Reading the register
 
@@ -60,7 +77,7 @@ IDs are permanent register IDs, not historical audit IDs. Always qualify the ori
 
 ### Next pass order
 
-1. Reconcile every RiptOPL mechanism in the #428 comparison against both indexes and their revision ledgers, preserving original identifiers and distinguishing matched, partial, unmatched and withdrawn claims. Prioritize correctness, data loss, launch/device regressions and memory safety over deletion or simplification.
+1. Start from the linked consolidated work queue and reconcile every RiptOPL mechanism in the #428 comparison against both indexes and their revision ledgers, preserving original identifiers and distinguishing matched, partial, unmatched and withdrawn claims. Prioritize correctness, data loss, launch/device regressions and memory safety over deletion or simplification.
 2. Expand #427 compound headings into individual mechanisms; reconcile shared-driver claims with the #428 mechanisms and #435 baseline/continuation. Track source-specific aliases and disposition for each, including already fixed, false positive and deferred.
 3. Process the historically verified portion of #445 separately; do not promote the unverified remainder. Preserve raw reports at immutable pins.
 4. Check current issue and PR history per mechanism, read source and available tests at a fresh mainline pin, and add explicit evidence or UNKNOWN. For implemented fixes, separate host test results, build/CI results, and actual PS2 tests. Any cleanup must preserve intentionally supported legacy devices and behavior.
