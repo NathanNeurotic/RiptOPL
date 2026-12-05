@@ -292,7 +292,7 @@ def note_assets(names, version):
 
 
 def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
-    """Recommended downloads, then every file in a table (release_table.py) built from the published names."""
+    """Release notes followed by recommended downloads and visible asset tables."""
     import release_table
 
     base = f"https://github.com/{repo}"
@@ -323,13 +323,13 @@ def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
            "that device's drivers alone, so it is smaller and starts faster; Memory Card (MMCE) and network "
            "modules stay in every build. HDD covers both APA and exFAT drives and DESR DVR games; UDPFS covers "
            "Files and IMG.\n\n")
-        + release_table.tables(names, downloads, version, kit, recommended,
-                               kit_why="Not sure what to pick? Take the full RiptOPL kit. It plays from every device, "
-                               "has everything ready to copy, and this page is optional.")
         + "The first time a RiptOPLite loader starts from its own folder, it reads the full loader's settings from "
         "`APP_RIPTOPL` (or `APP_RIPTOPL-RA`) beside it, if there are any, and saves in its own folder from then "
         "on. The full loader's folder is never changed or deleted.\n\n"
         "## Changes\n\n" + "\n".join(changes)
         + f"\n\n[Full history]({base}/commits/{sha})\n\n"
         "[Installation and guides](https://nathanneurotic.github.io/RiptOPL/) - "
-        f"[Wiki]({base}/wiki)\n")
+        f"[Wiki]({base}/wiki)\n\n"
+        + release_table.tables(names, downloads, version, kit, recommended,
+                               kit_why="Not sure what to pick? Take the full RiptOPL kit. It plays from every device, "
+                               "has everything ready to copy, and this page is optional."))
