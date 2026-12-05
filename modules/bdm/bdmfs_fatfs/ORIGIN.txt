@@ -28,9 +28,9 @@ LOCAL CHANGES (marked "RiptOPL" where they are not whole functions):
    reads, invalid links, early end of chain and cycles are errors, never a contiguous layout, and
    USBMASS_IOCTL_CHECK_CHAIN passes the error on. The error says which: -EIO only when a read of the
    table failed, -EBADMSG when the table does not describe the file (free, bad or out-of-range
-   cluster, early end, file bigger than the volume). The map ends with the file's last cluster without
-   reading that cluster's entry, as FatFs reads a file: a chain a PC tool left longer than the file
-   is accepted (before, it was refused as -EIO although every reader opens it). Tests:
+   cluster, repeated cluster within the file, early end, file bigger than the volume). The map ends
+   with the file's last cluster without reading that cluster's FAT entry. Allocated clusters beyond
+   the file's size are ignored. Tests:
    test_bdmfs_frag_walk.py.
 2. src/fs_driver.c: the versioned contiguous-reservation contract (original #994,
    ../../vmc/genvmc/vmc_alloc.h): VMC_ALLOC_CAPS devctl, VMC_ALLOC_RESERVE / VMC_ALLOC_VERIFY ioctl2
