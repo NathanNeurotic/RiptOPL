@@ -115,7 +115,7 @@
 <a href="#implementation-checkpoint-nov9">Historical November 9 checkpoint</a>
 <a href="#implementation-checkpoint">November 2 evening checkpoint</a>
 <a href="#oct29-full-refresh">Previous October 29 ecosystem audit</a>
-<a href="#at-a-glance">Current feature IDs</a>
+<a href="#historical-at-a-glance-2026-11-02">Search historical feature IDs</a>
 <a href="#oct29-focused">Historical October 29 focused findings</a>
 <a href="#oct28-status">Historical October 28 status</a>
 <a href="#oct28-heads">Historical October 28 heads</a>
@@ -3352,9 +3352,9 @@
 <td>FACT — NOT PS2 tested at 7c50374853b2dde4899e505d4f764a4e8ffbdf97.</td>
 </tr>
 <tr>
-<td>FACT — <a id="gap-RI52"></a><strong>RI52</strong> — Game size via lseek64 when stat reports 0 (MMCE)<br>FACT — Current RIPPS2 patch 0128 and RiptOPL PR 255 code both implement the size fallback.</td>
+<td>FACT — <a id="gap-RI52"></a><strong>RI52</strong> — Game size via lseek64 when stat reports 0 (MMCE)<br>FACT — The pinned RiptOPL and RIPPS2 implementations both include the size fallback.</td>
 <td>PRESENT</td>
-<td>FACT — <code>src/ui/menuwatch.cpp:491@7c50374853b2dde4899e505d4f764a4e8ffbdf97</code>; merged PR code survives; <a href="https://github.com/NathanNeurotic/RiptOPL/pull/255">PR #255</a></td>
+<td>FACT — <a href="https://github.com/NathanNeurotic/RiptOPL/blob/7c50374853b2dde4899e505d4f764a4e8ffbdf97/src/sources/supportbase.cpp#L1359-L1373"><code>src/sources/supportbase.cpp:1359–1373</code></a> falls back to <code>lseek64</code> when <code>stat</code> leaves the size unknown.<br>Merge attribution: <a href="https://github.com/NathanNeurotic/RiptOPL/pull/255">PR #255</a>.</td>
 <td>FACT — <a href="https://gitlab.com/akilluminati247/RIPPS2/-/blob/a387d3b7bdbe8088242173a6fa918e814836feed/elf/patches/0128-ripps2-halloween.patch#L1887"><code>akilluminati247/RIPPS2 elf/patches/0128-ripps2-halloween.patch:1887@a387d3b7bdbe8088242173a6fa918e814836feed</code></a>; current lseek64 size fallback</td>
 <td>INFERENCE — low–medium: usability or presentation</td>
 <td>RiptOPL</td>
@@ -3362,9 +3362,9 @@
 <td>FACT — NOT PS2 tested at 7c50374853b2dde4899e505d4f764a4e8ffbdf97.</td>
 </tr>
 <tr>
-<td>FACT — <a id="gap-RI53"></a><strong>RI53</strong> — PS1 Duplicates setting (Both / Ember / POPSTARTER)<br>FACT — Current RIPPS2 patch 0128 and RiptOPL PR 255 code both implement PS1 duplicate preference.</td>
+<td>FACT — <a id="gap-RI53"></a><strong>RI53</strong> — PS1 Duplicates setting (Both / Ember / POPSTARTER)<br>FACT — The pinned RiptOPL and RIPPS2 implementations both include a PS1 duplicate preference.</td>
 <td>PRESENT</td>
-<td>FACT — <code>src/ui/menuwatch.cpp:491@7c50374853b2dde4899e505d4f764a4e8ffbdf97</code>; merged PR code survives; <a href="https://github.com/NathanNeurotic/RiptOPL/pull/255">PR #255</a></td>
+<td>FACT — <a href="https://github.com/NathanNeurotic/RiptOPL/blob/7c50374853b2dde4899e505d4f764a4e8ffbdf97/src/app/settingsio.cpp#L1733-L1734"><code>src/app/settingsio.cpp:1733–1734</code></a> validates the setting. The <a href="https://github.com/NathanNeurotic/RiptOPL/blob/7c50374853b2dde4899e505d4f764a4e8ffbdf97/src/sources/cuesupport.cpp#L1298">CUE scan</a> and <a href="https://github.com/NathanNeurotic/RiptOPL/blob/7c50374853b2dde4899e505d4f764a4e8ffbdf97/src/sources/hddsupport.cpp#L1944-L1946">HDD scan</a> both apply it.<br>Merge attribution: <a href="https://github.com/NathanNeurotic/RiptOPL/pull/255">PR #255</a>.</td>
 <td>FACT — <a href="https://gitlab.com/akilluminati247/RIPPS2/-/blob/a387d3b7bdbe8088242173a6fa918e814836feed/elf/patches/0128-ripps2-halloween.patch#L76"><code>akilluminati247/RIPPS2 elf/patches/0128-ripps2-halloween.patch:76@a387d3b7bdbe8088242173a6fa918e814836feed</code></a>; current PS1 duplicate preference</td>
 <td>INFERENCE — medium–high: device/core functionality</td>
 <td>RiptOPL</td>
@@ -5113,7 +5113,7 @@
 <p>Work owned by other threads and deliberately left alone here: SMB2 restore (#257 / #258, #1219 / #1220), MMCE launch regression, the Tales of the Abyss freeze (#262 / #1222), GSM 1080p 4:3 (#260 / #1221) and the bug-report build (#261 / #1223).</p>
 <h3 id="nov1-method-and-limits">Method and limits</h3>
 <p>Per-record verdicts come from reading the current source of both editions, not from PR titles. The November 1 head recheck uses the October 29 heads file as its baseline. The November 2 <code>git ls-remote --heads --tags</code> recheck from the cloud container compares against the November 1 <code>repository-heads.json</code> snapshot; its moved-head result is relative to that snapshot. A moved head was inspected only where this document says so. Rolling release assets can change without a tag; release metadata was not re-pulled. No console code ran.</p>
-<p>Evidence set: <a href="https://nathanneurotic.github.io/RiptOPL/audit/2026-11-01/FORK-GAP-STATUS-2026-11-01.md">FORK-GAP-STATUS-2026-11-01.md</a> · <a href="https://nathanneurotic.github.io/RiptOPL/audit/2026-11-01/id-status.json">id-status.json</a> · <a href="https://nathanneurotic.github.io/RiptOPL/audit/2026-11-01/repository-heads.json">repository-heads.json</a> · <a href="https://nathanneurotic.github.io/RiptOPL/audit/2026-11-01/recheck-2026-11-02.json">recheck-2026-11-02.json</a>. The searchable register stays at <a href="https://nathanneurotic.github.io/RiptOPL/fork-gaps.html#at-a-glance">fork-gaps.html#at-a-glance</a>.</p>
+<p>Evidence set: <a href="https://nathanneurotic.github.io/RiptOPL/audit/2026-11-01/FORK-GAP-STATUS-2026-11-01.md">FORK-GAP-STATUS-2026-11-01.md</a> · <a href="https://nathanneurotic.github.io/RiptOPL/audit/2026-11-01/id-status.json">id-status.json</a> · <a href="https://nathanneurotic.github.io/RiptOPL/audit/2026-11-01/repository-heads.json">repository-heads.json</a> · <a href="https://nathanneurotic.github.io/RiptOPL/audit/2026-11-01/recheck-2026-11-02.json">recheck-2026-11-02.json</a>. See the <a href="#historical-at-a-glance-2026-11-02">historical searchable register</a>.</p>
 <p><a href="audit/2026-11-01/FORK-GAP-STATUS-2026-11-01.md">FORK-GAP-STATUS-2026-11-01.md</a> · <a href="audit/2026-11-01/id-status.json">id-status.json</a> · <a href="audit/2026-11-01/repository-heads.json">repository-heads.json</a> · <a href="audit/2026-11-01/recheck-2026-11-02.json">recheck-2026-11-02.json</a></p>
 </section>
 <section aria-labelledby="oct29-full-refresh" class="fork-gap-section"><h2 id="oct29-full-refresh">Previous full ecosystem refresh - October 29, 2026</h2><p class="callout amber">Superseded on November 1, 2026: <a href="#nov1-status">the current status</a> re-reads every record below against current code and records what merged since. This section stays as dated evidence; its IDs are unchanged.</p><blockquote>
@@ -5804,6 +5804,7 @@
 </table>
 <p>Earlier no-counted-gap checks remain historical source evidence. Current ref/release checks do not prove complete feature parity on every branch or console. See the current reconciliation and the dated per-record assessment.</p>
 <h2 id="historical-at-a-glance-2026-11-02">Historical searchable register</h2>
+<p>See the <a href="#at-a-glance">November 29 register</a> for current assessments.</p>
 <p>The November 2 snapshot covered 311 source-attributed records. This archive also includes four later additions. Assessments reflect the focused implementation checkpoint, with earlier provenance retained, including merged work, partial overlap, experiments, tools, declined choices and historical proposals. This is not a count of independently missing capabilities. Assessment dates and carried-forward evidence remain explicit. Stable IDs persist when status changes. Click a column heading to sort.</p>
 <div class="fork-gap-controls">
 <label for="gap-search">Search ID, feature or source<input autocomplete="off" id="gap-search" placeholder="Try CF, Bluetooth, VMC, achievements…" type="search"/></label>

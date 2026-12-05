@@ -1,6 +1,6 @@
 # Full ecosystem fork-gap refresh - October 29, 2026
 
-> **FACT — OUT OF DATE as of 2026-11-29.** This historical snapshot last changed in `9c18671293ec26780d15fd9c1f54c7471189607c` (2026-11-18T18:44:15-08:00). Its original text is retained unchanged below and does not describe current code. Use the [current RiptOPL register](https://nathanneurotic.github.io/RiptOPL/fork-gaps.html#at-a-glance) at `e4d4fd3010300a03dd714c3cb76b48cc374da8d5`; every row there is **NOT PS2 tested** unless it cites an exact current-pin console result.
+> **FACT — OUT OF DATE as of 2026-11-29.** This historical snapshot last changed in `9c18671293ec26780d15fd9c1f54c7471189607c` (2026-11-18T18:44:15-08:00). Its original text is retained unchanged below and does not describe current code. Use the [current RiptOPL register](https://nathanneurotic.github.io/RiptOPL/fork-gaps.html#at-a-glance) at `7c50374853b2dde4899e505d4f764a4e8ffbdf97`; every row there is **NOT PS2 tested** unless it cites an exact current-pin console result.
 
 
 This snapshot replaces the availability conclusions of the earlier October 29 reconciliation. It was collected late on October 29 in America/Los_Angeles; UTC evidence timestamps extend into October 30. Both sites retain the older reports and every stable anchor as dated history. Differences are opportunities for comparison, with shared work credited; they are not promised ports or a defect count.
