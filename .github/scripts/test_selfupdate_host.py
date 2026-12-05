@@ -695,7 +695,7 @@ def main():
 
         gui_wait = (ROOT / "src/ui/guiwait.cpp").read_text(encoding="utf-8")
         wait_header = (ROOT / "include/guiwait.h").read_text(encoding="utf-8")
-        start_enum = re.search(r"^enum class DeferredIoStart .*", wait_header, re.M).group(0)
+        start_enum = re.search(r"^enum class DeferredIoStart \{[^}]+\};", wait_header, re.M).group(0)
         wait_start = gui_wait.index("DeferredIoStart DeferredIoWait::runWithMessage()")
         wait_end = gui_wait.index("\n}", wait_start) + 2
         progress_src = tmp / "deferred-progress.cpp"

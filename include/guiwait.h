@@ -4,7 +4,10 @@
 struct UIItem;
 
 // Whether the worker accepted the request. Completion is tracked separately by the caller.
-enum class DeferredIoStart { Submitted, ArtworkBusy, Rejected, Cancelled };
+enum class DeferredIoStart { Submitted,
+                             ArtworkBusy,
+                             Rejected,
+                             Cancelled };
 
 // Hands a request to the I/O thread and keeps the GUI drawing until it clears `*flag`. The flag is a file-static int owned by the
 // caller and `data` a file-static handler, so a late write by a still-blocked I/O thread after a timeout is harmless.
