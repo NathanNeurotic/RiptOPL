@@ -284,15 +284,17 @@ class ChannelTests(unittest.TestCase):
             self.assertIn(f"/releases/download/rolling-lite/RIPTOPLITE-RA-{options['title']}-v1.2.0-Beta-4000.zip)", body)
             self.assertIn(f"/releases/download/rolling-lite/RIPTOPLITE-{options['title']}-UNPAKT.ELF)", body)
             self.assertIn(f"/releases/download/rolling-lite/RIPTOPLITE-RA-{options['title']}-UNPAKT-v1.2.0-Beta-4000.zip)", body)
-        self.assertLess(body.index("[Jump to the download tables](#download-tables)"), body.index("## Changes"))
-        self.assertLess(body.index("## Changes"), body.index("## Recommended downloads"))
-        self.assertLess(body.index("## Recommended downloads"), body.index("## Download tables"))
+        self.assertLess(body.index("<details>"), body.index("## Changes"))
+        self.assertLess(body.index("## Changes"), body.index("</details>"))
+        self.assertLess(body.index("</details>"), body.index("## Downloads"))
+        self.assertLess(body.index("## Downloads"), body.index("### Loaders:"))
         self.assertLess(body.index("### Loaders:"), body.index("### Other files:"))
-        self.assertNotIn("<details", body)
+        self.assertEqual(body.count("<details>"), 1)
+        self.assertEqual(body.count("</details>"), 1)
         self.assertTrue(body.rstrip().splitlines()[-1].startswith("|"))
-        # The full RiptOPL kit is still the first recommendation, Lite included.
-        self.assertIn("## Recommended downloads\n\n### Start here: [RIPTOPL-v1.2.0-Beta-4000.zip](https://github.com/NathanNeurotic/"
-                      "RiptOPL/releases/download/rolling/RIPTOPL-v1.2.0-Beta-4000.zip)\n\nNot sure what to pick?", body)
+        self.assertIn("★ [Full RiptOPL install kit](https://github.com/NathanNeurotic/"
+                      "RiptOPL/releases/download/rolling/RIPTOPL-v1.2.0-Beta-4000.zip)", body)
+        self.assertIn("★ [ELF](https://github.com/NathanNeurotic/RiptOPL/releases/download/rolling-lite/RIPTOPLITE-USB.ELF)", body)
         self.assertTrue(body.startswith(release_table.download_buttons() +
                                         "> [!WARNING]\n> ## RetroAchievements and IGR Menu are Experimental, "
                                         "Regular Build Kit Recommended for Best Reliability and Compatibility."))
