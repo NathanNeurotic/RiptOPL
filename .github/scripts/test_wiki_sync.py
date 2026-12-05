@@ -10,6 +10,27 @@ import wiki_sync
 
 
 class WikiConversionTests(unittest.TestCase):
+    def test_lite_picker_preserves_adjacent_labels_and_descriptions(self):
+        html = """<main class="content"><h2 id="riptoplite">Choose a download</h2>
+<section id="lite-selector" hidden><fieldset id="lite-modular">
+<legend>Optional features</legend><div class="lite-devices">
+<label><input type="checkbox"><span><b>Networking</b><small>SMB and NFS.</small></span></label>
+<label><input type="checkbox"><span><b>i.LINK / FireWire</b><small>IEEE 1394.</small></span></label>
+</div></fieldset><fieldset id="lite-single" hidden><div class="lite-devices">
+<label><input type="radio"><span><b>Networking (game loading)</b><small>SMB, NFS, UDPFS.</small></span></label>
+</div></fieldset></section></main>"""
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "releases.html"
+            path.write_text(html, encoding="utf-8")
+            result = wiki_sync.convert_site(path, "abc123")
+        rendered = BeautifulSoup(wiki_sync.MD.render(result), "html.parser")
+        self.assertEqual([el.get_text() for el in rendered.select("strong")],
+                         ["Networking", "i.LINK / FireWire", "Networking (game loading)"])
+        self.assertIn("SMB, NFS, UDPFS.", rendered.get_text())
+        self.assertNotIn("**", rendered.get_text())
+        for anchor in ("riptoplite", "lite-selector", "lite-modular", "lite-single"):
+            self.assertIn(anchor, wiki_sync.anchors_and_links(result)[0])
+
     def test_video_preserves_download_fallback_without_synthesizing_poster_text(self):
         html = '''<main class="content"><h1>Preview</h1>
 <video controls poster="assets/ui/menu.png"><source src="assets/ui/menu.mp4" type="video/mp4">
