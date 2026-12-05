@@ -21,9 +21,7 @@ async function setup() {
     }
     return ids.get(id);
   };
-  element("lite-channel").value = "rolling";
   element("lite-rolling-release").href = "https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-lite";
-  element("lite-stable-release").href = "https://github.com/NathanNeurotic/RiptOPL/releases/latest";
   const hdd = {value: "H", checked: false};
   const network = element("lite-network");
   network.value = "N";
@@ -56,6 +54,9 @@ test("modular networking + RA resolves the second page, including unpacked forma
   assert.match(element("lite-zip").href, /RIPTOPLITE-RA-N-v1\.zip$/);
   assert.match(element("lite-psu").href, /APP_RIPTOPLITE-RA-N\.psu$/);
   assert.ok(calls.some(url => url.endsWith("page=2")));
+  assert.equal(calls[0], "https://api.github.com/repos/NathanNeurotic/RiptOPL/releases/tags/rolling-lite");
+  assert.ok(calls.every(url => !url.endsWith("/latest")));
+  assert.match(element("lite-elf").href, /\/releases\/download\/rolling-lite\//);
   element("lite-unpakt").checked = true;
   await refresh();
   assert.equal(element("lite-filename").textContent, "RIPTOPLITE-RA-N-UNPAKT.ELF");
@@ -78,4 +79,17 @@ test("modular RA adds and locks N; standard can select CORE or HDD alone", async
   hdd.checked = false;
   await refresh();
   assert.equal(element("lite-filename").textContent, "RIPTOPLITE-CORE.ELF");
+});
+
+test("unpublished configuration clears previously available downloads", async () => {
+  const {element, hdd, refresh} = await setup();
+  hdd.checked = true;
+  element("lite-unpakt").checked = true;
+  await refresh();
+  assert.equal(element("lite-filename").textContent, "RIPTOPLITE-RA-NH-UNPAKT.ELF");
+  assert.match(element("lite-status").textContent, /not published/);
+  for (const id of ["lite-elf", "lite-psu", "lite-zip"]) {
+    assert.equal(element(id).hidden, true);
+    assert.equal(element(id).href, "");
+  }
 });
