@@ -90,6 +90,8 @@ static char gOPLPart[128];
 static int is_pops, reset_iop, errors, torn_down, launched, sdk_launch;
 static int per_app_handoff = -1, gAppHandoffPath, typed_root_known = 1, typed_calls;
 static int got_argc, got_reset, got_cleanup, mock_fd = 1, mock_errno;
+static int usb_source, got_exception;
+static int bdmModeIsUSB(int mode) { return usb_source && mode == BDM_MODE; }
 static char got_path[512], got_partition[256], got_argv[2][512], last_msg[1024];
 static int appVisibleToMaster(item_list_t *items, int id) { return id; }
 static void configGetStrCopy(config_set_t *c, int key, char *out, size_t size)
@@ -141,7 +143,7 @@ static void guiMsgBox(const char *text, int mode, void *data)
     errors++;
     snprintf(last_msg, sizeof(last_msg), "%s", text);
 }
-static void deinit(int exception, int mode) { torn_down++; }
+static void deinit(int exception, int mode) { got_exception = exception; torn_down++; }
 static int captureLoad(const char *path, const char *partition, int argc, char **argv, int reset, int cleanup)
 {
     assert(torn_down == 1);
@@ -150,7 +152,7 @@ static int captureLoad(const char *path, const char *partition, int argc, char *
     got_reset = reset;
     got_cleanup = cleanup;
     if (reset == SYS_LOAD_ELF_RESET_ROM0_MC)
-        sdk_launch++; // the POPSTARTER handoff: the old SDK elf-loader contract on our child loader
+        sdk_launch++; // the old SDK ROM-module bootstrap contract on our child loader
     snprintf(got_path, sizeof(got_path), "%s", path);
     snprintf(got_partition, sizeof(got_partition), "%s", partition);
     for (int i = 0; i < argc; i++)
@@ -349,7 +351,40 @@ int main(void)
     run(massApp, NULL, 0, 0); // defaults: byte-for-byte the old handoff
     assert(!typed_calls && !strcmp(got_argv[0], massApp));
 
-    puts("PASS: APA pfs handoff, HDD cleanup, reset choices, optional argv[1], other devices, POPSTARTER, argument boundary, OPLDIAG open failure, App Handoff Path");
+    // #691: only a positively identified USB source gets the legacy ROM bootstrap,
+    // and only when the user requests a reset. The target argv and HDD policy stay intact.
+    usb_source = 1;
+    run(massApp, NULL, 1, 0);
+    assert(launched == 1 && !errors && got_reset == SYS_LOAD_ELF_RESET_ROM0_MC && !got_cleanup);
+    assert(got_argc == 1 && !strcmp(got_path, massApp) && !strcmp(got_argv[0], massApp));
+    assert(!(got_exception & KEEPIOP_EXCEPTION));
+    run(massApp, "game", 0, 0);
+    assert(launched == 1 && !errors && got_reset == 0 && !sdk_launch && !got_cleanup);
+    assert(got_argc == 2 && !strcmp(got_argv[1], "game") && (got_exception & KEEPIOP_EXCEPTION));
+    run(massApp, "game", 1, 0);
+    assert(got_argc == 2 && !strcmp(got_argv[1], "game") && got_reset == SYS_LOAD_ELF_RESET_ROM0_MC);
+    // The actual -la=RM flag (not -reset-iop) is counted, including the marker.
+    {
+        size_t fixed = 2 * (strlen(massApp) + 1) + sizeof("-la=RM") + sizeof(ELFLDR_OPTION_MARKER);
+        char arg[256];
+        memset(arg, 'a', sizeof(arg));
+        arg[256 - fixed - 1] = 0;
+        run(massApp, arg, 1, 0);
+        assert(launched == 1 && !errors && got_reset == SYS_LOAD_ELF_RESET_ROM0_MC);
+        arg[256 - fixed - 1] = 'a';
+        arg[256 - fixed] = 0;
+        run(massApp, arg, 1, 0);
+        assert(errors == 1 && !torn_down && !launched);
+    }
+    run(apa, NULL, 1, 0);
+    assert(launched == 1 && !errors && got_reset == 1 && got_cleanup);
+    run("mc0:/BOOT/launcHER.elf", NULL, 1, 0);
+    assert(launched == 1 && !errors && got_reset == 1 && !got_cleanup);
+    usb_source = 0;
+    run(massApp, NULL, 1, 0);
+    assert(launched == 1 && !errors && got_reset == 1 && !sdk_launch);
+
+    puts("PASS: APA pfs handoff, HDD cleanup, reset choices, USB legacy bootstrap, optional argv[1], other devices, POPSTARTER, argument boundary, OPLDIAG open failure, App Handoff Path");
     return 0;
 }
 '''
