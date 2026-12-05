@@ -567,24 +567,54 @@ def upload_verified(repo, tag, sha, title, notes_path, assets, exists):
 
 
 def remove_stale_archives(repo, tag, published):
-    """Archive names carry the version, so a new build's archives sit beside the last one's until those
-    are deleted. Runs only after the new set is verified and its notes point at it; a failure leaves an
-    extra old file, never a missing new one.
+    """Reconcile the rolling inventory after the new assets and notes are verified.
 
-    A loader file the build no longer publishes goes too: it is an old build that nothing refreshes and the
-    description does not list (the loose debug ELFs of 2026-11-24, since moved into RIPTOPL-DEBUG.zip)."""
-    try:
-        current = {a["name"] for a in json.loads(gh("release", "view", tag, "--repo", repo, "--json", "assets"))["assets"]}
-    except subprocess.CalledProcessError:
-        print(f"could not list {tag} to remove the previous build's archives", file=sys.stderr)
-        return
-    for name in sorted(current - set(published)):
-        if (name.startswith(("RIPTOPL-", "RIPTOPLITE-")) and name.endswith(".zip")
-                or name.startswith(("RIPTOPL", "APP_RIPTOPL")) and name.endswith((".ELF", ".psu"))):
+    Never delete a current asset, touch a versioned stable release, or silently remove
+    an unrecognized manually attached file. Retry only assets still present after
+    re-reading GitHub: a failed DELETE response can mean it already succeeded.
+    """
+    rolling_tags = {options["tag"] for options in (*EDITIONS.values(), *LITES.values())}
+    if tag not in rolling_tags:
+        raise ValueError(f"refusing rolling cleanup for non-rolling tag: {tag}")
+    expected = set(published)
+    if not expected:
+        raise ValueError("refusing cleanup with an empty publication inventory")
+
+    def generated(name):
+        return (name.startswith(("RIPTOPL-", "RIPTOPLITE-")) and name.endswith(".zip")
+                or name in {"RIPTOPL.zip", "RIPTOPLITE.zip", "LICENSE-LIBSMB2.txt"}
+                or name.startswith(("RIPTOPL", "APP_RIPTOPL")) and name.endswith((".ELF", ".psu"))
+                or re.fullmatch(r"BUILD-MANIFEST(?:-[A-Z0-9-]+)?\.json|SHA256SUMS(?:-ALL)?\.txt", name))
+
+    for delay in (*RETRY_DELAYS, None):
+        current = {a["name"] for a in json.loads(
+            gh("release", "view", tag, "--repo", repo, "--json", "assets"))["assets"]}
+        missing = expected - current
+        if missing:
+            raise ValueError(f"{tag}: published assets missing before cleanup: {sorted(missing)}")
+        extra = current - expected
+        if not extra:
+            return
+        stale = {name for name in extra if generated(name)}
+        if not stale:
+            raise ValueError(f"{tag}: unexpected assets require manual review: {sorted(extra)}")
+        for name in sorted(stale):
             try:
-                gh("release", "delete-asset", tag, name, "--repo", repo, "--yes")
+                gh("release", "delete-asset", tag, name, "--repo", repo, "--yes", retry=False)
             except subprocess.CalledProcessError:
-                print(f"could not remove the previous build's {tag}/{name}", file=sys.stderr)
+                print(f"{tag}: delete of {name} failed; checking remote inventory", file=sys.stderr)
+        current = {a["name"] for a in json.loads(
+            gh("release", "view", tag, "--repo", repo, "--json", "assets"))["assets"]}
+        missing = expected - current
+        if missing:
+            raise ValueError(f"{tag}: published assets missing after cleanup: {sorted(missing)}")
+        extra = current - expected
+        if not extra:
+            return
+        if not any(generated(name) for name in extra) or delay is None:
+            raise ValueError(f"{tag}: final inventory contains unexpected assets: {sorted(extra)}")
+        print(f"{tag}: {len(extra)} extra assets remain; retrying cleanup in {delay}s", file=sys.stderr)
+        time.sleep(delay)
 
 
 def refresh_release_date(repo, tag, flags):

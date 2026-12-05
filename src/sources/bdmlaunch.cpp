@@ -37,6 +37,7 @@
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h> // fileXioIoctl, fileXioDevctl
 #include <delaythread.h>
+#include <zlib.h>     // crc32: recognise the kit's pinned i.LINK pair
 #include <sys/stat.h> // mkdir() -- create the config folder before a BDM save probe
 
 // BDM launch paths: the ISO/ZSO/UL native-core launch plus the PS1 VCD/CUE launches (BdmLauncher),
@@ -370,10 +371,19 @@ int NeutrinoLauncher::fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmc
 // i.LINK: the Neutrino install's own iLinkman.irx / IEEE1394_bd_mini.irx are what its in-game
 // environment loads after the game's IOP reset (config/bsd-ilink.toml). The stock SDK pair never logs
 // out and gives up its LOGIN after about 0.8 s, inside the drive's hold on the menu's login, so a launch
-// boots or black-screens depending on timing. This ELF embeds the fixed pair (ps2.yaml *_fork), which
-// is byte for byte what the kit ships in neutrino/modules/. workDir is the folder Neutrino runs in (its
-// -cwd). 1 = the install's file is that build.
-static int neutrinoIlinkModuleIsOurs(const char *workDir, const char *name, const unsigned char *ours, unsigned int size)
+// boots or black-screens depending on timing. This ELF embeds the fixed pair (ps2.yaml *_fork). Every
+// RiptOPL and Launchstation kit ships one pinned build of it in neutrino/modules/ (ship/neutrino-ilink/,
+// tools/package_edition.py): the standard edition's. The RA and Lite editions are built with GCC, so
+// their embedded build of the same source differs, and the kit's files are accepted by size and CRC-32.
+#define KIT_ILINKMAN_SIZE 13791
+#define KIT_ILINKMAN_CRC 0x6edcd775UL
+#define KIT_IEEE1394_BD_SIZE 11503
+#define KIT_IEEE1394_BD_CRC 0xc3ac9b0fUL
+
+// 1 when <workDir>/modules/<name> is this ELF's embedded build (ours/size) or the kit's pinned file.
+// workDir is the folder Neutrino runs in (its -cwd).
+static int neutrinoIlinkModuleIsOurs(const char *workDir, const char *name, const unsigned char *ours, unsigned int size,
+                                     unsigned int kitSize, unsigned long kitCrc)
 {
     char path[320];
     unsigned char buf[512];
@@ -388,13 +398,19 @@ static int neutrinoIlinkModuleIsOurs(const char *workDir, const char *name, cons
         return 0;
     unsigned int pos = 0;
     int same = 1, r = 0;
-    while (same && (r = read(fd, buf, sizeof(buf))) > 0) {
-        if (pos + (unsigned int)r > size || memcmp(buf, ours + pos, r))
+    unsigned long crc = crc32(0L, Z_NULL, 0);
+    while ((r = read(fd, buf, sizeof(buf))) > 0) {
+        if (same && (pos + (unsigned int)r > size || memcmp(buf, ours + pos, r)))
             same = 0;
+        crc = crc32(crc, buf, r);
         pos += r;
+        if (pos > size && pos > kitSize)
+            break; // longer than both: neither
     }
     close(fd);
-    return same && r == 0 && pos == size;
+    if (r < 0)
+        return 0;
+    return (same && pos == size) || (pos == kitSize && crc == kitCrc);
 }
 
 // Abort path of tryLaunch: back to a live menu so a later launch from another device does not
@@ -471,8 +487,10 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     // Neutrino will load them: its working directory, so a global or per-game -cwd= is honoured.
     char workDir[256];
     if (bdmDriverIsIlink(pDeviceData->bdmDriver) && sysNeutrinoWorkDir(neutrinoPath, neutrinoExtraArgs, workDir, sizeof(workDir)) == 0 &&
-        (!neutrinoIlinkModuleIsOurs(workDir, "iLinkman.irx", (const unsigned char *)iLinkman_irx, size_iLinkman_irx) ||
-         !neutrinoIlinkModuleIsOurs(workDir, "IEEE1394_bd_mini.irx", (const unsigned char *)IEEE1394_bd_irx, size_IEEE1394_bd_irx))) {
+        (!neutrinoIlinkModuleIsOurs(workDir, "iLinkman.irx", (const unsigned char *)iLinkman_irx, size_iLinkman_irx,
+                                    KIT_ILINKMAN_SIZE, KIT_ILINKMAN_CRC) ||
+         !neutrinoIlinkModuleIsOurs(workDir, "IEEE1394_bd_mini.irx", (const unsigned char *)IEEE1394_bd_irx, size_IEEE1394_bd_irx,
+                                    KIT_IEEE1394_BD_SIZE, KIT_IEEE1394_BD_CRC))) {
         LOG("[NEUTRINO] %s: its i.LINK driver pair is not this release's fixed pair\n", workDir);
         // Name the folder: the game's own drive is searched before the memory cards and other drives
         // (sbResolveNeutrinoPath), so an older copy there is the one used even after the kit's copy

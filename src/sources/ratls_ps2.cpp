@@ -152,7 +152,7 @@ struct RatlsBio
     int sock;
     clock_t start; /* the budget runs from before DNS */
     int idle;      /* raHttpsDownload: the budget restarts at every received piece */
-    int (*activity)(void);
+    int (*activity)(int progressed);
 };
 
 #ifdef RETROACHIEVEMENTS
@@ -261,15 +261,18 @@ static int bioSend(void *ctx, const unsigned char *buf, size_t len)
 {
     RatlsBio *bio = static_cast<RatlsBio *>(ctx);
     const int budgetMs = bio->idle ? RATLS_IDLE_MS : RATLS_DEADLINE_MS;
-    if (bio->activity && !bio->activity())
+    if (bio->activity && !bio->activity(0))
         return MBEDTLS_ERR_SSL_TIMEOUT;
     int rem = ratlsRemainingMs(bio->start, budgetMs);
     if (rem <= 0)
         return MBEDTLS_ERR_SSL_TIMEOUT;
 
     int n = ps2ipc_send(bio->sock, buf, static_cast<int>(len), 0);
-    if (n > 0)
+    if (n > 0) {
+        if (bio->activity && !bio->activity(1))
+            return MBEDTLS_ERR_SSL_TIMEOUT;
         return n;
+    }
 
     int sliceMs = (bio->activity && rem > 1000) ? 1000 : rem;
     int w = ratlsSocketWait(bio->sock, 1, sliceMs);
@@ -289,7 +292,7 @@ static int bioRecv(void *ctx, unsigned char *buf, size_t len)
     int emptyWakeups = 0;
 
     for (;;) {
-        if (bio->activity && !bio->activity())
+        if (bio->activity && !bio->activity(0))
             return MBEDTLS_ERR_SSL_TIMEOUT;
         int rem = ratlsRemainingMs(bio->start, budgetMs);
         if (rem <= 0)
@@ -299,7 +302,7 @@ static int bioRecv(void *ctx, unsigned char *buf, size_t len)
         if (got == 0)
             return 0; /* closed */
         if (got > 0) {
-            if (bio->activity && !bio->activity())
+            if (bio->activity && !bio->activity(1))
                 return MBEDTLS_ERR_SSL_TIMEOUT;
             if (bio->idle)
                 bio->start = clock();
@@ -368,7 +371,7 @@ extern "C" int ratlsNicBusy(void)
 }
 
 int raHttpsDownload(const char *host, const char *path, char *buf, int max, int max_body, ratls_sink_t sink,
-                    void *sink_ctx, char *location, int location_size, int (*activity)(void))
+                    void *sink_ctx, char *location, int location_size, int (*activity)(int progressed))
 {
     const ratls_anchor_t anchors[] = {
         {ratls_root_sectigoe46, size_ratls_root_sectigoe46}, /* github.com */
@@ -380,7 +383,7 @@ int raHttpsDownload(const char *host, const char *path, char *buf, int max, int 
 
     if (location != NULL && location_size > 0)
         location[0] = '\0';
-    if (activity && !activity())
+    if (activity && !activity(0))
         return RATLS_ERR_TIMEOUT;
     if (!raTlsClockOk(ratlsNow)) /* before any DNS lookup or connection */
         return RATLS_ERR_CLOCK;
@@ -403,7 +406,7 @@ int raHttpsDownload(const char *host, const char *path, char *buf, int max, int 
         ps2ipc_disconnect(bio.sock);
         return RATLS_ERR_TIMEOUT;
     }
-    if (activity && !activity()) {
+    if (activity && !activity(1)) {
         ps2ipc_disconnect(bio.sock);
         return RATLS_ERR_TIMEOUT;
     }

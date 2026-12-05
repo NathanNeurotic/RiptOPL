@@ -118,10 +118,10 @@ int raHttpsGet(const char *host, const char *path, char *buf, int max, int *leng
 /* PS2: raTlsDownload to host:443 with GitHub's roots (Sectigo E46/R46, ISRG X1/X2). The deadline is
    idle time: 15 s without data, so a long download over a slow card is not cut off. Refuses while a
    UDP transport owns the NIC. Same return convention as raTlsDownload.
-   If supplied, activity() is called at connection milestones and when TCP data arrives. Returning
-   zero cancels the request. */
+   If supplied, activity(1) reports real connection or TCP progress; activity(0) only checks
+   cancellation without refreshing the progress watchdog. Returning zero cancels the request. */
 int raHttpsDownload(const char *host, const char *path, char *buf, int max, int max_body, ratls_sink_t sink,
-                    void *sink_ctx, char *location, int location_size, int (*activity)(void));
+                    void *sink_ctx, char *location, int location_size, int (*activity)(int progressed));
 
 /* PS2: 1 while a UDP transport owns (or is chosen for) the NIC, so no HTTPS request may start. */
 int ratlsNicBusy(void);

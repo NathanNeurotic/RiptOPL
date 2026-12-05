@@ -25,6 +25,13 @@ ORBIT_PIN = ROOT / "third_party/orbit-neutrino/release.json"
 # Every RiptOPL ELF embeds the smb2man driver over usmb2 (MIT), so its licence text travels
 # with every kit, bundle and standalone loader download, the way the RA kit carries mbedTLS's.
 USMB2_LICENCE = ROOT / "modules/network/smb2man/usmb2/LICENSE"
+# The one i.LINK pair every kit's neutrino/modules carries (ship/neutrino-ilink/README.txt), and
+# Launchstation's kit too. The editions' own builds differ by compiler, so no kit copies its own.
+NEUTRINO_ILINK_DIR = ROOT / "ship/neutrino-ilink"
+NEUTRINO_ILINK = {
+    "iLinkman.irx": "506336dcc30bfe44db3a53366d77473f4de27663c4d93878fd6a93d74aad73d7",
+    "IEEE1394_bd_mini.irx": "b9eae3e73ed7613d9da85062f5329e38e08d77e56300882e93df46b09e466fb0",
+}
 
 
 def stage_neutrino_icon(destination):
@@ -189,16 +196,23 @@ def package(edition, neutrino_archive, orbit_archive=None, compiler=None):
         stage_neutrino_icon(kit / "neutrino")
         shutil.copyfile(ROOT / "ship/neutrino/bsd-udpfsbd.toml", kit / "neutrino/config/bsd-udpfsbd.toml")
         # i.LINK: Neutrino's own IEEE1394_bd_mini.irx loses its login after an IOP reset (original
-        # #1018). Replace it AND its manager with RiptOPL's builds -- the pair the ELF embeds; the
-        # manager carries the TX cancellation, alarm and receive-FIFO fixes, so the driver alone leaves
-        # them out (original 00bc8e5). Refuse to package if upstream stopped shipping the files
-        # bsd-ilink.toml loads.
+        # #1018). Replace it AND its manager with RiptOPL's fixed pair; the manager carries the TX
+        # cancellation, alarm and receive-FIFO fixes, so the driver alone leaves them out (original
+        # 00bc8e5). Every kit ships the same pinned bytes (ship/neutrino-ilink/), and the standard
+        # edition's fresh build must still equal them, so a changed modules/ilink/ cannot ship until
+        # the pinned copy (and Launchstation's) is refreshed. Refuse to package if upstream stopped
+        # shipping the files bsd-ilink.toml loads.
         for module, key in (("IEEE1394_bd_mini.irx", "ilink_bd_sha256"), ("iLinkman.irx", "ilink_manager_sha256")):
             ilink = kit / "neutrino/modules" / module
-            ours = built / module
-            if not ilink.is_file() or not ours.is_file() or hashlib.sha256(ours.read_bytes()).hexdigest() != manifest[key]:
-                raise ValueError(f"cannot replace neutrino/modules/{module} (upstream file or RiptOPL build missing)")
-            shutil.copyfile(ours, ilink)
+            pinned = (NEUTRINO_ILINK_DIR / module).read_bytes()
+            if hashlib.sha256(pinned).hexdigest() != NEUTRINO_ILINK[module]:
+                raise ValueError(f"ship/neutrino-ilink/{module} differs from its pin")
+            if not ilink.is_file():
+                raise ValueError(f"cannot replace neutrino/modules/{module} (upstream file missing)")
+            if edition == "riptopl" and compiler == EDITIONS["riptopl"]["compiler"] and manifest[key] != NEUTRINO_ILINK[module]:
+                raise ValueError(f"this build's {module} differs from ship/neutrino-ilink/{module}: refresh the "
+                                 "pinned pair here and in Launchstation (ship/neutrino-ilink/README.txt)")
+            ilink.write_bytes(pinned)
         shortcuts = {name: name for name in ("PS2-Servers.url", "OrbitPS2-Manager.url", "OPL-PS1-AIO-Converter-GUI.url", "PS2RD-CHT-Manager.url")}
         shortcuts["android-udpfs-server.url"] = "udpfs-server.url"
         for target, source in shortcuts.items():

@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import build_edition as editions
 import lite_devices as lite
 import publish_lite
+import release_table
 
 
 def embedded(config):
@@ -202,6 +203,20 @@ class ChannelTests(unittest.TestCase):
             self.make_root(root, sha, modular="preview")
             path, sums = publish_lite.assemble(root, sha, modular="preview")
             self.assertEqual(publish_lite.verify(path, "preview"), sums)
+            for alias, canonical in publish_lite.network_update_aliases().items():
+                self.assertEqual((path / alias).read_bytes(), (path / canonical).read_bytes())
+                self.assertEqual(sums[alias], sums[canonical])
+                self.assertFalse((path / f"APP_{alias[:-4]}.psu").exists())
+                self.assertFalse((path / alias.replace(".ELF", ".zip")).exists())
+            self.assertEqual(len(publish_lite.network_update_aliases()), 12)
+            self.assertEqual(len(publish_lite.expected_assets("full")), 513)
+            self.assertTrue(all(device not in publish_lite.NETWORK_LEGACY_DEVICES
+                                for _, device in publish_lite.release_builds("full")))
+            versioned_sums = [f"{digest}  {name.replace('.zip', f'-{version}.zip')}\n"
+                              for name, digest in sums.items()]
+            compact = publish_lite.updater_sums(versioned_sums, version, "preview")
+            compact_names = {line[66:] for line in compact.splitlines()}
+            self.assertLessEqual(set(publish_lite.network_update_aliases()), compact_names)
             raw = "RIPTOPLITE-RA-NHXISM-UNPAKT.ELF"
             archive = raw.removesuffix(".ELF") + ".zip"
             folder = publish_lite.app_folder(raw)
@@ -245,6 +260,23 @@ class ChannelTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "different versions"):
                 publish_lite.assemble(root, "a" * 40)
 
+    def test_modular_notes_lead_with_download_buttons(self):
+        version = "v1.2.0-Beta-4000"
+        names = [n.replace(".zip", f"-{version}.zip") for n in publish_lite.expected_assets("full")]
+        names += ["SHA256SUMS.txt", "SHA256SUMS-ALL.txt"]
+        body = publish_lite.release_notes("a" * 40, version, lambda *a: "b" * 40 + "\x00Add lite", names=names)
+        self.assertTrue(body.startswith(release_table.download_buttons()))
+        self.assertIn("You do not need to browse the GitHub Assets list.", body)
+        self.assertIn("RetroAchievements requires Networking.", body)
+        self.assertNotIn("RIPTOPLITE-CORE.ELF)", body)
+        self.assertIn("RIPTOPLITE-USB.ELF)", body)
+        self.assertIn("SHA256SUMS-ALL.txt", body)
+        self.assertNotIn("RIPTOPLITE-SMB.ELF)", body)
+        self.assertIn("update-only aliases", body)
+        legacy = publish_lite.release_notes("a" * 40, version, lambda *a: "b" * 40 + "\x00Add lite")
+        self.assertTrue(legacy.startswith(release_table.download_buttons()))
+        self.assertNotIn("SHA256SUMS-ALL.txt", legacy)
+
     def test_notes_link_every_download(self):
         body = publish_lite.release_notes("a" * 40, "v1.2.0-Beta-4000", lambda *a: "b" * 40 + "\x00Add [lite]")
         for options in lite.DEVICES.values():
@@ -256,7 +288,8 @@ class ChannelTests(unittest.TestCase):
         # The full RiptOPL kit leads every release, Lite included: it is the safe pick for anyone unsure.
         self.assertIn("## Recommended downloads\n\n### Start here: [RIPTOPL-v1.2.0-Beta-4000.zip](https://github.com/NathanNeurotic/"
                       "RiptOPL/releases/download/rolling/RIPTOPL-v1.2.0-Beta-4000.zip)\n\nNot sure what to pick?", body)
-        self.assertTrue(body.startswith("> [!WARNING]\n> ## RetroAchievements and IGR Menu are Experimental, "
+        self.assertTrue(body.startswith(release_table.download_buttons() +
+                                        "> [!WARNING]\n> ## RetroAchievements and IGR Menu are Experimental, "
                                         "Regular Build Kit Recommended for Best Reliability and Compatibility."))
         self.assertIn(r"Add \[lite\]", body)
         for link in re.findall(r"\]\((\S+?\.zip)\)", body):
