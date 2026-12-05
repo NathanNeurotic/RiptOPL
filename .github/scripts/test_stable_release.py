@@ -24,6 +24,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
+import audit_release_links  # noqa: E402
 import build_edition as editions  # noqa: E402
 import lite_devices as lite  # noqa: E402
 import publish_editions  # noqa: E402
@@ -188,12 +189,28 @@ class StableReleaseTests(unittest.TestCase):
             for old, target in aliases.items():
                 self.assertEqual((out / old).read_bytes(), (out / target).read_bytes(), old)
                 self.assertEqual(publish_stable.updater_view(sums, old)[1], build, old)
-                self.assertNotIn(f"/{old})", notes)
+                self.assertIn(f"/{old})", notes)
+            self.assertIn("Legacy updater compatibility files", notes)
+            linked = set(re.findall(r"/releases/download/v1\.3\.0/([^)\s]+)\)", notes))
+            self.assertEqual(linked, {p.name for p in out.iterdir() if p.is_file()})
             # Versioned releases keep a download table for every modular build (collapsed, below the main tables).
             self.assertIn("RiptOPLite downloads: 64 feature builds", notes)
             for name in publish_lite.modular_downloads(version, "full"):
                 self.assertIn(f"/{name})", notes)
             self.assertLess(len(notes), 125000)  # GitHub's release body limit
+
+    def test_complete_stable_changelog_and_download_table_guard(self):
+        records = [f"{i:040x}\x00Change {i}" for i in range(85)]
+        with patch.object(publish_stable, "git", side_effect=["v1.0.4", "\n".join(records)]) as git:
+            notes = publish_stable.changes(SHA, "v1.0.5", "https://github.com/o/r")
+        self.assertIn("Change 84", notes)
+        self.assertNotIn("-41", git.call_args.args)
+        url = "https://github.com/o/r/releases/download/v1.0.5"
+        publish_stable.validate_download_table(f"[A]({url}/A.ELF)", url, ["A.ELF"])
+        with self.assertRaises(ValueError):
+            publish_stable.validate_download_table(f"[A]({url}/A.ELF)", url, ["A.ELF", "B.ELF"])
+        with self.assertRaises(ValueError):
+            publish_stable.validate_download_table("x" * 125001, url, [])
 
     def test_version_string_and_channel_follow_the_environment(self):
         with patch.dict(os.environ, {"RIPTOPL_STABLE_VERSION": "1.3.0"}):
@@ -402,6 +419,27 @@ class StableReleaseTests(unittest.TestCase):
                 publish_stable.preflight("o/r", "v1.3.0", sha)
                 gh.assert_called_once_with("release", "delete", "v1.3.0", "--repo", "o/r", "--yes")
 
+    def test_verify_draft_assets_paginates_and_refuses_extras(self):
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp)
+            for name in ("A.ELF", "B.ELF"):
+                (out / name).write_bytes(name.encode())
+            def asset(name):
+                return {"name": name, "state": "uploaded", "size": len(name),
+                        "digest": "sha256:" + hashlib.sha256(name.encode()).hexdigest(),
+                        "browser_download_url": f"https://github.com/o/r/releases/download/v1.3.0/{name}"}
+            releases = json.dumps([[{"tag_name": "v1.3.0", "draft": True, "id": 7}]])
+            pages = [[asset("A.ELF")], [asset("B.ELF")]]
+            with patch.object(publish_stable.rolling, "gh", side_effect=[releases, json.dumps(pages)]) as gh:
+                publish_stable.verify_draft_assets("o/r", "v1.3.0", out)
+            gh.assert_called_with("api", "--paginate", "--slurp", "repos/o/r/releases/7/assets?per_page=100")
+            for invalid in (pages[:1], pages + [[asset("STALE.ELF")]], pages + [pages[0]]):
+                with patch.object(publish_stable.rolling, "gh", side_effect=[releases, json.dumps(invalid)]):
+                    with self.assertRaises(ValueError):
+                        publish_stable.verify_draft_assets("o/r", "v1.3.0", out)
+
     def test_publish_marks_stable_latest_then_flips_rolling(self):
         calls = []
 
@@ -413,13 +451,15 @@ class StableReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             out = Path(temp)
             (out / "RIPTOPL.ELF").write_bytes(b"x")
-            with patch.object(publish_stable, "preflight"), patch.object(publish_stable.rolling, "upload_verified") as upload, \
+            with patch.object(publish_stable, "preflight"), patch.object(publish_stable, "verify_draft_assets") as verify, \
+                    patch.object(publish_stable.rolling, "upload_verified") as upload, \
                     patch.object(publish_stable.rolling, "update_tag") as tag, patch.object(publish_stable.rolling, "gh", side_effect=gh), \
                     patch.object(publish_stable, "current_stable", return_value="v1.3.0"), \
                     patch.object(publish_stable, "release_state", return_value="published"), \
                     patch.object(publish_stable.time, "sleep"):
                 publish_stable.publish("o/r", "v1.3.0", SHA, "RiptOPL 1.3.0", "notes", out)
         upload.assert_called_once()
+        verify.assert_called_once_with("o/r", "v1.3.0", out)
         self.assertFalse(upload.call_args[0][6])  # always a new release, never an overwrite
         tag.assert_called_once_with("o/r", "v1.3.0", SHA)
         edits = [c for c in calls if c[:2] == ("release", "edit")]
@@ -441,6 +481,42 @@ class StableReleaseTests(unittest.TestCase):
         self.assertLess(check.index("suListsStableMarker"), check.index("SU_NEWEST"))
         limit = re.search(r"SU_SUMS_MAX = (\d+) \* 1024", source)
         self.assertEqual(int(limit.group(1)) * 1024, publish_stable.SUMS_LIMIT)
+
+    def test_release_documentation_links_use_matching_inventory(self):
+        base = audit_release_links.BASE
+        inventory = {"latest": {"RIPTOPL.ELF"}, "rolling": {"RIPTOPL.ELF"},
+                     "rolling-ra": {"RIPTOPL-RA.ELF"}, "rolling-lite": {"RIPTOPLITE-CORE.ELF"}}
+        for suffix in ("/latest", "/latest/download/RIPTOPL.ELF",
+                       "/download/rolling/RIPTOPL.ELF", "/download/rolling-ra/RIPTOPL-RA.ELF",
+                       "/download/rolling-lite/RIPTOPLITE-CORE.ELF"):
+            audit_release_links.check_link(base + suffix, inventory)
+        with self.assertRaises(ValueError):
+            audit_release_links.check_link(base + "/download/rolling/RIPTOPL-RA.ELF", inventory)
+        # Extensionless distributed files (e.g. CREDITS) are assets too.
+        with self.assertRaises(ValueError):
+            audit_release_links.check_link(base + "/download/rolling/CREDITS", inventory)
+        inventory["rolling"].add("CREDITS")
+        audit_release_links.check_link(base + "/download/rolling/CREDITS", inventory)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "links.md").write_text(
+                f"[credits]({base}/download/rolling/CREDITS)\n"
+                f"[example]({base}/download/rolling/RIPTOPL-<version>.zip)\n"
+                f"const url = `{base}/download/rolling/${{asset}}`;\n"
+                f"<a>{base}/download/rolling/RIPTOPL.ELF</a>\n",
+                encoding="utf-8")
+            self.assertEqual([url for _, _, url in audit_release_links.document_links([root])],
+                             [base + "/download/rolling/CREDITS", base + "/download/rolling/RIPTOPL.ELF"])
+
+    def test_release_link_inventory_paginates_and_rejects_bad_state(self):
+        release = {"id": 7, "tag_name": "rolling", "draft": False}
+        pages = [[{"name": "a", "state": "uploaded"}], [{"name": "b", "state": "uploaded"}]]
+        with patch.object(audit_release_links, "api", side_effect=[release, pages]) as api:
+            self.assertEqual(audit_release_links.release_inventory("rolling"), (release, {"a", "b"}))
+            api.assert_called_with(f"repos/{audit_release_links.REPO}/releases/7/assets?per_page=100", paginate=True)
+        for invalid in (pages + [pages[0]], pages + [[{"name": "c", "state": "new"}]]):
+            with patch.object(audit_release_links, "api", side_effect=[release, invalid]), self.assertRaises(ValueError):
+                audit_release_links.release_inventory("rolling")
 
     def test_workflow_cuts_stable_in_one_dispatch(self):
         workflow = (ROOT / ".github/workflows/rolling-release.yml").read_text(encoding="utf-8")

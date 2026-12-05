@@ -314,8 +314,9 @@ targets:
     imports_lst: modules/bdm/bdmfs_fatfs/src/imports.lst
 
   # ps2sdk's i.LINK manager and block-device driver with RiptOPL's post-reset login and readiness
-  # fixes (modules/ilink/*/ORIGIN.txt). Games that reset the IOP and the Neutrino bundle load these.
-  # The menu (and so Ember) loads the SDK builds, embedded as iLinkman_sdk / IEEE1394_bd_sdk.
+  # fixes (modules/ilink/*/ORIGIN.txt). OPL-core games that reset the IOP load these. The menu (and so
+  # Ember) loads the SDK builds, embedded as iLinkman_sdk / IEEE1394_bd_sdk, and Neutrino kits keep
+  # Neutrino's own pair; the embedded fork build only lets a Neutrino launch recognise the old kit pair.
   - name: iLinkman_fork
     type: iop
     sources: [modules/ilink/iLinkman/src/iLink.c, modules/ilink/iLinkman/src/iLink_PHY.c, modules/ilink/iLinkman/src/iLink_internal.c, modules/ilink/iLinkman/src/iLink_crom.c, modules/ilink/iLinkman/src/iLink_intr.c, modules/ilink/iLinkman/src/iLink_TxRx.c, modules/ilink/iLinkman/src/iLink_DMA.c]
