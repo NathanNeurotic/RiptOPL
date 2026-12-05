@@ -89,7 +89,7 @@
 #include "include/rahash.h"       /* raVcdWatchGuardStore: a VCD list is bound to its content */
 #include "include/gui.h"          /* guiWarning: the untracked-launch notice */
 #include "include/pad.h"          /* padSetRemoteSource: the gamepad's buttons reach the menu */
-#include "include/netsupport.h"   /* netSetWaitSeconds, netGetModulesLoaded: the gamepad's bring-up */
+#include "include/netsupport.h"   /* netGetModulesLoaded: the gamepad's bring-up */
 
 #include <ps2ips.h>
 #include <netinet/in.h> /* sockaddr_in, htons/htonl: ps2ips.h no longer pulls these in */
@@ -146,6 +146,19 @@ constexpr int RA_MSG_PEEK = 0x01; /* lwIP's value, forwarded the same way */
    "no link", and no EE socket descriptor gets anywhere near it. */
 constexpr int RA_LINK_MSTACK = 0x10000;
 constexpr int RA_LINK_BUSY = -8; /* NIC reserved and no mstack: (UDPBD, or UDPFS not loaded yet) */
+
+/* Auto Loading (PSBBN, a launcher's argv) has no menu on screen and nobody at the pad: the game
+   simply waits on a black screen. The menu's 30-second link and DHCP waits are far too long
+   there, so a console without a cable looked hung. Bring the network up with a shorter per-stage wait
+   instead; with no link the launch goes ahead untracked, as it does from the menu. */
+constexpr int RA_UNATTENDED_NET_WAIT_S = 10;
+
+static int raBringUpNetwork(void)
+{
+    if (gAutoLaunchGame == NULL && gAutoLaunchBDMGame == NULL)
+        return ethLoadInitModules();
+    return ethLoadInitModules(RA_UNATTENDED_NET_WAIT_S);
+}
 
 Ranet gRanet;
 
@@ -398,7 +411,7 @@ int Ranet::openPcSocket(char *myaddr, int sz, unsigned char ip[4])
         snprintf(crumb, sizeof(crumb), "6b-bringing-up-network-errno-%d", e1);
         raHashStep(crumb);
 
-        r = ethLoadInitModules();
+        r = raBringUpNetwork();
         if (!netGetTcpipReady()) {
             raHashStep("6x-ps2ips-not-ready");
             return -1;
@@ -838,7 +851,7 @@ void Ranet::launchNetworkUp()
         disconnect(sock);
         linkUp = NetManIoctl(NETMAN_NETIF_IOCTL_GET_LINK_STATUS, NULL, 0, NULL, 0) == NETMAN_NETIF_ETH_LINK_STATE_UP;
     } else
-        linkUp = ethLoadInitModules() == 0;
+        linkUp = raBringUpNetwork() == 0;
 
     /* A socket and physical link do not mean DHCP succeeded. A failed menu-side
        attempt leaves PS2IP resident, so socket() can work while the console has
@@ -1380,9 +1393,7 @@ static void padMenuUp(void)
 {
     if (!gPadStop && !Ranet::nicReserved()) {
         if (!netGetModulesLoaded()) {
-            netSetWaitSeconds(RA_PAD_MENU_WAIT_S);
-            gPadNetUp = ethLoadInitModules() == 0;
-            netSetWaitSeconds(30);
+            gPadNetUp = ethLoadInitModules(RA_PAD_MENU_WAIT_S) == 0;
         } else if (!gPadNetUp) {
             /* Already up: an address means it is configured, and a session
                on it must not be disturbed. Without one, configure it once
@@ -1391,9 +1402,7 @@ static void padMenuUp(void)
             if (netGetConfig(ip, nm, gw) >= 0 && (ip[0] | ip[1] | ip[2] | ip[3]) != 0) {
                 gPadNetUp = 1;
             } else if (netGetLinkUp()) {
-                netSetWaitSeconds(RA_PAD_MENU_WAIT_S);
-                gPadNetUp = netApplyConfig() == 0;
-                netSetWaitSeconds(30);
+                gPadNetUp = netApplyConfig(RA_PAD_MENU_WAIT_S) == 0;
             }
         }
     }

@@ -44,18 +44,6 @@ int netInitSema(void)
     return gNetSupport.initSema();
 }
 
-void NetSupport::lockInit()
-{
-    if (initSemaId_ >= 0)
-        WaitSema(initSemaId_);
-}
-
-void NetSupport::unlockInit()
-{
-    if (initSemaId_ >= 0)
-        SignalSema(initSemaId_);
-}
-
 static void NetStatusCheckCb(s32 alarm_id, u16 time, void *common)
 {
     iSignalSema(*(int *)common);
@@ -66,7 +54,7 @@ int NetSupport::netGetNetIFLinkStatus(void)
     return (NetManIoctl(NETMAN_NETIF_IOCTL_GET_LINK_STATUS, NULL, 0, NULL, 0) == NETMAN_NETIF_ETH_LINK_STATE_UP);
 }
 
-int NetSupport::waitValidState(int (*checkingFunction)(void))
+int NetSupport::waitValidState(int (*checkingFunction)(void), int waitSeconds)
 {
     int SemaID, retry_cycles;
     ee_sema_t SemaData;
@@ -79,36 +67,35 @@ int NetSupport::waitValidState(int (*checkingFunction)(void))
         return SemaID;
 
     for (retry_cycles = 0; checkingFunction() == 0; retry_cycles++) {
+        // Check before waiting: exactly waitSeconds cycles at most, including zero.
+        if (retry_cycles >= waitSeconds) {
+            DeleteSema(SemaID);
+            return -1;
+        }
         // If the EE alarm table is full, do not wait on an unsignaled semaphore.
         if (SetAlarm(1000 * rmGetHsync(), &NetStatusCheckCb, &SemaID) < 0) {
             DeleteSema(SemaID);
             return -1;
         }
         WaitSema(SemaID);
-
-        if (retry_cycles >= waitSeconds_) // one cycle per second
-        {
-            DeleteSema(SemaID);
-            return -1;
-        }
     }
 
     DeleteSema(SemaID);
     return 0;
 }
 
-int NetSupport::waitValidLinkState()
+int NetSupport::waitValidLinkState(int waitSeconds)
 {
-    return waitValidState(&NetSupport::netGetNetIFLinkStatus);
+    return waitValidState(&NetSupport::netGetNetIFLinkStatus, waitSeconds);
 }
 
-int NetSupport::waitValidDhcpState()
+int NetSupport::waitValidDhcpState(int waitSeconds)
 {
-    return waitValidState(&netGetDHCPStatus);
+    return waitValidState(&netGetDHCPStatus, waitSeconds);
 }
 
 // Caller must hold the init lock.
-int NetSupport::initApplyConfig()
+int NetSupport::initApplyConfig(int waitSeconds)
 {
     LOG("NETSUPPORT ApplyConfig\n");
 
@@ -116,7 +103,7 @@ int NetSupport::initApplyConfig()
     // Do not hold the network initialization semaphore indefinitely.
     const int kMaxLinkModeAttempts = 3;
     for (int attempt = 0; attempt < kMaxLinkModeAttempts; attempt++) {
-        if (waitValidLinkState() != 0) {
+        if (waitValidLinkState(waitSeconds) != 0) {
             gNetworkStartup = ERROR_ETH_LINK_FAIL;
             return ERROR_ETH_LINK_FAIL;
         }
@@ -131,7 +118,7 @@ int NetSupport::initApplyConfig()
     }
 
     // Wait for the link to re-establish after applying the NIF link-mode setting.
-    if (waitValidLinkState() != 0) {
+    if (waitValidLinkState(waitSeconds) != 0) {
         gNetworkStartup = ERROR_ETH_LINK_FAIL;
         return ERROR_ETH_LINK_FAIL;
     }
@@ -139,7 +126,7 @@ int NetSupport::initApplyConfig()
     applyIpConfig();
 
     // Wait for DHCP to initialize, if DHCP is enabled.
-    if (ps2_ip_use_dhcp && (waitValidDhcpState() != 0)) {
+    if (ps2_ip_use_dhcp && (waitValidDhcpState(waitSeconds) != 0)) {
         gNetworkStartup = ERROR_ETH_DHCP_FAIL;
         return ERROR_ETH_DHCP_FAIL;
     }
@@ -147,25 +134,21 @@ int NetSupport::initApplyConfig()
     return 0;
 }
 
-int NetSupport::applyNetConfig()
+int NetSupport::applyNetConfig(int waitSeconds)
 {
-    int ret;
-
-    lockInit();
-    ret = tcpipReady_ ? initApplyConfig() : -1;
-    unlockInit();
-
+    // Reconfiguration requires an existing stack and its semaphore. Do not
+    // proceed unlocked or signal a semaphore created by another caller.
+    const int sema = initSemaId_;
+    if (sema < 0 || WaitSema(sema) < 0)
+        return -1;
+    const int ret = tcpipReady_ ? initApplyConfig(waitSeconds) : -1;
+    SignalSema(sema);
     return ret;
 }
 
-int netApplyConfig(void)
+int netApplyConfig(int waitSeconds)
 {
-    return gNetSupport.applyNetConfig();
-}
-
-void netSetWaitSeconds(int seconds)
-{
-    gNetSupport.setWaitSeconds(seconds);
+    return gNetSupport.applyNetConfig(waitSeconds);
 }
 
 int netGetModulesLoaded(void)
@@ -340,7 +323,7 @@ void netDeinitModules(void (*protocolTeardown)(void))
     gNetSupport.deinitModules(protocolTeardown);
 }
 
-int NetSupport::loadInitModules(int protocol)
+int NetSupport::loadInitModules(int protocol, int waitSeconds)
 {
     int ret;
 
@@ -350,7 +333,7 @@ int NetSupport::loadInitModules(int protocol)
     WaitSema(initSemaId_);
 
     if ((ret = loadModules(protocol)) == 0) {
-        ret = initApplyConfig();
+        ret = initApplyConfig(waitSeconds);
     }
 
     SignalSema(initSemaId_);
@@ -358,11 +341,11 @@ int NetSupport::loadInitModules(int protocol)
     return ret;
 }
 
-int netLoadInitModules(int protocol)
+int netLoadInitModules(int protocol, int waitSeconds)
 {
     if (!LITE_HAS_TCPIP)
         return -1;
-    return gNetSupport.loadInitModules(protocol);
+    return gNetSupport.loadInitModules(protocol, waitSeconds);
 }
 
 int NetSupport::ensureModules(int protocol)
