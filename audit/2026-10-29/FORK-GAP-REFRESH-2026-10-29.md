@@ -1,5 +1,8 @@
 # Focused fork-gap refresh — 2026-10-29
 
+> **FACT — OUT OF DATE as of 2026-11-29.** This historical snapshot last changed in `1fa70acc41fadc6bddf07bc5e1b1e5d0dcea4aa3` (2026-10-31T01:52:33-07:00). Its original text is retained unchanged below and does not describe current code. Use the [current RiptOPL register](https://nathanneurotic.github.io/RiptOPL/fork-gaps.html#at-a-glance) at `7c50374853b2dde4899e505d4f764a4e8ffbdf97`; every row there is **NOT PS2 tested** unless it cites an exact current-pin console result.
+
+
 This is a source comparison of newly changed YAOPL code and OPL-JUMP, not a new ecosystem-wide sweep. It supplements the dated October 25/28 register without rewriting its historical counts or stable IDs. No console/game testing was performed. The small JUMP host probe below checks classification only.
 
 ## Pinned revisions and provenance

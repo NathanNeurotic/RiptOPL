@@ -1,5 +1,8 @@
 # Full ecosystem fork-gap refresh - October 29, 2026
 
+> **FACT — OUT OF DATE as of 2026-11-29.** This historical snapshot last changed in `9c18671293ec26780d15fd9c1f54c7471189607c` (2026-11-18T18:44:15-08:00). Its original text is retained unchanged below and does not describe current code. Use the [current RiptOPL register](https://nathanneurotic.github.io/RiptOPL/fork-gaps.html#at-a-glance) at `7c50374853b2dde4899e505d4f764a4e8ffbdf97`; every row there is **NOT PS2 tested** unless it cites an exact current-pin console result.
+
+
 This snapshot replaces the availability conclusions of the earlier October 29 reconciliation. It was collected late on October 29 in America/Los_Angeles; UTC evidence timestamps extend into October 30. Both sites retain the older reports and every stable anchor as dated history. Differences are opportunities for comparison, with shared work credited; they are not promised ports or a defect count.
 
 > Publication update - October 30, 2026: the All Games/Apps changes (#195 / #1163) have now merged in both editions. The CPP-only list-rebuild follow-up #201, Coverflow variants (#199 / #1167), Grid integration (#196 / #1164), silent in-game pause (#200 / #1168), config-import changes (#190 / #1159) and menu-freeze diagnostics (#191 / #1160) remain open at this publication check. The repository/ref/release inventory below remains the explicitly dated late-October-29 source snapshot.
