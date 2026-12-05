@@ -105,6 +105,18 @@ int main(void) {
     }
     assert(smbman_getfilefreeslot() != NULL && h0->f == &f0 && h0->smb_fid == 5);
 
+    // A directory opened but not read yet has no search id; it is retired too, so it never starts
+    // its search on a share opened later under smb1:. smb0:'s unread directory is left alone.
+    iop_file_t u0, u1;
+    FHANDLE *hu0 = take(&u0, 0, O_DIROPEN, -1), *hu1 = take(&u1, 1, O_DIROPEN, -1);
+    nclose = 0;
+    TID1 = 11;
+    smb_closeAll(1);
+    TID1 = -1;
+    assert(nclose == 0 && hu1->dir_stale && hu1->f == &u1 && !hu0->dir_stale);
+    assert(smb_close(&u1) == 0 && hu1->f == NULL);
+    assert(smb_close(&u0) == 0 && hu0->f == NULL);
+
     // The keepalive opens smb1: again only while the caller wants it.
     open1_result = 0;
     assert(devctl(1, SMB_DEVCTL_OPENSHARE) == 0 && share1_wanted);

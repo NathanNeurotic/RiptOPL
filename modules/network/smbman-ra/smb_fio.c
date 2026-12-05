@@ -477,12 +477,14 @@ void smb_closeAll(int unit)
         FHANDLE *fh;
 
         fh = (FHANDLE *)&smbman_fdhandles[i];
-        if (fh->f == NULL || fh->smb_fid == -1 || (unit >= 0 && fh->unit != unit))
+        if (fh->f == NULL || (unit >= 0 && fh->unit != unit))
             continue;
         if (fh->mode != O_DIROPEN) {
-            if (smb_tid(fh->unit) != -1)
+            if (fh->smb_fid != -1 && smb_tid(fh->unit) != -1)
                 smb_Close(UID, smb_tid(fh->unit), fh->smb_fid);
         } else if (!fh->dir_eos) {
+            // Also a directory not read yet (no search id): its first dread would otherwise send
+            // FIND_FIRST2 to whatever share the unit has open by then.
             fh->dir_stale = 1;
         }
         fh->smb_fid = -1;
