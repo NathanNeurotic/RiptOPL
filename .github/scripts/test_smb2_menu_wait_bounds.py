@@ -93,17 +93,18 @@ int main(void)
 net_wait = function(
     ROOT / "src/sources/netsupport.cpp",
     "int NetSupport::waitValidState(",
-    "int NetSupport::waitValidLinkState()",
+    "int NetSupport::waitValidLinkState(int waitSeconds)",
 )
 net = function(
     ROOT / "src/sources/netsupport.cpp",
-    "int NetSupport::initApplyConfig()",
+    "int NetSupport::initApplyConfig(int waitSeconds)",
     "int NetSupport::applyNetConfig(int waitSeconds)",
 )
 
 net_harness = r'''
 #include <cassert>
 #include <cstdio>
+#include <initializer_list>
 #define LOG(...) ((void)0)
 #define ERROR_ETH_LINK_FAIL 501
 #define ERROR_ETH_DHCP_FAIL 502
@@ -127,17 +128,16 @@ static int WaitSema(int) { wait_calls++; return 0; }
 static int link_always_down() { return 0; }
 
 struct NetSupport {
-    int waitSeconds_ = 30;
-    int waitValidState(int (*checkingFunction)(void));
-    int initApplyConfig();
-    int waitValidLinkState() { return 0; }
+    int waitValidState(int (*checkingFunction)(void), int waitSeconds);
+    int initApplyConfig(int waitSeconds);
+    int waitValidLinkState(int waitSeconds) { assert(waitSeconds == 10 || waitSeconds == 30); return 0; }
     int applyNetifConfig() {
         attempts++;
         if (failures_left-- > 0) return -7;
         return 0;
     }
     int applyIpConfig() { return 0; }
-    int waitValidDhcpState() { return 0; }
+    int waitValidDhcpState(int waitSeconds) { assert(waitSeconds == 10 || waitSeconds == 30); return 0; }
 };
 '''
 
@@ -148,21 +148,28 @@ int main()
     /* If SetAlarm fails, the real waitValidState must not enter WaitSema. */
     alarm_fail = 1;
     alarm_registrations = wait_calls = deleted_semas = 0;
-    assert(support.waitValidState(&link_always_down) == -1);
+    assert(support.waitValidState(&link_always_down, 10) == -1);
     assert(alarm_registrations == 1 && wait_calls == 0 && deleted_semas == 1);
+    alarm_fail = 0;
+    // Different calls must carry independent budgets, with no extra cycle.
+    for (int seconds : {0, 5, 10, 30, 10}) {
+        alarm_registrations = wait_calls = deleted_semas = 0;
+        assert(support.waitValidState(&link_always_down, seconds) == -1);
+        assert(alarm_registrations == seconds && wait_calls == seconds && deleted_semas == 1);
+    }
     gNetworkStartup = attempts = 0;
     failures_left = 100;
-    assert(support.initApplyConfig() == ERROR_ETH_LINK_FAIL);
+    assert(support.initApplyConfig(10) == ERROR_ETH_LINK_FAIL);
     assert(gNetworkStartup == ERROR_ETH_LINK_FAIL && attempts == 3);
 
     gNetworkStartup = attempts = 0;
     failures_left = 2;
-    assert(support.initApplyConfig() == 0);
+    assert(support.initApplyConfig(10) == 0);
     assert(attempts == 3);
 
     gNetworkStartup = attempts = 0;
     failures_left = 0;
-    assert(support.initApplyConfig() == 0);
+    assert(support.initApplyConfig(10) == 0);
     assert(attempts == 1);
     std::puts("network link-mode retries: PASS");
     return 0;

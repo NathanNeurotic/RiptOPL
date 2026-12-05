@@ -90,12 +90,10 @@ public:
 private:
     static int netGetNetIFLinkStatus(void);
 
-    void lockInit();
-    void unlockInit();
-    int waitValidState(int (*checkingFunction)(void));
-    int waitValidLinkState();
-    int waitValidDhcpState();
-    int initApplyConfig();
+    int waitValidState(int (*checkingFunction)(void), int waitSeconds);
+    int waitValidLinkState(int waitSeconds);
+    int waitValidDhcpState(int waitSeconds);
+    int initApplyConfig(int waitSeconds);
     int loadModules(int protocol);
     int readNetConfig();
     int applyNetifConfig();
@@ -111,7 +109,6 @@ private:
     struct ip4_addr lastGW_ = {};
     int initSemaId_ = -1;
     int netifCurrentMode_ = NETMAN_NETIF_ETH_LINK_MODE_AUTO; // was the function-local CurrentMode
-    int waitSeconds_ = 30;                                   // per-stage limit, only changed under init lock
 };
 
 extern NetSupport gNetSupport;
