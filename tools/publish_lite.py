@@ -292,7 +292,7 @@ def note_assets(names, version):
 
 
 def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
-    """Release notes followed by recommended downloads and visible asset tables."""
+    """Compact Lite release: collapsed information and a single prominent download picker."""
     import release_table
 
     base = f"https://github.com/{repo}"
@@ -308,10 +308,10 @@ def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
         names = [n.replace(".zip", f"-{version}.zip") for n in expected_assets()] + ["SHA256SUMS.txt"]
     names, modular_note = note_assets(names, version)
     kit = f"{base}/releases/download/{EDITIONS['riptopl']['tag']}/RIPTOPL-{version}.zip"
-    recommended = [(elf_name("usb"), "a smaller loader for a console that plays from a USB drive only. Every other "
-                    "device has its own row in the Loaders list; take the one your games are on."),
-                   (elf_name("usb", True).replace(".ELF", f"-{version}.zip"),
-                    "RetroAchievements on a USB drive: take the ZIP, it carries the RA runtime the loader needs.")]
+    # Keep direct links to non-loader files for licensing and verification in the collapsed information.
+    support = [name for name in sorted(set(names)) if release_table.loader_part(name, version) is None
+               and name not in release_table.LEGACY_UNPACKED and name not in release_table.LITE_1_0_0_NAMES]
+    support_links = " · ".join(release_table.link(downloads, name) for name in support)
     return (
         release_table.notice(kit)
         + release_table.CHANGELOG_OPEN
@@ -331,6 +331,6 @@ def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
         + f"\n\n[Full history]({base}/commits/{sha})\n\n"
         "[Installation and guides](https://nathanneurotic.github.io/RiptOPL/) - "
         f"[Wiki]({base}/wiki)\n\n"
+        + ("**Other files:** " + support_links + "\n\n" if support_links else "")
         + release_table.CHANGELOG_CLOSE
-        + release_table.tables(names, downloads, version, kit, recommended,
-                               kit_why="New users: full RiptOPL with all devices supported.", modular=bool(modular_note)))
+        + release_table.lite_picker())
