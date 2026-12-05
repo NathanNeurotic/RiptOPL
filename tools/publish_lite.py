@@ -314,6 +314,7 @@ def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
                     "RetroAchievements on a USB drive: take the ZIP, it carries the RA runtime the loader needs.")]
     return (
         release_table.notice(kit)
+        + release_table.CHANGELOG_OPEN
         + f"**RiptOPLite** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
         + modular_note
         + ("Modular builds always include USB games and standard PS2 memory cards. Other features, including "
@@ -330,6 +331,6 @@ def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
         + f"\n\n[Full history]({base}/commits/{sha})\n\n"
         "[Installation and guides](https://nathanneurotic.github.io/RiptOPL/) - "
         f"[Wiki]({base}/wiki)\n\n"
+        + release_table.CHANGELOG_CLOSE
         + release_table.tables(names, downloads, version, kit, recommended,
-                               kit_why="Not sure what to pick? Take the full RiptOPL kit. It plays from every device, "
-                               "has everything ready to copy, and this page is optional."))
+                               kit_why="New users: full RiptOPL with all devices supported.", modular=bool(modular_note)))
