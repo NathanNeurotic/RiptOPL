@@ -31,11 +31,13 @@ import argparse
 import hashlib
 import io
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 import struct
 import sys
 import tarfile
+import urllib.error
 
 ROOT = Path(__file__).resolve().parents[1]
 PINS = ROOT / "third_party/cheats/sources.json"
@@ -259,7 +261,18 @@ def fetch(pins):
     """Download both pinned sources (install_ports.download retries)."""
     from install_ports import download
     ws, px = pins["opl_widescreen_cheats"], pins["pcsx2_patches"]
-    cheats = cheat_files_from_tarball(download(f"https://codeload.github.com/{ws['repository']}/tar.gz/{ws['commit']}"))
+    # The public upstream first; the mirror (private) only where this build's token can read it. The
+    # content digest, not the host, decides whether the files are the pinned ones.
+    for repository in (ws["repository"], ws["mirror"]):
+        try:
+            tarball = download(f"https://codeload.github.com/{repository}/tar.gz/{ws['commit']}",
+                               token=os.environ.get("GH_TOKEN") if repository == ws["mirror"] else None)
+            break
+        except urllib.error.HTTPError as error:
+            if repository == ws["mirror"]:
+                raise
+            print(f"{repository}: {error}; trying {ws['mirror']}", flush=True)
+    cheats = cheat_files_from_tarball(tarball)
     patches = download(f"https://raw.githubusercontent.com/{px['repository']}/{px['commit']}/{px['path']}")
     return cheats, patches
 

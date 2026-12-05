@@ -1,6 +1,7 @@
 {
   "opl_widescreen_cheats": {
-    "repository": "NathanNeurotic/OPL-Widescreen-Cheats",
+    "repository": "PS2-Widescreen/OPL-Widescreen-Cheats",
+    "mirror": "NathanNeurotic/OPL-Widescreen-Cheats",
     "upstream": "PS2-Widescreen/OPL-Widescreen-Cheats",
     "commit": "837624eb0e34b0ed370fdc7d9aa95c3685c4d062",
     "cht_sha256": "983ce070ec8f8f42df70cf37c41783dc010895d771a4c01acdeda1ce0fee49b2"
