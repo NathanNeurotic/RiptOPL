@@ -4,7 +4,7 @@
 
 [![Latest Stable](https://img.shields.io/badge/Latest%20Stable-176449?style=for-the-badge)](https://github.com/NathanNeurotic/RiptOPL/releases/latest) [![Latest Rolling](https://img.shields.io/badge/Latest%20Rolling-395362?style=for-the-badge)](https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling) [![RiptOPLite picker](https://img.shields.io/badge/RiptOPLite%20picker-20598a?style=for-the-badge)](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite) [![RetroAchievements Rolling](https://img.shields.io/badge/RetroAchievements%20Rolling-783d70?style=for-the-badge)](https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-ra)
 
-Start with Latest Stable for a first install. Choose Latest Rolling for recent changes, RiptOPLite to pick your features, or RetroAchievements Rolling to play with the PC companion.
+Start with Latest Stable for a first install. Choose Latest Rolling for recent changes, RiptOPLite to pick your features from the current rolling Lite release, or RetroAchievements Rolling to play with the PC companion.
 
 <!-- project-links:start (generated, see https://github.com/NathanNeurotic/NathanNeurotic/tree/main/project-links) -->
 <p align="center"><sub><b>RiptOPL</b> · <a href="https://github.com/NathanNeurotic/Launchstation">Launchstation</a> · <a href="https://github.com/NathanNeurotic/PS2-Servers">PS2-Servers</a> · <a href="https://github.com/NathanNeurotic/launcHER">launcHER</a> · <a href="https://github.com/NathanNeurotic/Simple-Media-System">Simple-Media-System</a> · <a href="https://github.com/NathanNeurotic/POPSLoader">POPSLoader</a> · <a href="https://github.com/NathanNeurotic/PS2SP">PlayStation 2 Software Plaza</a></sub></p>
