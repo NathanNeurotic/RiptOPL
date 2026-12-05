@@ -26,6 +26,12 @@
     <div id="results"></div>
   </div>
 </header>
+<nav class="download-start btn-row" aria-label="RiptOPL downloads">
+  <a class="btn" href="https://github.com/NathanNeurotic/RiptOPL/releases/latest">Latest Stable</a>
+  <a class="btn ghost" href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling">Latest Rolling</a>
+  <a class="btn ghost" href="#riptoplite">RiptOPLite picker</a>
+  <a class="btn ghost" href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-ra">RetroAchievements Rolling</a>
+</nav>
 <!-- experimental-notice:start -->
 <div class="exp-notice" role="alert">
   <p class="exp-notice-title">RetroAchievements and IGR Menu are Experimental, Regular Build Kit Recommended for Best Reliability and Compatibility.</p>
@@ -98,15 +104,68 @@
     <a href="https://nathanneurotic.github.io/POPSLoader/"><span class="icon icon-book"></span>POPStarter docs ↗</a>
   </nav>
   <main class="content">
-<h1>Releases and packages</h1>
-<p>For a first installation, choose the full <a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling">RiptOPL kit</a>. Choose the <a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-ra">RetroAchievements kit</a> if you use xeRAbora. The <a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-lite">RiptOPLite channel</a> supplies smaller loaders for existing installations that use one game device. All three channels use the built-in PSBBN theme, with List, Grid, Coverflow and PSBBN Flow views.</p>
+<h1>Download RiptOPL</h1>
+<p>Choose Latest Stable for a first install. For a smaller build with the features you choose, open the <a href="#riptoplite">RiptOPLite picker</a>.</p>
 
-<h2 id="channels">Editions and channels</h2>
-<table><thead><tr><th>Edition</th><th>Channel</th><th>Download</th></tr></thead><tbody>
-<tr><td>RiptOPL</td><td><a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling"><code>rolling</code></a></td><td>Standard full kit, built with LLVM/Clang and marked Latest. Choose <code>RIPTOPL-&lt;version&gt;.zip</code>.</td></tr>
-<tr><td>RetroAchievements</td><td><a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-ra"><code>rolling-ra</code></a></td><td>Full GCC kit with the pinned NULD runtime and a xeRAbora shortcut. Choose <code>RIPTOPL-RetroAchievements-&lt;version&gt;.zip</code>.</td></tr>
-<tr><td>RiptOPLite and RiptOPLite RA</td><td><a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-lite"><code>rolling-lite</code></a></td><td>GCC loaders for individual game devices. The standard loaders are ELFs, and RA loaders come in ZIPs with the matching runtime.</td></tr>
-</tbody></table>
+<h2 id="channels">Full kits and standalone loaders</h2>
+<p>Install the full ZIP to get the matching companion files. Use the standalone ELF to replace the loader in an existing installation of the same edition.</p>
+<table class="full-downloads" id="how-to-pull">
+  <thead>
+    <tr><th scope="col">Build</th><th scope="col">Full kit (ZIP)</th><th scope="col">Standalone ELF</th></tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">Standard Stable</th><td><a href="https://github.com/NathanNeurotic/RiptOPL/releases/latest">Latest stable release</a></td><td><a href="https://github.com/NathanNeurotic/RiptOPL/releases/latest/download/RIPTOPL.ELF">Standard Stable ELF</a></td></tr>
+    <tr><th scope="row">Standard Rolling</th><td><a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling">Latest rolling release</a></td><td><a href="https://github.com/NathanNeurotic/RiptOPL/releases/download/rolling/RIPTOPL.ELF">Standard Rolling ELF</a></td></tr>
+    <tr><th scope="row">RetroAchievements Rolling</th><td><a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-ra">RetroAchievements releases</a></td><td><a href="https://github.com/NathanNeurotic/RiptOPL/releases/download/rolling-ra/RIPTOPL-RA.ELF">RetroAchievements ELF</a></td></tr>
+  </tbody>
+</table>
+<p>Using the RetroAchievements kit? Follow the <a href="retroachievements.html">PC companion setup</a>.</p>
+
+<h2 id="riptoplite">Choose a RiptOPLite download</h2>
+<p>USB and standard PS2 memory cards are always included. Select the optional capabilities you need; the loader hides settings for features it does not include.</p>
+<section id="lite-selector" class="lite-selector" aria-label="RiptOPLite download selector" hidden>
+  <div class="lite-options">
+    <label for="lite-channel">Release channel</label>
+    <select id="lite-channel">
+      <option value="stable">Stable</option>
+      <option value="rolling" selected>Rolling preview</option>
+    </select>
+  </div>
+  <fieldset id="lite-modular">
+    <legend>Optional features</legend>
+    <p>USB games and standard PS2 memory cards are included. Leave every box clear for Core, or select the features you want.</p>
+    <div class="lite-devices">
+      <label><input type="checkbox" name="lite-feature" value="N" id="lite-network"><span><b>Networking</b><small>Network game loading (SMB, NFS, UDPFS, UDPBD, HTTP), tools and in-app updates.</small></span></label>
+      <label><input type="checkbox" name="lite-feature" value="H"><span><b>Internal HDD</b><small>ATA/exFAT and APA/PFS storage.</small></span></label>
+      <label><input type="checkbox" name="lite-feature" value="X"><span><b>MX4SIO</b><small>SD card in an MX4SIO adapter.</small></span></label>
+      <label><input type="checkbox" name="lite-feature" value="I"><span><b>i.LINK / FireWire</b><small>IEEE 1394 drive on a compatible PS2.</small></span></label>
+      <label><input type="checkbox" name="lite-feature" value="S"><span><b>PSX / PC Card CF</b><small>PC Card CompactFlash and PSX DESR support. DVR game loading also needs Internal HDD and a DVR-capable Neutrino.</small></span></label>
+      <label><input type="checkbox" name="lite-feature" value="M"><span><b>MMCE</b><small>Game loading from compatible memory-card adapters.</small></span></label>
+    </div>
+  </fieldset>
+  <div class="lite-options">
+    <label><input id="lite-ra" type="checkbox" aria-describedby="lite-network-required"> RetroAchievements</label>
+    <label><input id="lite-unpakt" type="checkbox"> Unpacked ELF (UNPAKT)</label>
+  </div>
+  <p id="lite-network-required" hidden>Networking is automatically included and required for RetroAchievements.</p>
+  <div class="lite-result">
+    <p role="status"><code id="lite-filename"></code> <span id="lite-status"></span></p>
+    <p id="lite-ra-note" hidden>Use the RA ZIP for the matching runtime. The ELF and PSU are for installations that already have it.</p>
+    <div class="btn-row">
+      <a class="btn" id="lite-zip" hidden>Find RA ZIP on GitHub</a>
+      <a class="btn" id="lite-elf">Download ELF</a>
+      <a class="btn ghost" id="lite-psu">Download PSU</a>
+    </div>
+  </div>
+</section>
+<p><a id="lite-stable-release" href="https://github.com/NathanNeurotic/RiptOPL/releases/latest">Stable release assets</a> &middot; <a id="lite-rolling-release" href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-lite">Rolling Lite assets</a></p>
+<p><b>Upgrading from a legacy single-device Lite build?</b> Single-device builds are retired. An installed one still updates in place with Check for Updates: it receives the modular build with the same features (its device, Networking and MMCE). USB, SMB, UDPFS, UDPBD and MMCE builds become NM, MX4SIO becomes NXM, i.LINK becomes NIM and Internal HDD becomes NHSM (with DESR DVR). After the update, enable your game source once in Game Sources. To change features, pick them above and replace your ELF using its original filename; your app folder and settings stay. RetroAchievements users should also install the matching runtime from the RA ZIP.</p>
+<p>A standard Lite ELF can replace <code>RIPTOPL.ELF</code> in an existing RiptOPL installation. Keep the companion folders for any cores you use. RetroAchievements needs files outside the loader (NULD's Neutrino RA runtime, formerly ORBIT), so each RA lite download is a ZIP with the
+ELF, <code>neutrino/</code>, the xeRAbora shortcut, licences, manifest and a README saying where each goes. A lite loader shares the full
+loader's settings file and leaves the device settings it has no drivers for unchanged; it cannot read settings from such a device, so keep them
+on its own device, a memory card or a USB stick. A Lite build with Networking has Check for Updates and updates to the same build;
+a build without Networking has no updater, so get a newer one here. The channel also carries <code>BUILD-MANIFEST.json</code>, <code>SHA256SUMS.txt</code>
+(what the updater reads), <code>SHA256SUMS-ALL.txt</code> (every file) and <code>LICENSE-USMB2.txt</code>. See <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/RIPTOPLITE.md">RIPTOPLITE.md</a>.</p>
 
 <h2 id="rolling-assets">What each channel carries</h2>
 <p>Both full kits include the matching app under <code>APPS/</code>, artwork, a PSU app save, <code>POPS/</code> drivers, <code>EMBER/</code>, the bundled Neutrino runtime, licenses and credits. Both channels publish the packed ELF, source snapshot, language pack, build manifest and SHA-256 checksums. Sony BIOS and emulator files must be supplied separately where required.</p>
@@ -116,26 +175,6 @@
 </ul>
 <p>For the supported options and exact toolchains, see <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/BUILD-CONFIGURATIONS.md">Build configurations</a> and the <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/ROLLING_RELEASE.md">release contract</a>.</p>
 
-<h2 id="riptoplite">RiptOPLite: one loader per game device</h2>
-<p><a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-lite">rolling-lite</a> is for consoles that play from one device only. Each standard build includes
-the game drivers for its chosen device; the memory card (MMCE) and network modules stay in every build, and the RetroAchievements builds also
-keep everything RetroAchievements uses on any device.</p>
-<table><thead><tr><th>Device</th><th>Standard</th><th>RetroAchievements</th></tr></thead><tbody>
-<tr><td>USB</td><td><code>RIPTOPLITE-USB.ELF</code></td><td><code>RIPTOPLITE-RA-USB-&lt;version&gt;.zip</code></td></tr>
-<tr><td>MX4SIO</td><td><code>RIPTOPLITE-MX4SIO.ELF</code></td><td><code>RIPTOPLITE-RA-MX4SIO-&lt;version&gt;.zip</code></td></tr>
-<tr><td>iLink</td><td><code>RIPTOPLITE-ILINK.ELF</code></td><td><code>RIPTOPLITE-RA-ILINK-&lt;version&gt;.zip</code></td></tr>
-<tr><td>HDD (APA, exFAT, DESR DVR)</td><td><code>RIPTOPLITE-HDD.ELF</code></td><td><code>RIPTOPLITE-RA-HDD-&lt;version&gt;.zip</code></td></tr>
-<tr><td>SMB</td><td><code>RIPTOPLITE-SMB.ELF</code></td><td><code>RIPTOPLITE-RA-SMB-&lt;version&gt;.zip</code></td></tr>
-<tr><td>UDPBD</td><td><code>RIPTOPLITE-UDPBD.ELF</code></td><td><code>RIPTOPLITE-RA-UDPBD-&lt;version&gt;.zip</code></td></tr>
-<tr><td>UDPFS (Files and IMG)</td><td><code>RIPTOPLITE-UDPFS.ELF</code></td><td><code>RIPTOPLITE-RA-UDPFS-&lt;version&gt;.zip</code></td></tr>
-<tr><td>MMCE</td><td><code>RIPTOPLITE-MMCE.ELF</code></td><td><code>RIPTOPLITE-RA-MMCE-&lt;version&gt;.zip</code></td></tr>
-</tbody></table>
-<p>HTTP and PC Card CF have no lite build. A standard Lite ELF can replace <code>RIPTOPL.ELF</code> in an existing RiptOPL installation. Keep the companion folders for any cores you use. RetroAchievements needs files outside the loader (NULD's Neutrino RA runtime, formerly ORBIT), so each RA lite download is a ZIP with the
-ELF, <code>neutrino/</code>, the xeRAbora shortcut, licences, manifest and a README saying where each goes. A lite loader shares the full
-loader's settings file and leaves the device settings it has no drivers for unchanged; it cannot read settings from such a device, so keep them
-on its own device, a memory card or a USB stick. The channel also carries <code>BUILD-MANIFEST.json</code>, <code>SHA256SUMS.txt</code> and
-<code>LICENSE-USMB2.txt</code>. See <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/RIPTOPLITE.md">RIPTOPLITE.md</a>.</p>
-
 <h2 id="riptopllvm">Moving from an earlier edition</h2>
 <p>Older Korium, IncebtIon and RiptOPLLVM installations use earlier channel names. Switch once by downloading and installing the full current kit manually. Back up your settings and saves first. Copy the companion folders with the new kit so the installed loader, Neutrino and POPStarter drivers agree. The standard RiptOPL kit now uses LLVM/Clang.</p>
 
@@ -144,9 +183,6 @@ on its own device, a memory card or a USB stick. The channel also carries <code>
 
 <h2 id="identity">Identify a tested build</h2>
 <p>Report the source commit, edition, configuration and compiler from <code>BUILD-MANIFEST.json</code>, plus your PS2 model, storage device, launch core and exact result. Verify the download with its channel's <code>SHA256SUMS.txt</code>.</p>
-
-<h2 id="how-to-pull">Stable download links</h2>
-<p>Install ZIP names include the version. For a loader-only replacement, use <a href="https://github.com/NathanNeurotic/RiptOPL/releases/download/rolling/RIPTOPL.ELF"><code>RIPTOPL.ELF</code></a> or <a href="https://github.com/NathanNeurotic/RiptOPL/releases/download/rolling-ra/RIPTOPL-RA.ELF"><code>RIPTOPL-RA.ELF</code></a>. Match the loader to the kit already installed.</p>
 
 <h2 id="bundled-neutrino">Bundled Neutrino core</h2>
 <p>The standard kit uses the <a href="https://github.com/ps2max32/neutrino/releases/tag/latest">Neutrino development release</a> selected at packaging time, with RiptOPL's UDPFS configuration and i.LINK drivers. The RetroAchievements kit uses <a href="https://github.com/danielnuld/nuld/releases/tag/v1.2.14">NULD v1.2.14</a> (formerly ORBIT). Use each kit's own <code>neutrino/</code> folder. See <a href="neutrino.html">Neutrino</a> and <a href="retroachievements.html">RetroAchievements</a>.</p>
@@ -202,5 +238,6 @@ python tools/build_edition.py riptopl --configuration extras</pre>
   <a href="https://nathanneurotic.github.io/POPSLoader/">POPStarter docs</a>.</p>
 </footer>
 <script src="assets/app.js"></script>
+<script src="assets/lite-downloads.js?v=3" defer></script>
 <script src="assets/orbs.js"></script>
 </body></html>
