@@ -502,10 +502,11 @@ class StableReleaseTests(unittest.TestCase):
             (root / "links.md").write_text(
                 f"[credits]({base}/download/rolling/CREDITS)\n"
                 f"[example]({base}/download/rolling/RIPTOPL-<version>.zip)\n"
-                f"const url = `{base}/download/rolling/${{asset}}`;\n",
+                f"const url = `{base}/download/rolling/${{asset}}`;\n"
+                f"<a>{base}/download/rolling/RIPTOPL.ELF</a>\n",
                 encoding="utf-8")
             self.assertEqual([url for _, _, url in audit_release_links.document_links([root])],
-                             [base + "/download/rolling/CREDITS"])
+                             [base + "/download/rolling/CREDITS", base + "/download/rolling/RIPTOPL.ELF"])
 
     def test_release_link_inventory_paginates_and_rejects_bad_state(self):
         release = {"id": 7, "tag_name": "rolling", "draft": False}

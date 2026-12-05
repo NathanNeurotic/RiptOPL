@@ -44,7 +44,8 @@ def document_links(roots):
                 for match in URL.finditer(line):
                     # The scanner also sees JS and documentation examples. Do not
                     # turn a computed URL or a placeholder into a partial asset name.
-                    if line[match.end():match.end() + 1] in ("$", "{", "<"):
+                    tail = line[match.end():]
+                    if tail.startswith(("$", "{")) or (tail.startswith("<") and not tail.startswith("</")):
                         continue
                     yield path, number, unquote(match.group().rstrip("/."))
 
