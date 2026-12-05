@@ -1,0 +1,5481 @@
+{
+  "schema": 1,
+  "repository": "NathanNeurotic/RiptOPL",
+  "archive_kind": "exact-original-git-trees",
+  "total_files": 776,
+  "total_bytes": 19589442,
+  "sources": [
+    {
+      "pr": 427,
+      "head": "a8c11f210133f7b94943e8b53cbc3e2051bd63fb",
+      "path": "audit",
+      "tree": "ed8da257fb9dd04578771e8723dbacf3cf87487c",
+      "count": 3,
+      "bytes": 122300,
+      "files": [
+        {
+          "path": "audit/Gemini-RiptOPL.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "99ee86b88519f81730148a61fdbbd1b5c5a39007",
+          "size": 78072
+        },
+        {
+          "path": "audit/Gemini-SUMMARY.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e9e3876ec712c1fc43d8df85d7bb067b2bbbdace",
+          "size": 43503
+        },
+        {
+          "path": "audit/README.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6d70b4b818a50d1901fe2afa9d10c34adc490e0c",
+          "size": 725
+        }
+      ]
+    },
+    {
+      "pr": 428,
+      "head": "d25c7b95690fff6996f2d3be86584bbaf73a453c",
+      "path": "audit-2026-11",
+      "tree": "e213856d1953705b52906735fe44a985bab3a2c5",
+      "count": 375,
+      "bytes": 9043028,
+      "files": [
+        {
+          "path": "audit-2026-11/README.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9e7dfe40399db22292a191103219cc4b17ff6b72",
+          "size": 4869
+        },
+        {
+          "path": "audit-2026-11/old/PINS-ROUND2.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "30b4483707db2f76e20b059494eb811b5a21d73e",
+          "size": 1971
+        },
+        {
+          "path": "audit-2026-11/old/PINS.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6031f288dbb0618889e683d0733125736277ca7e",
+          "size": 2190
+        },
+        {
+          "path": "audit-2026-11/old/PROGRESS.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "04910e915af20c999db5408e812ae0d98f670601",
+          "size": 25660
+        },
+        {
+          "path": "audit-2026-11/old/Sable-CROSSREPO-ROUND2.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "41118abcf9ec84e45bbcaf736c49622c18de0ddb",
+          "size": 53658
+        },
+        {
+          "path": "audit-2026-11/old/Sable-CROSSREPO-ROUND3.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "50661badecd855011752814b4b297768602df371",
+          "size": 54489
+        },
+        {
+          "path": "audit-2026-11/old/Sable-CROSSREPO-ROUND4.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e063477109f43d6895549fba516a50e45fd1ece4",
+          "size": 44056
+        },
+        {
+          "path": "audit-2026-11/old/Sable-CROSSREPO-ROUND5.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9eccefba6a0f508818c21a863ea0e7d86659ed34",
+          "size": 34992
+        },
+        {
+          "path": "audit-2026-11/old/Sable-CROSSREPO-ROUND7.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "71f44e9580df827f3ee0dd00cddaa7ffc0166b53",
+          "size": 21280
+        },
+        {
+          "path": "audit-2026-11/old/Sable-CROSSREPO-ROUND9.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "983367a393c8f3524043a9564bfa302f2e3112f0",
+          "size": 78870
+        },
+        {
+          "path": "audit-2026-11/old/Sable-HANDOFF-PROMPT.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e6856276a0e1a37f5295613234327cdb667ef467",
+          "size": 17634
+        },
+        {
+          "path": "audit-2026-11/old/Sable-MASTER-INDEX.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5350e220671cc458d1c2fc51d8eae60b897d47b7",
+          "size": 449541
+        },
+        {
+          "path": "audit-2026-11/old/Sable-RiptOPL-ROUND2.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "05202a1d62818a0e2ed045c3128c838e91511a00",
+          "size": 31735
+        },
+        {
+          "path": "audit-2026-11/old/Sable-RiptOPL-ROUND3.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2eb1e105e2ccc10c80fed6c985010f5dfc9e9bbb",
+          "size": 32744
+        },
+        {
+          "path": "audit-2026-11/old/Sable-RiptOPL-ROUND4.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "87cda4b0bf70be276e04726909a60d412a5a9358",
+          "size": 147389
+        },
+        {
+          "path": "audit-2026-11/old/Sable-RiptOPL-ROUND5.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f9dceb56e2755aee62368a6f3c822aa70bd5927e",
+          "size": 229327
+        },
+        {
+          "path": "audit-2026-11/old/Sable-RiptOPL-ROUND7.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5e09f19a94582a037e31586bf73695e6e2fe1e42",
+          "size": 42889
+        },
+        {
+          "path": "audit-2026-11/old/Sable-RiptOPL-ROUND8.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "861461d33a6927c7d773a4955f444beccf2e63ab",
+          "size": 93184
+        },
+        {
+          "path": "audit-2026-11/old/Sable-RiptOPL-ROUND9-MODULES.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8f1c3873323fcce53896aa22723b5ff9ac6438dc",
+          "size": 217861
+        },
+        {
+          "path": "audit-2026-11/old/Sable-RiptOPL-ROUND9-THIRDPARTY-A.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "28f3be2b4c3034e1cb4f0f84d083f6d4de880b64",
+          "size": 37263
+        },
+        {
+          "path": "audit-2026-11/old/Sable-RiptOPL-ROUND9-THIRDPARTY-B.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0b31c8ad281896e4be2bc3b549d21878c6a5b2a5",
+          "size": 16949
+        },
+        {
+          "path": "audit-2026-11/old/Sable-RiptOPL-ROUND9.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fc395899bb1b3ab0ccaa1cc19e3867f3715a742d",
+          "size": 41551
+        },
+        {
+          "path": "audit-2026-11/old/Sable-RiptOPL.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "16165bb588c69a914233dc545ac9e9d212645755",
+          "size": 45583
+        },
+        {
+          "path": "audit-2026-11/old/Sable-SUMMARY.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3144470a978e47da242dce952c64e9d35394a5a2",
+          "size": 81193
+        },
+        {
+          "path": "audit-2026-11/old/Sable-VERIFICATION-NEW-FINDINGS.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d9af8f3796661438c5dfb2757d66ad253dad7da6",
+          "size": 14505
+        },
+        {
+          "path": "audit-2026-11/old/Sable-VERIFY-CONSISTENCY.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "20dc15b66c01741fb7d127b2b30f5afe3d922e2c",
+          "size": 228571
+        },
+        {
+          "path": "audit-2026-11/old/Sable-VERIFY-EXECUTION.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "48322935bdbd35705c7d1eb48e7aef0586fadcd4",
+          "size": 19178
+        },
+        {
+          "path": "audit-2026-11/old/Sable-VERIFY-RiptOPL-CAT6.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "edcbcafda32f3c63fa264feff48385a7b158bb6f",
+          "size": 74715
+        },
+        {
+          "path": "audit-2026-11/old/Sable-VERIFY2-CROSS.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "93afaff0b37e9ff1aea402608865ae2a63c0bd60",
+          "size": 19210
+        },
+        {
+          "path": "audit-2026-11/old/Sable-VERIFY2-NEW-FINDINGS.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a595eee72cfcbd4edac18e9f3c2e9e557dca6114",
+          "size": 13441
+        },
+        {
+          "path": "audit-2026-11/old/Sable-VERIFY2-RIPTOPL.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d457c2bec2350fcceec5a139cc080b02225e3e63",
+          "size": 163862
+        },
+        {
+          "path": "audit-2026-11/old/build_index.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a16be441cc69fa7b31490980f6536a5863de187d",
+          "size": 102584
+        },
+        {
+          "path": "audit-2026-11/old/extract_index.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0e68b835f1f254d5aa549c6c6b1b395335cc1f6f",
+          "size": 44329
+        },
+        {
+          "path": "audit-2026-11/old/index-scratch.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6c47d49e05bc3e4e27749946a876fa54f827cef0",
+          "size": 243951
+        },
+        {
+          "path": "audit-2026-11/old/round2-sections/01-selfupdate.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8f4a89ece95cd76a85a3a13247ae169de0e71c40",
+          "size": 25381
+        },
+        {
+          "path": "audit-2026-11/old/round2-sections/02-netinit.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a97a02286e473360b8c37f4ffe6f86bc34154e1a",
+          "size": 22411
+        },
+        {
+          "path": "audit-2026-11/old/round2-sections/03-config.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1d3b432e785ca51dbe6d4011cf869cde20045ee8",
+          "size": 39260
+        },
+        {
+          "path": "audit-2026-11/old/round2-sections/04-filecopy.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8d070dcaf0e67058430ffb3fcf3c4151b2817175",
+          "size": 36613
+        },
+        {
+          "path": "audit-2026-11/old/round2-sections/05-crypto.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "368676a09d4bb4fdd975e2676eccdffaff7d45a0",
+          "size": 22799
+        },
+        {
+          "path": "audit-2026-11/old/round3-sections/01-smbd-bd.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f95423c0e2848cdbb653ab5e94e9220436bc882e",
+          "size": 42704
+        },
+        {
+          "path": "audit-2026-11/old/round3-sections/02-iop-reads.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0596da6abb963bccbd43358f3361b52098de9346",
+          "size": 27506
+        },
+        {
+          "path": "audit-2026-11/old/round3-sections/03-ee-cluster.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d5097518517010b699fe33525aff6bf703ad6ff3",
+          "size": 11960
+        },
+        {
+          "path": "audit-2026-11/old/round4-sections/02-vmcman.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dd2d0179deb2f87dc0000e18517065417fe70aa3",
+          "size": 42645
+        },
+        {
+          "path": "audit-2026-11/old/round4-sections/03-mmceman-bd.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "380aff8f65271507b4cc42d406b36691d6398fda",
+          "size": 25961
+        },
+        {
+          "path": "audit-2026-11/old/round4-sections/riptopl-r4-1a-vcd-supportbase.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bfc72ae226dd8b38adc91e2ddc0024e9319397a7",
+          "size": 33323
+        },
+        {
+          "path": "audit-2026-11/old/round4-sections/riptopl-r4-1b-settings-dialogs-bdm.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f22fb70ad2a583747ad838ddba150b32e0e1c911",
+          "size": 32843
+        },
+        {
+          "path": "audit-2026-11/old/round4-sections/riptopl-r4-1c-themes-fav-config-eth-udpfs.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "848bb340f99f0bb375080fe27175492549d621c3",
+          "size": 27215
+        },
+        {
+          "path": "audit-2026-11/old/round4-sections/riptopl-r4-2a-ds34.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "80ec292e41f5ae0fd32faf2a63c3f1892fdc24e5",
+          "size": 41744
+        },
+        {
+          "path": "audit-2026-11/old/round4-sections/riptopl-r4-2b-smbfio-mcemu-usb-mx4sio.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "93ea31b57be59f44300832359f8871ae08cf6e06",
+          "size": 35574
+        },
+        {
+          "path": "audit-2026-11/old/round4-sections/riptopl-r4-2c-atad-ps2ips-apa-smap.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "397e80b4934c8e89d7c2bbd63bd02d973ebd5291",
+          "size": 53916
+        },
+        {
+          "path": "audit-2026-11/old/round4-sections/riptopl-r4-3-eecore-remainders.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e9610d58a2ed43f69e60732ae5d835c5f4873295",
+          "size": 5787
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/01-mcdev-085.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0d3556c791dceac4dadb1f6b0c7fbe5c137f810c",
+          "size": 26472
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/02-mmce-cmds-bdglue.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ad4148e8843e2e50fc20641f18eef91450f634ee",
+          "size": 21759
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/03-ps2hdd-osd.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6ad328ad2f7c1849d9fe1a65c94d3dc5637f8768",
+          "size": 36540
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/04-usbd-pccf.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "64c34beb71473a5fa10ada0b166a6e59a449f6ba",
+          "size": 28988
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/05-iop-small.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c29644a22f317228228cdf0244a3ae2a114fa7a7",
+          "size": 35576
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/06-ee-big1.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1cf9c7089673d9d458d4846f9e3c1d0babfcae2f",
+          "size": 29289
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/07-ee-big2.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3b5a223a862d58247bb7eab9e93d7011537c745d",
+          "size": 23254
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/08-ee-mid.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "244bccd93387b9a6ce87885854ab72af1d622f60",
+          "size": 23823
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/09-ee-small-misc.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f7b515ae047b0d6f83954c58718afda9d13a7608",
+          "size": 35018
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/riptopl-r5-m1.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c6eb3e929fd6f793e12cb3cd03a72277695646be",
+          "size": 24643
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/riptopl-r5-m2.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "574ea9c26c10897bd2e5429846246eff960ba9ab",
+          "size": 25445
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/riptopl-r5-m3.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e65cf3a90433e4d71233731b0e4e7cd54b89b017",
+          "size": 34930
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/riptopl-r5-m4.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "607e587ddc6208fe1083bc6b8ec92745fb982eff",
+          "size": 28941
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/riptopl-r5-m5.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "94c4fcde5462d9c6c2c768a96bd7c1cc808f7048",
+          "size": 13126
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/riptopl-r5-m6.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9fd640011625f48153e1c5ac5aee3b8ff82c164c",
+          "size": 37842
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/riptopl-r5-s1.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d718bcd2d27ce74cac622d61f93a48a675bc9465",
+          "size": 18642
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/riptopl-r5-s2.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6f3ad85b7f2d1f28c770eadff8cdadead85a0b7d",
+          "size": 14871
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/riptopl-r5-s3.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e051904d75d60530816e6086418a641a07cd2df6",
+          "size": 14125
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/riptopl-r5-s4.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0cc7798abb9ec5d86d8912f6591e279ae4db713b",
+          "size": 22798
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/riptopl-r5-s5.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6e004a691dd84db233a3e4413fc31c9d6fd38cc1",
+          "size": 22538
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/riptopl-r5-s6.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8cd03bc00b6aff4f7f2436a3530b16a8e2f050c5",
+          "size": 18489
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/riptopl-r5-s7.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "01b8049eeb296d7baad8fd6cdb6ea5229bbebd5f",
+          "size": 24052
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/riptopl-r5-t1.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cea99a32f24df6ade2dbffc2ce77549389f0f170",
+          "size": 24310
+        },
+        {
+          "path": "audit-2026-11/old/round5-sections/riptopl-r5-t2.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "58603489753ef49e35d49d2becb42ef3928df78c",
+          "size": 27045
+        },
+        {
+          "path": "audit-2026-11/old/round7-sections/01-tests.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ce342f6b6621bfe0e627989dc1b9899cfecc08c3",
+          "size": 41423
+        },
+        {
+          "path": "audit-2026-11/old/round7-sections/02-libsmb2.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4f00b323d766e7d98fb8f523a880716bc76fab6b",
+          "size": 29436
+        },
+        {
+          "path": "audit-2026-11/old/round7-sections/03-glue-asm.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0ba0786a549b19b342be5c51059fdcd0d3b565c6",
+          "size": 32576
+        },
+        {
+          "path": "audit-2026-11/old/round7-sections/04-macros.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7d2824f37e4b6706897eb46f32ff13f19d6a13f4",
+          "size": 14978
+        },
+        {
+          "path": "audit-2026-11/old/round7-sections/05-xparam.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5dbd268a2d75c567e1d7e2d6424941c5cc749b3d",
+          "size": 17952
+        },
+        {
+          "path": "audit-2026-11/old/round7-sections/S1-smb-python-tests.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "befe0bc9c9d86cfa7d8567ff4b6f06b2302d5dc2",
+          "size": 18917
+        },
+        {
+          "path": "audit-2026-11/old/round7-sections/S2-transport-python-tests.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d574cc066f7eb500a089e4708ab1f8238659c5a2",
+          "size": 26048
+        },
+        {
+          "path": "audit-2026-11/old/round7-sections/S3-ra-python-tests.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3b7033baaf83915a64e327e49b757b4151a3efd4",
+          "size": 22228
+        },
+        {
+          "path": "audit-2026-11/old/round7-sections/S4-misc-python-tests.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dc1ca153d9bf9d7a831f264072fa5bc88afc6c72",
+          "size": 25261
+        },
+        {
+          "path": "audit-2026-11/old/round7-sections/S5-go-tests.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "63e3c0bc8f0ea79db56720c2036c0bde1d54b829",
+          "size": 43377
+        },
+        {
+          "path": "audit-2026-11/old/round7-sections/riptopl-r7-asm.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a774470966b2dd1252a0c50a31205344d2f0b83d",
+          "size": 35298
+        },
+        {
+          "path": "audit-2026-11/old/round7-sections/riptopl-r7-docs.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c0893a70cd6045c09dcf632d33ead54fb9593048",
+          "size": 23258
+        },
+        {
+          "path": "audit-2026-11/old/round7-sections/riptopl-r7-headers.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b6dfd06add8759b6cb509ad19a2d6f741ad43871",
+          "size": 16415
+        },
+        {
+          "path": "audit-2026-11/old/round7-sections/riptopl-r7-scripts.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5e5c0225296c1db82aecaf63b9c0176494118a8b",
+          "size": 98902
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/08A-core-docs.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2660e7c7a7fd7995171084942fee50a2c496e77a",
+          "size": 38478
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/08B-docssite.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0ae10aa13ed73ab13e132177e0055f0653d0e11b",
+          "size": 41405
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/08C-feature-docs.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "324b6e7bed52030a169051b945e531e64d91beaa",
+          "size": 40745
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/08D-internal-docs.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a3576ffcefbd12579e4bcb7eced21d4a3e34e849",
+          "size": 27158
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/batch-01.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5b9cd076c1f97554bcc5eb7e08fd56513ae5bf2f",
+          "size": 613
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/batch-02.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "04656edd06af4c1604c693bae12935178b932329",
+          "size": 1047
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/batch-03.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "226656c9eddfd594de0a38d99b0e78ac0575faba",
+          "size": 1455
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/batch-04.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d531c571f6444536b7e187c0a593f3cfd3a0c75c",
+          "size": 519
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/batch-05.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "06d17ebdc3eaf38367f2329e58363d4d3ed9797a",
+          "size": 717
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/batch-06.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d1a5e4c2f61f46a4da6a19bbb2633d9f3aa5b909",
+          "size": 907
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/batch-07.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1b2b81dfb5dcdbed9ac9b3c58d8ef873c48dc47b",
+          "size": 1252
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/batch-08.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d300341f1d903582e44ebfe3fd75f12f89726a44",
+          "size": 1823
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/batch-09.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b765339d439572a6f91a1435ffebdc62d7c297f8",
+          "size": 3207
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/batch-10.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dccf727f04b78e9fe5db8088efe30681d1b9d107",
+          "size": 505
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/batch-11.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5a22b8e15aa807f0ed29909531e9dfc10a5e78c0",
+          "size": 769
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/dup-census.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cbc848c015a4bee605b8df423f52da03203a2732",
+          "size": 4509
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/fresh-wc.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ceb76eaa110478bd7419be9dde95fedca19f404d",
+          "size": 13704
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/r7-ledger.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "57b64c0e035824076fbe3613fba3a3aaa99f45c7",
+          "size": 16525
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/section-01.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "152e9f93ccc2da5164f3bfc75eb9ad5a7a8f6c68",
+          "size": 13961
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/section-02.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "84cd9e817a1240e4dd362012b5c3521bd64f0e1f",
+          "size": 20357
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/section-03.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "55d5114c55a788bd17c5c8f904024928c52038a0",
+          "size": 23531
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/section-04.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5d89fd1217a2b687c2f5ee447139bea505fdfafd",
+          "size": 16543
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/section-05.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "60cbd79fe568ae235908dfa0212db3d8a1ac69dd",
+          "size": 17860
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/section-06.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "53ecc5055726be9bb9761084988fb5548a391b8b",
+          "size": 23952
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/section-07.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "824b48b85feea078e5e10f5659bee0d3057a75c3",
+          "size": 12002
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/section-08.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6de9d7099546e2154d212217d28dd02eac7b56be",
+          "size": 19122
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/section-09.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "be966dc7f5fa0e72c1c9bb3e0883f1407db7ca29",
+          "size": 27706
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/section-10.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7caa4e4ccd534135e3d6ace2177f53e247ef7556",
+          "size": 16586
+        },
+        {
+          "path": "audit-2026-11/old/round8-sections/section-11.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "95e6fcfb13a7715682690cf2435a62006adbeec9",
+          "size": 13669
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/inventory.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d12d939c58efe013df34dab9b8a63d3a1f12215e",
+          "size": 47580
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__modules_debug_drvtif-ingame.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0cb6640feac46e4a7d69130eb2bce151a09bdbbe",
+          "size": 2180
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__modules_debug_drvtif.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0cb6640feac46e4a7d69130eb2bce151a09bdbbe",
+          "size": 2180
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__modules_debug_tifinet-ingame.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9e3ab756ac50f1edfe7039b2cbe7e690a92978ae",
+          "size": 2096
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__modules_debug_tifinet.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "410f4bcbd875f30e4ad538bd438a9c4b7c4b53f4",
+          "size": 2096
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_EMBER_ember.elf.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ca01ff023128313f3d6aa22d8c014c1a3466345c",
+          "size": 2455
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_EMBER_ember.elf.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ca01ff023128313f3d6aa22d8c014c1a3466345c",
+          "size": 2455
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_POPSTARTER VERSIONS_DEBUG_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7107184b516056610331bca7556454a8ed3015a5",
+          "size": 1042
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_POPSTARTER VERSIONS_MAIN_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7107184b516056610331bca7556454a8ed3015a5",
+          "size": 1042
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_POPSTARTER VERSIONS_USBDELAY_DEBUG_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7107184b516056610331bca7556454a8ed3015a5",
+          "size": 1042
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_POPSTARTER VERSIONS_USBDELAY_LONGER_DEBUG_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7107184b516056610331bca7556454a8ed3015a5",
+          "size": 1042
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_POPSTARTER VERSIONS_USBDELAY_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7107184b516056610331bca7556454a8ed3015a5",
+          "size": 1042
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7107184b516056610331bca7556454a8ed3015a5",
+          "size": 1042
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_SMSUTILS.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6d8bd739e91b63580fe04f3fa9eb780cfcccddd6",
+          "size": 1931
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_poweroff.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d8e7e4722cf2f9ee07aea574058dc12e82ddcce9",
+          "size": 2096
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_ps2dev9.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6ef562d6a2fc96cd9c3d1e5e49a394f079a33f89",
+          "size": 2178
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_ps2ip.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c438ceb4aba56c4236ce8f2f98909ea0616c3b47",
+          "size": 2182
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_ps2smap.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d005e35a20a9c8114ac926173b515bbafba42b5c",
+          "size": 2180
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_smbman.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3770be6563bd251acbfae8de62a73daefc00597f",
+          "size": 2342
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_IEEE1394_bd_mini.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ef963d4d49cf7177fa9ba1ec08e6a3755a460496",
+          "size": 2419
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_ata_bd.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0e0c677b70f75a6f536e4a20ccc26d5e235b8838",
+          "size": 2501
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_atad_emu.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8a7570d2004b4eb3b43686ba1edd21716f850ad5",
+          "size": 2416
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_bdfs.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7fd6e39f4efb020b0067208e0d5c2b4963e55443",
+          "size": 2418
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_bdm.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cfeee7bf09a7dd01d2f378ea8d0cb100621365d6",
+          "size": 2417
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_bdmfs_fatfs.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f5131b521dd2d75d176961a1bc637ddc0afa6a5a",
+          "size": 2662
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_cdvdfsv.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "72ca878f1c92c1bf305a939e8dfc5f2ef2b4d2c5",
+          "size": 2500
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_cdvdman_emu.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "714a619cd86a88e4243fb3f74b8c41fc2b16bfba",
+          "size": 2501
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_cdvdman_esr1.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "aa4de09f9297613c6be214b3b56414138615286d",
+          "size": 2499
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_cdvdman_esr2.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "90bb83ef97432697c448f6b60c7bb68008c66331",
+          "size": 2418
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_dev9_hidden.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "04a5d9b0dcc1cccb45a18f10230e42c8cfc13d47",
+          "size": 2420
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_dev9_ns.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f1be8a5f19ea5d5582db7853ac481ff05e08ad8d",
+          "size": 2420
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_ee_core.elf.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1e24a9e7862126484942d95b70a75e143f8839cc",
+          "size": 2205
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_eesync.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0389b20b462a60c25f49a1cff51f36fffe482145",
+          "size": 2416
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_fakemod.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "940236e3860c84e1bc4fafd8dda3d77cd40f7dd7",
+          "size": 2418
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_fhi_bd.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d702638d3c12cccbe03bc0920cf9df8aca52c3a7",
+          "size": 2418
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_fileXio.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2fa58781532ff24681ec0ee10a2f0f7b2cf0c8ce",
+          "size": 2500
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_hdlfs.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7453b0d8ba454cbc1725c85d223e070da5c03ea3",
+          "size": 2418
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_iLinkman.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "778c8a81dd0325d986457dc5c7c67df1a98106a4",
+          "size": 2419
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_imgdrv.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8abb59580268aee3e2de55c231fb096b58d16c9f",
+          "size": 2416
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_iomanX.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2cc3b46c29c7100ef34da2fc359783937fa37c3b",
+          "size": 2419
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_mc_emu.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "41b0477d2a36baae62ca8d79ce2e419a10dd9ecf",
+          "size": 2500
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_ministack.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fbee93b77c128d3956dcc11a8b8c8ec75d70d962",
+          "size": 2416
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_mmcefhi.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "78470a2c2f8dfb9b5f3fc8379f381c59ad9aaf16",
+          "size": 2420
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_mmceman.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0834f628b2283b94076b54b26762a5c1a2e71fbf",
+          "size": 2502
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_mx4sio_bd_mini.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "47b803c2359631fea429be4e3a2887c90f260255",
+          "size": 2420
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_patch_freemem.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7ff19a95142b20647e9c814e75f92b9f60f3615d",
+          "size": 2417
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_patch_membo.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "834c21e60be895caa606573c71fbd42bd18be317",
+          "size": 2416
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_patch_rc_uya.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ef972e2716525ad7200b3c38114e786fc5e7e354",
+          "size": 2416
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_ps2hdd-bdm.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "673352aa85b8ce2e1956db03c044afec8dc72a38",
+          "size": 2502
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_smap.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0d01c65781bce6ede624b33a382900288910f925",
+          "size": 2417
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_udnl-t300.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e0820a5a755079f6065a8931226d10dbcfb01c18",
+          "size": 2419
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_udnl.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ffbea403d2a95cebabb4d332dff956f9270e919e",
+          "size": 2419
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_udpbd.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "174224a5258fee4cc1d9281cc414884de28c0594",
+          "size": 2416
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_udpfs_bd.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5057d17bae344e35d5695f01c1c4900f4a62a46e",
+          "size": 2417
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_udpfs_fhi.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6985e028a6bb01c0039b28da517a5484678b7457",
+          "size": 2417
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_udpfs_ioman.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1f4cae9b39b965d587b52c3cab46f5187ca59c01",
+          "size": 2417
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_usbd_mini.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e1b90f2c18707bf94517b89f9a4994cbff8b1b99",
+          "size": 2502
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_usbmass_bd_mini.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f7142b5cc0e6688960fc32879b9697541ad4816b",
+          "size": 2417
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_neutrino.elf.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b97d9c40bd67b9b52c2e6710502cbbcbf541e189",
+          "size": 1043
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_POPS_POPSTARTER VERSIONS_DEBUG_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7107184b516056610331bca7556454a8ed3015a5",
+          "size": 1042
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_POPS_POPSTARTER VERSIONS_MAIN_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7107184b516056610331bca7556454a8ed3015a5",
+          "size": 1042
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_POPS_POPSTARTER VERSIONS_USBDELAY_DEBUG_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7107184b516056610331bca7556454a8ed3015a5",
+          "size": 1042
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_POPS_POPSTARTER VERSIONS_USBDELAY_LONGER_DEBUG_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7107184b516056610331bca7556454a8ed3015a5",
+          "size": 1042
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_POPS_POPSTARTER VERSIONS_USBDELAY_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7107184b516056610331bca7556454a8ed3015a5",
+          "size": 1042
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_POPS_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7107184b516056610331bca7556454a8ed3015a5",
+          "size": 1042
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_POPS_SMSUTILS.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6d8bd739e91b63580fe04f3fa9eb780cfcccddd6",
+          "size": 1931
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_POPS_poweroff.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d8e7e4722cf2f9ee07aea574058dc12e82ddcce9",
+          "size": 2096
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_POPS_ps2dev9.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6ef562d6a2fc96cd9c3d1e5e49a394f079a33f89",
+          "size": 2178
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_POPS_ps2ip.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c438ceb4aba56c4236ce8f2f98909ea0616c3b47",
+          "size": 2182
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_POPS_ps2smap.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d005e35a20a9c8114ac926173b515bbafba42b5c",
+          "size": 2180
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/readelf/RiptOPL__ship_POPS_smbman.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3770be6563bd251acbfae8de62a73daefc00597f",
+          "size": 2342
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/riptopl-r9-korium-orbit.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5dc89ae5d00bedbf61092d4bbe652f2f80f1ac1c",
+          "size": 35108
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/riptopl-r9-mbedtls-census.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ef4434875bc39c9311a9da6329d5339f7181c9ed",
+          "size": 40797
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/riptopl-r9-modules-bdm.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "35c9aaad68d180e4e23c408e7e05e2a8c92502d5",
+          "size": 36502
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/riptopl-r9-modules-hddusb.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "92a1755b43bb0d2b85296415d3f5a70137e0a5e0",
+          "size": 28224
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/riptopl-r9-modules-ilink.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8c65bc75755ae27e1972859841e49597eeac4148",
+          "size": 50202
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/riptopl-r9-modules-iopcore.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4e436367203b3469f3fc40f5e8418108231bd728",
+          "size": 43526
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/riptopl-r9-modules-netsmb.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c8e36aec2ca24e7a8039c9c3bcacf76564ccc629",
+          "size": 34549
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/riptopl-r9-modules-netstack.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "55fa3c8fc2aa9e402a1016b643b5c700c03355cb",
+          "size": 37226
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/riptopl-r9-modules-pads.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5fa7992241483327f7b761eb45870d0383c42ee1",
+          "size": 22813
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/riptopl-r9-modules-udpfs.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "70fb2aecd9d28dfbc0736582a856e56947232525",
+          "size": 44288
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__modules_debug_deci2.img.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fcf2bf8751e8b4b4fa471fb9cbb752a1dab2fe75",
+          "size": 6011
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__modules_debug_drvtif-ingame.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9f17c94d6769f86a5abd15e87bac2a4316df3803",
+          "size": 362
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__modules_debug_drvtif.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9f17c94d6769f86a5abd15e87bac2a4316df3803",
+          "size": 362
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__modules_debug_tifinet-ingame.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "85563cc61921c0412ac1a946cff8c8146db14da3",
+          "size": 488
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__modules_debug_tifinet.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "85563cc61921c0412ac1a946cff8c8146db14da3",
+          "size": 488
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__modules_iopcore_IOPRP.img.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3b9d4ff28644ac50af0ddf953d4997ff316831e8",
+          "size": 115
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_EMBER_ember.elf.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a50368acabf8a7bedfb152ca6e17988a1a5f7181",
+          "size": 18701
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_APPS_APP_RIPTOPL_RIPTOPL.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+          "size": 0
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_EMBER_ember.elf.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a50368acabf8a7bedfb152ca6e17988a1a5f7181",
+          "size": 18701
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_PATCH_5.BIN.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "24d3af546ffd394a4e51fc397f78f4eac7dabe9e",
+          "size": 1732
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_POPSTARTER VERSIONS_DEBUG_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f74f30a93003bf5fa0fca4d5cd2e20526ea5d58c",
+          "size": 12088
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_POPSTARTER VERSIONS_MAIN_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f74f30a93003bf5fa0fca4d5cd2e20526ea5d58c",
+          "size": 12088
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_POPSTARTER VERSIONS_USBDELAY_DEBUG_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f74f30a93003bf5fa0fca4d5cd2e20526ea5d58c",
+          "size": 12088
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_POPSTARTER VERSIONS_USBDELAY_LONGER_DEBUG_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f74f30a93003bf5fa0fca4d5cd2e20526ea5d58c",
+          "size": 12088
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_POPSTARTER VERSIONS_USBDELAY_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f74f30a93003bf5fa0fca4d5cd2e20526ea5d58c",
+          "size": 12088
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f74f30a93003bf5fa0fca4d5cd2e20526ea5d58c",
+          "size": 12088
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_SMSUTILS.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c959af299b542a250b9c7f095709dc6189458e07",
+          "size": 62
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_TROJAN_7.BIN.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8c80c682973eec2887fa29e84f9d72968507c814",
+          "size": 58
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_poweroff.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "af9e07ce6ec8b81fb95a0502552fd05e162c2d9a",
+          "size": 344
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_ps2dev9.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3d14ea59f27ad59b4eb4c61936cc6736e71f87cf",
+          "size": 957
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_ps2ip.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fa8bf7768f208d95e541e253f4944e9bc0956b92",
+          "size": 1401
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_ps2smap.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a6f675d3ea62d379d929a0c81e4d86a1bd69d017",
+          "size": 730
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_POPS_smbman.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5ca4d1332130e39b80d976c69da9e922bb2c8bdd",
+          "size": 624
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_IEEE1394_bd_mini.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2f62a4e442595d4bbb0796504a8a4ef8f5b1b1be",
+          "size": 159
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_ata_bd.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dd20255db3162f903e115c1762feb06a5bc18406",
+          "size": 1160
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_atad_emu.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5b6d34161946d2cb71b65aa398e699118ec5ec4f",
+          "size": 121
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_bdfs.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a695d060041a5bfdb1e3618c29ce8e60c557b150",
+          "size": 117
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_bdm.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "85ec51a8abc4c7e0064f94d4cf05f0936715fad2",
+          "size": 814
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_bdmfs_fatfs.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9c7c87cb4c54e465ceb7aedd76f5538ede3751a1",
+          "size": 589
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_cdvdfsv.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3cf3c0cbb530f02bcc0bd73bdf0bbe7a0f70a1ec",
+          "size": 199
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_cdvdman_emu.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f04640f0f3d39b6b485c1dd35d56df71404dd52c",
+          "size": 400
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_cdvdman_esr1.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f8fcc92061aa133c232774a69a7add05be16f5ed",
+          "size": 151
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_cdvdman_esr2.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cb5824e1f94aaf81521af954f559b60ad1b4cde3",
+          "size": 184
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_dev9_hidden.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2976a05dc89a0d7ecd339d478226fcb4868d9c9b",
+          "size": 1037
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_dev9_ns.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f5c58950877a68ea91ef147c587414a8b4067cd8",
+          "size": 1048
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_ee_core.elf.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c102bb9160879c412c90ab27cdd0692a08fe7e7c",
+          "size": 1252
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_eesync.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9716e540e5bddf809e4b1a1f380540fef5ef5d8c",
+          "size": 109
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_fakemod.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7ee811955e97176d2b96d8b9595bc5acfa264bc8",
+          "size": 120
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_fhi_bd.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2337a3d8281209c47a0c04bdd5e6216d1ed77373",
+          "size": 258
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_fileXio.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c27458ce600fa1b9e93171f7c89a059ab11f5620",
+          "size": 243
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_hdlfs.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7ac6ff7f63c42ae9b2ab7200c0f6f85fdcdb25a5",
+          "size": 131
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_iLinkman.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "59340ed67b2246909170bf34c271cbc714737c17",
+          "size": 531
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_imgdrv.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e262b2b15f190589c9484536f66f1c53d38b53dc",
+          "size": 104
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_iomanX.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b3b78a072e3061f2d60bf532f158c609badd39c1",
+          "size": 559
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_mc_emu.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1e5c4ff346ae3c3c4bf25d6deab933614439bed5",
+          "size": 277
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_ministack.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "798c2fe88e9d1bec0ecced85d40e599cbc133ddf",
+          "size": 189
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_mmcefhi.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "def0f482873aea73eaedbef235aa2ef28a1aa913",
+          "size": 204
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_mmceman.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9d489bc8fc630c436523b17ce8a55ff64496e268",
+          "size": 506
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_mx4sio_bd_mini.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8d6b3dab067b0f01818d2784e300850279c9faaa",
+          "size": 483
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_patch_freemem.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "df0fcacca16be8bed0bbc2ee23af4422f20c5d0c",
+          "size": 111
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_patch_membo.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0710e90e4ab0ca158a594fc628e6295079dee056",
+          "size": 110
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_patch_rc_uya.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f2f5179b3dafdb81ceec5ef54f978c048a5c4f65",
+          "size": 110
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_ps2hdd-bdm.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6c60b884d89ff130c40b4c37f5f3c0afdca65cb5",
+          "size": 1748
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_smap.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "812a5ae28d52090259e7e16625e45e63985e910a",
+          "size": 158
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_udnl-t300.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2e37219ee561a8efc2457ffe8b7899c4eb342ba3",
+          "size": 445
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_udnl.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "280553c3a7358b622f85c98c50eee39fc6cbd4d7",
+          "size": 311
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_udpbd.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e1f5a3135f3534e2b040eea1730fab4a32135dcc",
+          "size": 336
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_udpfs_bd.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6e19b4909491e390a025a88dfd5cb0838b6acb73",
+          "size": 386
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_udpfs_fhi.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ce322faf438379ab32c1ed0acaf5d89f1af1e141",
+          "size": 381
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_udpfs_ioman.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5bddf49a65b075976cfc6afad8fa43649d0f2ecb",
+          "size": 557
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_usbd_mini.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1c5d4915022116b78ee764679af1db89316c3a4d",
+          "size": 576
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_modules_usbmass_bd_mini.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0c3f04ea084a4837fc67aff2e157067096161a1b",
+          "size": 187
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_Example_APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP_neutrino_neutrino.elf.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "870fee2c36fbba075887b7938ba0753d0f879fb1",
+          "size": 5815
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_POPS_PATCH_5.BIN.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "24d3af546ffd394a4e51fc397f78f4eac7dabe9e",
+          "size": 1732
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_POPS_POPSTARTER VERSIONS_DEBUG_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f74f30a93003bf5fa0fca4d5cd2e20526ea5d58c",
+          "size": 12088
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_POPS_POPSTARTER VERSIONS_MAIN_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f74f30a93003bf5fa0fca4d5cd2e20526ea5d58c",
+          "size": 12088
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_POPS_POPSTARTER VERSIONS_USBDELAY_DEBUG_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f74f30a93003bf5fa0fca4d5cd2e20526ea5d58c",
+          "size": 12088
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_POPS_POPSTARTER VERSIONS_USBDELAY_LONGER_DEBUG_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f74f30a93003bf5fa0fca4d5cd2e20526ea5d58c",
+          "size": 12088
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_POPS_POPSTARTER VERSIONS_USBDELAY_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f74f30a93003bf5fa0fca4d5cd2e20526ea5d58c",
+          "size": 12088
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_POPS_POPSTARTER.ELF.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f74f30a93003bf5fa0fca4d5cd2e20526ea5d58c",
+          "size": 12088
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_POPS_SMSUTILS.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c959af299b542a250b9c7f095709dc6189458e07",
+          "size": 62
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_POPS_poweroff.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "af9e07ce6ec8b81fb95a0502552fd05e162c2d9a",
+          "size": 344
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_POPS_ps2dev9.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3d14ea59f27ad59b4eb4c61936cc6736e71f87cf",
+          "size": 957
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_POPS_ps2ip.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fa8bf7768f208d95e541e253f4944e9bc0956b92",
+          "size": 1401
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_POPS_ps2smap.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a6f675d3ea62d379d929a0c81e4d86a1bd69d017",
+          "size": 730
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/strings/RiptOPL__ship_POPS_smbman.irx.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5ca4d1332130e39b80d976c69da9e922bb2c8bdd",
+          "size": 624
+        },
+        {
+          "path": "audit-2026-11/old/round9-sections/usbhdfsd-objdump-dr.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "af599d9bac850db1ea7b1cda728fb56781ce6560",
+          "size": 85524
+        },
+        {
+          "path": "audit-2026-11/old/verify-sections/verify-W1.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3097307fa177b94ebc05dd897ccfcb776f92b141",
+          "size": 17557
+        },
+        {
+          "path": "audit-2026-11/old/verify-sections/verify-W2.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a365657b9dccd812db84dbe1cebf440943bb54bb",
+          "size": 11130
+        },
+        {
+          "path": "audit-2026-11/old/verify-sections/verify-W3.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e93932a4d4cd60a3fae5e6407dada631cc1975f4",
+          "size": 19796
+        },
+        {
+          "path": "audit-2026-11/old/verify-sections/verify-W4.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "01ddf885593d7e2ddfd495a7bc31a6f40d552ae5",
+          "size": 15867
+        },
+        {
+          "path": "audit-2026-11/old/verify-sections/verify-W5.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e0c6a901a0759e73a915fc7d42961f2c88096179",
+          "size": 9405
+        },
+        {
+          "path": "audit-2026-11/old/verify-sections/verify-W6.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7e8786f5c2936b6efaad2851af67408513daff54",
+          "size": 9063
+        },
+        {
+          "path": "audit-2026-11/old/verify-sections/verify-W7.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9a793c2ec68d3a3f037fe48caff29776b6851384",
+          "size": 14514
+        },
+        {
+          "path": "audit-2026-11/old/verify-sections/verify-cross.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cb900f7ed58e436a1f96399a1d3ce1ec2fb45d2d",
+          "size": 19642
+        },
+        {
+          "path": "audit-2026-11/old/verify2-sections/verify2-cross-A.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fc42b069fd3312d1debc2e40fc2a5fc29b60332f",
+          "size": 30694
+        },
+        {
+          "path": "audit-2026-11/old/verify2-sections/verify2-cross-B.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e2a472f50a1b450061be040c5ad2c1495fe5070c",
+          "size": 19825
+        },
+        {
+          "path": "audit-2026-11/old/verify2-sections/verify2-cross-C.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "abef5fe12940b7ae8bf6967df5c193808820d35b",
+          "size": 14556
+        },
+        {
+          "path": "audit-2026-11/old/verify2-sections/verify2-cross-D.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6689262aa8615b8f82618a09bd7d8b4ceeec7972",
+          "size": 13662
+        },
+        {
+          "path": "audit-2026-11/old/verify2-sections/verify2-ripopl-W1.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c19ac376d3b1dd730ea14d204388afe5edfe632a",
+          "size": 24110
+        },
+        {
+          "path": "audit-2026-11/old/verify2-sections/verify2-ripopl-W2.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b4dc4faf8d49bf7ae679fa5b075612c766c312e9",
+          "size": 22351
+        },
+        {
+          "path": "audit-2026-11/old/verify2-sections/verify2-ripopl-W3.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1c1e4f0ff87bed63390a0478083da8065c777007",
+          "size": 21238
+        },
+        {
+          "path": "audit-2026-11/old/verify2-sections/verify2-ripopl-W4.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "25d2e6a67fc6eb8210b67f535b097852a6ab77c1",
+          "size": 17806
+        },
+        {
+          "path": "audit-2026-11/old/verify2-sections/verify2-ripopl-W5.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "decbe2985611d1f0976ecdba9e59b198ec9390ee",
+          "size": 15894
+        },
+        {
+          "path": "audit-2026-11/old/verify2-sections/verify2-ripopl-W6.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3364bc2429206dcb6c698a5cbc02128e7e3386ec",
+          "size": 21138
+        },
+        {
+          "path": "audit-2026-11/old/verify2-sections/verify2-ripopl-W7.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b6e45c8e3e813a1be8eefbd8b2d3de3c5bcf8254",
+          "size": 26856
+        },
+        {
+          "path": "audit-2026-11/old/verify2-sections/verify2-ripopl-W8.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2f6932e6caa80eec4c8243c9b1d0c0dffbcd48cb",
+          "size": 18941
+        },
+        {
+          "path": "audit-2026-11/redo/Compare-Cross.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b8ab34d5787b0038273fa299f3c179d01797a3ef",
+          "size": 34197
+        },
+        {
+          "path": "audit-2026-11/redo/Compare-RiptOPL.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "274a790875fad4205aadc56171f048030ff9e470",
+          "size": 231678
+        },
+        {
+          "path": "audit-2026-11/redo/Comparison-FINAL.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ca14d93b972717d1c09830d34f80a7d183380918",
+          "size": 13180
+        },
+        {
+          "path": "audit-2026-11/redo/Redo-Cross.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d334ad15bb3a7604e28672770721abd71c7693d6",
+          "size": 55504
+        },
+        {
+          "path": "audit-2026-11/redo/Redo-MASTER-INDEX.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2dc85629287159bb0563846cd334225d3ff6b3e5",
+          "size": 204378
+        },
+        {
+          "path": "audit-2026-11/redo/Redo-NEW-FINDINGS.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "779d02b5d3ca2d69b42046e18cbbf062303b488e",
+          "size": 21524
+        },
+        {
+          "path": "audit-2026-11/redo/Redo-RiptOPL.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "87ccac69f8190b63f56f27265f95b17f38383430",
+          "size": 438033
+        },
+        {
+          "path": "audit-2026-11/redo/Redo-SUMMARY.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "aa84c50861b90750e6b58486730ce1950c429001",
+          "size": 11948
+        },
+        {
+          "path": "audit-2026-11/redo/Redo-VERIFY-Cross.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "28fd6c1faaba0c3956d3b68a40441b2614c9b602",
+          "size": 42866
+        },
+        {
+          "path": "audit-2026-11/redo/Redo-VERIFY-RiptOPL.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4186dcf22c942c8070dca3ea68ea249405b17d3e",
+          "size": 144403
+        },
+        {
+          "path": "audit-2026-11/redo/compare-sections/compare-cross-binaries.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "05effab90315c6cb884e49288cc9af58a61c6c2c",
+          "size": 16859
+        },
+        {
+          "path": "audit-2026-11/redo/compare-sections/compare-cross-config-ci.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "72e25510c4e5ec592346993549c721316d56a49d",
+          "size": 22919
+        },
+        {
+          "path": "audit-2026-11/redo/compare-sections/compare-cross-drivers.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d9f00f8d04fa8158bba2df6c6eef998775c9e7f5",
+          "size": 28811
+        },
+        {
+          "path": "audit-2026-11/redo/compare-sections/compare-cross-udpfs.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "99cd677d770b0c16cdcb29736723b5db5f4ab19d",
+          "size": 24794
+        },
+        {
+          "path": "audit-2026-11/redo/reconciliation/Cross.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8e8adc003fc65bb5513c66c2555bf27d8e09dfcc",
+          "size": 12067
+        },
+        {
+          "path": "audit-2026-11/redo/reconciliation/RiptOPL.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "401c4f69b28f60dacf8f8cc486501d1718ab8057",
+          "size": 56094
+        },
+        {
+          "path": "audit-2026-11/redo/reconciliation/build_index.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7eb83f0be15481f38bd68d4b318af9c78db69bac",
+          "size": 11487
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/cidocs.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a1c97812ad164d9461b5f75850770ddf416faff2",
+          "size": 21679
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/docs-assets.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1a684afd3d59a3f75d571711077d0fbc8f9e37c2",
+          "size": 37667
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/ee-core.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d4746df7221ac2106ca35bc5d9a60b6e53339f55",
+          "size": 38519
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/ee-network-cloud.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c222dda1f6c664943413dc88d524ab15c4f69b5b",
+          "size": 33191
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/gocore.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "728247a24ecff1c63eb454e81679508e25613eed",
+          "size": 21858
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/goproto.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "459471598ad3e99b226765f3c1b52d37d9972996",
+          "size": 28124
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/gotests.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5544e1ef10714fcac002ff17308e6a5ed617d4ef",
+          "size": 27683
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/iop-other.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7096646ecab0b057bcf4dc28851c482bac960cdb",
+          "size": 32567
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/iop-smbd-libsmb2.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b1903268c17b8fffacea273f69ec0d3b003adf19",
+          "size": 31606
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/lncha.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3ec9ccbb2903e84b31702e86033d36a1bbcb68d0",
+          "size": 34600
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/lnchb.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b76d8f96607a04b3dc544da58d2db2cc45743b77",
+          "size": 33551
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/lnchc.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8f49862d16737052963bcbdbef833eaa491420ab",
+          "size": 30334
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/pysmall.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "18957fff6232c72306553803246882f93e4a5cc6",
+          "size": 30862
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/pysmb1core.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cfe641b4ef65aa4c3557153a1e571c709fa90873",
+          "size": 42203
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/pysmb2.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0afb3565aa001603943ec03e3b11cbd3a9e1ce3a",
+          "size": 42571
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/pytesta.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ab45fd306db440a1470a0a424be06023471ca703",
+          "size": 22239
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/pytestb.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0f24cdec474d8ad529a7ea9524423b8d91123cea",
+          "size": 27112
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/pyudpfs.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "71b158865269a128a802e2a4a72e00bd4c65ec91",
+          "size": 32483
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/redo-W01.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6d8a8910b61ec0bc3dbd6c9c373ca786bd130b93",
+          "size": 37070
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/redo-W02.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "175a25a8f3444ce3df21d9eedf4eb4ed765604c3",
+          "size": 27671
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/redo-W03.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3e352d3653d6bf75d73e96b54ad9b51fd680d676",
+          "size": 46139
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/redo-W04.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fcb33470f98ca9dd1e5f8a448458032510bd4277",
+          "size": 22562
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/redo-W05.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "03174c636696f30ffe1fd838f8e8564a7e643e67",
+          "size": 35321
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/redo-W06.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b871e35bda564273d4e74cfefc438f3709ca9f45",
+          "size": 34097
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/redo-W07.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4868e0a9d76c9de9f32cc853c09db03be9374697",
+          "size": 26722
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/redo-W08.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "089a915d9e31730b55c81d7df743a7898c48c09e",
+          "size": 24901
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/redo-W09.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dad52d5fea62b551d3d2f92cef5dec775cd212d7",
+          "size": 30743
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/redo-W10.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ae1a7ab89079ac31756ba43cffe29059034a0a30",
+          "size": 32032
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/redo-W11.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c964b43b72d4dab25a90f100bb3515dde2058e03",
+          "size": 30327
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/redo-W12.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1c22f202f9cf5f065757a88bfc1ed7d7c87c4657",
+          "size": 19729
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/redo-W13.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2f55b1813172e65a9bcf4f8c0ee57b62e3e52415",
+          "size": 36434
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/redo-W14.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "43bb89ecb6b567db49f6b2701d2fc92ee8467710",
+          "size": 28848
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/redo-cross-artefacts.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "407d2cd774ea813fafdf0ee72816080652c35964",
+          "size": 6515
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/redo-cross-families.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "23f07d810449f118d82a369f9abef8e692a48c40",
+          "size": 41979
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/redo-cross-formats.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8f6abb5801d915b78edf2aa3e2c86f77a333f0c9",
+          "size": 20392
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/redo-cross-udpfs.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7225ac47a7606ea3da840509f42077186a86ef80",
+          "size": 33527
+        },
+        {
+          "path": "audit-2026-11/redo/redo-sections/tests-build-ci.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fd26ddf70e96e990d5d33b0b571197a151c4cc87",
+          "size": 26450
+        },
+        {
+          "path": "audit-2026-11/redo/verify-launch-sections/v1.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "afb42bb4db876b3f10c198c2eaec0fdbb0ccdbec",
+          "size": 20755
+        },
+        {
+          "path": "audit-2026-11/redo/verify-launch-sections/v2.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bc20dea82be373e8bcd42a5fc37c510d54da8d90",
+          "size": 23378
+        },
+        {
+          "path": "audit-2026-11/redo/verify-launch-sections/v3.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "67eeed51030f9c78d953a7f7a4c2d9cca9b6d90f",
+          "size": 19199
+        },
+        {
+          "path": "audit-2026-11/redo/verify-launch-sections/v4.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "239aceb7a5d481dc6979849dc84244a009c8d99a",
+          "size": 23830
+        },
+        {
+          "path": "audit-2026-11/redo/verify-launch-sections/v5.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "634073e0f9c2e4b407d923fa4e85c7dea35a566d",
+          "size": 15335
+        },
+        {
+          "path": "audit-2026-11/redo/verify-launch-sections/v6.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3c086668a9400ad040e164445fc047b9a462ad51",
+          "size": 19347
+        },
+        {
+          "path": "audit-2026-11/redo/verify-launch-sections/v7.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dbd569334f094e3056f0cecc81eef0328febe656",
+          "size": 24594
+        },
+        {
+          "path": "audit-2026-11/redo/verify-launch-sections/v8.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5e0abe47ba3163866c83c1d2b711efce9e8fccdc",
+          "size": 18329
+        },
+        {
+          "path": "audit-2026-11/redo/verify-sections/verify-ripto-001-033.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a45440581108e325e75a76bdf93801ebf9329037",
+          "size": 12897
+        },
+        {
+          "path": "audit-2026-11/redo/verify-sections/verify-ripto-034-066.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cdd56ce5c10816c82038b0e103b6ffea725a4907",
+          "size": 15892
+        },
+        {
+          "path": "audit-2026-11/redo/verify-sections/verify-ripto-067-099.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8a716bed31a41db79c9e50e09f2aa7055f3274da",
+          "size": 20974
+        },
+        {
+          "path": "audit-2026-11/redo/verify-sections/verify-ripto-100-132.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4140c4ec9a19724d2ef9dc8242e94a825ba73032",
+          "size": 16372
+        },
+        {
+          "path": "audit-2026-11/redo/verify-sections/verify-ripto-133-165.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "66621c05874e980faf92383140a5030621b961cf",
+          "size": 22565
+        },
+        {
+          "path": "audit-2026-11/redo/verify-sections/verify-ripto-166-198.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ba7912002d5e27c0ec4d68180831e6ce31c374fa",
+          "size": 23158
+        },
+        {
+          "path": "audit-2026-11/redo/verify-sections/verify-ripto-199-231.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2fb1b85f3bad14709ece08e380476386494079dd",
+          "size": 15852
+        },
+        {
+          "path": "audit-2026-11/redo/verify-sections/verify-ripto-232-265.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c334a6cf0f913c33be4f6da48a9fb7644cdacf69",
+          "size": 16145
+        },
+        {
+          "path": "audit-2026-11/redo/verify2-sections/verify-A.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1a6a6a97fd7d92c75b2e8a0b6f96f723d2a4c1ab",
+          "size": 28308
+        },
+        {
+          "path": "audit-2026-11/redo/verify2-sections/verify-B.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "72eee19f97226773a40e5cf767336243e513b1dd",
+          "size": 32580
+        },
+        {
+          "path": "audit-2026-11/redo/verify2-sections/verify-C.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ba5cd459d23cb9f2672ac62df574c29c6623610c",
+          "size": 33495
+        },
+        {
+          "path": "audit-2026-11/redo/verify2-sections/verify-D.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c3ced472bd30f094f71db0ef2cf740b478546e88",
+          "size": 26813
+        },
+        {
+          "path": "audit-2026-11/redo/verify2-sections/verify-E.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7d131b6b86fce5298933c3f3d887dc9e91f7a2d0",
+          "size": 23282
+        },
+        {
+          "path": "audit-2026-11/redo/verify2-sections/verify-F.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7459beb6c3d119f5c71c7794a1d7af208261f72c",
+          "size": 30206
+        },
+        {
+          "path": "audit-2026-11/redo/verify2-sections/verify-G.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b2672d5cc2dd417dfcd7d432b7b01fb09cc4fc42",
+          "size": 38440
+        },
+        {
+          "path": "audit-2026-11/redo/verify2-sections/verify-H.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "792c55b59e615d38829c422f556881d79c8d0241",
+          "size": 29067
+        },
+        {
+          "path": "audit-2026-11/redo/verify2-sections/verify-I.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bd6100cfce6f8baf386709d3162c13119e675e0f",
+          "size": 30588
+        }
+      ]
+    },
+    {
+      "pr": 435,
+      "head": "ab4dfa56773da35f9ab0c78a94f58e5fe658fa5c",
+      "path": "Codex-audit",
+      "tree": "1e20b920f3bb502c1acf480800d164694f4ff675",
+      "count": 45,
+      "bytes": 2567620,
+      "files": [
+        {
+          "path": "Codex-audit/Codex-Launchstation.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2ef29ecb61c2dcc739fa142ad3c07cb67a9d966a",
+          "size": 61899
+        },
+        {
+          "path": "Codex-audit/Codex-POPSLoader.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dff70b5b6e2f58733ed5d14b4163ecb1895175a4",
+          "size": 57927
+        },
+        {
+          "path": "Codex-audit/Codex-PR-unfinished.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1a949231ff97941dca04e6c168d4714696e98d85",
+          "size": 933
+        },
+        {
+          "path": "Codex-audit/Codex-PS2-Servers.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a1f07ca7c495ef7b97ca15ebf5098af35f28b02d",
+          "size": 70208
+        },
+        {
+          "path": "Codex-audit/Codex-RESUME-unfinished.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3f127d5a8740b7e682ae6575362d78dfb8675b0e",
+          "size": 7395
+        },
+        {
+          "path": "Codex-audit/Codex-RiptOPL.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d4ce268645dac5361d2d46c6ec568e6175e0540d",
+          "size": 35378
+        },
+        {
+          "path": "Codex-audit/Codex-SUMMARY.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "76ae53663b32dc05071b65947e23ea2c88008e4b",
+          "size": 54596
+        },
+        {
+          "path": "Codex-audit/Codex-Simple-Media-System.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "84f85bd98451ee3ff1b05fd6488e05a8b7465c24",
+          "size": 51712
+        },
+        {
+          "path": "Codex-audit/continuation/launch_remaining-findings.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8d03f18d77b49009871b269608e3e03eab995f95",
+          "size": 31417
+        },
+        {
+          "path": "Codex-audit/continuation/launch_remaining-progress.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "08509549594a22bf8354928aca839c48dbd1d5c0",
+          "size": 30471
+        },
+        {
+          "path": "Codex-audit/continuation/launch_remaining-scope.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "63e174027522cb6ab7ea7cf6d716a72560af6c48",
+          "size": 114506
+        },
+        {
+          "path": "Codex-audit/continuation/ript_modules-findings.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "67a7d9a74ac8804c5b93fc6506c9f708157a0511",
+          "size": 36352
+        },
+        {
+          "path": "Codex-audit/continuation/ript_modules-progress.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a48f824de19a7b02b320045cd647efef95bf9cb3",
+          "size": 36933
+        },
+        {
+          "path": "Codex-audit/continuation/ript_modules-scope.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ee5ce1505155a67ce0092b6daa4e33f3e75885ea",
+          "size": 93180
+        },
+        {
+          "path": "Codex-audit/continuation/ript_runtime-findings.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4a1fffeabd77ef38466b564a3c2153be565e2d4f",
+          "size": 23251
+        },
+        {
+          "path": "Codex-audit/continuation/ript_runtime-progress.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5f0d2db193d62263fb1bfd0b9792c6c76cacd2ad",
+          "size": 33598
+        },
+        {
+          "path": "Codex-audit/continuation/ript_runtime-scope.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7148ba46204c14c83a56c7183672bb0ff09c3a3c",
+          "size": 83039
+        },
+        {
+          "path": "Codex-audit/continuation/ript_vendor-build-closure.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c38c3f0a488f6bac9341b608533bced925c8716c",
+          "size": 694827
+        },
+        {
+          "path": "Codex-audit/continuation/ript_vendor-ecp-tables.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7da110b4767e055d6feabb7282cd8d9c23a4c4c7",
+          "size": 192203
+        },
+        {
+          "path": "Codex-audit/continuation/ript_vendor-findings.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "18d0ba74290a80bd2f4d41b63d487a3be01ed912",
+          "size": 12305
+        },
+        {
+          "path": "Codex-audit/continuation/ript_vendor-progress.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b9d15575f62775597a798137f92550fe10b7c1ec",
+          "size": 45771
+        },
+        {
+          "path": "Codex-audit/continuation/ript_vendor-scope.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "513a5ef7ed4806fd555ce87f83e75ec39591af0c",
+          "size": 47376
+        },
+        {
+          "path": "Codex-audit/continuation/root_atafast-comparison.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "abcd66272767e5751c16fd1fc3a053a2c83d37a8",
+          "size": 14361
+        },
+        {
+          "path": "Codex-audit/continuation/root_lua-translations.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "203a9cb6584418c3fee87a023253f73ada9884ca",
+          "size": 613
+        },
+        {
+          "path": "Codex-audit/continuation/root_pademu-comparison.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "975a26e1429bbdec7c802f688aec185833c6abe9",
+          "size": 32353
+        },
+        {
+          "path": "Codex-audit/continuation/root_remaining-findings.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5c06d58d9a93569b40cb589f39e2a6ae04acf9b4",
+          "size": 13943
+        },
+        {
+          "path": "Codex-audit/continuation/root_remaining-progress.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "41ae5940927dda72e8ea36c82473e386cbaafc67",
+          "size": 22254
+        },
+        {
+          "path": "Codex-audit/continuation/root_remaining-scope.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "30e04998f71e734221a1641e54b9d1f080ec488b",
+          "size": 53550
+        },
+        {
+          "path": "Codex-audit/continuation/root_research-js-evidence.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d1536e67db0b31a9f26447c3d564427be0b96eb2",
+          "size": 162
+        },
+        {
+          "path": "Codex-audit/continuation/root_ript-ci-identical-blocks.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "caa5f03f2484b6694953a0c9af254fe03fa51287",
+          "size": 26471
+        },
+        {
+          "path": "Codex-audit/continuation/servers_remaining-findings.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "eddff12f09506bafe1815581c5d1296c02d9d8de",
+          "size": 23576
+        },
+        {
+          "path": "Codex-audit/continuation/servers_remaining-progress.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a61e83cc5cf7c271a52a360338d92a204949272e",
+          "size": 22413
+        },
+        {
+          "path": "Codex-audit/continuation/servers_remaining-scope.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c2cf8a311cfb1d0f70228ba7e2e932a8e49fee02",
+          "size": 76487
+        },
+        {
+          "path": "Codex-audit/continuation/sms_codec-structures.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "86a94f94f00a12f722e19f53f4100f6b318621ce",
+          "size": 36177
+        },
+        {
+          "path": "Codex-audit/continuation/sms_exact-reuse-candidates.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "64ab0eec1db8ec362aca97b7aa97b1e1b3007c63",
+          "size": 831
+        },
+        {
+          "path": "Codex-audit/continuation/sms_generated-structures.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f6b0f18147b80e31a507b2a95155536b0e26f1e5",
+          "size": 12493
+        },
+        {
+          "path": "Codex-audit/continuation/sms_remaining-findings.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9ac444a024f30de22dfbcba07a2dfb374412498f",
+          "size": 38527
+        },
+        {
+          "path": "Codex-audit/continuation/sms_remaining-progress.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "25bacacacced0e8bdecb070b2514cfb5b60323f4",
+          "size": 35028
+        },
+        {
+          "path": "Codex-audit/continuation/sms_remaining-scope.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "94323ee64b526a88cea91b296870010d424e3fdd",
+          "size": 90029
+        },
+        {
+          "path": "Codex-audit/coverage/Codex-Launchstation-coverage.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "aed31fc70e32d5c2c3974b7cd8e23ac4357a3129",
+          "size": 39654
+        },
+        {
+          "path": "Codex-audit/coverage/Codex-POPSLoader-coverage.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d5e05186e12b7f7a737fad2c88c4f47ed9aec647",
+          "size": 29694
+        },
+        {
+          "path": "Codex-audit/coverage/Codex-PS2-Servers-coverage.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7b5479318ff1003ea9ca22ae4396d413bacf286d",
+          "size": 34855
+        },
+        {
+          "path": "Codex-audit/coverage/Codex-RiptOPL-coverage.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0ca8f597b363b4e3da172eb2157aa24b11045b6e",
+          "size": 108640
+        },
+        {
+          "path": "Codex-audit/coverage/Codex-Simple-Media-System-coverage.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0099b0a5d116dc4e07e0051a452a1efadaddbc38",
+          "size": 39409
+        },
+        {
+          "path": "Codex-audit/required-source-rule.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2702c3affd5c231ae61c4bc5a685d5541aa1a0b4",
+          "size": 823
+        }
+      ]
+    },
+    {
+      "pr": 445,
+      "head": "2ef6b6345260ec21b79b6e50f9651aeea84679b1",
+      "path": "Claude-audit",
+      "tree": "f52352255dc5d912a633239f58c91590a4eb4fbe",
+      "count": 353,
+      "bytes": 7856494,
+      "files": [
+        {
+          "path": "Claude-audit/Claude-RiptOPL.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e62fd3b1af1fb5084aa5ff3458f72e30c2f38c5c",
+          "size": 653471
+        },
+        {
+          "path": "Claude-audit/work/.gitignore",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7e0c14e8c88c7cd27d98b561c55e38c9e50b1600",
+          "size": 62
+        },
+        {
+          "path": "Claude-audit/work/AUDIT-RULES.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3d94f55164dbf7ff26780c3e42e57e4edcdf6b15",
+          "size": 8708
+        },
+        {
+          "path": "Claude-audit/work/FINDINGS-FORMAT.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "495d5b14575631c94555dd172c7826ed7a1abf71",
+          "size": 5952
+        },
+        {
+          "path": "Claude-audit/work/RESUME.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d34c920dce2578a14e5c3af823f78a894677f69c",
+          "size": 5798
+        },
+        {
+          "path": "Claude-audit/work/brief/RiptOPL.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fb2db3005664fe2ddecc60a5971e83fcebac8395",
+          "size": 15638
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/BUILD-EVIDENCE.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "01c013611b2aad7aa292132508ae7b2bbb9312dd",
+          "size": 23478
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/cond-commented-code.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1692d0f7831af9570f7df968f0b78a1723a49173",
+          "size": 6851
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/cond-if0.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1bc1245338653074cd8feb93f05978e5bebd0ff0",
+          "size": 554
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/cond-macros-undefined.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "711e1431c5ab6e7cbcddc98f35957cdacb405009",
+          "size": 76146
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/cond-markers.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6a0a18e7d456573a9d6f1d2be2b91b5ebfc64a07",
+          "size": 11314
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/dupes-blocks.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "875b17875af10198f98eb31f485ea5020004ed1f",
+          "size": 54722
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/dupes-exact-files.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "670a6edc459717835f44b62c9095f7a2c9fbe750",
+          "size": 13589
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/dupes-file-pairs.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a97351d4dc2c30a01c775306bda1350e01ca19af",
+          "size": 34631
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/files-unreferenced.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3d52aa4692bb9e4308cada95ca68b555ff01d50c",
+          "size": 930
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/git-refs.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8380e60f1d28b61de21c0895e73227a3b9219a86",
+          "size": 36222
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/open-pr-heads.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0f3b1680a22b5ab31014f4abb49c9bd2186f5ee1",
+          "size": 333
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/all-xref-candidates.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "60c2bb28ce62b88ef09ff681deed88e48fa90a86",
+          "size": 247420
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/all-xref-summary.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b8c24ab09f36375a7be365ce7a78edef177a52d6",
+          "size": 7845
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/artifacts.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d45f327623f869f18492c4e4227b2ae725f940e0",
+          "size": 3972
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/build-korium-gcc.full.log",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fc3caba41eb8c188934e9d715805be077d7cee1c",
+          "size": 150845
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/build-warnings.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5230719c0a24846dfc1c7d90958f521a73c615a0",
+          "size": 10493
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/compile-link-flags.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "35e5dbf64260bdc0dec217d67e94c6d1cde8ca84",
+          "size": 10612
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/eecore-archive-members.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2255eeace04b6f125c79a948e0374d639d006f85",
+          "size": 1812
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/eecore-discarded-firstparty.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bb0b640ca9a86af7fe909ba851a43c9609531804",
+          "size": 1250
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/eecore-discarded-summary.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cb764820b5931ed5198d6b8ac8dc3affe1124044",
+          "size": 1778
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/eecore-per-object-top.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e1ec06b6222e8f77550b4af08bcf75f0ac7708b9",
+          "size": 7249
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/eecore-per-object.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1b8ee32e85eee2801f295c3e878a5b9f220aa22c",
+          "size": 2141
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/eecore-zero-contribution.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a23f26b96a7ab64a524c2e3625d47907c0e801c7",
+          "size": 392
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/extra-warnings-S-summary.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7062ed3306e8b5ce0a76f8017b88dc46f194ce0c",
+          "size": 17591
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/extra-warnings-S.trimmed.log",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "56dac7cf9ae28dc66883ab672b3b009ad6a7a9e7",
+          "size": 895355
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/extra-warnings-S.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "22d14cbb04030cc0c439c959ed24dd32f33af231",
+          "size": 112066
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/extra-warnings-summary.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f21c29dcd065743fdf077bc5883d9b3e1ea77b2d",
+          "size": 6350
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/extra-warnings.trimmed.log",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f6e19122bdf182d44e3b964f0eca214d21644c31",
+          "size": 586036
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/extra-warnings.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dcfae217423f789b1ba3c73826811b1150f42985",
+          "size": 99557
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/irx-modules.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "494577f3f5c6079372ade064c2a8efd100a415aa",
+          "size": 4096
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/riptopl-archive-members.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "986edd33ef32976c6620df840ee1feed8c2db965",
+          "size": 70417
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/riptopl-discarded-firstparty.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b11d177b71458883c604de649e7f098c6ef4040f",
+          "size": 22281
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/riptopl-discarded-summary.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "071df9bcbb72bcfa830744900b7e5318e1884fee",
+          "size": 5413
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/riptopl-embedded-blobs.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1bdd2a5233486e225fa3fdd2ee4a55781c2e9f08",
+          "size": 10216
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/riptopl-nm-size-sorted.full.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3cac0b54029aa66d9c945820bb284edb9055a24e",
+          "size": 329817
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/riptopl-per-object-top.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c03df5d14dc2cee029bfc4100d91687863851efd",
+          "size": 47625
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/riptopl-per-object.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f178beb2b9d1ac8dba9d547b8fe2925217d3cf99",
+          "size": 72274
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/riptopl-per-section-top.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3e54110a65373b2c40afede1b67cf93c94f7b677",
+          "size": 7334
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/riptopl-readelf-headers.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a81bf0b36137a68c61b35e333396037ed761d6c9",
+          "size": 2533
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/riptopl-size-A.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "90a69155e821c41d6dde63448d7b30292386c5de",
+          "size": 6307
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/riptopl-stack-heap.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "47d25e5860b18be9a61bbc18c294b3e16a35920e",
+          "size": 468
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/riptopl-top80-symbols.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0ed37c90d807b01ffd07847b88496cdd5fa209c1",
+          "size": 2733
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/riptopl-zero-contribution.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "faa7e659fad23916e1e7429b4e6303c4eae3ebea",
+          "size": 451
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/raw/tool-versions.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "749268edb2aaba2d49cfd60e8367ada87bc61b92",
+          "size": 1721
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/repo-clutter.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6acdd6039c429780cd1ecbdfde24f2aa731ce77a",
+          "size": 24819
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/scripts/extra_warnings.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b4c8a3a24bb7752f3c35ba4770c51938f871b0fa",
+          "size": 4725
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/scripts/finish_evidence.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4939518319d9bbf9acb318097e0396dab35bfaae",
+          "size": 9012
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/scripts/group_warnings.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "acf4363e22353792d2b999c9b8258874819a8684",
+          "size": 2210
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/scripts/mapstats.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f21bece5b0c6994edaf405948bbde848adbda193",
+          "size": 15997
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/scripts/xref.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "21dc38a0c9c81d5cd89fdc50a062d514afa054c6",
+          "size": 12713
+        },
+        {
+          "path": "Claude-audit/work/evidence/RiptOPL/symbols-unreferenced.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e9bace1e2d7f66f86ea32291bbc20f2f4c623e0e",
+          "size": 59494
+        },
+        {
+          "path": "Claude-audit/work/evidence/_cross/dupes-blocks.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e49d66abc8a75b1a57413282bd97358c165d8300",
+          "size": 174626
+        },
+        {
+          "path": "Claude-audit/work/evidence/_cross/dupes-boilerplate.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7d1ac2f97a5f86bcf6614c9039dbf27f8e9ace7e",
+          "size": 12075
+        },
+        {
+          "path": "Claude-audit/work/evidence/_cross/dupes-exact-files.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b67b3a5be484dcd35b6532b68f645bd6f897e1b1",
+          "size": 18128
+        },
+        {
+          "path": "Claude-audit/work/evidence/_cross/dupes-file-pairs.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1cdc497ac3b407f1ca30ac2db98b275f60f4a041",
+          "size": 62716
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/_final.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f994525d35485e805eedfd837b2c4bff57e3b29d",
+          "size": 1089118
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-01.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "981093cf95cb0595a7d6a8cb86c1495a87e585ce",
+          "size": 9812
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-01.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5978dfcc8289fc3eab99a9b2c28d553239ed0e3e",
+          "size": 21021
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-02.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d261103becf1a8ebb0749113c18e08f936ee3f12",
+          "size": 9150
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-02.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b42fc6a07a83ee58141c0da0f2e9a32a85cd4008",
+          "size": 21286
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-03.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "31d0cb99ef7784fdeaaf349ad18da2272d7b264e",
+          "size": 7627
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-03.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "24b202f4227d6bc1ce36c1394d7fec20a5580014",
+          "size": 16598
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-04.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e812228e53db9efa0189457f89ae93f763c125d2",
+          "size": 9840
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-04.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e9cffdffe6c6fb49342a9d3f85c42d517475fe19",
+          "size": 20486
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-05.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f11fb4b016c75f144204898c1797553d71d894d1",
+          "size": 12911
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-05.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3d08506eb75a86ec4788db40bab6d2ae576a3a44",
+          "size": 19945
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-06.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7b79f937eb82255ece8a85cbefacfb617ba4d8dc",
+          "size": 13344
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-06.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b342be38f4a1cc60a6582fb5893fd66d987d04ae",
+          "size": 20839
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-07.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "24cf95c2976024d3274321377a843a8e7eda8ff8",
+          "size": 11237
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-07.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fec501ee54998715a0596dac940262aff246ba14",
+          "size": 26879
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-08.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "74116724c60044f3a6b6f6a707461199b472cbf7",
+          "size": 7192
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-08.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "68c4357af7e3fa49d667a2d86ed70316220f594c",
+          "size": 9197
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-09.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "696cd07581ef581cc546d067c62d37211ca51dad",
+          "size": 13001
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-09.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "97711b603cc3fc390ae7c913625d42187886eba9",
+          "size": 15949
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-10.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fcc644adf1e7492ce973f3e19d57f382133b84fa",
+          "size": 15861
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-10.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "981d312d060a1d23cded5c09d604482a151d5090",
+          "size": 18532
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-10.verify.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2af68fa8003c43643251940a6b34a6f19863f0ec",
+          "size": 10716
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-11.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "699a5eae83981da327b6318d083876ac5ccb4e24",
+          "size": 15290
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-11.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0181ca62b865eb1f9f99841afcd9c113a36d9734",
+          "size": 15442
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-12.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "42532fdbd77474665ded887fc5ba317a80f633b8",
+          "size": 11732
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-12.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fcc8583c1d961b28487dbf3682752237177ab482",
+          "size": 19069
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-13.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0720998a5cd228a58315c870524f6ed817c16f11",
+          "size": 17202
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-13.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2d901c0a5fd11fe4ea8244466a31f8683fb19707",
+          "size": 15583
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-14.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9c5c5b58f29cde7b43bb7789f6a34d432e9a5d28",
+          "size": 10443
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-14.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6ca9dcd1553063a74f3234496c5068afed358ea0",
+          "size": 19632
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-15.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1214fa8c7ba6a3e35fe5c3cb2b631547c993e755",
+          "size": 14874
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-15.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b0fd6da5f7e4b9a362292938d3b72518e06208c9",
+          "size": 19486
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-16.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f0bc42f60d799ec56f2dc8af764a131d46157081",
+          "size": 13180
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-16.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "810eebb960f94f23143eb68279c55c4492774628",
+          "size": 23490
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-17.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2cc6e4bb8a6b4197701b725d305eacc280b631a1",
+          "size": 13535
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-17.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cf84d734813e744d8f181ac3882fbead43460d77",
+          "size": 13472
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-18.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6a2ce1d6670d57ad8703ca7c9dfa2e47de49c373",
+          "size": 10302
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-18.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a904a8ebd653ced36b03d30363276df1fb261ee0",
+          "size": 24578
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-19.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f144ffd315a7f06b1685b322cdd6540d7b8feab1",
+          "size": 14704
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-19.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "51ef9bb22f7f6de907cc4890f4d7f5e5cf30f98e",
+          "size": 21295
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-20.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9051c11b65312a9e95d46055548804cae3338014",
+          "size": 11905
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-20.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1b760b2b6c341b335828bee9e30c2546d24c1249",
+          "size": 28878
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-21.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f1549acc700f92e5dc277307ef97e0ad93ecd235",
+          "size": 9319
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-21.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dcc0ce80f0e95e5d114fdf65ecccdf1a00e0a57e",
+          "size": 15458
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-22.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "80b86797cad290d5dde04de1c4ac5c13c077e519",
+          "size": 18203
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-22.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cfadfca2a4b72ad6cb54505186de3f35ff32c696",
+          "size": 21878
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-23.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "91486fb1b3ada4fb7af747013b346b2c80c8769f",
+          "size": 15989
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-23.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d0aa10eed407479b1d68a85f8e8f4e9e7e2aabb1",
+          "size": 16933
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-24.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "42e7fa56d8c8cf443ebb2e7091103f9bc55454f2",
+          "size": 11875
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-24.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bdebaf937ce8b998a91a334d4a01a204adc645d5",
+          "size": 27901
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-25.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0b392aa1b9543fdbd440477d21fa7045df4cc7b7",
+          "size": 9541
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-25.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fd758f217f8481e214b71f75c99a7c20f8ed5e25",
+          "size": 20116
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-26.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9d158179e9eb12fe316092831de66a0027d97fb8",
+          "size": 11232
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-26.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cf83870c6e2d86e6d7f573d614faa7310b8e2874",
+          "size": 31383
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-27.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "930a81b831f04806e5e174dcf62d183cdcc5074a",
+          "size": 15796
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-27.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "112ec0fc25f0deb2022d2fd549005c65161c40cd",
+          "size": 20900
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-28.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ce10afada7fdfe15b71cc29a33022fffe11617da",
+          "size": 12293
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-28.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "375dd73d0508feedeb1f22adae1455a73a0dbc5f",
+          "size": 24729
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-29.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "239b1c8144ae5cde4801d33eefddffbbbfe0f833",
+          "size": 10165
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-29.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d2fe41204db975e5be25b01fbd8cc14222d28f10",
+          "size": 24818
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-30.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3cc0de5de873adfe8ad5a9bde63534fc6a485c36",
+          "size": 13512
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-30.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4cdf9a684ae220056b70e9e02ceb12a31e1fbd54",
+          "size": 17747
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-31.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "54d2284ee1150ea908cb018a92b12001c689d41f",
+          "size": 5149
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-31.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ec61744b733fc0057e73b7e3d6028821adffe429",
+          "size": 19324
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-32.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "091689ff9d5c9cd26e3946a9bb7b7d7b2d7c8383",
+          "size": 22211
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-33.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8b759bae65f8e832619ecdfe565024b6715c8b94",
+          "size": 15218
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-34.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "051e844b2e7baadab1c65ead95adceebc9772f36",
+          "size": 20107
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-35.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c705c1a6bb69fb64f1465817ca98566b7ff61f95",
+          "size": 8462
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-35.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "07d91c2c070352357be0d42f9425ca9438efb499",
+          "size": 23145
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-36.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4b4461df88df06cc1f17c36719e354128d3d9654",
+          "size": 17000
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-37.b.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "974ff3f7f4b411cae0c9afb7eb0319b0ae76d3e3",
+          "size": 12958
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-37.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bfe09a19ed105e4e442c6186044781a54fdb5ec9",
+          "size": 19976
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-38.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b2e8d7db8e222178a7e57891266cb48c37ec5415",
+          "size": 20888
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-39.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "61d73c180e47658cbdbd4d68fec564ebce6eca30",
+          "size": 22164
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-40.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9752e88699fca8d28017a041e69b0b95c117405e",
+          "size": 11598
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-41.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2810c143b16a5dff24d5fb50e38c6f523c6ebe68",
+          "size": 15333
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-core-42.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b85bee5579f1490b1aa21e421b01f2d829e1144c",
+          "size": 10404
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-module-02.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "59bfc05e549a37fb14e88523607304f8e2ca2342",
+          "size": 34831
+        },
+        {
+          "path": "Claude-audit/work/findings/RiptOPL/ript-module-02.verify.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8a422c49156b771a5aee391de9ffce0f139c76ec",
+          "size": 13839
+        },
+        {
+          "path": "Claude-audit/work/inventory/RiptOPL.tsv",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b818ce41c3f47021260c4513dbdd04ff3653afcb",
+          "size": 123571
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-buildci-01.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c09df4a9087e46fc6a85542ca832312b2e29502b",
+          "size": 1315
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-01.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "64f8c0e2f25e4854809e10d219748b33151214c5",
+          "size": 2544
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-02.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "86e931e198a3d020f9b1c32dac06ed5a57864f81",
+          "size": 479
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-03.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5146bd05aa73a5b39f6e87b9cf3b5f433328c6b0",
+          "size": 921
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-04.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f02b52220ddc616162b5bd531d35cc32bd9b8323",
+          "size": 1046
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-05.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "deb0b22955557499ba4763be469bf5fb03f602ad",
+          "size": 266
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-06.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7085c20c786f86416987b4a8c6c160731e298fa2",
+          "size": 1676
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-07.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c986cfd2d89c0a47c18b7f0c1df2a7f8382bd761",
+          "size": 3419
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-08.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7047a6deda7c2f7accfeb8f3a770cd202d0b7980",
+          "size": 1809
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-09.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8b0cfaf6c3b6fe02d4651c10ae6ed522a0a265b5",
+          "size": 1446
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-10.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fe4953dc1facf70090a5f483bf6387169d99ed86",
+          "size": 1209
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-11.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8d760ca80f39fbf20af5c447d5fa18dc00e905ef",
+          "size": 396
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-12.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b365c685f44818ec581464a44dde18d55e26b1b6",
+          "size": 1686
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-14.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "679a5fc9f5533f4f7a35eb2802899b4a2838cf23",
+          "size": 759
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-15.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8da9d02c7ca0a698f37b62726c85fd4696085e7c",
+          "size": 1148
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-16.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6900d18ade30df07b58623a204ca743c66b69f56",
+          "size": 751
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-17.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3ab5b8a4351302f39e96a12f3d1ee72fcf8a2248",
+          "size": 691
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-18.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a154a1838754dffb609f118fdb2513ce24bb0ca1",
+          "size": 279
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-19.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "86c3bbce5ff481a621a9478510248aa9fe683e77",
+          "size": 618
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-20.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "040bf649ad27d7fd8ce7411023ca6687dba5b3d4",
+          "size": 3275
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-21.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "177cd0d8593a9f9548fad7b3a16868b47514eb42",
+          "size": 1452
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-22.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "72c2357e9c31e197604ed71e4d4182b8ce5143d4",
+          "size": 2483
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-23.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7eab4c657e266845cd3f6616b3d3109be19eb080",
+          "size": 1175
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-24.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a396e7154252c2bda11442dda7f3861dcd78dd8e",
+          "size": 1082
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-26.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1573d21eb5bc263f6795767c757bee1ab7a67570",
+          "size": 839
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-27.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f76ac7bd71a5cd594dc6df3810cba504f6462bef",
+          "size": 308
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-28.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3e3dbf00af47f2a4af97fd2377cc69dbb9a48f5c",
+          "size": 789
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-29.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "aea8066d586cf2a0203ae6c1d48c714b0c15dc30",
+          "size": 435
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-30.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "02abbb91980c5b160acfbc8ac2949fb5c47c2261",
+          "size": 1215
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-32.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a032fc1179196c00cbddb92ec3f27c15141afe62",
+          "size": 248
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-33.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1e2cdf97eb23d4b1bd9be3fb560c6ff45a2a00fc",
+          "size": 902
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-35.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "00e7c23880ad46ce9e832f407ea4925bc823bcab",
+          "size": 448
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-36.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d6e19db301817c2c70a8c4f4fca3d2bc42d4837f",
+          "size": 1349
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-38.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f0fd2c70893bd6d9662d8f11454191e6a5ba107d",
+          "size": 1587
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-39.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8817afc6136bf7ae4b2dd7f1da125fbf113d1245",
+          "size": 852
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-40.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e389876662f22163f2fc4855190f007830da1152",
+          "size": 2329
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-41.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e4ebdf0a348e8336a05ad450abd4c353f7e3712a",
+          "size": 329
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-core-42.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0062408f4eeaf380923e5988fa9fa777bcaa0e71",
+          "size": 1040
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-docs-01.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "178f062666675ee585ace3c84490b39aa85ddac2",
+          "size": 1397
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-docs-02.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d1491cf3bb04683e64a4a44d94c7bb9ea503b16d",
+          "size": 689
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-docs-03.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3128a12f22ce15f2de061b7416a9ad97364d58b9",
+          "size": 866
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-01.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "efd0d2d8fd7e75ea957c60bb7abd458458119af1",
+          "size": 3777
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-02.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "002e8eddc074964cb32cef57efb740344db26c65",
+          "size": 19537
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-03.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4d95a96e1622b7f67f74cf1225bdb9b71ab39a95",
+          "size": 14829
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-04.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a82d75519593ee55dbddfff3588856345eb9017b",
+          "size": 14122
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-05.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0e0a17a63fdfaa8f4dc6bdf14d008e1db89ab576",
+          "size": 16382
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-06.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5249d7a28e7d98ab16a091a60c34af25c2137766",
+          "size": 11558
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-07.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7b8f62e0048f7b9e986ef6f2fe10242954290177",
+          "size": 15477
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-08.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0e949ac9750ccbf09a501a0a414f245014c8f2ea",
+          "size": 4145
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-09.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f4c1ffb5ea0dccde97b5f95332625066788634e2",
+          "size": 2000
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-10.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "535a648007e38cdec78368c9b7d1373df67dc636",
+          "size": 19125
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-11.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cfcd0f0dab885db325dffb37bfcd879a71bd7a1c",
+          "size": 10223
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-12.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "edffea34881b046a1254069e639d730c7adacfba",
+          "size": 19166
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-13.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bb5516c1451dd0ed09b10c462bf3f7eb5c9a03c6",
+          "size": 14964
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-14.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3d835df0585b6f76ba5c18417688f5afcfb6e975",
+          "size": 10603
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-15.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6e39b9d7f332a2346f711912e7c21bc443fd240e",
+          "size": 6738
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-16.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1d94c1d124f72e8c4b5c217ea2b3e9739eed3d9d",
+          "size": 13982
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-17.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e8894ce73a5e6bd26d4ac65faca65bd86b6992f8",
+          "size": 11573
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-18.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b65e9c2fdcd143735e47ab9aca0fefb124bc2d2d",
+          "size": 14050
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-19.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4eb5187095681927dfb173cc60a85cd887a98728",
+          "size": 15375
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-20.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c85e8b03f570cf7b45e835380e5ba6c031f4f486",
+          "size": 20952
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-21.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1bf6fdeb282c2bdc255e37801098210110180198",
+          "size": 11466
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-22.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2f0c36d89395bead4d4f89374819f7087fb64b18",
+          "size": 10423
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-23.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0836e8fc8fd5461f80e315b65922194302f63eb6",
+          "size": 18441
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-24.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dab1eb313170a0f625825774f9bc9676521fa7d6",
+          "size": 12141
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-module-25.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "da28bf6830c9c18c962b85c6e6e9df9e37537a9a",
+          "size": 10584
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-support-01.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "de12e24bafbc1065483a725fce55fff99003e83a",
+          "size": 7530
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-support-02.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7c9d5538ca5e3506560e8c6ba8d871f7c1f2e6fc",
+          "size": 6138
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-support-03.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "49c14bdc1d80136f60406af94193c1d21ca26e3c",
+          "size": 5230
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-support-04.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ed56c16b46a5e4b9ab9900196564aac221371668",
+          "size": 3201
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-support-05.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2ac5c4b55d4d939eb58e2df4afed73ebf6ee6c1a",
+          "size": 3527
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-support-06.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9c382678383ffc06987434372ccee04c8fd58ac5",
+          "size": 3623
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-support-07.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6cb5559177152eceafdc0785116b159efa8ca4c0",
+          "size": 4555
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-support-08.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3278146fc5c561f061486219af365bc191953f48",
+          "size": 3464
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-support-09.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7b479776bc0abaa3f328ce0b96a0ef7c06d4dc43",
+          "size": 19608
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-support-10.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1e78d1f2599e43d9d36c37a5d9e9c51f7198b9ec",
+          "size": 7948
+        },
+        {
+          "path": "Claude-audit/work/leads/RiptOPL/ript-support-11.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "177bf21ba6827738b8d2e1b79fde186450d35ce1",
+          "size": 3630
+        },
+        {
+          "path": "Claude-audit/work/plan/RiptOPL.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c4f067422c0292c6f058d027274713f978a2150e",
+          "size": 398433
+        },
+        {
+          "path": "Claude-audit/work/plan/RiptOPL.units.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3b42c51f9c20bdbbf86202a6528e1ad26bcbad5e",
+          "size": 29236
+        },
+        {
+          "path": "Claude-audit/work/prompts/MERGE.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0237adddea9336eeaf41eb41d4ef0a4eb999d651",
+          "size": 3410
+        },
+        {
+          "path": "Claude-audit/work/prompts/READER.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b1c3bf84a846288617ec39ba14ef21b34b6f002c",
+          "size": 4495
+        },
+        {
+          "path": "Claude-audit/work/prompts/SWEEP.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7820295e6886eb33b430fdc83e00b070808dee5b",
+          "size": 6824
+        },
+        {
+          "path": "Claude-audit/work/prompts/VERIFIER.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "60fd5a46682bb39ad52dfd017bf42ccb9542b1d3",
+          "size": 3585
+        },
+        {
+          "path": "Claude-audit/work/prompts/lens-buildci.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3385cba6a4a1da27511daca0ac9ca9975ed5e42d",
+          "size": 1871
+        },
+        {
+          "path": "Claude-audit/work/prompts/lens-codec.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c639b301bfc98c89b168b671c9ad6522e1867155",
+          "size": 1482
+        },
+        {
+          "path": "Claude-audit/work/prompts/lens-defects.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "614e852f725c23f822751f0c54e2bfecbe0a50b9",
+          "size": 4530
+        },
+        {
+          "path": "Claude-audit/work/prompts/lens-docs.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "22ec3f9e22b6001711acc4b1b86ec03a35f23657",
+          "size": 1307
+        },
+        {
+          "path": "Claude-audit/work/prompts/lens-skim.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a51aa5dc5d328656d3c7b4780b90543fa77ade8d",
+          "size": 1781
+        },
+        {
+          "path": "Claude-audit/work/prompts/lens-structure.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0ef8542a9a8e2153f29ac298d453b82911e145af",
+          "size": 3190
+        },
+        {
+          "path": "Claude-audit/work/prompts/lens-support.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1a854b12a274193578ea407db9c5bb4d41f4d7e6",
+          "size": 1725
+        },
+        {
+          "path": "Claude-audit/work/scripts/check_merge.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0a880ceb9853e1112f1299e9f3d0c97fbcb8b814",
+          "size": 3573
+        },
+        {
+          "path": "Claude-audit/work/scripts/cond_sweep.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5172845f988fa45ca45507e3c282152b9d5139b6",
+          "size": 10057
+        },
+        {
+          "path": "Claude-audit/work/scripts/digest.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0f8356ff528da0e980827d8739794d7b7a422ae3",
+          "size": 3597
+        },
+        {
+          "path": "Claude-audit/work/scripts/dupes.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9645071ff0129a61c3a9c557f964499a8c1938e6",
+          "size": 9214
+        },
+        {
+          "path": "Claude-audit/work/scripts/gitmeta.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f7d592bb4289bc331d776f5fe7ea0d224f446b0b",
+          "size": 5618
+        },
+        {
+          "path": "Claude-audit/work/scripts/inventory.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "75ecb40e48751c656787721b5eca59c47568d0af",
+          "size": 3112
+        },
+        {
+          "path": "Claude-audit/work/scripts/leads.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0dcac9ecf15e6ad0c371d2a0a39f06b9ff685cfa",
+          "size": 8813
+        },
+        {
+          "path": "Claude-audit/work/scripts/plan_chunks.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a8b8ef4a2ebbe5c1a0dd4a03a8f9fc4995dacb43",
+          "size": 7736
+        },
+        {
+          "path": "Claude-audit/work/scripts/publish.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5ec87200b5e17d53dcfc931e8ea7ba51d15dd477",
+          "size": 3915
+        },
+        {
+          "path": "Claude-audit/work/scripts/publish_loop.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "848793f16822d250fb49c9eb5a6cee680dbbb454",
+          "size": 949
+        },
+        {
+          "path": "Claude-audit/work/scripts/render.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cb22ffbff09088d19f2150f0023c950378ef95d4",
+          "size": 16963
+        },
+        {
+          "path": "Claude-audit/work/scripts/rules.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "588ee4cd159bbb1e4956a1e41e61cf55e2d36da6",
+          "size": 7134
+        },
+        {
+          "path": "Claude-audit/work/scripts/show_chunk.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8e7184fb413295c2c2b11db41abb2b5a6977c292",
+          "size": 2935
+        },
+        {
+          "path": "Claude-audit/work/scripts/status.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "203116d98c5dd1fcf20675f0a6173a642acd4495",
+          "size": 3319
+        },
+        {
+          "path": "Claude-audit/work/scripts/summ.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8eb731873829f321013966c784a009135b6db746",
+          "size": 1504
+        },
+        {
+          "path": "Claude-audit/work/scripts/summary.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "84e00d6dda3ad3daaccc69801c647ce34c0ad805",
+          "size": 4218
+        },
+        {
+          "path": "Claude-audit/work/scripts/symrefs.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "29f308dea3ca6dd70bdab5ac4afee393fa25787a",
+          "size": 7430
+        },
+        {
+          "path": "Claude-audit/work/scripts/sync_to_pr.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d82941ea94f1eb490135fba46b18bf15364962d8",
+          "size": 7293
+        },
+        {
+          "path": "Claude-audit/work/scripts/units.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c6fb9fbbbc3d043e63080853d142ef60f0b96d6f",
+          "size": 2822
+        },
+        {
+          "path": "Claude-audit/work/scripts/validate_findings.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d4dfb3edaa19dd84723557351ce61c41c7ea22d9",
+          "size": 10800
+        },
+        {
+          "path": "Claude-audit/work/setup.sh",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d1958b6a834d8956562c99a52068561debf38aa5",
+          "size": 672
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/core06-counts.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d28bd3b2e0bfb27f54651fded0fcd48ab7f6d12d",
+          "size": 4191
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/core06-counts2.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e7ddfb931e038b18698b834749ee69526f85764b",
+          "size": 4620
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/core06-names.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9c7033d5d2507d5c7dcdfb59dea1e99f3867fce1",
+          "size": 2903
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/core06-names2.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "25f8f41da9f1b53f0dc2589dd954938ddcb440e9",
+          "size": 3132
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/core10-hits.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ad675bc5cef69caefa0e9b1695f7d0f097248cb9",
+          "size": 37662
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ctags-files.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "aa07610a2f78636e774fc1633aa878a93fad1aab",
+          "size": 40407
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/m02_diff.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fbc409e0d65295b77e7d76470d41aec0c0dd1f04",
+          "size": 909
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-01.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9fe89cb8144fec8964cf7e7ebf27222b3dc8e609",
+          "size": 1138
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-01.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "981c13adc01f7c9feb2415065cbeaf4970e446b2",
+          "size": 566
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-02.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "644f0c4b99e3a6ce5e3e333bcd89f26686299441",
+          "size": 1439
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-02.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bfd4b0a1ca5911b80da3accafffd2807492ff868",
+          "size": 1359
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-03.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "53d1369956b458b4e5dc72c458146cc35941b770",
+          "size": 1644
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-03.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e0ecc9f91570cb66744c5be82b5ea708139f2f61",
+          "size": 1527
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-04.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5b249f4c5d5bacb028664a238cc5df44e4877477",
+          "size": 890
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-04.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f7b6159abc79b79c6f7884967951f7d9dc94f1f1",
+          "size": 2286
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-05.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fd162dbac1e77f9d122630c4122a08c8ae4f8cb4",
+          "size": 1268
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-05.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "222133f9a7f93dbd47b1c5fb67dd7e3435622692",
+          "size": 1330
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-06.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a9af43c74ee392832086726f34ca1289c90c8718",
+          "size": 1302
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-06.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6ea222119bb3a1540b75e1c91c122f8b923adaf1",
+          "size": 1147
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-07-count.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6a52443ee74b3169d42f58fa7b1b929757747bf5",
+          "size": 1000
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-07-re.py",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2777a89de84a5bf6e3d1b7104023c079091df212",
+          "size": 970
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-07.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6d7473e3462ee1eadbf29ea6bb324a35ca4d7f4a",
+          "size": 1410
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-07.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "066e9a11e4d6b675ae8582944b5139285aff3a7a",
+          "size": 716
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-08.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cf63be365de9c7591f0747cbd992ff26985f75ed",
+          "size": 1459
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-08.globals.txt",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8058f8c6959d3292a9c8f3450090e9cd21889e5c",
+          "size": 2403
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-08.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "613a98a5f05f0e036b5edf0d363d10e42db10730",
+          "size": 421
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-09.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e38e1da46293e40eff3e4931bd1c8250b86c77d0",
+          "size": 1097
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-09.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f8a9e8e1d11bb2b53ed4bf5e006ed9c6b7593408",
+          "size": 1019
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-10.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b78eaabba13f24c7e84dc6f7dc4d96679451e7e7",
+          "size": 1499
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-10.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "90f63b1a6a7a01404d87da158ad300125132147b",
+          "size": 487
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-11.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6137c5ffb447a1d16400e2687472915c20426ed7",
+          "size": 1153
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-11.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a992da49a4fba12f27185ba9a00f6d3f98cc6bfb",
+          "size": 1123
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-12.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "461ce512bbbf18813bcd9b90faa5580bb98832af",
+          "size": 1129
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-12.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5822f4e543d667066740f2f6c133322bceaa3524",
+          "size": 1283
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-13.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f62a7e0ae9f5dae1cba702c9c2fafd909eeb15fe",
+          "size": 951
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-13.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "98bb69a8b63149cc01495aeac016e80056979cf5",
+          "size": 1968
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-14.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b4ec6c65e392543d176856d5e24a4cb6cdae04ac",
+          "size": 1353
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-14.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6d02ca0fcfe0547492a1b7c8cd9dfb6d0b17ae8c",
+          "size": 953
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-15.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "93e531c8d964d5c15b6c140d6d7b0ff874e4b3df",
+          "size": 1558
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-15.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bf6d044ea5edb0c05b4f67895b73d3750d85050a",
+          "size": 2444
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-16.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "803967958e3bf27d1f0e3ed56fb13893b925b8bf",
+          "size": 1546
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-16.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6b3706ec3f4bd0f4d0ba5a7c54816a1c020228f2",
+          "size": 3309
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-17.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4ef94c8eb4fb31f652c5252972a8d29f80504ac0",
+          "size": 1582
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-17.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7e02d2914c094e9462177abb63cac5988a60cc58",
+          "size": 1123
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-18.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c1a94052426dc9a73a7ee2c949eb31ebd61c86ce",
+          "size": 1774
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-18.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b258001f192f5b62f0b7a77397fba4f008abde5e",
+          "size": 1315
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-19.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "168305b2f0cfb784471407a1afb08e308e8187cd",
+          "size": 1571
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-19.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "82cc89a66d9d663d2188413bba98bf979a7cd0ac",
+          "size": 795
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-20.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a3a0c2950291637c0eef42a3f063e1f4447e6645",
+          "size": 1404
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-20.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4b967f5eb1bca8d1cb173ab356cca0b94db4aed5",
+          "size": 1455
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-21.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "aa0f21fa71b8706c2fd7a36adb0c794689c71471",
+          "size": 1285
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-21.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "991355d145851b6c80e2485ebf1d72f25f2dc8fc",
+          "size": 830
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-22.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "22b549fb52f7ec2babebe41936af0d54f7ede0d1",
+          "size": 1700
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-22.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "72ec41e13189ea710f65f512bcd061464ca1836b",
+          "size": 2242
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-23.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bc3aae80d0fca5068ea6c35372ccb385bdb7d3f0",
+          "size": 1627
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-23.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "91800c95456027c66048d859e58c248f9fd2fafb",
+          "size": 1122
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-24.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4cc74c5bf2ff42d1f0378375f282bf77578ffaaa",
+          "size": 1343
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-24.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "222de243ba9106b32dbb78247cab240a549ee93b",
+          "size": 3157
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-25.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "67eb699f66a54faa084dd4d480b1f22c618c2c65",
+          "size": 1473
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-25.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8f3d945e359a2cf3a930cf91e2be493507b09eaa",
+          "size": 189
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-26.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "35c7164f43c4475acd36a1c31c5f6dab02c5fe76",
+          "size": 1328
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-26.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d0777887dd128ec2f9bdc35a353e8e5dd0c136f0",
+          "size": 1288
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-27.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dd10da1145e7a5ed45c099a7e5676536afbf4d53",
+          "size": 1171
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-27.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6ce403f6fa409efc7153002eefb7d3277b7d5599",
+          "size": 1938
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-28.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "abbc69dc089efa5efcc9cf09b5f4458b901a2b56",
+          "size": 1571
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-28.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fd4b64578b345286e6c794e0e0082e21e7a359bc",
+          "size": 1310
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-29.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bf37fa3e88c2e685f9ce7d4cae5ee17c62d1c4c7",
+          "size": 1009
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-29.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c5db221eb0a546b68a660b007522b8f28e6894e1",
+          "size": 3342
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-30.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "53b36090d1fa4a8e317aae83afd87e3ad12b175a",
+          "size": 1221
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-30.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7e858b95416f520fdfe2a7bbeaa9050b94c19384",
+          "size": 1895
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-31.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "20243b475bcb2587fbfae133ed7e2cd012b17703",
+          "size": 1028
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-31.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "48608af75bb458327b1ea513ccf469e4d83fa446",
+          "size": 1371
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-32.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "83e5199559ddb3634745a03827792faab1f849b5",
+          "size": 1323
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-32.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "33ed0d054443ac2e0cdbf302173ac146a650adf6",
+          "size": 819
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-33.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f8654f9cfa61890ab95edf7afd78571ccaa2fbdb",
+          "size": 2079
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-33.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c9fae7a1d00f0fff9a2c673af84870f1fc2cba9d",
+          "size": 466
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-34.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5e7299129a830961c3369d6c9b8703cf2f92c480",
+          "size": 111
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-35.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f0a69b7f39e6ce2fbdb9cef8b12b3e2975898496",
+          "size": 1065
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-35.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c4916592819add18846b61016df7689cd7dcee76",
+          "size": 107
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-36.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "51bc955675b61eca76e684d33d45e7c69ada97d1",
+          "size": 583
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-36.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "11ac39464fba15dd3f2ad9700cee15ac454b8120",
+          "size": 1546
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-37.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1db9f9042d70270b16389dc2bee9edcbb1624bde",
+          "size": 1347
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-37.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2076b0ac902575cabccec2f46dca2d1a44c6265d",
+          "size": 715
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-38.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ebfb2e5b977ed40e528dfb19737cb905cd4715ee",
+          "size": 973
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-38.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5002fd0f729e6918cde42a92c00371933e4aadf1",
+          "size": 1422
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-39.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9281aec3e1f9dfbd088d2780291ea0264746c382",
+          "size": 1271
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-39.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7e472f003166aed5a8e76d9699fe60c24c7343bf",
+          "size": 1100
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-40.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6e2e1401ace1ffe73ddee1636d46925a4edb8775",
+          "size": 1362
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-41.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a82dc2ea024a0eb682a09433a8fbbb97e5e2bdd8",
+          "size": 1329
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-41.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a0cce5068891c5d595ae637d7abe637bf84ae2b0",
+          "size": 1373
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-42.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8278f41532c4e8d749c898da953e6212a7f07511",
+          "size": 1300
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-core-42.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "869c5ba6646e47e59a9771cdd4478532f2a2a41c",
+          "size": 305
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-module-01.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c623e80bd5ca0ec33d4c02a82158fdb681c2fb00",
+          "size": 626
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-module-02.b.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2196769cadeb0869508ef1c79fefa41ec6d3752b",
+          "size": 274
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-module-02.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fa8f3b7d9a97efbaad3f205c5eda36e593e70b04",
+          "size": 2043
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-module-03.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f4bebc84222769ba5d9400333e52d443cda7b1b0",
+          "size": 1030
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-module-05.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "72aa034ddfbde4fb6364b4b870d75b2769b6f735",
+          "size": 1342
+        },
+        {
+          "path": "Claude-audit/work/tmp/RiptOPL/ript-module-06.notes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4ef91ada0dfa970a14d4b987edbd2ade46ea04f0",
+          "size": 764
+        },
+        {
+          "path": "Claude-audit/work/workflows/audit-read-verify.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9a585b478acdc063452c35cfa73f0a80947c5079",
+          "size": 17958
+        },
+        {
+          "path": "Claude-audit/work/workflows/audit-read-verify.template.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bd0e7acacbf36e95eaeef508f19c991210427e7b",
+          "size": 6686
+        },
+        {
+          "path": "Claude-audit/work/workflows/audit-sweep-merge.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5e21665d98904e5a5c3b57d3415135007f68b3bb",
+          "size": 6605
+        }
+      ]
+    }
+  ]
+}
