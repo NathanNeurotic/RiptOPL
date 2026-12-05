@@ -106,6 +106,24 @@ int main(void)
     CHECK(find("0012A400 25344 FF=1280 gamesnd1+123", NULL) == row + 1, "then the next, the 8-character module name whole");
     CHECK(find("00150000 64 FF=3 cdvdman+10", &colour) == row + 2 && colour == FDS_C_TEXT, "a short run, not marked");
     CHECK(find("00160000", NULL) < 0, "a block with no run is left out");
+    CHECK(find("IOP CRASH", NULL) < 0, "no crash line without a crash");
+
+    // An IOP crash (#185: an address error in the game's sound module).
+    h.iop.exc_count = 1;
+    h.iop.exc_cause = 4 << 2;
+    h.iop.exc_epc = 0x807EC;
+    h.iop.exc_ra = 0x80C10;
+    h.iop.exc_badvaddr = 0xC2203792;
+    freeze_diag_screen_compose(&r, &h, &p, 0);
+    row = find("IOP CRASH CODE 4: ADDRESS ERROR ON LOAD", &colour);
+    CHECK(row > 0 && colour == FDS_C_WARN, "the crash named");
+    CHECK(find("AT gamesnd1+7EC CALLER gamesnd1+C10", &colour) == row + 1 && colour == FDS_C_WARN, "where it crashed and its caller");
+    CHECK(find("BAD ADDRESS C2203792", NULL) == row + 2, "the address an address error tried");
+    CHECK(find("ALLOCS 40", NULL) == row + 3, "the crash comes before the heap counts");
+    h.iop.exc_cause = 10 << 2;
+    freeze_diag_screen_compose(&r, &h, &p, 0);
+    CHECK(find("IOP CRASH CODE 10: RESERVED INSTRUCTION", NULL) > 0 && find("BAD ADDRESS", NULL) < 0, "no bad address for other codes");
+    h.iop.exc_count = 0;
     for (i = 0; i < FDS_LINES; i++)
         if (strlen(p.text[i]) > FDS_CHARS)
             rows_ok = 0;

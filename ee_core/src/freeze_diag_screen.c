@@ -93,6 +93,29 @@ static void ln_where(fds_line_t *l, const heap_diag_iop_t *h, unsigned int addr)
     ln_hex(l, addr, 8);
 }
 
+// The exception codes an IOP crash can carry (COP0 Cause bits 2-6).
+static const char *fds_exc_name(unsigned int code)
+{
+    switch (code) {
+        case 4:
+            return "ADDRESS ERROR ON LOAD";
+        case 5:
+            return "ADDRESS ERROR ON STORE";
+        case 6:
+            return "BUS ERROR ON FETCH";
+        case 7:
+            return "BUS ERROR ON DATA";
+        case 9:
+            return "BREAKPOINT";
+        case 10:
+            return "RESERVED INSTRUCTION";
+        case 12:
+            return "OVERFLOW";
+        default:
+            return "EXCEPTION";
+    }
+}
+
 static const char *fds_trigger(unsigned int t)
 {
     switch (t) {
@@ -156,6 +179,30 @@ void freeze_diag_screen_compose(const freeze_diag_report_t *r, const heap_diag_s
     } else {
         const heap_diag_iop_t *iop = &h->iop;
         int shown = 0;
+
+        // An IOP crash first: the module and offset it happened at, and its caller.
+        if (iop->exc_count != 0) {
+            unsigned int code = (iop->exc_cause >> 2) & 0x1F;
+
+            l.n = 0;
+            ln_str(&l, "IOP CRASH CODE ");
+            ln_dec(&l, code);
+            ln_str(&l, ": ");
+            ln_str(&l, fds_exc_name(code));
+            fds_put(p, row++, FDS_C_WARN, l.s);
+            l.n = 0;
+            ln_str(&l, "AT ");
+            ln_where(&l, iop, iop->exc_epc);
+            ln_str(&l, " CALLER ");
+            ln_where(&l, iop, iop->exc_ra);
+            fds_put(p, row++, FDS_C_WARN, l.s);
+            if (code == 4 || code == 5) { // an address error: the address it tried
+                l.n = 0;
+                ln_str(&l, "BAD ADDRESS ");
+                ln_hex(&l, iop->exc_badvaddr, 8);
+                fds_put(p, row++, FDS_C_WARN, l.s);
+            }
+        }
 
         l.n = 0;
         ln_str(&l, "ALLOCS ");

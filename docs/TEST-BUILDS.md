@@ -78,6 +78,15 @@ page appears at all within 20 seconds of a freeze, the main CPU itself stopped, 
 reporting too. A game that closes its controller port for more than 15 seconds gets the page too:
 say so if the page appears while the game was still fine.
 
+If the I/O processor crashed (an address error, a bus error...), the page says so in orange right
+under the game: `IOP CRASH CODE 4: ADDRESS ERROR ON LOAD`, the module and offset it crashed at and
+its caller (`AT SPU2_SYN+87EC CALLER SPU2_SYN+8C10`), and for an address error the address it tried.
+CDVDMAN installs the IOP's default exception handler in this build: on a crash it writes those values
+into the same record and stops the I/O processor there, so the photo is enough even though the file
+cannot be saved. `RIPTFRZ.TXT` has them as an `iop_crash` line when it can be written. This is
+[WizardDeliki](https://github.com/WizardDeliki)'s diagnostic, the one that found the Tales of the Abyss
+crash (#185).
+
 If the combo does nothing, report that and confirm Compatibility Mode 6 was off. An unresponsive
 combo alone does not establish a main-CPU freeze: IGR can be disabled or fail to detect input.
 Compatibility Mode 6 turns IGR off, so it also turns this report off. The configuration is

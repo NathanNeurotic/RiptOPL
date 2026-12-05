@@ -249,6 +249,15 @@ int main(void)
         len = freeze_diag_format_heap(&h, out, sizeof(out));
         CHECK(contains("failed_alloc size=65536 mode=0 by=sounddrv+0x00000010"), "failed allocation listed");
         CHECK(contains("heap_hint=1 IOP allocation(s) failed"), "failed-allocation hint first");
+        CHECK(!contains("iop_crash"), "no crash line without a crash");
+
+        h.iop.exc_count = 1;
+        h.iop.exc_cause = 4 << 2;
+        h.iop.exc_epc = 0x607EC;
+        h.iop.exc_ra = 0x60C10;
+        h.iop.exc_badvaddr = 0xC2203792;
+        len = freeze_diag_format_heap(&h, out, sizeof(out));
+        CHECK(contains("iop_crash code=4 at=sounddrv+0x000007EC caller=sounddrv+0x00000C10 badvaddr=0xC2203792\n"), "IOP crash listed");
     }
 
     if (failures == 0)
