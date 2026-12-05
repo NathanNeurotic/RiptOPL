@@ -43,6 +43,9 @@ A heartfelt thank you to developers who have contributed pull requests directly 
 - **[#638](https://github.com/NathanNeurotic/RiptOPL/pull/638)** (`NFS Ember export`, merged) — added an optional second NFS export for Ember games, so PS2 and Ember libraries on separate exports both list. Tested by him on a PS2 slim. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/2f21af5ad7b22e5f6d203894b34ea7c992dd1ff7)
 ### [@mistys13](https://github.com/mistys13)
 - **[#596](https://github.com/NathanNeurotic/RiptOPL/pull/596)** (`RetroAchievements`, merged) — made telemetry strictly opt-in, gated polling and card updates on a valid runtime, and added regression coverage. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/4b0f127b3ae83da42f6d2458b8d798e4a8317434)
+### [@Pentaa555](https://github.com/Pentaa555)
+
+- **[#619](https://github.com/NathanNeurotic/RiptOPL/pull/619)** (`Controllers`, merged via [#670](https://github.com/NathanNeurotic/RiptOPL/pull/670)) — contributed wired Xbox One and Xbox Series controller support in the menu and in-game PADEMU, plus PADEMU for physical PS2 discs. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/145b4ed98a1e74844ba2341ab995918b2aa5c82a)
 ### [@seaweedflow](https://github.com/seaweedflow)
 - **[#461](https://github.com/NathanNeurotic/RiptOPL/pull/461)** (`HDD PS1 list`, closed): a cached PS1 list for the internal HDD, so L3 flips stop rescanning the drive.
 ### [@oMrRexD](https://github.com/oMrRexD) (MrRexD) of [sd2cloud](https://github.com/oMrRexD/sd2cloud)
