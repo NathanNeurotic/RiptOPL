@@ -98,10 +98,7 @@ def notice(kit_url):
     """The shared download buttons and compatibility warning."""
     name = kit_url.rsplit("/", 1)[1]
     return (download_buttons() + f"> [!WARNING]\n> ## {EXPERIMENTAL_NOTICE}\n>\n"
-            f"> Regular Build Kit: [{name}]({kit_url})\n\n"
-            "**Downloads:** [Jump to the download tables](#download-tables) or use the "
-            "[RiptOPLite picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite). "
-            "Use these instead of searching the raw GitHub Assets list.\n\n")
+            f"> Regular Build Kit: [{name}]({kit_url})\n\n")
 
 
 def download_buttons():
@@ -118,35 +115,41 @@ def download_buttons():
     ) + "\n\n"
 
 
-KIT_WHY = ("Not sure what to pick? Take this one. It has everything ready to copy, and the remaining downloads "
-           "is optional.")
+CHANGELOG_OPEN = "<details>\n<summary><strong>Changelog and release information</strong></summary>\n\n"
+CHANGELOG_CLOSE = "\n</details>\n\n"
+KIT_WHY = "Complete installation kit; recommended for new users."
 
 
-def tables(names, downloads, version, kit, recommended=(), advice="", kit_why=KIT_WHY):
-    """The Recommended list, then visible loader and other-file tables, as Markdown.
-
-    kit: the full install kit, always the first recommendation: a file in names, or the https link of the kit
-    in another release (RiptOPLite has none of its own). recommended: [(asset name, why)], each a file in names;
-    advice: a line after them. Every name gets a link."""
+def tables(names, downloads, version, kit, recommended=(), advice="", kit_why=KIT_WHY, modular=False):
+    """Visible download tables; stars identify specific recommended downloads."""
     names = sorted(set(names))
-    if kit.startswith("https://"):
-        kit_link = f"[{kit.rsplit('/', 1)[1]}]({kit})"
-    elif kit in names:
-        kit_link = link(downloads, kit)
-    else:
-        raise ValueError(f"the full kit is not in the release: {kit}")
-    # The kit is a heading of its own so nobody misses it; the other picks stay a plain list under it.
-    out = ["## Recommended downloads\n", f"### Start here: {kit_link}\n", kit_why]
-    if recommended:
-        out.append("")
-    for name, why in recommended:
+    recommendations = dict(recommended)
+    for name in recommendations:
         if name not in names:
             raise ValueError(f"recommended download is not in the release: {name}")
-        out.append(f"- **{link(downloads, name)}** - {why}")
-    if advice:
-        out += ["", advice]
+    if kit.startswith("https://"):
+        kit_link = f"[Full RiptOPL install kit]({kit})"
+    elif kit in names:
+        label = ("RetroAchievements install kit" if unversioned(kit, version) == "RIPTOPL-RetroAchievements.zip"
+                 else "Full install kit")
+        kit_link = link(downloads, kit, label)
+    else:
+        raise ValueError(f"the full kit is not in the release: {kit}")
+    kits = [f"| ★ {kit_link} | {kit_why} |"]
+    package_names = {kit}
+    for name, why in recommended:
+        if unversioned(name, version) == "RIPTOPL-RetroAchievements.zip" and name != kit:
+            kits.append(f"| ★ {link(downloads, name, 'RetroAchievements install kit')} | {why} |")
+            package_names.add(name)
+    out = ["## Downloads", "", "★ = recommended for the stated use. Use these tables instead of GitHub Assets.", "",
+           "| Installation kit | Choose this if… |", "|---|---|", *kits]
+    if modular:
+        out += ["| [RiptOPLite build picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite) | "
+                "Choose custom features; RetroAchievements requires Networking. |"]
     builds, others = {}, []
     for name in names:
+        if name in package_names:
+            continue
         part = loader_part(name, version)
         if part is None:
             others.append((*describe(name, version), name))
@@ -159,23 +162,18 @@ def tables(names, downloads, version, kit, recommended=(), advice="", kit_why=KI
         files = builds[build]
 
         def cell(unpacked):
-            return " · ".join(link(downloads, files[(unpacked, kind)], kind)
+            return " · ".join(("★ " if files[(unpacked, kind)] in recommendations else "") +
+                              link(downloads, files[(unpacked, kind)], kind)
                               for kind in ("ELF", "PSU", "ZIP") if (unpacked, kind) in files) or "-"
-        rows.append(f"| {build} | {LOADERS[build]} | {cell(False)} | {cell(True)} |")
-    # Plain Markdown headings and tables stay visible without requiring a click.
-    out += ["", "## Download tables", "",
-            "**Choose your build below.** Use the download links in these tables instead of searching the "
-            "raw GitHub Assets list. For modular RiptOPLite builds, use the "
-            "[RiptOPLite picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite)."]
+        description = LOADERS[build]
+        if build in ("RIPTOPL", "RIPTOPL-RA"):
+            description += " ELF for existing installs; PSU for memory-card installation."
+        rows.append(f"| {build} | {description} | {cell(False)} | {cell(True)} |")
     if rows:
         out += ["", f"### Loaders: {len(rows)} builds, packed and unpacked",
                 "",
-                "**ELF** = standalone loader; **PSU** = memory-card install package; **ZIP** = package with companion files. "
-                "Choose Packed normally. "
-                "Each loader goes in its own folder, `APP_` plus its ELF name (`APP_RIPTOPL-DS5/RIPTOPL-DS5.ELF`); "
-                "the PSU makes that folder on a memory card. Unpacked (UNPAKT) loaders skip the decompression step: "
-                "try one if a packed loader shows a black screen from your launcher. Check for Updates keeps every "
-                "loader on its own build, packed or unpacked.", "",
+                "**ELF** = standalone loader · **PSU** = memory-card install · **ZIP** = bundled package. "
+                "Packed is the usual choice; UNPAKT skips decompression.", "",
                 "| Build | What it is | Packed | Unpacked |", "|---|---|---|---|", *rows]
     if others:
         out += ["", f"### Other files: {len(others)}", "",
