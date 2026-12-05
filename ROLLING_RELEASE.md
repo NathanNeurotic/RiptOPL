@@ -109,12 +109,20 @@ builds have no updater; every other loader updates to its own build, packed or u
 `rolling-ra` publishes `RIPTOPL-RA-VARIANTS.zip`, including the
 supported PADEMU0 and unpacked RA loaders.
 
-`rolling-lite` publishes eight `RIPTOPLITE-<DEVICE>.ELF` files,
-eight `RIPTOPLITE-RA-<DEVICE>.zip` files containing their pinned
-RA companions, and verified licenses, source/provenance, checksum and
-manifest assets. There is no Lite full-install kit. Published archive
-filenames carry version suffixes; the installed ELF and PSU filenames
-remain stable. See [RiptOPLite](docs/RIPTOPLITE.md) and
+`rolling-lite` publishes:
+
+- Single-device storage builds for USB, MX4SIO, i.LINK, HDD and MMCE.
+  Each comes in standard and RA editions.
+- Modular builds, including `N` for Networking. Both the single-device storage
+  and modular builds include packed and unpacked ELFs and PSUs. The RA builds
+  also include ZIPs with their pinned companions.
+- Twelve updater-only ELF aliases for the former SMB, UDPFS and UDPBD builds.
+  The packed and unpacked names in each edition match the corresponding
+  `N` ELF byte for byte.
+- Verified licenses, source and provenance files, checksums and manifests.
+
+Published ZIP filenames carry version suffixes. Installed ELF and PSU
+filenames remain stable. See [RiptOPLite](docs/RIPTOPLITE.md) and
 [Build configurations](docs/BUILD-CONFIGURATIONS.md).
 
 ## Preview and publication
