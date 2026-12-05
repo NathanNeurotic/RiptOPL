@@ -364,9 +364,10 @@ static int parse_buf(const char *buf)
                         cheat_index++; // Move to the next cheat entry
                         strncpy(gCheats[cheat_index].name, temp_name, CHEAT_NAME_MAX);
                         gCheats[cheat_index].name[CHEAT_NAME_MAX] = NUL;
-                        // Auto mode runs every cheat; Select mode starts from the master codes
-                        // alone, and the game's remembered picks are applied on top (cheatconfig.cpp).
-                        gCheats[cheat_index].enabled = (gCheatMode == 0) || cheatConfigIsMasterCode(gCheats[cheat_index].name);
+                        // Auto mode runs every cheat but the opt-in PCSX2 patches; Select mode starts from
+                        // the master codes alone, and the game's remembered picks are applied on top (cheatconfig.cpp).
+                        gCheats[cheat_index].enabled = (gCheatMode == 0 && !cheatConfigIsOptIn(gCheats[cheat_index].name)) ||
+                                                       cheatConfigIsMasterCode(gCheats[cheat_index].name);
                         temp_name[0] = NUL; // Clear temp_name after use
                     }
                     // Add the cheat code to the current cheat entry

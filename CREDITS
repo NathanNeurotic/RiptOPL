@@ -315,6 +315,12 @@ Code credit:
   - classiphil - found why the MMCE Game ID was skipped with Neutrino on the card's own
     mmceN: storage, and wrote and tested on a real PS2 the fix in issue #570 (PRs #571, #572).
 
+Cheat pack (the standard kit's CHT/cht.tar, tools/cheat_pack.py):
+  - El_isra and the OPL-Widescreen-Cheats contributors - master codes and widescreen codes
+    (https://github.com/PS2-Widescreen/OPL-Widescreen-Cheats, CONTRIBUTORS.MD).
+  - The PCSX2 team and the pcsx2_patches contributors - the game patches
+    (https://github.com/PCSX2/pcsx2_patches), as compiled by hacan359's xeRAbora 2.4.
+
 If you want the canonical, actively-maintained project, it lives at
 https://github.com/ps2homebrew/Open-PS2-Loader - please support it. This fork is a
 downstream labor of love, not a replacement, and it exists only because that

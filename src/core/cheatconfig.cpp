@@ -50,6 +50,11 @@ int cheatConfigIsMasterCode(const char *name)
            !strcmp(normalized, "enable code (must be on)");
 }
 
+int cheatConfigIsOptIn(const char *name)
+{
+    return name != NULL && !strncmp(name, "PCSX2: ", 7);
+}
+
 static int cheatConfigNamesMatch(const char *a, const char *b)
 {
     char na[CHEAT_NAME_MAX + 1], nb[CHEAT_NAME_MAX + 1];
