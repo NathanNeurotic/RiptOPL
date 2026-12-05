@@ -9,7 +9,7 @@ start = pad.index("#ifdef RETROACHIEVEMENTS\n/* Compatibility Mode 6")
 handlers = pad[start:pad.index("// Hook function for libpad", start)]
 assert "#ifdef RETROACHIEVEMENTS\nstatic int RA_Intc_ID = -1;\n#endif" in pad
 hooks = (ROOT / "ee_core/src/syshook.c").read_text(encoding="utf-8")
-assert "if ((g_compat_mask & COMPAT_MODE_6) && ra_snap_iop != 0)" in hooks
+assert "if (((g_compat_mask & COMPAT_MODE_6) || g_ee_core_config.igrStack == NULL) && ra_snap_iop != 0)" in hooks
 program = r'''
 #include <assert.h>
 #include <stdio.h>

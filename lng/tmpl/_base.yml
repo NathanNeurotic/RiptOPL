@@ -1802,7 +1802,7 @@ gui_strings:
 - label: HINT_SMBCACHE
   string: "Only matters while a game is running, and has nothing to do with game lists. The game's small disc reads come from a buffer of this many 2 KB blocks (16 = 32 KB). 0 turns it off. Leave it at 16 unless a game misbehaves."
 - label: HINT_CORE_LOADER
-  string: "Core for this game where both are supported. HTTP is <OPL>-only. Default follows Game Launching, except on UDPFS/UDPBD, where it means Neutrino."
+  string: "Core for this game where both are supported. HTTP is <OPL>-only. Default follows Game Launching."
 - label: HINT_DMA_MODE
   string: "Internal HDD transfer mode for this game. Lower it if the game stutters or freezes."
 - label: HINT_DNAS_GAMEID
@@ -2959,3 +2959,77 @@ gui_strings:
 - comment: 'Settings: heading over the three buffer-size rows (one per kind of device).'
   label: GAME_READ_BUFFER
   string: In-Game Read Buffer
+- comment: Check for Updates, after the new ELF is installed. Yes downloads the release's language files and writes them over the ones RiptOPL found.
+  label: UPDATE_LANGUAGES_ASK
+  string: Also update your language files to match this build?
+- comment: Check for Updates. The language files could not be downloaded or did not match the release's checksum. The new ELF is still installed.
+  label: UPDATE_LANGUAGES_FAILED
+  string: Could not download the language files. They were not changed.
+- comment: Check for Updates. 1st %d the language files written, 2nd %d the language files the release had for this device.
+  label: UPDATE_LANGUAGES_PARTIAL
+  string: Updated %d of %d language files. The others could not be written.
+- comment: SMB game set to Neutrino, but the SMB port is not 445, the only one Neutrino uses. Neutrino still starts.
+  label: NEUTRINO_SMB_PORT_WARN
+  string: Neutrino reaches SMB on port 445 only. Starting Neutrino anyway; if it cannot reach the share, set the game to the OPL core.
+- comment: Network (SMB or NFS) game set to Neutrino with a VMC on the share, which Neutrino cannot write. A yes/no question. Yes starts Neutrino without the VMC; No goes back to the menu.
+  label: NEUTRINO_NET_VMC_WARN
+  string: Neutrino cannot write a VMC on the network share. Start Neutrino without the VMC? Saves will go to the memory card.
+- comment: Check for Updates. The release's language files were downloaded, but none of them is a language this device has. Nothing was changed.
+  label: UPDATE_LANGUAGES_NONE
+  string: The release has none of your language files. They were not changed.
+- comment: Settings > Theme > Colors. A row whose choices set all the colours at once.
+  label: COLOR_SCHEME
+  string: Color Scheme
+- comment: Settings > Theme > Colors, hint for the Color Scheme row.
+  label: HINT_COLOR_SCHEME
+  string: Set all the colors below at once. Custom keeps your own.
+- comment: Settings > Theme > Colors, Color Scheme choice. The colors you set yourself.
+  label: COLOR_CUSTOM
+  string: Custom
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_RED
+  string: Red
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_GREEN
+  string: Green
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_PURPLE
+  string: Purple
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_ORANGE
+  string: Orange
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_TEAL
+  string: Teal
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_PINK
+  string: Pink
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_GRAY
+  string: Gray
+- comment: Network page, NFS. An optional second export that holds the EMBER folder (Ember PS1 games) and their ART folder. Keep "server:/export" as it is.
+  label: NFS_EMBER_EXPORT
+  string: Ember Export
+- label: HINT_NFS_EMBER_EXPORT
+  string: "Optional. An export with the EMBER folder for Ember PS1 games, and their ART folder: /export on the same server, or server:/export on another one (an IP address or NetBIOS name). Empty: Ember games are read from the NFS Export."
+- comment: Neutrino launch stopped because the drive could not report where the game's file (or its VMC) sits. %d is the error number.
+  label: NEUTRINO_FRAGMAP_FAILED
+  string: "Could not read where this game's files sit on the drive (error %d). Check the drive on the PC; launch aborted."
+
+- label: DIAGNOSTICS_DEVICES
+  string: Devices
+
+- label: DIAGNOSTICS_HARDWARE
+  string: Hardware
+
+- label: DIAGNOSTICS_EMBER
+  string: Ember Defaults
+
+- label: HINT_DIAGNOSTICS_SECTION
+  string: Select this row, then use Left or Right to change section. Select again to return to the other controls.
+
+- comment: Network page, SMB. An optional second share on the same server that holds the EMBER folder (Ember PS1 games) and their ART folder.
+  label: SMB_EMBER_SHARE
+  string: Ember Share
+- label: HINT_SMB_EMBER_SHARE
+  string: "Optional. A second share on the same server, with the same user and password, that holds the EMBER folder for Ember PS1 games and their ART folder. Empty: Ember games are read from the Share."

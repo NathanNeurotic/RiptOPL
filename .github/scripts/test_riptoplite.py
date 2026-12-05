@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -13,6 +14,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import build_edition as editions
 import lite_devices as lite
 import publish_lite
+import release_table
 
 
 def embedded(config):
@@ -21,6 +23,29 @@ def embedded(config):
 
 
 class DefinitionTests(unittest.TestCase):
+    def test_modular_definitions_match_the_selected_features(self):
+        self.assertEqual(64, len(lite.MODULAR_DEVICES))
+        required_core = {"bdm_cdvdman", "bdm_mcemu", "usbmass_bd_mini_fork", "mcman", "mcserv"}
+        for code in lite.MODULAR_DEVICES:
+            network = lite.modular_network(code)
+            for edition in ([editions.LITE, editions.LITE_RA] if network else [editions.LITE]):
+                with self.subTest(edition=edition, code=code):
+                    main, names = embedded(editions.definition(edition, device=code))
+                    self.assertIn("RIPTOPLITE_MODULAR", main["defines"])
+                    self.assertLessEqual(required_core, names)
+                    for feature, (define, modules) in lite.MODULAR_FEATURES.items():
+                        enabled = code != "CORE" and feature in code
+                        self.assertEqual(enabled, define in main["defines"])
+                        self.assertEqual(modules if enabled else set(), modules & names)
+                    self.assertEqual(lite.DVR if "H" in code and "S" in code else set(), lite.DVR & names)
+                    self.assertEqual(network, "RIPTOPL_UPDATER" in main["defines"])
+                    self.assertEqual(network, "mbedtls" in main["libs"])
+                    self.assertLessEqual(len(editions.update_asset(edition, device=code, unpacked=True)), 31)
+
+    def test_modular_ra_requires_networking(self):
+        with self.assertRaisesRegex(ValueError, "RetroAchievements requires Networking"):
+            editions.definition(editions.LITE_RA, device="CORE")
+
     def test_each_device_keeps_its_drivers_and_the_backbone(self):
         _, full = embedded(editions.definition("riptopl"))
         for edition in editions.LITES:
@@ -92,7 +117,7 @@ class ChannelTests(unittest.TestCase):
     VERSION = '#define OPL_VERSION "v1.2.0-Beta-4000-abcdef0-PS2BUILD-Korium-GCC"\n'
     SUITE = {"ps2build_version": "ps2build 1", "components": {"ps2sdk": "abc"}, "ports": {"libogg": "def"}}
 
-    def make_root(self, root, sha, tamper=None):
+    def make_root(self, root, sha, tamper=None, modular=None):
         kit = {**self.SUITE, "version": self.VERSION}
         write_manifest(root / "release-ra", **kit)
         (root / "release-ra" / "LICENSE-USMB2.txt").write_text("lgpl", encoding="utf-8")
@@ -102,28 +127,30 @@ class ChannelTests(unittest.TestCase):
                          "neutrino/ORBIT-RA.json", "neutrino/LICENSE", *publish_lite.RA_KIT_FILES):
                 z.writestr(name, name)
             z.writestr("APPS/APP_RIPTOPL-RA/RIPTOPL-RA.ELF", "full")
-        for edition, options in editions.LITES.items():
-            for device in lite.DEVICES:
-                name = lite.elf_name(device, options["ra"])
-                elf = b"\x7fELF" + f"{edition}-{device}".encode()
-                stage = root / f"{edition}-{device}"
-                manifest = {"repository": "NathanNeurotic/RiptOPL", "source_commit": sha, "dirty": False,
-                            "edition": edition, "device": device, "compiler": "gcc", "configuration": "standard",
-                            "theme": options["theme"], "ra": options["ra"], **self.SUITE, "elf": name,
-                            "elf_sha256": hashlib.sha256(elf).hexdigest(),
-                            "unpacked_elf": publish_lite.unpacked_name(device, options["ra"]),
-                            "unpacked_elf_sha256": hashlib.sha256(elf + b"-unpakt").hexdigest(),
-                            # Each build names its edition and device in LOCALVERSION (build_edition.py).
-                            "version": self.VERSION.replace("Korium-GCC", f"{options['title']}-{lite.DEVICES[device]['title']}-GCC")}
-                if tamper == (edition, device):
-                    manifest["source_commit"] = "b" * 40
-                elif tamper == ("ports", edition, device):
-                    manifest["ports"] = {"libogg": "cached"}
-                elif tamper == ("version", edition, device):
-                    manifest["version"] = manifest["version"].replace("4000", "4001")
-                write_manifest(stage, **manifest)
-                (stage / name).write_bytes(elf)
-                (stage / publish_lite.unpacked_name(device, options["ra"])).write_bytes(elf + b"-unpakt")
+        for ra, device in publish_lite.release_builds(modular):
+            edition = editions.LITE_RA if ra else editions.LITE
+            options = editions.LITES[edition]
+            name = lite.elf_name(device, options["ra"])
+            elf = b"\x7fELF" + f"{edition}-{device}".encode()
+            stage_root = root if device in lite.DEVICES else root / "lite-batch-fixture"
+            stage = stage_root / f"{edition}-{device}"
+            manifest = {"repository": "NathanNeurotic/RiptOPL", "source_commit": sha, "dirty": False,
+                        "edition": edition, "device": device, "compiler": "gcc", "configuration": "standard",
+                        "theme": options["theme"], "ra": options["ra"], **self.SUITE, "elf": name,
+                        "elf_sha256": hashlib.sha256(elf).hexdigest(),
+                        "unpacked_elf": publish_lite.unpacked_name(device, options["ra"]),
+                        "unpacked_elf_sha256": hashlib.sha256(elf + b"-unpakt").hexdigest(),
+                        # Each build names its edition and device in LOCALVERSION (build_edition.py).
+                        "version": self.VERSION.replace("Korium-GCC", f"{options['title']}-{lite.device_title(device)}-GCC")}
+            if tamper == (edition, device):
+                manifest["source_commit"] = "b" * 40
+            elif tamper == ("ports", edition, device):
+                manifest["ports"] = {"libogg": "cached"}
+            elif tamper == ("version", edition, device):
+                manifest["version"] = manifest["version"].replace("4000", "4001")
+            write_manifest(stage, **manifest)
+            (stage / name).write_bytes(elf)
+            (stage / publish_lite.unpacked_name(device, options["ra"])).write_bytes(elf + b"-unpakt")
 
     def test_channel_holds_all_elfs_and_ra_install_zips(self):
         sha = "a" * 40
@@ -168,6 +195,50 @@ class ChannelTests(unittest.TestCase):
                     self.assertIn(f'SET "SAS" "{folder}"', files["APPINFO.PBT"].decode())
             self.assertIn("LICENSE-MBEDTLS.txt", sums)
 
+    def test_modular_preview_packages_and_full_updater_index(self):
+        version = "v1.2.0-Beta-4000"
+        sha = "a" * 40
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.make_root(root, sha, modular="preview")
+            path, sums = publish_lite.assemble(root, sha, modular="preview")
+            self.assertEqual(publish_lite.verify(path, "preview"), sums)
+            for alias, canonical in publish_lite.network_update_aliases().items():
+                self.assertEqual((path / alias).read_bytes(), (path / canonical).read_bytes())
+                self.assertEqual(sums[alias], sums[canonical])
+                self.assertFalse((path / f"APP_{alias[:-4]}.psu").exists())
+                self.assertFalse((path / alias.replace(".ELF", ".zip")).exists())
+            self.assertEqual(len(publish_lite.network_update_aliases()), 12)
+            self.assertEqual(len(publish_lite.expected_assets("full")), 513)
+            self.assertTrue(all(device not in publish_lite.NETWORK_LEGACY_DEVICES
+                                for _, device in publish_lite.release_builds("full")))
+            versioned_sums = [f"{digest}  {name.replace('.zip', f'-{version}.zip')}\n"
+                              for name, digest in sums.items()]
+            compact = publish_lite.updater_sums(versioned_sums, version, "preview")
+            compact_names = {line[66:] for line in compact.splitlines()}
+            self.assertLessEqual(set(publish_lite.network_update_aliases()), compact_names)
+            raw = "RIPTOPLITE-RA-NHXISM-UNPAKT.ELF"
+            archive = raw.removesuffix(".ELF") + ".zip"
+            folder = publish_lite.app_folder(raw)
+            with zipfile.ZipFile(path / archive) as kit:
+                self.assertEqual(kit.read(f"APPS/{folder}/{raw}"), (path / raw).read_bytes())
+                self.assertIn("neutrino/modules/raagent.irx", kit.namelist())
+            (path / "RIPTOPLITE-CORE.ELF").write_bytes(b"corrupt")
+            with self.assertRaisesRegex(ValueError, "checksum mismatch"):
+                publish_lite.verify(path, "preview")
+
+        full = publish_lite.modular_downloads(version)
+        updates = publish_lite.modular_updates()
+        legacy = publish_lite.expected_assets()
+        self.assertEqual(len(full), 448)
+        self.assertEqual(len(updates), 128)
+        self.assertTrue(legacy.isdisjoint(full))
+        self.assertTrue(updates <= full)
+        lines = [f"{'a' * 64}  {name}\n" for name in sorted(legacy | full)]
+        compact = publish_lite.updater_sums(lines, version, "full")
+        self.assertEqual({line[66:] for line in compact.splitlines()}, legacy | updates)
+        self.assertLess(len(compact.encode()), publish_lite.SUMS_LIMIT)
+
     def test_a_build_from_another_commit_is_refused(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -189,22 +260,40 @@ class ChannelTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "different versions"):
                 publish_lite.assemble(root, "a" * 40)
 
-    def test_notes_link_every_download(self):
+    def test_modular_notes_lead_with_download_buttons(self):
+        version = "v1.2.0-Beta-4000"
+        names = [n.replace(".zip", f"-{version}.zip") for n in publish_lite.expected_assets("full")]
+        names += ["SHA256SUMS.txt", "SHA256SUMS-ALL.txt"]
+        body = publish_lite.release_notes("a" * 40, version, lambda *a: "b" * 40 + "\x00Add lite", names=names)
+        self.assertTrue(body.startswith(release_table.download_buttons()))
+        self.assertIn("You do not need to browse the GitHub Assets list.", body)
+        self.assertIn("RetroAchievements requires Networking.", body)
+        self.assertNotIn("RIPTOPLITE-CORE.ELF)", body)
+        self.assertNotIn("RIPTOPLITE-USB.ELF)", body)
+        self.assertIn("/releases/download/rolling-lite/SHA256SUMS-ALL.txt)", body)
+        self.assertNotIn("RIPTOPLITE-SMB.ELF)", body)
+        self.assertIn("update-only aliases", body)
+        legacy = publish_lite.release_notes("a" * 40, version, lambda *a: "b" * 40 + "\x00Add lite")
+        self.assertTrue(legacy.startswith(release_table.download_buttons()))
+        self.assertNotIn("SHA256SUMS-ALL.txt", legacy)
+
+    def test_notes_use_picker_instead_of_loader_table(self):
         body = publish_lite.release_notes("a" * 40, "v1.2.0-Beta-4000", lambda *a: "b" * 40 + "\x00Add [lite]")
-        for options in lite.DEVICES.values():
-            self.assertIn(f"/releases/download/rolling-lite/RIPTOPLITE-{options['title']}.ELF)", body)
-            self.assertIn(f"/releases/download/rolling-lite/RIPTOPLITE-RA-{options['title']}-v1.2.0-Beta-4000.zip)", body)
-            self.assertIn(f"/releases/download/rolling-lite/RIPTOPLITE-{options['title']}-UNPAKT.ELF)", body)
-            self.assertIn(f"/releases/download/rolling-lite/RIPTOPLITE-RA-{options['title']}-UNPAKT-v1.2.0-Beta-4000.zip)", body)
-        self.assertLess(body.index("## Recommended downloads"), body.index("<h3>Loaders:"))
-        # The full RiptOPL kit leads every release, Lite included: it is the safe pick for anyone unsure.
-        self.assertIn("## Recommended downloads\n\n### Start here: [RIPTOPL-v1.2.0-Beta-4000.zip](https://github.com/NathanNeurotic/"
-                      "RiptOPL/releases/download/rolling/RIPTOPL-v1.2.0-Beta-4000.zip)\n\nNot sure what to pick?", body)
-        self.assertTrue(body.startswith("> [!WARNING]\n> ## RetroAchievements and IGR Menu are Experimental, "
+        self.assertTrue(body.startswith(release_table.download_buttons() +
+                                        "> [!WARNING]\n> ## RetroAchievements and IGR Menu are Experimental, "
                                         "Regular Build Kit Recommended for Best Reliability and Compatibility."))
+        self.assertLess(body.index("<details>"), body.index("## Changes"))
+        self.assertLess(body.index("## Changes"), body.index("</details>"))
+        self.assertLess(body.index("</details>"), body.index("## Download RiptOPLite"))
+        self.assertEqual(body.count("<details>"), 1)
+        self.assertEqual(body.count("</details>"), 1)
+        self.assertTrue(body.endswith(release_table.lite_picker()))
+        self.assertIn("[![OPEN RIPTOPLITE DOWNLOAD PICKER]", body)
+        self.assertIn("https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite", body)
+        self.assertNotIn("### Loaders:", body)
+        self.assertNotIn("|---|", body)
+        self.assertNotIn("/releases/download/rolling-lite/RIPTOPLITE-", body)
         self.assertIn(r"Add \[lite\]", body)
-        for link in re.findall(r"\]\((\S+?\.zip)\)", body):
-            self.assertTrue(link.endswith("-v1.2.0-Beta-4000.zip"), link)
 
 
 class DefaultsOffTests(unittest.TestCase):
@@ -221,6 +310,45 @@ class DefaultsOffTests(unittest.TestCase):
         settings = (ROOT / "src/core/settings.cpp").read_text()
         self.assertRegex(settings, r"intSetting\(CONFIG_OPL_LITE_START_MODE, &gLiteStartMode, START_MODE_DISABLED\)")
         self.assertIn("CFG_LITEMODE", (ROOT / "src/ui/dialogs.cpp").read_text())
+
+    def test_saving_a_supported_default_replaces_the_hidden_preference(self):
+        src = (ROOT / "src/core/riptlite.cpp").read_text()
+        start = src.index("void liteRestoreDeviceKeys(")
+        restore = src[start:src.index("\n}\n", start) + 3]
+        harness = r"""
+#include <cassert>
+#include <cstddef>
+#define RIPTOPLITE_MODULAR
+#define CONFIG_OPL_DEFAULT_DEVICE "default_device"
+enum { BDM_MODE, ETH_MODE, APP_MODE };
+struct config_set_t { int device; };
+static int gDefaultDevice = BDM_MODE;
+static int gOmittedDefaultDevice = ETH_MODE;
+static const char *kDeviceKeys[] = {nullptr};
+static bool gPresent[1];
+static char gRemembered[1][16];
+static void configSetInt(config_set_t *cfg, const char *, int value) { cfg->device = value; }
+static void configSetStr(config_set_t *, const char *, const char *) { assert(false); }
+static void configRemoveKey(config_set_t *, const char *) { assert(false); }
+""" + restore + r"""
+int main() {
+    config_set_t cfg{BDM_MODE};
+    liteRestoreDeviceKeys(&cfg); // An unrelated save preserves the hidden network page.
+    assert(cfg.device == ETH_MODE);
+    cfg.device = gDefaultDevice = APP_MODE;
+    liteRestoreDeviceKeys(&cfg);
+    assert(cfg.device == APP_MODE);
+    cfg.device = gDefaultDevice = BDM_MODE;
+    liteRestoreDeviceKeys(&cfg);
+    assert(cfg.device == BDM_MODE);
+}
+"""
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "default_device.cpp"
+            exe = Path(temp) / "default_device"
+            source.write_text(harness, encoding="utf-8")
+            subprocess.run(["g++", "-std=c++17", "-Wall", "-Wextra", "-Werror", str(source), "-o", str(exe)], check=True)
+            subprocess.run([str(exe)], check=True)
 
 
 if __name__ == "__main__":

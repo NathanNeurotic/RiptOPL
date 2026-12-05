@@ -1046,6 +1046,16 @@ translations:
   UPDATE_STALLED_RESTART: Unduhan pembaruan habis waktu sebelum pemasangan. Mulai ulang RiptOPL jika konsol masih sibuk.
   DATE_TIME_SYNC_DNS: PS2 punya alamat jaringan, tetapi tidak dapat mencari server waktu. Perlu jalur ke internet, misalnya kabel ke router atau ke PC yang berbagi koneksinya. Dengan alamat statis, periksa Gateway dan DNS di Pengaturan Jaringan.
   VCD_NAME_NOT_READABLE: POPSTARTER tidak dapat membuka nama dengan karakter ini. Ganti nama game.
+  COLOR_SCHEME: "Skema Warna"
+  HINT_COLOR_SCHEME: "Atur semua warna di bawah sekaligus. Kustom mempertahankan warna Anda sendiri."
+  COLOR_CUSTOM: "Kustom"
+  COLOR_RED: "Merah"
+  COLOR_GREEN: "Hijau"
+  COLOR_PURPLE: "Ungu"
+  COLOR_ORANGE: "Jingga"
+  COLOR_TEAL: "Hijau Kebiruan"
+  COLOR_PINK: "Merah Muda"
+  COLOR_GRAY: "Abu-abu"
 # Corrections reviewed by a native Indonesian speaker (2026-11). These replace the upstream
 # OPL language pack strings too; see lng/README.md.
 overrides:

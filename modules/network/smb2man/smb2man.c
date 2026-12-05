@@ -4,7 +4,8 @@
 
   It registers the same iomanX device as smbman ("smb", so every "smb0:" path is unchanged) and
   answers the same devctl interface from ps2smb.h (LOGON, OPENSHARE, ECHO, ...), so the EE side
-  only chooses which of the two modules to load. Only one of them is ever resident.
+  only chooses which of the two modules to load. Only one of them is ever resident. Both serve a
+  second share on the same logon as smb1: (the menu's Ember Share), see smb2man_open_share1.
 
   The protocol work is Ronnie Sahlberg's usmb2, a tiny SMB2 client, vendored under usmb2/ (MIT;
   see usmb2/VENDORED.txt for the commit and the small local patch). usmb2.c is compiled into this
@@ -217,6 +218,7 @@ _Static_assert(offsetof(struct usmb2_context, buf) % 8 == 0, "usmb2_context.buf 
 #undef read
 #undef write
 #undef close
+#define CMD_TREE_DISCONNECT 4 // closing smb1:'s share; usmb2 has no call for it
 
 #define STATUS_NO_MORE_FILES         0x80000006
 #define STATUS_NO_SUCH_FILE          0xC000000F
@@ -248,6 +250,17 @@ static char conn_password[64];
 static char conn_share[256]; // the share OPENSHARE connected, for the keepalive's reconnect
 static int conn_valid = 0;
 static int share_open = 0;
+/*
+  smb1: (iomanX unit 1) is a second share on the same server, opened as a second TREE CONNECT on
+  the session that smb0: opened, so it uses the same login: the menu's Ember Share. OPENSHARE on
+  smb1: connects it once smb0:'s share is open; CLOSESHARE on smb1: forgets it alone. Every request
+  carries the tree id of the unit it is for (smb2man_use). A session the keepalive builds again
+  connects both. Every other unit is smb0:, as it always was.
+*/
+static char conn_share1[256]; // smb1:'s share, "" for none; kept across a lost session
+static uint32_t tree0, tree1; // the session's tree ids for smb0: and smb1:
+static int share1_open = 0;
+static unsigned share1_gen = 0; // bumped whenever smb1:'s share ends; its open directories keep it
 // Set when a share that was open is gone (a reply that never came, a failed keepalive) and
 // nothing has connected it again. ECHO reports it, so the menu's Refresh reconnects at once, as
 // it does with smbman; LOGON, OPENSHARE and LOGOFF clear it.
@@ -291,6 +304,7 @@ struct smb2man_file
     uint8_t fid[16];
     uint64_t pos, size;
     int used, writable;
+    int unit;     // 1: on smb1:'s share
     unsigned gen; // bumped on every open of this slot; privdata carries it (see smb2man_slot)
 };
 
@@ -305,6 +319,8 @@ struct smb2man_dir
 {
     uint8_t fid[16];
     unsigned session; // session_gen at dopen: a handle from an ended session gets -EBADF
+    int unit;         // 1: on smb1:'s share
+    unsigned gen1;    // share1_gen at dopen, for smb1:
     int len, off, eof;
     uint8_t data[SMB2MAN_DIRBUF];
 };
@@ -461,6 +477,20 @@ static int smb2man_errno(int fallback)
 }
 
 //-------------------------------------------------------------------------
+// Send the unit's requests to its share: 0, or -ENODEV when smb1: has none open. Lock held, smb2 set.
+static int smb2man_use(int unit)
+{
+    if (unit == 1 && !share1_open)
+        return -ENODEV;
+    smb2->tree_id = unit == 1 ? tree1 : tree0;
+    return 0;
+}
+
+static int smb2man_unit(iop_file_t *f)
+{
+    return (f != NULL && f->unit == 1) ? 1 : 0;
+}
+
 // End the session without waiting on the network. Called with the lock held.
 static void smb2man_free_session(void)
 {
@@ -468,6 +498,10 @@ static void smb2man_free_session(void)
 
     for (i = 0; i < MAX_OPEN_FILES; i++)
         file_table[i].used = 0;
+    if (share1_open) {
+        share1_open = 0;
+        share1_gen++;
+    }
     if (smb2 != NULL) {
         if (smb2->fd >= 0)
             smb2man_sock_close(smb2->fd);
@@ -504,12 +538,13 @@ static void smb2man_teardown(void)
 
     if (smb2 != NULL && smb2->fd >= 0 && share_open) {
         for (i = 0; i < MAX_OPEN_FILES && smb2->fd >= 0; i++) {
-            if (file_table[i].used)
+            if (file_table[i].used && smb2man_use(file_table[i].unit) == 0)
                 usmb2_close(smb2, file_table[i].fid);
         }
     }
     smb2man_free_session();
     share_open = 0;
+    conn_share1[0] = '\0'; // the menu opens smb1: again after smb0:
 }
 
 //-------------------------------------------------------------------------
@@ -647,7 +682,32 @@ static struct usmb2_context *smb2man_connect(int *dialect)
     return u;
 }
 
-// Open conn_share as the session. Returns 0 or OPENSHARE's error. Called with the lock held.
+/*
+  TREE CONNECT conn_share1 on the session u, as smb1:. 0 when it is open; the session's tree id is
+  smb0:'s again afterwards. A share the server refuses leaves the session as it was; a socket that
+  died under the request is the caller's to see (u->fd < 0). Called with the lock held.
+*/
+static int smb2man_open_share1(struct usmb2_context *u)
+{
+    char unc[2 + sizeof(conn_ipstr) + 1 + sizeof(conn_share1)];
+    int rv = -1;
+
+    if (strlen(conn_ipstr) + strlen(conn_share1) + 3 <= 127) { // as smb2man_connect
+        sprintf(unc, "\\\\%s\\%s", conn_ipstr, conn_share1);
+        if (usmb2_treeconnect(u, unc) == 0) {
+            tree1 = u->tree_id;
+            share1_open = 1;
+            share1_gen++;
+            rv = 0;
+        }
+    }
+    u->tree_id = tree0;
+    printf("smb2man: share %s %s on smb1:\n", conn_share1, rv == 0 ? "open" : "refused");
+    return rv;
+}
+
+// Open conn_share as the session, and conn_share1 on it when one is set. Returns 0 or OPENSHARE's
+// error, which is smb0:'s alone: smb1: may stay closed. Called with the lock held.
 static int smb2man_open_share(void)
 {
     struct usmb2_context *u;
@@ -660,10 +720,17 @@ static int smb2man_open_share(void)
 
     smb2man_free_session();
     smb2 = u;
+    tree0 = u->tree_id;
     smb2_dialect = dialect;
     share_open = 1;
     session_lost = 0;
     printf("smb2man: share %s open, SMB dialect 0x%04x\n", conn_share, dialect);
+    if (conn_share1[0] != '\0') {
+        smb2man_open_share1(u);
+        smb2man_check_session(); // the socket died under it: the session is lost, as for any request
+        if (smb2 == NULL)
+            return -SMB_DEVCTL_LOGON_ERR_LOGON;
+    }
     return 0;
 }
 
@@ -796,12 +863,12 @@ static int smb2man_lock_idle(void)
     return 0;
 }
 
-// Take the lock for a call that needs the share, or say why not. Returns 0 with the lock held.
-static int smb2man_lock_share(void)
+// Take the lock for a call that needs f's share, or say why not. Returns 0 with the lock held.
+static int smb2man_lock_share(iop_file_t *f)
 {
     if (smb2man_lock_idle() < 0)
         return -EBUSY;
-    if (smb2 == NULL || !share_open) {
+    if (smb2 == NULL || !share_open || smb2man_use(smb2man_unit(f)) < 0) {
         UNLOCK();
         return -ENODEV;
     }
@@ -835,7 +902,7 @@ static int smb2man_open(iop_file_t *f, const char *filename, int flags, int mode
     if (filename == NULL)
         return -EINVAL;
 
-    rv = smb2man_lock_share();
+    rv = smb2man_lock_share(f);
     if (rv < 0)
         return rv;
 
@@ -870,6 +937,7 @@ static int smb2man_open(iop_file_t *f, const char *filename, int flags, int mode
     file->size = rd64(&smb2->buf[48]); // EndOfFile in the CREATE reply
     file->pos = 0;
     file->writable = writable;
+    file->unit = smb2man_unit(f);
     file->used = 1;
     file->gen = (file->gen + 1) & SMB2MAN_GEN_MASK;
     f->privdata = (void *)(uintptr_t)((unsigned)slot | (file->gen << SMB2MAN_SLOT_BITS));
@@ -891,7 +959,7 @@ static int smb2man_close(iop_file_t *f)
         return -EBADF;
     }
 
-    if (smb2 != NULL && smb2->fd >= 0) {
+    if (smb2 != NULL && smb2->fd >= 0 && smb2man_use(file_table[slot].unit) == 0) {
         usmb2_close(smb2, file_table[slot].fid);
         smb2man_check_session();
     }
@@ -911,7 +979,7 @@ static int smb2man_lock_file(iop_file_t *f)
         return -EBUSY;
     LOCK();
     slot = smb2man_slot(f);
-    if (slot < 0 || smb2 == NULL) {
+    if (slot < 0 || smb2 == NULL || smb2man_use(file_table[slot].unit) < 0) {
         UNLOCK();
         return -EBADF;
     }
@@ -1171,6 +1239,14 @@ static void smb2man_name_utf8(char *out, int outmax, const uint8_t *in, int unit
 }
 
 //-------------------------------------------------------------------------
+// The open directory d is still on the server, and requests now go to its share. Lock held.
+static int smb2man_dir_live(const struct smb2man_dir *d)
+{
+    if (smb2 == NULL || d->session != session_gen || (d->unit == 1 && d->gen1 != share1_gen))
+        return 0;
+    return smb2man_use(d->unit) == 0;
+}
+
 static int smb2man_dopen(iop_file_t *f, const char *dirname)
 {
     char path[MAX_PATH_LEN];
@@ -1181,7 +1257,7 @@ static int smb2man_dopen(iop_file_t *f, const char *dirname)
     if (dirname == NULL)
         return -EINVAL;
 
-    rv = smb2man_lock_share();
+    rv = smb2man_lock_share(f);
     if (rv < 0)
         return rv;
 
@@ -1208,6 +1284,8 @@ static int smb2man_dopen(iop_file_t *f, const char *dirname)
     memcpy(d->fid, fid, 16);
     free(fid);
     d->session = session_gen;
+    d->unit = smb2man_unit(f);
+    d->gen1 = share1_gen;
     d->len = d->off = d->eof = 0;
 
     f->privdata = (void *)d;
@@ -1229,8 +1307,8 @@ static int smb2man_dclose(iop_file_t *f)
         return -EBADF;
     }
 
-    // A directory of an ended session has nothing left on the server to close.
-    if (smb2 != NULL && smb2->fd >= 0 && d->session == session_gen) {
+    // A directory of an ended session (or of a closed smb1: share) has nothing left on the server to close.
+    if (smb2 != NULL && smb2->fd >= 0 && smb2man_dir_live(d)) {
         usmb2_close(smb2, d->fid);
         smb2man_check_session();
     }
@@ -1286,7 +1364,7 @@ static int smb2man_dread(iop_file_t *f, iox_dirent_t *dirent)
     LOCK();
 
     d = (struct smb2man_dir *)f->privdata;
-    if (d == NULL || smb2 == NULL || d->session != session_gen) {
+    if (d == NULL || !smb2man_dir_live(d)) {
         UNLOCK();
         return -EBADF;
     }
@@ -1326,12 +1404,11 @@ static int smb2man_getstat(iop_file_t *f, const char *filename, iox_stat_t *stat
     uint8_t st[56]; // FileNetworkOpenInformation
     int rv;
 
-    (void)f;
 
     if (filename == NULL || stat == NULL)
         return -EINVAL;
 
-    rv = smb2man_lock_share();
+    rv = smb2man_lock_share(f);
     if (rv < 0)
         return rv;
 
@@ -1356,13 +1433,12 @@ static int smb2man_mkdir(iop_file_t *f, const char *dirname, int mode)
     uint8_t st[56];
     int rv;
 
-    (void)f;
     (void)mode;
 
     if (dirname == NULL)
         return -EINVAL;
 
-    rv = smb2man_lock_share();
+    rv = smb2man_lock_share(f);
     if (rv < 0)
         return rv;
 
@@ -1391,12 +1467,11 @@ static int smb2man_rmdir(iop_file_t *f, const char *dirname)
     uint8_t st[56];
     int rv;
 
-    (void)f;
 
     if (dirname == NULL)
         return -EINVAL;
 
-    rv = smb2man_lock_share();
+    rv = smb2man_lock_share(f);
     if (rv < 0)
         return rv;
 
@@ -1424,12 +1499,11 @@ static int smb2man_remove(iop_file_t *f, const char *filename)
     char path[MAX_PATH_LEN];
     int rv;
 
-    (void)f;
 
     if (filename == NULL)
         return -EINVAL;
 
-    rv = smb2man_lock_share();
+    rv = smb2man_lock_share(f);
     if (rv < 0)
         return rv;
 
@@ -1450,12 +1524,11 @@ static int smb2man_rename(iop_file_t *f, const char *oldname, const char *newnam
     char newpath[MAX_PATH_LEN];
     int rv;
 
-    (void)f;
 
     if (oldname == NULL || newname == NULL)
         return -EINVAL;
 
-    rv = smb2man_lock_share();
+    rv = smb2man_lock_share(f);
     if (rv < 0)
         return rv;
 
@@ -1666,10 +1739,11 @@ static int smb2man_share_entries(uint8_t *stub, int len, smbGetShareList_in_t *i
             break; // the reply was longer than SHARELIST_BUF: the shares before this one stand
         if (rd32(ent + 8) && smb2man_ndr_string(&str, end, entry->ShareComment, sizeof(entry->ShareComment)) < 0)
             entry->ShareComment[0] = '\0';
-        // Type 0 is a disk share, 0x40000000 a temporary one; IPC$, printers and the hidden admin shares
-        // (C$) have other types. The menu keeps 31 bytes of a share's name: a longer one could not be
+        // The low 16 bits are the share's kind: 0 a disk share. The high bits are flags (special for the
+        // drive roots C$ and ADMIN$, temporary, cluster) and keep no share out; IPC$, printers and
+        // devices are other kinds. The menu keeps 31 bytes of a share's name: a longer one could not be
         // opened from the list.
-        if ((rd32(ent + 4) & ~0x40000000u) != 0 || entry->ShareName[0] == '\0' || strlen(entry->ShareName) > 31)
+        if ((rd32(ent + 4) & 0xffffu) != 0 || entry->ShareName[0] == '\0' || strlen(entry->ShareName) > 31)
             continue;
         smb2man_send_ee(entry, sizeof(*entry), (uint8_t *)in->EE_addr + n * sizeof(*entry));
         n++;
@@ -1732,12 +1806,96 @@ static int smb2man_share_list(smbGetShareList_in_t *in)
     return rv;
 }
 
+// Close smb1:'s share: its open files, then the tree. The session and smb0: stay. Lock held.
+static void smb2man_close_share1(void)
+{
+    int i;
+
+    if (!share1_open)
+        return;
+    if (smb2 != NULL && smb2->fd >= 0) {
+        smb2->tree_id = tree1;
+        for (i = 0; i < MAX_OPEN_FILES && smb2->fd >= 0; i++) {
+            if (file_table[i].used && file_table[i].unit == 1)
+                usmb2_close(smb2, file_table[i].fid);
+        }
+        if (smb2->fd >= 0) {
+            memset(smb2->buf, 0, sizeof(smb2->buf));
+            smb2->buf[4 + 64] = 4; // TREE_DISCONNECT: StructureSize 4
+            usmb2_build_request(smb2, CMD_TREE_DISCONNECT, 4, 4, NULL, 0, NULL, 0);
+        }
+        if (smb2->fd >= 0)
+            smb2->tree_id = tree0;
+    }
+    for (i = 0; i < MAX_OPEN_FILES; i++) {
+        if (file_table[i].unit == 1)
+            file_table[i].used = 0;
+    }
+    share1_open = 0;
+    share1_gen++;
+    smb2man_check_session();
+}
+
+/*
+  smb1:'s devctls. OPENSHARE connects the named share as a second tree on the session smb0:'s
+  OPENSHARE opened (the same server and logon), CLOSESHARE closes it, and ECHO says whether it is
+  open without a round trip: smb0:'s ECHO tests the session both use. A share the server refuses
+  stays named, so a session the keepalive builds again tries it again.
+*/
+static int smb2man_devctl1(int cmd, void *arg, unsigned int arglen)
+{
+    int rv;
+
+    switch (cmd) {
+        case SMB_DEVCTL_OPENSHARE: {
+            smbOpenShare_in_t *openshare = (smbOpenShare_in_t *)arg;
+
+            if (arg == NULL || arglen < sizeof(smbOpenShare_in_t))
+                return -EINVAL;
+            if (smb2man_lock_idle() < 0)
+                return -EBUSY;
+            if (smb2 == NULL || !share_open) {
+                UNLOCK();
+                return -ENODEV;
+            }
+            smb2man_close_share1();
+            if (smb2 == NULL) { // the session died under the close
+                UNLOCK();
+                return -ENODEV;
+            }
+            openshare->ShareName[sizeof(openshare->ShareName) - 1] = '\0';
+            strncpy(conn_share1, openshare->ShareName, sizeof(conn_share1) - 1);
+            conn_share1[sizeof(conn_share1) - 1] = '\0';
+            rv = smb2man_open_share1(smb2) == 0 ? 0 : -SMB_DEVCTL_LOGON_ERR_LOGON;
+            smb2man_check_session();
+            last_use_tick = keepalive_ticks;
+            UNLOCK();
+            return rv;
+        }
+
+        case SMB_DEVCTL_CLOSESHARE:
+            if (smb2man_lock_idle() < 0)
+                return -EBUSY;
+            smb2man_close_share1();
+            conn_share1[0] = '\0';
+            UNLOCK();
+            return 0;
+
+        case SMB_DEVCTL_ECHO:
+            return (smb2 != NULL && share_open && share1_open) ? 0 : -ENODEV;
+    }
+
+    return -EINVAL;
+}
+
 static int smb2man_devctl(iop_file_t *f, const char *name, int cmd, void *arg, unsigned int arglen, void *buf, unsigned int buflen)
 {
     int rv;
 
-    (void)f;
     (void)name;
+
+    if (smb2man_unit(f) == 1)
+        return smb2man_devctl1(cmd, arg, arglen);
 
     switch (cmd) {
         case SMB_DEVCTL_GETPASSWORDHASHES:

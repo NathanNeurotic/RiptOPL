@@ -180,7 +180,7 @@ with tempfile.TemporaryDirectory() as directory:
 for path, signature, prefix in (
     ('src/sources/bdmlaunch.cpp', 'void BdmLauncher::launchCue(', 'ps1Prefix, cueName'),
     ('src/sources/mmcesupport.cpp', 'void MmceSource::launchCue(', 'ps1Root, cueName'),
-    ('src/sources/ethsupport.cpp', 'void EthSource::launchCue(', 'gEthSupport.prefix(), cueName'),
+    ('src/sources/ethsupport.cpp', 'void EthSource::launchCue(', 'gEthSupport.ps1Prefix(), cueName'),
     ('src/sources/udpfssupport.cpp', 'void UdpfsSource::launchCue(', 'udpfsPrefix, cueName'),
     ('src/sources/hddsupport.cpp', 'static void hddDoLaunchEmber(', '"pfs0:/", name'),
 ):

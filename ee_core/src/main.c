@@ -37,6 +37,21 @@ DISABLE_EXTRA_TIMERS_FUNCTIONS(); // Disable the extra functionalities for timer
 
 struct EECoreConfig_t g_ee_core_config = {.magic[0] = EE_CORE_MAGIC_0, .magic[1] = EE_CORE_MAGIC_1};
 
+extern u8 _stack[], _igr_fallback_end[];
+
+/* Choose the main stack's lower bound before SetupThread. Keep the same
+   partition when LoadExecPS2 enters crt0 again. */
+void *IGR_SetupStack(void)
+{
+    USE_LOCAL_EECORE_CONFIG;
+
+    if (config->_CompatMask & COMPAT_MODE_6)
+        return _stack;
+    if (config->igrStack == NULL)
+        config->igrStack = _stack;
+    return config->igrStack == _stack ? _igr_fallback_end : _stack;
+}
+
 static int eecoreInit(int argc, char **argv)
 {
     USE_LOCAL_EECORE_CONFIG;

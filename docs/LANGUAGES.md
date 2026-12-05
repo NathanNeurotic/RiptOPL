@@ -154,3 +154,14 @@ For **UDPFS Files**, language files on the PC belong directly in the served root
 once the server answers, including while a remembered PS1 page is shown. Copy the files out of the
 release pack's language subfolder rather than placing the whole pack directory under `LNG/`. This
 does not apply to UDPFS IMG or UDPBD disk-image roots.
+
+To keep the menu language available while changing game sources, put the
+language file and its matching font beside the RiptOPL ELF or in its `LNG/`
+folder. If the saved translation is only on an unavailable device, the menu
+can show English until that device answers. Saving other settings preserves
+the selected translation.
+
+**Check for Updates** can refresh the language files it has found from the
+matching release pack. For files on UDPFS Files, keep the server running
+and the files writable through the update. RiptOPL reconnects after the
+download to write them to their original locations.

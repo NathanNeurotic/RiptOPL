@@ -1031,3 +1031,13 @@ translations:
   UPDATE_STALLED_RESTART: A frissítés letöltése a telepítés előtt időtúllépésbe futott. Indítsd újra a RiptOPL-t, ha a konzol még foglalt.
   DATE_TIME_SYNC_DNS: A PS2-nek van hálózati címe, de nem találja az időszervereket. Kell egy út az internetre, például kábel a routerhez vagy egy kapcsolatot megosztó PC-hez. Statikus címnél ellenőrizd az Átjárót és a DNS-t a Hálózati beállításokban.
   VCD_NAME_NOT_READABLE: A POPSTARTER nem nyit meg ilyen karaktereket tartalmazó nevet. Nevezd át a játékot.
+  COLOR_SCHEME: "Színséma"
+  HINT_COLOR_SCHEME: "Az összes lenti színt egyszerre beállítja. Az Egyéni megtartja a sajátjaidat."
+  COLOR_CUSTOM: "Egyéni"
+  COLOR_RED: "Piros"
+  COLOR_GREEN: "Zöld"
+  COLOR_PURPLE: "Lila"
+  COLOR_ORANGE: "Narancs"
+  COLOR_TEAL: "Kékeszöld"
+  COLOR_PINK: "Rózsaszín"
+  COLOR_GRAY: "Szürke"

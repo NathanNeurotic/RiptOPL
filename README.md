@@ -1,3 +1,11 @@
+# RiptOPL
+
+## Downloads
+
+[![Latest Stable](https://img.shields.io/badge/Latest%20Stable-176449?style=for-the-badge)](https://github.com/NathanNeurotic/RiptOPL/releases/latest) [![Latest Rolling](https://img.shields.io/badge/Latest%20Rolling-395362?style=for-the-badge)](https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling) [![RiptOPLite picker](https://img.shields.io/badge/RiptOPLite%20picker-20598a?style=for-the-badge)](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite) [![RetroAchievements Rolling](https://img.shields.io/badge/RetroAchievements%20Rolling-783d70?style=for-the-badge)](https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-ra)
+
+Start with Latest Stable for a first install. Choose Latest Rolling for recent changes, RiptOPLite to pick your features, or RetroAchievements Rolling to play with the PC companion.
+
 <!-- project-links:start (generated, see https://github.com/NathanNeurotic/NathanNeurotic/tree/main/project-links) -->
 <p align="center"><sub><b>RiptOPL</b> · <a href="https://github.com/NathanNeurotic/Launchstation">Launchstation</a> · <a href="https://github.com/NathanNeurotic/PS2-Servers">PS2-Servers</a> · <a href="https://github.com/NathanNeurotic/launcHER">launcHER</a> · <a href="https://github.com/NathanNeurotic/Simple-Media-System">Simple-Media-System</a> · <a href="https://github.com/NathanNeurotic/POPSLoader">POPSLoader</a> · <a href="https://github.com/NathanNeurotic/PS2SP">PlayStation 2 Software Plaza</a></sub></p>
 <p align="center"><sub><b>English</b> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=es&amp;_x_tr_hl=es">Español</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=pt&amp;_x_tr_hl=pt">Português (Brasil)</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=pt-PT&amp;_x_tr_hl=pt-PT">Português</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=fr&amp;_x_tr_hl=fr">Français</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=de&amp;_x_tr_hl=de">Deutsch</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=it&amp;_x_tr_hl=it">Italiano</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=nl&amp;_x_tr_hl=nl">Nederlands</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=da&amp;_x_tr_hl=da">Dansk</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=sv&amp;_x_tr_hl=sv">Svenska</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=pl&amp;_x_tr_hl=pl">Polski</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=cs&amp;_x_tr_hl=cs">Čeština</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=hr&amp;_x_tr_hl=hr">Hrvatski</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=sr&amp;_x_tr_hl=sr">Српски</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=bg&amp;_x_tr_hl=bg">Български</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=ru&amp;_x_tr_hl=ru">Русский</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=el&amp;_x_tr_hl=el">Ελληνικά</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=hu&amp;_x_tr_hl=hu">Magyar</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=ro&amp;_x_tr_hl=ro">Română</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=gl&amp;_x_tr_hl=gl">Galego</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=sq&amp;_x_tr_hl=sq">Shqip</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=tr&amp;_x_tr_hl=tr">Türkçe</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=ar&amp;_x_tr_hl=ar">العربية</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=fa&amp;_x_tr_hl=fa">فارسی</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=ja&amp;_x_tr_hl=ja">日本語</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=ko&amp;_x_tr_hl=ko">한국어</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=zh-CN&amp;_x_tr_hl=zh-CN">简体中文</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=zh-TW&amp;_x_tr_hl=zh-TW">繁體中文</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=vi&amp;_x_tr_hl=vi">Tiếng Việt</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=lo&amp;_x_tr_hl=lo">ລາວ</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=id&amp;_x_tr_hl=id">Bahasa Indonesia</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=tl&amp;_x_tr_hl=tl">Filipino</a> · <a href="https://github-com.translate.goog/NathanNeurotic/RiptOPL?_x_tr_sl=en&amp;_x_tr_tl=ceb&amp;_x_tr_hl=ceb">Cebuano</a> <i>(automatic translation by Google)</i></sub></p>
@@ -32,6 +40,7 @@ A heartfelt thank you to developers who have contributed pull requests directly 
 - **[#563](https://github.com/NathanNeurotic/RiptOPL/pull/563)** (`Updater`): fixes the RiptOPLite updater's release asset names.
 ### [@sahlberg](https://github.com/sahlberg) (Ronnie Sahlberg)
 - **[#564](https://github.com/NathanNeurotic/RiptOPL/pull/564)** (`Game music`, merged) — added per-game background music from `ART/<name>_BGM.ogg`, with pop-fe installing it. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/18dcfe558189e80f3f94421739da3cbecc83e5b1)
+- **[#638](https://github.com/NathanNeurotic/RiptOPL/pull/638)** (`NFS Ember export`, merged) — added an optional second NFS export for Ember games, so PS2 and Ember libraries on separate exports both list. Tested by him on a PS2 slim. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/2f21af5ad7b22e5f6d203894b34ea7c992dd1ff7)
 ### [@mistys13](https://github.com/mistys13)
 - **[#596](https://github.com/NathanNeurotic/RiptOPL/pull/596)** (`RetroAchievements`, merged) — made telemetry strictly opt-in, gated polling and card updates on a valid runtime, and added regression coverage. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/4b0f127b3ae83da42f6d2458b8d798e4a8317434)
 ### [@seaweedflow](https://github.com/seaweedflow)
@@ -42,8 +51,6 @@ A heartfelt thank you to developers who have contributed pull requests directly 
 - **[#795](https://github.com/NathanNeurotic/Open-PS2-Loader/pull/795)** (`MMCE music`): reopens the background-music file when its descriptor dies mid-stream.
 ### [@dnunezx](https://github.com/dnunezx) (darkladark) of [LUNA](https://github.com/dnunezx/LUNA)
 - **[#733](https://github.com/NathanNeurotic/Open-PS2-Loader/pull/733)** (`Cover art flow`): **PSBBN Flow** — Contributed [LUNA](https://github.com/dnunezx/LUNA)'s Collection display and its perspective cover animation (`src/opluna_collection.c`) to the legacy Open-PS2-Loader edition. RiptOPL's built-in PSBBN Flow theme (`src/gfx/psbbnflow.cpp`) is his work, ported from that PR; the regular Coverflow is [KrahJohlito](https://github.com/KrahJohlito)'s.
-
-# RiptOPL
 
 > **C++ / ps2build edition:** This repository is RiptOPL's main line. The C codebase continues as the [legacy Open-PS2-Loader edition](https://github.com/NathanNeurotic/Open-PS2-Loader). One pinned **ps2build SDK** supports the current release channels: standard **RiptOPL** on LLVM/Clang (`rolling`), **RetroAchievements** on GCC (`rolling-ra`), and **RiptOPLite / RiptOPLite RA** on GCC (`rolling-lite`). All share the same built-in theme. Korium, IncebtIon, and the separate RiptOPLLVM release are historical channels; both compilers remain CI validation targets. See the [release contract](ROLLING_RELEASE.md), [migration checkpoint](docs/MIGRATION-CHECKPOINT-2026-10-12.md), [parity ledger](docs/UPSTREAM-PARITY-2026-10-12.md), [documentation site](https://nathanneurotic.github.io/RiptOPL/) and [wiki](https://github.com/NathanNeurotic/RiptOPL/wiki). A passing build does not establish hardware acceptance; test the exact edition and commit on your console.
 
@@ -107,6 +114,8 @@ See [interface captures and artwork credits](docs/UI-CAPTURES.md) and the [contr
 
 ## Releases
 
+Compare full kits and standalone loaders in the [download table](https://nathanneurotic.github.io/RiptOPL/releases.html#channels).
+
 The three current ps2build release channels are **RiptOPL** (`rolling`, LLVM/Clang),
 **RetroAchievements** (`rolling-ra`, GCC), and **RiptOPLite / RiptOPLite RA**
 (`rolling-lite`, GCC). All variants share the same built-in multi-view theme.
@@ -160,7 +169,7 @@ edition is merged, including the RA browser, client and ORBIT integration; see t
 - **HTTP:** implemented and host-tested, but not yet tested on PS2 hardware. ISO only; no VMC, Neutrino or PS1. DVD9 probing is implemented but unproven. [HTTP guide](docs/HTTP.md).
 - **RetroAchievements:** a separate development package; the console integration has not been hardware-tested. It requires [xeRAbora v2.2.0](https://github.com/hacan359/xerabora/releases/tag/v2.2.0) or v1.0.1 (alpha.17 or later) on a PC and OPL-core launching. Update the loader and PC client together and run **RA: check game support** again for each game. The RA build includes main-menu actions to check and launch a physical PS2 disc with achievements; this path also needs hardware validation. Keep games you play with achievements on a local device — upstream reports on hardware that a game with an achievement set stops loading about a minute in from a network share. [RA guide](docs/RETROACHIEVEMENTS.md).
 - **i.LINK:** native OPL, the bundled Neutrino driver and POPStarter retry transient configuration ROM reads after reset. The reported enclosure still needs a passing console retest. Use the current kit's `neutrino/` and `POPS/` folders when testing. [i.LINK issue](https://github.com/NathanNeurotic/RiptOPL/issues/86).
-- **Core switching is source-dependent:** HTTP uses OPL; SMB and NFS follow the global Loader Core (`<OPL>` unless you change it) unless a game picks its own; the Neutrino core is experimental there (see [SMB through Neutrino](docs/NEUTRINO.md#smb-through-neutrino-experimental) and [NFS through Neutrino](docs/NEUTRINO.md#nfs-through-neutrino-experimental)); UDPFS (Files and IMG) and UDPBD default to Neutrino and can use OPL per game. See the [source table](#introduction).
+- **Core switching is source-dependent:** HTTP uses OPL; SMB and NFS follow the global Loader Core (`<OPL>` unless you change it) unless a game picks its own; the Neutrino core is experimental there (see [SMB through Neutrino](docs/NEUTRINO.md#smb-through-neutrino-experimental) and [NFS through Neutrino](docs/NEUTRINO.md#nfs-through-neutrino-experimental)); UDPFS (Files and IMG) and UDPBD follow the same Loader Core rule. See the [source table](#introduction).
 - **Neutrino over SMB or NFS is experimental.** Standard kits now select the newest published upstream archive, including [v1.9.0-beta](https://github.com/ps2max32/neutrino/releases/tag/v1.9.0-beta), which includes both drivers. Games fall back to the OPL core if the installed Neutrino is missing the required backend or the game needs an unsupported image or VMC.
 - **NFS:** new, host-tested against PS2-Servers' NFS server only; not tested on hardware, in PCSX2 or against other NFS servers. POPSTARTER cannot launch over NFS (Ember can). See [NFS](#nfs).
 
@@ -175,7 +184,7 @@ the PS2 and supported backward-compatible PS3 units (see [PS3 BC](#ps3-bc)). Rip
 | Internal HDD, APA | OPL or Neutrino | HDLoader partitions | OPL supports VMC; Neutrino drops APA/PFS VMC with a warning |
 | SMB | OPL; Neutrino per game or by global Loader Core (experimental: needs a Neutrino build with its SMB backend and an SMB 3.0 server on port 445) | ISO, ZSO, UL (Neutrino: plain ISO only) | Server must permit writes for VMC saves; a game with a VMC stays on OPL |
 | NFS (version 4.0) | OPL; Neutrino per game or by global Loader Core (experimental: needs a Neutrino build with its NFS backend) | ISO, ZSO, UL (Neutrino: plain ISO only) | Only with **NFS Writes** On and a server that allows writes; Off (the default) means no VMC, saves go to the real memory card |
-| UDPFS Files / IMG and UDPBD | Neutrino (`<OPL>` per game) | Files under `CD/` / `DVD/`, or a served FAT/exFAT disk image | Depends on backend and write access; see [Neutrino](docs/NEUTRINO.md) |
+| UDPFS Files / IMG and UDPBD | Either; follows Loader Core (`<OPL>` unless changed) | Files under `CD/` / `DVD/`, or a served FAT/exFAT disk image | Depends on backend and write access; see [Neutrino](docs/NEUTRINO.md) |
 | HTTP | OPL | ISO listed in `games.csv`; compressed images refuse to launch | No VMC; use physical memory cards |
 | PC CARD CF (experimental, off by default) | OPL only | ISO on MBR FAT32/exFAT CF, same `CD/`/`DVD/` layout; read-only | CF VMCs refused; use a physical memory card. Japanese SCPH-10000/15000/18000 only; see [PC CARD CF](docs/PC-CARD-CF.md) |
 | PSX DESR DVR ISOs (experimental, off by default) | Neutrino (DVR companion build) | `.iso` files on the DVR partitions, mounted read-only | Needs `bsd-dvr.toml` plus the `dvrdrv`/`dvrfile` modules; see [DESR DVR](docs/DESR-DVR.md) |
@@ -651,6 +660,13 @@ are supported using the folder structure above.
 > includes the SMB driver. A game with a VMC, a ZSO or UL
 > image, or any other unmet requirement launches on the OPL core with a warning. See
 > [SMB through Neutrino](docs/NEUTRINO.md#smb-through-neutrino-experimental). NOT TESTED on hardware.
+>
+> **Ember Share (optional, empty by default):** the name of a second share on the same server that holds
+> the `EMBER/` folder for Ember PS1 games, with an `ART/` folder for their covers and music. RiptOPL
+> opens it with the same user and password next to **Share** (both SMB versions), so the page lists the
+> PS2 and POPSTARTER games of **Share** and the Ember games of this one together. **ETH Prefix Path**
+> applies to **Share** only, so `EMBER/` and `ART/` sit at the top of this share. POPSTARTER games stay on
+> **Share**: POPSTARTER connects to it itself. Empty: Ember games come from **Share**, as before.
 
 ### NFS
 
@@ -663,6 +679,12 @@ then fill in the **Network** page:
   user or password.
 - **NFS Export** is the exported folder, for example `/srv/ps2`, or `/` for the whole server. The default
   `/` is what PS2-Servers' NFS card exports.
+- **Ember Export** (optional, empty by default) is a second export that holds the `EMBER/` folder for Ember
+  PS1 games, with an `ART/` folder for their covers and music: `/export` on the same server, or
+  `server:/export` on another one (an IP address or a NetBIOS name). RiptOPL connects both, so the page lists
+  the PS2 games of the NFS Export and the Ember games of this one together; **ETH Prefix Path** applies to the
+  NFS Export only, so `EMBER/` and `ART/` sit at the top of this export. Empty: Ember games come from the
+  NFS Export, as before.
 - **NFS Writes** (default **Off**). Off: RiptOPL only reads the export, whatever the server allows. The page
   has no Rename or Delete, a game's settings are kept next to RiptOPL's own, and no VMC is used on either
   core, so games save to the real memory card. On: renaming, deleting, saving and VMCs on the export, where
@@ -678,7 +700,7 @@ game's folder and says so before launch. **POPSTARTER** (`.VCD`) cannot launch o
 the I/O processor and has no NFS driver (on the network it reaches SMB, and UDPFS Files through UDPFS Assault); use SMB for those. Switching between SMB and NFS needs a restart.
 RiptOPLite has no NFS. NOT TESTED on hardware or in PCSX2, and only tested against PS2-Servers' NFS server.
 
-### UDPFS (Neutrino, or the OPL core per game)
+### UDPFS (OPL core or Neutrino)
 
 UDPFS is a newer network transport (Neutrino's UDPRDMA) offered
 alongside UDPBD. **Game Sources** holds the **Network Connectivity** row (Off / Manual / Auto) with
@@ -689,17 +711,17 @@ your protocol: turning it back on brings the same one back. **Network** also hol
 and **Access** (Files / IMG — locked to Files
 for SMB/HTTP/NFS and to IMG for UDPBD, free only for UDPFS). **Default Menu → ETH Games** opens
 whichever page that protocol's games are on (for UDPBD / UDPFS IMG, the network drive's page if it
-has attached by the time the menu appears). UDPFS Files launches with Neutrino's stock `-bsd=udpfs`; UDPFS IMG launches with
+has attached by the time the menu appears). On Neutrino, UDPFS Files launches with Neutrino's stock `-bsd=udpfs`; UDPFS IMG launches with
 `-bsd=udpfsbd` and the bundled `bsd-udpfsbd.toml`. Use the
 **[PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers)** all-in-one PC launcher for UDPFS,
 SMB and UDPBD; advanced users can run **[pcm720/udpfsd](https://github.com/pcm720/udpfsd)** directly.
 Same static-IP and SMB-exclusivity rules as UDPBD.
 
-### UDPBD (Neutrino, or the OPL core per game)
+### UDPBD (OPL core or Neutrino)
 
 UDPBD streams games from a PC over the LAN as a network block
 device — they show up as a **UDPBD Games** list with full covers and per-game settings, just
-like a local drive. UDPBD launches via Neutrino unless a game's Loader Core is `<OPL>`, is mutually exclusive with SMB (they share
+like a local drive. UDPBD games follow the Loader Core like every other device (`<OPL>` unless you change it, Neutrino per game). UDPBD is mutually exclusive with SMB (they share
 the one network adapter), and needs a static PS2 IP (the default is `192.168.1.10`); the
 fork's **network protocol defaults to Off** — pick UDPFS or UDPBD in **Network** and it
 loads live (a restart is only needed to *switch away* from a protocol already loaded). Confirming
@@ -1121,3 +1143,11 @@ If you want the canonical, actively-maintained project, it lives at
 **[ps2homebrew/Open-PS2-Loader](https://github.com/ps2homebrew/Open-PS2-Loader)** — please
 support it. This fork is a downstream labor of love, not a replacement, and it exists only
 because that upstream work is open for everyone to learn from.
+
+## Special thanks: zackcage6
+
+A special thank-you to **[zackcage6](https://github.com/zackcage6)**, RiptOPL's number one tester.
+Since the very first builds, zack has put in hours of testing on a real PS2, checking fix after
+fix and rolling build after rolling build, and kept coming back with clear, honest feedback.
+Much of how RiptOPL looks and works today was shaped by those reports. Thank you, zack, for
+sticking with the project and helping get it here.

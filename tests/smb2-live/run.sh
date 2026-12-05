@@ -17,6 +17,11 @@
 #             CLOSESHARE while lost, and the leak check that a dropped session or a share change
 #             frees every handle and directory listing. With signing mandatory: every reply verified
 #             but ECHO's, and a reply that comes unsigned costing one drop and one reconnect, not a loop.
+#   twoshares.c  includes smb2man.c and opens a second share on smb1: (the menu's Ember Share) next
+#             to smb0:'s, a second tree on the same session: each share lists and serves its own
+#             files with handles on both used in turn, CLOSESHARE on smb1: ends its handles alone,
+#             a refused share leaves smb0: as it was, a lost session comes back with both, and
+#             OPENSHARE, an async open and LOGOFF on smb0: close smb1: too.
 #   readreply.c  includes usmb2.c and feeds usmb2_pread hand-built READ replies on a socketpair:
 #             data at DataOffset with padding before it, and replies claiming more bytes than they
 #             carried, or than were asked for, or a DataOffset outside the frame, all refused; signed,
@@ -75,6 +80,9 @@ trap 'exit 143' TERM
 
 # ---- the share ----------------------------------------------------------------------------------
 mkdir -p "$work/share/DVD" "$work/share/VMC" "$work/run/ncalrpc" "$work/inc"
+# The second share twoshares.c opens on smb1:, as an Ember Share holds it.
+mkdir -p "$work/ember/EMBER/games/Test Game" "$work/ember/ART"
+echo ember >"$work/ember/EMBER/ember.elf"
 python3 - "$work/share" <<'EOF'
 import sys
 root = sys.argv[1]
@@ -120,6 +128,11 @@ write_conf() { # $1 signing, $2 extra global lines, $3 the share's guest ok (def
    guest ok = ${3:-yes}
 [Café]
    path = $work/share
+   read only = no
+   force user = root
+   guest ok = ${3:-yes}
+[EMBERSMB]
+   path = $work/ember
    read only = no
    force user = root
    guest ok = ${3:-yes}
@@ -183,6 +196,9 @@ cc $san -Wall -I"$here/inc-browse" -I"$work/inc" -I"$root/modules/network/smb2ma
 # shellcheck disable=SC2086
 cc $drvsan -Wall -Wno-unused-function -I"$here/inc-browse" -I"$work/inc" -I"$root/modules/network/smb2man" -I"$root/modules/iopcore/cdvdman" $feat $alloc \
     -D_start=smb2man_start "$here/keepalive.c" "$work"/lib/*.o -o "$work/keepalive"
+# shellcheck disable=SC2086
+cc $drvsan -Wall -Wno-unused-function -I"$here/inc-browse" -I"$work/inc" -I"$root/modules/network/smb2man" -I"$root/modules/iopcore/cdvdman" $feat $alloc \
+    -D_start=smb2man_start "$here/twoshares.c" "$work"/lib/*.o -o "$work/twoshares"
 # usmb2's READ reply framing, signed and not, against hand-built replies (no server)
 # shellcheck disable=SC2086
 cc $drvsan -Wall -Wno-unused-function -I"$here/inc-browse" -I"$u2" -I"$root/modules/iopcore/cdvdman" -DUSMB2_FEATURE_WRITE \
@@ -222,6 +238,9 @@ browse() { # $1 user (default ps2)
 keepalive() { # $1 the server's signing setting
     timeout 120 ./keepalive 127.0.0.1 "$port" ps2 secret PS2SMB "$1"
 }
+twoshares() {
+    timeout 120 ./twoshares 127.0.0.1 "$port" ps2 secret PS2SMB EMBERSMB
+}
 browse_smb3only() { # SMB 3.0 and up only: the menu must list and open it, negotiating 3.0 or 3.0.2
     # ("SMB3" alone means 3.1.1 to Samba, which the driver does not offer: it has no 3.1.1 contexts)
     timeout 120 ./browse 127.0.0.1 "$port" ps2 secret PS2SMB '\DVD\TEST.iso' share/DVD/TEST.iso >smb3only.txt 2>&1 &&
@@ -240,6 +259,7 @@ for signing in mandatory disabled; do
     run "in-game reader, signing $signing, wrong password refused" denied
     run "browse driver, signing $signing" browse
     run "browse driver keepalive: lost session, reconnect, backoff, async open, no leaks, signing $signing" keepalive "$signing"
+    run "browse driver, a second share on smb1: (Ember Share), signing $signing" twoshares
 done
 # NTOWFv2 hashes the user name upper-cased as the server does it, Latin-1 letters included: a user
 # name with one was refused while only ASCII was upper-cased.
@@ -270,6 +290,7 @@ write_conf mandatory "server min protocol = SMB3_00
 start_smbd
 run "browse driver, SMB 3.0 and 3.0.2 only, signing mandatory (AES-CMAC)" browse_smb3only
 run "browse driver keepalive, SMB 3.0 and 3.0.2 only, signing mandatory" keepalive mandatory
+run "browse driver, a second share on smb1:, SMB 3.0 and 3.0.2 only, signing mandatory" twoshares
 run "in-game reader, SMB 3.0 and 3.0.2 only, signing mandatory (AES-CMAC)" ingame ps2 secret
 run "in-game reader, SMB 3.0 and 3.0.2 only, signing mandatory, wrong password refused" denied
 write_conf disabled "server min protocol = SMB3_00"

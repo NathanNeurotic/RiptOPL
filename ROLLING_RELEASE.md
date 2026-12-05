@@ -18,8 +18,13 @@ The full RiptOPL and RetroAchievements editions retain their install kits,
 language packs, release bundles, verified Neutrino companions and separate
 compiler provenance. RiptOPLite carries device-specific standalone ELFs;
 RiptOPLite RA adds its required pinned RA companion runtime in each device ZIP.
-The supported Lite game transports are USB, MX4SIO, i.LINK, HDD, SMB,
-UDPBD, UDPFS and MMCE (eight standard and eight RA builds).
+The single-device storage builds are USB, MX4SIO, i.LINK, HDD and MMCE (five standard and five RA builds). Networking uses the unified modular `N` build, not separate SMB, UDPFS and UDPBD builds. The old network ELF names remain byte-identical updater aliases of `N`, including RA and UNPAKT.
+
+Modular Lite adds 64 standard and 32 RA configurations in the same channels.
+They always include USB and standard memory-card support. Feature codes in
+order are `N` Networking, `H` HDD, `X` MX4SIO, `I` i.LINK, `S` special hardware
+and `M` MMCE. `CORE` adds none of these features. RA requires `N`, and DVR
+support requires `H` and `S` plus a compatible Neutrino companion.
 
 All editions use the same theme configuration, code and embedded theme assets,
 regardless of compiler. GCC and LLVM validation is not a substitute for
@@ -40,6 +45,8 @@ python tools/build_edition.py riptopl
 python tools/build_edition.py ra
 python tools/build_edition.py lite --device usb
 python tools/build_edition.py lite_ra --device usb
+python tools/build_edition.py lite --device CORE
+python tools/build_edition.py lite_ra --device NHXISM
 ```
 
 By default, `riptopl` selects LLVM and `ra`, `lite` and `lite_ra`
@@ -60,6 +67,14 @@ The manifest records source SHA, clean/dirty state,
 edition, ps2build version, installed component versions, compiler choice,
 definition/ELF hashes and CI run URL. Dirty builds are useful development probes
 but are rejected by release packaging.
+
+Pull requests build six representative modular configurations. Integration
+pushes and manual release workflow runs build the full matrix in batches of
+four configurations per runner. Each configuration produces packed and
+unpacked ELFs and PSUs. RA also produces ZIPs with the pinned runtime. The
+release preserves the existing `SHA256SUMS.txt` entries and adds the modular
+ELFs with an updater within the 32 KiB limit of installed loaders. The
+`SHA256SUMS-ALL.txt` download lists every asset, including offline Lite builds.
 
 For a standard full RiptOPL kit, download the official Neutrino
 `latest` release's `neutrino_*.7z` archive and package:
@@ -94,12 +109,20 @@ builds have no updater; every other loader updates to its own build, packed or u
 `rolling-ra` publishes `RIPTOPL-RA-VARIANTS.zip`, including the
 supported PADEMU0 and unpacked RA loaders.
 
-`rolling-lite` publishes eight `RIPTOPLITE-<DEVICE>.ELF` files,
-eight `RIPTOPLITE-RA-<DEVICE>.zip` files containing their pinned
-RA companions, and verified licenses, source/provenance, checksum and
-manifest assets. There is no Lite full-install kit. Published archive
-filenames carry version suffixes; the installed ELF and PSU filenames
-remain stable. See [RiptOPLite](docs/RIPTOPLITE.md) and
+`rolling-lite` publishes:
+
+- Single-device storage builds for USB, MX4SIO, i.LINK, HDD and MMCE.
+  Each comes in standard and RA editions.
+- Modular builds, including `N` for Networking. Both the single-device storage
+  and modular builds include packed and unpacked ELFs and PSUs. The RA builds
+  also include ZIPs with their pinned companions.
+- Twelve updater-only ELF aliases for the former SMB, UDPFS and UDPBD builds.
+  The packed and unpacked names in each edition match the corresponding
+  `N` ELF byte for byte.
+- Verified licenses, source and provenance files, checksums and manifests.
+
+Published ZIP filenames carry version suffixes. Installed ELF and PSU
+filenames remain stable. See [RiptOPLite](docs/RIPTOPLITE.md) and
 [Build configurations](docs/BUILD-CONFIGURATIONS.md).
 
 ## Preview and publication
@@ -125,7 +148,7 @@ before retrying. No historical production releases are deleted or rewritten.
 
 A stable release is one versioned GitHub release, tagged `v<version>` (for example `v1.3.0`),
 holding every build the three rolling channels carry, from one commit: both full install kits,
-every RiptOPL and RetroAchievements variant, debug and bug-report bundles, all sixteen RiptOPLite
+every RiptOPL and RetroAchievements variant, debug and bug-report bundles, all current RiptOPLite
 builds (the RA ones as ZIPs with their runtime), languages, sources, manifests, licences and one
 `SHA256SUMS.txt`. Each RiptOPLite ELF is there a second time under the name RiptOPLite 1.0.0's
 Check for Updates asks for (`1-USB.ELF` for `RIPTOPLITE-USB.ELF`, `build_edition.LITE_1_0_0_NAMES`),

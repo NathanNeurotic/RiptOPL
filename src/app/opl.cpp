@@ -172,9 +172,11 @@ int gHttpServerIp[4];
 int gHttpPort;
 char gHttpBasePath[HTTP_BASE_PATH_MAX];
 char gNfsExport[NFS_EXPORT_MAX];
+char gNfsEmberExport[NFS_EXPORT_MAX];
 int gNfsWrites;
 char gPCShareNBAddress[17];
 char gPCShareName[32];
+char gPCEmberShareName[32];
 char gPCUserName[32];
 char gPCPassword[32];
 int gNetworkStartup;
@@ -569,6 +571,7 @@ void initAllSupport(int force_reinit)
     if (gBootInProgress)
         diagLog("boot: BDM start stage done (enabled drivers may still be loading in the background)");
 
+#if LITE_HAS_TCPIP
     guiSetBootStatus(_l(_STR_BOOT_SCANNING_NET));
     if (gBootInProgress)
         guiRenderGreetingScreen();
@@ -581,16 +584,20 @@ void initAllSupport(int force_reinit)
     initSupport(httpGetObject(0), HTTP_MODE, force_reinit);
     if (gBootInProgress)
         diagLog("boot: network start stage done (enabled drivers may still be loading in the background)");
+#endif
 
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
     guiSetBootStatus(_l(_STR_BOOT_SCANNING_HDD));
     if (gBootInProgress)
         guiRenderGreetingScreen();
     initSupport(hddGetObject(0), HDD_MODE, force_reinit);
+#endif
     initSupport(appGetObject(0), APP_MODE, force_reinit);
     initSupport(favGetObject(0), FAV_MODE, force_reinit);
     if (gBootInProgress)
         diagLog("boot: HDD, apps and favourites start stage done (enabled drivers may still be loading in the background)");
 
+#if LITE_HAS_MMCE_TOOLS
     guiSetBootStatus(_l(_STR_BOOT_SCANNING_MC));
     if (gBootInProgress)
         guiRenderGreetingScreen();
@@ -604,6 +611,7 @@ void initAllSupport(int force_reinit)
     // of deferring it to itemLaunchMMCE.
     if (gMMCEEnableGameID && !gBootInProgress)
         mmceArmGameIDTransport();
+#endif
 
 #ifdef RETROACHIEVEMENTS
     // deinitAllSupport stopped the menu's network gamepad (NBD server, NIC swap): bring it back.
@@ -1664,11 +1672,13 @@ static void setDefaults(void)
     gHttpPort = 1100;
     strcpy(gHttpBasePath, "/");
     strcpy(gNfsExport, "/"); // PS2-Servers' NFS card exports its folder as "/"
+    gNfsEmberExport[0] = '\0'; // none: Ember games come from the NFS Export
     gNfsWrites = 0;
     // Fork's opinionated first-boot defaults: the overwhelmingly common SMB setup is a share named
     // "games" with guest access, so a fresh install can connect after typing only the host IP.
     // A loaded config still overwrites both.
     strcpy(gPCShareName, "games");
+    gPCEmberShareName[0] = '\0'; // none: Ember games come from the Share
     strcpy(gPCUserName, "guest");
     gPCPassword[0] = '\0';
     gNetworkStartup = ERROR_ETH_NOT_STARTED;

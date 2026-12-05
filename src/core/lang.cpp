@@ -397,7 +397,7 @@ static void lngPublishLanguages(int mode)
     host::ui().unlock();
 
     const char *saved;
-    if (configGetStr(configGetByType(CONFIG_OPL), "language_text", &saved)) {
+    if (configGetStr(configGetByType(CONFIG_OPL), CONFIG_OPL_LANGUAGE, &saved)) {
         if (lngSetGuiValue(lngFindGuiID(saved), 1))
             host::app().moduleUpdateMenu(mode, 0, 1);
     }

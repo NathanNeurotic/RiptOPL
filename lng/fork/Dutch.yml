@@ -1088,3 +1088,13 @@ translations:
   UPDATE_STALLED_RESTART: De download van de update is verlopen voor de installatie. Herstart RiptOPL als de console nog bezig is.
   DATE_TIME_SYNC_DNS: De PS2 heeft een netwerkadres, maar kon de tijdservers niet vinden. Hij heeft een weg naar internet nodig, zoals een kabel naar de router of naar een pc die zijn verbinding deelt. Met een statisch adres, controleer Gateway en DNS in de netwerkinstellingen.
   VCD_NAME_NOT_READABLE: POPSTARTER kan geen naam met deze tekens openen. Hernoem de game.
+  COLOR_SCHEME: "Kleurenschema"
+  HINT_COLOR_SCHEME: "Stel alle kleuren hieronder in één keer in. Aangepast houdt je eigen kleuren."
+  COLOR_CUSTOM: "Aangepast"
+  COLOR_RED: "Rood"
+  COLOR_GREEN: "Groen"
+  COLOR_PURPLE: "Paars"
+  COLOR_ORANGE: "Oranje"
+  COLOR_TEAL: "Blauwgroen"
+  COLOR_PINK: "Roze"
+  COLOR_GRAY: "Grijs"

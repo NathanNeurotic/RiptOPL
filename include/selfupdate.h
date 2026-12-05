@@ -29,6 +29,37 @@ int suJoin(char *out, int size, const char *dir, const char *name, const char *s
 /* 1 when the first bytes are a 32-bit little-endian MIPS executable ELF header. */
 int suLooksLikeElf(const unsigned char *head, int len);
 
+/* The release's language archive in SHA256SUMS.txt (RIPTOPL-LANGS-<version>.zip): its name and digest.
+   0, or -1 when the release has none. */
+int suFindLanguages(const char *text, int len, char *name, int name_size, unsigned char sha[32]);
+
+/* Reads that .zip as it downloads, entries stored or deflated with their sizes in the local headers.
+   Each wanted file (its base name, any case) is inflated into data (malloc'd, the caller frees it);
+   every other entry is skipped, and a name the archive does not carry stays NULL. */
+typedef struct
+{
+    const char *name;
+    unsigned char *data;
+    int size;
+} SuZipFile;
+
+#define SU_ZIP_NAME_MAX 256
+#define SU_ZIP_FILE_MAX (1024 * 1024)
+typedef struct
+{
+    SuZipFile *files;
+    int count;
+    int state, have, need, method, size, current, inflating, streamEnd;
+    unsigned int left, dataLeft;
+    unsigned char head[30 + SU_ZIP_NAME_MAX];
+    void *inflater;
+} SuZip;
+
+int suZipBegin(SuZip *zip, SuZipFile *files, int count);       /* 0, or -1 out of memory */
+int suZipFeed(SuZip *zip, const unsigned char *data, int len); /* 0, or -1: not an archive this reads */
+int suZipDone(const SuZip *zip);                               /* 1 once every entry has been read */
+void suZipEnd(SuZip *zip);                                     /* frees the reader, not the files kept */
+
 enum { SU_ELF_UNKNOWN,
        SU_ELF_PACKED,
        SU_ELF_UNPACKED };
@@ -52,7 +83,7 @@ int oplSwapNicForUpdate(int take, bool restoreSettingsOnly = false);
 /* The same swap for the menu (GUI thread): take returns 1 when the adapter was taken; give retries while the
    menu drains and asks for a restart if it never does. Check for Updates and Date and Time's Set from Internet. */
 int selfUpdateTakeNic(void);
-void selfUpdateGiveNic(void);
+int selfUpdateGiveNic(void);
 #endif
 
 #endif

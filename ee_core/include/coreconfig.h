@@ -138,7 +138,12 @@ struct EECoreConfig_t
        it blinks grey first, as for a menu that was not there to run (padhook.c IGR_Thread, docs/IGR.md). */
     int IgrMenuNoRoom;
 #endif
+    /* The launcher's module-storage stack, or NULL. Before the first SetupThread,
+       the EE core resolves NULL to its own fallback unless Mode 6 disables IGR. */
+    void *igrStack;
 };
+
+#define EECORE_IGR_STACK_BYTES (4 * 1024)
 
 #define USE_LOCAL_EECORE_CONFIG struct EECoreConfig_t *config = &g_ee_core_config;
 extern struct EECoreConfig_t g_ee_core_config;

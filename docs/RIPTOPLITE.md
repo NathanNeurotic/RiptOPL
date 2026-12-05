@@ -1,8 +1,37 @@
-# RiptOPLite: one loader per game device
+# RiptOPLite: smaller loaders
 
-`rolling-lite` carries one RiptOPL loader per game device, for consoles that only play from one.
-Each GCC build includes only the game drivers needed for its device, so the ELF is smaller.
-Both standard and RetroAchievements Lite builds use the same built-in PSBBN theme as full RiptOPL.
+`rolling-lite` carries two kinds of smaller RiptOPL loaders. **Modular** builds carry USB games and
+standard memory cards plus the optional features you pick. **Single-device** builds carry one game
+device each. All of them are GCC builds and use the same built-in PSBBN theme as full RiptOPL.
+Choose one with the [download picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite).
+
+## Modular builds
+
+Every modular build plays from USB and uses standard PS2 memory cards. Each optional feature has a
+code letter, and the build's name lists the letters in this order:
+
+| Code | Feature | What it adds |
+| --- | --- | --- |
+| `N` | Networking | SMB, NFS, UDPFS, UDPBD, HTTP, the network tools, Internet clock and Check for Updates |
+| `H` | Internal HDD | APA/PFS and exFAT on the internal drive, HD Pro |
+| `X` | MX4SIO | SD card in an MX4SIO adapter |
+| `I` | i.LINK | IEEE 1394 drives |
+| `S` | PSX / PC Card CF | PC Card CompactFlash, and DESR DVR games when `H` is also chosen |
+| `M` | MMCE | MMCE games page, Game ID and the IGR boot-card switch |
+
+No letters is `CORE`. Examples: `RIPTOPLITE-CORE.ELF`, `RIPTOPLITE-NHM.ELF`,
+`RIPTOPLITE-RA-NM-UNPAKT.ELF`. RetroAchievements needs `N`, so there are 64 standard and 32 RA
+configurations, each packed and unpacked (`-UNPAKT`), each with its PSU, and RA ones also as a ZIP.
+
+A build with `N` has Check for Updates and always updates to the same build: the same letters, RA or
+not, packed or unpacked. A build without `N` has no network code at all, so it has no Check for
+Updates; get a newer one from the download picker. The release's `SHA256SUMS.txt` lists what the
+updater needs; `SHA256SUMS-ALL.txt` lists every file in the release.
+
+Settings for a feature a build leaves out are hidden and kept unchanged in the shared settings file,
+so the full loader still finds them. Device start modes keep the full loader's defaults (Off).
+
+## Single-device builds
 
 | Device | Standard | RetroAchievements | Game drivers it carries |
 | --- | --- | --- | --- |
@@ -10,14 +39,12 @@ Both standard and RetroAchievements Lite builds use the same built-in PSBBN them
 | MX4SIO | `RIPTOPLITE-MX4SIO.ELF` | `RIPTOPLITE-RA-MX4SIO.zip` | BDM, MX4SIO |
 | iLink | `RIPTOPLITE-ILINK.ELF` | `RIPTOPLITE-RA-ILINK.zip` | BDM, iLinkman, IEEE1394 |
 | HDD | `RIPTOPLITE-HDD.ELF` | `RIPTOPLITE-RA-HDD.zip` | APA/PFS, exFAT on the internal drive, HD Pro, DESR DVR |
-| SMB | `RIPTOPLITE-SMB.ELF` | `RIPTOPLITE-RA-SMB.zip` | smbman, smb2man, NBNS, in-game SMB |
-| UDPBD | `RIPTOPLITE-UDPBD.ELF` | `RIPTOPLITE-RA-UDPBD.zip` | BDM, SMAP UDPBD |
-| UDPFS | `RIPTOPLITE-UDPFS.ELF` | `RIPTOPLITE-RA-UDPFS.zip` | UDPFS Files and IMG |
+| Networking | `RIPTOPLITE-N.ELF` | `RIPTOPLITE-RA-N.zip` | All networking protocols plus USB; the same build as modular `N` |
 | MMCE | `RIPTOPLITE-MMCE.ELF` | `RIPTOPLITE-RA-MMCE.zip` | MMCE games page |
 
-HTTP and PC Card CF have no lite build.
+Networking includes SMB, NFS, UDPFS, UDPBD and HTTP. The former per-protocol ELF names remain update-only aliases of `N` for installed copies; their separate PSUs and RA ZIPs are no longer published. After updating an older per-protocol build, select your desired protocol and start mode in Settings. PC Card CF is available through modular `S`.
 
-## What every lite build keeps
+## What every single-device build keeps
 
 - **MMCE modules.** Game ID and the IGR boot-card switch use them whatever the game device.
 - **The network stack.** netman, SMAP, ps2ip, the HTTP client and the NBD server.
@@ -60,7 +87,7 @@ changed or deleted. A RiptOPLite ELF that already lives in `APP_RIPTOPL` keeps w
 
 ## Settings
 
-The game page and protocol of the one device are fixed by the build, and their rows are not shown on
+On a legacy single-device storage build, the game page is fixed by the build, and its rows are not shown on
 Game Sources or Network. The device's **Start Mode** (Off, Manual or Auto) is a single row on Game
 Sources and starts **Off**: turn it on to see your games. It is saved as `lite_start_mode`, apart from
 the full loader's own start modes. Every other setting works as in the full loader.

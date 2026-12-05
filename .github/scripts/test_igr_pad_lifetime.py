@@ -33,7 +33,7 @@ typedef unsigned short u16;
 #define IGR_COMBO_R1_L1_R2_L2 0xf0
 #define IGR_COMBO_START_SELECT 0xf6
 #define IGR_COMBO_R3_L3 0xf9
-struct cfg { int IgrAltCombo; int IgrPowerCombo; };
+struct cfg { int IgrAltCombo; int IgrPowerCombo; void *igrStack; };
 static struct cfg g_cfg;
 #define USE_LOCAL_EECORE_CONFIG struct cfg *config = &g_cfg;
 #define kINTC_VBLANK_END 3
@@ -61,7 +61,7 @@ static int creates, starts, handlers, enables, deletes;
 static int createResult=5, startResult=0, handlerResult=7;
 static int _gp;
 static u8 IGR_Stack[4096];
-#define IGR_STACK_SIZE sizeof(IGR_Stack)
+#define EECORE_IGR_STACK_BYTES sizeof(IGR_Stack)
 typedef struct { void *gp_reg;void (*func)(void *);void *stack;
  unsigned stack_size;int initial_priority; unsigned attr,option; int current_priority; } ee_thread_t;
 static void IGR_Thread(void *p) {(void)p;}
@@ -83,6 +83,7 @@ static int tick(void) {
 }
 int main(void) {
  u8 old[128]={0}, fresh[128]={0};
+ g_cfg.igrStack = IGR_Stack;
  createResult=-1;Install_IGR();
  assert(IGR_Thread_ID<0 && !starts && !handlers && !enables && !deletes);
  createResult=5;startResult=-1;Install_IGR();

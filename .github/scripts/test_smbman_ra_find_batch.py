@@ -32,7 +32,7 @@ typedef int16_t s16;
 typedef uint32_t u32;
 typedef uint64_t u64;
 typedef int64_t s64;
-typedef struct { void *privdata; } iop_file_t;
+typedef struct { int unit; void *privdata; } iop_file_t;
 typedef struct { int mode; } iox_stat_t;
 typedef struct { iox_stat_t stat; char name[256]; } iox_dirent_t;
 typedef struct { char ShareName[32]; } ShareEntry_t;
@@ -155,13 +155,14 @@ code += fio[start:fio.index("static u8 DirBufUsed[SMB_DIR_BUFS];") + len("static
 for name in ("static int asciiToUtf16(", "static int utf16ToAscii(", "static int setStringField(", "static int getStringField(",
              "static int smbFindFirstEmptyDosStatus(", "int smb_FindFirstNext2(", "int smb_FindEntry(", "int smb_FindClose2("):
     code += function(smb, name)
+code += "static int TID1 = -1; /* smb1:, the Ember Share: not open */\n" + function(fio, "static int smb_unit(") + function(fio, "static int smb_tid(")
 code += function(fio, "int smb_close(")
 code += function(fio, "int smb_dread(")
 # smb_dopen minus its existence check: the handle setup is what is under test.
 dopen = function(fio, "int smb_dopen(")
 start = dopen.index("    // test if the dir exists")
 dopen = dopen[:start] + dopen[dopen.index("    fh = smbman_getfilefreeslot();"):]
-dopen = dopen.replace("char *path = prepare_path(dirname, smb_curpath, SMB_PATH_MAX);", "const char *path = dirname;")
+dopen = dopen.replace("char *path = prepare_path(smb_unit(f), dirname, smb_curpath, SMB_PATH_MAX);", "const char *path = dirname;")
 dopen = dopen.replace("    PathInformation_t info;\n", "")
 code += function(fio, "static FHANDLE *smbman_getfilefreeslot(") + dopen
 code += r"""

@@ -24,15 +24,17 @@
 #include "include/pad.h"
 #include "include/sound.h"
 #include "include/hddsupport.h" // hddDiscardOplHomeSelection
+#include "include/riptlite.h"
 
 // ------------------------------- the picture -------------------------------
 
 extern unsigned char settings_ui_png[];
 extern unsigned int size_settings_ui_png;
 
-// gfx/settings_ui.png (tools/make_settings_ui.py): a filled circle and a ring for the rounded corners, then one
-// white glyph per category.
-constexpr float SETUI_DISC_U = 2.0f, SETUI_RING_U = 22.0f, SETUI_ROUND_V = 2.0f, SETUI_ROUND = 16.0f;
+// gfx/settings_ui.png (tools/make_settings_ui.py): an 18x18 filled rounded square and an 18x18 ring
+// (8 px corner radius plus a 2 px flat stretch band) for 9-slice boxes, then one white glyph per category.
+constexpr float SETUI_DISC_U = 2.0f, SETUI_RING_U = 24.0f, SETUI_ROUND_V = 2.0f, SETUI_ROUND = 18.0f;
+constexpr float SETUI_SLICE_A = 8.5f, SETUI_SLICE_B = 9.5f;
 constexpr float SETUI_GLYPH_U = 2.0f, SETUI_GLYPH_V = 24.0f, SETUI_GLYPH_PITCH = 25.0f, SETUI_GLYPH = 24.0f;
 constexpr int SETUI_RADIUS = 8;
 constexpr int SETUI_BADGE = 22;
@@ -63,18 +65,25 @@ static void setuiQuad(float *xy, float *uv, u64 *col, int n, float x0, float y0,
         col[n * 6 + i] = color;
 }
 
-// The four corners of a box, each a quarter of the round picture at u.
-static void setuiCorners(GSTEXTURE *tex, float u, int x, int y, int w, int h, int rx, int ry, u64 color)
+// Append a 9-slice grid (or its 8-piece perimeter when `hollow` is set) from the 18x18 shape at u.
+static int setuiSlice(float *xy, float *uv, u64 *col, int quads, float u,
+                      const float xs[4], const float ys[4], u64 color, int hollow)
 {
-    float xy[48], uv[48];
-    u64 col[24];
-    const float half = SETUI_ROUND / 2, v = SETUI_ROUND_V, x1 = x + w, y1 = y + h;
+    const float us[4] = {u, u + SETUI_SLICE_A, u + SETUI_SLICE_B, u + SETUI_ROUND};
+    const float vs[4] = {SETUI_ROUND_V, SETUI_ROUND_V + SETUI_SLICE_A,
+                         SETUI_ROUND_V + SETUI_SLICE_B, SETUI_ROUND_V + SETUI_ROUND};
 
-    setuiQuad(xy, uv, col, 0, x, y, x + rx, y + ry, u, v, u + half, v + half, color);
-    setuiQuad(xy, uv, col, 1, x1 - rx, y, x1, y + ry, u + half, v, u + SETUI_ROUND, v + half, color);
-    setuiQuad(xy, uv, col, 2, x, y1 - ry, x + rx, y1, u, v + half, u + half, v + SETUI_ROUND, color);
-    setuiQuad(xy, uv, col, 3, x1 - rx, y1 - ry, x1, y1, u + half, v + half, u + SETUI_ROUND, v + SETUI_ROUND, color);
-    rmDrawBlendedTriangles(tex, 8, xy, uv, col);
+    for (int row = 0; row < 3; row++) {
+        if (ys[row + 1] <= ys[row])
+            continue;
+        for (int c = 0; c < 3; c++) {
+            if (xs[c + 1] <= xs[c] || (hollow && row == 1 && c == 1))
+                continue;
+            setuiQuad(xy, uv, col, quads++, xs[c], ys[row], xs[c + 1], ys[row + 1],
+                      us[c], vs[row], us[c + 1], vs[row + 1], color);
+        }
+    }
+    return quads;
 }
 
 static u64 setuiWithAlpha(u64 color, int alpha)
@@ -114,12 +123,16 @@ u64 setuiAccent(int alpha)
     return setuiShown(gTheme->selTextColor, alpha);
 }
 
+static int setuiLuma(u64 color)
+{
+    return (color & 0xFF) * 3 + ((color >> 8) & 0xFF) * 6 + ((color >> 16) & 0xFF);
+}
+
 // The background colour at about a third of its light; with dark text (a light scheme), two thirds of the
 // way to white instead, so the text still stands off it.
 u64 setuiPanel(int alpha)
 {
-    const u64 ink = setuiInk(0);
-    const int light = (int)(ink & 0xFF) * 3 + (int)((ink >> 8) & 0xFF) * 6 + (int)((ink >> 16) & 0xFF) < 1100;
+    const int light = setuiLuma(setuiInk(0)) < 1100;
     int c[3];
     for (int i = 0; i < 3; i++)
         c[i] = light ? 255 - (255 - gTheme->bgColor[i]) * 9 / 26 : gTheme->bgColor[i] * 9 / 26;
@@ -141,20 +154,18 @@ void setuiBox(int x, int y, int w, int h, u64 fill, u64 rim)
         return;
     }
 
-    setuiCorners(tex, SETUI_DISC_U, x, y, w, h, rx, ry, fill);
-    rmDrawRect(x + rx, y, w - 2 * rx, ry, fill);
-    if (h > 2 * ry)
-        rmDrawRect(x, y + ry, w, h - 2 * ry, fill);
-    rmDrawRect(x + rx, y + h - ry, w - 2 * rx, ry, fill);
-    if ((rim >> 24) & 0xFF) {
-        setuiCorners(tex, SETUI_RING_U, x, y, w, h, rx, ry, rim);
-        rmDrawRect(x + rx, y, w - 2 * rx, 1, rim);
-        rmDrawRect(x + rx, y + h - 1, w - 2 * rx, 1, rim);
-        if (h > 2 * ry) {
-            rmDrawRect(x, y + ry, 1, h - 2 * ry, rim);
-            rmDrawRect(x + w - 1, y + ry, 1, h - 2 * ry, rim);
-        }
-    }
+    const float xs[4] = {(float)x, (float)(x + rx), (float)(x + w - rx), (float)(x + w)};
+    const float ys[4] = {(float)y, (float)(y + ry), (float)(y + h - ry), (float)(y + h)};
+    float xy[17 * 12], uv[17 * 12];
+    u64 col[17 * 6];
+    int quads = 0;
+
+    if ((fill >> 24) & 0xFF)
+        quads = setuiSlice(xy, uv, col, quads, SETUI_DISC_U, xs, ys, fill, 0);
+    if ((rim >> 24) & 0xFF)
+        quads = setuiSlice(xy, uv, col, quads, SETUI_RING_U, xs, ys, rim, 1);
+    if (quads > 0)
+        rmDrawBlendedTriangles(tex, quads * 2, xy, uv, col);
 }
 
 static u64 setuiAlpha(u64 color, int percent)
@@ -196,8 +207,10 @@ void setuiSwitch(int x, int y, int on, int dim, int live)
     rmDrawRect(x + pad + at, y + pad, size, size, on ? setuiAccent(a) : setuiInk(a * 5 / 8));
 }
 
-// A category's badge, rounded, with its glyph: filled with the selected colour for the category that is open,
-// faint with the glyph in the text colour for the others. Returns the width drawn.
+// A category's badge, rounded, with its glyph in the text colour on a faint box; the open category's is lit:
+// a stronger box with a rim, and its glyph in the selected colour, as its name is. (It was a box filled
+// with the selected colour and the glyph cut out in the panel's: with the default white selection that
+// read as a black and white picture among blue ones, zackcage6.) Returns the width drawn.
 static int setuiBadge(int glyph, int open, int x, int y)
 {
     GSTEXTURE *tex = setuiAtlas();
@@ -205,12 +218,26 @@ static int setuiBadge(int glyph, int open, int x, int y)
 
     if (tex == NULL)
         return 0;
-    setuiBox(x, y, w, SETUI_BADGE, open ? setuiAccent(0x80) : setuiInk(0x16), 0);
+    u64 fill = setuiInk(0x16);
+    u64 glyphColor = setuiInk(0x70);
+    if (open) {
+        // Use an opaque fill so the icon has predictable contrast on both the list highlight and the header.
+        const u64 panel = setuiPanel(0x80), ink = setuiInk(0x80);
+        fill = GS_SETREG_RGBA(((panel & 0xFF) * 5 + (ink & 0xFF) * 3) / 8,
+                              (((panel >> 8) & 0xFF) * 5 + ((ink >> 8) & 0xFF) * 3) / 8,
+                              (((panel >> 16) & 0xFF) * 5 + ((ink >> 16) & 0xFF) * 3) / 8, 0x80);
+        glyphColor = setuiAccent(0x80);
+        const int fillLuma = setuiLuma(fill);
+        const int contrast = setuiLuma(glyphColor) - fillLuma;
+        if (contrast > -800 && contrast < 800)
+            glyphColor = fillLuma < 1275 ? GS_SETREG_RGBA(255, 255, 255, 0x80) : GS_SETREG_RGBA(0, 0, 0, 0x80);
+    }
+    setuiBox(x, y, w, SETUI_BADGE, fill, open ? setuiAccent(0x60) : 0);
     float xy[12], uv[12];
     u64 col[6];
     const float u = SETUI_GLYPH_U + glyph * SETUI_GLYPH_PITCH;
     setuiQuad(xy, uv, col, 0, x, y, x + w, y + SETUI_BADGE, u + 0.5f, SETUI_GLYPH_V + 0.5f,
-              u + SETUI_GLYPH - 0.5f, SETUI_GLYPH_V + SETUI_GLYPH - 0.5f, open ? setuiPanel(0x80) : setuiInk(0x70));
+              u + SETUI_GLYPH - 0.5f, SETUI_GLYPH_V + SETUI_GLYPH - 0.5f, glyphColor);
     rmDrawBlendedTriangles(tex, 2, xy, uv, col);
     return w;
 }
@@ -247,8 +274,8 @@ static const short navNetLink[] = {CFG_NETPROTOCOL, CFG_UDPFSMODE, CFG_SMBDIALEC
 static const short navNetConsole[] = {NETCFG_PS2_IP_ADDR_TYPE, NETCFG_PS2_IP_ADDR_0, NETCFG_PS2_NETMASK_0,
                                       NETCFG_PS2_GATEWAY_0, NETCFG_PS2_DNS_0, 0};
 static const short navNetServer[] = {NETCFG_SHARE_ADDR_TYPE, NETCFG_SHARE_IP_ADDR_0, NETCFG_SHARE_PORT,
-                                     NETCFG_SHARE_NAME, NETCFG_SHARE_USERNAME, NETCFG_SHARE_PASSWORD,
-                                     NETCFG_NFS_EXPORT, NETCFG_NFS_WRITES, NETCFG_HTTP_IP_0, NETCFG_HTTP_PORT,
+                                     NETCFG_SHARE_NAME, NETCFG_SMB_EMBER_SHARE, NETCFG_SHARE_USERNAME, NETCFG_SHARE_PASSWORD,
+                                     NETCFG_NFS_EXPORT, NETCFG_NFS_EMBER_EXPORT, NETCFG_NFS_WRITES, NETCFG_HTTP_IP_0, NETCFG_HTTP_PORT,
                                      NETCFG_HTTP_BASE, NETCFG_HTTP_TEST, 0};
 static const short navDispScreen[] = {UICFG_VMODE, UICFG_WIDESCREEN, UICFG_XOFF, UICFG_YOFF, UICFG_OVERSCAN,
                                       CFG_APPLYGAMEID, 0};
@@ -322,7 +349,9 @@ constexpr int NAV_PS1_FIRST = 14 + NAV_PS2_TABS;
 static const NavCat navCats[] = {
     {_STR_LIBRARY, _STR_SETNAV_ABOUT_LIBRARY, 0, 3},
     {_STR_SETNAV_DEVICES, _STR_SETNAV_ABOUT_DEVICES, 3, 3},
+#if LITE_HAS_TCPIP
     {_STR_MENU_NETWORK, _STR_SETNAV_ABOUT_NETWORK, 6, 3},
+#endif
     {_STR_DISPLAY_SETTINGS, _STR_SETNAV_ABOUT_DISPLAY, 9, 2},
     {_STR_SETNAV_THEME_ART, _STR_SETNAV_ABOUT_THEME, 11, 3},
     {_STR_SETNAV_PS2_GAMES, _STR_SETNAV_ABOUT_PS2, 14, NAV_PS2_TABS},
@@ -333,6 +362,12 @@ static const NavCat navCats[] = {
 };
 constexpr int NAV_CATS = sizeof(navCats) / sizeof(navCats[0]);
 static_assert(NAV_PS1_FIRST + 7 == sizeof(navTabs) / sizeof(navTabs[0]), "navCats must cover every tab");
+
+static int navBadgeIndex(int category)
+{
+    // The Network glyph stays in the atlas even when the category is hidden.
+    return category + (!LITE_HAS_TCPIP && category >= 2);
+}
 
 static int navCat, navTab;
 
@@ -831,7 +866,7 @@ static int navChrome(int rowsFocus, int hintId, int editing)
         const int y = top + 6 + i * pitch, cy = y + (pitch - 2) / 2;
         const int here = i == navCat;
         x = NAV_MARGIN + 12;
-        x += setuiBadge(i, here, x, cy - SETUI_BADGE / 2) + 8;
+        x += setuiBadge(navBadgeIndex(i), here, x, cy - SETUI_BADGE / 2) + 8;
         if (namesAlpha < 0x10)
             continue;
         fntRenderStringFit(font, x, cy, ALIGN_VCENTER, NAV_MARGIN + navListW - 22 - x, _l(navCats[i].name),
@@ -845,7 +880,7 @@ static int navChrome(int rowsFocus, int hintId, int editing)
     const int px = navPanelX(), pw = navPanelW();
     setuiBox(px, top, pw, height, setuiPanel(0x62), setuiInk(0x1C));
     x = px + NAV_PAD;
-    x += setuiBadge(navCat, 1, x, top + 10) + 8;
+    x += setuiBadge(navBadgeIndex(navCat), 1, x, top + 10) + 8;
     fntRenderStringFit(font, x, top + 10 + SETUI_BADGE / 2, ALIGN_VCENTER, px + pw - NAV_PAD - x, _l(cat->name), setuiText(), 0);
     if (cat->tabCount > 1)
         navDrawTabs(px + NAV_PAD, top + 42, pw - 2 * NAV_PAD);

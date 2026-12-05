@@ -17,6 +17,31 @@ import publish_editions as publisher
 
 
 class PublicationTests(unittest.TestCase):
+    def test_check_renders_notes_for_the_full_modular_inventory(self):
+        sha = "a" * 40
+        version = "v1.2.0-Beta-4445"
+        lite = publisher.publish_lite
+        with tempfile.TemporaryDirectory() as temp:
+            stage = Path(temp)
+            names = [publisher.versioned(name, version) for name in lite.expected_assets("full")]
+            for name in (*names, "SHA256SUMS.txt", lite.ALL_SUMS):
+                (stage / name).touch()
+            candidate = (publisher.LITE, {"tag": lite.TAG}, stage, {})
+
+            with patch.object(sys, "argv", ["publish_editions.py", temp, "--check", "--modular", "full"]), \
+                    patch.object(publisher, "git", side_effect=[sha, "b" * 40 + "\x00Add modular Lite"]), \
+                    patch.object(publisher, "bundle_configurations"), \
+                    patch.object(publisher, "verify", return_value=[]), \
+                    patch.object(publisher, "lite_candidates", return_value=[candidate]), \
+                    patch.object(publisher, "release_version", return_value=version), \
+                    patch.object(publisher, "name_assets"), \
+                    patch.object(lite, "split_checksums"), \
+                    patch.object(lite, "release_notes", wraps=lite.release_notes) as notes, \
+                    patch.object(publisher, "gh") as gh:
+                publisher.main()
+                notes.assert_called_once()
+                gh.assert_not_called()
+
     def test_concise_notes_for_all_three_editions(self):
         sha = "a" * 40
         history = "b" * 40 + "\x00Fix [launch] <edge>"
@@ -34,24 +59,30 @@ class PublicationTests(unittest.TestCase):
             self.assertIn("/commits/" + sha, body)
             display = publisher.edition_display_name(options)
             self.assertIn(f"**{display}** `v1.2.0-Beta-3925`", body)
-            # The experimental notice opens every channel's page and links the regular (non-RA) kit.
+            # The shared buttons lead, followed by the notice and regular kit.
             regular = ("https://github.com/NathanNeurotic/RiptOPL/releases/download/rolling/"
                        "RIPTOPL-v1.2.0-Beta-3925.zip")
-            self.assertTrue(body.startswith(
+            self.assertTrue(body.startswith(publisher.release_table.download_buttons() +
                 "> [!WARNING]\n> ## RetroAchievements and IGR Menu are Experimental, Regular Build Kit Recommended "
                 f"for Best Reliability and Compatibility.\n>\n> Regular Build Kit: [RIPTOPL-v1.2.0-Beta-3925.zip]({regular})"
-                f"\n\n**{display}** "), body[:300])
-            # The recommended downloads lead the notes: the full kit, then the loader for an existing install.
+                "\n\n"), body[:300])
             kit = publisher.versioned(publisher.kit_archive_name(options), "v1.2.0-Beta-3925")
             downloads = f"https://github.com/NathanNeurotic/RiptOPL/releases/download/{options['tag']}"
-            self.assertIn(f"## Recommended downloads\n\n### Start here: [{kit}]({downloads}/{kit})\n\nNot sure what to pick?", body)
-            self.assertLess(body.index("## Recommended downloads"), body.index("<h3>Loaders:"))
-            self.assertLess(body.index("<h3>Other files:"), body.index("## Changes"))
+            label = "RetroAchievements install kit" if options["ra"] else "Full install kit"
+            self.assertIn(f"★ [{label}]({downloads}/{kit})", body)
+            self.assertLess(body.index("<details>"), body.index("## Changes"))
+            self.assertLess(body.index("## Changes"), body.index("</details>"))
+            self.assertLess(body.index("</details>"), body.index("## Downloads"))
+            self.assertLess(body.index("## Downloads"), body.index("### Loaders:"))
+            self.assertLess(body.index("### Loaders:"), body.index("### Other files:"))
+            self.assertEqual(body.count("<details>"), 1)
+            self.assertEqual(body.count("</details>"), 1)
+            self.assertTrue(body.rstrip().splitlines()[-1].startswith("|"))
             # Every file of the channel has one link in the tables, and the tables link nothing else.
             names = {publisher.versioned(n, "v1.2.0-Beta-3925")
                      for n in publisher.channel_assets(next(e for e, o in publisher.EDITIONS.items() if o is options))}
             names.add("SHA256SUMS.txt")
-            tables = body.split("<h3>Loaders:", 1)[1].split("## Changes", 1)[0]
+            tables = body.split("## Downloads", 1)[1]
             self.assertEqual(set(re.findall(re.escape(downloads) + r"/([^)\s]+)\)", tables)), names)
             elf = "RIPTOPL-RA.ELF" if options["ra"] else "RIPTOPL.ELF"
             self.assertIn(f"[PSU]({downloads}/APP_{elf[:-4]}.psu)", body)
@@ -517,22 +548,73 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(publisher.versioned("RIPTOPL-RA.ELF", version), "RIPTOPL-RA.ELF")
 
     def test_previous_builds_archives_are_removed_after_publication(self):
+        expected = {"RIPTOPLITE-N.ELF", "RIPTOPLITE-RA-N-v1.2.0-Beta-3925.zip",
+                    "SHA256SUMS.txt", "LICENSE-USMB2.txt"}
+        stale = {"RIPTOPLITE-RA-N-v1.2.0-Beta-3924.zip", "RIPTOPLITE-RA-SMB-v1.2.0-Beta-3923.zip",
+                 "APP_RIPTOPLITE-OLD.psu", "RIPTOPLITE-OLD.ELF", "LICENSE-LIBSMB2.txt", "RIPTOPLITE.zip"}
+        state = expected | stale
         calls = []
 
         def fake(*args, retry=True):
-            calls.append(args)
             if args[:2] == ("release", "view"):
-                return json.dumps(dict(assets=[{"name": n} for n in (
-                    "RIPTOPL.ELF", "RIPTOPL.zip", "RIPTOPL-v1.2.0-Beta-3924.zip",
-                    "RIPTOPL-v1.2.0-Beta-3925.zip", "notes.txt", "RIPTOPL-DEBUG.ELF",
-                    "APP_RIPTOPL-OLD.psu", "LICENSE-USMB2.txt")]))
+                return json.dumps(dict(assets=[{"name": n} for n in state]))
+            if args[:2] == ("release", "delete-asset"):
+                self.assertFalse(retry)
+                calls.append(args[3])
+                state.remove(args[3])
             return ""
 
         with patch.object(publisher, "gh", side_effect=fake):
-            publisher.remove_stale_archives("owner/repo", "rolling", ["RIPTOPL.ELF", "RIPTOPL-v1.2.0-Beta-3925.zip"])
-        deleted = [c[3] for c in calls if c[:2] == ("release", "delete-asset")]
-        # An unpublished loader is an old build the description does not list (Launchstation issue 394).
-        self.assertEqual(deleted, ["APP_RIPTOPL-OLD.psu", "RIPTOPL-DEBUG.ELF", "RIPTOPL-v1.2.0-Beta-3924.zip"])
+            publisher.remove_stale_archives("owner/repo", "rolling-lite", expected)
+        self.assertEqual(calls, sorted(stale))
+        self.assertEqual(state, expected)
+
+    def test_cleanup_retries_only_remaining_assets_after_failed_responses(self):
+        expected = {"RIPTOPL.ELF"}
+        state = expected | {"RIPTOPL-a.zip", "RIPTOPL-b.zip"}
+        deletes = []
+
+        def fake(*args, retry=True):
+            if args[:2] == ("release", "view"):
+                return json.dumps(dict(assets=[{"name": n} for n in state]))
+            name = args[3]
+            deletes.append(name)
+            if name == "RIPTOPL-a.zip":
+                state.remove(name)  # GitHub committed DELETE despite returning a 502
+                raise subprocess.CalledProcessError(1, "gh")
+            if deletes.count(name) == 1:
+                raise subprocess.CalledProcessError(1, "gh")
+            state.remove(name)
+            return ""
+
+        with patch.object(publisher, "gh", side_effect=fake), patch.object(publisher.time, "sleep") as sleep:
+            publisher.remove_stale_archives("owner/repo", "rolling", expected)
+        self.assertEqual(deletes, ["RIPTOPL-a.zip", "RIPTOPL-b.zip", "RIPTOPL-b.zip"])
+        self.assertEqual(state, expected)
+        sleep.assert_called_once_with(publisher.RETRY_DELAYS[0])
+
+    def test_cleanup_fails_closed_on_missing_unrecognized_or_undeletable_assets(self):
+        expected = {"RIPTOPL.ELF"}
+        for state, error, attempts in (
+                ({"RIPTOPL-old.zip"}, "missing before cleanup", 0),
+                (expected | {"manual-notes.txt"}, "manual review", 0),
+                (expected | {"RIPTOPL-old.zip"}, "final inventory", 1 + len(publisher.RETRY_DELAYS))):
+            with self.subTest(state=state):
+                def fake(*args, retry=True):
+                    if args[:2] == ("release", "view"):
+                        return json.dumps(dict(assets=[{"name": n} for n in state]))
+                    raise subprocess.CalledProcessError(1, "gh")
+
+                with patch.object(publisher, "gh", side_effect=fake) as gh, patch.object(publisher.time, "sleep"):
+                    with self.assertRaisesRegex(ValueError, error):
+                        publisher.remove_stale_archives("owner/repo", "rolling", expected)
+                self.assertEqual(sum(c.args[:2] == ("release", "delete-asset") for c in gh.call_args_list), attempts)
+        with patch.object(publisher, "gh") as gh:
+            with self.assertRaisesRegex(ValueError, "non-rolling"):
+                publisher.remove_stale_archives("owner/repo", "v1.3.0", expected)
+            with self.assertRaisesRegex(ValueError, "empty publication"):
+                publisher.remove_stale_archives("owner/repo", "rolling", [])
+            gh.assert_not_called()
 
     def refresh(self, fail=None, stays_draft=False, moves=True):
         calls = self.calls = []

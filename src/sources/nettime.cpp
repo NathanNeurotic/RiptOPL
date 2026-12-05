@@ -16,7 +16,7 @@
 #include "include/ethsupport.h"   /* ethLoadInitModules, ethGetNetConfig */
 #include "include/bdmsupport.h"   /* bdmIsUDPBDLoaded */
 #include "include/udpfssupport.h" /* udpfsGetModulesLoaded */
-#include <ps2ips.h>
+#include "modules/network/ps2ips/ps2ipc_client.h"
 #include <netinet/in.h> /* sockaddr_in */
 #include <lwip/def.h>   /* htons */
 #include <netdb.h>
@@ -38,7 +38,7 @@ struct hostent
 };
 
 constexpr int NETTIME_DEADLINE_MS = 8000; /* DNS, connect and reply, per server */
-constexpr int NETTIME_POLL_MS = 20;
+constexpr int NETTIME_IPPROTO_TCP = 6;
 
 int netTimeParseDate(const char *headers, int t[6])
 {
@@ -70,63 +70,136 @@ int netTimeParseDate(const char *headers, int t[6])
 }
 
 /* clock() is a 32-bit microsecond counter: compare elapsed time, which survives the wrap. */
-static int netTimeExpired(clock_t start)
+static int netTimeRemainingMs(clock_t start)
 {
-    return (clock_t)(clock() - start) >= (clock_t)NETTIME_DEADLINE_MS * (CLOCKS_PER_SEC / 1000);
+    const clock_t elapsed = static_cast<clock_t>(clock() - start);
+    const clock_t limit = static_cast<clock_t>(NETTIME_DEADLINE_MS) * (CLOCKS_PER_SEC / 1000);
+    if (elapsed >= limit)
+        return 0;
+    const int rem = static_cast<int>((limit - elapsed) / (CLOCKS_PER_SEC / 1000));
+    return rem > 0 ? rem : 1;
 }
 
-/* One HEAD request. The header block is read through a 64-byte-aligned buffer, peeking first and
-   taking a length ps2ips copies whole, as ratls_ps2.cpp does. Returns 1 with the time, 0 when the
+/* Waits up to timeoutMs, at most one second per ps2ipc_select(): each select holds the ps2ipc client lock
+   for its whole wait, and the menu's network gamepad listener needs that lock for its own receives. */
+static int netTimeSocketWait(int sock, int wantWrite, int timeoutMs)
+{
+    fd_set readfds, writefds, exceptfds;
+    struct timeval tv;
+    const clock_t start = clock();
+    const clock_t limit = static_cast<clock_t>(timeoutMs) * (CLOCKS_PER_SEC / 1000);
+    clock_t elapsed = 0;
+
+    if (sock < 0 || sock >= FD_SETSIZE || timeoutMs <= 0)
+        return -1;
+    do {
+        const int remMs = static_cast<int>((limit - elapsed) / (CLOCKS_PER_SEC / 1000));
+        const int sliceMs = remMs > 1000 ? 1000 : (remMs > 0 ? remMs : 1);
+        FD_ZERO(&readfds);
+        FD_ZERO(&writefds);
+        FD_ZERO(&exceptfds);
+        if (wantWrite)
+            FD_SET(sock, &writefds);
+        else
+            FD_SET(sock, &readfds);
+        FD_SET(sock, &exceptfds);
+
+        tv.tv_sec = sliceMs / 1000;
+        tv.tv_usec = (sliceMs % 1000) * 1000;
+        int r = ps2ipc_select(sock + 1,
+                              wantWrite ? NULL : &readfds,
+                              wantWrite ? &writefds : NULL,
+                              &exceptfds, &tv);
+        if (r < 0)
+            return r;
+        if (r > 0) {
+            if (FD_ISSET(sock, &exceptfds))
+                return -1;
+            return FD_ISSET(sock, wantWrite ? &writefds : &readfds) ? 1 : 0;
+        }
+    } while ((elapsed = static_cast<clock_t>(clock() - start)) < limit);
+    return 0;
+}
+
+/* One non-blocking HEAD request bounded by NETTIME_DEADLINE_MS. Returns 1 with the time, 0 when the
    server did not give one, -1 when its name could not be looked up. */
 static int netTimeAsk(const char *host, int t[6])
 {
-    static char rx[960] __attribute__((aligned(64)));
     char headers[1024], req[128];
-    struct sockaddr_in to;
+    struct sockaddr_in to, peer;
     clock_t start = clock();
-    int sock, have = 0, ok = 0;
+    u32 nonblock = 1;
+    int sock, have = 0, sent = 0, ok = 0, peerLen, emptyWakeups = 0;
 
-    struct hostent *he = gethostbyname(host);
+    struct hostent *he = ps2ipc_gethostbyname(host);
     if (he == NULL || he->h_addr_list == NULL || he->h_addr_list[0] == NULL)
         return -1;
     memset(&to, 0, sizeof(to));
+    to.sin_len = sizeof(to);
     to.sin_family = AF_INET;
     to.sin_port = htons(80);
     memcpy(&to.sin_addr, he->h_addr_list[0], sizeof(to.sin_addr));
 
-    if ((sock = socket(AF_INET, SOCK_STREAM, 0)) < 0)
+    if ((sock = ps2ipc_socket(AF_INET, SOCK_STREAM, NETTIME_IPPROTO_TCP)) < 0)
         return 0;
-    if (connect(sock, reinterpret_cast<struct sockaddr *>(&to), sizeof(to)) < 0) {
-        disconnect(sock);
+    if (ps2ipc_ioctl(sock, FIONBIO, &nonblock) < 0) {
+        ps2ipc_disconnect(sock);
         return 0;
+    }
+    if (ps2ipc_connect(sock, reinterpret_cast<const struct sockaddr *>(&to), sizeof(to)) < 0) {
+        if (netTimeSocketWait(sock, 1, netTimeRemainingMs(start)) <= 0) {
+            ps2ipc_disconnect(sock);
+            return 0;
+        }
+        memset(&peer, 0, sizeof(peer));
+        peerLen = sizeof(peer);
+        if (ps2ipc_getpeername(sock, reinterpret_cast<struct sockaddr *>(&peer), &peerLen) < 0) {
+            ps2ipc_disconnect(sock);
+            return 0;
+        }
     }
     int len = snprintf(req, sizeof(req), "HEAD / HTTP/1.1\r\nHost: %s\r\nUser-Agent: RiptOPL\r\nConnection: close\r\n\r\n", host);
-    if (send(sock, req, len, 0) != len) {
-        disconnect(sock);
-        return 0;
-    }
-    headers[0] = '\0';
-    while (!netTimeExpired(start) && have < (int)sizeof(headers) - 1) {
-        int want = (int)sizeof(headers) - 1 - have;
-        int got = recv(sock, rx, want < (int)sizeof(rx) ? want : (int)sizeof(rx), 0x08 | 0x01); /* MSG_DONTWAIT | MSG_PEEK, lwIP's values */
-        if (got == 0)
-            break; /* closed */
-        if (got < 0) {
-            DelayThread(NETTIME_POLL_MS * 1000);
+    while (sent < len) {
+        int rem = netTimeRemainingMs(start);
+        if (rem <= 0) {
+            ps2ipc_disconnect(sock);
+            return 0;
+        }
+        int n = ps2ipc_send(sock, req + sent, len - sent, 0);
+        if (n > 0) {
+            sent += n;
             continue;
         }
-        if (got > 64 && got % 64 > 48)
-            got -= got % 64 - 48;
-        if ((got = recv(sock, rx, got, 0x08)) <= 0)
-            continue;
-        memcpy(headers + have, rx, got);
-        have += got;
-        headers[have] = '\0';
-        if (strstr(headers, "\r\n\r\n") != NULL)
+        if (netTimeSocketWait(sock, 1, rem) <= 0) {
+            ps2ipc_disconnect(sock);
+            return 0;
+        }
+    }
+    headers[0] = '\0';
+    while (have < (int)sizeof(headers) - 1) {
+        int rem = netTimeRemainingMs(start);
+        if (rem <= 0)
             break;
+        int got = ps2ipc_recv(sock, headers + have, (int)sizeof(headers) - 1 - have, 0);
+        if (got == 0)
+            break; /* closed */
+        if (got > 0) {
+            have += got;
+            headers[have] = '\0';
+            if (strstr(headers, "\r\n\r\n") != NULL)
+                break;
+            emptyWakeups = 0;
+            continue;
+        }
+        int w = netTimeSocketWait(sock, 0, rem);
+        if (w <= 0)
+            break;
+        if (++emptyWakeups > 16)
+            break;
+        DelayThread(2000);
     }
     ok = netTimeParseDate(headers, t);
-    disconnect(sock);
+    ps2ipc_disconnect(sock);
     return ok;
 }
 

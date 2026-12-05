@@ -13,6 +13,7 @@
 #include "include/gui.h"
 #include "include/cuesupport.h"
 #include "include/guiint.h"
+#include "include/diaint.h"
 #include "include/settingshell.h"
 #ifdef RETROACHIEVEMENTS
 #include "include/ranet.h" // raNetForgetPeer
@@ -88,42 +89,27 @@ static int guiShowMmceConfig(void);
 // globals/config sets; these buffers are only views, never a second configuration store.
 SettingsShell gSettingsShell;
 
-static int guiDeviceTypeToIoMode(int deviceType)
-{
-    // Translates an index into deviceNames into an IO mode index used internally.
-    if (deviceType == 0)
-        return BDM_MODE;
-    else if (deviceType == 1)
-        return MMCE_MODE;
-    else if (deviceType == 2)
-        return HDD_MODE;
-    else if (deviceType == 3)
-        return ETH_MODE;
-    else if (deviceType == 4)
-        return APP_MODE;
-    else if (deviceType == 5)
-        return FAV_MODE;
-    else
-        return APP_MODE; // safe fallback for unexpected indices: Apps is always present, FAV may be disabled
-}
+struct DefaultDevice {
+    int mode;
+    int label;
+};
 
-static int guiIoModeToDeviceType(int ioMode)
-{
-    if (ioMode >= BDM_MODE && ioMode < ETH_MODE)
-        return 0;
-    if (isMmceMode(ioMode))
-        return 1;
-    if (ioMode == HDD_MODE)
-        return 2;
-    if (ioMode == ETH_MODE)
-        return 3;
-    if (ioMode == APP_MODE)
-        return 4;
-    if (ioMode == FAV_MODE)
-        return 5;
+static constexpr DefaultDevice defaultDevices[] = {
+    {BDM_MODE, _STR_BDM_GAMES},
+#if LITE_HAS_MMCE_GAMES
+    {MMCE_MODE, _STR_MMCE},
+#endif
+#if LITE_HAS_APA
+    {HDD_MODE, _STR_HDD_GAMES},
+#endif
+#if LITE_HAS_NET_SOURCE
+    {ETH_MODE, _STR_NET_GAMES},
+#endif
+    {APP_MODE, _STR_APPS},
+    {FAV_MODE, _STR_FAV},
+};
 
-    return 0;
-}
+static constexpr int defaultDeviceCount = sizeof(defaultDevices) / sizeof(defaultDevices[0]);
 
 // IGR Path gets the full-size backing buffer the core path fields use (below). gExitPath and the
 // core's ExitPath both hold 255 characters, but a UI_STRING row holds 31: the keyboard stopped at
@@ -173,6 +159,8 @@ static int guiGetResidentNetProtocol(void)
 // nagged to restart for a change that is no longer a change.
 int guiNetProtocolNeedsRestart(void)
 {
+    if (!LITE_HAS_TCPIP)
+        return 0;
     int resident = guiGetResidentNetProtocol();
 
     if (resident == NET_PROTO_OFF)
@@ -591,9 +579,11 @@ static void guiRefreshCfgTitles(void)
 {
     libViewMarkAllDirty();
     oplQueueLibraryDeviceUpdates();
+#if LITE_HAS_TCPIP
     item_list_t *http = httpGetObject(0);
     if (http != NULL && http->enabled)
         ioPutRequest(IO_MENU_UPDATE_DEFFERED, &http->mode);
+#endif
     loadFavourites();
 }
 
@@ -699,6 +689,7 @@ static int netConfigUpdater(int modified)
         diaSetVisible(diaNetConfig, NETCFG_LBL_SHARE_ADDRESS, isServer);
         diaSetVisible(diaNetConfig, NETCFG_LBL_SHARE_PORT, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_LBL_SHARE_NAME, isSMB);
+        diaSetVisible(diaNetConfig, NETCFG_LBL_SMB_EMBER_SHARE, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_LBL_SHARE_USER, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_LBL_SHARE_PASSWORD, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_LBL_SMBDIALECT, isSMB);
@@ -706,6 +697,8 @@ static int netConfigUpdater(int modified)
         diaSetVisible(diaNetConfig, NETCFG_SHARE_NB_ADDR, isServer && isNetBIOS);
         diaSetVisible(diaNetConfig, NETCFG_LBL_NFS_EXPORT, isNFS);
         diaSetVisible(diaNetConfig, NETCFG_NFS_EXPORT, isNFS);
+        diaSetVisible(diaNetConfig, NETCFG_LBL_NFS_EMBER_EXPORT, isNFS);
+        diaSetVisible(diaNetConfig, NETCFG_NFS_EMBER_EXPORT, isNFS);
         diaSetVisible(diaNetConfig, NETCFG_LBL_NFS_WRITES, isNFS);
         diaSetVisible(diaNetConfig, NETCFG_NFS_WRITES, isNFS);
 
@@ -725,6 +718,7 @@ static int netConfigUpdater(int modified)
         diaSetEnabled(diaNetConfig, NETCFG_ETHOPMODE, showAdvancedOptions);
         diaSetVisible(diaNetConfig, NETCFG_SHARE_PORT, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_SHARE_NAME, isSMB);
+        diaSetVisible(diaNetConfig, NETCFG_SMB_EMBER_SHARE, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_SHARE_USERNAME, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_SHARE_PASSWORD, isSMB);
 
@@ -769,7 +763,8 @@ static int netConfigUpdater(int modified)
 typedef struct
 {
     int dhcp, ps2Ip[4], netmask[4], gateway[4], dns[4], pcIp[4], pcPort, pcNetBIOS, opMode, protocol, smbDialect, nfsWrites;
-    char pcNBAddress[17], shareName[32], userName[32], password[32], nfsExport[NFS_EXPORT_MAX];
+    char pcNBAddress[17], shareName[32], emberShareName[32], userName[32], password[32], nfsExport[NFS_EXPORT_MAX],
+        nfsEmberExport[NFS_EXPORT_MAX];
 } gui_smb_link_t;
 
 static void guiSmbLinkCapture(gui_smb_link_t *link)
@@ -788,10 +783,12 @@ static void guiSmbLinkCapture(gui_smb_link_t *link)
     link->smbDialect = gSMBDialect;
     snprintf(link->pcNBAddress, sizeof(link->pcNBAddress), "%s", gPCShareNBAddress);
     snprintf(link->shareName, sizeof(link->shareName), "%s", gPCShareName);
+    snprintf(link->emberShareName, sizeof(link->emberShareName), "%s", gPCEmberShareName);
     snprintf(link->userName, sizeof(link->userName), "%s", gPCUserName);
     snprintf(link->password, sizeof(link->password), "%s", gPCPassword);
     link->nfsWrites = gNfsWrites;
     snprintf(link->nfsExport, sizeof(link->nfsExport), "%s", gNfsExport);
+    snprintf(link->nfsEmberExport, sizeof(link->nfsEmberExport), "%s", gNfsEmberExport);
 }
 
 // The NFS export row, as the core path rows: the row shows the first UI_STRING_SIZE - 1 characters,
@@ -803,6 +800,17 @@ int guiNfsExportHandler(char *text, int maxLen)
     if (!guiShowKeyboard(nfsExportEdit, sizeof(nfsExportEdit)))
         return 0;
     snprintf(text, maxLen, "%s", nfsExportEdit);
+    return 1;
+}
+
+// The Ember export row, the same way. Empty is a value here: no second export.
+static char nfsEmberExportEdit[NFS_EXPORT_MAX];
+
+int guiNfsEmberExportHandler(char *text, int maxLen)
+{
+    if (!guiShowKeyboard(nfsEmberExportEdit, sizeof(nfsEmberExportEdit)))
+        return 0;
+    snprintf(text, maxLen, "%s", nfsEmberExportEdit);
     return 1;
 }
 
@@ -875,6 +883,7 @@ int guiShowNetConfig(void)
 
     diaSetInt(diaNetConfig, NETCFG_SHARE_PORT, gPCPort);
     diaSetString(diaNetConfig, NETCFG_SHARE_NAME, gPCShareName);
+    diaSetString(diaNetConfig, NETCFG_SMB_EMBER_SHARE, gPCEmberShareName);
     diaSetString(diaNetConfig, NETCFG_SHARE_USERNAME, gPCUserName);
     diaSetString(diaNetConfig, NETCFG_SHARE_PASSWORD, gPCPassword);
     diaSetInt(diaNetConfig, NETCFG_ETHOPMODE, gETHOpMode);
@@ -896,6 +905,8 @@ int guiShowNetConfig(void)
     diaSetString(diaNetConfig, NETCFG_HTTP_BASE, gHttpBasePath);
     snprintf(nfsExportEdit, sizeof(nfsExportEdit), "%s", gNfsExport);
     diaSetString(diaNetConfig, NETCFG_NFS_EXPORT, nfsExportEdit);
+    snprintf(nfsEmberExportEdit, sizeof(nfsEmberExportEdit), "%s", gNfsEmberExport);
+    diaSetString(diaNetConfig, NETCFG_NFS_EMBER_EXPORT, nfsEmberExportEdit);
     diaSetInt(diaNetConfig, NETCFG_NFS_WRITES, gNfsWrites);
     diaSetInt(diaNetConfig, CFG_NETPROTOCOL, netProtoVal);
     diaSetInt(diaNetConfig, CFG_UDPFSMODE, netAccessVal);
@@ -940,6 +951,7 @@ reshow_network:
     // The updater snaps the Access and IP Address Type rows (def too) on a protocol switch, so a pending
     // UDPFS Access or DHCP choice made before switching back is invisible to diaHasChanges: check it here.
     if (result && (!gSettingsShell.leftUntouched(diaNetConfig, result, nfsExportEdit, gNfsExport) ||
+                   strcmp(nfsEmberExportEdit, gNfsEmberExport) != 0 ||
                    netConfigUdpfsAccess != gUdpfsAccessMode || netConfigDhcpPreference != ps2_ip_use_dhcp)) {
         // Back/L1/R1 reach here only with something changed, and neither a long NFS export nor the two
         // choices above need show as a changed row. OK and Reconnect are settled at the end of the page.
@@ -977,9 +989,11 @@ reshow_network:
         diaGetInt(diaNetConfig, NETCFG_HTTP_PORT, &gHttpPort);
         netConfigHttpBase(gHttpBasePath);
         diaGetString(diaNetConfig, NETCFG_SHARE_NAME, gPCShareName, sizeof(gPCShareName));
+        diaGetString(diaNetConfig, NETCFG_SMB_EMBER_SHARE, gPCEmberShareName, sizeof(gPCEmberShareName));
         diaGetString(diaNetConfig, NETCFG_SHARE_USERNAME, gPCUserName, sizeof(gPCUserName));
         diaGetString(diaNetConfig, NETCFG_SHARE_PASSWORD, gPCPassword, sizeof(gPCPassword));
         snprintf(gNfsExport, sizeof(gNfsExport), "%s", nfsExportEdit[0] ? nfsExportEdit : "/");
+        snprintf(gNfsEmberExport, sizeof(gNfsEmberExport), "%s", nfsEmberExportEdit);
         diaGetInt(diaNetConfig, NETCFG_NFS_WRITES, &gNfsWrites);
         gNfsWrites = gNfsWrites ? 1 : 0;
 
@@ -1166,7 +1180,10 @@ static void guiSetBdmaSettings(struct UIItem *ui)
     vcdUsbBdmaStrs[1] = _l(_STR_VCD_USB_MODE_EXFAT);
     vcdUsbBdmaStrs[2] = _l(_STR_VCD_USB_MODE_FAT32);
 
-    gBdmaMode = vcdReadBdmaMode();
+    // Only Drivers shows the equipped mode. Checking it waits for a card RPC.
+    const struct UIItem *modeRow = diaFindByID(ui, CFG_BDMAMODE);
+    if (modeRow != NULL && !modeRow->tabHidden)
+        gBdmaMode = vcdReadBdmaMode();
     diaSetEnum(ui, CFG_BDMASOURCE, bdmaSourceStrs);
     diaSetEnum(ui, CFG_BDMAMODE, bdmaModeStrs);
     diaSetEnum(ui, CFG_VCD_USB_BDMA, vcdUsbBdmaStrs);
@@ -1764,10 +1781,74 @@ static int artDelayToEnum(int delay)
     return 3;
 }
 
+// Colour schemes for the Colors page: all six colours in one press. In colorIds' order; the text colours are
+// stored at half what the screen shows (the GS doubles them). The first is RiptOPL's own (setDefaultColors).
+static const int colorIds[] = {UICFG_BGCOL, UICFG_UICOL, UICFG_TITLECOL, UICFG_TXTCOL, UICFG_SELCOL, UICFG_PLASCOL};
+constexpr int COLOR_ROWS = sizeof(colorIds) / sizeof(colorIds[0]);
+static const unsigned char colorSchemes[][COLOR_ROWS][3] = {
+    {{0x0C, 0x3A, 0xA8}, {0x4F, 0x5A, 0x74}, {0x47, 0x52, 0x6C}, {0x47, 0x52, 0x6C}, {0xFF, 0xFF, 0xFF}, {0x00, 0x02, 0x0A}}, // RiptOPL
+    {{0xA8, 0x18, 0x2C}, {0x74, 0x52, 0x56}, {0x6C, 0x4A, 0x4E}, {0x6C, 0x4A, 0x4E}, {0xFF, 0xFF, 0xFF}, {0x0A, 0x00, 0x02}}, // Red
+    {{0x12, 0x8A, 0x3A}, {0x52, 0x70, 0x5A}, {0x4A, 0x68, 0x52}, {0x4A, 0x68, 0x52}, {0xFF, 0xFF, 0xFF}, {0x00, 0x0A, 0x03}}, // Green
+    {{0x5A, 0x20, 0xA8}, {0x62, 0x56, 0x74}, {0x5A, 0x4E, 0x6C}, {0x5A, 0x4E, 0x6C}, {0xFF, 0xFF, 0xFF}, {0x05, 0x00, 0x0A}}, // Purple
+    {{0xB8, 0x5A, 0x10}, {0x74, 0x60, 0x4E}, {0x6C, 0x58, 0x46}, {0x6C, 0x58, 0x46}, {0xFF, 0xFF, 0xFF}, {0x0A, 0x04, 0x00}}, // Orange
+    {{0x0C, 0x8A, 0x8A}, {0x4E, 0x6E, 0x70}, {0x46, 0x66, 0x68}, {0x46, 0x66, 0x68}, {0xFF, 0xFF, 0xFF}, {0x00, 0x08, 0x08}}, // Teal
+    {{0xB0, 0x30, 0x7A}, {0x74, 0x56, 0x66}, {0x6C, 0x4E, 0x5E}, {0x6C, 0x4E, 0x5E}, {0xFF, 0xFF, 0xFF}, {0x0A, 0x00, 0x06}}, // Pink
+    {{0x50, 0x54, 0x5C}, {0x60, 0x60, 0x62}, {0x58, 0x58, 0x5A}, {0x58, 0x58, 0x5A}, {0xFF, 0xFF, 0xFF}, {0x04, 0x04, 0x04}}, // Gray
+};
+constexpr int COLOR_SCHEMES = sizeof(colorSchemes) / sizeof(colorSchemes[0]);
+
+static unsigned char colorCustom[COLOR_ROWS][3]; // the colours as they were before a scheme was tried: "Custom"
+static int colorSchemeShown;                     // the Scheme row's value as the updater last saw it
+
+// The Scheme row's value for the colours on the page: 1 + the scheme they are, or 0 (Custom).
+static int colorSchemeOfRows(void)
+{
+    unsigned char rows[COLOR_ROWS][3];
+    for (int i = 0; i < COLOR_ROWS; i++)
+        diaGetColor(diaColorsConfig, colorIds[i], rows[i]);
+    for (int s = 0; s < COLOR_SCHEMES; s++) {
+        if (memcmp(rows, colorSchemes[s], sizeof(rows)) == 0)
+            return s + 1;
+    }
+    return 0;
+}
+
+static void colorSetRows(const unsigned char (*colors)[3])
+{
+    for (int i = 0; i < COLOR_ROWS; i++)
+        diaSetColor(diaColorsConfig, colorIds[i], colors[i]);
+}
+
+// A scheme picked sets the six colours, Custom puts back the ones from before; a colour changed by hand
+// shows which scheme the page now is, or Custom.
+static int guiColorsUpdater(int modified)
+{
+    if (!modified)
+        return 0;
+    int selected;
+    diaGetInt(diaColorsConfig, UICFG_COLOR_SCHEME, &selected);
+    const bool pickedScheme = selected != colorSchemeShown;
+    if (pickedScheme)
+        colorSetRows(selected > 0 && selected <= COLOR_SCHEMES ? colorSchemes[selected - 1] : colorCustom);
+    const int scheme = colorSchemeOfRows();
+    if (!pickedScheme && scheme == 0) {
+        for (int i = 0; i < COLOR_ROWS; i++)
+            diaGetColor(diaColorsConfig, colorIds[i], colorCustom[i]);
+    }
+    // diaSetInt also changes the value restored by Cancel. Leave it alone while browsing schemes.
+    if (selected != scheme)
+        diaSetInt(diaColorsConfig, UICFG_COLOR_SCHEME, scheme);
+    colorSchemeShown = scheme;
+    return 0;
+}
+
 void guiShowColorsConfig(void)
 {
     int themeID = thmGetGuiValue();
     int editable = thmGetFilePath(themeID) == NULL; // <OPL> and the built-in flows take the picker's palette
+    static const char *schemeNames[COLOR_SCHEMES + 2];
+    static const int schemeLabels[COLOR_SCHEMES] = {-1, _STR_COLOR_RED, _STR_COLOR_GREEN, _STR_COLOR_PURPLE,
+                                                    _STR_COLOR_ORANGE, _STR_COLOR_TEAL, _STR_COLOR_PINK, _STR_COLOR_GRAY};
 
     if (editable) {
         // Display the default theme's colours.
@@ -1794,19 +1875,29 @@ void guiShowColorsConfig(void)
     diaSetEnabled(diaColorsConfig, UICFG_PLASCOL, editable);
     diaSetEnabled(diaColorsConfig, UICFG_RESETCOL, editable);
 
+    schemeNames[0] = _l(_STR_COLOR_CUSTOM);
+    for (int i = 0; i < COLOR_SCHEMES; i++)
+        schemeNames[i + 1] = schemeLabels[i] < 0 ? "RiptOPL" : _l(schemeLabels[i]);
+    schemeNames[COLOR_SCHEMES + 1] = NULL;
+    diaSetEnum(diaColorsConfig, UICFG_COLOR_SCHEME, schemeNames);
+    for (int i = 0; i < COLOR_ROWS; i++)
+        diaGetColor(diaColorsConfig, colorIds[i], colorCustom[i]);
+    colorSchemeShown = colorSchemeOfRows();
+    diaSetInt(diaColorsConfig, UICFG_COLOR_SCHEME, colorSchemeShown);
+    diaSetEnabled(diaColorsConfig, UICFG_COLOR_SCHEME, editable);
+
     // Back keeps what was changed, as OK does and as the Theme page itself does (FifthFox). Only a
     // change applies the theme again: backing out of an untouched picker costs nothing.
-    int ret = diaExecuteDialog(diaColorsConfig, -1, 1, NULL);
+    int ret = diaExecuteDialog(diaColorsConfig, -1, 1, editable ? guiColorsUpdater : NULL);
     if (ret == -1)
         return;
     int changed = 0;
     if (editable) {
-        static const int ids[] = {UICFG_BGCOL, UICFG_UICOL, UICFG_TITLECOL, UICFG_TXTCOL, UICFG_SELCOL, UICFG_PLASCOL};
         unsigned char *colors[] = {gDefaultBgColor, gDefaultUITextColor, gDefaultTitleColor, gDefaultTextColor, gDefaultSelTextColor, gDefaultPlasBlendColor};
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < COLOR_ROWS; i++) {
             unsigned char was[3];
             memcpy(was, colors[i], 3);
-            diaGetColor(diaColorsConfig, ids[i], colors[i]);
+            diaGetColor(diaColorsConfig, colorIds[i], colors[i]);
             changed |= memcmp(was, colors[i], 3) != 0;
         }
     }
@@ -2299,6 +2390,7 @@ static int guiClockLocalOffset(void)
 }
 
 // Set from Internet runs on the I/O thread, as the network settings do; the GUI shows a wait message.
+#if LITE_HAS_TCPIP
 static int guiClockSyncBusy, guiClockSyncResult, guiClockSyncTime[6];
 
 static void guiClockSyncWorker(void)
@@ -2306,6 +2398,7 @@ static void guiClockSyncWorker(void)
     guiClockSyncResult = netTimeFetch(guiClockSyncTime);
     guiClockSyncBusy = 0;
 }
+#endif
 
 // The CD/DVD controller refuses a command while busy: one retry. The reply overwrites clk.
 static int guiClockWrite(const int t[5], int second)
@@ -2444,6 +2537,7 @@ int guiShowDateTime(void)
     }
 
     while ((result = diaExecuteDialog(diaDateTimeConfig, -1, 1, &guiClockZoneUpdater)) == UIID_BTN_OK || result == DATETIME_SYNC) {
+#if LITE_HAS_TCPIP
         if (result == DATETIME_SYNC) {
 #ifdef RIPTOPL_UPDATER
             // UDPBD or UDPFS holds the network adapter: reset the IOP to take it for the request and again
@@ -2479,6 +2573,7 @@ int guiShowDateTime(void)
             }
             continue;
         }
+#endif
         for (i = 0; i < 5; i++)
             diaGetInt(diaDateTimeConfig, ids[i], &t[i]);
         // Only a new time zone: the clock is right already and keeps its seconds.
@@ -2553,6 +2648,25 @@ static int guiSettingsShowGeneral(void)
     return gSettingsShell.pageResult(result);
 }
 
+// Only an accepted pick of English can clear an unavailable translation. Leaving the page through
+// the Settings shell is not a pick, and neither is a cancelled picker: cancel restores the value but
+// still reports it as modified.
+static int guiLanguagePickPending;  // the picker stepped since it took focus
+static int guiLanguagePickAccepted; // a step was confirmed on this visit
+
+static int guiSettingsLanguageUpdater(int modified)
+{
+    if (getKeyOn(guiCancelKey()))
+        guiLanguagePickPending = 0;
+    else if (modified)
+        guiLanguagePickPending = 1;
+    else if (guiLanguagePickPending && getKeyOn(guiConfirmKey())) {
+        guiLanguagePickPending = 0;
+        guiLanguagePickAccepted = 1;
+    }
+    return 0;
+}
+
 // The one menu-language picker, plus the game-facing OSD defaults (original #1043).
 static int guiSettingsShowLanguage(void)
 {
@@ -2575,9 +2689,11 @@ static int guiSettingsShowLanguage(void)
     diaSetEnum(ui, UICFG_LANG, langNamesSnap);
     diaSetInt(ui, UICFG_LANG, lngGetGuiValue());
     gSettingsShell.beginDialog(ui);
+    guiLanguagePickPending = 0;
+    guiLanguagePickAccepted = 0;
 
 reshow_language:
-    result = diaExecuteDialog(ui, -1, 1, NULL);
+    result = diaExecuteDialog(ui, -1, 1, &guiSettingsLanguageUpdater);
     if (result == LAUNCH_OSD_DEFAULTS_BUTTON) {
         guiGameShowOSDLanguageConfig(1);
         gSettingsShell.markSavePending();
@@ -2589,7 +2705,18 @@ reshow_language:
         if (langID != lngGetGuiValue()) {
             lngHoldPick(); // before the switch, so a device publish already waiting cannot undo it
             applyConfig(-1, langID, 1);
+            configSetStr(configGetByType(CONFIG_OPL), CONFIG_OPL_LANGUAGE, langNamesSnap[langID]);
             menuReinitMainMenu();
+        } else if (langID == 0 && guiLanguagePickAccepted) {
+            // English may only be showing because the saved translation's drive is missing.
+            // Picking English and confirming it is a choice: clear the saved translation.
+            config_set_t *opl = configGetByType(CONFIG_OPL);
+            const char *saved;
+            if (configGetStr(opl, CONFIG_OPL_LANGUAGE, &saved) && strcmp(saved, langNamesSnap[0])) {
+                lngHoldPick();
+                configSetStr(opl, CONFIG_OPL_LANGUAGE, langNamesSnap[0]);
+                gSettingsShell.markSavePending();
+            }
         }
     }
 
@@ -2604,7 +2731,7 @@ static int guiSettingsSourcesUpdater(int modified)
 {
     struct UIItem *activeDialog = gSettingsShell.activeDialog();
 
-    if (modified && activeDialog != NULL)
+    if (LITE_HAS_TCPIP && modified && activeDialog != NULL)
         guiSourcesNetRowsUpdate(activeDialog);
     return 0;
 }
@@ -2612,7 +2739,7 @@ static int guiSettingsSourcesUpdater(int modified)
 static int guiSettingsShowSources(void)
 {
     const struct UIItem *parts[] = {diaDeviceConfig};
-    const char *deviceNames[] = {_l(_STR_BDM_GAMES), _l(_STR_MMCE), _l(_STR_HDD_GAMES), _l(_STR_NET_GAMES), _l(_STR_APPS), _l(_STR_FAV), NULL};
+    const char *deviceNames[defaultDeviceCount + 1] = {};
     const char *deviceModes[] = {_l(_STR_OFF), _l(_STR_MANUAL), _l(_STR_AUTO), NULL};
     struct UIItem *ui = gSettingsShell.compose(parts, 1, NULL, 0, -1, 0);
     int deviceModeIndex;
@@ -2621,12 +2748,18 @@ static int guiSettingsShowSources(void)
     if (ui == NULL)
         return 0;
 
+    deviceModeIndex = 0;
+    const int defaultMode = isMmceMode(gDefaultDevice) ? MMCE_MODE : gDefaultDevice;
+    for (int i = 0; i < defaultDeviceCount; ++i) {
+        deviceNames[i] = _l(defaultDevices[i].label);
+        if (defaultDevices[i].mode == defaultMode)
+            deviceModeIndex = i;
+    }
     diaSetEnum(ui, CFG_DEFDEVICE, deviceNames);
     diaSetEnum(ui, CFG_BDMMODE, deviceModes);
     diaSetEnum(ui, CFG_HDDMODE, deviceModes);
     diaSetEnum(ui, CFG_APPMODE, deviceModes);
     diaSetEnum(ui, CFG_FAVMODE, deviceModes);
-    deviceModeIndex = guiIoModeToDeviceType(gDefaultDevice);
     diaSetInt(ui, CFG_DEFDEVICE, deviceModeIndex);
     diaSetInt(ui, CFG_BDMMODE, gBDMStartMode);
     diaSetInt(ui, CFG_HDDMODE, gHDDStartMode);
@@ -2641,7 +2774,8 @@ static int guiSettingsShowSources(void)
     diaSetInt(ui, CFG_ENABLEBDMHDD, gEnableBdmHDD);
     diaSetEnabled(ui, CFG_ENABLEBDMHDD, 1);
     diaSetEnabled(ui, CFG_HDDMODE, 1);
-    guiSourcesNetRowsBegin(ui, deviceModes);
+    if (LITE_HAS_TCPIP)
+        guiSourcesNetRowsBegin(ui, deviceModes);
     diaSetEnum(ui, CFG_MMCEMODE, deviceModes);
     diaSetInt(ui, CFG_MMCEMODE, gMMCEStartMode);
     diaSetEnabled(ui, CFG_MMCEMODE, 1);
@@ -2665,8 +2799,9 @@ reshow_sources:
     }
 
     if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.leftUntouched(ui, result, NULL, NULL)) {
-        diaGetInt(ui, CFG_DEFDEVICE, &deviceModeIndex);
-        gDefaultDevice = guiDeviceTypeToIoMode(deviceModeIndex);
+        if (diaGetInt(ui, CFG_DEFDEVICE, &deviceModeIndex))
+            gDefaultDevice = deviceModeIndex >= 0 && deviceModeIndex < defaultDeviceCount
+                                 ? defaultDevices[deviceModeIndex].mode : APP_MODE;
         diaGetInt(ui, CFG_BDMMODE, &gBDMStartMode);
         diaGetInt(ui, CFG_HDDMODE, &gHDDStartMode);
         diaGetInt(ui, CFG_APPMODE, &gAPPStartMode);
@@ -2684,7 +2819,8 @@ reshow_sources:
             bdmRequestPccfProbe();
         diaGetInt(ui, CFG_ENABLEDVR, &gEnableDVR);
         diaGetInt(ui, CFG_ENABLEBDMHDD, &gEnableBdmHDD);
-        guiSourcesNetRowsRead(ui);
+        if (LITE_HAS_TCPIP)
+            guiSourcesNetRowsRead(ui);
 
         bdmForceDeviceRefresh();
         applyConfig(-1, -1, 0);
@@ -2799,8 +2935,10 @@ static int guiSettingsShowInterface(void)
     gSettingsShell.beginDialog(ui);
     const int result = diaExecuteDialog(ui, -1, 1, &guiSettingsDisplayUpdater);
 
-    padRumbleFlush();
     if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.looked(ui, result)) {
+        // Only before the work below. A tab or category move that changed nothing goes straight on, and a
+        // flush there cancelled the vibration its press had just armed: these two pages went silent.
+        padRumbleFlush();
         int previousSort = gAutosort;
         diaGetInt(ui, UICFG_AUTOSORT, &gAutosort);
         diaGetInt(ui, UICFG_AUTOREFRESH, &gAutoRefresh);
@@ -2948,8 +3086,8 @@ static int guiSettingsShowTheme(void)
             guiShowColorsConfig();
     }
 
-    padRumbleFlush();
     if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.looked(ui, result)) {
+        padRumbleFlush(); // only before the work below, as on the Interface page
         int themeID = previousTheme;
         diaGetInt(ui, UICFG_THEME, &themeID);
         diaGetInt(ui, UICFG_COVERART, &gEnableArt);
@@ -2973,10 +3111,21 @@ static int guiSettingsShowTheme(void)
         diaGetInt(ui, UICFG_ART_DELAY, &artDelayIdx);
         if (artDelayIdx != displayedArtDelay && artDelayIdx >= 0 && artDelayIdx < (int)(sizeof(artDelayValues) / sizeof(artDelayValues[0]))) {
             gArtDelay = artDelayValues[artDelayIdx];
-            item_list_t *lists[] = {appGetObject(1), hddGetObject(1), ethGetObject(1), mmceGetSlotObject(0, 1), mmceGetSlotObject(1, 1), udpfsGetObject(1), favGetObject(1)};
-            for (int i = 0; i < 7; i++) {
-                if (lists[i] != NULL)
-                    lists[i]->delay = gArtDelay;
+            item_list_t *lists[] = {
+                appGetObject(1), favGetObject(1),
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
+                hddGetObject(1),
+#endif
+#if LITE_HAS_TCPIP
+                ethGetObject(1), udpfsGetObject(1),
+#endif
+#if LITE_HAS_MMCE_TOOLS
+                mmceGetSlotObject(0, 1), mmceGetSlotObject(1, 1),
+#endif
+            };
+            for (auto *list : lists) {
+                if (list != NULL)
+                    list->delay = gArtDelay;
             }
         }
         diaGetInt(ui, UICFG_BOOT_THEME_WAIT, &gBootThemeWait);
@@ -3232,15 +3381,17 @@ static int guiSettingsShowPopstarter(void)
 
     guiCorePathBegin(ui, CFG_POPSTARTER_PATH, popstarterPathEdit, sizeof(popstarterPathEdit), gPopstarterPath);
     diaSetInt(ui, CFG_POPSTARTER_RETROGEM_GAMEID, gPopstarterRetroGemGameID);
-    guiSetBdmaSettings(ui);
     gSettingsShell.beginDialog(ui);
+    guiSetBdmaSettings(ui);
 
 reshow_popstarter:
     result = diaExecuteDialog(ui, -1, 1, &guiSettingsPopstarterUpdater);
+#if LITE_HAS_TCPIP
     if (result == VCD_NET_BUTTON) {
         guiShowPopsNetConfig();
         goto reshow_popstarter;
     }
+#endif
     if (result == VCD_LIST_BUTTON) {
         // The VCD-list editor owns its globals and returns to the caller, so Circle resumes this page.
         guiShowVcdListConfig();
@@ -3400,8 +3551,10 @@ int guiSettingsRunPage(int page)
             return guiSettingsShowLanguage();
         case SETTINGS_SOURCES:
             return guiSettingsShowSources();
+#if LITE_HAS_TCPIP
         case SETTINGS_NETWORK:
             return guiShowNetConfig();
+#endif
 #ifdef RETROACHIEVEMENTS
         case SETTINGS_RA:
             return guiShowRAConfig();

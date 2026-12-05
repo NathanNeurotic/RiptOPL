@@ -79,8 +79,6 @@ static config_set_t *itemConfig = &game;
 static int gDefaultCoreLoader, view, favMode, udpbd, pccf;
 static int menuSelectedRowView(item_list_t *) { return view; }
 static int favGetItemSourceMode(int) { return favMode; }
-static int bdmModeIsUDPBD(int mode) { return mode == BDM_MODE && udpbd; }
-static int bdmNetBlockCoreLoader(config_set_t *c) { return !(c && c->core_present && c->core == 0); }
 static int bdmModeIsPCCF(int mode) { return mode == BDM_MODE && pccf; }
 @WARNING@
 @CORE@
@@ -113,8 +111,7 @@ int main(void) {
                             view=0;
                             int expected=(choice<0 || choice==2) ? defaultCore : choice;
                             if (mode==HTTP_MODE || (mode==BDM_MODE && pccf)) expected=0;
-                            /* UDPFS and UDPBD default to Neutrino; only their own <OPL> key picks the OPL core */
-                            if (mode==UDPFS_MODE || (mode==BDM_MODE && udpbd)) expected=choice!=0;
+                            /* UDPFS and UDPBD follow the same rule as every other device */
                             assert(gameMenuCoreIsNeutrino()==expected);
                             view=LIB_VIEW_PS1; assert(gameMenuCoreIsNeutrino()==0);
                         }

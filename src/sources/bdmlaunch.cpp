@@ -37,6 +37,7 @@
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h> // fileXioIoctl, fileXioDevctl
 #include <delaythread.h>
+#include <zlib.h>     // crc32: recognise the kit's pinned i.LINK pair
 #include <sys/stat.h> // mkdir() -- create the config folder before a BDM save probe
 
 // BDM launch paths: the ISO/ZSO/UL native-core launch plus the PS1 VCD/CUE launches (BdmLauncher),
@@ -278,39 +279,47 @@ void bdmLaunchVcd(item_list_t *itemList, const char *vcdName, config_set_t *conf
 // support files), including both udp block transports (udpbd + udpfsbd depend on i_bdm), so the
 // ioctl is always valid here. The budget itself is NeutrinoLauncher::kMaxFrags
 // (include/neutrinolauncher.h): NOT OPL's BDM_MAX_FRAGS -- same value today, different owner.
-int NeutrinoLauncher::fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmcArgs, int isUdp)
+static int neutrinoCountFileFragments(const char *path)
 {
-    int isoFrags = 0, total = 0, i;
+    int fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return -errno;
+
+    int count = fileXioIoctl2(ps2sdk_get_iop_fd(fd), USBMASS_IOCTL_GET_FRAGLIST, NULL, 0, NULL, 0);
+    close(fd);
+    return count;
+}
+
+// Failure stops the launch in the menu. The native core also reads this fragment list and
+// has the same 64-entry limit for the ISO.
+int NeutrinoLauncher::fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmcArgs)
+{
+    char msg[256]; // headroom for the lng/fork overlay's longer translations
     int vmcFrags[NEUTRINO_VMC_SLOTS] = {0};
     const char *vmcPaths[NEUTRINO_VMC_SLOTS] = {NULL};
 
-    int fd = open(isoPath, O_RDONLY);
-    if (fd >= 0) {
-        isoFrags = fileXioIoctl2(ps2sdk_get_iop_fd(fd), USBMASS_IOCTL_GET_FRAGLIST, NULL, 0, NULL, 0);
-        close(fd);
-        if (isoFrags < 0) {
-            LOG("[NEUTRINO] ISO fragment mapping failed: %d\n", isoFrags);
-            return 0;
-        }
+    int isoFrags = neutrinoCountFileFragments(isoPath);
+    if (isoFrags < 0) {
+        LOG("[NEUTRINO] ISO fragment mapping failed: %d\n", isoFrags);
+        snprintf(msg, sizeof(msg), _l(_STR_NEUTRINO_FRAGMAP_FAILED), isoFrags);
+        host::ui().warning(msg, 6);
+        return -1;
     }
-    total = isoFrags;
+    int total = isoFrags;
 
-    for (i = 0; i < NEUTRINO_VMC_SLOTS; i++) {
+    for (int i = 0; i < NEUTRINO_VMC_SLOTS; i++) {
         const char *eq = (vmcArgs != NULL && vmcArgs->arg[i][0]) ? strchr(vmcArgs->arg[i], '=') : NULL;
         if (eq != NULL && eq[1] != '\0') {
             vmcPaths[i] = eq + 1; // "-mcN=<path>"; Δ2 already verified the file exists
-            fd = open(vmcPaths[i], O_RDONLY);
-            if (fd >= 0) {
-                int frags = fileXioIoctl2(ps2sdk_get_iop_fd(fd), USBMASS_IOCTL_GET_FRAGLIST, NULL, 0, NULL, 0);
-                close(fd);
-                if (frags < 0) {
-                    LOG("[NEUTRINO] VMC slot %d fragment mapping failed: %d\n", i, frags);
-                    return 0;
-                }
-                if (frags > 0)
-                    vmcFrags[i] = frags;
+            int frags = neutrinoCountFileFragments(vmcPaths[i]);
+            if (frags < 0) {
+                LOG("[NEUTRINO] VMC slot %d fragment mapping failed: %d\n", i, frags);
+                snprintf(msg, sizeof(msg), _l(_STR_NEUTRINO_FRAGMAP_FAILED), frags);
+                host::ui().warning(msg, 6);
+                return -1;
             }
-            total += vmcFrags[i];
+            vmcFrags[i] = frags;
+            total += frags;
         }
     }
 
@@ -321,11 +330,11 @@ int NeutrinoLauncher::fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmc
         // If the ISO itself fits within the budget, but VMCs pushed it over:
         if (isoFrags <= kMaxFrags && (vmcFrags[0] > 0 || vmcFrags[1] > 0)) {
             int only = -1;
-            for (i = 0; i < NEUTRINO_VMC_SLOTS; i++)
+            for (int i = 0; i < NEUTRINO_VMC_SLOTS; i++)
                 if (vmcFrags[i] > 0 && total - vmcFrags[i] <= kMaxFrags &&
                     (only < 0 || vmcFrags[i] < vmcFrags[only]))
                     only = i;
-            for (i = 0; i < NEUTRINO_VMC_SLOTS && total > kMaxFrags; i++) {
+            for (int i = 0; i < NEUTRINO_VMC_SLOTS && total > kMaxFrags; i++) {
                 if (vmcFrags[i] > 0 && (only < 0 || i == only)) {
                     char vmcName[32];
                     const char *slash = strrchr(vmcPaths[i], '/');
@@ -349,14 +358,12 @@ int NeutrinoLauncher::fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmc
                 return 1;
         }
 
-        char msg[256]; // headroom for the lng/fork overlay's longer translations
         LOG("[NEUTRINO] frag budget exceeded: %d/%d across ISO + VMCs\n", total, kMaxFrags);
-        // Match the Δ8 abort-message convention: the udp outcome is a consumed launch, the
-        // local outcome is a native-core fallback (which usually boots: OPL's own 64-frag
-        // table holds the ISO only -- VMCs go through mcemu's contiguity check instead).
-        snprintf(msg, sizeof(msg), _l(isUdp ? _STR_NEUTRINO_TOO_FRAGMENTED_NET : _STR_NEUTRINO_TOO_FRAGMENTED), total, kMaxFrags);
+        // Only the ISO itself is left over the limit here (the VMC prompts above clear the rest),
+        // and the OPL core's table holds 64 ISO fragments too: the user has to defragment.
+        snprintf(msg, sizeof(msg), _l(_STR_NEUTRINO_TOO_FRAGMENTED_NET), total, kMaxFrags);
         host::ui().warning(msg, 6);
-        return 0;
+        return -1;
     }
     return 1;
 }
@@ -364,10 +371,19 @@ int NeutrinoLauncher::fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmc
 // i.LINK: the Neutrino install's own iLinkman.irx / IEEE1394_bd_mini.irx are what its in-game
 // environment loads after the game's IOP reset (config/bsd-ilink.toml). The stock SDK pair never logs
 // out and gives up its LOGIN after about 0.8 s, inside the drive's hold on the menu's login, so a launch
-// boots or black-screens depending on timing. This ELF embeds the fixed pair (ps2.yaml *_fork), which
-// is byte for byte what the kit ships in neutrino/modules/. workDir is the folder Neutrino runs in (its
-// -cwd). 1 = the install's file is that build.
-static int neutrinoIlinkModuleIsOurs(const char *workDir, const char *name, const unsigned char *ours, unsigned int size)
+// boots or black-screens depending on timing. This ELF embeds the fixed pair (ps2.yaml *_fork). Every
+// RiptOPL and Launchstation kit ships one pinned build of it in neutrino/modules/ (ship/neutrino-ilink/,
+// tools/package_edition.py): the standard edition's. The RA and Lite editions are built with GCC, so
+// their embedded build of the same source differs, and the kit's files are accepted by size and CRC-32.
+#define KIT_ILINKMAN_SIZE 13791
+#define KIT_ILINKMAN_CRC 0x6edcd775UL
+#define KIT_IEEE1394_BD_SIZE 11503
+#define KIT_IEEE1394_BD_CRC 0xc3ac9b0fUL
+
+// 1 when <workDir>/modules/<name> is this ELF's embedded build (ours/size) or the kit's pinned file.
+// workDir is the folder Neutrino runs in (its -cwd).
+static int neutrinoIlinkModuleIsOurs(const char *workDir, const char *name, const unsigned char *ours, unsigned int size,
+                                     unsigned int kitSize, unsigned long kitCrc)
 {
     char path[320];
     unsigned char buf[512];
@@ -382,13 +398,19 @@ static int neutrinoIlinkModuleIsOurs(const char *workDir, const char *name, cons
         return 0;
     unsigned int pos = 0;
     int same = 1, r = 0;
-    while (same && (r = read(fd, buf, sizeof(buf))) > 0) {
-        if (pos + (unsigned int)r > size || memcmp(buf, ours + pos, r))
+    unsigned long crc = crc32(0L, Z_NULL, 0);
+    while ((r = read(fd, buf, sizeof(buf))) > 0) {
+        if (same && (pos + (unsigned int)r > size || memcmp(buf, ours + pos, r)))
             same = 0;
+        crc = crc32(crc, buf, r);
         pos += r;
+        if (pos > size && pos > kitSize)
+            break; // longer than both: neither
     }
     close(fd);
-    return same && r == 0 && pos == size;
+    if (r < 0)
+        return 0;
+    return (same && pos == size) || (pos == kitSize && crc == kitCrc);
 }
 
 // Abort path of tryLaunch: back to a live menu so a later launch from another device does not
@@ -423,8 +445,8 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
         return 0;
     int coreLoader = gDefaultCoreLoader; // no per-game $CoreLoader key -> follow the global default core
     configGetInt(configSet, CONFIG_ITEM_CORE_LOADER, &coreLoader);
-    // The "udp" BDM device (UDPBD or UDPFS block) defaults to Neutrino, not to the global core; the
-    // OPL core runs it only when the game's Loader Core says <OPL> (bdmNetBlockCoreLoader).
+    // The "udp" BDM device (UDPBD or UDPFS block): the game's Loader Core, else the global core
+    // (bdmNetBlockCoreLoader).
     int isUdp = bdmDriverIsUDPBD(pDeviceData->bdmDriver);
     if (isUdp)
         coreLoader = bdmNetBlockCoreLoader(configSet);
@@ -465,10 +487,19 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     // Neutrino will load them: its working directory, so a global or per-game -cwd= is honoured.
     char workDir[256];
     if (bdmDriverIsIlink(pDeviceData->bdmDriver) && sysNeutrinoWorkDir(neutrinoPath, neutrinoExtraArgs, workDir, sizeof(workDir)) == 0 &&
-        (!neutrinoIlinkModuleIsOurs(workDir, "iLinkman.irx", (const unsigned char *)iLinkman_irx, size_iLinkman_irx) ||
-         !neutrinoIlinkModuleIsOurs(workDir, "IEEE1394_bd_mini.irx", (const unsigned char *)IEEE1394_bd_irx, size_IEEE1394_bd_irx))) {
+        (!neutrinoIlinkModuleIsOurs(workDir, "iLinkman.irx", (const unsigned char *)iLinkman_irx, size_iLinkman_irx,
+                                    KIT_ILINKMAN_SIZE, KIT_ILINKMAN_CRC) ||
+         !neutrinoIlinkModuleIsOurs(workDir, "IEEE1394_bd_mini.irx", (const unsigned char *)IEEE1394_bd_irx, size_IEEE1394_bd_irx,
+                                    KIT_IEEE1394_BD_SIZE, KIT_IEEE1394_BD_CRC))) {
         LOG("[NEUTRINO] %s: its i.LINK driver pair is not this release's fixed pair\n", workDir);
-        host::ui().warning("This Neutrino has an older i.LINK driver. Copy neutrino/modules/iLinkman.irx and IEEE1394_bd_mini.irx from this RiptOPL release.", 8);
+        // Name the folder: the game's own drive is searched before the memory cards and other drives
+        // (sbResolveNeutrinoPath), so an older copy there is the one used even after the kit's copy
+        // was put somewhere else.
+        char ilinkMsg[160 + sizeof(workDir)]; // the text and the longest folder, never cut
+        snprintf(ilinkMsg, sizeof(ilinkMsg),
+                 "The Neutrino in %s has an older i.LINK driver. Copy neutrino/modules/iLinkman.irx and IEEE1394_bd_mini.irx from this RiptOPL release into its modules folder.",
+                 workDir);
+        host::ui().warning(ilinkMsg, 8);
     }
     configGetInt(configSet, CONFIG_ITEM_NEUTRINO_VIDEO, &neutrinoVideo);
     configGetInt(configSet, CONFIG_ITEM_NEUTRINO_GSMCOMP, &neutrinoGsmComp);
@@ -487,14 +518,10 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     int bdmDevNr = pDeviceData->massDeviceIndex;
 
     // Δ9: neutrino only discovers a blown fragment budget after its own IOP reset (debug
-    // printf + exit = black screen). Count it now: a blown budget falls back to the native core,
-    // which since BDM_UDP_MODE / BDM_UFS_MODE boots the udp device too, so udp takes the local message.
-    int fragCheck = fragBudgetOk(partname, &neutrinoVmc, 0);
-    if (fragCheck <= 0) {
-        if (fragCheck < 0)
-            failResult = 1; // User declined prompt: abort launch, do not fall back to native core
-        return abortLaunch(failResult, configSet);
-    }
+    // printf + exit = black screen). Count it now. A blown budget, an unreadable fragment list or a
+    // declined VMC prompt stops the launch in the menu; it never switches the game to the OPL core.
+    if (fragBudgetOk(partname, &neutrinoVmc) < 0)
+        return abortLaunch(1, configSet);
     if (gLaunchDiag)
         launchDiagMark(2);
 

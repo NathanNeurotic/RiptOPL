@@ -1044,3 +1044,13 @@ translations:
   UPDATE_STALLED_RESTART: Shkarkimit të përditësimit i kaloi koha para instalimit. Rinis RiptOPL nëse konsola është ende e zënë.
   DATE_TIME_SYNC_DNS: PS2 ka adresë rrjeti, por nuk gjeti dot serverat e orës. I duhet një rrugë drejt internetit, si kabllo te ruteri ose te një PC që ndan lidhjen. Me adresë statike, kontrollo Portën dalëse dhe DNS te Cilësimet e rrjetit.
   VCD_NAME_NOT_READABLE: POPSTARTER nuk mund të hapë një emër me këto shenja. Riemërto lojën.
+  COLOR_SCHEME: "Skema e ngjyrave"
+  HINT_COLOR_SCHEME: "Vendos të gjitha ngjyrat më poshtë njëherësh. E personalizuar mban tuajat."
+  COLOR_CUSTOM: "E personalizuar"
+  COLOR_RED: "E kuqe"
+  COLOR_GREEN: "E gjelbër"
+  COLOR_PURPLE: "Vjollcë"
+  COLOR_ORANGE: "Portokalli"
+  COLOR_TEAL: "Blu e gjelbër"
+  COLOR_PINK: "Rozë"
+  COLOR_GRAY: "Gri"

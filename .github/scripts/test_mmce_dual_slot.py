@@ -85,6 +85,7 @@ int main()
 name_lookup = r'''
 #include <assert.h>
 #include <string.h>
+#define LITE_HAS_TCPIP 1
 enum { FAV_KIND_ISO, FAV_KIND_VCD, FAV_KIND_CUE, FAV_KIND_ELF };
 enum { APP_MODE = 1, ETH_MODE = 2, MMCE_MODE = 11, MMCE_MODE1 = 13 };
 #define ITEM_VIEW_FORCE_PS1 2

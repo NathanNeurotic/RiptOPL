@@ -11,6 +11,7 @@
 #include <lwip/ip_addr.h> // struct ip4_addr, IP4_ADDR, ip_addr_set/cmp (same reason)
 #include <delaythread.h> // DelayThread -- bounded lock acquire in netDeinitModules
 #include "include/opl.h"
+#include "include/riptlite.h"
 #include "include/netsupport.h"
 #include "include/supportbase.h" // sbCreateSemaphore
 #include "include/renderman.h"   // rmGetHsync
@@ -344,6 +345,8 @@ int NetSupport::loadInitModules(int protocol)
 
 int netLoadInitModules(int protocol)
 {
+    if (!LITE_HAS_TCPIP)
+        return -1;
     return gNetSupport.loadInitModules(protocol);
 }
 
@@ -363,6 +366,8 @@ int NetSupport::ensureModules(int protocol)
 
 int netEnsureModules(int protocol)
 {
+    if (!LITE_HAS_TCPIP)
+        return -1;
     return gNetSupport.ensureModules(protocol);
 }
 

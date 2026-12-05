@@ -4,7 +4,7 @@ Synthetic builds exercise the publisher's checks and the release layout, not PS2
 * every build carries the stable channel and version, and the two publishers refuse each other's builds;
 * one release holds every channel's files, and Check for Updates in every stable build finds its own
   ELF (same variant) and the stable marker at the release's build number;
-* the notes open with a table and the recommended downloads;
+* the notes link to visible download tables at the end;
 * the rolling channels become pre-releases only once a stable release is Latest;
 * a stable build's updater reads only Latest, and only a release listing the stable marker.
 """
@@ -261,16 +261,23 @@ class StableReleaseTests(unittest.TestCase):
             self.assertIn("stable", (out / publish_stable.MARKER).read_text())
 
             # Notes: the recommended downloads first, then every file in the generated tables.
-            # The experimental notice opens the page, linking the regular kit of this release.
+            # The shared buttons lead, followed by the notice and this release's regular kit.
             notice = ("> [!WARNING]\n> ## RetroAchievements and IGR Menu are Experimental, Regular Build Kit "
                       "Recommended for Best Reliability and Compatibility.\n>\n> Regular Build Kit: "
                       "[RIPTOPL-v1.3.0-4400.zip](https://github.com/NathanNeurotic/RiptOPL/releases/download/v1.3.0/"
                       "RIPTOPL-v1.3.0-4400.zip)\n\n")
-            self.assertTrue(notes.startswith(notice + "**RiptOPL 1.3.0** (`v1.3.0-4400`) - stable release"))
-            self.assertLess(notes.index("## Recommended downloads"), notes.index("<h3>Loaders:"))
-            self.assertLess(notes.index("<h3>Loaders:"), notes.index("## Updating"))
-            self.assertIn("### Start here: [RIPTOPL-v1.3.0-4400.zip]"
-                          "(https://github.com/NathanNeurotic/RiptOPL/releases/download/v1.3.0/RIPTOPL-v1.3.0-4400.zip)\n\nNot sure what to pick?", notes)
+            self.assertTrue(notes.startswith(publish_stable.rolling.release_table.download_buttons() + notice))
+            self.assertLess(notes.index("<details>"), notes.index("## Updating"))
+            self.assertLess(notes.index("## Updating"), notes.index("</details>"))
+            self.assertLess(notes.index("</details>"), notes.index("## Downloads"))
+            self.assertLess(notes.index("## Downloads"), notes.index("### Loaders:"))
+            self.assertLess(notes.index("### Loaders:"), notes.index("### Other files:"))
+            self.assertEqual(notes.count("<details>"), 1)
+            self.assertEqual(notes.count("</details>"), 1)
+            self.assertTrue(notes.rstrip().splitlines()[-1].startswith("|"))
+            self.assertIn("★ [Full install kit](https://github.com/NathanNeurotic/RiptOPL/releases/download/v1.3.0/"
+                          "RIPTOPL-v1.3.0-4400.zip)", notes)
+            self.assertIn("★ [RetroAchievements install kit]", notes)
             self.assertIn("| RIPTOPLITE-RA-MX4SIO | ", notes)
             linked = set(re.findall(r"/releases/download/v1\.3\.0/([^)\s]+)\)", notes))
             self.assertEqual(linked, names)  # every file in the release has a link, and nothing else
@@ -401,9 +408,9 @@ class StableReleaseTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/rolling-release.yml").read_text(encoding="utf-8")
         self.assertIn("stable_version:", workflow)
         self.assertEqual(workflow.count("RIPTOPL_STABLE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.stable_version || '' }}"), 3)
-        self.assertIn('python tools/publish_stable.py dist/downloaded --version "$RIPTOPL_STABLE_VERSION" --check', workflow)
-        self.assertIn('python tools/publish_stable.py dist/downloaded --version "$RIPTOPL_STABLE_VERSION"\n', workflow)
-        self.assertIn("if: env.RIPTOPL_STABLE_VERSION == ''\n        run: python tools/publish_editions.py dist/downloaded\n", workflow)
+        self.assertIn('python tools/publish_stable.py dist/downloaded --version "$RIPTOPL_STABLE_VERSION" --modular "$MODULAR_MODE" --check', workflow)
+        self.assertIn('python tools/publish_stable.py dist/downloaded --version "$RIPTOPL_STABLE_VERSION" --modular full\n', workflow)
+        self.assertIn("if: env.RIPTOPL_STABLE_VERSION == ''\n        run: python tools/publish_editions.py dist/downloaded --modular full\n", workflow)
 
 
 if __name__ == "__main__":

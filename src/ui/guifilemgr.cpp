@@ -31,6 +31,7 @@
 #include <fileXio_rpc.h>
 
 #include "include/opl.h"
+#include "include/riptlite.h"
 #include "include/gui.h"
 #include "include/dia.h"
 #include "include/lang.h"
@@ -162,6 +163,7 @@ static int fmAddDrive(const char *root, const char *label)
     return 1;
 }
 
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA || LITE_HAS_MMCE_TOOLS || LITE_HAS_TCPIP
 static int fmDirOpens(const char *root)
 {
     DIR *d = opendir(root);
@@ -170,13 +172,13 @@ static int fmDirOpens(const char *root)
     closedir(d);
     return 1;
 }
+#endif
 
 static void fmScanDrives(void)
 {
-    char root[16], driver[32], words[FM_ROW_TEXT], a[24], b[24];
+    char root[16], driver[32], words[FM_ROW_TEXT];
     int i;
 
-    guiRenderTextScreen(_l(_STR_DRIVE_STATUS_SCANNING));
     fmCount = 0;
     for (i = 0; i < MAX_BDM_DEVICES; i++) {
         const char *label;
@@ -190,11 +192,13 @@ static void fmScanDrives(void)
         label = driver[0] ? dsDriverLabel(driver) : _l(_STR_DRIVE_STATUS_UNKNOWN);
         fmAddDrive(root, label != NULL ? label : _l(_STR_DRIVE_STATUS_EXFAT_HDD));
     }
+#if LITE_HAS_MMCE_TOOLS
     for (i = 0; i < 2; i++) {
         snprintf(root, sizeof(root), "mmce%d:/", i);
         if (fmDirOpens(root))
             fmAddDrive(root, "MMCE");
     }
+#endif
     for (i = 0; i < 2; i++) {
         int type = 0, freeClusters = -1, format = 0, result = -1;
         mcGetInfo(i, 0, &type, &freeClusters, &format);
@@ -205,9 +209,11 @@ static void fmScanDrives(void)
         snprintf(words, sizeof(words), _l(_STR_DRIVE_STATUS_MC), i + 1, freeClusters < 0 ? 0 : freeClusters);
         fmAddDrive(root, words);
     }
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
     if (hddModulesAreLoaded() && fmDirOpens("pfs0:/")) { // the OPL partition, mounted; APA itself is never listed
         u32 total = 0, freeS = 0;
         if (hddGetSpace(&total, &freeS)) {
+            char a[24], b[24];
             dsSizeText(freeS / 2, a, sizeof(a));
             dsSizeText(total / 2, b, sizeof(b));
             snprintf(words, sizeof(words), _l(_STR_DRIVE_STATUS_HDD), a, b);
@@ -215,10 +221,13 @@ static void fmScanDrives(void)
             snprintf(words, sizeof(words), "HDD");
         fmAddDrive("pfs0:/", words);
     }
+#endif
+#if LITE_HAS_TCPIP
     if (udpfsGetModulesLoaded() && fmDirOpens("udpfs:/"))
         fmAddDrive("udpfs:/", "UDPFS");
     if (ethIsSMBShareConnected() && fmDirOpens("smb0:\\"))
         fmAddDrive("smb0:\\", "SMB");
+#endif
 }
 
 // A memory card save folder's title, from its icon.sys ("" when it has none)
@@ -245,7 +254,7 @@ static void fmLoad(void)
     fmOpenFailed = 0;
     memset(fmMarked, 0, FM_MAX);
     if (!fmInFolder()) {
-        fmScanDrives();
+        dsRunScan(&fmScanDrives);
         return;
     }
     fmCount = fmList(fmDir, fmList_, FM_MAX);

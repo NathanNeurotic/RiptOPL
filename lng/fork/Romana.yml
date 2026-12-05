@@ -1079,3 +1079,13 @@ translations:
   UPDATE_STALLED_RESTART: Descărcarea actualizării a expirat înainte de instalare. Repornește RiptOPL dacă consola e încă ocupată.
   DATE_TIME_SYNC_DNS: PS2 are o adresă de rețea, dar nu a putut găsi serverele de timp. Are nevoie de acces la Internet, de exemplu un cablu la router sau la un PC care își partajează conexiunea. Cu adresă statică, verifică Gateway și DNS în Setările de rețea.
   VCD_NAME_NOT_READABLE: POPSTARTER nu poate deschide un nume cu aceste caractere. Redenumește jocul.
+  COLOR_SCHEME: "Schemă de culori"
+  HINT_COLOR_SCHEME: "Setează deodată toate culorile de mai jos. Personalizat le păstrează pe ale tale."
+  COLOR_CUSTOM: "Personalizat"
+  COLOR_RED: "Roșu"
+  COLOR_GREEN: "Verde"
+  COLOR_PURPLE: "Mov"
+  COLOR_ORANGE: "Portocaliu"
+  COLOR_TEAL: "Turcoaz"
+  COLOR_PINK: "Roz"
+  COLOR_GRAY: "Gri"

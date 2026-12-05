@@ -405,8 +405,7 @@ def channel_assets(edition, channel="rolling"):
 
 
 def release_notes(options, sha, neutrino, version, repo="NathanNeurotic/RiptOPL", names=None):
-    """Recommended downloads first, then a table of every file the release carries (release_table.py),
-    built from the published names so it cannot drift from the assets; then the changes."""
+    """Release notes followed by the recommended downloads and visible asset tables."""
     base = f"https://github.com/{repo}"
     history = git("log", "--no-merges", "-10", "--format=%H%x00%s", sha, "--")
     changes = []
@@ -428,11 +427,8 @@ def release_notes(options, sha, neutrino, version, repo="NathanNeurotic/RiptOPL"
     regular_kit = f"{base}/releases/download/{regular['tag']}/{versioned(kit_archive_name(regular), version)}"
     return (
         release_table.notice(regular_kit)
+        + release_table.CHANGELOG_OPEN
         + f"**{display}** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
-        # First, so a reader can take the standard kit without reading on (jolek, 2026-11-10).
-        + release_table.tables(names, downloads, version, kit_zip, recommended,
-                               kit_why=release_table.KIT_WHY + (" RetroAchievements needs this kit: it carries the RA "
-                                                                 "runtime." if options["ra"] else ""))
         # Every published loader links Mbed TLS (RA lookup or Check for Updates): its Apache-2.0 licence,
         # pinned to the built commit, for those who take only the standalone ELF or PSU. The usmb2 licence
         # (MIT), whose notice must travel with copies of the loaders, is LICENSE-USMB2.txt in the table.
@@ -444,7 +440,11 @@ def release_notes(options, sha, neutrino, version, repo="NathanNeurotic/RiptOPL"
         + "## Changes\n\n" + "\n".join(changes)
         + f"\n\n[Full history]({base}/commits/{sha})\n\n"
         "[Installation and guides](https://nathanneurotic.github.io/RiptOPL/) - "
-        f"[Wiki]({base}/wiki)\n"
+        f"[Wiki]({base}/wiki)\n\n"
+        + release_table.CHANGELOG_CLOSE
+        + release_table.tables(names, downloads, version, kit_zip, recommended,
+                               kit_why=("For RetroAchievements (experimental); includes required RA runtime." if options["ra"]
+                                        else release_table.KIT_WHY))
     )
 
 
@@ -567,24 +567,54 @@ def upload_verified(repo, tag, sha, title, notes_path, assets, exists):
 
 
 def remove_stale_archives(repo, tag, published):
-    """Archive names carry the version, so a new build's archives sit beside the last one's until those
-    are deleted. Runs only after the new set is verified and its notes point at it; a failure leaves an
-    extra old file, never a missing new one.
+    """Reconcile the rolling inventory after the new assets and notes are verified.
 
-    A loader file the build no longer publishes goes too: it is an old build that nothing refreshes and the
-    description does not list (the loose debug ELFs of 2026-11-24, since moved into RIPTOPL-DEBUG.zip)."""
-    try:
-        current = {a["name"] for a in json.loads(gh("release", "view", tag, "--repo", repo, "--json", "assets"))["assets"]}
-    except subprocess.CalledProcessError:
-        print(f"could not list {tag} to remove the previous build's archives", file=sys.stderr)
-        return
-    for name in sorted(current - set(published)):
-        if (name.startswith(("RIPTOPL-", "RIPTOPLITE-")) and name.endswith(".zip")
-                or name.startswith(("RIPTOPL", "APP_RIPTOPL")) and name.endswith((".ELF", ".psu"))):
+    Never delete a current asset, touch a versioned stable release, or silently remove
+    an unrecognized manually attached file. Retry only assets still present after
+    re-reading GitHub: a failed DELETE response can mean it already succeeded.
+    """
+    rolling_tags = {options["tag"] for options in (*EDITIONS.values(), *LITES.values())}
+    if tag not in rolling_tags:
+        raise ValueError(f"refusing rolling cleanup for non-rolling tag: {tag}")
+    expected = set(published)
+    if not expected:
+        raise ValueError("refusing cleanup with an empty publication inventory")
+
+    def generated(name):
+        return (name.startswith(("RIPTOPL-", "RIPTOPLITE-")) and name.endswith(".zip")
+                or name in {"RIPTOPL.zip", "RIPTOPLITE.zip", "LICENSE-LIBSMB2.txt"}
+                or name.startswith(("RIPTOPL", "APP_RIPTOPL")) and name.endswith((".ELF", ".psu"))
+                or re.fullmatch(r"BUILD-MANIFEST(?:-[A-Z0-9-]+)?\.json|SHA256SUMS(?:-ALL)?\.txt", name))
+
+    for delay in (*RETRY_DELAYS, None):
+        current = {a["name"] for a in json.loads(
+            gh("release", "view", tag, "--repo", repo, "--json", "assets"))["assets"]}
+        missing = expected - current
+        if missing:
+            raise ValueError(f"{tag}: published assets missing before cleanup: {sorted(missing)}")
+        extra = current - expected
+        if not extra:
+            return
+        stale = {name for name in extra if generated(name)}
+        if not stale:
+            raise ValueError(f"{tag}: unexpected assets require manual review: {sorted(extra)}")
+        for name in sorted(stale):
             try:
-                gh("release", "delete-asset", tag, name, "--repo", repo, "--yes")
+                gh("release", "delete-asset", tag, name, "--repo", repo, "--yes", retry=False)
             except subprocess.CalledProcessError:
-                print(f"could not remove the previous build's {tag}/{name}", file=sys.stderr)
+                print(f"{tag}: delete of {name} failed; checking remote inventory", file=sys.stderr)
+        current = {a["name"] for a in json.loads(
+            gh("release", "view", tag, "--repo", repo, "--json", "assets"))["assets"]}
+        missing = expected - current
+        if missing:
+            raise ValueError(f"{tag}: published assets missing after cleanup: {sorted(missing)}")
+        extra = current - expected
+        if not extra:
+            return
+        if not any(generated(name) for name in extra) or delay is None:
+            raise ValueError(f"{tag}: final inventory contains unexpected assets: {sorted(extra)}")
+        print(f"{tag}: {len(extra)} extra assets remain; retrying cleanup in {delay}s", file=sys.stderr)
+        time.sleep(delay)
 
 
 def refresh_release_date(repo, tag, flags):
@@ -644,10 +674,10 @@ def successor_run(repo, polls=SUCCESSOR_POLLS, workflow="rolling-release.yml"):
     return None
 
 
-def lite_candidates(root, sha, compiler="gcc", channel="rolling"):
+def lite_candidates(root, sha, compiler="gcc", channel="rolling", modular=None):
     """rolling-lite: the RiptOPLite ELFs and RA ZIPs, checked against the same commit and SDK as the kits."""
-    path, _ = publish_lite.assemble(root, sha, compiler=compiler, channel=channel)
-    return [(LITE, LITES[LITE], path, publish_lite.verify(path))]
+    path, _ = publish_lite.assemble(root, sha, compiler=compiler, channel=channel, modular=modular)
+    return [(LITE, LITES[LITE], path, publish_lite.verify(path, modular))]
 
 
 def latest_release_arg(edition, stable_exists=False):
@@ -681,16 +711,33 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("artifacts", type=Path)
     parser.add_argument("--check", action="store_true", help="verify only; never contact GitHub")
+    parser.add_argument("--modular", choices=("preview", "full"), help="include the modular Lite builds")
     args = parser.parse_args()
+    if args.modular == "preview" and not args.check:
+        parser.error("a modular preview cannot be published")
     sha = git("rev-parse", "HEAD")
     bundle_configurations(args.artifacts, sha)
-    candidates = fold_companions(verify(args.artifacts, sha)) + lite_candidates(args.artifacts, sha)
+    candidates = fold_companions(verify(args.artifacts, sha))
+    lite = lite_candidates(args.artifacts, sha, modular=args.modular)
+    candidates += lite
     version = release_version(candidates)
     name_assets(candidates, version)
+    if args.modular:
+        publish_lite.split_checksums(lite[0][2], version, args.modular)
+    repo = "NathanNeurotic/RiptOPL"
+    releases = []
+    for edition, options, path, _ in candidates:
+        files = sorted(p for p in path.iterdir() if p.is_file())
+        names = [p.name for p in files]
+        if edition == LITE:
+            notes = publish_lite.release_notes(sha, version, git, repo, names)
+        else:
+            manifest = json.loads((path / "BUILD-MANIFEST.json").read_text(encoding="utf-8"))
+            notes = release_notes(options, sha, bundled_neutrino(manifest), version, repo, names)
+        releases.append((edition, options, files, notes))
     if args.check:
         print(f"Verified all channels at {sha} ({version})")
         return
-    repo = "NathanNeurotic/RiptOPL"
     if not publication_allowed(os.environ, sha):
         raise ValueError("publication requires an integration push or explicit dispatch at rebuild/main")
     current = json.loads(gh("api", f"repos/{repo}/branches/rebuild/main"))["commit"]["sha"]
@@ -703,20 +750,14 @@ def main():
               f"The newer head publishes from {successor}")
         return
     stable_exists = stable_release_exists(repo)
-    for edition, options, path, sums in candidates:
+    for edition, options, files, notes in releases:
         tag = options["tag"]
-        manifest = json.loads((path / "BUILD-MANIFEST.json").read_text(encoding="utf-8"))
-        names = [p.name for p in path.iterdir() if p.is_file()]
-        if edition == LITE:
-            notes = publish_lite.release_notes(sha, version, git, repo, names)
-        else:
-            notes = release_notes(options, sha, bundled_neutrino(manifest), version, repo, names)
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".md", delete=False) as stream:
             stream.write(notes)
             notes_path = Path(stream.name)
         try:
             exists = subprocess.run(["gh", "release", "view", tag, "--repo", repo], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
-            assets = [str(p) for p in sorted(path.iterdir()) if p.is_file()]
+            assets = [str(p) for p in files]
             upload_verified(repo, tag, sha, "RiptOPLite" if edition == LITE else options["title"], notes_path, assets, exists)
             update_tag(repo, tag, sha)
             flags = channel_flags(edition, stable_exists)
@@ -728,7 +769,7 @@ def main():
             reference = json.loads(gh("api", f"repos/{repo}/git/ref/tags/{tag}"))
             if reference["object"]["sha"] != sha:
                 raise ValueError(f"release tag drifted: {tag}")
-            remove_stale_archives(repo, tag, [Path(a).name for a in assets])
+            remove_stale_archives(repo, tag, [p.name for p in files])
             print(f"Published and verified {tag} at {sha}")
         finally:
             notes_path.unlink()

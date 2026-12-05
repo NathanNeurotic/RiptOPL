@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 from build_configuration import CONFIGURATIONS, apply_configuration
-from lite_devices import DEVICES as LITE_DEVICES, apply_lite, elf_name
+from lite_devices import DEVICES as LITE_DEVICES, MODULAR_DEVICES, apply_lite, device_title, elf_name, modular_network
 from install_ports import LIBRARIES
 from stable_channel import release_channel
 
@@ -92,7 +92,9 @@ def update_channel(edition, configuration="standard", toolchain=None, device=Non
     if toolchain != options["compiler"]:
         return None
     if edition in LITES:
-        if configuration != "standard" or device not in LITE_DEVICES:
+        if configuration != "standard":
+            return None
+        if device not in LITE_DEVICES and (device not in MODULAR_DEVICES or not modular_network(device)):
             return None
     elif configuration not in UPDATABLE[edition]:
         return None
@@ -243,10 +245,13 @@ def main():
     parser.add_argument("edition", choices=[*EDITIONS, *LITES])
     parser.add_argument("--toolchain", choices=("gcc", "llvm"), default=None)
     parser.add_argument("--configuration", choices=CONFIGURATIONS, default="standard")
-    parser.add_argument("--device", choices=LITE_DEVICES, help="the lite edition's one game device")
+    parser.add_argument("--device", choices=(*LITE_DEVICES, *MODULAR_DEVICES),
+                        help="a legacy Lite device or a modular feature code (CORE, NHXISM, etc.)")
     args = parser.parse_args()
     if (args.edition in LITES) != (args.device is not None):
         parser.error("--device goes with the lite edition, and the lite edition needs it")
+    if args.edition == LITE_RA and args.device in MODULAR_DEVICES and not modular_network(args.device):
+        parser.error("modular lite_ra requires Networking (N)")
     os.chdir(ROOT)
     source = git("rev-parse", "HEAD")
     dirty = bool(git("status", "--porcelain"))
@@ -256,7 +261,7 @@ def main():
     os.environ["RIPTOPL_RA"] = "1" if options["ra"] else "0"
     os.environ["RIPTOPL_UPDATER"] = "1" if update_channel(args.edition, args.configuration, args.toolchain, args.device) else "0"
     suffix = "" if args.configuration == "standard" else f"-{args.configuration.upper()}"
-    title = options["title"] if args.device is None else f"{options['title']}-{LITE_DEVICES[args.device]['title']}"
+    title = options["title"] if args.device is None else f"{options['title']}-{device_title(args.device)}"
     os.environ["LOCALVERSION"] = f"PS2BUILD-{title}-{args.toolchain.upper()}{suffix}"
     # Each edition regenerates blobs, so sequential local builds cannot inherit
     # a previous edition's RA mark, theme graphics, or displayed version.
@@ -342,7 +347,7 @@ def stage_lite(args, options, source, dirty, canonical, elf, output, stage):
     import yaml
 
     """One RIPTOPLITE-<DEVICE>.ELF, its manifest and resolved definition (publish_editions.py collects them)."""
-    title = LITE_DEVICES[args.device]["title"]
+    title = device_title(args.device)
     name = elf_name(args.device, options["ra"])
     shutil.copyfile(elf, stage / name)
     # The same build before compression, published beside it with its own Check for Updates asset.

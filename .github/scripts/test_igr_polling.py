@@ -207,9 +207,10 @@ typedef struct {
     u32 option;
 } ee_thread_t;
 
-struct cfg { int EnableGSMOp; int GameMode; int gCheatList; int MMCEIGRSettings; int IgrAltCombo; int IgrPowerCombo; };
+struct cfg { int EnableGSMOp; int GameMode; int gCheatList; int MMCEIGRSettings; int IgrAltCombo; int IgrPowerCombo; void *igrStack; };
 static struct cfg g_cfg;
 #define USE_LOCAL_EECORE_CONFIG struct cfg *config = &g_cfg;
+#define g_ee_core_config g_cfg /* New_SifSetDma reads igrStack from the core config */
 
 /* Fake hardware. The GS reset bit clears itself on the next read, as the real GS does. */
 static volatile u32 dmaReg[16];
@@ -248,6 +249,7 @@ static powerbuttondata_t Power_Button;
 static int IGR_Thread_ID = -1;
 static int IGR_Intc_ID = -1;
 static u8 IGR_Stack[IGR_STACK_SIZE];
+#define EECORE_IGR_STACK_BYTES IGR_STACK_SIZE
 static void *_gp;
 
 /* Kernel stubs: every call is counted so the test can say exactly what ran. */
@@ -413,6 +415,7 @@ static void requestAtSleep(void)
 
 int main(void)
 {
+    g_cfg.igrStack = IGR_Stack;
     (void)RA_OnVblank;
 
     createFailures = 1;

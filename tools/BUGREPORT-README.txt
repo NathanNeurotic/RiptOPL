@@ -52,7 +52,10 @@ What to send
 - If it stops while starting: a photo of the screen, showing the numbered lines or the colour.
 - RIPTOPL-FREEZE.TXT or RIPTOPL-CRASH.TXT from the memory card, if one was written.
 - DIAG.TXT, if you can reach the menu: open Drive Status in the main menu and choose Save
-  Diagnostics. It goes in the folder RiptOPL keeps its settings in, which Drive Status shows. With
+  Diagnostics. To view the four sections, select the first row, then use Left and Right.
+  Select again to return to the other controls. The manual report contains all four sections
+  and the recent log.
+  It goes in the folder RiptOPL keeps its settings in, which Drive Status shows. With
   Debug on in the settings, a launch from an MMCE also saves DIAG.TXT just before the game starts,
   unless the settings folder is on a memory card or an MMCE.
 - The version above, how you launch RiptOPL, the device your games are on and what you saw.

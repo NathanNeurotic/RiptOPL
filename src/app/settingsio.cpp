@@ -87,6 +87,8 @@ static int gBootHddCommonFallback = 0;
 
 static int checkLoadConfigMMCE(int types)
 {
+    if (!LITE_HAS_MMCE_TOOLS)
+        return 0;
     int value;
     DIR *dir = opendir("mmce0:");
     if (dir != NULL) {
@@ -1566,10 +1568,12 @@ void configReadNetwork(config_set_t *configNet)
     httpNormalizeBasePath(gHttpBasePath, sizeof(gHttpBasePath));
 
     configGetStrCopy(configNet, CONFIG_NET_NFS_EXPORT, gNfsExport, sizeof(gNfsExport));
+    configGetStrCopy(configNet, CONFIG_NET_NFS_EMBER_EXPORT, gNfsEmberExport, sizeof(gNfsEmberExport));
     configGetInt(configNet, CONFIG_NET_NFS_WRITES, &gNfsWrites);
     gNfsWrites = gNfsWrites == 1; // anything but an explicit On stays Off
 
     configGetStrCopy(configNet, CONFIG_NET_SMB_SHARE, gPCShareName, sizeof(gPCShareName));
+    configGetStrCopy(configNet, CONFIG_NET_SMB_EMBER_SHARE, gPCEmberShareName, sizeof(gPCEmberShareName));
     configGetStrCopy(configNet, CONFIG_NET_SMB_USER, gPCUserName, sizeof(gPCUserName));
     configGetStrCopy(configNet, CONFIG_NET_SMB_PASSW, gPCPassword, sizeof(gPCPassword));
 
@@ -1708,6 +1712,7 @@ void _loadConfig()
             // the AUTO fallback for an APA/PFS boot that already mounted and served OPL itself.
             if (gBootHomeApa && gHDDStartMode == START_MODE_DISABLED)
                 gHDDStartMode = START_MODE_AUTO;
+#if LITE_HAS_MMCE_TOOLS
             // SIO2 pacing migration: silently upgrade the 0/0 defaults to 5/1
             {
                 int pacingMigrated = 0;
@@ -1734,6 +1739,7 @@ void _loadConfig()
             }
             if (gMMCEEnableGameID < MMCE_GAMEID_OFF || gMMCEEnableGameID > MMCE_GAMEID_BOTH)
                 gMMCEEnableGameID = MMCE_GAMEID_OFF;
+#endif
             gCfgTitlesInLists = gCfgTitlesInLists ? 1 : 0;
             if (gPs1Duplicates < PS1_DUP_BOTH || gPs1Duplicates > PS1_DUP_POPSTARTER)
                 gPs1Duplicates = PS1_DUP_BOTH;
@@ -2041,6 +2047,8 @@ void _loadConfig()
 
 static int trySaveConfigMMCE(int types)
 {
+    if (!LITE_HAS_MMCE_TOOLS)
+        return -ENOENT;
     DIR *dir = opendir("mmce0:");
     if (dir != NULL) {
         closedir(dir);
@@ -2293,9 +2301,15 @@ static void _saveConfig()
             configSetStr(configOPL, CONFIG_OPL_THEME_VIEW, thmViewName(gThemeViewRequest));
         else
             configRemoveKey(configOPL, CONFIG_OPL_THEME_VIEW);
-        configSetStr(configOPL, CONFIG_OPL_LANGUAGE, lngGetValue());
+        const char *savedLanguage;
+        // The selected translation can live on a drive that has not mounted
+        // yet. Other settings may be saved while the menu is showing English.
+        if (lngGetGuiValue() != 0 || !configGetStr(configOPL, CONFIG_OPL_LANGUAGE, &savedLanguage))
+            configSetStr(configOPL, CONFIG_OPL_LANGUAGE, lngGetValue());
+#if LITE_HAS_MMCE_TOOLS
         configSetInt(configOPL, CONFIG_OPL_MMCE_PACING_MIGR, 1);
         configSetInt(configOPL, CONFIG_OPL_MMCE_GAMEID_MIGR, 1);
+#endif
         emberSaveSettings(configOPL);
         configSetInt(configOPL, CONFIG_OPL_POPSTARTER_DEVICE, gPopstarterDevice);
         configSetInt(configOPL, CONFIG_OPL_POPSTARTER_RETROGEM_GAMEID, gPopstarterRetroGemGameID);
@@ -2353,8 +2367,10 @@ static void _saveConfig()
         configSetInt(configNet, CONFIG_NET_HTTP_PORT, gHttpPort);
         configSetStr(configNet, CONFIG_NET_HTTP_BASE_PATH, gHttpBasePath);
         configSetStr(configNet, CONFIG_NET_NFS_EXPORT, gNfsExport);
+        configSetStr(configNet, CONFIG_NET_NFS_EMBER_EXPORT, gNfsEmberExport);
         configSetInt(configNet, CONFIG_NET_NFS_WRITES, gNfsWrites);
         configSetStr(configNet, CONFIG_NET_SMB_SHARE, gPCShareName);
+        configSetStr(configNet, CONFIG_NET_SMB_EMBER_SHARE, gPCEmberShareName);
         configSetStr(configNet, CONFIG_NET_SMB_USER, gPCUserName);
         configSetStr(configNet, CONFIG_NET_SMB_PASSW, gPCPassword);
     }

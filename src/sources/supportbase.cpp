@@ -3,6 +3,7 @@
 #include "include/host.h"
 #include <limits.h>
 #include "include/opl.h"
+#include "include/riptlite.h"
 #include "include/lang.h"
 #include "include/util.h"
 #include "include/iosupport.h"
@@ -2374,7 +2375,7 @@ int sbResolveCustomLoaderPath(const char *requested, char *out, int outSize)
     }
 
     // SMB is a real filesystem only after the configured share is open.
-    if (sbTokenStemIs(token, "smb")) {
+    if (LITE_HAS_TCPIP && sbTokenStemIs(token, "smb")) {
         char smbTail[320];
 
         // smb: and smb0: name the one configured share. Do not alias an explicit smb1:/etc.
@@ -2399,7 +2400,7 @@ int sbResolveCustomLoaderPath(const char *requested, char *out, int outSize)
 
     // UDPFS directory mode is likewise an ioman filesystem; explicit use may arm it even when its
     // game page is disabled, provided another network stack has not already claimed SMAP.
-    if (!strcmp(token, "udpfs")) {
+    if (LITE_HAS_TCPIP && !strcmp(token, "udpfs")) {
         if (udpfsEnsureReady(3000) &&
             sbJoinDeviceTail(out, outSize, "udpfs:", tail) && sbFileExists(out))
             return 1;
@@ -2409,7 +2410,7 @@ int sbResolveCustomLoaderPath(const char *requested, char *out, int outSize)
 
     // UDPBD and UDPFS disk-image modes are BDM transports. Their user-facing aliases are converted
     // to the mounted massN: filesystem before the ELF is opened.
-    if (!strcmp(token, "udpbd") || !strcmp(token, "udpfsbd") || !strcmp(token, "udpfsd")) {
+    if (LITE_HAS_TCPIP && (!strcmp(token, "udpbd") || !strcmp(token, "udpfsbd") || !strcmp(token, "udpfsd"))) {
         int protocol = !strcmp(token, "udpbd") ? NET_BOOT_UDPBD : NET_BOOT_UDPFS;
         char root[BDM_DEVICE_ROOT_MAX];
         if (bdmEnsureNetworkSourceModules(protocol, 3000) &&

@@ -44,6 +44,13 @@ def run(name, code, cwd):
 # ---- 1. the log (platform/diaglog.cpp) and DIAG.TXT (core/diagsave.cpp) ----
 diag = read('src/platform/diaglog.cpp') + '\n' + read('src/core/diagsave.cpp')
 body = re.sub(r'#include "include/[a-z]+\.h"\n', '', diag).replace('#include <kernel.h>\n', '')
+ds = read('src/ui/drivestatus.cpp')
+# The actual report writer, with a captured snapshot supplied by the fixture.
+summary = ds[ds.index('#define DS_LINE_SIZE'):ds.index('// "12.3 GB" from KB')]
+summary = '#define DSTAT_LINES 16\n' + summary.replace('static int dsSection;\n', '')
+summary += '\n' + '\n'.join(function(ds, s) for s in (
+    'static const char *dsRow(', 'static int dsWriteLine(', 'static int dsWriteSummary('
+))
 log_mocks = r'''
 #include <stdio.h>
 #include <stdlib.h>
@@ -121,6 +128,22 @@ int main(void)
     assert(strstr(file, "longest run of missed pad reads: 7 polls; of empty reads: 3 polls\r\n"));
     assert(strstr(file, "MMCE: Game ID slot 0\r\n") && strstr(file, "(the oldest lines have rolled out of the log)"));
     assert(strstr(file, "line 1999\r\n"));
+    assert(!strstr(file, "Recent log\r\n"));
+
+    dsCount = 1;
+    strcpy(dsLines[0], "mass0:/  iLink");
+    strcpy(dsLines[1], "stale device snapshot");
+    strcpy(dsSummary[DS_HARDWARE - 1][1], "ROM version: 0170EC20030227");
+    strcpy(dsSummary[DS_NEUTRINO - 1][2], "Video: 480p");
+    strcpy(dsSummary[DS_EMBER - 1][4], "Controller: Analog");
+    assert(diagSaveReport(NULL, path, sizeof(path), dsWriteSummary) == 1);
+    assert(slurp(path, file, sizeof(file)) > DIAG_SIZE);
+    assert(strstr(file, "Devices\r\nmass0:/  iLink\r\n\r\n"
+                        "Hardware\r\nROM version: 0170EC20030227\r\n\r\n"
+                        "Neutrino defaults\r\nVideo: 480p\r\n\r\n"
+                        "Ember defaults\r\nController: Analog\r\n\r\nRecent log\r\n"));
+    assert(!strstr(file, "stale device snapshot"));
+    assert(strstr(file, "Recent log\r\n") < strstr(file, "line 1999\r\n"));
     remove(path);
 
     /* an unwritable folder: 0, and the path still says where */
@@ -146,12 +169,11 @@ int main(void)
 '''
 with tempfile.TemporaryDirectory(prefix='drive-status-') as temp:
     (Path(temp) / 'OPL').mkdir()
-    run('diaglog', log_mocks + body + log_main, temp)
+    run('diaglog', log_mocks + body + summary + log_main, temp)
     assert not (Path(temp) / 'mc0:OPL').exists() and not list(Path(temp).glob('mc*DIAG.TXT')) and not list(Path(temp).glob('mmce*'))
 print('ok   the hardware log: wrap keeps the newest lines, DIAG.TXT header, launch save only with Debug and never to a card')
 
 # ---- 2. names ----
-ds = read('src/ui/drivestatus.cpp')
 helpers = '\n\n'.join(function(ds, s) for s in ('void dsSizeText(', 'const char *dsDriverLabel(', 'const char *dsFsName('))
 # The devctl sends cluster counts; the menu multiplies in 64 bits. KB in a u32 stopped at 4 TB (an 8 TB drive: 3.9 TB).
 FREE_KB = '(unsigned long long)o[0] * o[2] / 1024'
@@ -213,15 +235,35 @@ print('ok   sizes (an 8 TB drive: 7.2 TB, not 3.9 TB), room for a copy, drivers 
 scan = function(ds, 'static void dsScan(')
 assert 'fileXioDopen(root)' in scan and 'bdmReadDriverName(dir, driver, sizeof(driver))' in scan, 'the driver name the safe way'
 assert 'BDM_DEVCTL_VOLINFO' in scan and 'hddGetSpace(&total, &freeS)' in scan and 'HDIOC_FREESECTOR, NULL, 0, &freeCount, sizeof(freeCount)' in read('src/platform/hdd.cpp') and 'mcGetInfo(' in scan and '"mmce%d:/"' in scan
-assert 'diaSetVisible(diaDriveStatus, DSTAT_LINE_FIRST + i, i < dsCount)' in scan, 'unused lines hidden'
+section = function(ds, 'static void dsShowSection(')
+assert 'diaSetVisible(diaDriveStatus, DSTAT_LINE_FIRST + i,' in section, 'unused lines hidden'
+assert 'dsRow(section, i)' in section
+show = function(ds, 'void guiShowDriveStatus(')
+# The scan runs on the I/O thread with a seconds count on screen; the dialog is filled after it, here.
+assert 'guiRenderTextScreen' not in scan and 'diaSet' not in scan, 'no drawing or dialog writes from the I/O thread'
+assert show.index('dsRunScan(&dsScan);') < show.index('dsShowSection(DS_DEVICES);'), 'the lines are set once the scan is done'
+runner = function(ds, 'void dsRunScan(')
+assert 'guiHandleDeferedIO(&dsScanBusy, message, IO_CUSTOM_SIMPLEACTION' in runner and '&guiWaitSecondsStatus)' in runner
+assert 'if (!dsScanDone) {' in runner and 'scan();' in runner, 'a scan that could not be queued still runs'
+fm = read('src/ui/guifilemgr.cpp')
+fmscan = function(fm, 'static void fmScanDrives(')
+assert 'guiRenderTextScreen' not in fmscan and 'dsRunScan(&fmScanDrives);' in fm, 'the File Manager drive list counts the seconds too'
 assert '_l(_STR_DRIVE_STATUS_SETTINGS), configGetHomePath())' in scan, 'the settings folder, not only its device'
 mmce = read('src/sources/mmcesupport.cpp')
 assert mmce.count('diagSaveBeforeLaunch();') == 3, 'saved before the Game ID switch and again after its wait, on both cores'
-show = function(ds, 'void guiShowDriveStatus(')
-assert '== DSTAT_SAVE_DIAG' in show and 'diagSave(NULL, where, sizeof(where))' in show
+assert '== DSTAT_SAVE_DIAG' in show
+assert 'diagSaveReport(NULL, where, sizeof(where), dsWriteSummary)' in show
+assert 'diaExecuteDialog(diaDriveStatus, DSTAT_SECTION, 1, dsUpdateSection)' in show
+assert show.index('guiLock()') < show.index('_l(sectionIds[i])') < show.index('guiCopyNameList(sections)') < show.index('guiUnlock()')
+assert 'snapshot != NULL ? snapshot : sections' in show
+assert 'internalEnglish[sectionIds[i]]' in show
+assert show.index('diaExecuteDialog(') < show.index('diaSetEnum(diaDriveStatus, DSTAT_SECTION, NULL)') < show.index('guiFreeNameList(snapshot)')
 dialogs = read('src/ui/dialogs.cpp')
 dia = function(dialogs, 'struct UIItem diaDriveStatus[] =')
-assert dia.count('DSTAT_LINE_FIRST + ') == 16 and 'DSTAT_SAVE_DIAG' in dia and '_STR_HINT_SAVE_DIAGNOSTICS' in dia
+assert dia.count('DSTAT_LINE_FIRST + ') == 16
+assert 'DSTAT_SAVE_DIAG' in dia
+assert '_STR_HINT_SAVE_DIAGNOSTICS' in dia
+assert '{UI_ENUM, DSTAT_SECTION,' in dia
 assert 'DSTAT_LINES 16' in read('include/drivestatus.h')
 menu = read('src/ui/menusys.cpp')
 assert 'MENU_DRIVE_STATUS, _STR_DRIVE_STATUS' in menu and 'guiShowDriveStatus();' in menu

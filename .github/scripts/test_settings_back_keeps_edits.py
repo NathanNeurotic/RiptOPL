@@ -254,6 +254,12 @@ net_page = function_text(gui_c, 'src/ui/guisettings.cpp', 'int guiShowNetConfig(
 if net_page and not re.search(r'if \(gSettingsShell\.isShellResult\(result\)\)\s*gSettingsShell\.markSavePending\(\);', net_page):
     failures.append('guiShowNetConfig: a Back/L1/R1 that applies a change must mark the save pending')
 
+ps1_page = function_text(gui_c, 'src/ui/guisettings.cpp', 'static int guiSettingsShowPopstarter(')
+bdma_rows = function_text(gui_c, 'src/ui/guisettings.cpp', 'static void guiSetBdmaSettings(')
+if 'gSettingsShell.beginDialog(ui);\n    guiSetBdmaSettings(ui);' not in ps1_page or not re.search(
+        r'if \(modeRow != NULL && !modeRow->tabHidden\)\s*gBdmaMode = vcdReadBdmaMode\(\);', bdma_rows):
+    failures.append('PS1 settings must filter the tab before probing the equipped BDMA mode')
+
 # --- every page applies its rows for DIA_RESULT_INDEX ------------------------------------------
 
 PAGES = ('static int guiSettingsShowGeneral(', 'static int guiSettingsShowSources(', 'int guiShowNetConfig(',
@@ -575,10 +581,11 @@ LINK_HARNESS = r'''
 
 int ps2_ip_use_dhcp, ps2_ip[4], ps2_netmask[4], ps2_gateway[4], ps2_dns[4], pc_ip[4];
 int gPCPort, gPCShareAddressIsNetBIOS, gETHOpMode, gNetworkProtocol, gSMBDialect;
-char gPCShareNBAddress[17], gPCShareName[32], gPCUserName[32], gPCPassword[32];
+char gPCShareNBAddress[17], gPCShareName[32], gPCEmberShareName[32], gPCUserName[32], gPCPassword[32];
 #define NFS_EXPORT_MAX 128
 int gNfsWrites;
 char gNfsExport[NFS_EXPORT_MAX];
+char gNfsEmberExport[NFS_EXPORT_MAX];
 
 @TYPES@
 @FUNCTIONS@
@@ -602,10 +609,12 @@ static void seed(void)
     gSMBDialect = 0;
     strcpy(gPCShareNBAddress, "PC");
     strcpy(gPCShareName, "PS2SMB");
+    strcpy(gPCEmberShareName, "");
     strcpy(gPCUserName, "GUEST");
     strcpy(gPCPassword, "");
     gNfsWrites = 0;
     strcpy(gNfsExport, "/");
+    strcpy(gNfsEmberExport, "");
 }
 static void expect(const char *what, void (*change)(void), int want)
 {
@@ -622,6 +631,7 @@ static void expect(const char *what, void (*change)(void), int want)
 static void ip(void) { pc_ip[3] = 99; }
 static void port(void) { gPCPort = 1111; }
 static void share(void) { strcpy(gPCShareName, "GAMES"); }
+static void emberShare(void) { strcpy(gPCEmberShareName, "EMBER"); }
 static void password(void) { strcpy(gPCPassword, "x"); }
 static void dhcp(void) { ps2_ip_use_dhcp = 1; }
 static void protocol(void) { gNetworkProtocol = 1; }
@@ -629,6 +639,7 @@ static void dialect(void) { gSMBDialect = 1; }
 static void sameString(void) { strcpy(gPCUserName, "GUEST"); }
 static void nfsExport(void) { strcpy(gNfsExport, "/srv/ps2"); }
 static void nfsWrites(void) { gNfsWrites = 1; }
+static void nfsEmberExport(void) { strcpy(gNfsEmberExport, "/srv/ember"); }
 
 int main(void)
 {
@@ -643,6 +654,8 @@ int main(void)
     expect("SMB dialect", dialect, 1);
     expect("NFS export", nfsExport, 1);
     expect("NFS Writes", nfsWrites, 1);
+    expect("NFS Ember Export", nfsEmberExport, 1);
+    expect("SMB Ember Share", emberShare, 1);
     if (!fails)
         printf("settings back: the Network page reconnects only when the SMB link changed\n");
     return fails ? 1 : 0;
@@ -669,9 +682,11 @@ COLORS_HARNESS = r"""
 #include <stdio.h>
 #include <string.h>
 typedef unsigned long long u64;
-struct UIItem { int id; unsigned char rgb[3]; };
-enum { UIID_BTN_CANCEL = 0, UIID_BTN_OK, UICFG_BGCOL, UICFG_UICOL, UICFG_TITLECOL, UICFG_TXTCOL, UICFG_SELCOL, UICFG_PLASCOL, UICFG_RESETCOL };
-static struct UIItem diaColorsConfig[UICFG_RESETCOL + 1];
+struct UIItem { int id; unsigned char rgb[3]; int value, defaultValue; const char **names; };
+enum { UIID_BTN_CANCEL = 0, UIID_BTN_OK, UICFG_BGCOL, UICFG_UICOL, UICFG_TITLECOL, UICFG_TXTCOL, UICFG_SELCOL, UICFG_PLASCOL, UICFG_RESETCOL, UICFG_COLOR_SCHEME };
+enum { _STR_COLOR_CUSTOM, _STR_COLOR_RED, _STR_COLOR_GREEN, _STR_COLOR_PURPLE, _STR_COLOR_ORANGE, _STR_COLOR_TEAL, _STR_COLOR_PINK, _STR_COLOR_GRAY };
+static const char *_l(int id) { static const char *n[] = {"Custom", "Red", "Green", "Purple", "Orange", "Teal", "Pink", "Gray"}; return n[id]; }
+static struct UIItem diaColorsConfig[UICFG_COLOR_SCHEME + 1];
 static unsigned char gDefaultBgColor[3], gDefaultUITextColor[3], gDefaultTitleColor[3], gDefaultTextColor[3],
     gDefaultSelTextColor[3], gDefaultPlasBlendColor[3];
 static struct { unsigned char bgColor[3], plasBlendColor[3]; u64 uiTextColor, titleColor, textColor, selTextColor; } theme, *gTheme = &theme;
@@ -682,17 +697,33 @@ static void diaSetEnabled(struct UIItem *ui, int id, int on) { (void)ui; (void)i
 static int diaSetColor(struct UIItem *ui, int id, const unsigned char *c) { memcpy(ui[id].rgb, c, 3); return 1; }
 static int diaSetU64Color(struct UIItem *ui, int id, u64 c) { (void)ui; (void)id; (void)c; return 1; }
 static int diaGetColor(struct UIItem *ui, int id, unsigned char *c) { memcpy(c, ui[id].rgb, 3); return 1; }
+static int diaSetEnum(struct UIItem *ui, int id, const char **names) { ui[id].names = names; return 1; }
+static int diaSetInt(struct UIItem *ui, int id, int v) { ui[id].defaultValue = ui[id].value = v; return 1; }
+static int diaGetInt(struct UIItem *ui, int id, int *v) { *v = ui[id].value; return 1; }
+static int schemeOnOpen;
 static int diaExecuteDialog(struct UIItem *ui, int id, short menu, int (*up)(int))
 {
-    (void)id; (void)menu; (void)up;
-    if (edit)
+    (void)id; (void)menu;
+    schemeOnOpen = ui[UICFG_COLOR_SCHEME].value;
+    if (edit == 1)
         ui[UICFG_TXTCOL].rgb[1] = 0x55; /* the user changed one colour */
+    if (edit >= 2 && up) { /* Color Scheme: Red, then Gray, then (3) back to Custom; (4) then a colour by hand */
+        ui[UICFG_COLOR_SCHEME].value = 2; up(1);
+        ui[UICFG_COLOR_SCHEME].value = 8; up(1);
+        if (edit == 3) { ui[UICFG_COLOR_SCHEME].value = 0; up(1); }
+        if (edit == 4) { ui[UICFG_TXTCOL].rgb[1] = 0x55; up(1); }
+        if (edit == 5) { ui[UICFG_COLOR_SCHEME].value = ui[UICFG_COLOR_SCHEME].defaultValue; up(1); }
+    }
     return pressed;
 }
 static void setDefaultColors(void) { resets++; }
 static void applyConfig(int theme, int lang, int force) { (void)theme; (void)lang; (void)force; applied++; }
 @FUNCTION@
 static int fails;
+static void check(const char *what, int ok)
+{
+    if (!ok) { printf("FAIL %s\n", what); fails++; }
+}
 static void run(const char *what, int disk, int press, int edited, int wantKept, int wantApplied)
 {
     diskTheme = disk; pressed = press; edit = edited; applied = 0;
@@ -703,6 +734,12 @@ static void run(const char *what, int disk, int press, int edited, int wantKept,
         fails++;
     }
 }
+static void riptopl(void)
+{
+    static const unsigned char bg[] = {0x0C, 0x3A, 0xA8}, ui[] = {0x4F, 0x5A, 0x74}, txt[] = {0x47, 0x52, 0x6C}, sel[] = {0xFF, 0xFF, 0xFF}, pl[] = {0x00, 0x02, 0x0A};
+    memcpy(gDefaultBgColor, bg, 3); memcpy(gDefaultUITextColor, ui, 3); memcpy(gDefaultTitleColor, txt, 3);
+    memcpy(gDefaultTextColor, txt, 3); memcpy(gDefaultSelTextColor, sel, 3); memcpy(gDefaultPlasBlendColor, pl, 3);
+}
 int main(void)
 {
     run("OK with a change", 0, UIID_BTN_OK, 1, 1, 1);
@@ -712,14 +749,47 @@ int main(void)
     run("Back on a disk theme (read-only)", 1, UIID_BTN_CANCEL, 0, 0, 0);
     run("Reset", 0, UICFG_RESETCOL, 0, 0, 1);
     if (resets != 1) { printf("FAIL Reset ran %d times\n", resets); fails++; }
+
+    /* Color Scheme */
+    riptopl(); pressed = UIID_BTN_OK; diskTheme = 0; edit = 0;
+    guiShowColorsConfig();
+    check("RiptOPL's own colours open as the RiptOPL scheme", schemeOnOpen == 1);
+    check("the scheme names start with Custom, RiptOPL", diaColorsConfig[UICFG_COLOR_SCHEME].names &&
+          !strcmp(diaColorsConfig[UICFG_COLOR_SCHEME].names[0], "Custom") && !strcmp(diaColorsConfig[UICFG_COLOR_SCHEME].names[1], "RiptOPL") &&
+          diaColorsConfig[UICFG_COLOR_SCHEME].names[9] == NULL);
+    gDefaultBgColor[0] = 0x01; edit = 0;
+    guiShowColorsConfig();
+    check("other colours open as Custom", schemeOnOpen == 0);
+    riptopl(); edit = 2; applied = 0;
+    guiShowColorsConfig();
+    check("a scheme picked sets every colour", applied == 1 &&
+          !memcmp(gDefaultBgColor, "\x50\x54\x5C", 3) && !memcmp(gDefaultUITextColor, "\x60\x60\x62", 3) &&
+          !memcmp(gDefaultTitleColor, "\x58\x58\x5A", 3) && !memcmp(gDefaultTextColor, "\x58\x58\x5A", 3) &&
+          !memcmp(gDefaultSelTextColor, "\xFF\xFF\xFF", 3) && !memcmp(gDefaultPlasBlendColor, "\x04\x04\x04", 3));
+    riptopl(); edit = 3;
+    guiShowColorsConfig();
+    check("restoring preset colours shows their scheme", diaColorsConfig[UICFG_COLOR_SCHEME].value == 1);
+    riptopl(); gDefaultBgColor[0] = 0x01; edit = 3; applied = 0;
+    guiShowColorsConfig();
+    check("Custom puts back the colours from before", gDefaultBgColor[0] == 0x01 && gDefaultBgColor[1] == 0x3A && gDefaultTextColor[0] == 0x47 && applied == 1);
+    riptopl(); edit = 4;
+    guiShowColorsConfig();
+    check("a colour changed by hand shows Custom", diaColorsConfig[UICFG_COLOR_SCHEME].value == 0 && gDefaultTextColor[1] == 0x55 && gDefaultBgColor[0] == 0x50);
+    riptopl(); edit = 5; pressed = UIID_BTN_CANCEL; applied = 0;
+    guiShowColorsConfig();
+    check("canceling a focused scheme preview restores the opening palette", diaColorsConfig[UICFG_COLOR_SCHEME].value == 1 && applied == 0);
     if (!fails)
-        printf("settings back: Theme Colors keeps a change on Back\n");
+        printf("settings back: Theme Colors keeps a change on Back; Color Scheme sets all six colours\n");
     return fails ? 1 : 0;
 }
 """
+colors_start = gui_c.find('static const int colorIds[]')
+colors_end = gui_c.find('void guiShowColorsConfig(')
+if colors_start < 0 or colors_end < colors_start:
+    failures.append('src/ui/guisettings.cpp: the colour schemes (colorIds..guiShowColorsConfig) not found')
 colors = function_text(gui_c, 'src/ui/guisettings.cpp', 'void guiShowColorsConfig(')
-if colors:
-    compile_and_run('theme_colors', COLORS_HARNESS.replace('@FUNCTION@', colors))
+if colors and colors_start >= 0:
+    compile_and_run('theme_colors', COLORS_HARNESS.replace('@FUNCTION@', gui_c[colors_start:colors_end] + colors), cpp=True)
 
 if failures:
     print('Settings back checks FAILED:')

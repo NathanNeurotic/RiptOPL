@@ -1026,3 +1026,13 @@ translations:
   UPDATE_STALLED_RESTART: Güncelleme indirmesi kurulumdan önce zaman aşımına uğradı. Konsol hâlâ meşgulse RiptOPL'ı yeniden başlatın.
   DATE_TIME_SYNC_DNS: PS2'nin bir ağ adresi var ama zaman sunucularını bulamadı. İnternete bir yol gerekir, örneğin yönlendiriciye ya da bağlantısını paylaşan bir bilgisayara kablo. Sabit adreste Ağ Ayarları'ndaki Ağ geçidi ve DNS'i kontrol edin.
   VCD_NAME_NOT_READABLE: POPSTARTER bu karakterleri içeren bir adı açamaz. Oyunu yeniden adlandırın.
+  COLOR_SCHEME: "Renk Şeması"
+  HINT_COLOR_SCHEME: "Aşağıdaki tüm renkleri tek seferde ayarlar. Özel kendi renklerinizi korur."
+  COLOR_CUSTOM: "Özel"
+  COLOR_RED: "Kırmızı"
+  COLOR_GREEN: "Yeşil"
+  COLOR_PURPLE: "Mor"
+  COLOR_ORANGE: "Turuncu"
+  COLOR_TEAL: "Camgöbeği"
+  COLOR_PINK: "Pembe"
+  COLOR_GRAY: "Gri"

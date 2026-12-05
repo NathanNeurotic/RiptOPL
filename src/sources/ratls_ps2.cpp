@@ -2,10 +2,9 @@
   ratls_ps2.cpp -- the console half of the RetroAchievements HTTPS lookup and of
   Check for Updates (raHttpsDownload).
 
-  Supplies what src/platform/ratls.c needs on a PS2: DNS and a TCP connection
-  through the menu's network stack (ps2ips), a BIO that reads with lwIP's
-  per-call non-blocking flag under an overall deadline (fcntl O_NONBLOCK has no
-  effect on this stack, see ranet.cpp), the console clock as UTC, an entropy
+  Supplies what src/platform/ratls.c needs on a PS2: DNS and a non-blocking TCP
+  connection through the menu's vendored ps2ips client/server (FIONBIO +
+  ps2ipc_select + ps2ipc_getpeername), the console clock as UTC, an entropy
   source, mbedtls_ms_time(), and the embedded roots (third_party/ca-roots,
   turned into asm/ratls_root_<name>.c by tools/assets.py embed): RA's five for
   the lookup, GitHub's four for Check for Updates.
@@ -15,14 +14,14 @@
 
 #include "include/ratls.h"
 #ifdef RETROACHIEVEMENTS
-#include "include/ranet.h" /* raNetNicReserved, raNetTcpRecv */
+#include "include/ranet.h" /* raNetNicReserved */
 #else
 #include "include/opl.h"          /* gNetworkProtocol */
 #include "include/bdmsupport.h"   /* bdmIsUDPBDLoaded */
 #include "include/udpfssupport.h" /* udpfsGetModulesLoaded */
 #endif
+#include "modules/network/ps2ips/ps2ipc_client.h"
 
-#include <ps2ips.h>
 #include <netinet/in.h> /* sockaddr_in */
 #include <lwip/def.h>   /* htons */
 #include <netdb.h>
@@ -32,7 +31,7 @@
 #include <string.h>
 #include <time.h>
 
-#include "mbedtls/net_sockets.h" /* MBEDTLS_ERR_NET_SEND_FAILED */
+#include "mbedtls/net_sockets.h" /* MBEDTLS_ERR_NET_SEND_FAILED, MBEDTLS_ERR_NET_RECV_FAILED */
 #include "mbedtls/platform_time.h"
 #include "mbedtls/ssl.h"
 
@@ -48,12 +47,12 @@ struct hostent
 };
 
 constexpr int RATLS_DEADLINE_MS = 8000; /* the same budget as the xeRAbora HTTP fetch (RA_HTTP_MS) */
-constexpr int RATLS_POLL_MS = 25;
-constexpr int RATLS_MIN_YEAR = 2025; /* an earlier RTC is unset: fail closed */
+constexpr int RATLS_MIN_YEAR = 2025;    /* an earlier RTC is unset: fail closed */
 
 constexpr int RATLS_IDLE_MS = 15000; /* raHttpsDownload: no data for this long ends it */
 
 constexpr int RATLS_CLOCK_RETRY_MS = 50; /* between clock reads the drive did not take */
+constexpr int RATLS_IPPROTO_TCP = 6;
 
 extern "C" {
 #ifdef RETROACHIEVEMENTS
@@ -153,7 +152,7 @@ struct RatlsBio
     int sock;
     clock_t start; /* the budget runs from before DNS */
     int idle;      /* raHttpsDownload: the budget restarts at every received piece */
-    int (*activity)(void);
+    int (*activity)(int progressed);
 };
 
 #ifdef RETROACHIEVEMENTS
@@ -161,28 +160,12 @@ static int ratlsNicReserved(void)
 {
     return raNetNicReserved();
 }
-
-static int ratlsTcpRecv(int sock, void *aligned, int max)
-{
-    return raNetTcpRecv(sock, aligned, max);
-}
 #else
 /* Ranet::nicReserved (ranet.cpp, RA only): a UDP transport owns the NIC, or is the protocol chosen. */
 static int ratlsNicReserved(void)
 {
     return bdmIsUDPBDLoaded() || udpfsGetModulesLoaded() || gNetworkProtocol == NET_PROTO_UDPFS ||
            gNetworkProtocol == NET_PROTO_UDPFSBD || gNetworkProtocol == NET_PROTO_UDPBD;
-}
-
-/* Ranet::tcpRecv (ranet.cpp, RA only): peek, then take a length ps2ips copies whole. */
-static int ratlsTcpRecv(int sock, void *aligned, int max)
-{
-    int got = recv(sock, aligned, max, 0x08 | 0x01); /* MSG_DONTWAIT | MSG_PEEK, lwIP's values */
-    if (got <= 0)
-        return got;
-    if (got > 64 && got % 64 > 48)
-        got -= got % 64 - 48;
-    return recv(sock, aligned, got, 0x08);
 }
 #endif
 
@@ -193,44 +176,148 @@ static int ratlsExpired(clock_t start, int ms = RATLS_DEADLINE_MS)
     return (clock_t)(clock() - start) >= (clock_t)ms * (CLOCKS_PER_SEC / 1000);
 }
 
+static int ratlsRemainingMs(clock_t start, int ms)
+{
+    const clock_t elapsed = static_cast<clock_t>(clock() - start);
+    const clock_t limit = static_cast<clock_t>(ms) * (CLOCKS_PER_SEC / 1000);
+    if (elapsed >= limit)
+        return 0;
+    const int rem = static_cast<int>((limit - elapsed) / (CLOCKS_PER_SEC / 1000));
+    return rem > 0 ? rem : 1;
+}
+
+/* Waits up to timeoutMs, at most one second per ps2ipc_select(): each select holds the ps2ipc client lock
+   for its whole wait, and the menu's network gamepad listener needs that lock for its own receives. */
+static int ratlsSocketWait(int sock, int wantWrite, int timeoutMs)
+{
+    fd_set readfds, writefds, exceptfds;
+    struct timeval tv;
+    const clock_t start = clock();
+    int rem = timeoutMs;
+
+    if (sock < 0 || sock >= FD_SETSIZE)
+        return -1;
+    do {
+        const int sliceMs = rem > 1000 ? 1000 : (rem > 0 ? rem : 0);
+        FD_ZERO(&readfds);
+        FD_ZERO(&writefds);
+        FD_ZERO(&exceptfds);
+        if (wantWrite)
+            FD_SET(sock, &writefds);
+        else
+            FD_SET(sock, &readfds);
+        FD_SET(sock, &exceptfds);
+
+        tv.tv_sec = sliceMs / 1000;
+        tv.tv_usec = (sliceMs % 1000) * 1000;
+        int r = ps2ipc_select(sock + 1,
+                              wantWrite ? NULL : &readfds,
+                              wantWrite ? &writefds : NULL,
+                              &exceptfds, &tv);
+        if (r < 0)
+            return r;
+        if (r > 0) {
+            if (FD_ISSET(sock, &exceptfds))
+                return -1;
+            return FD_ISSET(sock, wantWrite ? &writefds : &readfds) ? 1 : 0;
+        }
+    } while ((rem = ratlsRemainingMs(start, timeoutMs)) > 0);
+    return 0;
+}
+
+static int ratls_connect(int sock, const void *ipAddr, clock_t start, int budgetMs)
+{
+    struct sockaddr_in addr, peer;
+    u32 nonblock = 1;
+    int peerLen;
+
+    if (ps2ipc_ioctl(sock, FIONBIO, &nonblock) < 0)
+        return RATLS_ERR_NET;
+
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_len = sizeof(addr);
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(443);
+    memcpy(&addr.sin_addr, ipAddr, sizeof(addr.sin_addr));
+
+    if (ps2ipc_connect(sock, reinterpret_cast<const struct sockaddr *>(&addr), sizeof(addr)) < 0) {
+        int rem = ratlsRemainingMs(start, budgetMs);
+        if (rem <= 0)
+            return RATLS_ERR_TIMEOUT;
+        int w = ratlsSocketWait(sock, 1, rem);
+        if (w == 0)
+            return RATLS_ERR_TIMEOUT;
+        if (w < 0)
+            return RATLS_ERR_NET;
+        memset(&peer, 0, sizeof(peer));
+        peerLen = sizeof(peer);
+        if (ps2ipc_getpeername(sock, reinterpret_cast<struct sockaddr *>(&peer), &peerLen) < 0)
+            return RATLS_ERR_NET;
+    }
+    return 0;
+}
+
 static int bioSend(void *ctx, const unsigned char *buf, size_t len)
 {
     RatlsBio *bio = static_cast<RatlsBio *>(ctx);
-    int expired = bio->idle ? ratlsExpired(bio->start, RATLS_IDLE_MS) : ratlsExpired(bio->start);
-    if (expired)
+    const int budgetMs = bio->idle ? RATLS_IDLE_MS : RATLS_DEADLINE_MS;
+    if (bio->activity && !bio->activity(0))
         return MBEDTLS_ERR_SSL_TIMEOUT;
-    int n = send(bio->sock, const_cast<unsigned char *>(buf), len, 0x08);
-    if (n > 0)
+    int rem = ratlsRemainingMs(bio->start, budgetMs);
+    if (rem <= 0)
+        return MBEDTLS_ERR_SSL_TIMEOUT;
+
+    int n = ps2ipc_send(bio->sock, buf, static_cast<int>(len), 0);
+    if (n > 0) {
+        if (bio->activity && !bio->activity(1))
+            return MBEDTLS_ERR_SSL_TIMEOUT;
         return n;
-    expired = bio->idle ? ratlsExpired(bio->start, RATLS_IDLE_MS) : ratlsExpired(bio->start);
-    if (expired)
+    }
+
+    int sliceMs = (bio->activity && rem > 1000) ? 1000 : rem;
+    int w = ratlsSocketWait(bio->sock, 1, sliceMs);
+    if (w < 0)
+        return MBEDTLS_ERR_NET_SEND_FAILED;
+    if (w == 0 && ratlsRemainingMs(bio->start, budgetMs) <= 0)
         return MBEDTLS_ERR_SSL_TIMEOUT;
-    DelayThread(2000);
     return MBEDTLS_ERR_SSL_WANT_WRITE;
 }
 
-/* Reads through a 64-byte-aligned bounce buffer with ratlsTcpRecv (sized so ps2ips never drops an
-   unaligned tail), polling until data, close or the deadline. */
+/* Waits with ps2ipc_select() on the FIONBIO socket and receives directly through the
+   144-byte-safe vendored ps2ipc client/server until data, close, error, or the deadline. */
 static int bioRecv(void *ctx, unsigned char *buf, size_t len)
 {
-    static unsigned char chunk[960] __attribute__((aligned(64)));
     RatlsBio *bio = static_cast<RatlsBio *>(ctx);
+    const int budgetMs = bio->idle ? RATLS_IDLE_MS : RATLS_DEADLINE_MS;
+    int emptyWakeups = 0;
 
     for (;;) {
-        if (bio->idle ? ratlsExpired(bio->start, RATLS_IDLE_MS) : ratlsExpired(bio->start))
+        if (bio->activity && !bio->activity(0))
             return MBEDTLS_ERR_SSL_TIMEOUT;
-        int got = ratlsTcpRecv(bio->sock, chunk, len < sizeof(chunk) ? static_cast<int>(len) : static_cast<int>(sizeof(chunk)));
+        int rem = ratlsRemainingMs(bio->start, budgetMs);
+        if (rem <= 0)
+            return MBEDTLS_ERR_SSL_TIMEOUT;
+
+        int got = ps2ipc_recv(bio->sock, buf, static_cast<int>(len), 0);
         if (got == 0)
             return 0; /* closed */
         if (got > 0) {
-            if (bio->activity && !bio->activity())
+            if (bio->activity && !bio->activity(1))
                 return MBEDTLS_ERR_SSL_TIMEOUT;
-            memcpy(buf, chunk, got);
             if (bio->idle)
                 bio->start = clock();
             return got;
         }
-        DelayThread(RATLS_POLL_MS * 1000);
+
+        int sliceMs = (bio->activity && rem > 1000) ? 1000 : rem;
+        int w = ratlsSocketWait(bio->sock, 0, sliceMs);
+        if (w < 0)
+            return MBEDTLS_ERR_NET_RECV_FAILED;
+        if (w > 0) {
+            if (++emptyWakeups > 16)
+                return MBEDTLS_ERR_NET_RECV_FAILED;
+            DelayThread(2000);
+        }
     }
 }
 
@@ -244,7 +331,6 @@ int raHttpsGet(const char *host, const char *path, char *buf, int max, int *leng
         {ratls_root_isrgrootx1, size_ratls_root_isrgrootx1},
         {ratls_root_isrgrootx2, size_ratls_root_isrgrootx2},
     };
-    struct sockaddr_in to;
     clock_t start = clock();
 
     if (length != NULL)
@@ -254,29 +340,26 @@ int raHttpsGet(const char *host, const char *path, char *buf, int max, int *leng
     if (raNetNicReserved())
         return RATLS_ERR_NET;
 
-    struct hostent *he = gethostbyname(host);
+    struct hostent *he = ps2ipc_gethostbyname(host);
     if (he == NULL || he->h_addr_list == NULL || he->h_addr_list[0] == NULL)
         return RATLS_ERR_NET;
-    memset(&to, 0, sizeof(to));
-    to.sin_family = AF_INET;
-    to.sin_port = htons(443);
-    memcpy(&to.sin_addr, he->h_addr_list[0], sizeof(to.sin_addr));
 
-    RatlsBio bio = {socket(AF_INET, SOCK_STREAM, 0), start, 0, nullptr};
+    RatlsBio bio = {ps2ipc_socket(AF_INET, SOCK_STREAM, RATLS_IPPROTO_TCP), start, 0, nullptr};
     if (bio.sock < 0)
         return RATLS_ERR_NET;
-    if (connect(bio.sock, reinterpret_cast<struct sockaddr *>(&to), sizeof(to)) < 0) {
-        disconnect(bio.sock);
-        return RATLS_ERR_NET;
+    int rc = ratls_connect(bio.sock, he->h_addr_list[0], start, RATLS_DEADLINE_MS);
+    if (rc != 0) {
+        ps2ipc_disconnect(bio.sock);
+        return rc;
     }
     if (ratlsExpired(start)) { /* DNS and connect already used the budget */
-        disconnect(bio.sock);
+        ps2ipc_disconnect(bio.sock);
         return RATLS_ERR_TIMEOUT;
     }
     const ratls_io_t io = {bioSend, bioRecv, &bio, ratlsNow};
 
-    int rc = raTlsRequest(&io, host, path, "RiptOPL/" OPL_VERSION, anchors, sizeof(anchors) / sizeof(anchors[0]), buf, max, length);
-    disconnect(bio.sock);
+    rc = raTlsRequest(&io, host, path, "RiptOPL/" OPL_VERSION, anchors, sizeof(anchors) / sizeof(anchors[0]), buf, max, length);
+    ps2ipc_disconnect(bio.sock);
     return rc;
 }
 #endif
@@ -288,7 +371,7 @@ extern "C" int ratlsNicBusy(void)
 }
 
 int raHttpsDownload(const char *host, const char *path, char *buf, int max, int max_body, ratls_sink_t sink,
-                    void *sink_ctx, char *location, int location_size, int (*activity)(void))
+                    void *sink_ctx, char *location, int location_size, int (*activity)(int progressed))
 {
     const ratls_anchor_t anchors[] = {
         {ratls_root_sectigoe46, size_ratls_root_sectigoe46}, /* github.com */
@@ -296,39 +379,35 @@ int raHttpsDownload(const char *host, const char *path, char *buf, int max, int 
         {ratls_root_isrgrootx1, size_ratls_root_isrgrootx1}, /* the release download host */
         {ratls_root_isrgrootx2, size_ratls_root_isrgrootx2},
     };
-    struct sockaddr_in to;
     clock_t start = clock();
 
     if (location != NULL && location_size > 0)
         location[0] = '\0';
-    if (activity && !activity())
+    if (activity && !activity(0))
         return RATLS_ERR_TIMEOUT;
     if (!raTlsClockOk(ratlsNow)) /* before any DNS lookup or connection */
         return RATLS_ERR_CLOCK;
     if (ratlsNicReserved())
         return RATLS_ERR_NET;
 
-    struct hostent *he = gethostbyname(host);
+    struct hostent *he = ps2ipc_gethostbyname(host);
     if (he == NULL || he->h_addr_list == NULL || he->h_addr_list[0] == NULL)
         return RATLS_ERR_NET;
-    memset(&to, 0, sizeof(to));
-    to.sin_family = AF_INET;
-    to.sin_port = htons(443);
-    memcpy(&to.sin_addr, he->h_addr_list[0], sizeof(to.sin_addr));
 
-    RatlsBio bio = {socket(AF_INET, SOCK_STREAM, 0), start, 0, nullptr};
+    RatlsBio bio = {ps2ipc_socket(AF_INET, SOCK_STREAM, RATLS_IPPROTO_TCP), start, 0, nullptr};
     if (bio.sock < 0)
         return RATLS_ERR_NET;
-    if (connect(bio.sock, reinterpret_cast<struct sockaddr *>(&to), sizeof(to)) < 0) {
-        disconnect(bio.sock);
-        return RATLS_ERR_NET;
+    int rc = ratls_connect(bio.sock, he->h_addr_list[0], start, RATLS_DEADLINE_MS);
+    if (rc != 0) {
+        ps2ipc_disconnect(bio.sock);
+        return rc;
     }
     if (ratlsExpired(start)) { /* DNS and connect already used the 8 s budget */
-        disconnect(bio.sock);
+        ps2ipc_disconnect(bio.sock);
         return RATLS_ERR_TIMEOUT;
     }
-    if (activity && !activity()) {
-        disconnect(bio.sock);
+    if (activity && !activity(1)) {
+        ps2ipc_disconnect(bio.sock);
         return RATLS_ERR_TIMEOUT;
     }
     bio.idle = 1; /* from here, only a stall ends it */
@@ -336,9 +415,9 @@ int raHttpsDownload(const char *host, const char *path, char *buf, int max, int 
     bio.activity = activity;
     const ratls_io_t io = {bioSend, bioRecv, &bio, ratlsNow};
 
-    int rc = raTlsDownload(&io, host, path, "RiptOPL/" OPL_VERSION, anchors, sizeof(anchors) / sizeof(anchors[0]), buf, max,
-                           max_body, sink, sink_ctx, location, location_size);
-    disconnect(bio.sock);
+    rc = raTlsDownload(&io, host, path, "RiptOPL/" OPL_VERSION, anchors, sizeof(anchors) / sizeof(anchors[0]), buf, max,
+                       max_body, sink, sink_ctx, location, location_size);
+    ps2ipc_disconnect(bio.sock);
     return rc;
 }
 #endif

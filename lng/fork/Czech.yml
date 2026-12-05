@@ -1020,3 +1020,13 @@ translations:
   UPDATE_STALLED_RESTART: Stahování aktualizace vypršelo před instalací. Pokud je konzole stále zaneprázdněná, restartujte RiptOPL.
   DATE_TIME_SYNC_DNS: PS2 má síťovou adresu, ale nenašla časové servery. Potřebuje cestu do internetu, například kabel k routeru nebo k PC, které sdílí připojení. Se statickou adresou zkontrolujte Bránu a DNS v Nastavení sítě.
   VCD_NAME_NOT_READABLE: POPSTARTER nedokáže otevřít název s těmito znaky. Přejmenujte hru.
+  COLOR_SCHEME: "Barevné schéma"
+  HINT_COLOR_SCHEME: "Nastaví všechny barvy níže najednou. Vlastní ponechá ty vaše."
+  COLOR_CUSTOM: "Vlastní"
+  COLOR_RED: "Červené"
+  COLOR_GREEN: "Zelené"
+  COLOR_PURPLE: "Fialové"
+  COLOR_ORANGE: "Oranžové"
+  COLOR_TEAL: "Modrozelené"
+  COLOR_PINK: "Růžové"
+  COLOR_GRAY: "Šedé"
