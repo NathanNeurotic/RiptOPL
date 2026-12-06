@@ -12,6 +12,8 @@ cases that used to hang:
 3. A stream fill whose device read fails (SCECdErREAD, for example a network read that gave up). It must not
    be counted as read: that handed the game the bank's old contents. The same sectors are read again from the
    retry alarm.
+4. A busy drive temporarily refuses a stream fill: retry promptly without shortening the backoff for actual
+   device read errors or advancing the stream before data arrives.
 """
 from pathlib import Path
 import shutil
@@ -98,7 +100,8 @@ cdvdman_status_t cdvdman_stat;
 static int intr_off, sif_queue_full, retries_with_intr_off, alarm_set;
 static u32 ef_bits;
 static StmCallback_t stm0;
-static int fill_pending, fill_fail;
+static int fill_pending, fill_fail, drive_busy;
+static u32 alarm_ticks;
 static unsigned int (*alarm_cb)(void *);
 static void *alarm_arg;
 static u32 fill_lsn, fill_sectors;
@@ -136,7 +139,7 @@ int DelayThread(int usec)
     return 0;
 }
 
-int SetAlarm(iop_sys_clock_t *clock, unsigned int (*cb)(void *), void *arg) { (void)clock; alarm_cb = cb; alarm_arg = arg; alarm_set = 1; return 0; }
+int SetAlarm(iop_sys_clock_t *clock, unsigned int (*cb)(void *), void *arg) { alarm_ticks = clock->lo; alarm_cb = cb; alarm_arg = arg; alarm_set = 1; return 0; }
 int CancelAlarm(unsigned int (*cb)(void *), void *arg) { (void)cb; (void)arg; alarm_set = 0; return 0; }
 int SetEventFlag(int ef, u32 bits) { (void)ef; ef_bits |= bits; return 0; }
 int ClearEventFlag(int ef, u32 bits) { (void)ef; ef_bits &= bits; return 0; }
@@ -147,6 +150,8 @@ void SetStm0Callback(StmCallback_t callback) { stm0 = callback; }
 int cdvdman_StreamRead(u32 lsn, u32 sectors, u16 sector_size, void *buf)
 {
     (void)sector_size;
+    if (drive_busy)
+        return 0;
     if (fill_pending)
         fail("a second stream fill was queued while one was in flight");
     fill_pending = 1;
@@ -258,6 +263,8 @@ int main(void)
         fail("a stream fill whose read failed was counted as read (the game gets stale sectors)");
     if (fill_pending || !alarm_set)
         fail("a failed stream fill must be retried from the alarm, not at once");
+    if (alarm_ticks != 0x00704000u)
+        fail("actual read failure must retain the original backoff");
     alarm_set = 0;
     alarm_cb(alarm_arg);
     if (!fill_pending || fill_lsn != 3000)
@@ -269,6 +276,31 @@ int main(void)
     for (i = 0; i < 8; i++)
         if (iop_dest[i * 2048] != (u8)((3000 + i) & 0xFF))
             fail("stream read after a retried fill returned the wrong sectors");
+
+    sceCdStStop();
+    fill_pending = 0;
+
+    /* Case 4: drive contention, not an I/O failure. */
+    sceCdStInit(32, 4, iop_stream_buf);
+    drive_busy = 1;
+    sceCdStStart(4000, NULL);
+    if (fill_pending || !alarm_set || alarm_ticks != 368640u)
+        fail("busy drive must schedule a short retry");
+    if (cdvdman_stat.StreamingData.StStreamed != 0 || cdvdman_stat.StreamingData.Stlsn != 4000)
+        fail("refused fill must not publish data or advance the stream");
+    alarm_set = 0;
+    if (alarm_cb(alarm_arg) != 368640u || fill_pending)
+        fail("continued contention must reschedule without publishing a fill");
+    drive_busy = 0;
+    if (alarm_cb(alarm_arg) != 0 || !fill_pending || fill_lsn != 4000)
+        fail("retry must queue the original sectors and stop the alarm when the drive is free");
+    complete_fill();
+    got = sceCdStRead(8, (u32 *)iop_dest, 0, &err);
+    if (got != 8)
+        fail("stream after contention returned the wrong sector count");
+    for (i = 0; i < 8; i++)
+        if (iop_dest[i * 2048] != (u8)((4000 + i) & 0xFF))
+            fail("stream after contention returned the wrong sectors");
 
     printf("OK\n");
     return 0;
