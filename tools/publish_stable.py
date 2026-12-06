@@ -10,8 +10,7 @@ GitHub release tagged v<version> (v1.3.0):
 * every ELF Check for Updates downloads, under the same names as the rolling channels, so each build
   replaces itself with the same variant (Lite USB with Lite USB, RA with RA, PADEMU0 with PADEMU0);
 * each retired single-device RiptOPLite name (RIPTOPLITE-USB.ELF) as an update-only copy of the modular
-  build with the same features (publish_lite.legacy_update_aliases), and again under the name RiptOPLite
-  1.0.0 asks for (1-USB.ELF, build_edition.LITE_1_0_0_NAMES), so every installed copy still updates.
+  build with the same features (publish_lite.legacy_update_aliases); the broken 1.0.0 updater names are retired.
 
 Every build was made with RIPTOPL_STABLE_VERSION set (tools/stable_channel.py): its version reads
 v1.3.0-<build>, and its Check for Updates reads only GitHub's Latest release and only one that lists
@@ -35,7 +34,7 @@ import zipfile
 from pathlib import Path
 
 from build_configuration import CONFIGURATIONS
-from build_edition import (EDITIONS, LITE, LITE_1_0_0_NAMES, LITES, LITE_DEVICES, edition_display_name, elf_name,
+from build_edition import (EDITIONS, LITE, LITES, LITE_DEVICES, edition_display_name, elf_name,
                            git, kit_archive_name, publishes_unpacked, update_asset, update_channel)
 from stable_channel import STABLE_VERSION
 import publish_editions as rolling
@@ -79,9 +78,7 @@ def expected_update_assets(modular=None):
                 names.add(update_asset(edition, configuration, unpacked=True))
     if modular:
         names.update(rolling.publish_lite.modular_updates(modular))
-        legacy = rolling.publish_lite.legacy_update_aliases(modular)
-        names.update(legacy)
-        names.update(alias for alias, name in LITE_1_0_0_NAMES.items() if name in legacy)
+        names.update(rolling.publish_lite.legacy_update_aliases(modular))
     else:
         for edition in LITES:
             for device in LITE_DEVICES:
@@ -114,9 +111,6 @@ def merge(candidates, root, version, modular=None):
                     raise ValueError(f"{name} collides twice")
             shutil.copyfile(file, out / name)
             origin[name] = edition
-    for alias, name in LITE_1_0_0_NAMES.items():
-        if not modular or (out / name).exists():
-            shutil.copyfile(out / name, out / alias)
     (out / MARKER).write_text(MARKER_TEXT.format(version=version), encoding="utf-8")
     sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
                    for p in sorted(out.iterdir()) if p.is_file())
@@ -221,6 +215,8 @@ def check_naming(out):
 def check_release(out, version, modular=None):
     """The checks a stable build's updater depends on, before anything reaches GitHub."""
     check_naming(out)
+    if any(p.name.startswith("1-") for p in out.iterdir() if p.is_file()):
+        raise ValueError("retired RiptOPLite 1.0.0 updater assets must not be published")
     text = (out / "SHA256SUMS.txt").read_text(encoding="utf-8")
     if len(text.encode()) > SUMS_LIMIT:
         raise ValueError(f"SHA256SUMS.txt is {len(text.encode())} bytes; the updater reads at most {SUMS_LIMIT}")
@@ -234,11 +230,6 @@ def check_release(out, version, modular=None):
         raise ValueError("stable updater checksums differ from the full download checksums")
     build = int(version.rsplit("-", 1)[1])
     updates = expected_update_assets(modular) | {MARKER}
-    if not modular:
-        updates |= set(LITE_1_0_0_NAMES)
-    for alias, name in LITE_1_0_0_NAMES.items():
-        if name in updates and (out / alias).read_bytes() != (out / name).read_bytes():
-            raise ValueError(f"{alias} differs from {name}")
     for name in sorted(updates):
         view = updater_view(text, name)
         if view is None or view[1] != build:
@@ -290,8 +281,6 @@ RELEASE_BODY_LIMIT = 125000
 def compatibility_table(names, downloads):
     """Show actual legacy update-only assets without offering redundant build choices."""
     aliases = rolling.publish_lite.legacy_update_aliases()
-    aliases = {**aliases, **{old: aliases[target] for old, target in LITE_1_0_0_NAMES.items()
-                             if target in aliases}}
     rows = [f"| {link(downloads, old)} | {target} |"
             for old, target in sorted(aliases.items()) if old in names]
     if not rows:
@@ -336,6 +325,8 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
         + f"**RiptOPL {stable}** (`{version}`) - stable release, built from [{sha[:8]}]({base}/commit/{sha}).\n\n"
         + modular_note
         + "## Updating\n\n"
+        "RiptOPLite 1.0.0 builds using the broken 1-*.ELF updater names must be upgraded manually once. "
+        "Choose the matching current build; these obsolete compatibility files are no longer published.\n\n"
         "Check for Updates in this release installs only the next **stable** release, never a rolling "
         "(development) build, and always the same build you run: RiptOPL stays RiptOPL, RetroAchievements "
         "stays RetroAchievements, a modular RiptOPLite build keeps its selected features, a variant keeps its variant, and a "
