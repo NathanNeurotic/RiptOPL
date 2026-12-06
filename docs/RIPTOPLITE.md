@@ -32,21 +32,19 @@ so the full loader still finds them. Device start modes keep the full loader's d
 
 ## Migrating legacy single-device installations
 
-New releases no longer offer single-device builds. An installed single-device build from 1.0.1 onward still updates in place with Check for Updates: the release keeps its old file name as an
-update-only copy of the modular build with the same features. It keeps its app folder, file name and
-settings. RiptOPLite 1.0.0 builds requesting `1-*.ELF` require a one-time manual upgrade to the corresponding current build; those broken updater names are no longer published.
+New releases no longer offer single-device builds or their updater aliases. All retired single-device installations require a one-time manual upgrade. Back up the existing app folder and settings before installing the corresponding current modular build using its normal ELF, PSU or RA ZIP package.
 
-| Installed build | Receives | Features |
+| Installed build | Recommended modular replacement | Features |
 | --- | --- | --- |
 | USB, SMB, UDPFS, UDPBD, MMCE | NM | Networking, MMCE |
 | MX4SIO | NXM | Networking, MX4SIO, MMCE |
 | i.LINK | NIM | Networking, i.LINK, MMCE |
 | Internal HDD | NHSM | Networking, HDD, PC Card/DESR DVR, MMCE |
 
-RA builds receive the RA build with the same code. Every single-device build carried the network stack
+For an RA installation, choose the RA build with the same code. Every single-device build carried the network stack
 and the MMCE tools, so nothing it had is lost, and N keeps Check for Updates working afterwards.
 
-The single-device Start Mode (`lite_start_mode`) is not used by modular builds: after the update, turn
+The single-device Start Mode (`lite_start_mode`) is not used by modular builds: after the manual upgrade, turn
 your game source on once in Game Sources or Network. To move to a smaller build instead, pick one in the
 [picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite) and replace the ELF by hand;
 an offline modular build (no N) has no in-app updater.
