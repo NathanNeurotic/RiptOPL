@@ -32,10 +32,9 @@ so the full loader still finds them. Device start modes keep the full loader's d
 
 ## Migrating legacy single-device installations
 
-New releases no longer offer single-device builds. An installed single-device build (and a RiptOPLite
-1.0.0 `1-*.ELF`) still updates in place with Check for Updates: the release keeps its old file name as an
+New releases no longer offer single-device builds. An installed single-device build from 1.0.1 onward still updates in place with Check for Updates: the release keeps its old file name as an
 update-only copy of the modular build with the same features. It keeps its app folder, file name and
-settings.
+settings. RiptOPLite 1.0.0 builds requesting `1-*.ELF` require a one-time manual upgrade to the corresponding current build; those broken updater names are no longer published.
 
 | Installed build | Receives | Features |
 | --- | --- | --- |
