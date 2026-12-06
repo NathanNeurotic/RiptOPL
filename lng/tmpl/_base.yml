@@ -297,7 +297,7 @@ gui_strings:
 - label: AUTOREFRESH
   string: Automatic Refresh
 - label: ABOUT
-  string: About
+  string: About and Credits
 - label: DEVS
   string: Coders
 - label: QANDA
