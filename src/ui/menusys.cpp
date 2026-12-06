@@ -3101,10 +3101,14 @@ static void menuCycleThemeView(void)
         return;
     const bool canFilter = support != NULL && support->enabled && selected_item->item->toggleView &&
                            libViewRingUsable(support->mode);
+    guiFadeViewContent(1);
     coverGlideStart();
-    if (!thmCycleView())
+    if (!thmCycleView()) {
+        guiFadeViewContent(0);
         return;
+    }
     menuViewSwitched = 1; // the list of the new view is resolved by the next menuRenderMain
+    guiFadeViewContent(0);
     if (canFilter)
         guiShowToast(_l(_STR_L3_TAP_FOR_FILTER), L3_ICON);
 }

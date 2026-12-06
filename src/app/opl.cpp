@@ -1402,10 +1402,13 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     // OPL draws; it stays up through the IOP reset and the game's load (guiRenderHandoffStep). It used
     // to fade to black here instead, which left the whole load on a black screen.
     cacheHoldArtStarts();
-    if (policy.launchTransition)
-        guiPlayLaunchTransition();
-    else
+    const int played = guiConsumeLaunchTransition();
+    if (policy.launchTransition) {
+        if (!played)
+            guiPlayLaunchTransition();
+    } else if (!played) {
         guiFadeCurrentScreenToBlack();
+    }
     guiRenderHandoffStep(_l(_STR_PLEASE_WAIT), 1, 1);
     if (gLaunchDiag)
         launchDiagMark(5); // "Please Wait" is up -- the io/art drain below runs next
@@ -1508,10 +1511,13 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     // OPL draws; it stays up through the IOP reset and the game's load (guiRenderHandoffStep). It used
     // to fade to black here instead, which left the whole load on a black screen.
     cacheHoldArtStarts();
-    if (policy.launchTransition)
-        guiPlayLaunchTransition();
-    else
+    const int played = guiConsumeLaunchTransition();
+    if (policy.launchTransition) {
+        if (!played)
+            guiPlayLaunchTransition();
+    } else if (!played) {
         guiFadeCurrentScreenToBlack();
+    }
     guiRenderHandoffStep(_l(_STR_PLEASE_WAIT), 1, 1);
     if (gLaunchDiag)
         launchDiagMark(5); // "Please Wait" is up -- the io/art drain below runs next

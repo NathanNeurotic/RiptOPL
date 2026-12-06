@@ -73,3 +73,31 @@ void Gui::playLaunchCover()
         endFrame();
     }
 }
+
+static int gLaunchTransitionPlayed = 0;
+
+void guiMarkLaunchTransitionPlayed(int played)
+{
+    gLaunchTransitionPlayed = played ? 1 : 0;
+}
+
+int guiConsumeLaunchTransition(void)
+{
+    int played = gLaunchTransitionPlayed;
+    gLaunchTransitionPlayed = 0;
+    return played;
+}
+
+void Gui::fadeViewContent(bool fadeOut)
+{
+    const int frames = fadeOut ? 6 : 8;
+    for (int frame = 1; frame <= frames; ++frame) {
+        const float t = plasma_.ease((float)frame / frames);
+        const u8 alpha = (u8)((fadeOut ? (1.0f - t) : t) * 0x80);
+        startFrame();
+        gScreens.holdContentFade(alpha);
+        show();
+        gScreens.holdContentFade(0x80);
+        endFrame();
+    }
+}

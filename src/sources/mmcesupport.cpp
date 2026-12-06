@@ -320,8 +320,10 @@ void MmceSupport::waitSwapDone(const char *why)
         return; // no send this launch: nothing to wait for
     int start = 0;
     for (int s = 0; s < MMCE_MODE_COUNT; s++) {
-        if ((gameIdTargetMask >> s) & 1)
+        if ((gameIdTargetMask >> s) & 1) {
             waitSwapDoneOn(s == 0 ? "mmce0:/" : "mmce1:/", why, &start);
+            gameIdSwitchSeenMask |= (1 << s);
+        }
     }
 }
 
@@ -359,7 +361,6 @@ int MmceSupport::waitHistorySwitch(const char *device, const char *why)
         LOG("MMCE %s: the card already switched for the Game ID send; not waiting again\n", why);
         return 0;
     }
-    char line[256];
     int polls, silent = 0, start = 0;
     for (polls = 0; polls * MMCE_HISTORY_SWITCH_POLL_MS < MMCE_HISTORY_SWITCH_WINDOW_MS; polls++) {
         int status = fileXioDevctl(device, 0x2, NULL, 0, NULL, 0);
@@ -381,8 +382,6 @@ int MmceSupport::waitHistorySwitch(const char *device, const char *why)
             LOG("MMCE %s: START pressed after %d ms; not watching for the card's switch\n", why, polls * MMCE_HISTORY_SWITCH_POLL_MS);
             return 0;
         }
-        snprintf(line, sizeof(line), _l(_STR_MMCE_GAMEID_CARD_WAIT), polls * MMCE_HISTORY_SWITCH_POLL_MS / 1000);
-        host::ui().renderTextScreen(line);
         mmceSleepReadingStart(MMCE_HISTORY_SWITCH_POLL_MS * 1000, &start);
     }
     LOG("MMCE %s: no card switch within %d ms\n", why, MMCE_HISTORY_SWITCH_WINDOW_MS);
@@ -1483,7 +1482,8 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
             layer1_offset = layer1_start;
     }
 
-    if (sbProbeISO9660(partname, game, layer1_offset, 0) != 0) {
+    u64 probeBytes = (isoSizeKnown && game->parts == 1 && game->format != GAME_FORMAT_USBLD) ? isoTotalBytes : 0;
+    if (sbProbeISO9660(partname, game, layer1_offset, probeBytes) != 0) {
         layer1_start = 0;
         LOG("DVD detected.\n");
     } else {
