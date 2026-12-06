@@ -394,6 +394,14 @@ and SMAP modules. There is no RetroAchievements telemetry and no in-game UDPTTY 
 reads at most 16 KiB per request. If the block driver does not start, the screen blinks red and the
 console stops instead of hanging on black. <b>Not tested on hardware yet.</b></p>
 
+<p><b>Read-only servers (<code>udpbd-vexfat</code>, read-only <code>udpbd-server</code>, <code>PS2-Servers --read-only</code>):</b>
+because neither UDPBD nor UDPFS exposes a protocol-level read-only flag and some servers acknowledge writes
+they drop, RiptOPL writes a unique test sector (<code>opl_write_test.tmp</code>) and reads it back when a
+UDPBD slot mounts or reappears. When marked read-only (<code>MODE_FLAG_READ_ONLY</code>), per-game
+<code>.cfg</code> files are kept in a <code>CFG/</code> folder beside OPL's own settings (when that
+settings home is writable) instead of writing back to the share, and VMCs are skipped on both the OPL
+core and Neutrino so saves stay on the physical memory card rather than being dropped.</p>
+
 <p><b>UDPFS Files on the OPL core</b> (<a href="https://github.com/NathanNeurotic/RiptOPL/pull/161">RiptOPL #161</a>, <a href="https://github.com/NathanNeurotic/Open-PS2-Loader/pull/1134">Open-PS2-Loader #1134</a>) follows Neutrino's own design. The menu
 opens the game's ISO on the server and keeps it open across the IOP reset; in game OPL loads
 <code>udpfs_smap</code>, <code>udpfs_ministack</code> and <code>udpfs_fhi</code>, which finds the server
@@ -637,6 +645,7 @@ another already-configured SMB server.</p>
     <tr><td><b>Address</b></td><td>Either the server's IPv4 address (e.g. <code>192.168.0.5</code>) or its NetBIOS name (up to 15 characters, e.g. <code>MYPC</code>), depending on Address Type.</td></tr>
     <tr><td><b>Port</b></td><td>A new install defaults to <b>445</b>, the standard SMB port that Windows, Samba and NAS shares use; a saved port is kept. The client and server must match. <a href="https://github.com/NathanNeurotic/PS2-Servers">PS2 Servers</a> defaults to <b>1445</b> on its SMBv2 and SMBv3 cards, <b>1025</b> on its Desktop SMBv1 card and <b>1111</b> on its Core/standalone SMBv1 server (<a href="https://github.com/NathanNeurotic/PS2-Servers/blob/main/docs/SMB.md">its SMB setup</a>); enter the port the running card displays. The Network page opens with Advanced Options on, so the Port field is editable straight away.</td></tr>
     <tr><td><b>Share</b></td><td>The share name, e.g. <code>PS2SMB</code>. This is the name you gave the share on the server — not a path. A fresh RiptOPL install defaults to <code>games</code>.</td></tr>
+    <tr><td><b>Ember Share</b></td><td>Optional second SMB share on the same server (using the same User and Password) holding an <code>EMBER/</code> folder and its <code>ART/</code> folder, mounted as <code>smb1:</code>. Leave blank to keep Ember games on <b>Share</b>. POPSTARTER games always come from <b>Share</b>.</td></tr>
     <tr><td><b>User</b></td><td>The username to log on with. A fresh install defaults to <code>guest</code>. For a guest/public share leave this as-is. For a password-protected share enter the correct account name.</td></tr>
     <tr><td><b>Password</b></td><td>Leave empty for no-password shares. For password-protected shares OPL first asks the loaded SMB driver to pre-hash the password. The SMBv1 driver does that and sends the hash; the SMB2/3 driver declines, because its NTLMv2 exchange needs the password as typed, so OPL hands it over and the driver still sends only an NTLMv2 response, never the password itself. For the Neutrino SMB path the password is written in plain text into <code>config/bsd-smb.toml</code> in the Neutrino folder, so keep that device private.</td></tr>
   </tbody>
@@ -888,6 +897,7 @@ card's <b>Allow writes</b> switch. On another server, export the folder over NFS
   <tbody>
     <tr><td><b>- NFS Server -</b>: Address Type, Address</td><td>The same server address rows as SMB: an IP address or a NetBIOS name. NFS has no port, user or password rows.</td></tr>
     <tr><td><b>NFS Export</b></td><td>The exported folder, for example <code>/srv/ps2</code>, or <code>/</code> (the default) for the whole server. <code>/</code> is what the PS2 Servers NFS card exports.</td></tr>
+    <tr><td><b>Ember Export</b></td><td>Optional second NFS export holding <code>EMBER/</code> (and an <code>ART/</code> folder for Ember titles), entered as <code>/export</code> on the same server or <code>server:/export</code> on another. Leave blank to keep Ember games on <b>NFS Export</b>.</td></tr>
     <tr><td><b>NFS Writes</b></td><td><b>Off</b> (the default): RiptOPL only reads the export, whatever the server allows. The page has no Rename or Delete, a game's settings are kept next to RiptOPL's own, and no VMC is used on either core, so games save to the real memory card. <b>On</b>: renaming, deleting, saving and VMCs on the export, where the server allows them.</td></tr>
   </tbody>
 </table>
