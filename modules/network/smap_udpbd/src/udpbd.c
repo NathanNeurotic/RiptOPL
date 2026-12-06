@@ -444,11 +444,15 @@ static void udpbd_send_info(void)
 // connected, so this is a no-op while healthy. Without it, a single drop killed UDPBD until reboot.
 static int udpbd_reconnect_thread(void *arg)
 {
+    int tries = 0;
     (void)arg;
     while (1) {
-        DelayThread(1000000); // 1s
-        if (bdm_connected == 0 && udpbd_socket != NULL)
+        DelayThread(tries < 10 ? 200000 : 1000000); // 200ms initially, then 1s
+        if (bdm_connected == 0 && udpbd_socket != NULL) {
             udpbd_send_info();
+            if (tries < 10)
+                tries++;
+        }
     }
     return 0;
 }

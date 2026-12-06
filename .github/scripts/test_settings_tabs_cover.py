@@ -27,6 +27,8 @@ PAGES = {
 NOT_SHOWN = {
     # Second copies of Interface > Library and Network > Protocol: each setting has one row in the layout.
     "SETTINGS_SOURCES": ("CFG_ALLGAMES", "CFG_NETPROTOCOL"),
+    # SettingsShell uses its own OK / Back bar in place of NETCFG_OK.
+    "SETTINGS_NETWORK": ("NETCFG_OK",),
     # Buttons to sub-pages whose rows the page shows inline (the page's compose() skips them too).
     "SETTINGS_LAUNCH": ("LAUNCH_NEUTRINO_DEFAULTS_BUTTON",),
     "SETTINGS_POPSTARTER": ("VCD_BDMA_BUTTON",),

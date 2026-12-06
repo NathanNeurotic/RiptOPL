@@ -270,13 +270,13 @@ static const short navDevModes[] = {CFG_DEFDEVICE, CFG_LITEMODE, CFG_HDDMODE, CF
 static const short navDevFolders[] = {CFG_BDMPREFIX, CFG_ETHPREFIX, 0};
 static const short navDevDrives[] = {CFG_HDDSPINDOWN, CFG_BDMCACHE, CFG_HDDCACHE, CFG_SMBCACHE, CFG_ENWRITEOP, 0};
 static const short navNetLink[] = {CFG_NETPROTOCOL, CFG_UDPFSMODE, CFG_SMBDIALECT, NETCFG_SHOW_ADVANCED_OPTS,
-                                   NETCFG_ETHOPMODE, NETCFG_OK, 0};
+                                   NETCFG_ETHOPMODE, 0};
 static const short navNetConsole[] = {NETCFG_PS2_IP_ADDR_TYPE, NETCFG_PS2_IP_ADDR_0, NETCFG_PS2_NETMASK_0,
                                       NETCFG_PS2_GATEWAY_0, NETCFG_PS2_DNS_0, 0};
 static const short navNetServer[] = {NETCFG_SHARE_ADDR_TYPE, NETCFG_SHARE_IP_ADDR_0, NETCFG_SHARE_PORT,
                                      NETCFG_SHARE_NAME, NETCFG_SMB_EMBER_SHARE, NETCFG_SHARE_USERNAME, NETCFG_SHARE_PASSWORD,
                                      NETCFG_NFS_EXPORT, NETCFG_NFS_EMBER_EXPORT, NETCFG_NFS_WRITES, NETCFG_HTTP_IP_0, NETCFG_HTTP_PORT,
-                                     NETCFG_HTTP_BASE, NETCFG_HTTP_TEST, 0};
+                                     NETCFG_HTTP_BASE, NETCFG_HTTP_TEST, NETCFG_RECONNECT, 0};
 static const short navDispScreen[] = {UICFG_VMODE, UICFG_WIDESCREEN, UICFG_XOFF, UICFG_YOFF, UICFG_OVERSCAN,
                                       CFG_APPLYGAMEID, 0};
 static const short navDispText[] = {UICFG_FONT_SIZE, UICFG_SHOW_LEGEND, UICFG_NOTIFICATIONS, 0};

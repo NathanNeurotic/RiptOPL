@@ -747,6 +747,9 @@ static int netConfigUpdater(int modified)
         diaSetVisible(diaNetConfig, NETCFG_NFS_EMBER_EXPORT, isNFS);
         diaSetVisible(diaNetConfig, NETCFG_LBL_NFS_WRITES, isNFS);
         diaSetVisible(diaNetConfig, NETCFG_NFS_WRITES, isNFS);
+        const int showReconnect = isServer;
+        diaSetVisible(diaNetConfig, NETCFG_LBL_RECONNECT, showReconnect);
+        diaSetVisible(diaNetConfig, NETCFG_RECONNECT, showReconnect);
 
         for (i = 0; i < 4; i++) {
             diaSetVisible(diaNetConfig, NETCFG_SHARE_IP_ADDR_0 + i, isServer && !isNetBIOS);
@@ -967,16 +970,13 @@ int guiShowNetConfig(void)
     netConfigLastProtocol = -1;
     netConfigUpdater(1);
 
-    // Update the spacer item between the OK and reconnect buttons (See dialogs.c).
+    // Update the OK button label (Reconnect visibility is owned by netConfigUpdater above).
     if (gNetworkStartup == 0) {
         diaSetLabel(diaNetConfig, NETCFG_OK, _l(_STR_OK));
-        diaSetVisible(diaNetConfig, NETCFG_RECONNECT, 1);
     } else if (gNetworkStartup >= ERROR_ETH_SMB_CONN) {
         diaSetLabel(diaNetConfig, NETCFG_OK, _l(_STR_RECONNECT));
-        diaSetVisible(diaNetConfig, NETCFG_RECONNECT, 0);
     } else {
         diaSetLabel(diaNetConfig, NETCFG_OK, _l(_STR_OK));
-        diaSetVisible(diaNetConfig, NETCFG_RECONNECT, 0);
     }
 
     gSettingsShell.beginDialog(diaNetConfig);
@@ -2628,7 +2628,12 @@ int guiShowDateTime(void)
             guiMsgBox(_l(ok ? _STR_DATE_TIME_SYNCED : _STR_DATE_TIME_ERROR), 0, NULL);
             if (ok) {
                 guiClockZoneKeep();
-                return 1;
+                if (guiClockShift(t, guiClockOff)) {
+                    for (i = 0; i < 5; i++) {
+                        diaSetInt(diaDateTimeConfig, ids[i], t[i]);
+                        guiClockShown[i] = t[i];
+                    }
+                }
             }
             continue;
         }

@@ -18,6 +18,8 @@ int lngAddLanguages(char *path, const char *separator, int mode);
 void lngInit(void);
 /** Retry discovery when the boot path becomes readable after driver initialization. */
 void lngRefreshBootLanguages(int mode);
+/** Retry discovery after config resolution sets a home path outside the boot directory. */
+void lngRefreshHomeLanguages(int mode);
 /** Load the optional Unicode fallback after settings home relocation is resolved. */
 void lngInitFallbackFont(void);
 char *lngGetValue(void);
