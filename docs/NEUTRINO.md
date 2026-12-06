@@ -469,6 +469,13 @@ On the OPL core:
   network stack, which cannot share the adapter with the block driver.
 - PADEMU, OPL-core cheats and patches, and VMCs work as on USB. A VMC needs a server that is not
   read-only.
+- **Read-only servers (`udpbd-vexfat`, read-only `udpbd-server`, `PS2-Servers --read-only`):** neither
+  UDPBD nor UDPFS carries a protocol-level read-only flag and some read-only servers acknowledge writes
+  they drop, so RiptOPL writes a unique test sector (`opl_write_test.tmp`) and reads it back when a
+  UDPBD mount connects or reappears. When the server is read-only (`MODE_FLAG_READ_ONLY`), RiptOPL stops
+  writing back to the share: per-game `.cfg` files go into a `CFG/` folder next to OPL's own settings
+  (when that settings home is writable), and VMCs are skipped on both the OPL core and Neutrino so saves
+  stay on the physical memory card instead of being silently dropped.
 - UDPBD reads at most 32 sectors (16 KiB) per request, in the menu and in game (YAOPL `12cc6fb`).
 - If the block driver does not start after the reset (for example a bad static IP), the screen
   blinks red and the console stops, instead of hanging on a black screen.

@@ -337,7 +337,8 @@ achievement's title and its points. xeRAbora (the upstream client and PS2 Server
 sends the achievement's number and points but no title, so its card shows the points in the title's
 place; Caduceus sends the title. The row is available with telemetry on, in either RA Mode. With cards Off a launch reserves nothing extra and installs no GS tracker. With cards on,
 a tracked launch reserves about 30 KiB more in module storage, kept below 1 MB when the storage starts
-there; without room, or for a display the renderer cannot draw on, the pulse is used instead. The
+there (or below `IGROVL_BASE` at `0xCC000` when **In-Game Menu (Beta)** is active, so experimental cards
+never displace `igrovl.elf` at the top 16 KiB of module storage); without room, or for a display the renderer cannot draw on, the pulse is used instead. The
 renderer is the original's (adapted from [Rian6's caduceus-opl](https://github.com/Rian6/caduceus-opl/tree/2a98a9d7361f8e33f421244bc88c318eab3bdf2f),
 AFL-3.0): it checks the GIF and display state before it draws, which does not prove a game's graphics
 are safe. **Cards may flicker or freeze a game; if one does, turn the setting off. NOT TESTED on
