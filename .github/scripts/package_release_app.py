@@ -315,6 +315,12 @@ def verify(args: argparse.Namespace) -> None:
             "EMBER/Ember Official Webpage.url",
             "EMBER/games/Per-Game-Folder/GAME FILES",
             "neutrino/neutrino.elf",
+            "neutrino/icon.sys",
+            "neutrino/list.icn",
+            "neutrino/del.icn",
+            "neutrino/APPINFO.PBT",
+            "neutrino/title.cfg",
+            "neutrino/udpfs_server.url",
             "neutrino/config/bsd-udpfsbd.toml",
             "neutrino/modules/IEEE1394_bd_mini.irx",
             "neutrino/modules/iLinkman.irx",
@@ -393,6 +399,10 @@ def verify(args: argparse.Namespace) -> None:
                 raise ValueError(f"empty required ZIP entry: {name}")
         if "udpfs-server.url" in names:
             raise ValueError("legacy udpfs-server.url remains in the installable ZIP")
+        if any(name.startswith("neutrino/udpfs_server/") for name in all_names):
+            raise ValueError("neutrino/udpfs_server folder must not ship in the installable ZIP")
+        if "neutrino/neutrino.icn" in names:
+            raise ValueError("legacy neutrino.icn must not ship in the installable ZIP")
         # The UDPFS driver pair, configs and notices ship unchanged: every pinned member must match
         # PROVENANCE.json, and every notice the repository's copy, byte for byte.
         notices = ROOT / "ship" / "POPS" / "UDPFS-NOTICES"
