@@ -304,7 +304,7 @@ int main() {
 
 app=(root/'src/app/host.cpp').read_text(encoding='utf-8')
 first=app.index('#ifdef RETROACHIEVEMENTS\n    // Snapshot, watch words')
-last=app.index('unsigned int raWorkBytes(const void *at) override')
+last=app.index('unsigned int raWorkBytes(const void *at, unsigned int cardLimit = 0) override')
 method=app[first:app.index('\n    }',last)+6]
 overlay=app.index('        const unsigned int list = raListBytes();',app.index('void fillCoreConfig'))
 overlay=app[overlay:app.index(': NULL;',overlay)+7]
@@ -321,7 +321,7 @@ unsigned int *GetWatchList() {return entries;}
 int GetWatchCount() {return count;}
 int GetWatchBytes() {return bytes;}
 int GetNodeCount() {return nodes;}
-struct LaunchServices {virtual unsigned int raWorkBytes(const void *at)=0;};
+struct LaunchServices {virtual unsigned int raWorkBytes(const void *at, unsigned int cardLimit = 0)=0;};
 struct Config {
     void *raOverlayBuf;
     const struct ra_patch *raPatches;
@@ -384,7 +384,19 @@ int main() {
     assert(launch.raWorkBytes(high)==list);
     gRAExperimentalCards=1;
     assert(launch.raWorkBytes(low)==cards+64);
+    // When IGROVL_BASE (0x000CC000) is passed as cardLimit, optional cards must not crowd out
+    // the in-game menu overlay: keep list/patches and fall back to the pulse when past 0xCC000.
+    patchCount=0;
+    const unsigned igrovl=0x000CC000;
+    notes=0;
+    assert(launch.raWorkBytes((const void *)(uintptr_t)(igrovl-cards),igrovl)==cards && !notes);
+    assert(launch.raWorkBytes((const void *)(uintptr_t)(igrovl-cards+64),igrovl)==list && notes==1);
+    assert(!launch.overlayFor(area,list));
+    assert(launch.raWorkBytes((const void *)(uintptr_t)(igrovl+64),igrovl)==list && notes==2);
+    assert(launch.raWorkBytes((const void *)(uintptr_t)(igrovl-cards+64),0)==cards && notes==2);
     puts("PASS: patch storage follows the watch data and precedes optional cards");
-    puts("PASS: card packet only for the opt-in, either client, cache-aligned, below the 1 MB/32 MB limit, else the pulse");
+    puts("PASS: card packet only for the opt-in, either client, cache-aligned, below the 1 MB/32 MB limit (or IGROVL_BASE when set), else the pulse");
 }
 ''')
+system_cpp=(root/'src/platform/system.cpp').read_text(encoding='utf-8')
+assert 'raCardLimit = IGROVL_BASE;' in system_cpp and 'host::launch().raWorkBytes((u8 *)ModuleStorage + ModuleStorageSize, raCardLimit);' in system_cpp

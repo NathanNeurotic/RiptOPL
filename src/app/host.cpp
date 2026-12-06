@@ -148,7 +148,7 @@ public:
     }
 #endif
 
-    unsigned int raWorkBytes(const void *at) override
+    unsigned int raWorkBytes(const void *at, unsigned int cardLimit = 0) override
     {
 #ifdef RETROACHIEVEMENTS
         const unsigned int start = (unsigned int)(uintptr_t)at;
@@ -164,14 +164,16 @@ public:
         const unsigned int work = patches ? raWorkAlign(list) + patches : list;
         if (!list || !RA_EXPERIMENTAL_CARD_DMA || gRAExperimentalCards != 1)
             return work;
+        const unsigned int cardTop = (cardLimit && cardLimit < limit) ? cardLimit : limit;
         const unsigned int total = raWorkAlign(work) + RA_CARD_PACKET_BYTES;
-        if (total > limit - start) {
+        if (start > cardTop || total > cardTop - start) {
             raLaunchNote("overlay-no-room", RA_CARD_PACKET_BYTES, (int)start);
             return work;
         }
         return total;
 #else
         (void)at;
+        (void)cardLimit;
         return 0;
 #endif
     }
