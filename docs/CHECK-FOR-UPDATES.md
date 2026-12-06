@@ -14,7 +14,7 @@ until you choose the entry: RiptOPL never checks or downloads on its own.
 | Stable editions | [Latest stable](https://github.com/NathanNeurotic/RiptOPL/releases/latest) | Same edition, configuration and packing format; never a rolling build |
 
 Debug, diagnostic, bug-report and modular Lite builds without Networking have no Check for Updates: install them by hand.
-An installed single-device Lite build (or a 1.0.0 `1-*.ELF`) still updates: it receives the modular build with the same features ([migration](RIPTOPLITE.md#migrating-legacy-single-device-installations)).
+An installed single-device Lite build from 1.0.1 onward still updates: it receives the modular build with the same features ([migration](RIPTOPLITE.md#migrating-legacy-single-device-installations)). RiptOPLite 1.0.0 builds requesting `1-*.ELF` require a one-time manual upgrade.
 
 On **stable 1.0.3** and **standard rolling builds 4412 through 4418**, a compiler bug
 can freeze the updater during HTTPS setup. Copy a corrected ELF over by hand once.
