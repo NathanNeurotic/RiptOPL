@@ -194,12 +194,16 @@ class NeutrinoIconTests(unittest.TestCase):
             icon = (dest / "icon.sys").read_bytes()
             self.assertEqual(len(icon), 964)
             self.assertEqual(icon[:4], b"PS2D")
-            self.assertEqual(icon[6:8], b"\0\0")
+            self.assertEqual(icon[6:8], b"\x10\0")
             title = icon[0xc0:0x104].rstrip(b"\0").decode("shift_jis")
             self.assertEqual(title, "Ｎｅｕｔｒｉｎｏ")
-            for offset in (0x104, 0x144, 0x184):
-                name = icon[offset:offset + 64].rstrip(b"\0").decode("ascii")
-                self.assertEqual((dest / name).read_bytes(), package_edition.ICN.read_bytes())
+            self.assertEqual(icon[0x104:0x144].rstrip(b"\0").decode("ascii"), "list.icn")
+            self.assertEqual(icon[0x144:0x184].rstrip(b"\0").decode("ascii"), "list.icn")
+            self.assertEqual(icon[0x184:0x1c4].rstrip(b"\0").decode("ascii"), "del.icn")
+            for filename in ("icon.sys", "list.icn", "del.icn"):
+                self.assertEqual((dest / filename).read_bytes(),
+                                 (package_edition.NEUTRINO_COMPANIONS / filename).read_bytes())
+            self.assertFalse((dest / "neutrino.icn").exists())
 
     def test_preserve_supplied_icon(self):
         with tempfile.TemporaryDirectory(dir=TEMP_DIR) as directory:
@@ -207,7 +211,31 @@ class NeutrinoIconTests(unittest.TestCase):
             (dest / "icon.sys").write_bytes(b"upstream")
             package_edition.stage_neutrino_icon(dest)
             self.assertEqual((dest / "icon.sys").read_bytes(), b"upstream")
-            self.assertFalse((dest / "neutrino.icn").exists())
+            for filename in ("neutrino.icn", "list.icn", "del.icn"):
+                self.assertFalse((dest / filename).exists())
+
+    def test_stage_companions_replaces_udpfs_server_and_writes_metadata(self):
+        pin = json.loads(package_edition.ORBIT_PIN.read_text(encoding="utf-8"))
+        for ra in (False, True):
+            with self.subTest(ra=ra), tempfile.TemporaryDirectory(dir=TEMP_DIR) as directory:
+                dest = Path(directory) / "neutrino"
+                (dest / "udpfs_server").mkdir(parents=True)
+                (dest / "udpfs_server/udpfs_server.py").write_text("server")
+                (dest / "version.txt").write_text("v1.8.0-61-g7be8de2\n")
+                archive = Path(directory) / (pin["asset"] if ra else "neutrino_v1.8.0.7z")
+                package_edition.stage_neutrino_companions(dest, archive, ra=ra, pin=pin if ra else None)
+                self.assertFalse((dest / "udpfs_server").exists())
+                url_text = (dest / "udpfs_server.url").read_text(encoding="utf-8")
+                expected_url = f"https://github.com/{pin['repository']}/releases/tag/{pin['tag']}" if ra else "https://github.com/ps2max32/neutrino/releases"
+                self.assertIn(f"URL={expected_url}\n", url_text)
+                pbt = (dest / "APPINFO.PBT").read_text(encoding="utf-8")
+                self.assertEqual(pbt.count(":QUERY"), 1)
+                self.assertIn('SET "ELF" ""', pbt)
+                self.assertIn('SET "SAS" "NEUTRINO"', pbt)
+                self.assertIn(pin["tag"] if ra else "v1.8.0-61-g7be8de2", pbt)
+                cfg = (dest / "title.cfg").read_text(encoding="utf-8")
+                self.assertIn("boot=neutrino.elf\n", cfg)
+                self.assertIn(f"Version={pin['tag'] if ra else 'v1.8.0-61-g7be8de2'}\n", cfg)
 
 
 class LanguagePackTests(unittest.TestCase):
