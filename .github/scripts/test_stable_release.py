@@ -205,9 +205,14 @@ class StableReleaseTests(unittest.TestCase):
             for name in publish_lite.modular_updates():
                 self.assertEqual(publish_stable.updater_view(sums, name)[1], build, name)
             self.assertNotIn("Legacy updater compatibility files", notes)
+            for obsolete in ("1-USB.ELF", "RIPTOPLITE-USB.ELF"):
+                (out / obsolete).write_bytes(b"obsolete")
+                with self.assertRaisesRegex(ValueError, "retired RiptOPLite updater assets"):
+                    publish_stable.check_release(out, version, "full")
+                (out / obsolete).unlink()
             linked = set(re.findall(r"/releases/download/v1\.3\.0/([^)\s]+)\)", notes))
             self.assertEqual(linked, {p.name for p in out.iterdir() if p.is_file()})
-            # Versioned releases keep a download table for every modular build (collapsed, below the main tables).
+            # Versioned releases keep a visible download table for every modular build.
             self.assertIn("RiptOPLite downloads: 64 feature builds", notes)
             self.assertLess(notes.index("## RiptOPLite downloads"), notes.index("Changelog and release information"))
             self.assertIn("(#riptoplite-downloads)", notes)
