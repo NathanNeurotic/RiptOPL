@@ -634,6 +634,13 @@ static void drawAttributeText(struct menu_list *menu, struct submenu_list *item,
             return;
         }
     }
+    if (thmElemIsInfo(elem) && !strcmp(mutableText->value, "Title")) {
+        const char *title = submenuItemGetText(&item->item);
+        if (title != NULL && title[0] != '\0') {
+            thmDrawElemText(elem, mutableText->sizingMode, title, 1);
+            return;
+        }
+    }
     if (mutableText->displayMode == DISPLAY_ALWAYS)
         thmDrawElemText(elem, mutableText->sizingMode, mutableText->alias, 1);
 }
@@ -916,6 +923,7 @@ mutable_image_t *initMutableImage(const char *themePath, config_set_t *themeConf
     mutableImage->currentUid = -1;
     mutableImage->lastCacheId = -1;
     mutableImage->lastUid = -1;
+    mutableImage->infoArtworkHoldFrame = -1;
     mutableImage->currentConfigId = 0;
     mutableImage->currentValue = NULL;
     mutableImage->cache = NULL;
@@ -957,6 +965,9 @@ mutable_image_t *initMutableImage(const char *themePath, config_set_t *themeConf
         // when a load actually succeeds.
         if (cachePattern != NULL && cacheCount < 2)
             cacheCount = 2;
+        // One visible capture, one arriving capture and one neighbour can overlap in Info.
+        if (cachePattern != NULL && !strncmp(cachePattern, "SCR", 3) && cacheCount < 3)
+            cacheCount = 3;
         LOG("THEMES MutableImage %s: type: %s using cache pattern: %s count: %d\n", name, elementsType[type], cachePattern, cacheCount);
     }
 
@@ -1146,13 +1157,13 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
     if (isHiddenArtworkCache(cache))
         return NULL;
 
+    if (cache->suffix() != NULL && !strcmp(cache->suffix(), "BG") && !gEnableBGArt)
+        return NULL;
+
     if (gTheme == NULL || cache->userId() >= gTheme->gameCacheCount || !thmItemArtPairsReady(item))
         return NULL;
 
     if (gEnableArt) {
-        if (cache->suffix() != NULL && strcmp(cache->suffix(), "BG") == 0 && !gEnableBGArt)
-            return NULL;
-
         item_list_t *list = (item_list_t *)support;
         if (list == NULL)
             return NULL;
@@ -1198,6 +1209,9 @@ static GSTEXTURE *getGameImageCached(image_cache_t *cache, struct submenu_item *
     if (isHiddenArtworkCache(cache))
         return NULL;
 
+    if (cache->suffix() != NULL && !strcmp(cache->suffix(), "BG") && !gEnableBGArt)
+        return NULL;
+
     if (gTheme == NULL || cache->userId() >= gTheme->gameCacheCount || !thmItemArtPairsReady(item))
         return NULL;
 
@@ -1235,6 +1249,92 @@ static void keepLastBackground(mutable_image_t *gameImage)
         return;
     int lastId = gameImage->lastCacheId, lastUid = gameImage->lastUid;
     cacheLookupTexture(cache, &lastId, &lastUid);
+}
+
+static mutable_image_t *viewArtwork(theme_element_t *elem, struct menu_list *menu, struct submenu_list *row, bool info)
+{
+    if (elem->drawElem != drawGameImage)
+        return NULL;
+    theme_element_t *drawElem = thmGetElemForItem(menu, row, elem);
+    mutable_image_t *image = static_cast<mutable_image_t *>(drawElem->extended);
+    if (image == NULL || image->cache == NULL || isHiddenArtworkCache(image->cache))
+        return NULL;
+    const char *suffix = image->cache->suffix();
+    if (suffix == NULL)
+        return NULL;
+    if (info) {
+        if (!strcmp(suffix, "BG"))
+            return gEnableBGArt ? image : NULL;
+        return !strncmp(suffix, "SCR", 3) ? image : NULL;
+    }
+    return (!strcmp(suffix, "COV") || !strcmp(suffix, "ICO")) ? image : NULL;
+}
+
+bool thmPrepareInfoArtwork(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row)
+{
+    if (!gEnableArt || row == NULL || row->item.isFolder || !thmItemArtPairsReady(&row->item))
+        return false;
+    item_list_t *list = static_cast<item_list_t *>(menu->item->userdata);
+    if (list == NULL)
+        return false;
+    const char *startup = gsOf(list)->startup(list, row->item.id);
+    if (startup == NULL || startup[0] == '\0')
+        return false;
+    const bool sharesPadBus = cacheRequestIsSIO2(list, startup);
+
+    bool waiting = false;
+    for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
+        mutable_image_t *image = viewArtwork(elem, menu, row, true);
+        if (image == NULL || image->cache->userId() < 0 || image->cache->userId() >= row->item.cache_count)
+            continue;
+        keepLastBackground(image);
+        GSTEXTURE *texture = getGameImageTextureEx(image->cache, list, &row->item, 1);
+        if (texture == NULL && row->item.cache_id[image->cache->userId()] >= -1)
+            waiting = true;
+    }
+    if (waiting) {
+        for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
+            mutable_image_t *image = viewArtwork(elem, menu, row, true);
+            if (image != NULL)
+                image->infoArtworkHoldFrame = guiFrameId;
+        }
+    }
+    return waiting && !sharesPadBus;
+}
+
+void thmPrefetchViewArtwork(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row, bool info)
+{
+    if (!gEnableArt || row == NULL || row->item.isFolder)
+        return;
+    const bool backwards = getKeyPressed(KEY_UP) || getKeyPressed(KEY_LEFT) || getKeyPressed(KEY_L1);
+    submenu_list_t *next = backwards ? row->prev : row->next;
+    if (next == NULL)
+        next = backwards ? row->next : row->prev;
+    if (next == NULL || next == row || next->item.isFolder)
+        return;
+    item_list_t *list = static_cast<item_list_t *>(menu->item->userdata);
+    const char *startup = list != NULL ? gsOf(list)->startup(list, next->item.id) : NULL;
+    if (list == NULL || startup == NULL || startup[0] == '\0' || cacheRequestIsSIO2(list, startup))
+        return;
+    for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
+        mutable_image_t *image = viewArtwork(elem, menu, next, info);
+        if (image == NULL || image->cache->count() < 2)
+            continue;
+
+        image_cache_t *cache = image->cache;
+        if (info) {
+            // All selected layers have already been requested. A completed layer can look ahead
+            // without waiting for the other layers to display or evicting the current selection.
+            if (viewArtwork(elem, menu, row, true) != image)
+                continue;
+            const int slot = cache->userId();
+            if (slot < 0 || slot >= row->item.cache_count || row->item.cache_id == NULL)
+                continue;
+            if (getGameImageCached(cache, &row->item) == NULL && row->item.cache_id[slot] >= -1)
+                continue;
+        }
+        getGameImageTextureEx(cache, menu->item->userdata, &next->item, ART_REQUEST_LOOKAHEAD);
+    }
 }
 
 // A Background keeps the last game art it drew on screen while the selected game's art is still coming, instead of
@@ -1408,15 +1508,24 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
         // cached, which keeps a background that IS loaded on screen instead of flickering to the
         // default. Nothing is lost but the order.
         int isBackground = (drawElem->type == ELEM_TYPE_BACKGROUND);
+        const char *suffix = gameImage->cache != NULL ? gameImage->cache->suffix() : NULL;
+        const bool keepArtwork = isBackground || (suffix != NULL && (!strcmp(suffix, "COV") ||
+            !strcmp(suffix, "ICO") || !strcmp(suffix, "BG") || !strncmp(suffix, "SCR", 3)));
+        const bool holdInfo = gEnableArt && !item->item.isFolder && gameImage->infoArtworkHoldFrame == guiFrameId;
         GSTEXTURE *texture;
         int coverflowCoverSettled = 1;
 
-        if (isBackground) {
+        if (keepArtwork)
             keepLastBackground(gameImage);
+        if (isBackground)
             sWallpaperShown = 0; // until the fallback below draws it instead of game art
-        }
 
-        if (isBackground) {
+        if (holdInfo) {
+            int lastId = gameImage->lastCacheId, lastUid = gameImage->lastUid;
+            texture = cacheLookupTexture(gameImage->cache, &lastId, &lastUid);
+        } else if (isBackground && suffix != NULL && !strcmp(suffix, "BG") && thmElemIsInfo(elem)) {
+            texture = getGameImageCached(gameImage->cache, &item->item);
+        } else if (isBackground) {
             // Prioritize the highlighted game's cover before the background so the small cover
             // is read and displayed first before starting the larger background read.
             if (gTheme != NULL && !item->item.isFolder) {
@@ -1467,8 +1576,8 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
             texture = getGameImageTextureEx(gameImage->cache, menu->item->userdata, &item->item, 1);
         }
 
-        if (isBackground)
-            texture = holdLastBackground(gameImage, menu, &item->item, texture, !coverflowCoverSettled);
+        if (keepArtwork && !holdInfo)
+            texture = holdLastBackground(gameImage, menu, &item->item, texture, !isBackground || !coverflowCoverSettled);
         // Cover Shape crops a game's cover art (COV), not its placeholder and not its other pictures.
         int isCover = !isBackground && texture != NULL && texture->Mem != NULL && gameImage->cache->suffix() != NULL &&
                       !strcmp(gameImage->cache->suffix(), "COV");

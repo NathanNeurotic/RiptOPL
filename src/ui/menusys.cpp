@@ -2598,7 +2598,11 @@ static int menuSelectedRowView(item_list_t *list)
     return list != NULL ? libListViewActive(list) : LIB_VIEW_ISO;
 }
 
-static void menuRenderElements(theme_elems_t *elems)
+static const submenu_list_t *infoArtworkRow;
+static clock_t infoArtworkWaitStart;
+static bool infoArtworkWaiting;
+
+static void menuRenderElements(theme_elems_t *elems, bool info = false)
 {
     // selected_item can't be NULL here as we only allow to switch to "Main" rendering when there is at least one device activated
     theme_element_t *elem = elems->first;
@@ -2643,18 +2647,31 @@ static void menuRenderElements(theme_elems_t *elems)
 
     WaitSema(menuSemaId);
 
+    submenu_list_t *row = selected_item->item->current;
+    if (info) {
+        if (infoArtworkRow != row) {
+            infoArtworkRow = row;
+            infoArtworkWaitStart = clock();
+        }
+        infoArtworkWaiting = thmPrepareInfoArtwork(elems, selected_item, row);
+    } else {
+        infoArtworkRow = NULL;
+        infoArtworkWaiting = false;
+    }
+
     while (elem) {
         if (backdrop && !thmIsBackdropElem(elems, elem)) {
             backdrop = 0;
             rmSetFade(fade, rise);
         }
         if (elem->drawElem)
-            elem->drawElem(selected_item, selected_item->item->current, itemConfig, elem);
+            elem->drawElem(selected_item, row, itemConfig, elem);
 
         elem = elem->next;
     }
     if (fade < 0x80)
         rmSetFade(0x80, 0.0f);
+    thmPrefetchViewArtwork(elems, selected_item, row, info);
     SignalSema(menuSemaId);
 }
 
@@ -3201,25 +3218,29 @@ void menuRenderInfo(void)
     coverGlideFrame(); // a layout switch's covers keep flying while Info is shown
     item_list_t *list = static_cast<item_list_t *>(selected_item->item->userdata);
     theme_elems_t *kindElems = menuGetInfoElems(list);
+    menuRenderElements(kindElems, true);
 
     if (kindElems == &gTheme->favsVcdInfoElems || kindElems == &gTheme->favsAppsInfoElems) {
         // Favourites per-kind info page: same slot-free list resolution as menuRenderMain.
         theme_element_t *slot = (kindElems == &gTheme->favsVcdInfoElems) ? (gTheme->vcdItemsList ? gTheme->vcdItemsList : gTheme->gamesItemsList) : (gTheme->favsItemsList ? gTheme->favsItemsList : gTheme->gamesItemsList);
-        menuRenderElements(kindElems);
         gTheme->itemsList = thmFamilyItemsList(kindElems, slot, selected_item->item->icon_id);
     } else if (menuSelectedRowView(list) == LIB_VIEW_PS1) {
-        menuRenderElements(menuGetInfoElems(list));
         gTheme->itemsList = thmResolveItemsList(&gTheme->vcdInfoElems, gTheme->vcdItemsList ? gTheme->vcdItemsList : gTheme->gamesItemsList, selected_item->item->icon_id);
     } else if (list->mode == FAV_MODE) {
-        menuRenderElements(menuGetInfoElems(list));
         gTheme->itemsList = thmResolveItemsList(&gTheme->favsInfoElems, gTheme->favsItemsList ? gTheme->favsItemsList : gTheme->gamesItemsList, selected_item->item->icon_id);
     } else if (list->mode == APP_MODE) {
-        menuRenderElements(menuGetInfoElems(list));
         gTheme->itemsList = thmResolveItemsList(&gTheme->appsInfoElems, gTheme->appsItemsList ? gTheme->appsItemsList : gTheme->gamesItemsList, selected_item->item->icon_id);
     } else {
-        menuRenderElements(menuGetInfoElems(list));
         gTheme->itemsList = thmResolveItemsList(&gTheme->infoElems, gTheme->gamesItemsList, selected_item->item->icon_id);
     }
+}
+
+static int getInfoNavigationKey(int key)
+{
+    if (infoArtworkWaiting && !getKeyOn(key) &&
+        (u32)clock() - (u32)infoArtworkWaitStart < CLOCKS_PER_SEC)
+        return 0;
+    return getKey(key);
 }
 
 void menuHandleInputInfo()
@@ -3229,10 +3250,10 @@ void menuHandleInputInfo()
             guiSwitchScreen(GUI_SCREEN_MAIN);
         else
             selected_item->item->execCross(selected_item->item);
-    } else if (getKey(KEY_UP)) {
+    } else if (getInfoNavigationKey(KEY_UP)) {
         menuPrevV();
         menuRequestInfoSize(); // each row reached from the info page needs its own #Size
-    } else if (getKey(KEY_DOWN)) {
+    } else if (getInfoNavigationKey(KEY_DOWN)) {
         menuNextV();
         menuRequestInfoSize(); // each row reached from the info page needs its own #Size
     } else if (getKeyOn(KEY_CIRCLE)) {
@@ -3240,10 +3261,10 @@ void menuHandleInputInfo()
             guiSwitchScreen(GUI_SCREEN_MAIN);
         else
             selected_item->item->execCircle(selected_item->item);
-    } else if (getKey(KEY_L1)) {
+    } else if (getInfoNavigationKey(KEY_L1)) {
         menuListPage(-1);
         menuRequestInfoSize(); // each row reached from the info page needs its own #Size
-    } else if (getKey(KEY_R1)) {
+    } else if (getInfoNavigationKey(KEY_R1)) {
         menuListPage(1);
         menuRequestInfoSize(); // each row reached from the info page needs its own #Size
     } else if (getKeyOn(KEY_L2)) {

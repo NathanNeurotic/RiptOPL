@@ -39,7 +39,7 @@ rf = rf[: rf.index("\n}\n")]
 assert "ELEM_TYPE_BACKGROUND" in rf and "continue;" in rf, "images keep their colour"
 assert "elem->color == oldText" in rf, "theme-set colours are left alone"
 
-assert "texture = holdLastBackground(gameImage, menu, &item->item, texture, !coverflowCoverSettled);" in elems
+assert "texture = holdLastBackground(gameImage, menu, &item->item, texture, !isBackground || !coverflowCoverSettled);" in elems
 hb = elems[elems.index("static GSTEXTURE *holdLastBackground(") :]
 hb = hb[: hb.index("\n}\n")]
 assert "cacheLookupTexture(cache, &lastId, &lastUid)" in hb, "the kept art must be revalidated against the cache"
@@ -52,7 +52,7 @@ assert empty.index("gameImage->lastCacheId = -1;") < empty.index("rmDrawPixmap("
 assert "gameImage->lastCacheId = -1;" in hb, "a game with nothing coming drops the kept art"
 
 assert "keepLastBackground(gameImage);" in elems, "the background on screen is touched before the next request"
-assert elems.index("keepLastBackground(gameImage);") < elems.index("texture = holdLastBackground(gameImage, menu, &item->item, texture, !coverflowCoverSettled);")
+assert elems.index("keepLastBackground(gameImage);") < elems.index("texture = holdLastBackground(gameImage, menu, &item->item, texture, !isBackground || !coverflowCoverSettled);")
 splash = read("src/ui/guisplash.cpp")
 assert "#define THEME_HOLD_MAX_S 10" in splash and "themeHoldMs() > 0" in splash, \
     "the hold is the Boot Theme Wait setting (off by default), clamped to 10 s"
