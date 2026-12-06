@@ -1507,6 +1507,20 @@ void bdmLoadBlockDeviceModules(void)
     if (modsNow != modsWere && !wasFirstPass)
         bdmForceDeviceRefresh();
 
+    // Recheck late UDPBD roots once per enabled session on the IO worker.
+    static int udpbdSecondProbeDone = 0;
+    if (!udpbdModLoaded)
+        udpbdSecondProbeDone = 0;
+    else if (!udpbdSecondProbeDone && !bdmAutoLaunch) {
+        char udpbdRoot[16];
+        int waitedMs;
+        udpbdSecondProbeDone = 1;
+        for (waitedMs = 0; waitedMs < 1500 && !bdmGetDeviceRootByType(BDM_TYPE_UDPBD, udpbdRoot, sizeof(udpbdRoot)); waitedMs += 100)
+            DelayThread(100 * 1000);
+        bdmProbeMassSlots("after-udpbd-settle");
+        bdmForceDeviceRefresh();
+    }
+
     // MX4SIO initial discovery ("double tap"): the SIO2 SD card may still be completing its
     // internal power-up / SPI handshake after mx4sio_bd_irx links. If MX4SIO is enabled and loaded,
     // check if it was immediately found. If not, perform one bounded settle (~600ms) on this IO worker
@@ -1544,20 +1558,6 @@ void bdmLoadBlockDeviceModules(void)
         }
         bdmProbeMassSlots("after-usb-settle"); // forces FatFs's lazy mount on every slot
         bdmForceDeviceRefresh();               // exactly one second probe, covering every slot
-    }
-
-    // Recheck late UDPBD roots once per enabled session on the IO worker.
-    static int udpbdSecondProbeDone = 0;
-    if (!udpbdModLoaded)
-        udpbdSecondProbeDone = 0;
-    else if (!udpbdSecondProbeDone && !bdmAutoLaunch) {
-        char udpbdRoot[16];
-        int waitedMs;
-        udpbdSecondProbeDone = 1;
-        for (waitedMs = 0; waitedMs < 1500 && !bdmGetDeviceRootByType(BDM_TYPE_UDPBD, udpbdRoot, sizeof(udpbdRoot)); waitedMs += 100)
-            DelayThread(100 * 1000);
-        bdmProbeMassSlots("after-udpbd-settle");
-        bdmForceDeviceRefresh();
     }
 
     // Recheck late iLink roots once per enabled session on the IO worker.
