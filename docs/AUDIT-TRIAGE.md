@@ -1,6 +1,6 @@
 # RiptOPL audit triage
 
-**Status: LOSSLESS HANDOFF COMPLETE; CURRENT-SOURCE TRIAGE PARTIAL — 2026-12-05.** All delivered historical evidence and numbered records are independently archived and navigable. Current-code verification and mechanism-level dispositions remain implementation-stage work. Do not close source audit PRs without owner approval.
+**Status: LOSSLESS HANDOFF COMPLETE; CURRENT-SOURCE TRIAGE PARTIAL — 2026-12-05.** All delivered historical evidence and numbered records are independently archived and navigable. Current-code verification and mechanism-level dispositions remain implementation-stage work. Source audit PRs #427, #428, #435, and #445 have been archived and closed with owner approval.
 
 Current source pin: [`515ca22453ccd51529b28be6e6eb2b645845cccf`](https://github.com/NathanNeurotic/RiptOPL/commit/515ca22453ccd51529b28be6e6eb2b645845cccf) on `rebuild/main` (retrieved 2026-12-05). All current-source links below use that immutable commit. Historical audit pins differ. Findings are scoped to RiptOPL; shared-driver and other-repository claims need independent repository-specific verification.
 
@@ -81,7 +81,7 @@ IDs are permanent register IDs, not historical audit IDs. Always qualify the ori
 2. Expand #427 compound headings into individual mechanisms; reconcile shared-driver claims with the #428 mechanisms and #435 baseline/continuation. Track source-specific aliases and disposition for each, including already fixed, false positive and deferred.
 3. Process the historically verified portion of #445 separately; do not promote the unverified remainder. Preserve raw reports at immutable pins.
 4. Check current issue and PR history per mechanism, read source and available tests at a fresh mainline pin, and add explicit evidence or UNKNOWN. For implemented fixes, separate host test results, build/CI results, and actual PS2 tests. Any cleanup must preserve intentionally supported legacy devices and behavior.
-5. Only after disposition/alias coverage and source archival are reviewed should the maintainer consider closing the historical PRs. Re-check the register against the new mainline before requesting non-draft review.
+5. Source archival and owner-approved retirement of #427, #428, #435, and #445 are complete (preserved on `archive/audit-evidence-20261205`). Re-check the register against the new mainline in follow-up passes.
 
 ## Independent work (not part of this documentation PR)
 
