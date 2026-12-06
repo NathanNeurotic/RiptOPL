@@ -446,16 +446,19 @@ class StableReleaseTests(unittest.TestCase):
             out = Path(temp)
             for name in ("A.ELF", "B.ELF"):
                 (out / name).write_bytes(name.encode())
-            def asset(name):
+            def asset(name, segment="v1.3.0"):
                 return {"name": name, "state": "uploaded", "size": len(name),
                         "digest": "sha256:" + hashlib.sha256(name.encode()).hexdigest(),
-                        "browser_download_url": f"https://github.com/o/r/releases/download/v1.3.0/{name}"}
+                        "browser_download_url": f"https://github.com/o/r/releases/download/{segment}/{name}"}
             releases = json.dumps([[{"tag_name": "v1.3.0", "draft": True, "id": 7}]])
-            pages = [[asset("A.ELF")], [asset("B.ELF")]]
+            pages = [[asset("A.ELF", "untagged-0123456789abcdef")], [asset("B.ELF")]]
             with patch.object(publish_stable.rolling, "gh", side_effect=[releases, json.dumps(pages)]) as gh:
                 publish_stable.verify_draft_assets("o/r", "v1.3.0", out)
             gh.assert_called_with("api", "--paginate", "--slurp", "repos/o/r/releases/7/assets?per_page=100")
-            for invalid in (pages[:1], pages + [[asset("STALE.ELF")]], pages + [pages[0]]):
+            wrong_url = dict(asset("A.ELF"), browser_download_url="https://github.com/o/r/releases/download/v1.2.0/A.ELF")
+            wrong_state = dict(asset("A.ELF"), state="starter")
+            for invalid in (pages[:1], pages + [[asset("STALE.ELF")]], pages + [pages[0]],
+                            [[wrong_url], [asset("B.ELF")]], [[wrong_state], [asset("B.ELF")]]):
                 with patch.object(publish_stable.rolling, "gh", side_effect=[releases, json.dumps(invalid)]):
                     with self.assertRaises(ValueError):
                         publish_stable.verify_draft_assets("o/r", "v1.3.0", out)
