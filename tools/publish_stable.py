@@ -407,8 +407,8 @@ def preflight(repo, tag, sha):
 
 # Stable cuts combine all channels into hundreds of assets. Creating a draft
 # with every file in one command bursts uploads and can hit secondary limits.
-# Pace asset writes below 500/hour before accounting for upload duration.
-STABLE_UPLOAD_INTERVAL = 10
+# Keep a short interval between uploads to smooth bursts while keeping cooldown retries on failures.
+STABLE_UPLOAD_INTERVAL = 3
 STABLE_UPLOAD_RETRY_DELAYS = (60, 120, 240, 480, 900)
 
 
