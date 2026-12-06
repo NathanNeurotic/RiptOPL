@@ -14,7 +14,7 @@ static void StScheduleFill(unsigned int ticks);
 
 /* A busy drive is not a failed device read. Retry contention after about 10 ms;
    keep the existing approximately 200 ms backoff for actual read failures. */
-#define STREAM_BUSY_RETRY_TICKS 368640u
+#define STREAM_BUSY_RETRY_TICKS  368640u
 #define STREAM_ERROR_RETRY_TICKS 0x00704000u
 
 static unsigned int StmScheduleCb(void *arg)
