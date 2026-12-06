@@ -326,7 +326,9 @@ Address, then <b>NFS Export</b> and <b>NFS Writes</b>: NFS has no port, user or 
 <tr><td>Share</td><td>text (default <code>games</code>)</td><td>Share name on the server. With SMB Version on SMBv1, leave blank to list available shares; SMB2/3 cannot list shares, so type the name.</td></tr>
 <tr><td>User</td><td>text (default <code>guest</code>)</td><td>SMB username.</td></tr>
 <tr><td>Password</td><td>text</td><td>SMB password. Leave blank for guest authentication.</td></tr>
+<tr><td>Ember Share</td><td>text</td><td>SMB only, optional: a second share on the same server (with the same User and Password) holding <code>EMBER/</code> and its <code>ART/</code>, mounted as <code>smb1:</code>. Blank keeps Ember games on Share; POPSTARTER always uses Share.</td></tr>
 <tr><td>NFS Export</td><td>text (default <code>/</code>)</td><td>NFS only: the exported folder, for example <code>/srv/ps2</code>, or <code>/</code> for the whole server. NFS version 4.0 on TCP 2049. See <a href="network-boot.html#nfs">NFS</a>.</td></tr>
+<tr><td>Ember Export</td><td>text</td><td>NFS only, optional: a second export holding <code>EMBER/</code> and its <code>ART/</code>, as <code>/export</code> on the same server or <code>server:/export</code> on another. Blank keeps Ember games on NFS Export.</td></tr>
 <tr><td>NFS Writes</td><td>Off / On</td><td>NFS only. <em>Off</em> (the default): read only, no Rename or Delete, no VMC on the export, game settings kept next to RiptOPL's own. <em>On</em>: writes where the server allows them.</td></tr>
 </tbody>
 </table>
@@ -463,6 +465,7 @@ the display pickers above no longer allow is discarded, not forced.</div>
 <thead><tr><th>Option</th><th>Values</th><th>Description</th></tr></thead>
 <tbody>
 <tr><td>PS2 Logo</td><td>Off / On</td><td>Shows the PS2 logo before a game, when the disc logo is valid and matches the console's region. On by default.</td></tr>
+<tr><td>App Handoff Path</td><td>Legacy (<code>massN:</code>) / Typed (<code>usb0:</code>, <code>ata0:</code>)</td><td>Device prefix spelling in <code>argv[0]</code> passed to launched ELF apps on BDM devices (<code>app_handoff_path</code>; non-BDM apps unaffected). Default <em>Legacy</em>.</td></tr>
 <tr><td>Create VMC on First Launch</td><td>Off / On</td><td>Launching a PS2 game with nothing in VMC slot 1 creates an 8 MB card on the game's own device, named as the VMC screen suggests (every disc of a multi-disc game shares one), assigns it and saves it before the game starts. An existing card of that name is reused; Back during creation cancels the launch. Skips PS1 and app rows, HTTP, and the internal APA HDD under Neutrino. Off by default, because it moves those games' saves off the physical card. See <a href="vmc.html#assigning">Virtual Memory Cards</a>.</td></tr>
 <tr><td>Default Loader Core</td><td>&lt;OPL&gt; / Neutrino</td><td>Global default only for sources that support both cores. <em>&lt;OPL&gt;</em> (the default) is the native core; <em>Neutrino</em> chains the external <code>neutrino.elf</code>. UDPBD and UDPFS (Files and IMG) use Neutrino unless the game says &lt;OPL&gt;; SMB / HTTP always use &lt;OPL&gt;. A per-game choice overrides the global default only where that source supports both. See <a href="neutrino.html">Neutrino Core</a>.</td></tr>
 <tr><td>Neutrino Defaults</td><td>[sub-screen]</td><td>The global Neutrino settings. See <a href="#neutrino-defaults">Neutrino Defaults</a>.</td></tr>

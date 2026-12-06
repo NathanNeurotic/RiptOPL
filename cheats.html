@@ -102,7 +102,7 @@
 folder, enable cheats in <b>Game Settings</b>, and choose whether OPL applies them automatically or
 shows you a selection menu before the game boots.</p>
 
-<div class="callout info"><div class="h">Cheats depend on the runtime</div>Native OPL runs PS2RD itself. Standard kits bundle a post-v1.8.0 Neutrino development runtime with text-cheat support; standalone Neutrino v1.8.0 and the RA kit's pinned ORBIT v1.0.2 do not provide that support. A valid <code>90xxxxxx</code> mastercode is required. See <a href="#neutrino">Neutrino cheat setup</a>.</div>
+<div class="callout info"><div class="h">Cheats depend on the runtime</div>Native OPL runs PS2RD itself. Standard kits bundle a post-v1.8.0 Neutrino development runtime with text-cheat support; standalone Neutrino v1.8.0 and the RA kit's pinned NULD v1.2.14 (formerly ORBIT, based on Neutrino v1.8.0) do not provide that support. A valid <code>90xxxxxx</code> mastercode is required. See <a href="#neutrino">Neutrino cheat setup</a>.</div>
 
 <h2 id="cht-files">The CHT folder and .cht file format</h2>
 <p>OPL looks for cheat files in the <code>CHT/</code> folder on your storage device (USB, MMCE,
@@ -119,14 +119,13 @@ too, because PFS and the BDM FAT drivers do not fold case and several published 
 uppercase spelling:</p>
 <pre>CHT/SLUS_123.45.cht</pre>
 
-<p>OPL also reads cheats out of <code>CHT/cht.tar</code> — a flat ustar archive of
-<code>&lt;startup&gt;.cht</code> members at a device root — and looks there <b>first</b>, searched
-across devices in the tar engine's own device order (the member name is retried with an uppercase
-<code>.CHT</code> extension as well). The loose file above is the fallback: a tar miss, an empty
-member, a member over 1&nbsp;MB, or a member that fails to parse all fall through to
-<code>CHT/&lt;startup&gt;.cht</code> rather than failing the launch. If that loose file is missing too, a
-member that was there but empty, too large or unparseable is reported as a cheat file that failed to load
-— never as "no cheats".</p>
+<p>RiptOPL checks a loose <code>CHT/&lt;startup&gt;.cht</code> (then <code>.CHT</code>) on the game's device
+<b>first</b> so your own cheat file always wins over the shipped cheat pack. Only if neither loose file
+loads does it fall back to <code>CHT/cht.tar</code> — a flat ustar archive of <code>&lt;startup&gt;.cht</code>
+(retried with uppercase <code>.CHT</code>) members searched across devices in the tar engine's own device order.
+Release kits ship a populated <code>CHT/cht.tar</code> containing OPL-Widescreen-Cheats plus opt-in
+<code>PCSX2: &hellip;</code> game patches. A tar miss, empty member, member over 1&nbsp;MB, or unparseable member is
+reported as a cheat load failure when no loose file loaded either — never as "no cheats".</p>
 
 <p>The format is plain text in <b>PS2RD format</b>: a cheat is a description line (the cheat name)
 followed by one or more hex code lines. A code line is exactly 16 hex digits — two groups of 8 —
@@ -147,9 +146,9 @@ Infinite Ammo
       code). Keep whole-line comments at the <b>start of the line</b> — an indented comment can
       leave stray whitespace that hijacks the next cheat's name. <code>;</code> is <em>not</em> a
       comment marker.</li>
-  <li>A name can be up to 128 characters; one cheat can carry many code lines. OPL stores up to
-      250 named cheats per file. Blank lines are ignored, and both LF and CRLF (Windows) line
-      endings work.</li>
+  <li>Lines can be up to 255 characters (<code>CHEAT_LINE_MAX</code>) and cheat names up to 128 characters. OPL stores up
+      to 250 named cheats per file (<code>MAX_CODES</code>), with up to 5 hook pairs (<code>MAX_HOOKS</code>) and 250 code pairs
+      (<code>MAX_CHEATLIST</code> = 510 32-bit words). Blank lines are ignored, and both LF and CRLF line endings work.</li>
 </ul>
 
 <div class="note" style="border-left:3px solid var(--accent,#6cf);padding:.6em .9em;margin:1em 0;">
@@ -276,8 +275,11 @@ share reports a file that isn't there that way.</p>
   <tbody>
     <tr>
       <td><b>Auto Select Cheats</b></td>
-      <td>All cheat entries in the <code>.cht</code> file are enabled and applied automatically
-          when the game launches. No selection screen is shown.</td>
+      <td>Standard cheat entries in the <code>.cht</code> file are enabled and applied automatically
+          when the game launches, with no selection screen shown. Master Codes always stay on, while opt-in
+          <code>PCSX2: &hellip;</code> patches (bundled in the shipped <code>CHT/cht.tar</code> pack) stay
+          off unless you switch to <b>Select Game Cheats</b> or tick them inside the
+          <a href="igr.html#live-cheats">In-Game Menu (Beta) &rarr; Cheats</a> screen.</td>
     </tr>
     <tr>
       <td><b>Select Game Cheats</b></td>
@@ -290,6 +292,11 @@ share reports a file that isn't there that way.</p>
     </tr>
   </tbody>
 </table>
+
+<p>On the OPL core with <a href="igr.html#in-game-menu"><b>In-Game Menu (Beta)</b></a> enabled, you can
+also toggle cheats mid-game from <b>IGR &rarr; Cheats</b> (up to 64 cheat rows and 512 code pairs carried
+into the game, with up to 250 code pairs active at once). See
+<a href="igr.html#live-cheats">In-Game Menu: Cheats, live</a>.</p>
 
 <div class="callout info"><div class="h">Master Codes</div>
 A Master Code (sometimes called a "must be on" or "activator" code) is a prerequisite hook that
