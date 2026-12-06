@@ -69,9 +69,22 @@ void sbSetDiscAttributes(config_set_t *config, int isPS1, int isCD); // #System/
 
 // Compatibility modes for a game: its saved $Compatibility key, else a known title default. Every reader of
 // the modes (launch paths and the per-game screen) must use sbGetCompatModes so they agree. A title default
-// can be limited to one core, so pass neutrino=1 for a Neutrino launch and 0 for the OPL core.
-int sbTitleCompatDefault(config_set_t *configSet, int neutrino);
-int sbGetCompatModes(config_set_t *configSet, int neutrino);
+// can be limited to one core or device, so pass neutrino=1 for a Neutrino launch and devices=TITLE_DEV_MX4SIO
+// on MX4SIO launches/dialogs.
+#define TITLE_DEV_MX4SIO 0x1
+#define TITLE_DEV_OTHER  0x2
+#define TITLE_DEV_ALL    (TITLE_DEV_MX4SIO | TITLE_DEV_OTHER)
+
+struct cdvdman_settings_common;
+
+#ifdef __cplusplus
+int sbTitleCompatDefault(config_set_t *configSet, int neutrino, int devices = TITLE_DEV_OTHER);
+int sbGetCompatModes(config_set_t *configSet, int neutrino, int devices = TITLE_DEV_OTHER);
+#else
+int sbTitleCompatDefault(config_set_t *configSet, int neutrino, int devices);
+int sbGetCompatModes(config_set_t *configSet, int neutrino, int devices);
+#endif
+int sbPrepareDeviceCompat(config_set_t *configSet, struct cdvdman_settings_common *settings, int compatmask, int devices);
 
 void sbEnsureIgrUsbDrivers(int compatmask);
 // nativeLaunch is 0 only for external-Neutrino scratch preparation; no console-ID config is consumed there.

@@ -487,7 +487,8 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     char neutrinoExtraArgs[256] = "";
     neutrino_vmc_args_t neutrinoVmc = {0};
     char partname[256], bdmCurrentDriver[32];
-    compatmask = sbGetCompatModes(configSet, 1); // same source sbPrepare reads; no IRX patch needed
+    compatmask = sbGetCompatModes(configSet, 1,
+                                  pDeviceData->bdmDeviceType == BDM_TYPE_SDC ? TITLE_DEV_MX4SIO : TITLE_DEV_OTHER); // same source sbPrepare reads; no IRX patch needed
     configGetStrCopy(configSet, CONFIG_ITEM_NEUTRINO_ARGS, neutrinoExtraArgs, sizeof(neutrinoExtraArgs));
     // Not a gate. Checked where Neutrino will load them: its working directory, so a global or
     // per-game -cwd= is honoured.
@@ -890,6 +891,9 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     compatmask = sbPrepare(game, configSet, irx_size, static_cast<void **>(irx), &index, 1);
     if (compatmask < 0) // sbPrepare failed (patch zone not found): `index` is unset -- bail before using
         return;         // it. (The old `if (settings == NULL)` guard was dead: irx + index is never NULL.)
+    settings = (struct cdvdman_settings_bdm *)((u8 *)irx + index);
+    if (pDeviceData->bdmDeviceType == BDM_TYPE_SDC)
+        compatmask = sbPrepareDeviceCompat(configSet, &settings->common, compatmask, TITLE_DEV_MX4SIO);
     sbEnsureIgrUsbDrivers(compatmask);
 
 #ifdef PADEMU
@@ -901,12 +905,6 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     if (pDeviceData->bdmDeviceType == BDM_TYPE_SDC && gEnablePadEmu)
         host::ui().warning(_l(_STR_MX4SIO_PADEMU_WARN), 6);
 #endif
-
-    settings = (struct cdvdman_settings_bdm *)((u8 *)irx + index);
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wstringop-overflow"
-    memset(&settings->frags[0], 0, sizeof(bd_fragment_t) * BDM_MAX_FRAGS);
-#pragma GCC diagnostic pop
     u8 iTotalFragCount = 0;
 
     //
