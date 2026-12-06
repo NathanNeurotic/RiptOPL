@@ -29,6 +29,7 @@ public:
     void drawAmbientEffects();
     void playLaunchTransition();
     void playLaunchCover();
+    void fadeViewContent(bool fadeOut);
     void reloadScreenExtents();
 
     void mainLoop();

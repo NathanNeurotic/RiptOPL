@@ -536,6 +536,7 @@ void guiDrawToast(void) { gNotifications.drawToast(); }
 void guiDrawBGPlasma(bool animate) { gGui.drawBackground(animate); }
 void guiDrawAmbientEffects() { gGui.drawAmbientEffects(); }
 void guiPlayLaunchTransition() { gGui.playLaunchTransition(); }
+void guiFadeViewContent(int fadeOut) { gGui.fadeViewContent(fadeOut != 0); }
 void guiReloadScreenExtents() { gGui.reloadScreenExtents(); }
 void guiMainLoop(void) { gGui.mainLoop(); }
 void guiSetFrameHook(gui_callback_t cback) { gGui.setFrameHook(cback); }

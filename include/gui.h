@@ -230,6 +230,9 @@ void guiRenderHandoffStep(const char *message, int step, int frames);
 void guiFadeCurrentScreenToBlack(void);
 /* Main-thread launch-only ambient convergence followed by the ordinary fade. */
 void guiPlayLaunchTransition(void);
+void guiMarkLaunchTransitionPlayed(int played);
+int guiConsumeLaunchTransition(void);
+void guiFadeViewContent(int fadeOut);
 
 /** Display the visual GameID barcode (CosmicScale scheme) for Pixel FX / RetroGEM / PS2Digital
  *  HDMI auto-profiles. No-op unless gApplyGameID is set. Call just before launching a game.

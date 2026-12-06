@@ -26,10 +26,10 @@ int main()
     b = box(500, 300, 100, 140);
     glide_box_t c = box(600, 300, 100, 140);
     CHECK(coverGlide("Game A", 1, 0, &a) == 0x80);
-    // A (the selected game) starts at once: 16 % of the way.
-    CHECK(fabsf(a.x - (100 + 300 * 0.16f)) < 0.01f);
-    CHECK(fabsf(a.w - (50 + 50 * 0.16f)) < 0.01f);
-    // B, one step away, waits 2 frames where it was.
+    // A (the selected game) starts at once: 22 % of the way.
+    CHECK(fabsf(a.x - (100 + 300 * 0.22f)) < 0.01f);
+    CHECK(fabsf(a.w - (50 + 50 * 0.22f)) < 0.01f);
+    // B, one step away, waits 1 frame where it was.
     CHECK(coverGlide("Game B", 2, 1, &b) == 0x80);
     CHECK(b.x == 160);
     // C fades in where it lands (after its own wave of 4 frames).
