@@ -36,6 +36,7 @@ static u32 gCheatList[MAX_CHEATLIST]; // Store hooks/codes addr+val pairs
 cheat_entry_t *gCheats = NULL;        // lazily allocated in load_cheats (~1.03 MB); reclaims the old permanent BSS
 
 static int gEnableImage;           // Prebuilt PS2RD cheat image (.img) - 0 Off, 1 On
+static int gEnablePnach;           // Per-ELF PCSX2 .pnach patches - 0 Off, 1 On
 static u32 gImage[MAX_IMAGEWORDS]; // The loaded .img patch words (zeroed when none/failed)
 
 // Release the lazily-allocated ~1.03 MB cheat table (see ensureCheatTable). Every reader is
@@ -60,6 +61,7 @@ void InitCheatsConfig(config_set_t *configSet)
     gCheatMode = 0;
     gCheatFromGlobal = 0;
     gEnableImage = 0;
+    gEnablePnach = 0;
 
     if (configGetInt(configSet, CONFIG_ITEM_CHEATSSOURCE, &gCheatSource)) {
         // Load the rest of the per-game CHEAT configuration if CHEAT is enabled.
@@ -67,12 +69,14 @@ void InitCheatsConfig(config_set_t *configSet)
             configGetInt(configSet, CONFIG_ITEM_CHEATMODE, &gCheatMode);
         }
         configGetInt(configSet, CONFIG_ITEM_ENABLEIMAGE, &gEnableImage);
+        configGetInt(configSet, CONFIG_ITEM_ENABLEPNACH, &gEnablePnach);
     } else {
         if (configGetInt(configGame, CONFIG_ITEM_ENABLECHEAT, &gEnableCheat) && gEnableCheat) {
             configGetInt(configGame, CONFIG_ITEM_CHEATMODE, &gCheatMode);
             gCheatFromGlobal = 1;
         }
         configGetInt(configGame, CONFIG_ITEM_ENABLEIMAGE, &gEnableImage);
+        configGetInt(configGame, CONFIG_ITEM_ENABLEPNACH, &gEnablePnach);
     }
 
     // Cheats OFF for this launch: reclaim the ~1 MB table a previous cheats-ON launch may have
@@ -101,6 +105,11 @@ const u32 *GetCheatsList(void)
 int GetImageEnabled(void)
 {
     return gEnableImage;
+}
+
+int GetPnachEnabled(void)
+{
+    return gEnablePnach;
 }
 
 const u32 *GetImage(void)

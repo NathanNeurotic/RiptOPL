@@ -26,6 +26,7 @@
 #include "include/mmcesupport.h"  // mmceSendGameID() cross-device game-id (#261)
 #include "include/extern_irx.h"
 #include "include/cheatman.h"
+#include "include/pnachload.h"
 #include "include/sound.h"
 #include "include/bdmevent.h"
 #include "modules/iopcore/common/cdvd_config.h"
@@ -1013,6 +1014,9 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
             return;
     }
     sbLoadImage(pDeviceData->bdmPrefix, game->startup);
+    sbLoadPnachPatches(pDeviceData->bdmPrefix,
+                       (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO) ? partname : NULL,
+                       game->startup, configSet);
 
     if (gRememberLastPlayed) {
         configSetStr(configGetByType(CONFIG_LAST), "last_played", game->startup);

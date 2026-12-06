@@ -62,11 +62,18 @@ typedef struct
     char filename[20]; // CHT: "SLUS_203.70.cht"
 } TarEntryCht;
 
+typedef struct
+{
+    TarEntryBase base;
+    char filename[48]; // PATCHES: "<SERIAL>_<CRC>.pnach" or "<CRC>.pnach"
+} TarEntryPatch;
+
 typedef enum {
     TAR_KIND_ART = 0,
     TAR_KIND_CFG = 1,
     TAR_KIND_CHT = 2,
     TAR_KIND_THM = 3, // the active theme's archive (tarTheme* below); entries are TarEntryArt-sized
+    TAR_KIND_PATCHES = 4,
     TAR_KIND_MAX
 } TarKind;
 

@@ -41,5 +41,8 @@ uint32_t pnachElfCrcInit(void);
 uint32_t pnachElfCrcUpdate(uint32_t crc, const void *data, size_t len);
 uint32_t pnachElfCrcBuffer(const void *data, size_t len);
 int pnachParseBuffer(const char *buf, size_t len, pnach_entry_t *out, int maxEntries, pnach_stats_t *stats);
+// Pack boot/both (place=0/2) byte/short/word entries for `relPath` into `dst` (up to `cap` bytes),
+// appending a 32-bit zero terminator. Returns the block size in bytes (excluding terminator), or 0.
+size_t pnachPackBlock(void *dst, size_t cap, const char *relPath, const pnach_entry_t *entries, int count);
 
 #endif

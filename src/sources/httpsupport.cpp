@@ -28,6 +28,7 @@
 #include "include/config.h"
 #include "include/extern_irx.h"
 #include "include/cheatman.h"
+#include "include/pnachload.h"
 #include "include/mmcesupport.h"
 #include "modules/iopcore/common/cdvd_config.h"
 #include "httpclient.h"
@@ -824,6 +825,7 @@ void HttpSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
             return;
     }
     sbLoadImage(gHttpSupport.localPrefix(), startup);
+    sbLoadPnachPatches(gHttpSupport.localPrefix(), NULL, startup, configSet);
 
     settings = (struct cdvdman_settings_http *)((u8 *)(&http_cdvdman_irx) + i);
 

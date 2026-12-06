@@ -3,6 +3,7 @@
  */
 
 #include "include/pnach.h"
+#include "ee_core/include/pnach_core.h"
 #include <ctype.h>
 #include <string.h>
 
@@ -236,4 +237,95 @@ int pnachParseBuffer(const char *buf, size_t len, pnach_entry_t *out, int maxEnt
     if (stats != NULL)
         *stats = localStats;
     return written;
+}
+
+static size_t pnachNormalizeRelPath(const char *relPath, char *out, size_t outCap)
+{
+    if (relPath == NULL || out == NULL || outCap == 0)
+        return 0;
+
+    const char *p = relPath;
+    for (const char *s = p; *s != '\0'; s++) {
+        if (*s == ':') {
+            p = s + 1;
+            break;
+        }
+    }
+    while (*p == '\\' || *p == '/')
+        p++;
+
+    size_t len = 0;
+    while (*p != '\0' && *p != ';') {
+        if (len + 1 >= outCap)
+            return 0;
+        char c = *p++;
+        if (c >= 'a' && c <= 'z')
+            c -= 'a' - 'A';
+        else if (c == '/')
+            c = '\\';
+        out[len++] = c;
+    }
+    out[len] = '\0';
+    return len;
+}
+
+static int pnachEntryToCoreOp(const pnach_entry_t *e, uint32_t *outKind)
+{
+    if (e->place != PNACH_PLACE_BOOT && e->place != PNACH_PLACE_BOTH)
+        return 0;
+    if (e->type == PNACH_TYPE_WORD) {
+        *outKind = PNACH_CORE_KIND_WORD;
+        return 1;
+    }
+    if (e->type == PNACH_TYPE_SHORT) {
+        *outKind = PNACH_CORE_KIND_SHORT;
+        return 1;
+    }
+    if (e->type == PNACH_TYPE_BYTE) {
+        *outKind = PNACH_CORE_KIND_BYTE;
+        return 1;
+    }
+    return 0;
+}
+
+size_t pnachPackBlock(void *dst, size_t cap, const char *relPath, const pnach_entry_t *entries, int count)
+{
+    char normPath[128];
+    if (dst == NULL || entries == NULL || count <= 0 || ((uintptr_t)dst & 3u) != 0)
+        return 0;
+
+    size_t normLen = pnachNormalizeRelPath(relPath, normPath, sizeof(normPath));
+    if (normLen == 0)
+        return 0;
+
+    uint32_t opCount = 0;
+    uint32_t dummyKind = 0;
+    for (int i = 0; i < count; i++) {
+        if (pnachEntryToCoreOp(&entries[i], &dummyKind))
+            opCount++;
+    }
+    if (opCount == 0 || opCount > 0xFFFFu)
+        return 0;
+
+    uint32_t nameWords = (uint32_t)((normLen + 1u + 3u) / 4u);
+    size_t blockWords = 1u + (size_t)nameWords + (size_t)opCount * 2u;
+    size_t blockBytes = blockWords * sizeof(uint32_t);
+    if (blockBytes + sizeof(uint32_t) > cap)
+        return 0;
+
+    uint32_t *out = static_cast<uint32_t *>(dst);
+    out[0] = PNACH_CORE_PACK_HDR(nameWords, opCount);
+    memset(&out[1], 0, (size_t)nameWords * sizeof(uint32_t));
+    memcpy(&out[1], normPath, normLen + 1u);
+
+    uint32_t *ops = &out[1u + nameWords];
+    for (int i = 0; i < count; i++) {
+        uint32_t kind = 0;
+        if (pnachEntryToCoreOp(&entries[i], &kind)) {
+            *ops++ = PNACH_CORE_PACK_ADDR(kind, entries[i].addr);
+            *ops++ = entries[i].val;
+        }
+    }
+    *ops = 0u;
+    return blockBytes;
 }

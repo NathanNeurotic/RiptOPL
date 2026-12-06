@@ -1847,6 +1847,11 @@ struct UIItem diaCheatConfig[] = {
     {UI_BOOL, CHTCFG_ENABLEIMAGE, 1, 1, _STR_HINT_ENABLEIMAGE, 0, 0, {.intvalue = {1, 1}}},
     {UI_BREAK},
 
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ENABLEPNACH}}},
+    {UI_SPACER},
+    {UI_BOOL, CHTCFG_ENABLEPNACH, 1, 1, _STR_HINT_ENABLEPNACH, 0, 0, {.intvalue = {1, 1}}},
+    {UI_BREAK},
+
     // buttons
     {UI_OK, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_OK}}},
     {UI_BREAK},

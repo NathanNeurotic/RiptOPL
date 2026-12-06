@@ -26,6 +26,7 @@
 #include "include/nativevmc.h"
 #include "include/extern_irx.h"
 #include "include/cheatman.h"
+#include "include/pnachload.h"
 #include "include/gamesource.h"
 #include "include/mmcesupport.h" // mmceSendGameID() cross-device game-id (#261)
 #include "modules/iopcore/common/cdvd_config.h"
@@ -2979,7 +2980,9 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
                 return;
         }
         sbLoadImage(gHDDPrefix, game->startup);
+        sbLoadPnachPatches(gHDDPrefix, NULL, game->startup, configSet);
     } else {
+        pnachClearBlob();
         LOG("HDDSUPPORT launch: no persistent PFS data home; skipping HDD cheats/image sidecars\n");
     }
 

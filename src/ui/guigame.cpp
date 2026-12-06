@@ -56,6 +56,7 @@ static int forceGlobalGSM = 0;
 static int EnableCheat;
 static int CheatMode;
 static int EnableImage; // PS2RD prebuilt cheat-image (.img) $EnableImage toggle
+static int EnablePnach; // Per-ELF PCSX2 .pnach patches $EnablePnach toggle
 
 static int forceGlobalOSDLanguage;
 
@@ -1027,6 +1028,7 @@ static void guiGameSetCheatSettingsState(void)
     diaGetInt(diaCheatConfig, CHTCFG_ENABLECHEAT, &EnableCheat);
     diaGetInt(diaCheatConfig, CHTCFG_CHEATMODE, &CheatMode);
     diaGetInt(diaCheatConfig, CHTCFG_ENABLEIMAGE, &EnableImage);
+    diaGetInt(diaCheatConfig, CHTCFG_ENABLEPNACH, &EnablePnach);
     diaSetEnabled(diaCheatConfig, CHTCFG_CHEATMODE, EnableCheat);
 }
 
@@ -1050,6 +1052,7 @@ void guiGameShowCheatConfig(int neutrinoCore)
     diaSetEnabled(diaCheatConfig, CHTCFG_CHEATMODE, EnableCheat);
     // Neutrino takes .cht codes but has no PS2RD cheat image: that row only applies to the OPL core.
     diaSetEnabled(diaCheatConfig, CHTCFG_ENABLEIMAGE, !neutrinoCore);
+    diaSetEnabled(diaCheatConfig, CHTCFG_ENABLEPNACH, !neutrinoCore);
 
     diaExecuteDialog(diaCheatConfig, -1, 1, &guiGameCheatUpdater);
 }
@@ -1947,6 +1950,7 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
     diaGetInt(diaCheatConfig, CHTCFG_ENABLECHEAT, &EnableCheat);
     diaGetInt(diaCheatConfig, CHTCFG_CHEATMODE, &CheatMode);
     diaGetInt(diaCheatConfig, CHTCFG_ENABLEIMAGE, &EnableImage);
+    diaGetInt(diaCheatConfig, CHTCFG_ENABLEPNACH, &EnablePnach);
 
     if (gCheatSource == SETTINGS_PERGAME) {
         result = configSetInt(configSet, CONFIG_ITEM_CHEATSSOURCE, gCheatSource);
@@ -1964,10 +1968,16 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
             result = configSetInt(configSet, CONFIG_ITEM_ENABLEIMAGE, EnableImage);
         else
             configRemoveKey(configSet, CONFIG_ITEM_ENABLEIMAGE);
+
+        if (EnablePnach != 0)
+            result = configSetInt(configSet, CONFIG_ITEM_ENABLEPNACH, EnablePnach);
+        else
+            configRemoveKey(configSet, CONFIG_ITEM_ENABLEPNACH);
     } else if (gCheatSource == SETTINGS_GLOBAL) {
         configSetInt(configGame, CONFIG_ITEM_ENABLECHEAT, EnableCheat);
         configSetInt(configGame, CONFIG_ITEM_CHEATMODE, CheatMode);
         configSetInt(configGame, CONFIG_ITEM_ENABLEIMAGE, EnableImage);
+        configSetInt(configGame, CONFIG_ITEM_ENABLEPNACH, EnablePnach);
     }
 
 #ifdef PADEMU
@@ -2098,6 +2108,7 @@ void guiGameRemoveGlobalSettings(config_set_t *configGame)
         configRemoveKey(configGame, CONFIG_ITEM_ENABLECHEAT);
         configRemoveKey(configGame, CONFIG_ITEM_CHEATMODE);
         configRemoveKey(configGame, CONFIG_ITEM_ENABLEIMAGE);
+        configRemoveKey(configGame, CONFIG_ITEM_ENABLEPNACH);
 
         // GSM
         configRemoveKey(configGame, CONFIG_ITEM_ENABLEGSM);
@@ -2155,6 +2166,7 @@ void guiGameRemoveSettings(config_set_t *configSet)
         configRemoveKey(configSet, CONFIG_ITEM_ENABLECHEAT);
         configRemoveKey(configSet, CONFIG_ITEM_CHEATMODE);
         configRemoveKey(configSet, CONFIG_ITEM_ENABLEIMAGE);
+        configRemoveKey(configSet, CONFIG_ITEM_ENABLEPNACH);
 
         // OSD Language
         configRemoveKey(configSet, CONFIG_ITEM_OSD_SETTINGS_LANGID);
@@ -2289,12 +2301,14 @@ static void guiGameLoadCheatsConfig(config_set_t *configSet, config_set_t *confi
     EnableCheat = 0;
     CheatMode = 0;
     EnableImage = 0;
+    EnablePnach = 0;
 
     // set global settings.
     gCheatSource = 0;
     configGetInt(configGame, CONFIG_ITEM_ENABLECHEAT, &EnableCheat);
     configGetInt(configGame, CONFIG_ITEM_CHEATMODE, &CheatMode);
     configGetInt(configGame, CONFIG_ITEM_ENABLEIMAGE, &EnableImage);
+    configGetInt(configGame, CONFIG_ITEM_ENABLEPNACH, &EnablePnach);
 
     // override global with per-game settings if available and selected.
     configGetInt(configSet, CONFIG_ITEM_CHEATSSOURCE, &gCheatSource);
@@ -2305,6 +2319,8 @@ static void guiGameLoadCheatsConfig(config_set_t *configSet, config_set_t *confi
             CheatMode = 0;
         if (!configGetInt(configSet, CONFIG_ITEM_ENABLEIMAGE, &EnableImage))
             EnableImage = 0;
+        if (!configGetInt(configSet, CONFIG_ITEM_ENABLEPNACH, &EnablePnach))
+            EnablePnach = 0;
     }
 
     // set gui settings.
@@ -2312,6 +2328,7 @@ static void guiGameLoadCheatsConfig(config_set_t *configSet, config_set_t *confi
     diaSetInt(diaCheatConfig, CHTCFG_ENABLECHEAT, EnableCheat);
     diaSetInt(diaCheatConfig, CHTCFG_CHEATMODE, CheatMode);
     diaSetInt(diaCheatConfig, CHTCFG_ENABLEIMAGE, EnableImage);
+    diaSetInt(diaCheatConfig, CHTCFG_ENABLEPNACH, EnablePnach);
 }
 
 #ifdef PADEMU

@@ -79,6 +79,7 @@ enum CONFIG_INDEX {
 #define CONFIG_ITEM_ENABLECHEAT  "$EnableCheat"
 #define CONFIG_ITEM_CHEATMODE    "$CheatMode"
 #define CONFIG_ITEM_ENABLEIMAGE  "$EnableImage"
+#define CONFIG_ITEM_ENABLEPNACH  "$EnablePnach"
 
 // + NNN: the remembered Select-mode cheat picks (cheatconfig.cpp)
 #define CONFIG_ITEM_CHEAT_SELECTION_PREFIX "$CheatSel"
