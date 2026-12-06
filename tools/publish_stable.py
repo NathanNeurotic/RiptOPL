@@ -470,11 +470,15 @@ def verify_draft_assets(repo, tag, out):
     local = {path.name: path for path in out.iterdir() if path.is_file()}
     if len(remote) != len(assets) or set(remote) != set(local):
         raise ValueError(f"{tag}: remote asset inventory differs from the verified local inventory")
-    downloads = f"https://github.com/{repo}/releases/download/{tag}"
+    url_re = re.compile(
+        rf"https://github\.com/{re.escape(repo)}/releases/download/(?:{re.escape(tag)}|untagged-[0-9a-f]+)/([^/]+)"
+    )
     for name, path in local.items():
         asset = remote[name]
+        match = url_re.fullmatch(asset.get("browser_download_url") or "")
         if (asset.get("state") != "uploaded"
-                or asset.get("browser_download_url") != f"{downloads}/{name}"
+                or match is None
+                or match.group(1) != name
                 or not rolling.same_release_asset(asset, path)):
             raise ValueError(f"{tag}: remote asset failed verification: {name}")
     print(f"Verified all {len(assets)} uploaded assets across {page_count} API pages")
