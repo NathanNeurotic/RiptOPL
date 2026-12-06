@@ -1,5 +1,8 @@
 # Fork-gap status: 2026-10-28
 
+> **FACT — OUT OF DATE as of 2026-11-29.** This historical snapshot last changed in `2baaf3d7706737c59f1081b3db6b6236b6694f73` (2026-11-18T18:47:46-08:00). Its original text is retained unchanged below and does not describe current code. Use the [current RiptOPL register](FORK-GAPS.md) at `e4d4fd3010300a03dd714c3cb76b48cc374da8d5`; every row there is **NOT PS2 tested** unless it cites an exact current-pin console result.
+
+
 > Historical snapshot. The [full late-October-29 refresh](FORK-GAP-FULL-REFRESH-2026-10-29.md) supersedes availability/release wording below; stable IDs and evidence remain preserved.
 
 > Historical snapshot. The [October 29 ecosystem reconciliation](FORK-GAP-ECOSYSTEM-AUDIT-2026-10-29.md)
