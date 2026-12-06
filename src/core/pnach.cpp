@@ -1,0 +1,239 @@
+/*
+ * PCSX2 .pnach patch parser and ELF 32-bit word-XOR CRC helper (#454)
+ */
+
+#include "include/pnach.h"
+#include <ctype.h>
+#include <string.h>
+
+static int pnachIsSpace(char c)
+{
+    return c == ' ' || c == '\t' || c == '\v' || c == '\f' || c == '\r';
+}
+
+static int pnachCaseEq(const char *a, size_t len, const char *lit)
+{
+    size_t i;
+    for (i = 0; i < len; i++) {
+        if (lit[i] == '\0')
+            return 0;
+        if (tolower((unsigned char)a[i]) != tolower((unsigned char)lit[i]))
+            return 0;
+    }
+    return lit[len] == '\0';
+}
+
+static void pnachTrim(const char **p, size_t *len)
+{
+    const char *s = *p;
+    size_t n = *len;
+    while (n > 0 && pnachIsSpace(s[0])) {
+        s++;
+        n--;
+    }
+    while (n > 0 && pnachIsSpace(s[n - 1])) {
+        n--;
+    }
+    *p = s;
+    *len = n;
+}
+
+static int pnachParseHex32(const char *s, size_t len, uint32_t *out)
+{
+    if (len >= 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) {
+        s += 2;
+        len -= 2;
+    }
+    if (len == 0 || len > 8)
+        return 0;
+
+    uint32_t v = 0;
+    for (size_t i = 0; i < len; i++) {
+        unsigned char c = (unsigned char)s[i];
+        uint32_t nib;
+        if (c >= '0' && c <= '9')
+            nib = (uint32_t)(c - '0');
+        else if (c >= 'a' && c <= 'f')
+            nib = (uint32_t)(c - 'a' + 10);
+        else if (c >= 'A' && c <= 'F')
+            nib = (uint32_t)(c - 'A' + 10);
+        else
+            return 0;
+        v = (v << 4) | nib;
+    }
+    *out = v;
+    return 1;
+}
+
+static int pnachParsePlace(const char *s, size_t len, uint8_t *out)
+{
+    if (len != 1)
+        return 0;
+    if (s[0] < '0' || s[0] > '2')
+        return 0;
+    *out = (uint8_t)(s[0] - '0');
+    return 1;
+}
+
+static int pnachParseType(const char *s, size_t len, uint8_t *out)
+{
+    if (pnachCaseEq(s, len, "byte")) {
+        *out = PNACH_TYPE_BYTE;
+        return 1;
+    }
+    if (pnachCaseEq(s, len, "short") || pnachCaseEq(s, len, "le16")) {
+        *out = PNACH_TYPE_SHORT;
+        return 1;
+    }
+    if (pnachCaseEq(s, len, "word") || pnachCaseEq(s, len, "le32")) {
+        *out = PNACH_TYPE_WORD;
+        return 1;
+    }
+    if (pnachCaseEq(s, len, "extended")) {
+        *out = PNACH_TYPE_EXTENDED;
+        return 1;
+    }
+    return 0;
+}
+
+uint32_t pnachElfCrcInit(void)
+{
+    return 0U;
+}
+
+// Matches PCSX2 ElfObject::GetCRC(): sequential 32-bit little-endian word XOR,
+// zero-padding any trailing 1..3 bytes at the end of a stream.
+uint32_t pnachElfCrcUpdate(uint32_t crc, const void *data, size_t len)
+{
+    if (data == NULL || len == 0)
+        return crc;
+
+    const uint8_t *p = static_cast<const uint8_t *>(data);
+    size_t i = 0;
+    for (; i + 4 <= len; i += 4) {
+        uint32_t word = (uint32_t)p[i] |
+                        ((uint32_t)p[i + 1] << 8) |
+                        ((uint32_t)p[i + 2] << 16) |
+                        ((uint32_t)p[i + 3] << 24);
+        crc ^= word;
+    }
+    if (i < len) {
+        uint32_t tail = 0;
+        for (size_t b = 0; i + b < len; b++)
+            tail |= (uint32_t)p[i + b] << (8 * b);
+        crc ^= tail;
+    }
+    return crc;
+}
+
+uint32_t pnachElfCrcBuffer(const void *data, size_t len)
+{
+    return pnachElfCrcUpdate(pnachElfCrcInit(), data, len);
+}
+
+int pnachParseBuffer(const char *buf, size_t len, pnach_entry_t *out, int maxEntries, pnach_stats_t *stats)
+{
+    pnach_stats_t localStats;
+    memset(&localStats, 0, sizeof(localStats));
+
+    if (maxEntries < 0)
+        maxEntries = 0;
+
+    int written = 0;
+    uint8_t currentSection = 0;
+
+    if (buf != NULL && len > 0) {
+        size_t pos = 0;
+        while (pos < len) {
+            size_t lineStart = pos;
+            while (pos < len && buf[pos] != '\n')
+                pos++;
+            size_t lineLen = pos - lineStart;
+            if (pos < len && buf[pos] == '\n')
+                pos++;
+
+            const char *line = buf + lineStart;
+            // Strip '//' inline or full-line comments before trimming.
+            for (size_t i = 0; i + 1 < lineLen; i++) {
+                if (line[i] == '/' && line[i + 1] == '/') {
+                    lineLen = i;
+                    break;
+                }
+            }
+            pnachTrim(&line, &lineLen);
+            if (lineLen == 0 || line[0] == '#')
+                continue;
+
+            if (line[0] == '[' && line[lineLen - 1] == ']') {
+                localStats.sections++;
+                currentSection = (uint8_t)(localStats.sections < 255 ? localStats.sections : 255);
+                continue;
+            }
+
+            if (lineLen < 6 || !pnachCaseEq(line, 6, "patch=")) {
+                localStats.skipped++;
+                continue;
+            }
+
+            const char *fields[5];
+            size_t fieldLens[5];
+            const char *cursor = line + 6;
+            size_t rem = lineLen - 6;
+            int count = 0;
+            int tooManyFields = 0;
+            while (count < 5) {
+                const char *comma = static_cast<const char *>(memchr(cursor, ',', rem));
+                if (comma == NULL) {
+                    fields[count] = cursor;
+                    fieldLens[count] = rem;
+                    pnachTrim(&fields[count], &fieldLens[count]);
+                    count++;
+                    break;
+                }
+                size_t segLen = (size_t)(comma - cursor);
+                fields[count] = cursor;
+                fieldLens[count] = segLen;
+                pnachTrim(&fields[count], &fieldLens[count]);
+                count++;
+                cursor = comma + 1;
+                rem -= segLen + 1;
+                if (count == 5 && rem > 0)
+                    tooManyFields = 1;
+            }
+            if (tooManyFields || count != 5) {
+                localStats.skipped++;
+                continue;
+            }
+
+            uint8_t place = 0;
+            uint8_t type = 0;
+            uint32_t addr = 0;
+            uint32_t val = 0;
+            if (!pnachParsePlace(fields[0], fieldLens[0], &place) ||
+                !pnachCaseEq(fields[1], fieldLens[1], "EE") ||
+                !pnachParseHex32(fields[2], fieldLens[2], &addr) ||
+                !pnachParseType(fields[3], fieldLens[3], &type) ||
+                !pnachParseHex32(fields[4], fieldLens[4], &val)) {
+                localStats.skipped++;
+                continue;
+            }
+
+            localStats.parsed++;
+            if (out != NULL && written < maxEntries) {
+                out[written].addr = addr;
+                out[written].val = val;
+                out[written].place = place;
+                out[written].type = type;
+                out[written].section = currentSection;
+                out[written].pad = 0;
+                written++;
+            } else {
+                localStats.truncated++;
+            }
+        }
+    }
+
+    if (stats != NULL)
+        *stats = localStats;
+    return written;
+}
