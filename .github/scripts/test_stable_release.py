@@ -168,15 +168,17 @@ class StableReleaseTests(unittest.TestCase):
             make_artifacts(root, modular="preview")
             version, out, notes = cut(root, modular="preview")
             names = {p.name for p in out.iterdir()}
-            legacy = set(publish_lite.legacy_update_aliases())
+            legacy = {editions.update_asset(edition, device=device, unpacked=unpacked)
+                      for edition in editions.LITES for device in editions.LITE_DEVICES
+                      for unpacked in (False, True)}
             self.assertFalse(any(name.startswith("1-") for name in names))
             self.assertTrue(legacy.isdisjoint(names))
             sums = (out / "SHA256SUMS.txt").read_text()
             self.assertIsNotNone(publish_stable.updater_view(sums, "RIPTOPLITE-RA-N.ELF"))
             self.assertIsNone(publish_stable.updater_view(sums, "RIPTOPLITE-CORE.ELF"))
-            self.assertIn("still updates in place with Check for Updates", notes)
+            self.assertIn("one-time manual upgrade", notes)
 
-    def test_full_modular_stable_keeps_every_legacy_lite_name_updating(self):
+    def test_full_modular_stable_excludes_legacy_lite_names(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             make_artifacts(root, modular="full")
@@ -184,17 +186,25 @@ class StableReleaseTests(unittest.TestCase):
             build = int(version.rsplit("-", 1)[1])
             sums = (out / "SHA256SUMS.txt").read_text()
             self.assertLessEqual(len(sums.encode()), publish_stable.SUMS_LIMIT)
-            aliases = dict(publish_lite.legacy_update_aliases("full"))
+            aliases = {editions.update_asset(edition, device=device, unpacked=unpacked)
+                       for edition in editions.LITES for device in editions.LITE_DEVICES
+                       for unpacked in (False, True)}
             self.assertEqual(len(aliases), 32)
             self.assertFalse(any(p.name.startswith("1-") for p in out.iterdir()))
             self.assertNotIn("  1-", sums)
             self.assertNotIn("  1-", (out / "SHA256SUMS-ALL.txt").read_text())
             self.assertNotIn("/1-", notes)
-            for old, target in aliases.items():
-                self.assertEqual((out / old).read_bytes(), (out / target).read_bytes(), old)
-                self.assertEqual(publish_stable.updater_view(sums, old)[1], build, old)
-                self.assertIn(f"/{old})", notes)
-            self.assertIn("Legacy updater compatibility files", notes)
+            full_sums = (out / "SHA256SUMS-ALL.txt").read_text()
+            manifest = json.loads((out / "BUILD-MANIFEST-LITE.json").read_text())["builds"]
+            for old in aliases:
+                self.assertFalse((out / old).exists(), old)
+                self.assertNotIn(old, manifest)
+                self.assertNotIn(f"  {old}\n", full_sums)
+                self.assertIsNone(publish_stable.updater_view(sums, old), old)
+                self.assertNotIn(f"/{old})", notes)
+            for name in publish_lite.modular_updates():
+                self.assertEqual(publish_stable.updater_view(sums, name)[1], build, name)
+            self.assertNotIn("Legacy updater compatibility files", notes)
             linked = set(re.findall(r"/releases/download/v1\.3\.0/([^)\s]+)\)", notes))
             self.assertEqual(linked, {p.name for p in out.iterdir() if p.is_file()})
             # Versioned releases keep a download table for every modular build (collapsed, below the main tables).
