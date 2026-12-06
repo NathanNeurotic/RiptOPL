@@ -440,6 +440,51 @@ class StableReleaseTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         publish_stable.verify_draft_assets("o/r", "v1.3.0", out)
 
+    def test_stable_draft_upload_is_serial_and_paced(self):
+        with tempfile.TemporaryDirectory() as temp:
+            a, b = Path(temp) / "A.ELF", Path(temp) / "B.ELF"
+            a.write_bytes(b"a")
+            b.write_bytes(b"b")
+            with patch.object(publish_stable.rolling, "gh") as gh, \
+                    patch.object(publish_stable.time, "sleep") as sleep:
+                publish_stable.upload_stable_draft("o/r", "v1.3.0", SHA, "title", Path("notes"), [str(a), str(b)])
+            calls = gh.call_args_list
+            self.assertEqual(len(calls), 3)
+            self.assertEqual(calls[0].args, ("release", "create", "v1.3.0", "--repo", "o/r", "--target", SHA,
+                                             "--draft", "--title", "title", "--notes-file", "notes"))
+            for call, file in zip(calls[1:], (a, b)):
+                self.assertEqual(call.args, ("release", "upload", "v1.3.0", "--repo", "o/r", str(file)))
+                self.assertEqual(call.kwargs, {"retry": False})
+            sleep.assert_called_once_with(publish_stable.STABLE_UPLOAD_INTERVAL)
+
+    def test_stable_draft_upload_retries_without_clobber(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as temp:
+            file = Path(temp) / "A.ELF"
+            file.write_bytes(b"a")
+            error = subprocess.CalledProcessError(1, "gh")
+            complete = {"name": file.name, "state": "uploaded", "size": 1,
+                        "digest": "sha256:" + hashlib.sha256(b"a").hexdigest()}
+            starter = {"name": file.name, "state": "starter", "id": 12}
+            for remote, expected_calls in (([], 3), ([complete], 2), ([starter], 4)):
+                with self.subTest(remote=remote), \
+                        patch.object(publish_stable.rolling, "gh", side_effect=["", error, "", ""]) as gh, \
+                        patch.object(publish_stable, "draft_assets", return_value=(remote, 1)) as read, \
+                        patch.object(publish_stable.time, "sleep") as sleep:
+                    publish_stable.upload_stable_draft("o/r", "v1.3.0", SHA, "title", Path("notes"), [str(file)])
+                    self.assertEqual(gh.call_count, expected_calls)
+                    read.assert_called_once_with("o/r", "v1.3.0")
+                    self.assertEqual(sleep.call_args_list[0].args, (publish_stable.STABLE_UPLOAD_RETRY_DELAYS[0],))
+                    self.assertTrue(all("--clobber" not in call.args for call in gh.call_args_list))
+                    if remote == [starter]:
+                        self.assertEqual(gh.call_args_list[2].args, ("api", "repos/o/r/releases/assets/12", "-X", "DELETE"))
+            wrong = dict(complete, digest="sha256:wrong")
+            with patch.object(publish_stable.rolling, "gh", side_effect=["", error]) as gh, \
+                    patch.object(publish_stable, "draft_assets", return_value=([wrong], 1)), \
+                    patch.object(publish_stable.time, "sleep"), self.assertRaisesRegex(ValueError, "refusing to overwrite"):
+                publish_stable.upload_stable_draft("o/r", "v1.3.0", SHA, "title", Path("notes"), [str(file)])
+            self.assertEqual(gh.call_count, 2)
+
     def test_publish_marks_stable_latest_then_flips_rolling(self):
         calls = []
 
@@ -452,7 +497,7 @@ class StableReleaseTests(unittest.TestCase):
             out = Path(temp)
             (out / "RIPTOPL.ELF").write_bytes(b"x")
             with patch.object(publish_stable, "preflight"), patch.object(publish_stable, "verify_draft_assets") as verify, \
-                    patch.object(publish_stable.rolling, "upload_verified") as upload, \
+                    patch.object(publish_stable, "upload_stable_draft") as upload, \
                     patch.object(publish_stable.rolling, "update_tag") as tag, patch.object(publish_stable.rolling, "gh", side_effect=gh), \
                     patch.object(publish_stable, "current_stable", return_value="v1.3.0"), \
                     patch.object(publish_stable, "release_state", return_value="published"), \
@@ -460,7 +505,7 @@ class StableReleaseTests(unittest.TestCase):
                 publish_stable.publish("o/r", "v1.3.0", SHA, "RiptOPL 1.3.0", "notes", out)
         upload.assert_called_once()
         verify.assert_called_once_with("o/r", "v1.3.0", out)
-        self.assertFalse(upload.call_args[0][6])  # always a new release, never an overwrite
+        self.assertEqual(upload.call_args[0][:4], ("o/r", "v1.3.0", SHA, "RiptOPL 1.3.0"))
         tag.assert_called_once_with("o/r", "v1.3.0", SHA)
         edits = [c for c in calls if c[:2] == ("release", "edit")]
         self.assertIn("--latest=true", edits[0])
