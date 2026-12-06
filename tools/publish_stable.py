@@ -302,7 +302,10 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
     all_names = names
     names, modular_note = rolling.publish_lite.note_assets(names, version)
     if modular_note:
-        modular_note = modular_note.replace("Choose the features you need from the current rolling Lite release, and packed "\n                                            "or unpacked. The selector shows matching ELF, PSU and RetroAchievements ZIP downloads "\n                                            "when available.",\n                                            "Choose the features and format from the stable RiptOPLite table above.")
+        modular_note = modular_note.replace("Choose the features you need from the current rolling Lite release, and packed "
+                                            "or unpacked. The selector shows matching ELF, PSU and RetroAchievements ZIP downloads "
+                                            "when available.",
+                                            "Choose the features and format from the stable RiptOPLite table above.")
     recommended = [
         (v(kit_archive_name(EDITIONS["ra"])), "For RetroAchievements (experimental); includes the required RA runtime."),
         ("RIPTOPL.ELF", "already installed: replace your RIPTOPL.ELF, or use Check for Updates in RiptOPL.")]
