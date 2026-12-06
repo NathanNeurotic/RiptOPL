@@ -115,7 +115,9 @@ public:
     // list/buffers, GSM. discMode launches carry none of cheats/image/GSM.
     virtual void fillCoreConfig(struct EECoreConfig_t *config, bool discMode, void *raWorkArea, unsigned int raWorkBytes) = 0;
     // ee_core's RA work area for the list loaded now, placed at 'at' in module storage.
-    virtual unsigned int raWorkBytes(const void *at) = 0;
+    // Non-zero cardLimit caps optional experimental-card reservation (e.g. IGROVL_BASE) so cards
+    // fall back to the pulse rather than crowding out the in-game menu overlay.
+    virtual unsigned int raWorkBytes(const void *at, unsigned int cardLimit = 0) = 0;
     // Entries in the loaded RetroAchievements watch list (0 outside that flavour or for an untracked game).
     virtual int raWatchCount() = 0;
     // The in-game menu's CHEATS page (ee_core igrcheats.h): with the menu and the game's cheats on, every cheat of

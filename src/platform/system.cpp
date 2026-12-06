@@ -1533,9 +1533,16 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     /* ee_core's RetroAchievements buffers live at the end of module storage,
        not in its .bss -- see EECoreConfig_t.raWorkArea. ModuleStorageSize is
        64-byte aligned, so the area is too. Same gate as the network modules:
-       an untracked game reserves nothing. */
+       an untracked game reserves nothing. When the in-game menu overlay will
+       share the default storage block, keep optional experimental cards below
+       IGROVL_BASE so they fall back to the pulse instead of displacing the menu. */
     void *raWorkArea = NULL;
-    unsigned int raWorkBytes = sysModeHasNoRATelemetry(mode_str) ? 0 : host::launch().raWorkBytes((u8 *)ModuleStorage + ModuleStorageSize);
+    unsigned int raCardLimit = 0;
+#ifdef IGR_OVERLAY
+    if (gIgrMenu && !(compatflags & COMPAT_MODE_6) && ModuleStorage == (void *)OPL_MOD_STORAGE)
+        raCardLimit = IGROVL_BASE;
+#endif
+    unsigned int raWorkBytes = sysModeHasNoRATelemetry(mode_str) ? 0 : host::launch().raWorkBytes((u8 *)ModuleStorage + ModuleStorageSize, raCardLimit);
     if (raWorkBytes > 0) {
         raWorkArea = (u8 *)ModuleStorage + ModuleStorageSize;
         ModuleStorageSize += (raWorkBytes + 0x3F) & ~0x3F;
