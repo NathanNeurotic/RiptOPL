@@ -1580,9 +1580,11 @@ static int ilinkIdNativeCapable = 1;
 // would otherwise resolve to the global and un-grey them).
 static int coreNeverNeutrino = 0;
 static int compatDefaultCore = 0;
-// The core whose title defaults filled the compatibility checkboxes in guiGameLoadConfig. Saving compares
-// against that core's defaults: the Loader row can change afterwards without refilling the checkboxes.
+// The core and device whose title defaults filled the compatibility checkboxes in guiGameLoadConfig.
+// Saving compares against those defaults: the Loader row can change afterwards without refilling the
+// checkboxes.
 static int compatShownNeutrino = 0;
+static int compatShownDevice = TITLE_DEV_OTHER;
 
 // Appended "Default" (follow the global) enum indices for the per-game Neutrino Video / GSM-comp
 // pickers: values 0..5 / 0..3 persist 1:1 (system.c gsmVideoTokens); "Default" removes the key so
@@ -1868,7 +1870,7 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
     // The screen showed the title default for the core it was loaded with. Saving that unchanged keeps following the
     // defaults (a default limited to one core must not become a saved value that applies to both); anything
     // else is saved, including an explicit 0 ("none"), or the title default would come back.
-    if (compatMode == sbTitleCompatDefault(configSet, compatShownNeutrino))
+    if (compatMode == sbTitleCompatDefault(configSet, compatShownNeutrino, compatShownDevice))
         configRemoveKey(configSet, CONFIG_ITEM_COMPAT);
     else
         result = configSetInt(configSet, CONFIG_ITEM_COMPAT, compatMode);
@@ -2573,7 +2575,8 @@ void guiGameLoadConfig(int id, item_list_t *support, config_set_t *configSet)
     int neverNeutrino = support != NULL && (libListRowView(support, id) == LIB_VIEW_PS1 ||
                                             sourceMode == HTTP_MODE || bdmModeIsPCCF(sourceMode));
     compatShownNeutrino = guiGameDialogCoreIsNeutrino(neverNeutrino, bdmDefaultCoreForMode(sourceMode));
-    compatMode = sbGetCompatModes(configSet, compatShownNeutrino);
+    compatShownDevice = bdmModeIsSIO2(sourceMode) ? TITLE_DEV_MX4SIO : TITLE_DEV_OTHER;
+    compatMode = sbGetCompatModes(configSet, compatShownNeutrino, compatShownDevice);
     for (i = 0; i < COMPAT_MODE_COUNT; ++i)
         diaSetInt(diaCompatConfig, COMPAT_MODE_BASE + i, (compatMode & (1 << i)) > 0 ? 1 : 0);
 

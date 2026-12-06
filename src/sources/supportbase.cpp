@@ -859,7 +859,8 @@ int sbProbeISO9660(const char *path, base_game_info_t *game, u32 layer1_offset, 
 // game has no saved $Compatibility key, and every reader goes through sbGetCompatModes() -- the launch
 // paths and the per-game screen alike -- so the screen always shows what will actually launch. Keep each
 // entry evidence-backed: it changes launches for everyone who never opened that game's settings.
-// `cores` says which loader core the default applies to, for fixes known good on one core only.
+// `cores` and `devices` scope a default to the loader core and storage transport that actually need it
+// (e.g. Wigget's MX4SIO compatibility configs in issue #711).
 #define TITLE_CORE_OPL      0x1
 #define TITLE_CORE_NEUTRINO 0x2
 #define TITLE_CORE_ALL      (TITLE_CORE_OPL | TITLE_CORE_NEUTRINO)
@@ -868,27 +869,73 @@ static const struct
     const char *startup;
     int compatModes;
     int cores;
+    int devices;
 } sbTitleCompatDefaults[] = {
-    {"SLES_511.14", COMPAT_MODE_1, TITLE_CORE_ALL}, // Pro Evolution Soccer 2 (Europe): streamed audio breaks without Accurate Reads (upstream OPL #1686)
-    {"SLUS_210.41", COMPAT_MODE_1, TITLE_CORE_ALL}, // Shadow Hearts: Covenant (USA) disc 1: black screens / lock-ups on area changes and save loads (PCSX2 #7139: Mode 1 fixes it under OPL)
-    {"SLUS_210.44", COMPAT_MODE_1, TITLE_CORE_ALL}, // Shadow Hearts: Covenant (USA) disc 2: same engine and streaming as disc 1
-    {"SLUS_201.51", COMPAT_MODE_2, TITLE_CORE_OPL}, // Klonoa 2 (USA): gameplay micro-stutter on the OPL core, fixed by Synchronous reads (PSX-Place "Klonoa 2 & OPL"); smooth on Neutrino, so left alone there
-    {"SLUS_217.23", COMPAT_MODE_6, TITLE_CORE_ALL}, // Fatal Fury: Battle Archives Volume 2 (USA): black screen with IGR's VBLANK_END handler (upstream OPL #1762)
+    {"SLES_511.14", COMPAT_MODE_1, TITLE_CORE_ALL, TITLE_DEV_ALL}, // Pro Evolution Soccer 2 (Europe): streamed audio breaks without Accurate Reads (upstream OPL #1686)
+    {"SLUS_210.41", COMPAT_MODE_1, TITLE_CORE_ALL, TITLE_DEV_ALL}, // Shadow Hearts: Covenant (USA) disc 1: black screens / lock-ups on area changes and save loads (PCSX2 #7139: Mode 1 fixes it under OPL)
+    {"SLUS_210.44", COMPAT_MODE_1, TITLE_CORE_ALL, TITLE_DEV_ALL}, // Shadow Hearts: Covenant (USA) disc 2: same engine and streaming as disc 1
+    {"SLUS_201.51", COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Klonoa 2 (USA): gameplay micro-stutter on the OPL core, fixed by Synchronous reads (PSX-Place "Klonoa 2 & OPL"); smooth on Neutrino, so left alone there
+    {"SLUS_217.23", COMPAT_MODE_6, TITLE_CORE_ALL, TITLE_DEV_ALL}, // Fatal Fury: Battle Archives Volume 2 (USA): black screen with IGR's VBLANK_END handler (upstream OPL #1762)
     // Jak and Daxter: The Precursor Legacy, every region (USA, Europe and its re-release, Japan and its
     // re-release): hangs on the "Sony presents" screen unless syscalls are unhooked and IGR is off
     // (upstream OPL #1171: "only modes 3 and 6"; PSX-Place OPL game bug reports, page 43: "Unhook
     // Syscalls, disable IGR"; a RiptOPL report of 2026-10-31). Neutrino unhooks the same IDs from its own
     // compat.toml, so the default is for the OPL core only.
-    {"SCUS_971.24", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL},
-    {"SCES_503.61", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL},
-    {"SCES_506.14", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL},
-    {"SCPS_150.21", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL},
-    {"SCPS_550.04", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL},
+    {"SCUS_971.24", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
+    {"SCES_503.61", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
+    {"SCES_506.14", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
+    {"SCPS_150.21", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
+    {"SCPS_550.04", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
+    // MX4SIO per-game compatibility defaults contributed by Wigget (issue #711): only auto-enabled on
+    // MX4SIO (BDM_TYPE_SDC) under the OPL core when no saved $Compatibility key overrides them.
+    {"SCES_538.51", COMPAT_MODE_1 | COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SCUS_971.12", COMPAT_MODE_1 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SCUS_971.24", COMPAT_MODE_1 | COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SCUS_971.98", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SCUS_972.65", COMPAT_MODE_1 | COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SCUS_973.30", COMPAT_MODE_1 | COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLES_526.36", COMPAT_MODE_1 | COMPAT_MODE_4, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLES_530.35", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_201.08", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_202.17", COMPAT_MODE_1 | COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_202.23", COMPAT_MODE_1 | COMPAT_MODE_2 | COMPAT_MODE_3 | COMPAT_MODE_4 | COMPAT_MODE_5 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_204.43", COMPAT_MODE_1 | COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_204.45", COMPAT_MODE_1 | COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_204.53", COMPAT_MODE_1 | COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_204.88", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_206.36", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_206.40", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_206.58", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_206.68", COMPAT_MODE_1 | COMPAT_MODE_2 | COMPAT_MODE_3, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_206.75", COMPAT_MODE_1 | COMPAT_MODE_5, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_207.09", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_207.86", COMPAT_MODE_1 | COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_208.27", COMPAT_MODE_1 | COMPAT_MODE_2 | COMPAT_MODE_3, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_208.73", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_208.82", COMPAT_MODE_1 | COMPAT_MODE_3, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_208.91", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_209.32", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_209.89", COMPAT_MODE_1 | COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_210.91", COMPAT_MODE_1 | COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_212.09", COMPAT_MODE_1 | COMPAT_MODE_2 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_212.53", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_212.62", COMPAT_MODE_5, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_213.76", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_214.26", COMPAT_MODE_2 | COMPAT_MODE_3, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_214.43", COMPAT_MODE_1 | COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_215.37", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_216.33", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_216.50", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_216.72", COMPAT_MODE_2 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_217.23", COMPAT_MODE_1 | COMPAT_MODE_2 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_217.25", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_217.78", COMPAT_MODE_1 | COMPAT_MODE_2 | COMPAT_MODE_3 | COMPAT_MODE_5, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
 };
 
-int sbTitleCompatDefault(config_set_t *configSet, int neutrino)
+int sbTitleCompatDefault(config_set_t *configSet, int neutrino, int devices)
 {
     int core = neutrino ? TITLE_CORE_NEUTRINO : TITLE_CORE_OPL;
+    int modes = 0;
     const char *startup = NULL;
     unsigned int i;
 
@@ -896,21 +943,23 @@ int sbTitleCompatDefault(config_set_t *configSet, int neutrino)
         return 0;
 
     for (i = 0; i < sizeof(sbTitleCompatDefaults) / sizeof(sbTitleCompatDefaults[0]); i++) {
-        if (!strcmp(startup, sbTitleCompatDefaults[i].startup))
-            return (sbTitleCompatDefaults[i].cores & core) ? sbTitleCompatDefaults[i].compatModes : 0;
+        if (!strcmp(startup, sbTitleCompatDefaults[i].startup) &&
+            (sbTitleCompatDefaults[i].cores & core) &&
+            (sbTitleCompatDefaults[i].devices & devices))
+            modes |= sbTitleCompatDefaults[i].compatModes;
     }
 
-    return 0;
+    return modes;
 }
 
-int sbGetCompatModes(config_set_t *configSet, int neutrino)
+int sbGetCompatModes(config_set_t *configSet, int neutrino, int devices)
 {
     int compatModes = 0;
 
     // A saved key wins even when it is 0: the per-game screen saves an explicit 0 for a title that has a
     // default, which is the only way to turn that default off.
     if (configSet != NULL && !configGetInt(configSet, CONFIG_ITEM_COMPAT, &compatModes))
-        compatModes = sbTitleCompatDefault(configSet, neutrino);
+        compatModes = sbTitleCompatDefault(configSet, neutrino, devices);
 
     return compatModes;
 }
@@ -1205,6 +1254,30 @@ int sbPrepare(base_game_info_t *game, config_set_t *configSet, int size_cdvdman,
 void sbUnprepare(void *pCommon)
 {
     memcpy(pCommon, &cdvdman_settings_common_sample, sizeof(struct cdvdman_settings_common));
+}
+
+int sbPrepareDeviceCompat(config_set_t *configSet, struct cdvdman_settings_common *settings, int compatmask, int devices)
+{
+    int effective = sbGetCompatModes(configSet, 0, devices);
+    if (effective == compatmask)
+        return compatmask;
+
+    if (effective & COMPAT_MODE_1)
+        settings->flags |= IOPCORE_COMPAT_ACCU_READS;
+    if (effective & COMPAT_MODE_8)
+        settings->flags |= IOPCORE_COMPAT_ACCU_READS | IOPCORE_COMPAT_SLOW_READS;
+    if (effective & COMPAT_MODE_2)
+        settings->flags |= IOPCORE_COMPAT_ALT_READ;
+    if (effective & COMPAT_MODE_4)
+        settings->flags |= IOPCORE_COMPAT_0_SKIP_VIDEOS;
+    if (effective & COMPAT_MODE_5)
+        settings->flags |= IOPCORE_COMPAT_EMU_DVDDL;
+    if (effective & COMPAT_MODE_6)
+        settings->flags |= IOPCORE_ENABLE_POFF;
+    if (effective & COMPAT_MODE_9)
+        settings->flags |= IOPCORE_COMPAT_SEEK_DELAY;
+
+    return effective;
 }
 
 // Writes the USBLD games of list, except excludeID, to path. 0 only when every entry was written and the
