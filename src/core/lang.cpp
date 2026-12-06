@@ -414,22 +414,42 @@ void lngRefreshBootLanguages(int mode)
 static int lngScanHomeDirectory(void)
 {
     const char *home = configGetHomePath();
-    if (home == NULL || home[0] == '\0')
-        return 0;
-    if (strcmp(home, gBootDir) == 0 || strcmp(home, scannedHomeDir) == 0)
+    if (home == NULL || home[0] == '\0' || strcmp(home, gBootDir) == 0 || strcmp(home, scannedHomeDir) == 0)
         return 0;
 
-    snprintf(scannedHomeDir, sizeof(scannedHomeDir), "%s", home);
-    const size_t len = strlen(scannedHomeDir);
-    const char *sep = (len > 0 && (scannedHomeDir[len - 1] == '/' || scannedHomeDir[len - 1] == '\\' || scannedHomeDir[len - 1] == ':')) ? "" : "/";
+    // Defer latching the home path until it is readable. Storage may mount late.
+    DIR *dir = opendir(home);
+    if (dir == NULL)
+        return 0;
+    closedir(dir);
 
-    int found = 0;
-    char lngPath[256];
-    int length = snprintf(lngPath, sizeof(lngPath), "%s%sLNG", scannedHomeDir, sep);
-    if (length > 0 && length < (int)sizeof(lngPath))
-        found += lngScanDirectory(lngPath, "/", 1);
-    found += lngScanDirectory(scannedHomeDir, sep, 2);
-    return found;
+    char homeBuf[sizeof(scannedHomeDir)];
+    int writtenHome = snprintf(homeBuf, sizeof(homeBuf), "%s", home);
+    if (writtenHome <= 0 || (size_t)writtenHome >= sizeof(homeBuf))
+        return 0;
+
+    const char *separator = strchr(homeBuf, '\\') ? "\\" : "/";
+    int added = lngScanDirectory(homeBuf, separator, 2);
+
+    char lngPath[sizeof(scannedHomeDir) + sizeof("/LNG")];
+    size_t len = strlen(homeBuf);
+    const char *join = separator;
+    if (homeBuf[len - 1] == '/' || homeBuf[len - 1] == '\\' || homeBuf[len - 1] == ':')
+        join = "";
+    int written = snprintf(lngPath, sizeof(lngPath), "%s%sLNG", homeBuf, join);
+    int lngReadable = 0;
+    if (written >= 0 && (size_t)written < sizeof(lngPath)) {
+        DIR *lngDir = opendir(lngPath);
+        if (lngDir != NULL) {
+            closedir(lngDir);
+            added += lngScanDirectory(lngPath, separator, 1);
+            lngReadable = 1;
+        }
+    }
+
+    if (lngReadable || added > 0)
+        snprintf(scannedHomeDir, sizeof(scannedHomeDir), "%s", homeBuf);
+    return added;
 }
 
 void lngRefreshHomeLanguages(int mode)
@@ -440,8 +460,9 @@ void lngRefreshHomeLanguages(int mode)
 
 int lngAddLanguages(char *path, const char *separator, int mode)
 {
-    // Retry CWD before scanning each newly mounted device's conventional LNG.
+    // Retry CWD and resolved settings home before scanning each newly mounted device's LNG.
     (void)lngScanBootDirectory();
+    (void)lngScanHomeDirectory();
     int found = lngScanDirectory(path, separator, 0);
     lngPublishLanguages(mode);
     return found;

@@ -747,7 +747,7 @@ static int netConfigUpdater(int modified)
         diaSetVisible(diaNetConfig, NETCFG_NFS_EMBER_EXPORT, isNFS);
         diaSetVisible(diaNetConfig, NETCFG_LBL_NFS_WRITES, isNFS);
         diaSetVisible(diaNetConfig, NETCFG_NFS_WRITES, isNFS);
-        const int showReconnect = isServer && (gNetworkStartup == 0 || gNetworkStartup >= ERROR_ETH_SMB_CONN);
+        const int showReconnect = isServer;
         diaSetVisible(diaNetConfig, NETCFG_LBL_RECONNECT, showReconnect);
         diaSetVisible(diaNetConfig, NETCFG_RECONNECT, showReconnect);
 
@@ -2628,8 +2628,6 @@ int guiShowDateTime(void)
             guiMsgBox(_l(ok ? _STR_DATE_TIME_SYNCED : _STR_DATE_TIME_ERROR), 0, NULL);
             if (ok) {
                 guiClockZoneKeep();
-                for (i = 0; i < 5; i++)
-                    t[i] = guiClockSyncTime[i];
                 if (guiClockShift(t, guiClockOff)) {
                     for (i = 0; i < 5; i++) {
                         diaSetInt(diaDateTimeConfig, ids[i], t[i]);
