@@ -1,9 +1,8 @@
-"""The menu loads the PS2SDK's own i.LINK pair; games that reset the IOP get RiptOPL's.
+"""Both the menu and ee_core use the PS2SDK's own i.LINK pair.
 
 Launchstation build 972 embeds the PS2SDK iLinkman and IEEE1394_bd_mini, and that pair finds
-FifthFox's drive (SCPH-39001). RiptOPL's menu loads exactly those two, so listing and Ember (which
-keeps the menu's IOP) run on the same driver code. ee_core's module table keeps RiptOPL's pair,
-whose IEEE1394_bd waits out the drive's login hold after an IOP reset.
+FifthFox's drive (SCPH-39001). RiptOPL's menu and native ee_core module table now both load
+those two SDK modules so in-game i.LINK launches run the same working driver stack.
 """
 from pathlib import Path
 import re
@@ -31,8 +30,8 @@ for source in ('src/sources/bdmsupport.cpp', 'src/sources/bdmdevices.cpp'):
     assert '&iLinkman_irx' not in text and '&IEEE1394_bd_irx' not in text, source + ' still loads the fork pair'
 
 system = read('src/platform/system.cpp')
-assert '(void *)&iLinkman_irx;' in system and '(void *)&IEEE1394_bd_irx;' in system, \
-    'games that reset the IOP must keep the fork pair'
+assert '(void *)&iLinkman_sdk_irx;' in system and '(void *)&IEEE1394_bd_sdk_irx;' in system, \
+    'games that reset the IOP must load the SDK pair'
 
 externs = read('include/extern_irx.h')
 for symbol in ('iLinkman_sdk_irx', 'IEEE1394_bd_sdk_irx'):
@@ -47,4 +46,4 @@ for device in lite_devices.DEVICES:
     else:
         assert pairs <= dropped, device + ' lite build keeps ' + str(pairs - dropped)
 
-print('PASS: the menu loads the PS2SDK i.LINK pair, games that reset the IOP load the fork pair')
+print('PASS: both the menu and ee_core load the PS2SDK i.LINK pair')
