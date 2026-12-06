@@ -2379,11 +2379,15 @@ struct UIItem diaAbout[] = {
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Vapor - volca - Volventura - WizardDeliki - Wolf3s - yoshi314", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Vapor - volca - Volventura - Windows10User2", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"YouKnow-sys - zackcage6 - zero35 - zokzot", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"WizardDeliki - Wolf3s - yoshi314 - YouKnow-sys", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"zackcage6 - zero35 - zokzot", -1}}},
     {UI_BREAK},
 
     // no buttons: any button closes the page (diaShowPage)
