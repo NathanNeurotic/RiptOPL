@@ -20,7 +20,7 @@ import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
-from build_edition import LITE, LITE_1_0_0_NAMES, LITE_RA, LITES, EDITIONS, update_asset
+from build_edition import LITE, LITE_RA, LITES, EDITIONS, update_asset
 from lite_devices import DEVICES, device_title, elf_name, modular_network, modular_release_builds
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -298,7 +298,7 @@ def note_assets(names, version):
     modular = modular_downloads(version)
     if not modular.intersection(names):
         return names, ""
-    hidden = set(legacy_update_aliases()) | set(LITE_1_0_0_NAMES)  # update-only names
+    hidden = set(legacy_update_aliases())  # update-only names
     return ([name for name in names if name not in modular and name not in hidden],
             "Choose the features you need from the current rolling Lite release, and packed "
             "or unpacked. The selector shows matching ELF, PSU and RetroAchievements ZIP downloads "
@@ -328,7 +328,7 @@ def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
     kit = f"{base}/releases/download/{EDITIONS['riptopl']['tag']}/RIPTOPL-{version}.zip"
     # Keep direct links to non-loader files for licensing and verification in the collapsed information.
     support = [name for name in sorted(set(names)) if release_table.loader_part(name, version) is None
-               and name not in release_table.LEGACY_UNPACKED and name not in release_table.LITE_1_0_0_NAMES]
+               and name not in release_table.LEGACY_UNPACKED]
     support_links = " · ".join(release_table.link(downloads, name) for name in support)
     return (
         release_table.notice(kit)
