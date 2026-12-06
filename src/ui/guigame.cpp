@@ -2136,6 +2136,12 @@ void guiGameRemoveSettings(config_set_t *configSet)
         configRemoveKey(configSet, CONFIG_ITEM_PARENTAL_LOCK);
         configRemoveKey(configSet, CONFIG_ITEM_RA_DISABLE);
 
+        // Neutrino
+        configRemoveKey(configSet, CONFIG_ITEM_NEUTRINO_ARGS);
+        configRemoveKey(configSet, CONFIG_ITEM_NEUTRINO_VIDEO);
+        configRemoveKey(configSet, CONFIG_ITEM_NEUTRINO_GSMCOMP);
+        configRemoveKey(configSet, CONFIG_ITEM_NEUTRINO_BSDFS);
+
         // GSM
         configRemoveKey(configSet, CONFIG_ITEM_GSMSOURCE);
         configRemoveKey(configSet, CONFIG_ITEM_ENABLEGSM);

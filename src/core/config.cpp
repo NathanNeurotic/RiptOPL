@@ -13,6 +13,7 @@
 #include <new>     // placement new
 #include <ctype.h> // isalpha/isalnum -- libconfig identifier grammar in cfgIsLibconfigIdent
 #include <errno.h>
+#include <unistd.h>
 
 // FIXME: We should not need this function.
 //        Use newlib's 'stat' to get GMT time.
@@ -1526,6 +1527,18 @@ int configWrite(config_set_t *configSet)
         if (configPathIsRawApa(configSet->filename())) {
             LOG("CONFIG blocked dangerous raw APA write path %s; use mounted pfsN: instead\n", configSet->filename());
             gLastSaveErrno = EACCES;
+            return 0;
+        }
+
+        // Clearing all keys in a per-game config deletes the file rather than leaving a 0-byte stub.
+        if (configSet->entries() == NULL && configSet->type() == CONFIG_GAME) {
+            errno = 0;
+            if (unlink(configSet->filenameForOpen()) == 0 || errno == ENOENT) {
+                configSet->clearModified();
+                return 1;
+            }
+            gLastSaveErrno = errno;
+            LOG("CONFIG remove empty %s failed, errno %d\n", configSet->filename(), gLastSaveErrno);
             return 0;
         }
 

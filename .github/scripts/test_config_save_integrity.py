@@ -317,3 +317,5 @@ assert "singleOpenDevice ? -1 : openFile" in save, "MC single-open policy change
 assert "if (curLen < originalLen)" in save, "legacy recovery unexpectedly changed"
 assert "memcmp(chunk, original + at, count)" not in save, "extra readback unexpectedly reintroduced"
 assert 'if (!singleOpenDevice && strncmp(configSet->filename(), "pfs", 3) != 0 &&' in save, "MC/PFS should not allocate a verification snapshot they never read"
+assert "configSet->entries() == NULL && configSet->type() == CONFIG_GAME" in save
+assert "unlink(configSet->filenameForOpen())" in save
