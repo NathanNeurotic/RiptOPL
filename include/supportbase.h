@@ -75,8 +75,15 @@ void sbSetDiscAttributes(config_set_t *config, int isPS1, int isCD); // #System/
 #define TITLE_DEV_OTHER  0x2
 #define TITLE_DEV_ALL    (TITLE_DEV_MX4SIO | TITLE_DEV_OTHER)
 
+struct cdvdman_settings_common;
+
+#ifdef __cplusplus
 int sbTitleCompatDefault(config_set_t *configSet, int neutrino, int devices = TITLE_DEV_OTHER);
 int sbGetCompatModes(config_set_t *configSet, int neutrino, int devices = TITLE_DEV_OTHER);
+#else
+int sbTitleCompatDefault(config_set_t *configSet, int neutrino, int devices);
+int sbGetCompatModes(config_set_t *configSet, int neutrino, int devices);
+#endif
 int sbPrepareDeviceCompat(config_set_t *configSet, struct cdvdman_settings_common *settings, int compatmask, int devices);
 
 void sbEnsureIgrUsbDrivers(int compatmask);
