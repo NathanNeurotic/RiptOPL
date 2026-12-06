@@ -60,15 +60,27 @@ static const TarKindInfo gTarInfo[TAR_KIND_MAX] = {
     {"ART/art.tar", "art_cache.bin", sizeof(TarEntryArt)},
     {"CFG/cfg.tar", "cfg_cache.bin", sizeof(TarEntryCfg)},
     {"CHT/cht.tar", "cht_cache.bin", sizeof(TarEntryCht)},
-    {NULL, NULL, sizeof(TarEntryArt)}}; // THM: loaded by path only (tarLoadFile), no cache
+    {NULL, NULL, sizeof(TarEntryArt)}, // THM: loaded by path only (tarLoadFile), no cache
+    {"PATCHES/patches.tar", "patches_cache.bin", sizeof(TarEntryPatch)}};
 
-static void *s_index[TAR_KIND_MAX] = {NULL, NULL, NULL};
-static u32 s_count[TAR_KIND_MAX] = {0, 0, 0};
-static u32 s_cap[TAR_KIND_MAX] = {0, 0, 0};
-static const TarDevice *s_dev[TAR_KIND_MAX] = {NULL, NULL, NULL};
-static int s_inactive[TAR_KIND_MAX] = {0, 0, 0};
-static char s_exactPath[TAR_KIND_MAX][256] = {{0}, {0}, {0}};
-static int s_isExact[TAR_KIND_MAX] = {0, 0, 0};
+static void *s_index[TAR_KIND_MAX] = {};
+static u32 s_count[TAR_KIND_MAX] = {};
+static u32 s_cap[TAR_KIND_MAX] = {};
+static const TarDevice *s_dev[TAR_KIND_MAX] = {};
+static int s_inactive[TAR_KIND_MAX] = {};
+static char s_exactPath[TAR_KIND_MAX][256] = {};
+static int s_isExact[TAR_KIND_MAX] = {};
+
+static const char *stripFolderPrefix(const char *name)
+{
+    if (!strncasecmp(name, "./", 2))
+        name += 2;
+    if (!strncasecmp(name, "ART/", 4) || !strncasecmp(name, "CFG/", 4) || !strncasecmp(name, "CHT/", 4))
+        name += 4;
+    else if (!strncasecmp(name, "PATCHES/", 8))
+        name += 8;
+    return name;
+}
 
 static const unsigned char s_zeroBlock[TAR_BLOCK_SIZE] __attribute__((aligned(64))) = {0};
 
@@ -345,11 +357,7 @@ static int tarParseFile(TarKind kind, const char *path)
         fullPath[sizeof(fullPath) - 1] = '\0';
 
         // Canonical filename normalization: strip leading directory prefixes
-        const char *cleanName = fullPath;
-        if (!strncasecmp(cleanName, "./", 2))
-            cleanName += 2;
-        if (!strncasecmp(cleanName, "ART/", 4) || !strncasecmp(cleanName, "CFG/", 4) || !strncasecmp(cleanName, "CHT/", 4))
-            cleanName += 4;
+        const char *cleanName = stripFolderPrefix(fullPath);
         // A theme archive made from the folder itself ("tar cf thm_X.tar thm_X"): its files as if at the top.
         if (kind == TAR_KIND_THM && !strncasecmp(cleanName, "thm_", 4) && strchr(cleanName, '/') != NULL)
             cleanName = strchr(cleanName, '/') + 1;
@@ -476,11 +484,7 @@ TarEntryBase *tarFind(TarKind kind, const char *filename)
         if (tarLoadFromAnyDevice(kind) < 0)
             return NULL;
 
-    const char *queryClean = filename;
-    if (!strncasecmp(queryClean, "./", 2))
-        queryClean += 2;
-    if (!strncasecmp(queryClean, "ART/", 4) || !strncasecmp(queryClean, "CFG/", 4) || !strncasecmp(queryClean, "CHT/", 4))
-        queryClean += 4;
+    const char *queryClean = stripFolderPrefix(filename);
 
     u32 entrySize = gTarInfo[kind].entrySize;
     char *base = (char *)s_index[kind];
@@ -535,11 +539,7 @@ TarEntryBase *tarFindExact(TarKind kind, const char *filename)
 {
     if (!s_isExact[kind] || !s_index[kind] || s_count[kind] == 0)
         return NULL;
-    const char *queryClean = filename;
-    if (!strncasecmp(queryClean, "./", 2))
-        queryClean += 2;
-    if (!strncasecmp(queryClean, "ART/", 4) || !strncasecmp(queryClean, "CFG/", 4) || !strncasecmp(queryClean, "CHT/", 4))
-        queryClean += 4;
+    const char *queryClean = stripFolderPrefix(filename);
     u32 entrySize = gTarInfo[kind].entrySize;
     char *base = (char *)s_index[kind];
     for (u32 i = 0; i < s_count[kind]; i++) {

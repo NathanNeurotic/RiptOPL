@@ -465,6 +465,7 @@ prefix=r'''
 #define _sw(v,a) ((void)0)
 #define Skip_BIK_Videos() 0
 #define Skip_Videos_sceMpegIsEnd() ((void)0)
+#define apply_pnach_patches(p) ((void)0)
 enum { DISC_MODE=30,HDD_MODE,ETH_MODE,BDM_MODE,ALL_MODE,COMPAT_MODE_4=1 };
 static struct { int GameMode; char GameID[16]; } cfg;
 #define USE_LOCAL_EECORE_CONFIG __typeof__(cfg) *config=&cfg

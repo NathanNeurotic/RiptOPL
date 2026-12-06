@@ -8,6 +8,7 @@
 #include "include/libview.h"
 #include "include/lang.h"
 #include "include/cheatman.h"
+#include "include/pnachload.h"
 #include "include/pad.h"
 #include "include/pggsm.h"
 #include "../ee_core/include/coreconfig.h"
@@ -121,6 +122,7 @@ public:
 #ifdef IGR_MENU
 static void *igrCheats; // OplLaunch::igrCheatsPlace's block, for fillCoreConfig
 #endif
+static const void *pnachBlob; // OplLaunch::pnachBlobPlace's block, for fillCoreConfig
 
 class OplLaunch final: public LaunchServices
 {
@@ -189,6 +191,7 @@ public:
         // PS2RD .img cheats (item 26). Without this the EE loads the .img into RAM and then never hands
         // the pointer to the core, so LinkImage() had nothing to link and the whole feature was dead.
         config->gImage = !discMode && GetImageEnabled() ? (u32 *)GetImage() : NULL;
+        config->pnachBlob = !discMode ? pnachBlob : NULL;
 
 #ifdef RETROACHIEVEMENTS
         // RetroAchievements: the watch list for this game, already loaded by the launch
@@ -291,6 +294,18 @@ public:
         (void)room;
         return 0;
 #endif
+    }
+
+    unsigned int pnachBlobPlace(void *at, unsigned int room) override
+    {
+        pnachBlob = NULL;
+        size_t bytes = 0;
+        const void *src = pnachGetBlob(&bytes);
+        if (at == NULL || src == NULL || bytes == 0 || bytes > room)
+            return 0;
+        memcpy(at, src, bytes);
+        pnachBlob = at;
+        return (unsigned int)bytes;
     }
 
     const unsigned char *igrRaHunt(const char *file, int *count, int *bytes, int *total, int *unlocked) override

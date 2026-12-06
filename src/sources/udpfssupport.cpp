@@ -22,6 +22,7 @@
 #include "include/system.h"
 #include "include/extern_irx.h"
 #include "include/cheatman.h"
+#include "include/pnachload.h"
 #include "include/gamesource.h"
 #include "include/riptlite.h" // LITE_HAS_*: a RiptOPLite build without this device
 #include "include/ethsupport.h"  // ethGetModulesLoaded() for the UDPFS<->SMB NIC interlock
@@ -974,6 +975,9 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
             return;
     }
     sbLoadImage(udpfsPrefix, game->startup);
+    sbLoadPnachPatches(udpfsPrefix,
+                       (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO) ? partname : NULL,
+                       game->startup, configSet);
 
     if (configGetStrCopy(configSet, CONFIG_ITEM_ALTSTARTUP, filename, sizeof(filename)) == 0)
         strcpy(filename, game->startup);
@@ -1122,6 +1126,9 @@ void UdpfsSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     // patched fails the next SMB or UDPFS launch's sbPrepare ("unable to locate patch zone").
     sbUnprepare((u8 *)(&smb_cdvdman_irx) + index);
     sbLoadImage(udpfsPrefix, game->startup);
+    sbLoadPnachPatches(udpfsPrefix,
+                       (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO) ? partname : NULL,
+                       game->startup, configSet);
 
     if (gPS2Logo) {
         int fd;

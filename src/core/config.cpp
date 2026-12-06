@@ -942,6 +942,7 @@ static const struct
     {"cheat_enable", CONFIG_ITEM_ENABLECHEAT},
     {"cheat_mode", CONFIG_ITEM_CHEATMODE},
     {"cheat_enable_image", CONFIG_ITEM_ENABLEIMAGE},
+    {"cheat_enable_pnach", CONFIG_ITEM_ENABLEPNACH},
     {"pademu_source", CONFIG_ITEM_PADEMUSOURCE},
     {"pademu_enable", CONFIG_ITEM_ENABLEPADEMU},
     {"pademu_settings", CONFIG_ITEM_PADEMUSETTINGS},

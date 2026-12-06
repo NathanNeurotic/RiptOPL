@@ -20,6 +20,7 @@
 #include "include/system.h"
 #include "include/extern_irx.h"
 #include "include/cheatman.h"
+#include "include/pnachload.h"
 #include "include/bdmsupport.h"   // bdmIsUDPBDLoaded() for the SMB<->UDPBD NIC interlock
 #include "include/udpfssupport.h" // udpfsGetModulesLoaded() for the SMB<->UDPFS-filesystem NIC interlock
 #include "include/mmcesupport.h"  // mmceSendGameID() cross-device game-id (#261)
@@ -1404,6 +1405,12 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
     }
     sbUnprepare((u8 *)(&smb_cdvdman_irx) + index);
     sbLoadImage(gEthSupport.prefix(), game->startup);
+    if (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO) {
+        sbCreatePath(game, partname, gEthSupport.prefix(), "\\", 0);
+        sbLoadPnachPatches(gEthSupport.prefix(), partname, game->startup, configSet);
+    } else {
+        sbLoadPnachPatches(gEthSupport.prefix(), NULL, game->startup, configSet);
+    }
 
     if (gPS2Logo) {
         sbCreatePath(game, partname, gEthSupport.prefix(), "\\", 0);
@@ -1579,6 +1586,12 @@ void EthSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
             return;
     }
     sbLoadImage(gEthSupport.prefix(), game->startup);
+    if (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO) {
+        sbCreatePath(game, partname, gEthSupport.prefix(), "\\", 0);
+        sbLoadPnachPatches(gEthSupport.prefix(), partname, game->startup, configSet);
+    } else {
+        sbLoadPnachPatches(gEthSupport.prefix(), NULL, game->startup, configSet);
+    }
 
     settings = (struct cdvdman_settings_smb *)((u8 *)cdvdmanIrx + i);
 

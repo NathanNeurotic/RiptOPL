@@ -1570,6 +1570,27 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
         host::launch().igrCheatsPlace(NULL, 0); // no page (or Mode 6): clear any block left from before
 #endif
 
+    {
+        u8 *at = (u8 *)ModuleStorage + ModuleStorageSize;
+        u32 top;
+        if (ModuleStorage == (void *)OPL_MOD_STORAGE) {
+#ifdef IGR_OVERLAY
+            top = (gIgrMenu && !(compatflags & COMPAT_MODE_6)) ? IGROVL_BASE : 0xD0000;
+#else
+            top = 0xD0000;
+#endif
+        } else {
+            top = ((u32)ModuleStorage < 0x00100000u) ? 0x00100000u : 0x02000000u;
+        }
+        unsigned int room = (u32)at < top ? top - (u32)at : 0;
+        unsigned int bytes = discMode ? 0 : host::launch().pnachBlobPlace(at, room);
+        if (discMode)
+            host::launch().pnachBlobPlace(NULL, 0);
+        ModuleStorageSize += (bytes + 0x3F) & ~0x3F;
+        if (bytes > 0)
+            LOG("PNACH blob: %u bytes at %p (room %u)\n", bytes, at, room);
+    }
+
 #ifdef IGR_OVERLAY
     /* The menu's ACHIEVEMENTS page (RIPPS2 build 94): the game's locked achievements as RA/<startup>.ach had them, in
        the menu's lines (host igrRaHunt), after the cheats and below the overlay. With no room for all of it, the page

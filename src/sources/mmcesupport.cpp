@@ -24,6 +24,7 @@
 #include "include/system.h"
 #include "include/extern_irx.h"
 #include "include/cheatman.h"
+#include "include/pnachload.h"
 #include "include/favsupport.h" // loadFavourites -- a reappearing/disappearing slot updates All Games
 #include "include/gamesource.h"
 #include "include/mmceint.h" // gMmceSupport -- owns the module state (was file-scope statics)
@@ -1399,10 +1400,10 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     int vmc_fds[2] = {-1, -1};
     mmcePrepareVmcSlots(slot->prefix, configSet, vmc_fds, &size_mcemu_irx);
 
-#ifdef RETROACHIEVEMENTS
     const bool iso = !coreLoader && (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO);
     if (iso)
         sbCreatePath(game, partname, slot->prefix, "/", 0);
+#ifdef RETROACHIEVEMENTS
     RaPatchLaunch patch(slot->prefix, game->startup, configSet, iso ? partname : NULL);
     if (!sbGameRAOff(configSet))
         sbLoadWatchList(slot->prefix, game->startup);
@@ -1417,6 +1418,7 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
         }
     }
     sbLoadImage(slot->prefix, game->startup);
+    sbLoadPnachPatches(slot->prefix, iso ? partname : NULL, game->startup, configSet);
 
     if (configGetStrCopy(configSet, CONFIG_ITEM_ALTSTARTUP, filename, sizeof(filename)) == 0)
         strcpy(filename, game->startup);

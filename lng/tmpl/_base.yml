@@ -3070,3 +3070,7 @@ gui_strings:
   string: Cover art is still loading. Try the update again after it finishes.
 - label: UPDATE_ERR_IO_QUEUE
   string: The update could not start because the I/O queue is busy. Try again.
+- label: ENABLEPNACH
+  string: PCSX2 .pnach Patches
+- label: HINT_ENABLEPNACH
+  string: Apply per-ELF PCSX2 .pnach patches from PATCHES/ without a mastercode.

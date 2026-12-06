@@ -13,6 +13,7 @@
 #include "modules.h"
 #include "modmgr.h"
 #include "coreconfig.h"
+#include "pnach_core.h"
 
 #define ALL_MODE -1
 #define BDM_MODE -2
@@ -907,6 +908,71 @@ static void HarvestMoonAWLPatch(int region)
     }
 }
 
+static int pnach_path_matches(const char *path, const char *want)
+{
+    if (want[0] == '*' && want[1] == '\0')
+        return 1;
+
+    const char *s = path;
+    while (*s && *s != ':')
+        s++;
+    if (*s == ':')
+        path = s + 1;
+    while (*path == '\\' || *path == '/')
+        path++;
+
+    while (*want) {
+        char a = *path++;
+        char b = *want++;
+        if (a >= 'a' && a <= 'z')
+            a -= 'a' - 'A';
+        if (b >= 'a' && b <= 'z')
+            b -= 'a' - 'A';
+        if (a == '/')
+            a = '\\';
+        if (b == '/')
+            b = '\\';
+        if (a != b)
+            return 0;
+    }
+
+    return *path == '\0' || *path == ';';
+}
+
+static void apply_pnach_patches(const char *path)
+{
+    USE_LOCAL_EECORE_CONFIG;
+    const u32 *p = (const u32 *)config->pnachBlob;
+
+    if (!p)
+        return;
+
+    while (*p != 0) {
+        u32 hdr = *p++;
+        u32 count = hdr & 0xFFFFu;
+        const char *name = (const char *)p;
+        p += hdr >> 16;
+
+        if (pnach_path_matches(path, name)) {
+            while (count--) {
+                u32 raw = p[0];
+                u32 val = p[1];
+                u32 addr = raw & PNACH_CORE_ADDR_MASK;
+                u32 kind = raw >> PNACH_CORE_KIND_SHIFT;
+                p += 2;
+                if (kind == PNACH_CORE_KIND_BYTE)
+                    *(vu8 *)addr = (u8)val;
+                else if (kind == PNACH_CORE_KIND_SHORT)
+                    *(vu16 *)addr = (u16)val;
+                else if (kind == PNACH_CORE_KIND_WORD)
+                    *(vu32 *)addr = val;
+            }
+        } else {
+            p += count * 2;
+        }
+    }
+}
+
 void apply_patches(const char *path)
 {
     USE_LOCAL_EECORE_CONFIG;
@@ -999,4 +1065,6 @@ void apply_patches(const char *path)
     if (g_compat_mask & COMPAT_MODE_4)
         if (!Skip_BIK_Videos())         // First try to Skip Bink (.BIK) Videos method...
             Skip_Videos_sceMpegIsEnd(); // If - and only if the previous approach didn't work, so try to Skip Videos (sceMpegIsEnd) method.
+
+    apply_pnach_patches(path);
 }

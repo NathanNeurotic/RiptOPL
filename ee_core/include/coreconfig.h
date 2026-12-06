@@ -173,6 +173,8 @@ struct EECoreConfig_t
     u32 raPatchCount;
     u32 raPatchOffset;
 #endif
+    /* Packed per-ELF .pnach place=0/2 patch blob copied into ModuleStorage (#454), or NULL. */
+    const void *pnachBlob;
 };
 
 #define EECORE_IGR_STACK_BYTES (4 * 1024)
