@@ -8,7 +8,7 @@ RetroAchievements, the ZIP with its runtime); every other file gets a row of its
 import re
 from urllib.parse import quote
 
-from build_edition import LEGACY_UNPACKED, LITE_1_0_0_NAMES, UNPAKT
+from build_edition import LEGACY_UNPACKED, UNPAKT
 from lite_devices import DEVICES
 
 LOADERS = {
@@ -80,9 +80,6 @@ def describe(name, version):
     if plain in LEGACY_UNPACKED:
         return len(OTHER), (f"The same build as {LEGACY_UNPACKED[plain]}, under its old name (updater compatibility only), so unpacked loaders "
                             "installed before the rename still update.")
-    if plain in LITE_1_0_0_NAMES:
-        return len(OTHER) + 1, (f"The same build as {LITE_1_0_0_NAMES[plain]}, under the name RiptOPLite 1.0.0's "
-                                "Check for Updates asks for, so 1.0.0 copies still update.")
     for position, (pattern, text) in enumerate(OTHER):
         if re.fullmatch(pattern, plain):
             return position, text
@@ -129,8 +126,8 @@ LITE_FEATURES = {"N": "Networking", "H": "Internal HDD", "X": "MX4SIO", "I": "i.
                  "M": "MMCE"}
 
 
-def lite_table(names, downloads, version):
-    """A versioned release's RiptOPLite downloads: one collapsed row per feature combination."""
+def lite_table(names, downloads, version, *, stable=False):
+    """A versioned release's RiptOPLite downloads: one row per feature combination."""
     from lite_devices import MODULAR_DEVICES
 
     names = set(names)
@@ -156,14 +153,18 @@ def lite_table(names, downloads, version):
                     f"| {cell(('ELF', stem + '-UNPAKT.ELF'), ('PSU', f'APP_{stem}-UNPAKT.psu'))} | {ra_cell} |")
     if not rows:
         return ""
-    return ("<details>\n<summary><strong>RiptOPLite downloads: " + str(len(rows)) + " feature builds</strong></summary>"
+    heading = ("## RiptOPLite downloads\n\n**RiptOPLite downloads: " + str(len(rows)) + " feature builds**" if stable else
+               "<details>\n<summary><strong>RiptOPLite downloads: " + str(len(rows)) + " feature builds</strong></summary>")
+    guidance = ("Pick the smallest build that has your devices. All links below are for this stable release. " if stable else
+                "Pick the smallest build that has your devices, or use the "
+                "[RiptOPLite build picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite). ")
+    return (heading +
             "\n\nEvery build plays from USB and uses standard memory cards; the second column is what it adds. "
-            "Pick the smallest build that has your devices, or use the "
-            "[RiptOPLite build picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite). "
+            + guidance +
             "**ELF** = standalone loader · **PSU** = memory-card install · UNPAKT skips decompression. "
             "RetroAchievements needs Networking; take its ZIP, which carries the RA runtime.\n\n"
             "| Build | Adds | Packed | Unpacked | RetroAchievements (needs N) |\n|---|---|---|---|---|\n"
-            + "\n".join(rows) + "\n\n</details>\n\n")
+            + "\n".join(rows) + ("\n\n" if stable else "\n\n</details>\n\n"))
 
 
 CHANGELOG_OPEN = "<details>\n<summary><strong>Changelog and release information</strong></summary>\n\n"
@@ -171,7 +172,7 @@ CHANGELOG_CLOSE = "\n</details>\n\n"
 KIT_WHY = "Complete installation kit; recommended for new users."
 
 
-def tables(names, downloads, version, kit, recommended=(), kit_why=KIT_WHY, modular=False):
+def tables(names, downloads, version, kit, recommended=(), kit_why=KIT_WHY, modular=False, *, stable=False):
     """Visible download tables; stars identify specific recommended downloads."""
     names = sorted(set(names))
     recommendations = dict(recommended)
@@ -194,7 +195,10 @@ def tables(names, downloads, version, kit, recommended=(), kit_why=KIT_WHY, modu
             package_names.add(name)
     out = ["## Downloads", "", "★ = recommended for the stated use. Use these tables instead of GitHub Assets.", "",
            "| Installation kit | Choose this if… |", "|---|---|", *kits]
-    if modular:
+    if modular and stable:
+        out += ["| [RiptOPLite stable download table](#riptoplite-downloads) | "
+                "Choose custom features; RetroAchievements requires Networking. |"]
+    elif modular:
         out += ["| [RiptOPLite build picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite) | "
                 "Choose custom features; RetroAchievements requires Networking. |"]
     builds, others = {}, []

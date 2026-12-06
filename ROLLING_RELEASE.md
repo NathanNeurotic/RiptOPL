@@ -18,7 +18,7 @@ The full RiptOPL and RetroAchievements editions retain their install kits,
 language packs, release bundles, verified Neutrino companions and separate
 compiler provenance. RiptOPLite carries feature-specific standalone ELFs;
 RiptOPLite RA adds its required pinned RA companion runtime in each ZIP.
-RiptOPLite is modular-only: USB and standard memory cards are baseline, with optional features selected by build code. Installed single-device builds keep updating in place: their old names stay as update-only copies of the matching modular build ([RIPTOPLITE.md](docs/RIPTOPLITE.md#migrating-legacy-single-device-installations)).
+RiptOPLite is modular-only: USB and standard memory cards are baseline, with optional features selected by build code. Retired single-device builds require a one-time manual migration to a matching modular build ([RIPTOPLITE.md](docs/RIPTOPLITE.md#migrating-legacy-single-device-installations)).
 
 Modular Lite adds 64 standard and 32 RA configurations in the same channels.
 They always include USB and standard memory-card support. Feature codes in
@@ -112,7 +112,7 @@ supported PADEMU0 and unpacked RA loaders.
 `rolling-lite` publishes:
 
 - Modular builds: 64 standard and 32 RetroAchievements feature configurations, each packed and unpacked, with matching PSUs and RA runtime ZIPs.
-- One download per configuration and format. The retired single-device names (and the 1.0.0 Lite names) are kept only as update-only copies of the matching modular build, so installed builds keep updating in place; download tables and the picker never list them.
+- One download per configuration and format. Retired single-device updater aliases are no longer generated, listed or published.
 - Verified licenses, source and provenance files, checksums and manifests.
 
 Published ZIP filenames carry version suffixes. Installed ELF and PSU
@@ -144,7 +144,7 @@ A stable release is one versioned GitHub release, tagged `v<version>` (for examp
 holding every build the three rolling channels carry, from one commit: both full install kits,
 every RiptOPL and RetroAchievements variant, debug and bug-report bundles, all current RiptOPLite
 builds (the RA ones as ZIPs with their runtime), languages, sources, manifests, licences and one
-`SHA256SUMS.txt` and a complete `SHA256SUMS-ALL.txt` inventory. The retired Lite names ride along as update-only copies of their modular builds (64 with RA and the 1.0.0 names), so Check for Updates keeps working for installed Lite builds; replace an ELF by hand only to change features. Its notes open with a "pick one" table and the recommended full kit, and a collapsed table lists every RiptOPLite build.
+`SHA256SUMS.txt` and a complete `SHA256SUMS-ALL.txt` inventory. Retired single-device and broken 1.0.0 updater aliases are excluded. Its notes open with the recommended full kit and visible version-pinned download tables, including every modular RiptOPLite build.
 
 To cut one, dispatch **Rolling Release** on `rebuild/main` with `stable_version` (for example
 `1.3.0`) and `publish` on. Every build is then made as a stable build

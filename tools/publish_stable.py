@@ -9,9 +9,7 @@ GitHub release tagged v<version> (v1.3.0):
 * Modular RiptOPLite and RiptOPLite RA: one ELF per feature combination and format, and RA ZIPs with their runtime;
 * every ELF Check for Updates downloads, under the same names as the rolling channels, so each build
   replaces itself with the same variant (Lite USB with Lite USB, RA with RA, PADEMU0 with PADEMU0);
-* each retired single-device RiptOPLite name (RIPTOPLITE-USB.ELF) as an update-only copy of the modular
-  build with the same features (publish_lite.legacy_update_aliases), and again under the name RiptOPLite
-  1.0.0 asks for (1-USB.ELF, build_edition.LITE_1_0_0_NAMES), so every installed copy still updates.
+* only current modular Lite configurations; retired single-device updater aliases are not published.
 
 Every build was made with RIPTOPL_STABLE_VERSION set (tools/stable_channel.py): its version reads
 v1.3.0-<build>, and its Check for Updates reads only GitHub's Latest release and only one that lists
@@ -35,7 +33,7 @@ import zipfile
 from pathlib import Path
 
 from build_configuration import CONFIGURATIONS
-from build_edition import (EDITIONS, LITE, LITE_1_0_0_NAMES, LITES, LITE_DEVICES, edition_display_name, elf_name,
+from build_edition import (EDITIONS, LITE, LITES, LITE_DEVICES, edition_display_name, elf_name,
                            git, kit_archive_name, publishes_unpacked, update_asset, update_channel)
 from stable_channel import STABLE_VERSION
 import publish_editions as rolling
@@ -79,9 +77,6 @@ def expected_update_assets(modular=None):
                 names.add(update_asset(edition, configuration, unpacked=True))
     if modular:
         names.update(rolling.publish_lite.modular_updates(modular))
-        legacy = rolling.publish_lite.legacy_update_aliases(modular)
-        names.update(legacy)
-        names.update(alias for alias, name in LITE_1_0_0_NAMES.items() if name in legacy)
     else:
         for edition in LITES:
             for device in LITE_DEVICES:
@@ -114,9 +109,6 @@ def merge(candidates, root, version, modular=None):
                     raise ValueError(f"{name} collides twice")
             shutil.copyfile(file, out / name)
             origin[name] = edition
-    for alias, name in LITE_1_0_0_NAMES.items():
-        if not modular or (out / name).exists():
-            shutil.copyfile(out / name, out / alias)
     (out / MARKER).write_text(MARKER_TEXT.format(version=version), encoding="utf-8")
     sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
                    for p in sorted(out.iterdir()) if p.is_file())
@@ -221,6 +213,11 @@ def check_naming(out):
 def check_release(out, version, modular=None):
     """The checks a stable build's updater depends on, before anything reaches GitHub."""
     check_naming(out)
+    files = {p.name for p in out.iterdir() if p.is_file()}
+    retired = {update_asset(edition, device=device, unpacked=unpacked)
+               for edition in LITES for device in LITE_DEVICES for unpacked in (False, True)}
+    if any(name.startswith("1-") for name in files) or (modular and files.intersection(retired)):
+        raise ValueError("retired RiptOPLite updater assets must not be published")
     text = (out / "SHA256SUMS.txt").read_text(encoding="utf-8")
     if len(text.encode()) > SUMS_LIMIT:
         raise ValueError(f"SHA256SUMS.txt is {len(text.encode())} bytes; the updater reads at most {SUMS_LIMIT}")
@@ -234,11 +231,6 @@ def check_release(out, version, modular=None):
         raise ValueError("stable updater checksums differ from the full download checksums")
     build = int(version.rsplit("-", 1)[1])
     updates = expected_update_assets(modular) | {MARKER}
-    if not modular:
-        updates |= set(LITE_1_0_0_NAMES)
-    for alias, name in LITE_1_0_0_NAMES.items():
-        if name in updates and (out / alias).read_bytes() != (out / name).read_bytes():
-            raise ValueError(f"{alias} differs from {name}")
     for name in sorted(updates):
         view = updater_view(text, name)
         if view is None or view[1] != build:
@@ -287,22 +279,6 @@ def changes(sha, tag, base):
 RELEASE_BODY_LIMIT = 125000
 
 
-def compatibility_table(names, downloads):
-    """Show actual legacy update-only assets without offering redundant build choices."""
-    aliases = rolling.publish_lite.legacy_update_aliases()
-    aliases = {**aliases, **{old: aliases[target] for old, target in LITE_1_0_0_NAMES.items()
-                             if target in aliases}}
-    rows = [f"| {link(downloads, old)} | {target} |"
-            for old, target in sorted(aliases.items()) if old in names]
-    if not rows:
-        return ""
-    return ("<details>\n<summary><strong>Legacy updater compatibility files</strong></summary>\n\n"
-            "These are aliases of the same modular builds, not additional configurations. "
-            "Use the modular table above for new installations.\n\n"
-            "| Old updater filename | Matching modular build |\n|---|---|\n"
-            + "\n".join(rows) + "\n\n</details>\n\n")
-
-
 def validate_download_table(notes, downloads, names):
     """Every actual distributed asset must have a version-pinned link before publication."""
     linked = set(re.findall(re.escape(downloads + "/") + r"([^\s)]+)\)", notes))
@@ -316,7 +292,7 @@ def validate_download_table(notes, downloads, names):
 
 
 def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
-    """Stable release notes followed by recommended downloads and visible asset tables."""
+    """Lead with visible version-pinned downloads; keep changelog and channel links below."""
     import release_table
 
     base = f"https://github.com/{repo}"
@@ -326,16 +302,32 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
     all_names = names
     names, modular_note = rolling.publish_lite.note_assets(names, version)
     if modular_note:
-        modular_note = modular_note.replace("the current rolling Lite release", "this stable release")
+        modular_note = modular_note.replace("Choose the features you need from the current rolling Lite release, and packed "
+                                            "or unpacked. The selector shows matching ELF, PSU and RetroAchievements ZIP downloads "
+                                            "when available.",
+                                            "Choose the features and format from the stable RiptOPLite table above.")
     recommended = [
         (v(kit_archive_name(EDITIONS["ra"])), "For RetroAchievements (experimental); includes the required RA runtime."),
         ("RIPTOPL.ELF", "already installed: replace your RIPTOPL.ELF, or use Check for Updates in RiptOPL.")]
+    kit = v(kit_archive_name(EDITIONS["riptopl"]))
+    kit_url = f"{downloads}/{kit}"
     notes = (
-        release_table.notice(f"{downloads}/{v(kit_archive_name(EDITIONS['riptopl']))}")
+        f"# RiptOPL {stable} — Stable downloads\n\n"
+        f"[![DOWNLOAD RECOMMENDED FULL KIT](https://img.shields.io/badge/DOWNLOAD_RECOMMENDED_FULL_KIT-176449?style=for-the-badge)]({kit_url})\n\n"
+        "> [!TIP]\n"
+        "> **Start here — use the download tables below, not the GitHub Assets list.**\n"
+        "> Each row explains what to install, which features it includes, and which format to choose. "
+        "All table downloads belong to this stable version.\n\n"
+        + release_table.notice(kit_url).removeprefix(release_table.download_buttons())
+        + release_table.tables(names, downloads, version, kit, recommended,
+                               modular=bool(modular_note), stable=True)
+        + release_table.lite_table(all_names, downloads, version, stable=True)
         + release_table.CHANGELOG_OPEN
         + f"**RiptOPL {stable}** (`{version}`) - stable release, built from [{sha[:8]}]({base}/commit/{sha}).\n\n"
         + modular_note
         + "## Updating\n\n"
+        "All retired single-device RiptOPLite installations require a one-time manual upgrade to a current "
+        "modular build. Their obsolete updater aliases are no longer published.\n\n"
         "Check for Updates in this release installs only the next **stable** release, never a rolling "
         "(development) build, and always the same build you run: RiptOPL stays RiptOPL, RetroAchievements "
         "stays RetroAchievements, a modular RiptOPLite build keeps its selected features, a variant keeps its variant, and a "
@@ -352,11 +344,8 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
         f"[rolling-lite]({base}/releases/tag/rolling-lite).\n\n"
         "[Installation and guides](https://nathanneurotic.github.io/RiptOPL/) - "
         f"[Wiki]({base}/wiki)\n\n"
-        + release_table.CHANGELOG_CLOSE
-        + release_table.tables(names, downloads, version, v(kit_archive_name(EDITIONS["riptopl"])), recommended,
-                               modular=bool(modular_note))
-        + release_table.lite_table(all_names, downloads, version)
-        + (compatibility_table(all_names, downloads) if modular_note else ""))
+        + release_table.download_buttons()
+        + release_table.CHANGELOG_CLOSE)
     validate_download_table(notes, downloads, all_names)
     return notes
 
@@ -416,8 +405,15 @@ def preflight(repo, tag, sha):
         rolling.gh("release", "delete", tag, "--repo", repo, "--yes")
 
 
-def verify_draft_assets(repo, tag, out):
-    """REST pagination is explicit; fail closed if any uploaded asset is stale or missing."""
+# Stable cuts combine all channels into hundreds of assets. Creating a draft
+# with every file in one command bursts uploads and can hit secondary limits.
+# Pace asset writes below 500/hour before accounting for upload duration.
+STABLE_UPLOAD_INTERVAL = 10
+STABLE_UPLOAD_RETRY_DELAYS = (60, 120, 240, 480, 900)
+
+
+def draft_assets(repo, tag):
+    """Read the complete inventory of an unpublished release using REST pagination."""
     releases = json.loads(rolling.gh("api", "--paginate", "--slurp",
                                      f"repos/{repo}/releases?per_page=100"))
     matches = [release for page in releases for release in page if release["tag_name"] == tag]
@@ -426,7 +422,50 @@ def verify_draft_assets(repo, tag, out):
     release_id = matches[0]["id"]
     pages = json.loads(rolling.gh("api", "--paginate", "--slurp",
                                   f"repos/{repo}/releases/{release_id}/assets?per_page=100"))
-    assets = [asset for page in pages for asset in page]
+    return [asset for page in pages for asset in page], len(pages)
+
+
+def upload_stable_draft(repo, tag, sha, title, notes_path, assets):
+    """Create an empty draft and upload serially without clobbering completed files."""
+    rolling.gh("release", "create", tag, "--repo", repo, "--target", sha, "--draft",
+               "--title", title, "--notes-file", str(notes_path), retry=False)
+    for index, file in enumerate(map(Path, assets), 1):
+        if index > 1:
+            time.sleep(STABLE_UPLOAD_INTERVAL)
+        for delay in (*STABLE_UPLOAD_RETRY_DELAYS, None):
+            try:
+                rolling.gh("release", "upload", tag, "--repo", repo, str(file), retry=False)
+                break
+            except subprocess.CalledProcessError:
+                if delay is not None:
+                    print(f"{tag}: {file.name} upload failed; cooling down for {delay}s", file=sys.stderr, flush=True)
+                    time.sleep(delay)
+                remote, _ = draft_assets(repo, tag)
+                matching = [asset for asset in remote if asset["name"] == file.name]
+                if not matching:
+                    if delay is None:
+                        raise
+                    continue
+                if len(matching) != 1:
+                    raise ValueError(f"{tag}: ambiguous draft asset {file.name}")
+                asset = matching[0]
+                # A failed response can mean the upload actually succeeded.
+                if asset.get("state") == "uploaded" and rolling.same_release_asset(asset, file):
+                    break
+                # GitHub can leave a starter asset after a 502; never delete
+                # an uploaded asset, even if its digest differs.
+                if asset.get("state") != "starter":
+                    raise ValueError(f"{tag}: refusing to overwrite unexpected draft asset {file.name}")
+                if delay is None:
+                    raise
+                rolling.gh("api", f"repos/{repo}/releases/assets/{asset['id']}", "-X", "DELETE", retry=False)
+                time.sleep(STABLE_UPLOAD_INTERVAL)
+        print(f"{tag}: staged asset {index}/{len(assets)}: {file.name}", flush=True)
+
+
+def verify_draft_assets(repo, tag, out):
+    """REST pagination is explicit; fail closed if any uploaded asset is stale or missing."""
+    assets, page_count = draft_assets(repo, tag)
     remote = {asset["name"]: asset for asset in assets}
     local = {path.name: path for path in out.iterdir() if path.is_file()}
     if len(remote) != len(assets) or set(remote) != set(local):
@@ -438,7 +477,7 @@ def verify_draft_assets(repo, tag, out):
                 or asset.get("browser_download_url") != f"{downloads}/{name}"
                 or not rolling.same_release_asset(asset, path)):
             raise ValueError(f"{tag}: remote asset failed verification: {name}")
-    print(f"Verified all {len(assets)} uploaded assets across {len(pages)} API pages")
+    print(f"Verified all {len(assets)} uploaded assets across {page_count} API pages")
 
 
 def publish(repo, tag, sha, title, notes, out):
@@ -448,7 +487,7 @@ def publish(repo, tag, sha, title, notes, out):
         notes_path = Path(stream.name)
     try:
         assets = [str(p) for p in sorted(out.iterdir()) if p.is_file()]
-        rolling.upload_verified(repo, tag, sha, title, notes_path, assets, False)
+        upload_stable_draft(repo, tag, sha, title, notes_path, assets)
         verify_draft_assets(repo, tag, out)
         rolling.update_tag(repo, tag, sha)
         rolling.gh("release", "edit", tag, "--repo", repo, "--title", title, "--notes-file", str(notes_path),

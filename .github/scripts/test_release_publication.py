@@ -551,7 +551,8 @@ class PublicationTests(unittest.TestCase):
         expected = {"RIPTOPLITE-N.ELF", "RIPTOPLITE-RA-N-v1.2.0-Beta-3925.zip",
                     "SHA256SUMS.txt", "LICENSE-USMB2.txt"}
         stale = {"RIPTOPLITE-RA-N-v1.2.0-Beta-3924.zip", "RIPTOPLITE-RA-SMB-v1.2.0-Beta-3923.zip",
-                 "APP_RIPTOPLITE-OLD.psu", "RIPTOPLITE-OLD.ELF", "LICENSE-LIBSMB2.txt", "RIPTOPLITE.zip"}
+                 "APP_RIPTOPLITE-OLD.psu", "RIPTOPLITE-OLD.ELF", "LICENSE-LIBSMB2.txt", "RIPTOPLITE.zip",
+                 "RIPTOPLITE-USB.ELF", "RIPTOPLITE-RA-HDD-UNPAKT.ELF"}
         state = expected | stale
         calls = []
 

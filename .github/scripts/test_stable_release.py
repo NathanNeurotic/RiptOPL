@@ -4,7 +4,7 @@ Synthetic builds exercise the publisher's checks and the release layout, not PS2
 * every build carries the stable channel and version, and the two publishers refuse each other's builds;
 * one release holds every channel's files, and Check for Updates in every stable build finds its own
   ELF (same variant) and the stable marker at the release's build number;
-* the notes link to visible download tables at the end;
+* the notes lead with visible download tables;
 * the rolling channels become pre-releases only once a stable release is Latest;
 * a stable build's updater reads only Latest, and only a release listing the stable marker.
 """
@@ -168,14 +168,17 @@ class StableReleaseTests(unittest.TestCase):
             make_artifacts(root, modular="preview")
             version, out, notes = cut(root, modular="preview")
             names = {p.name for p in out.iterdir()}
-            legacy = set(editions.LITE_1_0_0_NAMES) | set(editions.LITE_1_0_0_NAMES.values())
+            legacy = {editions.update_asset(edition, device=device, unpacked=unpacked)
+                      for edition in editions.LITES for device in editions.LITE_DEVICES
+                      for unpacked in (False, True)}
+            self.assertFalse(any(name.startswith("1-") for name in names))
             self.assertTrue(legacy.isdisjoint(names))
             sums = (out / "SHA256SUMS.txt").read_text()
             self.assertIsNotNone(publish_stable.updater_view(sums, "RIPTOPLITE-RA-N.ELF"))
             self.assertIsNone(publish_stable.updater_view(sums, "RIPTOPLITE-CORE.ELF"))
-            self.assertIn("still updates in place with Check for Updates", notes)
+            self.assertIn("one-time manual upgrade", notes)
 
-    def test_full_modular_stable_keeps_every_legacy_lite_name_updating(self):
+    def test_full_modular_stable_excludes_legacy_lite_names(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             make_artifacts(root, modular="full")
@@ -183,18 +186,37 @@ class StableReleaseTests(unittest.TestCase):
             build = int(version.rsplit("-", 1)[1])
             sums = (out / "SHA256SUMS.txt").read_text()
             self.assertLessEqual(len(sums.encode()), publish_stable.SUMS_LIMIT)
-            aliases = dict(publish_lite.legacy_update_aliases("full"))
-            aliases.update({old: aliases[name] for old, name in editions.LITE_1_0_0_NAMES.items()})
-            self.assertEqual(len(aliases), 64)
-            for old, target in aliases.items():
-                self.assertEqual((out / old).read_bytes(), (out / target).read_bytes(), old)
-                self.assertEqual(publish_stable.updater_view(sums, old)[1], build, old)
-                self.assertIn(f"/{old})", notes)
-            self.assertIn("Legacy updater compatibility files", notes)
+            aliases = {editions.update_asset(edition, device=device, unpacked=unpacked)
+                       for edition in editions.LITES for device in editions.LITE_DEVICES
+                       for unpacked in (False, True)}
+            self.assertEqual(len(aliases), 32)
+            self.assertFalse(any(p.name.startswith("1-") for p in out.iterdir()))
+            self.assertNotIn("  1-", sums)
+            self.assertNotIn("  1-", (out / "SHA256SUMS-ALL.txt").read_text())
+            self.assertNotIn("/1-", notes)
+            full_sums = (out / "SHA256SUMS-ALL.txt").read_text()
+            manifest = json.loads((out / "BUILD-MANIFEST-LITE.json").read_text())["builds"]
+            for old in aliases:
+                self.assertFalse((out / old).exists(), old)
+                self.assertNotIn(old, manifest)
+                self.assertNotIn(f"  {old}\n", full_sums)
+                self.assertIsNone(publish_stable.updater_view(sums, old), old)
+                self.assertNotIn(f"/{old})", notes)
+            for name in publish_lite.modular_updates():
+                self.assertEqual(publish_stable.updater_view(sums, name)[1], build, name)
+            self.assertNotIn("Legacy updater compatibility files", notes)
+            for obsolete in ("1-USB.ELF", "RIPTOPLITE-USB.ELF"):
+                (out / obsolete).write_bytes(b"obsolete")
+                with self.assertRaisesRegex(ValueError, "retired RiptOPLite updater assets"):
+                    publish_stable.check_release(out, version, "full")
+                (out / obsolete).unlink()
             linked = set(re.findall(r"/releases/download/v1\.3\.0/([^)\s]+)\)", notes))
             self.assertEqual(linked, {p.name for p in out.iterdir() if p.is_file()})
-            # Versioned releases keep a download table for every modular build (collapsed, below the main tables).
+            # Versioned releases keep a visible download table for every modular build.
             self.assertIn("RiptOPLite downloads: 64 feature builds", notes)
+            self.assertLess(notes.index("## RiptOPLite downloads"), notes.index("Changelog and release information"))
+            self.assertIn("(#riptoplite-downloads)", notes)
+            self.assertNotIn("<summary><strong>RiptOPLite downloads", notes)
             for name in publish_lite.modular_downloads(version, "full"):
                 self.assertIn(f"/{name})", notes)
             self.assertLess(len(notes), 125000)  # GitHub's release body limit
@@ -285,16 +307,11 @@ class StableReleaseTests(unittest.TestCase):
                 self.assertEqual(publish_stable.updater_view(sums, asset)[1], 4400, asset)
             # RiptOPL 5 builds and RA 2, and 16 RiptOPLite, each packed and unpacked: 10 + 4 + 32.
             self.assertEqual(len(publish_stable.expected_update_assets()), 46)
-            # RiptOPLite 1.0.0 asks for 1-USB.ELF (RIPTOPLITE was its macro's value, 1): every RiptOPLite ELF
-            # is there a second time under that name, the same bytes, listed and described like any file.
-            self.assertEqual(len(editions.LITE_1_0_0_NAMES), 32)
-            self.assertEqual(set(editions.LITE_1_0_0_NAMES.values()),
-                             {a for a in publish_stable.expected_update_assets() if a.startswith("RIPTOPLITE-")})
-            for alias, name in editions.LITE_1_0_0_NAMES.items():
-                self.assertEqual((out / alias).read_bytes(), (out / name).read_bytes(), alias)
-                self.assertEqual(publish_stable.updater_view(sums, alias), publish_stable.updater_view(sums, name))
-                self.assertIn(f"[{alias}](", notes)
-            self.assertIn("1-RA-MX4SIO-UNPAKT.ELF", names)
+            # The broken 1.0.0 updater names are retired in all stable modes.
+            self.assertFalse(any(name.startswith("1-") for name in names))
+            self.assertNotIn("  1-", sums)
+            self.assertNotIn("/1-", notes)
+            self.assertIsNone(publish_stable.updater_view(sums, "1-USB.ELF"))
             # Debug and bug-report builds have no updater, so no single ELF of theirs is published.
             self.assertFalse({"RIPTOPL-DEBUG-UART.ELF", "RIPTOPL-DIAG.ELF", "RIPTOPL-DIAG-UNPACKED.ELF"} & names)
             self.assertIn("RIPTOPL-EXTRAS-DS5-UNPAKT.ELF", names)
@@ -321,15 +338,18 @@ class StableReleaseTests(unittest.TestCase):
                       "Recommended for Best Reliability and Compatibility.\n>\n> Regular Build Kit: "
                       "[RIPTOPL-v1.3.0-4400.zip](https://github.com/NathanNeurotic/RiptOPL/releases/download/v1.3.0/"
                       "RIPTOPL-v1.3.0-4400.zip)\n\n")
-            self.assertTrue(notes.startswith(publish_stable.rolling.release_table.download_buttons() + notice))
+            self.assertTrue(notes.startswith("# RiptOPL 1.3.0 — Stable downloads"))
+            self.assertIn(notice, notes)
+            self.assertIn("DOWNLOAD RECOMMENDED FULL KIT", notes)
+            self.assertIn("use the download tables below, not the GitHub Assets list", notes)
             self.assertLess(notes.index("<details>"), notes.index("## Updating"))
             self.assertLess(notes.index("## Updating"), notes.index("</details>"))
-            self.assertLess(notes.index("</details>"), notes.index("## Downloads"))
+            self.assertLess(notes.index("## Downloads"), notes.index("<details>"))
             self.assertLess(notes.index("## Downloads"), notes.index("### Loaders:"))
             self.assertLess(notes.index("### Loaders:"), notes.index("### Other files:"))
             self.assertEqual(notes.count("<details>"), 1)
             self.assertEqual(notes.count("</details>"), 1)
-            self.assertTrue(notes.rstrip().splitlines()[-1].startswith("|"))
+            self.assertTrue(notes.rstrip().endswith("</details>"))
             self.assertIn("★ [Full install kit](https://github.com/NathanNeurotic/RiptOPL/releases/download/v1.3.0/"
                           "RIPTOPL-v1.3.0-4400.zip)", notes)
             self.assertIn("★ [RetroAchievements install kit]", notes)
@@ -440,6 +460,81 @@ class StableReleaseTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         publish_stable.verify_draft_assets("o/r", "v1.3.0", out)
 
+    def test_stable_draft_upload_is_serial_and_paced(self):
+        with tempfile.TemporaryDirectory() as temp:
+            a, b = Path(temp) / "A.ELF", Path(temp) / "B.ELF"
+            a.write_bytes(b"a")
+            b.write_bytes(b"b")
+            with patch.object(publish_stable.rolling, "gh") as gh, \
+                    patch.object(publish_stable.time, "sleep") as sleep:
+                publish_stable.upload_stable_draft("o/r", "v1.3.0", SHA, "title", Path("notes"), [str(a), str(b)])
+            calls = gh.call_args_list
+            self.assertEqual(len(calls), 3)
+            self.assertEqual(calls[0].args, ("release", "create", "v1.3.0", "--repo", "o/r", "--target", SHA,
+                                             "--draft", "--title", "title", "--notes-file", "notes"))
+            for call, file in zip(calls[1:], (a, b)):
+                self.assertEqual(call.args, ("release", "upload", "v1.3.0", "--repo", "o/r", str(file)))
+                self.assertEqual(call.kwargs, {"retry": False})
+            sleep.assert_called_once_with(publish_stable.STABLE_UPLOAD_INTERVAL)
+
+    def test_stable_draft_upload_retries_without_clobber(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as temp:
+            file = Path(temp) / "A.ELF"
+            file.write_bytes(b"a")
+            error = subprocess.CalledProcessError(1, "gh")
+            complete = {"name": file.name, "state": "uploaded", "size": 1,
+                        "digest": "sha256:" + hashlib.sha256(b"a").hexdigest()}
+            starter = {"name": file.name, "state": "starter", "id": 12}
+            for remote, expected_calls in (([], 3), ([complete], 2), ([starter], 4)):
+                with self.subTest(remote=remote), \
+                        patch.object(publish_stable.rolling, "gh", side_effect=["", error, "", ""]) as gh, \
+                        patch.object(publish_stable, "draft_assets", return_value=(remote, 1)) as read, \
+                        patch.object(publish_stable.time, "sleep") as sleep:
+                    publish_stable.upload_stable_draft("o/r", "v1.3.0", SHA, "title", Path("notes"), [str(file)])
+                    self.assertEqual(gh.call_count, expected_calls)
+                    read.assert_called_once_with("o/r", "v1.3.0")
+                    self.assertEqual(sleep.call_args_list[0].args, (publish_stable.STABLE_UPLOAD_RETRY_DELAYS[0],))
+                    self.assertTrue(all("--clobber" not in call.args for call in gh.call_args_list))
+                    if remote == [starter]:
+                        self.assertEqual(gh.call_args_list[2].args, ("api", "repos/o/r/releases/assets/12", "-X", "DELETE"))
+            wrong = dict(complete, digest="sha256:wrong")
+            with patch.object(publish_stable.rolling, "gh", side_effect=["", error]) as gh, \
+                    patch.object(publish_stable, "draft_assets", return_value=([wrong], 1)), \
+                    patch.object(publish_stable.time, "sleep"), self.assertRaisesRegex(ValueError, "refusing to overwrite"):
+                publish_stable.upload_stable_draft("o/r", "v1.3.0", SHA, "title", Path("notes"), [str(file)])
+            self.assertEqual(gh.call_count, 2)
+
+    def test_stable_draft_reconciles_final_upload_attempt(self):
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as temp:
+            file = Path(temp) / "A.ELF"
+            file.write_bytes(b"a")
+            error = subprocess.CalledProcessError(1, "gh")
+            complete = {"name": file.name, "state": "uploaded", "size": 1,
+                        "digest": "sha256:" + hashlib.sha256(b"a").hexdigest()}
+            starter = {"name": file.name, "state": "starter", "id": 12}
+            wrong = dict(complete, digest="sha256:wrong")
+            delays = publish_stable.STABLE_UPLOAD_RETRY_DELAYS
+            attempts = len(delays) + 1
+            for remote, expected_error in (([complete], None), ([], subprocess.CalledProcessError),
+                                           ([starter], subprocess.CalledProcessError), ([wrong], ValueError)):
+                with self.subTest(remote=remote), \
+                        patch.object(publish_stable.rolling, "gh", side_effect=[""] + [error] * attempts) as gh, \
+                        patch.object(publish_stable, "draft_assets",
+                                     side_effect=[([], 1)] * len(delays) + [(remote, 1)]) as read, \
+                        patch.object(publish_stable.time, "sleep") as sleep:
+                    if expected_error is None:
+                        publish_stable.upload_stable_draft("o/r", "v1.3.0", SHA, "title", Path("notes"), [str(file)])
+                    else:
+                        with self.assertRaises(expected_error):
+                            publish_stable.upload_stable_draft("o/r", "v1.3.0", SHA, "title", Path("notes"), [str(file)])
+                    self.assertEqual(read.call_count, attempts)
+                    self.assertEqual(gh.call_count, attempts + 1)
+                    self.assertTrue(all(call.args[:2] == ("release", "upload") for call in gh.call_args_list[1:]))
+                    self.assertEqual([call.args for call in sleep.call_args_list], [(delay,) for delay in delays])
+
     def test_publish_marks_stable_latest_then_flips_rolling(self):
         calls = []
 
@@ -452,7 +547,7 @@ class StableReleaseTests(unittest.TestCase):
             out = Path(temp)
             (out / "RIPTOPL.ELF").write_bytes(b"x")
             with patch.object(publish_stable, "preflight"), patch.object(publish_stable, "verify_draft_assets") as verify, \
-                    patch.object(publish_stable.rolling, "upload_verified") as upload, \
+                    patch.object(publish_stable, "upload_stable_draft") as upload, \
                     patch.object(publish_stable.rolling, "update_tag") as tag, patch.object(publish_stable.rolling, "gh", side_effect=gh), \
                     patch.object(publish_stable, "current_stable", return_value="v1.3.0"), \
                     patch.object(publish_stable, "release_state", return_value="published"), \
@@ -460,7 +555,7 @@ class StableReleaseTests(unittest.TestCase):
                 publish_stable.publish("o/r", "v1.3.0", SHA, "RiptOPL 1.3.0", "notes", out)
         upload.assert_called_once()
         verify.assert_called_once_with("o/r", "v1.3.0", out)
-        self.assertFalse(upload.call_args[0][6])  # always a new release, never an overwrite
+        self.assertEqual(upload.call_args[0][:4], ("o/r", "v1.3.0", SHA, "RiptOPL 1.3.0"))
         tag.assert_called_once_with("o/r", "v1.3.0", SHA)
         edits = [c for c in calls if c[:2] == ("release", "edit")]
         self.assertIn("--latest=true", edits[0])

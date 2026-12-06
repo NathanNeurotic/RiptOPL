@@ -203,13 +203,16 @@ class ChannelTests(unittest.TestCase):
             self.make_root(root, sha, modular="preview")
             path, sums = publish_lite.assemble(root, sha, modular="preview")
             self.assertEqual(publish_lite.verify(path, "preview"), sums)
-            # The preview builds none of the legacy update targets (NM, NXM, NIM, NHSM).
-            self.assertEqual(publish_lite.legacy_update_aliases("preview"), {})
-            for alias in publish_lite.legacy_update_aliases():
+            # No single-device aliases are published in preview or full modular mode.
+            retired = {editions.update_asset(edition, device=device, unpacked=unpacked)
+                       for edition in editions.LITES for device in editions.LITE_DEVICES
+                       for unpacked in (False, True)}
+            for alias in retired:
                 self.assertNotIn(alias, sums)
                 self.assertFalse((path / alias).exists())
-            self.assertEqual(len(publish_lite.legacy_update_aliases()), 32)
-            self.assertEqual(len(publish_lite.expected_assets("full")), 451 + 32)
+            self.assertEqual(len(retired), 32)
+            self.assertTrue(retired.isdisjoint(publish_lite.expected_assets("full")))
+            self.assertEqual(len(publish_lite.expected_assets("full")), 451)
             self.assertTrue(all(device in lite.MODULAR_DEVICES
                                 for _, device in publish_lite.release_builds("full")))
             versioned_sums = [f"{digest}  {name.replace('.zip', f'-{version}.zip')}\n"
@@ -234,15 +237,12 @@ class ChannelTests(unittest.TestCase):
         self.assertEqual(len(updates), 128)
         self.assertTrue(support.isdisjoint(full))
         self.assertTrue(updates <= full)
-        aliases = publish_lite.legacy_update_aliases()
-        self.assertTrue(set(aliases).isdisjoint(full))  # never offered as a download
-        self.assertLessEqual(set(aliases.values()), updates)  # each receives an updatable modular build
-        self.assertEqual(aliases["RIPTOPLITE-USB.ELF"], "RIPTOPLITE-NM.ELF")
-        self.assertEqual(aliases["RIPTOPLITE-RA-HDD-UNPAKT.ELF"], "RIPTOPLITE-RA-NHSM-UNPAKT.ELF")
-        lines = [f"{'a' * 64}  {name}\n" for name in sorted(support | full | set(aliases))]
+        self.assertTrue(retired.isdisjoint(full))
+        self.assertTrue(retired.isdisjoint(updates))
+        lines = [f"{'a' * 64}  {name}\n" for name in sorted(support | full)]
         compact = publish_lite.updater_sums(lines, version, "full")
         self.assertEqual({line[66:] for line in compact.splitlines()},
-                         support | updates | set(aliases) | {f"RIPTOPLITE-RA-N-{version}.zip"})
+                         support | updates | {f"RIPTOPLITE-RA-N-{version}.zip"})
         self.assertLess(len(compact.encode()), publish_lite.SUMS_LIMIT)
 
     def test_a_build_from_another_commit_is_refused(self):
@@ -278,7 +278,7 @@ class ChannelTests(unittest.TestCase):
         self.assertNotIn("RIPTOPLITE-USB.ELF)", body)
         self.assertIn("/releases/download/rolling-lite/SHA256SUMS-ALL.txt)", body)
         self.assertNotIn("RIPTOPLITE-SMB.ELF)", body)
-        self.assertIn("still updates in place with Check for Updates", body)
+        self.assertIn("Upgrade those installations manually once", body)
         legacy = publish_lite.release_notes("a" * 40, version, lambda *a: "b" * 40 + "\x00Add lite")
         self.assertTrue(legacy.startswith(release_table.download_buttons()))
         self.assertNotIn("SHA256SUMS-ALL.txt", legacy)
