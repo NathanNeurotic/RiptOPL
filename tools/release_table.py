@@ -127,7 +127,7 @@ LITE_FEATURES = {"N": "Networking", "H": "Internal HDD", "X": "MX4SIO", "I": "i.
 
 
 def lite_table(names, downloads, version, *, stable=False):
-    """A versioned release's RiptOPLite downloads: one collapsed row per feature combination."""
+    """A versioned release's RiptOPLite downloads: one row per feature combination."""
     from lite_devices import MODULAR_DEVICES
 
     names = set(names)
@@ -153,10 +153,14 @@ def lite_table(names, downloads, version, *, stable=False):
                     f"| {cell(('ELF', stem + '-UNPAKT.ELF'), ('PSU', f'APP_{stem}-UNPAKT.psu'))} | {ra_cell} |")
     if not rows:
         return ""
-    heading = ("## RiptOPLite downloads: " + str(len(rows)) + " feature builds" if stable else\n               "<details>\n<summary><strong>RiptOPLite downloads: " + str(len(rows)) + " feature builds</strong></summary>")\n    return (heading
+    heading = ("## RiptOPLite downloads\n\n**RiptOPLite downloads: " + str(len(rows)) + " feature builds**" if stable else
+               "<details>\n<summary><strong>RiptOPLite downloads: " + str(len(rows)) + " feature builds</strong></summary>")
+    guidance = ("Pick the smallest build that has your devices. All links below are for this stable release. " if stable else
+                "Pick the smallest build that has your devices, or use the "
+                "[RiptOPLite build picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite). ")
+    return (heading +
             "\n\nEvery build plays from USB and uses standard memory cards; the second column is what it adds. "
-            "Pick the smallest build that has your devices, or use the "
-            "[RiptOPLite build picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite). "
+            + guidance +
             "**ELF** = standalone loader · **PSU** = memory-card install · UNPAKT skips decompression. "
             "RetroAchievements needs Networking; take its ZIP, which carries the RA runtime.\n\n"
             "| Build | Adds | Packed | Unpacked | RetroAchievements (needs N) |\n|---|---|---|---|---|\n"
@@ -192,7 +196,7 @@ def tables(names, downloads, version, kit, recommended=(), kit_why=KIT_WHY, modu
     out = ["## Downloads", "", "★ = recommended for the stated use. Use these tables instead of GitHub Assets.", "",
            "| Installation kit | Choose this if… |", "|---|---|", *kits]
     if modular and stable:
-        out += ["| [RiptOPLite stable download table](#riptoplite-downloads-64-feature-builds) | "
+        out += ["| [RiptOPLite stable download table](#riptoplite-downloads) | "
                 "Choose custom features; RetroAchievements requires Networking. |"]
     elif modular:
         out += ["| [RiptOPLite build picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite) | "
