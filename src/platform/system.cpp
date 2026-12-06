@@ -925,10 +925,10 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
         irxptr_tab[modcount++].ptr = (void *)&pccf_game_irx;
     }
     if (modules & CORE_IRX_ILINK) {
-        irxptr_tab[modcount].info = size_iLinkman_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_ILINK);
-        irxptr_tab[modcount++].ptr = (void *)&iLinkman_irx;
-        irxptr_tab[modcount].info = size_IEEE1394_bd_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_ILINKBD);
-        irxptr_tab[modcount++].ptr = (void *)&IEEE1394_bd_irx;
+        irxptr_tab[modcount].info = size_iLinkman_sdk_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_ILINK);
+        irxptr_tab[modcount++].ptr = (void *)&iLinkman_sdk_irx;
+        irxptr_tab[modcount].info = size_IEEE1394_bd_sdk_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_ILINKBD);
+        irxptr_tab[modcount++].ptr = (void *)&IEEE1394_bd_sdk_irx;
     }
     if (!(modules & CORE_IRX_MMCE) && ((modules & (CORE_IRX_MX4SIO | CORE_IRX_VMC)) PADEMU_ARG)) {
         // MMCE must hook the game's own SIO2MAN; preloading the SDK copy can strand its SIO2 lock.

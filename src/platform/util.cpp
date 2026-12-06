@@ -793,14 +793,25 @@ int CheckPS2Logo(int fd, u32 lba)
     w = 0;
     memset(logo, 0, sizeof(logo));
     if ((fd >= 0) && (lba == 0)) { // File-backed modes; descriptor zero is valid.
+        int total = 0;
         lseek(fd, 0, SEEK_SET);
-        w = read(fd, logo, sizeof(logo)) == sizeof(logo);
+        while (total < (int)sizeof(logo)) {
+            int r = read(fd, logo + total, sizeof(logo) - total);
+            if (r <= 0)
+                break;
+            total += r;
+        }
+        w = (total == (int)sizeof(logo));
+        if (!w)
+            LOG("CheckPS2Logo: short/failed read on fd=%d (%d of %d bytes)\n", fd, total, (int)sizeof(logo));
     }
     if ((lba > 0) && (fd == 0)) {      // HDD_MODE
         for (k = 0; k < 12 * 4; k++) { // NB: Disc sector size (2048 bytes) and HDD sector size (512 bytes) differ, hence why we multiplied the number of sectors (12) by 4. Exactly 48 HDD sectors fill the 12*2048 buffer; '<= 48' read one sector past the end.
             w = !(hddReadSectors(lba + k, 1, buffer));
-            if (!w)
+            if (!w) {
+                LOG("CheckPS2Logo: hddReadSectors failed at lba=%u\n", (unsigned int)(lba + k));
                 break;
+            }
             buffer = (char *)buffer + 512;
         }
     }
@@ -828,20 +839,23 @@ int CheckPS2Logo(int fd, u32 lba)
             }
             // PS2LOGO NTSC Checksum = 0x120519
             // PS2LOGO PAL  Checksum = 0x1555AB
-            snprintf(text, sizeof(text), "%s Disc PS2 Logo(checksum 0x%06X) & %s console ", ((ps2logochecksum == 0x1555AB) ? "PAL" : "NTSC"), ps2logochecksum, ((ConsoleRegion == CONSOLE_REGION_EUROPE) ? "PAL" : "NTSC"));
+            snprintf(text, sizeof(text), "%s Disc PS2 Logo(checksum 0x%06X) & %s console ", ((ps2logochecksum == 0x1555AB) ? "PAL" : "NTSC"), (unsigned int)ps2logochecksum, ((ConsoleRegion == CONSOLE_REGION_EUROPE) ? "PAL" : "NTSC"));
             if (((ps2logochecksum == 0x1555AB) && (ConsoleRegion == CONSOLE_REGION_EUROPE)) || ((ps2logochecksum == 0x120519) && (ConsoleRegion != CONSOLE_REGION_EUROPE))) {
                 ValidPS2Logo = 1;
                 strcat(text, "match.");
             } else {
                 strcat(text, "don't match!");
             }
+            LOG("CheckPS2Logo: %s\n", text);
             if (gEnableDebug)
                 host::ui().warning(text, 12);
         } else {
+            LOG("CheckPS2Logo: invalid first byte 0 (fd=%d, lba=%u)\n", fd, (unsigned int)lba);
             if (gEnableDebug)
                 host::ui().warning("Not a valid PS2 Logo first byte!", 12);
         }
     } else {
+        LOG("CheckPS2Logo: failed reading first 12 disc sectors (fd=%d, lba=%u)\n", fd, (unsigned int)lba);
         if (gEnableDebug)
             host::ui().warning("Error reading first 12 disc sectors (PS2 Logo)!", 25);
     }
