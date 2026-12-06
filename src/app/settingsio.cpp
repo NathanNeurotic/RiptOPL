@@ -1642,6 +1642,8 @@ void _loadConfig()
             result = tryAlternateDevice(lscstatus);
             diagLog("settings: other devices tried, now 0x%x from %s", result, configGetLoadDir());
         }
+        // If config lived in a directory outside CWD, scan that home (and home/LNG) before applying language.
+        lngRefreshHomeLanguages(-1);
         // RiptOPLite: the file's source settings are the full build's; keep them to write back (riptlite.cpp).
         liteRememberDeviceKeys((result & CONFIG_OPL) ? configGetByType(CONFIG_OPL) : NULL);
 

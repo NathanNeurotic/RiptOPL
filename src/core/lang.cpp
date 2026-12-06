@@ -29,6 +29,7 @@ static int languageCapacity = 0;
 static language_t *languages;
 static char **guiLangNames;
 static char scannedBootDir[sizeof(gBootDir)];
+static char scannedHomeDir[256];
 static unsigned char scanPriority; // 2: CWD, 1: CWD/LNG, 0: other LNG locations
 // Valid matching filenames, including duplicates.
 static int scanFoundFiles;
@@ -398,7 +399,8 @@ static void lngPublishLanguages(int mode)
 
     const char *saved;
     if (configGetStr(configGetByType(CONFIG_OPL), CONFIG_OPL_LANGUAGE, &saved)) {
-        if (lngSetGuiValue(lngFindGuiID(saved), 1))
+        int id = lngFindGuiID(saved);
+        if (id > 0 && lngSetGuiValue(id, 1))
             host::app().moduleUpdateMenu(mode, 0, 1);
     }
 }
@@ -406,6 +408,33 @@ static void lngPublishLanguages(int mode)
 void lngRefreshBootLanguages(int mode)
 {
     if (lngScanBootDirectory() > 0)
+        lngPublishLanguages(mode);
+}
+
+static int lngScanHomeDirectory(void)
+{
+    const char *home = configGetHomePath();
+    if (home == NULL || home[0] == '\0')
+        return 0;
+    if (strcmp(home, gBootDir) == 0 || strcmp(home, scannedHomeDir) == 0)
+        return 0;
+
+    snprintf(scannedHomeDir, sizeof(scannedHomeDir), "%s", home);
+    const size_t len = strlen(scannedHomeDir);
+    const char *sep = (len > 0 && (scannedHomeDir[len - 1] == '/' || scannedHomeDir[len - 1] == '\\' || scannedHomeDir[len - 1] == ':')) ? "" : "/";
+
+    int found = 0;
+    char lngPath[256];
+    int length = snprintf(lngPath, sizeof(lngPath), "%s%sLNG", scannedHomeDir, sep);
+    if (length > 0 && length < (int)sizeof(lngPath))
+        found += lngScanDirectory(lngPath, "/", 1);
+    found += lngScanDirectory(scannedHomeDir, sep, 2);
+    return found;
+}
+
+void lngRefreshHomeLanguages(int mode)
+{
+    if (lngScanHomeDirectory() > 0)
         lngPublishLanguages(mode);
 }
 

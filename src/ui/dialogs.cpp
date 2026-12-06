@@ -295,6 +295,8 @@ struct UIItem diaNetConfig[] = {
 
     // buttons
     {UI_BUTTON, NETCFG_OK, 1, 1, -1, 0, 0, {.label = {NULL, -1}}},
+    {UI_BREAK},
+    {UI_LABEL, NETCFG_LBL_RECONNECT, 1, 1, -1, -40, 0, {.label = {NULL, _STR_RECONNECT}}},
     {UI_SPACER},
     {UI_BUTTON, NETCFG_RECONNECT, 1, 1, -1, 0, 0, {.label = {NULL, _STR_RECONNECT}}},
 

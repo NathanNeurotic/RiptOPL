@@ -328,6 +328,7 @@ char gMMCEPrefix[32];
 int gRememberLastPlayed;
 int KeyPressedOnce;
 static int gBootAwaitsInternalDrive; // Default Menu is HDD Games and the internal exFAT/FAT32 page is not up yet
+static int gBootAwaitsUdpbd;         // Default Menu is Network Games with UDPBD/UDPFS(BD) and massN: page is not up yet
 int gAutoStartLastPlayed;
 int RemainSecs, DisableCron;
 clock_t CronStart;
@@ -1917,10 +1918,12 @@ static void deferredInit(void)
             bootMode = HTTP_MODE;
         else if (gNetworkProtocol == NET_PROTO_UDPBD || gNetworkProtocol == NET_PROTO_UDPFSBD) {
             // Block transports appear as a massN: page, and only once the device has attached; if it
-            // has not by now, the fallback below applies as before.
+            // has not by now, arm oplBootPageArrived() to switch onto it once it finishes attaching.
+            gBootAwaitsUdpbd = 1;
             for (int i = BDM_MODE; i <= BDM_MODE_LAST; i++) {
-                if (list_support[i].support != NULL && bdmModeIsUDPBD(i)) {
+                if (list_support[i].support != NULL && list_support[i].menuItem.visible && bdmModeIsUDPBD(i)) {
                     bootMode = i;
+                    gBootAwaitsUdpbd = 0;
                     break;
                 }
             }
@@ -1952,6 +1955,8 @@ static void deferredInit(void)
         bootMode = MMCE_MODE1;
     if (bootMode != HDD_MODE)
         gBootAwaitsInternalDrive = 0; // All Games (or a drive page already up) took the boot
+    if (bootMode != ETH_MODE)
+        gBootAwaitsUdpbd = 0;
     if (list_support[bootMode].support == NULL ||
         (isMmceMode(bootMode) && !list_support[bootMode].menuItem.visible)) {
         if (list_support[MMCE_MODE].support != NULL && list_support[MMCE_MODE].menuItem.visible != 0)
@@ -1984,9 +1989,14 @@ static void deferredInit(void)
 // has not pressed anything, so a page they already chose is never pulled away from them.
 void oplBootPageArrived(int mode)
 {
-    if (!gBootAwaitsInternalDrive || !bdmModeIsATA(mode))
+    int takeAta = gBootAwaitsInternalDrive && bdmModeIsATA(mode);
+    int takeUdpbd = gBootAwaitsUdpbd && bdmModeIsUDPBD(mode);
+    if (!takeAta && !takeUdpbd)
         return;
-    gBootAwaitsInternalDrive = 0;
+    if (takeAta)
+        gBootAwaitsInternalDrive = 0;
+    if (takeUdpbd)
+        gBootAwaitsUdpbd = 0;
     if (KeyPressedOnce || list_support[mode].support == NULL)
         return;
     struct gui_update_t *id = guiOpCreate(GUI_OP_SELECT_MENU);

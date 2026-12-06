@@ -437,6 +437,7 @@ enum UI_ITEMS {
     // Network page, SMB: the optional Ember share (gPCEmberShareName). Appended last so no earlier id moves.
     NETCFG_LBL_SMB_EMBER_SHARE,
     NETCFG_SMB_EMBER_SHARE,
+    NETCFG_LBL_RECONNECT,
 };
 
 constexpr int COMPAT_NOEXIT = 0x70000000;

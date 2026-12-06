@@ -1601,6 +1601,20 @@ void bdmLoadBlockDeviceModules(void)
         host::ui().bootStatusStickyCopy(status);
     }
 #endif
+
+    // Recheck late UDPBD roots once per enabled session on the IO worker.
+    static int udpbdSecondProbeDone = 0;
+    if (!udpbdModLoaded)
+        udpbdSecondProbeDone = 0;
+    else if (!udpbdSecondProbeDone && !bdmAutoLaunch) {
+        char udpbdRoot[16];
+        int waitedMs;
+        udpbdSecondProbeDone = 1;
+        for (waitedMs = 0; waitedMs < 1500 && !bdmGetDeviceRootByType(BDM_TYPE_UDPBD, udpbdRoot, sizeof(udpbdRoot)); waitedMs += 100)
+            DelayThread(100 * 1000);
+        bdmProbeMassSlots("after-udpbd-settle");
+        bdmForceDeviceRefresh();
+    }
 }
 
 // Auto Loading retries its own mass device. The menu discovery settles above must not delay its IO
