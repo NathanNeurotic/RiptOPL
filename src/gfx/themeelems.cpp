@@ -1312,6 +1312,10 @@ void thmPrefetchViewArtwork(const theme_elems_t *family, struct menu_list *menu,
         next = backwards ? row->next : row->prev;
     if (next == NULL || next == row || next->item.isFolder)
         return;
+    item_list_t *list = static_cast<item_list_t *>(menu->item->userdata);
+    const char *startup = list != NULL ? gsOf(list)->startup(list, next->item.id) : NULL;
+    if (list == NULL || startup == NULL || startup[0] == '\0' || cacheRequestIsSIO2(list, startup))
+        return;
     for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
         mutable_image_t *image = viewArtwork(elem, menu, next, info);
         if (image == NULL || image->cache->count() < 2)

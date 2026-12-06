@@ -2656,6 +2656,7 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
         infoArtworkWaiting = thmPrepareInfoArtwork(elems, selected_item, row);
     } else {
         infoArtworkRow = NULL;
+        infoArtworkWaiting = false;
     }
 
     while (elem) {
