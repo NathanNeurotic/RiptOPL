@@ -437,13 +437,14 @@ def upload_stable_draft(repo, tag, sha, title, notes_path, assets):
                 rolling.gh("release", "upload", tag, "--repo", repo, str(file), retry=False)
                 break
             except subprocess.CalledProcessError:
-                if delay is None:
-                    raise
-                print(f"{tag}: {file.name} upload failed; cooling down for {delay}s", file=sys.stderr, flush=True)
-                time.sleep(delay)
+                if delay is not None:
+                    print(f"{tag}: {file.name} upload failed; cooling down for {delay}s", file=sys.stderr, flush=True)
+                    time.sleep(delay)
                 remote, _ = draft_assets(repo, tag)
                 matching = [asset for asset in remote if asset["name"] == file.name]
                 if not matching:
+                    if delay is None:
+                        raise
                     continue
                 if len(matching) != 1:
                     raise ValueError(f"{tag}: ambiguous draft asset {file.name}")
@@ -455,6 +456,8 @@ def upload_stable_draft(repo, tag, sha, title, notes_path, assets):
                 # an uploaded asset, even if its digest differs.
                 if asset.get("state") != "starter":
                     raise ValueError(f"{tag}: refusing to overwrite unexpected draft asset {file.name}")
+                if delay is None:
+                    raise
                 rolling.gh("api", f"repos/{repo}/releases/assets/{asset['id']}", "-X", "DELETE", retry=False)
                 time.sleep(STABLE_UPLOAD_INTERVAL)
         print(f"{tag}: staged asset {index}/{len(assets)}: {file.name}", flush=True)
