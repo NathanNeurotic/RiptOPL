@@ -9,8 +9,7 @@ GitHub release tagged v<version> (v1.3.0):
 * Modular RiptOPLite and RiptOPLite RA: one ELF per feature combination and format, and RA ZIPs with their runtime;
 * every ELF Check for Updates downloads, under the same names as the rolling channels, so each build
   replaces itself with the same variant (Lite USB with Lite USB, RA with RA, PADEMU0 with PADEMU0);
-* each retired single-device RiptOPLite name (RIPTOPLITE-USB.ELF) as an update-only copy of the modular
-  build with the same features (publish_lite.legacy_update_aliases); the broken 1.0.0 updater names are retired.
+* only current modular Lite configurations; retired single-device updater aliases are not published.
 
 Every build was made with RIPTOPL_STABLE_VERSION set (tools/stable_channel.py): its version reads
 v1.3.0-<build>, and its Check for Updates reads only GitHub's Latest release and only one that lists
@@ -78,7 +77,6 @@ def expected_update_assets(modular=None):
                 names.add(update_asset(edition, configuration, unpacked=True))
     if modular:
         names.update(rolling.publish_lite.modular_updates(modular))
-        names.update(rolling.publish_lite.legacy_update_aliases(modular))
     else:
         for edition in LITES:
             for device in LITE_DEVICES:
@@ -278,20 +276,6 @@ def changes(sha, tag, base):
 RELEASE_BODY_LIMIT = 125000
 
 
-def compatibility_table(names, downloads):
-    """Show actual legacy update-only assets without offering redundant build choices."""
-    aliases = rolling.publish_lite.legacy_update_aliases()
-    rows = [f"| {link(downloads, old)} | {target} |"
-            for old, target in sorted(aliases.items()) if old in names]
-    if not rows:
-        return ""
-    return ("<details>\n<summary><strong>Legacy updater compatibility files</strong></summary>\n\n"
-            "These are aliases of the same modular builds, not additional configurations. "
-            "Use the modular table above for new installations.\n\n"
-            "| Old updater filename | Matching modular build |\n|---|---|\n"
-            + "\n".join(rows) + "\n\n</details>\n\n")
-
-
 def validate_download_table(notes, downloads, names):
     """Every actual distributed asset must have a version-pinned link before publication."""
     linked = set(re.findall(re.escape(downloads + "/") + r"([^\s)]+)\)", notes))
@@ -332,13 +316,12 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
         + release_table.tables(names, downloads, version, kit, recommended,
                                modular=bool(modular_note), stable=True)
         + release_table.lite_table(all_names, downloads, version, stable=True)
-        + (compatibility_table(all_names, downloads) if modular_note else "")
         + release_table.CHANGELOG_OPEN
         + f"**RiptOPL {stable}** (`{version}`) - stable release, built from [{sha[:8]}]({base}/commit/{sha}).\n\n"
         + modular_note
         + "## Updating\n\n"
-        "RiptOPLite 1.0.0 builds using the broken 1-*.ELF updater names must be upgraded manually once. "
-        "Choose the matching current build; these obsolete compatibility files are no longer published.\n\n"
+        "All retired single-device RiptOPLite installations require a one-time manual upgrade to a current "
+        "modular build. Their obsolete updater aliases are no longer published.\n\n"
         "Check for Updates in this release installs only the next **stable** release, never a rolling "
         "(development) build, and always the same build you run: RiptOPL stays RiptOPL, RetroAchievements "
         "stays RetroAchievements, a modular RiptOPLite build keeps its selected features, a variant keeps its variant, and a "
