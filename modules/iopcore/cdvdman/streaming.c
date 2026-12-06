@@ -10,11 +10,16 @@ static int AllocBank(void **pointer);
 static int ReadSectors(int maxcount, void *buffer);
 static int StFillStreamBuffer(void);
 static void StStartFillStreamBuffer(void);
-static void StScheduleFill(void);
+static void StScheduleFill(unsigned int ticks);
+
+/* A busy drive is not a failed device read. Retry contention after about 10 ms;
+   keep the existing approximately 200 ms backoff for actual read failures. */
+#define STREAM_BUSY_RETRY_TICKS 368640u
+#define STREAM_ERROR_RETRY_TICKS 0x00704000u
 
 static unsigned int StmScheduleCb(void *arg)
 {
-    return ((StFillStreamBuffer() >= 0) ? 0 : 0x00704000);
+    return ((StFillStreamBuffer() >= 0) ? 0 : STREAM_BUSY_RETRY_TICKS);
 }
 
 static void StmCallback(int failed)
@@ -41,7 +46,7 @@ static void StmCallback(int failed)
 
     // After a failure, retry on the alarm rather than at once: a device that fails fast would loop here.
     if (failed)
-        StScheduleFill();
+        StScheduleFill(STREAM_ERROR_RETRY_TICKS);
     else
         StStartFillStreamBuffer();
 }
@@ -96,12 +101,12 @@ static int StFillStreamBuffer(void)
     return result;
 }
 
-static void StScheduleFill(void)
+static void StScheduleFill(unsigned int ticks)
 {
     iop_sys_clock_t StmScheduleClock;
 
     DPRINTF("StmCallback: Rescheduling read.\n");
-    StmScheduleClock.lo = 0x00704000;
+    StmScheduleClock.lo = ticks;
     StmScheduleClock.hi = 0;
     SetAlarm(&StmScheduleClock, &StmScheduleCb, &cdvdman_stat.StreamingData);
 }
@@ -109,7 +114,7 @@ static void StScheduleFill(void)
 static void StStartFillStreamBuffer(void)
 {
     if (StFillStreamBuffer() < 0)
-        StScheduleFill();
+        StScheduleFill(STREAM_BUSY_RETRY_TICKS);
 }
 
 // After a game read ends during streaming: restart a fill the game's read held off. StFillStreamBuffer does nothing
