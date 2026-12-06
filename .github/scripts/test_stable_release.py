@@ -505,6 +505,36 @@ class StableReleaseTests(unittest.TestCase):
                 publish_stable.upload_stable_draft("o/r", "v1.3.0", SHA, "title", Path("notes"), [str(file)])
             self.assertEqual(gh.call_count, 2)
 
+    def test_stable_draft_reconciles_final_upload_attempt(self):
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as temp:
+            file = Path(temp) / "A.ELF"
+            file.write_bytes(b"a")
+            error = subprocess.CalledProcessError(1, "gh")
+            complete = {"name": file.name, "state": "uploaded", "size": 1,
+                        "digest": "sha256:" + hashlib.sha256(b"a").hexdigest()}
+            starter = {"name": file.name, "state": "starter", "id": 12}
+            wrong = dict(complete, digest="sha256:wrong")
+            delays = publish_stable.STABLE_UPLOAD_RETRY_DELAYS
+            attempts = len(delays) + 1
+            for remote, expected_error in (([complete], None), ([], subprocess.CalledProcessError),
+                                           ([starter], subprocess.CalledProcessError), ([wrong], ValueError)):
+                with self.subTest(remote=remote), \
+                        patch.object(publish_stable.rolling, "gh", side_effect=[""] + [error] * attempts) as gh, \
+                        patch.object(publish_stable, "draft_assets",
+                                     side_effect=[([], 1)] * len(delays) + [(remote, 1)]) as read, \
+                        patch.object(publish_stable.time, "sleep") as sleep:
+                    if expected_error is None:
+                        publish_stable.upload_stable_draft("o/r", "v1.3.0", SHA, "title", Path("notes"), [str(file)])
+                    else:
+                        with self.assertRaises(expected_error):
+                            publish_stable.upload_stable_draft("o/r", "v1.3.0", SHA, "title", Path("notes"), [str(file)])
+                    self.assertEqual(read.call_count, attempts)
+                    self.assertEqual(gh.call_count, attempts + 1)
+                    self.assertTrue(all(call.args[:2] == ("release", "upload") for call in gh.call_args_list[1:]))
+                    self.assertEqual([call.args for call in sleep.call_args_list], [(delay,) for delay in delays])
+
     def test_publish_marks_stable_latest_then_flips_rolling(self):
         calls = []
 
