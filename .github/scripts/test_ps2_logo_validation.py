@@ -19,9 +19,11 @@ using u32 = uint32_t;
 #define ALIGNED(n) __attribute__((aligned(n)))
 #define CONSOLE_REGION_EUROPE 2
 #define ZSO_MAGIC 0x4f53495a
+#define LOG(...) ((void)0)
 struct ZISO_header { u32 magic; };
 static int ConsoleRegion, gEnableDebug, probed_fd, probed_lba;
-static int reads, sectors, seekCalls, shortRead;
+static int reads, sectors, seekCalls;
+static unsigned long readPos, fileSize = sizeof(unsigned char[12 * 2048]), maxChunk = sizeof(unsigned char[12 * 2048]);
 static unsigned char image[12 * 2048];
 namespace host {
 struct UI { void warning(const char *, int) {} };
@@ -31,11 +33,22 @@ static int ziso_init(ZISO_header *, u32) { assert(false); return 0; }
 static int ziso_read_sector(void *, int, int) { assert(false); return 0; }
 static long mockSeek(int fd, long offset, int whence) {
     assert(fd >= 0 && offset == 0 && whence == SEEK_SET);
-    seekCalls++; return 0;
+    seekCalls++;
+    readPos = 0;
+    return 0;
 }
 static long mockRead(int fd, void *out, unsigned long length) {
-    assert(fd >= 0 && length == sizeof(image));
-    reads++; memcpy(out, image, length); return shortRead ? length - 1 : length;
+    assert(fd >= 0 && length > 0 && readPos + length <= sizeof(image));
+    reads++;
+    if (readPos >= fileSize)
+        return 0;
+    unsigned long avail = fileSize - readPos;
+    unsigned long take = length < avail ? length : avail;
+    if (take > maxChunk)
+        take = maxChunk;
+    memcpy(out, image + readPos, take);
+    readPos += take;
+    return (long)take;
 }
 static int hddReadSectors(u32 lba, int count, void *out) {
     assert(lba == 100u + sectors && count == 1);
@@ -66,9 +79,14 @@ int main() {
     assert(CheckPS2Logo(0, 0) == 0);
     makeLogo(0x1555ab);
     assert(CheckPS2Logo(0, 0) == 1);
-    shortRead = 1;
+    reads = 0;
+    maxChunk = 4096;
+    fileSize = sizeof(image);
+    assert(CheckPS2Logo(0, 0) == 1 && reads == 6);
+    maxChunk = sizeof(image);
+    fileSize = sizeof(image) - 1;
     assert(CheckPS2Logo(0, 0) == 0);
-    puts("native logo: fd0, normal fd, invalid fd, HDD bound, region and short read passed");
+    puts("native logo: fd0, normal fd, invalid fd, HDD bound, region, chunked read and truncated EOF passed");
 }
 '''
 with tempfile.TemporaryDirectory() as temp:
