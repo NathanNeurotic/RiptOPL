@@ -213,8 +213,11 @@ def check_naming(out):
 def check_release(out, version, modular=None):
     """The checks a stable build's updater depends on, before anything reaches GitHub."""
     check_naming(out)
-    if any(p.name.startswith("1-") for p in out.iterdir() if p.is_file()):
-        raise ValueError("retired RiptOPLite 1.0.0 updater assets must not be published")
+    files = {p.name for p in out.iterdir() if p.is_file()}
+    retired = {update_asset(edition, device=device, unpacked=unpacked)
+               for edition in LITES for device in LITE_DEVICES for unpacked in (False, True)}
+    if any(name.startswith("1-") for name in files) or (modular and files.intersection(retired)):
+        raise ValueError("retired RiptOPLite updater assets must not be published")
     text = (out / "SHA256SUMS.txt").read_text(encoding="utf-8")
     if len(text.encode()) > SUMS_LIMIT:
         raise ValueError(f"SHA256SUMS.txt is {len(text.encode())} bytes; the updater reads at most {SUMS_LIMIT}")
