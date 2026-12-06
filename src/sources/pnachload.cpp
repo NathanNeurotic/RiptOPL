@@ -449,15 +449,15 @@ int sbLoadPnachPatches(const char *prefix, const char *isoPath, const char *star
                 char n0[64], n1[64], n2[64], n3[64], n4[64], n5[64];
                 n0[0] = n1[0] = n2[0] = n3[0] = '\0';
                 if (bootDash[0] != '\0') {
-                    snprintf(n0, sizeof(n0), "%s_%08X.pnach", bootDash, crc);
-                    snprintf(n1, sizeof(n1), "%s_%08x.pnach", bootDash, crc);
+                    snprintf(n0, sizeof(n0), "%s_%08X.pnach", bootDash, (unsigned int)crc);
+                    snprintf(n1, sizeof(n1), "%s_%08x.pnach", bootDash, (unsigned int)crc);
                 }
                 if (startup != NULL && startup[0] != '\0') {
-                    snprintf(n2, sizeof(n2), "%s_%08X.pnach", startup, crc);
-                    snprintf(n3, sizeof(n3), "%s_%08x.pnach", startup, crc);
+                    snprintf(n2, sizeof(n2), "%s_%08X.pnach", startup, (unsigned int)crc);
+                    snprintf(n3, sizeof(n3), "%s_%08x.pnach", startup, (unsigned int)crc);
                 }
-                snprintf(n4, sizeof(n4), "%08X.pnach", crc);
-                snprintf(n5, sizeof(n5), "%08x.pnach", crc);
+                snprintf(n4, sizeof(n4), "%08X.pnach", (unsigned int)crc);
+                snprintf(n5, sizeof(n5), "%08x.pnach", (unsigned int)crc);
                 const char *names[6] = {n0, n1, n2, n3, n4, n5};
                 pnachTryApplyNames(prefix, mcDir, cands[i].relPath, names, 6, entries);
             }
