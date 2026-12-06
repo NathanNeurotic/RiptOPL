@@ -305,7 +305,7 @@ def validate_download_table(notes, downloads, names):
 
 
 def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
-    """Stable release notes followed by recommended downloads and visible asset tables."""
+    """Lead with visible version-pinned downloads; keep changelog and channel links below."""
     import release_table
 
     base = f"https://github.com/{repo}"
@@ -315,12 +315,24 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
     all_names = names
     names, modular_note = rolling.publish_lite.note_assets(names, version)
     if modular_note:
-        modular_note = modular_note.replace("the current rolling Lite release", "this stable release")
+        modular_note = modular_note.replace("Choose the features you need from the current rolling Lite release, and packed "\n                                            "or unpacked. The selector shows matching ELF, PSU and RetroAchievements ZIP downloads "\n                                            "when available.",\n                                            "Choose the features and format from the stable RiptOPLite table above.")
     recommended = [
         (v(kit_archive_name(EDITIONS["ra"])), "For RetroAchievements (experimental); includes the required RA runtime."),
         ("RIPTOPL.ELF", "already installed: replace your RIPTOPL.ELF, or use Check for Updates in RiptOPL.")]
+    kit = v(kit_archive_name(EDITIONS["riptopl"]))
+    kit_url = f"{downloads}/{kit}"
     notes = (
-        release_table.notice(f"{downloads}/{v(kit_archive_name(EDITIONS['riptopl']))}")
+        f"# RiptOPL {stable} — Stable downloads\n\n"
+        f"[![DOWNLOAD RECOMMENDED FULL KIT](https://img.shields.io/badge/DOWNLOAD_RECOMMENDED_FULL_KIT-176449?style=for-the-badge)]({kit_url})\n\n"
+        "> [!TIP]\n"
+        "> **Start here — use the download tables below, not the GitHub Assets list.**\n"
+        "> Each row explains what to install, which features it includes, and which format to choose. "
+        "All table downloads belong to this stable version.\n\n"
+        + release_table.notice(kit_url).removeprefix(release_table.download_buttons())
+        + release_table.tables(names, downloads, version, kit, recommended,
+                               modular=bool(modular_note), stable=True)
+        + release_table.lite_table(all_names, downloads, version, stable=True)
+        + (compatibility_table(all_names, downloads) if modular_note else "")
         + release_table.CHANGELOG_OPEN
         + f"**RiptOPL {stable}** (`{version}`) - stable release, built from [{sha[:8]}]({base}/commit/{sha}).\n\n"
         + modular_note
@@ -343,11 +355,8 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
         f"[rolling-lite]({base}/releases/tag/rolling-lite).\n\n"
         "[Installation and guides](https://nathanneurotic.github.io/RiptOPL/) - "
         f"[Wiki]({base}/wiki)\n\n"
-        + release_table.CHANGELOG_CLOSE
-        + release_table.tables(names, downloads, version, v(kit_archive_name(EDITIONS["riptopl"])), recommended,
-                               modular=bool(modular_note))
-        + release_table.lite_table(all_names, downloads, version)
-        + (compatibility_table(all_names, downloads) if modular_note else ""))
+        + release_table.download_buttons()
+        + release_table.CHANGELOG_CLOSE)
     validate_download_table(notes, downloads, all_names)
     return notes
 
