@@ -1077,20 +1077,25 @@ void appLaunchElfPath(const char *path)
         return; // the user backed out
     // No per-app cfg here: the global App Handoff Path decides.
     target_argv[0] = (char *)appChooseHandoffArgv0(gAppHandoffPath, normFilename, typedArgv0, sizeof(typedArgv0));
+    const int resetMode = rebootIop ? SYS_LOAD_ELF_RESET_ROM0_MC : 0;
+
     // The child-loader ExecPS2 handoff has one 256-byte kernel argument pool: the load path, the argv[0]
-    // actually chosen (a typed spelling is a few bytes longer than mass<N>:) and the reset flag. Count them
-    // exactly here, before the GUI is torn down, so an over-long path is refused with a dialog instead of
-    // by the loader after deinit.
-    argBytes = strlen(normFilename) + 1 + strlen(target_argv[0]) + 1;
+    // actually chosen (a typed spelling is a few bytes longer than mass<N>:), the loader flag and the
+    // loader's own marker. Count them exactly here, before the GUI is torn down, so an over-long path is
+    // refused with a dialog instead of by the loader after deinit.
+    argBytes = strlen(normFilename) + 1 + strlen(target_argv[0]) + 1 + sizeof(ELFLDR_OPTION_MARKER);
     if (rebootIop)
-        argBytes += sizeof("-reset-iop");
+        argBytes += sizeof("-la=RM");
     if (argBytes > 256) {
         host::ui().msgBox(_l(_STR_ERR_FILE_INVALID), 0, NULL);
         return;
     }
     mmceReset();
-    host::app().deinit(UNMOUNT_EXCEPTION | (rebootIop == 0 ? KEEPIOP_EXCEPTION : 0), IO_MODE_SELECTED_ALL_SPARE);
-    sysLoadELFApp(normFilename, "", 1, target_argv, rebootIop, 0);
+    int exception = UNMOUNT_EXCEPTION;
+    if (!rebootIop)
+        exception |= KEEPIOP_EXCEPTION | APP_PAD_END_EXCEPTION;
+    host::app().deinit(exception, IO_MODE_SELECTED_ALL_SPARE);
+    sysLoadELFApp(normFilename, "", 1, target_argv, resetMode, 0);
 }
 
 void AppSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
@@ -1293,6 +1298,12 @@ void AppSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
                 target_argv[0] = appArgv0;
             }
 
+            // Issue #691: restore the original SDK loader's ROM SIO2MAN/MCMAN/MCSERV
+            // bootstrap for all ordinary Apps that explicitly request an IOP reset,
+            // matching the pre-7c0494087 LoadELFFromFileWithPartition contract across
+            // every storage transport.
+            const int resetMode = rebootIop ? SYS_LOAD_ELF_RESET_ROM0_MC : 0;
+
             // The child-loader ExecPS2 handoff has one 256-byte kernel argument pool. Count the
             // load path, target argv, the private loader flag and the loader's own marker before
             // tearing down the GUI. An HDD App's load path travels as "pfsN:" alone: its file is
@@ -1305,9 +1316,9 @@ void AppSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
             if (target_argc > 1)
                 argBytes += strlen(altStartup) + 1;
             if (mode == HDD_MODE)
-                argBytes += rebootIop ? sizeof("-la=RH") : sizeof("-la=H");
+                argBytes += rebootIop ? sizeof("-la=RHM") : sizeof("-la=H");
             else if (rebootIop)
-                argBytes += sizeof("-reset-iop");
+                argBytes += sizeof("-la=RM");
             if (argBytes > 256) {
                 host::ui().msgBox(_l(_STR_ERR_FILE_INVALID), 0, NULL);
                 return;
@@ -1317,8 +1328,17 @@ void AppSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
             // child then performs wLaunchELF_R3Z's post-load PFS/HDD/DEV9 cleanup (H) before
             // entering the app, regardless of the Reboot IOP choice. This is intentionally NOT
             // used by the dedicated Ember PS1-page path, which requires its inherited live PFS.
-            host::app().deinit(UNMOUNT_EXCEPTION | (rebootIop == 0 ? KEEPIOP_EXCEPTION : 0), IO_MODE_SELECTED_ALL_SPARE);
-            sysLoadELFApp(normFilename, partition, target_argc, target_argv, rebootIop, mode == HDD_MODE);
+            // #691: keeping the IOP does not require keeping the old EE controller session.
+            // Pinned SDK freepad's padEnd() stops padman's VBlank/DMA threads and clears
+            // pad_ee_addr and padman_init, while leaving the RPC servers registered. Legacy
+            // padPortOpen() lazily initializes with NULL (64-byte DMA); modern clients
+            // initialize with their own status buffer. Never leave OPL's status-buffer address
+            // active across an ordinary ELF launch from any device.
+            int exception = UNMOUNT_EXCEPTION;
+            if (!rebootIop)
+                exception |= KEEPIOP_EXCEPTION | APP_PAD_END_EXCEPTION;
+            host::app().deinit(exception, IO_MODE_SELECTED_ALL_SPARE);
+            sysLoadELFApp(normFilename, partition, target_argc, target_argv, resetMode, mode == HDD_MODE);
         }
     } else {
 #ifdef __OPLDIAG

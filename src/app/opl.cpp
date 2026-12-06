@@ -1555,7 +1555,9 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     ds34usb_reset();
     ds34bt_reset();
 #endif
-    if (exception & KEEPIOP_EXCEPTION)
+    // Ordinary Apps may retain mounts but end the old EE pad session. Dedicated keep-IOP
+    // game/core handoffs retain their existing controller policy.
+    if ((exception & KEEPIOP_EXCEPTION) && !(exception & APP_PAD_END_EXCEPTION))
         unloadPadsEx(1);
     else
         unloadPads();
