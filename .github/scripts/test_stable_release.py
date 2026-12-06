@@ -4,7 +4,7 @@ Synthetic builds exercise the publisher's checks and the release layout, not PS2
 * every build carries the stable channel and version, and the two publishers refuse each other's builds;
 * one release holds every channel's files, and Check for Updates in every stable build finds its own
   ELF (same variant) and the stable marker at the release's build number;
-* the notes link to visible download tables at the end;
+* the notes lead with visible download tables;
 * the rolling channels become pre-releases only once a stable release is Latest;
 * a stable build's updater reads only Latest, and only a release listing the stable marker.
 """
@@ -199,6 +199,9 @@ class StableReleaseTests(unittest.TestCase):
             self.assertEqual(linked, {p.name for p in out.iterdir() if p.is_file()})
             # Versioned releases keep a download table for every modular build (collapsed, below the main tables).
             self.assertIn("RiptOPLite downloads: 64 feature builds", notes)
+            self.assertLess(notes.index("## RiptOPLite downloads"), notes.index("Changelog and release information"))
+            self.assertIn("(#riptoplite-downloads)", notes)
+            self.assertNotIn("<summary><strong>RiptOPLite downloads", notes)
             for name in publish_lite.modular_downloads(version, "full"):
                 self.assertIn(f"/{name})", notes)
             self.assertLess(len(notes), 125000)  # GitHub's release body limit
@@ -320,15 +323,18 @@ class StableReleaseTests(unittest.TestCase):
                       "Recommended for Best Reliability and Compatibility.\n>\n> Regular Build Kit: "
                       "[RIPTOPL-v1.3.0-4400.zip](https://github.com/NathanNeurotic/RiptOPL/releases/download/v1.3.0/"
                       "RIPTOPL-v1.3.0-4400.zip)\n\n")
-            self.assertTrue(notes.startswith(publish_stable.rolling.release_table.download_buttons() + notice))
+            self.assertTrue(notes.startswith("# RiptOPL 1.3.0 — Stable downloads"))
+            self.assertIn(notice, notes)
+            self.assertIn("DOWNLOAD RECOMMENDED FULL KIT", notes)
+            self.assertIn("use the download tables below, not the GitHub Assets list", notes)
             self.assertLess(notes.index("<details>"), notes.index("## Updating"))
             self.assertLess(notes.index("## Updating"), notes.index("</details>"))
-            self.assertLess(notes.index("</details>"), notes.index("## Downloads"))
+            self.assertLess(notes.index("## Downloads"), notes.index("<details>"))
             self.assertLess(notes.index("## Downloads"), notes.index("### Loaders:"))
             self.assertLess(notes.index("### Loaders:"), notes.index("### Other files:"))
             self.assertEqual(notes.count("<details>"), 1)
             self.assertEqual(notes.count("</details>"), 1)
-            self.assertTrue(notes.rstrip().splitlines()[-1].startswith("|"))
+            self.assertTrue(notes.rstrip().endswith("</details>"))
             self.assertIn("★ [Full install kit](https://github.com/NathanNeurotic/RiptOPL/releases/download/v1.3.0/"
                           "RIPTOPL-v1.3.0-4400.zip)", notes)
             self.assertIn("★ [RetroAchievements install kit]", notes)
