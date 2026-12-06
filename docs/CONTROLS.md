@@ -73,11 +73,7 @@ itself, R3 removes the selected entry. See [the Favorites docs](https://nathanne
 On the All Games page R3 stars or unstars the row in place, and on a Recent row it adds the game to
 Favourites; see [Game library](GAME-LIBRARY.md).
 
-**Start** opens the main menu, which also holds **Random Game** (moves the cursor to a random game
-on this page; Cross launches it) and **Drive Status** (free space on every started drive, and
-**Save Diagnostics**; see [Launch diagnostics](LAUNCH-DIAGNOSTICS.md#drive-status-and-diagtxt)) and the
-**File Manager** (Square marks, Triangle shows the actions, L1/R1 turn pages, Circle goes up a folder; see
-[File Manager](FILE_MANAGER.md)).
+**Start** opens the main menu, which holds **Settings**, **Launch PS2 Disc**, **Random Game** (moves the cursor to a random game on this page; Cross launches it), RetroAchievements browser and disc actions (in RetroAchievements builds), **Start NBD Server** (in builds with NBD), **Drive Status** (free space on every started drive, and **Save Diagnostics**; see [Launch diagnostics](LAUNCH-DIAGNOSTICS.md#drive-status-and-diagtxt)), the **File Manager** (Square marks, Triangle shows the actions, L1/R1 turn pages, Circle goes up a folder; see [File Manager](FILE_MANAGER.md)), **Check for Updates** (in updater builds), **Date and Time**, **About and Credits**, **Exit**, and **Power Off**.
 
 **Select / Refresh** is also the retry for a device page that failed to populate — a network share
 that was not up when RiptOPL started, for example. A USB, MX4SIO, iLink, UDPBD or BDM HDD page whose

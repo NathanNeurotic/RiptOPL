@@ -290,9 +290,10 @@ This build layers several features on top of upstream OPL:
 > emulator. Release packaging verifies the newest published upstream archive and bundles it under its
 > **AFL-3.0** licence. We add one file to
 > that folder — `config/bsd-udpfsbd.toml`, because Neutrino ships `udpfs_bd.irx` without a matching
-> `-bsd` token and RiptOPL launches UDPFS as `-bsd=udpfsbd` — and replace its i.LINK pair
-> (`modules/IEEE1394_bd_mini.irx` and `modules/iLinkman.irx`) with RiptOPL's builds of the same ps2sdk modules, which keep the login
-> across an IOP reset ([details](docs/NEUTRINO.md)). Launching an SMB game on Neutrino also writes the
+> `-bsd` token and RiptOPL launches UDPFS as `-bsd=udpfsbd`. The i.LINK pair
+> (`modules/IEEE1394_bd_mini.irx` and `modules/iLinkman.irx`) is Neutrino's own, unchanged
+> (kits built before 2026-12-05 replaced it with RiptOPL's modified pair; see [details](docs/NEUTRINO.md)).
+> Launching an SMB game on Neutrino also writes the
 > menu's network and share settings into that folder's `config/bsd-smb.toml` on your device, the only
 > place Neutrino reads them from ([details](docs/NEUTRINO.md#smb-through-neutrino-experimental)); an NFS game on
 > Neutrino does the same with `config/bsd-nfs.toml` ([details](docs/NEUTRINO.md#nfs-through-neutrino-experimental)). Nothing else of [rickgaiser](https://github.com/rickgaiser)'s is altered or
