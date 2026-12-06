@@ -1144,6 +1144,8 @@ work it is built on:
 - **Aerosol** — isolated a UDPFS connection setup issue and confirmed that CRLF config output
   could leave a carriage return in a VMC filename; converting the config to LF restored VMC loading.
 
+- **[Windows10User2](https://github.com/Windows10User2)** — extensive real-hardware testing, detailed regression reports and follow-up verification of network loaders, language updates, settings and device discovery ([Launchstation #467](https://github.com/NathanNeurotic/Launchstation/issues/467)).
+
 Enormous thanks to the testers who run rolling builds on real consoles and file the
 reports that shape the fixes — **eliminator1403, [lucaslmgv](https://github.com/lucaslmgv), [AndrewBento](https://github.com/AndrewBento), [AcidReach](https://github.com/AcidReach), bodvenomz,
 [nuno6573](https://github.com/nuno6573), [zackcage6](https://github.com/zackcage6), [Blade1984](https://github.com/Blade1984), Aislinn🏳️‍⚧️, FifthFox, [jennyjan107-web](https://github.com/jennyjan107-web), Ethyls,
