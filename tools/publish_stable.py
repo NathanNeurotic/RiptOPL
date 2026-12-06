@@ -416,8 +416,15 @@ def preflight(repo, tag, sha):
         rolling.gh("release", "delete", tag, "--repo", repo, "--yes")
 
 
-def verify_draft_assets(repo, tag, out):
-    """REST pagination is explicit; fail closed if any uploaded asset is stale or missing."""
+# Stable cuts combine all channels into hundreds of assets. Creating a draft
+# with every file in one command bursts uploads and can hit secondary limits.
+# Pace asset writes below 500/hour before accounting for upload duration.
+STABLE_UPLOAD_INTERVAL = 10
+STABLE_UPLOAD_RETRY_DELAYS = (60, 120, 240, 480, 900)
+
+
+def draft_assets(repo, tag):
+    """Read the complete inventory of an unpublished release using REST pagination."""
     releases = json.loads(rolling.gh("api", "--paginate", "--slurp",
                                      f"repos/{repo}/releases?per_page=100"))
     matches = [release for page in releases for release in page if release["tag_name"] == tag]
@@ -426,7 +433,47 @@ def verify_draft_assets(repo, tag, out):
     release_id = matches[0]["id"]
     pages = json.loads(rolling.gh("api", "--paginate", "--slurp",
                                   f"repos/{repo}/releases/{release_id}/assets?per_page=100"))
-    assets = [asset for page in pages for asset in page]
+    return [asset for page in pages for asset in page], len(pages)
+
+
+def upload_stable_draft(repo, tag, sha, title, notes_path, assets):
+    """Create an empty draft and upload serially without clobbering completed files."""
+    rolling.gh("release", "create", tag, "--repo", repo, "--target", sha, "--draft",
+               "--title", title, "--notes-file", str(notes_path), retry=False)
+    for index, file in enumerate(map(Path, assets), 1):
+        if index > 1:
+            time.sleep(STABLE_UPLOAD_INTERVAL)
+        for delay in (*STABLE_UPLOAD_RETRY_DELAYS, None):
+            try:
+                rolling.gh("release", "upload", tag, "--repo", repo, str(file), retry=False)
+                break
+            except subprocess.CalledProcessError:
+                if delay is None:
+                    raise
+                print(f"{tag}: {file.name} upload failed; cooling down for {delay}s", file=sys.stderr, flush=True)
+                time.sleep(delay)
+                remote, _ = draft_assets(repo, tag)
+                matching = [asset for asset in remote if asset["name"] == file.name]
+                if not matching:
+                    continue
+                if len(matching) != 1:
+                    raise ValueError(f"{tag}: ambiguous draft asset {file.name}")
+                asset = matching[0]
+                # A failed response can mean the upload actually succeeded.
+                if asset.get("state") == "uploaded" and rolling.same_release_asset(asset, file):
+                    break
+                # GitHub can leave a starter asset after a 502; never delete
+                # an uploaded asset, even if its digest differs.
+                if asset.get("state") != "starter":
+                    raise ValueError(f"{tag}: refusing to overwrite unexpected draft asset {file.name}")
+                rolling.gh("api", f"repos/{repo}/releases/assets/{asset['id']}", "-X", "DELETE", retry=False)
+                time.sleep(STABLE_UPLOAD_INTERVAL)
+        print(f"{tag}: staged asset {index}/{len(assets)}: {file.name}", flush=True)
+
+
+def verify_draft_assets(repo, tag, out):
+    """REST pagination is explicit; fail closed if any uploaded asset is stale or missing."""
+    assets, page_count = draft_assets(repo, tag)
     remote = {asset["name"]: asset for asset in assets}
     local = {path.name: path for path in out.iterdir() if path.is_file()}
     if len(remote) != len(assets) or set(remote) != set(local):
@@ -438,7 +485,7 @@ def verify_draft_assets(repo, tag, out):
                 or asset.get("browser_download_url") != f"{downloads}/{name}"
                 or not rolling.same_release_asset(asset, path)):
             raise ValueError(f"{tag}: remote asset failed verification: {name}")
-    print(f"Verified all {len(assets)} uploaded assets across {len(pages)} API pages")
+    print(f"Verified all {len(assets)} uploaded assets across {page_count} API pages")
 
 
 def publish(repo, tag, sha, title, notes, out):
@@ -448,7 +495,7 @@ def publish(repo, tag, sha, title, notes, out):
         notes_path = Path(stream.name)
     try:
         assets = [str(p) for p in sorted(out.iterdir()) if p.is_file()]
-        rolling.upload_verified(repo, tag, sha, title, notes_path, assets, False)
+        upload_stable_draft(repo, tag, sha, title, notes_path, assets)
         verify_draft_assets(repo, tag, out)
         rolling.update_tag(repo, tag, sha)
         rolling.gh("release", "edit", tag, "--repo", repo, "--title", title, "--notes-file", str(notes_path),
