@@ -60,7 +60,7 @@ static int ziso_read_slice(u8 *addr, u32 lsn, unsigned int count)
     u32 cur_block = lsn;
 
     // refresh index table if needed
-    if (ziso_idx_start_block < 0 || lsn < ziso_idx_start_block || lsn + count >= ziso_idx_start_block + ziso_idx_entries - 1) {
+    if (ziso_idx_start_block < 0 || lsn < ziso_idx_start_block || lsn + count > ziso_idx_start_block + ziso_idx_entries - 1) {
         int r = read_raw_data((u8 *)ziso_idx_cache, ZISO_IDX_MAX_ENTRIES * sizeof(u32), lsn * 4 + sizeof(ZISO_header), 0);
         // A file-backed read can come back short, and the rest of the cache still holds the previous
         // window's offsets. Keep only the entries read, and fail unless they cover this request.
