@@ -116,6 +116,32 @@ int main()
     igrmTestPage(&in, 1, 3, -1, 1, 1, rgb);
     CHECK(count_colour(rgb, PW * PH, C_WARN) > 10);
     put_ppm("cheats-full", rgb, PW, PH);
+    // ---- SCREEN POSITION (issue 722): listed only with GSM on, shows the offsets from the launch position
+    {
+        int xy[2] = {-8, 6};
+        in.gsmXY = xy;
+        in.gsmX0 = 4;
+        in.gsmY0 = 0;
+        igrmListItems(&in);
+        int at = -1;
+        for (int i = 0; i < igrmItems; i++)
+            if (igrmIds[i] == IT_SCREEN)
+                at = i;
+        CHECK(at > 1 && igrmIds[at + 1] == IT_EXIT);
+        igrmTestPage(&in, 0, at, 0, 2, 2, rgb);
+        CHECK(igrmLines <= IGRM_LINES);
+        put_ppm("screen", rgb, PW * 2, PH * 2);
+        igrmTestPage(&in, 0, at, 1, 2, 2, rgb); // adjusting: the offsets in gold
+        CHECK(igrmLines <= IGRM_LINES);
+        CHECK(count_colour(rgb, PW * 2 * PH * 2, C_GOLD) > 20);
+        put_ppm("screen-adjust", rgb, PW * 2, PH * 2);
+        char t[24];
+        igrmSigned(igrmSigned(t, "X ", xy[0] - in.gsmX0), "   Y ", xy[1] - in.gsmY0);
+        CHECK(!strcmp(t, "X -12   Y 6"));
+        in.gsmXY = NULL;
+        igrmListItems(&in);
+        CHECK(igrmItems == 4);
+    }
     // a 16-bit frame: two bytes a pixel, the alpha bit set
     igrmBpp = 2;
     igrmRenderLine(rgb, 0);
