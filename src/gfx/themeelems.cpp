@@ -558,6 +558,13 @@ enum { DATE_TIME_BOTH = 0,
        DATE_TIME_TIME,
        DATE_TIME_DATE };
 
+static int (*sClockSource)(int t[5]);
+
+void thmSetClockSource(int (*source)(int t[5]))
+{
+    sClockSource = source;
+}
+
 typedef struct
 {
     char text[20];
@@ -578,7 +585,7 @@ static void drawDateTimeText(struct menu_list *menu, struct submenu_list *item, 
         dt->read = 1;
         dt->lastRead = now;
         dt->text[0] = '\0';
-        if (guiClockLocalNow(t)) {
+        if (sClockSource != NULL && sClockSource(t)) {
             if (dt->format == DATE_TIME_TIME)
                 snprintf(dt->text, sizeof(dt->text), "%02d:%02d", t[3], t[4]);
             else if (dt->format == DATE_TIME_DATE)

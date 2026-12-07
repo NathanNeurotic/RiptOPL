@@ -46,13 +46,14 @@ if m:
     body = m.group(0)
     check("gShowClock" in body, "the clock must draw only when the setting is on")
     check("2 * CLOCKS_PER_SEC" in body, "the clock must be read at most every 2 s, not every frame")
-    check("guiClockLocalNow" in body and "sceCdReadClock" not in body, "the draw must use the shared zone helper")
+    check("sClockSource(t)" in body and "sceCdReadClock" not in body, "the draw must use the shared zone helper")
     check(not re.search(r"net|http|sntp|socket", body, re.I), "no network access from the draw")
 
 m = re.search(r"int guiClockLocalNow\(int t\[5\]\)\n\{.*?\n}\n", gs, re.S)
 check(m is not None and "guiClockLocalOffset()" in m.group(0) and "clk.stat" in m.group(0),
       "guiClockLocalNow must check the read status and use the Date and Time zone")
 
+check("thmSetClockSource(&guiClockLocalNow)" in read("src/ui/gui.cpp"), "guiInit must hand the zone-aware clock to the theme")
 check(re.search(r"^main13:\n\ttype=DateTimeText\n", cfg, re.M), "built-in theme should place the clock")
 tail = base[base.rindex("NEUTRINO_SMB_PORT_CONFIRM"):]
 check("label: SHOW_CLOCK" in tail and "label: HINT_SHOW_CLOCK" in tail, "new labels must be appended at the end of _base.yml")

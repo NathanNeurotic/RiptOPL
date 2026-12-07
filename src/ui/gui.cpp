@@ -523,7 +523,12 @@ void Gui::showPendingToast()
 }
 
 // The C-style entry points other files use.
-void guiInit(void) { gGui.init(); }
+void guiInit(void)
+{
+    // DateTimeText (gfx) draws the Date and Time page's local time; the zone logic lives up here in the UI.
+    thmSetClockSource(&guiClockLocalNow);
+    gGui.init();
+}
 void guiEnd() { gGui.shutdown(); }
 void guiLock(void) { gGui.lock(); }
 void guiUnlock(void) { gGui.unlock(); }
