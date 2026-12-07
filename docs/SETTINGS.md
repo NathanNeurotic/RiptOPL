@@ -222,6 +222,7 @@ Open **Theme & Artwork** from the Settings category list. The artwork controls a
 | Colors *(Modify)* | Color Scheme (Custom, RiptOPL, Red, Green, Purple, Orange, Teal, Pink, Gray) sets all six colours at once; Custom keeps your own. Then text, selected, UI, title, background and plasma colours, and Reset Colors. | `text_color`, `sel_text_color`, `ui_text_color`, `title_color`, `bg_color`, `plasma_blend_color` |
 | Button Glyphs | The theme's glyphs or a built-in set. Fresh installs start on White; a saved choice is kept. | `glyph_set` |
 | List Title and Description | Theme, On or Off. On displays the game's CFG Title and Description in supported list layouts. | `list_cfg_text` |
+| Clock on Main Menu | Off by default. On shows the local date and time where the theme has a `DateTimeText` element (the built-in theme: top right). Uses the Date and Time page's time zone. | `show_clock` |
 | Boot Theme Wait | Seconds the start-up screen waits for a saved theme's drive. | `boot_theme_wait` |
 
 ## Game Launching
@@ -307,6 +308,41 @@ Two rows that were second copies are not shown: Game Sources' All Games List (it
 Library) and Game Sources' Protocol (it is Network → Connection → Protocol). `tools/make_settings_ui.py`
 draws the category icons; `.github/scripts/test_settings_tabs_cover.py` fails the build if a row is
 in no tab.
+
+## Files RiptOPL keeps
+
+All of these sit in RiptOPL's settings home: the folder RiptOPL was started from, unless
+General & System → Custom Settings Path moved it (`config.path` beside the ELF, and a copy on the
+memory card for network boots, records where). A first start with no settings reads, without
+writing, an older home on the same device: a sibling `APP_RIPTOPL` folder for variant builds,
+then `<device>:/OPL`, then the device root. The next save writes beside the ELF.
+
+| File | Holds | Written when |
+| --- | --- | --- |
+| `settings_riptopl.cfg` | Every setting in this page except the ones below. `conf_riptopl.cfg` (older builds) is still read. | Save Changes |
+| `conf_network.cfg` | Network keys marked *(net)*. | Save Changes after a network change, or the first save when it is missing |
+| `conf_game.cfg` | Settings for all games (GSM, VMC, Neutrino defaults). | Save Changes / a game's settings with "all games" |
+| `conf_last.cfg` | The last played game and the remembered L3 views. | A launch, Save Changes |
+| `favourites.bin`, `recents.bin` | Favorites and recently played. | Changing a favorite, a launch |
+| `IPCONFIG.DAT` | Read only, and only when `conf_network.cfg` cannot be read: IP, netmask and gateway (the gateway also becomes the DNS). It is imported whole or not at all. | Never by this path |
+
+The older OPL app list `conf_apps.cfg` is read from `mc?:OPL/`, then from a game device's
+folder; apps normally use their own `title.cfg` now. RiptOPL does not create it.
+
+Per-game settings are `CFG/<game ID>.cfg` on the game's own device (on the memory card when
+that device is read only). `ART/art.tar`, `CFG/cfg.tar`, `CHT/cht.tar` and `PATCHES/patches.tar`
+get a `*_cache.bin` index beside them.
+
+What is and is not shared with Launchstation:
+
+* Only `IPCONFIG.DAT` is a shared format, and only for a first start: RiptOPL looks for it in its
+  own settings home, not in `SYS-CONF`. Launchstation reads it beside its own ELF, then
+  `mc0:/SYS-CONF` and `mc1:/SYS-CONF`. Once RiptOPL saves `conf_network.cfg` the two are
+  independent: a later edit to one app's network settings does not reach the other.
+* Deleting `conf_network.cfg` makes RiptOPL read `IPCONFIG.DAT` again on the next start. Keep a
+  copy first: every other key in it (server, share, user, protocol, port) goes back to its default.
+* The POPSTARTER rows on PS Emulation Settings write POPSTARTER's own `SYS-CONF` files (see the
+  list at the top of this page). That is the only time RiptOPL writes to `SYS-CONF`.
 
 ## Moved rows (for anyone used to an older build)
 
