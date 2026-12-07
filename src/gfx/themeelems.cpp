@@ -334,10 +334,19 @@ static int thmTextRoom(int sx, int ry0, int ry1, int centred, const thm_box_t *b
     return right;
 }
 
+// DateTimeText's own data: the last clock text drawn (empty until the first draw, or with the clock off).
+typedef struct
+{
+    char text[20];
+    int format;
+    int read;
+    clock_t lastRead;
+} date_time_text_t;
+
 static int thmIsTextElem(int type)
 {
     return type == ELEM_TYPE_ATTRIBUTE_TEXT || type == ELEM_TYPE_STATIC_TEXT || type == ELEM_TYPE_ITEM_TEXT ||
-           type == ELEM_TYPE_GAME_COUNT_TEXT;
+           type == ELEM_TYPE_GAME_COUNT_TEXT || type == ELEM_TYPE_DATE_TIME_TEXT;
 }
 
 // The row a single line of text occupies (fntRenderString's vertical placement, one MENU_ITEM_HEIGHT line).
@@ -353,9 +362,13 @@ static int thmElemBox(const theme_element_t *elem, thm_box_t *box)
 {
     int w = elem->width, h = elem->height;
 
-    if (elem->type == ELEM_TYPE_STATIC_TEXT && elem->extended != NULL) {
-        const mutable_text_t *text = (const mutable_text_t *)elem->extended;
-        int sw = (text->value != NULL && text->value[0] != '\0') ? rmUnScaleX(fntCalcDimensions(elem->font, text->value)) : 0;
+    const char *shown = NULL;
+    if (elem->type == ELEM_TYPE_STATIC_TEXT && elem->extended != NULL)
+        shown = ((const mutable_text_t *)elem->extended)->value;
+    else if (elem->type == ELEM_TYPE_DATE_TIME_TEXT && elem->extended != NULL)
+        shown = ((const date_time_text_t *)elem->extended)->text;
+    if (shown != NULL) {
+        int sw = shown[0] != '\0' ? rmUnScaleX(fntCalcDimensions(elem->font, shown)) : 0;
         if (sw > 0) {
             box->x0 = (elem->aligned & ALIGN_HCENTER) ? elem->posX - sw / 2 :
                       (elem->aligned & ALIGN_RIGHT)   ? elem->posX - sw :
@@ -422,7 +435,7 @@ void thmComputeTextRooms(theme_elems_t *elems)
             ry1 = elem->posY + elem->height;
         } else if (thmIsTextElem(elem->type)) {
             // Word-wrapped text already fits its box by wrapping.
-            if (elem->type != ELEM_TYPE_ITEM_TEXT && elem->extended != NULL &&
+            if (elem->type != ELEM_TYPE_ITEM_TEXT && elem->type != ELEM_TYPE_DATE_TIME_TEXT && elem->extended != NULL &&
                 ((const mutable_text_t *)elem->extended)->sizingMode == SIZING_WRAP)
                 continue;
             sx = elem->posX;
@@ -564,14 +577,6 @@ void thmSetClockSource(int (*source)(int t[5]))
 {
     sClockSource = source;
 }
-
-typedef struct
-{
-    char text[20];
-    int format;
-    int read;
-    clock_t lastRead;
-} date_time_text_t;
 
 static void drawDateTimeText(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
 {

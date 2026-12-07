@@ -58,6 +58,13 @@ check(re.search(r"^main13:\n\ttype=DateTimeText\n", cfg, re.M), "built-in theme 
 tail = base[base.rindex("NEUTRINO_SMB_PORT_CONFIRM"):]
 check("label: SHOW_CLOCK" in tail and "label: HINT_SHOW_CLOCK" in tail, "new labels must be appended at the end of _base.yml")
 
+m = re.search(r"elementsType\[ELEM_TYPE_DATE_TIME_TEXT\], type\)\) \{\n\s*elem = initBasic\([^;]*ELEM_TYPE_DATE_TIME_TEXT,", themes)
+check(m is not None, "DateTimeText must keep its own element type: its data is not a mutable_text_t")
+check("type == ELEM_TYPE_DATE_TIME_TEXT" in elems and "(const date_time_text_t *)elem->extended" in elems,
+      "text layout must read DateTimeText's own data")
+check("elem->type != ELEM_TYPE_DATE_TIME_TEXT && elem->extended != NULL" in elems,
+      "the wrap check must not read DateTimeText's data as a mutable_text_t")
+
 if fails:
     for f in fails:
         print("FAIL:", f)
