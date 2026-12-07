@@ -278,7 +278,7 @@ def package(edition, neutrino_archive, orbit_archive=None, compiler=None):
         # tools/cheat_pack.py) in the device's CHT/ folder. The RA editions apply those patches themselves.
         if not options["ra"]:
             pins = json.loads(cheat_pack.PINS.read_text(encoding="utf-8"))
-            manifest["cheat_pack"] = cheat_pack.build(kit / "CHT", *cheat_pack.fetch(pins), pins)
+            manifest["cheat_pack"] = cheat_pack.build(kit / "CHT", *cheat_pack.fetch(pins), pins, cheat_pack.fetch_masters(pins))
         display = edition_display_name(options)
         args = SimpleNamespace(package=str(kit), source_elf=str(elf), app_name=app_name, elf_name=elf_name,
             title=display, pbt_title=display,

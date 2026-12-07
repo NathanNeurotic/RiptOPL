@@ -12,5 +12,10 @@
     "commit": "65b677abc669c24a2d04059ea951a9637b18b90f",
     "path": "client/src/patch_data.c",
     "sha256": "0dc69816ddb448d1db6aa0ab52f8778165f58cb07b4cf039034f150c94c109c3"
+  },
+  "bare_mastercodes": {
+    "repository": "PS2-Widescreen/Bare-Mastercodes-bin",
+    "commit": "c10264d6ee227b4a9dd13a37007104494b6ec16b",
+    "license": "Unlicense"
   }
 }
