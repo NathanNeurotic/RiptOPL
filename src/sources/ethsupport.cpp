@@ -1310,9 +1310,16 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
         host::ui().warning(_l(_STR_NEUTRINO_NOT_FOUND), NEUTRINO_FALLBACK_WARNING);
         return 0;
     }
-    // usmb2 always dials port 445. The core stays the one the user picked: warn, then start it.
-    if (!nfs && gPCPort != NEUTRINO_SMB_PORT)
-        host::ui().warning(_l(_STR_NEUTRINO_SMB_PORT_WARN), NEUTRINO_FALLBACK_WARNING);
+    // usmb2 dials port 445 independently of the browse connection. A separate
+    // SMB service there may work, so do not silently switch the selected core.
+    if (!nfs && gPCPort != NEUTRINO_SMB_PORT) {
+        if (host::ui().active()) {
+            if (!host::ui().confirmId(_STR_NEUTRINO_SMB_PORT_CONFIRM, NULL))
+                return 1; // back to the menu before preparing or tearing down anything
+        } else {
+            host::ui().warning(_l(_STR_NEUTRINO_SMB_PORT_WARN), NEUTRINO_FALLBACK_WARNING);
+        }
+    }
     // No dialect check here: the browse connection's dialect says nothing about Neutrino's. smb2man
     // offers 2.0.2/2.1 first, so a server that also speaks 3.0 (Windows, Samba, PS2 Servers) answered 2.1
     // and every Neutrino launch went to the OPL core. Neutrino dials its own SMB 3.0 connection.

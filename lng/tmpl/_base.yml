@@ -3074,3 +3074,7 @@ gui_strings:
   string: PCSX2 .pnach Patches
 - label: HINT_ENABLEPNACH
   string: Apply per-ELF PCSX2 .pnach patches from PATCHES/ without a mastercode.
+
+- comment: Yes/no question when Neutrino will use port 445 instead of the configured SMB browse port. No returns to the menu.
+  label: NEUTRINO_SMB_PORT_CONFIRM
+  string: Neutrino connects on port 445, not the configured SMB port. The server must offer compatible SMB on port 445. Try Neutrino anyway?
