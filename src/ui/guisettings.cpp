@@ -2772,6 +2772,10 @@ reshow_language:
             if (lngGetGuiValue() == langID) {
                 configSetStr(configGetByType(CONFIG_OPL), CONFIG_OPL_LANGUAGE, langNamesSnap[langID]);
                 menuReinitMainMenu();
+            } else {
+                // The file was unreadable (its drive or server went away). The current language and the
+                // saved choice both stay; say so instead of silently ignoring the pick.
+                guiMsgBox(_l(_STR_ERR_LOADING_LANGFILE), 0, NULL);
             }
         } else if (langID == 0 && guiLanguagePickAccepted) {
             // English may only be showing because the saved translation's drive is missing.

@@ -336,18 +336,19 @@ with tempfile.TemporaryDirectory() as tmp:
     src.write_text(policy_program.replace("#include <cassert>", "#include <cassert>\n#include <cstddef>"), encoding="utf-8")
     subprocess.run(["g++", "-std=c++17", "-Wall", "-Werror", str(src), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
-order = ["sbResolveNeutrinoPath(NULL)", "NEUTRINO_SMB_PORT", "sbBuildVmcNeutrinoArgs(", "sysNeutrinoSmbPreflight(",
-         "sysNeutrinoPreflight(driver", "sbPrepare(", "sbUnprepare(", "deinitEx(", "sysLaunchNeutrino(driver"]
+order = ["sbResolveNeutrinoPath(NULL)", "sbBuildVmcNeutrinoArgs(", "sysNeutrinoSmbPreflight(",
+         "sysNeutrinoPreflight(driver", "NEUTRINO_SMB_PORT", "sbPrepare(", "sbUnprepare(", "deinitEx(", "sysLaunchNeutrino(driver"]
 positions = [leg.find(m) for m in order]
 if -1 in positions or positions != sorted(positions):
     failures.append("ethTryNeutrino: every fallback check comes before sbPrepare, and the hand-off last (%r)" % positions)
 # Every fallback before sbPrepare returns 0 (the OPL core runs the game); nothing after it does.
 before, after = leg[:leg.index("sbPrepare(")], leg[leg.index("sbPrepare("):]
 # Interactive back-outs before sbPrepare: declining the independent SMB port or
-# starting without the network VMC. Neither changes the selected core.
+# starting without the network VMC. Neither changes the selected core. Both come after the
+# last check that can still hand the game to the OPL core, so Yes always starts Neutrino.
 portAsk = re.search(r"if \(!host::ui\(\)\.confirmId\(_STR_NEUTRINO_SMB_PORT_CONFIRM, NULL\)\)\s*return 1;", before)
-if portAsk is None or portAsk.start() > before.find("sbBuildVmcNeutrinoArgs("):
-    failures.append("ethTryNeutrino: ask about the alternate SMB port before preparing the game")
+if portAsk is None or portAsk.start() < before.find("sysNeutrinoPreflight(driver"):
+    failures.append("ethTryNeutrino: ask about the alternate SMB port after the last OPL-core fallback and before preparing the game")
 else:
     before = before[:portAsk.start()] + before[portAsk.end():]
 if "if (!nfs && gPCPort != NEUTRINO_SMB_PORT)" not in leg or "_STR_NEUTRINO_SMB_PORT_WARN" not in leg:
