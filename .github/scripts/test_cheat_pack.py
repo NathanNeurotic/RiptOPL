@@ -90,7 +90,8 @@ with tempfile.TemporaryDirectory() as tmp:
     out = Path(tmp) / "CHT"
     built = cheat_pack.build(out, files, source.encode(), pins)
     check(built == stats, "build returns the stats")
-    check((out / "cht.tar").read_bytes() == tar and (out / "cht_cache.bin").read_bytes() == b"", "cht.tar and an empty index")
+    check(all((out / name).read_bytes() == data for name, data in members.items()), "all members are loose files")
+    check(not (out / "cht.tar").exists() and not (out / "cht_cache.bin").exists(), "no archive or stale index shipped")
     readme = (out / "README-CHEATS.txt").read_text()
     check("El_isra" in readme and "pcsx2_patches" in readme and "3 patches for 2" in readme, "README credits and counts")
     for bad, what in (({**files, "X.cht": b""}, source.encode()), (files, source.encode() + b" ")):
@@ -104,6 +105,25 @@ with tempfile.TemporaryDirectory() as tmp:
     (folder / "SLUS_205.17.CHT").write_bytes(b"x")
     (folder / "!README.TXT").write_bytes(b"x")
     check(cheat_pack.cheat_files_from_dir(folder) == {"SLUS_205.17.cht": b"x"}, "only .cht files, extension lowercased")
+
+# Supplemental hooks: exact CRC, no overriding existing masters, no unsafe guesses.
+extra = {
+    "SLUS_200.03.cht": b'"Game Three"\n//ELF CRC 55555555\nMastercode\n90100000 0C040000\n',
+    "SLUS_200.02.cht": b'//ELF CRC 44444444\nMastercode\n90100000 0C040000\n',
+    "SLUS_200.01.cht": b'//ELF CRC 11111111\nMastercode\n90110000 0C044000\n',
+}
+recs = cheat_pack.patch_records(cheat_pack.patch_blob(source))
+supplemented, coverage = cheat_pack.supplement_masters(files, recs, extra)
+check(supplemented["SLUS_200.01.cht"] == files["SLUS_200.01.cht"], "existing master retained")
+check(supplemented["SLUS_200.02.cht"] == files["SLUS_200.02.cht"], "unidentified revision not guessed")
+check(coverage["master_files_created"] == 1 and "SLUS_200.03.cht" in supplemented, "new exact-match game")
+merged, _ = cheat_pack.merge(supplemented, recs)
+check(b"PCSX2: Widescreen" in merged["SLUS_200.03.cht"], "new game's patch is available")
+identified = {**files, "SLUS_200.02.cht": b'//ELF CRC 44444444\nWidescreen\n20100000 00000001\n'}
+supplemented, coverage = cheat_pack.supplement_masters(identified, recs, extra)
+check(coverage["master_hooks_added"] == 1 and supplemented["SLUS_200.02.cht"].endswith(identified["SLUS_200.02.cht"]), "matching existing file supplemented losslessly")
+wrong = {"SLUS_200.03.cht": extra["SLUS_200.03.cht"].replace(b"55555555", b"99999999")}
+check("SLUS_200.03.cht" not in cheat_pack.supplement_masters(files, recs, wrong)[0], "wrong CRC rejected")
 
 # The merged file through RiptOPL's own parser.
 cheatman = (ROOT / "src/core/cheatman.cpp").read_text(encoding="utf-8")

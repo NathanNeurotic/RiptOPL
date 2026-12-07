@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Build the kits' CHT/cht.tar: OPL-Widescreen-Cheats plus PCSX2's game patches as opt-in cheats.
+"""Build the kits' loose CHT/*.cht files: OPL-Widescreen-Cheats plus PCSX2's game patches as opt-in cheats.
 
-Two pinned sources (third_party/cheats/sources.json):
+Three pinned sources (third_party/cheats/sources.json):
 
   * OPL-Widescreen-Cheats (El_isra and contributors): one PS2RD .cht per game, each with the game's
     master code (the 9-type hook every PS2RD code needs) and, mostly, a widescreen code.
@@ -10,22 +10,22 @@ Two pinned sources (third_party/cheats/sources.json):
     no blur. These are the "Game patches" the RetroAchievements editions apply. They carry no master
     codes, so they can only run through a game's OPL-Widescreen-Cheats master code.
 
-Every OPL-Widescreen-Cheats file goes into the pack unchanged. When its master code has a hook, each
+Bare-Mastercodes-bin supplies additional CRC-matched PS2RD master hooks.
+Existing OPL-Widescreen-Cheats hooks are preserved. When its master code has a hook, each
 PCSX2 patch for that game is appended as its own cheat, named "PCSX2: <patch>". RiptOPL's Auto mode
 leaves those off (cheatConfigIsOptIn), so a player with cheats on for every game gets exactly the
 OPL-Widescreen-Cheats behaviour; the patches run only when picked in Select mode or on the in-game
 Cheats page. A patch is left out when:
 
-  * the game has no OPL-Widescreen-Cheats file, or its master code has no hook (nothing would run it);
+  * the game has no compatible master hook (nothing would run it);
   * the file names its ELF CRC and the patch is for another CRC (the hook is for that build only);
   * every code of the patch is already in the file (the widescreen code usually is);
   * the patch plus the master code would not fit the engine's 250 codes.
 
     tools/cheat_pack.py OUT_DIR [--opl-ws DIR] [--patch-data FILE]
 
-writes OUT_DIR/cht.tar, OUT_DIR/README-CHEATS.txt and an empty OUT_DIR/cht_cache.bin (copying the kit
-over an older CHT/ then also replaces the device's index of the old tar). Without --opl-ws or
---patch-data the pinned sources are downloaded; either way their digests are checked.
+writes loose OUT_DIR/<startup>.cht files and OUT_DIR/README-CHEATS.txt.
+The widescreen and patch data digests are checked; the master source is pinned to a Git commit.
 """
 import argparse
 import hashlib
@@ -115,6 +115,49 @@ def scan(text):
             hook = hook or m[1][0] == "9"
     crcs = {int(x, 16) for raw in text.splitlines() if "crc" in raw.lower() for x in HEX8.findall(raw)}
     return codes, master, hook, crcs
+
+
+def supplement_masters(cheat_files, records, master_files):
+    """Use only a single unambiguous raw hook with explicit matching ELF CRC.
+
+    Existing master hooks are never replaced. New files are created only for
+    serial/CRC-matched patches; an existing file without CRC is not guessed.
+    """
+    result = dict(cheat_files)
+    stats = dict.fromkeys(("master_files_created", "master_hooks_added", "master_candidates_rejected"), 0)
+    by_startup = {}
+    for crc, startup, _, _ in records:
+        if startup:
+            by_startup.setdefault(startup + ".cht", set()).add(crc)
+    for filename, data in sorted(master_files.items()):
+        if not re.fullmatch(r"[A-Z]{4}_\d{3}\.\d{2}\.cht", filename):
+            continue
+        text = data.decode("latin-1")
+        codes, count, hook, crcs = scan(text)
+        if count != 1 or len(codes) != 1 or not hook or len(crcs) != 1:
+            stats["master_candidates_rejected"] += 1
+            continue
+        line = next(iter(codes))
+        if not re.fullmatch(r"90[0-9A-F]{6} 0C[0-9A-F]{6}", line):
+            stats["master_candidates_rejected"] += 1
+            continue
+        if filename in result:
+            old = result[filename].decode("latin-1")
+            old_codes, old_count, old_hook, old_crcs = scan(old)
+            if old_hook:
+                continue
+            if old_count or any(c.startswith("9") for c in old_codes) or old_crcs != crcs:
+                stats["master_candidates_rejected"] += 1
+                continue
+            eol = "\r\n" if "\r\n" in old else "\n"
+            # Preserve all original bytes; a new named section cannot absorb old codes.
+            result[filename] = ("// Master hook: PS2-Widescreen/Bare-Mastercodes-bin" + eol +
+                                "Mastercode" + eol + line + eol + eol + old).encode("latin-1")
+            stats["master_hooks_added"] += 1
+        elif crcs <= by_startup.get(filename, set()):
+            result[filename] = data
+            stats["master_files_created"] += 1
+    return result, stats
 
 
 def merge(cheat_files, records):
@@ -215,21 +258,25 @@ def cheat_files_from_dir(folder):
             if p.is_file() and p.name.lower().endswith(".cht")}
 
 
-README = """RiptOPL cheat pack (CHT/cht.tar)
+README = """RiptOPL cheat pack (CHT/*.cht)
 ================================
 
 Cheats need Settings -> Cheats -> PS2RD Cheat Engine switched on (it is off by default), for every
-game or in a game's own settings. A loose CHT/<startup>.cht of your own always wins over this pack.
+game or in a game's own settings. The kit contains ready-to-use loose CHT/<startup>.cht files.
+Back up any custom CHT files before copying the kit; loose files take precedence over legacy tar packs.
 
 What is in it
 -------------
 * OPL-Widescreen-Cheats by El_isra (Matias Israelson) and its contributors:
   https://github.com/{ws_upstream} (pinned at {ws_commit}).
-  {files} games, each with its master code and, mostly, a widescreen code.
+  Original widescreen codes and master hooks; {files} total cheat files after merging.
 * PCSX2's game patches (https://github.com/PCSX2/pcsx2_patches), as compiled by xeRAbora 2.4
   (hacan359, https://github.com/{px_repo}, {px_tag}): {patches_added} patches for {games_patched} of
   those games, each its own cheat named "PCSX2: ...". They need the game's master code, so a game
-  without an OPL-Widescreen-Cheats master code gets none.
+  without a compatible master hook gets none.
+* Additional master hooks: PS2-Widescreen/Bare-Mastercodes-bin (Unlicense),
+  https://github.com/PS2-Widescreen/Bare-Mastercodes-bin. Only explicit matching CRCs
+  and unambiguous raw hooks are accepted; original hooks are retained.
 
 Auto mode runs every cheat EXCEPT the "PCSX2: ..." ones. To use one, set the game's cheat mode to
 Select Game Cheats and tick it, or tick it on the in-game menu's Cheats page. Use one fps patch at a
@@ -240,18 +287,23 @@ Not tested on a PS2.
 """
 
 
-def build(out_dir, cheat_files, patch_source, pins):
-    """Write cht.tar, README-CHEATS.txt and an empty cht_cache.bin into out_dir; return the stats."""
+def build(out_dir, cheat_files, patch_source, pins, master_files=None):
+    """Write loose cheat files and README-CHEATS.txt; return the stats."""
     ws, px = pins["opl_widescreen_cheats"], pins["pcsx2_patches"]
     if cht_digest(cheat_files) != ws["cht_sha256"]:
         raise ValueError("OPL-Widescreen-Cheats CHT/ does not match its pin")
     if hashlib.sha256(patch_source).hexdigest() != px["sha256"]:
         raise ValueError("patch_data.c does not match its pin")
-    members, stats = merge(cheat_files, patch_records(patch_blob(patch_source.decode("ascii"))))
+    records = patch_records(patch_blob(patch_source.decode("ascii")))
+    master_stats = {}
+    if master_files is not None:
+        cheat_files, master_stats = supplement_masters(cheat_files, records, master_files)
+    members, stats = merge(cheat_files, records)
+    stats.update(master_stats)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "cht.tar").write_bytes(ustar(members))
-    (out_dir / "cht_cache.bin").write_bytes(b"")
+    for name, data in sorted(members.items()):
+        (out_dir / name).write_bytes(data)
     (out_dir / "README-CHEATS.txt").write_text(README.format(ws_upstream=ws["upstream"], ws_commit=ws["commit"][:12],
         px_repo=px["repository"], px_tag=px["tag"], **stats), encoding="utf-8", newline="\r\n")
     return stats
@@ -282,8 +334,26 @@ def fetch_patches(pins):
     return download(f"https://raw.githubusercontent.com/{px['repository']}/{px['commit']}/{px['path']}")
 
 
+def fetch_masters(pins):
+    """Read the pinned public master-code repository; never extract archive paths."""
+    from install_ports import download
+    pin = pins["bare_mastercodes"]
+    data = download(f"https://codeload.github.com/{pin['repository']}/tar.gz/{pin['commit']}")
+    files = {}
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+        for info in tar.getmembers():
+            parts = PurePosixPath(info.name).parts
+            if info.isfile() and len(parts) == 3 and parts[1] == "MASTERCODES" and re.fullmatch(r"[A-Z]{4}_\d{3}\.\d{2}\.cht", parts[2]):
+                if parts[2] in files:
+                    raise ValueError(f"duplicate master file: {parts[2]}")
+                files[parts[2]] = tar.extractfile(info).read()
+    if not files:
+        raise ValueError("master-code source contained no recognised files")
+    return files
+
+
 def fetch(pins):
-    """Download both pinned sources."""
+    """Download the original two pinned sources."""
     return fetch_cheats(pins), fetch_patches(pins)
 
 
@@ -298,7 +368,7 @@ def main(argv=None):
     cheats = cheat_files_from_dir(args.opl_ws) if args.opl_ws else fetch_cheats(pins)
     patches = args.patch_data.read_bytes() if args.patch_data else fetch_patches(pins)
     try:
-        stats = build(args.out, cheats, patches, pins)
+        stats = build(args.out, cheats, patches, pins, fetch_masters(pins))
     except ValueError as error:
         sys.exit(str(error))
     print(json.dumps(stats, sort_keys=True))
