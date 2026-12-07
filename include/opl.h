@@ -255,6 +255,7 @@ extern int gExitMenu;
 #define CLOCK_ZONE_CONSOLE 0x7FFF
 extern int gClockZone;
 extern int gClockSummer;
+extern int gShowClock;      // Interface > Clock on Main Menu: themes' DateTimeText elements draw only when on; default off
 extern int gGameTypeLabels; // optional [PS1]/[PS2] prefixes in game lists; default off
 // Interface > List Title and Description (RIPPS2 build 126): the Title and Description from a game's CFG that a
 // theme shows on its list pages. Theme: as its list_cfg_text key says. The info page always shows them.

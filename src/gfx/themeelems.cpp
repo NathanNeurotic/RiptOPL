@@ -550,6 +550,71 @@ void initGameCountText(const char *themePath, config_set_t *themeConfig, theme_t
     elem->drawElem = &drawGameCountText;
 }
 
+// DateTimeText //////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Settings > Interface > Clock on Main Menu. The clock is read at most every 2 s, never per frame, and never
+// from the network: the Date and Time page's zone gives local time. Unreadable clock: nothing is drawn.
+enum { DATE_TIME_BOTH = 0,
+       DATE_TIME_TIME,
+       DATE_TIME_DATE };
+
+typedef struct
+{
+    char text[20];
+    int format;
+    int read;
+    clock_t lastRead;
+} date_time_text_t;
+
+static void drawDateTimeText(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
+{
+    date_time_text_t *dt = (date_time_text_t *)elem->extended;
+    clock_t now = clock();
+    int t[5];
+
+    if (dt == NULL || !gShowClock)
+        return;
+    if (!dt->read || now < dt->lastRead || now - dt->lastRead >= 2 * CLOCKS_PER_SEC) {
+        dt->read = 1;
+        dt->lastRead = now;
+        dt->text[0] = '\0';
+        if (guiClockLocalNow(t)) {
+            if (dt->format == DATE_TIME_TIME)
+                snprintf(dt->text, sizeof(dt->text), "%02d:%02d", t[3], t[4]);
+            else if (dt->format == DATE_TIME_DATE)
+                snprintf(dt->text, sizeof(dt->text), "%04d-%02d-%02d", t[0], t[1], t[2]);
+            else
+                snprintf(dt->text, sizeof(dt->text), "%04d-%02d-%02d %02d:%02d", t[0], t[1], t[2], t[3], t[4]);
+        }
+    }
+    if (dt->text[0] != '\0')
+        thmDrawElemText(elem, SIZING_NONE, dt->text, 0);
+}
+
+static void endDateTimeText(theme_element_t *elem)
+{
+    free(elem->extended);
+    free(elem);
+}
+
+void initDateTimeText(const char *themePath, config_set_t *themeConfig, theme_t *theme, theme_element_t *elem, const char *name)
+{
+    date_time_text_t *dt = (date_time_text_t *)calloc(1, sizeof(date_time_text_t));
+    char key[64];
+    const char *format = NULL;
+
+    snprintf(key, sizeof(key), "%s_format", name);
+    if (dt != NULL && configGetStr(themeConfig, key, &format) && format != NULL) {
+        if (!strcasecmp(format, "time"))
+            dt->format = DATE_TIME_TIME;
+        else if (!strcasecmp(format, "date"))
+            dt->format = DATE_TIME_DATE;
+    }
+    elem->extended = dt;
+    elem->endElem = &endDateTimeText;
+    elem->drawElem = &drawDateTimeText;
+}
+
 // AttributeText ////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static int thmElemIsInfo(theme_element_t *elem); // the info-page families, defined with the cover redirect below
