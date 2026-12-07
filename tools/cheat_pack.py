@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the kits' loose CHT/*.cht files: OPL-Widescreen-Cheats plus PCSX2's game patches as opt-in cheats.
+"""Build the kits' CHT/cht.tar: OPL-Widescreen-Cheats plus PCSX2's game patches as opt-in cheats.
 
 Three pinned sources (third_party/cheats/sources.json):
 
@@ -8,7 +8,7 @@ Three pinned sources (third_party/cheats/sources.json):
   * PCSX2's game patches (pcsx2_patches), as xeRAbora 2.4 compiles them into its client
     (client/src/patch_data.c): widescreen, no interlacing, 480p, 50/60 fps, NTSC mode, no black bars,
     no blur. These are the "Game patches" the RetroAchievements editions apply. They carry no master
-    codes, so they can only run through a game's OPL-Widescreen-Cheats master code.
+    codes, so they require a compatible PS2RD master hook.
 
 Bare-Mastercodes-bin supplies additional CRC-matched PS2RD master hooks.
 Existing OPL-Widescreen-Cheats hooks are preserved. When its master code has a hook, each
@@ -24,7 +24,8 @@ Cheats page. A patch is left out when:
 
     tools/cheat_pack.py OUT_DIR [--opl-ws DIR] [--patch-data FILE]
 
-writes loose OUT_DIR/<startup>.cht files and OUT_DIR/README-CHEATS.txt.
+writes OUT_DIR/cht.tar, OUT_DIR/README-CHEATS.txt and an empty OUT_DIR/cht_cache.bin
+(to invalidate the old device index when replacing the archive).
 The widescreen and patch data digests are checked; the master source is pinned to a Git commit.
 """
 import argparse
@@ -258,12 +259,12 @@ def cheat_files_from_dir(folder):
             if p.is_file() and p.name.lower().endswith(".cht")}
 
 
-README = """RiptOPL cheat pack (CHT/*.cht)
+README = """RiptOPL cheat pack (CHT/cht.tar)
 ================================
 
 Cheats need Settings -> Cheats -> PS2RD Cheat Engine switched on (it is off by default), for every
-game or in a game's own settings. The kit contains ready-to-use loose CHT/<startup>.cht files.
-Back up any custom CHT files before copying the kit; loose files take precedence over legacy tar packs.
+game or in a game's own settings. RiptOPL reads CHT/cht.tar directly; do not extract it.
+A loose CHT/<startup>.cht of your own always wins over this pack.
 
 What is in it
 -------------
@@ -288,7 +289,7 @@ Not tested on a PS2.
 
 
 def build(out_dir, cheat_files, patch_source, pins, master_files=None):
-    """Write loose cheat files and README-CHEATS.txt; return the stats."""
+    """Write cht.tar, README-CHEATS.txt and an empty cht_cache.bin; return the stats."""
     ws, px = pins["opl_widescreen_cheats"], pins["pcsx2_patches"]
     if cht_digest(cheat_files) != ws["cht_sha256"]:
         raise ValueError("OPL-Widescreen-Cheats CHT/ does not match its pin")
@@ -302,8 +303,8 @@ def build(out_dir, cheat_files, patch_source, pins, master_files=None):
     stats.update(master_stats)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    for name, data in sorted(members.items()):
-        (out_dir / name).write_bytes(data)
+    (out_dir / "cht.tar").write_bytes(ustar(members))
+    (out_dir / "cht_cache.bin").write_bytes(b"")
     (out_dir / "README-CHEATS.txt").write_text(README.format(ws_upstream=ws["upstream"], ws_commit=ws["commit"][:12],
         px_repo=px["repository"], px_tag=px["tag"], **stats), encoding="utf-8", newline="\r\n")
     return stats

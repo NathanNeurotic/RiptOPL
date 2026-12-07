@@ -90,8 +90,8 @@ with tempfile.TemporaryDirectory() as tmp:
     out = Path(tmp) / "CHT"
     built = cheat_pack.build(out, files, source.encode(), pins)
     check(built == stats, "build returns the stats")
-    check(all((out / name).read_bytes() == data for name, data in members.items()), "all members are loose files")
-    check(not (out / "cht.tar").exists() and not (out / "cht_cache.bin").exists(), "no archive or stale index shipped")
+    check((out / "cht.tar").read_bytes() == tar and (out / "cht_cache.bin").read_bytes() == b"", "cht.tar and an empty index")
+    check(not list(out.glob("*.cht")), "no redundant loose cheat files shipped")
     readme = (out / "README-CHEATS.txt").read_text()
     check("El_isra" in readme and "pcsx2_patches" in readme and "3 patches for 2" in readme, "README credits and counts")
     for bad, what in (({**files, "X.cht": b""}, source.encode()), (files, source.encode() + b" ")):
@@ -119,6 +119,18 @@ check(supplemented["SLUS_200.02.cht"] == files["SLUS_200.02.cht"], "unidentified
 check(coverage["master_files_created"] == 1 and "SLUS_200.03.cht" in supplemented, "new exact-match game")
 merged, _ = cheat_pack.merge(supplemented, recs)
 check(b"PCSX2: Widescreen" in merged["SLUS_200.03.cht"], "new game's patch is available")
+with tempfile.TemporaryDirectory() as tmp:
+    out = Path(tmp) / "CHT"
+    out.mkdir()
+    (out / "cht_cache.bin").write_bytes(b"old cache")
+    built = cheat_pack.build(out, files, source.encode(), pins, extra)
+    check(built["master_files_created"] == 1, "build reports added master coverage")
+    check((out / "cht_cache.bin").read_bytes() == b"", "stale cache reset")
+    check(not list(out.glob("*.cht")), "supplemented pack stays archived")
+    with tarfile.open(out / "cht.tar", "r:") as archive:
+        check(sorted(archive.getnames()) == sorted(merged), "all original and supplemented members shipped")
+        check(all(archive.extractfile(name).read() == data for name, data in merged.items()),
+              "archive contains the exact merged data")
 identified = {**files, "SLUS_200.02.cht": b'//ELF CRC 44444444\nWidescreen\n20100000 00000001\n'}
 supplemented, coverage = cheat_pack.supplement_masters(identified, recs, extra)
 check(coverage["master_hooks_added"] == 1 and supplemented["SLUS_200.02.cht"].endswith(identified["SLUS_200.02.cht"]), "matching existing file supplemented losslessly")
