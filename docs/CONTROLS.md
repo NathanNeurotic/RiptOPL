@@ -148,8 +148,10 @@ Opened with Triangle from any text field.
 | **Start** | Accept and close |
 | **Cancel button** | Discard and close |
 
-Numeric fields use a separate number pad rather than this keyboard. It works the same way, except
-that **Triangle clears the field** there instead of inserting a space.
+Numeric fields use a separate number pad rather than this keyboard. **L1 / R1** move its caret too, and
+Square or the on-screen backspace key delete to its left. The first digit normally replaces the old
+value; move the caret first to edit the existing number instead. Triangle clears the field, and the
+minus key toggles the leading sign when negative values are allowed.
 
 ---
 
