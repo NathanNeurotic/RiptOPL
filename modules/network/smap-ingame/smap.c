@@ -575,6 +575,11 @@ int smap_init(int argc, char *argv[])
         tx_bd[i].pointer = 0;
     }
 
+#ifdef RETROACHIEVEMENTS
+    if (SMAPTxResetAccounting() < 0)
+        return -2;
+#endif
+
     for (i = 0; i < SMAP_BD_MAX_ENTRY; i++) {
         rx_bd[i].ctrl_stat = SMAP_BD_RX_EMPTY;
         rx_bd[i].reserved = 0;
@@ -620,6 +625,11 @@ int smap_init(int argc, char *argv[])
     SMAP_EMAC3_SET32(SMAP_R_EMAC3_INTER_FRAME_GAP, 4);
     SMAP_EMAC3_SET32(SMAP_R_EMAC3_TX_THRESHOLD, 12 << SMAP_E3_TX_THRESHLD_BITSFT);
     SMAP_EMAC3_SET32(SMAP_R_EMAC3_RX_WATERMARK, 16 << SMAP_E3_RX_LO_WATER_BITSFT | 128 << SMAP_E3_RX_HI_WATER_BITSFT);
+
+#ifdef RETROACHIEVEMENTS
+    if (SMAPTxInit() < 0)
+        return -1;
+#endif
 
     // Unlike the SONY original, register the interrupt handler for only RXEND and EMAC3.
     SpdRegisterIntrHandler(5, &Dev9IntrCb); /* RXEND */

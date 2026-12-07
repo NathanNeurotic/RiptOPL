@@ -5,6 +5,8 @@ DECLARE_EXPORT_TABLE(smap_driver, 1, 1)
 	DECLARE_EXPORT(_retonly)
 	DECLARE_EXPORT(SMAPSendPacket)
 	DECLARE_EXPORT(SMAPReadNotice)
+	DECLARE_EXPORT(SMAPSendPacketRA)
+	DECLARE_EXPORT(SMAPReadRawFrame)
 END_EXPORT_TABLE
 
 void _retonly(void) {}

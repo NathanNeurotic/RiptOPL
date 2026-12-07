@@ -20,8 +20,14 @@
 #include "main.h"
 
 #include "xfer.h"
+#ifdef RETROACHIEVEMENTS
+#include "smap_fifosafe.h"
+#endif
 
 extern struct SmapDriverData SmapDriverData;
+#ifdef RETROACHIEVEMENTS
+static smap_fifosafe_t g_smap_fifosafe;
+#endif
 
 static inline int CopyToFIFOWithDMA(volatile u8 *smap_regbase, void *buffer, int length)
 {
@@ -173,6 +179,74 @@ static void ra_tap_notice(const unsigned char *p, unsigned int n)
     }
 }
 
+/* The RA-only raw path is intentionally separate from HandleRxIntr's DMA
+   path. Keep its descriptor checks shared with the experimental PIO path. */
+static int ra_rx_descriptor_valid(unsigned int length, unsigned int pointer)
+{
+    return length >= 60U && length <= MAX_FRAME_SIZE &&
+           pointer >= SMAP_RX_BUFBASE &&
+           pointer < (SMAP_RX_BUFBASE + SMAP_RX_BUFSIZE) && !(pointer & 3U);
+}
+
+/* Raw RX for non-streaming media only. The driver owns the descriptor cursor;
+   the RA thread may retire one frame only while interrupts are masked, so it
+   cannot race HandleRxIntr or consume a descriptor the ISR just advanced.
+   Copying is deliberately PIO-only and bounded to 256 bytes. */
+int SMAPReadRawFrame(void *out, unsigned int capacity)
+{
+    USE_SMAP_RX_BD;
+    volatile u8 *smap_regbase = SmapDriverData.smap_regbase;
+    volatile smap_bd_t *bd;
+    unsigned int length, pointer, offset;
+    u16 ctrl_stat;
+    int state, result = 0;
+    u8 *dst = (u8 *)out;
+
+    if (out == NULL || capacity == 0U || capacity > 256U || smap_regbase == NULL)
+        return 0;
+
+    CpuSuspendIntr(&state);
+
+    if (!SmapDriverData.SmapIsInitialized ||
+        (SMAP_REG8(SMAP_R_RXFIFO_CTRL) & (SMAP_RXFIFO_DMAEN | SMAP_RXFIFO_RESET)) ||
+        SMAP_REG8(SMAP_R_RXFIFO_FRAME_CNT) == 0)
+        goto unlock;
+
+    bd = &rx_bd[SmapDriverData.RxBDIndex % SMAP_BD_MAX_ENTRY];
+    ctrl_stat = bd->ctrl_stat;
+    if (ctrl_stat & SMAP_BD_RX_EMPTY)
+        goto unlock;
+
+    length = bd->length;
+    pointer = bd->pointer;
+    result = -1; /* A present but invalid/oversized frame is retired, not retried. */
+
+    if (!(ctrl_stat & SMAP_BD_RX_ERROR) &&
+        length <= capacity && ra_rx_descriptor_valid(length, pointer)) {
+        SMAP_REG16(SMAP_R_RXFIFO_RD_PTR) = (u16)pointer;
+
+        for (offset = 0; offset < length; offset += 4U) {
+            u32 word = SMAP_REG32(SMAP_R_RXFIFO_DATA);
+            unsigned int n = length - offset;
+            unsigned int j;
+
+            if (n > 4U)
+                n = 4U;
+            for (j = 0; j < n; j++)
+                dst[offset + j] = (u8)(word >> (8U * j));
+        }
+        result = (int)length;
+    }
+
+    /* Match HandleRxIntr's descriptor retirement order and shared cursor. */
+    SMAP_REG8(SMAP_R_RXFIFO_FRAME_DEC) = 0;
+    bd->ctrl_stat = SMAP_BD_RX_EMPTY;
+    SmapDriverData.RxBDIndex++;
+
+unlock:
+    CpuResumeIntr(state);
+    return result;
+}
 #endif
 
 int HandleRxIntr(struct SmapDriverData *SmapDrivPrivData)
@@ -231,9 +305,26 @@ int HandleRxIntr(struct SmapDriverData *SmapDrivPrivData)
    initializes. */
 static int smap_tx_sema = -1;
 
+int SMAPTxResetAccounting(void)
+{
+    volatile u8 *smap_regbase = SmapDriverData.smap_regbase;
+
+    if (smap_regbase == NULL)
+        return -1;
+
+    return (smap_fifosafe_init(&g_smap_fifosafe, SMAP_REG16(SMAP_R_TXFIFO_WR_PTR)) == SMAP_FIFO_OK) ? 0 : -1;
+}
+
 int SMAPTxInit(void)
 {
     iop_sema_t sema;
+    volatile u8 *smap_regbase = SmapDriverData.smap_regbase;
+
+    if (smap_regbase == NULL || g_smap_fifosafe.hw_fault_latched != 0U)
+        return -1;
+
+    if (g_smap_fifosafe.reset_epoch == 0U && SMAPTxResetAccounting() < 0)
+        return -1;
 
     if (smap_tx_sema >= 0)
         return 0;
@@ -244,13 +335,161 @@ int SMAPTxInit(void)
     sema.max = 1;
 
     smap_tx_sema = CreateSema(&sema);
-
     return smap_tx_sema < 0 ? -1 : 0;
+}
+
+/* Zero-OOB-read PIO copy: full 32-bit words + zero-padded tail word. */
+static void CopyToFIFOWithPIO(volatile u8 *smap_regbase, const void *data, unsigned int length)
+{
+    const u8 *src = (const u8 *)data;
+    unsigned int full_bytes = length & ~3U;
+    unsigned int rem = length & 3U;
+
+    if (full_bytes > 0U) {
+        if ((((unsigned int)src) & 3U) == 0U) {
+            const u8 *p = src;
+            unsigned int n = full_bytes;
+            __asm__ __volatile__(
+                ".set noreorder\n\t"
+                ".set nomacro\n\t"
+                ".set noat\n\t"
+                "   srl     $at, %1, 4\n\t"
+                "   lui     $3, 0xB000\n\t"
+                "   beqz    $at, 3f\n\t"
+                "   andi    %1, %1, 0xF\n\t"
+                "4:\n\t"
+                "   lw      $8,  0(%0)\n\t"
+                "   lw      $9,  4(%0)\n\t"
+                "   lw      $10, 8(%0)\n\t"
+                "   lw      $11, 12(%0)\n\t"
+                "   addiu   $at, $at, -1\n\t"
+                "   sw      $8, 4352($3)\n\t"
+                "   sw      $9, 4352($3)\n\t"
+                "   sw      $10, 4352($3)\n\t"
+                "   addiu   %0, %0, 16\n\t"
+                "   bgtz    $at, 4b\n\t"
+                "   sw      $11, 4352($3)\n\t"
+                "3:\n\t"
+                "   beqz    %1, 1f\n\t"
+                "   nop\n\t"
+                "2:\n\t"
+                "   lw      $2, 0(%0)\n\t"
+                "   addiu   %1, %1, -4\n\t"
+                "   sw      $2, 4352($3)\n\t"
+                "   bnez    %1, 2b\n\t"
+                "   addiu   %0, %0, 4\n\t"
+                "1:\n\t"
+                ".set reorder\n\t"
+                ".set macro\n\t"
+                ".set at\n\t"
+                : "+r"(p), "+r"(n)
+                :
+                : "at", "v0", "v1", "t0", "t1", "t2", "t3", "memory");
+        } else {
+            unsigned int i;
+            for (i = 0; i < full_bytes; i += 4U) {
+                u32 w = (u32)src[i] |
+                        ((u32)src[i + 1U] << 8) |
+                        ((u32)src[i + 2U] << 16) |
+                        ((u32)src[i + 3U] << 24);
+                SMAP_REG32(SMAP_R_TXFIFO_DATA) = w;
+            }
+        }
+        src += full_bytes;
+    }
+
+    if (rem > 0U) {
+        u8 tail[4] = {0, 0, 0, 0};
+        unsigned int i;
+        for (i = 0; i < rem; i++)
+            tail[i] = src[i];
+        SMAP_REG32(SMAP_R_TXFIFO_DATA) = (u32)tail[0] |
+                                         ((u32)tail[1] << 8) |
+                                         ((u32)tail[2] << 16) |
+                                         ((u32)tail[3] << 24);
+    }
+}
+
+static int smap_send_locked(const void *data, unsigned int length, int use_dma)
+{
+    USE_SMAP_TX_BD;
+    volatile u8 *smap_regbase = SmapDriverData.smap_regbase;
+    volatile u8 *emac3_regbase = SmapDriverData.emac3_regbase;
+    smap_tx_slot_t slot;
+    smap_fifo_rc_t rc;
+    unsigned int remaining = length;
+    const u8 *src = (const u8 *)data;
+
+    if (use_dma) {
+        unsigned int gnp_wait;
+        for (gnp_wait = 0U;
+             gnp_wait < 50000U && (SMAP_EMAC3_GET(SMAP_R_EMAC3_TxMODE0) & SMAP_E3_TX_GNP_0);
+             gnp_wait++) {
+        }
+        if (SMAP_EMAC3_GET(SMAP_R_EMAC3_TxMODE0) & SMAP_E3_TX_GNP_0)
+            return SMAP_FIFO_ERR_CTRL_BUSY;
+    }
+
+    rc = smap_fifosafe_reserve(
+        &g_smap_fifosafe,
+        (volatile smap_hw_bd_t *)tx_bd,
+        SMAP_REG8(SMAP_R_TXFIFO_CTRL),
+        SMAP_EMAC3_GET(SMAP_R_EMAC3_TxMODE0),
+        SMAP_REG16(SMAP_R_TXFIFO_WR_PTR),
+        (uint16_t)length,
+        &slot);
+    if (rc != SMAP_FIFO_OK)
+        return smap_fifosafe_to_send_rc(rc);
+
+    rc = smap_fifosafe_mark_write_started(&g_smap_fifosafe, &slot);
+    if (rc != SMAP_FIFO_OK) {
+        smap_fifosafe_abort_reserve(&g_smap_fifosafe, &slot);
+        return smap_fifosafe_to_send_rc(rc);
+    }
+
+    if (use_dma && (((unsigned int)src) & 3U) == 0U) {
+        int dma_bytes = CopyToFIFOWithDMA(smap_regbase, (void *)src, (int)remaining);
+        if (dma_bytes > 0) {
+            remaining -= (unsigned int)dma_bytes;
+            src += (unsigned int)dma_bytes;
+        }
+    }
+
+    if (remaining > 0U)
+        CopyToFIFOWithPIO(smap_regbase, src, remaining);
+
+    rc = smap_fifosafe_commit(
+        &g_smap_fifosafe,
+        (volatile smap_hw_bd_t *)tx_bd,
+        &SMAP_REG8(SMAP_R_TXFIFO_FRAME_INC),
+        SMAP_REG8(SMAP_R_TXFIFO_CTRL),
+        SMAP_REG16(SMAP_R_TXFIFO_WR_PTR),
+        &slot);
+    if (rc == SMAP_FIFO_OK) {
+        SmapDriverData.TxBDIndex++;
+        SMAP_EMAC3_SET(SMAP_R_EMAC3_TxMODE0, SMAP_E3_TX_GNP_0);
+    }
+
+    return smap_fifosafe_to_send_rc(rc);
 }
 #endif
 
 int SMAPSendPacket(const void *data, unsigned int length)
 {
+#ifdef RETROACHIEVEMENTS
+    int result;
+
+    if (!SmapDriverData.SmapIsInitialized || data == NULL ||
+        length < SMAP_FIFOSAFE_ETH_MIN || length > SMAP_FIFOSAFE_ETH_MAX)
+        return -1;
+
+    if (smap_tx_sema < 0 || WaitSema(smap_tx_sema) != 0)
+        return -1;
+
+    result = smap_send_locked(data, length, 1);
+    SignalSema(smap_tx_sema);
+    return result;
+#else
     int result;
     USE_SMAP_TX_BD;
     volatile u8 *smap_regbase;
@@ -260,10 +499,6 @@ int SMAPSendPacket(const void *data, unsigned int length)
     unsigned int SizeRounded;
 
     if (SmapDriverData.SmapIsInitialized) {
-#ifdef RETROACHIEVEMENTS
-        if (smap_tx_sema >= 0)
-            WaitSema(smap_tx_sema);
-#endif
 
         SizeRounded = (length + 3) & ~3;
         smap_regbase = SmapDriverData.smap_regbase;
@@ -328,12 +563,27 @@ int SMAPSendPacket(const void *data, unsigned int length)
 
         result = 1;
 
-#ifdef RETROACHIEVEMENTS
-        if (smap_tx_sema >= 0)
-            SignalSema(smap_tx_sema);
-#endif
     } else
         result = -1;
 
     return result;
+#endif
 }
+
+#ifdef RETROACHIEVEMENTS
+int SMAPSendPacketRA(const void *data, unsigned int length)
+{
+    int result;
+
+    if (!SmapDriverData.SmapIsInitialized || data == NULL ||
+        length < SMAP_FIFOSAFE_ETH_MIN || length > SMAP_FIFOSAFE_ETH_MAX)
+        return -1;
+
+    if (smap_tx_sema < 0 || PollSema(smap_tx_sema) != 0)
+        return SMAP_FIFO_ERR_BUSY;
+
+    result = smap_send_locked(data, length, 0);
+    SignalSema(smap_tx_sema);
+    return result;
+}
+#endif

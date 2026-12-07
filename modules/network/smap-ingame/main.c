@@ -48,6 +48,9 @@ SMapLowLevelOutput(NetIF *pNetIF, PBuf *pOutput)
     void *buffer;
     struct pbuf *pbuf;
     static unsigned char FrameBuffer[MAX_FRAME_SIZE];
+#ifdef RETROACHIEVEMENTS
+    err_t ret = ERR_OK;
+#endif
 
 #if USE_GP_REGISTER
     void *OldGP;
@@ -70,13 +73,22 @@ SMapLowLevelOutput(NetIF *pNetIF, PBuf *pOutput)
         TotalLength = pOutput->tot_len;
     }
 
+#ifdef RETROACHIEVEMENTS
+    if (SMAPSendPacket(buffer, TotalLength) < 0)
+        ret = ERR_IF;
+#else
     SMAPSendPacket(buffer, TotalLength);
+#endif
 
 #if USE_GP_REGISTER
     SetGP(OldGP);
 #endif
 
+#ifdef RETROACHIEVEMENTS
+    return ret;
+#else
     return ERR_OK;
+#endif
 }
 
 // SMapOutput():
@@ -170,7 +182,8 @@ static inline int SMapInit(IPAddr IP, IPAddr NM, IPAddr GW, int argc, char *argv
 #ifdef RETROACHIEVEMENTS
         /* RA: create the transmit mutex and export SMAPSendPacket so
            the raudp module can bypass the stack and send frames directly. */
-        SMAPTxInit();
+        if (SMAPTxInit() < 0)
+            return 0;
         RegisterLibraryEntries(&_exp_smap_driver);
 #endif
 

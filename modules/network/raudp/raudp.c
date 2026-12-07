@@ -548,45 +548,69 @@ static int ra_request_mac(u32 ip)
         frame[28 + i] = ra_src_ip >> (i * 8);
         frame[38 + i] = ip >> (i * 8);
     }
-    return SMAPSendPacket(frame, sizeof(frame)) >= 0;
+    return SMAPSendPacketRA(frame, sizeof(frame)) >= 0;
 }
 
-/* ---- Control messages to the PC: down the raw telemetry path, not lwIP,
-   which puts nothing on the wire from a running game. Headers copied from
-   the telemetry frame, lengths and checksum redone. */
-#define RA_CTL_MAX 64
+/* ---- Monotonic clock & shared SMB RX ownership check ------------------ */
 
-static u8 ra_ctl_frame[RA_HDR_LEN + RA_CTL_MAX] __attribute__((aligned(16)));
-
-static void ra_ctl_send(const char *msg, int len)
+static u32 ra_now_us(void)
 {
-    u8 *ip = &ra_ctl_frame[RA_ETH_HLEN];
-    u8 *udp = &ra_ctl_frame[RA_ETH_HLEN + RA_IP_HLEN];
+    iop_sys_clock_t clk;
+    u32 sec = 0, usec = 0;
+
+    GetSystemTime(&clk);
+    SysClock2USec(&clk, &sec, &usec);
+    return sec * 1000000U + usec;
+}
+
+static int ra_smb_rx_busy(void)
+{
+    USE_SMAP_REGS;
+
+    ra_rxq = SMAP_REG8(SMAP_R_RXFIFO_FRAME_CNT);
+    return (!ra_rx_in_game && ra_rxq != 0);
+}
+
+/* ---- Bounded ACK FIFO + Dedicated RAH1 / RAI1 Slots ------------------- */
+
+#define RA_CTL_MAX         64
+#define RA_ACK_Q_SIZE      4
+#define RA_MP_FAIR_BURST   2       /* Max διαδοχικά fragments πριν δοθεί σειρά σε control */
+#define RA_MP_DEADLINE_US  50000U  /* Monotonic deadline εκκρεμούς snapshot (50 ms) */
+#define RA_CTL_DEADLINE_US 500000U /* Monotonic deadline εκκρεμούς control packet (500 ms) */
+
+typedef struct {
+    u8  frame[RA_HDR_LEN + RA_CTL_MAX] __attribute__((aligned(16)));
+    u16 len;
+    u8  pending;
+    u32 enqueue_us;
+} ra_ctl_slot_t;
+
+static ra_ctl_slot_t ra_ack_q[RA_ACK_Q_SIZE];
+static u8  ra_ack_head = 0;
+static u8  ra_ack_tail = 0;
+static u8  ra_ack_count = 0;
+static u32 ra_ack_overflow = 0;
+static u8 ra_ctl_turn = 0;
+
+static ra_ctl_slot_t ra_ctl_rah;
+static ra_ctl_slot_t ra_ctl_rai;
+
+static void ra_ctl_build_frame(ra_ctl_slot_t *s, const char *msg, int len, u32 now_us)
+{
+    u8 *ip = &s->frame[RA_ETH_HLEN];
+    u8 *udp = &s->frame[RA_ETH_HLEN + RA_IP_HLEN];
     u16 total_len, udp_len, csum;
     int i;
 
-    if (len <= 0 || len > RA_CTL_MAX)
-        return;
-
-    /* Wait for the transmitter instead of testing it: this runs right after
-       the telemetry send, when GNP is still up. Bounded spin, a frame takes
-       ~120 us. */
-    for (i = 0; i < 20000 && ra_tx_busy(); i++)
-        ;
-    if (ra_tx_busy())
-        return; /* wedged; everything on this path repeats */
-
     for (i = 0; i < RA_HDR_LEN; i++)
-        ra_ctl_frame[i] = ra_frame[i];
+        s->frame[i] = ra_frame[i];
     for (i = 0; i < len; i++)
-        ra_ctl_frame[RA_HDR_LEN + i] = (u8)msg[i];
-
-    /* The wire minimum is 60 bytes before the FCS; pad with spaces
-       rather than trust the controller to. */
+        s->frame[RA_HDR_LEN + i] = (u8)msg[i];
     while (RA_HDR_LEN + len < 60)
-        ra_ctl_frame[RA_HDR_LEN + len++] = ' ';
+        s->frame[RA_HDR_LEN + len++] = ' ';
 
-    total_len = RA_IP_HLEN + RA_UDP_HLEN + len;
+    total_len = (u16)(RA_IP_HLEN + RA_UDP_HLEN + len);
     ip[2] = (u8)(total_len >> 8);
     ip[3] = (u8)total_len;
     ip[10] = 0;
@@ -595,13 +619,129 @@ static void ra_ctl_send(const char *msg, int len)
     ip[10] = (u8)(csum >> 8);
     ip[11] = (u8)csum;
 
-    udp_len = RA_UDP_HLEN + len;
+    udp_len = (u16)(RA_UDP_HLEN + len);
     udp[4] = (u8)(udp_len >> 8);
     udp[5] = (u8)udp_len;
-    udp[6] = 0; /* checksum optional in IPv4, and it covers the old payload */
+    udp[6] = 0;
     udp[7] = 0;
 
-    SMAPSendPacket(ra_ctl_frame, RA_HDR_LEN + len);
+    s->len = (u16)(RA_HDR_LEN + len);
+    s->pending = 1;
+    s->enqueue_us = now_us;
+}
+
+/* Μόνο enqueue — ποτέ spin, ποτέ απευθείας TX εκτός scheduler/SMB RX check */
+static void ra_ctl_send(const char *msg, int len)
+{
+    u32 now_us;
+
+    if (len <= 0 || len > RA_CTL_MAX)
+        return;
+
+    now_us = ra_now_us();
+
+    if (len >= 4 && msg[0] == 'R' && msg[1] == 'A' && msg[2] == 'K' && msg[3] == '1') {
+        if (ra_ack_count >= RA_ACK_Q_SIZE) {
+            ra_ack_overflow++;
+            ra_fail++;
+            ra_err = -2;
+            return;
+        }
+        ra_ctl_build_frame(&ra_ack_q[ra_ack_head], msg, len, now_us);
+        ra_ack_head = (u8)((ra_ack_head + 1U) % RA_ACK_Q_SIZE);
+        ra_ack_count++;
+    } else if (len >= 4 && msg[0] == 'R' && msg[1] == 'A' && msg[2] == 'H' && msg[3] == '1') {
+        ra_ctl_build_frame(&ra_ctl_rah, msg, len, now_us);
+    } else if (len >= 4 && msg[0] == 'R' && msg[1] == 'A' && msg[2] == 'I' && msg[3] == '1') {
+        ra_ctl_build_frame(&ra_ctl_rai, msg, len, now_us);
+    }
+}
+
+static int ra_ctl_has_pending(void)
+{
+    return (ra_ack_count > 0U || ra_ctl_rah.pending || ra_ctl_rai.pending);
+}
+
+static void ra_ctl_expire(u32 now_us)
+{
+    while (ra_ack_count > 0U) {
+        ra_ctl_slot_t *s = &ra_ack_q[ra_ack_tail];
+        if ((u32)(now_us - s->enqueue_us) < RA_CTL_DEADLINE_US)
+            break;
+        s->pending = 0;
+        ra_ack_tail = (u8)((ra_ack_tail + 1U) % RA_ACK_Q_SIZE);
+        ra_ack_count--;
+        ra_fail++;
+        ra_err = -4;
+    }
+    if (ra_ctl_rah.pending && (u32)(now_us - ra_ctl_rah.enqueue_us) >= RA_CTL_DEADLINE_US) {
+        ra_ctl_rah.pending = 0;
+        ra_fail++;
+        ra_err = -4;
+    }
+    if (ra_ctl_rai.pending && (u32)(now_us - ra_ctl_rai.enqueue_us) >= RA_CTL_DEADLINE_US) {
+        ra_ctl_rai.pending = 0;
+        ra_fail++;
+        ra_err = -4;
+    }
+}
+
+/* Επιστρέφει 1 αν στάλθηκε πακέτο στο SMAPSendPacketRA, 0 διαφορετικά */
+static int ra_ctl_try_send_slot(ra_ctl_slot_t *s, int is_ack)
+{
+    int ret;
+
+    if (ra_smb_rx_busy() || ra_tx_busy()) {
+        ra_skip++;
+        return 0;
+    }
+
+    ret = SMAPSendPacketRA(s->frame, s->len);
+    if (ret >= 0) {
+        s->pending = 0;
+        if (is_ack) {
+            ra_ack_tail = (u8)((ra_ack_tail + 1U) % RA_ACK_Q_SIZE);
+            ra_ack_count--;
+        }
+        return 1;
+    }
+    if (ret == -2 || ret == -4) {
+        ra_skip++;
+        return 0;
+    }
+    s->pending = 0;
+    if (is_ack) {
+        ra_ack_tail = (u8)((ra_ack_tail + 1U) % RA_ACK_Q_SIZE);
+        ra_ack_count--;
+    }
+    ra_fail++;
+    ra_err = ret;
+    return 0;
+}
+
+static int ra_ctl_drain(u32 now_us)
+{
+    ra_ctl_expire(now_us);
+    /* Rotate across ACK, heartbeat and identity so a sustained ACK stream
+       cannot indefinitely hide the other classes. Preserve ACK FIFO order. */
+    unsigned int i;
+    for (i = 0; i < 3U; i++) {
+        unsigned int cls = (ra_ctl_turn + i) % 3U;
+        ra_ctl_slot_t *slot = NULL;
+        if (cls == 0U && ra_ack_count > 0U)
+            slot = &ra_ack_q[ra_ack_tail];
+        else if (cls == 1U && ra_ctl_rah.pending)
+            slot = &ra_ctl_rah;
+        else if (cls == 2U && ra_ctl_rai.pending)
+            slot = &ra_ctl_rai;
+        if (slot != NULL) {
+            int sent = ra_ctl_try_send_slot(slot, cls == 0U);
+            if (sent || !slot->pending)
+                ra_ctl_turn = (u8)((cls + 1U) % 3U);
+            return sent;
+        }
+    }
+    return 0;
 }
 
 /* ---- Sending one snapshot ---------------------------------------------- */
@@ -637,128 +777,170 @@ static void ra_copy(u8 *d, const u8 *src, u32 n)
         d[i] = src[i];
 }
 
-static void ra_send_one(void)
+/* ---- Pending Multipart Snapshot State Machine ------------------------- */
+
+static u8  ra_mp_active = 0;
+static u8  ra_mp_burst = 0;
+static u32 ra_mp_start_us = 0;
+static u32 ra_mp_sq = 0;
+static u32 ra_mp_nb = 0;
+static u32 ra_mp_parts = 1;
+static u32 ra_mp_next_part = 0;
+
+static void ra_mp_expire(u32 now_us)
 {
-    USE_SMAP_REGS;
+    if (ra_mp_active && (u32)(now_us - ra_mp_start_us) >= RA_MP_DEADLINE_US) {
+        ra_mp_active = 0;
+        ra_fail++;
+        ra_err = -4;
+    }
+}
+
+/* Επιστρέφει 1 αν στάλθηκε fragment, 0 αν έγινε defer/skip/error */
+static int ra_send_one(u32 now_us)
+{
     iop_sys_clock_t t0, t1;
-    u32 nb = 0, parts = 1, part, sq = 0;
-    int sent = 1;
+    u32 off, len;
+    int ret;
 
-    ra_rxq = SMAP_REG8(SMAP_R_RXFIFO_FRAME_CNT);
+    ra_mp_expire(now_us);
 
-    /* In SMB/HTTP passive mode the game's disc stream owns SMAP RX.
-       Never inject an achievement snapshot while a received game packet
-       is waiting for the streaming driver. We only read the FIFO count;
-       do not advance descriptors or poll a socket. The unsent snapshot
-       stays pending and a later quiet poll may send the current values.
-       This is a safety improvement, not proof of SMB/HTTP RA compatibility. */
-    if (!ra_rx_in_game && ra_rxq != 0) {
+    if (ra_smb_rx_busy() || ra_tx_busy()) {
         ra_skip++;
-        return;
+        return 0;
     }
 
-    /* Checked once per snapshot, not per part: dropping the last part
-       of three would waste the two already sent. Busy means the whole
-       snapshot waits for the next poll. Pushing into a busy controller
-       produced duplicate frames on the wire. */
-    if (ra_tx_busy()) {
-        ra_skip++;
-        return;
-    }
+    if (!ra_mp_active) {
+        u32 nb = 0, sq = 0;
 
-    ra_fmt(&ra_payload[RA_OFF(RA_F_US)], ra_us, 5);
-    ra_fmt(&ra_payload[RA_OFF(RA_F_MX)], ra_us_max, 5);
-    ra_fmt(&ra_payload[RA_OFF(RA_F_RXQ)], ra_rxq, 3);
-    ra_fmt(&ra_payload[RA_OFF(RA_F_FAIL)], ra_fail, 6);
-    ra_fmt_err(&ra_payload[RA_OFF(RA_F_ERR)], ra_err);
-    ra_fmt(&ra_payload[RA_OFF(RA_F_SK)], ra_skip, 6);
+        ra_fmt(&ra_payload[RA_OFF(RA_F_US)], ra_us, 5);
+        ra_fmt(&ra_payload[RA_OFF(RA_F_MX)], ra_us_max, 5);
+        ra_fmt(&ra_payload[RA_OFF(RA_F_RXQ)], ra_rxq, 3);
+        ra_fmt(&ra_payload[RA_OFF(RA_F_FAIL)], ra_fail, 6);
+        ra_fmt_err(&ra_payload[RA_OFF(RA_F_ERR)], ra_err);
+        ra_fmt(&ra_payload[RA_OFF(RA_F_SK)], ra_skip, 6);
 
-    /* The DMA from the EE is not atomic and lands front to back. seq is
-       taken from the header before the copy; the trailer word after the
-       values is the last to arrive. A trailer or header that no longer
-       matches after the copy means a newer snapshot overwrote part of
-       what was copied: the snapshot is torn and dropped. */
-    if (ra_snap != NULL) {
-        sq = ra_snap->seq;
+        if (ra_snap != NULL) {
+            sq = ra_snap->seq;
+            if (ra_snap->magic == RA_SNAP_MAGIC) {
+                const u8 *src = (const u8 *)ra_snap + RA_SNAP_HDR;
+                u32 tail;
 
-        if (ra_snap->magic == RA_SNAP_MAGIC) {
-            const u8 *src = (const u8 *)ra_snap + RA_SNAP_HDR;
-            u32 tail;
+                nb = ra_snap->bytes;
+                if (nb > RA_SNAP_MAX_BYTES) {
+                    ra_snap_bad++;
+                    return 0;
+                }
 
-            nb = ra_snap->bytes;
-            if (nb > RA_SNAP_MAX_BYTES)
-                nb = RA_SNAP_MAX_BYTES;
-
-            ra_copy(ra_stage, src, nb);
-
-            tail = *(volatile u32 *)((const u8 *)ra_snap + RA_SNAP_TRAILER_OFF(nb));
-
-            if (tail != sq || ra_snap->seq != sq) {
-                ra_snap_bad++;
-                return; /* the next poll copies it whole */
-            } else {
+                ra_copy(ra_stage, src, nb);
                 ra_fmt(&ra_payload[RA_OFF(RA_F_SQ)], sq, 6);
                 ra_fmt(&ra_payload[RA_OFF(RA_F_DS)], ra_snap->dma_skip, 6);
                 ra_fmt(&ra_payload[RA_OFF(RA_F_N)], ra_snap->count, 4);
                 ra_fmt(&ra_payload[RA_OFF(RA_F_RC)], ra_snap->read_cycles > 9999999 ? 9999999 : ra_snap->read_cycles, 7);
                 ra_fmt(&ra_payload[RA_OFF(RA_F_FC)], ra_snap->frame_cycles > 9999999 ? 9999999 : ra_snap->frame_cycles, 7);
                 ra_fmt(&ra_payload[RA_OFF(RA_F_W)], ra_snap->pad[0] > 9999 ? 9999 : ra_snap->pad[0], 4);
-
                 ra_id_put((const char *)ra_snap->game_id);
+                tail = *(volatile u32 *)((const u8 *)ra_snap + RA_SNAP_TRAILER_OFF(nb));
+                if (tail != sq || ra_snap->seq != sq || ra_snap->magic != RA_SNAP_MAGIC) {
+                    ra_snap_bad++;
+                    return 0;
+                }
+            } else {
+                ra_snap_bad++;
             }
-        } else {
-            ra_snap_bad++;
         }
+
+        ra_fmt(&ra_payload[RA_OFF(RA_F_BAD)], ra_snap_bad, 4);
+
+        ra_mp_sq = sq;
+        ra_mp_nb = nb;
+        ra_mp_parts = (nb > 0) ? ((nb + ra_chunk - 1) / ra_chunk) : 1;
+        if (ra_mp_parts > RA_SNAP_PARTS) {
+            ra_snap_bad++;
+            return 0;
+        }
+        ra_mp_next_part = 0;
+        ra_mp_start_us = now_us;
+        ra_mp_active = 1;
     }
 
-    ra_fmt(&ra_payload[RA_OFF(RA_F_BAD)], ra_snap_bad, 4);
+    off = ra_mp_next_part * ra_chunk;
+    len = ra_mp_nb > off ? ra_mp_nb - off : 0;
+    if (len > ra_chunk)
+        len = ra_chunk;
 
-    if (nb > 0) {
-        parts = (nb + ra_chunk - 1) / ra_chunk;
-        if (parts > RA_SNAP_PARTS)
-            parts = RA_SNAP_PARTS;
-    }
+    ra_fmt(&ra_payload[RA_OFF(RA_F_SEQ)], ra_seq, 6);
+    ra_fmt(&ra_payload[RA_OFF(RA_F_VB)], len, 4);
+    ra_fmt(&ra_payload[RA_OFF(RA_F_PT)], ra_mp_next_part, 1);
+    ra_fmt(&ra_payload[RA_OFF(RA_F_NP)], ra_mp_parts, 1);
+    ra_copy(&ra_payload[ra_head_len], &ra_stage[off], len);
 
     GetSystemTime(&t0);
-
-    for (part = 0; part < parts; part++) {
-        u32 off = part * ra_chunk;
-        u32 len = nb > off ? nb - off : 0;
-        int ret;
-
-        if (len > ra_chunk)
-            len = ra_chunk;
-
-        ra_fmt(&ra_payload[RA_OFF(RA_F_SEQ)], ra_seq, 6);
-        ra_fmt(&ra_payload[RA_OFF(RA_F_VB)], len, 4);
-        ra_fmt(&ra_payload[RA_OFF(RA_F_PT)], part, 1);
-        ra_fmt(&ra_payload[RA_OFF(RA_F_NP)], parts, 1);
-
-        ra_copy(&ra_payload[ra_head_len], &ra_stage[off], len);
-
-        ret = SMAPSendPacket(ra_frame, RA_FRAME_LEN);
-
-        if (ret < 0) {
-            ra_fail++;
-            ra_err = ret;
-            sent = 0;
-        }
-
-        ra_seq++;
-    }
-
+    ret = SMAPSendPacketRA(ra_frame, RA_FRAME_LEN);
     GetSystemTime(&t1);
 
     ra_us = ra_usec_delta(&t0, &t1);
     if (ra_us > ra_us_max)
         ra_us_max = ra_us;
 
-    /* The seq taken before the copy, not the buffer's current one: a
-       snapshot that landed during the sends is still pending. */
-    if (nb > 0 && sent) {
-        ra_sent_sq = sq;
-        ra_sent_any = 1;
+    if (ret >= 0) {
+        ra_seq++;
+        ra_mp_next_part++;
+        if (ra_mp_next_part >= ra_mp_parts) {
+            if (ra_mp_nb > 0) {
+                ra_sent_sq = ra_mp_sq;
+                ra_sent_any = 1;
+            }
+            ra_mp_active = 0;
+        }
+        return 1;
     }
+
+    if (ret == -2 || ret == -4) {
+        ra_skip++;
+        return 0;
+    }
+
+    ra_mp_active = 0;
+    ra_fail++;
+    ra_err = ret;
+    return 0;
+}
+
+
+/* At most one successfully queued packet per poll. If both classes are
+   pending, permit two data fragments then one control packet, including
+   between snapshots. A failed send is not counted as service. */
+static int ra_schedule_tx(u32 now_us, int pending, u32 iter, u32 *idle)
+{
+    int data_due, ctl_due, sent = 0;
+    ra_mp_expire(now_us);
+    ra_ctl_expire(now_us);
+    if (pending == 0 && *idle < RA_KEEPALIVE_TICKS)
+        ++*idle;
+    data_due = ra_mp_active || pending > 0 ||
+               (pending < 0 && iter % RA_IDLE_TICKS == 0) ||
+               (pending == 0 && *idle >= RA_KEEPALIVE_TICKS);
+    ctl_due = ra_ctl_has_pending();
+    if (ctl_due && (!data_due || ra_mp_burst >= RA_MP_FAIR_BURST)) {
+        sent = ra_ctl_drain(now_us);
+        if (sent) {
+            ra_mp_burst = 0;
+            return 1;
+        }
+        ctl_due = 0; /* don't retry the same control in this poll */
+    }
+    if (data_due && ra_send_one(now_us)) {
+        *idle = 0;
+        if (ra_mp_burst < RA_MP_FAIR_BURST)
+            ra_mp_burst++;
+        return 1;
+    }
+    if (ctl_due && ra_ctl_drain(now_us)) {
+        ra_mp_burst = 0;
+        return 1;
+    }
+    return 0;
 }
 
 /* -1: no snapshot to speak of; 1: one the PC has not seen; 0: sent already. */
@@ -903,6 +1085,8 @@ static int ra_discover(void)
                 }
                 continue;
             }
+            if (got < 8)
+                continue; /* recvfrom may not have populated from on failure */
             if ((ra_caduceus || ra_host_pinned) &&
                 from.sin_addr.s_addr != to.sin_addr.s_addr)
                 continue;
@@ -1192,74 +1376,34 @@ static void ra_poll_pc(void)
     ra_handle_pc(rx, got);
 }
 
-/* The raw receive road. Once the game runs, the in-game SMAP driver's
-   interrupt path no longer drains the receive FIFO: the frame counter
-   climbs to 64 and stays there, and with it lwIP receive and ARP are
-   dead. So this thread walks the receive descriptors itself, the way
-   HandleRxIntr does: read the frame at the descriptor's pointer, hand a
-   UDP datagram for our port to ra_handle_pc, drop everything else, mark
-   the descriptor empty, decrement the counter. It must be the ring's
-   only consumer while a game runs. */
-/* An unlock notice is a frame of about 60 bytes; anything longer is
-   not for us and is dropped unread. */
+/* Raw RX for non-streaming media only. SMAP owns the cursor and FIFO
+   transaction; parse outside the interrupt-masked section. */
 static u8 ra_rxfrm[256] __attribute__((aligned(4)));
-static int ra_rx_bdi = 0;
 
 static void ra_drain_rx(void)
 {
-    USE_SMAP_REGS;
-    USE_SMAP_RX_BD;
     int budget;
-
     for (budget = 0; budget < 16; budget++) {
-        volatile smap_bd_t *bd;
-        u16 cs, len, ptr;
-
-        if (SMAP_REG8(SMAP_R_RXFIFO_FRAME_CNT) == 0)
+        int len = SMAPReadRawFrame(ra_rxfrm, sizeof(ra_rxfrm));
+        int up;
+        if (!len)
             return;
-
-        bd = &rx_bd[ra_rx_bdi % SMAP_BD_MAX_ENTRY];
-        cs = bd->ctrl_stat;
-        if (cs & SMAP_BD_RX_EMPTY) {
-            /* Frames somewhere in the ring, but not at this index: the
-               boot-time driver consumed an unknown number before going
-               quiet. Walk until the indexes line up. */
-            ra_rx_bdi++;
+        if (len < 60)
             continue;
-        }
-
-        len = bd->length;
-        ptr = bd->pointer;
-
-        if (!(cs & SMAP_BD_RX_ERROR) && len >= 60 && len <= (u16)sizeof(ra_rxfrm)) {
-            u32 *w = (u32 *)ra_rxfrm;
-            int words, i, up;
-
-            SMAP_REG16(SMAP_R_RXFIFO_RD_PTR) = ptr;
-            words = ((int)len + 3) / 4;
-            for (i = 0; i < words; i++)
-                w[i] = SMAP_REG32(SMAP_R_RXFIFO_DATA);
-
-            /* IPv4 without options, UDP, to our port; everything else
-               in the backlog -- mDNS, SSDP, ARP, weeks of broadcast
-               noise -- is dropped unread past this line. */
-            if (ra_rxfrm[12] == 0x08 && ra_rxfrm[13] == 0x00 &&
-                ra_rxfrm[14] == 0x45 && ra_rxfrm[23] == 17 &&
-                ra_rxfrm[36] == (RA_SRC_PORT >> 8) &&
-                ra_rxfrm[37] == (RA_SRC_PORT & 0xFF) && ra_from_pc(&ra_rxfrm[26])) {
-                up = (((int)ra_rxfrm[38] << 8) | ra_rxfrm[39]) - RA_UDP_HLEN;
-                if (up > 0 && RA_HDR_LEN + up <= len && RA_HDR_LEN + up < (int)sizeof(ra_rxfrm)) {
-                    char *pay = (char *)&ra_rxfrm[RA_HDR_LEN];
-
-                    pay[up] = '\0';
-                    ra_handle_pc(pay, up);
-                }
+        if (ra_rxfrm[12] == 0x08 && ra_rxfrm[13] == 0x00 &&
+            ra_rxfrm[14] == 0x45 && ra_rxfrm[23] == 17 &&
+            !(ra_rxfrm[20] & 0x3f) && ra_rxfrm[21] == 0 &&
+            ra_rxfrm[36] == (RA_SRC_PORT >> 8) &&
+            ra_rxfrm[37] == (RA_SRC_PORT & 0xff) && ra_from_pc(&ra_rxfrm[26])) {
+            int ip_len = ((int)ra_rxfrm[16] << 8) | ra_rxfrm[17];
+            up = (((int)ra_rxfrm[38] << 8) | ra_rxfrm[39]) - RA_UDP_HLEN;
+            if (up > 0 && ip_len == RA_IP_HLEN + RA_UDP_HLEN + up &&
+                RA_HDR_LEN + up <= len && RA_HDR_LEN + up < (int)sizeof(ra_rxfrm)) {
+                char *pay = (char *)&ra_rxfrm[RA_HDR_LEN];
+                pay[up] = '\0';
+                ra_handle_pc(pay, up);
             }
         }
-
-        SMAP_REG8(SMAP_R_RXFIFO_FRAME_DEC) = 0;
-        bd->ctrl_stat = SMAP_BD_RX_EMPTY;
-        ra_rx_bdi++;
     }
 }
 
@@ -1319,6 +1463,22 @@ static void ra_identify(void)
     ra_ctl_send(msg, n);
 }
 
+/* Only initial discovery: never reissue RAP1 after a session is established.
+   A failed bind or passive ARP lookup need not permanently disable RA. */
+#define RA_STARTUP_RETRY_US 5000000U
+static int ra_discover_startup(void)
+{
+    if ((!ra_rx_in_game || ra_host_pinned || ra_caduceus) &&
+        (ra_server_ip == 0 || ra_server_ip == INADDR_BROADCAST))
+        return 0; /* permanent configuration error */
+    if (!ra_rx_in_game && ra_netmask_ip != 0 &&
+        ((ra_server_ip ^ ra_src_ip) & ra_netmask_ip) != 0 && ra_gateway_ip == 0)
+        return 0; /* no route configured */
+    while (!ra_discover())
+        DelayThread(RA_STARTUP_RETRY_US);
+    return 1;
+}
+
 /* ---- Thread and module entry ------------------------------------------- */
 
 static void ra_thread(void *arg)
@@ -1333,24 +1493,15 @@ static void ra_thread(void *arg)
        the initial SMAP traffic could still collide with an IOP reset. */
     DelayThread(RA_QUIET_US);
 
-    if (!ra_discover())
-        return; /* no socket: the stack is not up, stay silent */
+    if (!ra_discover_startup())
+        return; /* permanent configuration error */
 
     ra_frame_init();
 
     for (;;) {
         int pending = ra_snap_pending();
 
-        if (pending > 0) {
-            ra_send_one();
-            idle = 0;
-        } else if (pending < 0) {
-            if (iter % RA_IDLE_TICKS == 0)
-                ra_send_one();
-        } else if (++idle >= RA_KEEPALIVE_TICKS) {
-            ra_send_one();
-            idle = 0;
-        }
+        ra_schedule_tx(ra_now_us(), pending, iter, &idle);
         if (!ra_rx_in_game && iter % RA_IDLE_TICKS == 0) {
             char notice[133]; /* the sender's address, then the datagram */
             int length = SMAPReadNotice(notice, 132);

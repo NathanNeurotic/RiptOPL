@@ -7,7 +7,7 @@ IOP_OBJS = main.o smap.o xfer.o imports.o
 # --allow-zero-text and pins the export table at .text offset 0), and the
 # default build has no reason to carry either the table or its imports.
 ifeq ($(RETROACHIEVEMENTS),1)
-IOP_OBJS += exports.o
+IOP_OBJS += exports.o smap_fifosafe.o
 IOP_CFLAGS += -DRETROACHIEVEMENTS
 endif
 

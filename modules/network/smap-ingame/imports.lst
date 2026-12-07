@@ -12,6 +12,7 @@ loadcore_IMPORTS_end
 thsemap_IMPORTS_start
 I_CreateSema
 I_WaitSema
+I_PollSema
 I_SignalSema
 thsemap_IMPORTS_end
 
