@@ -22,11 +22,12 @@ Cheats page. A patch is left out when:
   * every code of the patch is already in the file (the widescreen code usually is);
   * the patch plus the master code would not fit the engine's 250 codes.
 
-    tools/cheat_pack.py OUT_DIR [--opl-ws DIR] [--patch-data FILE]
+    tools/cheat_pack.py OUT_DIR [--opl-ws DIR] [--patch-data FILE] [--masters DIR]
 
 writes OUT_DIR/cht.tar, OUT_DIR/README-CHEATS.txt and an empty OUT_DIR/cht_cache.bin
-(to invalidate the old device index when replacing the archive).
-The widescreen and patch data digests are checked; the master source is pinned to a Git commit.
+(to invalidate the old device index when replacing the archive). Without --opl-ws, --patch-data or
+--masters the pinned sources are downloaded. The widescreen and patch data digests are checked; the
+master source is pinned to a Git commit.
 """
 import argparse
 import hashlib
@@ -363,13 +364,15 @@ def main(argv=None):
     parser.add_argument("out", type=Path)
     parser.add_argument("--opl-ws", type=Path, help="an OPL-Widescreen-Cheats CHT/ folder (else downloaded)")
     parser.add_argument("--patch-data", type=Path, help="xeRAbora client/src/patch_data.c (else downloaded)")
+    parser.add_argument("--masters", type=Path, help="a Bare-Mastercodes-bin MASTERCODES/ folder (else downloaded)")
     args = parser.parse_args(argv)
     pins = json.loads(PINS.read_text(encoding="utf-8"))
     # Each local override replaces only its own download.
     cheats = cheat_files_from_dir(args.opl_ws) if args.opl_ws else fetch_cheats(pins)
     patches = args.patch_data.read_bytes() if args.patch_data else fetch_patches(pins)
     try:
-        stats = build(args.out, cheats, patches, pins, fetch_masters(pins))
+        masters = cheat_files_from_dir(args.masters) if args.masters else fetch_masters(pins)
+        stats = build(args.out, cheats, patches, pins, masters)
     except ValueError as error:
         sys.exit(str(error))
     print(json.dumps(stats, sort_keys=True))
