@@ -122,7 +122,7 @@ def definition(edition, configuration="standard", toolchain=None, device=None):
         core["sources"] = [v for v in core["sources"] if v not in ("ee_core/src/igrmenu.c", "ee_core/src/igrmbox.c")]
         add(core, "sources", "ee_core/src/igrovl_stub.c")
         main["embed_irx"].insert(main["embed_irx"].index("eecore") + 1, "igrovl")
-        add(main, "sources", "src/platform/md5.c", "src/ui/rapatchmenu.cpp", *[
+        add(main, "sources", "src/platform/md5.c", "src/sources/zso_ra_reader.c", "src/ui/rapatchmenu.cpp", *[
             f"src/sources/{name}.cpp" for name in ("rawatch", "rahash", "ranet", "rapatch", "rabadge", "discsupport", "achievements",
                                                    "rahunt", "rapopslaunch")])
         # USB PS1 under POPStarter: rapops is written as POPS/MODULE_9.IRX and starts the network
@@ -158,6 +158,7 @@ def definition(edition, configuration="standard", toolchain=None, device=None):
         # transmit mutex. Only RA carries the table: it changes the module's link layout.
         add(targets["smap_ingame"], "defines", "RETROACHIEVEMENTS")
         targets["smap_ingame"]["exports_tab"] = "modules/network/smap-ingame/exports.tab"
+        add(targets["smap_ingame"], "sources", "modules/network/smap-ingame/smap_fifosafe.c")
         # sdk-core v2026.10.13 supplies POSIX sockets through libc's fdman.
         # Keep descriptor ownership/non-blocking callbacks in the SDK, not a second archive.
         for name in ("bdm_cdvdman", "mmce_cdvdman"):

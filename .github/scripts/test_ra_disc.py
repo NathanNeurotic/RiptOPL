@@ -86,6 +86,7 @@ prefix=r'''
 #include <ctype.h>
 #include "include/md5.h"
 #include "include/hdl_layout.h"
+#include "include/zso_ra_reader.h"
 static int hddReadSectors(unsigned int lba,unsigned int count,void *buffer)
     {(void)lba;(void)count;(void)buffer;return -1;}
 typedef void (*ra_step_fn)(const char *);
@@ -162,7 +163,7 @@ int main(void) {
     puts("PASS: file/raw hash agreement, short reads, sector tail, retries, failure rejects partial hash, held image reports -6");
 }
 '''.replace('EXPECTED', expected)
-run('hash', prefix+s+test, [root/'src/platform/md5.c'])
+run('hash', prefix+s+test, [root/'src/platform/md5.c', root/'src/sources/zso_ra_reader.c'])
 
 s=(root/'src/sources/discsupport.cpp').read_text(encoding='utf-8')
 s=re.sub(r'^#include.*$', '', s, flags=re.M)

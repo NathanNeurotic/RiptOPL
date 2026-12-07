@@ -38,6 +38,7 @@
 #include "include/hdd.h"
 #include "include/hdl_layout.h"
 #include "include/rahash.h"
+#include "include/zso_ra_reader.h"
 
 #include "include/ps2sdkapi_compat.h" // lseek64: images can exceed 2 GB
 
@@ -55,7 +56,8 @@ static char g_chunk[RA_HASH_CHUNK] __attribute__((aligned(64)));
 enum RaSrcKind { RA_SRC_ISO,
                  RA_SRC_VCD,
                  RA_SRC_DISC,
-                 RA_SRC_HDL };
+                 RA_SRC_HDL,
+                 RA_SRC_ZSO };
 struct RaSrc
 {
     int fd;
@@ -395,6 +397,37 @@ static int hdl_read_at(const hdl_layout_header_t *map, long long off, void *buf,
     return done;
 }
 
+static zso_ra_reader_t g_zso_reader __attribute__((aligned(64)));
+
+static int64_t zso_fd_pread(void *ctx, uint64_t offset, void *dst, size_t len)
+{
+    int fd = *(const int *)ctx;
+    if (offset > 0x7FFFFFFFFFFFFFFFULL)
+        return -1;
+    if (lseek64(fd, (long long)offset, SEEK_SET) != (long long)offset)
+        return -1;
+
+    unsigned char *out = (unsigned char *)dst;
+    size_t done = 0;
+    while (done < len) {
+        ssize_t got = read(fd, out + done, len - done);
+        if (got <= 0 || (size_t)got > len - done)
+            return -1;
+        done += (size_t)got;
+    }
+    return (int64_t)done;
+}
+
+static int zso_read_at(zso_ra_reader_t *zso, long long off, void *buf, int len)
+{
+    size_t got = 0;
+    if (!zso || off < 0 || len <= 0)
+        return -1;
+    if (zso_ra_read(zso, (uint64_t)off, buf, (size_t)len, &got) != ZSO_RA_OK)
+        return -1;
+    return (int)got;
+}
+
 int RaHash::readAt(const RaSrc &src, long long off, void *buf, int len)
 {
     if (src.kind == RA_SRC_DISC)
@@ -403,6 +436,8 @@ int RaHash::readAt(const RaSrc &src, long long off, void *buf, int len)
         return vcd_read_at(src.fd, off, buf, len);
     if (src.kind == RA_SRC_HDL)
         return hdl_read_at(src.hdl, off, buf, len);
+    if (src.kind == RA_SRC_ZSO)
+        return zso_read_at(&g_zso_reader, off, buf, len);
 
     if (lseek64(src.fd, off, SEEK_SET) < 0)
         return -1;
@@ -601,7 +636,44 @@ int RaHash::hashIsoDirect(const char *isopath, const char *startup, char *out33,
         return err == EBUSY ? -6 : -1;
     }
 
+    unsigned char magic[4];
+    const size_t path_len = strlen(isopath);
+    const bool zso_name = path_len >= 4 &&
+        isopath[path_len - 4] == '.' &&
+        tolower((unsigned char)isopath[path_len - 3]) == 'z' &&
+        tolower((unsigned char)isopath[path_len - 2]) == 's' &&
+        tolower((unsigned char)isopath[path_len - 1]) == 'o';
+    if (zso_fd_pread(&src.fd, 0, magic, sizeof(magic)) != sizeof(magic)) {
+        step("1-image-probe-failed");
+        close(src.fd);
+        return -2;
+    }
+    if (le32(magic) == ZSO_RA_MAGIC) {
+        long long file_size = lseek64(src.fd, 0, SEEK_END);
+        if (file_size < 24 ||
+            zso_ra_open(&g_zso_reader, zso_fd_pread, &src.fd,
+                        (uint64_t)file_size, NULL) != ZSO_RA_OK) {
+            step("1-zso-invalid");
+            g_zso_reader.io_ctx = NULL;
+            g_zso_reader.pread = NULL;
+            g_zso_reader.cache_valid = 0;
+            close(src.fd);
+            return -2;
+        }
+        src.kind = RA_SRC_ZSO;
+    } else if (zso_name) {
+        step("1-zso-bad-magic");
+        close(src.fd);
+        return -2;
+    }
+
     ret = hashBootExec(src, startup, out33, checksum);
+    if (src.kind == RA_SRC_ZSO) {
+        // The reader's context points at this call's descriptor.
+        g_zso_reader.io_ctx = NULL;
+        g_zso_reader.pread = NULL;
+        g_zso_reader.cache_valid = 0;
+    }
     close(src.fd);
 
     return ret;

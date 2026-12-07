@@ -288,7 +288,7 @@ ifeq ($(RETROACHIEVEMENTS),1)
   #          ISO9660 directly -- mounting hangs on USB past the 2 GB mark.
   # ranet:   the menu-side PC client exchange (hash -> watch list over UDP).
   # rabadge: the "tracked game" badge cache behind the list mark and cover mark.
-  FRONTEND_OBJS += md5.o rawatch.o rahash.o ranet.o rapatch.o rapatchmenu.o rabadge.o discsupport.o
+  FRONTEND_OBJS += md5.o rawatch.o rahash.o zso_ra_reader.o ranet.o rapatch.o rapatchmenu.o rabadge.o discsupport.o
   # The in-game telemetry sender. Hand-builds Ethernet/UDP frames and calls
   # SMAPSendPacket directly, so it deliberately bypasses the menu network stack.
   IOP_OBJS += raudp.o
@@ -1195,6 +1195,11 @@ $(EE_ASM_DIR)tifinet_irx.c: modules/debug/tifinet.irx | $(EE_ASM_DIR)
 
 $(EE_ASM_DIR)deci2_img.c: modules/debug/deci2.img | $(EE_ASM_DIR)
 	$(BIN2C) $< $@ $(*F)
+
+ifeq ($(RETROACHIEVEMENTS),1)
+$(EE_OBJS_DIR)zso_ra_reader.o: src/sources/zso_ra_reader.c include/zso_ra_reader.h | $(EE_OBJS_DIR)
+	$(EE_CC) $(EE_CFLAGS) $(EE_INCS) -c $< -o $@
+endif
 
 $(EE_OBJS_DIR)%.o: $(EE_SRC_DIR)%.c | $(EE_OBJS_DIR)
 	$(EE_CC) $(EE_CFLAGS) $(EE_INCS) -c $< -o $@

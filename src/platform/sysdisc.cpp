@@ -70,41 +70,43 @@ constexpr int SYS_DISC_NODISC_MS = 2000;
 
 // Launching the disc in the drive: boot-path discovery from SYSTEM.CNF and the settle/redetect budget. Split out of system.cpp.
 
-// Parse SYSTEM.CNF text for "BOOT2 = <path>" and copy the path into out. Returns 0 on success.
-// Retail discs are tiny uppercase "KEY = value" files, but stay defensive: match the key
-// case-insensitively, require the '=' on the SAME line right after the key (a naive strchr
-// could walk across a newline on a malformed file and grab the wrong line's value), and keep
-// scanning past substring hits so a "BOOT2" inside another value can't shadow the real key.
+// Parse the line-anchored BOOT2 key, never a substring in another key/value.
+// Preserve the full boot token (including directory and ISO version suffix).
 static int sysParseBoot2(const char *cnf, char *out, int outSize)
 {
-    const char *p = cnf;
-
-    if (outSize <= 0)
+    if (out == NULL || outSize <= 0)
+        return -1;
+    out[0] = '\0';
+    if (cnf == NULL)
         return -1;
 
+    const char *p = cnf;
     while (*p != '\0') {
+        while (*p == ' ' || *p == '\t')
+            p++;
         if (strncasecmp(p, "BOOT2", 5) == 0) {
             const char *eq = p + 5;
             while (*eq == ' ' || *eq == '\t')
                 eq++;
             if (*eq == '=') {
-                int i = 0;
                 eq++;
                 while (*eq == ' ' || *eq == '\t')
                     eq++;
-                while (*eq != '\0' && *eq != '\r' && *eq != '\n' && *eq != ' ' && *eq != '\t' && i < outSize - 1)
-                    out[i++] = *eq++;
-                out[i] = '\0';
-                if (*eq != '\0' && *eq != '\r' && *eq != '\n' && *eq != ' ' && *eq != '\t') {
-                    out[0] = '\0';
+                const char *end = eq;
+                while (*end != '\0' && *end != '\r' && *end != '\n' && *end != ' ' && *end != '\t')
+                    end++;
+                size_t len = (size_t)(end - eq);
+                if (len == 0 || len >= (size_t)outSize)
                     return -1;
-                }
-                return (i > 0) ? 0 : -1;
+                memcpy(out, eq, len);
+                out[len] = '\0';
+                return 0;
             }
-            p += 5;
-        } else {
-            p++;
         }
+        while (*p != '\0' && *p != '\r' && *p != '\n')
+            p++;
+        while (*p == '\r' || *p == '\n')
+            p++;
     }
     return -1;
 }

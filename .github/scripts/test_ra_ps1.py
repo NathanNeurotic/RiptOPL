@@ -105,6 +105,7 @@ with tempfile.TemporaryDirectory(prefix='ra-ps1-') as directory:
 #endif
 #include "include/md5.h"
 #include "include/hdl_layout.h"
+#include "include/zso_ra_reader.h"
 typedef void (*ra_step_fn)(const char *);
 static unsigned max_hdd_sectors;
 static int hddReadSectors(unsigned int lba,unsigned int n,void *out) {
@@ -192,7 +193,7 @@ int main(void) {
     puts("PASS: PS1 hashes and stale-VCD guard, missing, mismatched and malformed sidecars");
 }
 '''
-    run('hash_ps1', prefix + source + checks, [root/'src/platform/md5.c'])
+    run('hash_ps1', prefix + source + checks, [root/'src/platform/md5.c', root/'src/sources/zso_ra_reader.c'])
 
 
     # The slot rapops is written into belongs to the user unless it carries rapops' magic.
