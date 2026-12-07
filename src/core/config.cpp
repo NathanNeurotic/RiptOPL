@@ -282,6 +282,8 @@ bool ConfigSet::init(int type, const char *fileName, u32 uid)
     tail_ = NULL;
     filename_ = NULL;
     modified_ = 0;
+    removeEmptyFile_ = false;
+    removeEmptyFileAfterWrite_ = false;
     // A set with no file on disk yet defaults to OUR format: it is the interoperable one (OPL,
     // OPL-Launcher, SAS and XMB all read it), so a NEW file should never be born libconfig. A file
     // that already exists overwrites this in configReadFileBuffer from what is actually on disk.
@@ -750,11 +752,22 @@ static int configReadLegacyIP(void)
         ipconfig[rd] = '\0';
         close(fd);
 
-        int n = sscanf(ipconfig, "%d.%d.%d.%d %d.%d.%d.%d %d.%d.%d.%d", &ps2_ip[0], &ps2_ip[1], &ps2_ip[2], &ps2_ip[3],
-                       &ps2_netmask[0], &ps2_netmask[1], &ps2_netmask[2], &ps2_netmask[3],
-                       &ps2_gateway[0], &ps2_gateway[1], &ps2_gateway[2], &ps2_gateway[3]);
+        // Parse into locals and commit only a complete, in-range set: a short or malformed file must
+        // not leave the live ps2_ip/netmask/gateway half-overwritten.
+        int v[12];
+        int n = sscanf(ipconfig, "%d.%d.%d.%d %d.%d.%d.%d %d.%d.%d.%d", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6],
+                       &v[7], &v[8], &v[9], &v[10], &v[11]);
         if (n != 12)
             return 0;
+        for (int i = 0; i < 12; i++) {
+            if (v[i] < 0 || v[i] > 255)
+                return 0;
+        }
+        for (int i = 0; i < 4; i++) {
+            ps2_ip[i] = v[i];
+            ps2_netmask[i] = v[4 + i];
+            ps2_gateway[i] = v[8 + i];
+        }
 
         configSet = &configFiles[CONFIG_INDEX_NETWORK];
 
@@ -1497,6 +1510,15 @@ int configRead(config_set_t *configSet)
 // KB; this bounds a corrupt/huge on-disk size so a bad stat can never malloc something absurd.
 constexpr int CONFIG_MAX_RESTORE_BYTES = (256 * 1024);
 
+bool ConfigSet::hasPersistentEntries() const
+{
+    for (const config_value_t *entry = entries(); entry != NULL; entry = entry->next) {
+        if (entry->key[0] != '\0' && entry->key[0] != '#')
+            return true;
+    }
+    return false;
+}
+
 int configWrite(config_set_t *configSet)
 {
     if (configSet == NULL)
@@ -1531,10 +1553,13 @@ int configWrite(config_set_t *configSet)
             return 0;
         }
 
-        // Clearing all keys in a per-game config deletes the file rather than leaving a 0-byte stub.
-        if (configSet->entries() == NULL && configSet->type() == CONFIG_GAME) {
+        // Individual game configs use type 0 and include runtime-only # metadata.
+        // Only opted-in direct game files can disappear; an empty override can be
+        // needed to suppress a fallback CFG on a read-only source or PS1 title ID.
+        if (configSet->emptyFileRemovalAllowed() && !configSet->hasPersistentEntries()) {
             errno = 0;
-            if (unlink(configSet->filenameForOpen()) == 0 || errno == ENOENT) {
+            // bdmfs reports a missing file as FatFs FR_NO_FILE/FR_NO_PATH (4/5), not ENOENT.
+            if (unlink(configSet->filenameForOpen()) == 0 || errno == ENOENT || configOpenFailureIsAbsent(configSet->filename(), errno)) {
                 configSet->clearModified();
                 return 1;
             }
@@ -1706,6 +1731,7 @@ int configWrite(config_set_t *configSet)
 
         free(original);
         configSet->clearModified();
+        configSet->wroteFile();
         return 1;
     }
     return 1;

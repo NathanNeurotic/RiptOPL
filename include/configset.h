@@ -46,6 +46,19 @@ public:
     bool modified() const { return modified_ != 0; }
     void markModified() { modified_ = 1; }
     void clearModified() { modified_ = 0; }
+    // Direct, successfully read game CFGs may be removed when no serialized keys remain.
+    // Do not enable this for global configs or overrides with an alternate read source.
+    void allowEmptyFileRemoval() { removeEmptyFile_ = true; }
+    // A direct game CFG that was absent when read: a successful write makes it ours, so a later
+    // "remove settings" in the same game menu may unlink it instead of leaving a 0-byte file.
+    void allowEmptyFileRemovalAfterWrite() { removeEmptyFileAfterWrite_ = true; }
+    bool emptyFileRemovalAllowed() const { return removeEmptyFile_; }
+    void wroteFile()
+    {
+        if (removeEmptyFileAfterWrite_)
+            removeEmptyFile_ = true;
+    }
+    bool hasPersistentEntries() const;
     // CFG_FMT_*: latched from the file we READ, honoured on write.
     int format() const { return format_; }
     void setFormat(int fmt) { format_ = fmt; }
@@ -87,6 +100,8 @@ private:
     config_value_t *tail_ = NULL;
     char *filename_ = NULL;
     int modified_ = 0;
+    bool removeEmptyFile_ = false;
+    bool removeEmptyFileAfterWrite_ = false;
     int format_ = 0;
     u32 uid_ = 0;
 };

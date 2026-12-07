@@ -601,6 +601,7 @@ Set with `type=`. Elements marked **item** redraw when you move the selection.
 | `StaticText` | Fixed text from `value=`. |
 | `AttributeText` *(item)* | Game metadata text — see `attribute=` in §6. |
 | `GameCountText` *(item)* | The number of items in the current list. |
+| `DateTimeText` | The local date and time, drawn only when Settings > Theme Settings > Clock on Main Menu is On (default Off). `format=` is `datetime` (default, `2026-12-07 14:05`), `date` or `time`. Uses the Date and Time page's time zone; the clock is read every 2 seconds, never from the network. The built-in theme places it top right in the bezel. |
 | `GameImage` *(item)* | Dynamic art from `pattern=` (cover/screenshot/…) with `default=` fallback. |
 | `AttributeImage` *(item)* | Badge image chosen by a game attribute — see §6. |
 | `MenuIcon` | The current device/menu icon. |

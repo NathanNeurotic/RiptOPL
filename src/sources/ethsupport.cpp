@@ -1310,9 +1310,6 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
         host::ui().warning(_l(_STR_NEUTRINO_NOT_FOUND), NEUTRINO_FALLBACK_WARNING);
         return 0;
     }
-    // usmb2 always dials port 445. The core stays the one the user picked: warn, then start it.
-    if (!nfs && gPCPort != NEUTRINO_SMB_PORT)
-        host::ui().warning(_l(_STR_NEUTRINO_SMB_PORT_WARN), NEUTRINO_FALLBACK_WARNING);
     // No dialect check here: the browse connection's dialect says nothing about Neutrino's. smb2man
     // offers 2.0.2/2.1 first, so a server that also speaks 3.0 (Windows, Samba, PS2 Servers) answered 2.1
     // and every Neutrino launch went to the OPL core. Neutrino dials its own SMB 3.0 connection.
@@ -1382,6 +1379,17 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
         return 0; // it has shown its toast
 
     // Asked after every check that can still switch to the OPL core, so Yes always starts Neutrino.
+    // Neutrino's smb_conn.c dials port 445 itself and takes no port argument (upstream master
+    // e98987f), whatever port the menu browses on. A server may still answer there, so ask; never
+    // switch the core the user chose.
+    if (!nfs && gPCPort != NEUTRINO_SMB_PORT) {
+        if (host::ui().active()) {
+            if (!host::ui().confirmId(_STR_NEUTRINO_SMB_PORT_CONFIRM, NULL))
+                return 1; // back to the menu: nothing has been started or torn down yet
+        } else {
+            host::ui().warning(_l(_STR_NEUTRINO_SMB_PORT_WARN), NEUTRINO_FALLBACK_WARNING);
+        }
+    }
     if (neutrinoVmc.arg[0][0] || neutrinoVmc.arg[1][0]) {
         if (host::ui().active() && !host::ui().confirmId(_STR_NEUTRINO_NET_VMC_WARN, NULL))
             return 1; // back to the menu: nothing has been started or torn down yet

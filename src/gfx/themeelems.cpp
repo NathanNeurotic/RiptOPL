@@ -334,10 +334,19 @@ static int thmTextRoom(int sx, int ry0, int ry1, int centred, const thm_box_t *b
     return right;
 }
 
+// DateTimeText's own data: the last clock text drawn (empty until the first draw, or with the clock off).
+typedef struct
+{
+    char text[20];
+    int format;
+    int read;
+    clock_t lastRead;
+} date_time_text_t;
+
 static int thmIsTextElem(int type)
 {
     return type == ELEM_TYPE_ATTRIBUTE_TEXT || type == ELEM_TYPE_STATIC_TEXT || type == ELEM_TYPE_ITEM_TEXT ||
-           type == ELEM_TYPE_GAME_COUNT_TEXT;
+           type == ELEM_TYPE_GAME_COUNT_TEXT || type == ELEM_TYPE_DATE_TIME_TEXT;
 }
 
 // The row a single line of text occupies (fntRenderString's vertical placement, one MENU_ITEM_HEIGHT line).
@@ -353,9 +362,13 @@ static int thmElemBox(const theme_element_t *elem, thm_box_t *box)
 {
     int w = elem->width, h = elem->height;
 
-    if (elem->type == ELEM_TYPE_STATIC_TEXT && elem->extended != NULL) {
-        const mutable_text_t *text = (const mutable_text_t *)elem->extended;
-        int sw = (text->value != NULL && text->value[0] != '\0') ? rmUnScaleX(fntCalcDimensions(elem->font, text->value)) : 0;
+    const char *shown = NULL;
+    if (elem->type == ELEM_TYPE_STATIC_TEXT && elem->extended != NULL)
+        shown = ((const mutable_text_t *)elem->extended)->value;
+    else if (elem->type == ELEM_TYPE_DATE_TIME_TEXT && elem->extended != NULL)
+        shown = ((const date_time_text_t *)elem->extended)->text;
+    if (shown != NULL) {
+        int sw = shown[0] != '\0' ? rmUnScaleX(fntCalcDimensions(elem->font, shown)) : 0;
         if (sw > 0) {
             box->x0 = (elem->aligned & ALIGN_HCENTER) ? elem->posX - sw / 2 :
                       (elem->aligned & ALIGN_RIGHT)   ? elem->posX - sw :
@@ -422,7 +435,7 @@ void thmComputeTextRooms(theme_elems_t *elems)
             ry1 = elem->posY + elem->height;
         } else if (thmIsTextElem(elem->type)) {
             // Word-wrapped text already fits its box by wrapping.
-            if (elem->type != ELEM_TYPE_ITEM_TEXT && elem->extended != NULL &&
+            if (elem->type != ELEM_TYPE_ITEM_TEXT && elem->type != ELEM_TYPE_DATE_TIME_TEXT && elem->extended != NULL &&
                 ((const mutable_text_t *)elem->extended)->sizingMode == SIZING_WRAP)
                 continue;
             sx = elem->posX;
@@ -548,6 +561,70 @@ void initGameCountText(const char *themePath, config_set_t *themeConfig, theme_t
 
     elem->endElem = &endMutableText;
     elem->drawElem = &drawGameCountText;
+}
+
+// DateTimeText //////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Settings > Interface > Clock on Main Menu. The clock is read at most every 2 s, never per frame, and never
+// from the network: the Date and Time page's zone gives local time. Unreadable clock: nothing is drawn.
+enum { DATE_TIME_BOTH = 0,
+       DATE_TIME_TIME,
+       DATE_TIME_DATE };
+
+static int (*sClockSource)(int t[5]);
+
+void thmSetClockSource(int (*source)(int t[5]))
+{
+    sClockSource = source;
+}
+
+static void drawDateTimeText(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
+{
+    date_time_text_t *dt = (date_time_text_t *)elem->extended;
+    clock_t now = clock();
+    int t[5];
+
+    if (dt == NULL || !gShowClock)
+        return;
+    if (!dt->read || now < dt->lastRead || now - dt->lastRead >= 2 * CLOCKS_PER_SEC) {
+        dt->read = 1;
+        dt->lastRead = now;
+        dt->text[0] = '\0';
+        if (sClockSource != NULL && sClockSource(t)) {
+            if (dt->format == DATE_TIME_TIME)
+                snprintf(dt->text, sizeof(dt->text), "%02d:%02d", t[3], t[4]);
+            else if (dt->format == DATE_TIME_DATE)
+                snprintf(dt->text, sizeof(dt->text), "%04d-%02d-%02d", t[0], t[1], t[2]);
+            else
+                snprintf(dt->text, sizeof(dt->text), "%04d-%02d-%02d %02d:%02d", t[0], t[1], t[2], t[3], t[4]);
+        }
+    }
+    if (dt->text[0] != '\0')
+        thmDrawElemText(elem, SIZING_NONE, dt->text, 0);
+}
+
+static void endDateTimeText(theme_element_t *elem)
+{
+    free(elem->extended);
+    free(elem);
+}
+
+void initDateTimeText(const char *themePath, config_set_t *themeConfig, theme_t *theme, theme_element_t *elem, const char *name)
+{
+    date_time_text_t *dt = (date_time_text_t *)calloc(1, sizeof(date_time_text_t));
+    char key[64];
+    const char *format = NULL;
+
+    snprintf(key, sizeof(key), "%s_format", name);
+    if (dt != NULL && configGetStr(themeConfig, key, &format) && format != NULL) {
+        if (!strcasecmp(format, "time"))
+            dt->format = DATE_TIME_TIME;
+        else if (!strcasecmp(format, "date"))
+            dt->format = DATE_TIME_DATE;
+    }
+    elem->extended = dt;
+    elem->endElem = &endDateTimeText;
+    elem->drawElem = &drawDateTimeText;
 }
 
 // AttributeText ////////////////////////////////////////////////////////////////////////////////////////////////////////////

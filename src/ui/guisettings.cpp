@@ -2448,6 +2448,21 @@ static int guiClockLocalOffset(void)
     return guiClockZoneOffset(gClockZone, gClockSummer, configGetTimezone(), configIsDaylightSavingEnabled());
 }
 
+int guiClockLocalNow(int t[5])
+{
+    sceCdCLOCK clk;
+
+    if (!sceCdReadClock(&clk) || clk.stat)
+        return 0;
+    t[0] = 2000 + btoi(clk.year);
+    t[1] = btoi(clk.month & 0x7F);
+    t[2] = btoi(clk.day);
+    t[3] = btoi(clk.hour);
+    t[4] = btoi(clk.minute);
+    return t[1] >= 1 && t[1] <= 12 && t[2] >= 1 && t[2] <= guiClockDaysIn(t[0], t[1]) && t[3] < 24 && t[4] < 60 &&
+           guiClockShift(t, guiClockLocalOffset());
+}
+
 // Set from Internet runs on the I/O thread, as the network settings do; the GUI shows a wait message.
 #if LITE_HAS_TCPIP
 static int guiClockSyncBusy, guiClockSyncResult, guiClockSyncTime[6];
@@ -2769,8 +2784,14 @@ reshow_language:
         if (langID != lngGetGuiValue()) {
             lngHoldPick(); // before the switch, so a device publish already waiting cannot undo it
             applyConfig(-1, langID, 1);
-            configSetStr(configGetByType(CONFIG_OPL), CONFIG_OPL_LANGUAGE, langNamesSnap[langID]);
-            menuReinitMainMenu();
+            if (lngGetGuiValue() == langID) {
+                configSetStr(configGetByType(CONFIG_OPL), CONFIG_OPL_LANGUAGE, langNamesSnap[langID]);
+                menuReinitMainMenu();
+            } else {
+                // The file was unreadable (its drive or server went away). The current language and the
+                // saved choice both stay; say so instead of silently ignoring the pick.
+                guiMsgBox(_l(_STR_ERR_LOADING_LANGFILE), 0, NULL);
+            }
         } else if (langID == 0 && guiLanguagePickAccepted) {
             // English may only be showing because the saved translation's drive is missing.
             // Picking English and confirming it is a choice: clear the saved translation.
@@ -3144,6 +3165,7 @@ static int guiSettingsShowTheme(void)
     const char *listCfgNames[] = {_l(_STR_THEME), _l(_STR_ON), _l(_STR_OFF), NULL};
     diaSetEnum(ui, UICFG_LIST_CFG_TEXT, listCfgNames);
     diaSetInt(ui, UICFG_LIST_CFG_TEXT, gListCfgText);
+    diaSetInt(ui, UICFG_SHOW_CLOCK, gShowClock);
     const char *glyphSetNames[] = {_l(_STR_THEME), _l(_STR_GLYPHS_BUILTIN), _l(_STR_GLYPHS_STANDARD), _l(_STR_GLYPHS_WHITE), NULL};
     diaSetEnum(ui, UICFG_GLYPH_SET, glyphSetNames);
     diaSetInt(ui, UICFG_GLYPH_SET, gGlyphSet);
@@ -3200,6 +3222,7 @@ static int guiSettingsShowTheme(void)
         }
         diaGetInt(ui, UICFG_BOOT_THEME_WAIT, &gBootThemeWait);
         diaGetInt(ui, UICFG_LIST_CFG_TEXT, &gListCfgText);
+        diaGetInt(ui, UICFG_SHOW_CLOCK, &gShowClock);
         diaGetInt(ui, UICFG_GLYPH_SET, &gGlyphSet);
         int altBackgroundRequest = gThemeAltBackground, wallpaperRequest = gThemeWallpaper;
         diaGetInt(ui, UICFG_THEME_ALT_BG, &altBackgroundRequest);

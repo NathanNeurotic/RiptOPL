@@ -1231,6 +1231,11 @@ struct UIItem diaThemeConfig[] = {
     {UI_ENUM, UICFG_LIST_CFG_TEXT, 1, 1, _STR_HINT_LIST_CFG_TEXT, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SHOW_CLOCK}}},
+    {UI_SPACER},
+    {UI_BOOL, UICFG_SHOW_CLOCK, 1, 1, _STR_HINT_SHOW_CLOCK, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
     // Seconds the start-up screen waits for a saved theme whose drive is still coming up (RIPPS2 build 125 used 6). 0 = off.
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_BOOT_THEME_WAIT}}},
     {UI_SPACER},

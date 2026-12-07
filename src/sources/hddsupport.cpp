@@ -3142,8 +3142,12 @@ config_set_t *HddSource::config(item_list_t *itemList, int id)
     if (gHDDPrefix != NULL) {
         snprintf(path, sizeof(path), "%sCFG/%s.cfg", gHDDPrefix, game->startup);
         config = configAlloc(0, NULL, path);
-        if (config != NULL)
-            configRead(config); // Does not matter if the config file exists or not.
+        if (config != NULL) {
+            if (configRead(config))
+                config->allowEmptyFileRemoval();
+            else
+                config->allowEmptyFileRemovalAfterWrite();
+        }
     } else {
         config = configAlloc(0, NULL, NULL); // metadata only; no unsafe/imaginary save destination
     }
