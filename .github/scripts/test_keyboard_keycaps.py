@@ -10,6 +10,8 @@ glyphs use the theme's text colour drawn bold, and the cap geometry the source d
 grid (no overlap between neighbours or rows, the last column clear of the command icons at x=436).
 """
 import re
+import subprocess
+import tempfile
 import sys
 from pathlib import Path
 
@@ -38,8 +40,66 @@ def const(text, name):
     return int(value)
 
 
+
+def check_caret_edits(text):
+    # Compile the actual shared editing helpers, not a reimplementation.
+    names = ("diaKeybNextChar", "diaKeybPrevChar", "diaInsertChar",
+             "diaBackspace", "diaMaskLength")
+    functions = []
+    for name in names:
+        match = re.search(r"static (?:int|bool) " + name + r"\(.*?\n}\n", text, re.S)
+        if not match:
+            fail(name + " missing")
+        functions.append(match.group(0))
+    program = "#include <cstring>\n#include <cassert>\n" + "\n".join(functions) + r"""
+int main() {
+    char title[16] = "Spyro 4";
+    int len = strlen(title), caret = 5;
+    assert(diaInsertChar(title, sizeof(title), len, caret, ':'));
+    assert(!strcmp(title, "Spyro: 4") && caret == 6);
+    assert(diaBackspace(title, len, caret));
+    assert(!strcmp(title, "Spyro 4") && caret == 5);
+    caret = 0;
+    assert(!diaBackspace(title, len, caret));
+    char full[4] = "123";
+    len = 3; caret = 1;
+    assert(!diaInsertChar(full, sizeof(full), len, caret, '9'));
+    assert(!strcmp(full, "123") && caret == 1 && len == 3);
+    char utf8[16] = "A\xc3\xa9\xe6\x97\xa5Z";
+    len = strlen(utf8); caret = len;
+    assert(diaMaskLength(utf8, len) == 4);
+    assert(diaKeybPrevChar(utf8, caret) == 6);
+    caret = diaKeybPrevChar(utf8, 6);
+    assert(caret == 3 && diaKeybNextChar(utf8, caret, len) == 6);
+    assert(diaBackspace(utf8, len, caret));
+    assert(!strcmp(utf8, "A\xe6\x97\xa5Z") && caret == 1);
+    assert(diaInsertChar(utf8, sizeof(utf8), len, caret, '!'));
+    assert(!strcmp(utf8, "A!\xe6\x97\xa5Z"));
+    char empty[2] = "";
+    len = caret = 0;
+    assert(!diaBackspace(empty, len, caret));
+    assert(diaInsertChar(empty, sizeof(empty), len, caret, '1'));
+    assert(!strcmp(empty, "1") && caret == 1 && len == 1);
+}
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        src, exe = Path(tmp) / "caret.cpp", Path(tmp) / "caret"
+        src.write_text(program, encoding="utf-8")
+        subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
+                        str(src), "-o", str(exe)], check=True)
+        subprocess.run([str(exe)], check=True)
+
+    for editor in ("diaShowKeyb", "diaShowNumPad"):
+        body = re.search(r"int " + editor + r"\(.*?\n}\n", text, re.S).group(0)
+        for token in ("getKey(KEY_L1)", "getKey(KEY_R1)", "diaInsertChar(",
+                      "diaBackspace(", "_STR_KEYB_MOVE_CURSOR"):
+            if token not in body:
+                fail(editor + " missing " + token)
+
+
 def main():
     text = SRC.read_text(encoding="utf-8")
+    check_caret_edits(text)
 
     helper = re.search(r"static void diaDrawKeyCap\(.*?\n}\n", text, re.S)
     if not helper:
