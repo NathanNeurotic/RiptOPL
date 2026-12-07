@@ -283,6 +283,7 @@ bool ConfigSet::init(int type, const char *fileName, u32 uid)
     filename_ = NULL;
     modified_ = 0;
     removeEmptyFile_ = false;
+    removeEmptyFileAfterWrite_ = false;
     // A set with no file on disk yet defaults to OUR format: it is the interoperable one (OPL,
     // OPL-Launcher, SAS and XMB all read it), so a NEW file should never be born libconfig. A file
     // that already exists overwrites this in configReadFileBuffer from what is actually on disk.
@@ -1718,6 +1719,7 @@ int configWrite(config_set_t *configSet)
 
         free(original);
         configSet->clearModified();
+        configSet->wroteFile();
         return 1;
     }
     return 1;
