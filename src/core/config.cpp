@@ -1558,7 +1558,8 @@ int configWrite(config_set_t *configSet)
         // needed to suppress a fallback CFG on a read-only source or PS1 title ID.
         if (configSet->emptyFileRemovalAllowed() && !configSet->hasPersistentEntries()) {
             errno = 0;
-            if (unlink(configSet->filenameForOpen()) == 0 || errno == ENOENT) {
+            // bdmfs reports a missing file as FatFs FR_NO_FILE/FR_NO_PATH (4/5), not ENOENT.
+            if (unlink(configSet->filenameForOpen()) == 0 || errno == ENOENT || configOpenFailureIsAbsent(configSet->filename(), errno)) {
                 configSet->clearModified();
                 return 1;
             }
