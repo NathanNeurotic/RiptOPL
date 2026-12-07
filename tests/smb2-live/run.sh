@@ -199,6 +199,9 @@ cc $drvsan -Wall -Wno-unused-function -I"$here/inc-browse" -I"$work/inc" -I"$roo
 # shellcheck disable=SC2086
 cc $drvsan -Wall -Wno-unused-function -I"$here/inc-browse" -I"$work/inc" -I"$root/modules/network/smb2man" -I"$root/modules/iopcore/cdvdman" $feat $alloc \
     -D_start=smb2man_start "$here/twoshares.c" "$work"/lib/*.o -o "$work/twoshares"
+# shellcheck disable=SC2086
+cc $drvsan -Wall -Wno-unused-function -I"$here/inc-browse" -I"$work/inc" -I"$root/modules/network/smb2man" -I"$root/modules/iopcore/cdvdman" $feat $alloc \
+    -D_start=smb2man_start "$here/stages.c" "$work"/lib/*.o -o "$work/stages"
 # usmb2's READ reply framing, signed and not, against hand-built replies (no server)
 # shellcheck disable=SC2086
 cc $drvsan -Wall -Wno-unused-function -I"$here/inc-browse" -I"$u2" -I"$root/modules/iopcore/cdvdman" -DUSMB2_FEATURE_WRITE \
@@ -260,6 +263,7 @@ for signing in mandatory disabled; do
     run "browse driver, signing $signing" browse
     run "browse driver keepalive: lost session, reconnect, backoff, async open, no leaks, signing $signing" keepalive "$signing"
     run "browse driver, a second share on smb1: (Ember Share), signing $signing" twoshares
+    run "browse driver names the failed stage: connection, logon, share, signing $signing" ./stages 127.0.0.1 "$port" ps2 secret PS2SMB
 done
 # NTOWFv2 hashes the user name upper-cased as the server does it, Latin-1 letters included: a user
 # name with one was refused while only ASCII was upper-cased.
@@ -296,6 +300,10 @@ run "in-game reader, SMB 3.0 and 3.0.2 only, signing mandatory, wrong password r
 write_conf disabled "server min protocol = SMB3_00"
 start_smbd
 run "browse driver reaches an SMB 3.0-and-up server" browse_smb3only
+# 3.1.1 only: nothing in common with 2.0.2/2.1 or 3.0/3.0.2; the driver must say so, not "share"
+write_conf disabled "server min protocol = SMB3_11"
+start_smbd
+run "browse driver, SMB 3.1.1-only server: reports no dialect in common" ./stages 127.0.0.1 "$port" ps2 secret PS2SMB prot
 . "$here/longname.sh"
 
 [ $fails -eq 0 ] && echo "smb2-live: all passed" || echo "smb2-live: $fails failed"

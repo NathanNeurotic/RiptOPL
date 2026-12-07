@@ -629,6 +629,14 @@ static int smb2man_tcp_connect(void)
 #define SMB2MAN_AFTER_WAIT()
 #endif
 
+/*
+  Why the last smb2man_connect() failed, for OPENSHARE and the share list to return, so the menu names the
+  stage: -SMB_DEVCTL_LOGON_ERR_CONN (no TCP connection, or no SMB2 reply), -SMB_DEVCTL_LOGON_ERR_PROT (the
+  server refused 2.0.2/2.1 and 3.0/3.0.2: no dialect in common), -SMB_DEVCTL_LOGON_ERR_LOGON (logon refused)
+  or -ENOENT (the share refused).
+*/
+static int connect_error;
+
 // Connect conn_share and log on: the new session, or NULL. Called with the lock held.
 static struct usmb2_context *smb2man_connect(int *dialect)
 {
@@ -640,6 +648,7 @@ static struct usmb2_context *smb2man_connect(int *dialect)
         return NULL;
     sprintf(unc, "\\\\%s\\%s", conn_ipstr, conn_share);
 
+    connect_error = -SMB_DEVCTL_LOGON_ERR_CONN;
     u = calloc(1, sizeof(*u));
     if (u == NULL)
         return NULL;
@@ -658,18 +667,24 @@ static struct usmb2_context *smb2man_connect(int *dialect)
         smb2man_sock_close(u->fd);
         u->fd = smb2man_tcp_connect();
         rv = u->fd < 0 ? -1 : smb2man_negotiate(u, 0x0300, 0x0302, &sign_required);
+        if (rv == -2) // nor 3.0/3.0.2: such as a server that takes SMB 3.1.1 only, or SMB1 only
+            connect_error = -SMB_DEVCTL_LOGON_ERR_PROT;
     }
-    if (rv >= 0 && usmb2_sessionsetup(u) == 0) {
-        // A guest or null session has no key to sign with; servers do not require it of them.
-        u->signing = (sign_required && !(rd16(&u->buf[2]) & 0x0003)) ? 1 : 0;
-        if (u->signing && rv >= 0x0300) {
-            smb2auth_smb3_signing_key(u->session_key);
-            u->signing = 2;
-        }
-        if (usmb2_treeconnect(u, unc) != 0)
+    if (rv >= 0) {
+        connect_error = -SMB_DEVCTL_LOGON_ERR_LOGON;
+        if (usmb2_sessionsetup(u) == 0) {
+            // A guest or null session has no key to sign with; servers do not require it of them.
+            u->signing = (sign_required && !(rd16(&u->buf[2]) & 0x0003)) ? 1 : 0;
+            if (u->signing && rv >= 0x0300) {
+                smb2auth_smb3_signing_key(u->session_key);
+                u->signing = 2;
+            }
+            connect_error = -ENOENT;
+            if (usmb2_treeconnect(u, unc) != 0)
+                rv = -1;
+        } else {
             rv = -1;
-    } else {
-        rv = -1;
+        }
     }
     if (rv < 0) {
         if (u->fd >= 0)
@@ -716,7 +731,7 @@ static int smb2man_open_share(void)
     u = smb2man_connect(&dialect);
     SMB2MAN_AFTER_WAIT();
     if (u == NULL)
-        return -SMB_DEVCTL_LOGON_ERR_LOGON;
+        return connect_error;
 
     smb2man_free_session();
     smb2 = u;
@@ -1767,7 +1782,7 @@ static int smb2man_share_list(smbGetShareList_in_t *in)
     io_read_max = read_max; // the open share's limits, not this session's
     io_write_max = write_max;
     if (u == NULL)
-        return -SMB_DEVCTL_LOGON_ERR_LOGON;
+        return connect_error;
 
     buf = malloc(SHARELIST_BUF + sizeof(ShareEntry_t)); // and, after the reply, the entry being sent
     // The pipe, opened as a file is: read and write access, open what exists, not a directory.

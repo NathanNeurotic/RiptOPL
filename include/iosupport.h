@@ -82,6 +82,7 @@ enum ERROR_CODE {
     ERROR_ETH_SMB_OPENSHARE,
     ERROR_ETH_SMB_LISTSHARES,
     ERROR_ETH_SMB_LISTGAMES,
+    ERROR_ETH_SMB_DIALECT, // 306: the SMB2/3 driver and the server have no dialect in common
     // Ethernet (hardware) error codes
     ERROR_ETH_LINK_FAIL = 310,
     ERROR_ETH_DHCP_FAIL,

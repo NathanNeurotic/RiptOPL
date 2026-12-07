@@ -360,7 +360,7 @@ a mounted SMB file share served by OPL's **own** core (Neutrino only per game, e
 port / share / credentials fields plus an **SMB Version** row (**SMB2/3** on a new install, or **SMBv1**).
 SMB2 changes **both** browsing and in-game reading. The SMB2 browse driver and the in-game reader
 on the OPL core each offer 2.0.2 and 2.1 first and try 3.0/3.0.2 only when the server refuses 2.x;
-neither ever offers 3.1.1. Both sign when the server requires it, on 2.x and on 3.0/3.0.2. PS2-Servers' SMBv2 card, Samba and Windows all offer 2.x. A Neutrino-core game warns and falls back to the OPL core below 3.0.
+neither ever offers 3.1.1. Both sign when the server requires it, on 2.x and on 3.0/3.0.2. PS2-Servers' SMBv2 and SMBv3 cards, Samba and Windows all offer 2.x, so a server that also speaks 3.0 is browsed on 2.1. A Neutrino-core game is not checked against the browse dialect: Neutrino opens its own SMB 3.0 connection.
 Changing the version while an SMB driver is already loaded offers the usual restart. If the SMB2
 driver cannot load, browsing falls back to SMBv1.
 
@@ -376,10 +376,15 @@ driver cannot load, browsing falls back to SMBv1.
 > reader both offer 2.x first and try 3.0/3.0.2 only when the server refuses 2.x; SMB 3.1.1 is never
 > offered, so a server that accepts only 3.1.1 is not reached. OPL's own core logs on with NTLMv2 and
 > signs its requests when the server requires signing (Windows 11 24H2 does by default), on 2.x and
-> on 3.0/3.0.2.
-> The menu warns before a Neutrino-core launch below 3.0 and falls back to the OPL core, since
-> Neutrino reads SMB 3.0 only. Leave the picker on **SMBv1** for PS2-Servers' SMBv1 card, or match the card to the
-> core: its SMBv2 card for OPL-core games, its SMBv3 card (port 445) for Neutrino.
+> on 3.0/3.0.2. Replies are checked against the server's signature while browsing; the in-game
+> reader signs its requests but does not check replies (a cost per read on the IOP). Neither speaks
+> SMB encryption, so a share that requires encryption is refused.
+> When a connection fails, the error names the stage: **300** no connection, **301** logon refused,
+> **303** share not found or refused, **306** no SMB version in common (the server takes neither
+> 2.0.2/2.1 nor 3.0/3.0.2, for example SMB 3.1.1 only).
+> Neutrino reads SMB 3.0 only, over its own connection, so the browse dialect says nothing about it and
+> the core is not switched for it. Leave the picker on **SMBv1** for PS2-Servers' SMBv1 card. Its SMBv2
+> card suits OPL-core games; its SMBv3 card (port 445) suits both cores.
 
 Because the PS2 has a **single** network adapter, only ONE of these is active per session — the
 selector is exclusive *by construction* (the old separate ETH start-mode + "Network Boot" toggle +

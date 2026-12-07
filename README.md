@@ -633,9 +633,11 @@ are supported using the folder structure above.
 > switches *both* sides (browsing loads the SMB2 driver instead of the SMBv1 one, and the in-game
 > reader follows). Both offer SMB 2.0.2 and 2.1 first and try SMB 3.0/3.0.2 only when the server
 > refuses 2.x; SMB 3.1.1 is never offered, so a server that accepts only SMB 3.1.1
-> is not reached. A game set to the Neutrino core, which reads SMB 3.0 only, warns before launch and
-> falls back to the OPL core when the share negotiated below 3.0. SMB2 logs on with NTLMv2 and
-> signs requests when the server requires it, on 2.x and on 3.0/3.0.2. If the SMB2 driver cannot load (it
+> is not reached: the menu shows error **306** (no SMB version in common). Other failures name their
+> stage too: **300** no connection, **301** logon refused, **303** share not found or refused. A game
+> set to the Neutrino core, which reads SMB 3.0 only over its own connection, is not checked against the
+> browse dialect. SMB2 logs on with NTLMv2 and signs requests when the server requires it, on 2.x and on
+> 3.0/3.0.2; SMB encryption is not supported. If the SMB2 driver cannot load (it
 > loads last, into the IOP memory the other drivers leave), a message says so and browsing falls
 > back to SMBv1 until the next start. Changing the version while an SMB driver is loaded offers a
 > restart. For SMBv1 use PS2-Servers' SMBv1 card, or Samba with `min protocol = NT1`.
@@ -663,8 +665,9 @@ are supported using the folder structure above.
 > needs a complete Neutrino folder built after that backend was merged (2026-10-31) and a server that
 > offers SMB 3.0 on port **445**, such as PS2-Servers' SMBv3 card; **SMB Version** does not apply to it.
 > The standard kit built with [v1.9.0-beta](https://github.com/ps2max32/neutrino/releases/tag/v1.9.0-beta)
-> includes the SMB driver. A game with a VMC, a ZSO or UL
-> image, or any other unmet requirement launches on the OPL core with a warning. See
+> includes the SMB driver. A ZSO or UL image, or any other unmet requirement, launches on the OPL core
+> with a warning. With a VMC set, the menu asks whether to start Neutrino with the real memory card or
+> go back, since Neutrino's SMB driver is read-only. A browse port other than 445 asks first too. See
 > [SMB through Neutrino](docs/NEUTRINO.md#smb-through-neutrino-experimental). NOT TESTED on hardware.
 >
 > **Ember Share (optional, empty by default):** the name of a second share on the same server that holds

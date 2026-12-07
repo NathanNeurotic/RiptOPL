@@ -99,6 +99,24 @@ static int smbOpenShare(const char *base, smbOpenShare_in_t *openshare)
     return fileXioDevctl(base, SMB_DEVCTL_OPENSHARE, (void *)openshare, sizeof(*openshare), NULL, 0);
 }
 
+// smb2man reports which stage of the connection failed; give the menu's error for it. Anything else (smbman's
+// errors, a missing share, a timeout) keeps the caller's own error.
+static int smbStageError(int rv, int fallback)
+{
+    if (ethGetLoadedSmbDialect() != SMB_DIALECT_V2)
+        return fallback;
+    switch (rv) {
+        case -SMB_DEVCTL_LOGON_ERR_CONN:
+            return ERROR_ETH_SMB_CONN;
+        case -SMB_DEVCTL_LOGON_ERR_LOGON:
+            return ERROR_ETH_SMB_LOGON;
+        case -SMB_DEVCTL_LOGON_ERR_PROT:
+            return ERROR_ETH_SMB_DIALECT;
+        default:
+            return fallback;
+    }
+}
+
 void EthSupport::smbConnect(void)
 {
     unsigned char share_ip_address[4];
@@ -198,6 +216,8 @@ void EthSupport::smbConnect(void)
                     smbNegotiatedDialect_ = dialect > 0 ? dialect : 0;
                     LOG("ETHSUPPORT share open, SMB dialect 0x%04x\n", smbNegotiatedDialect_);
                     smbConnectEmber();
+                } else {
+                    gNetworkStartup = smbStageError(shareResult, ERROR_ETH_SMB_OPENSHARE);
                 }
             }
         } else {
@@ -647,6 +667,9 @@ void EthSupport::displayErrorStatus(void)
         case ERROR_ETH_SMB_LISTGAMES:
             host::app().setError(_STR_NETWORK_GAMES_LIST_ERROR, gNetworkStartup);
             break;
+        case ERROR_ETH_SMB_DIALECT:
+            host::app().setError(_STR_NETWORK_SMB_NO_DIALECT, gNetworkStartup);
+            break;
         case ERROR_ETH_LINK_FAIL:
             LOG("ETH: Unable to get valid link status.\n");
             host::app().setError(_STR_NETWORK_ERROR_LINK_FAIL, gNetworkStartup);
@@ -1030,8 +1053,10 @@ int EthSource::update(item_list_t *itemList)
             gEthSupport.games() = NULL;
             gEthSupport.gameCount() = 0;
         } else {
-            gNetworkStartup = ERROR_ETH_SMB_LISTSHARES;
+            // Shown as the stage that failed, then left as a share-list error so the next refresh lists again.
+            gNetworkStartup = smbStageError(count, ERROR_ETH_SMB_LISTSHARES);
             gEthSupport.displayErrorStatus();
+            gNetworkStartup = ERROR_ETH_SMB_LISTSHARES;
         }
     }
     if (!gEthSupport.shareChosen())
