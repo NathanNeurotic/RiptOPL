@@ -3645,8 +3645,10 @@ void menuHandleInputGameMenu()
             // Both cores run cheats now; only the PS2RD .img row is OPL-core-only.
             guiGameShowCheatConfig(gameMenuCoreIsNeutrino());
         } else if (menuID == GAME_GSM_SETTINGS) {
+            // Neutrino's video and GSM compatibility rows live in the Compatibility dialog.
+            // Keep the OPL-specific GSM page for games using the OPL core.
             if (gameMenuCoreIsNeutrino())
-                guiMsgBox(_l(_STR_NEUTRINO_SETTING_NA), 0, NULL);
+                guiGameShowCompatConfig(selected_item->item->current->item.id, static_cast<item_list_t *>(selected_item->item->userdata), itemConfig);
             else
                 guiGameShowGSConfig(0);
         } else if (menuID == GAME_VMC_SETTINGS) {
