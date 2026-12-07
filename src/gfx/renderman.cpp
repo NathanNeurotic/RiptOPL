@@ -877,6 +877,28 @@ void Renderer::applyLineBlend(void)
     EIntr();
 }
 
+// Menu-only CRT look (Interface > CRT Filter, septo's request): darken every other band of framebuffer lines,
+// drawn last so it covers the whole menu. Games never come through this renderer, so they are untouched.
+// A band is about one line of a 240-line picture (1 line at 224/256, 2 at 448-576, 3 at 720). In an
+// interlaced FIELD mode each field shows every other framebuffer line, so a band there is at least 2
+// lines: with 1, one field would be all dark and the other all bright, a 25/30Hz flicker.
+void Renderer::drawCrtFilter(void)
+{
+    const int h = gsGlobal->Height;
+    int band = (h + 120) / 240;
+    if (rm_mode_table[vmode_].interlace == GS_INTERLACED && rm_mode_table[vmode_].field == GS_FIELD && band < 2)
+        band = 2;
+    if (band < 1)
+        band = 1;
+
+    const u64 dark = GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x30); // ~37% darker
+    gsGlobal->PrimAlphaEnable = GS_SETTING_ON;
+    for (int y = band; y < h; y += 2 * band) {
+        gsKit_prim_sprite(gsGlobal, 0.0f, (float)y, (float)gsGlobal->Width, (float)(y + band), order_, dark);
+        order_++;
+    }
+}
+
 void Renderer::setAspectRatio(enum rm_aratio dar)
 {
     dar_ = dar;
@@ -1013,6 +1035,8 @@ volatile unsigned int rmFramesDrawn;
 
 void rmEndFrame(bool updaterWait)
 {
+    if (gCrtFilter)
+        gRenderer.drawCrtFilter();
     gRenderer.endFrame(updaterWait);
     rmFramesDrawn++;
 }

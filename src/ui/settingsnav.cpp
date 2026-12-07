@@ -278,7 +278,7 @@ static const short navNetServer[] = {NETCFG_SHARE_ADDR_TYPE, NETCFG_SHARE_IP_ADD
                                      NETCFG_NFS_EXPORT, NETCFG_NFS_EMBER_EXPORT, NETCFG_NFS_WRITES, NETCFG_HTTP_IP_0, NETCFG_HTTP_PORT,
                                      NETCFG_HTTP_BASE, NETCFG_HTTP_TEST, NETCFG_RECONNECT, 0};
 static const short navDispScreen[] = {UICFG_VMODE, UICFG_WIDESCREEN, UICFG_XOFF, UICFG_YOFF, UICFG_OVERSCAN,
-                                      CFG_APPLYGAMEID, 0};
+                                      UICFG_CRT_FILTER, CFG_APPLYGAMEID, 0};
 static const short navDispText[] = {UICFG_FONT_SIZE, UICFG_SHOW_LEGEND, UICFG_NOTIFICATIONS, 0};
 static const short navThemeLook[] = {UICFG_THEME, UICFG_THEME_VIEW, UICFG_COVERFLOW_BUTTON, UICFG_SEL_COLOR,
                                      UICFG_SEL_CURSOR, UICFG_SEL_HIGHLIGHT, UICFG_COLORS_BUTTON, UICFG_GLYPH_SET,
