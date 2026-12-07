@@ -752,11 +752,22 @@ static int configReadLegacyIP(void)
         ipconfig[rd] = '\0';
         close(fd);
 
-        int n = sscanf(ipconfig, "%d.%d.%d.%d %d.%d.%d.%d %d.%d.%d.%d", &ps2_ip[0], &ps2_ip[1], &ps2_ip[2], &ps2_ip[3],
-                       &ps2_netmask[0], &ps2_netmask[1], &ps2_netmask[2], &ps2_netmask[3],
-                       &ps2_gateway[0], &ps2_gateway[1], &ps2_gateway[2], &ps2_gateway[3]);
+        // Parse into locals and commit only a complete, in-range set: a short or malformed file must
+        // not leave the live ps2_ip/netmask/gateway half-overwritten.
+        int v[12];
+        int n = sscanf(ipconfig, "%d.%d.%d.%d %d.%d.%d.%d %d.%d.%d.%d", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6],
+                       &v[7], &v[8], &v[9], &v[10], &v[11]);
         if (n != 12)
             return 0;
+        for (int i = 0; i < 12; i++) {
+            if (v[i] < 0 || v[i] > 255)
+                return 0;
+        }
+        for (int i = 0; i < 4; i++) {
+            ps2_ip[i] = v[i];
+            ps2_netmask[i] = v[4 + i];
+            ps2_gateway[i] = v[8 + i];
+        }
 
         configSet = &configFiles[CONFIG_INDEX_NETWORK];
 
