@@ -2769,8 +2769,10 @@ reshow_language:
         if (langID != lngGetGuiValue()) {
             lngHoldPick(); // before the switch, so a device publish already waiting cannot undo it
             applyConfig(-1, langID, 1);
-            configSetStr(configGetByType(CONFIG_OPL), CONFIG_OPL_LANGUAGE, langNamesSnap[langID]);
-            menuReinitMainMenu();
+            if (lngGetGuiValue() == langID) {
+                configSetStr(configGetByType(CONFIG_OPL), CONFIG_OPL_LANGUAGE, langNamesSnap[langID]);
+                menuReinitMainMenu();
+            }
         } else if (langID == 0 && guiLanguagePickAccepted) {
             // English may only be showing because the saved translation's drive is missing.
             // Picking English and confirming it is a choice: clear the saved translation.

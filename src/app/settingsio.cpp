@@ -1700,8 +1700,13 @@ void _loadConfig()
             if (configGetStr(configOPL, CONFIG_OPL_THEME_VIEW, &temp))
                 gThemeViewRequest = thmViewFromName(temp);
 
-            if (configGetStr(configOPL, CONFIG_OPL_LANGUAGE, &temp))
+            if (configGetStr(configOPL, CONFIG_OPL_LANGUAGE, &temp)) {
                 langID = lngFindGuiID(temp);
+                // An unknown saved name and an explicit English choice both
+                // resolve to 0. Only the latter should replace a loaded language.
+                if (langID == 0 && strcasecmp(temp, internalEnglish[0]) != 0)
+                    langID = -1;
+            }
 
             if (configGetInt(configOPL, CONFIG_OPL_SWAP_SEL_BUTTON, &value))
                 gSelectButton = value == 0 ? KEY_CIRCLE : KEY_CROSS;
@@ -2304,9 +2309,10 @@ static void _saveConfig()
         else
             configRemoveKey(configOPL, CONFIG_OPL_THEME_VIEW);
         const char *savedLanguage;
-        // The selected translation can live on a drive that has not mounted
-        // yet. Other settings may be saved while the menu is showing English.
-        if (lngGetGuiValue() != 0 || !configGetStr(configOPL, CONFIG_OPL_LANGUAGE, &savedLanguage))
+        // The Language page explicitly commits a successful selection. A
+        // settings save must not replace an unavailable saved language with
+        // whichever translation happens to be active (including English).
+        if (!configGetStr(configOPL, CONFIG_OPL_LANGUAGE, &savedLanguage))
             configSetStr(configOPL, CONFIG_OPL_LANGUAGE, lngGetValue());
 #if LITE_HAS_MMCE_TOOLS
         configSetInt(configOPL, CONFIG_OPL_MMCE_PACING_MIGR, 1);

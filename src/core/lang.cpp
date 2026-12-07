@@ -166,12 +166,23 @@ static int lngLoadFromFile(char *path, char *name)
         // file exists, try to read it and load the custom lang
         char **curL = lang_strs;
         char **newL = (char **)calloc(LANG_STR_COUNT, sizeof(char *));
+        if (newL == NULL) {
+            closeFileBuffer(fileBuffer);
+            return 0;
+        }
 
         int strId = 0;
         while (strId < LANG_STR_COUNT && readFileBuffer(fileBuffer, &newL[strId])) {
             strId++;
         }
         closeFileBuffer(fileBuffer);
+
+        // A stale network path can open but return no lines. Do not publish an
+        // English-filled table and label it as the selected foreign language.
+        if (strId == 0) {
+            free(newL);
+            return 0;
+        }
 
         LOG("LANG Loaded %d entries\n", strId);
 
@@ -552,6 +563,10 @@ int lngSetGuiValue(int langID, int fromDevice)
                     bgmUnMute();
                     return 1;
                 }
+                // A failed non-English load is not a request to switch to English.
+                // Keep the current strings, font, theme and active language intact.
+                bgmUnMute();
+                return 0;
             }
             /* Switch to internalEnglish and free the previously-loaded foreign lang_strs, under the GUI lock as in
                lngLoadFromFile (lngPublishLanguages reaches this on the IO thread too). English is published
