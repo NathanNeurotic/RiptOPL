@@ -126,11 +126,41 @@ static int diaKeybPrevChar(const char *text, int i)
     return i;
 }
 
+// Shared insertion and deletion for the keyboard and numeric keypad.
+static bool diaInsertChar(char *text, int maxLen, int &len, int &caret, char ch)
+{
+    if (len >= maxLen - 1)
+        return false;
+    memmove(text + caret + 1, text + caret, len - caret + 1);
+    text[caret++] = ch;
+    len++;
+    return true;
+}
+
+static bool diaBackspace(char *text, int &len, int &caret)
+{
+    if (caret == 0)
+        return false;
+    int prev = diaKeybPrevChar(text, caret);
+    memmove(text + prev, text + caret, len - caret + 1);
+    len -= caret - prev;
+    caret = prev;
+    return true;
+}
+
+static int diaMaskLength(const char *text, int limit)
+{
+    int count = 0;
+    for (int i = 0; i < limit; i = diaKeybNextChar(text, i, limit))
+        count++;
+    return count;
+}
+
 int diaShowKeyb(char *text, int maxLen, int hide_text, int titleId)
 {
     int i, j, len = strlen(text), selkeyb = 0, x, w;
     int selchar = 0, selcommand = -1;
-    // Insertion point, in characters from the start of the string. Starts at the END, so typing and
+    // Insertion point, a byte offset at a character boundary. Starts at the END, so typing and
     // backspace behave exactly as they always did until the user actually moves it (#466).
     //
     // L1/R1 rather than the d-pad: Left/Right already walk the on-screen key grid and hand off to
@@ -169,12 +199,10 @@ int diaShowKeyb(char *text, int maxLen, int hide_text, int titleId)
 
     if (hide_text) {
         if ((mask_buffer = static_cast<char*>(malloc(maxLen))) != NULL) {
-            memset(mask_buffer, '*', len);
-            mask_buffer[len] = '\0';
+            mask_buffer[0] = '\0';
         } else {
-            // Allocation failed: fall back to showing the text rather than
-            // rendering through a NULL mask buffer.
-            hide_text = 0;
+            // Never expose a password if the mask cannot be allocated.
+            return 0;
         }
     } else {
         mask_buffer = NULL;
@@ -215,7 +243,14 @@ int diaShowKeyb(char *text, int maxLen, int hide_text, int titleId)
         {
             const char *shown = hide_text ? mask_buffer : text;
             char pre[maxLen];
-            int n = (caret < len) ? caret : len;
+            int n = caret;
+            int shownLen = len;
+            if (hide_text) {
+                shownLen = diaMaskLength(text, len);
+                n = diaMaskLength(text, caret);
+                memset(mask_buffer, '*', shownLen);
+                mask_buffer[shownLen] = '\0';
+            }
 
             // Horizontal scroll. The start of the field moves only when it has to: right when the
             // caret passes the right edge, left when the caret passes the left edge, and back left
@@ -223,11 +258,13 @@ int diaShowKeyb(char *text, int maxLen, int hide_text, int titleId)
             // the end), so the field never shows a scrolled-away head beside empty space.
             if (view > n)
                 view = n;
+            while (view > 0 && (((unsigned char)shown[view]) & 0xC0) == 0x80)
+                view--;
             while (view < n && diaKeybTextWidth(shown, view, n, pre) > KEYB_TEXT_W)
                 view = diaKeybNextChar(shown, view, n);
             while (view > 0) {
                 int prev = diaKeybPrevChar(shown, view);
-                if (diaKeybTextWidth(shown, prev, len, pre) > KEYB_TEXT_W)
+                if (diaKeybTextWidth(shown, prev, shownLen, pre) > KEYB_TEXT_W)
                     break;
                 view = prev;
             }
@@ -300,12 +337,14 @@ int diaShowKeyb(char *text, int maxLen, int hide_text, int titleId)
         if (getKey(KEY_L1)) { // caret left
             if (caret > 0) {
                 sfxPlay(SFX_CURSOR);
-                caret--;
+                caret = diaKeybPrevChar(text, caret);
+                caretFrame = 16;
             }
         } else if (getKey(KEY_R1)) { // caret right
             if (caret < len) {
                 sfxPlay(SFX_CURSOR);
-                caret++;
+                caret = diaKeybNextChar(text, caret, len);
+                caretFrame = 16;
             }
         } else if (getKey(KEY_LEFT)) {
             sfxPlay(SFX_CURSOR);
@@ -348,39 +387,16 @@ int diaShowKeyb(char *text, int maxLen, int hide_text, int titleId)
         } else if (getKeyOn(gSelectButton)) {
             if (len < (maxLen - 1) && selchar > -1) {
                 sfxPlay(SFX_CONFIRM);
-                // Insert AT the caret: shift the tail (and its NUL) right by one, drop the
-                // character in, and follow it. With the caret at the end this is the old append.
-                memmove(&text[caret + 1], &text[caret], len - caret + 1);
-                text[caret] = keyb[selchar];
-                if (mask_buffer != NULL) {
-                    mask_buffer[len] = '*';
-                    mask_buffer[len + 1] = '\0';
-                }
-
-                len++;
-                caret++;
+                diaInsertChar(text, maxLen, len, caret, keyb[selchar]);
+                caretFrame = 16;
             } else if (selcommand == 0) {
                 sfxPlay(SFX_CANCEL);
-                if (caret > 0) { // BACKSPACE -- removes the character LEFT of the caret
-                    memmove(&text[caret - 1], &text[caret], len - caret + 1);
-                    len--;
-                    caret--;
-                    if (mask_buffer != NULL)
-                        mask_buffer[len] = '\0';
-                }
+                if (diaBackspace(text, len, caret))
+                    caretFrame = 16;
             } else if (selcommand == 1) {
                 sfxPlay(SFX_CONFIRM);
-                if (len < (maxLen - 1)) { // SPACE -- inserted at the caret, like any other character
-                    memmove(&text[caret + 1], &text[caret], len - caret + 1);
-                    text[caret] = ' ';
-                    if (mask_buffer != NULL) {
-                        mask_buffer[len] = '*';
-                        mask_buffer[len + 1] = '\0';
-                    }
-
-                    len++;
-                    caret++;
-                }
+                if (diaInsertChar(text, maxLen, len, caret, ' '))
+                    caretFrame = 16;
             } else if (selcommand == 2) {
                 sfxPlay(SFX_CONFIRM);
                 if (mask_buffer != NULL)
@@ -395,26 +411,14 @@ int diaShowKeyb(char *text, int maxLen, int hide_text, int titleId)
                     keyb = keyb1;
             }
         } else if (getKey(KEY_SQUARE)) {
-            if (caret > 0) { // BACKSPACE -- same caret-relative delete as the command column
+            if (diaBackspace(text, len, caret)) {
                 sfxPlay(SFX_CANCEL);
-                memmove(&text[caret - 1], &text[caret], len - caret + 1);
-                len--;
-                caret--;
-                if (mask_buffer != NULL)
-                    mask_buffer[len] = '\0';
+                caretFrame = 16;
             }
         } else if (getKey(KEY_TRIANGLE)) {
-            if (len < (maxLen - 1) && selchar > -1) { // SPACE
+            if (diaInsertChar(text, maxLen, len, caret, ' ')) {
                 sfxPlay(SFX_CONFIRM);
-                memmove(&text[caret + 1], &text[caret], len - caret + 1);
-                text[caret] = ' ';
-                if (mask_buffer != NULL) {
-                    mask_buffer[len] = '*';
-                    mask_buffer[len + 1] = '\0';
-                }
-
-                len++;
-                caret++;
+                caretFrame = 16;
             }
         } else if (getKeyOn(KEY_START)) {
             sfxPlay(SFX_CONFIRM);
@@ -465,7 +469,9 @@ int diaShowNumPad(char *text, int maxLen, int minv, int maxv)
         '-', '0', '<'};
     const int allowNegative = (minv < 0);
     int len = strlen(text), sel = 0, i, j;
-    int fresh = 1; // the pad opens showing the current value: the first digit typed replaces it
+    int fresh = 1; // the first digit replaces the current value unless the user starts editing it
+    int caret = len;
+    int caretFrame = 0;
     char c[2] = {'\0', '\0'};
     char range[32];
 
@@ -474,6 +480,7 @@ int diaShowNumPad(char *text, int maxLen, int minv, int maxv)
 
     while (1) {
         readPads();
+        caretFrame++;
 
         guiLock(); // as in the keyboard: the IO thread frees a replaced theme or language under this lock
         rmStartFrame();
@@ -484,7 +491,10 @@ int diaShowNumPad(char *text, int maxLen, int minv, int maxv)
 
         // The entry so far, with the accepted range beside it. An octet and a port look identical
         // on screen otherwise, and guessing which one you are in is how you end up with 255 ports.
-        diaDrawBoldText(50, 120, ALIGN_NONE, 0, 0, text, gTheme->textColor);
+        diaDrawBoldText(50, 120, ALIGN_NONE, 340, 20, text, gTheme->textColor);
+        char pre[maxLen];
+        if ((caretFrame >> 4) & 1)
+            rmDrawRect(50 + diaKeybTextWidth(text, 0, caret, pre), 120, 2, 20, gColWhite);
         fntRenderString(gTheme->fonts[0], 400, 120, ALIGN_NONE, 0, 0, range, gTheme->uiTextColor);
         rmDrawRect(25, 138, 590, 1, setuiInk(0x1C));
 
@@ -502,6 +512,32 @@ int diaShowNumPad(char *text, int maxLen, int minv, int maxv)
             }
         }
 
+        // Caret hint, laid out as the Settings peer-page footer does it: [L1] label [R1], using the
+        // button TEXTURES rather than a written "L1"/"R1" so disk themes can restyle them. Without
+        // this the caret is undiscoverable -- nothing else on this screen uses the shoulder buttons.
+        {
+            GSTEXTURE *l1Tex = thmGetTexture(L1_ICON);
+            GSTEXTURE *r1Tex = thmGetTexture(R1_ICON);
+            int l1W = l1Tex ? (l1Tex->Width * 20) / l1Tex->Height : 0;
+            int r1W = r1Tex ? (r1Tex->Width * 20) / r1Tex->Height : 0;
+            int hintX = 50;
+
+            // fntRenderString's width is size_t, and 0 means UNBOUNDED -- so a negative budget
+            // would wrap to a huge value and disable the very clipping this computes. Work it out
+            // signed first and draw nothing at all if it does not fit.
+            int avail = 615 - rmWideScale(l1W) - rmWideScale(r1W) - 16 - hintX;
+            if (avail > 0) {
+                if (l1Tex && l1Tex->Mem)
+                    rmDrawPixmap(l1Tex, hintX, 387, ALIGN_NONE, l1W, 20, SCALING_RATIO, gDefaultCol, 0);
+                hintX += rmWideScale(l1W) + 8;
+                hintX = fntRenderString(gTheme->fonts[0], hintX, 387, ALIGN_NONE, avail, 20,
+                                        _l(_STR_KEYB_MOVE_CURSOR), gTheme->textColor);
+                hintX += 8;
+                if (r1Tex && r1Tex->Mem && hintX + rmWideScale(r1W) <= 615)
+                    rmDrawPixmap(r1Tex, hintX, 387, ALIGN_NONE, r1W, 20, SCALING_RATIO, gDefaultCol, 0);
+            }
+        }
+
         guiDrawIconAndText(SQUARE_ICON, _STR_BACKSPACE, gTheme->fonts[0], 50, 417, gTheme->textColor);
         guiDrawIconAndText(START_ICON, _STR_ENTER, gTheme->fonts[0], 250, 417, gTheme->textColor);
         guiDrawIconAndText(gSelectButton == KEY_CIRCLE ? CROSS_ICON : CIRCLE_ICON, _STR_CANCEL, gTheme->fonts[0], 500, 417, gTheme->textColor);
@@ -511,7 +547,21 @@ int diaShowNumPad(char *text, int maxLen, int minv, int maxv)
 
         // Wrap within the row on left/right and within the column on up/down: on a 3-wide pad the
         // alternative is walking the cursor off 9 to reach 1.
-        if (getKey(KEY_LEFT)) {
+        if (getKey(KEY_L1)) {
+            fresh = 0;
+            if (caret > 0) {
+                caret--;
+                caretFrame = 16;
+                sfxPlay(SFX_CURSOR);
+            }
+        } else if (getKey(KEY_R1)) {
+            fresh = 0;
+            if (caret < len) {
+                caret++;
+                caretFrame = 16;
+                sfxPlay(SFX_CURSOR);
+            }
+        } else if (getKey(KEY_LEFT)) {
             sfxPlay(SFX_CURSOR);
             sel = (sel % NUMPAD_WIDTH) ? sel - 1 : sel + NUMPAD_WIDTH - 1;
         } else if (getKey(KEY_RIGHT)) {
@@ -527,9 +577,9 @@ int diaShowNumPad(char *text, int maxLen, int minv, int maxv)
             c[0] = numpad[sel];
             if (c[0] == '<') {
                 fresh = 0; // backspace and the sign edit the value shown
-                if (len > 0) {
+                if (diaBackspace(text, len, caret)) {
                     sfxPlay(SFX_CANCEL);
-                    text[--len] = '\0';
+                    caretFrame = 16;
                 }
             } else if (c[0] == '-') {
                 if (!allowNegative)
@@ -538,32 +588,44 @@ int diaShowNumPad(char *text, int maxLen, int minv, int maxv)
                     sfxPlay(SFX_CONFIRM);
                     memmove(text, text + 1, len); // len bytes == the remaining chars AND the NUL
                     len--;
+                    if (caret > 0)
+                        caret--;
+                    caretFrame = 16;
                     fresh = 0;
                 } else if (len < (maxLen - 1)) {
                     sfxPlay(SFX_CONFIRM);
                     memmove(text + 1, text, len + 1);
                     text[0] = '-';
                     len++;
+                    caret++;
+                    caretFrame = 16;
                     fresh = 0;
                 }
             } else if (fresh || len < (maxLen - 1)) {
                 sfxPlay(SFX_CONFIRM);
-                if (fresh)
-                    len = 0;
-                text[len++] = c[0];
-                text[len] = '\0';
+                if (fresh) {
+                    len = caret = 0;
+                    text[0] = '\0';
+                }
+                // Digits must stay after the optional leading minus sign.
+                if (caret == 0 && text[0] == '-')
+                    caret = 1;
+                diaInsertChar(text, maxLen, len, caret, c[0]);
+                caretFrame = 16;
                 fresh = 0;
             }
         } else if (getKey(KEY_SQUARE)) { // BACKSPACE
             fresh = 0;
-            if (len > 0) {
+            if (diaBackspace(text, len, caret)) {
                 sfxPlay(SFX_CANCEL);
-                text[--len] = '\0';
+                caretFrame = 16;
             }
         } else if (getKeyOn(KEY_TRIANGLE)) { // CLEAR
             sfxPlay(SFX_CANCEL);
-            len = 0;
+            len = caret = 0;
             text[0] = '\0';
+            fresh = 0;
+            caretFrame = 16;
         } else if (getKeyOn(KEY_START)) {
             sfxPlay(SFX_CONFIRM);
             return 1; // ENTER
