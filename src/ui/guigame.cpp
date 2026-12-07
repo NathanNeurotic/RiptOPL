@@ -2191,6 +2191,14 @@ void guiGameRemoveSettings(config_set_t *configSet)
         configRemoveVMCDisable(configSet, 0);
         configRemoveVMCDisable(configSet, 1);
 
+        // An existing zero-byte stub is already clean after loading. On explicit
+        // removal, mark it dirty so configWrite can unlink it too. Never do this
+        // for an unreadable or nonempty file just because the in-memory list is empty.
+        if (configSet->emptyFileRemovalAllowed() && !configSet->modified() && !configSet->hasPersistentEntries()) {
+            iox_stat_t stat;
+            if (fileXioGetStat(configSet->filename(), &stat) == 0 && stat.size == 0)
+                configSet->markModified();
+        }
         menuSaveConfig();
     }
 }

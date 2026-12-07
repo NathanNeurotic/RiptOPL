@@ -161,6 +161,45 @@ int main()
     configGetVMCDisable(a, 1, &disabled);
     CHECK(disabled == 1);
 
+    // ---- empty direct game CFGs vs runtime metadata and fallback/global files -------------------------
+    const std::string directPath = dir + "direct.cfg";
+    config_set_t *direct = configAlloc(0, NULL, directPath.c_str());
+    CHECK(configSetInt(direct, CONFIG_ITEM_COMPAT, 3));
+    CHECK(configWrite(direct));
+    CHECK(slurp(directPath) != "<missing>");
+    configFree(direct);
+    direct = configAlloc(0, NULL, directPath.c_str());
+    CHECK(configRead(direct));
+    direct->allowEmptyFileRemoval();
+    CHECK(configSetStr(direct, CONFIG_ITEM_NAME, "Game"));
+    CHECK(configRemoveKey(direct, CONFIG_ITEM_COMPAT));
+    CHECK(!direct->hasPersistentEntries() && direct->entries() != NULL);
+    CHECK(configWrite(direct) && slurp(directPath) == "<missing>");
+    CHECK(str(direct, CONFIG_ITEM_NAME) == "Game");
+    CHECK(!direct->modified());
+    configFree(direct);
+
+    const std::string keepPath = dir + "keep.cfg";
+    config_set_t *keep = configAlloc(0, NULL, keepPath.c_str());
+    keep->allowEmptyFileRemoval();
+    CHECK(configSetInt(keep, CONFIG_ITEM_COMPAT, 3));
+    CHECK(configSetStr(keep, "Title", "Keep this title"));
+    CHECK(configWrite(keep));
+    CHECK(configRemoveKey(keep, CONFIG_ITEM_COMPAT));
+    CHECK(configWrite(keep) && slurp(keepPath) == "Title=Keep this title\n");
+    configFree(keep);
+
+    // An empty fallback override must remain, as must a global config.
+    for (int type : {0, CONFIG_GAME}) {
+        const std::string path = dir + (type == 0 ? "override.cfg" : "global.cfg");
+        config_set_t *cfg = configAlloc(type, NULL, path.c_str());
+        CHECK(configSetInt(cfg, CONFIG_ITEM_COMPAT, 1));
+        CHECK(configWrite(cfg));
+        CHECK(configRemoveKey(cfg, CONFIG_ITEM_COMPAT));
+        CHECK(configWrite(cfg) && slurp(path).empty());
+        configFree(cfg);
+    }
+
     // ---- failure modes ---------------------------------------------------------------------------------
     config_set_t *e = configAlloc(CONFIG_GAME, NULL, (char *)(dir + "no/such/dir/e.cfg").c_str());
     CHECK(configRead(e) == 0); // unreadable file: reports failure, no crash

@@ -1544,6 +1544,8 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
     if (config == NULL)
         return NULL;
     int configLoaded = configRead(config); // Does not matter if the config file could be loaded or not.
+    if (configLoaded && cfgDir == NULL && !isPs1)
+        config->allowEmptyFileRemoval();
     if (!configLoaded && cfgDir != NULL) {
         // Nothing saved in cfgDir yet: a CFG that a PC manager put on the device still applies, and the next
         // save goes to cfgDir. The device is never written to.
