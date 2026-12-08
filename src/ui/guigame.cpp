@@ -1714,6 +1714,7 @@ static void guiGameSetCoreAwareState(void)
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 6, neutrino);  // Mode 7 -gc=7 fix buffer overrun: Neutrino only
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 7, !neutrino); // Mode 8 Slow Reads: OPL core only
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 8, !neutrino); // Mode 9 Seek Delay: OPL core only
+    diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 9, neutrino);  // Mode 10 -gc=0 fast reads: Neutrino only
 }
 
 static int guiGameCompatUpdater(int modified)

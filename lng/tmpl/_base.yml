@@ -3101,3 +3101,8 @@ gui_strings:
   string: Console Temperature
 - label: HINT_SHOW_TEMPERATURE
   string: "Shows the console's temperature (the CD/DVD controller's sensor) in the Start menu and where the theme places it. Some consoles do not report it."
+- comment: Per-game compatibility mode. Neutrino core only (its MODE0, -gc=0).
+  label: MODE10
+  string: Mode 10
+- label: HINT_MODE10
+  string: Neutrino only -- fast disc reads (-gc=0). Can help games that stutter or load slowly

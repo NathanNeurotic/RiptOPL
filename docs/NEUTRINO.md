@@ -550,7 +550,9 @@ When a game's core is **Neutrino**:
   they're OPL ee-core features with **no Neutrino equivalent** (Neutrino has no in-game reset, and
   no PSS/BIK video-skip), so OPL never forwards them. Modes 1/2/3/5 *do* map to `-gc`, and a Neutrino-only
   **mode 7** (greyed under the OPL core — the inverse of 4/6) maps to `-gc=7` (fix games that overrun
-  an IOP buffer).
+  an IOP buffer), and a Neutrino-only **mode 10** (also greyed under the OPL core) maps to `-gc=0`,
+  Neutrino's MODE0 "fast reads". In Neutrino 1.9 MODE1, MODE2 and MODE5 do nothing (its
+  `compat.toml` names them NOP), so modes 1, 2 and 5 only change the OPL core there.
 - **Neutrino GSM Fix** (Compatibility screen, beside Neutrino Video) — **Off / Type 1
   (GSM/OPL) / Type 2 / Type 3 / Default** — supplies the `:<comp>` half of `-gsm=<mode>:<comp>`,
   a field-flipping fix for shake/tear. The comp half is **never** emitted without a video mode (a

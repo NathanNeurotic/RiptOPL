@@ -135,7 +135,9 @@ enum ERROR_CODE {
 #define COMPAT_MODE_8 0x80  // Slow Reads: Accurate Reads with DVD media at the CD rate (~900KB/s), OPL core only
 #define COMPAT_MODE_9 0x100 // Seek Delay: wait like a disc seek before a read that jumps (IOPCORE_COMPAT_SEEK_DELAY), OPL core only
 
-#define COMPAT_MODE_COUNT 9 // only count modes in use
+#define COMPAT_MODE_10 0x200 // Neutrino only: fast reads (-gc=0, Neutrino MODE0)
+
+#define COMPAT_MODE_COUNT 10 // only count modes in use
 
 #define OPL_MOD_STORAGE 0x00097000 //(default) Address of the module storage region
 
