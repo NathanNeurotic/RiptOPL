@@ -1871,9 +1871,10 @@ static void panelFollow(void)
     if (memcmp(now, panelShown, 3) != 0)
         panelPicked = 1;
     if (!panelPicked) {
-        unsigned char bg[3];
+        unsigned char bg[3], text[3];
         diaGetColor(diaColorsConfig, UICFG_BGCOL, bg);
-        setuiPanelFromBg(bg, now);
+        diaGetColor(diaColorsConfig, UICFG_TXTCOL, text); // the Text row as edited, not as applied
+        setuiPanelFromBg(bg, GS_SETREG_RGBA(text[0], text[1], text[2], 0x80), now);
         diaSetColor(diaColorsConfig, UICFG_PANELCOL, now);
     }
     memcpy(panelShown, now, 3);
@@ -1942,7 +1943,7 @@ void guiShowColorsConfig(void)
         if (panelPicked)
             memcpy(panelShown, gDefaultPanelColor, 3);
         else
-            setuiPanelFromBg(gDefaultBgColor, panelShown);
+            setuiPanelFromBg(gDefaultBgColor, GS_SETREG_RGBA(gDefaultTextColor[0], gDefaultTextColor[1], gDefaultTextColor[2], 0x80), panelShown);
     } else {
         // Display the current theme's colours (read-only).
         diaSetColor(diaColorsConfig, UICFG_BGCOL, gTheme->bgColor);
@@ -1955,7 +1956,7 @@ void guiShowColorsConfig(void)
         if (gTheme->panelColorSet)
             memcpy(panelShown, gTheme->panelColor, 3);
         else
-            setuiPanelFromBg(gTheme->bgColor, panelShown);
+            setuiPanelFromBg(gTheme->bgColor, gTheme->textColor, panelShown);
     }
     diaSetColor(diaColorsConfig, UICFG_PANELCOL, panelShown);
     static const char *opacityNames[] = {"100%", "75%", "50%", "25%", NULL};

@@ -129,10 +129,10 @@ static int setuiLuma(u64 color)
 }
 
 // The background colour at about a third of its light; with dark text (a light scheme), two thirds of the
-// way to white instead, so the text still stands off it.
-void setuiPanelFromBg(const unsigned char *bg, unsigned char *out)
+// way to white instead, so the text still stands off it. `text` is the text colour the boxes sit under.
+void setuiPanelFromBg(const unsigned char *bg, u64 text, unsigned char *out)
 {
-    const int light = setuiLuma(setuiInk(0)) < 1100;
+    const int light = setuiLuma(setuiShown(text, 0)) < 1100;
     for (int i = 0; i < 3; i++)
         out[i] = light ? 255 - (255 - bg[i]) * 9 / 26 : bg[i] * 9 / 26;
 }
@@ -145,7 +145,7 @@ u64 setuiPanel(int alpha)
     if (gTheme->panelColorSet)
         memcpy(c, gTheme->panelColor, 3);
     else
-        setuiPanelFromBg(gTheme->bgColor, c);
+        setuiPanelFromBg(gTheme->bgColor, gTheme->textColor, c);
     alpha = alpha * gTheme->panelOpacity / 100 * gPanelOpacity / 100;
     return GS_SETREG_RGBA(c[0], c[1], c[2], alpha);
 }

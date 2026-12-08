@@ -691,7 +691,8 @@ static unsigned char gDefaultBgColor[3], gDefaultUITextColor[3], gDefaultTitleCo
     gDefaultSelTextColor[3], gDefaultPlasBlendColor[3], gDefaultPanelColor[3];
 static int gPanelColorSet, gPanelOpacity = 100;
 static struct { unsigned char bgColor[3], plasBlendColor[3], panelColor[3]; int panelColorSet; u64 uiTextColor, titleColor, textColor, selTextColor; } theme, *gTheme = &theme;
-static void setuiPanelFromBg(const unsigned char *bg, unsigned char *out) { for (int i = 0; i < 3; i++) out[i] = bg[i] * 9 / 26; }
+#define GS_SETREG_RGBA(r, g, b, a) ((u64)(r) | ((u64)(g) << 8) | ((u64)(b) << 16) | ((u64)(a) << 24))
+static void setuiPanelFromBg(const unsigned char *bg, u64 text, unsigned char *out) { (void)text; for (int i = 0; i < 3; i++) out[i] = bg[i] * 9 / 26; }
 static int diskTheme, pressed, edit, applied, resets;
 static int thmGetGuiValue(void) { return 0; }
 static const char *thmGetFilePath(int id) { (void)id; return diskTheme ? "mass0:THM" : NULL; }
