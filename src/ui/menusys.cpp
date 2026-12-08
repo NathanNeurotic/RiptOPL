@@ -3577,7 +3577,7 @@ static void menuOpenSelectedVcdAchievementsLocked(void)
     if (owner == NULL || !bdmModeIsUSB(owner->mode) || colon == NULL || name == NULL || !name[0] ||
         menuSelectedRowView(support) != LIB_VIEW_PS1 || (support->mode == FAV_MODE && favGetItemKind(gid) != FAV_KIND_VCD) ||
         snprintf(root, sizeof(root), "%.*s/", (int)(colon - prefix) + 1, prefix) >= (int)sizeof(root) ||
-        !vcdBuildGamePath(root, name, vcdFolderForGame(owner, name), ".VCD", path, sizeof(path))) {
+        !vcdBuildGamePath(root, name, vcdLaunchGameFolder(owner, root, name), ".VCD", path, sizeof(path))) {
         guiShowRANotice(_l(_STR_CAD_HASH_UNSUPPORTED), NULL);
         return;
     }

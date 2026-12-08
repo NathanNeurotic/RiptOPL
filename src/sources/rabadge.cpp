@@ -112,14 +112,16 @@ int RaBadge::vcdKey(item_list_t *support, int idx, const char *prefix, char *out
     if (!isVcd || !bdmModeIsUSB(sourceMode) || prefix == NULL || (colon = strchr(prefix, ':')) == NULL)
         return -1;
     name = gsOf(support)->name(support, idx);
+    char root[64];
+    if (snprintf(root, sizeof(root), "%.*s/", (int)(colon - prefix) + 1, prefix) >= (int)sizeof(root))
+        return -1;
     if (support->mode == FAV_MODE) {
+        // A favourite whose device row is hidden (first disc only) still has its image: probe the disk.
         item_list_t ownerView;
         item_list_t *owner = gFavSupport.ownerView(idx, &ownerView);
-        folder = vcdFolderForGame(owner, name);
+        folder = vcdLaunchGameFolder(owner, root, name);
     }
-    char root[64];
-    if (folder < 0 || snprintf(root, sizeof(root), "%.*s/", (int)(colon - prefix) + 1, prefix) >= (int)sizeof(root) ||
-        !vcdBuildGamePath(root, name, folder, ".VCD", path, sizeof(path)))
+    if (folder < 0 || !vcdBuildGamePath(root, name, folder, ".VCD", path, sizeof(path)))
         return -1;
     return raVcdWatchKey(path, out, outSize) == 0 ? 1 : -1;
 }

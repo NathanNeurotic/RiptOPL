@@ -44,8 +44,9 @@ Each source builds its own library; the limits of the PS1 cores are independent.
 
 - Earlier builds limited each filesystem POPSTARTER/Ember scan to 2,048 entries, and
   each APA pooled partition scan to 2,048. Builds with numbered POPS discovery and
-  dynamic PS1 enumeration remove those fixed ceilings for both cores. The number
-  of recognized folder/partition names is unchanged; only the title-count cap is removed.
+  dynamic PS1 enumeration remove those fixed ceilings for both cores. Filesystem
+  POPSTARTER now also reads `POPS0`–`POPS9` (earlier builds read `POPS` only); the APA
+  partition names are unchanged.
 - PS1 lists grow as entries are discovered, just as ordinary PS2 lists do. POPSTARTER
   and Ember are independent; neither library consumes a fixed allowance of the other.
   The merged list and all active sources still share available EE RAM.
