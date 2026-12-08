@@ -16,6 +16,8 @@ preflight = init.index("if (OptionalRALink)")
 assert preflight < init.index("SpdRegisterIntrHandler")
 assert preflight < init.index("dev9RegisterPreDmaCb")
 assert 'strcmp("-ra_optional", *argv)' in init
+# The real tail of smap_init, from the optional preflight to its return, runs below.
+tail = init[preflight:init.index("\n}", preflight) + 2]
 
 harness = r'''
 #include <assert.h>
@@ -75,6 +77,18 @@ static u16 _smap_read_phy(volatile u8 *r, unsigned addr)
 static void RestartAutoNegotiation(volatile u8 *r, unsigned short bmsr)
 { (void)r; (void)bmsr; }
 @PHY@
+static struct SmapDriverData SmapDriverData;
+static volatile u8 *emac3_regbase;
+static int registered;
+static int Dev9IntrCb(int flag) { return flag; }
+static void Dev9PreDmaCbHandler(int bcr, int dir) { (void)bcr; (void)dir; }
+static void Dev9PostDmaCbHandler(int bcr, int dir) { (void)bcr; (void)dir; }
+static void SpdRegisterIntrHandler(int intr, int (*cb)(int)) { (void)intr; (void)cb; registered++; }
+static void dev9RegisterPreDmaCb(int ctrl, void (*cb)(int, int)) { (void)ctrl; (void)cb; registered++; }
+static void dev9RegisterPostDmaCb(int ctrl, void (*cb)(int, int)) { (void)ctrl; (void)cb; registered++; }
+static int smap_init_tail(void)
+{
+@TAIL@
 static void reset(int optional, int automatic, int after, int which)
 {
     OptionalRALink=optional; EnableAutoNegotiation=automatic; EnablePinStrapConfig=0;
@@ -93,13 +107,21 @@ int main(void)
     assert(InitPHY(&d)<0 && d.LinkStatus==0 && delays<100);
     reset(1,1,1,2);
     assert(InitPHY(&d)<0 && d.LinkStatus==0 && recovery==4);
-    puts("PASS: bounded optional PHY waits; late required link still allowed");
+    reset(1,0,-1,0); registered=0; SmapDriverData=(struct SmapDriverData){0};
+    assert(smap_init_tail()<0 && registered==0 && SmapDriverData.LinkStatus==0);
+    reset(1,0,0,0); registered=0; SmapDriverData=(struct SmapDriverData){0}; SmapDriverData.NetDevStopFlag=1;
+    assert(smap_init_tail()<0 && registered==0 && SmapDriverData.LinkStatus==0);
+    reset(1,0,8,0); registered=0; SmapDriverData=(struct SmapDriverData){0};
+    assert(smap_init_tail()==0 && registered==4 && SmapDriverData.LinkStatus==1);
+    reset(0,0,-1,0); registered=0; SmapDriverData=(struct SmapDriverData){0};
+    assert(smap_init_tail()==0 && registered==4 && polls==0);
+    puts("PASS: bounded optional PHY waits; late required link still allowed; no callbacks after a failed optional preflight");
 }
 '''
 
 with tempfile.TemporaryDirectory(prefix="ra-smap-phy-") as temp:
     c = Path(temp) / "test.c"
     exe = Path(temp) / "test"
-    c.write_text(harness.replace("@PHY@", phy))
+    c.write_text(harness.replace("@PHY@", phy).replace("@TAIL@", tail))
     subprocess.run(["cc", "-std=gnu99", "-Wall", "-Wextra", "-Werror", str(c), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True, timeout=10)
