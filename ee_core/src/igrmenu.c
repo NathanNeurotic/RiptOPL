@@ -780,7 +780,7 @@ int igrmTestPage(const igrm_info_t *in, int page, int sel, int armed, int sx, in
 #define PAD_CIRCLE 0x2000
 #define PAD_CROSS  0x4000
 
-#define IGRM_SECOND    294912000u // COP0 Count ticks: the EE's clock
+#define IGRM_SECOND 294912000u // COP0 Count ticks: the EE's clock
 #ifdef IGRM_GSM
 static s32 igrmGsm0[2]; // SCREEN POSITION's launch offsets
 static int igrmGsmSet;
