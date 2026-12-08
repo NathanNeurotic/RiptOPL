@@ -3246,7 +3246,14 @@ static int guiSettingsShowTheme(void)
         diaGetInt(ui, UICFG_BOOT_THEME_WAIT, &gBootThemeWait);
         diaGetInt(ui, UICFG_LIST_CFG_TEXT, &gListCfgText);
         diaGetInt(ui, UICFG_SHOW_CLOCK, &gShowClock);
-        diaGetInt(ui, UICFG_SHOW_TEMPERATURE, &gShowTemperature);
+        {
+            int showTemperature = gShowTemperature;
+            diaGetInt(ui, UICFG_SHOW_TEMPERATURE, &showTemperature);
+            if (showTemperature != gShowTemperature) {
+                gShowTemperature = showTemperature;
+                guiUpdateScreenScale(); // the theme's text rooms keep space for the temperature only while it is on
+            }
+        }
         diaGetInt(ui, UICFG_GLYPH_SET, &gGlyphSet);
         int altBackgroundRequest = gThemeAltBackground, wallpaperRequest = gThemeWallpaper;
         diaGetInt(ui, UICFG_THEME_ALT_BG, &altBackgroundRequest);

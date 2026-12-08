@@ -682,13 +682,19 @@ static void drawTemperatureText(struct menu_list *menu, struct submenu_list *ite
         thmDrawElemText(elem, SIZING_NONE, dt->text, 0);
 }
 
+// While the setting is on, a wide sample until the first draw, so the text rooms worked out at load (and on
+// a change of the setting, thmRefreshFontSize) leave space for it. Off: no space.
+void thmTemperatureReserve(theme_element_t *elem)
+{
+    date_time_text_t *dt = (date_time_text_t *)elem->extended;
+    if (dt != NULL)
+        snprintf(dt->text, sizeof(dt->text), "%s", gShowTemperature ? "88.8C" : "");
+}
+
 void initTemperatureText(const char *themePath, config_set_t *themeConfig, theme_t *theme, theme_element_t *elem, const char *name)
 {
-    date_time_text_t *dt = (date_time_text_t *)calloc(1, sizeof(date_time_text_t)); // thmElemBox reads its text
-    // A wide sample until the first draw, so the text rooms worked out at load leave space for it.
-    if (dt != NULL)
-        snprintf(dt->text, sizeof(dt->text), "88.8C");
-    elem->extended = dt;
+    elem->extended = calloc(1, sizeof(date_time_text_t)); // thmElemBox reads its text
+    thmTemperatureReserve(elem);
     elem->endElem = &endDateTimeText;
     elem->drawElem = &drawTemperatureText;
 }
