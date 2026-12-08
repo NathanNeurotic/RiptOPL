@@ -1131,7 +1131,7 @@ void MmceSource::rename(item_list_t *itemList, int id, char *newName)
             return;
         char ps1Root[sizeof(slot->prefix)];
         slot->getDeviceRoot(ps1Root, sizeof(ps1Root));
-        int renamed = cueIsCueEntry(game) ? cueRenameGame(ps1Root, game->name, newName) : vcdRenameFile(ps1Root, game->name, newName);
+        int renamed = cueIsCueEntry(game) ? cueRenameGame(ps1Root, game->name, newName) : vcdRenameFile(ps1Root, game->name, newName, game->vcdFolder);
         if (renamed == 0) {
             slot->ps1Scanned = 0;
             slot->ps1ScanFailed = 0;
@@ -1239,7 +1239,8 @@ void MmceSource::launchVcd(item_list_t *itemList, const char *vcdName, config_se
     vcdEnsureBdmaForLaunch(VCD_BDMA_SRC_MMCE, VCD_BDMA_MMCE);
 
     char vcdFullPath[256];
-    snprintf(vcdFullPath, sizeof(vcdFullPath), "%sPOPS/%s.VCD", ps1Root, vcdName);
+    if (!vcdBuildGamePath(ps1Root, vcdName, vcdLaunchGameFolder(itemList, ps1Root, vcdName), ".VCD", vcdFullPath, sizeof(vcdFullPath)))
+        return;
     if (!vcdConfirmCleanLaunch(ps1Root))
         return;
     vcdPrepareRetroGemBarcode(vcdFullPath);
@@ -1667,7 +1668,8 @@ int MmceSource::ps1SaveDir(item_list_t *itemList, int id, const char *name, int 
         return 0;
     partition[0] = '\0';
     slot->getDeviceRoot(root, sizeof(root));
-    return saveIconPs1Directory(root, name, *ember, directory, directorySize);
+    return *ember ? saveIconPs1Directory(root, name, 1, directory, directorySize)
+                  : vcdBuildGamePath(root, name, mmceSlotStateOf(itemList)->activeGame(itemList, id)->vcdFolder, "", directory, directorySize);
 }
 
 int MmceSource::saveCueSettings(item_list_t *itemList, int id, const char *name, config_set_t *configSet)

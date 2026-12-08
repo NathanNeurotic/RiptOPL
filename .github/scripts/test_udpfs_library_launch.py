@@ -213,6 +213,12 @@ static int open(const char *path, int) {
     return missing == 3 && !strcmp(path, "udpfs:/POPS/title.CUE") ? 5 : -1;
 }
 static int close(int) { return 0; }
+static int vcdLaunchGameFolder(item_list_t*, const char*, const char*) { return 0; }
+static int vcdBuildGamePath(const char *root, const char *name, int folder, const char *ext, char *out, int size) {
+    assert(folder == 0);
+    int n = snprintf(out, size, "%sPOPS/%s%s", root, name, ext);
+    return n >= 0 && n < size;
+}
 static int vcdResolvePopstarter(const char *root, char *elf, int size) {
     assert(!strcmp(root, udpfsPrefix)); if (missing == 2) return 0;
     snprintf(elf, size, "udpfs:/POPS/POPSTARTER.ELF"); return 1;

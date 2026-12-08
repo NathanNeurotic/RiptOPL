@@ -486,9 +486,9 @@ int cueScanDir(const char *devPrefix, cue_entry_t **outList)
         return -1;
     }
 
-    // Grow as rows are found instead of reserving CUE_MAX_ITEMS rows (several hundred KiB) for
-    // every scan: that allocation can fail on a full EE heap and leave the PS1 page unscanned.
-    while (count < CUE_MAX_ITEMS) {
+    // Grow as rows are found. Use an arithmetic bound rather than a fixed title ceiling.
+    const int maxEntries = (int)((~0u >> 1) / sizeof(cue_entry_t));
+    while (1) {
         errno = 0;
         de = readdir(dir);
         if (de == NULL) {
@@ -519,9 +519,9 @@ int cueScanDir(const char *devPrefix, cue_entry_t **outList)
             continue; // only folders with a top-level image Ember accepts are game rows
 
         if (count == capacity) {
-            int grown = capacity ? capacity * 2 : 8;
-            if (grown > CUE_MAX_ITEMS)
-                grown = CUE_MAX_ITEMS;
+            if (capacity == maxEntries)
+                goto scan_failed;
+            int grown = capacity == 0 ? 8 : (capacity > maxEntries / 2 ? maxEntries : capacity * 2);
             cue_entry_t *next = (cue_entry_t *)realloc(list, (size_t)grown * sizeof(cue_entry_t));
             if (next == NULL)
                 goto scan_failed; // OOM: preserve the caller's current list rather than blank it
@@ -1258,6 +1258,15 @@ int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int prev
         cueCount = 0;
     }
 
+    const int maxEntries = (int)((~0u >> 1) / sizeof(base_game_info_t));
+    if (vcdCount > maxEntries || cueCount > maxEntries - vcdCount ||
+        retainedVcd > maxEntries - vcdCount - cueCount ||
+        retainedCue > maxEntries - vcdCount - cueCount - retainedVcd) {
+        free(vcdGames);
+        free(cueGames);
+        ps1ScanIncomplete = 1;
+        return -1;
+    }
     total = vcdCount + cueCount + retainedVcd + retainedCue;
     if (total == 0) {
         // Both cores scanned successfully and neither has PS1 titles.

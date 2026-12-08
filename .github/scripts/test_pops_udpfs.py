@@ -206,7 +206,7 @@ assert 'const int udpfsDir = !strncmp(dirPath, "udpfs:", 6);' in scan
 assert '(!strcmp(ext, ".cue") || !strcmp(ext, ".CUE"))' in scan and 'udpfsDir &&' in scan
 assert 'the cue row already stands for this game' in scan
 assert 'static const char *const cueExt[] = {".cue", ".CUE"};' in launch
-assert launch.index('%sPOPS/%s.VCD') < launch.index('cueExt[k]') < launch.index('vcdResolvePopstarter(')
+assert launch.index('vcdBuildGamePath(udpfsPrefix, vcdName, folder, ".VCD"') < launch.index('cueExt[k]') < launch.index('vcdResolvePopstarter(')
 assert (ROOT/'ship/POPS/usbhdfsd.irx.udpfs').stat().st_size == 34508
 
 # Behaviour of the scan itself, on a fake directory: UDPFS lists *.VCD (uppercase only) and *.cue/.CUE
@@ -221,10 +221,9 @@ SCAN = r"""
 #include <sys/stat.h>
 typedef unsigned int u32;
 #define VCD_NAME_MAX 256
-#define VCD_MAX_ITEMS 2048
 #define ISO_GAME_NAME_MAX 160
 #define LOG(...) ((void)0)
-typedef struct { char name[VCD_NAME_MAX]; u32 sizeMB; unsigned char cue; } vcd_entry_t;
+typedef struct { char name[VCD_NAME_MAX]; u32 sizeMB; unsigned char folder, cue; } vcd_entry_t;
 struct dirent { char d_name[256]; };
 typedef struct { const char **names; int at; struct dirent de; } DIR;
 static const char **gNames;

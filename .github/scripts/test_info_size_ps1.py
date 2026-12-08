@@ -46,11 +46,18 @@ typedef unsigned long long u64;
 #define EMBER_GAMES_FOLDER "games"
 #define CUE_ROW_EXTENSION ".CUE"
 #define CONFIG_ITEM_SIZE "#Size"
-typedef struct { char name[161], startup[13], extension[8]; u32 sizeMB; } base_game_info_t;
+typedef struct { char name[161], startup[13], extension[8]; u32 sizeMB; unsigned char vcdFolder; } base_game_info_t;
 typedef struct { int size; } config_set_t;
 static int gate = 1;
 static struct { int configStatSizeEnabled() { return gate; } } gSupportBase;
 static void configSetInt(config_set_t *c, const char *, int v) { c->size = v; }
+static int vcdBuildGamePath(const char *root, const char *name, int folder, const char *ext, char *out, int size) {
+    if (folder < 0 || folder > 10) return 0;
+    char dir[6] = "POPS";
+    if (folder) dir[4] = (char)('0' + folder - 1);
+    int n = snprintf(out, size, "%s%s/%s%s", root, dir, name, ext);
+    return n >= 0 && n < size;
+}
 static int cueIsCueEntry(const base_game_info_t *g) { return g && !strcasecmp(g->extension, CUE_ROW_EXTENSION); }
 ''' + "\n".join(function(cue, s) for s in ("static char cueSep(", "static const char *cueEmberFolder(",
                                             "static void cueBuildGamesDir(", "unsigned int cueGameSizeMB(")) \
@@ -59,14 +66,14 @@ int main(int argc, char **argv) {
     char rootDir[512];
     snprintf(rootDir, sizeof(rootDir), "%s/", argv[1]);
     config_set_t c = {-1};
-    base_game_info_t vcd = {"Crash", "Crash", ".VCD", 0}, ember = {"Spyro", "Spyro", ".CUE", 0}, iso = {"Gt", "Gt", ".iso", 0};
+    base_game_info_t vcd = {"Crash", "Crash", ".VCD", 0, 3}, ember = {"Spyro", "Spyro", ".CUE", 0, 0}, iso = {"Gt", "Gt", ".iso", 0, 0};
     gate = 0; sbResolvePs1Size(&vcd, rootDir, &c); assert(c.size == -1 && vcd.sizeMB == 0); /* scroll path: no IO */
     gate = 1; sbResolvePs1Size(&vcd, rootDir, &c); assert(c.size == 3 && vcd.sizeMB == 3);
     /* Ember: every top-level .bin track counts; the .cue, other files and sub-folders do not. */
     c.size = -1; sbResolvePs1Size(&ember, rootDir, &c); assert(c.size == 5 && ember.sizeMB == 5);
     c.size = -1; sbResolvePs1Size(&iso, rootDir, &c); assert(c.size == -1);   /* not a PS1 row */
     c.size = -1; sbResolvePs1Size(&vcd, rootDir, &c); assert(c.size == -1);   /* cached: no restat */
-    base_game_info_t missing = {"Gone", "Gone", ".CUE", 0};
+    base_game_info_t missing = {"Gone", "Gone", ".CUE", 0, 0};
     c.size = -1; sbResolvePs1Size(&missing, rootDir, &c); assert(c.size == 0);
     assert(argc == 2 && argv[1][0]);
     puts("PASS: PS1 #Size resolves the VCD and the Ember tracks under the PS1 root, only on the info path");
@@ -75,8 +82,8 @@ int main(int argc, char **argv) {
 with tempfile.TemporaryDirectory(prefix="info-size-") as tmp:
     tmp = Path(tmp)
     lib = tmp / "lib"
-    (lib / "POPS").mkdir(parents=True)
-    (lib / "POPS" / "Crash.VCD").write_bytes(b"\0" * (3 << 20))
+    (lib / "POPS2").mkdir(parents=True)
+    (lib / "POPS2" / "Crash.VCD").write_bytes(b"\0" * (3 << 20))
     game = lib / "EMBER" / "games" / "Spyro"
     (game / "extra").mkdir(parents=True)
     (game / "Spyro (Track 1).bin").write_bytes(b"\0" * (4 << 20))

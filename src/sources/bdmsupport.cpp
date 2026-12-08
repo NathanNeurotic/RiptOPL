@@ -2169,7 +2169,7 @@ void BdmSource::rename(item_list_t *itemList, int id, char *newName)
         // so the rename would quietly do nothing; and where a .VCD of the same name exists (a game
         // held for BOTH cores, which the merged list makes an ordinary case) it would rename the
         // POPSTARTER file instead. Renaming the wrong file is the worse half of that.
-        if ((cueIsCueEntry(game) ? cueRenameGame(vcdPrefix, game->name, newName) : vcdRenameFile(vcdPrefix, game->name, newName)) == 0)
+        if ((cueIsCueEntry(game) ? cueRenameGame(vcdPrefix, game->name, newName) : vcdRenameFile(vcdPrefix, game->name, newName, game->vcdFolder)) == 0)
             pDeviceData->ForceRefresh = 1; // the queued menu update re-scans both libraries
         return;
     }
@@ -2536,7 +2536,8 @@ int BdmSource::ps1SaveDir(item_list_t *itemList, int id, const char *name, int *
         return 0;
     partition[0] = '\0';
     bdmBuildPs1Prefix(root, sizeof(root), itemList->mode);
-    return saveIconPs1Directory(root, name, *ember, directory, directorySize);
+    return *ember ? saveIconPs1Directory(root, name, 1, directory, directorySize)
+                  : vcdBuildGamePath(root, name, bdmActiveGame(itemList, id)->vcdFolder, "", directory, directorySize);
 }
 
 int BdmSource::saveCueSettings(item_list_t *itemList, int id, const char *name, config_set_t *configSet)

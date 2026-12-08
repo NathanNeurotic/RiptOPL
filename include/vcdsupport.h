@@ -16,9 +16,8 @@
 #include "include/supportbase.h" // base_game_info_t (for vcdFillGameList)
 #include "include/opl.h"         // gPopstarterPath (sizes VcdSupport::customPopsFor_)
 
-constexpr int VCD_NAME_MAX = 256;   // VCD basename without ".VCD" (incl NUL); becomes the selector game name
-constexpr int VCD_ID_MAX = 16;      // optional extracted PS1 disc ID, e.g. "SCUS_123.45"
-constexpr int VCD_MAX_ITEMS = 2048; // hard cap on VCDs scanned from one folder
+constexpr int VCD_NAME_MAX = 256; // VCD basename without ".VCD" (incl NUL); becomes the selector game name
+constexpr int VCD_ID_MAX = 16;    // optional extracted PS1 disc ID, e.g. "SCUS_123.45"
 
 // POPStarter access-type prefix, prepended to the selector .ELF token per device class.
 #define VCD_PREFIX_MASS "XX." // USB / MX4SIO / iLink (local block devices)
@@ -29,6 +28,7 @@ typedef struct
 {
     char name[VCD_NAME_MAX]; // VCD basename WITHOUT ".VCD" (the POPSTARTER selector game name)
     u32 sizeMB;              // vcdScanDirRoot only (0 otherwise): the file size, read while mounted
+    unsigned char folder;    // filesystem VCD: 0 = POPS, 1..10 = POPS0..9
     unsigned char cue;       // 1: listed from a UDPFS POPS/<name>.cue with no real .VCD beside it (#Format CUE)
 } vcd_entry_t;
 
@@ -116,12 +116,19 @@ const char *vcdDisplayName(int mode, const char *text);
 const char *vcdDisplayNameForRow(item_list_t *itemList, int id, const char *text);
 
 // Fill a base_game_info_t list (memalign'd like sbReadList; frees *outGames first) from
-// <devPrefix>POPS/*.VCD. Returns the count. name/startup = VCD basename without the extension.
+// <devPrefix>POPS and POPS0..9. Returns the count. name/startup = VCD basename without extension.
 int vcdFillGameList(const char *devPrefix, base_game_info_t **outGames);
 // Rename one VCD in a device's POPS/ directory. The old entry is matched with the exact filename
 // spelling returned by the scan, so case-sensitive PFS/SMB filesystems retain their extension case.
 // Returns 0 on success; no list ownership is changed here.
-int vcdRenameFile(const char *devPrefix, const char *oldName, const char *newName);
+int vcdRenameFile(const char *devPrefix, const char *oldName, const char *newName, int folder = 0);
+// Build a path to a scanned VCD (or its save directory, with ext = ""). No device IO.
+int vcdBuildGamePath(const char *root, const char *name, int folder, const char *ext, char *out, int outSize);
+// Find the scanned row on its PS1 source, or -1 if the row is unavailable.
+int vcdFolderForGame(item_list_t *source, const char *name);
+// On-demand fallback for name-addressed launches/checks without a scanned row. No runtime changes.
+int vcdLocateGameFolder(const char *root, const char *name);
+int vcdLaunchGameFolder(item_list_t *source, const char *root, const char *name);
 // As vcdRenameFile, but `dirPath` is already the directory containing the VCD (APA/PFS pooled
 // partitions use their mounted root, rather than a POPS/ child).
 int vcdRenameFileInDir(const char *dirPath, const char *oldName, const char *newName);

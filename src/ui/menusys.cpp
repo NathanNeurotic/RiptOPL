@@ -3544,11 +3544,12 @@ static void menuOpenSelectedVcdAchievementsLocked(void)
     const char *prefix = owner != NULL && gsOf(owner)->hasPrefix() ? gsOf(owner)->prefix(owner) : NULL;
     const char *name = gsOf(support)->name(support, gid);
     const char *colon = prefix ? strchr(prefix, ':') : NULL;
-    char path[256];
+    char path[256], root[64];
 
     if (owner == NULL || !bdmModeIsUSB(owner->mode) || colon == NULL || name == NULL || !name[0] ||
         menuSelectedRowView(support) != LIB_VIEW_PS1 || (support->mode == FAV_MODE && favGetItemKind(gid) != FAV_KIND_VCD) ||
-        snprintf(path, sizeof(path), "%.*s/POPS/%s.VCD", (int)(colon - prefix) + 1, prefix, name) >= (int)sizeof(path)) {
+        snprintf(root, sizeof(root), "%.*s/", (int)(colon - prefix) + 1, prefix) >= (int)sizeof(root) ||
+        !vcdBuildGamePath(root, name, vcdLaunchGameFolder(owner, root, name), ".VCD", path, sizeof(path))) {
         guiShowRANotice(_l(_STR_CAD_HASH_UNSUPPORTED), NULL);
         return;
     }

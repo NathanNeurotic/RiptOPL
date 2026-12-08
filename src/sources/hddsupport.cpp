@@ -1693,6 +1693,7 @@ int HddSupport::buildVcdGameList()
     base_game_info_t *newGames = NULL;
     char(*newParts)[APA_IDMAX + 1] = NULL;
     int total = 0;
+    const int maxEntries = (int)((~0u >> 1) / sizeof(base_game_info_t));
     int scanIncomplete = 0;
     unsigned int genAtEntry = vcdCacheGen; // re-latch below only if no invalidation raced this build
     // The dedupe and the vcdgames.bin header must agree even if the setting changes mid-build.
@@ -1729,6 +1730,10 @@ int HddSupport::buildVcdGameList()
             if (!gVcdShowPpPops)
                 continue;
 
+            if (total >= maxEntries) {
+                scanIncomplete = 1;
+                break;
+            }
             base_game_info_t *grownGames = static_cast<base_game_info_t *>(realloc(newGames, (total + 1) * sizeof(base_game_info_t)));
             if (grownGames == NULL) {
                 scanIncomplete = 1;
@@ -1794,6 +1799,11 @@ int HddSupport::buildVcdGameList()
             continue;
         }
 
+        if (n > maxEntries - total) {
+            free(vcds);
+            scanIncomplete = 1;
+            break;
+        }
         base_game_info_t *grownGames = static_cast<base_game_info_t *>(realloc(newGames, (total + n) * sizeof(base_game_info_t)));
         if (grownGames == NULL) {
             free(vcds);
@@ -1875,6 +1885,12 @@ int HddSupport::buildVcdGameList()
                 continue;
             }
 
+            if (n > maxEntries - total) {
+                free(cues);
+                free(cueSizes);
+                scanIncomplete = 1;
+                break;
+            }
             base_game_info_t *grownGames = static_cast<base_game_info_t *>(realloc(newGames, (total + n) * sizeof(base_game_info_t)));
             if (grownGames == NULL) {
                 free(cues);
