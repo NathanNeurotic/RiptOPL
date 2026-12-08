@@ -301,8 +301,8 @@ typedef struct theme
     theme_element_t *loadingIcon;
     int loadingIconCount;
     bool loadingIconHandoffOnly; // built-in fallback, not part of the theme's menu overlay
-    int bdmIndexFixed;  // has its own five-dot BdmIndex pictures (Index_0) but none for fewer devices
-    int logoFrameCount; // count of contiguous animated boot-logo frames (0 = use single LOGO_PICTURE)
+    int bdmIndexFixed;           // has its own five-dot BdmIndex pictures (Index_0) but none for fewer devices
+    int logoFrameCount;          // count of contiguous animated boot-logo frames (0 = use single LOGO_PICTURE)
 
     GSTEXTURE textures[TEXTURES_COUNT];
     int fonts[THM_MAX_FONTS]; //!< Storage of font handles for removal once not needed

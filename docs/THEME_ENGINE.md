@@ -487,7 +487,7 @@ Put these at the top of the file (not inside a block).
 | `text_color` | Default element text |
 | `ui_text_color` | UI text (menus, buttons, hints) |
 | `sel_text_color` | Selected-item text |
-| `panel_color` | The boxes behind menus, lists and dialogs. Omit it and they are `bg_color` as dark glass (the original look). *This fork.* |
+| `panel_color` | The boxes behind menus, lists and dialogs. An explicit theme color wins; if omitted, the user's Menu Box color is inherited when set, otherwise the boxes are derived from the effective `bg_color` and text color (the original glass look). *This fork.* |
 
 Colors are 8-bit-per-channel hex; alpha is fixed internally.
 
