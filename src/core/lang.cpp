@@ -12,7 +12,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <libmc.h>
-#include <sys/stat.h>
+#include <delaythread.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <unistd.h>
@@ -623,6 +623,70 @@ static int lngCacheRead(int fd, char *data, int size)
     return 1;
 }
 
+// mcman expects paths without the slash after the device colon. A card may
+// also report "changed card" on the first open (see filemgr.cpp).
+static int lngCacheIsMc(const char *path)
+{
+    return !strncmp(path, "mc0:", 4) || !strncmp(path, "mc1:", 4);
+}
+
+static void lngCacheNormalize(char *path)
+{
+    if (lngCacheIsMc(path) && path[4] == '/' && path[5] != '\0')
+        memmove(path + 4, path + 5, strlen(path + 5) + 1);
+}
+
+static int lngCacheOpenRead(const char *path)
+{
+    char normalized[256];
+    if (snprintf(normalized, sizeof(normalized), "%s", path) >= (int)sizeof(normalized))
+        return -1;
+    lngCacheNormalize(normalized);
+    int fd = -1;
+    for (int tries = 0; tries < (lngCacheIsMc(path) ? 4 : 1); tries++) {
+        fd = open(normalized, O_RDONLY);
+        if (fd >= 0 || errno == ENOENT)
+            break;
+        if (lngCacheIsMc(path))
+            DelayThread(50 * 1000);
+    }
+    return fd;
+}
+
+static int lngCacheMatches(int fd, const char *data, int size)
+{
+    char block[512];
+    int ok = lseek(fd, 0, SEEK_END) == size && lseek(fd, 0, SEEK_SET) == 0;
+    for (int done = 0; ok && done < size;) {
+        int count = size - done > (int)sizeof(block) ? (int)sizeof(block) : size - done;
+        ok = lngCacheRead(fd, block, count) && memcmp(block, data + done, count) == 0;
+        done += count;
+    }
+    return ok;
+}
+
+// stat() on PS2 memory cards can report nonexistent entries as present.
+// Require a readable directory with no case-insensitive match before creating.
+static int lngCacheAbsent(const char *dir, const char *name)
+{
+    DIR *folder = opendir(dir);
+    if (folder == NULL)
+        return 0;
+    int absent = 1;
+    struct dirent *entry;
+    errno = 0;
+    while ((entry = readdir(folder)) != NULL) {
+        if (!strcasecmp(entry->d_name, name)) {
+            absent = 0;
+            break;
+        }
+    }
+    if (errno != 0)
+        absent = 0;
+    closedir(folder);
+    return absent;
+}
+
 // 1 = a complete matching copy is available, 0 = not cached, -1 = source absent.
 // Never truncate or remove an existing destination, even if it differs from the
 // server's copy. A failed new write removes only the file created by this call.
@@ -632,10 +696,11 @@ static int lngCopyFile(const char *src, const char *dir, const char *fileName, i
     int n = snprintf(dst, sizeof(dst), "%s%s", dir, fileName);
     if (n <= 0 || n >= (int)sizeof(dst))
         return 0;
-    int in = open(src, O_RDONLY);
+    int in = lngCacheOpenRead(src);
     if (in < 0)
         return errno == ENOENT ? -1 : 0;
-    int size = lseek(in, 0, SEEK_END);
+    off_t sourceSize = lseek(in, 0, SEEK_END);
+    int size = sourceSize > 0 && sourceSize <= maxSize ? (int)sourceSize : 0;
     char *data = size > 0 && size <= maxSize ? (char *)malloc(size) : NULL;
     int ok = data != NULL && lseek(in, 0, SEEK_SET) == 0 && lngCacheRead(in, data, size);
     close(in);
@@ -644,25 +709,19 @@ static int lngCopyFile(const char *src, const char *dir, const char *fileName, i
         return 0;
     }
 
-    int existing = open(dst, O_RDONLY);
+    int existing = lngCacheOpenRead(dst);
     if (existing >= 0) {
         // An identical cache is already good, including on a full card.
-        char block[512];
-        ok = lseek(existing, 0, SEEK_END) == size && lseek(existing, 0, SEEK_SET) == 0;
-        for (int done = 0; ok && done < size;) {
-            int count = size - done > (int)sizeof(block) ? (int)sizeof(block) : size - done;
-            ok = lngCacheRead(existing, block, count) && memcmp(block, data + done, count) == 0;
-            done += count;
-        }
+        ok = lngCacheMatches(existing, data, size);
         close(existing);
         free(data);
         return ok;
     }
-    struct stat st;
-    if (stat(dst, &st) == 0 || !lngCacheHasRoom(dir, size)) {
+    if (!lngCacheHasRoom(dir, size) || !lngCacheAbsent(dir, fileName)) {
         free(data);
         return 0;
     }
+    lngCacheNormalize(dst);
     // Check absence above too: not every PS2 filesystem enforces O_EXCL.
     int out = open(dst, O_WRONLY | O_CREAT | O_EXCL, 0666);
     ok = out >= 0;
@@ -677,8 +736,11 @@ static int lngCopyFile(const char *src, const char *dir, const char *fileName, i
         if (close(out) < 0)
             ok = 0;
         if (ok) {
-            // Confirm the final size (including delayed write failures).
-            ok = stat(dst, &st) == 0 && st.st_size == size;
+            // Read back the new file, as the File Manager does on memory cards.
+            int check = lngCacheOpenRead(dst);
+            ok = check >= 0 && lngCacheMatches(check, data, size);
+            if (check >= 0)
+                close(check);
         }
         if (!ok)
             unlink(dst);
@@ -691,8 +753,8 @@ static int lngCacheDir(const char *path, char *dir, size_t size)
 {
     if (path == NULL || path[0] == '\0')
         return 0;
-    // Only settings/boot directories on already available local storage.
-    // In particular, never treat a second server as an offline cache.
+    // Only the settings/boot directories on supported storage paths. Never
+    // cache to an SMB/UDPFS share; mass may represent a BDM-backed network disk.
     if (strncmp(path, "mc0:", 4) && strncmp(path, "mc1:", 4) &&
         strncmp(path, "mass", 4) && strncmp(path, "mmce", 4) &&
         strncmp(path, "pfs", 3))
