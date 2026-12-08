@@ -2758,6 +2758,30 @@ static void menuFillPage(void)
     SignalSema(menuSemaId);
 }
 
+// A new device tab on the page: it comes in from the theme's background colour over about 0.3 s (RIPPS2 build 92's
+// Fade page transition, akilluminati47). Seen here as a change of selected_item, so every way of switching tabs gets it.
+#define MENU_TAB_FADE_S 0.30f
+
+static void menuTabFadeDraw(void)
+{
+    static struct menu_list *shown;
+    static clock_t start; // 0 = no fade running
+    if (selected_item != shown) {
+        if (shown != NULL)
+            start = clock() | 1;
+        shown = selected_item;
+    }
+    if (start == 0)
+        return;
+    float t = (float)(clock() - start) / (float)CLOCKS_PER_SEC / MENU_TAB_FADE_S;
+    if (t < 0.0f || t >= 1.0f) {
+        start = 0;
+        return;
+    }
+    float k = (1.0f - t) * (1.0f - t);
+    rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, GS_SETREG_RGBA(gTheme->bgColor[0], gTheme->bgColor[1], gTheme->bgColor[2], (int)(0x80 * k)));
+}
+
 void menuRenderMain(void)
 {
     coverGlideFrame();
@@ -2793,6 +2817,7 @@ void menuRenderMain(void)
         menuFillPage();
     }
     menuRenderElements(kindElems);
+    menuTabFadeDraw();
 }
 
 int menuRenderLaunchCover(float in)
