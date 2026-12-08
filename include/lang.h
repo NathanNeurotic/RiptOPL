@@ -34,7 +34,8 @@ void lngHoldPick(void);
 // Optional offline language cache. Existing files are never overwritten.
 enum { LNG_CACHE_FAILED = 0, LNG_CACHE_OK, LNG_CACHE_FONT_MISSING };
 int lngNeedsLocalCopy(int langID);
-int lngKeepLocalCopy(int langID);
+int lngLocalCopyHasFont(int langID);
+int lngKeepLocalCopy(int langID, int copyFont);
 int lngGetGuiValue(void);
 int lngFindGuiID(const char *lang);
 char **lngGetGuiList(void);
