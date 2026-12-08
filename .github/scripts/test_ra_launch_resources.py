@@ -25,6 +25,9 @@ special_reset = function(iop, "static int ResetIopSpecial(")
 load_begin = special_reset.index("    ra_snap_iop = 0;\n    if (RA_TelemetryWanted(config)")
 load_end = special_reset.rindex("\n#endif")
 load_body = special_reset[load_begin:load_end]
+network_begin = special_reset.index("    if (config->GameMode != ETH_MODE && config->GameMode != HTTP_MODE")
+network_end = special_reset.index("\n#endif", network_begin)
+network_body = special_reset[network_begin:network_end]
 module_loader = function(mod, "int LoadOPLModule(int id, int mode, int arg_len, const char *args)")
 transport = (function(mod, "static int IsRequiredTransport(int id)") + "\n" +
              function(mod, "static int RequiredTransportStartFailed(int id)") + "\n" +
@@ -42,6 +45,12 @@ harness = r"""
 #define ETH_MODE 3
 #define HTTP_MODE 4
 #define OPL_MODULE_ID_RAUDP 111
+#define OPL_MODULE_ID_SMSTCPIP 11
+#define OPL_MODULE_ID_SMAP 12
+#define BDM_UDP_MODE 20
+#define BDM_UFS_MODE 21
+#define UDPFS_FILE_MODE 22
+#define OPL_MODULE_OPTIONAL 0x100
 #define OPL_MODULE_ID_PCCF 60
 #define OPL_MODULE_ID_SMAP_UDPBD 61
 #define OPL_MODULE_ID_UDPFS_SMAP 62
@@ -60,6 +69,8 @@ typedef struct EECoreConfig_t {
     int GameMode, raClientMode, raHostPinned;
 } EECoreConfig_t;
 static int moduleStartResult;
+static int current_id, fail_network_id, network_result, network_start, network_calls;
+static int network_ids[2];
 static int EnableDebug, module_result, module_start, module_calls, allocations, frees, fail_alloc, snap_bytes;
 static unsigned last_size, ra_snap_iop;
 static char last_args[256], g_ipconfig[IPCONFIG_MAX_LEN];
@@ -76,7 +87,8 @@ static void *SifAllocIopHeap(unsigned n) {
 }
 static void SifFreeIopHeap(void *p) { assert(p == buffer); frees++; }
 static int GetOPLModInfo(int id, void **p, unsigned *size) {
-    assert(id == OPL_MODULE_ID_RAUDP);
+    assert(id == OPL_MODULE_ID_RAUDP || id == OPL_MODULE_ID_SMSTCPIP || id == OPL_MODULE_ID_SMAP);
+    current_id = id;
     *p = module_data;
     *size = sizeof(module_data);
     return 0;
@@ -84,7 +96,14 @@ static int GetOPLModInfo(int id, void **p, unsigned *size) {
 static int LoadMemModule(int mode, void *p, unsigned size, int argc, const char *args) {
     assert(mode == 0 && p == module_data && size == sizeof(module_data));
     assert(argc < (int)sizeof(last_args));
-    memcpy(last_args, args, argc);
+    if (current_id != OPL_MODULE_ID_RAUDP) {
+        assert(network_calls < 2);
+        network_ids[network_calls++] = current_id;
+        moduleStartResult = current_id == fail_network_id ? network_start : 0;
+        return current_id == fail_network_id ? network_result : 1;
+    }
+    if (argc)
+        memcpy(last_args, args, argc);
     last_argc = argc;
     module_calls++;
     moduleStartResult = module_start;
@@ -93,11 +112,12 @@ static int LoadMemModule(int mode, void *p, unsigned size, int argc, const char 
 static void *RA_OverlayEventBuffer(void) { return (void *)0x00123440; }
 """
 harness += wanted + "\n" + hex32 + "\n" + transport + "\n" + module_loader + "\n"
-harness += "static void load_ra(EECoreConfig_t *config) {\n" + load_body + "\n}\n"
+harness += "static void load_ra(EECoreConfig_t *config) {\n    int raNetworkReady = 1;\n" + network_body + "\n" + load_body + "\n}\n"
 harness += r"""
 static void reset(void) {
     EnableDebug=0; module_result=1; module_start=0; module_calls=allocations=frees=fail_alloc=0;
     last_size=0; ra_snap_iop=0; memset(last_args, 0, sizeof(last_args)); last_argc=0;
+    fail_network_id=0; network_result=1; network_start=0; network_calls=0;
 }
 int main(void) {
     EECoreConfig_t c;
@@ -147,7 +167,16 @@ int main(void) {
     puts("PASS: -400, a missing dependency or a declined residency never hang and release the IOP heap");
 
     reset(); c.GameMode=0; c.raClientMode=0; c.raHostPinned=0; load_ra(&c);
-    assert(last_args[RA_ARG_RX]=='1');
+    assert(last_args[RA_ARG_RX]=='1' && network_calls==2 && network_ids[0]==OPL_MODULE_ID_SMSTCPIP && network_ids[1]==OPL_MODULE_ID_SMAP);
+    for (int id = OPL_MODULE_ID_SMSTCPIP; id <= OPL_MODULE_ID_SMAP; id++) {
+        reset(); fail_network_id=id; network_result=-400; load_ra(&c);
+        assert(network_calls==id-OPL_MODULE_ID_SMSTCPIP+1 && !allocations && !module_calls && !ra_snap_iop);
+        reset(); fail_network_id=id; network_result=-200; load_ra(&c);
+        assert(!allocations && !module_calls && !ra_snap_iop);
+        reset(); fail_network_id=id; network_start=1; load_ra(&c);
+        assert(!allocations && !module_calls && !ra_snap_iop);
+    }
+    puts("PASS: RA-only network dependency failures skip the sender and never halt local launch");
     reset(); c.GameMode=HTTP_MODE; load_ra(&c);
     assert(last_args[RA_ARG_RX]=='0');
     puts("PASS: Xerabora flags; network reads off while the game streams from SMB or HTTP");
