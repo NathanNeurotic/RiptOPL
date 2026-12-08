@@ -1900,9 +1900,15 @@ int EthSource::ps1SaveDir(item_list_t *itemList, int id, const char *name, int *
     if (!ps1RowKind(itemList, id, ember))
         return 0;
     partition[0] = '\0';
-    return gEthSupport.shareChosen() &&
-           (*ember ? saveIconPs1Directory(gEthSupport.ps1Prefix(), name, 1, directory, directorySize)
-                   : vcdBuildGamePath(gEthSupport.prefix(), name, vcdFolderForGame(itemList, name), "", directory, directorySize));
+    if (!gEthSupport.shareChosen())
+        return 0;
+    if (*ember)
+        return saveIconPs1Directory(gEthSupport.ps1Prefix(), name, 1, directory, directorySize);
+    // Drawn every frame: take the folder from the selected row instead of searching the whole library.
+    const base_game_info_t *row = gEthSupport.gameForView(itemList, id);
+    int folder = row != NULL && name != NULL && !strcmp(row->name, name) ? (row->vcdFolder <= 10 ? row->vcdFolder : 0)
+                                                                         : vcdFolderForGame(itemList, name);
+    return vcdBuildGamePath(gEthSupport.prefix(), name, folder, "", directory, directorySize);
 }
 
 int EthSource::saveCueSettings(item_list_t *itemList, int id, const char *name, config_set_t *configSet)
