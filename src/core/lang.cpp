@@ -593,13 +593,13 @@ int lngSetGuiValue(int langID, int fromDevice)
 }
 
 // Copy one file into dir (which ends in a separator), skipping files over maxSize. 1 = copied.
-// The bytes go to a temporary file first, so a failed copy never costs the copy already there.
+// The whole source is read before the destination is opened, so a source that fails or is cut
+// mid-read never costs the copy already there. No rename: memory cards have none.
 static int lngCopyFile(const char *src, const char *dir, const char *fileName, int maxSize)
 {
-    char dst[256], tmp[256];
+    char dst[256];
     int n = snprintf(dst, sizeof(dst), "%s%s", dir, fileName);
-    int t = snprintf(tmp, sizeof(tmp), "%slngcopy.tmp", dir);
-    if (n <= 0 || n >= (int)sizeof(dst) || t <= 0 || t >= (int)sizeof(tmp))
+    if (n <= 0 || n >= (int)sizeof(dst))
         return 0;
     int in = open(src, O_RDONLY);
     if (in < 0)
@@ -610,18 +610,12 @@ static int lngCopyFile(const char *src, const char *dir, const char *fileName, i
     int ok = data != NULL && read(in, data, size) == size;
     close(in);
     if (ok) {
-        unlink(tmp); // left by an earlier cut
-        int out = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+        int out = open(dst, O_WRONLY | O_CREAT | O_TRUNC, 0666);
         ok = out >= 0 && write(out, data, size) == size;
         if (out >= 0 && close(out) < 0)
             ok = 0;
-        // FatFs, SMB and memory cards refuse to rename over a name that is there, so the old copy goes first.
-        if (ok) {
-            unlink(dst);
-            ok = rename(tmp, dst) == 0;
-        }
         if (!ok)
-            unlink(tmp);
+            unlink(dst); // a short file would load as a broken language
     }
     free(data);
     return ok;

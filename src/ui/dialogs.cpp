@@ -1237,9 +1237,9 @@ struct UIItem diaThemeConfig[] = {
     {UI_ENUM, UICFG_LIST_CFG_TEXT, 1, 1, _STR_HINT_LIST_CFG_TEXT, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SHOW_CLOCK}}},
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SHOW_CLOCK_MENUS}}},
     {UI_SPACER},
-    {UI_ENUM, UICFG_SHOW_CLOCK, 1, 1, _STR_HINT_SHOW_CLOCK, 0, 0, {.intvalue = {0, 0}}},
+    {UI_ENUM, UICFG_SHOW_CLOCK, 1, 1, _STR_HINT_SHOW_CLOCK_MENUS, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SHOW_TEMPERATURE}}},

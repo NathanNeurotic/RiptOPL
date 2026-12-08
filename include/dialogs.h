@@ -369,9 +369,6 @@ enum UI_ITEMS {
     DATETIME_ZONE, // Time Zone: Console, then guiClockZones
     DATETIME_SUMMER_LBL,
     DATETIME_SUMMER,
-    UICFG_SHOW_CLOCK,       // Interface: Clock on Main Menu (themes' DateTimeText)
-    UICFG_CRT_FILTER,       // Interface: CRT Filter (menu scanlines)
-    UICFG_SHOW_TEMPERATURE, // Interface: Console Temperature (TemperatureText, Start menu)
 
 #ifdef PADEMU
     PADEMU_GLOBAL_BUTTON,
@@ -442,6 +439,11 @@ enum UI_ITEMS {
     NETCFG_LBL_SMB_EMBER_SHARE,
     NETCFG_SMB_EMBER_SHARE,
     NETCFG_LBL_RECONNECT,
+    // Interface page. Here, past every other id, so they share none with a Network row (the
+    // settings change list keys rows by id).
+    UICFG_SHOW_CLOCK,       // Clock on Main Menu and Start menu (themes' DateTimeText)
+    UICFG_CRT_FILTER,       // CRT Filter (menu scanlines)
+    UICFG_SHOW_TEMPERATURE, // Console Temperature (TemperatureText, Start menu)
 };
 
 constexpr int COMPAT_NOEXIT = 0x70000000;

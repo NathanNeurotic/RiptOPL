@@ -3081,9 +3081,9 @@ gui_strings:
 
 - comment: Interface setting. Shows the date and time on the main menu where the theme has a clock.
   label: SHOW_CLOCK
-  string: Clock
+  string: Clock on Main Menu
 - label: HINT_SHOW_CLOCK
-  string: Show the time in the Start menu, and the date and time on the main menu where the theme places it (DateTimeText). Uses the Date and Time zone.
+  string: Show the date and time on the main menu. Uses the Date and Time zone. Themes place it with a DateTimeText element.
 
 - comment: Network error. The SMB server answered but accepts none of the SMB versions RiptOPL speaks (2.0.2 to 3.0.2), for example a server set to SMB 3.1.1 only.
   label: NETWORK_STARTUP_ERROR_DIALECT
@@ -3106,3 +3106,8 @@ gui_strings:
   string: Mode 10
 - label: HINT_MODE10
   string: Neutrino only -- fast disc reads (-gc=0). Can help games that stutter or load slowly
+- comment: Interface setting (replaces SHOW_CLOCK, which said main menu only). Shows the time in the Start menu and the date and time where the theme has a clock.
+  label: SHOW_CLOCK_MENUS
+  string: Clock
+- label: HINT_SHOW_CLOCK_MENUS
+  string: Show the time in the Start menu, and the date and time on the main menu where the theme places it (DateTimeText). Uses the Date and Time zone.

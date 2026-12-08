@@ -684,7 +684,11 @@ static void drawTemperatureText(struct menu_list *menu, struct submenu_list *ite
 
 void initTemperatureText(const char *themePath, config_set_t *themeConfig, theme_t *theme, theme_element_t *elem, const char *name)
 {
-    elem->extended = calloc(1, sizeof(date_time_text_t)); // its text, as DateTimeText's (thmElemBox reads it the same)
+    date_time_text_t *dt = (date_time_text_t *)calloc(1, sizeof(date_time_text_t)); // thmElemBox reads its text
+    // A wide sample until the first draw, so the text rooms worked out at load leave space for it.
+    if (dt != NULL)
+        snprintf(dt->text, sizeof(dt->text), "88.8C");
+    elem->extended = dt;
     elem->endElem = &endDateTimeText;
     elem->drawElem = &drawTemperatureText;
 }
