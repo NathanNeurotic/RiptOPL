@@ -27,12 +27,12 @@ Each source builds its own library; the limits of the PS1 cores are independent.
 | MMCE: PS2 | No fixed title-count cap in the normal scanner | Each card slot has its own list. |
 | SMB, supported NFS and UDPFS Files: PS2 | No fixed title-count cap in the normal scanner | Applies to the selected game directory/export and supported image formats. |
 | UDPBD and UDPFS IMG: PS2 | No fixed title-count cap in the normal scanner | Uses the mounted BDM volume's list, not the HTTP catalog. |
-| Filesystem POPSTARTER (supported BDM, MMCE, SMB, UDPFS Files) | 2,048 VCD rows per source | `POPS` and `POPS0`–`POPS9` share this ceiling in builds with numbered-folder discovery; older builds scan only `POPS`. UDPFS POPSTARTER CUE rows count toward this limit too. |
-| Filesystem Ember | 2,048 game folders per Ember library | The configured Ember installation's `games/` directory; independent of POPSTARTER. Applies to supported BDM, MMCE, SMB/NFS, UDPFS Files, UDPBD and UDPFS IMG sources. |
-| Filesystem PS1, both cores supported | Up to 4,096 rows before filtering | 2,048 POPSTARTER plus 2,048 Ember; not 2,048 shared. Ember-only sources do not gain a POPSTARTER allowance. |
+| Filesystem POPSTARTER (supported BDM, MMCE, SMB, UDPFS Files) | No fixed title-count cap | One dynamically allocated list per source from `POPS` and `POPS0`–`POPS9`; UDPFS POPSTARTER CUE rows share the list. |
+| Filesystem Ember | No fixed title-count cap | The configured Ember installation's `games/` directory; independent of POPSTARTER. Applies to supported BDM, MMCE, SMB/NFS, UDPFS Files, UDPBD and UDPFS IMG sources. |
+| Filesystem PS1, both cores supported | No separate fixed title-count cap | Both independently scanned libraries are merged, subject to available memory. |
 | APA/PFS internal HDD: PS2 (HDLoader) | No fixed title-count cap in the normal scanner | Enumerates installed HDL game partitions; available RAM, disk space and APA partition constraints still apply. |
-| APA/PFS internal HDD: POPSTARTER | 2,048 VCDs **per pooled partition** | Eleven exact containers: `__.POPS` and `__.POPS0`–`__.POPS9`. Supported one-game PP-POPS partitions, when enabled, contribute their own rows separately. |
-| APA/PFS internal HDD: Ember | 2,048 game folders **per Ember partition** | Eleven exact containers: `__.EMBER` and `__.EMBER0`–`__.EMBER9`; each holds its own Ember library. |
+| APA/PFS internal HDD: POPSTARTER | No fixed title-count cap | Eleven exact containers: `__.POPS` and `__.POPS0`–`__.POPS9`. Supported one-game PP-POPS partitions, when enabled, contribute their own rows separately. |
+| APA/PFS internal HDD: Ember | No fixed title-count cap | Eleven exact containers: `__.EMBER` and `__.EMBER0`–`__.EMBER9`; each holds its own Ember library. |
 | HTTP: PS2 | 2,048 catalog rows **and 256 KiB (262,144 bytes)** | Both bounds apply to a single `games.csv`; an over-limit catalog is rejected, not clipped. |
 | DESR DVR ISO view (experimental) | 128 ISO files total | Across the scanned DVR partitions and directories; exceeding the cap rejects the incomplete scan. |
 | Applications / PS1 ELF applications | No fixed title-count cap identified in the normal app list builder | Allocated dynamically, subject to memory and application discovery rules. |
@@ -42,22 +42,24 @@ Each source builds its own library; the limits of the PS1 cores are independent.
 
 ### How to interpret these limits
 
-- A filesystem source with 2,048 VCDs can still have up to 2,048 separate Ember game
-  folders when both cores are supported. Neither library consumes the other library's allowance.
-- Numbered filesystem POPS folders do not multiply the VCD allowance. On APA/PFS, in
-  contrast, each supported pooled partition is scanned separately. Eleven partitions
-  yield a theoretical 22,528 VCD candidates or 22,528 Ember-folder candidates per core,
-  not a tested or guaranteed usable library size.
+- Earlier builds limited each filesystem POPSTARTER/Ember scan to 2,048 entries, and
+  each APA pooled partition scan to 2,048. Builds with numbered POPS discovery and
+  dynamic PS1 enumeration remove those fixed ceilings for both cores. The number
+  of recognized folder/partition names is unchanged; only the title-count cap is removed.
+- PS1 lists grow as entries are discovered, just as ordinary PS2 lists do. POPSTARTER
+  and Ember are independent; neither library consumes a fixed allowance of the other.
+  The merged list and all active sources still share available EE RAM.
+- APA PS1's optional saved `vcdgames.bin` reader has a separate 65,536-record sanity
+  check; it falls back to a live scan if the cache exceeds that bound. This is not
+  a live listing ceiling.
 - The ordinary PS2 scanners allocate as entries are found, and the final list allocation
   also checks integer overflow. "No fixed title-count cap" does **not** mean unlimited:
   available EE RAM, other active source lists, artwork/cache usage, filesystem/driver
   restrictions and valid filenames can reduce what actually loads.
-- PS1 scanners stop at their candidate ceilings before final visibility filtering. Duplicate
-  names, First Disc Only, PS1 Duplicates and hidden-game settings can reduce the visible
-  row count. With numbered filesystem POPS discovery, duplicate basenames use the first
+- Duplicate names, First Disc Only, PS1 Duplicates and hidden-game settings can reduce
+  the visible PS1 row count. With numbered filesystem POPS discovery, duplicate basenames use the first
   matching folder in the order `POPS`, then `POPS0` to `POPS9`. Later copies are not
-  separately selectable. Do not rely on alphabetical sorting to choose which entries
-  survive an over-limit directory.
+  separately selectable. A failed directory read or allocation can prevent a complete refresh.
 - The SMB share picker requests up to 128 **shares**, not 128 games. After selecting a
   share, its game scanners have the corresponding limits above.
 - If a library looks incomplete, check its layout, supported format and core, filters,

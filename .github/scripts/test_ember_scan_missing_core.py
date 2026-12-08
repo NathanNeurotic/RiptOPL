@@ -58,7 +58,7 @@ header = read('include/cuesupport.h')
 supportbase = read('include/supportbase.h')
 
 constants = defines(header, 'include/cuesupport.h', (
-    'CUE_NAME_MAX', 'CUE_NAME_LAUNCH_MAX', 'CUE_MAX_ITEMS',
+    'CUE_NAME_MAX', 'CUE_NAME_LAUNCH_MAX',
     'EMBER_FOLDER_DEFAULT', 'EMBER_ELF_NAME', 'EMBER_GAMES_FOLDER'))
 constants += defines(supportbase, 'include/supportbase.h', ('ISO_GAME_NAME_MAX',))
 
@@ -268,6 +268,21 @@ int main(void)
         fails++;
     }
     free(vaporList);
+    /* Large libraries are no longer clipped at 2048 folders. */
+    static char largeNames[2200][24];
+    static const char *largeGames[2201];
+    for (int i = 0; i < 2200; i++) {
+        snprintf(largeNames[i], sizeof(largeNames[i]), "Game%04d", i);
+        largeGames[i] = largeNames[i];
+    }
+    gameNames = largeGames;
+    cue_entry_t *large = NULL;
+    int largeCount = cueScanDir("mass0:/", &large);
+    if (largeCount != 2200 || large == NULL || strcmp(large[2199].name, "Game2199")) {
+        printf("FAIL large Ember list: got %d rows\n", largeCount);
+        fails++;
+    }
+    free(large);
     return fails ? 1 : 0;
 }
 '''

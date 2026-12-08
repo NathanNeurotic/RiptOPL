@@ -706,11 +706,11 @@ static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSi
         return -1;
     }
 
-    vcd_entry_t *list = (vcd_entry_t *)calloc(VCD_MAX_ITEMS, sizeof(vcd_entry_t));
-    if (list == NULL) {
-        closedir(dir);
-        return -1; // OOM: cannot build a list -> preserve the caller's current one rather than blank it
-    }
+    vcd_entry_t *list = NULL;
+    int capacity = 0;
+    // Bound byte arithmetic by the signed int range, as sbReadList does for PS2.
+    // This is an overflow guard, not a library-size limit.
+    const int maxEntries = (int)((~0u >> 1) / sizeof(vcd_entry_t));
 
     // UDPFS Assault (Okeanos, TEST 2026-10-28) presents POPS/<game>.cue or .CUE plus its .bin files to
     // POPSTARTER as POPS/<game>.VCD when no real .VCD exists, so a UDPFS POPS folder lists cue sheets
@@ -718,7 +718,17 @@ static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSi
     const int udpfsDir = !strncmp(dirPath, "udpfs:", 6);
     int count = 0, cueCount = 0;
     struct dirent *de;
-    while (count < VCD_MAX_ITEMS && (de = readdir(dir)) != NULL) {
+    for (;;) {
+        errno = 0;
+        de = readdir(dir);
+        if (de == NULL) {
+            if (errno != 0) {
+                free(list);
+                closedir(dir);
+                return -1; // an interrupted scan is not a complete replacement
+            }
+            break;
+        }
         int len = (int)strlen(de->d_name);
         if (len < 5)
             continue;
@@ -747,37 +757,52 @@ static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSi
         }
         if (baseLen > VCD_NAME_MAX - 1)
             baseLen = VCD_NAME_MAX - 1; // unreachable after the cap above; kept as a belt
-        memcpy(list[count].name, de->d_name, baseLen);
-        list[count].name[baseLen] = '\0';
+        vcd_entry_t entry = {};
+        memcpy(entry.name, de->d_name, baseLen);
+        entry.name[baseLen] = '\0';
         if (isCue) {
             // One row per game: a real .VCD wins in the driver, and a .cue/.CUE pair is one game.
             int dup = 0;
             for (int k = 0; k < count && !dup; k++)
-                dup = !strcmp(list[k].name, list[count].name);
+                dup = !strcmp(list[k].name, entry.name);
             if (dup)
                 continue;
-            list[count].cue = 1;
+            entry.cue = 1;
             cueCount++;
         } else if (cueCount > 0) {
             int k = 0;
-            while (k < count && strcmp(list[k].name, list[count].name) != 0)
+            while (k < count && strcmp(list[k].name, entry.name) != 0)
                 k++;
             if (k < count) {
                 list[k].cue = 0; // the cue row already stands for this game, and launches the .VCD
                 continue;
             }
         }
-        if (statSize) // APA keeps its existing per-partition memo; filesystem scans publish the merged winners below.
-            gVcdSupport.noteScanDir(list[count].name, dirPath);
+        if (count == capacity) {
+            if (capacity == maxEntries) {
+                free(list);
+                closedir(dir);
+                return -1;
+            }
+            int grown = capacity == 0 ? 8 : (capacity > maxEntries / 2 ? maxEntries : capacity * 2);
+            vcd_entry_t *next = (vcd_entry_t *)realloc(list, (size_t)grown * sizeof(*list));
+            if (next == NULL) {
+                free(list);
+                closedir(dir);
+                return -1;
+            }
+            list = next;
+            capacity = grown;
+        }
         if (statSize) {
             // HDD only: one PFS stat per VCD while the pooled container is mounted anyway. Every other
             // device keeps the zero-IO scan and resolves #Size on the info screen (sbResolvePs1Size).
             char filePath[320];
             struct stat st;
             if (vcdJoinDirFile(filePath, sizeof(filePath), dirPath, de->d_name) == 0 && stat(filePath, &st) == 0)
-                list[count].sizeMB = (u32)(st.st_size >> 20);
+                entry.sizeMB = (u32)(st.st_size >> 20);
         }
-        count++;
+        list[count++] = entry;
     }
     closedir(dir);
     LOG("[VCD] scanned '%s': found %d entries\n", dirPath, count);
@@ -797,6 +822,11 @@ static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSi
     if (gAutosort && count > 1)
         qsort(list, count, sizeof(vcd_entry_t), &vcdEntryCmp);
 
+    if (statSize) {
+        // APA scans a mounted root; filesystem scans publish the merged winners below.
+        for (int i = 0; i < count; i++)
+            gVcdSupport.noteScanDir(list[i].name, dirPath);
+    }
     *outList = list;
     return count;
 }
@@ -848,9 +878,10 @@ static int vcdScanDir(const char *devPrefix, vcd_entry_t **outList)
     vcd_entry_t *merged = NULL;
     int count = 0;
     char dirPath[256];
-    // Keep the original per-source memory ceiling and basename identity. POPS wins over
+    // Preserve basename identity without an arbitrary row ceiling. POPS wins over
     // POPS0, then POPS1, etc.; an identically named later file is not a second selector.
-    for (int folder = 0; folder <= 10 && count < VCD_MAX_ITEMS; folder++) {
+    const int maxEntries = (int)((~0u >> 1) / sizeof(vcd_entry_t));
+    for (int folder = 0; folder <= 10; folder++) {
         if (!(present & (1u << folder)))
             continue;
         if (!vcdBuildPopsDir(devPrefix, folder, dirPath, sizeof(dirPath))) {
@@ -866,13 +897,27 @@ static int vcdScanDir(const char *devPrefix, vcd_entry_t **outList)
         if (n == 0)
             continue;
         if (merged == NULL) {
-            merged = entries; // vcdScanOpenDir already allocates VCD_MAX_ITEMS slots
+            merged = entries;
             count = n;
             for (int i = 0; i < n; i++)
                 merged[i].folder = (unsigned char)folder;
             continue;
         }
-        for (int i = 0; i < n && count < VCD_MAX_ITEMS; i++) {
+        // At most eleven folders. Reserve the worst-case additional rows once per folder;
+        // do not lose the old allocation if realloc fails.
+        if (n > maxEntries - count) {
+            free(entries);
+            free(merged);
+            return -1;
+        }
+        vcd_entry_t *grown = (vcd_entry_t *)realloc(merged, (size_t)(count + n) * sizeof(*merged));
+        if (grown == NULL) {
+            free(entries);
+            free(merged);
+            return -1;
+        }
+        merged = grown;
+        for (int i = 0; i < n; i++) {
             int j = 0;
             while (j < count && (caseSensitive ? strcmp(merged[j].name, entries[i].name)
                                                : strcasecmp(merged[j].name, entries[i].name)) != 0)

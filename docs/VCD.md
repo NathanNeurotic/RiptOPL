@@ -83,16 +83,16 @@ NOT TESTED on hardware or in PCSX2, and whether Ember starts at all with NFS Wri
 
 ### PS1 library listing limits
 
-- Filesystem POPSTARTER: 2,048 VCD rows per source, shared by `POPS` and
-  `POPS0`–`POPS9` in builds supporting numbered folders. UDPFS POPSTARTER CUE rows
-  count toward that same allowance.
-- Filesystem Ember: 2,048 game folders per Ember installation, independently of POPSTARTER.
-  A source supporting both can contribute up to 4,096 PS1 rows before filters.
-- APA/PFS: 2,048 VCDs per `__.POPS[0–9]` pooled partition and 2,048 game folders per
-  `__.EMBER[0–9]` partition (including the unnumbered partitions). Supported one-game
+- Filesystem POPSTARTER: one memory-limited list from `POPS` and optional
+  `POPS0`–`POPS9`, including supported UDPFS POPSTARTER CUE rows.
+- Filesystem Ember: a separate memory-limited list of game folders per Ember
+  installation. The combined PS1 list is limited by available memory, not 4,096 rows.
+- APA/PFS: each `__.POPS` / `__.POPS0`–`__.POPS9` and `__.EMBER` /
+  `__.EMBER0`–`__.EMBER9` container is scanned independently. Supported one-game
   PP-POPS partitions are additional.
-- These are enumeration ceilings, not guaranteed hardware capacities. Duplicate suppression,
-  visibility filters and available memory can reduce the displayed count.
+- Earlier builds had 2,048-entry per-scan limits for both PS1 cores. Dynamic enumeration
+  removes these title-count ceilings, not the physical RAM constraint, duplicate
+  suppression, visibility filters, or supported folder/partition naming rules.
 
 See [Game listing limits by source](GAME-LIBRARY.md#game-listing-limits-by-source) for
 the full PS2/PS1/device comparison.

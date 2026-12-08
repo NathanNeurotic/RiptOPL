@@ -52,8 +52,9 @@ static int gate = 1;
 static struct { int configStatSizeEnabled() { return gate; } } gSupportBase;
 static void configSetInt(config_set_t *c, const char *, int v) { c->size = v; }
 static int vcdBuildGamePath(const char *root, const char *name, int folder, const char *ext, char *out, int size) {
-    char dir[8] = "POPS";
-    if (folder > 0) snprintf(dir, sizeof(dir), "POPS%d", folder - 1);
+    if (folder < 0 || folder > 10) return 0;
+    char dir[6] = "POPS";
+    if (folder) dir[4] = (char)('0' + folder - 1);
     int n = snprintf(out, size, "%s%s/%s%s", root, dir, name, ext);
     return n >= 0 && n < size;
 }

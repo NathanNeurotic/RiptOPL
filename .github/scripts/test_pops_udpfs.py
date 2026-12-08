@@ -221,10 +221,9 @@ SCAN = r"""
 #include <sys/stat.h>
 typedef unsigned int u32;
 #define VCD_NAME_MAX 256
-#define VCD_MAX_ITEMS 2048
 #define ISO_GAME_NAME_MAX 160
 #define LOG(...) ((void)0)
-typedef struct { char name[VCD_NAME_MAX]; u32 sizeMB; unsigned char cue; } vcd_entry_t;
+typedef struct { char name[VCD_NAME_MAX]; u32 sizeMB; unsigned char folder, cue; } vcd_entry_t;
 struct dirent { char d_name[256]; };
 typedef struct { const char **names; int at; struct dirent de; } DIR;
 static const char **gNames;

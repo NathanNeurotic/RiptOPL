@@ -105,12 +105,6 @@ static int openFile(const char *path, int) { assert(strstr(path, "ul.cfg")); ++p
 static int getFileSize(int) { return sizeof(USBExtreme_game_entry_t); }
 static int read(int, void *out, size_t size) { memset(out, 0, size); return size; }
 static int close(int) { return 0; }
-static int vcdLaunchGameFolder(item_list_t*, const char*, const char*) { return 0; }
-static int vcdBuildGamePath(const char *root, const char *name, int folder, const char *ext, char *out, int size) {
-    assert(folder == 0);
-    int n = snprintf(out, size, "%sPOPS/%s%s", root, name, ext);
-    return n >= 0 && n < size;
-}
 static bool failAllocation;
 static void *allocate(size_t size) { return failAllocation ? nullptr : malloc(size); }
 #define malloc allocate
@@ -219,6 +213,12 @@ static int open(const char *path, int) {
     return missing == 3 && !strcmp(path, "udpfs:/POPS/title.CUE") ? 5 : -1;
 }
 static int close(int) { return 0; }
+static int vcdLaunchGameFolder(item_list_t*, const char*, const char*) { return 0; }
+static int vcdBuildGamePath(const char *root, const char *name, int folder, const char *ext, char *out, int size) {
+    assert(folder == 0);
+    int n = snprintf(out, size, "%sPOPS/%s%s", root, name, ext);
+    return n >= 0 && n < size;
+}
 static int vcdResolvePopstarter(const char *root, char *elf, int size) {
     assert(!strcmp(root, udpfsPrefix)); if (missing == 2) return 0;
     snprintf(elf, size, "udpfs:/POPS/POPSTARTER.ELF"); return 1;

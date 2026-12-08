@@ -551,7 +551,7 @@ home; it does not open these folders on the server. Availability also depends on
 
 ² **PS1 folders** — `POPS` (plus optional `POPS0`…`POPS9` for VCD discovery) and `EMBER` sit at the **device root** on USB, MMCE, MX4SIO, iLink and the exFAT HDD, even when PS2 games use a prefix subfolder. On SMB and UDPFS Files they sit beside `CD`/`DVD` in the share's game folder. On UDPBD and UDPFS IMG, `EMBER` sits at the disk image's root even when a BDM prefix puts `CD`/`DVD` in a subfolder. The APA/PFS HDD uses partitions instead: `__.POPS`/`__.POPS0`…`__.POPS9` hold VCDs at their root, and `__.EMBER`/`__.EMBER0`…`__.EMBER9` each hold an `EMBER/` folder. UDPBD and UDPFS IMG list Ember games only. See [PS1/VCD](docs/VCD.md).
 
-**Game listing limits:** POPSTARTER and Ember have independent 2,048-entry filesystem library caps; APA pooled partitions are capped individually. Ordinary PS2 file lists do not have the same fixed cap. See the complete [per-device listing limits](docs/GAME-LIBRARY.md#game-listing-limits-by-source), including HTTP, favourites and combined views.
+**Game listing limits:** PS2 filesystem lists and dynamically enumerated POPSTARTER/Ember libraries have no fixed title-count ceiling; available console memory and source restrictions still apply. See the complete [per-device listing limits](docs/GAME-LIBRARY.md#game-listing-limits-by-source), including HTTP, favourites and combined views.
 
 Per-game settings are stored per title in the `CFG` context. Typical use cases include compatibility toggles, video options (GSM), cheat toggles, and assigning a VMC file from the `VMC` folder to that game.
 

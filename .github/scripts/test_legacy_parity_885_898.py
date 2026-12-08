@@ -42,7 +42,7 @@ run('ember_images', r'''
 #include <cerrno>
 #include <set>
 #include <string>
-enum { CUE_MAX_ITEMS = 2048, ISO_GAME_NAME_MAX = 160, CUE_NAME_LAUNCH_MAX = 160 };
+enum { ISO_GAME_NAME_MAX = 160, CUE_NAME_LAUNCH_MAX = 160 };
 typedef unsigned char u8;
 enum { CUE_IMAGE_NONE, CUE_IMAGE_CUE, CUE_IMAGE_EXE, CUE_IMAGE_BIN };
 struct cue_entry_t { char name[256]; u8 image; };

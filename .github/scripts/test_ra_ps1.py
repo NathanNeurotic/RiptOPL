@@ -515,10 +515,10 @@ int main(void) {
 #define FAV_KIND_VCD 1
 struct item_list { int mode; };
 typedef struct item_list item_list_t;
-typedef struct { char extension[8]; } base_game_info_t;
+typedef struct { char extension[8]; unsigned char vcdFolder; } base_game_info_t;
 static int gRATelemetry=1, gRABadges=1, gRABadgeSuffix=0, view=1, favkind=1, favmode=0, gVcdHideGameId;
 static char name[32]="First", startup[32]="First", full[256], usbPrefix[]="mass0:/games/";
-static base_game_info_t game={".VCD"};
+static base_game_info_t game={".VCD",0};
 static item_list_t usb={0}, favorite={FAV_MODE};
 struct GameSource {
     bool hasPrefix() const {return this==&usbSource;}
@@ -535,6 +535,14 @@ struct FavSupport {
     item_list_t *ownerView(int i,item_list_t *v) {(void)i;v->mode=favmode;return v;}
 };
 static FavSupport gFavSupport;
+static int vcdFolderForGame(item_list_t *, const char *) { return game.vcdFolder; }
+static int vcdBuildGamePath(const char *root, const char *name, int folder, const char *ext, char *out, int size) {
+    if (folder < 0 || folder > 10) return 0;
+    char dir[6] = "POPS";
+    if (folder) dir[4] = (char)('0' + folder - 1);
+    int n = snprintf(out, size, "%s%s/%s%s", root, dir, name, ext);
+    return n >= 0 && n < size;
+}
 namespace host {
 struct Library { int listRowView(item_list_t *x,int i) {(void)x;(void)i;return view;} };
 static Library theLibrary;
@@ -564,6 +572,12 @@ int main(void) {
     raBadgeRefresh(&usb,1);
     assert(raBadgeText(&usb,0) && !strcmp(raBadgeText(&usb,0),"RA First"));
     assert(!strcmp(full,"mass0:/POPS/First.VCD"));
+    game.vcdFolder=3;
+    raBadgeRefresh(&usb,1);
+    assert(!strcmp(full,"mass0:/POPS2/First.VCD"));
+    raBadgeRefresh(&favorite,1);
+    assert(!strcmp(full,"mass0:/POPS2/First.VCD"));
+    game.vcdFolder=0;
 
     raBadgeRefresh(&favorite,1);
     assert(raBadgeText(&favorite,0) && !strcmp(raBadgeText(&favorite,0),"RA First"));

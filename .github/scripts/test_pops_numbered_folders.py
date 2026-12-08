@@ -30,7 +30,6 @@ program = r'''
 #include <map>
 #define POPS_FOLDER "POPS"
 #define VCD_NAME_MAX 256
-#define VCD_MAX_ITEMS 2048
 #define ISO_GAME_NAME_MAX 160
 #define LOG(...) ((void)0)
 typedef unsigned int u32;
@@ -49,6 +48,13 @@ static DIR *testOpen(const char *path) {
     if (fail && n >= 5 && !strcmp(path + n - 5, "POPS9")) { errno = EIO; return NULL; }
     return opendir(path);
 }
+static int failAlloc = -1;
+static void *testRealloc(void *p, size_t bytes) {
+    if (failAlloc == 0) return NULL;
+    if (failAlloc > 0) --failAlloc;
+    return realloc(p, bytes);
+}
+#define realloc testRealloc
 #define opendir testOpen
 ''' + "\n".join(function(s) for s in ("static char vcdDirSep(",)) + "\n" \
     + function("static int vcdJoinDirFile(", source.index("static char vcdDirSep(")) + "\n" \
@@ -85,7 +91,24 @@ int main(int argc, char **argv) {
     assert(vcdScanDir(root, &rows) == 3);
     assert(rows[0].folder == 10 && rows[1].folder == 3 && rows[2].folder == 3);
     free(rows);
-    puts("POPS numbered folders: sparse discovery, duplicates, order, path identity and failed-scan behavior passed");
+    // More than the former ceiling in a single folder and across multiple folders.
+    for (int i = 0; i < 2200; i++) {
+        snprintf(path, sizeof(path), "%sPOPS2/Bulk%04d.VCD", root, i);
+        FILE *file = fopen(path, "wb");
+        assert(file);
+        fclose(file);
+    }
+    assert(vcdScanDir(root, &rows) == 2203);
+    assert(!strcmp(rows[2200].name, "Bulk2199"));
+    free(rows);
+    for (int at = 0; at < 8; at++) {
+        failAlloc = at;
+        assert(vcdScanDir(root, &rows) == -1 && rows == NULL);
+    }
+    failAlloc = -1;
+    assert(vcdScanDir(root, &rows) == 2203);
+    free(rows);
+    puts("POPS numbered folders: sparse discovery, duplicates, order, path identity, >2048 rows and failed-scan behavior passed");
 }
 '''
 with tempfile.TemporaryDirectory(prefix="pops-folders-") as tmp:

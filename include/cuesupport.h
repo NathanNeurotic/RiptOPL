@@ -85,7 +85,6 @@
 // hand the target something it will silently truncate.
 #define CUE_NAME_MAX        192
 #define CUE_NAME_LAUNCH_MAX 180 // 192 less "games/" and the NUL, with headroom
-#define CUE_MAX_ITEMS       2048
 #define CUE_MAX_DISCS       16
 
 // A game folder's discs.txt (original #1034): its CUE files in disc order. Ember Beta 2 accepts
