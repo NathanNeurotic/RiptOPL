@@ -35,7 +35,7 @@
 #include "modules/vmc/genvmc/vmc_alloc.h" // BDM_DEVCTL_VOLINFO, shared with the driver
 
 #define DS_LINE_SIZE         160
-#define DS_SUMMARY_LINES     7
+#define DS_SUMMARY_LINES     8
 #define DS_SUMMARY_LINE_SIZE 112
 
 enum {
@@ -248,6 +248,8 @@ static void dsCaptureSummary(void)
           dsOnOff(gEnableUSB), dsOnOff(gEnableILK), dsOnOff(gEnableMX4SIO), dsOnOff(gEnablePCCF));
     dsSet(DS_HARDWARE, 6, "exFAT HDD %s, DVR %s, Network: %s (%s)",
           dsOnOff(gEnableBdmHDD), dsOnOff(gEnableDVR), dsOption(protocols, gNetworkProtocol), dsOption(startModes, gNetStartMode));
+    // Shown because "no boot logo" reports start here: with this Off no core is asked for the logo.
+    dsSet(DS_HARDWARE, 7, "PS2 logo: %s", dsOnOff(gPS2Logo));
 
     dsSet(DS_NEUTRINO, 0, "Default PS2 core: %s", gDefaultCoreLoader == 1 ? "Neutrino" : "OPL");
     dsSet(DS_NEUTRINO, 1, "ELF location: %s", gNeutrinoPath[0] ? "Custom path configured" : "Auto (game device, then memory card)");
@@ -263,6 +265,9 @@ static void dsCaptureSummary(void)
     dsSet(DS_EMBER, 2, "Dither: %s", dsOption(emberDither, gEmberDither == EMBER_SETTING_UNSET ? 0 : gEmberDither));
     dsSet(DS_EMBER, 3, "Shading: %s", dsOption(emberShading, gEmberShading == EMBER_SETTING_UNSET ? 0 : gEmberShading));
     dsSet(DS_EMBER, 4, "Controller: %s", dsOption(emberController, gEmberController == EMBER_SETTING_UNSET ? 0 : gEmberController));
+    // A set path wins over the game's own device for every .VCD launch, so a PS1 game can start another device's
+    // POPSTARTER. Ember always runs from the game device's own EMBER folder.
+    dsSet(DS_EMBER, 5, "POPSTARTER location: %s", gPopstarterPath[0] ? gPopstarterPath : "Auto (game device, then memory card)");
 }
 
 static const char *dsRow(int section, int index)
