@@ -32,7 +32,9 @@ int lngSetGuiValue(int langID, int fromDevice = 0);
 // to the saved language, which would also free strings an open Settings page still draws.
 void lngHoldPick(void);
 // Optional offline language cache. Existing files are never overwritten.
-enum { LNG_CACHE_FAILED = 0, LNG_CACHE_OK, LNG_CACHE_FONT_MISSING };
+enum { LNG_CACHE_FAILED = 0,
+       LNG_CACHE_OK,
+       LNG_CACHE_FONT_MISSING };
 int lngNeedsLocalCopy(int langID);
 int lngLocalCopyHasFont(int langID);
 int lngKeepLocalCopy(int langID, int copyFont);
