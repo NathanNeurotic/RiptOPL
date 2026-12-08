@@ -99,6 +99,11 @@ static int LoadMemModule(int mode, void *p, unsigned size, int argc, const char 
     if (current_id != OPL_MODULE_ID_RAUDP) {
         assert(network_calls < 2);
         network_ids[network_calls++] = current_id;
+        if (current_id == OPL_MODULE_ID_SMAP) {
+            assert(argc == g_ipconfig_len + (int)sizeof("-ra_optional"));
+            assert(!memcmp(args, g_ipconfig, g_ipconfig_len));
+            assert(!memcmp(args + g_ipconfig_len, "-ra_optional", sizeof("-ra_optional")));
+        }
         moduleStartResult = current_id == fail_network_id ? network_start : 0;
         return current_id == fail_network_id ? network_result : 1;
     }
