@@ -20,6 +20,7 @@
 
 #include "main.h"
 #include "xfer.h"
+#include "smap_opts.h"
 
 /*  There is a difference in how the transmissions are made,
     between this driver and the SONY original.
@@ -52,6 +53,12 @@
 #define DEV9_SMAP_INTR_MASK2    (SMAP_INTR_EMAC3 | SMAP_INTR_RXEND)
 
 struct SmapDriverData SmapDriverData;
+
+// Filled in by the menu for each launch (smap_opts.h). volatile: the menu writes it after the build.
+static volatile struct smap_launch_opts SmapLaunchOpts = {{SMAP_OPTS_MAGIC0, SMAP_OPTS_MAGIC1}, 0};
+
+// An optional link (RetroAchievements only) waits this many 200 ms polls for a forced-mode link: 10 s.
+#define SMAP_OPTIONAL_LINK_POLLS 50
 
 static unsigned int EnableAutoNegotiation = 1;
 static unsigned int EnablePinStrapConfig = 0;
@@ -160,6 +167,9 @@ static int InitPHY(struct SmapDriverData *SmapDrivPrivData)
                 break;
             if (i >= 5)
                 SmapDrivPrivData->LinkStatus = 0;
+            // RetroAchievements alone must never hold a local game's start: no link, no telemetry.
+            if (SmapLaunchOpts.linkOptional && i >= SMAP_OPTIONAL_LINK_POLLS)
+                return -1;
         }
 
         SmapDrivPrivData->LinkStatus = 1;
@@ -253,9 +263,12 @@ static int InitPHY(struct SmapDriverData *SmapDrivPrivData)
                         break;
                 }
 
-                if (i >= 0x1E)
+                if (i >= 0x1E) {
+                    // Every mode failed once (about 17 s). With an optional link, stop here instead of forever.
+                    if (SmapLaunchOpts.linkOptional)
+                        return -1;
                     goto RepeatAutoNegoProcess;
-                else
+                } else
                     SmapDrivPrivData->LinkStatus = 1;
             } else
                 SmapDrivPrivData->LinkStatus = 1;
@@ -338,14 +351,14 @@ static int InitPHY(struct SmapDriverData *SmapDrivPrivData)
     return 0;
 }
 
-// Checks the status of the Ethernet link
+/* Checks the status of the Ethernet link. This runs from the link-check alarm, in interrupt context,
+   where DelayThread fails at once. Calling InitPHY here turned its waits into busy loops that held
+   the whole IOP (the game's disc reads included) until a link came back, and its PHY reset made a
+   short dropout into a full renegotiation. The PHY keeps negotiating on its own, so only the state
+   is recorded. */
 static void CheckLinkStatus(struct SmapDriverData *SmapDrivPrivData)
 {
-    if (!(_smap_read_phy(SmapDrivPrivData->emac3_regbase, SMAP_DsPHYTER_BMSR) & SMAP_PHY_BMSR_LINK)) {
-        // Link lost
-        SmapDrivPrivData->LinkStatus = 0;
-        InitPHY(SmapDrivPrivData);
-    }
+    SmapDrivPrivData->LinkStatus = (_smap_read_phy(SmapDrivPrivData->emac3_regbase, SMAP_DsPHYTER_BMSR) & SMAP_PHY_BMSR_LINK) ? 1 : 0;
 }
 
 // This timer callback starts the Ethernet link check event.
