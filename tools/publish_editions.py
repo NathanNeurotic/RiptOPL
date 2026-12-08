@@ -216,6 +216,9 @@ def bundle_configurations(root, expected_sha, *, editions=None, compiler=None, c
                 # carries the licences the kit ships.
                 bundle.writestr("LICENSE-USMB2.txt", (path / "LICENSE-USMB2.txt").read_bytes())
                 bundle.writestr("CREDITS", (ROOT / "CREDITS").read_bytes())
+                # RA loaders and every loader with Check for Updates link mbedTLS (Apache-2.0), as in the kit.
+                if options["ra"] or any(update_channel(edition, c, expected_compiler) is not None for c, *_ in folders):
+                    bundle.writestr("LICENSE-MBEDTLS.txt", (ROOT / "third_party/mbedtls/LICENSE").read_bytes())
             add_sum(path, archive.name, hashlib.sha256(archive.read_bytes()).hexdigest())
         if BUGREPORT in archives(options):
             bundle_bug_report(root, edition, expected_sha, compiler=expected_compiler, channel=channel)
