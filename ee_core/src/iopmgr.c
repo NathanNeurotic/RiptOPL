@@ -258,8 +258,16 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
         config->GameMode != BDM_UFS_MODE && config->GameMode != UDPFS_FILE_MODE && RA_TelemetryWanted(config)) {
         if (RA_PROBE != 1)
             raNetworkReady = LoadOPLModule(OPL_MODULE_ID_SMSTCPIP, OPL_MODULE_OPTIONAL, 0, NULL) > 0;
-        if (RA_PROBE != 1 && RA_PROBE != 2 && raNetworkReady)
-            raNetworkReady = LoadOPLModule(OPL_MODULE_ID_SMAP, OPL_MODULE_OPTIONAL, g_ipconfig_len, g_ipconfig) > 0;
+        if (RA_PROBE != 1 && RA_PROBE != 2 && raNetworkReady) {
+            char smapArgs[IPCONFIG_MAX_LEN + sizeof("-ra_optional")];
+            if (g_ipconfig_len <= 0 || g_ipconfig_len > IPCONFIG_MAX_LEN)
+                raNetworkReady = 0;
+            else {
+                memcpy(smapArgs, g_ipconfig, g_ipconfig_len);
+                memcpy(smapArgs + g_ipconfig_len, "-ra_optional", sizeof("-ra_optional"));
+                raNetworkReady = LoadOPLModule(OPL_MODULE_ID_SMAP, OPL_MODULE_OPTIONAL, g_ipconfig_len + sizeof("-ra_optional"), smapArgs) > 0;
+            }
+        }
     }
 #endif
 
