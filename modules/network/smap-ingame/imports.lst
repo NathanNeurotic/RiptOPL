@@ -25,6 +25,9 @@ thbase_IMPORTS_start
 I_DelayThread
 I_SetAlarm
 I_USec2SysClock
+#ifdef RETROACHIEVEMENTS
+I_GetSystemTime
+#endif
 thbase_IMPORTS_end
 
 smsutils_IMPORTS_start
