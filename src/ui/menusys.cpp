@@ -2772,17 +2772,20 @@ static void menuFillPage(void)
 static void menuTabFadeDraw(void)
 {
     static struct menu_list *shown;
-    static clock_t start; // 0 = no fade running
+    static clock_t start;
+    static int running;
     if (selected_item != shown) {
-        if (shown != NULL)
-            start = clock() | 1;
+        if (shown != NULL) {
+            start = clock();
+            running = 1;
+        }
         shown = selected_item;
     }
-    if (start == 0)
+    if (!running)
         return;
     float t = (float)(clock() - start) / (float)CLOCKS_PER_SEC / MENU_TAB_FADE_S;
     if (t < 0.0f || t >= 1.0f) {
-        start = 0;
+        running = 0;
         return;
     }
     float k = (1.0f - t) * (1.0f - t);

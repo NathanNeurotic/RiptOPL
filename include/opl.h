@@ -255,11 +255,11 @@ extern int gExitMenu;
 #define CLOCK_ZONE_CONSOLE 0x7FFF
 extern int gClockZone;
 extern int gClockSummer;
-extern int gCrtFilter;      // Interface > CRT Filter: scanlines over the menu only (never games); default off
+extern int gCrtFilter;       // Interface > CRT Filter: scanlines over the menu only (never games); default off
 #define SHOW_CLOCK_SECONDS 2 // gShowClock: 0 off, 1 on, 2 on with seconds
 extern int gShowTemperature; // Interface > Console Temperature: TemperatureText and the Start menu; default off
-extern int gShowClock;      // Interface > Clock on Main Menu: themes' DateTimeText elements draw only when on; default off
-extern int gGameTypeLabels; // optional [PS1]/[PS2] prefixes in game lists; default off
+extern int gShowClock;       // Interface > Clock on Main Menu: themes' DateTimeText elements draw only when on; default off
+extern int gGameTypeLabels;  // optional [PS1]/[PS2] prefixes in game lists; default off
 // Interface > List Title and Description (RIPPS2 build 126): the Title and Description from a game's CFG that a
 // theme shows on its list pages. Theme: as its list_cfg_text key says. The info page always shows them.
 enum { LIST_CFG_TEXT_THEME = 0,

@@ -369,8 +369,8 @@ enum UI_ITEMS {
     DATETIME_ZONE, // Time Zone: Console, then guiClockZones
     DATETIME_SUMMER_LBL,
     DATETIME_SUMMER,
-    UICFG_SHOW_CLOCK, // Interface: Clock on Main Menu (themes' DateTimeText)
-    UICFG_CRT_FILTER, // Interface: CRT Filter (menu scanlines)
+    UICFG_SHOW_CLOCK,       // Interface: Clock on Main Menu (themes' DateTimeText)
+    UICFG_CRT_FILTER,       // Interface: CRT Filter (menu scanlines)
     UICFG_SHOW_TEMPERATURE, // Interface: Console Temperature (TemperatureText, Start menu)
 
 #ifdef PADEMU

@@ -593,11 +593,13 @@ int lngSetGuiValue(int langID, int fromDevice)
 }
 
 // Copy one file into dir (which ends in a separator), skipping files over maxSize. 1 = copied.
+// The bytes go to a temporary file first, so a failed copy never costs the copy already there.
 static int lngCopyFile(const char *src, const char *dir, const char *fileName, int maxSize)
 {
-    char dst[256];
+    char dst[256], tmp[256];
     int n = snprintf(dst, sizeof(dst), "%s%s", dir, fileName);
-    if (n <= 0 || n >= (int)sizeof(dst))
+    int t = snprintf(tmp, sizeof(tmp), "%slngcopy.tmp", dir);
+    if (n <= 0 || n >= (int)sizeof(dst) || t <= 0 || t >= (int)sizeof(tmp))
         return 0;
     int in = open(src, O_RDONLY);
     if (in < 0)
@@ -608,12 +610,18 @@ static int lngCopyFile(const char *src, const char *dir, const char *fileName, i
     int ok = data != NULL && read(in, data, size) == size;
     close(in);
     if (ok) {
-        int out = open(dst, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+        unlink(tmp); // left by an earlier cut
+        int out = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0666);
         ok = out >= 0 && write(out, data, size) == size;
-        if (out >= 0)
-            close(out);
+        if (out >= 0 && close(out) < 0)
+            ok = 0;
+        // FatFs, SMB and memory cards refuse to rename over a name that is there, so the old copy goes first.
+        if (ok) {
+            unlink(dst);
+            ok = rename(tmp, dst) == 0;
+        }
         if (!ok)
-            unlink(dst); // never leave half a file that the next boot would load
+            unlink(tmp);
     }
     free(data);
     return ok;
@@ -625,14 +633,14 @@ void lngKeepLocalCopy(int langID)
     if (langID <= 0 || langID > nLanguages || home == NULL || home[0] == '\0')
         return;
 
-    char src[256], name[64];
+    char src[256], name[96];
     host::ui().lock();
     int fromDevice = languages[langID - 1].sourcePriority == 0;
     int n = snprintf(src, sizeof(src), "%s", languages[langID - 1].filePath);
-    snprintf(name, sizeof(name), "%s", languages[langID - 1].name);
+    int nameLen = snprintf(name, sizeof(name), "%s", languages[langID - 1].name);
     host::ui().unlock();
-    if (!fromDevice || n <= 0 || n >= (int)sizeof(src))
-        return; // already beside the ELF or with the settings
+    if (!fromDevice || n <= 0 || n >= (int)sizeof(src) || nameLen <= 0 || nameLen >= (int)sizeof(name))
+        return; // already beside the ELF or with the settings, or a name too long to copy whole
 
     char dir[256];
     size_t len = strlen(home);
@@ -640,7 +648,7 @@ void lngKeepLocalCopy(int langID)
     if (n <= 0 || n >= (int)sizeof(dir))
         return;
 
-    char fileName[80];
+    char fileName[112];
     snprintf(fileName, sizeof(fileName), "lang_%s.lng", name);
     if (!lngCopyFile(src, dir, fileName, 256 * 1024))
         return;
