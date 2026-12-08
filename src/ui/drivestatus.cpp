@@ -36,7 +36,7 @@
 
 #define DS_LINE_SIZE         160
 #define DS_SUMMARY_LINES     8
-#define DS_SUMMARY_LINE_SIZE 112
+#define DS_SUMMARY_LINE_SIZE 288
 
 enum {
     DS_DEVICES,
@@ -265,9 +265,9 @@ static void dsCaptureSummary(void)
     dsSet(DS_EMBER, 2, "Dither: %s", dsOption(emberDither, gEmberDither == EMBER_SETTING_UNSET ? 0 : gEmberDither));
     dsSet(DS_EMBER, 3, "Shading: %s", dsOption(emberShading, gEmberShading == EMBER_SETTING_UNSET ? 0 : gEmberShading));
     dsSet(DS_EMBER, 4, "Controller: %s", dsOption(emberController, gEmberController == EMBER_SETTING_UNSET ? 0 : gEmberController));
-    // A set path wins over the game's own device for every .VCD launch, so a PS1 game can start another device's
-    // POPSTARTER. Ember always runs from the game device's own EMBER folder.
-    dsSet(DS_EMBER, 5, "POPSTARTER location: %s", gPopstarterPath[0] ? gPopstarterPath : "Auto (game device, then memory card)");
+    // Report the configured path, not the resolved ELF: a missing custom file falls back to the game device, then MC.
+    dsSet(DS_EMBER, 5, "POPSTARTER configured path: %s", gPopstarterPath[0] ? gPopstarterPath : "None (automatic)");
+    dsSet(DS_EMBER, 6, "POPSTARTER fallback: game device, then memory card");
 }
 
 static const char *dsRow(int section, int index)

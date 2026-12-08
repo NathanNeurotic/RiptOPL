@@ -692,7 +692,7 @@ static unsigned char gDefaultBgColor[3], gDefaultUITextColor[3], gDefaultTitleCo
 static int gPanelColorSet, gPanelOpacity = 100;
 static struct { unsigned char bgColor[3], plasBlendColor[3], panelColor[3]; int panelColorSet; u64 uiTextColor, titleColor, textColor, selTextColor; } theme, *gTheme = &theme;
 #define GS_SETREG_RGBA(r, g, b, a) ((u64)(r) | ((u64)(g) << 8) | ((u64)(b) << 16) | ((u64)(a) << 24))
-static void setuiPanelFromBg(const unsigned char *bg, u64 text, unsigned char *out) { (void)text; for (int i = 0; i < 3; i++) out[i] = bg[i] * 9 / 26; }
+@PANEL_FUNCTIONS@
 static int diskTheme, pressed, edit, applied, resets;
 static int thmGetGuiValue(void) { return 0; }
 static const char *thmGetFilePath(int id) { (void)id; return diskTheme ? "mass0:THM" : NULL; }
@@ -704,6 +704,7 @@ static int diaSetEnum(struct UIItem *ui, int id, const char **names) { ui[id].na
 static int diaSetInt(struct UIItem *ui, int id, int v) { ui[id].defaultValue = ui[id].value = v; return 1; }
 static int diaGetInt(struct UIItem *ui, int id, int *v) { *v = ui[id].value; return 1; }
 static int schemeOnOpen;
+static unsigned char pendingPanel[3];
 static int diaExecuteDialog(struct UIItem *ui, int id, short menu, int (*up)(int))
 {
     (void)id; (void)menu;
@@ -720,6 +721,10 @@ static int diaExecuteDialog(struct UIItem *ui, int id, short menu, int (*up)(int
     if (edit == 6) { ui[UICFG_PANELCOL].rgb[0] = 0x33; if (up) up(1); }        /* Menu Box picked by hand */
     if (edit == 7) { ui[UICFG_PANEL_OPACITY].value = 2; if (up) up(1); }       /* Menu Box Opacity 50% */
     if (edit == 8 && up) { ui[UICFG_PANELCOL].rgb[0] = 0x33; up(1); ui[UICFG_COLOR_SCHEME].value = 2; up(1); }
+    if (edit == 9 && up) { /* pending black text, before any theme apply */
+        memset(ui[UICFG_TXTCOL].rgb, 0, 3); up(1);
+        memcpy(pendingPanel, ui[UICFG_PANELCOL].rgb, 3);
+    }
     return pressed;
 }
 static void setDefaultColors(void) { resets++; }
@@ -784,7 +789,21 @@ int main(void)
     riptopl(); edit = 5; pressed = UIID_BTN_CANCEL; applied = 0;
     guiShowColorsConfig();
     check("canceling a focused scheme preview restores the opening palette", diaColorsConfig[UICFG_COLOR_SCHEME].value == 1 && applied == 0);
-    /* Menu Box */
+    /* Menu Box: exercise the actual renderer helper and the pending dialog preview. */
+    {
+        const unsigned char bg[] = {12, 58, 168};
+        unsigned char panel[3];
+        setuiPanelFromBg(bg, GS_SETREG_RGBA(54, 54, 54, 128), panel);
+        check("raw text gray 54 uses the light panel", !memcmp(panel, "\xAB\xBB\xE1", 3));
+        setuiPanelFromBg(bg, GS_SETREG_RGBA(55, 55, 55, 128), panel);
+        check("raw text gray 55 uses the dark panel", !memcmp(panel, "\x04\x14\x3A", 3));
+        check("shown text channels double and clamp", setuiShown(GS_SETREG_RGBA(130, 54, 255, 128), 0) == GS_SETREG_RGBA(255, 108, 255, 0));
+    }
+    riptopl(); gPanelColorSet = 0; gPanelOpacity = 100; edit = 9; pressed = UIID_BTN_OK;
+    theme.textColor = GS_SETREG_RGBA(71, 82, 108, 128);
+    guiShowColorsConfig();
+    check("pending black text updates the Menu Box before apply", !memcmp(pendingPanel, "\xAB\xBB\xE1", 3) &&
+          !memcmp(diaColorsConfig[UICFG_PANELCOL].rgb, pendingPanel, 3) && gPanelColorSet == 0);
     riptopl(); gPanelColorSet = 0; gPanelOpacity = 100; edit = 2; pressed = UIID_BTN_OK;
     guiShowColorsConfig();
     check("an untouched Menu Box keeps following the background", gPanelColorSet == 0 &&
@@ -816,8 +835,11 @@ colors_end = gui_c.find('void guiShowColorsConfig(')
 if colors_start < 0 or colors_end < colors_start:
     failures.append('src/ui/guisettings.cpp: the colour schemes (colorIds..guiShowColorsConfig) not found')
 colors = function_text(gui_c, 'src/ui/guisettings.cpp', 'void guiShowColorsConfig(')
-if colors and colors_start >= 0:
-    compile_and_run('theme_colors', COLORS_HARNESS.replace('@FUNCTION@', gui_c[colors_start:colors_end] + colors), cpp=True)
+panel_functions = ''.join(function_text(nav_c, 'src/ui/settingsnav.cpp', sig) for sig in (
+    'static u64 setuiShown(', 'static int setuiLuma(', 'void setuiPanelFromBg(',
+))
+if colors and colors_start >= 0 and panel_functions.count('{') >= 3:
+    compile_and_run('theme_colors', COLORS_HARNESS.replace('@PANEL_FUNCTIONS@', panel_functions).replace('@FUNCTION@', gui_c[colors_start:colors_end] + colors), cpp=True)
 
 if failures:
     print('Settings back checks FAILED:')

@@ -45,7 +45,7 @@ have their own object tree and output stage, separate from release kits.
 | `extras_ds5` | Combine extras and USB DualSense. |
 | `dtl` | Select the DTL-T10000 menu/core flags and matching `udnl-t300` boot module. |
 | `diag` | Enable field diagnostics without a TTY debugger. |
-| `debugupdater` | The `diag` diagnostics with Check for Updates (`RIPTOPL-DEBUGUPDATER.ELF`, updates to itself). For catching an updater freeze: if the screen stops drawing for 8 s, the menu watchdog writes `mc0:/RIPTOPL-FREEZE.TXT` (or `mc1:`) with every EE thread's wait state and the updater's log. |
+| `debugupdater` | The `diag` diagnostics with Check for Updates (`RIPTOPL-DEBUGUPDATER.ELF`, updates to itself). For catching an updater freeze: the watchdog triggers after 8 s without frames in the menu, 20 s during other boot stages, or 60 s during the boot intro (counted from stage start until deferred initialization completes). It attempts to write `mc0:/RIPTOPL-FREEZE.TXT` (or `mc1:`) with every EE thread's wait state and the updater's log. Green means the report was written; orange means neither card accepted it. |
 | `debug` | Menu-side UDP TTY, IOPTRAP and PS2LINK. |
 | `debug_uart` | Menu-side PPC UART TTY and IOPTRAP. |
 | `ingame_debug` | UDP menu/in-game debug modules and CDVDMAN diagnostics; retain normal memory-card modules. |
