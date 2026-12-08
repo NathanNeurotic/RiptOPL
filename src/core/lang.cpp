@@ -772,7 +772,41 @@ int lngNeedsLocalCopy(int langID)
     return needs;
 }
 
-int lngKeepLocalCopy(int langID)
+int lngLocalCopyHasFont(int langID)
+{
+    char path[256], name[96];
+    host::ui().lock();
+    if (langID <= 0 || langID > nLanguages) {
+        host::ui().unlock();
+        return 0;
+    }
+    int n = snprintf(path, sizeof(path), "%s", languages[langID - 1].filePath);
+    int len = snprintf(name, sizeof(name), "%s", languages[langID - 1].name);
+    host::ui().unlock();
+    if (n <= 0 || n >= (int)sizeof(path) || len <= 0 || len >= (int)sizeof(name))
+        return 0;
+    char *slash = strrchr(path, '/');
+    if (slash == NULL)
+        slash = strrchr(path, '\\');
+    if (slash == NULL)
+        slash = strrchr(path, ':');
+    if (slash == NULL)
+        return 0;
+    static const char *const exts[] = {"ttf", "otf"};
+    int room = (int)(sizeof(path) - (slash + 1 - path));
+    for (unsigned int i = 0; i < 2; i++) {
+        if (snprintf(slash + 1, room, "font_%s.%s", name, exts[i]) >= room)
+            return 0;
+        int fd = lngCacheOpenRead(path);
+        if (fd >= 0) {
+            close(fd);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int lngKeepLocalCopy(int langID, int copyFont)
 {
     char src[256], name[96];
     host::ui().lock();
@@ -801,6 +835,9 @@ int lngKeepLocalCopy(int langID)
             lngCopyFile(src, dir, fileName, 256 * 1024) != 1)
             return LNG_CACHE_FAILED;
     }
+
+    if (!copyFont)
+        return LNG_CACHE_OK; // user explicitly chose a text-only cache
 
     char *slash = strrchr(src, '/');
     if (slash == NULL)
