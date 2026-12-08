@@ -242,7 +242,8 @@ void BdmLauncher::launchVcd(item_list_t *itemList, const char *vcdName, config_s
     }
 
     char vcdFullPath[256];
-    snprintf(vcdFullPath, sizeof(vcdFullPath), "%sPOPS/%s.VCD", vcdPrefix, vcdName);
+    if (!vcdBuildGamePath(vcdPrefix, vcdName, vcdLaunchGameFolder(itemList, vcdPrefix, vcdName), ".VCD", vcdFullPath, sizeof(vcdFullPath)))
+        return;
 #ifdef RETROACHIEVEMENTS
     // A module left by an earlier tracked launch must not report for this one; a user's own
     // MODULE_9.IRX is never touched. Only USB VCDs are tracked (POPStarter's USB stack).

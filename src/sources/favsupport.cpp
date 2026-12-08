@@ -1317,8 +1317,10 @@ config_set_t *FavSource::config(item_list_t *itemList, int id)
         if (gsOf(o)->hasGame() && gFavSupport.sourceItem(id, &ownerView, &sourceId) != NULL) {
             host::ui().lock();
             const base_game_info_t *row = (const base_game_info_t *)gsOf(o)->game(o, sourceId);
-            if (row != NULL && strcasecmp(row->extension, game.extension) == 0 && strcmp(row->name, game.name) == 0)
+            if (row != NULL && strcasecmp(row->extension, game.extension) == 0 && strcmp(row->name, game.name) == 0) {
                 game.media = row->media;
+                game.vcdFolder = row->vcdFolder;
+            }
             host::ui().unlock();
         }
         config_set_t *config = sbPopulateConfig(&game, prefix, sep);

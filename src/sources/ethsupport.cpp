@@ -1173,7 +1173,7 @@ void EthSource::rename(item_list_t *itemList, int id, char *newName)
         // Rename through the row's OWN core: an Ember title is a FOLDER under EMBER/games/, a
         // POPSTARTER title is a .VCD file in POPS/. Renaming one as the other silently fails.
         if (game != NULL &&
-            (cueIsCueEntry(game) ? cueRenameGame(gEthSupport.ps1Prefix(), game->name, newName) : vcdRenameFile(gEthSupport.prefix(), game->name, newName)) == 0) {
+            (cueIsCueEntry(game) ? cueRenameGame(gEthSupport.ps1Prefix(), game->name, newName) : vcdRenameFile(gEthSupport.prefix(), game->name, newName, game->vcdFolder)) == 0) {
             // ETH otherwise treats its VCD list as toggle-only; consume this on the already queued
             // deferred update so the renamed POPS/ directory is scanned again.
             host::library().markDirty(itemList->mode);
@@ -1226,10 +1226,9 @@ void EthSource::launchVcd(item_list_t *itemList, const char *vcdName, config_set
         }
     }
     vcdBuildSelector(gEthSupport.prefix(), VCD_PREFIX_SMB, vcdName, vcdSelector, sizeof(vcdSelector));
-    size_t prefixLen = strlen(gEthSupport.prefix());
-    char separator = (prefixLen > 0 && gEthSupport.prefix()[prefixLen - 1] == '\\') ? '\\' : '/';
     char vcdFullPath[256];
-    snprintf(vcdFullPath, sizeof(vcdFullPath), "%sPOPS%c%s.VCD", gEthSupport.prefix(), separator, vcdName);
+    if (!vcdBuildGamePath(gEthSupport.prefix(), vcdName, vcdLaunchGameFolder(itemList, gEthSupport.prefix(), vcdName), ".VCD", vcdFullPath, sizeof(vcdFullPath)))
+        return;
     if (!vcdConfirmCleanLaunch(gEthSupport.prefix())) // a module left by a tracked USB launch reports stale telemetry
         return;
     vcdPrepareRetroGemBarcode(vcdFullPath);
@@ -1902,7 +1901,8 @@ int EthSource::ps1SaveDir(item_list_t *itemList, int id, const char *name, int *
         return 0;
     partition[0] = '\0';
     return gEthSupport.shareChosen() &&
-           saveIconPs1Directory(*ember ? gEthSupport.ps1Prefix() : gEthSupport.prefix(), name, *ember, directory, directorySize);
+           (*ember ? saveIconPs1Directory(gEthSupport.ps1Prefix(), name, 1, directory, directorySize)
+                   : vcdBuildGamePath(gEthSupport.prefix(), name, vcdFolderForGame(itemList, name), "", directory, directorySize));
 }
 
 int EthSource::saveCueSettings(item_list_t *itemList, int id, const char *name, config_set_t *configSet)

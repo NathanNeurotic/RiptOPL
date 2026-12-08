@@ -110,8 +110,12 @@ int RaBadge::vcdKey(item_list_t *support, int idx, const char *prefix, char *out
     if (!isVcd || !bdmModeIsUSB(sourceMode) || prefix == NULL || (colon = strchr(prefix, ':')) == NULL)
         return -1;
     name = gsOf(support)->name(support, idx);
-    if (name == NULL || !name[0] ||
-        snprintf(path, sizeof(path), "%.*s/POPS/%s.VCD", (int)(colon - prefix) + 1, prefix, name) >= (int)sizeof(path))
+    item_list_t ownerView;
+    item_list_t *owner = support->mode == FAV_MODE ? gFavSupport.ownerView(idx, &ownerView) : support;
+    int folder = vcdFolderForGame(owner, name);
+    char root[64];
+    if (folder < 0 || snprintf(root, sizeof(root), "%.*s/", (int)(colon - prefix) + 1, prefix) >= (int)sizeof(root) ||
+        !vcdBuildGamePath(root, name, folder, ".VCD", path, sizeof(path)))
         return -1;
     return raVcdWatchKey(path, out, outSize) == 0 ? 1 : -1;
 }

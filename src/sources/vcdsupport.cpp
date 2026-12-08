@@ -35,6 +35,7 @@
 #include "include/cuesupport.h" // cueResolveFirstDiscImage -- the Ember half of the PS1-row id memo
 #include "include/libview.h"    // which list a page is showing (the L3 ring)
 #include "include/retrogem.h"
+#include "include/gamesource.h"
 
 VcdSupport gVcdSupport;
 
@@ -766,7 +767,8 @@ static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSi
                 continue;
             }
         }
-        gVcdSupport.noteScanDir(list[count].name, dirPath); // string only -- NO device IO on the scan path
+        if (statSize) // APA keeps its existing per-partition memo; filesystem scans publish the merged winners below.
+            gVcdSupport.noteScanDir(list[count].name, dirPath);
         if (statSize) {
             // HDD only: one PFS stat per VCD while the pooled container is mounted anyway. Every other
             // device keeps the zero-IO scan and resolves #Size on the info screen (sbResolvePs1Size).
@@ -799,6 +801,16 @@ static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSi
     return count;
 }
 
+// Canonical directory codes are shared by scanning, the row and path consumers.
+static int vcdBuildPopsDir(const char *root, int folder, char *out, int outSize)
+{
+    if (root == NULL || out == NULL || outSize <= 0 || folder < 0 || folder > 10)
+        return 0;
+    int n = folder == 0 ? snprintf(out, outSize, "%s%s", root, POPS_FOLDER)
+                        : snprintf(out, outSize, "%s%s%d", root, POPS_FOLDER, folder - 1);
+    return n >= 0 && n < outSize;
+}
+
 static int vcdScanDir(const char *devPrefix, vcd_entry_t **outList)
 {
     if (outList == NULL)
@@ -807,10 +819,79 @@ static int vcdScanDir(const char *devPrefix, vcd_entry_t **outList)
     if (devPrefix == NULL)
         return 0;
 
-    char dirPath[256];
-    snprintf(dirPath, sizeof(dirPath), "%s%s", devPrefix, POPS_FOLDER); // "<prefix>POPS" (prefix ends in '/')
+    // Discover optional directories in one root walk. This avoids ten failed dopen calls on
+    // every refresh (some drivers report missing paths as generic errors rather than ENOENT).
+    DIR *root = opendir(devPrefix);
+    if (root == NULL)
+        return -1;
+    unsigned present = 0;
+    const int caseSensitive = !strncmp(devPrefix, "udpfs:", 6);
+    for (;;) {
+        errno = 0;
+        struct dirent *de = readdir(root);
+        if (de == NULL) {
+            int failed = errno != 0;
+            closedir(root);
+            if (failed)
+                return -1;
+            break;
+        }
+        const char *name = de->d_name;
+        if ((caseSensitive ? strncmp(name, POPS_FOLDER, 4) : strncasecmp(name, POPS_FOLDER, 4)) != 0)
+            continue;
+        if (name[4] == '\0')
+            present |= 1u;
+        else if (name[4] >= '0' && name[4] <= '9' && name[5] == '\0')
+            present |= 1u << (name[4] - '0' + 1);
+    }
 
-    return vcdScanOpenDir(dirPath, outList, 0);
+    vcd_entry_t *merged = NULL;
+    int count = 0;
+    char dirPath[256];
+    // Keep the original per-source memory ceiling and basename identity. POPS wins over
+    // POPS0, then POPS1, etc.; an identically named later file is not a second selector.
+    for (int folder = 0; folder <= 10 && count < VCD_MAX_ITEMS; folder++) {
+        if (!(present & (1u << folder)))
+            continue;
+        if (!vcdBuildPopsDir(devPrefix, folder, dirPath, sizeof(dirPath))) {
+            free(merged);
+            return -1;
+        }
+        vcd_entry_t *entries = NULL;
+        int n = vcdScanOpenDir(dirPath, &entries, 0);
+        if (n < 0) {
+            free(merged);
+            return -1; // do not publish a partial scan over a last-good list
+        }
+        if (n == 0)
+            continue;
+        if (merged == NULL) {
+            merged = entries; // vcdScanOpenDir already allocates VCD_MAX_ITEMS slots
+            count = n;
+            for (int i = 0; i < n; i++)
+                merged[i].folder = (unsigned char)folder;
+            continue;
+        }
+        for (int i = 0; i < n && count < VCD_MAX_ITEMS; i++) {
+            int j = 0;
+            while (j < count && (caseSensitive ? strcmp(merged[j].name, entries[i].name)
+                                               : strcasecmp(merged[j].name, entries[i].name)) != 0)
+                j++;
+            if (j < count)
+                continue;
+            merged[count] = entries[i];
+            merged[count++].folder = (unsigned char)folder;
+        }
+        free(entries);
+    }
+    if (gAutosort && count > 1)
+        qsort(merged, count, sizeof(vcd_entry_t), &vcdEntryCmp);
+    for (int i = 0; i < count; i++) {
+        if (vcdBuildPopsDir(devPrefix, merged[i].folder, dirPath, sizeof(dirPath)))
+            gVcdSupport.noteScanDir(merged[i].name, dirPath);
+    }
+    *outList = merged;
+    return count;
 }
 
 // Scan a directory path DIRECTLY (no POPS/ subfolder) for *.VCD -- used for the APA/PFS HDD, where
@@ -921,13 +1002,60 @@ int vcdRenameFileInDir(const char *dirPath, const char *oldName, const char *new
     return 0;
 }
 
-int vcdRenameFile(const char *devPrefix, const char *oldName, const char *newName)
+int vcdRenameFile(const char *devPrefix, const char *oldName, const char *newName, int folder)
 {
     char dirPath[256];
-
-    if (devPrefix == NULL || snprintf(dirPath, sizeof(dirPath), "%s%s", devPrefix, POPS_FOLDER) >= (int)sizeof(dirPath))
+    if (!vcdBuildPopsDir(devPrefix, folder, dirPath, sizeof(dirPath)))
         return -1;
     return vcdRenameFileInDir(dirPath, oldName, newName);
+}
+
+int vcdBuildGamePath(const char *root, const char *name, int folder, const char *ext, char *out, int outSize)
+{
+    char dir[256], file[VCD_NAME_MAX + 5];
+    if (name == NULL || !name[0] || strpbrk(name, ":/\\") != NULL || ext == NULL ||
+        !vcdBuildPopsDir(root, folder, dir, sizeof(dir)))
+        return 0;
+    int n = snprintf(file, sizeof(file), "%s%s", name, ext);
+    return n >= 0 && n < (int)sizeof(file) && vcdJoinDirFile(out, outSize, dir, file) == 0;
+}
+
+int vcdFolderForGame(item_list_t *source, const char *name)
+{
+    if (source == NULL || name == NULL || !gsOf(source)->hasGame())
+        return -1;
+    item_list_t view = *source;
+    view.viewOverride = ITEM_VIEW_FORCE_PS1;
+    int count = gsOf(&view)->count(&view);
+    for (int i = 0; i < count; i++) {
+        const base_game_info_t *row = static_cast<const base_game_info_t *>(gsOf(&view)->game(&view, i));
+        if (row != NULL && !strcasecmp(row->extension, ".VCD") && !strcmp(row->name, name))
+            return row->vcdFolder <= 10 ? row->vcdFolder : 0;
+    }
+    return -1;
+}
+
+int vcdLocateGameFolder(const char *root, const char *name)
+{
+    // Used only for an explicit launch or support check when no source row is available.
+    char path[320];
+    struct stat st;
+    for (int folder = 0; folder <= 10; folder++) {
+        if (vcdBuildGamePath(root, name, folder, ".VCD", path, sizeof(path)) && stat(path, &st) == 0)
+            return folder;
+        if (root != NULL && !strncmp(root, "udpfs:", 6)) {
+            if ((vcdBuildGamePath(root, name, folder, ".cue", path, sizeof(path)) && stat(path, &st) == 0) ||
+                (vcdBuildGamePath(root, name, folder, ".CUE", path, sizeof(path)) && stat(path, &st) == 0))
+                return folder;
+        }
+    }
+    return 0; // retain the original missing-file behavior when no image can be located
+}
+
+int vcdLaunchGameFolder(item_list_t *source, const char *root, const char *name)
+{
+    int folder = vcdFolderForGame(source, name);
+    return folder >= 0 ? folder : vcdLocateGameFolder(root, name);
 }
 
 
@@ -1110,6 +1238,7 @@ int vcdFillGameList(const char *devPrefix, base_game_info_t **outGames)
             snprintf(games[kept].startup, sizeof(games[kept].startup), "%s", vcds[i].name);
             snprintf(games[kept].extension, sizeof(games[kept].extension), ".VCD");
             games[kept].parts = 1;
+            games[kept].vcdFolder = vcds[i].folder;
             games[kept].format = GAME_FORMAT_ISO; // harmless; the per-mode VCD flag gates the launch path
             // #Format badge only (a UDPFS cue sheet shows CUE); the VCD launch never reads media.
             games[kept].media = vcds[i].cue ? CUE_IMAGE_CUE : 0;

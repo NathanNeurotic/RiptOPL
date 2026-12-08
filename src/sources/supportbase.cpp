@@ -1496,10 +1496,8 @@ void sbResolvePs1Size(base_game_info_t *game, const char *ps1Root, config_set_t 
         return;
 
     if (!strcasecmp(game->extension, ".VCD")) {
-        int len = (int)strlen(ps1Root);
-        snprintf(gamepath, sizeof(gamepath), "%s%s%c%s%s", ps1Root, POPS_FOLDER,
-                 (len > 0 && ps1Root[len - 1] == '\\') ? '\\' : '/', game->name, game->extension);
-        game->sizeMB = sbFileSizeMB(gamepath);
+        if (vcdBuildGamePath(ps1Root, game->name, game->vcdFolder, game->extension, gamepath, sizeof(gamepath)))
+            game->sizeMB = sbFileSizeMB(gamepath);
     } else if (cueIsCueEntry(game))
         game->sizeMB = cueGameSizeMB(ps1Root, game->name);
     else
@@ -3176,7 +3174,7 @@ static void sbHashGame(const char *path, const char *name, const char *ext, cons
             memcpy(root, path, n);
             root[n++] = '/';
             root[n] = '\0';
-            if (snprintf(iso, sizeof(iso), "%sPOPS/%s%s", root, name, ext) < (int)sizeof(iso))
+            if (vcdBuildGamePath(root, name, vcdLocateGameFolder(root, name), ext, iso, sizeof(iso)))
                 ret = raHashVcd(iso, boot, sizeof(boot), hash);
             if (ret == 0)
                 ret = raVcdWatchKey(iso, watchKey, sizeof(watchKey));

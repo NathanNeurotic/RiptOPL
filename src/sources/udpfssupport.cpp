@@ -774,13 +774,16 @@ void UdpfsSource::launchVcd(item_list_t *itemList, const char *vcdName, config_s
         return;
     // Linux servers are case-sensitive and this IRX only accepts uppercase .VCD. Without one, UDPFS
     // Assault builds the VCD from POPS/<game>.cue (or .CUE) and its .bin files on the fly.
-    snprintf(vcdPath, sizeof(vcdPath), "%sPOPS/%s.VCD", udpfsPrefix, vcdName);
+    int folder = vcdLaunchGameFolder(itemList, udpfsPrefix, vcdName);
+    if (!vcdBuildGamePath(udpfsPrefix, vcdName, folder, ".VCD", vcdPath, sizeof(vcdPath)))
+        return;
     int fd = open(vcdPath, O_RDONLY);
     if (fd < 0) {
         char cuePath[320];
         static const char *const cueExt[] = {".cue", ".CUE"};
         for (int k = 0; k < 2 && fd < 0; k++) {
-            snprintf(cuePath, sizeof(cuePath), "%sPOPS/%s%s", udpfsPrefix, vcdName, cueExt[k]);
+            if (!vcdBuildGamePath(udpfsPrefix, vcdName, folder, cueExt[k], cuePath, sizeof(cuePath)))
+                return;
             fd = open(cuePath, O_RDONLY);
         }
         if (fd < 0) {
