@@ -2795,6 +2795,7 @@ reshow_language:
 
     if (result != UIID_BTN_CANCEL && result != -1) {
         diaGetInt(ui, UICFG_LANG, &langID);
+        const int previousID = lngGetGuiValue();
         if (langID != lngGetGuiValue()) {
             lngHoldPick(); // before the switch, so a device publish already waiting cannot undo it
             applyConfig(-1, langID, 1);
@@ -2817,10 +2818,16 @@ reshow_language:
                 gSettingsShell.markSavePending();
             }
         }
-        // A translation found only on a game device or server: copy it to the settings folder, so the next
-        // start shows it with or without that device. Also when the pick is the language already showing.
-        if (langID > 0 && lngGetGuiValue() == langID)
-            lngKeepLocalCopy(langID);
+        // Do not write simply because the user visited this page or changed OSD settings.
+        if (langID > 0 && lngGetGuiValue() == langID &&
+            (langID != previousID || guiLanguagePickAccepted) && lngNeedsLocalCopy(langID) &&
+            guiMsgBox(_l(_STR_LANG_CACHE_ASK), 1, NULL)) {
+            int cached = lngKeepLocalCopy(langID);
+            if (cached == LNG_CACHE_FAILED)
+                guiMsgBox(_l(_STR_LANG_CACHE_FAILED), 0, NULL);
+            else if (cached == LNG_CACHE_FONT_MISSING)
+                guiMsgBox(_l(_STR_LANG_CACHE_FONT_MISSING), 0, NULL);
+        }
     }
 
     guiFreeNameList(langNamesSnap);
