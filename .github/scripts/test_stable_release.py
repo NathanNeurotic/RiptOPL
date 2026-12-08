@@ -305,8 +305,9 @@ class StableReleaseTests(unittest.TestCase):
             for asset in publish_stable.expected_update_assets() | {publish_stable.MARKER}:
                 self.assertIn(asset, names)
                 self.assertEqual(publish_stable.updater_view(sums, asset)[1], 4400, asset)
-            # RiptOPL 5 builds and RA 2, and 16 RiptOPLite, each packed and unpacked: 10 + 4 + 32.
-            self.assertEqual(len(publish_stable.expected_update_assets()), 46)
+            # RiptOPL 5 builds and RA 2, and 16 RiptOPLite, each packed and unpacked: 10 + 4 + 32,
+            # and RIPTOPL-DEBUGUPDATER, packed only.
+            self.assertEqual(len(publish_stable.expected_update_assets()), 47)
             # The broken 1.0.0 updater names are retired in all stable modes.
             self.assertFalse(any(name.startswith("1-") for name in names))
             self.assertNotIn("  1-", sums)

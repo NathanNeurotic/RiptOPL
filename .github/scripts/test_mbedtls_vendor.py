@@ -99,12 +99,16 @@ assert build_edition.update_channel("ra", toolchain="gcc") == ("rolling-ra", "RI
 assert build_edition.update_channel("ra", toolchain="llvm") is None
 # Debug and bug-report builds have no updater; every player variant updates to itself, packed or unpacked.
 for configuration in build_edition.CONFIGURATIONS:
-    if configuration not in build_edition.UPDATABLE["riptopl"]:
+    if configuration not in build_edition.UPDATABLE["riptopl"] and configuration != "debugupdater":
         assert build_edition.update_channel("riptopl", configuration) is None, configuration
 assert build_edition.update_channel("riptopl", "extras_ds5") == ("rolling", "RIPTOPL-EXTRAS-DS5.ELF")
 assert build_edition.publishes_unpacked("riptopl", "extras_ds5") and build_edition.publishes_unpacked("riptopl", "standard")
 assert build_edition.update_channel("ra", "pademu0") == ("rolling-ra", "RIPTOPL-RA-PADEMU0.ELF")
 assert build_edition.update_channel("ra", "debug_uart") is None
+# RIPTOPL-DEBUGUPDATER: the bug-report diagnostics with Check for Updates, packed only, updating to itself.
+assert build_edition.update_channel("riptopl", "debugupdater") == ("rolling", "RIPTOPL-DEBUGUPDATER.ELF")
+assert not build_edition.publishes_unpacked("riptopl", "debugupdater")
+assert build_edition.update_channel("ra", "debugupdater") is None
 for lite in build_edition.LITES:
     assert build_edition.update_channel(lite) is None
     for device in build_edition.LITE_DEVICES:

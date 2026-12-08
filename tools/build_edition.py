@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import sys
 
-from build_configuration import CONFIGURATIONS, apply_configuration
+from build_configuration import CONFIGURATIONS, DEBUG_UPDATER, apply_configuration
 from lite_devices import DEVICES as LITE_DEVICES, MODULAR_DEVICES, apply_lite, device_title, elf_name, modular_network
 from install_ports import LIBRARIES
 from stable_channel import release_channel
@@ -89,7 +89,7 @@ def update_channel(edition, configuration="standard", toolchain=None, device=Non
             return None
         if device not in LITE_DEVICES and (device not in MODULAR_DEVICES or not modular_network(device)):
             return None
-    elif configuration not in UPDATABLE[edition]:
+    elif configuration not in UPDATABLE[edition] and (edition, configuration) != ("riptopl", DEBUG_UPDATER):
         return None
     return options["tag"], update_asset(edition, configuration, device)
 
