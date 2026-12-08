@@ -692,7 +692,7 @@ static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSi
         // and supportbase.c's sbRename already rely on. ENOENT = the folder is GENUINELY absent ->
         // return 0 ("readable, no VCDs here"): the caller treats it as an empty scan and arms NO
         // retry. Every other errno keeps the -1 failure semantics below.
-        if (errno == ENOENT)
+        if (errno == ENOENT || errno == ENOTDIR)
             return 0;
         // could NOT read the dir (device momentarily unreadable / bus contended). Signal a scan
         // FAILURE -- distinct from a readable-but-empty dir (opens fine, count 0) -- so the caller
@@ -868,6 +868,10 @@ static int vcdScanDir(const char *devPrefix, vcd_entry_t **outList)
         }
         const char *name = de->d_name;
         if ((caseSensitive ? strncmp(name, POPS_FOLDER, 4) : strncasecmp(name, POPS_FOLDER, 4)) != 0)
+            continue;
+        // A plain file named like a POPS folder is not one. Some drivers report DT_UNKNOWN
+        // (themes.cpp #152), so only a type that is known and not a directory is skipped.
+        if (de->d_type != DT_DIR && de->d_type != DT_UNKNOWN)
             continue;
         if (name[4] == '\0')
             present |= 1u;

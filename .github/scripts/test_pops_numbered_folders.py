@@ -91,6 +91,13 @@ int main(int argc, char **argv) {
     assert(vcdScanDir(root, &rows) == 3);
     assert(rows[0].folder == 10 && rows[1].folder == 3 && rows[2].folder == 3);
     free(rows);
+    // A regular file named like a numbered folder is ignored, not a failed scan.
+    snprintf(path, sizeof(path), "%sPOPS4", root);
+    FILE *plain = fopen(path, "wb");
+    assert(plain);
+    fclose(plain);
+    assert(vcdScanDir(root, &rows) == 3);
+    free(rows);
     // More than the former ceiling in a single folder and across multiple folders.
     for (int i = 0; i < 2200; i++) {
         snprintf(path, sizeof(path), "%sPOPS2/Bulk%04d.VCD", root, i);
