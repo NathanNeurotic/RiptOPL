@@ -351,14 +351,14 @@ static int InitPHY(struct SmapDriverData *SmapDrivPrivData)
     return 0;
 }
 
-// Checks the status of the Ethernet link
+/* Checks the status of the Ethernet link. This runs from the link-check alarm, in interrupt context,
+   where DelayThread fails at once. Calling InitPHY here turned its waits into busy loops that held
+   the whole IOP (the game's disc reads included) until a link came back, and its PHY reset made a
+   short dropout into a full renegotiation. The PHY keeps negotiating on its own, so only the state
+   is recorded. */
 static void CheckLinkStatus(struct SmapDriverData *SmapDrivPrivData)
 {
-    if (!(_smap_read_phy(SmapDrivPrivData->emac3_regbase, SMAP_DsPHYTER_BMSR) & SMAP_PHY_BMSR_LINK)) {
-        // Link lost
-        SmapDrivPrivData->LinkStatus = 0;
-        InitPHY(SmapDrivPrivData);
-    }
+    SmapDrivPrivData->LinkStatus = (_smap_read_phy(SmapDrivPrivData->emac3_regbase, SMAP_DsPHYTER_BMSR) & SMAP_PHY_BMSR_LINK) ? 1 : 0;
 }
 
 // This timer callback starts the Ethernet link check event.
