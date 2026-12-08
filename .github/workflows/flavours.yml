@@ -318,6 +318,13 @@ jobs:
           python3 .github/scripts/test_neutrino_ra.py
       - name: Check per-game RetroAchievements off and the launch-time first contact
         run: python3 .github/scripts/test_ra_game_off.py
+      - name: Check RA launch resources, optional network startup, SMAP PHY and transmit bounds
+        run: |
+          for t in launch_resources module_startup smap_phy smap_tx_wait receive_frame chunk_integrity \
+                   ingame_events identify client_mode menu_link support_check badge_rows ps1 \
+                   language_isolation upstream_client xerabora_browser; do
+            python3 ".github/scripts/test_ra_$t.py"
+          done
 
   bdm-host-tests:
     runs-on: ubuntu-24.04
