@@ -55,7 +55,6 @@ constexpr int SYS_DISC_NODISC_MS = 2000;
 #ifdef RETROACHIEVEMENTS
 #include "include/rawatch.h"
 #include "modules/network/common/ra_snap.h"
-#include "modules/network/smap-ingame/smap_opts.h"
 #endif
 
 #ifdef PADEMU
@@ -801,24 +800,6 @@ static void *GetModStorageLocation(const char *startup, unsigned compatFlags)
     return ((void *)OPL_MOD_STORAGE);
 }
 
-#ifdef RETROACHIEVEMENTS
-/* Fills in the in-game SMAP's launch options (smap_opts.h) in the copy ee_core will load. A driver without the
-   block (an older build) is left alone and waits for the link as it always did. */
-static void smapSetLinkOptional(void *irx, unsigned int size, int optional)
-{
-    u32 *w = (u32 *)irx;
-    unsigned int i, n = size / sizeof(u32);
-
-    for (i = 0; i + 2 < n; i++) {
-        if (w[i] == SMAP_OPTS_MAGIC0 && w[i + 1] == SMAP_OPTS_MAGIC1) {
-            w[i + 2] = optional ? 1 : 0;
-            return;
-        }
-    }
-    LOG("SYSTEM SMAP launch options not found\n");
-}
-#endif
-
 static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, unsigned int modules, void *ModuleStorage, int size_cdvdman_irx, void **cdvdman_irx, int size_mcemu_irx, void **mcemu_irx)
 { // Send IOP modules that core must use to Kernel RAM
     irxtab_t *irxtable;
@@ -872,13 +853,8 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
       GetWatchCount() is authoritative here because the launch legs have already
       run sbLoadWatchList() by this point; no list means nothing to send.
     */
-    // Only RetroAchievements asked for the network: the game itself runs from local storage, so the
-    // in-game SMAP must not wait on the link without limit (smap_opts.h).
-    int smapLinkOptional = 0;
-    if (!sysModeHasNoRATelemetry(mode_str) && gRATelemetry && host::launch().raWatchCount() > 0) {
-        smapLinkOptional = !(modules & CORE_IRX_ETH);
+    if (!sysModeHasNoRATelemetry(mode_str) && gRATelemetry && host::launch().raWatchCount() > 0)
         modules |= CORE_IRX_ETH;
-    }
 #endif
     // The network block driver owns the adapter in game; a second SMAP driver must never travel with it.
     if (sysModeIsNetBlock(mode_str))
@@ -1117,10 +1093,6 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
         if (curIrxSize > 0) {
             LOG("SYSTEM IRX %u address start: %p end: %p\n", GET_OPL_MOD_ID(irxptr_tab[i].info), irxptr, (void *)((u8 *)irxptr + curIrxSize));
             memcpy(irxptr, irxptr_tab[i].ptr, curIrxSize);
-#ifdef RETROACHIEVEMENTS
-            if (GET_OPL_MOD_ID(irxptr_tab[i].info) == OPL_MODULE_ID_SMAP)
-                smapSetLinkOptional(irxptr, curIrxSize, smapLinkOptional);
-#endif
 
             irxptr_tab[i].ptr = irxptr;
             irxptr = (void *)((u8 *)irxptr + ((curIrxSize + 0xF) & ~0xF));

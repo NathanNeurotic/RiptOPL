@@ -20,7 +20,6 @@
 
 #include "main.h"
 #include "xfer.h"
-#include "smap_opts.h"
 
 /*  There is a difference in how the transmissions are made,
     between this driver and the SONY original.
@@ -53,12 +52,6 @@
 #define DEV9_SMAP_INTR_MASK2    (SMAP_INTR_EMAC3 | SMAP_INTR_RXEND)
 
 struct SmapDriverData SmapDriverData;
-
-// Filled in by the menu for each launch (smap_opts.h). volatile: the menu writes it after the build.
-static volatile struct smap_launch_opts SmapLaunchOpts = {{SMAP_OPTS_MAGIC0, SMAP_OPTS_MAGIC1}, 0};
-
-// An optional link (RetroAchievements only) waits this many 200 ms polls for a forced-mode link: 10 s.
-#define SMAP_OPTIONAL_LINK_POLLS 50
 
 static unsigned int EnableAutoNegotiation = 1;
 static unsigned int EnablePinStrapConfig = 0;
@@ -167,9 +160,6 @@ static int InitPHY(struct SmapDriverData *SmapDrivPrivData)
                 break;
             if (i >= 5)
                 SmapDrivPrivData->LinkStatus = 0;
-            // RetroAchievements alone must never hold a local game's start: no link, no telemetry.
-            if (SmapLaunchOpts.linkOptional && i >= SMAP_OPTIONAL_LINK_POLLS)
-                return -1;
         }
 
         SmapDrivPrivData->LinkStatus = 1;
@@ -263,12 +253,9 @@ static int InitPHY(struct SmapDriverData *SmapDrivPrivData)
                         break;
                 }
 
-                if (i >= 0x1E) {
-                    // Every mode failed once (about 17 s). With an optional link, stop here instead of forever.
-                    if (SmapLaunchOpts.linkOptional)
-                        return -1;
+                if (i >= 0x1E)
                     goto RepeatAutoNegoProcess;
-                } else
+                else
                     SmapDrivPrivData->LinkStatus = 1;
             } else
                 SmapDrivPrivData->LinkStatus = 1;
