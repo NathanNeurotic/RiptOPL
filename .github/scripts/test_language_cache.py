@@ -142,22 +142,24 @@ int main()
     home = "mc1:OPL";
     clusters = 0;
     // Boot already has a different user-owned file; don't replace it.
-    assert(lngKeepLocalCopy(1) == LNG_CACHE_FAILED);
+    assert(lngKeepLocalCopy(1, 1) == LNG_CACHE_FAILED);
     same("mass0:BOOT/lang_Test.lng", data);
     assert(unlink("mass0:BOOT/lang_Test.lng") == 0);
-    assert(lngKeepLocalCopy(1) == LNG_CACHE_OK);
+    assert(lngKeepLocalCopy(1, 1) == LNG_CACHE_OK);
     same("mass0:BOOT/lang_Test.lng", "new translation");
     assert(access("mc1:OPL/lang_Test.lng", F_OK) != 0);
     // A supplied oversized font should report partial success, not fail the language.
     int font = open("server/font_Test.ttf", O_WRONLY | O_CREAT, 0600);
     assert(font >= 0 && ftruncate(font, 1024 * 1024 + 1) == 0);
     close(font);
-    assert(lngKeepLocalCopy(1) == LNG_CACHE_FONT_MISSING);
+    assert(lngLocalCopyHasFont(1));
+    assert(lngKeepLocalCopy(1, 0) == LNG_CACHE_OK);
+    assert(lngKeepLocalCopy(1, 1) == LNG_CACHE_FONT_MISSING);
     assert(access("mass0:BOOT/font_Test.ttf", F_OK) != 0);
     assert(lngNeedsLocalCopy(1));
     languages[0].sourcePriority = 2;
     assert(!lngNeedsLocalCopy(1));
-    assert(lngKeepLocalCopy(1) == LNG_CACHE_OK);
+    assert(lngKeepLocalCopy(1, 1) == LNG_CACHE_OK);
 
     char path[] = "mc1:/OPL/lang_Test.lng";
     lngCacheNormalize(path);
