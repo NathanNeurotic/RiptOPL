@@ -95,7 +95,7 @@ int RaBadge::vcdKey(item_list_t *support, int idx, const char *prefix, char *out
 {
     char path[256];
     const char *colon, *name;
-    int isVcd, sourceMode;
+    int isVcd, sourceMode, folder = -1;
 
     if (host::library().listRowView(support, idx) != LIB_VIEW_PS1)
         return 0;
@@ -106,13 +106,17 @@ int RaBadge::vcdKey(item_list_t *support, int idx, const char *prefix, char *out
         const base_game_info_t *game = gsOf(support)->hasGame() ? static_cast<const base_game_info_t *>(gsOf(support)->game(support, idx)) : NULL;
         isVcd = game != NULL && !strcasecmp(game->extension, ".VCD");
         sourceMode = support->mode;
+        if (isVcd)
+            folder = game->vcdFolder;
     }
     if (!isVcd || !bdmModeIsUSB(sourceMode) || prefix == NULL || (colon = strchr(prefix, ':')) == NULL)
         return -1;
     name = gsOf(support)->name(support, idx);
-    item_list_t ownerView;
-    item_list_t *owner = support->mode == FAV_MODE ? gFavSupport.ownerView(idx, &ownerView) : support;
-    int folder = vcdFolderForGame(owner, name);
+    if (support->mode == FAV_MODE) {
+        item_list_t ownerView;
+        item_list_t *owner = gFavSupport.ownerView(idx, &ownerView);
+        folder = vcdFolderForGame(owner, name);
+    }
     char root[64];
     if (folder < 0 || snprintf(root, sizeof(root), "%.*s/", (int)(colon - prefix) + 1, prefix) >= (int)sizeof(root) ||
         !vcdBuildGamePath(root, name, folder, ".VCD", path, sizeof(path)))
