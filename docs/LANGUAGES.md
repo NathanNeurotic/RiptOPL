@@ -117,6 +117,12 @@ Only files named `lang_<Name>.lng` (any case) count. A name appears once in the 
 higher-priority copy wins, including one whose folder only becomes readable after the storage
 drivers mount. A matching `font_<Name>.ttf`/`.otf` beside the file is loaded with it.
 
+The settings folder (and its `LNG/`) counts like the ELF's folder. When you pick a language under
+Settings > Language whose file was found only on a game device or server (a USB drive, SMB, UDPFS
+and so on), RiptOPL copies `lang_<Name>.lng`, and its font when that is 1 MB or smaller, into the
+settings folder. The next start then shows your language even when that device is unplugged or the
+server is not running. A larger font is not copied: the text is translated, with the default font.
+
 ## Right-to-left and CJK text
 
 Ported from [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2) build 104 by [akilluminati47](https://gitlab.com/akilluminati247) (`src/gfx/textshape.cpp`). NOT TESTED on hardware.

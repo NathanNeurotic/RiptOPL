@@ -10,7 +10,9 @@
 #include "include/gui.h" // guiLock/guiUnlock -- serialize the language name-list rebuild
 #include "include/sema_lock.h"
 #include <dirent.h>
+#include <fcntl.h>
 #include <limits.h>
+#include <unistd.h>
 
 static int guiLangID = 0;
 static char **lang_strs = internalEnglish;
@@ -588,6 +590,78 @@ int lngSetGuiValue(int langID, int fromDevice)
         }
     }
     return 0;
+}
+
+// Copy one file into dir (which ends in a separator), skipping files over maxSize. 1 = copied.
+static int lngCopyFile(const char *src, const char *dir, const char *fileName, int maxSize)
+{
+    char dst[256];
+    int n = snprintf(dst, sizeof(dst), "%s%s", dir, fileName);
+    if (n <= 0 || n >= (int)sizeof(dst))
+        return 0;
+    int in = open(src, O_RDONLY);
+    if (in < 0)
+        return 0;
+    int size = lseek(in, 0, SEEK_END);
+    lseek(in, 0, SEEK_SET);
+    char *data = size > 0 && size <= maxSize ? (char *)malloc(size) : NULL;
+    int ok = data != NULL && read(in, data, size) == size;
+    close(in);
+    if (ok) {
+        int out = open(dst, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+        ok = out >= 0 && write(out, data, size) == size;
+        if (out >= 0)
+            close(out);
+        if (!ok)
+            unlink(dst); // never leave half a file that the next boot would load
+    }
+    free(data);
+    return ok;
+}
+
+void lngKeepLocalCopy(int langID)
+{
+    const char *home = configGetHomePath();
+    if (langID <= 0 || langID > nLanguages || home == NULL || home[0] == '\0')
+        return;
+
+    char src[256], name[64];
+    host::ui().lock();
+    int fromDevice = languages[langID - 1].sourcePriority == 0;
+    int n = snprintf(src, sizeof(src), "%s", languages[langID - 1].filePath);
+    snprintf(name, sizeof(name), "%s", languages[langID - 1].name);
+    host::ui().unlock();
+    if (!fromDevice || n <= 0 || n >= (int)sizeof(src))
+        return; // already beside the ELF or with the settings
+
+    char dir[256];
+    size_t len = strlen(home);
+    n = snprintf(dir, sizeof(dir), "%s%s", home, (home[len - 1] == '/' || home[len - 1] == '\\' || home[len - 1] == ':') ? "" : "/");
+    if (n <= 0 || n >= (int)sizeof(dir))
+        return;
+
+    char fileName[80];
+    snprintf(fileName, sizeof(fileName), "lang_%s.lng", name);
+    if (!lngCopyFile(src, dir, fileName, 256 * 1024))
+        return;
+
+    // The language's font, when it has one beside the file, and it is small enough for a memory card.
+    char *slash = strrchr(src, '/');
+    if (slash == NULL)
+        slash = strrchr(src, '\\');
+    if (slash == NULL)
+        slash = strrchr(src, ':');
+    if (slash == NULL)
+        return;
+    static const char *const exts[] = {"ttf", "otf"};
+    for (unsigned int i = 0; i < 2; i++) {
+        snprintf(fileName, sizeof(fileName), "font_%s.%s", name, exts[i]);
+        int room = (int)(sizeof(src) - (slash + 1 - src));
+        if (snprintf(slash + 1, room, "%s", fileName) >= room)
+            return;
+        if (lngCopyFile(src, dir, fileName, 1024 * 1024))
+            return;
+    }
 }
 
 int lngGetGuiValue(void)

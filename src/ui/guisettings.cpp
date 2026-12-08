@@ -2786,6 +2786,7 @@ reshow_language:
             applyConfig(-1, langID, 1);
             if (lngGetGuiValue() == langID) {
                 configSetStr(configGetByType(CONFIG_OPL), CONFIG_OPL_LANGUAGE, langNamesSnap[langID]);
+                lngKeepLocalCopy(langID); // so it is there at the next start, with or without its server
                 menuReinitMainMenu();
             } else {
                 // The file was unreadable (its drive or server went away). The current language and the
