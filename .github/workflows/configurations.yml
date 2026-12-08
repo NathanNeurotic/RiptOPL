@@ -26,6 +26,7 @@ jobs:
         include:
           - {toolchain: gcc, target: {edition: ra, configuration: ingame_debug}}
           - {toolchain: llvm, target: {edition: ra, configuration: ingame_debug}}
+          - {toolchain: gcc, target: {edition: ra, configuration: diag}}
     env:
       PS2BUILD_HOME: ${{ github.workspace }}/.ps2dev
       PS2DEV_INSTALL_DIR: ${{ github.workspace }}/.ps2dev
