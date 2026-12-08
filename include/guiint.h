@@ -14,6 +14,8 @@ void guiResetNotifications(void);
 void guiShow(void);        // one frame of the active screen
 int guiInitComplete(void); // the deferred boot ops have all run
 void guiDrawBusy(int alpha);
+// One frame (any number, wrapped) of the theme's loading icon at full or partial alpha (0 to 0x80).
+void guiDrawLoadingIcon(int frame, int alpha);
 int guiScreenInMenu(void);
 
 // Deep copies of the NULL-terminated name lists (language/theme pickers). Defined in guisettings.cpp.

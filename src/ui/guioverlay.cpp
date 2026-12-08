@@ -56,13 +56,7 @@ void Overlays::draw()
 
 void Overlays::drawBusy(int alpha)
 {
-    if (gTheme->loadingIcon) {
-        GSTEXTURE *texture = thmGetTexture(LOAD0_ICON + (guiFrameId >> 1) % gTheme->loadingIconCount);
-        if (texture && texture->Mem) {
-            u64 mycolor = GS_SETREG_RGBA(0x80, 0x80, 0x80, alpha);
-            rmDrawPixmap(texture, gTheme->loadingIcon->posX, gTheme->loadingIcon->posY, gTheme->loadingIcon->aligned, gTheme->loadingIcon->width, gTheme->loadingIcon->height, gTheme->loadingIcon->scaled, mycolor, 0);
-        }
-    }
+    guiDrawLoadingIcon((guiFrameId >> 1), alpha);
 }
 
 void Overlays::drawSubMenuHints()
@@ -226,6 +220,18 @@ void guiDrawOverlays(void)
 void guiDrawBusy(int alpha)
 {
     gOverlays.drawBusy(alpha);
+}
+
+// One frame of the theme's loading icon (the busy animation), where the theme places it; none without one.
+void guiDrawLoadingIcon(int frame, int alpha)
+{
+    if (gTheme->loadingIcon && gTheme->loadingIconCount > 0) {
+        GSTEXTURE *texture = thmGetTexture(LOAD0_ICON + frame % gTheme->loadingIconCount);
+        if (texture && texture->Mem) {
+            u64 mycolor = GS_SETREG_RGBA(0x80, 0x80, 0x80, alpha);
+            rmDrawPixmap(texture, gTheme->loadingIcon->posX, gTheme->loadingIcon->posY, gTheme->loadingIcon->aligned, gTheme->loadingIcon->width, gTheme->loadingIcon->height, gTheme->loadingIcon->scaled, mycolor, 0);
+        }
+    }
 }
 
 void guiDrawSubMenuHints(void)
