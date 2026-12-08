@@ -118,8 +118,8 @@ if prepare.count('IOPCORE_COMPAT_SEEK_DELAY') != 1:
 
 # Mode 9 is the user's switch for the same delay on any game, OPL core only.
 iosupport = (root / 'include/iosupport.h').read_text(encoding='utf-8')
-if not re.search(r'#define COMPAT_MODE_9 0x100\b', iosupport) or not re.search(r'#define COMPAT_MODE_COUNT 9\b', iosupport):
-    failures.append('iosupport.h: COMPAT_MODE_9 must be 0x100 and COMPAT_MODE_COUNT 9, or the screen drops Mode 9')
+if not re.search(r'#define COMPAT_MODE_9\s+0x100\b', iosupport) or not re.search(r'#define COMPAT_MODE_COUNT (9|1\d)\b', iosupport):
+    failures.append('iosupport.h: COMPAT_MODE_9 must be 0x100 and COMPAT_MODE_COUNT at least 9, or the screen drops Mode 9')
 if '{UI_BOOL, COMPAT_MODE_BASE + 8, 1, 1, _STR_HINT_MODE9,' not in (root / 'src/ui/dialogs.cpp').read_text(encoding='utf-8'):
     failures.append('dialogs.cpp: the Compatibility screen has no Mode 9 checkbox')
 if 'diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 8, !neutrino);' not in (root / 'src/ui/guigame.cpp').read_text(encoding='utf-8'):

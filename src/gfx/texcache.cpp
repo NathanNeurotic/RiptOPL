@@ -121,6 +121,14 @@ void cacheDropArtOnNextLoad(void)
     image_cache_t::sDropArtBefore_ = image_cache_t::sGeneration_ + 1; // the caches made before the next theme load
 }
 
+void cacheDropLoadedArt(void)
+{
+    for (image_cache_t *c = image_cache_t::sLive_; c != NULL; c = c->nextLive_)
+        for (int i = 0; i < c->count_; i++)
+            if (c->content_[i].qr == NULL && c->content_[i].texture.Mem != NULL)
+                cacheClearItem(&c->content_[i], 1); // GUI thread: gsKit contact is correct here
+}
+
 int cacheIsPsbbnArt(const GSTEXTURE *txt)
 {
     if (txt == NULL)

@@ -16,10 +16,11 @@ enum { LIB_VIEW_PS1, LIB_VIEW_PS2, LIB_VIEW_MIXED };
 enum { IO_MENU_UPDATE_DEFFERED, SFX_CONFIRM };
 struct item_list_t { int mode, enabled; };
 struct menu_item { void *userdata; };
-static int view, indexEpoch, failEpoch, favourites, eth, vcd, hdl, dirty, queued, sounds;
+static int view, indexEpoch, failEpoch, dropped, favourites, eth, vcd, hdl, dirty, queued, sounds;
 static void artIndexInvalidate() { ++indexEpoch; }
 static void cacheInvalidateFailMemo() { assert(indexEpoch == failEpoch + 1); ++failEpoch; }
-static void checkEpoch() { assert(indexEpoch == 1 && failEpoch == 1); }
+static void cacheDropLoadedArt() { assert(failEpoch == 1); ++dropped; }
+static void checkEpoch() { assert(indexEpoch == 1 && failEpoch == 1 && dropped == 1); }
 static void loadFavourites() { checkEpoch(); ++favourites; }
 static void ethRequestCheckedRefresh() { checkEpoch(); ++eth; }
 static int libListViewActive(item_list_t *) { return view; }
@@ -31,17 +32,17 @@ static void sfxPlay(int kind) { assert(kind == SFX_CONFIRM); ++sounds; }
 ''' + function + r'''
 static void reset()
 {
-    indexEpoch = failEpoch = favourites = eth = vcd = hdl = dirty = queued = sounds = 0;
+    indexEpoch = failEpoch = dropped = favourites = eth = vcd = hdl = dirty = queued = sounds = 0;
 }
 int main()
 {
     menu_item menu = {nullptr};
     itemExecRefresh(&menu);
-    assert(!indexEpoch && !failEpoch && !sounds);
+    assert(!indexEpoch && !failEpoch && !dropped && !sounds);
     item_list_t list = {OTHER_MODE, 0};
     menu.userdata = &list;
     itemExecRefresh(&menu);
-    assert(!indexEpoch && !failEpoch && !sounds);
+    assert(!indexEpoch && !failEpoch && !dropped && !sounds);
     list.enabled = 1;
     for (int mode = FAV_MODE; mode <= OTHER_MODE; ++mode) {
         for (view = LIB_VIEW_PS1; view <= LIB_VIEW_MIXED; ++view) {
@@ -65,4 +66,4 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
                     str(src), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True, timeout=10)
-print("PASS: explicit Refresh reopens artwork misses before all source refresh paths")
+print("PASS: explicit Refresh reopens artwork misses and drops loaded art before all source refresh paths")

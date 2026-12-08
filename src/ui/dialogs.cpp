@@ -1237,9 +1237,14 @@ struct UIItem diaThemeConfig[] = {
     {UI_ENUM, UICFG_LIST_CFG_TEXT, 1, 1, _STR_HINT_LIST_CFG_TEXT, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SHOW_CLOCK}}},
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SHOW_CLOCK_MENUS}}},
     {UI_SPACER},
-    {UI_BOOL, UICFG_SHOW_CLOCK, 1, 1, _STR_HINT_SHOW_CLOCK, 0, 0, {.intvalue = {0, 0}}},
+    {UI_ENUM, UICFG_SHOW_CLOCK, 1, 1, _STR_HINT_SHOW_CLOCK_MENUS, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SHOW_TEMPERATURE}}},
+    {UI_SPACER},
+    {UI_BOOL, UICFG_SHOW_TEMPERATURE, 1, 1, _STR_HINT_SHOW_TEMPERATURE, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
     // Seconds the start-up screen waits for a saved theme whose drive is still coming up (RIPPS2 build 125 used 6). 0 = off.
@@ -1640,6 +1645,11 @@ struct UIItem diaCompatConfig[] = {
     {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_MODE9}}},
     {UI_SPACER},
     {UI_BOOL, COMPAT_MODE_BASE + 8, 1, 1, _STR_HINT_MODE9, -10, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_MODE10}}},
+    {UI_SPACER},
+    {UI_BOOL, COMPAT_MODE_BASE + 9, 1, 1, _STR_HINT_MODE10, -10, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
     {UI_BUTTON, COMPAT_NEUTRINO_ARGS, 1, 1, _STR_HINT_NEUTRINO_ARGS, 0, 0, {.label = {NULL, _STR_NEUTRINO_ARGS}}},

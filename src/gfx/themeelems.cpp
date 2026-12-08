@@ -337,7 +337,7 @@ static int thmTextRoom(int sx, int ry0, int ry1, int centred, const thm_box_t *b
 // DateTimeText's own data: the last clock text drawn (empty until the first draw, or with the clock off).
 typedef struct
 {
-    char text[20];
+    char text[24];
     int format;
     int read;
     clock_t lastRead;
@@ -346,7 +346,7 @@ typedef struct
 static int thmIsTextElem(int type)
 {
     return type == ELEM_TYPE_ATTRIBUTE_TEXT || type == ELEM_TYPE_STATIC_TEXT || type == ELEM_TYPE_ITEM_TEXT ||
-           type == ELEM_TYPE_GAME_COUNT_TEXT || type == ELEM_TYPE_DATE_TIME_TEXT;
+           type == ELEM_TYPE_GAME_COUNT_TEXT || type == ELEM_TYPE_DATE_TIME_TEXT || type == ELEM_TYPE_TEMPERATURE_TEXT;
 }
 
 // The row a single line of text occupies (fntRenderString's vertical placement, one MENU_ITEM_HEIGHT line).
@@ -365,7 +365,7 @@ static int thmElemBox(const theme_element_t *elem, thm_box_t *box)
     const char *shown = NULL;
     if (elem->type == ELEM_TYPE_STATIC_TEXT && elem->extended != NULL)
         shown = ((const mutable_text_t *)elem->extended)->value;
-    else if (elem->type == ELEM_TYPE_DATE_TIME_TEXT && elem->extended != NULL)
+    else if ((elem->type == ELEM_TYPE_DATE_TIME_TEXT || elem->type == ELEM_TYPE_TEMPERATURE_TEXT) && elem->extended != NULL)
         shown = ((const date_time_text_t *)elem->extended)->text;
     if (shown != NULL) {
         int sw = shown[0] != '\0' ? rmUnScaleX(fntCalcDimensions(elem->font, shown)) : 0;
@@ -435,7 +435,8 @@ void thmComputeTextRooms(theme_elems_t *elems)
             ry1 = elem->posY + elem->height;
         } else if (thmIsTextElem(elem->type)) {
             // Word-wrapped text already fits its box by wrapping.
-            if (elem->type != ELEM_TYPE_ITEM_TEXT && elem->type != ELEM_TYPE_DATE_TIME_TEXT && elem->extended != NULL &&
+            if (elem->type != ELEM_TYPE_ITEM_TEXT && elem->type != ELEM_TYPE_DATE_TIME_TEXT && elem->type != ELEM_TYPE_TEMPERATURE_TEXT &&
+                elem->extended != NULL &&
                 ((const mutable_text_t *)elem->extended)->sizingMode == SIZING_WRAP)
                 continue;
             sx = elem->posX;
@@ -565,49 +566,139 @@ void initGameCountText(const char *themePath, config_set_t *themeConfig, theme_t
 
 // DateTimeText //////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// Settings > Interface > Clock on Main Menu. The clock is read at most every 2 s, never per frame, and never
+// Settings > Interface > Clock (and Console Temperature). The clock is read at most every 2 s, never per frame, and never
 // from the network: the Date and Time page's zone gives local time. Unreadable clock: nothing is drawn.
 enum { DATE_TIME_BOTH = 0,
        DATE_TIME_TIME,
        DATE_TIME_DATE };
-
-static int (*sClockSource)(int t[5]);
-
-void thmSetClockSource(int (*source)(int t[5]))
-{
-    sClockSource = source;
-}
-
-static void drawDateTimeText(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
-{
-    date_time_text_t *dt = (date_time_text_t *)elem->extended;
-    clock_t now = clock();
-    int t[5];
-
-    if (dt == NULL || !gShowClock)
-        return;
-    if (!dt->read || now < dt->lastRead || now - dt->lastRead >= 2 * CLOCKS_PER_SEC) {
-        dt->read = 1;
-        dt->lastRead = now;
-        dt->text[0] = '\0';
-        if (sClockSource != NULL && sClockSource(t)) {
-            if (dt->format == DATE_TIME_TIME)
-                snprintf(dt->text, sizeof(dt->text), "%02d:%02d", t[3], t[4]);
-            else if (dt->format == DATE_TIME_DATE)
-                snprintf(dt->text, sizeof(dt->text), "%04d-%02d-%02d", t[0], t[1], t[2]);
-            else
-                snprintf(dt->text, sizeof(dt->text), "%04d-%02d-%02d %02d:%02d", t[0], t[1], t[2], t[3], t[4]);
-        }
-    }
-    if (dt->text[0] != '\0')
-        thmDrawElemText(elem, SIZING_NONE, dt->text, 0);
-}
 
 static void endDateTimeText(theme_element_t *elem)
 {
     free(elem->extended);
     free(elem);
 }
+
+static int (*sClockSource)(int t[6]);
+static int (*sTemperatureSource)(int *tenths);
+
+void thmSetClockSource(int (*source)(int t[6]))
+{
+    sClockSource = source;
+}
+
+void thmSetTemperatureSource(int (*source)(int *tenths))
+{
+    sTemperatureSource = source;
+}
+
+// One reading shared by every clock and temperature on screen (theme elements and the Start menu), so the console's
+// clock and sensor are asked at most every 2 s (1/4 s while the clock shows seconds) and 5 s.
+static struct
+{
+    int t[6], ok;
+    clock_t at;
+} sClockNow;
+static struct
+{
+    char text[12];
+    clock_t at;
+    int read;
+} sTemperatureNow;
+
+static int thmClockRead(int t[6])
+{
+    const clock_t now = clock(), every = gShowClock == SHOW_CLOCK_SECONDS ? CLOCKS_PER_SEC / 4 : 2 * CLOCKS_PER_SEC;
+    if (!gShowClock)
+        return 0;
+    if (sClockNow.at == 0 || now < sClockNow.at || now - sClockNow.at >= every) {
+        sClockNow.at = now | 1;
+        sClockNow.ok = sClockSource != NULL && sClockSource(sClockNow.t);
+    }
+    memcpy(t, sClockNow.t, sizeof(sClockNow.t));
+    return sClockNow.ok;
+}
+
+static void thmClockFormat(char *text, int size, int format)
+{
+    int t[6];
+    text[0] = '\0';
+    if (!thmClockRead(t))
+        return;
+    char time[12];
+    if (gShowClock == SHOW_CLOCK_SECONDS)
+        snprintf(time, sizeof(time), "%02d:%02d:%02d", t[3], t[4], t[5]);
+    else
+        snprintf(time, sizeof(time), "%02d:%02d", t[3], t[4]);
+    if (format == DATE_TIME_TIME)
+        snprintf(text, size, "%s", time);
+    else if (format == DATE_TIME_DATE)
+        snprintf(text, size, "%04d-%02d-%02d", t[0], t[1], t[2]);
+    else
+        snprintf(text, size, "%04d-%02d-%02d %s", t[0], t[1], t[2], time);
+}
+
+const char *thmClockText(void)
+{
+    static char text[24];
+    thmClockFormat(text, sizeof(text), DATE_TIME_TIME);
+    return text;
+}
+
+const char *thmTemperatureText(void)
+{
+    const clock_t now = clock();
+    int tenths;
+    if (!gShowTemperature)
+        return "";
+    if (!sTemperatureNow.read || now < sTemperatureNow.at || now - sTemperatureNow.at >= 5 * CLOCKS_PER_SEC) {
+        sTemperatureNow.read = 1;
+        sTemperatureNow.at = now;
+        // A failed read keeps the last good one, so the text does not blink away.
+        if (sTemperatureSource != NULL && sTemperatureSource(&tenths))
+            snprintf(sTemperatureNow.text, sizeof(sTemperatureNow.text), "%d.%dC", tenths / 10, tenths % 10);
+    }
+    return sTemperatureNow.text;
+}
+
+static void drawDateTimeText(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
+{
+    date_time_text_t *dt = (date_time_text_t *)elem->extended;
+
+    if (dt == NULL || !gShowClock)
+        return;
+    thmClockFormat(dt->text, sizeof(dt->text), dt->format);
+    if (dt->text[0] != '\0')
+        thmDrawElemText(elem, SIZING_NONE, dt->text, 0);
+}
+
+// TemperatureText: the console's temperature (Interface > Console Temperature, off by default).
+static void drawTemperatureText(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
+{
+    date_time_text_t *dt = (date_time_text_t *)elem->extended;
+    if (dt == NULL)
+        return;
+    snprintf(dt->text, sizeof(dt->text), "%s", thmTemperatureText());
+    if (dt->text[0] != '\0')
+        thmDrawElemText(elem, SIZING_NONE, dt->text, 0);
+}
+
+// While the setting is on, a wide sample until the first draw, so the text rooms worked out at load (and on
+// a change of the setting, thmRefreshFontSize) leave space for it. Off: no space.
+void thmTemperatureReserve(theme_element_t *elem)
+{
+    date_time_text_t *dt = (date_time_text_t *)elem->extended;
+    if (dt != NULL)
+        snprintf(dt->text, sizeof(dt->text), "%s", gShowTemperature ? "88.8C" : "");
+}
+
+void initTemperatureText(const char *themePath, config_set_t *themeConfig, theme_t *theme, theme_element_t *elem, const char *name)
+{
+    elem->extended = calloc(1, sizeof(date_time_text_t)); // thmElemBox reads its text
+    thmTemperatureReserve(elem);
+    elem->endElem = &endDateTimeText;
+    elem->drawElem = &drawTemperatureText;
+}
+
 
 void initDateTimeText(const char *themePath, config_set_t *themeConfig, theme_t *theme, theme_element_t *elem, const char *name)
 {

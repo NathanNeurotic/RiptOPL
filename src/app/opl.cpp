@@ -317,6 +317,7 @@ int gExitMenu; // EXIT_MENU_*: where the main menu's Exit goes
 int gClockZone = CLOCK_ZONE_CONSOLE;
 int gClockSummer;
 int gShowClock;
+int gShowTemperature;
 int gCrtFilter;
 char gCustomSettingsPath[64];
 int gEnableDebug;

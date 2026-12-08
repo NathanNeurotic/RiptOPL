@@ -36,7 +36,8 @@ Settings row, the page it is on and the key it is saved under, see
 | Sort Games | A to Z (an out-of-range saved value also reads as A to Z) | Settings → Interface |
 | Button Glyphs | White on a fresh install, so every screen's button pictures match. A saved choice, Theme included (the theme's own glyphs, or its `glyph_set` key), is kept | Settings → Theme Settings → Button Glyphs |
 | List Title and Description | Theme (as the theme shows them, or its `list_cfg_text` key) | Settings → Theme Settings → List Title and Description |
-| Clock on Main Menu | Off | Settings → Theme Settings → Clock on Main Menu |
+| Clock | Off | Settings → Theme Settings → Clock |
+| Console Temperature | Off | Settings → Theme Settings → Console Temperature |
 | GameID barcode | PS1 half On, PS2 half Off (shown as *On (POPSTARTER only)*) | Settings → Interface |
 
 Background music still needs a playable configured/default track. An enabled

@@ -57,6 +57,7 @@
 static char fmDir[FM_PATH_LEN];      // "" is the drive list
 static fm_entry_t *fmList_;          // the folder's entries (or the drives, by their roots)
 static char (*fmLabel)[FM_ROW_TEXT]; // a drive's words, or a card save's title ("" for none)
+#define FM_TITLE_UNREAD '\x01'      // fmLabel: a card save whose title is read when its row is shown
 static unsigned char *fmMarked;
 static int fmCount, fmPage, fmOpenFailed;
 
@@ -262,10 +263,12 @@ static void fmLoad(void)
         fmCount = 0;
         fmOpenFailed = 1;
     }
+    // A save's title is read from its icon.sys when its row is first shown (fmFill), not for every save on the
+    // card here: a full card took seconds to open, and again on the way back out of a save.
     for (i = 0; i < fmCount; i++) {
         fmLabel[i][0] = '\0';
         if (fmList_[i].isDir && fmIsMcPath(fmDir) && strlen(fmDir) == 5) // saves live in a card's root
-            fmCardTitle(fmList_[i].name, fmLabel[i], FM_ROW_TEXT);
+            fmLabel[i][0] = FM_TITLE_UNREAD;
     }
 }
 
@@ -336,10 +339,12 @@ static void fmFill(void)
             snprintf(fmRowText[r], FM_ROW_TEXT, "%s", _l(_STR_FM_UP));
         else if (!fmInFolder())
             snprintf(fmRowText[r], FM_ROW_TEXT, "%s", fmLabel[e]);
-        else if (fmList_[e].isDir)
+        else if (fmList_[e].isDir) {
+            if (fmLabel[e][0] == FM_TITLE_UNREAD)
+                fmCardTitle(fmList_[e].name, fmLabel[e], FM_ROW_TEXT);
             snprintf(fmRowText[r], FM_ROW_TEXT, "%s%.60s/%s%s%s", fmMarked[e] ? "* " : "", fmList_[e].name,
                      fmLabel[e][0] ? "   (" : "", fmLabel[e], fmLabel[e][0] ? ")" : "");
-        else {
+        } else {
             fmSizeText(fmList_[e].size, size, sizeof(size));
             snprintf(fmRowText[r], FM_ROW_TEXT, "%s%.60s   %s", fmMarked[e] ? "* " : "", fmList_[e].name, size);
         }

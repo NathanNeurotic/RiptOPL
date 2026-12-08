@@ -2263,6 +2263,13 @@ void menuRenderMenu()
     const int alpha = 0x80 * menuStartBack / MENU_START_FRAMES;
     setuiSideMenu(alpha, alpha, -16 * (MENU_START_FRAMES - menuStartFrame) / MENU_START_FRAMES, 1);
 
+    // Interface > Clock and Console Temperature (both off by default): the top right corner.
+    char status[40];
+    const char *clockText = thmClockText(), *tempText = thmTemperatureText();
+    snprintf(status, sizeof(status), "%s%s%s", clockText, clockText[0] && tempText[0] ? "   " : "", tempText);
+    if (status[0] != '\0')
+        fntRenderString(gTheme->fonts[0], gGuiScreenWidth - 24 - rmUnScaleX(fntCalcDimensions(gTheme->fonts[0], status)), 20, ALIGN_NONE, 0, 0, status, setuiText());
+
     // hints
     guiDrawSubMenuHints();
 }
@@ -2758,6 +2765,33 @@ static void menuFillPage(void)
     SignalSema(menuSemaId);
 }
 
+// A new device tab on the page: it comes in from the theme's background colour over about 0.3 s (RIPPS2 build 92's
+// Fade page transition, akilluminati47). Seen here as a change of selected_item, so every way of switching tabs gets it.
+#define MENU_TAB_FADE_S 0.30f
+
+static void menuTabFadeDraw(void)
+{
+    static struct menu_list *shown;
+    static clock_t start;
+    static int running;
+    if (selected_item != shown) {
+        if (shown != NULL) {
+            start = clock();
+            running = 1;
+        }
+        shown = selected_item;
+    }
+    if (!running)
+        return;
+    float t = (float)(clock() - start) / (float)CLOCKS_PER_SEC / MENU_TAB_FADE_S;
+    if (t < 0.0f || t >= 1.0f) {
+        running = 0;
+        return;
+    }
+    float k = (1.0f - t) * (1.0f - t);
+    rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, GS_SETREG_RGBA(gTheme->bgColor[0], gTheme->bgColor[1], gTheme->bgColor[2], (int)(0x80 * k)));
+}
+
 void menuRenderMain(void)
 {
     coverGlideFrame();
@@ -2793,6 +2827,7 @@ void menuRenderMain(void)
         menuFillPage();
     }
     menuRenderElements(kindElems);
+    menuTabFadeDraw();
 }
 
 int menuRenderLaunchCover(float in)

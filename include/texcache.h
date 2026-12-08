@@ -117,6 +117,7 @@ private:
     friend void cacheRehomeLoaded(image_cache_t *);
     friend void cacheDropCoversOnNextLoad(void);
     friend void cacheDropArtOnNextLoad(void);
+    friend void cacheDropLoadedArt(void);
     friend int cacheIsPsbbnArt(const GSTEXTURE *);
     friend GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *, int *, int *, char *, int);
     friend GSTEXTURE *cacheLookupTexture(image_cache_t *, int *, int *);
@@ -248,6 +249,12 @@ void cacheDropCoversOnNextLoad(void);
 /** Apps Art Source changed: the next theme load carries no loaded picture of any kind over (covers,
  * backgrounds, discs, logos, screenshots), so each is read again from the device now chosen. GUI thread. */
 void cacheDropArtOnNextLoad(void);
+
+/** Explicit Refresh: forget every game picture already loaded (covers, backgrounds, discs...), so a picture that was
+ * removed from the device stops showing and a replaced one is read again. Slots with a load in flight are left to it.
+ * Rows ask for their art again on the next frame. GUI thread.
+ */
+void cacheDropLoadedArt(void);
 
 /** 1 when txt is a cover the cache loaded from ART/PSBBN (cache_entry_t::psbbn). GUI thread, as the draws. */
 int cacheIsPsbbnArt(const GSTEXTURE *txt);

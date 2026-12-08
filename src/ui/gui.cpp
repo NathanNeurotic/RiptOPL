@@ -527,6 +527,7 @@ void guiInit(void)
 {
     // DateTimeText (gfx) draws the Date and Time page's local time; the zone logic lives up here in the UI.
     thmSetClockSource(&guiClockLocalNow);
+    thmSetTemperatureSource(&guiConsoleTemperature);
     gGui.init();
 }
 void guiEnd() { gGui.shutdown(); }

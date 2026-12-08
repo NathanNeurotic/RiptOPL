@@ -236,11 +236,13 @@ void itemExecRefresh(struct menu_item *curMenu)
     item_list_t *support = static_cast<item_list_t *>(curMenu->userdata);
 
     if (support && support->enabled) {
-        // Explicit Refresh is a request to look for newly added artwork too.
-        // Reopen cached misses and directory listings without evicting loaded
-        // textures or reintroducing retries on every automatic list rebuild.
+        // Explicit Refresh is a request to look again at artwork too: reopen cached misses and directory
+        // listings (newly added art). Automatic list rebuilds never do this, so they keep their caches.
         artIndexInvalidate();
         cacheInvalidateFailMemo();
+        // ...and for artwork removed or replaced since it was loaded: drop the loaded pictures, so each is read
+        // again or shows as missing (a removed cover stayed until the console restarted).
+        cacheDropLoadedArt();
         // FAV has no device to rescan: loadFavourites() re-reads favourites.bin and schedules its
         // own rebuild. HDD's VCD view is intentionally cached across ordinary L3 flips, so an
         // explicit user Refresh must invalidate that cache before posting the deferred update.

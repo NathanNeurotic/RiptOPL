@@ -74,7 +74,7 @@ static int sysNeutrinoRADirOnNetwork(const char *p, const char *a) { (void)p; (v
 #endif
 static char lastArgs[14][256];
 static int bdmGetLoadedNetProtocol(void) { return 0; }
-static int convertCompatmaskToModes(int mask) { return mask; }
+static int convertCompatmaskToModes(int mask, char *out, int size) { return mask > 0 ? snprintf(out, size, "%d", mask) : (out[0] = 0); }
 static const char *_l(int id) { lastWarning = id; raWarnings += id == _STR_RA_NEUTRINO_UNTRACKED; return ""; }
 static void guiWarning(const char *msg, int secs) { (void)msg; (void)secs; }
 static void launchDiagRefuse(int reason) { (void)reason; refuses++; }

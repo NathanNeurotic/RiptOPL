@@ -110,8 +110,10 @@ typedef struct {
 } theme_t;
 ''' + function(elems, 'void itemsListFit(') + r'''
 static int loadedFontSize = FONT_SIZE_DEFAULT;
+static int loadedShowTemperature, gShowTemperature, reserves;
 static theme_t *gTheme;
-enum { ELEM_TYPE_ITEMS_LIST = 1 };
+enum { ELEM_TYPE_ITEMS_LIST = 1, ELEM_TYPE_TEMPERATURE_TEXT = 2 };
+static void thmTemperatureReserve(theme_element_t *elem) { assert(elem != NULL); reserves++; }
 static int rooms, resets;
 static void thmComputeTextRooms(theme_elems_t *family) { assert(family != NULL); rooms++; }
 typedef struct { void *pagestart, *current; } menu_item_t;
