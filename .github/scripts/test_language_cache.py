@@ -7,7 +7,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 source = (ROOT / "src/core/lang.cpp").read_text()
 start = source.index("static int lngCacheHasRoom(")
-end = source.index("static int lngCacheDir(", start)
+end = source.index("int lngGetGuiValue(void)", start)
 cache = source[start:end]
 
 harness = r"""
@@ -41,6 +41,17 @@ static int mcSync(int mode, void *, int *result)
     return 1;
 }
 static void DelayThread(int) {}
+enum { LNG_CACHE_FAILED = 0, LNG_CACHE_OK, LNG_CACHE_FONT_MISSING };
+struct language_t { const char *filePath; const char *name; unsigned char sourcePriority; };
+static language_t languages[] = {{"server/lang_Test.lng", "Test", 0}};
+static int nLanguages = 1;
+static char gBootDir[256] = "mass0:BOOT";
+static const char *home = "mc0:OPL";
+static const char *configGetHomePath() { return home; }
+namespace host {
+struct Ui { void lock() {} void unlock() {} };
+static Ui &ui() { static Ui u; return u; }
+}
 static int failWrite = 0;
 static int cacheWrite(int fd, const void *data, size_t size)
 {
@@ -124,6 +135,29 @@ int main()
     assert(lngCopyFile("source.lng", mc, "font_Test.ttf", 1) == 0);
     assert(lngCopyFile("missing.ttf", mc, "font_Test.ttf", 1024) == -1);
     assert(access("mc0:OPL/font_Test.ttf", F_OK) != 0);
+
+    // The full-card fallback is limited to a boot-scanned directory.
+    assert(mkdir("server", 0700) == 0);
+    put("server/lang_Test.lng", "new translation");
+    home = "mc1:OPL";
+    clusters = 0;
+    // Boot already has a different user-owned file; don't replace it.
+    assert(lngKeepLocalCopy(1) == LNG_CACHE_FAILED);
+    same("mass0:BOOT/lang_Test.lng", data);
+    assert(unlink("mass0:BOOT/lang_Test.lng") == 0);
+    assert(lngKeepLocalCopy(1) == LNG_CACHE_OK);
+    same("mass0:BOOT/lang_Test.lng", "new translation");
+    assert(access("mc1:OPL/lang_Test.lng", F_OK) != 0);
+    // A supplied oversized font should report partial success, not fail the language.
+    int font = open("server/font_Test.ttf", O_WRONLY | O_CREAT, 0600);
+    assert(font >= 0 && ftruncate(font, 1024 * 1024 + 1) == 0);
+    close(font);
+    assert(lngKeepLocalCopy(1) == LNG_CACHE_FONT_MISSING);
+    assert(access("mass0:BOOT/font_Test.ttf", F_OK) != 0);
+    assert(lngNeedsLocalCopy(1));
+    languages[0].sourcePriority = 2;
+    assert(!lngNeedsLocalCopy(1));
+    assert(lngKeepLocalCopy(1) == LNG_CACHE_OK);
 
     char path[] = "mc1:/OPL/lang_Test.lng";
     lngCacheNormalize(path);
