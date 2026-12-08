@@ -138,6 +138,19 @@ int main()
         char t[24];
         igrmSigned(igrmSigned(t, "X ", xy[0] - in.gsmX0), "   Y ", xy[1] - in.gsmY0);
         CHECK(!strcmp(t, "X -12   Y 6"));
+#ifdef IGRM_ACH
+        // all six items (cheats, achievements and GSM): every row stays above the second separator
+        in.raBuilt = 1;
+        igrmListItems(&in);
+        CHECK(igrmItems == 6);
+        for (int sel = 0; sel < 6; sel += 5) {
+            igrmTestPage(&in, 0, sel, 0, 1, 1, rgb);
+            CHECK(count_colour(rgb + ROW_SEP2 * PW * 3, PW * (PH - ROW_SEP2), C_ITEM) == 0);
+            CHECK(count_colour(rgb + ROW_SEP2 * PW * 3, PW * (PH - ROW_SEP2), C_SEL) == 0);
+        }
+        put_ppm("six-items", rgb, PW, PH);
+        in.raBuilt = 0;
+#endif
         in.gsmXY = NULL;
         igrmListItems(&in);
         CHECK(igrmItems == 4);

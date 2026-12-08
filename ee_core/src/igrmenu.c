@@ -145,6 +145,7 @@ typedef struct
 static igrm_line_t *igrmLine; // on the IGR thread's stack while the menu is open
 static int igrmLines;
 static int igrmBarY;                // the selected row's bar, in panel units
+static int igrmBarH = 11;           // its height
 static int igrmSep2 = ROW_SEP2;     // the second separator's row (-1: none, as the CHEATS page has)
 static int igrmSx, igrmSy, igrmBpp; // scale, and the shown frame's bytes per pixel
 
@@ -369,16 +370,18 @@ static void igrmCompose(const igrm_info_t *in, int sel, int armed)
 {
     char s[40], *p;
     const char *ok = IGRM_OK(in), *back = IGRM_BACK(in);
-    int i, y = ROW_INFO0, id;
+    int i, y = ROW_INFO0, id, step;
 
     igrmLines = 0;
     igrmTitle("PAUSED", in->gameId);
     igrmListItems(in);
-    igrmBarY = ROW_ITEM0 + sel * ITEM_STEP - 2;
+    step = igrmItems > 5 ? ITEM_STEP - 2 : ITEM_STEP; // six rows fit above the second separator 8 apart
+    igrmBarY = ROW_ITEM0 + sel * step - (step == ITEM_STEP ? 2 : 1);
+    igrmBarH = step + 1;
     for (i = 0; i < igrmItems; i++) {
         if (i == sel)
-            igrmText(ROW_ITEM0 + i * ITEM_STEP, TEXT_X, C_SEL, "\x03");
-        igrmText(ROW_ITEM0 + i * ITEM_STEP, ITEM_X, i == sel ? C_SEL : C_ITEM, igrmName[igrmIds[i]]);
+            igrmText(ROW_ITEM0 + i * step, TEXT_X, C_SEL, "\x03");
+        igrmText(ROW_ITEM0 + i * step, ITEM_X, i == sel ? C_SEL : C_ITEM, igrmName[igrmIds[i]]);
     }
     id = igrmIds[sel];
 
@@ -538,6 +541,7 @@ static void igrmComposeCheats(const igrm_info_t *in, int top, int sel, int full)
     igrmTitle("CHEATS", s);
     igrmSep2 = -1;
     igrmBarY = ROW_ITEM0 + (sel - top) * ITEM_STEP - 2;
+    igrmBarH = 11;
     for (i = 0; i < CHEAT_ROWS && top + i < (int)in->cheats->count; i++) {
         const igr_cheat_t *c = &row[top + i];
         y = ROW_ITEM0 + i * ITEM_STEP;
@@ -562,7 +566,7 @@ static int igrmBase(int ux, int uy)
         return C_PANEL;
     if (uy == ROW_SEP1 || uy == igrmSep2)
         return C_SEP;
-    if (uy >= igrmBarY && uy < igrmBarY + 11)
+    if (uy >= igrmBarY && uy < igrmBarY + igrmBarH)
         return C_BAR;
     return C_PANEL;
 }
@@ -777,6 +781,10 @@ int igrmTestPage(const igrm_info_t *in, int page, int sel, int armed, int sx, in
 #define PAD_CROSS  0x4000
 
 #define IGRM_SECOND    294912000u // COP0 Count ticks: the EE's clock
+#ifdef IGRM_GSM
+static s32 igrmGsm0[2]; // SCREEN POSITION's launch offsets
+static int igrmGsmSet;
+#endif
 static int igrmPending; // ticks the engine has not taken yet (CheatLiveApply was busy): tried again at every open
 
 static inline u32 igrmCount(void)
@@ -1121,10 +1129,20 @@ int IGR_MenuRun(u16 (*buttons)(void))
         }
     }
 #ifdef IGRM_GSM
-    info.gsmXY = config->EnableGSMOp ? GSMOffsets : NULL;
+    // Only where a replay moves the picture: GSM's write breakpoint was on when the menu opened (DWE, BED off), and
+    // the game set DISPLAY1 or DISPLAY2 for it to adapt.
+    info.gsmXY = config->EnableGSMOp && (bpc & 0x20008000) == 0x20000000 &&
+                         (GSMSourceGSRegs[SRC_DISPLAY1] | GSMSourceGSRegs[SRC_DISPLAY2]) ?
+                     GSMOffsets :
+                     NULL;
     if (info.gsmXY != NULL) {
-        info.gsmX0 = info.gsmXY[0];
-        info.gsmY0 = info.gsmXY[1];
+        if (!igrmGsmSet) { // the offsets this game launched with, kept from the first opening (the overlay stays)
+            igrmGsm0[0] = info.gsmXY[0];
+            igrmGsm0[1] = info.gsmXY[1];
+            igrmGsmSet = 1;
+        }
+        info.gsmX0 = igrmGsm0[0];
+        info.gsmY0 = igrmGsm0[1];
     }
 #endif
 #ifdef IGRM_ACH
