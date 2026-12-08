@@ -251,6 +251,17 @@ browse_smb3only() { # SMB 3.0 and up only: the menu must list and open it, negot
 run "in-game reader: UTF-8 names to UTF-16 (put_utf16)" ./utf16
 # Nothing listens on port 1 of 127.0.0.1: the TCP connect itself is refused.
 run "browse driver: a closed port fails as no connection (menu error 300)" timeout 60 ./stages 127.0.0.1 1 ps2 secret PS2SMB conn
+# A server that accepts the connection, then closes it on NEGOTIATE (as an SMB1-only one may): the
+# connection worked, so this is no dialect in common, not no connection.
+python3 -c 'import socket
+s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 0)); s.listen(8)
+print(s.getsockname()[1], flush=True)
+while True:
+    c, _ = s.accept(); c.recv(4096); c.close()' >"$work/hangup.port" &
+hangup_pid=$!
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -s "$work/hangup.port" ] && break; sleep 0.2; done
+run "browse driver: a server that hangs up on NEGOTIATE fails as no common dialect (menu error 306)" timeout 60 ./stages 127.0.0.1 "$(cat "$work/hangup.port")" ps2 secret PS2SMB prot
+kill "$hangup_pid" 2>/dev/null || true
 run "browse driver: READ data at DataOffset (signed and not), short or oversized READ replies refused" ./readreply
 for signing in mandatory disabled; do
     write_conf "$signing" ""

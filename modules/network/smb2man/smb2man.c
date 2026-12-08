@@ -665,11 +665,14 @@ static struct usmb2_context *smb2man_connect(int *dialect)
     if (rv == -2) {
         smb2man_sock_close(u->fd);
         u->fd = smb2man_tcp_connect();
-        rv = u->fd < 0 ? -1 : smb2man_negotiate(u, 0x0300, 0x0302, &sign_required);
+        if (u->fd < 0) { // the reconnect for SMB 3.x failed: still no connection
+            free(u);
+            return NULL;
+        }
+        rv = smb2man_negotiate(u, 0x0300, 0x0302, &sign_required);
     }
     if (rv < 0) {
-        if (u->fd >= 0)
-            *dialect = -SMB_DEVCTL_LOGON_ERR_PROT;
+        *dialect = -SMB_DEVCTL_LOGON_ERR_PROT; // also when the server closed the socket on NEGOTIATE
     } else if (usmb2_sessionsetup(u) != 0) {
         *dialect = -SMB_DEVCTL_LOGON_ERR_LOGON;
         rv = -1;
