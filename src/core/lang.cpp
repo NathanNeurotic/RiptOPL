@@ -10,6 +10,9 @@
 #include "include/gui.h" // guiLock/guiUnlock -- serialize the language name-list rebuild
 #include "include/sema_lock.h"
 #include <dirent.h>
+#include <errno.h>
+#include <libmc.h>
+#include <delaythread.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <unistd.h>
@@ -592,78 +595,272 @@ int lngSetGuiValue(int langID, int fromDevice)
     return 0;
 }
 
-// Copy one file into dir (which ends in a separator), skipping files over maxSize. 1 = copied.
-// The whole source is read before the destination is opened, so a source that fails or is cut
-// mid-read never costs the copy already there. No rename: memory cards have none.
+// Keep space for the configuration and memory-card directory metadata. mcGetInfo
+// reports free 1 KiB clusters on PS2 cards; never guess when the query fails.
+static int lngCacheHasRoom(const char *dir, int size)
+{
+    if (strncmp(dir, "mc", 2) != 0)
+        return 1; // other drivers do not share a portable free-space API
+    if ((dir[2] != '0' && dir[2] != '1') || dir[3] != ':')
+        return 0;
+    int type = 0, freeClusters = -1, format = 0, result = -1;
+    if (mcGetInfo(dir[2] - '0', 0, &type, &freeClusters, &format) != 0 ||
+        mcSync(MC_WAIT, NULL, &result) != 1 || result < -1 ||
+        type != sceMcTypePS2 || format != MC_FORMATTED)
+        return 0;
+    return freeClusters >= (size + 1023) / 1024 + 64 + 2;
+}
+
+// Read/write may return a short positive count on a network or storage driver.
+static int lngCacheRead(int fd, char *data, int size)
+{
+    for (int done = 0; done < size;) {
+        int n = read(fd, data + done, size - done);
+        if (n <= 0)
+            return 0;
+        done += n;
+    }
+    return 1;
+}
+
+// mcman expects paths without the slash after the device colon. A card may
+// also report "changed card" on the first open (see filemgr.cpp).
+static int lngCacheIsMc(const char *path)
+{
+    return !strncmp(path, "mc0:", 4) || !strncmp(path, "mc1:", 4);
+}
+
+static void lngCacheNormalize(char *path)
+{
+    if (lngCacheIsMc(path) && path[4] == '/' && path[5] != '\0')
+        memmove(path + 4, path + 5, strlen(path + 5) + 1);
+}
+
+static int lngCacheOpenRead(const char *path)
+{
+    char normalized[256];
+    if (snprintf(normalized, sizeof(normalized), "%s", path) >= (int)sizeof(normalized))
+        return -1;
+    lngCacheNormalize(normalized);
+    int fd = -1;
+    for (int tries = 0; tries < (lngCacheIsMc(path) ? 4 : 1); tries++) {
+        fd = open(normalized, O_RDONLY);
+        if (fd >= 0 || errno == ENOENT)
+            break;
+        if (lngCacheIsMc(path))
+            DelayThread(50 * 1000);
+    }
+    return fd;
+}
+
+static int lngCacheMatches(int fd, const char *data, int size)
+{
+    char block[512];
+    int ok = lseek(fd, 0, SEEK_END) == size && lseek(fd, 0, SEEK_SET) == 0;
+    for (int done = 0; ok && done < size;) {
+        int count = size - done > (int)sizeof(block) ? (int)sizeof(block) : size - done;
+        ok = lngCacheRead(fd, block, count) && memcmp(block, data + done, count) == 0;
+        done += count;
+    }
+    return ok;
+}
+
+// stat() on PS2 memory cards can report nonexistent entries as present.
+// Require a readable directory with no case-insensitive match before creating.
+static int lngCacheAbsent(const char *dir, const char *name)
+{
+    DIR *folder = opendir(dir);
+    if (folder == NULL)
+        return 0;
+    int absent = 1;
+    struct dirent *entry;
+    errno = 0;
+    while ((entry = readdir(folder)) != NULL) {
+        if (!strcasecmp(entry->d_name, name)) {
+            absent = 0;
+            break;
+        }
+    }
+    if (errno != 0)
+        absent = 0;
+    closedir(folder);
+    return absent;
+}
+
+// 1 = a complete matching copy is available, 0 = not cached, -1 = source absent.
+// Never truncate or remove an existing destination, even if it differs from the
+// server's copy. A failed new write removes only the file created by this call.
 static int lngCopyFile(const char *src, const char *dir, const char *fileName, int maxSize)
 {
     char dst[256];
     int n = snprintf(dst, sizeof(dst), "%s%s", dir, fileName);
     if (n <= 0 || n >= (int)sizeof(dst))
         return 0;
-    int in = open(src, O_RDONLY);
+    int in = lngCacheOpenRead(src);
     if (in < 0)
-        return 0;
-    int size = lseek(in, 0, SEEK_END);
-    lseek(in, 0, SEEK_SET);
+        return errno == ENOENT ? -1 : 0;
+    off_t sourceSize = lseek(in, 0, SEEK_END);
+    int size = sourceSize > 0 && sourceSize <= maxSize ? (int)sourceSize : 0;
     char *data = size > 0 && size <= maxSize ? (char *)malloc(size) : NULL;
-    int ok = data != NULL && read(in, data, size) == size;
+    int ok = data != NULL && lseek(in, 0, SEEK_SET) == 0 && lngCacheRead(in, data, size);
     close(in);
-    if (ok) {
-        int out = open(dst, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-        ok = out >= 0 && write(out, data, size) == size;
-        if (out >= 0 && close(out) < 0)
+    if (!ok) {
+        free(data);
+        return 0;
+    }
+
+    int existing = lngCacheOpenRead(dst);
+    if (existing >= 0) {
+        // An identical cache is already good, including on a full card.
+        ok = lngCacheMatches(existing, data, size);
+        close(existing);
+        free(data);
+        return ok;
+    }
+    if (!lngCacheHasRoom(dir, size) || !lngCacheAbsent(dir, fileName)) {
+        free(data);
+        return 0;
+    }
+    lngCacheNormalize(dst);
+    // Check absence above too: not every PS2 filesystem enforces O_EXCL.
+    int out = open(dst, O_WRONLY | O_CREAT | O_EXCL, 0666);
+    ok = out >= 0;
+    if (out >= 0) {
+        for (int done = 0; ok && done < size;) {
+            int count = write(out, data + done, size - done);
+            if (count <= 0)
+                ok = 0;
+            else
+                done += count;
+        }
+        if (close(out) < 0)
             ok = 0;
+        if (ok) {
+            // Read back the new file, as the File Manager does on memory cards.
+            int check = lngCacheOpenRead(dst);
+            ok = check >= 0 && lngCacheMatches(check, data, size);
+            if (check >= 0)
+                close(check);
+        }
         if (!ok)
-            unlink(dst); // a short file would load as a broken language
+            unlink(dst);
     }
     free(data);
     return ok;
 }
 
-void lngKeepLocalCopy(int langID)
+static int lngCacheDir(const char *path, char *dir, size_t size)
 {
-    const char *home = configGetHomePath();
-    if (langID <= 0 || langID > nLanguages || home == NULL || home[0] == '\0')
-        return;
+    if (path == NULL || path[0] == '\0')
+        return 0;
+    // Only the settings/boot directories on supported storage paths. Never
+    // cache to an SMB/UDPFS share; mass may represent a BDM-backed network disk.
+    if (strncmp(path, "mc0:", 4) && strncmp(path, "mc1:", 4) &&
+        strncmp(path, "mass", 4) && strncmp(path, "mmce", 4) &&
+        strncmp(path, "pfs", 3))
+        return 0;
+    size_t len = strlen(path);
+    int n = snprintf(dir, size, "%s%s", path, (path[len - 1] == '/' || path[len - 1] == ':') ? "" : "/");
+    return n > 0 && (size_t)n < size;
+}
 
+int lngNeedsLocalCopy(int langID)
+{
+    host::ui().lock();
+    int needs = langID > 0 && langID <= nLanguages && languages[langID - 1].sourcePriority == 0;
+    host::ui().unlock();
+    return needs;
+}
+
+int lngLocalCopyHasFont(int langID)
+{
+    char path[256], name[96];
+    host::ui().lock();
+    if (langID <= 0 || langID > nLanguages) {
+        host::ui().unlock();
+        return 0;
+    }
+    int n = snprintf(path, sizeof(path), "%s", languages[langID - 1].filePath);
+    int len = snprintf(name, sizeof(name), "%s", languages[langID - 1].name);
+    host::ui().unlock();
+    if (n <= 0 || n >= (int)sizeof(path) || len <= 0 || len >= (int)sizeof(name))
+        return 0;
+    char *slash = strrchr(path, '/');
+    if (slash == NULL)
+        slash = strrchr(path, '\\');
+    if (slash == NULL)
+        slash = strrchr(path, ':');
+    if (slash == NULL)
+        return 0;
+    static const char *const exts[] = {"ttf", "otf"};
+    int room = (int)(sizeof(path) - (slash + 1 - path));
+    for (unsigned int i = 0; i < 2; i++) {
+        if (snprintf(slash + 1, room, "font_%s.%s", name, exts[i]) >= room)
+            return 0;
+        int fd = lngCacheOpenRead(path);
+        if (fd >= 0) {
+            close(fd);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int lngKeepLocalCopy(int langID, int copyFont)
+{
     char src[256], name[96];
     host::ui().lock();
+    if (langID <= 0 || langID > nLanguages) {
+        host::ui().unlock();
+        return LNG_CACHE_FAILED;
+    }
     int fromDevice = languages[langID - 1].sourcePriority == 0;
     int n = snprintf(src, sizeof(src), "%s", languages[langID - 1].filePath);
     int nameLen = snprintf(name, sizeof(name), "%s", languages[langID - 1].name);
     host::ui().unlock();
-    if (!fromDevice || n <= 0 || n >= (int)sizeof(src) || nameLen <= 0 || nameLen >= (int)sizeof(name))
-        return; // already beside the ELF or with the settings, or a name too long to copy whole
+    if (!fromDevice)
+        return LNG_CACHE_OK;
+    if (n <= 0 || n >= (int)sizeof(src) || nameLen <= 0 || nameLen >= (int)sizeof(name))
+        return LNG_CACHE_FAILED;
 
-    char dir[256];
-    size_t len = strlen(home);
-    n = snprintf(dir, sizeof(dir), "%s%s", home, (home[len - 1] == '/' || home[len - 1] == '\\' || home[len - 1] == ':') ? "" : "/");
-    if (n <= 0 || n >= (int)sizeof(dir))
-        return;
-
-    char fileName[112];
+    char dir[256] = {0}, fileName[112];
     snprintf(fileName, sizeof(fileName), "lang_%s.lng", name);
-    if (!lngCopyFile(src, dir, fileName, 256 * 1024))
-        return;
+    // The only automatic fallback is beside the ELF: boot discovery already
+    // scans it. Never start another device or write to an arbitrary card.
+    if (!lngCacheDir(configGetHomePath(), dir, sizeof(dir)) ||
+        lngCopyFile(src, dir, fileName, 256 * 1024) != 1) {
+        char first[256];
+        snprintf(first, sizeof(first), "%s", dir);
+        if (!lngCacheDir(gBootDir, dir, sizeof(dir)) || !strcmp(first, dir) ||
+            lngCopyFile(src, dir, fileName, 256 * 1024) != 1)
+            return LNG_CACHE_FAILED;
+    }
 
-    // The language's font, when it has one beside the file, and it is small enough for a memory card.
+    if (!copyFont)
+        return LNG_CACHE_OK; // user explicitly chose a text-only cache
+
     char *slash = strrchr(src, '/');
     if (slash == NULL)
         slash = strrchr(src, '\\');
     if (slash == NULL)
         slash = strrchr(src, ':');
     if (slash == NULL)
-        return;
+        return LNG_CACHE_FONT_MISSING;
+    // Follow the loader's font precedence. Do not assume a supplied font is
+    // unnecessary: the built-in font does not cover every language.
     static const char *const exts[] = {"ttf", "otf"};
     for (unsigned int i = 0; i < 2; i++) {
         snprintf(fileName, sizeof(fileName), "font_%s.%s", name, exts[i]);
         int room = (int)(sizeof(src) - (slash + 1 - src));
         if (snprintf(slash + 1, room, "%s", fileName) >= room)
-            return;
-        if (lngCopyFile(src, dir, fileName, 1024 * 1024))
-            return;
+            return LNG_CACHE_FONT_MISSING;
+        int copied = lngCopyFile(src, dir, fileName, 1024 * 1024);
+        if (copied == 1)
+            return LNG_CACHE_OK;
+        if (copied == 0)
+            return LNG_CACHE_FONT_MISSING;
     }
+    return LNG_CACHE_OK; // no matching custom font exists
 }
 
 int lngGetGuiValue(void)

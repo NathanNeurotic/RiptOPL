@@ -32,6 +32,7 @@
 #include "include/gamesource.h"
 #include "include/rahash.h"
 #include "include/bdmsupport.h"
+#include "include/ethsupport.h"
 #include "include/favsupport.h"
 #include "include/host.h"
 #include "include/libview.h" // LIB_VIEW_PS1
@@ -127,9 +128,9 @@ int RaBadge::watchListExists(const char *prefix, const char *serial, int localOn
     if (stat(path, &st) == 0 && st.st_size > 0)
         return 1;
 
-    /* The same fallback the loader uses: lists prepared on the PC live
-       on the share. */
-    if (!localOnly && strncmp(prefix, "smb0:", 5) != 0) {
+    /* Lists prepared on the PC may live on the share. A cosmetic lookup must
+       never probe an unmounted SMB share during a local game-list refresh. */
+    if (!localOnly && strncmp(prefix, "smb0:", 5) != 0 && ethIsSMBShareConnected()) {
         snprintf(path, sizeof(path), "smb0:RA/%s.wl", serial);
         if (stat(path, &st) == 0 && st.st_size > 0)
             return 1;

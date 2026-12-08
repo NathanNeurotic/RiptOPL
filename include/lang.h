@@ -31,10 +31,13 @@ int lngSetGuiValue(int langID, int fromDevice = 0);
 // The Language page's pick stays until the menu exits: a device that comes up later does not switch back
 // to the saved language, which would also free strings an open Settings page still draws.
 void lngHoldPick(void);
-// After the Language page picks a language whose file is on a game device or server (not beside the ELF or the
-// settings), copy the .lng and its font (up to 1 MB) to the settings folder, so the next start finds it without
-// that device or server. A failed copy changes nothing.
-void lngKeepLocalCopy(int langID);
+// Optional offline language cache. Existing files are never overwritten.
+enum { LNG_CACHE_FAILED = 0,
+       LNG_CACHE_OK,
+       LNG_CACHE_FONT_MISSING };
+int lngNeedsLocalCopy(int langID);
+int lngLocalCopyHasFont(int langID);
+int lngKeepLocalCopy(int langID, int copyFont);
 int lngGetGuiValue(void);
 int lngFindGuiID(const char *lang);
 char **lngGetGuiList(void);

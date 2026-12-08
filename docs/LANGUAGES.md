@@ -118,10 +118,9 @@ higher-priority copy wins, including one whose folder only becomes readable afte
 drivers mount. A matching `font_<Name>.ttf`/`.otf` beside the file is loaded with it.
 
 The settings folder (and its `LNG/`) counts like the ELF's folder. When you pick a language under
-Settings > Language (or press OK on the one already showing) whose file was found only on a game device or server (a USB drive, SMB, UDPFS
-and so on), RiptOPL copies `lang_<Name>.lng`, and its font when that is 1 MB or smaller, into the
-settings folder. The next start then shows your language even when that device is unplugged or the
-server is not running. A larger font is not copied: the text is translated, with the default font.
+Settings > Language (or confirm the one already showing) whose file was found only on a game device or server (USB, SMB, UDPFS and so on), RiptOPL offers to keep an offline copy. Declining never changes the selected language. Accepting copies `lang_<Name>.lng` (up to 256 KiB) into the settings folder. If a matching custom font exists, a separate prompt lets you include it (up to 1 MiB) or save space with a text-only cache. Some characters may be missing without the custom font. If the translation cannot be cached there, it tries the already available boot ELF directory, which is also searched at startup. It does not start any additional device.
+
+On a PS2 memory card, the cache checks free clusters before each new file and leaves at least 64 KiB plus directory overhead for settings. Existing files are never overwritten or deleted to make room; identical copies need no new space. A failed new write removes only its own incomplete file. If there is no space or the file cannot be written, RiptOPL reports that the language was not cached without changing the current selection. If only its font cannot be cached, it warns that some glyphs may be missing offline. A language with no matching custom font needs only the small translation file. You can also place the translation and font manually beside the ELF or in its LNG folder on an accessible boot device.
 
 ## Right-to-left and CJK text
 
