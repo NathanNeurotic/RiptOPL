@@ -15,6 +15,64 @@ These library features came from [RIPPS2](https://gitlab.com/akilluminati247/RIP
 | Hide a game | Game menu → **Hide Game** / **Show Game Again** | `hidden.txt` on the game's device |
 | Delete a game and its files | Game menu → **Delete** | nothing |
 
+## Game listing limits by source
+
+The limits below are **listing limits**, not disk-size limits, filesystem file-count limits,
+or promises that every listed game will launch. There is no single 2,048-game limit for RiptOPL.
+Each source builds its own library; the limits of the PS1 cores are independent.
+
+| Source / library | Listing ceiling | How it applies |
+| --- | ---: | --- |
+| USB, MX4SIO, iLink, exFAT internal HDD and other supported BDM volumes: PS2 | No fixed title-count cap in the normal scanner | CD/DVD ISO/ZSO and supported USBExtreme entries share available memory; each mounted volume has its own source list. |
+| MMCE: PS2 | No fixed title-count cap in the normal scanner | Each card slot has its own list. |
+| SMB, supported NFS and UDPFS Files: PS2 | No fixed title-count cap in the normal scanner | Applies to the selected game directory/export and supported image formats. |
+| UDPBD and UDPFS IMG: PS2 | No fixed title-count cap in the normal scanner | Uses the mounted BDM volume's list, not the HTTP catalog. |
+| Filesystem POPSTARTER (supported BDM, MMCE, SMB, UDPFS Files) | 2,048 VCD rows per source | `POPS` and `POPS0`–`POPS9` share this ceiling in builds with numbered-folder discovery; older builds scan only `POPS`. UDPFS POPSTARTER CUE rows count toward this limit too. |
+| Filesystem Ember | 2,048 game folders per Ember library | The configured Ember installation's `games/` directory; independent of POPSTARTER. Applies to supported BDM, MMCE, SMB/NFS, UDPFS Files, UDPBD and UDPFS IMG sources. |
+| Filesystem PS1, both cores supported | Up to 4,096 rows before filtering | 2,048 POPSTARTER plus 2,048 Ember; not 2,048 shared. Ember-only sources do not gain a POPSTARTER allowance. |
+| APA/PFS internal HDD: PS2 (HDLoader) | No fixed title-count cap in the normal scanner | Enumerates installed HDL game partitions; available RAM, disk space and APA partition constraints still apply. |
+| APA/PFS internal HDD: POPSTARTER | 2,048 VCDs **per pooled partition** | Eleven exact containers: `__.POPS` and `__.POPS0`–`__.POPS9`. Supported one-game PP-POPS partitions, when enabled, contribute their own rows separately. |
+| APA/PFS internal HDD: Ember | 2,048 game folders **per Ember partition** | Eleven exact containers: `__.EMBER` and `__.EMBER0`–`__.EMBER9`; each holds its own Ember library. |
+| HTTP: PS2 | 2,048 catalog rows **and 256 KiB (262,144 bytes)** | Both bounds apply to a single `games.csv`; an over-limit catalog is rejected, not clipped. |
+| DESR DVR ISO view (experimental) | 128 ISO files total | Across the scanned DVR partitions and directories; exceeding the cap rejects the incomplete scan. |
+| Applications / PS1 ELF applications | No fixed title-count cap identified in the normal app list builder | Allocated dynamically, subject to memory and application discovery rules. |
+| Favourites | 512 saved records | Shared across sources, not 512 per device. |
+| Recent games | 10 saved records | Shared across sources; newest first. |
+| All Games / mixed views | No separate fixed title-count cap identified in the aggregation | Shows eligible rows from the started sources; their original limits still apply. It does not expand a capped source or inherit the 512-record favourites cap. |
+
+### How to interpret these limits
+
+- A filesystem source with 2,048 VCDs can still have up to 2,048 separate Ember game
+  folders when both cores are supported. Neither library consumes the other library's allowance.
+- Numbered filesystem POPS folders do not multiply the VCD allowance. On APA/PFS, in
+  contrast, each supported pooled partition is scanned separately. Eleven partitions
+  yield a theoretical 22,528 VCD candidates or 22,528 Ember-folder candidates per core,
+  not a tested or guaranteed usable library size.
+- The ordinary PS2 scanners allocate as entries are found, and the final list allocation
+  also checks integer overflow. "No fixed title-count cap" does **not** mean unlimited:
+  available EE RAM, other active source lists, artwork/cache usage, filesystem/driver
+  restrictions and valid filenames can reduce what actually loads.
+- PS1 scanners stop at their candidate ceilings before final visibility filtering. Duplicate
+  names, First Disc Only, PS1 Duplicates and hidden-game settings can reduce the visible
+  row count. With numbered filesystem POPS discovery, duplicate basenames use the first
+  matching folder in the order `POPS`, then `POPS0` to `POPS9`. Later copies are not
+  separately selectable. Do not rely on alphabetical sorting to choose which entries
+  survive an over-limit directory.
+- The SMB share picker requests up to 128 **shares**, not 128 games. After selecting a
+  share, its game scanners have the corresponding limits above.
+- If a library looks incomplete, check its layout, supported format and core, filters,
+  source-specific cap, and whether the refresh actually completed. Splitting a PS2
+  library into supported browse folders or using separate mounted sources can reduce
+  active list size. Do not format a disk or delete game files to diagnose a listing cap.
+
+Source references: [VCD scanner and cap](../src/sources/vcdsupport.cpp),
+[VCD constants](../include/vcdsupport.h), [Ember scanner](../src/sources/cuesupport.cpp),
+[Ember constants](../include/cuesupport.h), [PS2 filesystem scanner](../src/sources/supportbase.cpp),
+[APA/HDL enumeration](../src/platform/hdd.cpp), [APA PS1 and DVR scanners](../src/sources/hddsupport.cpp),
+[HTTP limits](../include/httpsupport.h), [application list](../src/sources/appsupport.cpp),
+[SMB share picker](../src/sources/ethsupport.cpp), [favourites/recents constants](../include/favsupport.h).
+These are source-code bounds, not hardware stress-test results.
+
 ## All Games list
 
 Turn it on with **Settings → Interface → Library: All Games List** (it works with every view) or **Game Sources → All Games List**; both are the same setting.
