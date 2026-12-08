@@ -108,6 +108,9 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_TITLECOLOR                 "title_color"
 #define CONFIG_OPL_SEL_TEXTCOLOR              "sel_text_color"
 #define CONFIG_OPL_PLAS_BLEND_COLOR           "plasma_blend_color" // plasma gradient LOW end (parity-audit #15); doubles as the theme-cfg key
+#define CONFIG_OPL_PANEL_COLOR                "panel_color"        // the boxes behind menus and lists; doubles as the theme-cfg key
+#define CONFIG_OPL_PANEL_COLOR_SET            "panel_color_set"    // 0: panel_color follows bg_color (the original look)
+#define CONFIG_OPL_PANEL_OPACITY              "panel_opacity"      // percent of the boxes' usual opacity; doubles as the theme-cfg key
 #define CONFIG_OPL_ENABLE_NOTIFICATIONS       "enable_notifications"
 #define CONFIG_OPL_ENABLE_COVERART            "enable_coverart"
 #define CONFIG_OPL_ENABLE_DISCART             "enable_discart"

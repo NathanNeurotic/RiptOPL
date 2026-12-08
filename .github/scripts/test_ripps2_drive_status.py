@@ -49,12 +49,13 @@ ds = read('src/ui/drivestatus.cpp')
 summary = ds[ds.index('#define DS_LINE_SIZE'):ds.index('// "12.3 GB" from KB')]
 summary = '#define DSTAT_LINES 16\n' + summary.replace('static int dsSection;\n', '')
 summary += '\n' + '\n'.join(function(ds, s) for s in (
-    'static const char *dsRow(', 'static int dsWriteLine(', 'static int dsWriteSummary('
+    'static void dsSet(', 'static const char *dsRow(', 'static int dsWriteLine(', 'static int dsWriteSummary('
 ))
 log_mocks = r'''
 #include <stdio.h>
 #include <stdlib.h>
 #include <assert.h>
+#include <stdarg.h>
 typedef unsigned int u32;
 #define OPL_VERSION "test"
 ''' + "\n".join(re.findall(r"^#define MMCE_GAMEID_\w+.*$", read("include/mmcesupport.h"), re.M)) + "\n" + function(read("include/mmcesupport.h"), "static inline const char *mmceGameIdModeLabel(") + r'''
@@ -72,6 +73,8 @@ int diagCopy(char *out, int size, int *wrapped);
 int diagSave(const char *dir, char *path, int pathSize);
 void diagSaveBeforeLaunch(void);
 '''
+popstarter_rows = '\n'.join(re.findall(r'^    dsSet\(DS_EMBER, [56], "POPSTARTER .*$', ds, re.M))
+assert len(popstarter_rows.splitlines()) == 2, 'both POPSTARTER diagnostic rows'
 log_main = r'''
 static char buf[DIAG_SIZE + 1];
 static int slurp(const char *path, char *out, int size)
@@ -144,6 +147,18 @@ int main(void)
                         "Ember defaults\r\nController: Analog\r\n\r\nRecent log\r\n"));
     assert(!strstr(file, "stale device snapshot"));
     assert(strstr(file, "Recent log\r\n") < strstr(file, "line 1999\r\n"));
+    /* The configured POPSTARTER path must survive at its full 255-byte limit. */
+    {
+        char gPopstarterPath[256], expected[288];
+        memset(gPopstarterPath, 'x', sizeof(gPopstarterPath) - 1);
+        memcpy(gPopstarterPath, "mass0:/", 7);
+        memcpy(gPopstarterPath + sizeof(gPopstarterPath) - 5, ".ELF", 5);
+        @POPSTARTER_ROWS@
+        snprintf(expected, sizeof(expected), "POPSTARTER configured path: %s\r\n", gPopstarterPath);
+        assert(diagSaveReport(NULL, path, sizeof(path), dsWriteSummary) == 1);
+        assert(slurp(path, file, sizeof(file)) > DIAG_SIZE);
+        assert(strstr(file, expected) && strstr(file, "POPSTARTER fallback: game device, then memory card\r\n"));
+    }
     remove(path);
 
     /* an unwritable folder: 0, and the path still says where */
@@ -169,7 +184,7 @@ int main(void)
 '''
 with tempfile.TemporaryDirectory(prefix='drive-status-') as temp:
     (Path(temp) / 'OPL').mkdir()
-    run('diaglog', log_mocks + body + summary + log_main, temp)
+    run('diaglog', log_mocks + body + summary + log_main.replace('@POPSTARTER_ROWS@', popstarter_rows), temp)
     assert not (Path(temp) / 'mc0:OPL').exists() and not list(Path(temp).glob('mc*DIAG.TXT')) and not list(Path(temp).glob('mmce*'))
 print('ok   the hardware log: wrap keeps the newest lines, DIAG.TXT header, launch save only with Debug and never to a card')
 

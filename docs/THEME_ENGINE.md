@@ -487,8 +487,13 @@ Put these at the top of the file (not inside a block).
 | `text_color` | Default element text |
 | `ui_text_color` | UI text (menus, buttons, hints) |
 | `sel_text_color` | Selected-item text |
+| `panel_color` | The boxes behind menus, lists and dialogs. An explicit theme color wins; if omitted, the user's Menu Box color is inherited when set, otherwise the boxes are derived from the effective `bg_color` and text color (the original glass look). *This fork.* |
 
 Colors are 8-bit-per-channel hex; alpha is fixed internally.
+
+`panel_opacity` (0–100, default 100) sets how solid those boxes are, as a percent of their usual
+opacity; lower lets the theme's background show through. The user's **Menu Box Opacity**
+(Settings → Theme Settings → Colors) applies on top of it. *This fork.*
 
 ### Fonts
 
@@ -613,7 +618,7 @@ Set with `type=`. Elements marked **item** redraw when you move the selection.
 | `ItemText` *(item)* | The selected item's startup filename. |
 | `HintText` | Button hints for the list screen. |
 | `InfoHintText` | Button hints for the info screen. |
-| `LoadingIcon` | The animated loading spinner. |
+| `LoadingIcon` | The animated loading spinner. Launch/exit uses the embedded spinner at the bottom-right if the theme has no drawable loading icon, even with `use_default=0`. The ordinary menu busy overlay still respects the theme. |
 | `BdmIndex` | The block-device mode indicator. |
 | `Coverflow` *(item)* | **This fork:** a cover-art carousel (see §8). |
 | `PSBBNFlow` *(item)* | **This fork:** Collection perspective fan with native cover navigation (see [PSBBN Flow](#psbbn-flow)). |

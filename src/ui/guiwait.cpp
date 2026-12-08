@@ -260,21 +260,22 @@ static void guiDrawWaitBar(int done, int total)
     rmDrawRect(x, y, (int)((long long)w * done / total), h, gColFocus);
 }
 
-/* One step of the launch/exit handoff: the status message over a bar at step of GUI_HANDOFF_STEPS.
- * No guiShow(): the menu and art are being torn down.
- * Fonts are memory faces, so a frame after the devices are unmounted reads nothing from them.
+/* One step of the launch/exit handoff: black, with the theme's loading icon where the theme places it (the
+ * bottom-right corner in the built-in theme). Ronaldo Marinho's idea: the cover's expand-and-fade goes straight to
+ * the game, without a "Please wait" page and its progress bar. Each step shows the icon's next frames, so a launch
+ * that stalls is still told apart from one that is moving. No guiShow(): the menu and art are being torn down;
+ * the theme and its pictures are freed only after the last step (deinitEx: thmEnd).
  *
  * Nothing between deinit() and the next program reprograms a GS display register (see the #269 note in
  * guigameid.cpp, seen on hardware: a strip left in the last frame stayed up for a whole USB load), so the
  * LAST frame drawn here stays on screen through the IOP reset, the module loads and the game's ELF load,
  * until the game (or the PS2 logo) sets up the GS itself. frames > 1 puts it in both buffers. */
-void guiRenderHandoffStep(const char *message, int step, int frames)
+void guiRenderHandoffStep(int step, int frames)
 {
     while (frames-- > 0) {
         guiStartFrame();
         rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, gColBlack);
-        guiDrawMsgText(message);
-        guiDrawWaitBar(step, GUI_HANDOFF_STEPS);
+        guiDrawLoadingIcon(step * 2, 0x80, true);
         guiEndFrame();
     }
 }

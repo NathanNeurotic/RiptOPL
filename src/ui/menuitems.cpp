@@ -207,7 +207,7 @@ static void itemExecSelect(struct menu_item *curMenu)
                         configFree(configSet);
                     return;
                 }
-                guiRenderHandoffStep(_l(_STR_PLEASE_WAIT), 0, 2);
+                guiRenderHandoffStep(0, 2);
                 itemRecordRecent(support, &curMenu->current->item);
                 gsOf(support)->launch(support, launchId, configSet);
                 guiMarkLaunchTransitionPlayed(0);

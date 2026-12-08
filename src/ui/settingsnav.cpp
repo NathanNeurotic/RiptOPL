@@ -129,13 +129,24 @@ static int setuiLuma(u64 color)
 }
 
 // The background colour at about a third of its light; with dark text (a light scheme), two thirds of the
-// way to white instead, so the text still stands off it.
+// way to white instead, so the text still stands off it. `text` is the text colour the boxes sit under.
+void setuiPanelFromBg(const unsigned char *bg, u64 text, unsigned char *out)
+{
+    const int light = setuiLuma(setuiShown(text, 0)) < 1100;
+    for (int i = 0; i < 3; i++)
+        out[i] = light ? 255 - (255 - bg[i]) * 9 / 26 : bg[i] * 9 / 26;
+}
+
+// The boxes: the Menu Box colour once one is picked (Colors page, or the theme's panel_color), else the
+// background colour as above; their opacity scaled by the theme's and the user's Menu Box Opacity.
 u64 setuiPanel(int alpha)
 {
-    const int light = setuiLuma(setuiInk(0)) < 1100;
-    int c[3];
-    for (int i = 0; i < 3; i++)
-        c[i] = light ? 255 - (255 - gTheme->bgColor[i]) * 9 / 26 : gTheme->bgColor[i] * 9 / 26;
+    unsigned char c[3];
+    if (gTheme->panelColorSet)
+        memcpy(c, gTheme->panelColor, 3);
+    else
+        setuiPanelFromBg(gTheme->bgColor, gTheme->textColor, c);
+    alpha = alpha * gTheme->panelOpacity / 100 * gPanelOpacity / 100;
     return GS_SETREG_RGBA(c[0], c[1], c[2], alpha);
 }
 

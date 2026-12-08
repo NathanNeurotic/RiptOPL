@@ -1120,6 +1120,8 @@ static void thmSetColors(theme_t *theme)
 
     memcpy(theme->bgColor, gDefaultBgColor, 3);
     memcpy(theme->plasBlendColor, gDefaultPlasBlendColor, 3);
+    memcpy(theme->panelColor, gDefaultPanelColor, 3);
+    theme->panelColorSet = gPanelColorSet;
     theme->textColor = GS_SETREG_RGBA(gDefaultTextColor[0], gDefaultTextColor[1], gDefaultTextColor[2], 0x80);
     theme->uiTextColor = GS_SETREG_RGBA(gDefaultUITextColor[0], gDefaultUITextColor[1], gDefaultUITextColor[2], 0x80);
     theme->titleColor = GS_SETREG_RGBA(gDefaultTitleColor[0], gDefaultTitleColor[1], gDefaultTitleColor[2], 0x80);
@@ -1398,6 +1400,7 @@ static int thmLoad(const char *themePath)
 
     newT->useDefault = 1;
     newT->usedHeight = 480;
+    newT->panelOpacity = 100;
     thmSetColors(newT);
     newT->mainElems.first = NULL;
     newT->mainElems.last = NULL;
@@ -1566,6 +1569,12 @@ static int thmLoad(const char *themePath)
     thmViewGetColor(themeConfig, viewPrefix, "bg_color", newT->bgColor);
     // absent key leaves the thmSetColors default (settings picker value; black out of the box)
     thmViewGetColor(themeConfig, viewPrefix, CONFIG_OPL_PLAS_BLEND_COLOR, newT->plasBlendColor);
+    // The boxes behind menus and lists: a colour of the theme's own, and how solid they are. The user's
+    // Menu Box Opacity applies on top of the theme's.
+    if (thmViewGetColor(themeConfig, viewPrefix, CONFIG_OPL_PANEL_COLOR, newT->panelColor))
+        newT->panelColorSet = 1;
+    if (thmViewGetInt(themeConfig, viewPrefix, CONFIG_OPL_PANEL_OPACITY, &intValue))
+        newT->panelOpacity = intValue < 0 ? 0 : (intValue > 100 ? 100 : intValue);
 
     unsigned char color[3];
     if (thmViewGetColor(themeConfig, viewPrefix, "text_color", color))
@@ -1720,20 +1729,41 @@ static int thmLoad(const char *themePath)
             break;
     }
 
-    // First start with busy icon
-    const char *themePath_temp = themePath;
-    int customBusy = 0;
-    for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
-        if (thmLoadResource(&newT->textures[i], i, themePath_temp, GS_PSM_CT32, newT->useDefault) >= 0)
-            customBusy = 1;
-        else {
-            if (customBusy)
+    // Keep the theme's busy icon when it has a drawable animation.
+    newT->loadingIconCount = 0;
+    if (newT->loadingIcon) {
+        const char *themePath_temp = themePath;
+        int customBusy = 0;
+        for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
+            if (thmLoadResource(&newT->textures[i], i, themePath_temp, GS_PSM_CT32, newT->useDefault) >= 0)
+                customBusy = 1;
+            else {
+                if (customBusy)
+                    break;
+                else
+                    themePath_temp = NULL;
+            }
+        }
+        // Count only the contiguous drawable frames, not failed texture loads.
+        for (int id = LOAD0_ICON; id < i && newT->textures[id].Mem != NULL; id++)
+            newT->loadingIconCount++;
+    }
+
+    // Handoff must remain visible even if the theme omits LoadingIcon or disables default pictures.
+    // Load the embedded frames now, not while tearing down devices. The theme owns these slots as usual.
+    if (newT->loadingIconCount == 0) {
+        newT->loadingIconHandoffOnly = true;
+        for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
+            if (newT->textures[i].Mem != NULL)
+                rmReleaseTexture(&newT->textures[i]);
+            memset(&newT->textures[i], 0, sizeof(newT->textures[i]));
+        }
+        for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
+            if (texLoadInternal(&newT->textures[i], i) < 0 || newT->textures[i].Mem == NULL)
                 break;
-            else
-                themePath_temp = NULL;
+            newT->loadingIconCount++;
         }
     }
-    newT->loadingIconCount = i;
 
     // Customizable icons
     int customIndex = 0, customIndexCount = 0;

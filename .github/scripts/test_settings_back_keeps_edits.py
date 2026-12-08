@@ -683,13 +683,16 @@ COLORS_HARNESS = r"""
 #include <string.h>
 typedef unsigned long long u64;
 struct UIItem { int id; unsigned char rgb[3]; int value, defaultValue; const char **names; };
-enum { UIID_BTN_CANCEL = 0, UIID_BTN_OK, UICFG_BGCOL, UICFG_UICOL, UICFG_TITLECOL, UICFG_TXTCOL, UICFG_SELCOL, UICFG_PLASCOL, UICFG_RESETCOL, UICFG_COLOR_SCHEME };
+enum { UIID_BTN_CANCEL = 0, UIID_BTN_OK, UICFG_BGCOL, UICFG_UICOL, UICFG_TITLECOL, UICFG_TXTCOL, UICFG_SELCOL, UICFG_PLASCOL, UICFG_RESETCOL, UICFG_COLOR_SCHEME, UICFG_PANELCOL, UICFG_PANEL_OPACITY };
 enum { _STR_COLOR_CUSTOM, _STR_COLOR_RED, _STR_COLOR_GREEN, _STR_COLOR_PURPLE, _STR_COLOR_ORANGE, _STR_COLOR_TEAL, _STR_COLOR_PINK, _STR_COLOR_GRAY };
 static const char *_l(int id) { static const char *n[] = {"Custom", "Red", "Green", "Purple", "Orange", "Teal", "Pink", "Gray"}; return n[id]; }
-static struct UIItem diaColorsConfig[UICFG_COLOR_SCHEME + 1];
+static struct UIItem diaColorsConfig[UICFG_PANEL_OPACITY + 1];
 static unsigned char gDefaultBgColor[3], gDefaultUITextColor[3], gDefaultTitleColor[3], gDefaultTextColor[3],
-    gDefaultSelTextColor[3], gDefaultPlasBlendColor[3];
-static struct { unsigned char bgColor[3], plasBlendColor[3]; u64 uiTextColor, titleColor, textColor, selTextColor; } theme, *gTheme = &theme;
+    gDefaultSelTextColor[3], gDefaultPlasBlendColor[3], gDefaultPanelColor[3];
+static int gPanelColorSet, gPanelOpacity = 100;
+static struct { unsigned char bgColor[3], plasBlendColor[3], panelColor[3]; int panelColorSet; u64 uiTextColor, titleColor, textColor, selTextColor; } theme, *gTheme = &theme;
+#define GS_SETREG_RGBA(r, g, b, a) ((u64)(r) | ((u64)(g) << 8) | ((u64)(b) << 16) | ((u64)(a) << 24))
+@PANEL_FUNCTIONS@
 static int diskTheme, pressed, edit, applied, resets;
 static int thmGetGuiValue(void) { return 0; }
 static const char *thmGetFilePath(int id) { (void)id; return diskTheme ? "mass0:THM" : NULL; }
@@ -701,18 +704,26 @@ static int diaSetEnum(struct UIItem *ui, int id, const char **names) { ui[id].na
 static int diaSetInt(struct UIItem *ui, int id, int v) { ui[id].defaultValue = ui[id].value = v; return 1; }
 static int diaGetInt(struct UIItem *ui, int id, int *v) { *v = ui[id].value; return 1; }
 static int schemeOnOpen;
+static unsigned char pendingPanel[3];
 static int diaExecuteDialog(struct UIItem *ui, int id, short menu, int (*up)(int))
 {
     (void)id; (void)menu;
     schemeOnOpen = ui[UICFG_COLOR_SCHEME].value;
     if (edit == 1)
         ui[UICFG_TXTCOL].rgb[1] = 0x55; /* the user changed one colour */
-    if (edit >= 2 && up) { /* Color Scheme: Red, then Gray, then (3) back to Custom; (4) then a colour by hand */
+    if (edit >= 2 && edit <= 5 && up) { /* Color Scheme: Red, then Gray, then (3) back to Custom; (4) then a colour by hand */
         ui[UICFG_COLOR_SCHEME].value = 2; up(1);
         ui[UICFG_COLOR_SCHEME].value = 8; up(1);
         if (edit == 3) { ui[UICFG_COLOR_SCHEME].value = 0; up(1); }
         if (edit == 4) { ui[UICFG_TXTCOL].rgb[1] = 0x55; up(1); }
         if (edit == 5) { ui[UICFG_COLOR_SCHEME].value = ui[UICFG_COLOR_SCHEME].defaultValue; up(1); }
+    }
+    if (edit == 6) { ui[UICFG_PANELCOL].rgb[0] = 0x33; if (up) up(1); }        /* Menu Box picked by hand */
+    if (edit == 7) { ui[UICFG_PANEL_OPACITY].value = 2; if (up) up(1); }       /* Menu Box Opacity 50% */
+    if (edit == 8 && up) { ui[UICFG_PANELCOL].rgb[0] = 0x33; up(1); ui[UICFG_COLOR_SCHEME].value = 2; up(1); }
+    if (edit == 9 && up) { /* pending black text, before any theme apply */
+        memset(ui[UICFG_TXTCOL].rgb, 0, 3); up(1);
+        memcpy(pendingPanel, ui[UICFG_PANELCOL].rgb, 3);
     }
     return pressed;
 }
@@ -778,8 +789,44 @@ int main(void)
     riptopl(); edit = 5; pressed = UIID_BTN_CANCEL; applied = 0;
     guiShowColorsConfig();
     check("canceling a focused scheme preview restores the opening palette", diaColorsConfig[UICFG_COLOR_SCHEME].value == 1 && applied == 0);
+    /* Menu Box: exercise the actual renderer helper and the pending dialog preview. */
+    {
+        const unsigned char bg[] = {12, 58, 168};
+        unsigned char panel[3];
+        setuiPanelFromBg(bg, GS_SETREG_RGBA(54, 54, 54, 128), panel);
+        check("raw text gray 54 uses the light panel", !memcmp(panel, "\xAB\xBB\xE1", 3));
+        setuiPanelFromBg(bg, GS_SETREG_RGBA(55, 55, 55, 128), panel);
+        check("raw text gray 55 uses the dark panel", !memcmp(panel, "\x04\x14\x3A", 3));
+        check("shown text channels double and clamp", setuiShown(GS_SETREG_RGBA(130, 54, 255, 128), 0) == GS_SETREG_RGBA(255, 108, 255, 0));
+    }
+    riptopl(); gPanelColorSet = 0; gPanelOpacity = 100; edit = 9; pressed = UIID_BTN_OK;
+    theme.textColor = GS_SETREG_RGBA(71, 82, 108, 128);
+    guiShowColorsConfig();
+    check("pending black text updates the Menu Box before apply", !memcmp(pendingPanel, "\xAB\xBB\xE1", 3) &&
+          !memcmp(diaColorsConfig[UICFG_PANELCOL].rgb, pendingPanel, 3) && gPanelColorSet == 0);
+    riptopl(); gPanelColorSet = 0; gPanelOpacity = 100; edit = 2; pressed = UIID_BTN_OK;
+    guiShowColorsConfig();
+    check("an untouched Menu Box keeps following the background", gPanelColorSet == 0 &&
+          diaColorsConfig[UICFG_PANELCOL].rgb[0] == 0x50 * 9 / 26 && diaColorsConfig[UICFG_PANELCOL].rgb[2] == 0x5C * 9 / 26);
+    riptopl(); gPanelColorSet = 0; edit = 6; pressed = UIID_BTN_CANCEL; applied = 0;
+    guiShowColorsConfig();
+    check("a Menu Box colour picked by hand is kept and applied", gPanelColorSet == 1 && gDefaultPanelColor[0] == 0x33 &&
+          gDefaultPanelColor[1] == 0x3A * 9 / 26 && applied == 1);
+    riptopl(); edit = 8; pressed = UIID_BTN_OK;
+    guiShowColorsConfig();
+    check("a picked Menu Box stays when a scheme is chosen", gPanelColorSet == 1 && gDefaultPanelColor[0] == 0x33 && gDefaultBgColor[0] == 0xA8);
+    riptopl(); gPanelColorSet = 0; edit = 0; pressed = UIID_BTN_CANCEL; applied = 0;
+    guiShowColorsConfig();
+    check("an untouched page leaves the Menu Box following", gPanelColorSet == 0 && applied == 0 && diaColorsConfig[UICFG_PANEL_OPACITY].value == 0);
+    edit = 7; applied = 0;
+    guiShowColorsConfig();
+    check("Menu Box Opacity is kept and applied", gPanelOpacity == 50 && applied == 1);
+    diskTheme = 1; edit = 7; applied = 0; gPanelOpacity = 100;
+    guiShowColorsConfig();
+    check("Menu Box Opacity also works on a disk theme", gPanelOpacity == 50 && applied == 1 && gPanelColorSet == 0);
+    diskTheme = 0;
     if (!fails)
-        printf("settings back: Theme Colors keeps a change on Back; Color Scheme sets all six colours\n");
+        printf("settings back: Theme Colors keeps a change on Back; Color Scheme sets all six colours; Menu Box follows the background until picked\n");
     return fails ? 1 : 0;
 }
 """
@@ -788,8 +835,11 @@ colors_end = gui_c.find('void guiShowColorsConfig(')
 if colors_start < 0 or colors_end < colors_start:
     failures.append('src/ui/guisettings.cpp: the colour schemes (colorIds..guiShowColorsConfig) not found')
 colors = function_text(gui_c, 'src/ui/guisettings.cpp', 'void guiShowColorsConfig(')
-if colors and colors_start >= 0:
-    compile_and_run('theme_colors', COLORS_HARNESS.replace('@FUNCTION@', gui_c[colors_start:colors_end] + colors), cpp=True)
+panel_functions = ''.join(function_text(nav_c, 'src/ui/settingsnav.cpp', sig) for sig in (
+    'static u64 setuiShown(', 'static int setuiLuma(', 'void setuiPanelFromBg(',
+))
+if colors and colors_start >= 0 and panel_functions.count('{') >= 3:
+    compile_and_run('theme_colors', COLORS_HARNESS.replace('@PANEL_FUNCTIONS@', panel_functions).replace('@FUNCTION@', gui_c[colors_start:colors_end] + colors), cpp=True)
 
 if failures:
     print('Settings back checks FAILED:')

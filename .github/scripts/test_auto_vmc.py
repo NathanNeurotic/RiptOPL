@@ -250,11 +250,9 @@ static int guiGameAutoCreateVmc(item_list_t*,int,config_set_t *cfg) {
     if(mutation==4)menu.current=nullptr;
     return autoResult;
 }
-#define _STR_PLEASE_WAIT 0
-static const char *_l(int) {return "";}
 static void guiPlayLaunchTransition(void) {}
 static void guiMarkLaunchTransitionPlayed(int) {}
-static void guiRenderHandoffStep(const char*, int, int) {}
+static void guiRenderHandoffStep(int, int) {}
 static void guiShowGameID(const char*) {gameIds++;if(mutation==5)selected.item.id=8;}
 // Recents are recorded only after every identity check, right before the handoff.
 static int recents;

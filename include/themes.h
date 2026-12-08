@@ -205,6 +205,9 @@ typedef struct theme
 
     unsigned char bgColor[3];
     unsigned char plasBlendColor[3]; // plasma gradient LOW end (theme key plasma_blend_color); default black = historical look
+    unsigned char panelColor[3];     // the boxes behind menus and lists, when panelColorSet (theme key panel_color)
+    int panelColorSet;               // 0: the boxes are the background colour as dark glass (the original look)
+    int panelOpacity;                // percent of the boxes' usual opacity (theme key panel_opacity, 0-100)
     u64 textColor;
     u64 uiTextColor;
     u64 selTextColor;
@@ -297,8 +300,9 @@ typedef struct theme
     theme_element_t *itemsList;
     theme_element_t *loadingIcon;
     int loadingIconCount;
-    int bdmIndexFixed;  // has its own five-dot BdmIndex pictures (Index_0) but none for fewer devices
-    int logoFrameCount; // count of contiguous animated boot-logo frames (0 = use single LOGO_PICTURE)
+    bool loadingIconHandoffOnly; // built-in fallback, not part of the theme's menu overlay
+    int bdmIndexFixed;           // has its own five-dot BdmIndex pictures (Index_0) but none for fewer devices
+    int logoFrameCount;          // count of contiguous animated boot-logo frames (0 = use single LOGO_PICTURE)
 
     GSTEXTURE textures[TEXTURES_COUNT];
     int fonts[THM_MAX_FONTS]; //!< Storage of font handles for removal once not needed

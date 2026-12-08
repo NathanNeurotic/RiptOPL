@@ -237,6 +237,9 @@ int gEnableArtTar;                       // .tar art packs (item 45); no UI unti
 int gArtDelay;                           // inactivity frames before art loads; safe default until gate D tunes it
 int gEnableFolderNav;                    // folder browsing in game lists (item 34)
 unsigned char gDefaultPlasBlendColor[3]; // plasma gradient low end; black = historical look
+unsigned char gDefaultPanelColor[3];
+int gPanelColorSet;
+int gPanelOpacity = 100;
 volatile int gLastSaveErrno = 0;
 // Set by guiHandleDeferedIO when it abandons a bounded wait: the request never ran, so any
 // error the caller would otherwise report against the target path is meaningless.
@@ -1400,10 +1403,10 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     // The art worker stops STARTING reads first, so the fade's frames cannot let a queued cover hit
     // the device; nothing is released until cacheShutdownArtLoads() below, after the last menu frame.
     //
-    // The status screen is a progress bar in GUI_HANDOFF_STEPS (gui.h): 1 here, 2 when the drain is
-    // done, 3 when the modules are torn down. Step 3 is drawn into both buffers and is the last frame
-    // OPL draws; it stays up through the IOP reset and the game's load (guiRenderHandoffStep). It used
-    // to fade to black here instead, which left the whole load on a black screen.
+    // The status screen is black with the theme's loading icon (guiRenderHandoffStep, gui.h), one step
+    // along: 1 here, 2 when the drain is done, 3 when the modules are torn down. Step 3 is drawn into both
+    // buffers and is the last frame OPL draws; it stays up through the IOP reset and the game's load. A
+    // plain fade to black here left the whole load on a black screen that read as a freeze.
     cacheHoldArtStarts();
     const int played = guiConsumeLaunchTransition();
     if (policy.launchTransition) {
@@ -1412,9 +1415,9 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     } else if (!played) {
         guiFadeCurrentScreenToBlack();
     }
-    guiRenderHandoffStep(_l(_STR_PLEASE_WAIT), 1, 1);
+    guiRenderHandoffStep(1, 1);
     if (gLaunchDiag)
-        launchDiagMark(5); // "Please Wait" is up -- the io/art drain below runs next
+        launchDiagMark(5); // the handoff screen is up -- the io/art drain below runs next
 
     // Give up on the covers still QUEUED before draining. The drain waits on the ioman LIST, and the
     // worker keeps servicing it regardless of isIOBlocked, so without this the handoff pays for every
@@ -1442,7 +1445,7 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     ioBlockOpsTimed(1, gDeinitTerminal ? EXIT_IO_DRAIN_TICKS : LAUNCH_IO_DRAIN_TICKS);
 
     // Drain is finished: one step along before the device teardown.
-    guiRenderHandoffStep(_l(_STR_PLEASE_WAIT), 2, 1);
+    guiRenderHandoffStep(2, 1);
 
     // JOIN the art worker before anything unmounts a device under it. Its RESULT IS LOAD-BEARING and
     // used to be thrown away: a 0 means a thread is still inside a device read, and the teardown
@@ -1469,7 +1472,7 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     }
 
     // The last frame OPL draws (both buffers): it stays on screen until the next program sets up the GS.
-    guiRenderHandoffStep(_l(_STR_PLEASE_WAIT), 3, 2);
+    guiRenderHandoffStep(3, 2);
     if (gLaunchDiag)
         launchDiagMark(7); // per-module teardown done -- audioEnd/ioEnd run next
     audioEnd();
@@ -1509,10 +1512,10 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     // The art worker stops STARTING reads first, so the fade's frames cannot let a queued cover hit
     // the device; nothing is released until cacheShutdownArtLoads() below, after the last menu frame.
     //
-    // The status screen is a progress bar in GUI_HANDOFF_STEPS (gui.h): 1 here, 2 when the drain is
-    // done, 3 when the modules are torn down. Step 3 is drawn into both buffers and is the last frame
-    // OPL draws; it stays up through the IOP reset and the game's load (guiRenderHandoffStep). It used
-    // to fade to black here instead, which left the whole load on a black screen.
+    // The status screen is black with the theme's loading icon (guiRenderHandoffStep, gui.h), one step
+    // along: 1 here, 2 when the drain is done, 3 when the modules are torn down. Step 3 is drawn into both
+    // buffers and is the last frame OPL draws; it stays up through the IOP reset and the game's load. A
+    // plain fade to black here left the whole load on a black screen that read as a freeze.
     cacheHoldArtStarts();
     const int played = guiConsumeLaunchTransition();
     if (policy.launchTransition) {
@@ -1521,9 +1524,9 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     } else if (!played) {
         guiFadeCurrentScreenToBlack();
     }
-    guiRenderHandoffStep(_l(_STR_PLEASE_WAIT), 1, 1);
+    guiRenderHandoffStep(1, 1);
     if (gLaunchDiag)
-        launchDiagMark(5); // "Please Wait" is up -- the io/art drain below runs next
+        launchDiagMark(5); // the handoff screen is up -- the io/art drain below runs next
 
     // Give up on the covers still QUEUED before draining. The drain waits on the ioman LIST, and the
     // worker keeps servicing it regardless of isIOBlocked, so without this the handoff pays for every
@@ -1551,7 +1554,7 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     ioBlockOpsTimed(1, gDeinitTerminal ? EXIT_IO_DRAIN_TICKS : LAUNCH_IO_DRAIN_TICKS);
 
     // Drain is finished: one step along before the device teardown.
-    guiRenderHandoffStep(_l(_STR_PLEASE_WAIT), 2, 1);
+    guiRenderHandoffStep(2, 1);
 
     // JOIN the art worker before anything unmounts a device under it. Its RESULT IS LOAD-BEARING and
     // used to be thrown away: a 0 means a thread is still inside a device read, and the teardown
@@ -1575,7 +1578,7 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     deinitAllSupport(exception, modeSelected);
 
     // The last frame OPL draws (both buffers): it stays on screen until the next program sets up the GS.
-    guiRenderHandoffStep(_l(_STR_PLEASE_WAIT), 3, 2);
+    guiRenderHandoffStep(3, 2);
     audioEnd();
     ioEnd();
     guiEnd();
@@ -1621,6 +1624,11 @@ void setDefaultColors(void)
     gDefaultTitleColor[0] = gDefaultTextColor[0];
     gDefaultTitleColor[1] = gDefaultTextColor[1];
     gDefaultTitleColor[2] = gDefaultTextColor[2];
+
+    // The menu boxes follow the background colour again, at their usual opacity.
+    gPanelColorSet = 0;
+    memset(gDefaultPanelColor, 0, sizeof(gDefaultPanelColor));
+    gPanelOpacity = 100;
 }
 
 static void setDefaults(void)

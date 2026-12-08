@@ -31,7 +31,9 @@ OTHER = (
      "own folder with a PSU."),
     (r"RIPTOPL-RA-VARIANTS\.zip", "RetroAchievements with pad emulation off, and the RA loaders unpacked, each in "
      "its own folder with a PSU."),
-    (r"RIPTOPL-DEBUG\.zip", "Debug and diagnostic builds for testers. No Check for Updates."),
+    (r"RIPTOPL-DEBUG\.zip", "Debug and diagnostic builds for testers. Only RIPTOPL-DEBUGUPDATER has Check for Updates."),
+    (r"RIPTOPL-DEBUGUPDATER\.ELF", "Update ELF for RIPTOPL-DEBUGUPDATER (in the DEBUG zip): the bug-report diagnostics with "
+     "Check for Updates, so an updater freeze writes RIPTOPL-FREEZE.TXT to the memory card."),
     (r"RIPTOPL-BUGREPORT\.zip", "RiptOPL will not start or freezes? This build shows each start-up step and writes "
      "a report; its README says what to send. No Check for Updates."),
     (r"RIPTOPL(-RA|-LITE)?-LANGS\.zip", "Translations and their fonts. Check for Updates replaces only the ELF: "

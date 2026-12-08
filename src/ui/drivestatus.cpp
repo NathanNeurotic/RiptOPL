@@ -35,8 +35,8 @@
 #include "modules/vmc/genvmc/vmc_alloc.h" // BDM_DEVCTL_VOLINFO, shared with the driver
 
 #define DS_LINE_SIZE         160
-#define DS_SUMMARY_LINES     7
-#define DS_SUMMARY_LINE_SIZE 112
+#define DS_SUMMARY_LINES     8
+#define DS_SUMMARY_LINE_SIZE 288
 
 enum {
     DS_DEVICES,
@@ -248,6 +248,8 @@ static void dsCaptureSummary(void)
           dsOnOff(gEnableUSB), dsOnOff(gEnableILK), dsOnOff(gEnableMX4SIO), dsOnOff(gEnablePCCF));
     dsSet(DS_HARDWARE, 6, "exFAT HDD %s, DVR %s, Network: %s (%s)",
           dsOnOff(gEnableBdmHDD), dsOnOff(gEnableDVR), dsOption(protocols, gNetworkProtocol), dsOption(startModes, gNetStartMode));
+    // Shown because "no boot logo" reports start here: with this Off no core is asked for the logo.
+    dsSet(DS_HARDWARE, 7, "PS2 logo: %s", dsOnOff(gPS2Logo));
 
     dsSet(DS_NEUTRINO, 0, "Default PS2 core: %s", gDefaultCoreLoader == 1 ? "Neutrino" : "OPL");
     dsSet(DS_NEUTRINO, 1, "ELF location: %s", gNeutrinoPath[0] ? "Custom path configured" : "Auto (game device, then memory card)");
@@ -263,6 +265,9 @@ static void dsCaptureSummary(void)
     dsSet(DS_EMBER, 2, "Dither: %s", dsOption(emberDither, gEmberDither == EMBER_SETTING_UNSET ? 0 : gEmberDither));
     dsSet(DS_EMBER, 3, "Shading: %s", dsOption(emberShading, gEmberShading == EMBER_SETTING_UNSET ? 0 : gEmberShading));
     dsSet(DS_EMBER, 4, "Controller: %s", dsOption(emberController, gEmberController == EMBER_SETTING_UNSET ? 0 : gEmberController));
+    // Report the configured path, not the resolved ELF: a missing custom file falls back to the game device, then MC.
+    dsSet(DS_EMBER, 5, "POPSTARTER configured path: %s", gPopstarterPath[0] ? gPopstarterPath : "None (automatic)");
+    dsSet(DS_EMBER, 6, "POPSTARTER fallback: game device, then memory card");
 }
 
 static const char *dsRow(int section, int index)

@@ -1300,6 +1300,16 @@ struct UIItem diaColorsConfig[] = {
     {UI_COLOUR, UICFG_PLASCOL, 1, 1, _STR_HINT_PLASCOLOR, -10, 17, {.colourvalue = {0, 0}}},
     {UI_BREAK},
 
+    {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_PANELCOLOR}}},
+    {UI_SPACER},
+    {UI_COLOUR, UICFG_PANELCOL, 1, 1, _STR_HINT_PANELCOLOR, -10, 17, {.colourvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_PANEL_OPACITY}}},
+    {UI_SPACER},
+    {UI_ENUM, UICFG_PANEL_OPACITY, 1, 1, _STR_HINT_PANEL_OPACITY, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
     {UI_BUTTON, UICFG_RESETCOL, 1, 1, _STR_HINT_RESETCOLOR, 0, 0, {.label = {NULL, _STR_RESETCOLOR}}},
     {UI_BREAK},
 

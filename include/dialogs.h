@@ -444,6 +444,9 @@ enum UI_ITEMS {
     UICFG_SHOW_CLOCK,       // Clock on Main Menu and Start menu (themes' DateTimeText)
     UICFG_CRT_FILTER,       // CRT Filter (menu scanlines)
     UICFG_SHOW_TEMPERATURE, // Console Temperature (TemperatureText, Start menu)
+    // Colors page: the boxes behind menus and lists. Appended last so no earlier id moves.
+    UICFG_PANELCOL,
+    UICFG_PANEL_OPACITY,
 };
 
 constexpr int COMPAT_NOEXIT = 0x70000000;

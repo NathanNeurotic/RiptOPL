@@ -1825,6 +1825,9 @@ void _loadConfig()
             // An out-of-domain value falls back to 0, matching setDefaults().
             if (gArtDelay != 0 && gArtDelay != 2 && gArtDelay != 5 && gArtDelay != 8)
                 gArtDelay = 0;
+            // The same for the menu boxes' opacity: only the Colors page's 100/75/50/25.
+            if (gPanelOpacity != 75 && gPanelOpacity != 50 && gPanelOpacity != 25)
+                gPanelOpacity = 100;
             // Every settings save writes both plasma colours, so a config saved before the new defaults
             // holds the OLD pair -- official OPL's cyan over black -- even for someone who never touched
             // the Colors page. Exactly that pair means "never customised": give it the new defaults. Any
