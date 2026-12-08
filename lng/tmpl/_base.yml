@@ -3113,8 +3113,10 @@ gui_strings:
   string: Show the time in the Start menu, and the date and time on the main menu where the theme places it (DateTimeText). Uses the Date and Time zone.
 - comment: Optional offline language cache; confirm before using storage.
   label: LANG_CACHE_ASK
-  string: Keep a local copy of this language and its font for offline use?
+  string: Keep a local copy of this language for offline use?
 - label: LANG_CACHE_FAILED
   string: "Language not cached. Check free space or copy the language beside the ELF. Your selection is unchanged."
 - label: LANG_CACHE_FONT_MISSING
   string: "Language saved, but its font could not be cached. Some characters may be missing offline. Copy the matching font beside the language file."
+- label: LANG_CACHE_FONT_ASK
+  string: "Also copy its custom font? Choose No to save space; some characters may be missing offline."
