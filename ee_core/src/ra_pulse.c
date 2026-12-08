@@ -1,18 +1,16 @@
 /*
-  RetroAchievements unlock notice: a gold pulse over the running game. The
-  PC sends RAU1, raudp DMAs a struct ra_event into the buffer below, the
-  VBLANK handler plays it with PMODE and BGCOLOR writes only. The same
-  buffer carries the PC's reset request (RAR1), handed to padhook. Why a flash
-  and not a picture: the GS blends its two circuits across the whole
-  raster, and VRAM cannot be written under a running game, so there is
-  nowhere to draw. Licenced under Academic Free License version 3.0,
-  like the rest of ee_core.
+  RetroAchievements event mailbox and opt-in experimental pulse fallback.
+  The default path validates and acknowledges RAU1 without changing GS state;
+  RAR1 still follows the existing IGR reset path. The gold pulse is used only
+  when the user explicitly enables experimental cards and the card cannot be
+  drawn. Licensed under Academic Free License version 3.0, like ee_core.
 */
 
 #ifdef RETROACHIEVEMENTS
 #include "ee_core.h"
 #include "coreconfig.h"
 #include "ra_overlay.h"
+#include "ra.h"
 #include "padhook.h"
 #include "../../modules/network/common/ra_snap.h"
 
@@ -42,6 +40,7 @@
 static struct ra_event ra_pulse_event __attribute__((aligned(64)));
 
 static unsigned int ra_ovl_seen = 0;  /* last event seq acted on */
+static unsigned int ra_ovl_seen_session = 0;
 static unsigned int ra_ovl_start = 0; /* frame the running flash began */
 static int ra_ovl_running = 0;
 
@@ -55,6 +54,9 @@ void *RA_PulseEventBuffer(void)
     e->arg = 0;
     e->commit = 0;
     ra_ovl_seen = 0;
+    ra_ovl_seen_session = 0;
+    ra_ovl_start = 0;
+    ra_ovl_running = 0;
 
     return &ra_pulse_event;
 }
@@ -77,35 +79,57 @@ static unsigned int ra_ovl_scale(unsigned int colour, int k)
     return r | (g << 8) | (b << 16);
 }
 
-void RA_PulseOnVblank(unsigned int frames)
+/* Consume one complete event record. The ordinary path passes allowPulse=0:
+   unlocks are acknowledged without touching PMODE or BGCOLOR. */
+static int ra_event_consume(unsigned int frames, int allowPulse)
 {
     const volatile struct ra_event *e = (const volatile struct ra_event *)UNCACHED_SEG(&ra_pulse_event);
-    unsigned int phase;
-    int alp, k;
-
-    /* A new event restarts the flash, even mid-flash: two unlocks close
-       together read as two pulses, not one long one. A reset event goes
-       to the IGR road instead and draws nothing. */
     unsigned int generation = e->seq;
-    if (e->magic == RA_EVENT_MAGIC && generation != ra_ovl_seen && e->commit == generation) {
+
+    if (e->magic == RA_EVENT_MAGIC && generation != 0 && e->commit == generation) {
         struct ra_event notice = *e;
         /* SIF DMA can replace the event while it is being copied. Act only
-           on a complete snapshot, never a kind from the following event; a
-           torn one waits for the next frame without stalling the flash. */
-        if (notice.magic == RA_EVENT_MAGIC && notice.seq == generation && notice.commit == generation &&
+           on a complete, session-tagged snapshot; a torn one waits a frame. */
+        if (notice.magic == RA_EVENT_MAGIC && notice.seq == generation &&
+            notice.commit == generation && RA_EventSessionValid(notice.reserved[0]) &&
             e->seq == generation && e->commit == generation) {
-            ra_ovl_seen = notice.seq;
-            if ((notice.kind & RA_EVENT_KIND_MASK) == RA_EVENT_RESET) {
-                IGR_RequestReset();
-                return;
-            }
-            if ((notice.kind & RA_EVENT_KIND_MASK) == RA_EVENT_UNLOCK) {
-                ra_ovl_start = frames;
-                ra_ovl_running = 1;
+            if (notice.seq == ra_ovl_seen && notice.reserved[0] == ra_ovl_seen_session) {
+                /* Retry the same ACK until IOP advances its one-record mailbox. */
+                RA_AcknowledgeEvent(notice.seq, notice.reserved[0]);
+            } else {
+                ra_ovl_seen = notice.seq;
+                ra_ovl_seen_session = notice.reserved[0];
+                RA_AcknowledgeEvent(notice.seq, notice.reserved[0]);
+                if ((notice.kind & RA_EVENT_KIND_MASK) == RA_EVENT_RESET) {
+                    ra_ovl_running = 0;
+                    IGR_RequestReset();
+                    return 1;
+                }
+                if (allowPulse && (notice.kind & RA_EVENT_KIND_MASK) == RA_EVENT_UNLOCK) {
+                    ra_ovl_start = frames;
+                    ra_ovl_running = 1;
+                }
             }
         }
     }
+    return 0;
+}
 
+/* The default no-card path calls this: consume and ACK events, never draw. */
+void RA_EventOnVblank(unsigned int frames)
+{
+    (void)ra_event_consume(frames, 0);
+}
+
+/* This renderer is reached only from the explicit experimental-card path,
+   when the card's target display cannot safely accept an IMAGE transfer. */
+void RA_PulseOnVblank(unsigned int frames)
+{
+    unsigned int phase;
+    int alp, k;
+
+    if (ra_event_consume(frames, 1))
+        return;
     if (!ra_ovl_running)
         return;
 
@@ -116,9 +140,7 @@ void RA_PulseOnVblank(unsigned int frames)
     } else if (phase < RA_OVL_DOWN + RA_OVL_UP) {
         alp = RA_OVL_FLOOR + (0xFF - RA_OVL_FLOOR) * (int)(phase - RA_OVL_DOWN + 1) / RA_OVL_UP;
     } else {
-        /* Last frame: plain game, background back to black. The game
-           rewrites PMODE itself on its next flip, so nothing else needs
-           restoring. */
+        /* The opt-in fallback pulse restores the plain game blend. */
         GS_PMODE = RA_OVL_PMODE(0xFF);
         BGCOLND(RA_OVL_BLACK);
         ra_ovl_running = 0;

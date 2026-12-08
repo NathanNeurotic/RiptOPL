@@ -56,16 +56,24 @@ with tempfile.TemporaryDirectory() as directory:
 # and prove it does no per-frame work in an untracked game, and keeps running in a tracked one.
 ra = (ROOT / "ee_core/src/ra.c").read_text(encoding="utf-8")
 start = ra.index("static int ra_patch_holds(")
-brace = ra.index("{", ra.index("void RA_OnVblank(void)"))
-depth = 0
-for end in range(brace, len(ra)):
-    if ra[end] == "{":
-        depth += 1
-    elif ra[end] == "}":
-        depth -= 1
-        if depth == 0:
-            break
-callback = ra[start:end + 1]
+patch_helpers = ra[start:ra.index("unsigned int RA_EventSessionToken(void)", start)]
+
+def c_function(signature):
+    begin = ra.index(signature)
+    brace = ra.index("{", begin)
+    depth = 0
+    for end in range(brace, len(ra)):
+        if ra[end] == "{":
+            depth += 1
+        elif ra[end] == "}":
+            depth -= 1
+            if depth == 0:
+                return ra[begin:end + 1]
+    raise AssertionError(signature)
+
+callback = (patch_helpers + "\n" +
+            c_function("static void RA_OnVblankInner(void)") + "\n" +
+            c_function("void RA_OnVblank(void)"))
 program = r'''
 #include <assert.h>
 #include <stdio.h>
@@ -80,6 +88,8 @@ static int ticks, overlays, sends;
 static const struct ra_patch *ra_patches;
 static unsigned int ra_patch_count, ra_patch_writes;
 static int ra_patch_first_done, dflushes, iflushes;
+static volatile unsigned int ra_vblank_active;
+static void ra_event_ack_service(void) { }
 static unsigned char ram[16];
 #define UNCACHED_SEG(address) (ram + ((address) - 0x00100000u))
 #define WRITEBACK_DCACHE 0

@@ -21,12 +21,19 @@ typedef uint16_t u16;
 typedef uint8_t u8;
 #include "modules/network/common/ra_snap.h"
 static struct {int raClientMode;} g_ee_core_config;
-static unsigned syncs, resets, pulses;
+static unsigned syncs, resets, pulses, event_only_calls;
+static unsigned ack_calls, ack_reset_calls, ack_seq, ack_session;
+static void RA_ResetEventAck(void) { ack_reset_calls++; }
+static void RA_AcknowledgeEvent(unsigned seq, unsigned session) {
+ ack_calls++; ack_seq=seq; ack_session=session;
+}
+static int RA_EventSessionValid(unsigned session) { return session==0x12345678u; }
 static void iSyncDCache(void *a,void*b) { assert(b>=a); syncs++; }
 static void IGR_RequestReset(void) { resets++; }
 static char pulse_buffer[128];
-static void *RA_PulseEventBuffer(void) { return pulse_buffer; }
+static void *RA_PulseEventBuffer(void) { memset(pulse_buffer,0,sizeof(pulse_buffer)); return pulse_buffer; }
 static void RA_PulseOnVblank(unsigned frame) { pulses++; }
+static void RA_EventOnVblank(unsigned frame) { event_only_calls++; }
 static unsigned pulse_starts;
 static void RA_PulseStart(unsigned frame) { pulse_starts++; }
 static int race_mode;
@@ -45,11 +52,12 @@ static unsigned char packet[30848+128] __attribute__((aligned(64)));
 int main(void) {
  assert(sizeof(struct ra_event)==128);
  assert(RA_OverlayEventBuffer()==pulse_buffer);
- RA_OverlayOnVblank(1);assert(pulses==1);
+ RA_OverlayOnVblank(1);assert(event_only_calls==1 && pulses==0);
  assert(RA_OverlayEventBuffer()==pulse_buffer); /* opt-out / no room; the client mode (0: xeRAbora) plays no part */
  RA_OverlaySetPacketBuffer(packet+64);
  struct ra_event *event=RA_OverlayEventBuffer();
  assert(event!=(struct ra_event *)pulse_buffer);
+ event->reserved[0]=0x12345678u;
  memset(packet,0xCD,sizeof(packet));
  GSMSourceGSRegs.pmode=1;
  GSMSourceGSRegs.dispfb1=(10ull<<9);
@@ -127,8 +135,8 @@ int main(void) {
  }
  RA_OverlaySetPacketBuffer(NULL);assert(!draw_card());
  assert(RA_OverlayEventBuffer()==pulse_buffer);
- {unsigned before=pulses;RA_OverlayOnVblank(221);assert(pulses==before+1 && pulse_starts==1);}
- puts("PASS: card bounds, sliced rasterization, GIF state refusal, CT32/CT16 packet lengths, torn events, reset, an untitled (xeRAbora) card, the pulse for an undrawable display (circuit 1 only) and the pulse fallback");
+ {unsigned before=event_only_calls, pulse_before=pulses;RA_OverlayOnVblank(221);assert(event_only_calls==before+1 && pulses==pulse_before && pulse_starts==1);}
+ puts("PASS: card bounds, sliced rasterization, GIF state refusal, CT32/CT16 packet lengths, torn events, reset, non-rendering default path, and explicit opt-in pulse fallback");
 }
 """
 fallback_tests=r"""
@@ -137,8 +145,8 @@ int main(void) {
  g_ee_core_config.raClientMode=1;
  assert(RA_OverlayEventBuffer()==pulse_buffer);
  RA_OverlayOnVblank(1);
- assert(pulses==1 && GIF_D2_QWC==0);
- puts("PASS: Caduceus production fallback uses pulse without GIF DMA");
+ assert(event_only_calls==1 && pulses==0 && GIF_D2_QWC==0);
+ puts("PASS: default no-card path acknowledges events without pulse or GIF DMA");
 }
 """
 with tempfile.TemporaryDirectory() as tmp:
@@ -149,7 +157,7 @@ with tempfile.TemporaryDirectory() as tmp:
   ('compile_disabled',prefix.replace('#define RA_EXPERIMENTAL_CARD_DMA 1','#define RA_EXPERIMENTAL_CARD_DMA 0'),fallback_tests),
  ]:
   (path/'test.c').write_text(headers+source+body)
-  subprocess.run(['cc','-std=gnu99','-Wno-pointer-to-int-cast','-I',str(root),str(path/'test.c'),'-o',str(path/'test.exe')],check=True)
+  subprocess.run(['cc','-std=gnu99','-Wno-pointer-to-int-cast','-fsanitize=address,undefined','-fno-sanitize-recover=undefined','-I',str(root),str(path/'test.c'),'-o',str(path/'test.exe')],check=True)
   subprocess.run([str(path/'test.exe')],check=True)
 
 # Exercise the production pulse itself, including unknown and uncommitted events.
@@ -165,8 +173,15 @@ pulse_prefix = r"""
 typedef uint64_t u64;
 #include "modules/network/common/ra_snap.h"
 #define UNCACHED_SEG(p) (p)
-#define BGCOLND(c) ((void)(c))
+static unsigned bg_writes;
+static u64 bg_last;
+#define BGCOLND(c) do { bg_writes++; bg_last=(c); } while(0)
 static int resets;
+static unsigned ack_calls, ack_seq, ack_session;
+static void RA_AcknowledgeEvent(unsigned seq, unsigned session) {
+ ack_calls++; ack_seq=seq; ack_session=session;
+}
+static int RA_EventSessionValid(unsigned session) { return session==0x12345678u; }
 static void IGR_RequestReset(void) { resets++; }
 static int race_mode;
 static void mock_after_snapshot(struct ra_event *copy, volatile struct ra_event *live) {
@@ -181,8 +196,21 @@ pulse=pulse.replace('struct ra_event notice = *e;',
 pulse_tests = r"""
 int main(void) {
  struct ra_event *e=RA_PulseEventBuffer();
+ u64 gs_before;
+ e->reserved[0]=0x12345678u;
+ GS_PMODE=0x1122334455667788ull; gs_before=GS_PMODE;
+ e->magic=RA_EVENT_MAGIC; e->seq=1; e->commit=1; e->kind=RA_EVENT_UNLOCK;
+ RA_EventOnVblank(1);
+ assert(!ra_ovl_running && ack_calls==1 && ack_seq==1 && ack_session==0x12345678u);
+ assert(GS_PMODE==gs_before && bg_writes==0);
+ RA_EventOnVblank(2); assert(ack_calls==2 && GS_PMODE==gs_before && bg_writes==0);
+ e->seq=2; e->commit=2; e->kind=RA_EVENT_RESET;
+ RA_EventOnVblank(3); assert(resets==1 && GS_PMODE==gs_before && bg_writes==0);
+ resets=0; ack_calls=0; ack_seq=0; ack_session=0;
+ e=RA_PulseEventBuffer();
+ e->reserved[0]=0x12345678u;
  e->magic=RA_EVENT_MAGIC; e->seq=1; e->commit=1; e->kind=0xFE;
- RA_PulseOnVblank(1); assert(!ra_ovl_running);
+ RA_PulseOnVblank(1); assert(!ra_ovl_running && ack_calls==1 && ack_seq==1 && ack_session==0x12345678u);
  e->seq=2; e->kind=RA_EVENT_MAKE_UNLOCK(25);
  RA_PulseOnVblank(2); assert(!ra_ovl_running);
  e->commit=2; RA_PulseOnVblank(3); assert(ra_ovl_running && ra_ovl_start==3);
@@ -207,9 +235,9 @@ int main(void) {
  RA_PulseOnVblank(74);assert(ra_ovl_running && ra_ovl_start==73 && ra_ovl_seen==10 && GS_PMODE!=0);
  RA_PulseOnVblank(75);assert(ra_ovl_start==75 && ra_ovl_seen==11);
  /* The next game's buffer starts at seq 1 again, which is new. */
- e=RA_PulseEventBuffer(); e->magic=RA_EVENT_MAGIC; e->seq=1; e->commit=1; e->kind=RA_EVENT_UNLOCK;
+ e=RA_PulseEventBuffer(); e->reserved[0]=0x12345678u; e->magic=RA_EVENT_MAGIC; e->seq=1; e->commit=1; e->kind=RA_EVENT_UNLOCK;
  RA_PulseOnVblank(200);assert(ra_ovl_start==200 && ra_ovl_seen==1);
- e=RA_PulseEventBuffer(); e->magic=RA_EVENT_MAGIC; e->seq=1; e->commit=1; e->kind=RA_EVENT_UNLOCK;
+ e=RA_PulseEventBuffer(); e->reserved[0]=0x12345678u; e->magic=RA_EVENT_MAGIC; e->seq=1; e->commit=1; e->kind=RA_EVENT_UNLOCK;
  RA_PulseOnVblank(300);assert(ra_ovl_start==300);
  /* The card's fallback starts the flash with no event, and it runs to the end. */
  RA_PulseOnVblank(400);assert(!ra_ovl_running);
@@ -222,5 +250,5 @@ int main(void) {
 with tempfile.TemporaryDirectory() as tmp:
  path=Path(tmp)
  (path/'pulse.c').write_text(pulse_prefix+pulse+pulse_tests)
- subprocess.run(['cc','-std=gnu99','-I',str(root),str(path/'pulse.c'),'-o',str(path/'pulse.exe')],check=True)
+ subprocess.run(['cc','-std=gnu99','-fsanitize=address,undefined','-fno-sanitize-recover=undefined','-I',str(root),str(path/'pulse.c'),'-o',str(path/'pulse.exe')],check=True)
  subprocess.run([str(path/'pulse.exe')],check=True)

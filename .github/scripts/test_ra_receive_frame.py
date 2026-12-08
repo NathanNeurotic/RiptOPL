@@ -29,25 +29,24 @@ typedef struct { u16 ctrl_stat, length, pointer; } smap_bd_t;
 #define SMAP_R_RXFIFO_DATA 0
 #define RA_SRC_PORT 18195
 #define RA_HDR_LEN 42
+#define RA_IP_HLEN 20
 #define RA_UDP_HLEN 8
-static u8 regs8[2];
-static u16 regs16[1];
-#define SMAP_REG8(x) regs8[x]
-#define SMAP_REG16(x) regs16[x]
 static u8 incoming[256], ra_rxfrm[256];
-static unsigned offset, calls;
+static unsigned calls, raw_reads;
 static int ra_rx_bdi, received;
 static u32 ra_dst_ip; /* 0.0.0.0: the frames below come from the discovered PC */
 static smap_bd_t rx_bd[1];
-static u32 read_word(void) {
-    u32 word;
-    memcpy(&word, incoming + offset, 4);
-    offset += 4;
-    /* Simulate no further frames after this one, while allowing its cleanup. */
-    if (offset >= ((rx_bd[0].length + 3u) & ~3u)) regs8[0] = 0;
-    return word;
+static int SMAPReadRawFrame(u8 *dst, int capacity) {
+    unsigned length = rx_bd[0].length;
+    if (raw_reads++)
+        return 0;
+    rx_bd[0].ctrl_stat = SMAP_BD_RX_EMPTY;
+    ra_rx_bdi = 1;
+    if (length > (unsigned)capacity)
+        return -1;
+    memcpy(dst, incoming, length);
+    return (int)length;
 }
-#define SMAP_REG32(x) read_word()
 static void ra_handle_pc(char *payload, int length) {
     assert(payload == (char *)ra_rxfrm + RA_HDR_LEN);
     assert(payload[length] == 0);
@@ -60,11 +59,12 @@ static void frame(unsigned wire_length, unsigned payload_length, int expected) {
     /* Stale prior bytes can contain a valid unlock beyond the new short frame. */
     memset(ra_rxfrm, 'X', sizeof(ra_rxfrm));
     memcpy(ra_rxfrm + RA_HDR_LEN, "RAU1 1234567890 25 Stale title", 28);
-    incoming[12]=8; incoming[14]=0x45; incoming[23]=17;
+    incoming[12]=8; incoming[14]=0x45; incoming[16]=(RA_IP_HLEN+RA_UDP_HLEN+payload_length) >> 8;
+    incoming[17]=(RA_IP_HLEN+RA_UDP_HLEN+payload_length) & 255; incoming[23]=17;
     incoming[36]=RA_SRC_PORT >> 8; incoming[37]=RA_SRC_PORT & 255;
     incoming[38]=(payload_length+8) >> 8; incoming[39]=(payload_length+8) & 255;
     rx_bd[0]=(smap_bd_t){0, wire_length, 0};
-    regs8[0]=1; offset=calls=0; ra_rx_bdi=0; received=-1;
+    raw_reads=calls=0; ra_rx_bdi=0; received=-1;
     ra_drain_rx();
     assert(calls == (unsigned)expected);
     if (expected) assert(received == (int)payload_length);

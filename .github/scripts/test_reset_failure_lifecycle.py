@@ -46,6 +46,9 @@ static unsigned last_payload_length;
 static char last_payload[RESET_ARG_MAX + 1];
 static unsigned int ra_snap_iop;
 #ifdef RETROACHIEVEMENTS
+static unsigned int ra_event_ack_iop;
+#endif
+#ifdef RETROACHIEVEMENTS
 static int RA_PatchesActive(void) { return patches_active; }
 #endif
 static int igr_stack_bytes[4];

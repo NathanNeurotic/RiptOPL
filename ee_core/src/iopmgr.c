@@ -38,6 +38,7 @@ extern int _iop_reboot_count;
    sceSifAddCmdHandler returns void, so overrunning it fails silently.
    Zero means the allocation failed. Read by ra.c. */
 unsigned int ra_snap_iop = 0;
+unsigned int ra_event_ack_iop = 0;
 
 /* Is there anything to send? The EE leaves raWatchList NULL when the user has
    telemetry switched off or the game has no watch list (see src/system.c), so
@@ -349,8 +350,10 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
        and its address handed to the module as a load argument. Sized to
        this game's snapshot, not the largest supported one. */
     ra_snap_iop = 0;
+    ra_event_ack_iop = 0;
     if (RA_TelemetryWanted(config) && RA_PROBE != 1 && RA_PROBE != 2 && RA_PROBE != 3) {
-        void *snap = SifAllocIopHeap(RA_SNAP_TOTAL_FOR(RA_SnapBytes()));
+        const unsigned int snapBytes = RA_SNAP_TOTAL_FOR(RA_SnapBytes());
+        void *snap = SifAllocIopHeap(snapBytes + RA_EVENT_ACK_BYTES);
 
         if (snap != NULL) {
             /* argv[1] by the RA_ARG_* offsets in ra_snap.h; argv[2..4]:
@@ -359,6 +362,7 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
             int k, n;
 
             ra_snap_iop = (unsigned int)snap;
+            ra_event_ack_iop = ra_snap_iop + snapBytes;
             RA_Hex32(ra_snap_iop, &args[RA_ARG_SNAP]);
             args[RA_ARG_EVENT - 1] = ',';
             RA_Hex32((unsigned int)RA_OverlayEventBuffer(), &args[RA_ARG_EVENT]);
@@ -381,6 +385,10 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
                 args[RA_ARG_ID + n] = config->GameID[n];
             for (; n < RA_ARG_ID_MAX; n++)
                 args[RA_ARG_ID + n] = ' ';
+            args[RA_ARG_ACK - 1] = ',';
+            RA_Hex32(ra_event_ack_iop, &args[RA_ARG_ACK]);
+            args[RA_ARG_SESSION - 1] = ',';
+            RA_Hex32(RA_EventSessionToken(), &args[RA_ARG_SESSION]);
             args[RA_ARG_HOST - 1] = ',';
             _Static_assert(sizeof(config->raHost) == RA_ARG_TAIL_MAX + 1, "raHost holds the longest host argument");
             for (n = 0; n < RA_ARG_TAIL_MAX && config->raHost[n] != '\0'; n++)
@@ -395,6 +403,7 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
                 /* Telemetry is optional: give the buffer back and leave the
                    game's own modules alone. */
                 ra_snap_iop = 0;
+                ra_event_ack_iop = 0;
                 SifFreeIopHeap(snap);
             }
         } else {
@@ -402,6 +411,7 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
                makes ra.c's per-frame path a no-op, and there is no reason to
                start the module just to have it idle. */
             ra_snap_iop = 0;
+            ra_event_ack_iop = 0;
         }
     }
 #endif
@@ -417,6 +427,7 @@ int New_Reset_Iop(const char *arg, int arglen)
     int reset_ok = 0;
 #ifdef RETROACHIEVEMENTS
     ra_snap_iop = 0;
+    ra_event_ack_iop = 0;
 #endif
     DPRINTF("New_Reset_Iop start!\n");
     if (EnableDebug)
@@ -485,8 +496,10 @@ reset_finished:
         g_freeze_diag_reset_failures++;
 #endif
 #ifdef RETROACHIEVEMENTS
-    if (!reset_ok)
+    if (!reset_ok) {
         ra_snap_iop = 0;
+        ra_event_ack_iop = 0;
+    }
 #endif
     DPRINTF("Exiting services...\n");
     SifExitIopHeap();

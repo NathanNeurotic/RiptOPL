@@ -22,7 +22,7 @@ def function(source, signature):
 wanted = function(iop, "static int RA_TelemetryWanted(struct EECoreConfig_t *config)")
 hex32 = function(iop, "static void RA_Hex32(unsigned int v, char *out)")
 special_reset = function(iop, "static int ResetIopSpecial(")
-load_begin = special_reset.index("    ra_snap_iop = 0;\n    if (RA_TelemetryWanted(config)")
+load_begin = special_reset.index("    ra_snap_iop = 0;\n    ra_event_ack_iop = 0;\n    if (RA_TelemetryWanted(config)")
 load_end = special_reset.rindex("\n#endif")
 load_body = special_reset[load_begin:load_end]
 module_loader = function(mod, "int LoadOPLModule(int id, int mode, int arg_len, const char *args)")
@@ -61,10 +61,10 @@ typedef struct EECoreConfig_t {
 } EECoreConfig_t;
 static int moduleStartResult;
 static int EnableDebug, module_result, module_start, module_calls, allocations, frees, fail_alloc, snap_bytes;
-static unsigned last_size, ra_snap_iop;
+static unsigned last_size, ra_snap_iop, ra_event_ack_iop;
 static char last_args[256], g_ipconfig[IPCONFIG_MAX_LEN];
 static int g_ipconfig_len, last_argc;
-static char buffer[RA_SNAP_TOTAL];
+static char buffer[RA_SNAP_TOTAL + RA_EVENT_ACK_BYTES];
 static char module_data[8];
 static void delay(int n) { (void)n; }
 static int RA_SnapBytes(void) { return snap_bytes; }
@@ -91,13 +91,14 @@ static int LoadMemModule(int mode, void *p, unsigned size, int argc, const char 
     return module_result;
 }
 static void *RA_OverlayEventBuffer(void) { return (void *)0x00123440; }
+static unsigned int RA_EventSessionToken(void) { return 0xA1B2C3D4u; }
 """
 harness += wanted + "\n" + hex32 + "\n" + transport + "\n" + module_loader + "\n"
 harness += "static void load_ra(EECoreConfig_t *config) {\n" + load_body + "\n}\n"
 harness += r"""
 static void reset(void) {
     EnableDebug=0; module_result=1; module_start=0; module_calls=allocations=frees=fail_alloc=0;
-    last_size=0; ra_snap_iop=0; memset(last_args, 0, sizeof(last_args)); last_argc=0;
+    last_size=0; ra_snap_iop=ra_event_ack_iop=0; memset(last_args, 0, sizeof(last_args)); last_argc=0;
 }
 int main(void) {
     EECoreConfig_t c;
@@ -110,8 +111,13 @@ int main(void) {
     snap_bytes=697;
     reset(); load_ra(&c);
     assert(allocations==1 && module_calls==1 && !frees);
-    assert(last_size==RA_SNAP_TOTAL_FOR(697) && last_size<RA_SNAP_TOTAL);
+    assert(last_size==RA_SNAP_TOTAL_FOR(697)+RA_EVENT_ACK_BYTES && last_size<RA_SNAP_TOTAL+RA_EVENT_ACK_BYTES);
     assert(ra_snap_iop==(unsigned)(uintptr_t)buffer);
+    assert(ra_event_ack_iop==ra_snap_iop+RA_SNAP_TOTAL_FOR(697));
+    char ack_hex[9]; RA_Hex32(ra_event_ack_iop, ack_hex);
+    assert(last_args[RA_ARG_ACK-1]==44 && !memcmp(&last_args[RA_ARG_ACK],ack_hex,8));
+    char session_hex[9]; RA_Hex32(RA_EventSessionToken(), session_hex);
+    assert(last_args[RA_ARG_SESSION-1]==44 && !memcmp(&last_args[RA_ARG_SESSION],session_hex,8));
     assert(last_args[RA_ARG_EVENT-1]==',' && !memcmp(&last_args[RA_ARG_EVENT],"00123440",8));
     assert(last_args[RA_ARG_RX-1]==',' && last_args[RA_ARG_RX]=='0'+2+4);
     assert(last_args[RA_ARG_ID-1]==',' && !memcmp(&last_args[RA_ARG_ID],"SLUS_212.69    ",RA_ARG_ID_MAX));
@@ -132,18 +138,18 @@ int main(void) {
     strcpy(c.raHost,"192.168.1.5"); strcpy(c.GameID,"SLUS_212.69");
 
     reset(); snap_bytes=0; load_ra(&c);
-    assert(!allocations && !module_calls && !ra_snap_iop);
+    assert(!allocations && !module_calls && !ra_snap_iop && !ra_event_ack_iop);
     snap_bytes=697;
     reset(); fail_alloc=1; load_ra(&c);
-    assert(allocations==1 && module_calls==0 && ra_snap_iop==0);
+    assert(allocations==1 && module_calls==0 && ra_snap_iop==0 && ra_event_ack_iop==0);
     puts("PASS: rejected/untracked lists and out-of-memory launches stay untracked");
 
     reset(); module_result=-400; load_ra(&c);
-    assert(allocations==1 && module_calls==1 && frees==1 && ra_snap_iop==0);
+    assert(allocations==1 && module_calls==1 && frees==1 && ra_snap_iop==0 && ra_event_ack_iop==0);
     reset(); module_result=-200; load_ra(&c);
-    assert(frees==1 && ra_snap_iop==0);
+    assert(frees==1 && ra_snap_iop==0 && ra_event_ack_iop==0);
     reset(); module_start=1; load_ra(&c);
-    assert(frees==1 && ra_snap_iop==0);
+    assert(frees==1 && ra_snap_iop==0 && ra_event_ack_iop==0);
     puts("PASS: -400, a missing dependency or a declined residency never hang and release the IOP heap");
 
     reset(); c.GameMode=0; c.raClientMode=0; c.raHostPinned=0; load_ra(&c);

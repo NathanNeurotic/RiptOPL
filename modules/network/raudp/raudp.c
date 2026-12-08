@@ -135,14 +135,23 @@ static int ra_sent_any = 0;
    The address arrives as a load argument. */
 static volatile struct ra_snap *ra_snap = NULL;
 
-/* Event buffer in ee_core, written from here over SIF DMA. The address
-   arrives in the same load argument, after the snapshot buffer's. 0 when
-   ee_core did not give one; events are then dropped. */
+/* Event buffer in ee_core and acknowledgement buffer in IOP RAM. Both
+   addresses are supplied by iopmgr; the ACK record is separate from the
+   snapshot allocation so its DMA can never be overwritten by telemetry. */
 static u32 ra_ee_event = 0;
+static u32 ra_event_ack_iop = 0;
+static volatile struct ra_event_ack *ra_event_ack = NULL;
+static u32 ra_event_session = 0;
 
-/* The record being sent, in IOP RAM: SIF DMA copies from here. Aligned
-   for the DMA, and kept whole between sends. */
+/* One stable DMA source plus a bounded IOP-side FIFO. The head remains
+   owned until EE acknowledges the exact (session, sequence) pair. */
 static struct ra_event ra_event __attribute__((aligned(64)));
+static struct ra_event ra_event_queue[RA_EVENT_QUEUE_CAPACITY] __attribute__((aligned(64)));
+static u32 ra_event_head, ra_event_tail, ra_event_count;
+static u32 ra_event_seq, ra_event_overflow, ra_event_dma_fail;
+static u32 ra_event_sent_seq, ra_event_sent_us, ra_event_retries;
+static int ra_event_dma_id, ra_event_wait_ack;
+#define RA_EVENT_ACK_TIMEOUT_US 500000u
 
 /* Counters for the heartbeat: what this side saw, said to the
    PC every ten seconds, because a silent link cannot be told apart
@@ -1245,114 +1254,259 @@ int ra_pad_read(u8 *dst, int size)
     return fresh ? 2 : held;
 }
 
-/* One message from the PC, whichever road it came in on. */
-static void ra_handle_pc(char *rx, int got)
+/* Send the existing control acknowledgement only when an event DMA starts,
+   or immediately with a negative status when the bounded queue rejects it. */
+static void ra_event_send_ack(u32 seq, int status)
 {
-    static int pending_dma;
     char ack[48];
-    int dma = 0, n;
-    if (got < 5)
-        return;
-    if (rx[0] == 'R' && rx[1] == 'A' && rx[2] == 'J' && rx[3] == '1' && rx[4] == ' ') {
-        /* "RAJ1": the gamepad state; no ack, no DMA, so a pending
-           notice DMA does not hold it back. */
-        ra_pad_take(rx, got);
-        return;
-    }
-    if (pending_dma > 0 && sceSifDmaStat(pending_dma) >= 0)
-        return;
-    ra_hb_rx++;
-    if (rx[0] != 'R' || rx[1] != 'A' || rx[3] != '1' || rx[4] != ' ')
-        return;
-    if (rx[2] == 'R') {
-        /* "RAR1": leave the game for the loader. The second copy of the
-           datagram never matters: the first one ends this module. */
-        ra_event.magic = RA_EVENT_MAGIC;
-        ra_event.seq++;
-        ra_event.kind = RA_EVENT_RESET;
-        ra_event.arg = 0;
-    } else if (rx[2] == 'U') {
-        /* Every notice arrives twice, unicast and broadcast (the console
-           answers no ARP in play). The same achievement within a few
-           seconds is one pulse. */
-        static u32 last_id = 0xFFFFFFFF;
-        static u32 last_sec = 0;
-        static int last_title = 0;
-        iop_sys_clock_t clk;
-        u32 sec, usec, id, points;
-        ra_hb_rau++;
-        if (got <= 5 || rx[5] < '0' || rx[5] > '9')
-            return;
-        id = ra_dec_at(&rx[5], got - 5);
-        /* xeRAbora's --test-unlock sends ID 0. Still reject overflowed IDs. */
-        if (!id && !(got > 6 && rx[5] == '0' && rx[6] == ' '))
-            return;
-        points = 0;
-        {
-            int pos = 5;
-            while (pos < got && rx[pos] >= '0' && rx[pos] <= '9')
-                pos++;
-            while (pos < got && rx[pos] == ' ')
-                pos++;
-            if (pos < got)
-                points = ra_dec_at(&rx[pos], got - pos);
-            while (pos < got && rx[pos] >= '0' && rx[pos] <= '9')
-                pos++;
-            while (pos < got && rx[pos] == ' ')
-                pos++;
-            {
-                int i = 0;
-                while (pos < got && rx[pos] && i < 63) {
-                    unsigned char c = rx[pos++];
-                    ra_event.title[i++] = (c >= 32 && c < 127) ? c : ' ';
-                }
-                ra_event.title[i] = 0;
-            }
-            if (points > 0xFFFFFF)
-                points = 0xFFFFFF;
-        }
-        GetSystemTime(&clk);
-        SysClock2USec(&clk, &sec, &usec);
-        if (id == last_id && sec - last_sec < 3 && (last_title || !ra_event.title[0]))
-            return;
-        last_title = ra_event.title[0] != 0;
-        last_id = id;
-        last_sec = sec;
-        ra_event.magic = RA_EVENT_MAGIC;
-        ra_event.seq++;
-        ra_event.kind = RA_EVENT_MAKE_UNLOCK(points);
-        ra_event.arg = id;
-    } else {
-        return;
-    }
-    ra_event.commit = ra_event.seq;
-    if (ra_ee_event != 0) {
-        SifDmaTransfer_t dmat;
-        dmat.src = &ra_event;
-        dmat.dest = (void *)ra_ee_event;
-        dmat.size = sizeof(ra_event);
-        dmat.attr = 0;
-        dma = sceSifSetDma(&dmat, 1);
-        pending_dma = dma;
-    }
-    /* "RAK1 <seq> <ee-buffer> <dma-id>": the PC logs it, which is how a
-       notice that never showed is traced to its link. */
-    n = 0;
+    int n = 0;
+
     ack[n++] = 'R';
     ack[n++] = 'A';
     ack[n++] = 'K';
     ack[n++] = '1';
     ack[n++] = ' ';
-    ra_fmt((u8 *)&ack[n], ra_event.seq, 6);
+    ra_fmt((u8 *)&ack[n], seq, 6);
     n += 6;
     ack[n++] = ' ';
     ra_fmt_hex8(&ack[n], ra_ee_event);
     n += 8;
     ack[n++] = ' ';
-    ra_fmt_err((u8 *)&ack[n], dma);
+    ra_fmt_err((u8 *)&ack[n], status);
     n += 4;
     ack[n] = '\0';
     ra_ctl_send(ack, n);
+}
+
+/* Returns 1 when queued, -2 when full, -3 when the EE transport is absent.
+   Sequence numbers advance for rejected events too, so diagnostics expose gaps. */
+static int ra_event_enqueue(u32 kind, u32 arg, const char *title, u32 *seq_out)
+{
+    struct ra_event *slot;
+    u32 seq;
+    int i;
+
+    seq = ra_event_seq + 1;
+    if (seq == 0)
+        seq = 1;
+    ra_event_seq = seq;
+    if (seq_out != NULL)
+        *seq_out = seq;
+
+    if (ra_ee_event == 0 || ra_event_ack == NULL || ra_event_session == 0) {
+        if (ra_event_overflow != 0xFFFFFFFFu)
+            ra_event_overflow++;
+        return -3;
+    }
+    if (ra_event_count >= RA_EVENT_QUEUE_CAPACITY) {
+        if (ra_event_overflow != 0xFFFFFFFFu)
+            ra_event_overflow++;
+        return -2; /* drop newest; never overwrite an unconsumed event */
+    }
+
+    slot = &ra_event_queue[ra_event_tail];
+    slot->magic = RA_EVENT_MAGIC;
+    slot->seq = seq;
+    slot->kind = kind;
+    slot->arg = arg;
+    for (i = 0; i < 64; i++) {
+        unsigned char c = title != NULL ? (unsigned char)title[i] : 0;
+        if (i == 63)
+            c = 0;
+        if (c == 0)
+            break;
+        slot->title[i] = (c >= 32 && c < 127) ? (char)c : ' ';
+    }
+    if (i < 64)
+        slot->title[i] = '\0';
+    for (i++; i < 64; i++)
+        slot->title[i] = '\0';
+    slot->reserved[0] = ra_event_session;
+    for (i = 1; i < 11; i++)
+        slot->reserved[i] = 0;
+    slot->commit = seq;
+
+    ra_event_tail = (ra_event_tail + 1) % RA_EVENT_QUEUE_CAPACITY;
+    ra_event_count++;
+    return 1;
+}
+
+/* Read the EE's cache-line ACK only after its final commit word has landed.
+   The session cookie rejects a late SIF DMA from a previous IOP lifetime. */
+static int ra_event_ack_read(u32 *seq_out)
+{
+    volatile struct ra_event_ack *ack = ra_event_ack;
+    u32 magic, session, seq, commit;
+
+    if (ack == NULL || seq_out == NULL)
+        return 0;
+    magic = ack->magic;
+    session = ack->session;
+    seq = ack->seq;
+    commit = ack->commit;
+    if (magic != RA_EVENT_ACK_MAGIC || session != ra_event_session ||
+        seq == 0 || commit != seq)
+        return 0;
+    if (ack->magic != magic || ack->session != session || ack->seq != seq)
+        return 0;
+    *seq_out = seq;
+    return 1;
+}
+
+/* Non-blocking IOP -> EE delivery. A DMA completion is not an event
+   acknowledgement: the queue head is released only after EE's reverse DMA. */
+static void ra_event_pump(void)
+{
+    SifDmaTransfer_t dmat;
+    u32 ack_seq;
+    int dma;
+
+    if (ra_event_dma_id > 0) {
+        if (sceSifDmaStat(ra_event_dma_id) >= 0)
+            return;
+        ra_event_dma_id = 0;
+    }
+
+    if (ra_event_wait_ack) {
+        if (ra_event_ack_read(&ack_seq) && ack_seq == ra_event_sent_seq) {
+            ra_event_head = (ra_event_head + 1) % RA_EVENT_QUEUE_CAPACITY;
+            if (ra_event_count > 0)
+                ra_event_count--;
+            ra_event_wait_ack = 0;
+        } else {
+            /* Retry the same immutable queue head if EE never confirms it.
+               EE also periodically repeats its ACK while this seq is live. */
+            if ((u32)(ra_now_us() - ra_event_sent_us) < RA_EVENT_ACK_TIMEOUT_US)
+                return;
+            ra_event_wait_ack = 0;
+            if (ra_event_retries != 0xFFFFFFFFu)
+                ra_event_retries++;
+        }
+    }
+
+    if (ra_event_count == 0)
+        return;
+    if (ra_ee_event == 0 || ra_event_ack == NULL)
+        return;
+
+    ra_copy((u8 *)&ra_event, (const u8 *)&ra_event_queue[ra_event_head], sizeof(ra_event));
+    ra_event.commit = ra_event.seq;
+    dmat.src = &ra_event;
+    dmat.dest = (void *)ra_ee_event;
+    dmat.size = sizeof(ra_event);
+    dmat.attr = 0;
+    dma = sceSifSetDma(&dmat, 1);
+    if (dma <= 0) {
+        if (ra_event_dma_fail != 0xFFFFFFFFu)
+            ra_event_dma_fail++;
+        return; /* retry the same queue head on the next IOP poll */
+    }
+
+    ra_event_dma_id = dma;
+    ra_event_wait_ack = 1;
+    ra_event_sent_seq = ra_event.seq;
+    ra_event_sent_us = ra_now_us();
+    ra_event_send_ack(ra_event.seq, dma);
+}
+
+static int ra_parse_decimal(const char *s, int len, int *pos, u32 *value)
+{
+    u32 v = 0;
+    int start = *pos;
+
+    while (*pos < len && s[*pos] >= '0' && s[*pos] <= '9') {
+        u32 digit = (u32)(s[*pos] - '0');
+        if (v > (0xFFFFFFFFu - digit) / 10)
+            return 0;
+        v = v * 10 + digit;
+        (*pos)++;
+    }
+    if (*pos == start)
+        return 0;
+    *value = v;
+    return 1;
+}
+
+/* One message from the PC, whichever road it came in on. Network reception
+   continues while an earlier event waits for EE acknowledgement. */
+static void ra_handle_pc(char *rx, int got)
+{
+    static u32 last_id = 0xFFFFFFFFu;
+    static u32 last_sec = 0;
+    static int last_title = 0;
+    char title[64];
+    int pos, i, result;
+    u32 seq, id, points = 0;
+
+    if (got < 5)
+        return;
+    if (rx[0] == 'R' && rx[1] == 'A' && rx[2] == 'J' && rx[3] == '1' && rx[4] == ' ') {
+        ra_pad_take(rx, got);
+        return;
+    }
+    ra_hb_rx++;
+    if (rx[0] != 'R' || rx[1] != 'A' || rx[3] != '1' || rx[4] != ' ')
+        return;
+
+    if (rx[2] == 'R') {
+        result = ra_event_enqueue(RA_EVENT_RESET, 0, NULL, &seq);
+        if (result < 0)
+            ra_event_send_ack(seq, result);
+        return;
+    }
+    if (rx[2] != 'U')
+        return;
+
+    ra_hb_rau++;
+    if (got <= 5 || rx[5] < '0' || rx[5] > '9')
+        return;
+
+    pos = 5;
+    if (!ra_parse_decimal(rx, got, &pos, &id))
+        return;
+    if (pos < got && rx[pos] != ' ')
+        return;
+    /* ID zero is reserved for xeRAbora's explicit --test-unlock message. */
+    if (id == 0 && (pos >= got || rx[5] != '0' || rx[6] != ' '))
+        return;
+
+    if (pos < got) {
+        while (pos < got && rx[pos] == ' ')
+            pos++;
+        if (pos < got && rx[pos] >= '0' && rx[pos] <= '9') {
+            if (!ra_parse_decimal(rx, got, &pos, &points))
+                return;
+            if (points > 0xFFFFFFu)
+                points = 0xFFFFFFu;
+            while (pos < got && rx[pos] == ' ')
+                pos++;
+        }
+    }
+
+    for (i = 0; i < 64; i++)
+        title[i] = '\0';
+    for (i = 0; pos < got && rx[pos] != '\0' && i < 63; i++, pos++) {
+        unsigned char c = (unsigned char)rx[pos];
+        title[i] = (c >= 32 && c < 127) ? (char)c : ' ';
+    }
+    title[i] = '\0';
+
+    {
+        iop_sys_clock_t clk;
+        u32 sec, usec;
+        GetSystemTime(&clk);
+        SysClock2USec(&clk, &sec, &usec);
+        if (id == last_id && sec - last_sec < 3 && (last_title || !title[0]))
+            return;
+        result = ra_event_enqueue(RA_EVENT_MAKE_UNLOCK(points), id, title, &seq);
+        if (result < 0) {
+            ra_event_send_ack(seq, result);
+            return; /* a duplicate copy may retry after the queue drains */
+        }
+        last_title = title[0] != 0;
+        last_id = id;
+        last_sec = sec;
+    }
 }
 
 /* The lwIP road: worked at boot, dead in play. Kept for the boot
@@ -1517,6 +1671,8 @@ static void ra_thread(void *arg)
             /* While a network gamepad is live, read the ring every tick. */
             ra_drain_rx();
         }
+        ra_event_pump();
+
         if (ra_pad_ttl > 0) {
             int intr_state;
             CpuSuspendIntr(&intr_state);
@@ -1584,6 +1740,24 @@ int _start(int argc, char *argv[])
             ra_snap = (volatile struct ra_snap *)ra_hex_at(argv[1], RA_ARG_SNAP, 8);
         if (len >= RA_ARG_EVENT + 8 && argv[1][RA_ARG_EVENT - 1] == ',')
             ra_ee_event = ra_hex_at(argv[1], RA_ARG_EVENT, 8);
+        if (len >= RA_ARG_ACK + 8 && argv[1][RA_ARG_ACK - 1] == ',') {
+            int i;
+            ra_event_ack_iop = ra_hex_at(argv[1], RA_ARG_ACK, 8);
+            if (ra_event_ack_iop != 0 && (ra_event_ack_iop & 63) == 0) {
+                ra_event_ack = (volatile struct ra_event_ack *)ra_event_ack_iop;
+                for (i = 0; i < RA_EVENT_ACK_BYTES / 4; i++)
+                    ((volatile u32 *)ra_event_ack)[i] = 0;
+            } else {
+                ra_event_ack_iop = 0;
+                ra_event_ack = NULL;
+            }
+        }
+        if (len >= RA_ARG_SESSION + 8 && argv[1][RA_ARG_SESSION - 1] == ',')
+            ra_event_session = ra_hex_at(argv[1], RA_ARG_SESSION, 8);
+        else
+            ra_event_session = 0;
+        if (ra_ee_event != 0 && (ra_ee_event & 63) != 0)
+            ra_ee_event = 0;
         if (len >= RA_ARG_RX + 1 && argv[1][RA_ARG_RX - 1] == ',') {
             int flags = argv[1][RA_ARG_RX] - '0';
             ra_rx_in_game = flags & 1;

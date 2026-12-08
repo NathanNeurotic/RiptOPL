@@ -134,6 +134,10 @@ int _start(int argc, char *argv[])
         args[RA_ARG_ID + i] = ' ';
     for (i = 0; i < RA_ARG_ID_MAX && g_cfg.game_id[i] != '\0'; i++)
         args[RA_ARG_ID + i] = g_cfg.game_id[i];
+    args[RA_ARG_ACK - 1] = ',';
+    hex32(&args[RA_ARG_ACK], 0); /* POPS has no EE event consumer */
+    args[RA_ARG_SESSION - 1] = ',';
+    hex32(&args[RA_ARG_SESSION], 0);
     args[RA_ARG_HOST - 1] = ',';
     for (i = 0; i < RA_ARG_TAIL_MAX && g_cfg.host[i] != '\0'; i++)
         args[RA_ARG_HOST + i] = g_cfg.host[i];

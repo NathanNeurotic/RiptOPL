@@ -15,6 +15,14 @@ def read(path):
     return (root / path).read_text(encoding="utf-8")
 
 
+# The fixed module ABI must carry both the reverse-ACK destination and the
+# EE-owned session token. POPS has no EE event consumer and must pass zero.
+_raudp_source = read("modules/network/raudp/raudp.c")
+_rapops_source = read("modules/network/rapops/rapops.c")
+assert "ra_event_session = ra_hex_at(argv[1], RA_ARG_SESSION, 8);" in _raudp_source
+assert "ra_event_session == 0" in _raudp_source
+assert "hex32(&args[RA_ARG_SESSION], 0);" in _rapops_source
+
 def function(source, signature):
     start = source.index(signature)
     depth = 0
@@ -161,7 +169,7 @@ static u32 ra_src_ip=0x0200000a;
 static int busy,sent;
 static u8 packet[60];
 static int ra_tx_busy(void) { return busy; }
-static int SMAPSendPacket(void *p,int n) { assert(n==60);memcpy(packet,p,n);sent++;return 0; }
+static int SMAPSendPacket(void *p,int n) { assert(n==60);memcpy(packet,p,n);sent++;return 0; } static int SMAPSendPacketRA(void *p,int n) { return SMAPSendPacket(p,n); }
 ''' + function(read("modules/network/raudp/raudp.c"), "static int ra_request_mac(") + r'''
 int main(void) {
     busy=1;assert(!ra_request_mac(0x0700000a) && !sent);

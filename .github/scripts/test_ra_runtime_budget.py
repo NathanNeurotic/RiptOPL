@@ -62,6 +62,8 @@ static void iFlushCache(int) { assert(!"Unexpected patch in snapshot budget test
 unsigned int ra_snap_iop=0x1000;
 typedef struct {void *src,*dest;int size,attr;} SifDmaTransfer_t;
 static int transfers, overlays, dmaBusy;
+static volatile unsigned int ra_vblank_active;
+static void ra_event_ack_service(void) { }
 static int isceSifDmaStat(int) {return dmaBusy ? 0 : -1;}
 static int isceSifSetDma(SifDmaTransfer_t *dma,int count) {
     assert(count==1 && dma->size>0 && dma->size<=RA_SNAP_TOTAL && dma->size%16==0);
@@ -73,7 +75,7 @@ static int isceSifSetDma(SifDmaTransfer_t *dma,int count) {
 static void RA_OverlayOnVblank(unsigned) {overlays++;}
 ''' + state + '\n' + '\n'.join(function(core_functions,s) for s in
     ('int RA_SnapBytes(', 'void RA_SetupWatchList(', 'static void ra_snap_send(', 'static int ra_patch_holds(',
-     'static int ra_patch_walk(', 'void RA_OnVblank(')) + r'''
+     'static int ra_patch_walk(', 'static void RA_OnVblankInner(void)', 'void RA_OnVblank(')) + r'''
 static u8 work[RA_EE_WORK_BYTES(RA_WATCH_MAX,RA_NODE_MAX)+128] __attribute__((aligned(64)));
 static u32 entries[RA_WATCH_MAX];
 static ra_node nodes[RA_NODE_MAX];

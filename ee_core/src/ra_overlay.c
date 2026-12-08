@@ -11,6 +11,7 @@
 #include "ee_core.h"
 #include "coreconfig.h"
 #include "ra_overlay.h"
+#include "ra.h"
 #include "../../include/ra_features.h"
 #include "padhook.h"
 #include "../../modules/network/common/ra_snap.h"
@@ -60,6 +61,7 @@ struct ra_gs_source_regs
 extern struct ra_gs_source_regs GSMSourceGSRegs;
 static struct ra_event ra_ovl_event __attribute__((aligned(64)));
 static unsigned int ra_ovl_seen;
+static unsigned int ra_ovl_seen_session;
 static unsigned int ra_ovl_start;
 static unsigned int ra_ovl_points;
 static char ra_ovl_title[64];
@@ -357,10 +359,14 @@ void RA_OverlaySetPacketBuffer(void *buffer)
 void *RA_OverlayEventBuffer(void)
 {
     struct ra_event *e = (struct ra_event *)UNCACHED_SEG(&ra_ovl_event);
+    void *pulse_event;
+    RA_ResetEventAck();
+    pulse_event = RA_PulseEventBuffer(); /* clear the alternate mailbox in either mode */
     e->magic = e->seq = e->kind = e->arg = e->commit = 0;
     ra_ovl_seen = 0;
+    ra_ovl_seen_session = 0;
     if (!RA_EXPERIMENTAL_CARD_DMA || ra_pkt == NULL)
-        return RA_PulseEventBuffer();
+        return pulse_event;
     return &ra_ovl_event;
 }
 void RA_OverlayOnVblank(unsigned int frames)
@@ -368,38 +374,57 @@ void RA_OverlayOnVblank(unsigned int frames)
     const volatile struct ra_event *e = (const volatile struct ra_event *)UNCACHED_SEG(&ra_ovl_event);
     unsigned int kind;
     if (!RA_EXPERIMENTAL_CARD_DMA || ra_pkt == NULL) {
-        RA_PulseOnVblank(frames);
+        /* The normal path only validates, acknowledges and handles reset events.
+           It must not change PMODE/BGCOLOR when experimental cards are Off. */
+        RA_EventOnVblank(frames);
         return;
     }
     /* Plays a pulse started below for a card this display cannot take. Its own
        event buffer gets nothing in card mode, so otherwise it does nothing. */
     RA_PulseOnVblank(frames);
     unsigned int generation = e->seq;
-    if (e->magic == RA_EVENT_MAGIC && generation != ra_ovl_seen && e->commit == generation) {
+    if (e->magic == RA_EVENT_MAGIC && generation != 0 && e->commit == generation) {
         struct ra_event notice = *e;
-        /* As in the pulse: only a complete copy counts, and a torn one
-           leaves a running card alone. */
-        if (notice.magic == RA_EVENT_MAGIC && notice.seq == generation && notice.commit == generation &&
+        int title_valid = 0, i;
+        /* Only a complete, session-tagged copy may release the IOP queue. */
+        if (notice.magic == RA_EVENT_MAGIC && notice.seq == generation &&
+            notice.commit == generation && RA_EventSessionValid(notice.reserved[0]) &&
             e->seq == generation && e->commit == generation) {
-            kind = notice.kind & RA_EVENT_KIND_MASK;
-            ra_ovl_seen = notice.seq;
-            if (kind == RA_EVENT_RESET) {
-                IGR_RequestReset();
-                return;
-            }
-            if (kind == RA_EVENT_UNLOCK) {
-                int i;
-                for (i = 0; i < 63; i++) {
-                    ra_ovl_title[i] = notice.title[i];
-                    if (!ra_ovl_title[i])
-                        break;
+            for (i = 0; i < 64; i++) {
+                unsigned char c = (unsigned char)notice.title[i];
+                if (c == 0) {
+                    title_valid = 1;
+                    break;
                 }
-                ra_ovl_title[63] = 0;
-                ra_dirty = 1;
-                ra_build_row = 0;
-                ra_ovl_points = RA_EVENT_POINTS(notice.kind);
-                ra_ovl_start = frames;
-                ra_ovl_running = 1;
+                if (c < 32 || c >= 127)
+                    break;
+            }
+            kind = notice.kind & RA_EVENT_KIND_MASK;
+            if (notice.seq == ra_ovl_seen && notice.reserved[0] == ra_ovl_seen_session) {
+                /* The same mailbox record remains live until IOP sees this ACK.
+                   Repeat the ACK (rate-limited by ra.c) without replaying the card. */
+                RA_AcknowledgeEvent(notice.seq, notice.reserved[0]);
+            } else {
+                ra_ovl_seen = notice.seq;
+                ra_ovl_seen_session = notice.reserved[0];
+                RA_AcknowledgeEvent(notice.seq, notice.reserved[0]);
+                if (kind == RA_EVENT_RESET) {
+                    IGR_RequestReset();
+                    return;
+                }
+                if (kind == RA_EVENT_UNLOCK && title_valid) {
+                    for (i = 0; i < 63; i++) {
+                        ra_ovl_title[i] = notice.title[i];
+                        if (!ra_ovl_title[i])
+                            break;
+                    }
+                    ra_ovl_title[63] = 0;
+                    ra_dirty = 1;
+                    ra_build_row = 0;
+                    ra_ovl_points = RA_EVENT_POINTS(notice.kind);
+                    ra_ovl_start = frames;
+                    ra_ovl_running = 1;
+                }
             }
         }
     }

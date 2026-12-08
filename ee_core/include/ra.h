@@ -22,4 +22,12 @@ int RA_PatchesActive(void);
 /* Per-frame hook, called from the VBLANK_END interrupt handler. */
 void RA_OnVblank(void);
 
+/* Called only after a complete event record has been accepted by the
+   VBLANK consumer. The session cookie prevents stale DMA acknowledgements
+   from a previous IOP lifetime from releasing a new event queue. */
+void RA_AcknowledgeEvent(unsigned int seq, unsigned int session);
+void RA_ResetEventAck(void);
+unsigned int RA_EventSessionToken(void);
+int RA_EventSessionValid(unsigned int session);
+
 #endif

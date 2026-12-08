@@ -99,9 +99,29 @@ struct ra_event
     unsigned int kind;  /* RA_EVENT_* */
     unsigned int arg;
     char title[64]; /* printable ASCII, NUL-terminated; may be empty */
-    unsigned int reserved[11];
+    unsigned int reserved[11]; /* reserved[0]: IOP session cookie */
     unsigned int commit; /* last DMA word: must match seq */
 };
+
+/* EE -> IOP acknowledgement. It lives in a separate 64-byte IOP allocation
+   after the snapshot buffer, so the regular snapshot DMA never overwrites it.
+   commit is deliberately the last word to detect an incomplete transfer. */
+#define RA_EVENT_ACK_MAGIC 0x52414131 /* "RAA1" */
+#define RA_EVENT_ACK_BYTES 64
+struct ra_event_ack
+{
+    unsigned int magic;
+    unsigned int session;
+    unsigned int seq;
+    unsigned int reserved[12];
+    unsigned int commit;
+};
+#define RA_EVENT_QUEUE_CAPACITY 8
+#if defined(__cplusplus)
+static_assert(sizeof(struct ra_event_ack) == RA_EVENT_ACK_BYTES, "RA event ACK must occupy one cache line");
+#else
+_Static_assert(sizeof(struct ra_event_ack) == RA_EVENT_ACK_BYTES, "RA event ACK must occupy one cache line");
+#endif
 
 /* The load argument ee_core hands raudp as argv[1], comma separated:
      RA_ARG_SNAP   eight hex digits, the snapshot buffer in IOP RAM
@@ -110,7 +130,9 @@ struct ra_event
                    the game runs; bit 1 selects the Caduceus bridge;
                    bit 2 pins discovery to the configured host
      RA_ARG_ID     the game's serial, space-padded to RA_ARG_ID_MAX
-     RA_ARG_HOST   the companion's IPv4 in dotted form; then, only when the
+     RA_ARG_ACK     eight hex digits, the EE -> IOP event-ack buffer in IOP RAM
+     RA_ARG_SESSION eight hex digits, the current EE-owned IOP session cookie
+     RA_ARG_HOST    the companion's IPv4 in dotted form; then, only when the
                    watch list carries an image hash, ',' and its RA_HASH_LEN
                    hex digits
    argv[2..4] are SMAP's IP, netmask and gateway. Both sides build and
@@ -120,7 +142,9 @@ struct ra_event
 #define RA_ARG_RX       18
 #define RA_ARG_ID       20
 #define RA_ARG_ID_MAX   15
-#define RA_ARG_HOST     (RA_ARG_ID + RA_ARG_ID_MAX + 1)
+#define RA_ARG_ACK      (RA_ARG_ID + RA_ARG_ID_MAX + 1)
+#define RA_ARG_SESSION  (RA_ARG_ACK + 9)
+#define RA_ARG_HOST     (RA_ARG_SESSION + 9)
 #define RA_ARG_HOST_MAX 15
 /* The host field at its longest: the address, ',' and the hash. */
 #define RA_ARG_TAIL_MAX (RA_ARG_HOST_MAX + 1 + RA_HASH_LEN)

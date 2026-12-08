@@ -30,6 +30,21 @@ extern int isceSifDmaStat(int trid);
 
 /* Filled in by iopmgr.c while loading the IOP modules. */
 extern unsigned int ra_snap_iop; /* snapshot buffer in IOP RAM, 0 if none */
+extern unsigned int ra_event_ack_iop; /* reverse-DMA ACK record in IOP RAM, 0 if none */
+
+static struct ra_event_ack ra_event_ack_buf __attribute__((aligned(64)));
+static volatile unsigned int ra_event_ack_pending_seq;
+static volatile unsigned int ra_event_ack_pending_session;
+static unsigned int ra_event_ack_sent_seq;
+static unsigned int ra_event_ack_sent_session;
+static unsigned int ra_event_ack_sent_frame;
+static unsigned int ra_event_ack_session;
+static unsigned int ra_event_ack_session_counter;
+static int ra_event_ack_dma_id;
+#define RA_EVENT_ACK_RETRY_FRAMES 30u
+static volatile unsigned int ra_vblank_active;
+
+_Static_assert(sizeof(struct ra_event_ack) == RA_EVENT_ACK_BYTES, "RA event ACK buffer size");
 
 /* Frames to wait after the game starts before touching its memory: the
    game must load its own ELF first. About 10 seconds at 60 frames/s. */
@@ -468,7 +483,95 @@ static int ra_patch_walk(void)
     return changed;
 }
 
-void RA_OnVblank(void)
+/* The event consumer calls this only after a complete, validated record.
+   The session cookie makes a late DMA from a previous IOP reset harmless. */
+unsigned int RA_EventSessionToken(void)
+{
+    return ra_event_ack_session;
+}
+
+int RA_EventSessionValid(unsigned int session)
+{
+    return session != 0 && session == ra_event_ack_session;
+}
+
+void RA_AcknowledgeEvent(unsigned int seq, unsigned int session)
+{
+    if (seq == 0 || !RA_EventSessionValid(session))
+        return;
+    ra_event_ack_pending_seq = seq;
+    ra_event_ack_pending_session = session;
+}
+
+/* Reset the logical ACK state when iopmgr installs a new event mailbox.
+   An already-running DMA keeps its source buffer untouched until completion. */
+void RA_ResetEventAck(void)
+{
+    /* The EE owns the session token and passes it to the freshly loaded IOP
+       module. A late event DMA from the previous module can never be accepted. */
+    if (++ra_event_ack_session_counter == 0)
+        ra_event_ack_session_counter = 1;
+    ra_event_ack_session = 0x52410000u ^ ra_event_ack_session_counter;
+    if (ra_event_ack_session == 0)
+        ra_event_ack_session = ra_event_ack_session_counter;
+
+    ra_event_ack_pending_seq = 0;
+    ra_event_ack_pending_session = 0;
+    ra_event_ack_sent_seq = 0;
+    ra_event_ack_sent_session = 0;
+    ra_event_ack_sent_frame = 0;
+    if (ra_event_ack_dma_id == 0 || isceSifDmaStat(ra_event_ack_dma_id) < 0) {
+        volatile u32 *words = (volatile u32 *)UNCACHED_SEG(&ra_event_ack_buf);
+        int i;
+        ra_event_ack_dma_id = 0;
+        for (i = 0; i < RA_EVENT_ACK_BYTES / 4; i++)
+            words[i] = 0;
+    }
+}
+
+/* Called from VBLANK_END. Never waits for SIF: a failed or busy transfer is
+   retried on a later frame, while gameplay and the IOP worker keep running. */
+static void ra_event_ack_service(void)
+{
+    SifDmaTransfer_t dmat;
+    volatile struct ra_event_ack *ack;
+    int dma;
+
+    /* Reap a previous transfer even after reset cleared the pending ACK or
+       iopmgr temporarily removed the destination during an IOP reboot. */
+    if (ra_event_ack_dma_id > 0) {
+        if (isceSifDmaStat(ra_event_ack_dma_id) >= 0)
+            return;
+        ra_event_ack_dma_id = 0;
+    }
+    if (ra_event_ack_iop == 0 || ra_event_ack_pending_seq == 0 ||
+        ra_event_ack_pending_session == 0)
+        return;
+    if (ra_event_ack_sent_seq == ra_event_ack_pending_seq &&
+        ra_event_ack_sent_session == ra_event_ack_pending_session &&
+        (unsigned int)(ra_frames - ra_event_ack_sent_frame) < RA_EVENT_ACK_RETRY_FRAMES)
+        return;
+
+    ack = (volatile struct ra_event_ack *)UNCACHED_SEG(&ra_event_ack_buf);
+    ack->magic = RA_EVENT_ACK_MAGIC;
+    ack->session = ra_event_ack_pending_session;
+    ack->seq = ra_event_ack_pending_seq;
+    ack->commit = ra_event_ack_pending_seq;
+
+    dmat.src = (void *)ack;
+    dmat.dest = (void *)ra_event_ack_iop;
+    dmat.size = RA_EVENT_ACK_BYTES;
+    dmat.attr = 0;
+    dma = isceSifSetDma(&dmat, 1);
+    if (dma > 0) {
+        ra_event_ack_dma_id = dma;
+        ra_event_ack_sent_seq = ra_event_ack_pending_seq;
+        ra_event_ack_sent_session = ra_event_ack_pending_session;
+        ra_event_ack_sent_frame = ra_frames;
+    }
+}
+
+static void RA_OnVblankInner(void)
 {
     if (ra_patch_count) {
         /* One pass through uncached memory: write the game's dirty lines back
@@ -495,6 +598,7 @@ void RA_OnVblank(void)
     /* The unlock notice has its own schedule and does not wait for the
        watch list, so it runs before the start delay returns. */
     RA_OverlayOnVblank(ra_frames);
+    ra_event_ack_service();
 
     if (ra_frames <= RA_START_DELAY)
         return;
@@ -503,6 +607,17 @@ void RA_OnVblank(void)
        anyway, level 4 has one and must stay quiet. */
     if ((RA_PROBE == 0 || RA_PROBE >= 5) && ra_frames % ra_snap_every == 0)
         ra_snap_send();
+}
+
+/* VBLANK_END is expected to be non-nested, but keep the telemetry and event
+   consumer single-entry even if a game or future hook changes that assumption. */
+void RA_OnVblank(void)
+{
+    if (ra_vblank_active)
+        return;
+    ra_vblank_active = 1;
+    RA_OnVblankInner();
+    ra_vblank_active = 0;
 }
 
 #endif /* RETROACHIEVEMENTS */

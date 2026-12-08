@@ -11,7 +11,7 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 xfer = (root / 'modules/network/smap-ingame/xfer.c').read_text(encoding='utf-8')
 
-tap = xfer[xfer.index('/* Copy only achievement'):xfer.index('#endif', xfer.index('static void ra_tap_notice('))]
+tap = xfer[xfer.index('/* Copy only achievement'):xfer.index('/* The RA-only raw path', xfer.index('static void ra_tap_notice('))]
 
 program = r'''
 #include <assert.h>

@@ -74,6 +74,17 @@ jobs:
           python3 .github/scripts/test_igr_stack_placement.py
           python3 .github/scripts/test_ra_mode6.py
           python3 .github/scripts/test_igr_no_stack.py
+      - name: Check RetroAchievements event queue, session isolation and VBlank ACK transport
+        run: |
+          python3 .github/scripts/test_ra_launch_resources.py
+          python3 .github/scripts/test_ra_identify.py
+          python3 .github/scripts/test_ra_module_startup.py
+          python3 .github/scripts/test_ra_ingame_events.py
+          python3 .github/scripts/test_caduceus_overlay.py
+          python3 .github/scripts/test_ra_sender.py
+          python3 .github/scripts/test_ra_event_ack.py
+          python3 .github/scripts/test_ra_runtime_budget.py
+          python3 .github/scripts/test_ra_cards_setting.py
       - name: Check UDP NIC reservation, DEV9 failure/retry and queued IP conflict notice
         run: python3 .github/scripts/test_network_parity_922.py
       - name: Check the USB storage driver with two drives at once, an offline drive and a read cut short
