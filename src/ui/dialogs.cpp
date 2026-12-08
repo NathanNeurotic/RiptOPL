@@ -1099,6 +1099,12 @@ struct UIItem diaUIConfig[] = {
     {UI_INT, UICFG_OVERSCAN, 1, 1, _STR_HINT_MENU_OVERSCAN, 0, 0, {.intvalue = {0, 0, 0, 100}}},
     {UI_BREAK},
 
+    // Scanlines over the menu, for LCD screens (septo's request). Games are never filtered.
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_CRT_FILTER}}},
+    {UI_SPACER},
+    {UI_BOOL, UICFG_CRT_FILTER, 1, 1, _STR_HINT_CRT_FILTER, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_APPLYGAMEID_BARCODE}}},
     {UI_SPACER},
     {UI_ENUM, CFG_APPLYGAMEID, 1, 1, _STR_HINT_APPLYGAMEID, 0, 0, {.intvalue = {0, 0}}},

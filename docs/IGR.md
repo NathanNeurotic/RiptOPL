@@ -132,6 +132,7 @@ Start + Select** no longer leaves the game at once: it **pauses** the game under
 | **Resume** | Back to the game, exactly where it stopped. Start or the back button also resume. |
 | **Cheats** | Only when the game was started with cheats on. Every cheat of the game's `.cht` file, **ON** or **OFF**; the confirm button switches one, the back button returns. Changes apply when you resume. |
 | **Achievements** | RetroAchievements editions only. How many of the game's achievements you have unlocked and how many are left. The confirm button opens **Left To Hunt**: the locked ones one at a time, with points and how to earn each; Up and Down page through them. |
+| **Screen Position** | RetroAchievements editions only, and only when the game runs with **GSM** on, GSM's breakpoint is on and the game has set its picture's position (otherwise the row is not listed). The confirm button starts moving the picture: the D-pad moves it (4 units across, 2 lines down per press) and you see it move at once; Square puts it back where it launched; confirm or back ends. Up to 160 units each way. The change lasts until the game ends and is **not saved**; set it for good in the game's GSM settings. |
 | **Exit Game** | What the combo always did: leave for the **IGR Path** (or the PS2 browser). Press confirm twice. |
 | **Power Off** | Turns the console off. Press confirm twice. |
 
@@ -166,6 +167,12 @@ loader (*View achievements* in the game's menu) and the set it reads from the xe
   games and PS1 games have no image the page can read, so they have no list either.
 * Up to 8 KB of descriptions travel with the game (several hundred achievements); a set bigger than that
   shows the counts without *Left To Hunt*. Titles and descriptions are shown in capitals, wrapped to the panel.
+
+**Screen Position** (issue 722, suggested by septo, with TnA's lead on GSM). GSM adds its X and Y offset each time the
+game sets the picture's position, and most games set it once, so the menu sets it again for the game, with the
+game's own last values, and GSM moves it by the new offset. Only the position: GSM's field flip and the video mode
+itself stay as launched (switching modes live needs a new timing setup and can lose the signal). The standard
+editions have no room left in `ee_core` for this item; it is in the editions that run the menu as `igrovl.elf`.
 
 **Where it works.** Games on the **OPL core** only (USB, MX4SIO, iLink, exFAT and APA HDD, SMB, MMCE,
 UDPBD/UDPFS). Neutrino has no IGR at all, and PS1 games use POPStarter's or Ember's own. The menu draws

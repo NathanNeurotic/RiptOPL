@@ -82,6 +82,7 @@ enum ERROR_CODE {
     ERROR_ETH_SMB_OPENSHARE,
     ERROR_ETH_SMB_LISTSHARES,
     ERROR_ETH_SMB_LISTGAMES,
+    ERROR_ETH_SMB_DIALECT, // 306: smb2man and the server share no SMB dialect (an SMB 3.1.1-only server)
     // Ethernet (hardware) error codes
     ERROR_ETH_LINK_FAIL = 310,
     ERROR_ETH_DHCP_FAIL,

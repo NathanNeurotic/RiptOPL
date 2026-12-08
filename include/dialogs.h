@@ -370,6 +370,7 @@ enum UI_ITEMS {
     DATETIME_SUMMER_LBL,
     DATETIME_SUMMER,
     UICFG_SHOW_CLOCK, // Interface: Clock on Main Menu (themes' DateTimeText)
+    UICFG_CRT_FILTER, // Interface: CRT Filter (menu scanlines)
 
 #ifdef PADEMU
     PADEMU_GLOBAL_BUTTON,

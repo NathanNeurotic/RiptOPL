@@ -56,6 +56,12 @@
 #if defined(RETROACHIEVEMENTS) || defined(IGR_MENU_HOST_TEST)
 #define IGRM_ACH // the ACHIEVEMENTS page
 #endif
+// SCREEN POSITION: moves the picture of a game GSM runs (issue 722). Only where the menu has room: the overlay
+// (RA editions); ee_core's own copy has none left.
+#if defined(IGR_OVERLAY_SIDE) || defined(IGR_MENU_HOST_TEST)
+#define IGRM_GSM
+#define IGRM_GSM_MAX 160 // how far from the launch position, in GS DISPLAY units (DX: VCK, DY: raster lines)
+#endif
 
 #define PW          160
 #define PH          126
@@ -122,6 +128,10 @@ typedef struct
     const u8 *hunt;          // LEFT TO HUNT, raHuntBlob's entries, or NULL
     int huntCount;
 #endif
+#ifdef IGRM_GSM
+    s32 *gsmXY;       // GSM's live X and Y offsets (GSMFlags), or NULL: GSM is off for this game (no SCREEN POSITION)
+    s32 gsmX0, gsmY0; // the offsets the game launched with
+#endif
 } igrm_info_t;
 
 #define IGRM_LINES 24
@@ -135,6 +145,7 @@ typedef struct
 static igrm_line_t *igrmLine; // on the IGR thread's stack while the menu is open
 static int igrmLines;
 static int igrmBarY;                // the selected row's bar, in panel units
+static int igrmBarH = 11;           // its height
 static int igrmSep2 = ROW_SEP2;     // the second separator's row (-1: none, as the CHEATS page has)
 static int igrmSx, igrmSy, igrmBpp; // scale, and the shown frame's bytes per pixel
 
@@ -192,6 +203,19 @@ static char *igrmCat(char *d, const char *s)
     *d = '\0';
     return d;
 }
+
+static char *igrmNum(char *d, int n);
+#ifdef IGRM_GSM
+static char *igrmSigned(char *d, const char *name, int n) // "X -12"
+{
+    d = igrmCat(d, name);
+    if (n < 0) {
+        *d++ = '-';
+        n = -n;
+    }
+    return igrmNum(d, n);
+}
+#endif
 
 static char *igrmNum(char *d, int n)
 {
@@ -265,12 +289,18 @@ enum { IT_RESUME,
 #ifdef IGRM_ACH
        IT_ACH,
 #endif
+#ifdef IGRM_GSM
+       IT_SCREEN,
+#endif
        IT_EXIT,
        IT_POWER };
 #define IGRM_ITEMS_MAX (IT_POWER + 1)
 static const char *const igrmName[IGRM_ITEMS_MAX] = {"RESUME", "CHEATS",
 #ifdef IGRM_ACH
                                                      "ACHIEVEMENTS",
+#endif
+#ifdef IGRM_GSM
+                                                     "SCREEN POSITION",
 #endif
                                                      "EXIT GAME", "POWER OFF"};
 static u8 igrmIds[IGRM_ITEMS_MAX];
@@ -286,7 +316,10 @@ static void igrmListItems(const igrm_info_t *in)
 #ifdef IGRM_ACH
             if (i != IT_ACH || in->raBuilt)
 #endif
-                igrmIds[igrmItems++] = i;
+#ifdef IGRM_GSM
+                if (i != IT_SCREEN || in->gsmXY != NULL)
+#endif
+                    igrmIds[igrmItems++] = i;
 }
 
 static int igrmCheatsOn(const igr_cheats_t *b)
@@ -337,16 +370,18 @@ static void igrmCompose(const igrm_info_t *in, int sel, int armed)
 {
     char s[40], *p;
     const char *ok = IGRM_OK(in), *back = IGRM_BACK(in);
-    int i, y = ROW_INFO0, id;
+    int i, y = ROW_INFO0, id, step;
 
     igrmLines = 0;
     igrmTitle("PAUSED", in->gameId);
     igrmListItems(in);
-    igrmBarY = ROW_ITEM0 + sel * ITEM_STEP - 2;
+    step = igrmItems > 5 ? ITEM_STEP - 2 : ITEM_STEP; // six rows fit above the second separator 8 apart
+    igrmBarY = ROW_ITEM0 + sel * step - (step == ITEM_STEP ? 2 : 1);
+    igrmBarH = step + 1;
     for (i = 0; i < igrmItems; i++) {
         if (i == sel)
-            igrmText(ROW_ITEM0 + i * ITEM_STEP, TEXT_X, C_SEL, "\x03");
-        igrmText(ROW_ITEM0 + i * ITEM_STEP, ITEM_X, i == sel ? C_SEL : C_ITEM, igrmName[igrmIds[i]]);
+            igrmText(ROW_ITEM0 + i * step, TEXT_X, C_SEL, "\x03");
+        igrmText(ROW_ITEM0 + i * step, ITEM_X, i == sel ? C_SEL : C_ITEM, igrmName[igrmIds[i]]);
     }
     id = igrmIds[sel];
 
@@ -388,6 +423,17 @@ static void igrmCompose(const igrm_info_t *in, int sel, int armed)
             igrmText(y + 3 * INFO_STEP, TEXT_X, C_DIM, "AS THE LOADER LAST SAW");
             break;
 #endif
+#ifdef IGRM_GSM
+        case IT_SCREEN:
+            igrmSigned(igrmSigned(s, "X ", in->gsmXY[0] - in->gsmX0), "   Y ", in->gsmXY[1] - in->gsmY0);
+            igrmText(y, TEXT_X, armed ? C_GOLD : C_TEXT, s);
+            if (armed)
+                igrmInfo(I1_TEXT "D-PAD MOVES THE PICTURE\0" I2_DIM "SQUARE: AS LAUNCHED\0");
+            else
+                igrmInfo(I1_TEXT "MOVE THE PICTURE (GSM)\0");
+            igrmInfo(I3_DIM "FOR THIS RUN, NOT SAVED\0");
+            break;
+#endif
         case IT_POWER:
             if (!in->canPowerOff) {
                 igrmInfo(I0_TEXT "A DISC GAME TURNS OFF\0" I1_TEXT "WITH THE POWER BUTTON\0");
@@ -417,6 +463,13 @@ static void igrmCompose(const igrm_info_t *in, int sel, int armed)
             break;
     }
 
+#ifdef IGRM_GSM
+    if (id == IT_SCREEN && armed) { // either button ends the adjusting
+        igrmCat(igrmCat(igrmCat(s, ok), back), " DONE");
+        igrmText(ROW_HINT, TEXT_X, C_DIM, s);
+        return;
+    }
+#endif
 #ifdef IGRM_ACH
     if (id == IT_ACH)
         p = in->huntCount > 0 ? igrmCat(igrmCat(s, ok), " SEE THEM   ") : igrmCat(s, "");
@@ -488,6 +541,7 @@ static void igrmComposeCheats(const igrm_info_t *in, int top, int sel, int full)
     igrmTitle("CHEATS", s);
     igrmSep2 = -1;
     igrmBarY = ROW_ITEM0 + (sel - top) * ITEM_STEP - 2;
+    igrmBarH = 11;
     for (i = 0; i < CHEAT_ROWS && top + i < (int)in->cheats->count; i++) {
         const igr_cheat_t *c = &row[top + i];
         y = ROW_ITEM0 + i * ITEM_STEP;
@@ -512,7 +566,7 @@ static int igrmBase(int ux, int uy)
         return C_PANEL;
     if (uy == ROW_SEP1 || uy == igrmSep2)
         return C_SEP;
-    if (uy >= igrmBarY && uy < igrmBarY + 11)
+    if (uy >= igrmBarY && uy < igrmBarY + igrmBarH)
         return C_BAR;
     return C_PANEL;
 }
@@ -719,11 +773,18 @@ int igrmTestPage(const igrm_info_t *in, int page, int sel, int armed, int sx, in
 
 #define PAD_START  0x0008
 #define PAD_UP     0x0010
+#define PAD_RIGHT  0x0020
 #define PAD_DOWN   0x0040
+#define PAD_LEFT   0x0080
+#define PAD_SQUARE 0x8000
 #define PAD_CIRCLE 0x2000
 #define PAD_CROSS  0x4000
 
-#define IGRM_SECOND    294912000u // COP0 Count ticks: the EE's clock
+#define IGRM_SECOND 294912000u // COP0 Count ticks: the EE's clock
+#ifdef IGRM_GSM
+static s32 igrmGsm0[2]; // SCREEN POSITION's launch offsets
+static int igrmGsmSet;
+#endif
 static int igrmPending; // ticks the engine has not taken yet (CheatLiveApply was busy): tried again at every open
 
 static inline u32 igrmCount(void)
@@ -935,6 +996,44 @@ static int igrmPowerButton(int *latched)
     return pressed;
 }
 
+#ifdef IGRM_GSM
+// One D-pad step: 4 VCK across (one pixel at 640 wide), 2 raster lines down, each kept within IGRM_GSM_MAX of the
+// launch position.
+static void igrmGsmMove(s32 *xy, const igrm_info_t *in, u16 pressed)
+{
+    int x = xy[0] - in->gsmX0, y = xy[1] - in->gsmY0;
+
+    if (pressed & PAD_LEFT)
+        x -= 4;
+    if (pressed & PAD_RIGHT)
+        x += 4;
+    if (pressed & PAD_UP)
+        y -= 2;
+    if (pressed & PAD_DOWN)
+        y += 2;
+    if (x >= -IGRM_GSM_MAX && x <= IGRM_GSM_MAX)
+        xy[0] = in->gsmX0 + x;
+    if (y >= -IGRM_GSM_MAX && y <= IGRM_GSM_MAX)
+        xy[1] = in->gsmY0 + y;
+}
+
+// GSM adds the offsets when the game writes DISPLAY1/2, and most games write them once. So the game's own last
+// values are written again, with the breakpoint on for those two stores only: GSM's handler adapts them as it
+// does every write of the game's. Nothing is written for a register the game never set.
+static void igrmGsmApply(u32 bpc)
+{
+    u64 d1 = GSMSourceGSRegs[SRC_DISPLAY1], d2 = GSMSourceGSRegs[SRC_DISPLAY2];
+
+    igrmBpcBack(bpc);
+    if (d1)
+        *(vu64 *)0x12000080 = d1;
+    if (d2)
+        *(vu64 *)0x120000a0 = d2;
+    asm volatile("sync.l");
+    igrmBpcOff();
+}
+#endif
+
 int IGR_MenuRun(u16 (*buttons)(void))
 {
     USE_LOCAL_EECORE_CONFIG;
@@ -1029,6 +1128,23 @@ int IGR_MenuRun(u16 (*buttons)(void))
             info.cheatsIdle = codeentry == NULL;
         }
     }
+#ifdef IGRM_GSM
+    // Only where a replay moves the picture: GSM's write breakpoint was on when the menu opened (DWE, BED off), and
+    // the game set DISPLAY1 or DISPLAY2 for it to adapt.
+    info.gsmXY = config->EnableGSMOp && (bpc & 0x20008000) == 0x20000000 &&
+                         (GSMSourceGSRegs[SRC_DISPLAY1] | GSMSourceGSRegs[SRC_DISPLAY2]) ?
+                     GSMOffsets :
+                     NULL;
+    if (info.gsmXY != NULL) {
+        if (!igrmGsmSet) { // the offsets this game launched with, kept from the first opening (the overlay stays)
+            igrmGsm0[0] = info.gsmXY[0];
+            igrmGsm0[1] = info.gsmXY[1];
+            igrmGsmSet = 1;
+        }
+        info.gsmX0 = igrmGsm0[0];
+        info.gsmY0 = igrmGsm0[1];
+    }
+#endif
 #ifdef IGRM_ACH
     info.raBuilt = 1;
     info.raTotal = config->IgrRaTotal;
@@ -1088,6 +1204,23 @@ int IGR_MenuRun(u16 (*buttons)(void))
             } else if (pressed & PAD_START)
                 break;
 #endif
+#ifdef IGRM_GSM
+        } else if (id == IT_SCREEN && armed) { // the D-pad moves the picture, live
+            s32 *xy = info.gsmXY;
+            if (pressed & (PAD_LEFT | PAD_RIGHT | PAD_UP | PAD_DOWN | PAD_SQUARE)) {
+                if (pressed & PAD_SQUARE) {
+                    xy[0] = info.gsmX0;
+                    xy[1] = info.gsmY0;
+                } else
+                    igrmGsmMove(xy, &info, pressed);
+                igrmGsmApply(bpc);
+                dirty = 1;
+            } else if (pressed & (ok | back)) {
+                armed = 0;
+                dirty = 1;
+            } else if (pressed & PAD_START)
+                break;
+#endif
         } else if (pressed & (PAD_UP | PAD_DOWN)) {
             sel = (sel + ((pressed & PAD_UP) ? igrmItems - 1 : 1)) % igrmItems;
             armed = 0;
@@ -1105,6 +1238,10 @@ int IGR_MenuRun(u16 (*buttons)(void))
                     hunt = 0;
                     dirty = 1;
                 }
+#endif
+#ifdef IGRM_GSM
+            } else if (id == IT_SCREEN) {
+                armed = dirty = 1;
 #endif
             } else if (id == IT_EXIT || (id == IT_POWER && info.canPowerOff)) { // a second press: progress is lost
                 if (armed) {

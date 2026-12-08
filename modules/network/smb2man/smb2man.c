@@ -629,17 +629,25 @@ static int smb2man_tcp_connect(void)
 #define SMB2MAN_AFTER_WAIT()
 #endif
 
-// Connect conn_share and log on: the new session, or NULL. Called with the lock held.
+/*
+  Connect conn_share and log on: the new session, or NULL. Called with the lock held. *dialect is the
+  negotiated dialect, or on failure the stage that failed, as LOGON's codes, so the menu can name it:
+  -SMB_DEVCTL_LOGON_ERR_CONN no TCP connection, -SMB_DEVCTL_LOGON_ERR_PROT no dialect in common (an
+  SMB 3.1.1-only server) or no valid NEGOTIATE reply, -SMB_DEVCTL_LOGON_ERR_LOGON logon refused, -ENOENT
+  the share refused. A socket that dies mid-stage counts as that stage's failure.
+*/
 static struct usmb2_context *smb2man_connect(int *dialect)
 {
     struct usmb2_context *u;
     char unc[2 + sizeof(conn_ipstr) + 1 + sizeof(conn_share)];
     int rv, sign_required = 0;
 
+    *dialect = -ENOENT;
     if (strlen(conn_ipstr) + strlen(conn_share) + 3 > 127) // TREE_CONNECT's path length is one byte
         return NULL;
     sprintf(unc, "\\\\%s\\%s", conn_ipstr, conn_share);
 
+    *dialect = -SMB_DEVCTL_LOGON_ERR_CONN;
     u = calloc(1, sizeof(*u));
     if (u == NULL)
         return NULL;
@@ -657,19 +665,28 @@ static struct usmb2_context *smb2man_connect(int *dialect)
     if (rv == -2) {
         smb2man_sock_close(u->fd);
         u->fd = smb2man_tcp_connect();
-        rv = u->fd < 0 ? -1 : smb2man_negotiate(u, 0x0300, 0x0302, &sign_required);
+        if (u->fd < 0) { // the reconnect for SMB 3.x failed: still no connection
+            free(u);
+            return NULL;
+        }
+        rv = smb2man_negotiate(u, 0x0300, 0x0302, &sign_required);
     }
-    if (rv >= 0 && usmb2_sessionsetup(u) == 0) {
+    if (rv < 0) {
+        *dialect = -SMB_DEVCTL_LOGON_ERR_PROT; // also when the server closed the socket on NEGOTIATE
+    } else if (usmb2_sessionsetup(u) != 0) {
+        *dialect = -SMB_DEVCTL_LOGON_ERR_LOGON;
+        rv = -1;
+    } else {
         // A guest or null session has no key to sign with; servers do not require it of them.
         u->signing = (sign_required && !(rd16(&u->buf[2]) & 0x0003)) ? 1 : 0;
         if (u->signing && rv >= 0x0300) {
             smb2auth_smb3_signing_key(u->session_key);
             u->signing = 2;
         }
-        if (usmb2_treeconnect(u, unc) != 0)
+        if (usmb2_treeconnect(u, unc) != 0) {
+            *dialect = -ENOENT;
             rv = -1;
-    } else {
-        rv = -1;
+        }
     }
     if (rv < 0) {
         if (u->fd >= 0)
@@ -716,7 +733,7 @@ static int smb2man_open_share(void)
     u = smb2man_connect(&dialect);
     SMB2MAN_AFTER_WAIT();
     if (u == NULL)
-        return -SMB_DEVCTL_LOGON_ERR_LOGON;
+        return dialect; // the stage that failed
 
     smb2man_free_session();
     smb2 = u;
@@ -1767,7 +1784,7 @@ static int smb2man_share_list(smbGetShareList_in_t *in)
     io_read_max = read_max; // the open share's limits, not this session's
     io_write_max = write_max;
     if (u == NULL)
-        return -SMB_DEVCTL_LOGON_ERR_LOGON;
+        return dialect; // the stage that failed
 
     buf = malloc(SHARELIST_BUF + sizeof(ShareEntry_t)); // and, after the reply, the entry being sent
     // The pipe, opened as a file is: read and write access, open what exists, not a directory.

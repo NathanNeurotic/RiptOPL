@@ -3084,3 +3084,12 @@ gui_strings:
   string: Clock on Main Menu
 - label: HINT_SHOW_CLOCK
   string: Show the date and time on the main menu. Uses the Date and Time zone. Themes place it with a DateTimeText element.
+
+- comment: Network error. The SMB server answered but accepts none of the SMB versions RiptOPL speaks (2.0.2 to 3.0.2), for example a server set to SMB 3.1.1 only.
+  label: NETWORK_STARTUP_ERROR_DIALECT
+  string: '%d: The SMB server accepts no SMB version RiptOPL speaks (2.0.2 to 3.0.2). Set its minimum to SMB2 or SMB3_00, not SMB3 (3.1.1 only).'
+- comment: Interface setting under Overscan (septo's request). On draws dark scanlines over the menu, never over games.
+  label: CRT_FILTER
+  string: CRT Filter
+- label: HINT_CRT_FILTER
+  string: "Draws scanlines over the menu for a CRT look on flat screens. Games are not changed."

@@ -193,6 +193,7 @@ cc $drvsan -Wall -I"$here/inc-browse" -c "$root/modules/iopcore/cdvdman/smb2auth
 cc $drvsan -Wall -Wno-unused-function -I"$here/inc-browse" -I"$work/inc" -I"$root/modules/network/smb2man" -I"$root/modules/iopcore/cdvdman" $feat $alloc \
     -D_start=smb2man_start -c "$root/modules/network/smb2man/smb2man.c" -o "$work/smb2man.o"
 cc $san -Wall -I"$here/inc-browse" -I"$work/inc" -I"$root/modules/network/smb2man" "$here/browse.c" "$work/smb2man.o" "$work"/lib/*.o -o "$work/browse"
+cc $san -Wall -I"$here/inc-browse" -I"$work/inc" -I"$root/modules/network/smb2man" "$here/stages.c" "$work/smb2man.o" "$work"/lib/*.o -o "$work/stages"
 # shellcheck disable=SC2086
 cc $drvsan -Wall -Wno-unused-function -I"$here/inc-browse" -I"$work/inc" -I"$root/modules/network/smb2man" -I"$root/modules/iopcore/cdvdman" $feat $alloc \
     -D_start=smb2man_start "$here/keepalive.c" "$work"/lib/*.o -o "$work/keepalive"
@@ -248,6 +249,19 @@ browse_smb3only() { # SMB 3.0 and up only: the menu must list and open it, negot
 }
 
 run "in-game reader: UTF-8 names to UTF-16 (put_utf16)" ./utf16
+# Nothing listens on port 1 of 127.0.0.1: the TCP connect itself is refused.
+run "browse driver: a closed port fails as no connection (menu error 300)" timeout 60 ./stages 127.0.0.1 1 ps2 secret PS2SMB conn
+# A server that accepts the connection, then closes it on NEGOTIATE (as an SMB1-only one may): the
+# connection worked, so this is no dialect in common, not no connection.
+python3 -c 'import socket
+s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 0)); s.listen(8)
+print(s.getsockname()[1], flush=True)
+while True:
+    c, _ = s.accept(); c.recv(4096); c.close()' >"$work/hangup.port" &
+hangup_pid=$!
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -s "$work/hangup.port" ] && break; sleep 0.2; done
+run "browse driver: a server that hangs up on NEGOTIATE fails as no common dialect (menu error 306)" timeout 60 ./stages 127.0.0.1 "$(cat "$work/hangup.port")" ps2 secret PS2SMB prot
+kill "$hangup_pid" 2>/dev/null || true
 run "browse driver: READ data at DataOffset (signed and not), short or oversized READ replies refused" ./readreply
 for signing in mandatory disabled; do
     write_conf "$signing" ""
@@ -258,6 +272,8 @@ for signing in mandatory disabled; do
     run "in-game reader, signing $signing, blank user and password, guest-ok share" ingame '' ''
     run "in-game reader, signing $signing, wrong password refused" denied
     run "browse driver, signing $signing" browse
+    run "browse driver, signing $signing: a wrong password fails as logon (menu error 301)" timeout 60 ./stages 127.0.0.1 "$port" ps2 wrong PS2SMB logon
+    run "browse driver, signing $signing: a missing share fails as the share (menu error 303)" timeout 60 ./stages 127.0.0.1 "$port" ps2 secret NOSUCHSHARE share
     run "browse driver keepalive: lost session, reconnect, backoff, async open, no leaks, signing $signing" keepalive "$signing"
     run "browse driver, a second share on smb1: (Ember Share), signing $signing" twoshares
 done
@@ -296,6 +312,11 @@ run "in-game reader, SMB 3.0 and 3.0.2 only, signing mandatory, wrong password r
 write_conf disabled "server min protocol = SMB3_00"
 start_smbd
 run "browse driver reaches an SMB 3.0-and-up server" browse_smb3only
+# "server min protocol = SMB3" means SMB 3.1.1 only to Samba (Synology's SMB3 minimum is the same), and
+# Windows 11 24H2 / Server 2025 can be set to it with Smb2DialectMin SMB311. Neither driver offers 3.1.1.
+write_conf disabled "server min protocol = SMB3"
+start_smbd # its smbclient probe speaks 3.1.1
+run "browse driver vs an SMB 3.1.1-only server: fails as no common dialect (menu error 306)" timeout 60 ./stages 127.0.0.1 "$port" ps2 secret PS2SMB prot
 . "$here/longname.sh"
 
 [ $fails -eq 0 ] && echo "smb2-live: all passed" || echo "smb2-live: $fails failed"

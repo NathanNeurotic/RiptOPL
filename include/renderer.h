@@ -36,6 +36,8 @@ public:
     // Fade everything drawn after this call to alpha/0x80 and draw it `rise` virtual pixels lower (0x80, 0 = off).
     void setFade(u8 alpha, float rise);
     void setDisplayOffset(int x, int y);
+    // Interface > CRT Filter: scanlines over the finished menu frame, just before endFrame.
+    void drawCrtFilter(void);
     void setAspectRatio(enum rm_aratio dar);
     int wideScale(int x);
     int wideDisplay() const;

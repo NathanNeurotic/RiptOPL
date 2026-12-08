@@ -2985,6 +2985,7 @@ static int guiSettingsShowInterface(void)
     guiSetGameViewPicker(ui);
     guiSetAppsViewPicker(ui);
     diaSetInt(ui, UICFG_SHOW_LEGEND, gShowLegend);
+    diaSetInt(ui, UICFG_CRT_FILTER, gCrtFilter);
     guiSetLibraryPicker(ui);
     diaSetEnum(ui, UICFG_VMODE, vmodeNames);
     const char *sortNames[] = {_l(_STR_OFF), _l(_STR_SORT_AZ), _l(_STR_SORT_LAST_PLAYED), NULL};
@@ -3042,6 +3043,7 @@ static int guiSettingsShowInterface(void)
         const int gameViewChanged = guiReadGameViewPicker(ui);
         const int appsViewChanged = guiReadAppsViewPicker(ui);
         diaGetInt(ui, UICFG_SHOW_LEGEND, &gShowLegend); // read as each frame draws: nothing to rebuild
+        diaGetInt(ui, UICFG_CRT_FILTER, &gCrtFilter);   // the same
         const int allGamesChanged = guiReadLibraryPicker(ui);
         diaGetInt(ui, UICFG_VMODE, &gVMode);
         diaGetInt(ui, UICFG_WIDESCREEN, &gWideScreen);

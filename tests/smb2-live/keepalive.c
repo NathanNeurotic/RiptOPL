@@ -365,8 +365,8 @@ int main(int argc, char **argv)
         strcpy(o.ShareName, "NOSUCHSHARE");
         CHECK(OPS->devctl(NULL, "", SMB2_DEVCTL_OPENSHARE_ASYNC, &o, sizeof(o), NULL, 0) == 0, "async connect to a missing share");
         smb2man_keepalive_pass();
-        CHECK(OPS->devctl(NULL, "", SMB2_DEVCTL_CONNECTSTATE, NULL, 0, NULL, 0) == -SMB_DEVCTL_LOGON_ERR_LOGON && smb2 == NULL,
-              "a failed async connect reports the OPENSHARE error and frees its session");
+        CHECK(OPS->devctl(NULL, "", SMB2_DEVCTL_CONNECTSTATE, NULL, 0, NULL, 0) == -ENOENT && smb2 == NULL,
+              "a refused share reports -ENOENT (the share stage) and frees its session");
         CHECK(OPS->devctl(NULL, "", SMB_DEVCTL_LOGOFF, NULL, 0, NULL, 0) == 0 &&
                   OPS->devctl(NULL, "", SMB2_DEVCTL_CONNECTSTATE, NULL, 0, NULL, 0) == -ENODEV,
               "logoff clears the connect state");

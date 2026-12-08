@@ -196,6 +196,7 @@ See [RETROACHIEVEMENTS.md](RETROACHIEVEMENTS.md).
 | Widescreen | 16:9 menu. | `wide_screen` |
 | H-POS, V-POS | Moves the picture (kept per video mode). | `xoff`, `yoff` |
 | Overscan | Shrinks the picture to fit the TV. | `overscan` |
+| CRT Filter | Off by default. On draws scanlines over the menu for a CRT look on flat screens. Games are never filtered. | `crt_filter` |
 | Show GameID Barcode (Pixel FX) | Sends the game ID to Pixel FX scalers: All, POPSTARTER only, PS2 only or Off. | `apply_gameid` (PS2), `popstarter_retrogem_gameid` (PS1) |
 
 ## Theme Settings

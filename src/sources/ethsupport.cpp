@@ -78,6 +78,22 @@ static int smbGetShareList(const char *base, smbGetShareList_in_t *getsharelist)
   and the rest of the menu (pads, other devices) keeps working while the server answers. smbman,
   or an smb2man too old for it, takes the original blocking OPENSHARE.
 */
+/*
+  smb2man connects, negotiates and logs on inside OPENSHARE (and the share list), so its error names the
+  stage that failed. Without this every SMB2/3 failure, a server that offers only SMB 3.1.1 included, read
+  "Cannot open SMB share". Anything else keeps the caller's error.
+*/
+static int smbErrorFromDriver(int rv, int fallback)
+{
+    if (rv == -SMB_DEVCTL_LOGON_ERR_CONN)
+        return ERROR_ETH_SMB_CONN;
+    if (rv == -SMB_DEVCTL_LOGON_ERR_LOGON)
+        return ERROR_ETH_SMB_LOGON;
+    if (rv == -SMB_DEVCTL_LOGON_ERR_PROT)
+        return ERROR_ETH_SMB_DIALECT;
+    return fallback;
+}
+
 static int smbOpenShare(const char *base, smbOpenShare_in_t *openshare)
 {
     if (ethGetLoadedSmbDialect() == SMB_DIALECT_V2) {
@@ -197,7 +213,11 @@ void EthSupport::smbConnect(void)
                     int dialect = fileXioDevctl(base_, SMB2_DEVCTL_GETDIALECT, NULL, 0, NULL, 0);
                     smbNegotiatedDialect_ = dialect > 0 ? dialect : 0;
                     LOG("ETHSUPPORT share open, SMB dialect 0x%04x\n", smbNegotiatedDialect_);
+                    diagLog("SMB2 init: negotiated SMB dialect 0x%04x", smbNegotiatedDialect_);
                     smbConnectEmber();
+                } else {
+                    // smb2man names the stage that failed (smbman's OPENSHARE only fails on the share).
+                    gNetworkStartup = smbErrorFromDriver(shareResult, ERROR_ETH_SMB_OPENSHARE);
                 }
             }
         } else {
@@ -644,6 +664,9 @@ void EthSupport::displayErrorStatus(void)
         case ERROR_ETH_SMB_LISTSHARES:
             host::app().setError(_STR_NETWORK_SHARE_LIST_ERROR, gNetworkStartup);
             break;
+        case ERROR_ETH_SMB_DIALECT:
+            host::app().setError(_STR_NETWORK_STARTUP_ERROR_DIALECT, gNetworkStartup);
+            break;
         case ERROR_ETH_SMB_LISTGAMES:
             host::app().setError(_STR_NETWORK_GAMES_LIST_ERROR, gNetworkStartup);
             break;
@@ -1030,7 +1053,9 @@ int EthSource::update(item_list_t *itemList)
             gEthSupport.games() = NULL;
             gEthSupport.gameCount() = 0;
         } else {
-            gNetworkStartup = ERROR_ETH_SMB_LISTSHARES;
+            // Only the dialect error replaces it: CONN and LOGON sort below OPENSHARE, which would stop the
+            // next pass from listing again.
+            gNetworkStartup = (count == -SMB_DEVCTL_LOGON_ERR_PROT) ? ERROR_ETH_SMB_DIALECT : ERROR_ETH_SMB_LISTSHARES;
             gEthSupport.displayErrorStatus();
         }
     }
