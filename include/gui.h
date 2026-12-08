@@ -166,8 +166,10 @@ int guiNeutrinoArgsAta1Handler(char *text, int maxLen);
 int guiNeutrinoArgsExtraHandler(char *text, int maxLen);
 int guiShowNetConfig(void);
 int guiShowDateTime(void); // 1 when the console clock was set
-// Local {year, month, day, hour, minute} from the console clock and the Date and Time zone. 0 when unreadable.
-int guiClockLocalNow(int t[5]);
+// Local {year, month, day, hour, minute, second} from the console clock and the Date and Time zone. 0 when unreadable.
+int guiClockLocalNow(int t[6]);
+// The console's temperature in tenths of a degree Celsius, from the CD/DVD controller's sensor. 0 when unreadable.
+int guiConsoleTemperature(int *tenths);
 
 
 // 1 when a network stack is resident and the saved protocol is NOT the one running -- i.e. the

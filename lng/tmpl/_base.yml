@@ -3081,9 +3081,9 @@ gui_strings:
 
 - comment: Interface setting. Shows the date and time on the main menu where the theme has a clock.
   label: SHOW_CLOCK
-  string: Clock on Main Menu
+  string: Clock
 - label: HINT_SHOW_CLOCK
-  string: Show the date and time on the main menu. Uses the Date and Time zone. Themes place it with a DateTimeText element.
+  string: Show the time in the Start menu, and the date and time on the main menu where the theme places it (DateTimeText). Uses the Date and Time zone.
 
 - comment: Network error. The SMB server answered but accepts none of the SMB versions RiptOPL speaks (2.0.2 to 3.0.2), for example a server set to SMB 3.1.1 only.
   label: NETWORK_STARTUP_ERROR_DIALECT
@@ -3093,3 +3093,11 @@ gui_strings:
   string: CRT Filter
 - label: HINT_CRT_FILTER
   string: "Draws scanlines over the menu for a CRT look on flat screens. Games are not changed."
+- comment: Interface > Clock on Main Menu, the third choice after Off and On. The clock shows hours, minutes and seconds.
+  label: CLOCK_SECONDS
+  string: On, with Seconds
+- comment: Interface setting. Shows the console's temperature where the theme has a TemperatureText element, and in the Start menu.
+  label: SHOW_TEMPERATURE
+  string: Console Temperature
+- label: HINT_SHOW_TEMPERATURE
+  string: "Shows the console's temperature (the CD/DVD controller's sensor) in the Start menu and where the theme places it. Some consoles do not report it."

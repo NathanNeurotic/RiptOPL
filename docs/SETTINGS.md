@@ -223,7 +223,8 @@ Open **Theme & Artwork** from the Settings category list. The artwork controls a
 | Colors *(Modify)* | Color Scheme (Custom, RiptOPL, Red, Green, Purple, Orange, Teal, Pink, Gray) sets all six colours at once; Custom keeps your own. Then text, selected, UI, title, background and plasma colours, and Reset Colors. | `text_color`, `sel_text_color`, `ui_text_color`, `title_color`, `bg_color`, `plasma_blend_color` |
 | Button Glyphs | The theme's glyphs or a built-in set. Fresh installs start on White; a saved choice is kept. | `glyph_set` |
 | List Title and Description | Theme, On or Off. On displays the game's CFG Title and Description in supported list layouts. | `list_cfg_text` |
-| Clock on Main Menu | Off by default. On shows the local date and time where the theme has a `DateTimeText` element (the built-in theme: top right). Uses the Date and Time page's time zone. | `show_clock` |
+| Clock | Off by default. On shows the time in the Start menu (top right) and the local date and time where the theme has a `DateTimeText` element (the built-in theme: top right). On, with Seconds adds seconds. Uses the Date and Time page's time zone. | `show_clock` (0, 1, 2 = with seconds) |
+| Console Temperature | Off by default. On shows the console's temperature in the Start menu (top right) and where the theme has a `TemperatureText` element (the built-in theme: under the clock). It is the CD/DVD controller's sensor on the board, not the EE or GS chip; some consoles do not report it. | `show_temperature` |
 | Boot Theme Wait | Seconds the start-up screen waits for a saved theme's drive. | `boot_theme_wait` |
 
 ## Game Launching

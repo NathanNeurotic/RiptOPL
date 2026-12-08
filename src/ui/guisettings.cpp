@@ -2448,12 +2448,13 @@ static int guiClockLocalOffset(void)
     return guiClockZoneOffset(gClockZone, gClockSummer, configGetTimezone(), configIsDaylightSavingEnabled());
 }
 
-int guiClockLocalNow(int t[5])
+int guiClockLocalNow(int t[6])
 {
     sceCdCLOCK clk;
 
     if (!sceCdReadClock(&clk) || clk.stat)
         return 0;
+    t[5] = btoi(clk.second) % 60;
     t[0] = 2000 + btoi(clk.year);
     t[1] = btoi(clk.month & 0x7F);
     t[2] = btoi(clk.day);
@@ -2461,6 +2462,19 @@ int guiClockLocalNow(int t[5])
     t[4] = btoi(clk.minute);
     return t[1] >= 1 && t[1] <= 12 && t[2] >= 1 && t[2] <= guiClockDaysIn(t[0], t[1]) && t[3] < 24 && t[4] < 60 &&
            guiClockShift(t, guiClockLocalOffset());
+}
+
+// The CD/DVD controller's temperature sensor (S-command 0x03, sub 0xEF), as Launchstation reads it: a 16-bit value in
+// 1/128 degree Celsius. It is the board's sensor by the controller, not the EE or GS die. Some consoles refuse it.
+int guiConsoleTemperature(int *tenths)
+{
+    u8 in = 0xEF, out[16] = {0};
+
+    if (!sceCdApplySCmd(0x03, &in, sizeof(in), out) || out[0] != 0)
+        return 0;
+    const int raw = out[1] * 256 + out[2];
+    *tenths = (raw * 10 + 64) / 128;
+    return raw > 0;
 }
 
 // Set from Internet runs on the I/O thread, as the network settings do; the GUI shows a wait message.
@@ -3171,7 +3185,10 @@ static int guiSettingsShowTheme(void)
     const char *listCfgNames[] = {_l(_STR_THEME), _l(_STR_ON), _l(_STR_OFF), NULL};
     diaSetEnum(ui, UICFG_LIST_CFG_TEXT, listCfgNames);
     diaSetInt(ui, UICFG_LIST_CFG_TEXT, gListCfgText);
+    const char *clockNames[] = {_l(_STR_OFF), _l(_STR_ON), _l(_STR_CLOCK_SECONDS), NULL};
+    diaSetEnum(ui, UICFG_SHOW_CLOCK, clockNames);
     diaSetInt(ui, UICFG_SHOW_CLOCK, gShowClock);
+    diaSetInt(ui, UICFG_SHOW_TEMPERATURE, gShowTemperature);
     const char *glyphSetNames[] = {_l(_STR_THEME), _l(_STR_GLYPHS_BUILTIN), _l(_STR_GLYPHS_STANDARD), _l(_STR_GLYPHS_WHITE), NULL};
     diaSetEnum(ui, UICFG_GLYPH_SET, glyphSetNames);
     diaSetInt(ui, UICFG_GLYPH_SET, gGlyphSet);
@@ -3229,6 +3246,7 @@ static int guiSettingsShowTheme(void)
         diaGetInt(ui, UICFG_BOOT_THEME_WAIT, &gBootThemeWait);
         diaGetInt(ui, UICFG_LIST_CFG_TEXT, &gListCfgText);
         diaGetInt(ui, UICFG_SHOW_CLOCK, &gShowClock);
+        diaGetInt(ui, UICFG_SHOW_TEMPERATURE, &gShowTemperature);
         diaGetInt(ui, UICFG_GLYPH_SET, &gGlyphSet);
         int altBackgroundRequest = gThemeAltBackground, wallpaperRequest = gThemeWallpaper;
         diaGetInt(ui, UICFG_THEME_ALT_BG, &altBackgroundRequest);

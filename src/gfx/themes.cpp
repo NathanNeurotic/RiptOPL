@@ -88,7 +88,8 @@ const char *const elementsType[ELEM_TYPE_COUNT] = {
     "PSBBNFlow",
     "SaveIcon",
     "Grid",
-    "DateTimeText"};
+    "DateTimeText",
+    "TemperatureText"};
 
 static void validateBackgroundElems(const char *themePath, config_set_t *themeConfig, theme_t *theme, theme_elems_t *mainElems, theme_elems_t *infoElems)
 {
@@ -638,7 +639,7 @@ static void thmAutoFitElem(config_set_t *themeConfig, theme_element_t *elem, con
 {
     static const int selfPlaced[] = {ELEM_TYPE_BACKGROUND, ELEM_TYPE_COVERFLOW, ELEM_TYPE_PSBBN_FLOW, ELEM_TYPE_GRID};
     // The renderer narrows these elements' glyphs, not their boxes: narrow the box to match.
-    static const int textBoxes[] = {ELEM_TYPE_ATTRIBUTE_TEXT, ELEM_TYPE_STATIC_TEXT, ELEM_TYPE_GAME_COUNT_TEXT, ELEM_TYPE_DATE_TIME_TEXT, ELEM_TYPE_MENU_TEXT, ELEM_TYPE_ITEMS_LIST, ELEM_TYPE_ITEM_TEXT};
+    static const int textBoxes[] = {ELEM_TYPE_ATTRIBUTE_TEXT, ELEM_TYPE_STATIC_TEXT, ELEM_TYPE_GAME_COUNT_TEXT, ELEM_TYPE_DATE_TIME_TEXT, ELEM_TYPE_TEMPERATURE_TEXT, ELEM_TYPE_MENU_TEXT, ELEM_TYPE_ITEMS_LIST, ELEM_TYPE_ITEM_TEXT};
     char key[64];
     const char *value;
 
@@ -696,6 +697,9 @@ static int addGUIElem(const char *themePath, config_set_t *themeConfig, theme_t 
             } else if (!strcmp(elementsType[ELEM_TYPE_DATE_TIME_TEXT], type)) {
                 elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_DATE_TIME_TEXT, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, theme->textColor, theme->fonts[0]);
                 initDateTimeText(themePath, themeConfig, theme, elem, name);
+            } else if (!strcmp(elementsType[ELEM_TYPE_TEMPERATURE_TEXT], type)) {
+                elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_TEMPERATURE_TEXT, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, theme->textColor, theme->fonts[0]);
+                initTemperatureText(themePath, themeConfig, theme, elem, name);
             } else if (!strcmp(elementsType[ELEM_TYPE_ATTRIBUTE_IMAGE], type)) {
                 elems->needsItemConfig = 1;
                 elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_ATTRIBUTE_IMAGE, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, gDefaultCol, theme->fonts[0]);

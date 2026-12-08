@@ -2263,6 +2263,13 @@ void menuRenderMenu()
     const int alpha = 0x80 * menuStartBack / MENU_START_FRAMES;
     setuiSideMenu(alpha, alpha, -16 * (MENU_START_FRAMES - menuStartFrame) / MENU_START_FRAMES, 1);
 
+    // Interface > Clock and Console Temperature (both off by default): the top right corner.
+    char status[40];
+    const char *clockText = thmClockText(), *tempText = thmTemperatureText();
+    snprintf(status, sizeof(status), "%s%s%s", clockText, clockText[0] && tempText[0] ? "   " : "", tempText);
+    if (status[0] != '\0')
+        fntRenderString(gTheme->fonts[0], gGuiScreenWidth - 24 - rmUnScaleX(fntCalcDimensions(gTheme->fonts[0], status)), 20, ALIGN_NONE, 0, 0, status, setuiText());
+
     // hints
     guiDrawSubMenuHints();
 }

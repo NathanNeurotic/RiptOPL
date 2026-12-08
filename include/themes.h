@@ -338,8 +338,14 @@ enum {
 int thmGlyphSetParse(const char *name); // glyph_set=theme|builtin|standard|white; anything else is THEME
 int thmGlyphSetFor(int themeSet);       // the set drawn: the user's pick, else the theme's
 void thmGlyphSetRefresh(void);
-// DateTimeText reads local {year, month, day, hour, minute} through this (the UI's Date and Time zone); 0 = unreadable.
-void thmSetClockSource(int (*source)(int t[5]));
+// DateTimeText reads local {year, month, day, hour, minute, second} through this (the UI's Date and Time zone); 0 = unreadable.
+void thmSetClockSource(int (*source)(int t[6]));
+// TemperatureText reads the console's temperature in tenths of a degree Celsius through this; 0 = unreadable.
+void thmSetTemperatureSource(int (*source)(int *tenths));
+// The clock (Interface > Clock) and temperature (Interface > Console Temperature) texts as the theme elements show
+// them, read at most every 2 s (the clock every 1/4 s with seconds) and every 5 s. "" when off or unreadable. GUI thread.
+const char *thmClockText(void);
+const char *thmTemperatureText(void);
 int thmHintToken(int iconId);                          // THM_HINT_* of a hint, by its button
 int thmHintParse(const char *list, int *out, int max); // "run,info menu" -> tokens, each once; returns the count
 int thmHintRank(const theme_t *theme, int token);      // its place in hints_order; every unnamed hint shares the last          // GUI thread, under guiLock: swap the glyphs when the pick changed
