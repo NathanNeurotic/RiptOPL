@@ -2822,7 +2822,9 @@ reshow_language:
         if (langID > 0 && lngGetGuiValue() == langID &&
             (langID != previousID || guiLanguagePickAccepted) && lngNeedsLocalCopy(langID) &&
             guiMsgBox(_l(_STR_LANG_CACHE_ASK), 1, NULL)) {
-            int cached = lngKeepLocalCopy(langID);
+            // A supplied font can be much larger than the translation. Let the user choose text only.
+            int copyFont = !lngLocalCopyHasFont(langID) || guiMsgBox(_l(_STR_LANG_CACHE_FONT_ASK), 1, NULL);
+            int cached = lngKeepLocalCopy(langID, copyFont);
             if (cached == LNG_CACHE_FAILED)
                 guiMsgBox(_l(_STR_LANG_CACHE_FAILED), 0, NULL);
             else if (cached == LNG_CACHE_FONT_MISSING)
