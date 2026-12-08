@@ -2786,7 +2786,6 @@ reshow_language:
             applyConfig(-1, langID, 1);
             if (lngGetGuiValue() == langID) {
                 configSetStr(configGetByType(CONFIG_OPL), CONFIG_OPL_LANGUAGE, langNamesSnap[langID]);
-                lngKeepLocalCopy(langID); // so it is there at the next start, with or without its server
                 menuReinitMainMenu();
             } else {
                 // The file was unreadable (its drive or server went away). The current language and the
@@ -2804,6 +2803,10 @@ reshow_language:
                 gSettingsShell.markSavePending();
             }
         }
+        // A translation found only on a game device or server: copy it to the settings folder, so the next
+        // start shows it with or without that device. Also when the pick is the language already showing.
+        if (langID > 0 && lngGetGuiValue() == langID)
+            lngKeepLocalCopy(langID);
     }
 
     guiFreeNameList(langNamesSnap);

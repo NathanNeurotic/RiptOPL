@@ -118,7 +118,7 @@ higher-priority copy wins, including one whose folder only becomes readable afte
 drivers mount. A matching `font_<Name>.ttf`/`.otf` beside the file is loaded with it.
 
 The settings folder (and its `LNG/`) counts like the ELF's folder. When you pick a language under
-Settings > Language whose file was found only on a game device or server (a USB drive, SMB, UDPFS
+Settings > Language (or press OK on the one already showing) whose file was found only on a game device or server (a USB drive, SMB, UDPFS
 and so on), RiptOPL copies `lang_<Name>.lng`, and its font when that is 1 MB or smaller, into the
 settings folder. The next start then shows your language even when that device is unplugged or the
 server is not running. A larger font is not copied: the text is translated, with the default font.
