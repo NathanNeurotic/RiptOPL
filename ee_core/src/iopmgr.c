@@ -162,6 +162,11 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
 
     DPRINTF("Loading extra IOP modules...\n");
 
+#ifdef RETROACHIEVEMENTS
+    // Re-evaluate on every IOP reset; required storage/debug networking keeps its existing path.
+    int raNetworkReady = 1;
+#endif
+
 #if defined(RETROACHIEVEMENTS) || defined(PADEMU)
     // ROM CDVDMAN provides neither DEV9 nor SMSUTILS. Load both ahead of the
     // network stack when needed. PADEMU also imports SMSUTILS on its own.
@@ -252,9 +257,9 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
     if (config->GameMode != ETH_MODE && config->GameMode != HTTP_MODE && config->GameMode != BDM_UDP_MODE &&
         config->GameMode != BDM_UFS_MODE && config->GameMode != UDPFS_FILE_MODE && RA_TelemetryWanted(config)) {
         if (RA_PROBE != 1)
-            LoadOPLModule(OPL_MODULE_ID_SMSTCPIP, 0, 0, NULL);
-        if (RA_PROBE != 1 && RA_PROBE != 2)
-            LoadOPLModule(OPL_MODULE_ID_SMAP, 0, g_ipconfig_len, g_ipconfig);
+            raNetworkReady = LoadOPLModule(OPL_MODULE_ID_SMSTCPIP, OPL_MODULE_OPTIONAL, 0, NULL) > 0;
+        if (RA_PROBE != 1 && RA_PROBE != 2 && raNetworkReady)
+            raNetworkReady = LoadOPLModule(OPL_MODULE_ID_SMAP, OPL_MODULE_OPTIONAL, g_ipconfig_len, g_ipconfig) > 0;
     }
 #endif
 
@@ -349,7 +354,7 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
        and its address handed to the module as a load argument. Sized to
        this game's snapshot, not the largest supported one. */
     ra_snap_iop = 0;
-    if (RA_TelemetryWanted(config) && RA_PROBE != 1 && RA_PROBE != 2 && RA_PROBE != 3) {
+    if (RA_TelemetryWanted(config) && raNetworkReady && RA_PROBE != 1 && RA_PROBE != 2 && RA_PROBE != 3) {
         void *snap = SifAllocIopHeap(RA_SNAP_TOTAL_FOR(RA_SnapBytes()));
 
         if (snap != NULL) {

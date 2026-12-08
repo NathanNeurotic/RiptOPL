@@ -60,6 +60,7 @@ HARNESS = r"""
 #include <stdio.h>
 #include <string.h>
 #include "modules.h"
+#define OPL_MODULE_OPTIONAL 0x100
 #define MODULE_NO_RESIDENT_END 1
 #define MODMGR 0
 #define DBGCOL(...) ((void)0)
@@ -84,7 +85,8 @@ static int GetOPLModInfo(int id, void **pointer, unsigned int *bytes)
 }
 static int LoadMemModule(int mode, void *modptr, unsigned int modsize, int arg_len, const char *args)
 {
-    (void)mode; (void)modptr; (void)modsize; (void)arg_len; (void)args;
+    if (mode & OPL_MODULE_OPTIONAL) { printf("FAIL: optional flag reached RPC\n"); failures++; }
+    (void)modptr; (void)modsize; (void)arg_len; (void)args;
     loads++;
     if (loadResult > 0)
         moduleStartResult = startResult; /* MODLOAD only reports a start result for a module it started */
@@ -139,6 +141,13 @@ int main(void)
             CHECK(play(id, 1, 8, -400, 0, &r) == OOM_HALT, "module %d: out of IOP memory still stops on the MODLOAD loop", id);
         }
     }
+    packed=1; size=8; loadResult=-400; startResult=0;
+    if (setjmp(stop) == 0) {
+        CHECK(LoadOPLModule(OPL_MODULE_ID_SMSTCPIP, OPL_MODULE_OPTIONAL, 0, NULL) == -400, "optional TCPIP OOM returns");
+        CHECK(LoadOPLModule(OPL_MODULE_ID_SMAP, OPL_MODULE_OPTIONAL, 0, NULL) == -400, "optional SMAP OOM returns");
+    } else { CHECK(0, "optional RA network modules must not halt"); }
+    CHECK(play(OPL_MODULE_ID_SMSTCPIP, 1, 8, -400, 0, &r) == OOM_HALT, "ordinary TCPIP OOM behavior unchanged");
+    CHECK(play(OPL_MODULE_ID_SMAP, 1, 8, -400, 0, &r) == OOM_HALT, "ordinary SMAP OOM behavior unchanged");
     return failures ? 1 : 0;
 }
 """

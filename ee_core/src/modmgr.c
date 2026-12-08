@@ -183,11 +183,15 @@ int LoadOPLModule(int id, int mode, int arg_len, const char *args)
     int result;
     void *pointer;
     unsigned int size;
+    const int optional = (mode & OPL_MODULE_OPTIONAL) != 0 && !IsRequiredTransport(id);
+    mode &= ~OPL_MODULE_OPTIONAL;
 
     if ((result = GetOPLModInfo(id, &pointer, &size)) == 0) {
         if (size > 0) {
             moduleStartResult = -1;
             result = LoadMemModule(mode, pointer, size, arg_len, args);
+            if (optional && result > 0 && moduleStartResult != 0)
+                result = -1;
 #ifdef RETROACHIEVEMENTS
             // raudp declines to stay resident when it cannot run; its caller frees the snapshot then.
             if (id == OPL_MODULE_ID_RAUDP && result > 0 && moduleStartResult != 0)
@@ -199,7 +203,7 @@ int LoadOPLModule(int id, int mode, int arg_len, const char *args)
                     delay(3);
                 }
                 // The freeze report writer, raudp and igrmbox are optional: they must never trap the game in the OOM loop.
-                if (result == -400
+                if (result == -400 && !optional
 #ifdef RETROACHIEVEMENTS
                     && id != OPL_MODULE_ID_RAUDP
 #endif
