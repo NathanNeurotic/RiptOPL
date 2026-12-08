@@ -547,6 +547,8 @@ static const char *vcdDisplayNameForRow(item_list_t *x,int i,const char *text) {
 static int favGetItemKind(int i){(void)i;return favkind;}
 static int favGetItemSourceMode(int i){(void)i;return favmode;}
 static int bdmModeIsUSB(int m){return m==0;}
+static int smb_connected=1;
+static int ethIsSMBShareConnected(void){return smb_connected;}
 static int raVcdWatchKey(const char *p,char *out,int sz) {
     snprintf(full,sizeof(full),"%s",p);
     return snprintf(out,sz,"P123456789abcde")==15?0:-1;
@@ -615,8 +617,16 @@ int main(void) {
     assert(unlink("mass0:/games/RA/SLUS_210.65.wl")==0);
     f=fopen("smb0:RA/SLUS_210.65.wl","wb");
     assert(f);fputs("remote",f);fclose(f);
+    smb_connected=0;
+    raBadgeRefresh(&usb,1);
+    assert(raBadgeText(&usb,0)==NULL);
+    raBadgeRefresh(&favorite,1);
+    assert(raBadgeText(&favorite,0)==NULL);
+    smb_connected=1;
     raBadgeRefresh(&usb,1);
     assert(raBadgeText(&usb,0) && !strcmp(raBadgeText(&usb,0),"RA First"));
+    raBadgeRefresh(&favorite,1);
+    assert(raBadgeText(&favorite,0) && !strcmp(raBadgeText(&favorite,0),"RA First"));
 
     gRABadges=0;raBadgeRefresh(&usb,1);
     assert(raBadgeText(&usb,0)==NULL);
