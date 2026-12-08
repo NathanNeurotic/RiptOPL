@@ -1729,20 +1729,41 @@ static int thmLoad(const char *themePath)
             break;
     }
 
-    // First start with busy icon
-    const char *themePath_temp = themePath;
-    int customBusy = 0;
-    for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
-        if (thmLoadResource(&newT->textures[i], i, themePath_temp, GS_PSM_CT32, newT->useDefault) >= 0)
-            customBusy = 1;
-        else {
-            if (customBusy)
+    // Keep the theme's busy icon when it has a drawable animation.
+    newT->loadingIconCount = 0;
+    if (newT->loadingIcon) {
+        const char *themePath_temp = themePath;
+        int customBusy = 0;
+        for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
+            if (thmLoadResource(&newT->textures[i], i, themePath_temp, GS_PSM_CT32, newT->useDefault) >= 0)
+                customBusy = 1;
+            else {
+                if (customBusy)
+                    break;
+                else
+                    themePath_temp = NULL;
+            }
+        }
+        // Count only the contiguous drawable frames, not failed texture loads.
+        for (int id = LOAD0_ICON; id < i && newT->textures[id].Mem != NULL; id++)
+            newT->loadingIconCount++;
+    }
+
+    // Handoff must remain visible even if the theme omits LoadingIcon or disables default pictures.
+    // Load the embedded frames now, not while tearing down devices. The theme owns these slots as usual.
+    if (newT->loadingIconCount == 0) {
+        newT->loadingIconHandoffOnly = true;
+        for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
+            if (newT->textures[i].Mem != NULL)
+                rmReleaseTexture(&newT->textures[i]);
+            memset(&newT->textures[i], 0, sizeof(newT->textures[i]));
+        }
+        for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
+            if (texLoadInternal(&newT->textures[i], i) < 0 || newT->textures[i].Mem == NULL)
                 break;
-            else
-                themePath_temp = NULL;
+            newT->loadingIconCount++;
         }
     }
-    newT->loadingIconCount = i;
 
     // Customizable icons
     int customIndex = 0, customIndexCount = 0;

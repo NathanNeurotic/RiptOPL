@@ -222,15 +222,22 @@ void guiDrawBusy(int alpha)
     gOverlays.drawBusy(alpha);
 }
 
-// One frame of the theme's loading icon (the busy animation), where the theme places it; none without one.
-void guiDrawLoadingIcon(int frame, int alpha)
+// The menu busy overlay respects the theme; the launch/exit handoff may use the embedded fallback.
+void guiDrawLoadingIcon(int frame, int alpha, bool handoff)
 {
-    if (gTheme->loadingIcon && gTheme->loadingIconCount > 0) {
-        GSTEXTURE *texture = thmGetTexture(LOAD0_ICON + frame % gTheme->loadingIconCount);
-        if (texture && texture->Mem) {
-            u64 mycolor = GS_SETREG_RGBA(0x80, 0x80, 0x80, alpha);
-            rmDrawPixmap(texture, gTheme->loadingIcon->posX, gTheme->loadingIcon->posY, gTheme->loadingIcon->aligned, gTheme->loadingIcon->width, gTheme->loadingIcon->height, gTheme->loadingIcon->scaled, mycolor, 0);
-        }
+    if (!gTheme || gTheme->loadingIconCount <= 0 || (gTheme->loadingIconHandoffOnly && !handoff))
+        return;
+
+    GSTEXTURE *texture = thmGetTexture(LOAD0_ICON + frame % gTheme->loadingIconCount);
+    if (!texture || !texture->Mem)
+        return;
+
+    u64 mycolor = GS_SETREG_RGBA(0x80, 0x80, 0x80, alpha);
+    if (gTheme->loadingIconHandoffOnly) {
+        // Same bottom-right placement as the built-in OPL theme.
+        rmDrawPixmap(texture, gGuiScreenWidth - 60, gGuiScreenHeight - 44, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, mycolor, 0);
+    } else if (gTheme->loadingIcon) {
+        rmDrawPixmap(texture, gTheme->loadingIcon->posX, gTheme->loadingIcon->posY, gTheme->loadingIcon->aligned, gTheme->loadingIcon->width, gTheme->loadingIcon->height, gTheme->loadingIcon->scaled, mycolor, 0);
     }
 }
 

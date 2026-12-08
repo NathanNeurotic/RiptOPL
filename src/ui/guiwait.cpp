@@ -275,7 +275,7 @@ void guiRenderHandoffStep(int step, int frames)
     while (frames-- > 0) {
         guiStartFrame();
         rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, gColBlack);
-        guiDrawLoadingIcon(step * 2, 0x80);
+        guiDrawLoadingIcon(step * 2, 0x80, true);
         guiEndFrame();
     }
 }

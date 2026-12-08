@@ -618,7 +618,7 @@ Set with `type=`. Elements marked **item** redraw when you move the selection.
 | `ItemText` *(item)* | The selected item's startup filename. |
 | `HintText` | Button hints for the list screen. |
 | `InfoHintText` | Button hints for the info screen. |
-| `LoadingIcon` | The animated loading spinner. |
+| `LoadingIcon` | The animated loading spinner. Launch/exit uses the embedded spinner at the bottom-right if the theme has no drawable loading icon, even with `use_default=0`. The ordinary menu busy overlay still respects the theme. |
 | `BdmIndex` | The block-device mode indicator. |
 | `Coverflow` *(item)* | **This fork:** a cover-art carousel (see §8). |
 | `PSBBNFlow` *(item)* | **This fork:** Collection perspective fan with native cover navigation (see [PSBBN Flow](#psbbn-flow)). |
