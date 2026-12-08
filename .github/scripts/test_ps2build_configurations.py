@@ -25,7 +25,7 @@ class ConfigurationTests(unittest.TestCase):
                 if editions.EDITIONS[edition]["ra"] and configuration == "ingamediag":
                     continue
                 targets = self.targets(edition, configuration)
-                full = "debug" in configuration
+                full = "debug" in configuration and configuration != "debugupdater"
                 name = "mx4sio_bd_full_fork" if full else "mx4sio_bd_mini_fork"
                 embedded = [v for v in targets["riptopl"]["embed_irx"] if "mx4sio" in v]
                 self.assertEqual(embedded, [name + ":mx4sio_bd"])
@@ -93,7 +93,7 @@ class ConfigurationTests(unittest.TestCase):
 
     def test_debug_loader_and_ingame_transports_agree(self):
         for configuration in editions.CONFIGURATIONS:
-            if "debug" not in configuration:
+            if "debug" not in configuration or configuration == "debugupdater":
                 continue
             targets = self.targets("ra", configuration)
             main, core = targets["riptopl"], targets["eecore"]
@@ -365,7 +365,8 @@ class PublisherTests(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in (root / "release-riptopl").glob("RIPTOPL-*.ELF")),
                              sorted(["RIPTOPL-PADEMU0.ELF", "RIPTOPL-DS5.ELF", "RIPTOPL-EXTRAS.ELF", "RIPTOPL-EXTRAS-DS5.ELF",
                                      "RIPTOPL-UNPAKT.ELF", "RIPTOPL-PADEMU0-UNPAKT.ELF", "RIPTOPL-DS5-UNPAKT.ELF",
-                                     "RIPTOPL-EXTRAS-UNPAKT.ELF", "RIPTOPL-EXTRAS-DS5-UNPAKT.ELF"]))
+                                     "RIPTOPL-EXTRAS-UNPAKT.ELF", "RIPTOPL-EXTRAS-DS5-UNPAKT.ELF",
+                                     "RIPTOPL-DEBUGUPDATER.ELF"]))
             for edition in ("riptopl",):
                 with zipfile.ZipFile(root / f"release-{edition}/RIPTOPL-VARIANTS.zip") as bundle:
                     self.assertEqual(bundle.read("APP_RIPTOPL-DS5/RIPTOPL-DS5.ELF"), b"\x7fELFds5")
@@ -374,7 +375,8 @@ class PublisherTests(unittest.TestCase):
                                      unpacked_elf() + b"extras_ds5")
                     self.assertEqual(bundle.read("LICENSE-USMB2.txt"), b"synthetic-lgpl")
                 with zipfile.ZipFile(root / f"release-{edition}/RIPTOPL-DEBUG.zip") as bundle:
-                    self.assertEqual(len([n for n in bundle.namelist() if n.endswith(".ELF")]), 10)
+                    # The 10 debug and diagnostic configurations, and RIPTOPL-DEBUGUPDATER.
+                    self.assertEqual(len([n for n in bundle.namelist() if n.endswith(".ELF")]), 11)
                     # Every folder is APP_ plus its ELF name, and its title.cfg and APPINFO.PBT boot that ELF.
                     for name in bundle.namelist():
                         if name.endswith(".ELF"):

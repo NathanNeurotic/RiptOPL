@@ -79,6 +79,7 @@ jobs:
           - {edition: riptopl, configuration: extras_ds5, toolchain: llvm}
           - {edition: riptopl, configuration: dtl, toolchain: llvm}
           - {edition: riptopl, configuration: diag, toolchain: llvm}
+          - {edition: riptopl, configuration: debugupdater, toolchain: llvm}
           - {edition: riptopl, configuration: debug, toolchain: llvm}
           - {edition: riptopl, configuration: debug_uart, toolchain: llvm}
           - {edition: riptopl, configuration: ingame_debug, toolchain: llvm}

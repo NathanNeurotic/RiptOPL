@@ -5,10 +5,21 @@ legacy Makefile/EE-core/IOP flags. Edition-specific RA and assets stay in build_
 """
 
 CONFIGURATIONS = (
-    "standard", "pademu0", "ds5", "extras", "extras_ds5", "dtl", "diag",
+    "standard", "pademu0", "ds5", "extras", "extras_ds5", "dtl", "diag", "debugupdater",
     "debug", "debug_uart", "ingame_debug", "iopcore_debug", "eesio_debug",
     "ingame_debug_uart", "iopcore_debug_uart", "ingamediag",
 )
+
+
+# RIPTOPL-DEBUGUPDATER.ELF: the bug-report diagnostics (__OPLDIAG: the menu watchdog writes RIPTOPL-FREEZE.TXT
+# when frames stop, the crash catcher, DIAG.TXT) with Check for Updates, updating to itself, so an updater freeze
+# can be caught on a console. Not a TTY debug build, although its name contains "debug".
+DEBUG_UPDATER = "debugupdater"
+
+
+def is_debug(configuration):
+    """The TTY debug builds (__DEBUG, a debug TTY, the full mx4sio driver)."""
+    return "debug" in configuration and configuration != DEBUG_UPDATER
 
 
 def add(target, field, *values):
@@ -42,15 +53,16 @@ def apply_configuration(config, configuration):
         for target in (main, core):
             add(target, "defines", "_DTL_T10000")
         main["embed_irx"] = ["udnl-t300:udnl" if v == "udnl" else v for v in main["embed_irx"]]
-    if configuration == "diag":
+    if configuration in ("diag", DEBUG_UPDATER):
         add(main, "defines", "__OPLDIAG")
+    if configuration == "diag":
         # The bug-report build ships this ELF unpacked (publish_editions.py). ps2sdk links every EE program
         # with -zmax-page-size=128, so its one PT_LOAD sits 0x80 bytes into the file; ps2build's default
         # pads it to 0x10000, and an SCPH-30005R launching from uLaunchELF on MMCE0 started the 0x80 layout
         # but not the 0x10000 one (Volventura, 2026-11-01). The packed ELF is unaffected (ps2-packer writes
         # its own layout), so the standard kits keep theirs until ps2.yaml takes the flag for every build.
         add(main, "ldflags", "-Wl,-zmax-page-size=128")
-    if configuration == "diag" or "debug" in configuration:
+    if configuration in ("diag", DEBUG_UPDATER) or is_debug(configuration):
         # __OPLDIAG builds: the menu crash catcher (src/ui/menuwatch.cpp) takes EE exceptions via libeedebug.
         add(main, "headers", "eedebug")
         add(main, "libs", "eedebug")
@@ -76,7 +88,7 @@ def apply_configuration(config, configuration):
             "imports_lst": "modules/iopcore/freezediag/imports.lst",
         })
         add(main, "embed_irx", "freezediag")
-    if "debug" in configuration:
+    if is_debug(configuration):
         main["embed_irx"] = ["mx4sio_bd_full_fork:mx4sio_bd" if v == "mx4sio_bd_mini_fork:mx4sio_bd" else v for v in main["embed_irx"]]
         uart = configuration.endswith("_uart")
         add(main, "defines", "__DEBUG", "__OPLDIAG", "TTY_PPC_UART" if uart else "TTY_UDP")

@@ -14,7 +14,7 @@ import tempfile
 import time
 import zipfile
 
-from build_configuration import CONFIGURATIONS
+from build_configuration import CONFIGURATIONS, DEBUG_UPDATER
 from build_edition import (EDITIONS, LEGACY_UNPACKED, LITES, LITE, UPDATABLE, edition_display_name, git, kit_archive_name, update_asset,
                            update_channel)
 import publish_lite
@@ -88,7 +88,8 @@ BUNDLE_README = ("{display} configuration builds. Each loader has its own folder
                  "PSU of the same name for a memory card. Copy a folder (or install its PSU) beside your {elf}\n"
                  "folder: its first start reads that loader's settings once and then\n"
                  "keeps its own; your {elf} folder is never changed. Check for Updates keeps each player build on\n"
-                 "its own configuration, packed or unpacked (APP_..-UNPAKT); debug builds have no updater.\n"
+                 "its own configuration, packed or unpacked (APP_..-UNPAKT); debug builds have no updater,\n"
+                 "except RIPTOPL-DEBUGUPDATER, which updates to itself (it catches an updater freeze).\n"
                  "What each configuration\n"
                  "changes: https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/BUILD-CONFIGURATIONS.md\n"
                  "Every loader embeds usmb2, by Ronnie Sahlberg (https://github.com/sahlberg), used under the\n"
@@ -151,7 +152,8 @@ def extra_update_assets(edition, channel="rolling"):
     """The update ELFs a channel carries beside its kit's own: every updatable variant, packed and unpacked,
     and on the rolling channel the old -UNPACKED names unpacked loaders installed before -UNPAKT ask for."""
     names = ({update_asset(edition, c) for c in UPDATABLE[edition] if c != "standard"} |
-             {update_asset(edition, c, unpacked=True) for c in UPDATABLE[edition]})
+             {update_asset(edition, c, unpacked=True) for c in UPDATABLE[edition]} |
+             ({update_asset(edition, DEBUG_UPDATER)} if update_channel(edition, DEBUG_UPDATER) else set()))
     return names | ({old for old, new in LEGACY_UNPACKED.items() if new in names} if channel == "rolling" else set())
 
 
