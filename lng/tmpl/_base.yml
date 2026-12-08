@@ -3120,3 +3120,12 @@ gui_strings:
   string: "Language saved, but its font could not be cached. Some characters may be missing offline. Copy the matching font beside the language file."
 - label: LANG_CACHE_FONT_ASK
   string: "Also copy its custom font? Choose No to save space; some characters may be missing offline."
+- comment: Colors page, the boxes behind menus and lists.
+  label: PANELCOLOR
+  string: Menu Box
+- label: HINT_PANELCOLOR
+  string: The colour of the boxes behind menus and lists. Until you change it, it follows the Background colour. Reset Colors puts that back.
+- label: PANEL_OPACITY
+  string: Menu Box Opacity
+- label: HINT_PANEL_OPACITY
+  string: How solid the boxes behind menus and lists are. Lower lets the background show through.

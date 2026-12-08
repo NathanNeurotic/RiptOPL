@@ -88,6 +88,9 @@ CHECK(gEnableArtTar == (0));
 CHECK(gArtDelay == (0));
 CHECK(gEnableFolderNav == (0));
 CHECK(gDefaultPlasBlendColor[0] == RIPTOPL_PLASMA_BLEND_R && gDefaultPlasBlendColor[1] == RIPTOPL_PLASMA_BLEND_G && gDefaultPlasBlendColor[2] == RIPTOPL_PLASMA_BLEND_B);
+// gDefaultPanelColor: no default in setDefaults (setDefaultColors owns it)
+CHECK(gPanelColorSet == (0)); // the menu boxes follow the background colour
+CHECK(gPanelOpacity == (100));
 // gCoverflowCount: no default in setDefaults (initialiser / another routine owns it)
 // gCoverflowCenterScale: no default in setDefaults (initialiser / another routine owns it)
 // gCoverflowAnimSpeed: no default in setDefaults (initialiser / another routine owns it)

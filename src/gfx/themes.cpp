@@ -1120,6 +1120,8 @@ static void thmSetColors(theme_t *theme)
 
     memcpy(theme->bgColor, gDefaultBgColor, 3);
     memcpy(theme->plasBlendColor, gDefaultPlasBlendColor, 3);
+    memcpy(theme->panelColor, gDefaultPanelColor, 3);
+    theme->panelColorSet = gPanelColorSet;
     theme->textColor = GS_SETREG_RGBA(gDefaultTextColor[0], gDefaultTextColor[1], gDefaultTextColor[2], 0x80);
     theme->uiTextColor = GS_SETREG_RGBA(gDefaultUITextColor[0], gDefaultUITextColor[1], gDefaultUITextColor[2], 0x80);
     theme->titleColor = GS_SETREG_RGBA(gDefaultTitleColor[0], gDefaultTitleColor[1], gDefaultTitleColor[2], 0x80);
@@ -1398,6 +1400,7 @@ static int thmLoad(const char *themePath)
 
     newT->useDefault = 1;
     newT->usedHeight = 480;
+    newT->panelOpacity = 100;
     thmSetColors(newT);
     newT->mainElems.first = NULL;
     newT->mainElems.last = NULL;
@@ -1566,6 +1569,12 @@ static int thmLoad(const char *themePath)
     thmViewGetColor(themeConfig, viewPrefix, "bg_color", newT->bgColor);
     // absent key leaves the thmSetColors default (settings picker value; black out of the box)
     thmViewGetColor(themeConfig, viewPrefix, CONFIG_OPL_PLAS_BLEND_COLOR, newT->plasBlendColor);
+    // The boxes behind menus and lists: a colour of the theme's own, and how solid they are. The user's
+    // Menu Box Opacity applies on top of the theme's.
+    if (thmViewGetColor(themeConfig, viewPrefix, CONFIG_OPL_PANEL_COLOR, newT->panelColor))
+        newT->panelColorSet = 1;
+    if (thmViewGetInt(themeConfig, viewPrefix, CONFIG_OPL_PANEL_OPACITY, &intValue))
+        newT->panelOpacity = intValue < 0 ? 0 : (intValue > 100 ? 100 : intValue);
 
     unsigned char color[3];
     if (thmViewGetColor(themeConfig, viewPrefix, "text_color", color))

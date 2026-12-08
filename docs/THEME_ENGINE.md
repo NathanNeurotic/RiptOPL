@@ -487,8 +487,13 @@ Put these at the top of the file (not inside a block).
 | `text_color` | Default element text |
 | `ui_text_color` | UI text (menus, buttons, hints) |
 | `sel_text_color` | Selected-item text |
+| `panel_color` | The boxes behind menus, lists and dialogs. Omit it and they are `bg_color` as dark glass (the original look). *This fork.* |
 
 Colors are 8-bit-per-channel hex; alpha is fixed internally.
+
+`panel_opacity` (0–100, default 100) sets how solid those boxes are, as a percent of their usual
+opacity; lower lets the theme's background show through. The user's **Menu Box Opacity**
+(Settings → Theme Settings → Colors) applies on top of it. *This fork.*
 
 ### Fonts
 

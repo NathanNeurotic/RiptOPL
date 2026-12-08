@@ -237,6 +237,9 @@ int gEnableArtTar;                       // .tar art packs (item 45); no UI unti
 int gArtDelay;                           // inactivity frames before art loads; safe default until gate D tunes it
 int gEnableFolderNav;                    // folder browsing in game lists (item 34)
 unsigned char gDefaultPlasBlendColor[3]; // plasma gradient low end; black = historical look
+unsigned char gDefaultPanelColor[3];
+int gPanelColorSet;
+int gPanelOpacity = 100;
 volatile int gLastSaveErrno = 0;
 // Set by guiHandleDeferedIO when it abandons a bounded wait: the request never ran, so any
 // error the caller would otherwise report against the target path is meaningless.
@@ -1621,6 +1624,11 @@ void setDefaultColors(void)
     gDefaultTitleColor[0] = gDefaultTextColor[0];
     gDefaultTitleColor[1] = gDefaultTextColor[1];
     gDefaultTitleColor[2] = gDefaultTextColor[2];
+
+    // The menu boxes follow the background colour again, at their usual opacity.
+    gPanelColorSet = 0;
+    memset(gDefaultPanelColor, 0, sizeof(gDefaultPanelColor));
+    gPanelOpacity = 100;
 }
 
 static void setDefaults(void)

@@ -205,6 +205,9 @@ typedef struct theme
 
     unsigned char bgColor[3];
     unsigned char plasBlendColor[3]; // plasma gradient LOW end (theme key plasma_blend_color); default black = historical look
+    unsigned char panelColor[3];     // the boxes behind menus and lists, when panelColorSet (theme key panel_color)
+    int panelColorSet;               // 0: the boxes are the background colour as dark glass (the original look)
+    int panelOpacity;                // percent of the boxes' usual opacity (theme key panel_opacity, 0-100)
     u64 textColor;
     u64 uiTextColor;
     u64 selTextColor;

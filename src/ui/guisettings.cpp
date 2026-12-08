@@ -1859,6 +1859,26 @@ constexpr int COLOR_SCHEMES = sizeof(colorSchemes) / sizeof(colorSchemes[0]);
 static unsigned char colorCustom[COLOR_ROWS][3]; // the colours as they were before a scheme was tried: "Custom"
 static int colorSchemeShown;                     // the Scheme row's value as the updater last saw it
 
+// Menu Box: until it is picked by hand it follows the Background row, as the boxes follow the background colour.
+static unsigned char panelShown[3]; // the Menu Box row as last shown
+static int panelPicked;             // the row holds a colour of its own
+static const int panelOpacities[] = {100, 75, 50, 25};
+
+static void panelFollow(void)
+{
+    unsigned char now[3];
+    diaGetColor(diaColorsConfig, UICFG_PANELCOL, now);
+    if (memcmp(now, panelShown, 3) != 0)
+        panelPicked = 1;
+    if (!panelPicked) {
+        unsigned char bg[3];
+        diaGetColor(diaColorsConfig, UICFG_BGCOL, bg);
+        setuiPanelFromBg(bg, now);
+        diaSetColor(diaColorsConfig, UICFG_PANELCOL, now);
+    }
+    memcpy(panelShown, now, 3);
+}
+
 // The Scheme row's value for the colours on the page: 1 + the scheme they are, or 0 (Custom).
 static int colorSchemeOfRows(void)
 {
@@ -1898,6 +1918,7 @@ static int guiColorsUpdater(int modified)
     if (selected != scheme)
         diaSetInt(diaColorsConfig, UICFG_COLOR_SCHEME, scheme);
     colorSchemeShown = scheme;
+    panelFollow();
     return 0;
 }
 
@@ -1917,6 +1938,11 @@ void guiShowColorsConfig(void)
         diaSetColor(diaColorsConfig, UICFG_TXTCOL, gDefaultTextColor);
         diaSetColor(diaColorsConfig, UICFG_SELCOL, gDefaultSelTextColor);
         diaSetColor(diaColorsConfig, UICFG_PLASCOL, gDefaultPlasBlendColor);
+        panelPicked = gPanelColorSet;
+        if (panelPicked)
+            memcpy(panelShown, gDefaultPanelColor, 3);
+        else
+            setuiPanelFromBg(gDefaultBgColor, panelShown);
     } else {
         // Display the current theme's colours (read-only).
         diaSetColor(diaColorsConfig, UICFG_BGCOL, gTheme->bgColor);
@@ -1925,13 +1951,27 @@ void guiShowColorsConfig(void)
         diaSetU64Color(diaColorsConfig, UICFG_TITLECOL, gTheme->titleColor);
         diaSetU64Color(diaColorsConfig, UICFG_TXTCOL, gTheme->textColor);
         diaSetU64Color(diaColorsConfig, UICFG_SELCOL, gTheme->selTextColor);
+        panelPicked = 1; // the theme's: never follows the read-only Background row
+        if (gTheme->panelColorSet)
+            memcpy(panelShown, gTheme->panelColor, 3);
+        else
+            setuiPanelFromBg(gTheme->bgColor, panelShown);
     }
+    diaSetColor(diaColorsConfig, UICFG_PANELCOL, panelShown);
+    static const char *opacityNames[] = {"100%", "75%", "50%", "25%", NULL};
+    diaSetEnum(diaColorsConfig, UICFG_PANEL_OPACITY, opacityNames);
+    int opacity = 0;
+    for (int i = 0; i < (int)(sizeof(panelOpacities) / sizeof(panelOpacities[0])); i++)
+        if (panelOpacities[i] == gPanelOpacity)
+            opacity = i;
+    diaSetInt(diaColorsConfig, UICFG_PANEL_OPACITY, opacity);
     diaSetEnabled(diaColorsConfig, UICFG_BGCOL, editable);
     diaSetEnabled(diaColorsConfig, UICFG_UICOL, editable);
     diaSetEnabled(diaColorsConfig, UICFG_TITLECOL, editable);
     diaSetEnabled(diaColorsConfig, UICFG_TXTCOL, editable);
     diaSetEnabled(diaColorsConfig, UICFG_SELCOL, editable);
     diaSetEnabled(diaColorsConfig, UICFG_PLASCOL, editable);
+    diaSetEnabled(diaColorsConfig, UICFG_PANELCOL, editable);
     diaSetEnabled(diaColorsConfig, UICFG_RESETCOL, editable);
 
     schemeNames[0] = _l(_STR_COLOR_CUSTOM);
@@ -1959,6 +1999,17 @@ void guiShowColorsConfig(void)
             diaGetColor(diaColorsConfig, colorIds[i], colors[i]);
             changed |= memcmp(was, colors[i], 3) != 0;
         }
+        panelFollow(); // a colour picked by hand since the last update
+        if (panelPicked) {
+            changed |= !gPanelColorSet || memcmp(gDefaultPanelColor, panelShown, 3) != 0;
+            memcpy(gDefaultPanelColor, panelShown, 3);
+            gPanelColorSet = 1;
+        }
+    }
+    diaGetInt(diaColorsConfig, UICFG_PANEL_OPACITY, &opacity);
+    if (opacity >= 0 && opacity < (int)(sizeof(panelOpacities) / sizeof(panelOpacities[0]))) {
+        changed |= gPanelOpacity != panelOpacities[opacity];
+        gPanelOpacity = panelOpacities[opacity];
     }
     if (ret == UICFG_RESETCOL)
         setDefaultColors();

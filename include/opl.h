@@ -348,6 +348,11 @@ extern int gEnableArtTar;    // .tar art packs (item 45); OFF until the Artwork 
 extern int gArtDelay;        // frames of inactivity before art loads (item 45); safe official-like default until gate D
 extern int gEnableFolderNav; // folder browsing in game lists (item 34)
 extern unsigned char gDefaultPlasBlendColor[3];
+// Colors page: the boxes behind menus and lists. Until the user picks one (gPanelColorSet), they follow the
+// background colour as before. gPanelOpacity is a percent of their usual opacity (100, 75, 50 or 25).
+extern unsigned char gDefaultPanelColor[3];
+extern int gPanelColorSet;
+extern int gPanelOpacity;
 extern int gEnableILK;
 extern int gEnableMX4SIO;
 // Experimental PC CARD CompactFlash on early Japanese consoles, default off.

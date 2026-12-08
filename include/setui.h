@@ -21,6 +21,8 @@ u64 setuiLit(void); // the selected-text colour, for the text of what is selecte
 u64 setuiInk(int alpha);
 u64 setuiAccent(int alpha);
 u64 setuiPanel(int alpha);
+// The boxes' colour when the Menu Box colour is not set: the background colour `bg` as dark glass.
+void setuiPanelFromBg(const unsigned char *bg, unsigned char *out);
 
 // A box with rounded corners: fill, then a one pixel rim (0 for none).
 void setuiBox(int x, int y, int w, int h, u64 fill, u64 rim);
