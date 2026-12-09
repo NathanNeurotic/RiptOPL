@@ -28,7 +28,7 @@
 </header>
 <!-- experimental-notice:start -->
 <div class="exp-notice" role="alert">
-  <p class="exp-notice-title">RetroAchievements and IGR Menu are Experimental, Regular Build Kit Recommended for Best Reliability and Compatibility.</p>
+  <p class="exp-notice-title"><a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) and IGR Menu are Experimental, Regular Build Kit Recommended for Best Reliability and Compatibility.</p>
   <p class="exp-notice-sub">Regular Build Kit: <code>RIPTOPL-&lt;version&gt;.zip</code> from the <a href="https://github.com/NathanNeurotic/RiptOPL/releases/latest">latest release</a>.</p>
 </div>
 <!-- experimental-notice:end -->
@@ -124,20 +124,20 @@ do not assume it is always <code>mc0:/OPL/</code>.</div>
 <h2 id="release-channels">Which package to install</h2>
 <ul>
 <li><b>Most installations:</b> download the recommended full <code>RIPTOPL-&lt;version&gt;.zip</code> kit from the <a href="https://github.com/NathanNeurotic/RiptOPL/releases/latest">latest stable release</a>. The <a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling">rolling build</a> is for development testing.</li>
-<li><b>RetroAchievements (experimental):</b> download the matching <code>RIPTOPL-RetroAchievements-&lt;version&gt;.zip</code> kit from the <a href="https://github.com/NathanNeurotic/RiptOPL/releases/latest">latest stable release</a>, or the <a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-ra">RetroAchievements rolling release</a> for development testing. Follow the <a href="retroachievements.html">RA setup guide</a>.</li>
+<li><b><a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) (experimental):</b> download the matching <code>RIPTOPL-RetroAchievements-&lt;version&gt;.zip</code> kit from the <a href="https://github.com/NathanNeurotic/RiptOPL/releases/latest">latest stable release</a>, or the <a href="https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-ra">RetroAchievements rolling release</a> for development testing. Follow the <a href="retroachievements.html">RA setup guide</a>.</li>
 <li><b>Smaller custom loader:</b> once the full kit is installed, use the <a href="releases.html#riptoplite">RiptOPLite picker</a> to include only the optional features you need. USB and standard memory cards are always included.</li>
 </ul>
 <p>Extract the kit to the root of your chosen device. The app is in <code>APPS/APP_RIPTOPL/</code> or <code>APPS/APP_RIPTOPL-RA/</code>. To install the app on a memory card, import the kit's matching <code>.psu</code> with a PS2 save manager. The PSU holds the app files. Put any companion folders required by your selected cores on supported storage.</p>
 
 <div class="callout info"><div class="h">Updating an existing installation</div>
 <p>From a retired Korium, IncebtIon or RiptOPLLVM channel, install the current full kit once to move to the new channel. Back up your settings and saves. Copy updated <code>POPS/</code>, <code>EMBER/</code> and <code>neutrino/</code> files from the matching kit if you use those cores.</p>
-<p>The standard RiptOPL and RetroAchievements main menus offer <b>Check for Updates</b> when launched from a memory card or USB/exFAT drive. You need internet access and the correct console clock. The updater checks the loader ELF against the published SHA-256. Companion updates come from the kit. See <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/CHECK-FOR-UPDATES.md">Check for Updates</a> for the SHA-256 verification and recovery steps.</p>
+<p>The standard RiptOPL and <a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) main menus offer <b>Check for Updates</b> when launched from a memory card or USB/exFAT drive. You need internet access and the correct console clock. The updater checks the loader ELF against the published SHA-256. Companion updates come from the kit. See <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/CHECK-FOR-UPDATES.md">Check for Updates</a> for the SHA-256 verification and recovery steps.</p>
 </div>
 
 <details class="deep"><summary>What is inside the install kit?</summary>
 <p>Each full install kit contains:</p>
 <ul>
-  <li><code>APPS/APP_RIPTOPL/</code> (<code>APP_RIPTOPL-RA/</code> in the RetroAchievements kit): the ready-to-install app,
+  <li><code>APPS/APP_RIPTOPL/</code> (<code>APP_RIPTOPL-RA/</code> in the <a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) kit): the ready-to-install app,
   <code>RIPTOPL.ELF</code> with its icons, <code>title.cfg</code> and music. Copy the folder into a device's <code>APPS/</code>.</li>
   <li><code>APP_RIPTOPL.psu</code>: the same app as one memory-card save for a PS2 save manager. It holds only the app folder's own files.</li>
   <li><code>ART/</code>: the app's matching artwork for the device's <code>ART/</code> folder.</li>
@@ -149,7 +149,7 @@ do not assume it is always <code>mc0:/OPL/</code>.</div>
   <li><code>EMBER/</code>: the bundled Ember PS1 core, unmodified and ready for your own BIOS and games.</li>
   <li><code>neutrino/</code>: the official Neutrino release, extracted as a drag-and-drop folder (<code>neutrino.elf</code> +
   <code>config/</code> + <code>modules/</code>) with RiptOPL's UDPFS config added and its i.LINK pair replaced by RiptOPL's
-  builds (see <a href="credits.html">Credits</a>). The RetroAchievements kit carries the <a href="https://github.com/danielnuld/nuld/releases/tag/v1.2.14">NULD (formerly ORBIT) Neutrino RA runtime v1.2.14</a>
+  builds (see <a href="credits.html">Credits</a>). The <a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) kit carries the <a href="https://github.com/danielnuld/nuld/releases/tag/v1.2.14">NULD (formerly ORBIT) Neutrino RA runtime v1.2.14</a>
   instead (see <a href="retroachievements.html">RetroAchievements</a>); an ELF-only update does not install it. It is used by per-game Neutrino launching and
   <b>network boot (UDPBD/UDPFS)</b>. Copy the <b>whole folder</b>; see step 3 below.</li>
   <li><code>BUILD-MANIFEST.json</code>, <code>LICENSE</code>, <code>CREDITS</code> and <code>README.md</code>.</li>
@@ -158,7 +158,7 @@ do not assume it is always <code>mc0:/OPL/</code>.</div>
   <a href="https://github.com/Luden02/OrbitPS2-Manager">OrbitPS2 Manager</a>,
   <a href="https://github.com/shaanhomebrew-cloud/OPL-PS1-AIO-Converter-GUI">OPL PS1 AIO Converter GUI</a> and
   <a href="https://github.com/TheRealNextria/PS2RD-CHT-Manager">PS2RD CHT Manager</a>. The tools themselves are not embedded.
-  The RetroAchievements kit adds a shortcut to the xeRAbora client.</li>
+  The <a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) kit adds a shortcut to the xeRAbora client.</li>
 </ul>
 <p>Translations are a separate asset, <code>RIPTOPL-LANGS-&lt;version&gt;.zip</code> (see <a href="languages.html">Languages</a>). Every channel
 also publishes the loose loader, the app <code>.psu</code>, <code>RIPTOPL-src-&lt;version&gt;.zip</code> (the exact built commit),
@@ -175,7 +175,7 @@ also publishes the loose loader, the app <code>.psu</code>, <code>RIPTOPL-src-&l
   </div>
   <div class="step">
     <h3>2. Copy the loader to your boot location</h3>
-    <p>For the standard kit, the loader is <code>APPS/APP_RIPTOPL/RIPTOPL.ELF</code>. The simplest standard install is to copy the whole <code>APPS/APP_RIPTOPL/</code> folder into a device's <code>APPS/</code> or import <code>APP_RIPTOPL.psu</code> onto a memory card. For the RetroAchievements kit, use <code>APPS/APP_RIPTOPL-RA/RIPTOPL-RA.ELF</code>, the matching <code>APPS/APP_RIPTOPL-RA/</code> folder and <code>APP_RIPTOPL-RA.psu</code> instead. Point your launcher at the ELF from the package you downloaded. Where the ELF goes depends on your boot method:</p>
+    <p>For the standard kit, the loader is <code>APPS/APP_RIPTOPL/RIPTOPL.ELF</code>. The simplest standard install is to copy the whole <code>APPS/APP_RIPTOPL/</code> folder into a device's <code>APPS/</code> or import <code>APP_RIPTOPL.psu</code> onto a memory card. For the <a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) kit, use <code>APPS/APP_RIPTOPL-RA/RIPTOPL-RA.ELF</code>, the matching <code>APPS/APP_RIPTOPL-RA/</code> folder and <code>APP_RIPTOPL-RA.psu</code> instead. Point your launcher at the ELF from the package you downloaded. Where the ELF goes depends on your boot method:</p>
     <ul>
       <li><b>FMCB</b> — copy <code>RIPTOPL.ELF</code> to a folder on a device that your launcher can access, such as a USB drive or memory card, then add a FMCB menu entry pointing to it. A common convention is <code>mass:/APPS/RIPTOPL/RIPTOPL.ELF</code> or <code>mc0:/RIPTOPL/RIPTOPL.ELF</code>.</li>
       <li><b>FHDB</b> — copy into an HDD partition the same way FHDB expects its launch targets.</li>

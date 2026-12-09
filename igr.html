@@ -28,7 +28,7 @@
 </header>
 <!-- experimental-notice:start -->
 <div class="exp-notice" role="alert">
-  <p class="exp-notice-title">RetroAchievements and IGR Menu are Experimental, Regular Build Kit Recommended for Best Reliability and Compatibility.</p>
+  <p class="exp-notice-title"><a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) and IGR Menu are Experimental, Regular Build Kit Recommended for Best Reliability and Compatibility.</p>
   <p class="exp-notice-sub">Regular Build Kit: <code>RIPTOPL-&lt;version&gt;.zip</code> from the <a href="https://github.com/NathanNeurotic/RiptOPL/releases/latest">latest release</a>.</p>
 </div>
 <!-- experimental-notice:end -->
@@ -193,7 +193,7 @@ samples pad and power inputs directly from a short EE timer alarm about once a f
 VBLANK (official OPL #1762, adapted here). A separate worker handles shutdown; high-priority game threads cannot
 starve the input sample. Standard builds retain a detected request in a semaphore until the worker consumes it.</p>
 
-<p>The <b>RetroAchievements</b> loader needs a VBLANK interrupt for its memory snapshots and unlock notice.
+<p>The <b><a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>)</b> loader needs a VBLANK interrupt for its memory snapshots and unlock notice.
 With IGR enabled it uses the combined RA/IGR handler. Mode 6 instead permits a snapshot-only handler when
 telemetry is active, without an IGR worker or pad hooks; client-triggered reset is unavailable. Games that
 reject any VBLANK handler may still be affected.</p>
@@ -235,7 +235,7 @@ and build manifest. Building from source:
 <code>python tools/build_edition.py riptopl --configuration extras</code>. See
 <a href="releases.html">Releases</a>.</div>
 
-<div class="callout amber"><div class="h">RetroAchievements and IGS are mutually exclusive</div>
+<div class="callout amber"><div class="h"><a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) and IGS are mutually exclusive</div>
 The RA loader (<code>RIPTOPL-RetroAchievements-&lt;version&gt;.zip</code>) is deliberately not built with the <code>extras</code> configuration:
 GSM 1080p plus IGS and RA will not both fit in the console's <code>ram84</code> region. You can have
 achievements or in-game screenshots, not both. See <a href="retroachievements.html">RetroAchievements</a>.</div>
@@ -250,7 +250,7 @@ NOT TESTED on hardware yet: please report games where pausing misbehaves.</p>
 <tbody>
 <tr><td><b>Resume</b></td><td>Back to the game, exactly where it stopped. Start or the back button also resume.</td></tr>
 <tr><td><b>Cheats</b></td><td>Only when the game was started with cheats on. Every cheat of the game's <code>.cht</code> file, <b>ON</b> or <b>OFF</b>; the confirm button switches one, the back button returns. Changes apply when you resume.</td></tr>
-<tr><td><b>Achievements</b></td><td>RetroAchievements editions only. How many of the game's achievements you have unlocked and how many are left. The confirm button opens <b>Left To Hunt</b>: the locked ones one at a time, with points and how to earn each; Up and Down page through them.</td></tr>
+<tr><td><b>Achievements</b></td><td><a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) editions only. How many of the game's achievements you have unlocked and how many are left. The confirm button opens <b>Left To Hunt</b>: the locked ones one at a time, with points and how to earn each; Up and Down page through them.</td></tr>
 <tr><td><b>Exit Game</b></td><td>What the combination always did: leave for the <b>IGR Path</b> (or the PS2 browser). Press confirm twice.</td></tr>
 <tr><td><b>Power Off</b></td><td>Turns the console off. Press confirm twice.</td></tr>
 </tbody>
@@ -270,7 +270,7 @@ every cheat comes along, ticked or not, and the menu turns them on and off while
 </ul>
 
 <h3 id="left-to-hunt">Achievements, Left To Hunt</h3>
-<p>RetroAchievements editions, <em>xeRAbora</em> mode. The menu cannot ask the PC while the game is paused, so it shows the
+<p><a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) editions, <em>xeRAbora</em> mode. The menu cannot ask the PC while the game is paused, so it shows the
 list as the loader last saw it: open the game's achievements in the loader (<em>View achievements</em> in the game's menu)
 and the set is also saved as <code>RA/&lt;game ID&gt;.ach</code> beside the game's watch list (not on a read-only device).
 The next launch of that game takes it into the menu. Unlocks earned since are not in it. Caduceus mode, HDLoader (APA)
@@ -284,7 +284,7 @@ Left To Hunt. See <a href="retroachievements.html">RetroAchievements</a>.</p>
 <li><b>The game goes quiet while the menu is open</b> and its sound goes on where it stopped when you resume: a small IOP module, <code>igrmbox.irx</code>, turns the SPU2's volume down and holds every voice. A game that streams PCM straight to the sound cores keeps that stream running, silently.</li>
 <li><b>Resume gives back the exact picture</b>: the pixels under the panel are kept in IOP memory and drawn back. A game that leaves the IOP too little free memory (up to 315 KB for a 640-wide picture) keeps the panel until it draws over it.</li>
 <li>With <em>In-Game Menu</em> off, <code>igrmbox.irx</code> is not packed or loaded, so a game sees exactly the modules and memory it always did.</li>
-<li>In the <b>RetroAchievements</b> editions the menu is a small program of its own, <code>igrovl.elf</code>, copied into the top 16 KB of the module area (0xCC000 to 0xD0000) only for a launch with the menu on. A game whose modules are moved elsewhere, or run past 0xCC000, gets the plain combination there.</li>
+<li>In the <b><a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>)</b> editions the menu is a small program of its own, <code>igrovl.elf</code>, copied into the top 16 KB of the module area (0xCC000 to 0xD0000) only for a launch with the menu on. A game whose modules are moved elsewhere, or run past 0xCC000, gets the plain combination there.</li>
 <li>Not in the IGS (<code>extras</code>), freeze-report and EE SIO debug builds: those keep the plain combination and have no <em>In-Game Menu</em> row.</li>
 </ul>
 <p>The menu is <a href="https://gitlab.com/akilluminati247/RIPPS2">RIPPS2</a>'s, by <a href="https://gitlab.com/akilluminati247">akilluminati47</a>, itself built on the <a href="https://github.com/ps2max32/neutrino">Neutrino</a> in-game menu of
