@@ -74,6 +74,7 @@ static int cueResolveFirstDiscImage(const char *dev, const char *name, char *out
 @EXTRACT@
 @CLASS@
 VcdSupport gVcdSupport;
+void ps1RowIdRequest(const char *, int, const char *, bool foreground = false);
 @MEMO@
 static void run(void) { void (*fn)(void) = queued; queued = NULL; assert(fn != NULL); fn(); }
 static const char *cached(const char *name, int kind) { static char id[VCD_ID_MAX]; return ps1RowIdCached(name, kind, id, sizeof(id), NULL) ? id : NULL; }
