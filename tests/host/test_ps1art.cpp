@@ -424,15 +424,26 @@ int main()
         for (int f = 0; f < 5; ++f, drainWorker())
             cacheGetTextureEx(cache, &source, &cacheId, &uid, provisional, 0, false, true);
         CHECK(cacheId >= 0 && !cache->slotKeyedOther(cacheId, provisional));
+        CHECK(cache->isKnownAbsent(cacheId, uid));
+        CHECK(!cache->isKnownAbsent(cacheId, uid + 1));
+        CHECK(!cache->isKnownAbsent(-1, uid));
+        CHECK(!cache->isKnownAbsent(cache->count(), uid));
         int before = gDeviceReads;
         for (int f = 0; f < 5; ++f, drainWorker())
             cacheGetTextureEx(cache, &source, &cacheId, &uid, provisional, 0, false, true);
         CHECK(gDeviceReads == before);
+        cacheInvalidateFailMemo();
+        CHECK(!cache->isKnownAbsent(cacheId, uid));
+        cacheGetTextureEx(cache, &source, &cacheId, &uid, provisional, 0, false, true);
+        CHECK(!cache->isKnownAbsent(cacheId, uid));
+        drainWorker();
+        CHECK(cache->isKnownAbsent(cacheId, uid));
         FakeSource::gIdArt = 1;
         GSTEXTURE *tex = NULL;
         for (int f = 0; f < 5; ++f, drainWorker())
             tex = cacheGetTextureEx(cache, &source, &cacheId, &uid, verified, 0, false, true);
         CHECK(tex != NULL && !cache->slotKeyedOther(cacheId, verified));
+        CHECK(!cache->isKnownAbsent(cacheId, uid));
         FakeSource::gIdArt = 0;
         cacheDestroyCache(cache);
     }

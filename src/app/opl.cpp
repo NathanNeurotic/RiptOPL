@@ -811,8 +811,9 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     // this source showed before come from memory at once; only a list with rows memory cannot answer
     // (its first visit after boot) waits for the CFG pass here. After the badges, which titles copy.
     int titlesPending = cfgTitlePrefill(mdl->support, count) > 0;
+    const bool reuseCfgTitles = viewTransition && mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode);
     if (titlesPending)
-        cfgTitleRefresh(mdl->support, count);
+        cfgTitleRefresh(mdl->support, count, reuseCfgTitles);
 
     // Folder browsing: while inside a subfolder, show the breadcrumb ("Device: RPGs/SNES") as the page
     // title. folderGetSub() points at persistent static state, so the char* stays valid. At the device
@@ -930,11 +931,13 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         }
     }
 
-    // The title memo can contain a transient CFG miss; revalidate after publishing rows.
+    // A pure L3 switch may reuse positive titles, but must still retry negative memos.
+    // Real device refreshes continue to revalidate every title.
+    const bool reuseLateCfgTitles = reuseCfgTitles && libViewCanReusePending(mdl->support->mode);
     if (viewTransition)
         libViewFinishPending(mdl->support->mode);
     if (!titlesPending)
-        cfgTitleRefresh(mdl->support, count);
+        cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles);
 
     // The Favourites Recent stop is already in play order; sorting it would undo the point.
     if (gAutosort && !(mdl->support->mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT)) {

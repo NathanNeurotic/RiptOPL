@@ -86,6 +86,8 @@ public:
     /// 1 when slot `i` holds another value than `value` (one short enough to be keyed). A row that
     /// probes two values through one slot (PS1 id art, then its name) re-finds its own by value.
     int slotKeyedOther(int i, const char *value) const;
+    // True only for a confirmed absence in the current fail generation (including keyed misses).
+    bool isKnownAbsent(int cacheId, int uid) const;
     /// 1 when slot `i` is still this row's (UID matches), keyed `value`, and marked as its name fallback.
     int holdsFallback(int i, int uid, const char *value) const;
     /// Mark slot `i` (if it is still the row's) as the row's name fallback.

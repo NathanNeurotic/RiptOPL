@@ -405,7 +405,7 @@ static config_set_t *readListTitleConfig(item_list_t *support, int id)
     return config;
 }
 
-void CfgTitles::refresh(item_list_t *support, int count)
+void CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
 {
     Slot *slot;
     char **fresh = NULL;
@@ -427,6 +427,17 @@ void CfgTitles::refresh(item_list_t *support, int count)
 
                 if (untitledRow(support, i))
                     continue;
+                // A pure view switch has just prefilled the same rows from the memo.
+                // Reuse only positive titles; a previous miss may have been transient.
+                if (reusePositive && slot->count == count && slot->title != NULL && slot->title[i] != NULL) {
+                    const char *cached = slot->title[i];
+#ifdef RETROACHIEVEMENTS
+                    cached += strlen(cached) + 1; // clean title: rebuild the current RA badge
+#endif
+                    fresh[i] = keepTitle(support, i, cached);
+                    if (fresh[i] != NULL)
+                        continue;
+                }
                 config = readListTitleConfig(support, i);
                 if (config == NULL)
                     continue; /* not a result: out of memory or a stale row (a game with no CFG still gets a config) */
@@ -481,7 +492,7 @@ const char *CfgTitles::sortName(item_list_t *support, int id, const char *text)
 // Forwarding API follows the existing RaBadge cache boundary.
 int cfgTitleClean(const char *in, char *out, int size) { return CfgTitles::clean(in, out, size); }
 int cfgTitlePrefill(item_list_t *support, int count) { return gCfgTitles.prefill(support, count); }
-void cfgTitleRefresh(item_list_t *support, int count) { gCfgTitles.refresh(support, count); }
+void cfgTitleRefresh(item_list_t *support, int count, bool reusePositive) { gCfgTitles.refresh(support, count, reusePositive); }
 void cfgTitleForget(item_list_t *support) { gCfgTitles.forget(support); }
 const char *cfgTitleForRow(item_list_t *support, int id) { return gCfgTitles.forRow(support, id); }
 const char *cfgTitleDisplayName(item_list_t *support, int id, const char *text) { return gCfgTitles.displayName(support, id, text); }

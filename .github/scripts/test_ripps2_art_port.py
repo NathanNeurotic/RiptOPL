@@ -156,3 +156,7 @@ loader = function(tex, 'static int texLoadAll(')
 assert loader.index('if (setjmp(png_jmpbuf(pngPtr)))') < loader.index('readFunction(pngPtr, signature, sizeof(signature))')
 assert 'if (png_sig_cmp(signature, 0, sizeof(signature)) != 0)\n        return texEnd(pngPtr, infoPtr, pFileBuffer, fd, ERR_BAD_FILE);' in loader
 assert loader.index('png_set_sig_bytes(pngPtr, sizeof(signature))') < loader.index('png_read_info(pngPtr, infoPtr)')
+
+# All four artwork admission/hold paths must recognize keyed misses as terminal.
+elems = (root / 'src/gfx/themeelems.cpp').read_text()
+assert elems.count('->isKnownAbsent(') == 4

@@ -1467,7 +1467,7 @@ bool thmPrepareInfoArtwork(const theme_elems_t *family, struct menu_list *menu, 
             continue;
         keepLastBackground(image);
         GSTEXTURE *texture = getGameImageTextureEx(image->cache, list, &row->item, 1);
-        if (texture == NULL && row->item.cache_id[image->cache->userId()] >= -1)
+        if (texture == NULL && !image->cache->isKnownAbsent(row->item.cache_id[image->cache->userId()], row->item.cache_uid[image->cache->userId()]))
             waiting = true;
     }
     if (waiting) {
@@ -1506,9 +1506,9 @@ void thmPrefetchViewArtwork(const theme_elems_t *family, struct menu_list *menu,
             if (viewArtwork(elem, menu, row, true) != image)
                 continue;
             const int slot = cache->userId();
-            if (slot < 0 || slot >= row->item.cache_count || row->item.cache_id == NULL)
+            if (slot < 0 || slot >= row->item.cache_count || row->item.cache_id == NULL || row->item.cache_uid == NULL)
                 continue;
-            if (getGameImageCached(cache, &row->item) == NULL && row->item.cache_id[slot] >= -1)
+            if (getGameImageCached(cache, &row->item) == NULL && !cache->isKnownAbsent(row->item.cache_id[slot], row->item.cache_uid[slot]))
                 continue;
         }
         getGameImageTextureEx(cache, menu->item->userdata, &next->item, ART_REQUEST_LOOKAHEAD);
@@ -1544,9 +1544,9 @@ static GSTEXTURE *holdLastBackground(mutable_image_t *gameImage, struct menu_lis
     const item_list_t *list = (const item_list_t *)menu->item->userdata;
     const int state = item->cache_id[userId];
     // A request Coverflow is still holding back (state -1 while its selected cover settles) is coming too, however long
-    // the cover takes; the known-absent states (-2, -3) are not.
-    const int pending = state >= 0 ||
-                        (state == -1 && (requestDeferred || (list != NULL && guiInactiveFrames <= list->delay + BG_HOLD_GRACE_FRAMES)));
+    // the cover takes; a confirmed absence (including a keyed miss) is not pending.
+    const int pending = !cache->isKnownAbsent(state, item->cache_uid[userId]) &&
+                        (state != -1 || requestDeferred || (list != NULL && guiInactiveFrames <= list->delay + BG_HOLD_GRACE_FRAMES));
     if (!gEnableArt || item->isFolder || (cache->suffix() != NULL && strcmp(cache->suffix(), "BG") == 0 && !gEnableBGArt) ||
         !pending) {
         gameImage->lastCacheId = -1;
@@ -1730,10 +1730,10 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
                             // pending, starting a full-screen BG read here would occupy the art worker before
                             // the carousel gets to enqueue its visible neighbours. Hold only this background
                             // request for that short window. A loaded cover, disabled art, or a confirmed
-                            // absent cover (-2, or -3 for a PS1 row with neither art) releases the gate immediately.
+                            // confirmed absent cover (including a keyed miss) releases the gate immediately.
                             if (gEnableArt && coverTexture == NULL && cfImg->cache->userId() >= 0 &&
-                                cfImg->cache->userId() < item->item.cache_count && item->item.cache_id != NULL &&
-                                item->item.cache_id[cfImg->cache->userId()] >= -1)
+                                cfImg->cache->userId() < item->item.cache_count && item->item.cache_id != NULL && item->item.cache_uid != NULL &&
+                                !cfImg->cache->isKnownAbsent(item->item.cache_id[cfImg->cache->userId()], item->item.cache_uid[cfImg->cache->userId()]))
                                 coverflowCoverSettled = 0;
                         }
                     }

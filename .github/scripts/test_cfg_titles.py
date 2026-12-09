@@ -341,6 +341,18 @@ int main(void)
         configReads = 0;
         assert(memo.prefill(&hdd, 4) == 0 && configReads == 0); /* every row answered, untitled ones too */
         assert(!strcmp(memo.forRow(&hdd, 0), "Title Zero") && memo.forRow(&hdd, 1) == NULL);
+        /* A pure L3 switch keeps positive titles even if their CFG is temporarily
+           unreadable, but retries negative memos so newly available titles appear. */
+        titles[0] = NULL;
+        titles[1] = "Recovered Title";
+        memo.refresh(&hdd, 4, true);
+        assert(configReads == 3);
+        assert(!strcmp(memo.forRow(&hdd, 0), "Title Zero"));
+        assert(!strcmp(memo.forRow(&hdd, 1), "Recovered Title"));
+        /* A real refresh still reads all rows, including a formerly positive title. */
+        configReads = 0;
+        memo.refresh(&hdd, 4);
+        assert(configReads == 4 && memo.forRow(&hdd, 0) == NULL);
         /* a changed title arrives with the pass after the rows */
         titles[0] = "Title Changed";
         memo.refresh(&hdd, 4);
@@ -379,10 +391,11 @@ update = update[:update.index("\n}\n")]
 prefill = update.index("int titlesPending = cfgTitlePrefill(mdl->support, count) > 0;")
 assert update.index("cfgTitleForget(mdl->support);") < update.index("gsOf(mdl->support)->update(mdl->support)") < prefill
 assert update.index("raBadgeRefresh(mdl->support, count);") < prefill
-assert update.count("cfgTitleRefresh(mdl->support, count);") == 2
-early = update.index("if (titlesPending)\n        cfgTitleRefresh(mdl->support, count);")
-late = update.index("if (!titlesPending)\n        cfgTitleRefresh(mdl->support, count);")
-assert "reuseCfgTitles" not in update
+assert update.count("cfgTitleRefresh(mdl->support, count,") == 2
+early = update.index("if (titlesPending)\n        cfgTitleRefresh(mdl->support, count, reuseCfgTitles);")
+late = update.index("if (!titlesPending)\n        cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles);")
+assert "viewTransition && mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode)" in update
+assert update.index("const bool reuseLateCfgTitles") < update.index("libViewFinishPending(")
 assert prefill < early < update.index("guiDeferUpdate(gup);") < update.index("libViewFinishPending(") < late < update.index("GUI_OP_SORT")
 assert "gup->submenu.text = mdl->support->mode == FAV_MODE ? const_cast<char *>(favGetItemDisplay(i)) : gsOf(mdl->support)->name(mdl->support, i);" in update  # identity unchanged
 menusys = (ROOT / "src/ui/menusys.cpp").read_text(encoding="utf-8")

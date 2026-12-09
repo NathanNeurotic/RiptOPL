@@ -353,6 +353,16 @@ unsigned int cacheArtFocusEpoch(void)
     return gArtW.focusEpoch;
 }
 
+bool ImageCache::isKnownAbsent(int cacheId, int uid) const
+{
+    if (cacheId == -2 || cacheId == CACHE_ID_PS1_BOTH_ABSENT)
+        return cacheAbsenceIsCurrent(uid);
+    if (cacheId < 0 || cacheId >= count_)
+        return false;
+    const cache_entry_t *entry = &content_[cacheId];
+    return entry->UID == uid && entry->qr == NULL && entry->lastUsed == 0 && entry->failEpoch == gArtW.failEpoch;
+}
+
 GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus, bool keepMissKey)
 {
     int i, rtime;
