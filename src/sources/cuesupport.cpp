@@ -1426,7 +1426,9 @@ int ps1ReadCachedList(const char *root, base_game_info_t **outGames, int previou
     static u32 usedModes;
     const u32 mask = mode >= 0 && mode < 32 ? 1u << mode : 0;
     const int first = mask && !(usedModes & mask);
-    usedModes |= mask;
+    // An unavailable source has not had its first usable read yet.
+    if (bit >= 0 && bit < 32)
+        usedModes |= mask;
     // A split SMB Ember share cannot be identified by its mount alias alone;
     // don't reuse a combined cache from a different share.
     char path[256];
