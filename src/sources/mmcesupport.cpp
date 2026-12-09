@@ -981,7 +981,7 @@ int MmceSource::update(item_list_t *itemList)
     if (view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED || slot->ps1ScanFailed) {
         char ps1Root[sizeof(slot->prefix)];
         slot->getDeviceRoot(ps1Root, sizeof(ps1Root));
-        int r = ps1FillGameList(ps1Root, &slot->ps1Games, slot->ps1GameCount);
+        int r = ps1ReadCachedList(ps1Root, &slot->ps1Games, slot->ps1GameCount, itemList->mode, GLC_MMCE, 0);
         if (r >= 0) {
             slot->ps1Scanned = 1;
             slot->ps1GameCount = r;
@@ -1025,7 +1025,7 @@ int mmceEnsurePs1List(item_list_t *itemList)
 
     char root[sizeof(slot->prefix)];
     slot->getDeviceRoot(root, sizeof(root));
-    int result = ps1FillGameList(root, &slot->ps1Games, slot->ps1GameCount);
+    int result = ps1ReadCachedList(root, &slot->ps1Games, slot->ps1GameCount, itemList->mode, GLC_MMCE, 0);
     if (result < 0) {
         itemList->updateDelay = MMCE_MODE_UPDATE_DELAY;
         ioPutRequestUnlessWaiting(IO_MENU_UPDATE_DEFFERED, &itemList->mode);
