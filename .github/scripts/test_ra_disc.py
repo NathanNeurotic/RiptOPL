@@ -369,6 +369,79 @@ int main(void) {
 }
 ''')
 
+# The real runtime preflight, against a temporary nested or flat install.
+neutrino_source = (root / 'src/platform/sysneutrino.cpp').read_text(encoding='utf-8')
+def disc_function(signature):
+    begin = neutrino_source.index(signature)
+    return neutrino_source[begin:neutrino_source.index('\n}', begin) + 2]
+
+runtime_functions = '\n'.join(disc_function(sig) for sig in (
+    'static const char *sysLastPathSeparator(',
+    'static bool sysNeutrinoDiscFileReady(',
+    'bool sysNeutrinoDiscRuntimeReady(',
+))
+run('physical_neutrino_runtime', r'''
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#include <stdlib.h>
+constexpr int force_cxx = 1;
+static void put(const char *path, const char *content) {
+    FILE *file = fopen(path, "w");
+    assert(file);
+    assert(fputs(content, file) >= 0);
+    assert(fclose(file) == 0);
+}
+''' + runtime_functions + r'''
+int main(void) {
+    char dir[] = "/tmp/neutrino-disc-XXXXXX";
+    assert(mkdtemp(dir));
+    assert(chdir(dir) == 0);
+    assert(mkdir("config", 0700) == 0);
+    assert(mkdir("modules", 0700) == 0);
+    const char *elf = "./neutrino.elf";
+    const char *esr = "file = \"allowdvdv.irx\"\nfile = \"cdvdman_esr1.irx\"\nfile = \"cdvdman_esr2.irx\"\n";
+    assert(!sysNeutrinoDiscRuntimeReady(elf, false));
+    put("config/system.toml", "system");
+    assert(!sysNeutrinoDiscRuntimeReady(elf, false));
+    put("config/compat.toml", "compat");
+    assert(sysNeutrinoDiscRuntimeReady(elf, false));
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    put("config/emu-dvd-esr.toml", esr);
+    put("modules/allowdvdv.irx", "a");
+    put("modules/cdvdman_esr1.irx", "b");
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    put("modules/cdvdman_esr2.irx", "");
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    put("modules/cdvdman_esr2.irx", "c");
+    assert(sysNeutrinoDiscRuntimeReady(elf, true));
+    put("config/emu-dvd-esr.toml", "# file = \"allowdvdv.irx\"\nfile = \"cdvdman_esr1.irx\"\nfile = \"cdvdman_esr2.irx\"\n");
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    put("config/emu-dvd-esr.toml", "file = \"cdvdman_esr1.irx\"\nfile = \"allowdvdv.irx\"\nfile = \"cdvdman_esr2.irx\"\n");
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    assert(unlink("config/system.toml") == 0);
+    put("system.toml", "system");
+    put("compat.toml", "compat");
+    put("emu-dvd-esr.toml", esr);
+    put("allowdvdv.irx", "a");
+    put("cdvdman_esr1.irx", "b");
+    put("cdvdman_esr2.irx", "c");
+    assert(sysNeutrinoDiscRuntimeReady(elf, true));
+    assert(unlink("allowdvdv.irx") == 0);
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    const char *files[] = {"config/compat.toml", "config/emu-dvd-esr.toml", "modules/allowdvdv.irx",
+                           "modules/cdvdman_esr1.irx", "modules/cdvdman_esr2.irx", "system.toml",
+                           "compat.toml", "emu-dvd-esr.toml", "cdvdman_esr1.irx", "cdvdman_esr2.irx"};
+    for (const char *file : files) assert(unlink(file) == 0);
+    assert(rmdir("config") == 0 && rmdir("modules") == 0);
+    assert(chdir("/tmp") == 0 && rmdir(dir) == 0);
+    puts("PASS: optical runtime layout, required configs, ESR modules and active load order");
+}
+''')
+
 # A Launchstation process gets one override, and a nested BOOT2 keeps both
 # its executable path and the basename used for loader compatibility checks.
 s = (root / 'src/platform/sysdisc.cpp').read_text(encoding='utf-8')

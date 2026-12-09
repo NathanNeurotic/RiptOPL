@@ -3138,6 +3138,6 @@ gui_strings:
 - label: DISC_NEUTRINO_MISSING
   string: "Neutrino not found. Install the complete runtime or set Neutrino Path."
 - label: DISC_ESR_RUNTIME
-  string: "Disc runtime incomplete. ESR needs the updated Neutrino config and all three ESR modules."
+  string: "ESR runtime incomplete. Install the complete updated Neutrino runtime, including all three ESR modules."
 - label: DISC_NEUTRINO_ARGS
   string: "Disc launch arguments conflict with the optical mode or exceed the launch limit. Check Neutrino Defaults."

@@ -3477,7 +3477,10 @@ int sbLaunchDiscNeutrino(int (*progress)(void), bool esr)
     }
     snprintf(elf, sizeof(elf), "%s", resolved);
     if (!sysNeutrinoDiscRuntimeReady(elf, esr)) {
-        host::ui().warningId(_STR_DISC_ESR_RUNTIME, 6);
+        if (esr)
+            host::ui().warningId(_STR_DISC_ESR_RUNTIME, 6);
+        else
+            host::ui().warningId(_STR_DISC_NEUTRINO_MISSING, 6);
         return SYS_DISC_CANCELLED;
     }
 

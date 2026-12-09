@@ -49,8 +49,9 @@ Original-disc compatibility is being tracked in
 [Neutrino #206](https://github.com/ps2max32/neutrino/issues/206). ESR requires a
 complete runtime incorporating [Neutrino PR #263](https://github.com/ps2max32/neutrino/pull/263)
 (AllowDVDV, BIOS disc-type hook and corrected IOP memory scan); it was open
-when this feature was written. The ESR config must reference all three
-modules, and the installed files must be present: `allowdvdv.irx`,
+when this feature was written. Both optical routes need readable system and compatibility configs. The ESR
+config must list the three module files in load order, and they must be readable
+and nonempty: `allowdvdv.irx`,
 `cdvdman_esr1.irx`, `cdvdman_esr2.irx`. File presence cannot certify their
 revision. Use the complete corrected upstream build, not a mixture of old
 and new modules. General ESR compatibility is still tracked in

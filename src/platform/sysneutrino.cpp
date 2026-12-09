@@ -1583,6 +1583,18 @@ void sysLaunchNeutrino(const char *driver, const char *path, const char *startup
 }
 
 
+// Verify required files are readable and not empty, not merely named on disk.
+static bool sysNeutrinoDiscFileReady(const char *path)
+{
+    const int fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return false;
+    char byte;
+    const int n = read(fd, &byte, 1);
+    close(fd);
+    return n == 1;
+}
+
 // Require the ESR config and its modules from the same runtime and layout.
 // Their presence is a necessary check, not proof of a particular binary revision.
 bool sysNeutrinoDiscRuntimeReady(const char *elf, bool esr)
@@ -1595,15 +1607,20 @@ bool sysNeutrinoDiscRuntimeReady(const char *elf, bool esr)
     if (dirLen + 64 >= (int)sizeof(probe))
         return false;
     snprintf(probe, sizeof(probe), "%.*sconfig/system.toml", dirLen, elf);
-    int fd = open(probe, O_RDONLY);
-    const bool nested = fd >= 0;
-    if (fd >= 0)
-        close(fd);
+    const bool nested = sysNeutrinoDiscFileReady(probe);
+    if (!nested) {
+        snprintf(probe, sizeof(probe), "%.*ssystem.toml", dirLen, elf);
+        if (!sysNeutrinoDiscFileReady(probe))
+            return false;
+    }
+    snprintf(probe, sizeof(probe), "%.*s%scompat.toml", dirLen, elf, nested ? "config/" : "");
+    if (!sysNeutrinoDiscFileReady(probe))
+        return false;
     if (!esr)
         return true;
 
     snprintf(probe, sizeof(probe), "%.*s%semu-dvd-esr.toml", dirLen, elf, nested ? "config/" : "");
-    fd = open(probe, O_RDONLY);
+    const int fd = open(probe, O_RDONLY);
     if (fd < 0)
         return false;
     char config[1024];
@@ -1613,14 +1630,34 @@ bool sysNeutrinoDiscRuntimeReady(const char *elf, bool esr)
         return false;
     config[n] = '\0';
     const char *const modules[] = {"allowdvdv.irx", "cdvdman_esr1.irx", "cdvdman_esr2.irx"};
+    // Check active file entries in load order, not commented-out module names.
+    unsigned next = 0;
+    for (const char *line = config; *line && next < sizeof(modules) / sizeof(modules[0]);) {
+        const char *end = strchr(line, '\n');
+        if (end == NULL)
+            end = line + strlen(line);
+        const char *key = line + strspn(line, " \t");
+        if (end - key >= 4 && !strncmp(key, "file", 4)) {
+            const char *eq = key + 4;
+            eq += strspn(eq, " \t");
+            if (eq < end && *eq == '=') {
+                const char *value = eq + 1;
+                value += strspn(value, " \t");
+                const size_t len = strlen(modules[next]);
+                if (value < end && (*value == '"' || *value == '\'') &&
+                    (size_t)(end - value) >= len + 2 &&
+                    !strncmp(value + 1, modules[next], len) && value[len + 1] == *value)
+                    ++next;
+            }
+        }
+        line = *end ? end + 1 : end;
+    }
+    if (next != sizeof(modules) / sizeof(modules[0]))
+        return false;
     for (const char *module : modules) {
-        if (strstr(config, module) == NULL)
-            return false;
         snprintf(probe, sizeof(probe), "%.*s%s%s", dirLen, elf, nested ? "modules/" : "", module);
-        fd = open(probe, O_RDONLY);
-        if (fd < 0)
+        if (!sysNeutrinoDiscFileReady(probe))
             return false;
-        close(fd);
     }
     return true;
 }
