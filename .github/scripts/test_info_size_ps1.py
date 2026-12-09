@@ -98,7 +98,7 @@ with tempfile.TemporaryDirectory(prefix="info-size-") as tmp:
 info = function(read("src/ui/menusys.cpp"), "void menuHandleInputInfo()")
 for move in ("menuPrevV()", "menuNextV()", "menuListPage(-1)", "menuListPage(1)", "menuFirstPage()", "menuLastPage()"):
     assert re.search(re.escape(move) + r";\s*menuRequestInfoSize\(\);", info), move
-request = function(read("src/ui/menusys.cpp"), "void menuRequestInfoSize(")
+request = function(read("src/ui/menusys.cpp"), "static void menuQueueInfoSize(")
 assert "isFolder" in request and "LIB_VIEW_PS1" in request, "row eligibility lives in menuRequestInfoSize"
 assert "LIB_VIEW_PS1" not in function(read("src/ui/menuitems.cpp"), "void itemExecSquare("), "PS1 rows are sized now"
 
@@ -119,3 +119,220 @@ assert resolve.count("host::ui().lock()") == 2, "snapshot and write back under t
 gate = function(base, "int SupportBase::configStatSizeEnabled(")
 assert "GetThreadId()" in gate and "GetThreadId()" in function(base, "void SupportBase::setConfigStatSize(")
 print("PASS: info-page moves re-request #Size; HDD scans keep mounted-only sizes; the gate is per thread")
+
+
+# Exercise the production Info worker with a counting source and a replaceable UI config.
+# No HDD is needed to prove that an existing CFG is not reopened for a size-only request.
+worker_program = r'''
+#include <assert.h>
+#include <stddef.h>
+#include <initializer_list>
+#include <string.h>
+#include <stdio.h>
+#define CONFIG_ITEM_SIZE "#Size"
+#define CONFIG_ITEM_PS1_CFG_ID "#Ps1CfgId"
+#define VCD_ID_MAX 16
+enum { PS1_ROW_VCD, PS1_ROW_CUE };
+enum { LIB_VIEW_PS1 = 1 };
+enum { BDM_MODE = 0, BDM_MODE_LAST = 7, ETH_MODE = 8, HDD_MODE = 9, MMCE_MODE = 10, UDPFS_MODE = 11, MMCE_MODE1 = 12, FAV_MODE = 13 };
+struct config_set_t {
+    int size; int savedSetting;
+    const char *serial = "";
+    int uid = 0;
+    bool dirty = false;
+    bool modified() const { return dirty; }
+    void refreshUid() { ++uid; }
+};
+struct base_game_info_t { unsigned int sizeMB; const char *name = "Game"; };
+struct item_list_t { int mode; int view; };
+static item_list_t ata = {1, LIB_VIEW_PS1}, other = {FAV_MODE, LIB_VIEW_PS1}, ps2 = {1, 0};
+static item_list_t *itemConfigList;
+static int itemConfigId, menuSemaId;
+static unsigned int itemConfigGeneration;
+static config_set_t *itemConfig;
+static bool wanted, bgmAllowed, statEnabled, replaceDuringSize;
+static int fullReads, sizeReads, sleeps;
+static base_game_info_t row;
+namespace raii { struct SemaLock { explicit SemaLock(int) {} }; }
+static bool menuInfoSizeStillWanted(item_list_t *, int, unsigned int) { return wanted; }
+static int libListRowView(item_list_t *list, int) { return list->view; }
+static bool isMmceMode(int mode) { return mode == MMCE_MODE || mode == MMCE_MODE1; }
+static bool bgmDiscretionaryIoAllowed() { return bgmAllowed; }
+static void DelayThread(int) { ++sleeps; wanted = false; }
+static bool configGetInt(config_set_t *c, const char *, int *value) { *value = c->size; return c->size != 0; }
+static int configSetInt(config_set_t *c, const char *, int size) { c->size = size; return 1; }
+static int configGetStr(config_set_t *c, const char *, const char **out) { *out = c->serial; return c->serial != NULL; }
+static const char *currentId = "";
+static int ps1RowIdCached(const char *, int, char *out, int size, const char *) {
+    snprintf(out, size, "%s", currentId);
+    return *out != '\0';
+}
+static config_set_t *configAlloc(int, void *, void *) { return new config_set_t{0, 0}; }
+static void configFree(config_set_t *c) { delete c; }
+static void sbSetConfigStatSize(int enabled) { statEnabled = enabled; }
+struct Source {
+    void *game(item_list_t *, int) { return &row; }
+    int ps1RowKind(item_list_t *, int, int *ember) { *ember = 0; return 1; }
+    const char *rowPrefix(item_list_t *, int) { return "mass0:/"; }
+    void ps1Size(item_list_t *, base_game_info_t *g, config_set_t *c) {
+        assert(statEnabled);
+        if (!g->sizeMB) { ++sizeReads; g->sizeMB = 123; c->size = 123; }
+        if (replaceDuringSize) ++itemConfigGeneration;
+    }
+    config_set_t *config(item_list_t *, int) {
+        assert(statEnabled); ++fullReads; return new config_set_t{456, 99, currentId};
+    }
+};
+static Source source;
+static Source *gsOf(item_list_t *) { return &source; }
+struct Submenu { struct { int id, isFolder; } item; };
+struct Menu { void *userdata; Submenu *current; };
+struct Selection { Menu *item; };
+static Submenu selectedRow{{7, 0}};
+static Menu selectedMenu{&ata, &selectedRow};
+static Selection selection{&selectedMenu};
+static Selection *selected_item = &selection;
+static int infoSizeWorkerPending, infoSizeRequestId, queueCalls, queueFailure, lockDepth;
+static unsigned int infoSizeRequestGeneration;
+static item_list_t *infoSizeRequestList;
+static bool infoScreen;
+static bool guiScreenInInfo() { return infoScreen; }
+static void WaitSema(int) { assert(lockDepth++ == 0); }
+static void SignalSema(int) { assert(--lockDepth == 0); }
+static void _menuResolveInfoSize() {}
+enum { IO_CUSTOM_SIMPLEACTION, IO_OK = 0 };
+static int ioPutRequest(int, void *) { assert(lockDepth == 0); ++queueCalls; return queueFailure; }
+''' + function(read("src/ui/menusys.cpp"), "static void menuResolveInfoSizeRequest(") + "\n" \
+    + function(read("src/ui/menusys.cpp"), "static void menuQueueInfoSize(") + "\n" \
+    + function(read("src/ui/menusys.cpp"), "void menuPs1IdResolved(") + r'''
+static void reset(item_list_t *list, int size) {
+    delete itemConfig;
+    itemConfig = new config_set_t{size, 42};
+    itemConfigList = list; itemConfigId = 7; itemConfigGeneration = 1;
+    wanted = bgmAllowed = true; statEnabled = replaceDuringSize = false;
+    fullReads = sizeReads = sleeps = 0; row.sizeMB = 0; currentId = "";
+}
+int main() {
+    reset(&ata, 128);
+    bgmAllowed = false;
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 0 && sizeReads == 0 && sleeps == 0 && itemConfig->savedSetting == 42);
+    reset(&ata, 0);
+    auto *original = itemConfig;
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 0 && sizeReads == 1 && itemConfig == original);
+    assert(itemConfig->size == 123 && itemConfig->savedSetting == 42 && itemConfig->uid == 1 && !statEnabled);
+    reset(&ata, 128);
+    currentId = "SLUS_012.34";
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 1 && sizeReads == 0 && !strcmp(itemConfig->serial, currentId));
+    reset(&ata, 0);
+    itemConfig->serial = "SLUS_999.99";
+    currentId = "SLUS_012.34";
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 1 && sizeReads == 0 && !strcmp(itemConfig->serial, currentId));
+    reset(&ata, 0);
+    row.sizeMB = 321;
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 0 && sizeReads == 0 && itemConfig->size == 321);
+    reset(&ata, 0);
+    replaceDuringSize = true;
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(itemConfig->size == 0 && fullReads == 0 && !statEnabled);
+    reset(&ata, 0);
+    wanted = false;
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 0 && sizeReads == 0);
+    reset(&ata, 0);
+    delete itemConfig; itemConfig = NULL;
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 1 && sizeReads == 0 && itemConfig->size == 456);
+    for (int mode : {BDM_MODE, BDM_MODE_LAST, ETH_MODE, HDD_MODE, MMCE_MODE, MMCE_MODE1, UDPFS_MODE}) {
+        item_list_t device = {mode, LIB_VIEW_PS1};
+        reset(&device, 0);
+        menuResolveInfoSizeRequest(&device, 7, 1);
+        assert(fullReads == 0 && sizeReads == 1 && itemConfig->size == 123);
+    }
+    reset(&other, 0);
+    menuResolveInfoSizeRequest(&other, 7, 1);
+    assert(fullReads == 1 && sizeReads == 0);
+    reset(&ps2, 0);
+    menuResolveInfoSizeRequest(&ps2, 7, 1);
+    assert(fullReads == 1 && sizeReads == 0);
+    reset(&ata, 128);
+    currentId = "SLUS_012.34";
+    infoScreen = false;
+    menuPs1IdResolved("Game", PS1_ROW_VCD, currentId);
+    assert(queueCalls == 0);
+    infoScreen = true;
+    menuPs1IdResolved("Other", PS1_ROW_VCD, currentId);
+    menuPs1IdResolved("Game", PS1_ROW_CUE, currentId);
+    menuPs1IdResolved("Game", PS1_ROW_VCD, "SLUS_999.99");
+    assert(queueCalls == 0);
+    itemConfig->dirty = true;
+    menuPs1IdResolved("Game", PS1_ROW_VCD, currentId);
+    assert(queueCalls == 0);
+    itemConfig->dirty = false;
+    itemConfig->serial = currentId;
+    menuPs1IdResolved("Game", PS1_ROW_VCD, currentId);
+    assert(queueCalls == 0);
+    itemConfig->serial = "";
+    menuPs1IdResolved("Game", PS1_ROW_VCD, currentId);
+    assert(queueCalls == 1 && infoSizeWorkerPending && infoSizeRequestList == &ata && infoSizeRequestId == 7);
+    menuPs1IdResolved("Game", PS1_ROW_VCD, currentId);
+    assert(queueCalls == 1);
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 1 && !strcmp(itemConfig->serial, currentId));
+    delete itemConfig;
+}
+'''
+with tempfile.TemporaryDirectory(prefix="info-worker-") as tmp:
+    src, exe = Path(tmp) / "worker.cpp", Path(tmp) / "worker"
+    src.write_text(worker_program, encoding="utf-8")
+    subprocess.run(["c++", "-std=gnu++17", "-Wall", "-Werror", str(src), "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
+print("PASS: PS1 Info worker reuses loaded CFG and cached HDD size; stale results cannot replace settings")
+
+# Execute the APA resolver's row selection with same-named games on distinct partitions.
+hdd_selection = r'''
+#include <assert.h>
+#include <stddef.h>
+#include <string.h>
+#define CONFIG_ITEM_SIZE "#Size"
+struct item_list_t {};
+struct base_game_info_t { const char *name; };
+struct config_set_t { int size; };
+static base_game_info_t games[] = {{"Same title"}, {"Same title"}};
+static struct {
+    base_game_info_t *vcdGames = games;
+    int vcdGameCount = 2;
+    int findVcdByName(const char *name) {
+        for (int i = 0; i < vcdGameCount; ++i)
+            if (!strcmp(name, vcdGames[i].name)) return i;
+        return -1;
+    }
+} gHddSupport;
+static bool sbConfigStatSizeEnabled() { return true; }
+static struct HostUI { void lock() {} void unlock() {} } ui;
+namespace host { static HostUI &ui() { return ::ui; } }
+static int hddVcdResolveSize(int id) { return 100 + id; }
+static void configSetInt(config_set_t *c, const char *, int size) { c->size = size; }
+struct HddSource { void ps1Size(item_list_t *, base_game_info_t *, config_set_t *); };
+''' + function(hdd, "void HddSource::ps1Size(") + r'''
+int main() {
+    HddSource source;
+    config_set_t config{0};
+    source.ps1Size(NULL, &games[1], &config);
+    assert(config.size == 101);
+    base_game_info_t favorite{"Same title"};
+    source.ps1Size(NULL, &favorite, &config);
+    assert(config.size == 100); // existing name-addressed favourite path
+}
+'''
+with tempfile.TemporaryDirectory(prefix="apa-size-row-") as tmp:
+    src, exe = Path(tmp) / "row.cpp", Path(tmp) / "row"
+    src.write_text(hdd_selection, encoding="utf-8")
+    subprocess.run(["c++", "-std=gnu++17", "-Wall", "-Werror", str(src), "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
+assert 'strcmp(gHddSupport.vcdParts[id], part) == 0' in resolve
+print("PASS: APA size resolves the exact selected row, not a same-name partition")

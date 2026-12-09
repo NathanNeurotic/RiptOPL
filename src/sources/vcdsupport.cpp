@@ -575,7 +575,8 @@ void VcdSupport::resolveQueuedDisplayId()
         return;
     }
 
-    resolveRowId(name, kind, id, sizeof(id), root[0] ? root : NULL);
+    if (resolveRowId(name, kind, id, sizeof(id), root[0] ? root : NULL))
+        host::ui().ps1IdResolved(name, kind, id);
 }
 
 void VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, const char *sourceRoot)
@@ -692,7 +693,7 @@ static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSi
         // and supportbase.c's sbRename already rely on. ENOENT = the folder is GENUINELY absent ->
         // return 0 ("readable, no VCDs here"): the caller treats it as an empty scan and arms NO
         // retry. Every other errno keeps the -1 failure semantics below.
-        if (errno == ENOENT || errno == ENOTDIR)
+        if (!strncmp(dirPath, "mass", 4) ? (errno == 4 || errno == 5) : (errno == ENOENT || errno == ENOTDIR))
             return 0;
         // could NOT read the dir (device momentarily unreadable / bus contended). Signal a scan
         // FAILURE -- distinct from a readable-but-empty dir (opens fine, count 0) -- so the caller

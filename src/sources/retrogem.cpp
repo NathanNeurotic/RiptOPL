@@ -394,23 +394,14 @@ static int retrogemParseReader(ps1_image_reader_t *reader, char *gameID, size_t 
     return 0;
 }
 
-static int retrogemTryImageLayout(const char *path, long baseOffset, ps1_image_layout_t layout,
+static int retrogemTryImageLayout(FILE *file, long baseOffset, ps1_image_layout_t layout,
                                   char *gameID, size_t maxLen)
 {
-    ps1_image_reader_t reader;
-    FILE *file;
-    int result;
-
-    file = fopen(path, "rb");
-    if (file == NULL)
-        return 0;
-
-    reader.file = file;
-    reader.baseOffset = baseOffset;
-    reader.layout = layout;
-    result = retrogemParseReader(&reader, gameID, maxLen);
-    fclose(file);
-    return result;
+    // Each layout seeks to its own PVD. Clear the previous attempt's stream
+    // error/EOF state, without reopening the same image on the device.
+    clearerr(file);
+    ps1_image_reader_t reader = {file, baseOffset, layout};
+    return retrogemParseReader(&reader, gameID, maxLen);
 }
 
 static int retrogemHasExt(const char *path, const char *ext)
@@ -564,17 +555,17 @@ static int retrogemCueResolveDataFile(const char *cuePath, char *out, size_t out
 
 static int retrogemGetDiscImageGameID(const char *path, int isVcd, char *gameID, size_t maxLen)
 {
-    if (isVcd && retrogemTryImageLayout(path, PS1_VCD_IMAGE_OFFSET, PS1_IMAGE_RAW_2352, gameID, maxLen))
-        return 1;
+    FILE *file = fopen(path, "rb");
+    if (file == NULL)
+        return 0;
 
-    // Raw BIN is the normal PS1 image layout. Cooked 2048-byte images are accepted as a useful
-    // compatibility fallback for converted/homebrew images.
-    if (retrogemTryImageLayout(path, 0, PS1_IMAGE_RAW_2352, gameID, maxLen))
-        return 1;
-    if (retrogemTryImageLayout(path, 0, PS1_IMAGE_COOKED_2048, gameID, maxLen))
-        return 1;
-
-    return 0;
+    // Preserve the format priority: VCD header, raw BIN, then cooked ISO.
+    // Every attempt uses the same open image, including on slow devices.
+    int result = (isVcd && retrogemTryImageLayout(file, PS1_VCD_IMAGE_OFFSET, PS1_IMAGE_RAW_2352, gameID, maxLen)) ||
+                 retrogemTryImageLayout(file, 0, PS1_IMAGE_RAW_2352, gameID, maxLen) ||
+                 retrogemTryImageLayout(file, 0, PS1_IMAGE_COOKED_2048, gameID, maxLen);
+    fclose(file);
+    return result;
 }
 
 int retrogemGetVcdGameID(const char *vcdPath, char *gameID, size_t maxLen)

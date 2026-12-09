@@ -154,6 +154,8 @@ void menuSaveSettingsAndRestart(void);
 // Queue an async re-read of the current item's config WITH the #Size stat enabled. The scroll-path
 // load skips that stat (see sbSetConfigStatSize); the info screen calls this so #Size still resolves.
 void menuRequestInfoSize(void);
+// Successful background PS1 serial resolution: refresh only the matching Info row.
+void menuPs1IdResolved(const char *name, int kind, const char *id);
 
 void menuRenderMain();
 // The game launch animation: the selected game's cover in the middle of the screen with its name under it, `in`

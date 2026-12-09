@@ -79,7 +79,8 @@ public:
     // RetroGEM art key for a PS1 row on a device page (original #1049): 1 and the row's disc id --
     // disc-verified, or the free filename parse until the queued background verify lands. 0 for
     // PS2 rows, Favourites and Apps. Never device IO on the calling (render) thread.
-    int ps1ArtId(item_list_t *itemList, int id, const char *startup, char *out, int outSize);
+    // Speculative artwork may use a filename ID without verifying it; unknown IDs still resolve.
+    int ps1ArtId(item_list_t *itemList, int id, const char *startup, char *out, int outSize, bool verifyNamedId = true);
     // 1 and *ember for the PS1 row behind id (an Ember .CUE row or a POPSTARTER .VCD row), else 0.
     int ps1RowKind(item_list_t *itemList, int id, int *ember);
 

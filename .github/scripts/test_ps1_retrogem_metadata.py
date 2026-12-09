@@ -48,7 +48,13 @@ constexpr int RETROGEM_GAMEID_MAX = 12;
 constexpr int IO_CUSTOM_SIMPLEACTION = 1, IO_OK = 0;
 char gPopstarterPath[256];
 unsigned int guiFrameId;
-static int artBusy, bgmBusy, ioFails, ioCalls, discReads, cueReads;
+static int artBusy, bgmBusy, ioFails, ioCalls, discReads, cueReads, refreshEvents;
+namespace host {
+struct TestUi {
+    void ps1IdResolved(const char *, int, const char *id) { assert(id && *id); ++refreshEvents; }
+};
+static TestUi &ui() { static TestUi instance; return instance; }
+}
 static void (*queued)(void);
 static void DIntr(void) {}
 static void EIntr(void) {}
@@ -93,7 +99,7 @@ int main(void)
     ps1RowIdRequest("SLUS_999.99.Crash", PS1_ROW_VCD, "mass0:"); /* queued: deduped */
     assert(ioCalls == 1);
     run();
-    assert(!strcmp(lastPath, "mass0:/POPS/SLUS_999.99.Crash.VCD"));
+    assert(!strcmp(lastPath, "mass0:/POPS/SLUS_999.99.Crash.VCD") && refreshEvents == 1);
     /* The disc beats the name, canonicalized to the caption's one shape. */
     assert(!strcmp(cached("SLUS_999.99.Crash", PS1_ROW_VCD), "SLUS_012.34"));
     assert(ps1RowIdCached("SLUS_999.99.Crash", PS1_ROW_VCD, id, sizeof(id), "mass0:") && !strcmp(id, "SLUS_012.34"));
@@ -395,12 +401,15 @@ assert 'strcmp(content_[i].key, value) != 0' in function(artload, 'int ImageCach
 art_id = function(gamesource, 'int GameSource::ps1ArtId(')
 assert 'FAV_MODE' in art_id and 'APP_MODE' in art_id and 'cueIsCueEntry(row)' in art_id and '".VCD"' in art_id
 assert art_id.index('ps1RowIdRequest(') < art_id.index('ps1RowIdCached(')
+assert 'rowPrefix(itemList, id)' in art_id
+assert 'if (verifyNamedId)' in art_id and 'vcdRequestDisplayId(' in art_id
+assert 'isPriority != ART_REQUEST_LOOKAHEAD' in elems
 consumer = function(elems, 'GSTEXTURE *getGameImageTextureEx(')
 assert consumer.index('ps1ArtId(') < consumer.index('cacheGetTextureIdOrName(') < consumer.rindex('cacheGetTextureEx(')
 # Ember rows are noted with their device root; the scan stays string-only.
 fill = function(cue, 'cueFillGameListUnsorted(') if 'cueFillGameListUnsorted(' in cue else cue
 assert 'gVcdSupport.noteScanDir(entries[i].name, devPrefix, PS1_ROW_CUE);' in fill
-assert 'cueReadDiscList(' in function(cue, 'int cueResolveFirstDiscImage(')
+assert 'cueReadDiscListWithImage(' in function(cue, 'int cueResolveFirstDiscImage(')
 # The caption reads the row's own core entry; the old VCD-only caption reader is gone.
 caption = function(elems, 'void drawItemText(')
 assert 'ps1RowKind(' in caption and 'ps1RowIdCached(startup, ember ? PS1_ROW_CUE : PS1_ROW_VCD' in caption
@@ -419,6 +428,7 @@ CFG_HARNESS = r"""
 #include <map>
 #include <string>
 constexpr int VCD_ID_MAX = 16;
+#define CONFIG_ITEM_PS1_CFG_ID "#Ps1CfgId"
 enum { PS1_ROW_VCD = 0, PS1_ROW_CUE };
 struct config_value_t { char key[48]; char val[256]; config_value_t *next; };
 static std::map<std::string, std::map<std::string, std::string>> disk;
@@ -426,6 +436,8 @@ static int writes;
 struct config_set_t {
     std::string file; std::map<std::string, std::string> kv; bool mod = false; config_value_t *head = nullptr;
     bool modified() const { return mod; }
+    bool missing = false;
+    bool readMissing() const { return missing; }
     void clearModified() { mod = false; }
     const config_value_t *entries()
     {
@@ -443,14 +455,24 @@ struct config_set_t {
 static config_set_t sets[4];
 static int used;
 static config_set_t *configAlloc(int, void *, const char *f) { config_set_t *c = &sets[used++]; *c = config_set_t(); c->file = f; return c; }
-static int configRead(config_set_t *c) { auto it = disk.find(c->file); if (it == disk.end()) return 0; c->kv = it->second; return 1; }
+static const char *failPath = NULL;
+static int configRead(config_set_t *c) {
+    c->missing = false;
+    if (failPath && c->file == failPath) return 0;
+    auto it = disk.find(c->file);
+    if (it == disk.end()) { c->missing = true; return 0; }
+    c->kv = it->second;
+    return 1;
+}
+static void configRemoveKey(config_set_t *c, const char *key) { c->kv.erase(key); }
 static void configFree(config_set_t *) {}
 static int configGetStr(config_set_t *c, const char *k, const char **v) { auto it = c->kv.find(k); if (it == c->kv.end()) return 0; *v = it->second.c_str(); return 1; }
 static int configSetStr(config_set_t *c, const char *k, const char *v) { c->kv[k] = v; if (k[0] != '#') c->mod = true; return 1; }
 static const char *rowId = "SLUS_012.34";
-static int ps1RowIdCached(const char *, int, char *out, int size, const char *root) { if (!rowId || !root) return 0; snprintf(out, size, "%s", rowId); return 1; }
+static const char *expectedRoot = "mass0:/";
+static int ps1RowIdCached(const char *, int, char *out, int size, const char *root) { if (!rowId || !root || strcmp(root, expectedRoot)) return 0; snprintf(out, size, "%s", rowId); return 1; }
 struct game_t { char name[64]; };
-static config_set_t *populate(const char *name, int isVcd, int dirty)
+static config_set_t *populate(const char *name, int isVcd, int dirty, const char *ps1Root = "mass0:/")
 {
     game_t g, *game = &g;
     snprintf(g.name, sizeof(g.name), "%s", name);
@@ -461,6 +483,7 @@ static config_set_t *populate(const char *name, int isVcd, int dirty)
     snprintf(path, sizeof(path), "%sCFG%s%s.cfg", prefix, sep, cfgKey);
     config_set_t *config = configAlloc(0, NULL, path);
     int configLoaded = configRead(config);
+    bool nameReliable = configLoaded || config->readMissing();
     if (dirty)
         config->mod = true;
 @META@
@@ -478,17 +501,32 @@ int main(void)
         assert(!strcmp(get(c, "$EmberTiming"), "2") && get(c, "#Size") == NULL);
         assert(!c->modified() && c->file == "mass0:/CFG/Crash (USA).cfg"); /* the save target is the name cfg */
     }
+    expectedRoot = "nfs1:/";
+    config_set_t *split = populate("Crash (USA)", 0, 0, expectedRoot);
+    assert(!strcmp(get(split, "Title"), "Crash Bandicoot") && split->file == "mass0:/CFG/Crash (USA).cfg");
+    expectedRoot = "mass0:/";
     /* Beside a name cfg: its own values win, missing metadata fills in, settings never cross. */
     disk["mass0:/CFG/Crash (USA).cfg"] = {{"Title", "My Crash"}, {"Description", ""}, {"$VMC_0", "card"}};
     config_set_t *c = populate("Crash (USA)", 0, 0);
     assert(!strcmp(get(c, "Title"), "My Crash") && !strcmp(get(c, "Description"), "A bandicoot."));
     assert(!strcmp(get(c, "Genre"), "Platform") && get(c, "$EmberTiming") == NULL && !strcmp(get(c, "$VMC_0"), "card"));
-    assert(!c->modified());
+    assert(!c->modified() && !strcmp(get(c, CONFIG_ITEM_PS1_CFG_ID), "SLUS_012.34"));
     /* A pending edit stays pending. */
     assert(populate("Crash (USA)", 0, 1)->modified());
     /* No id, or a row already named by its id: nothing else is read. */
+    failPath = "mass0:/CFG/SLUS_012.34.cfg";
+    c = populate("Crash (USA)", 0, 0);
+    assert(get(c, CONFIG_ITEM_PS1_CFG_ID) == NULL);
+    failPath = "mass0:/CFG/Crash (USA).cfg";
+    c = populate("Crash (USA)", 0, 0);
+    assert(get(c, CONFIG_ITEM_PS1_CFG_ID) == NULL);
+    failPath = NULL;
+    rowId = "SLUS_777.77";
+    c = populate("Crash (USA)", 0, 0);
+    assert(!strcmp(get(c, CONFIG_ITEM_PS1_CFG_ID), "SLUS_777.77"));
     rowId = NULL;
-    assert(get(populate("Crash (USA)", 0, 0), "Genre") == NULL);
+    c = populate("Crash (USA)", 0, 0);
+    assert(get(c, "Genre") == NULL && !strcmp(get(c, CONFIG_ITEM_PS1_CFG_ID), ""));
     rowId = "Crash (USA)";
     assert(get(populate("Crash (USA)", 0, 0), "Genre") == NULL && used == 1);
     puts("PASS: CFG/<id>.cfg -- whole without a name cfg, metadata-only beside one, never the save target");

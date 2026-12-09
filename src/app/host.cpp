@@ -5,6 +5,7 @@
 #include "include/opl.h"
 #include "include/cfgtitle.h"
 #include "include/gui.h"
+#include "include/menusys.h"
 #include "include/libview.h"
 #include "include/lang.h"
 #include "include/cheatman.h"
@@ -55,6 +56,7 @@ public:
     void bootStatusStickyCopy(const char *label) override { guiSetBootStatusStickyCopy(label); }
     void renderTextScreen(const char *message) override { guiRenderTextScreen(message); }
     void manageCheats(config_set_t *configSet) override { guiManageCheats(configSet); }
+    void ps1IdResolved(const char *name, int kind, const char *id) override { menuPs1IdResolved(name, kind, id); }
     int showVcdUsbMode() override { return guiShowVcdUsbMode(); }
     int pickEmberDisc(const char *folder, const struct cue_disc_list *list) override { return guiShowEmberDiscList(folder, list); }
     int promptRebootIop() override { return guiPromptRebootIop(); }
