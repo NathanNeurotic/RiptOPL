@@ -2624,7 +2624,22 @@ void menuHandleInputMenu()
             // this runs on the GUI thread, so without it the menu simply stops dead (issue #465).
             // That same callback carries the cancel press back, and a wait the user ended on
             // purpose is not an error -- returning quietly to the menu IS the acknowledgement.
-            int discResult = sysLaunchDisc(&guiRenderProbeFrame); // success never returns; <0 -> stay in OPL
+            struct UIItem discMethods[] = {
+                {UI_HEADER, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_LAUNCH_PS2_DISC}}},
+                {UI_BREAK},
+                {UI_BUTTON, 1, 1, 1, -1, 0, 0, {.label = {NULL, _STR_DISC_NATIVE}}},
+                {UI_BREAK},
+                {UI_BUTTON, 2, 1, 1, -1, 0, 0, {.label = {NULL, _STR_DISC_NEUTRINO}}},
+                {UI_BREAK},
+                {UI_BUTTON, 3, 1, 1, -1, 0, 0, {.label = {NULL, _STR_DISC_NEUTRINO_ESR}}},
+                {UI_TERMINATOR},
+            };
+            const int method = diaExecuteDialog(discMethods, 1, 1, NULL);
+            int discResult = SYS_DISC_CANCELLED;
+            if (method == 1)
+                discResult = sysLaunchDisc(&guiRenderProbeFrame);
+            else if (method == 2 || method == 3)
+                discResult = sysLaunchDiscNeutrino(&guiRenderProbeFrame, method == 3);
             if (discResult < 0 && discResult != SYS_DISC_CANCELLED)
                 guiMsgBox(_l(_STR_DISC_LAUNCH_ERR), 0, NULL);
         } else if (id == MENU_RANDOM_GAME) {

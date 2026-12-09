@@ -147,16 +147,9 @@ static int sysDiscSettle(int (*progress)(void), int budgetMs, int *cancelled)
     return type;
 }
 
-int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void))
+static int sysDiscMediaType(int (*progress)(void))
 {
-    u8 key[16];
-    char boot[16], cnf[1024];
-    u32 k32;
-    int type, fd, len;
-    int cancelled = 0;
-
-    if (path == NULL || pathSize < 64)
-        return -3;
+    int type, cancelled = 0;
 
     if (sceCdStatus() == SCECdErOPENS) // tray open
         return -1;
@@ -209,8 +202,15 @@ int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void))
             return SYS_DISC_CANCELLED;
     }
 
-    if (type != SCECdPS2DVD && type != SCECdPS2CD) // no disc / not a PS2 game disc
-        return -2;
+    return type;
+}
+
+static int sysReadDiscBootPath(char *path, int pathSize)
+{
+    u8 key[16];
+    char boot[16], cnf[1024];
+    u32 k32;
+    int fd, len;
 
     sceCdDiskReady(0);
 
@@ -259,6 +259,49 @@ int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void))
     }
 
     return 0;
+}
+
+int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void))
+{
+    if (path == NULL || pathSize < 64)
+        return -3;
+    const int type = sysDiscMediaType(progress);
+    if (type < 0)
+        return type;
+    if (type != SCECdPS2DVD && type != SCECdPS2CD)
+        return -2;
+    return sysReadDiscBootPath(path, pathSize);
+}
+
+// ESR media looks like DVD-Video until Neutrino installs its ESR modules.
+// Never require SYSTEM.CNF or a disc key from that media before the handoff.
+int sysLaunchDiscNeutrino(int (*progress)(void), bool esr)
+{
+#ifdef RETROACHIEVEMENTS
+    if (host::launch().discCheckBusy())
+        return -1;
+#endif
+    const int type = sysDiscMediaType(progress);
+    if (type < 0)
+        return type;
+    if (esr ? type != SCECdDVDV : (type != SCECdPS2DVD && type != SCECdPS2CD))
+        return -2;
+
+    // Original media can supply a GameID for MMCE, but Neutrino itself owns
+    // boot-file discovery. Failure to read the native boot path is not fatal.
+    char path[64], gameid[32] = {};
+    if (!esr && sysReadDiscBootPath(path, sizeof(path)) == 0) {
+        const char *start = path;
+        for (const char *q = path; *q; ++q)
+            if (*q == '\\' || *q == '/' || *q == ':')
+                start = q + 1;
+        size_t len = strcspn(start, ";");
+        if (len && len < sizeof(gameid)) {
+            memcpy(gameid, start, len);
+            gameid[len] = '\0';
+        }
+    }
+    return sysLaunchNeutrinoPhysicalDisc(esr, gameid);
 }
 
 #ifdef PADEMU
