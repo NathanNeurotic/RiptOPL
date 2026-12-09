@@ -48,7 +48,8 @@ constexpr int RETROGEM_GAMEID_MAX = 12;
 constexpr int IO_CUSTOM_SIMPLEACTION = 1, IO_OK = 0;
 char gPopstarterPath[256];
 unsigned int guiFrameId;
-static int artBusy, bgmBusy, ioFails, ioCalls, discReads, cueReads;
+static int artBusy, bgmBusy, ioFails, ioCalls, discReads, cueReads, refreshEvents;
+static void menuPs1IdResolved(const char *, int, const char *id) { assert(id && *id); ++refreshEvents; }
 static void (*queued)(void);
 static void DIntr(void) {}
 static void EIntr(void) {}
@@ -93,7 +94,7 @@ int main(void)
     ps1RowIdRequest("SLUS_999.99.Crash", PS1_ROW_VCD, "mass0:"); /* queued: deduped */
     assert(ioCalls == 1);
     run();
-    assert(!strcmp(lastPath, "mass0:/POPS/SLUS_999.99.Crash.VCD"));
+    assert(!strcmp(lastPath, "mass0:/POPS/SLUS_999.99.Crash.VCD") && refreshEvents == 1);
     /* The disc beats the name, canonicalized to the caption's one shape. */
     assert(!strcmp(cached("SLUS_999.99.Crash", PS1_ROW_VCD), "SLUS_012.34"));
     assert(ps1RowIdCached("SLUS_999.99.Crash", PS1_ROW_VCD, id, sizeof(id), "mass0:") && !strcmp(id, "SLUS_012.34"));

@@ -16,6 +16,7 @@ public:
 
     // Whether the active screen is one of the in-menu screens (dialogs use it to pick their backdrop).
     bool inMenu();
+    bool inInfo() const;
     // Jump straight to a screen without the fade.
     void setCurrent(int screen);
     // Start the fade to `screen`; ignored while one is already running (or it could loop forever).

@@ -36,6 +36,7 @@
 #include "include/libview.h"    // which list a page is showing (the L3 ring)
 #include "include/retrogem.h"
 #include "include/gamesource.h"
+#include "include/menusys.h"
 
 VcdSupport gVcdSupport;
 
@@ -575,7 +576,8 @@ void VcdSupport::resolveQueuedDisplayId()
         return;
     }
 
-    resolveRowId(name, kind, id, sizeof(id), root[0] ? root : NULL);
+    if (resolveRowId(name, kind, id, sizeof(id), root[0] ? root : NULL))
+        menuPs1IdResolved(name, kind, id);
 }
 
 void VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, const char *sourceRoot)

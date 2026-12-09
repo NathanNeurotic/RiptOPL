@@ -803,7 +803,7 @@ static void _menuResolveInfoSize()
 
 // Queued when the info screen opens: resolve #Size without blocking the UI. Same-row repeats dedupe;
 // a different row replaces the target even when the worker is already active.
-void menuRequestInfoSize(void)
+static void menuQueueInfoSize(const char *resolvedName, int resolvedKind, const char *resolvedId)
 {
     int queueWorker = 0;
 
@@ -823,6 +823,30 @@ void menuRequestInfoSize(void)
         (list->mode == HDD_MODE && libListRowView(list, configId) != LIB_VIEW_PS1)) {
         SignalSema(menuSemaId);
         return;
+    }
+
+    if (resolvedName != NULL) {
+        // A late serial is an event, not a periodic retry. Never reopen CFGs for
+        // background rows or while the game settings dialog owns the config.
+        if (!guiScreenInInfo() || libListRowView(list, configId) != LIB_VIEW_PS1 ||
+            itemConfig == NULL || itemConfigList != list || itemConfigId != configId ||
+            itemConfig->modified()) {
+            SignalSema(menuSemaId);
+            return;
+        }
+        int ember = 0;
+        const base_game_info_t *game = static_cast<const base_game_info_t *>(gsOf(list)->game(list, configId));
+        const char *root = gsOf(list)->rowPrefix(list, configId);
+        char currentId[VCD_ID_MAX] = {0};
+        const char *loadedId = NULL;
+        if (game == NULL || root == NULL || strcmp(game->name, resolvedName) ||
+            !gsOf(list)->ps1RowKind(list, configId, &ember) || resolvedKind != (ember ? PS1_ROW_CUE : PS1_ROW_VCD) ||
+            !ps1RowIdCached(game->name, resolvedKind, currentId, sizeof(currentId), root) ||
+            strcmp(currentId, resolvedId) ||
+            (configGetStr(itemConfig, CONFIG_ITEM_PS1_CFG_ID, &loadedId) && loadedId != NULL && !strcmp(loadedId, currentId))) {
+            SignalSema(menuSemaId);
+            return;
+        }
     }
 
     if (infoSizeWorkerPending && infoSizeRequestList == list && infoSizeRequestId == configId) {
@@ -846,6 +870,16 @@ void menuRequestInfoSize(void)
         infoSizeRequestId = -1;
         SignalSema(menuSemaId);
     }
+}
+
+void menuRequestInfoSize(void)
+{
+    menuQueueInfoSize(NULL, 0, NULL);
+}
+
+void menuPs1IdResolved(const char *name, int kind, const char *id)
+{
+    menuQueueInfoSize(name, kind, id);
 }
 
 static void _menuSaveConfig()

@@ -98,7 +98,7 @@ with tempfile.TemporaryDirectory(prefix="info-size-") as tmp:
 info = function(read("src/ui/menusys.cpp"), "void menuHandleInputInfo()")
 for move in ("menuPrevV()", "menuNextV()", "menuListPage(-1)", "menuListPage(1)", "menuFirstPage()", "menuLastPage()"):
     assert re.search(re.escape(move) + r";\s*menuRequestInfoSize\(\);", info), move
-request = function(read("src/ui/menusys.cpp"), "void menuRequestInfoSize(")
+request = function(read("src/ui/menusys.cpp"), "static void menuQueueInfoSize(")
 assert "isFolder" in request and "LIB_VIEW_PS1" in request, "row eligibility lives in menuRequestInfoSize"
 assert "LIB_VIEW_PS1" not in function(read("src/ui/menuitems.cpp"), "void itemExecSquare("), "PS1 rows are sized now"
 
@@ -139,6 +139,8 @@ struct config_set_t {
     int size; int savedSetting;
     const char *serial = "";
     int uid = 0;
+    bool dirty = false;
+    bool modified() const { return dirty; }
     void refreshUid() { ++uid; }
 };
 struct base_game_info_t { unsigned int sizeMB; const char *name = "Game"; };
@@ -183,7 +185,26 @@ struct Source {
 };
 static Source source;
 static Source *gsOf(item_list_t *) { return &source; }
-''' + function(read("src/ui/menusys.cpp"), "static void menuResolveInfoSizeRequest(") + r'''
+struct Submenu { struct { int id, isFolder; } item; };
+struct Menu { void *userdata; Submenu *current; };
+struct Selection { Menu *item; };
+static Submenu selectedRow{{7, 0}};
+static Menu selectedMenu{&ata, &selectedRow};
+static Selection selection{&selectedMenu};
+static Selection *selected_item = &selection;
+static int infoSizeWorkerPending, infoSizeRequestId, queueCalls, queueFailure, lockDepth;
+static unsigned int infoSizeRequestGeneration;
+static item_list_t *infoSizeRequestList;
+static bool infoScreen;
+static bool guiScreenInInfo() { return infoScreen; }
+static void WaitSema(int) { assert(lockDepth++ == 0); }
+static void SignalSema(int) { assert(--lockDepth == 0); }
+static void _menuResolveInfoSize() {}
+enum { IO_CUSTOM_SIMPLEACTION, IO_OK = 0 };
+static int ioPutRequest(int, void *) { assert(lockDepth == 0); ++queueCalls; return queueFailure; }
+''' + function(read("src/ui/menusys.cpp"), "static void menuResolveInfoSizeRequest(") + "\n" \
+    + function(read("src/ui/menusys.cpp"), "static void menuQueueInfoSize(") + "\n" \
+    + function(read("src/ui/menusys.cpp"), "void menuPs1IdResolved(") + r'''
 static void reset(item_list_t *list, int size) {
     delete itemConfig;
     itemConfig = new config_set_t{size, 42};
@@ -238,6 +259,30 @@ int main() {
     reset(&ps2, 0);
     menuResolveInfoSizeRequest(&ps2, 7, 1);
     assert(fullReads == 1 && sizeReads == 0);
+    reset(&ata, 128);
+    currentId = "SLUS_012.34";
+    infoScreen = false;
+    menuPs1IdResolved("Game", PS1_ROW_VCD, currentId);
+    assert(queueCalls == 0);
+    infoScreen = true;
+    menuPs1IdResolved("Other", PS1_ROW_VCD, currentId);
+    menuPs1IdResolved("Game", PS1_ROW_CUE, currentId);
+    menuPs1IdResolved("Game", PS1_ROW_VCD, "SLUS_999.99");
+    assert(queueCalls == 0);
+    itemConfig->dirty = true;
+    menuPs1IdResolved("Game", PS1_ROW_VCD, currentId);
+    assert(queueCalls == 0);
+    itemConfig->dirty = false;
+    itemConfig->serial = currentId;
+    menuPs1IdResolved("Game", PS1_ROW_VCD, currentId);
+    assert(queueCalls == 0);
+    itemConfig->serial = "";
+    menuPs1IdResolved("Game", PS1_ROW_VCD, currentId);
+    assert(queueCalls == 1 && infoSizeWorkerPending && infoSizeRequestList == &ata && infoSizeRequestId == 7);
+    menuPs1IdResolved("Game", PS1_ROW_VCD, currentId);
+    assert(queueCalls == 1);
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 1 && !strcmp(itemConfig->serial, currentId));
     delete itemConfig;
 }
 '''
