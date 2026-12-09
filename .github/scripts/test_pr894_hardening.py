@@ -53,11 +53,12 @@ int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int prev
 ''' + cue[cue.index('int cueIsCueEntry('):cue.index('\n}', cue.index('int cueIsCueEntry(')) + 2] + '\n' + cue[cue.index('static int ps1ScanIncomplete;'):cue.index('// Filesystem counterpart')] + '''
 static int ps1ReadCachedList(const char *root, base_game_info_t **rows, int count, int, int, int) { return ps1FillGameList(root, rows, count); }
 #define GLC_MMCE 6
+#define MODE_FLAG_READ_ONLY 8
 struct MmceSlotState {
     base_game_info_t *ps1Games;
     int ps1GameCount, ps1Scanned, ps1ScanFailed, ps1ScanRetries;
 } gMmceSlot, *slot = &gMmceSlot;
-struct item_list_t { int updateDelay, mode; } itemListInstance;
+struct item_list_t { int updateDelay, mode, flags; } itemListInstance;
 static item_list_t *itemList = &itemListInstance;
 #define gMmceSupport gMmceSlot
 #define MMCE_MODE_UPDATE_DELAY 2
