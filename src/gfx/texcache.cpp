@@ -342,7 +342,7 @@ void cacheAbortOtherBackgrounds(image_cache_t *cache, const char *value)
     }
 }
 
-GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority)
+GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus)
 {
     int i, rtime;
     if (cache == NULL || list == NULL || cacheId == NULL || UID == NULL || value == NULL || value[0] == '\0')
@@ -354,7 +354,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     const bool lookahead = isPriority == ART_REQUEST_LOOKAHEAD;
     if (lookahead)
         isPriority = 0;
-    if (isPriority)
+    if (isPriority && updateFocus)
         gArtW.updateFocus(list, value);
 
     // NO memo lookup here. This function runs for EVERY art element on screen EVERY frame --
@@ -661,6 +661,11 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
 // The row has one (cacheId, UID) pair for both values.
 GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int *cacheId, int *cacheUid, char *id, char *name, int isPriority)
 {
+    // The serial and filename are alternative artwork keys for ONE selected game.
+    // Changing focus between them cancels useful requests without any cursor movement.
+    if (isPriority && isPriority != ART_REQUEST_LOOKAHEAD)
+        gArtW.updateFocus(list, name);
+
     // Both values asked and parked absent in this fail generation: nothing to ask, no slot held.
     if (*cacheId == CACHE_ID_PS1_BOTH_ABSENT) {
         if (cacheAbsenceIsCurrent(*cacheUid))
@@ -676,7 +681,7 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     // cover when it failed, over and over. Once the slot is evicted the row asks for the id again,
     // which is when id art added since shows up.
     if (cache->holdsFallback(*cacheId, *cacheUid, name)) {
-        GSTEXTURE *nameTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority);
+        GSTEXTURE *nameTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority, false);
         if (*cacheId == -2)
             *cacheId = CACHE_ID_PS1_BOTH_ABSENT;
         return nameTex;
@@ -697,7 +702,7 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     // parked with no value attached), let reunion-by-value find the id's own slot.
     if (*cacheId == -2 || cache->slotKeyedOther(*cacheId, id))
         *cacheId = -1;
-    GSTEXTURE *idTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority);
+    GSTEXTURE *idTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority, false);
     if (idTex != NULL)
         return idTex;
     if (*cacheId != -2) {
@@ -711,7 +716,7 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     // the slot untouched (a loading or resident name entry owns the slot).
     int parkId = *cacheId, parkUid = *cacheUid;
     *cacheId = -1;
-    GSTEXTURE *nameTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority);
+    GSTEXTURE *nameTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority, false);
     if (*cacheId == -1) {
         *cacheId = parkId;
         *cacheUid = parkUid;

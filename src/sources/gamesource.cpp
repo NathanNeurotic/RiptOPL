@@ -66,7 +66,7 @@ int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, cha
     const char *root = rowPrefix(itemList, id);
     if (verifyNamedId)
         ps1RowIdRequest(startup, kind, root); // foreground artwork still corrects mislabeled images
-    else
-        vcdRequestDisplayId(startup, kind, root); // skip speculative verification of known filename IDs
+    // Deep artwork lookahead may use a known serial or the filename, but must not
+    // open disc images ahead of the visible games. Foreground requests still resolve IDs.
     return ps1RowIdCached(startup, kind, out, outSize, root);
 }

@@ -238,6 +238,15 @@ struct item_list { int unused; };
 enum { FREE, LOADING, READY, ABSENT };
 constexpr int SLOTS = 4, EPOCH = 5;
 constexpr int CACHE_ID_PS1_BOTH_ABSENT = -3;
+constexpr int ART_REQUEST_LOOKAHEAD = 2;
+static char focusKey[32];
+static int focusChanges;
+struct ArtFocus {
+    void updateFocus(item_list_t *, const char *value) {
+        if (strcmp(focusKey, value)) { snprintf(focusKey, sizeof(focusKey), "%s", value); ++focusChanges; }
+    }
+};
+static ArtFocus gArtW;
 struct entry { char key[32]; int state, uid, nameFallback; };
 static entry slots[SLOTS];
 static GSTEXTURE tex[SLOTS];
@@ -287,8 +296,9 @@ struct image_cache_t {
 static int cacheAbsenceIsCurrent(int uid) { return uid == EPOCH; }
 /* texcache.cpp's contract: fast path by (id, UID), a parked -2 honoured for this fail epoch,
    reunion by value (loading adopts, absent parks, ready returns), else claim a slot and queue. */
-static GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *, int *cacheId, int *uid, char *value, int)
+static GSTEXTURE *cacheGetTextureEx(image_cache_t * , item_list_t *list, int *cacheId, int *uid, char *value, int priority, bool updateFocus = true)
 {
+    if (priority == 1 && updateFocus) gArtW.updateFocus(list, value);
     if (*cacheId == -2) {
         if (*uid == EPOCH)
             return NULL;
@@ -356,6 +366,14 @@ int main(void)
     reset(1, 1); /* id art exists: it wins, one read */
     assert(frames(&cid, &uid, 5) == &tex[cid] && !strcmp(slots[cid].key, ID) && claims == 1);
     reset(0, 1), cid = -1; /* no id art: the name fallback draws, and stays drawn without re-reads */
+    {
+        image_cache_t cache; item_list_t list;
+        char id[16], name[16]; strcpy(id, ID); strcpy(name, NAME);
+        focusKey[0] = 0; focusChanges = 0;
+        for (int i = 0; i < 6; ++i) { cacheGetTextureIdOrName(&cache, &list, &cid, &uid, id, name, 1); work(); }
+        assert(focusChanges == 1 && !strcmp(focusKey, NAME));
+        reset(0, 1); cid = -1;
+    }
     assert(frames(&cid, &uid, 8) == &tex[cid] && !strcmp(slots[cid].key, NAME) && claims == 2);
     /* ...even once the id's absence memo is evicted (parked memos go first on a full cache): the row
        stays on its name slot instead of re-reading the id and flashing the placeholder meanwhile */
@@ -402,7 +420,7 @@ art_id = function(gamesource, 'int GameSource::ps1ArtId(')
 assert 'FAV_MODE' in art_id and 'APP_MODE' in art_id and 'cueIsCueEntry(row)' in art_id and '".VCD"' in art_id
 assert art_id.index('ps1RowIdRequest(') < art_id.index('ps1RowIdCached(')
 assert 'rowPrefix(itemList, id)' in art_id
-assert 'if (verifyNamedId)' in art_id and 'vcdRequestDisplayId(' in art_id
+assert 'if (verifyNamedId)' in art_id and 'vcdRequestDisplayId(' not in art_id
 assert 'isPriority != ART_REQUEST_LOOKAHEAD' in elems
 consumer = function(elems, 'GSTEXTURE *getGameImageTextureEx(')
 assert consumer.index('ps1ArtId(') < consumer.index('cacheGetTextureIdOrName(') < consumer.rindex('cacheGetTextureEx(')
