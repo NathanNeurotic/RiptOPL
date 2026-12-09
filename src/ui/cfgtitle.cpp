@@ -228,11 +228,14 @@ static char *keptCopy(const char *kept)
     return copy;
 }
 
-/* Match the CFG's identity: PS1 uses the full name, PS2 uses the startup serial.
-   A Favourites proxy can point at a different device with the same identity. */
+/* Match the CFG's identity: PS1 uses the full name and core (ID-based fallback
+   may differ between VCD and Ember), PS2 uses the startup serial. Include the source owner. */
 static char *memoKey(item_list_t *support, int id, unsigned int *hash)
 {
     const bool ps1 = libListRowView(support, id) == LIB_VIEW_PS1;
+    int ember = 0;
+    if (ps1 && !gsOf(support)->ps1RowKind(support, id, &ember))
+        return NULL; // an unidentified PS1 row cannot safely reuse another core's title
     const int owner = support->mode == FAV_MODE ? favGetItemSourceMode(id) : support->mode;
     const char *name = ps1 ? gsOf(support)->name(support, id) : gsOf(support)->startup(support, id);
     size_t len;
@@ -245,7 +248,7 @@ static char *memoKey(item_list_t *support, int id, unsigned int *hash)
     key = (char *)malloc(len + 3);
     if (key == NULL)
         return NULL;
-    key[0] = ps1 ? '1' : '2';
+    key[0] = ps1 ? (ember ? '3' : '1') : '2';
     key[1] = (char)('A' + owner);
     memcpy(key + 2, name, len + 1);
     for (const char *p = key; *p; p++)
@@ -325,7 +328,7 @@ int CfgTitles::prefill(item_list_t *support, int count, bool retainOtherViews, u
     char **fresh;
     int i, misses = 0;
 
-    if (!gCfgTitlesInLists || support == NULL || support->mode == APP_MODE || count <= 0) {
+    if (!gCfgTitlesInLists || support == NULL || support->mode == APP_MODE) {
         slot = findSlot(support);
         if (slot != NULL)
             clearMemo(slot);
@@ -338,6 +341,11 @@ int CfgTitles::prefill(item_list_t *support, int count, bool retainOtherViews, u
     if (slot->generation != generation) {
         clearMemo(slot);
         slot->generation = generation;
+    }
+    if (count <= 0) {
+        if (!retainOtherViews)
+            clearMemo(slot);
+        return 0; // an empty pure L3 view does not invalidate the other view
     }
     fresh = (char **)malloc((size_t)count * sizeof(char *));
     if (fresh == NULL) {
@@ -443,6 +451,11 @@ void CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
 
     if (support == NULL || (slot = claimSlot(support)) == NULL)
         return;
+
+    // Reuse can be revoked after prefill by a device change or queued refresh.
+    // Retire every old view before a non-reusing pass repopulates the current one.
+    if (!reusePositive)
+        clearMemo(slot);
 
     if (gCfgTitlesInLists && support->mode != APP_MODE && count > 0) {
         fresh = (char **)malloc((size_t)count * sizeof(char *));

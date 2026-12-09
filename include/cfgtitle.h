@@ -28,7 +28,7 @@ private:
     struct Memo
     {
         unsigned int hash;
-        char *key;   // the row's view, source owner and CFG identity
+        char *key;   // the row's view/core, source owner and CFG identity
         char *title; // as keepTitle made it
     };
     struct Slot

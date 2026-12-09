@@ -936,10 +936,12 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
 
     // A pure L3 switch may reuse positive titles, but must still retry negative memos.
     // Real device refreshes continue to revalidate every title.
-    const bool reuseLateCfgTitles = reuseCfgTitles && libViewCanReusePending(mdl->support->mode) && cfgDeviceGeneration == bdmGetGeneration();
+    const bool cfgGenerationChanged = cfgDeviceGeneration != bdmGetGeneration();
+    const bool reuseLateCfgTitles = reuseCfgTitles && libViewCanReusePending(mdl->support->mode) && !cfgGenerationChanged;
     if (viewTransition)
         libViewFinishPending(mdl->support->mode);
-    if (!titlesPending)
+    // A generation change or revoked reuse also invalidates an early CFG pass.
+    if (!titlesPending || cfgGenerationChanged || (reuseCfgTitles && !reuseLateCfgTitles))
         cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles);
 
     // The Favourites Recent stop is already in play order; sorting it would undo the point.
