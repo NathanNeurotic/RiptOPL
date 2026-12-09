@@ -177,7 +177,7 @@ Neutrino's SMB backend was merged on 2026-10-31 in
 [Neutrino v1.9.0-beta](https://github.com/ps2max32/neutrino/releases/tag/v1.9.0-beta) is the
 first official release to include this backend. Check the release notes for the version included in
 your standard kit. An installed folder
-without the SMB files falls back to `<OPL>` with a warning. The RetroAchievements kit uses the pinned
+without the SMB files falls back to `<OPL>` with a warning. The [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) kit uses the pinned
 NULD (formerly ORBIT) runtime and needs its own SMB backend update. **Hardware validation is pending.**
 
 How a game gets there:
@@ -210,7 +210,7 @@ port other than 445 and still starts Neutrino. If a VMC is configured, the menu
 asks whether to start Neutrino with the physical memory card or return, because
 Neutrino's SMB driver is read-only.
 
-Use ASCII usernames and passwords of at most 31 characters, because usmb2 hashes password bytes rather than decoding UTF-8. OPL's **SMB Version** setting does not apply to Neutrino's connection. RetroAchievements are not
+Use ASCII usernames and passwords of at most 31 characters, because usmb2 hashes password bytes rather than decoding UTF-8. OPL's **SMB Version** setting does not apply to Neutrino's connection. [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) are not
 carried on this path yet. `bsd-smb.toml` holds the SMB password in plain text, like
 `conf_network.cfg` already does.
 
@@ -449,7 +449,7 @@ effect** (OPL shows the usual restart-to-apply notice).
 - You can start the server **after** the console: the UDPFS drivers keep re-discovering in the
   background (both Files and Image), so the games page appears when the server comes up — no reboot.
 - A missing `neutrino.elf` or a `.zso` image triggers the OPL fallback on UDPBD and on UDPFS in
-  editions without RetroAchievements. On UDPFS in RA editions, the same errors return to the menu.
+  editions without [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)). On UDPFS in RA editions, the same errors return to the menu.
   To play through OPL without achievements, set that game's **Loader Core** to **<OPL>**.
   A missing or unwritable bsd toml returns to the menu in every edition.
 
@@ -467,7 +467,7 @@ On the OPL core:
   (`smap_udpbd` for UDPBD; `udpfs_smap`, `udpfs_ministack` and `udpfs_bd` for UDPFS Image) and fakes
   the game's own DEV9 and SMAP modules, as it does for SMB.
 - It uses the static PS2 IP from **Settings → Network**, like the menu.
-- There is no RetroAchievements telemetry and no in-game UDPTTY or DECI2 output: both need the SMB
+- There is no [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) telemetry and no in-game UDPTTY or DECI2 output: both need the SMB
   network stack, which cannot share the adapter with the block driver.
 - PADEMU, OPL-core cheats and patches, and VMCs work as on USB. A VMC needs a server that is not
   read-only.
@@ -501,7 +501,7 @@ How it works, following Neutrino's own `udpfs_fhi` design:
 - **VMCs work and saves go to the server.** Each card is opened read-write and kept open the same way.
   If the server will not open a card for writing (a read-only share, or the file is already open
   elsewhere), you get the usual prompt to continue without that VMC. Automatic VMC works here too.
-- The same limits as Image apply: no RetroAchievements telemetry and no in-game UDPTTY or DECI2.
+- The same limits as Image apply: no [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) telemetry and no in-game UDPTTY or DECI2.
 - If the PC server is **restarted** while a game runs, the game loses its open files and cannot reopen
   them; restart the game. Neutrino has the same limit.
 
@@ -624,7 +624,7 @@ Rules that follow from Neutrino's design (verified against Neutrino's source, no
   device answers for that same address, the server's replies go to it and the list stays empty;
   RiptOPL then shows a notice with the IP and the other device's MAC address. Pick a free PS2 IP in
   **Network Settings** (an address outside your router's DHCP range is safest).
-- **RetroAchievements build:** while UDPFS or UDPBD is the selected protocol, RA menu actions (support
+- **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) build:** while UDPFS or UDPBD is the selected protocol, RA menu actions (support
   check and link test) report the network as busy instead of starting SMB, which
   would otherwise take the network adapter until the next boot.
 - **Network adapter not detected:** if DEV9 fails to start, the UDPFS/UDPBD chains load no SMAP driver and

@@ -27,7 +27,7 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
   OSD Defaults, Controller Emulation, Controller Macros, VCD Games List Settings, POPSTARTER
   Network Settings) still fill the screen as before.
 * Most changes take effect when you leave the tab: Back to the category list, L1/R1, or Start. On Game Sources,
-  General & System, Network, RetroAchievements, Game Launching and PS Emulation Settings, Back or L1/R1 off the page
+  General & System, Network, [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)), Game Launching and PS Emulation Settings, Back or L1/R1 off the page
   without changing a row applies nothing; the other pages re-apply their rows even then. Audio rows
   and the Interface page's screen position, overscan and widescreen rows apply as you change them.
   Nothing is written to the memory card or device until **Save Changes**, except the cases in the
@@ -54,7 +54,7 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
 * Each setting has one row in one place. A button marked *Modify* opens a sub-page and returns to
   the page that opened it.
 * Some rows exist only in some editions: RiptOPLite carries one game source, the
-  RetroAchievements rows are only in RA editions, Controller Emulation and Macros only where
+  [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) rows are only in RA editions, Controller Emulation and Macros only where
   PADEMU is built in, and the IGR menu only where it fits in the core.
 
 ## Game Sources
@@ -155,7 +155,7 @@ On a fresh installation of **full RiptOPL**, Network Connectivity starts **Off**
 remembered Protocol is **UDPFS Files**. RiptOPLite editions have their own source-specific
 startup policy; see [RIPTOPLITE.md](RIPTOPLITE.md). Enabling Connectivity selects UDPFS Files; the user must configure a reachable
 UDPFS server and static PS2 IP. Boot does not start the network while Connectivity is Off, but
-three features can still bring the SMB stack up on their own: the RetroAchievements lookup,
+three features can still bring the SMB stack up on their own: the [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) lookup,
 **Set from Internet** and **Check for Updates**. Existing installations keep their saved protocol; legacy configurations with no saved
 protocol pick retain their previous SMB fallback.
 
@@ -164,14 +164,14 @@ Settings**.
 
 ## RetroAchievements
 
-RetroAchievements editions only; the standard editions have no such page.
+[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) editions only; the standard editions have no such page.
 
 | Row | What it does | Key |
 | --- | --- | --- |
 | RA Mode | The PC client: Xerabora (the default) or Caduceus. | `ra_mode` |
 | RA companion IP | Optional: the PC client's own address. 0.0.0.0 (the default) uses the SMB or HTTP server's address, or xeRAbora discovery. | `ra_host_ip` |
-| RetroAchievements telemetry | The master switch, Off by default. Off launches games exactly as a standard edition does. | `ra_telemetry` |
-| RetroAchievements badges | Marks games that have achievements in the list; nothing shows while telemetry is Off. | `ra_badges` |
+| [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) telemetry | The master switch, Off by default. Off launches games exactly as a standard edition does. | `ra_telemetry` |
+| [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) badges | Marks games that have achievements in the list; nothing shows while telemetry is Off. | `ra_badges` |
 | RA mark in game list | Prefix puts "RA " before the name, Suffix puts " [RA]" after it. | `ra_badge_suffix` |
 | Experimental achievement cards | Off by default; needs telemetry. On: an unlock shows a small text card instead of the gold pulse. | `ra_experimental_cards` |
 
@@ -299,7 +299,7 @@ Opened from a game's Triangle menu, saved in the game's own CFG file. Most of th
 | Display | Text | Interface: font size, Show Legend, notifications |
 | Theme & Artwork | Theme, Artwork, Background | Theme Settings |
 | PS2 Games | Starting, In-game reset, Neutrino | Game Launching |
-| PS2 Games | RetroAchievements | RetroAchievements (RA editions only) |
+| PS2 Games | [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) | [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) (RA editions only) |
 | PS1 Games | POPSTARTER, Ember, Drivers | PS Emulation Settings |
 | Controller | | Controller Settings |
 | Sound | | Audio Settings |
@@ -359,7 +359,7 @@ Each of these used to be reachable from two or three pages and is now on one:
 | POPSTARTER Network Settings | PS Emulation Settings (was also on Network) |
 | PS2/PS1 Game Display | Interface (was also on PS Emulation Settings) |
 | Video Mode | Interface (a second copy in a separate display table is gone) |
-| The six RetroAchievements rows | RetroAchievements, in RA editions (were on Network) |
+| The six [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) rows | [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)), in RA editions (were on Network) |
 | Show Hidden Games | Library → Lists (was Library → Pages, on Game Sources) |
 | Default Menu, Applications Page Start Mode, Favorites Page Start Mode | Devices → Start Modes (were on Library → Pages) |
 

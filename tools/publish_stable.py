@@ -346,6 +346,7 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
         f"[Wiki]({base}/wiki)\n\n"
         + release_table.download_buttons()
         + release_table.CHANGELOG_CLOSE)
+    notes = release_table.link_ra_mentions(notes)
     validate_download_table(notes, downloads, all_names)
     return notes
 
