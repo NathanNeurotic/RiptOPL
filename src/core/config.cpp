@@ -1199,7 +1199,7 @@ static int configReadFileBuffer(file_buffer_t *fileBuffer, config_set_t *configS
         }
     }
     configSet->clearModified();
-    return 1;
+    return !fileBuffer->readError;
 }
 
 int configReadBuffer(config_set_t *configSet, const void *buffer, int size)

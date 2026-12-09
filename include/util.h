@@ -27,6 +27,7 @@ typedef struct
     unsigned int available;
     char *lastPtr;
     short allocResult;
+    int readError;            // sticky read failure, distinct from EOF
     int writeError;           // sticky first write errno (EIO for short writes);
                               // restored by closeFileBuffer
     unsigned int totalQueued; // total bytes ever handed to writeFileBuffer; when == available at close
