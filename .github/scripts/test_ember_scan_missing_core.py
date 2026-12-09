@@ -217,7 +217,7 @@ static int fails;
 static const char *const games[] = {".", "..", "Alpha", "Beta", "empty_GroupVMC", "file_readme.txt", NULL};
 static const char *const vaporGames[] = {"Tomba!", NULL};
 
-static void expect(const char *what, const char *core, int opens, int err, int want, const char *prefix = "mass0:/")
+static void expect(const char *what, const char *core, int opens, int err, int want, const char *prefix)
 {
     cue_entry_t *list = NULL;
     coreFile = core;
@@ -245,23 +245,23 @@ int main(void)
 {
     const char *core = "mass0:/EMBER/ember.elf";
 
-    expect("core present, games listed", core, 1, 0, 2);
-    expect("core MISSING still lists the game folders", NULL, 1, 0, 2);
-    expect("FatFs missing path is empty", NULL, 0, 5, 0);
-    expect("FatFs missing file is empty", core, 0, 4, 0);
-    expect("FatFs internal error preserves list", core, 0, 2, -1);
-    expect("FatFs disk error preserves list", NULL, 0, 1, -1);
+    expect("core present, games listed", core, 1, 0, 2, "mass0:/");
+    expect("core MISSING still lists the game folders", NULL, 1, 0, 2, "mass0:/");
+    expect("FatFs missing path is empty", NULL, 0, 5, 0, "mass0:/");
+    expect("FatFs missing file is empty", core, 0, 4, 0, "mass0:/");
+    expect("FatFs internal error preserves list", core, 0, 2, -1, "mass0:/");
+    expect("FatFs disk error preserves list", NULL, 0, 1, -1, "mass0:/");
     expect("legacy driver ambiguous missing core remains empty", NULL, 0, EPERM, 0, "mmce0:/");
     expect("POSIX missing path is empty", NULL, 0, ENOENT, 0, "mmce0:/");
     expect("POSIX I/O error preserves list", NULL, 0, EIO, -1, "mmce0:/");
 
-    childOpenError=1; expect("child open EIO",core,1,0,-1); childOpenError=0;
-    parentReadError=1; expect("parent readdir EIO",core,1,0,-1); parentReadError=0;
-    parentReadError=2; expect("parent EIO after one good game",core,1,0,-1); parentReadError=0;
-    childReadError=1; expect("child readdir EIO",core,1,0,-1); childReadError=0;
+    childOpenError=1; expect("child open EIO",core,1,0,-1, "mass0:/"); childOpenError=0;
+    parentReadError=1; expect("parent readdir EIO",core,1,0,-1, "mass0:/"); parentReadError=0;
+    parentReadError=2; expect("parent EIO after one good game",core,1,0,-1, "mass0:/"); parentReadError=0;
+    childReadError=1; expect("child readdir EIO",core,1,0,-1, "mass0:/"); childReadError=0;
     /* RiptOPL #594: an entry that neither opens nor stats (BDM FatFs lists an exFAT name outside its
      * code page as "?") is skipped; the folders that do open still list. */
-    statProbeFailure=1; expect("an entry that neither opens nor stats is skipped",core,1,0,2); statProbeFailure=0;
+    statProbeFailure=1; expect("an entry that neither opens nor stats is skipped",core,1,0,2, "mass0:/"); statProbeFailure=0;
 
     /* Exact USB layout reported by Vapor: mass0:/EMBER/games/Tomba!/CDROM.CUE,
      * with an uppercase disc suffix and an exclamation mark in the folder name. */
