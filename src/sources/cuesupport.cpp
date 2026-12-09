@@ -442,30 +442,11 @@ int cueScanDir(const char *devPrefix, cue_entry_t **outList)
     if (devPrefix == NULL)
         return 0;
 
-    // Probe core availability to interpret ambiguous directory-not-found errors, not to hide games.
-    //
-    // The absent-vs-contended split below reads errno to tell "this folder isn't here" (fine, 0 rows)
-    // from "this device wouldn't answer" (a failure the caller must not mistake for emptiness). That
-    // works only on drivers that actually report ENOENT, and this very file documents one that does
-    // not: stock mmceman collapses every failure, including the card's own not-found reply, into a
-    // bare -1 (the embedded fork reports ENOENT, see modules/mmce/mmceman/ORIGIN.txt).
-    // There was never any reason to assume other block drivers are better behaved.
-    //
-    // The cost of getting it wrong is severe and was reported from hardware (FifthFox, iLink): a
-    // device with a POPS library and NO EMBER folder returned -1 from this scan, ps1FillGameList
-    // treated that as "device unreadable", and the ENTIRE PS1 list -- including the POPSTARTER
-    // titles that had scanned perfectly -- stayed empty. USB and APA were fine because their driver
-    // does report ENOENT.
-    //
-    // Keep valid game folders visible without a readable core. The launch path can explain the
-    // missing ELF/BIOS and name its expected path instead of silently hiding the whole library.
-    // gamesDir is scratch for the probe here -- cueResolveEmber writes the ELF path into it and we
-    // discard that, then rebuild it as the games directory below. One buffer, not two, on a stack
-    // this platform keeps small.
-    int coreReadable = cueResolveEmber(devPrefix, gamesDir, sizeof(gamesDir));
-    if (!coreReadable)
-        LOG("[CUE] no readable ember.elf at '%s' -- listing games anyway\n", gamesDir);
-
+    // List games independently of the core. Probe ember.elf only when a legacy
+    // driver returns an ambiguous directory-open error: a missing core AND an
+    // ambiguous missing games folder must still allow the POPS library to load.
+    // Successful directory opens, definite absence, and explicit I/O failures
+    // need no extra storage access.
     cueBuildGamesDir(devPrefix, gamesDir, sizeof(gamesDir));
     if (gamesDir[0] == '\0')
         return 0;
@@ -478,11 +459,16 @@ int cueScanDir(const char *devPrefix, cue_entry_t **outList)
         // here"), not a failure -- ps1FillGameList treats a failure from either half as a reason to
         // keep the whole last-good list, so getting this wrong would freeze the PS1 page of every
         // device that only uses one core.
-        if (errno == ENOENT || (!coreReadable && (errno == 0 || errno == EPERM)))
+        const int openError = errno;
+        if (openError == ENOENT)
             return 0;
-        // Anything else: the directory could not be READ (bus contended, device mid-detach). Signal
-        // failure so the caller preserves its last-good list rather than blanking the page.
-        LOG("[CUE] cannot read '%s' (errno %d)\n", gamesDir, errno);
+        if (openError == 0 || openError == EPERM) {
+            char corePath[sizeof(gamesDir)];
+            if (!cueResolveEmber(devPrefix, corePath, sizeof(corePath)))
+                return 0;
+        }
+        // Explicit or unresolved I/O failure: preserve the last-good list.
+        LOG("[CUE] cannot read '%s' (errno %d)\n", gamesDir, openError);
         return -1;
     }
 

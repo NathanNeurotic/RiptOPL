@@ -159,7 +159,8 @@ static DIR gamesDir, probeDir;
 static struct dirent ent, probeEnt;    /* separate storage: a probe reads WHILE the games dir is mid-enumeration */
 #define GAMES_PATH "mass0:/EMBER/games"
 
-static int open(const char *path, int flags) { (void)flags; return coreFile != NULL && !strcmp(path, coreFile) ? 3 : -1; }
+static int coreProbes;
+static int open(const char *path, int flags) { (void)flags; ++coreProbes; return coreFile != NULL && !strcmp(path, coreFile) ? 3 : -1; }
 static int close(int fd) { (void)fd; return 0; }
 static int fake_stat(const char *path, struct stat *st)
 {
@@ -223,7 +224,12 @@ static void expect(const char *what, const char *core, int opens, int err, int w
     gamesOpens = opens;
     gamesErrno = err;
     gameNames = games;
+    coreProbes = 0;
     int got = cueScanDir("mass0:/", &list);
+    if ((!opens && (err == 0 || err == EPERM)) ? coreProbes == 0 : coreProbes != 0) {
+        printf("FAIL %s: unexpected core probes %d\n", what, coreProbes);
+        fails++;
+    }
     if (got != want) {
         printf("FAIL %s: cueScanDir returned %d, expected %d\n", what, got, want);
         fails++;

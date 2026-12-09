@@ -1863,8 +1863,8 @@ int HddSupport::buildVcdGameList()
                 continue;
             }
 
-            // cueScanDir gates itself on open()ing the core, so an __.EMBER partition that does
-            // not actually hold an install costs this mount plus one failed open and returns 0.
+            // cueScanDir lists games regardless of core availability; it probes the core only
+            // to distinguish ambiguous legacy-driver directory-open failures.
             cue_entry_t *cues = NULL;
             int n = cueScanDir("pfs1:/", &cues);
             // #Size: the partition is only mounted here, so measure each folder now. A failed
