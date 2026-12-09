@@ -395,6 +395,8 @@ assert 'strcmp(content_[i].key, value) != 0' in function(artload, 'int ImageCach
 art_id = function(gamesource, 'int GameSource::ps1ArtId(')
 assert 'FAV_MODE' in art_id and 'APP_MODE' in art_id and 'cueIsCueEntry(row)' in art_id and '".VCD"' in art_id
 assert art_id.index('ps1RowIdRequest(') < art_id.index('ps1RowIdCached(')
+assert 'if (verifyNamedId)' in art_id and 'vcdRequestDisplayId(' in art_id
+assert 'isPriority != ART_REQUEST_LOOKAHEAD' in elems
 consumer = function(elems, 'GSTEXTURE *getGameImageTextureEx(')
 assert consumer.index('ps1ArtId(') < consumer.index('cacheGetTextureIdOrName(') < consumer.rindex('cacheGetTextureEx(')
 # Ember rows are noted with their device root; the scan stays string-only.
