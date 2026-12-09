@@ -695,7 +695,7 @@ int UdpfsSource::update(item_list_t *itemList)
             UdpfsAssetNames names;
             if (udpfsReadAssetNames(&names, 1)) {
                 udpfsApplyAssetNames(&names);
-                sbCreateFolders(udpfsPrefix, 1, names.standardFolders, true);
+                sbCreateFoldersKnownRoot(udpfsPrefix, 1, names.standardFolders);
             } else {
                 sbCreateFolders(udpfsPrefix, 1);
             }

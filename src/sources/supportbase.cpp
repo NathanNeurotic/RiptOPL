@@ -1772,14 +1772,18 @@ void sbMakeDirTree(const char *path)
     mkdir(temp, 0777);
 }
 
-void sbCreateFolders(const char *path, int createDiscImgFolders, unsigned int existing, bool rootExists)
+void sbCreateFoldersKnownRoot(const char *path, int createDiscImgFolders, unsigned int existing)
 {
-    if (!rootExists)
-        sbMakeDirTree(path);
     sbCreateFoldersFromList(path, basicFolders, existing);
 
     if (createDiscImgFolders)
         sbCreateFoldersFromList(path, discImgFolders, existing);
+}
+
+void sbCreateFolders(const char *path, int createDiscImgFolders)
+{
+    sbMakeDirTree(path);
+    sbCreateFoldersKnownRoot(path, createDiscImgFolders, 0);
 }
 
 /*

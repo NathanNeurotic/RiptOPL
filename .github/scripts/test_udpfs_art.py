@@ -43,7 +43,7 @@ waiter = function(UDPFS, "static void udpfsSetWaitingForServer(")
 asset_type = UDPFS[UDPFS.index("typedef struct {\n    char names[24][4];"):UDPFS.index("} UdpfsAssetNames;") + len("} UdpfsAssetNames;")]
 support_source = (ROOT / 'src/sources/supportbase.cpp').read_text(encoding='utf-8')
 folder_bits = support_source[support_source.index('static const char *const basicFolders[]'):support_source.index('static void sbCreateFoldersFromList(')]
-create_folders = function(support_source, 'static void sbCreateFoldersFromList(') + '\n' + function(support_source, 'void sbCreateFolders(')
+create_folders = function(support_source, 'static void sbCreateFoldersFromList(') + '\n' + function(support_source, 'void sbCreateFoldersKnownRoot(') + '\n' + function(support_source, 'void sbCreateFolders(')
 discover = "\n".join([folder_bits, asset_type] + [function(UDPFS, signature) for signature in (
     "static int udpfsReadAssetNames(", "static void udpfsDiscoverThemes(",
     "static void udpfsDiscoverLanguages(", "static void udpfsDiscoverArtFolder(",
@@ -64,7 +64,7 @@ if 'strcmp(folder, "ART")' not in get_image or "udpfsArtCaseNames[udpfsArtCaseIn
     failures.append("Images must use the resolved ART spelling, and only for ART")
 if "udpfsArtCaseChecked = 0;" not in init or "udpfsArtCaseIndex = 0;" not in init:
     failures.append("Reinitialization must reset ART resolution for a different share")
-if not 0 <= update.find("udpfsApplyAssetNames(&names);") < update.find("sbCreateFolders(udpfsPrefix, 1, names.standardFolders, true);"):
+if not 0 <= update.find("udpfsApplyAssetNames(&names);") < update.find("sbCreateFoldersKnownRoot(udpfsPrefix, 1, names.standardFolders);"):
     failures.append("The case resolver must run BEFORE an empty uppercase ART can be created")
 park = function(TEXCACHE, "GSTEXTURE *cacheGetTextureEx(")
 if park.count("if (entry->failEpoch == gArtW.failEpoch) {") < 2:
@@ -198,14 +198,14 @@ int main(void)
     unsigned int all = 0;
     for (int i = 0; basicFolders[i]; ++i) all |= sbStandardFolderBit(basicFolders[i]);
     for (int i = 0; discImgFolders[i]; ++i) all |= sbStandardFolderBit(discImgFolders[i]);
-    sbCreateFolders(udpfsPrefix, 1, cold.standardFolders, true);
+    sbCreateFoldersKnownRoot(udpfsPrefix, 1, cold.standardFolders);
     check("create only missing canonical folders", !rootCreates && createdMask == (all & ~cold.standardFolders));
     mkdirCalls = rootCreates = 0; createdMask = 0;
-    sbCreateFolders(udpfsPrefix, 1, all, true);
+    sbCreateFoldersKnownRoot(udpfsPrefix, 1, all);
     check("complete standard share generates no MKDIR", !mkdirCalls && !rootCreates);
     rootReadError = 1;
     check("partial cold snapshot must not be trusted", !udpfsReadAssetNames(&cold, 1));
-    sbCreateFolders(udpfsPrefix, 1, 0, false);
+    sbCreateFolders(udpfsPrefix, 1);
     check("fallback retains normal creation", rootCreates == 1 && createdMask == all);
 
     reset();

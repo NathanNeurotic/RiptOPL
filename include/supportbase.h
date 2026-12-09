@@ -109,7 +109,8 @@ void sbResolvePs1Size(base_game_info_t *game, const char *ps1Root, config_set_t 
 void sbMakeDirTree(const char *path);
 // Exact-name bits from a complete root listing; zero preserves the normal creation path.
 unsigned int sbStandardFolderBit(const char *name);
-void sbCreateFolders(const char *path, int createDiscImgFolders, unsigned int existing = 0, bool rootExists = false);
+void sbCreateFolders(const char *path, int createDiscImgFolders);
+void sbCreateFoldersKnownRoot(const char *path, int createDiscImgFolders, unsigned int existing);
 
 // ISO9660 filesystem management functions.
 u32 sbGetISO9660MaxLBA(const char *path);

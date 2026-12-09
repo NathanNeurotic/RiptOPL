@@ -21,7 +21,7 @@ waiter = function('static void udpfsSetWaitingForServer(')
 needs = function('int UdpfsSource::needsUpdate(')
 assert needs.index('udpfsDiscoverAssets(0);') < needs.index('host::library().consumeDirty(')
 update = function('int UdpfsSource::update(')
-assert update.index('sbCreateFolders(') < update.rindex('udpfsDiscoverAssets(1);')
+assert update.index('sbCreateFoldersKnownRoot(') < update.rindex('udpfsDiscoverAssets(1);')
 assert 'udpfsLanguagesScanned = 0;' in function('void UdpfsSource::init(')
 harness = r'''
 #include <assert.h>
