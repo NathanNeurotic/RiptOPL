@@ -24,6 +24,7 @@
 #include "include/ioman.h"      // LOG
 #include "include/textures.h"   // texDiscoverLoad + ERR_BAD_FILE (folder cover fallback)
 #include "include/vcdsupport.h" // vcdFillGameList + vcdSortKey -- the POPSTARTER half of the union
+#include "include/system.h"     // POPS_FOLDER for restoring cached row directories
 #include "include/cuesupport.h"
 #include "include/host.h"
 #include "include/lang.h"
