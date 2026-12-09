@@ -362,9 +362,6 @@ void CfgTitles::refresh(item_list_t *support, int count)
         if (fresh != NULL) {
             char clean[CFG_TITLE_MAX];
 
-            /* which rows' CFGs were read in full: only those results are remembered (calloc: no failure path) */
-            unsigned char *read = (unsigned char *)calloc((size_t)count, 1);
-
             memset(fresh, 0, (size_t)count * sizeof(char *));
             freshCount = count;
             for (i = 0; i < count; i++) {
@@ -389,24 +386,16 @@ void CfgTitles::refresh(item_list_t *support, int count)
                     fresh[i] = keepTitle(support, i, clean);
                 else
                     title = NULL;
-                if (read != NULL)
-                    read[i] = title == NULL || fresh[i] != NULL; /* an out-of-memory title is not a result */
+                // Record successful results in this same pass, including missing titles.
+                // An allocation failure is not a result; keep the previous memo in that case.
+                if (title == NULL || fresh[i] != NULL) {
+                    unsigned int hash;
+                    char *key = memoKey(support, i, &hash);
+                    if (key != NULL)
+                        memoKeep(slot, key, hash, fresh[i]);
+                }
                 configFree(config);
             }
-            /* Remember every row's result, so the next rebuild of this list (or a view switch back to
-               it) can show the titles before it reads them again. A row whose CFG could not be read
-               is not remembered, so it is read before its rows the next time too. */
-            for (i = 0; i < count; i++) {
-                unsigned int hash;
-                char *key;
-
-                if (read == NULL || !read[i] || untitledRow(support, i))
-                    continue;
-                key = memoKey(support, i, &hash);
-                if (key != NULL)
-                    memoKeep(slot, key, hash, fresh[i]);
-            }
-            free(read);
         }
     }
 
