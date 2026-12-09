@@ -762,22 +762,8 @@ static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSi
         memcpy(entry.name, de->d_name, baseLen);
         entry.name[baseLen] = '\0';
         if (isCue) {
-            // One row per game: a real .VCD wins in the driver, and a .cue/.CUE pair is one game.
-            int dup = 0;
-            for (int k = 0; k < count && !dup; k++)
-                dup = !strcmp(list[k].name, entry.name);
-            if (dup)
-                continue;
             entry.cue = 1;
             cueCount++;
-        } else if (cueCount > 0) {
-            int k = 0;
-            while (k < count && strcmp(list[k].name, entry.name) != 0)
-                k++;
-            if (k < count) {
-                list[k].cue = 0; // the cue row already stands for this game, and launches the .VCD
-                continue;
-            }
         }
         if (count == capacity) {
             if (capacity == maxEntries) {
@@ -813,6 +799,42 @@ static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSi
         return 0;
     }
 
+    // UDPFS can expose a game as .VCD, .cue and .CUE. Index exact basenames
+    // once instead of searching the growing list for every directory entry.
+    // The first entry keeps its original position; a real VCD wins the badge.
+    if (cueCount && count > 1) {
+        vcd_entry_t **index = (vcd_entry_t **)calloc((size_t)count, sizeof(*index));
+        if (index == NULL) {
+            free(list);
+            return -1;
+        }
+        for (int i = 0; i < count; i++)
+            index[i] = &list[i];
+        qsort(index, count, sizeof(*index), [](const void *a, const void *b) -> int {
+            const vcd_entry_t *left = *(vcd_entry_t *const *)a;
+            const vcd_entry_t *right = *(vcd_entry_t *const *)b;
+            int order = strcmp(left->name, right->name);
+            return order ? order : (left > right) - (left < right);
+        });
+        vcd_entry_t *winner = index[0];
+        for (int i = 1; i < count; i++) {
+            vcd_entry_t *row = index[i];
+            if (strcmp(winner->name, row->name) != 0)
+                winner = row;
+            else {
+                if (!row->cue)
+                    winner->cue = 0;
+                row->name[0] = '\0';
+            }
+        }
+        free(index);
+        int kept = 0;
+        for (int i = 0; i < count; i++)
+            if (list[i].name[0])
+                list[kept++] = list[i];
+        count = kept;
+    }
+
     // #195 (Blade, HW): VCD lists arrived in readdir order -- i.e. FAT directory-entry order, which is
     // effectively random after any add/delete churn -- while every other list reads alphabetical. Sort
     // the BACKING array here at the scan, not the menu rows: every consumer then agrees (device pages,
@@ -820,7 +842,8 @@ static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSi
     // per-id partition-label array), and it holds no matter which publish path builds the rows.
     // Gated on the same Automatic Sorting switch the game lists honour: Autosort off = raw dir order,
     // as for every other list. Launch/favourites are unaffected either way -- VCDs resolve BY NAME.
-    if (gAutosort && count > 1)
+    // Filesystem folders are sorted together by vcdScanDir after merging.
+    if (statSize && gAutosort && count > 1)
         qsort(list, count, sizeof(vcd_entry_t), &vcdEntryCmp);
 
     if (statSize) {
@@ -922,17 +945,49 @@ static int vcdScanDir(const char *devPrefix, vcd_entry_t **outList)
             return -1;
         }
         merged = grown;
-        for (int i = 0; i < n; i++) {
-            int j = 0;
-            while (j < count && (caseSensitive ? strcmp(merged[j].name, entries[i].name)
-                                               : strcasecmp(merged[j].name, entries[i].name)) != 0)
-                j++;
-            if (j < count)
+        // Sort a temporary pointer index, not the rows: folder precedence and
+        // the original enumeration order (including Autosort off) stay intact.
+        // Earlier rows win ties; keep any duplicates already in the first folder,
+        // just as the previous merge did.
+        const int total = count + n;
+        memcpy(merged + count, entries, (size_t)n * sizeof(*entries));
+        free(entries);
+        vcd_entry_t **index = (vcd_entry_t **)calloc((size_t)total, sizeof(*index));
+        if (index == NULL) {
+            free(merged);
+            return -1;
+        }
+        for (int i = 0; i < total; i++)
+            index[i] = &merged[i];
+        auto compareExact = [](const void *a, const void *b) -> int {
+            const vcd_entry_t *left = *(vcd_entry_t *const *)a;
+            const vcd_entry_t *right = *(vcd_entry_t *const *)b;
+            int order = strcmp(left->name, right->name);
+            return order ? order : (left > right) - (left < right);
+        };
+        auto compareFolded = [](const void *a, const void *b) -> int {
+            const vcd_entry_t *left = *(vcd_entry_t *const *)a;
+            const vcd_entry_t *right = *(vcd_entry_t *const *)b;
+            int order = strcasecmp(left->name, right->name);
+            return order ? order : (left > right) - (left < right);
+        };
+        qsort(index, total, sizeof(*index), caseSensitive ? +compareExact : +compareFolded);
+        vcd_entry_t *winner = index[0];
+        for (int i = 1; i < total; i++) {
+            vcd_entry_t *candidate = index[i];
+            if ((caseSensitive ? strcmp(winner->name, candidate->name)
+                               : strcasecmp(winner->name, candidate->name)) != 0)
+                winner = candidate;
+            else if (candidate >= merged + count)
+                candidate->name[0] = '\0'; // discard only a newly appended duplicate
+        }
+        free(index);
+        for (int i = count; i < total; i++) {
+            if (merged[i].name[0] == '\0')
                 continue;
-            merged[count] = entries[i];
+            merged[count] = merged[i];
             merged[count++].folder = (unsigned char)folder;
         }
-        free(entries);
     }
     if (gAutosort && count > 1)
         qsort(merged, count, sizeof(vcd_entry_t), &vcdEntryCmp);

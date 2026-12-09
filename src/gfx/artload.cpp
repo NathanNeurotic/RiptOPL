@@ -18,6 +18,7 @@
 #include "include/favsupport.h" // favGetArtMode -- so are FAV rows
 #include "include/hddsupport.h" // hddGetArtArchivePath -- exact HDD tar home
 #include <kernel.h>
+#include "include/handoffwait.h"
 #include <delaythread.h> // DelayThread -- must be included explicitly, it is not pulled in by kernel.h
 
 // Cover-art loading: the art worker thread and its lifecycle, queue cancellation, the .tar art-pack lookup and the PNG load path.
@@ -898,9 +899,9 @@ void cacheTickArt(void)
         cacheWakeArtWorker();
 }
 
-int cacheEnd(int forceStop)
+int cacheEnd(int forceStop, void (*pump)(void))
 {
-    int ms = forceStop ? ART_JOIN_MS_TERMINAL : ART_JOIN_MS_LAUNCH;
+    const int ms = forceStop ? ART_JOIN_MS_TERMINAL : ART_JOIN_MS_LAUNCH;
 
     if (!gArtW.running)
         return 1;
@@ -909,8 +910,7 @@ int cacheEnd(int forceStop)
     gArtW.terminate = 1;
     cacheWakeArtWorker();
 
-    while (gArtW.running && ms-- > 0)
-        DelayThread(1000);
+    handoffWaitWhile([] { return gArtW.running != 0; }, ms, pump);
 
     if (gArtW.running) {
         // ABANDON, never TerminateThread. Killing a thread parked inside fileXio leaves the shared

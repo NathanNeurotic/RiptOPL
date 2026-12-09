@@ -93,9 +93,16 @@ static void gsKit_hires_flip(GSGLOBAL *) {}
 static void gsKit_clear(GSGLOBAL *, u64) {}
 static void gsKit_setactive(GSGLOBAL *) {}
 static void gsKit_sync_flip(GSGLOBAL *) {}
-static int gsKit_add_vsync_handler(int (*)(int)) { return 7; }
-static void gsKit_remove_vsync_handler(int) {}
+static int vsyncSema = -1;
+static int semaLive, handlerLive, failSema, failHandler;
+struct ee_sema_t { int max_count, init_count; };
+static int CreateSema(ee_sema_t *s) { assert(s->max_count == 1 && s->init_count == 0 && !semaLive); if (failSema) return -1; semaLive = 1; return 6; }
+static void DeleteSema(int id) { assert(id == 6 && semaLive && !handlerLive); semaLive = 0; }
+static int gsKit_add_vsync_handler(int (*)(int)) { assert(semaLive && !handlerLive); if (failHandler) return -1; handlerLive = 1; return 7; }
+static void gsKit_remove_vsync_handler(int id) { assert(id == 7 && handlerLive && semaLive); handlerLive = 0; }
 static int rmOnVSync(int) { return 0; }
+@VSYNC_INIT@
+@VSYNC_END@
 
 struct Renderer {
     short int vmode_ = -1;
@@ -145,11 +152,17 @@ int main()
     for (int m = 0; m < NUM_RM_VMODES; m++) if (rm_mode_table[m].passes == 1) to(m);
     assert(priorityWrites == writes);
 
-    puts("hires thread priority: ok");
+    r.end(); assert(!semaLive && !handlerLive);
+    failSema = 1; to(2); assert(!semaLive && !handlerLive && vsyncSema < 0); r.end();
+    failSema = 0; failHandler = 1; to(2); assert(!semaLive && !handlerLive && vsyncSema < 0); r.end();
+    failHandler = 0; to(2); assert(semaLive && handlerLive); r.end(); assert(!semaLive && !handlerLive);
+
+    puts("hires thread priority and VSync lifecycle: ok");
     return 0;
 }
 '''
 program = program.replace('@TABLE@', table).replace('@SETMODE@', set_mode).replace('@END@', end)
+program = program.replace('@VSYNC_INIT@', function_text(src, 'static int rmVSyncInit()')).replace('@VSYNC_END@', function_text(src, 'static void rmVSyncEnd(int &handler)'))
 
 with tempfile.TemporaryDirectory() as tmp:
     c = Path(tmp) / 'hires_priority.cpp'

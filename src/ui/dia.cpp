@@ -604,14 +604,12 @@ static void diaRenderItem(int x, int y, struct UIItem *item, int selected, int h
         }
     }
 
-    // The selected row's full-width bar (diaRenderUI) replaces the box while browsing; the box comes back while the
-    // value is being changed (an enum or a number), so editing still looks different from browsing.
-    if (selected && (haveFocus || !diaRowBarShown))
-        diaDrawBoundingBox(x, y, *w, *h, haveFocus);
-    else if (selected && diaRowBarShown == DIA_ROW_BAR_PARTS && item->type != UI_BUTTON && item->type != UI_ENUM)
-        // One of several values on the line (a part of an IP address): a short line under it, inside the row's bar,
-        // says which one Left/Right is on. The box is kept for changing a value.
-        rmDrawRect(x - 2, y + *h + 4, *w + 4, 3, gTheme->selTextColor | GS_SETREG_RGBA(0, 0, 0, 0x80));
+    // The row bar is drawn behind the text. Mark an actively edited value below its text, never with another
+    // fill over it (#743). A thicker underline distinguishes editing from browsing a multi-control row.
+    if (selected && (haveFocus || !diaRowBarShown ||
+                     (diaRowBarShown == DIA_ROW_BAR_PARTS && item->type != UI_BUTTON && item->type != UI_ENUM)))
+        rmDrawRect(x - 2, y + *h + 4, *w + 4, haveFocus ? 4 : 3,
+                   haveFocus || diaRowBarShown ? setuiAccent(0x80) : setuiInk(0x80));
 
     if (item->fixedWidth != 0) {
         int newSize;
@@ -903,7 +901,7 @@ void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFo
     int rowStart = 1;                // rc is the first item of its line (the selected row's bar is drawn there)
     // The selected row gets a bar in the selected-text colour across the whole line, label and value, in place of
     // the box around the value: with many settings on a page the box alone is hard to follow. An OK button row,
-    // and a row whose bar is out of view, keep the box.
+    // and a row whose bar is out of view, keep a value underline.
     diaRowBarShown = 0;
     const int rowBar = cur != NULL && cur->type != UI_OK;
     if (pane) // while the category list has the cursor the rows are a look inside, at about half strength
@@ -957,7 +955,7 @@ void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFo
             rowStart = 0;
             diaRowLit = rowBar && diaRowHolds(rc, cur);
             if (rowBar && diaRowHolds(rc, cur)) {
-                // The value's box spans y .. y + h + 10 (diaDrawBoundingBox); the bar takes the same height.
+                // The value pill spans y .. y + h + 10; the bar takes the same height.
                 const int barH = diaItemHeight(cur, spacingH, 0) + 10;
                 if (y >= y0 && y + barH <= viewBottom + 10) {
                     // Left/Right move between the controls of a line: with more than one, the selected one is underlined.
