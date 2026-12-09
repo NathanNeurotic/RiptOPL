@@ -2032,9 +2032,10 @@ int BdmSource::update(item_list_t *itemList)
         // Ordinary BDM devices merge both cores. UDPBD deliberately publishes Ember ONLY:
         // POPSTARTER resets the IOP and cannot restore that network block device, while Ember keeps
         // the live mount. A listed row must never be a title this transport cannot launch.
-        int r = (pDeviceData->bdmDeviceType == BDM_TYPE_UDPBD) ?
-                    cueFillGameList(ps1Prefix, &pDeviceData->bdmPs1Games) :
-                    ps1FillGameList(ps1Prefix, &pDeviceData->bdmPs1Games, pDeviceData->bdmPs1GameCount);
+        int r = ps1ReadCachedList(ps1Prefix, &pDeviceData->bdmPs1Games, pDeviceData->bdmPs1GameCount,
+                                  itemList->mode, pDeviceData->bdmDeviceType,
+                                  (itemList->flags & MODE_FLAG_READ_ONLY) != 0,
+                                  pDeviceData->bdmDeviceType == BDM_TYPE_UDPBD);
         if (r >= 0) // r < 0: transient scan failure -> keep THIS view's last-good (empty if never scanned)
             pDeviceData->bdmPs1GameCount = r;
         // UDPBD scans Ember alone; ignore the union scanner's previous-device retry flag.
