@@ -546,7 +546,7 @@ if 'char *FavSource::rowPrefix(' not in fav or 'int FavSource::ps1SaveDir(' not 
     failures.append("favsupport.cpp: favourites must answer rowPrefix/ps1SaveDir for the owning source")
 
 menusys = text('src/ui/menusys.cpp')
-if '(elems->needsItemConfig || (elems->needsSaveIconConfig && gEnableSaveIcons))' not in menusys:
+if '(elems->needsItemConfig || (elems->needsSaveIconConfig && gEnableSaveIcons && menuSelectedRowView(list) != LIB_VIEW_PS1))' not in menusys:
     failures.append('menusys.cpp: the per-game config must be fetched for SaveIcon only while the setting is on')
 
 if 'intSetting(CONFIG_OPL_ENABLE_SAVE_ICONS, &gEnableSaveIcons, 0)' not in text('src/core/settings.cpp'):

@@ -50,7 +50,7 @@ int GameSource::ps1RowKind(item_list_t *itemList, int id, int *ember)
     return *ember || strcasecmp(row->extension, ".VCD") == 0;
 }
 
-int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, char *out, int outSize, bool verifyNamedId)
+int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, char *out, int outSize, bool verifyNamedId, bool stableId)
 {
     // Favourites match the art value against fav identities (favGetArtMode); keep them name-keyed.
     if (itemList->mode == FAV_MODE || itemList->mode == APP_MODE || !hasGame())
@@ -68,5 +68,7 @@ int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, cha
         ps1RowIdRequest(startup, kind, root); // foreground artwork still corrects mislabeled images
     // Deep artwork lookahead may use a known serial or the filename, but must not
     // open disc images ahead of the visible games. Foreground requests still resolve IDs.
+    if (stableId)
+        return gVcdSupport.rowIdCached(startup, kind, out, outSize, root, true);
     return ps1RowIdCached(startup, kind, out, outSize, root);
 }

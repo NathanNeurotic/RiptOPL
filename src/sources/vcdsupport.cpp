@@ -638,7 +638,7 @@ void ps1RowIdRequest(const char *name, int kind, const char *sourceRoot)
     gVcdSupport.requestRowId(name, kind, 1, sourceRoot);
 }
 
-int VcdSupport::rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot)
+int VcdSupport::rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot, bool stableOnly)
 {
     char parsed[VCD_ID_MAX];
 
@@ -652,6 +652,10 @@ int VcdSupport::rowIdCached(const char *name, int kind, char *idOut, int idSize,
         snprintf(idOut, idSize, "%s", m->id);
         return 1;
     }
+    // ID-only art must not park an absence under a provisional ID that can change later.
+    // A terminal failed inspection still permits the filename's ID as the final fallback.
+    if (stableOnly && m != NULL && m->state != VCD_ID_ABSENT)
+        return 0;
     // Zero-IO provisional id from a PSBBN/BatchKit-style row name (Ember folder names too). A
     // queued verify corrects it later if the name lies.
     if (vcdExtractGameId(name, parsed, sizeof(parsed))) {

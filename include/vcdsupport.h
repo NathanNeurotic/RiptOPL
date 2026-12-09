@@ -344,7 +344,7 @@ public:
     // keeps the caption's zero-IO contract for well-named rows; the metadata path passes 1.
     void requestRowId(const char *name, int kind, int verifyParsedName, const char *sourceRoot = NULL);
     // ps1RowIdCached's body: memo hit or free filename parse, never device IO.
-    int rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL);
+    int rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL, bool stableOnly = false);
     // The device IO behind the memo: resolves one row's disc id, memoizing hit AND miss. I/O thread
     // only (the queued resolve, and ps1RowIdResolve for the CFG Titles pass).
     int resolveRowId(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL);

@@ -175,3 +175,5 @@ HDD page offers no delete, because that would change the partition table.
 - [Favourites storage](FAVORITES-STORAGE.md) for how `favourites.bin` and `recents.bin` are saved.
 - [Fresh-start defaults](DEFAULTS.md) for every setting's starting value.
 - [Fork-gap status](FORK-GAP-STATUS-2026-10-28.md) for the rest of the [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2) port.
+
+**PS1 Art Naming (Theme Settings):** Automatic retains both serial-first and filename fallback. Game ID uses only the resolved ID; Folder/File Name uses only the Ember folder or POPSTARTER VCD basename and does not request disc identification for artwork. Other features (CFG, launch, captions and RetroAchievements) retain their own identity rules. Favourites retain their existing name-addressed artwork routing.

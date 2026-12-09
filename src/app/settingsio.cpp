@@ -1747,6 +1747,8 @@ void _loadConfig()
             if (gMMCEEnableGameID < MMCE_GAMEID_OFF || gMMCEEnableGameID > MMCE_GAMEID_BOTH)
                 gMMCEEnableGameID = MMCE_GAMEID_OFF;
 #endif
+            if (gPs1ArtNaming < PS1_ART_AUTO || gPs1ArtNaming > PS1_ART_NAME)
+                gPs1ArtNaming = PS1_ART_AUTO;
             gCfgTitlesInLists = gCfgTitlesInLists ? 1 : 0;
             if (gPs1Duplicates < PS1_DUP_BOTH || gPs1Duplicates > PS1_DUP_POPSTARTER)
                 gPs1Duplicates = PS1_DUP_BOTH;

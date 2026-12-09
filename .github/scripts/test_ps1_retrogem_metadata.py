@@ -424,6 +424,10 @@ assert 'if (verifyNamedId)' in art_id and 'vcdRequestDisplayId(' not in art_id
 assert 'isPriority != ART_REQUEST_LOOKAHEAD' in elems
 consumer = function(elems, 'GSTEXTURE *getGameImageTextureEx(')
 assert consumer.index('ps1ArtId(') < consumer.index('cacheGetTextureIdOrName(') < consumer.rindex('cacheGetTextureEx(')
+assert consumer.index('gPs1ArtNaming != PS1_ART_NAME') < consumer.index('ps1ArtId(')
+assert 'if (idOnly)\n                    return cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority);' in consumer
+assert 'if (idOnly)\n                return NULL;' in consumer
+assert 'gVcdSupport.rowIdCached(startup, kind, out, outSize, root, true)' in art_id
 # Ember rows are noted with their device root; the scan stays string-only.
 fill = function(cue, 'cueFillGameListUnsorted(') if 'cueFillGameListUnsorted(' in cue else cue
 assert 'gVcdSupport.noteScanDir(entries[i].name, devPrefix, PS1_ROW_CUE);' in fill

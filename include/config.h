@@ -122,6 +122,7 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_ENABLE_ANALOG_NAV          "enable_analog_nav"
 #define CONFIG_OPL_ART_DELAY                  "art_delay"
 #define CONFIG_OPL_COVER_SHAPE                "cover_shape"     // COVER_SHAPE_*: 0 Mixed (absent), 1 PS2, 2 PS1, 3 APP
+#define CONFIG_OPL_PS1_ART_NAMING             "ps1_art_naming"
 #define CONFIG_OPL_COVER_ART                  "cover_art"       // COVER_ART_*: 0 Normal (absent), 1 PSBBN, 2 Crop
 #define CONFIG_OPL_APPS_ART_SOURCE            "apps_art_source" // APPS_ART_SRC_*: 0 the app's own device (absent)
 #define CONFIG_OPL_WIDESCREEN                 "wide_screen"
