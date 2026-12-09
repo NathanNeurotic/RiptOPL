@@ -228,6 +228,8 @@ void guiRenderTextScreen(const char *message, bool drawMenu = true, bool updater
 /* Launch/exit handoff: a black screen with a small spinner in the bottom-right corner, turned a quarter per
    step (0 to 3), drawn frames times. The last one drawn stays on screen until the next program sets up the GS. */
 void guiRenderHandoffStep(int step, int frames);
+// Launch-only, rate-limited redraw; no-op when the renderer lock is busy.
+void guiPumpHandoffFrame();
 /* Main-thread-only fade before an explicit display-mode change. */
 void guiFadeCurrentScreenToBlack(void);
 /* Main-thread launch-only ambient convergence followed by the ordinary fade. */

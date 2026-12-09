@@ -173,7 +173,7 @@ void cacheInit();
  *
  * Signature changed from `void cacheEnd()` when the art thread landed. Safe: it had ZERO callers.
  */
-int cacheEnd(int forceStop);
+int cacheEnd(int forceStop, void (*pump)(void) = nullptr);
 
 /** Once per video frame, from the GUI thread (guiReadPads). Samples held direction for the SIO2
  * defer, and re-wakes the worker if a queue is sitting with nothing running. O(1), never blocks.

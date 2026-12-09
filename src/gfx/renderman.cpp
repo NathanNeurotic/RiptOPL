@@ -20,7 +20,9 @@
 #define __VRAM_SIZE 4194304
 
 GSGLOBAL *gsGlobal;
-s32 guiThreadID; // the thread that waits in endFrame for the VSync to wake it (see there)
+// Dedicated normal-renderer VBlank event (RIPPS2 build 146). No thread wakeup credits
+// can be consumed by unrelated waits. HIRES retains gsKit's own synchronization.
+static int vsyncSema = -1;
 
 static Renderer gRenderer;
 
@@ -198,25 +200,13 @@ void Renderer::endFrame(bool updaterWait)
         if (!gsGlobal->FirstFrame) {
             if (updaterWait)
                 waitUpdaterVsync();
-            else {
-                // A VSync that fired while this frame was still being drawn has already queued a wakeup,
-                // and sleeping on it would return at once and flip in the middle of the scanout. Drop it
-                // (with interrupts off, so a VSync can't land between the two steps and be lost) and wait
-                // for the next one. A slow frame then shows one field late instead of torn.
-                //
-                // The VSync handler wakes the thread that drew this frame. That is the GUI thread, except
-                // when the power button's callback draws the exit fade on libpoweroff's own thread: with the
-                // GUI thread's id fixed here, that thread slept for good on its first fade frame, still
-                // holding the GUI lock, so the menu froze and a tap of the power button never powered off.
-                const s32 self = GetThreadId();
-                DIntr();
-                wakeCount_ = 0;
-                guiThreadID = self;
-                CancelWakeupThread(self);
-                EIntr();
-                SleepThread();
-                wakeCount_ = 0;
-            }
+            else if (vsyncSema >= 0) {
+                // Discard a tick from before the completed frame; the next interrupt
+                // is latched even if it arrives between PollSema and WaitSema.
+                PollSema(vsyncSema);
+                WaitSema(vsyncSema);
+            } else
+                waitUpdaterVsync(); // handler/semaphore allocation failed: bounded GS polling
 
             if (gsGlobal->DoubleBuffering == GS_SETTING_ON) {
                 GS_SET_DISPFB2(gsGlobal->ScreenBuffer[gsGlobal->ActiveBuffer & 1] / 8192,
@@ -245,9 +235,9 @@ void Renderer::discardFrame(void)
 
 void Renderer::onVSync()
 {
-    if (wakeCount_ == 0) {
-        wakeCount_ = 1;
-        iWakeupThread(guiThreadID);
+    if (vsyncSema >= 0) {
+        iPollSema(vsyncSema);
+        iSignalSema(vsyncSema);
     }
 }
 
@@ -257,6 +247,36 @@ static int rmOnVSync(int cause)
 
     ExitHandler();
     return 0;
+}
+
+static int rmVSyncInit()
+{
+    ee_sema_t sema = {};
+    sema.max_count = 1;
+    sema.init_count = 0;
+    vsyncSema = CreateSema(&sema);
+    if (vsyncSema < 0)
+        return -1;
+
+    const int handler = gsKit_add_vsync_handler(&rmOnVSync);
+    if (handler < 0) {
+        DeleteSema(vsyncSema);
+        vsyncSema = -1;
+    }
+    return handler;
+}
+
+static void rmVSyncEnd(int &handler)
+{
+    // Stop the interrupt before releasing the semaphore it signals.
+    if (handler >= 0) {
+        gsKit_remove_vsync_handler(handler);
+        handler = -1;
+    }
+    if (vsyncSema >= 0) {
+        DeleteSema(vsyncSema);
+        vsyncSema = -1;
+    }
 }
 
 void Renderer::init()
@@ -277,8 +297,6 @@ void Renderer::init()
 
     order_ = 0;
 
-    wakeCount_ = 0;
-    guiThreadID = GetThreadId();
 }
 
 int Renderer::setMode(int force)
@@ -300,7 +318,7 @@ int Renderer::setMode(int force)
             gsGlobal = gsKit_hires_init_global();
         } else {
             gsGlobal = gsKit_init_global();
-            vsyncId_ = gsKit_add_vsync_handler(&rmOnVSync);
+            vsyncId_ = rmVSyncInit();
         }
         gsGlobal->Mode = rm_mode_table[vmode_].mode;
         gsGlobal->Width = rm_mode_table[vmode_].width;
@@ -444,8 +462,8 @@ void Renderer::end(void)
         hiresThread_ = -1;
         hiresPriority_ = -1;
     } else {
+        rmVSyncEnd(vsyncId_);
         gsKit_deinit_global(gsGlobal);
-        gsKit_remove_vsync_handler(vsyncId_);
     }
 
     gsKit_TexManager_flush();
