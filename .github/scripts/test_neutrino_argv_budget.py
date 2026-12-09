@@ -319,7 +319,8 @@ int main(void)
             }
     }
     const char *badDiscArgs[] = {"-dvd=usb:game.iso", "-bsd=usb", "-bsdfs=bd", "-elf=other.elf",
-                                 "-cwd=mass:/other", "-cfg=other", "-qb", "-mc0=card.bin", "-logo"};
+                                 "-cwd=mass:/other", "-cfg=other", "-qb", "-mc0=card.bin", "-logo",
+                                 "-qbextra", "-logoextra", "--b -cwd=mass:/other", "-ra=stale"};
     for (unsigned i = 0; i < sizeof(badDiscArgs) / sizeof(badDiscArgs[0]); ++i) {
         snprintf(gNeutrinoArgs, sizeof(gNeutrinoArgs), "%s", badDiscArgs[i]);
         beforeLoads = loads;

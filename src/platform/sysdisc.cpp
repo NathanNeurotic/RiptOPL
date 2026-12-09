@@ -275,8 +275,11 @@ int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void))
 
 // ESR media looks like DVD-Video until Neutrino installs its ESR modules.
 // Never require SYSTEM.CNF or a disc key from that media before the handoff.
-int sysLaunchDiscNeutrino(int (*progress)(void), bool esr)
+int sysProbeNeutrinoDisc(int (*progress)(void), bool esr, char *gameid, int gameidSize)
 {
+    if (gameid == NULL || gameidSize <= 0)
+        return -3;
+    gameid[0] = '\0';
 #ifdef RETROACHIEVEMENTS
     if (host::launch().discCheckBusy())
         return -1;
@@ -289,19 +292,19 @@ int sysLaunchDiscNeutrino(int (*progress)(void), bool esr)
 
     // Original media can supply a GameID for MMCE, but Neutrino itself owns
     // boot-file discovery. Failure to read the native boot path is not fatal.
-    char path[64], gameid[32] = {};
+    char path[64];
     if (!esr && sysReadDiscBootPath(path, sizeof(path)) == 0) {
         const char *start = path;
         for (const char *q = path; *q; ++q)
             if (*q == '\\' || *q == '/' || *q == ':')
                 start = q + 1;
         size_t len = strcspn(start, ";");
-        if (len && len < sizeof(gameid)) {
+        if (len && len < (size_t)gameidSize) {
             memcpy(gameid, start, len);
             gameid[len] = '\0';
         }
     }
-    return sysLaunchNeutrinoPhysicalDisc(esr, gameid);
+    return 0;
 }
 
 #ifdef PADEMU

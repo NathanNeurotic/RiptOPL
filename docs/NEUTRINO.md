@@ -17,9 +17,30 @@ entry and Launchstation's existing disc arguments retain their old behavior.
 Neutrino uses the existing installation search and its own optical drive:
 `-bsd=no -dvd=no -elf=auto` for originals, or `-bsd=no -dvd=esr -elf=auto`
 for ESR. The resolved runtime's working directory is passed automatically.
-Global video/GSM and compatible launch arguments are forwarded; image,
-backing-store, VMC, HDD, custom ELF/config/working-directory and quick-boot
-overrides are refused rather than allowed to replace the selected disc mode.
+Global video/GSM and optical-safe arguments (`-gsm=`, `-gc=`, `-dbc`, and
+`-logo` on original discs only) are forwarded. Other active extra arguments,
+including image/backing-store, VMC, HDD, custom ELF/config/working-directory,
+quick boot and ELF argument tails, are refused rather than allowed to replace
+the selected disc mode. Disabled `# Neutrino Core (External Loader)
+
+This fork can hand a game off to an **external [Neutrino](https://github.com/ps2max32/neutrino) ELF**
+instead of OPL's built-in EE core, on a **per-game** basis. This is useful for titles that
+boot better under Neutrino, or for users who prefer Neutrino's loader and its launch flags.
+
+> The core selector and the launch-args fields described here are specific to this fork.
+
+## Physical discs
+
+The Start menu's **Launch Disc** selector offers **Native (PS2)** (the existing
+PS2LOGO/PADEMU path), **Neutrino** (original PS2 CDs and DVDs), and
+**Neutrino (ESR)** (ESR-patched DVDs, experimental). The selected mode is not
+saved; Native is focused each time. The separate RetroAchievements disc
+entry and Launchstation's existing disc arguments retain their old behavior.
+
+Neutrino uses the existing installation search and its own optical drive:
+`-bsd=no -dvd=no -elf=auto` for originals, or `-bsd=no -dvd=esr -elf=auto`
+for ESR. The resolved runtime's working directory is passed automatically.
+ options are ignored.
 The ESR route does not use the PS2 logo or require the native disc boot-file
 probe. A DVD-Video report is only a media-type gate, not proof of ESR patching;
 choose ESR only for a known ESR-patched disc. Native still rejects DVD-Video.

@@ -2639,7 +2639,7 @@ void menuHandleInputMenu()
             if (method == 1)
                 discResult = sysLaunchDisc(&guiRenderProbeFrame);
             else if (method == 2 || method == 3)
-                discResult = sysLaunchDiscNeutrino(&guiRenderProbeFrame, method == 3);
+                discResult = sbLaunchDiscNeutrino(&guiRenderProbeFrame, method == 3);
             if (discResult < 0 && discResult != SYS_DISC_CANCELLED)
                 guiMsgBox(_l(_STR_DISC_LAUNCH_ERR), 0, NULL);
         } else if (id == MENU_RANDOM_GAME) {

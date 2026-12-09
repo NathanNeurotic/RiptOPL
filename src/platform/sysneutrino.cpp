@@ -34,7 +34,6 @@ constexpr int SYS_DISC_NODISC_MS = 2000;
 #include "include/pad.h"
 #include "include/system.h"
 #include "include/elfldr_args.h"
-#include "include/supportbase.h"
 #ifdef RETROACHIEVEMENTS
 #include "include/discsupport.h"
 #endif
@@ -1222,15 +1221,28 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
     const int physicalDisc = esrDisc || !strcmp(driver, "disc");
     const char *deviceName = physicalDisc ? "no" : getDeviceName(driver);
     if (physicalDisc) {
-        // The selected optical mode, auto boot ELF and resolved runtime must
-        // not be replaced by image-launch defaults or arbitrary config files.
-        const char *const incompatible[] = {"-dvd=", "-bsd=", "-bsdfs=", "-elf=", "-cwd=", "-cfg=", "-qb",
-                                            "-mc0=", "-mc1=", "-ata0=", "-ata1=", "-ata0id=", "-ata1id="};
-        for (unsigned i = 0; i < sizeof(incompatible) / sizeof(incompatible[0]); ++i)
-            if (neutrinoArgHasActiveFlag(gNeutrinoArgs, incompatible[i]) || neutrinoArgHasActiveFlag(extraArgs, incompatible[i]))
-                return -1;
-        if (esrDisc && (neutrinoArgHasActiveFlag(gNeutrinoArgs, "-logo") || neutrinoArgHasActiveFlag(extraArgs, "-logo")))
-            return -1;
+        // Only optical-safe options are allowed. Upstream matches some
+        // switches by prefix (-qb, -logo, --b) and processes -cwd even in
+        // the ELF tail, so an exact blacklist is not sufficient.
+        const char *const scopes[] = {gNeutrinoArgs, extraArgs};
+        for (unsigned i = 0; i < sizeof(scopes) / sizeof(scopes[0]); ++i) {
+            const char *arg = scopes[i];
+            if (arg == NULL)
+                continue;
+            while (*arg) {
+                arg += strspn(arg, " \t");
+                const size_t len = strcspn(arg, " \t");
+                if (!len)
+                    break;
+                if (*arg != '$' &&
+                    !(len > 5 && !strncmp(arg, "-gsm=", 5)) &&
+                    !(len > 4 && !strncmp(arg, "-gc=", 4)) &&
+                    !(len == 4 && !strncmp(arg, "-dbc", 4)) &&
+                    !(!esrDisc && len == 5 && !strncmp(arg, "-logo", 5)))
+                    return -1;
+                arg += len;
+            }
+        }
         if (esrDisc)
             EnablePS2Logo = 0;
     }
@@ -1279,9 +1291,11 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
         argv[argc++] = (char *)neutrinoPath;
 
     if (physicalDisc) {
-        argv[argc++] = "-bsd=no";
-        argv[argc++] = esrDisc ? (char *)"-dvd=esr" : (char *)"-dvd=no";
-        argv[argc++] = "-elf=auto";
+        static char discBsd[] = "-bsd=no", discDvd[] = "-dvd=no";
+        static char discEsr[] = "-dvd=esr", discElf[] = "-elf=auto";
+        argv[argc++] = discBsd;
+        argv[argc++] = esrDisc ? discEsr : discDvd;
+        argv[argc++] = discElf;
     } else if (!strcmp(deviceName, "apa")) {
         snprintf(bsd, sizeof(bsd), "-bsd=ata");
         if (argc < argvMax)
@@ -1571,7 +1585,7 @@ void sysLaunchNeutrino(const char *driver, const char *path, const char *startup
 
 // Require the ESR config and its modules from the same runtime and layout.
 // Their presence is a necessary check, not proof of a particular binary revision.
-static bool sysNeutrinoDiscRuntimeReady(const char *elf, bool esr)
+bool sysNeutrinoDiscRuntimeReady(const char *elf, bool esr)
 {
     const char *slash = sysLastPathSeparator(elf);
     if (slash == NULL)
@@ -1611,41 +1625,12 @@ static bool sysNeutrinoDiscRuntimeReady(const char *elf, bool esr)
     return true;
 }
 
-int sysLaunchNeutrinoPhysicalDisc(bool esr, const char *gameid)
+// Run the exact physical-disc argv preflight while the caller's menu is alive.
+int sysNeutrinoDiscArgsPreflight(const char *elf, bool esr)
 {
-    const char *resolved = sbResolveNeutrinoPath(NULL);
-    char elf[320];
-    if (resolved == NULL || strlen(resolved) >= sizeof(elf)) {
-        host::ui().warningId(_STR_DISC_NEUTRINO_MISSING, 6);
-        return SYS_DISC_CANCELLED; // already explained; do not show a second generic error
-    }
-    snprintf(elf, sizeof(elf), "%s", resolved);
-    if (!sysNeutrinoDiscRuntimeReady(elf, esr)) {
-        host::ui().warningId(_STR_DISC_ESR_RUNTIME, 6);
-        return SYS_DISC_CANCELLED;
-    }
-
-    const char *driver = esr ? "esr-disc" : "disc";
-    // Null startup deliberately prevents stale per-game RA/cheat arguments from
-    // being attached to the physical launch; Neutrino discovers SYSTEM.CNF itself.
-    const int result = sysRunNeutrinoLaunch(driver, "", NULL, 0, esr ? 0 : gPS2Logo,
-                                            elf, "", gNeutrinoVideoDefault, gNeutrinoGsmCompDefault, 0, -1, NULL, 1);
-    if (result == NEUTRINO_LAUNCH_DECLINED)
-        return SYS_DISC_CANCELLED;
-    if (result < 0) {
+    const int result = sysRunNeutrinoLaunch(esr ? "esr-disc" : "disc", "", NULL, 0, esr ? 0 : gPS2Logo,
+                                           elf, "", gNeutrinoVideoDefault, gNeutrinoGsmCompDefault, 0, -1, NULL, 1);
+    if (result < 0 && result != NEUTRINO_LAUNCH_DECLINED)
         host::ui().warningId(_STR_DISC_NEUTRINO_ARGS, 6);
-        return SYS_DISC_CANCELLED;
-    }
-
-    if (!esr && gameid != NULL && gameid[0] != '\0')
-        mmceSendGameID(gameid, elf, 0);
-    const int mode = host::app().pathToMode(elf);
-    // Keep the loader's mount, not a fictitious ISO/game device. For MC/host
-    // paths with no registered source mode use the Apps-style spare policy.
-    host::app().deinitEx(sbNeutrinoDeinitException(elf), mode >= 0 ? mode : IO_MODE_SELECTED_ALL_SPARE, mode);
-    sysRunNeutrinoLaunch(driver, "", NULL, 0, esr ? 0 : gPS2Logo,
-                         elf, "", gNeutrinoVideoDefault, gNeutrinoGsmCompDefault, 0, -1, NULL, 0);
-    // A failed external handoff cannot return to the already-deinitialized menu.
-    LoadExecPS2("rom0:OSDSYS", 0, NULL);
-    return 0;
+    return result < 0 ? SYS_DISC_CANCELLED : 0;
 }

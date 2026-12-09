@@ -332,7 +332,7 @@ run('physical_neutrino_media', r'''
 #include <string.h>
 constexpr int SYS_DISC_CANCELLED = -4;
 constexpr int SCECdPS2DVD = 0x14, SCECdPS2CD = 0x12, SCECdDVDV = 0xfe, SCECdNODISC = 0;
-static int media, reads, launches, lastEsr, readResult;
+static int media, reads, readResult;
 static const char *boot = "cdrom0:\\BOOT\\SLUS_201.74;1";
 static char lastId[32];
 static int sysDiscMediaType(int (*progress)(void)) {
@@ -343,33 +343,28 @@ static int sysReadDiscBootPath(char *path, int size) {
     snprintf(path, size, "%s", boot);
     return readResult;
 }
-static int sysLaunchNeutrinoPhysicalDisc(bool esr, const char *id) {
-    ++launches;
-    lastEsr = esr;
-    snprintf(lastId, sizeof(lastId), "%s", id);
-    return 0;
-}
 static int cancel(void) { return 1; }
 ''' + disc_dispatch + r'''
 int main(void) {
     char path[64];
     media = SCECdDVDV;
     assert(sysGetDiscBootPath(path, sizeof(path), NULL) == -2 && reads == 0);
-    assert(sysLaunchDiscNeutrino(NULL, false) == -2 && launches == 0);
-    assert(sysLaunchDiscNeutrino(cancel, true) == SYS_DISC_CANCELLED && launches == 0);
-    assert(sysLaunchDiscNeutrino(NULL, true) == 0 && launches == 1 && lastEsr && reads == 0 && !lastId[0]);
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == -2 && reads == 0);
+    assert(sysProbeNeutrinoDisc(cancel, true, lastId, sizeof(lastId)) == SYS_DISC_CANCELLED && reads == 0);
+    assert(sysProbeNeutrinoDisc(NULL, true, lastId, sizeof(lastId)) == 0 && reads == 0 && !lastId[0]);
     media = SCECdPS2CD;
-    assert(sysLaunchDiscNeutrino(NULL, true) == -2 && launches == 1);
+    assert(sysProbeNeutrinoDisc(NULL, true, lastId, sizeof(lastId)) == -2 && reads == 0);
     assert(sysGetDiscBootPath(path, sizeof(path), NULL) == 0 && !strcmp(path, boot) && reads == 1);
-    assert(sysLaunchDiscNeutrino(NULL, false) == 0 && launches == 2 && !lastEsr && !strcmp(lastId, "SLUS_201.74"));
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == 0 && !strcmp(lastId, "SLUS_201.74"));
     media = SCECdPS2DVD;
     readResult = -3;
     assert(sysGetDiscBootPath(path, sizeof(path), NULL) == -3);
-    assert(sysLaunchDiscNeutrino(NULL, false) == 0 && launches == 3 && !lastId[0]);
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == 0 && !lastId[0]);
     media = SCECdNODISC;
-    assert(sysLaunchDiscNeutrino(NULL, false) == -2 && sysLaunchDiscNeutrino(NULL, true) == -2 && launches == 3);
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == -2);
+    assert(sysProbeNeutrinoDisc(NULL, true, lastId, sizeof(lastId)) == -2);
     media = -1;
-    assert(sysLaunchDiscNeutrino(NULL, false) == -1 && launches == 3);
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == -1);
     puts("PASS: optical media selection, cancellation, native boot-path contract and ESR bypass");
 }
 ''')

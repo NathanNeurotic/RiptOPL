@@ -28,8 +28,9 @@ void sysExecExit(int toMenuChoice);
 #ifdef __cplusplus
 // Launchstation may pass disc,<enabled>,<pad settings>,<macro settings> for this launch.
 int sysLaunchDisc(int (*progress)(void), const char *discArg = nullptr);
-int sysLaunchDiscNeutrino(int (*progress)(void), bool esr);
-int sysLaunchNeutrinoPhysicalDisc(bool esr, const char *gameid);
+int sysProbeNeutrinoDisc(int (*progress)(void), bool esr, char *gameid, int gameidSize);
+bool sysNeutrinoDiscRuntimeReady(const char *elf, bool esr);
+int sysNeutrinoDiscArgsPreflight(const char *elf, bool esr);
 #endif
 int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void));
 
