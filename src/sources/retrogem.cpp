@@ -45,6 +45,7 @@ typedef struct
     FILE *file;
     long baseOffset;
     ps1_image_layout_t layout;
+    long nextOffset;
 } ps1_image_reader_t;
 
 static unsigned int retrogemReadLe32(const unsigned char *p)
@@ -193,14 +194,24 @@ static int retrogemReadSector(ps1_image_reader_t *reader, unsigned int lba, unsi
 
     sectorSize = (reader->layout == PS1_IMAGE_RAW_2352) ? PS1_RAW_SECTOR_SIZE : PS1_SECTOR_DATA_SIZE;
     offset = reader->baseOffset + (long)lba * sectorSize;
-    if (fseek(reader->file, offset, SEEK_SET) != 0)
+    // Sequential ISO9660 sectors do not need another fseek/stat round trip.
+    // A failed or short read invalidates the tracked position.
+    if (reader->nextOffset != offset && fseek(reader->file, offset, SEEK_SET) != 0) {
+        reader->nextOffset = -1;
         return 0;
+    }
+    reader->nextOffset = -1;
 
-    if (reader->layout == PS1_IMAGE_COOKED_2048)
-        return fread(data, 1, PS1_SECTOR_DATA_SIZE, reader->file) == PS1_SECTOR_DATA_SIZE;
+    if (reader->layout == PS1_IMAGE_COOKED_2048) {
+        if (fread(data, 1, PS1_SECTOR_DATA_SIZE, reader->file) != PS1_SECTOR_DATA_SIZE)
+            return 0;
+        reader->nextOffset = offset + sectorSize;
+        return 1;
+    }
 
     if (fread(raw, 1, sizeof(raw), reader->file) != sizeof(raw))
         return 0;
+    reader->nextOffset = offset + sectorSize;
 
     if (raw[15] == 1) {
         dataOffset = 16;
@@ -400,7 +411,7 @@ static int retrogemTryImageLayout(FILE *file, long baseOffset, ps1_image_layout_
     // Each layout seeks to its own PVD. Clear the previous attempt's stream
     // error/EOF state, without reopening the same image on the device.
     clearerr(file);
-    ps1_image_reader_t reader = {file, baseOffset, layout};
+    ps1_image_reader_t reader = {file, baseOffset, layout, -1};
     return retrogemParseReader(&reader, gameID, maxLen);
 }
 
@@ -487,9 +498,12 @@ static int retrogemCueResolveDataFile(const char *cuePath, char *out, size_t out
         return 0;
     out[0] = '\0';
 
+    alignas(64) char readBuffer[1024];
     cue = fopen(cuePath, "rb");
     if (cue == NULL)
         return 0;
+    if (!strncmp(cuePath, "udpfs:", 6))
+        setvbuf(cue, readBuffer, _IOFBF, sizeof(readBuffer));
 
     while (fgets(line, sizeof(line), cue) != NULL) {
         char token[256];
@@ -555,9 +569,12 @@ static int retrogemCueResolveDataFile(const char *cuePath, char *out, size_t out
 
 static int retrogemGetDiscImageGameID(const char *path, int isVcd, char *gameID, size_t maxLen)
 {
+    alignas(64) char readBuffer[1024];
     FILE *file = fopen(path, "rb");
     if (file == NULL)
         return 0;
+    if (!strncmp(path, "udpfs:", 6))
+        setvbuf(file, readBuffer, _IOFBF, sizeof(readBuffer));
 
     // Preserve the format priority: VCD header, raw BIN, then cooked ISO.
     // Every attempt uses the same open image, including on slow devices.

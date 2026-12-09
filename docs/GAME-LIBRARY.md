@@ -156,20 +156,19 @@ OPL Manager names too) and its cheats go, and so does its line in `hidden.txt`.
 Delete is still refused on a starred game and on the Favourites page: unstar it first. The APA
 HDD page offers no delete, because that would change the partition table.
 
-## Game art: JPG, any letter case and OPL Manager names
+## Game art: PNG, any letter case and OPL Manager names
 
-- Art can be `.png`, `.jpg` or `.jpeg`. A JPG saved with a `.png` name loads too, because the
-  decoder reads the file's bytes, not its name. JPGs are shrunk while they decode: backgrounds to
-  720 x 512, other art to 512 on the longer side.
-- In an `ART` folder that RiptOPL lists, file names match in any letter case:
-  `Slus_123.45_cov.JPG` is found for `SLUS_123.45_COV`. This matters on the APA HDD, whose PFS
-  minds case. SMB, UDPFS and unlisted folders still try `<name>.png`, then `.jpg`, then `.jpeg`.
-- OPL Manager's names `_BG_00`, `_SCR_00` and `_SCR_01` are tried when `_BG`, `_SCR` and `_SCR2`
-  are missing, and the other way round, in `ART` folders and in the `ART` .tar. The .tar also
-  reads JPG members.
-- Theme images still load only as `<path>.png`.
-
-JPG support costs about 261 KB in the ELF (101 KB packed).
+- RiptOPL loads PNG artwork only, including artwork in ART archives. Convert existing
+  JPG/JPEG files to real PNG files; renaming their extension does not convert them.
+  JPEG files are not removed automatically.
+- In indexed ART folders, file names match in any letter case:
+  `Slus_123.45_cov.PNG` is found for `SLUS_123.45_COV`. SMB, UDPFS and unlisted
+  folders use the existing direct `<name>.png` lookup.
+- OPL Manager aliases `_BG_00`, `_SCR_00` and `_SCR_01` still work in loose art
+  and ART archives. Theme images remain PNG-only.
+- Removing the JPEG decoder eliminates the two extra format probes on missing art
+  and avoids linking libjpeg. PNG sizes should still be appropriate for the PS2;
+  converting a large JPEG to PNG does not guarantee a smaller file.
 
 ## See also
 

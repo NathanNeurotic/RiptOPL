@@ -74,7 +74,7 @@ static u8 gArtStack[ART_THREAD_STACK_SIZE] __attribute__((aligned(16)));
 //       non-fatal (tarParseFile ignores the result) and happens only when the archive changes, but it
 //       is the thing to instrument first if a .tar-enabled build ever feels worse than a plain one.
 //   DEFAULT PATH: gEnableArtTar ships 0, so none of the above is reachable unless the user opts in.
-// The archive's member for a piece of art: "<value>_<suffix>." and then OPL Manager's name for the same piece
+// The archive's member for a piece of art: "<value>_<suffix>.png" and then OPL Manager's name for the same piece
 // (_BG_00, _SCR_00, _SCR_01 for _BG, _SCR, _SCR2, and the other way), as the loose-file lookup tries them.
 static TarEntryBase *artTarFindPiece(const char *value, const char *suffix, int exact)
 {
@@ -85,17 +85,17 @@ static TarEntryBase *artTarFindPiece(const char *value, const char *suffix, int 
     int hasAlias = snprintf(artPath, sizeof(artPath), "ART/%s_%s", value, suffix) < (int)sizeof(artPath) &&
                    texArtAlias(artPath, alias, sizeof(alias));
 
-    if (snprintf(prefix, sizeof(prefix), "%s_%s.", value, suffix) >= (int)sizeof(prefix))
+    if (snprintf(prefix, sizeof(prefix), "%s_%s.png", value, suffix) >= (int)sizeof(prefix))
         return NULL;
-    entry = exact ? tarFindPrefixExact(TAR_KIND_ART, prefix) : tarFindPrefix(TAR_KIND_ART, prefix);
-    if (entry == NULL && hasAlias && snprintf(prefix, sizeof(prefix), "%s.", alias + 4) < (int)sizeof(prefix))
-        entry = exact ? tarFindPrefixExact(TAR_KIND_ART, prefix) : tarFindPrefix(TAR_KIND_ART, prefix);
+    entry = exact ? tarFindExact(TAR_KIND_ART, prefix) : tarFind(TAR_KIND_ART, prefix);
+    if (entry == NULL && hasAlias && snprintf(prefix, sizeof(prefix), "%s.png", alias + 4) < (int)sizeof(prefix))
+        entry = exact ? tarFindExact(TAR_KIND_ART, prefix) : tarFind(TAR_KIND_ART, prefix);
     if (entry == NULL)
         LOG("ART TAR: '%s_%s' not in the archive index\n", value, suffix);
     return entry;
 }
 
-// The member read whole and decoded, PNG or JPG (RIPPS2 build 118 by akilluminati47: packs hold both).
+// Read and decode the selected PNG member.
 static int artTarDecode(TarEntryBase *entry, const char *value, const char *suffix, GSTEXTURE *texture)
 {
     void *buffer;
@@ -113,7 +113,7 @@ static int artTarDecode(TarEntryBase *entry, const char *value, const char *suff
         return -1;
     }
 
-    result = texLoadArtFromMemory(texture, buffer, entry->rawSize, !strncmp(suffix, "BG", 2));
+    result = texLoadFromMemory(texture, buffer, entry->rawSize);
     if (result < 0)
         LOG("ART TAR: '%s_%s' found (%u bytes) but could not be decoded (%d)\n", value, suffix, entry->rawSize, result);
     free(buffer);
