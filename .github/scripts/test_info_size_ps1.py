@@ -126,12 +126,14 @@ print("PASS: info-page moves re-request #Size; HDD scans keep mounted-only sizes
 worker_program = r'''
 #include <assert.h>
 #include <stddef.h>
+#include <initializer_list>
 #define CONFIG_ITEM_SIZE "#Size"
 enum { LIB_VIEW_PS1 = 1 };
+enum { BDM_MODE = 0, BDM_MODE_LAST = 7, ETH_MODE = 8, HDD_MODE = 9, MMCE_MODE = 10, UDPFS_MODE = 11, MMCE_MODE1 = 12, FAV_MODE = 13 };
 struct config_set_t { int size; int savedSetting; };
 struct base_game_info_t { unsigned int sizeMB; };
 struct item_list_t { int mode; int view; };
-static item_list_t ata = {1, LIB_VIEW_PS1}, other = {2, LIB_VIEW_PS1}, ps2 = {1, 0};
+static item_list_t ata = {1, LIB_VIEW_PS1}, other = {FAV_MODE, LIB_VIEW_PS1}, ps2 = {1, 0};
 static item_list_t *itemConfigList;
 static int itemConfigId, menuSemaId;
 static unsigned int itemConfigGeneration;
@@ -142,10 +144,10 @@ static base_game_info_t row;
 namespace raii { struct SemaLock { explicit SemaLock(int) {} }; }
 static bool menuInfoSizeStillWanted(item_list_t *, int, unsigned int) { return wanted; }
 static int libListRowView(item_list_t *list, int) { return list->view; }
-static bool bdmModeIsATA(int mode) { return mode == 1; }
+static bool isMmceMode(int mode) { return mode == MMCE_MODE || mode == MMCE_MODE1; }
 static bool bgmDiscretionaryIoAllowed() { return bgmAllowed; }
 static void DelayThread(int) { ++sleeps; wanted = false; }
-static bool configGetInt(config_set_t *c, const char *, int *value) { *value = c->size; return true; }
+static bool configGetInt(config_set_t *c, const char *, int *value) { *value = c->size; return c->size != 0; }
 static void configSetInt(config_set_t *c, const char *, int size) { c->size = size; }
 static config_set_t *configAlloc(int, void *, void *) { return new config_set_t{0, 0}; }
 static void configFree(config_set_t *c) { delete c; }
@@ -197,6 +199,12 @@ int main() {
     delete itemConfig; itemConfig = NULL;
     menuResolveInfoSizeRequest(&ata, 7, 1);
     assert(fullReads == 1 && sizeReads == 0 && itemConfig->size == 456);
+    for (int mode : {BDM_MODE, BDM_MODE_LAST, ETH_MODE, HDD_MODE, MMCE_MODE, MMCE_MODE1, UDPFS_MODE}) {
+        item_list_t device = {mode, LIB_VIEW_PS1};
+        reset(&device, 0);
+        menuResolveInfoSizeRequest(&device, 7, 1);
+        assert(fullReads == 0 && sizeReads == 1 && itemConfig->size == 123);
+    }
     reset(&other, 0);
     menuResolveInfoSizeRequest(&other, 7, 1);
     assert(fullReads == 1 && sizeReads == 0);
