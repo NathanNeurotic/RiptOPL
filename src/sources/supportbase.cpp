@@ -2,6 +2,7 @@
 #include "include/diaglog.h"
 #include "include/host.h"
 #include <limits.h>
+#include <string.h>
 #include "include/opl.h"
 #include "include/riptlite.h"
 #include "include/lang.h"

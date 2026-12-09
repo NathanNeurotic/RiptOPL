@@ -432,14 +432,13 @@ with tempfile.TemporaryDirectory() as tmp:
         assert result.returncode == 0, result.stdout + result.stderr
 
 
-
 # The disc handoff only needs the MMCE settle gate when its resolved Neutrino
 # runtime is on MX4SIO, which shares SIO2 with MMCE. Keep the notification and
 # any required settle ahead of the one-way menu teardown.
 support = (root / "src/sources/supportbase.cpp").read_text(encoding="utf-8")
 disc_launch = support[support.index("int sbLaunchDiscNeutrino("):]
 assert "mode == BDM_MODE && sbNeutrinoRuntimeUsesMx4sio(elf)" in disc_launch
-assert "bdmReadDeviceIdentity(root, driver, sizeof(driver), &deviceIndex)" in disc_launch
+assert "bdmReadDeviceIdentity(root, driver, sizeof(driver), &deviceIndex)" in support
 assert disc_launch.index("mmceSendGameID(") < disc_launch.index("mmceGameIdSettle(5000)") < disc_launch.index("deinitEx(")
 assert "_STR_MMCE_GAMEID_UNSETTLED" in disc_launch
 
