@@ -14,12 +14,14 @@ def function(signature):
 
 
 asset_type = source[source.index('typedef struct {\n    char names[24][4];'):source.index('} UdpfsAssetNames;') + len('} UdpfsAssetNames;')]
-discover = asset_type + '\n' + function('static int udpfsReadAssetNames(') + '\n' + function('static void udpfsDiscoverLanguages(')
+support_source = (ROOT / 'src/sources/supportbase.cpp').read_text(encoding='utf-8')
+folder_bits = support_source[support_source.index('static const char *const basicFolders[]'):support_source.index('static void sbCreateFoldersFromList(')]
+discover = folder_bits + '\n' + asset_type + '\n' + function('static int udpfsReadAssetNames(') + '\n' + function('static void udpfsDiscoverLanguages(')
 waiter = function('static void udpfsSetWaitingForServer(')
 needs = function('int UdpfsSource::needsUpdate(')
-assert needs.index('udpfsDiscoverAssets();') < needs.index('host::library().consumeDirty(')
+assert needs.index('udpfsDiscoverAssets(0);') < needs.index('host::library().consumeDirty(')
 update = function('int UdpfsSource::update(')
-assert update.index('sbCreateFolders(') < update.rindex('udpfsDiscoverAssets();')
+assert update.index('sbCreateFolders(') < update.rindex('udpfsDiscoverAssets(1);')
 assert 'udpfsLanguagesScanned = 0;' in function('void UdpfsSource::init(')
 harness = r'''
 #include <assert.h>
@@ -63,7 +65,7 @@ static int lngAddLanguages(char *path,const char *separator,int mode) {
 @DISCOVER@
 static void testDiscoverLanguages(void) {
     UdpfsAssetNames names;
-    if (!udpfsLanguagesScanned && udpfsReadAssetNames(&names))
+    if (!udpfsLanguagesScanned && udpfsReadAssetNames(&names, 0))
         udpfsDiscoverLanguages(&names);
 }
 static void reset(void) {

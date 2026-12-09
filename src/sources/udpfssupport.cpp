@@ -388,14 +388,16 @@ int UdpfsSource::sourceId(item_list_t *itemList, int id)
 typedef struct {
     char names[24][4];
     int count;
+    unsigned int standardFolders;
 } UdpfsAssetNames;
 
-static int udpfsReadAssetNames(UdpfsAssetNames *names)
+static int udpfsReadAssetNames(UdpfsAssetNames *names, int serverAnswered)
 {
     names->count = 0;
+    names->standardFolders = 0;
     if (!udpfsIomanModLoaded)
         return 0;
-    if (!udpfsServerAnswers()) {
+    if (!serverAnswered && !udpfsServerAnswers()) {
         udpfsSetWaitingForServer(1);
         return 0;
     }
@@ -410,6 +412,7 @@ static int udpfsReadAssetNames(UdpfsAssetNames *names)
             error = errno;
             break;
         }
+        names->standardFolders |= sbStandardFolderBit(entry->d_name);
         if (strlen(entry->d_name) != 3 ||
             (strcasecmp(entry->d_name, "ART") && strcasecmp(entry->d_name, "THM") && strcasecmp(entry->d_name, "LNG")))
             continue;
@@ -589,25 +592,30 @@ static void udpfsDiscoverArtFolder(const UdpfsAssetNames *names)
 
 // The snapshot is local to this pass. Unresolved assets can see newly added
 // folders on the next retry; successful discovery performs no further I/O.
-static void udpfsDiscoverAssets(void)
+static void udpfsApplyAssetNames(const UdpfsAssetNames *names)
+{
+    udpfsDiscoverArtFolder(names);
+    udpfsDiscoverThemes(names);
+    udpfsDiscoverLanguages(names);
+}
+
+static void udpfsDiscoverAssets(int serverAnswered)
 {
     if (udpfsArtCaseChecked && udpfsThemesScanned && udpfsLanguagesScanned)
         return;
     UdpfsAssetNames names;
-    if (!udpfsReadAssetNames(&names))
-        return;
-    udpfsDiscoverArtFolder(&names);
-    udpfsDiscoverThemes(&names);
-    udpfsDiscoverLanguages(&names);
+    if (udpfsReadAssetNames(&names, serverAnswered))
+        udpfsApplyAssetNames(&names);
 }
 
 int UdpfsSource::needsUpdate(item_list_t *itemList)
 {
     int result = 0;
 
-    // Keep this before every view-specific early return so a remembered PS1/Ember page cannot
-    // suppress theme, language or ART discovery.
-    udpfsDiscoverAssets();
+    // The initial update shares its root walk with folder setup. Later retries must
+    // precede view-specific early returns, including the remembered PS1/Ember page.
+    if (gUdpfsSupport.foldersCreated_)
+        udpfsDiscoverAssets(0);
 
     // PS1/Ember view: force a rescan once on toggle, then refresh on toggle only (skip disc heuristics).
     if (host::library().consumeDirty(itemList->mode)) {
@@ -679,17 +687,22 @@ int UdpfsSource::update(item_list_t *itemList)
     // such a pass always keeps polling, and the next poll rescans once the server answers.
     answeredBefore = udpfsServerAnswers();
 
-    // Resolve existing case variants before creating any empty canonical folders.
-    if (answeredBefore)
-        udpfsDiscoverAssets();
-
-    // A fresh share may gain its first THM/LNG during folder creation. Retry the
-    // shared pass only when discovery is still incomplete; a ready share costs
-    // no additional root enumeration.
-    if (!gUdpfsSupport.foldersCreated_ && answeredBefore) {
-        sbCreateFolders(udpfsPrefix, 1);
-        gUdpfsSupport.foldersCreated_ = 1;
-        udpfsDiscoverAssets();
+    // Use one complete cold root walk for case discovery and folder creation.
+    // Existing exact names need no redundant MKDIR RPC; a partial read cannot
+    // suppress creation. Resolve case variants before creating empty canonical folders.
+    if (answeredBefore) {
+        if (!gUdpfsSupport.foldersCreated_) {
+            UdpfsAssetNames names;
+            if (udpfsReadAssetNames(&names, 1)) {
+                udpfsApplyAssetNames(&names);
+                sbCreateFolders(udpfsPrefix, 1, names.standardFolders, true);
+            } else {
+                sbCreateFolders(udpfsPrefix, 1);
+            }
+            gUdpfsSupport.foldersCreated_ = 1;
+        }
+        // Newly created THM/LNG can complete discovery; a ready share does no more I/O.
+        udpfsDiscoverAssets(1);
     }
 
     const int reusePs1 = host::library().viewCanReusePending(itemList->mode) &&

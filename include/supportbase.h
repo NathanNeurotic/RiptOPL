@@ -107,7 +107,9 @@ int sbConfigStatSizeEnabled(void);
 // Info-screen #Size of a PS1 row (VCD or Ember folder) under the device's PS1 root.
 void sbResolvePs1Size(base_game_info_t *game, const char *ps1Root, config_set_t *config);
 void sbMakeDirTree(const char *path);
-void sbCreateFolders(const char *path, int createDiscImgFolders);
+// Exact-name bits from a complete root listing; zero preserves the normal creation path.
+unsigned int sbStandardFolderBit(const char *name);
+void sbCreateFolders(const char *path, int createDiscImgFolders, unsigned int existing = 0, bool rootExists = false);
 
 // ISO9660 filesystem management functions.
 u32 sbGetISO9660MaxLBA(const char *path);
