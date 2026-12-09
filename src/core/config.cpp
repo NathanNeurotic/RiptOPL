@@ -1415,7 +1415,7 @@ static int configGlobalIndex(const config_set_t *configSet)
 // openFile(path, O_RDONLY), so retrying it after an ENOENT only fails again, and every settings
 // name has several fallback names (wOPL, legacy, carry-over) that are tried in turn. On an MMCE each
 // of those failed opens is a full round trip over SIO2, which made a settings load from mmce0 slow.
-static file_buffer_t *configOpenForRead(const char *path, int *confirmedMissing = NULL)
+static file_buffer_t *configOpenForRead(const char *path, int *confirmedMissing)
 {
     int missing;
     file_buffer_t *fileBuffer = configOpenSingleShot(path, &missing);
@@ -1433,7 +1433,7 @@ static file_buffer_t *configOpenCarryOver(const char *name)
     file_buffer_t *fileBuffer;
 
     snprintf(path, sizeof(path), "%s%s", configCarryOverDir, name);
-    fileBuffer = configOpenForRead(path);
+    fileBuffer = configOpenForRead(path, NULL);
     if (fileBuffer != NULL)
         LOG("CONFIG no RiptOPL settings in this home; carrying over %s read-only\n", path);
     return fileBuffer;
@@ -1463,7 +1463,7 @@ int configRead(config_set_t *configSet)
         char woplPath[256];
         if (configBuildWoplPath(configSet->filename(), woplPath, sizeof(woplPath))) {
             confirmedMissing = 0; // additional candidates: be conservative
-            fileBuffer = configOpenForRead(woplPath);
+            fileBuffer = configOpenForRead(woplPath, NULL);
             if (fileBuffer != NULL) {
                 LOG("CONFIG %s absent; reading wOPL's %s instead\n", configSet->filename(), woplPath);
                 // Point the set at the file we actually read, so a later save updates THAT file rather
@@ -1491,7 +1491,7 @@ int configRead(config_set_t *configSet)
         char legacyPath[256];
         configBuildLegacyOplPath(configSet->filename(), legacyPath, sizeof(legacyPath));
         confirmedMissing = 0;
-        fileBuffer = configOpenForRead(legacyPath);
+        fileBuffer = configOpenForRead(legacyPath, NULL);
         if (fileBuffer != NULL)
             LOG("CONFIG migrating settings from legacy %s\n", legacyPath);
     }

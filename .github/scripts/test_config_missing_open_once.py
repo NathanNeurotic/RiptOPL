@@ -111,7 +111,7 @@ int main()
     CHECK(bufferedOpens == 0, "missing file retried with the buffered reader");
 
     opens = bufferedOpens = 0; fileExists = 1; fileSize = 900;
-    fb = configOpenForRead(path);
+    fb = configOpenForRead(path, NULL);
     CHECK(fb == &storeSingle, "small file not read single-shot");
     CHECK(opens == 1 && bufferedOpens == 0, "small file: %d opens, %d buffered", opens, bufferedOpens);
 
@@ -125,26 +125,26 @@ int main()
     {
         char mcPath[] = "mc?:OPL/conf_opl.cfg";
         opens = bufferedOpens = 0; fileExists = 1; fileSize = 900; failFirstWith = ENOENT;
-        fb = configOpenForRead(mcPath);
+        fb = configOpenForRead(mcPath, NULL);
         CHECK(fb == &storeBuffered, "an unresolved mc?: card was taken as a missing file");
         CHECK(opens == 2 && bufferedOpens == 1, "unresolved mc?: %d opens, %d buffered", opens, bufferedOpens);
         failFirstWith = 0;
 
         char massPath[] = "mass0:OPL/conf_opl.cfg";
         opens = bufferedOpens = 0; fileExists = 0; fileSize = 0; missingErr = 4; // FR_NO_FILE
-        fb = configOpenForRead(massPath);
+        fb = configOpenForRead(massPath, NULL);
         CHECK(fb == NULL && opens == 1 && bufferedOpens == 0, "mass FR_NO_FILE: %d opens, %d buffered", opens, bufferedOpens);
         missingErr = ENOENT;
 
         opens = bufferedOpens = 0; fileExists = 1; fileSize = 900; failFirstWith = 2; // FR_INT_ERR
-        fb = configOpenForRead(massPath);
+        fb = configOpenForRead(massPath, NULL);
         CHECK(fb == &storeBuffered, "mass FR_INT_ERR (2 == ENOENT) was taken as a missing file");
         CHECK(opens == 2 && bufferedOpens == 1, "mass FR_INT_ERR: %d opens, %d buffered", opens, bufferedOpens);
         failFirstWith = 0;
     }
 
     opens = bufferedOpens = 0; fileExists = 1; fileSize = 9000;
-    fb = configOpenForRead(path);
+    fb = configOpenForRead(path, NULL);
     CHECK(fb == &storeBuffered, "oversized file not handed to the buffered reader");
     CHECK(bufferedOpens == 1, "oversized file: buffered reader called %d times", bufferedOpens);
 
