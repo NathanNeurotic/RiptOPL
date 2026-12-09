@@ -273,7 +273,7 @@ class ChannelTests(unittest.TestCase):
         body = publish_lite.release_notes("a" * 40, version, lambda *a: "b" * 40 + "\x00Add lite", names=names)
         self.assertTrue(body.startswith(release_table.download_buttons()))
         self.assertIn("You do not need to browse the GitHub Assets list.", body)
-        self.assertIn("RetroAchievements requires Networking.", body)
+        self.assertIn(release_table.RA_LINK + " requires Networking.", body)
         self.assertNotIn("RIPTOPLITE-CORE.ELF)", body)
         self.assertNotIn("RIPTOPLITE-USB.ELF)", body)
         self.assertIn("/releases/download/rolling-lite/SHA256SUMS-ALL.txt)", body)
@@ -286,7 +286,7 @@ class ChannelTests(unittest.TestCase):
     def test_notes_use_picker_instead_of_loader_table(self):
         body = publish_lite.release_notes("a" * 40, "v1.2.0-Beta-4000", lambda *a: "b" * 40 + "\x00Add [lite]")
         self.assertTrue(body.startswith(release_table.download_buttons() +
-                                        "> [!WARNING]\n> ## RetroAchievements and IGR Menu are Experimental, "
+                                        "> [!WARNING]\n> ## [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) and IGR Menu are Experimental, "
                                         "Regular Build Kit Recommended for Best Reliability and Compatibility."))
         self.assertLess(body.index("<details>"), body.index("## Changes"))
         self.assertLess(body.index("## Changes"), body.index("</details>"))
