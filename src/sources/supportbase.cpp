@@ -37,6 +37,7 @@
 #include "include/udpfssupport.h"
 #include "include/hddsupport.h"
 #include "include/mmcesupport.h"
+#include "include/mmceint.h"
 
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h>              // fileXioMount("iso:", ***), fileXioUmount("iso:")
@@ -3509,12 +3510,19 @@ int sbLaunchDiscNeutrino(int (*progress)(void), bool esr)
     const int mode = host::app().pathToMode(elf);
     if (!esr && gameid[0] != '\0') {
         // Identify the runtime before sending GameID: the MMCE switch may use the same SIO2 bus.
-        const int mx4sioRuntime = mode == BDM_MODE && sbNeutrinoRuntimeUsesMx4sio(elf);
-        if (mmceSendGameID(gameid, elf, 0) < 0 && mx4sioRuntime) {
-            // MX4SIO shares SIO2 with MMCE. Use the same bounded settle gate as game launches;
-            // ordinary optical, USB, HDD and memory-card runtimes do not need this wait.
-            if (mmceGameIdSettle(5000) < 0)
-                host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
+        const int mx4sioRuntime = mode >= BDM_MODE && mode <= BDM_MODE_LAST && sbNeutrinoRuntimeUsesMx4sio(elf);
+        if (mmceSendGameID(gameid, elf, 0) < 0) {
+            // MX4SIO shares SIO2 with MMCE, regardless of the mass slot.
+            if (mx4sioRuntime) {
+                if (mmceGameIdSettle(5000) < 0)
+                    host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
+            } else if (mode == MMCE_MODE || mode == MMCE_MODE1) {
+                // The send watches its target card, but a deferred switch can begin after
+                // that window. Reuse the MMCE-hosted launch's final bounded readiness check.
+                const char *root = mode == MMCE_MODE1 ? "mmce1:/" : "mmce0:/";
+                if (gMmceSupport.waitBeforeHandoff(root))
+                    gMmceSupport.settleAfterSwitch(root);
+            }
         }
     }
     // Keep the loader's mount, not a fictitious ISO/game device. For MC/host

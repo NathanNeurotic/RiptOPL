@@ -933,7 +933,8 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     // A pure L3 view change with a complete title memo is presentation-only. Do not
     // start another full-library CFG pass just as the user begins browsing its art.
     // Coalesced refreshes and ordinary device updates still revalidate external changes.
-    const bool reuseCfgTitles = viewTransition && libViewCanReusePending(mdl->support->mode);
+    // Favourites can contain the same name on different devices; its memo has no owner key.
+    const bool reuseCfgTitles = viewTransition && mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode);
     if (viewTransition)
         libViewFinishPending(mdl->support->mode);
     if (!titlesPending && !reuseCfgTitles)

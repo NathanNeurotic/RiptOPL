@@ -69,7 +69,7 @@ static u8 gArtStack[ART_THREAD_STACK_SIZE] __attribute__((aligned(16)));
 //     - tarFind() lazily probes up to 13 devices (mass0-7, mmce0/1, hdd0:, pfs0:, smb0:) with one
 //       open() each; mmce* and smb0: are the slow ones. tar.c's s_inactive[] latch stops a failed
 //       probe from repeating.
-//     - a successful parse then WRITES a sidecar index (art_cache.bin, ~64 bytes per entry) next to
+//     - a successful parse then WRITES a sidecar index (art_cache.bin, ~80 bytes per entry) next to
 //       the archive. That is a genuine write on the art path, unlike official's read-only one. It is
 //       non-fatal (tarParseFile ignores the result) and happens only when the archive changes, but it
 //       is the thing to instrument first if a .tar-enabled build ever feels worse than a plain one.

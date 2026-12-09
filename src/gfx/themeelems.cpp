@@ -1353,9 +1353,14 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
         if (gPs1ArtNaming != PS1_ART_NAME && list->mode != FAV_MODE && list->mode != APP_MODE &&
             libListRowView(list, item->id) == LIB_VIEW_PS1) {
             const bool idOnly = gPs1ArtNaming == PS1_ART_ID;
+            if (idOnly)
+                cacheUpdateSelectedFocus(list, startup, isPriority);
             if (gsOf(list)->ps1ArtId(list, item->id, startup, id, sizeof(id), isPriority != ART_REQUEST_LOOKAHEAD, idOnly, isPriority == 1)) {
-                if (idOnly)
-                    return cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority);
+                if (idOnly) {
+                    if (cache->slotKeyedOther(*cacheId, id))
+                        *cacheId = -1;
+                    return cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority, false);
+                }
                 return cacheGetTextureIdOrName(cache, list, cacheId, cacheUid, id, startup, isPriority);
             }
             if (idOnly)

@@ -342,6 +342,12 @@ void cacheAbortOtherBackgrounds(image_cache_t *cache, const char *value)
     }
 }
 
+void cacheUpdateSelectedFocus(item_list_t *list, const char *name, int isPriority)
+{
+    if (isPriority && isPriority != ART_REQUEST_LOOKAHEAD)
+        gArtW.updateFocus(list, name);
+}
+
 GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus)
 {
     int i, rtime;

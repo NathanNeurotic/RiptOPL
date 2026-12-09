@@ -439,7 +439,12 @@ assert 'isPriority != ART_REQUEST_LOOKAHEAD' in elems
 consumer = function(elems, 'GSTEXTURE *getGameImageTextureEx(')
 assert consumer.index('ps1ArtId(') < consumer.index('cacheGetTextureIdOrName(') < consumer.rindex('cacheGetTextureEx(')
 assert consumer.index('gPs1ArtNaming != PS1_ART_NAME') < consumer.index('ps1ArtId(')
-assert 'if (idOnly)\n                    return cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority);' in consumer
+assert consumer.index('cacheUpdateSelectedFocus(list, startup, isPriority)') < consumer.index('ps1ArtId(')
+assert 'cache->slotKeyedOther(*cacheId, id)' in consumer
+assert 'return cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority, false);' in consumer
+focus = function(texcache, 'void cacheUpdateSelectedFocus(')
+assert 'isPriority != ART_REQUEST_LOOKAHEAD' in focus
+assert 'gArtW.updateFocus(list, name)' in focus
 assert 'if (idOnly)\n                return NULL;' in consumer
 assert 'gVcdSupport.rowIdCached(startup, kind, out, outSize, root, true)' in art_id
 # Ember rows are noted with their device root; the scan stays string-only.

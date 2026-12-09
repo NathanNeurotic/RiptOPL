@@ -206,6 +206,8 @@ int cacheRowPairsReady(int **ids, int **uids, int *capacity, unsigned int *rowGe
 GSTEXTURE *cacheGetTexture(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value);
 // Speculative loads leave the selected game's focus intact and allow one pending load per cache.
 constexpr int ART_REQUEST_LOOKAHEAD = 2;
+// Publish the selected game independently of its artwork filename (also used by game BGM).
+void cacheUpdateSelectedFocus(item_list_t *list, const char *name, int isPriority);
 int cacheRequestIsSIO2(item_list_t *list, const char *value);
 GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus = true);
 

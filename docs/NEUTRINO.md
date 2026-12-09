@@ -42,10 +42,13 @@ Standard kits continue to use published upstream builds; NULD/RA kit
 compatibility must be verified separately. No experimental archive is
 silently substituted.
 
-The original-disc path sends an MMCE GameID notification when the disc ID is
-available. If the selected Neutrino runtime is on MX4SIO, the existing bounded
-MMCE settle check is used before handoff. Other runtime locations do not incur
-that wait. ESR does not know the GameID until Neutrino initializes the disc.
+The original-disc path can send an MMCE GameID notification when the disc ID
+is available and **Send GameID on Launch** (off by default) is enabled for a
+slot. Protected or unavailable cards are skipped. When a notification was sent
+but settling is unconfirmed, an MX4SIO-hosted runtime uses the existing bounded
+settle check on any BDM slot; an MMCE-hosted runtime uses its existing final
+card-readiness check before handoff. Other runtime locations do not incur
+these waits. ESR does not know the GameID until Neutrino initializes the disc.
 Native controller emulation, RA tracking, per-game VMCs and cheats are not
 promised on these new paths. Physical-console validation is required.
 

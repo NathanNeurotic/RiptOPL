@@ -2,8 +2,8 @@
 #define __TAR_H
 
 // Lazy .tar archive loader (ART/CFG/CHT), ported from wOPL (author: mystyq).
-// RiptOPL wires ONLY the ART kind, behind the user toggle gEnableArtTar (default OFF);
-// the CFG/CHT kinds are kept intact so they can be wired later with no engine change.
+// ART is gated by gEnableArtTar (default OFF); THM, CHT and PATCHES have runtime callers.
+// CFG archive indexing is available for future runtime integration.
 // On-disk format is plain uncompressed ustar (512-byte blocks) so existing wOPL/sOPL
 // art packs (ART/art.tar of <GAMEID>_<suffix>.png files) are compatible as-is.
 
@@ -19,6 +19,7 @@
 // keep their short index forever. Bumping forces a one-time re-scan. Cost: sidecars are no longer
 // interchangeable with wOPL/sOPL's, which is acceptable -- the file is a regenerable cache.
 #define ARC_VERSION    4
+#define ARC_ART_VERSION 5 // ART only: wider names; rebuild old art_cache.bin, not the archive
 
 typedef struct
 {
@@ -38,17 +39,17 @@ typedef struct
 typedef struct
 {
     TarEntryBase base;
-    // [48], not [41]: the parser derives its copy length from the entry STRIDE, not from this array --
-    // nameMax = entrySize - sizeof(TarEntryBase) - 1 = 64 - 16 - 1 = 47 -- so it memcpy'd 47 bytes and
-    // NUL-terminated at [47], i.e. 7 bytes past the declared size. It landed in this struct's own tail
-    // padding (the stride is exactly 64), so it was benign in practice, but it is out of bounds on the
-    // declared type and would corrupt the next entry the moment anyone resizes this array or grows
-    // TarEntryBase. [48] keeps sizeof(TarEntryArt) == 64, so entrySize, nameMax, copyLen, the on-disk
-    // art_cache.bin layout and wOPL cache compatibility are all unchanged (do NOT widen further without
-    // bumping ARC_VERSION -- 47 is also wOPL-base's cap, and real keys are far shorter,
-    // e.g. "SLUS_203.70_COV.png" = 19).
-    char filename[48]; // ART: filename up to 47 chars + null
+    // Match the ART lookup's 64-byte member buffer, including the terminator.
+    // 80-byte entries: 16 bytes more per member than the old 64-byte index.
+    char filename[64];
 } TarEntryArt;
+
+// Keep the existing theme index layout; only ART needs the wider member key.
+typedef struct
+{
+    TarEntryBase base;
+    char filename[48];
+} TarEntryTheme;
 
 typedef struct
 {
@@ -72,7 +73,7 @@ typedef enum {
     TAR_KIND_ART = 0,
     TAR_KIND_CFG = 1,
     TAR_KIND_CHT = 2,
-    TAR_KIND_THM = 3, // the active theme's archive (tarTheme* below); entries are TarEntryArt-sized
+    TAR_KIND_THM = 3, // the active theme's archive (tarTheme* below); entries are TarEntryTheme-sized
     TAR_KIND_PATCHES = 4,
     TAR_KIND_MAX
 } TarKind;

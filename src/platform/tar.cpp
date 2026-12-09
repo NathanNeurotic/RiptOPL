@@ -6,9 +6,8 @@
 // boots skip the scan); file bodies are read open->seek->read->close per request, keeping NO fds
 // open (avoids the EE/IOP fd-desync wOPL hit). POSIX IO only -- matches the EE-side newlib convention.
 //
-// RiptOPL wires only TAR_KIND_ART, gated by the user toggle gEnableArtTar (default OFF); when the
-// toggle is off the engine is never called, and even when on a device with no ART/art.tar is marked
-// inactive and costs nothing.
+// ART is gated by gEnableArtTar (default OFF). THM, CHT and PATCHES also use this engine;
+// CFG retains its index/read support. An absent archive is marked inactive to avoid repeat probes.
 
 #include "include/ps2sdkapi_compat.h"
 #include <stdio.h>
@@ -60,7 +59,7 @@ static const TarKindInfo gTarInfo[TAR_KIND_MAX] = {
     {"ART/art.tar", "art_cache.bin", sizeof(TarEntryArt)},
     {"CFG/cfg.tar", "cfg_cache.bin", sizeof(TarEntryCfg)},
     {"CHT/cht.tar", "cht_cache.bin", sizeof(TarEntryCht)},
-    {NULL, NULL, sizeof(TarEntryArt)}, // THM: loaded by path only (tarLoadFile), no cache
+    {NULL, NULL, sizeof(TarEntryTheme)}, // THM: loaded by path only (tarLoadFile), no cache
     {"PATCHES/patches.tar", "patches_cache.bin", sizeof(TarEntryPatch)}};
 
 static void *s_index[TAR_KIND_MAX] = {};
@@ -146,7 +145,7 @@ static int tarReadCache(const char *cachePath, const char *tarPath, TarKind kind
         return -1;
     const TarCacheHeader *hdr = &header;
 
-    if (memcmp(hdr->magic, ARC_MAGIC, 4) != 0 || hdr->version != ARC_VERSION)
+    if (memcmp(hdr->magic, ARC_MAGIC, 4) != 0 || hdr->version != (kind == TAR_KIND_ART ? ARC_ART_VERSION : ARC_VERSION))
         return -1;
 
     struct stat stTar;
@@ -196,7 +195,7 @@ static int tarWriteCache(const char *cachePath, const char *tarPath, TarKind kin
 
     TarCacheHeader hdr;
     memcpy(hdr.magic, ARC_MAGIC, 4);
-    hdr.version = ARC_VERSION;
+    hdr.version = kind == TAR_KIND_ART ? ARC_ART_VERSION : ARC_VERSION;
     hdr.tarSize = stTar.st_size;
     hdr.entryCount = s_count[kind];
 
@@ -362,6 +361,18 @@ static int tarParseFile(TarKind kind, const char *path)
         if (kind == TAR_KIND_THM && !strncasecmp(cleanName, "thm_", 4) && strchr(cleanName, '/') != NULL)
             cleanName = strchr(cleanName, '/') + 1;
 
+        // ART requests use a basename. Preserve a complete supported name instead of
+        // truncating it into a different key (which could produce an incorrect exact match).
+        if (kind == TAR_KIND_ART && strlen(cleanName) > nameMax) {
+            const char *basename = strrchr(cleanName, '/');
+            if (basename != NULL)
+                cleanName = basename + 1;
+            if (strlen(cleanName) > nameMax) {
+                if (lseek64(fd.get(), paddedSize, SEEK_CUR) == (u64)-1)
+                    return -1;
+                continue;
+            }
+        }
         char *fname = entry + sizeof(TarEntryBase);
         strncpy(fname, cleanName, nameMax);
         fname[nameMax] = '\0'; // the name field is nameMax + 1 bytes (see TarEntry*::filename)

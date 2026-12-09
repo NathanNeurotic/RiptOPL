@@ -85,14 +85,31 @@ int main()
     CHECK(e != NULL && e->rawSize == 1000);
     CHECK(tarFindExact(TAR_KIND_ART, "SLUS_999.99_SCR.png") != NULL);
 
-    // Overlong names are truncated to what the entry holds (47 chars for ART: the field is 48 bytes), never
-    // overflowing. (Used to keep 46: strncpy(nameMax) then fname[nameMax - 1] = 0.)
-    std::string longName(90, 'n');
-    write_file(dir + "long.tar", put(longName.c_str(), "z") + eof());
+    // The ART lookup accepts member names through 63 characters, including the full PNG suffix.
+    // A version-4 sidecar must not hide a long member behind its old truncated name.
+    const std::string longCover = std::string(40, 'n') + "_COV.png";
+    const std::string maxCover = std::string(55, 'x') + "_COV.png";
+    const std::string tooLong = std::string(56, 'x') + "_COV.png";
+    const std::string longTar = dir + "long.tar";
+    const std::string longArchive = put(longCover.c_str(), "long") + put(maxCover.c_str(), "max") +
+                                    put(tooLong.c_str(), "wrong") + eof();
+    write_file(longTar, longArchive);
+    TarCacheHeader oldCache = {};
+    memcpy(oldCache.magic, ARC_MAGIC, 4);
+    oldCache.version = ARC_VERSION;
+    oldCache.tarSize = longArchive.size();
+    write_file(dir + "art_cache.bin", std::string((const char *)&oldCache, sizeof(oldCache)));
     CHECK(tarClose(TAR_KIND_ART) == 0);
-    CHECK(tarLoadFile(TAR_KIND_ART, (dir + "long.tar").c_str()) == 0);
-    CHECK(tarFindExact(TAR_KIND_ART, longName.substr(0, 47).c_str()) != NULL);
-    CHECK(tarFindExact(TAR_KIND_ART, longName.substr(0, 48).c_str()) == NULL);
+    CHECK(tarLoadFile(TAR_KIND_ART, longTar.c_str()) == 0);
+    CHECK(tarFindExact(TAR_KIND_ART, longCover.c_str()) != NULL);
+    CHECK(tarFindExact(TAR_KIND_ART, longCover.substr(0, 47).c_str()) == NULL);
+    CHECK(tarFindExact(TAR_KIND_ART, maxCover.c_str()) != NULL);
+    CHECK(tarFindExact(TAR_KIND_ART, tooLong.c_str()) == NULL);
+    CHECK(tarFindExact(TAR_KIND_ART, tooLong.substr(0, 63).c_str()) == NULL);
+    CHECK(tarClose(TAR_KIND_ART) == 0);
+    CHECK(tarLoadFile(TAR_KIND_ART, longTar.c_str()) == 0);
+    CHECK(tarFindExact(TAR_KIND_ART, longCover.c_str()) != NULL);
+    CHECK(tarFindExact(TAR_KIND_ART, maxCover.c_str()) != NULL);
 
     // CFG kind uses its own (smaller) entry layout.
     write_file(dir + "cfg.tar", put("CFG/SLUS_203.70.cfg", cfg) + eof());
@@ -102,6 +119,15 @@ int main()
     char out[64] = {0};
     CHECK(c && tarRead(TAR_KIND_CFG, c, out, sizeof(out)) == cfg.size());
     CHECK_STR(out, cfg.c_str());
+
+    // CHT and PATCHES keep their own entry layouts and remain readable.
+    write_file(dir + "cht.tar", put("CHT/SLUS_203.70.cht", "cheat") + eof());
+    CHECK(tarLoadFile(TAR_KIND_CHT, (dir + "cht.tar").c_str()) == 0);
+    CHECK(tarFindExact(TAR_KIND_CHT, "SLUS_203.70.cht") != NULL);
+    write_file(dir + "patches.tar", put("PATCHES/SLUS_203.70_12345678.pnach", "patch") + eof());
+    CHECK(tarLoadFile(TAR_KIND_PATCHES, (dir + "patches.tar").c_str()) == 0);
+    CHECK(tarFindExact(TAR_KIND_PATCHES, "SLUS_203.70_12345678.pnach") != NULL);
+    tarClose(TAR_KIND_PATCHES);
 
     // Failure modes: missing file and a truncated (short) header block.
     CHECK(tarLoadFile(TAR_KIND_CHT, (dir + "missing.tar").c_str()) != 0);

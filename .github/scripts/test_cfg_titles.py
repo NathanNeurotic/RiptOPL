@@ -382,7 +382,7 @@ assert update.index("raBadgeRefresh(mdl->support, count);") < prefill
 assert update.count("cfgTitleRefresh(mdl->support, count);") == 2
 early = update.index("if (titlesPending)\n        cfgTitleRefresh(mdl->support, count);")
 late = update.index("if (!titlesPending && !reuseCfgTitles)\n        cfgTitleRefresh(mdl->support, count);")
-assert "viewTransition && libViewCanReusePending(mdl->support->mode)" in update
+assert "viewTransition && mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode)" in update
 assert update.index("const bool reuseCfgTitles") < update.index("libViewFinishPending(") < late
 assert prefill < early < update.index("guiDeferUpdate(gup);") < update.index("libViewFinishPending(") < late < update.index("GUI_OP_SORT")
 assert "gup->submenu.text = mdl->support->mode == FAV_MODE ? const_cast<char *>(favGetItemDisplay(i)) : gsOf(mdl->support)->name(mdl->support, i);" in update  # identity unchanged
