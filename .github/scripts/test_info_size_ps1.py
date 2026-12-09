@@ -178,7 +178,7 @@ static item_list_t *itemConfigList;
 static int itemConfigId, menuSemaId;
 static unsigned int itemConfigGeneration;
 static config_set_t *itemConfig;
-static bool wanted, bgmAllowed, statEnabled, replaceDuringSize;
+static bool wanted, bgmAllowed, artPending, statEnabled, replaceDuringSize;
 static int fullReads, sizeReads, sleeps;
 static base_game_info_t row;
 namespace raii { struct SemaLock { explicit SemaLock(int) {} }; }
@@ -186,6 +186,7 @@ static bool menuInfoSizeStillWanted(item_list_t *, int, unsigned int) { return w
 static int libListRowView(item_list_t *list, int) { return list->view; }
 static bool isMmceMode(int mode) { return mode == MMCE_MODE || mode == MMCE_MODE1; }
 static bool bgmDiscretionaryIoAllowed() { return bgmAllowed; }
+static bool cacheHasPendingArt() { return artPending; }
 static void DelayThread(int) { ++sleeps; wanted = false; }
 static bool configGetInt(config_set_t *c, const char *, int *value) { *value = c->size; return c->size != 0; }
 static int configSetInt(config_set_t *c, const char *, int size) { c->size = size; return 1; }
@@ -237,7 +238,7 @@ static void reset(item_list_t *list, int size) {
     delete itemConfig;
     itemConfig = new config_set_t{size, 42};
     itemConfigList = list; itemConfigId = 7; itemConfigGeneration = 1;
-    wanted = bgmAllowed = true; statEnabled = replaceDuringSize = false;
+    wanted = bgmAllowed = true; artPending = statEnabled = replaceDuringSize = false;
     fullReads = sizeReads = sleeps = 0; row.sizeMB = 0; currentId = "";
 }
 int main() {
@@ -245,6 +246,10 @@ int main() {
     bgmAllowed = false;
     menuResolveInfoSizeRequest(&ata, 7, 1);
     assert(fullReads == 0 && sizeReads == 0 && sleeps == 0 && itemConfig->savedSetting == 42);
+    reset(&ata, 0);
+    artPending = true;
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 0 && sizeReads == 0 && sleeps == 1);
     reset(&ata, 0);
     auto *original = itemConfig;
     menuResolveInfoSizeRequest(&ata, 7, 1);

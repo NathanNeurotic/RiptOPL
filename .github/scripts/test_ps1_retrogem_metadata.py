@@ -94,6 +94,7 @@ int main(void)
     /* The caption keeps its zero-IO contract for well-named rows; metadata still verifies them. */
     vcdRequestDisplayId("SLUS_999.99.Crash", PS1_ROW_VCD, "mass0:");
     assert(ioCalls == 0);
+    assert(!gVcdSupport.rowIdCached("SLUS_999.99.Crash", PS1_ROW_VCD, id, sizeof(id), "mass0:", true));
     ps1RowIdRequest("SLUS_999.99.Crash", PS1_ROW_VCD, "mass0:");
     assert(ioCalls == 1);
     ps1RowIdRequest("SLUS_999.99.Crash", PS1_ROW_VCD, "mass0:"); /* queued: deduped */
@@ -103,6 +104,7 @@ int main(void)
     /* The disc beats the name, canonicalized to the caption's one shape. */
     assert(!strcmp(cached("SLUS_999.99.Crash", PS1_ROW_VCD), "SLUS_012.34"));
     assert(ps1RowIdCached("SLUS_999.99.Crash", PS1_ROW_VCD, id, sizeof(id), "mass0:") && !strcmp(id, "SLUS_012.34"));
+    assert(gVcdSupport.rowIdCached("SLUS_999.99.Crash", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) && !strcmp(id, "SLUS_012.34"));
     ps1RowIdRequest("SLUS_999.99.Crash", PS1_ROW_VCD, "mass0:"); /* resolved: never read again */
     assert(ioCalls == 1);
 
