@@ -1329,3 +1329,122 @@ int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int prev
     *outGames = merged;
     return total;
 }
+
+// Filesystem counterpart to the APA vcdgames.bin cache. This is opt-in via
+// the existing Remember Game List bit, and trusted only on a page's first
+// PS1 read of the session. The file lives on the actual game source.
+struct Ps1CacheHeader {
+    u32 magic, recordSize, count, filters;
+};
+
+static u32 ps1CacheFilters(int emberOnly)
+{
+    return (gVcdFirstDiscOnly ? 1u : 0u) | (gAutosort ? 2u : 0u) |
+           (gVcdHideGameId ? 4u : 0u) | (emberOnly ? 8u : 0u) |
+           ((u32)gPs1Duplicates << 4);
+}
+
+static int ps1LoadCache(const char *path, const char *root, base_game_info_t **outGames, u32 filters)
+{
+    FILE *file = fopen(path, "rb");
+    if (file == NULL)
+        return -1;
+    Ps1CacheHeader h;
+    const u32 maxCount = (0x7fffffffu - sizeof(h)) / sizeof(base_game_info_t);
+    if (fread(&h, sizeof(h), 1, file) != 1 || h.magic != 0x31535052u ||
+        h.recordSize != sizeof(base_game_info_t) || h.filters != filters ||
+        h.count == 0 || h.count > maxCount ||
+        fseek(file, 0, SEEK_END) != 0 ||
+        ftell(file) != (long)(sizeof(h) + h.count * sizeof(base_game_info_t)) ||
+        fseek(file, sizeof(h), SEEK_SET) != 0) {
+        fclose(file);
+        return -1;
+    }
+    base_game_info_t *rows = (base_game_info_t *)memalign(64, h.count * sizeof(*rows));
+    int ok = rows != NULL && fread(rows, sizeof(*rows), h.count, file) == h.count;
+    fclose(file);
+    for (u32 i = 0; ok && i < h.count; i++) {
+        const base_game_info_t &row = rows[i];
+        ok = memchr(row.name, 0, sizeof(row.name)) != NULL &&
+             memchr(row.startup, 0, sizeof(row.startup)) != NULL &&
+             memchr(row.extension, 0, sizeof(row.extension)) != NULL &&
+             row.name[0] && row.format == GAME_FORMAT_ISO && row.parts == 1;
+        if (!ok)
+            break;
+        if (cueIsCueEntry(&row))
+            ok = cueNameLaunchable(row.name) && row.media >= CUE_IMAGE_CUE && row.media <= CUE_IMAGE_BIN;
+        else
+            ok = !(filters & 8u) && !strcmp(row.extension, ".VCD") &&
+                 row.vcdFolder <= 10 && !strpbrk(row.name, ":/\\") &&
+                 strcasecmp(row.name, "POPSTARTER") != 0;
+    }
+    if (!ok) {
+        free(rows);
+        return -1;
+    }
+    // Restore the string-only side effect of the live enumeration for lazy ID resolution.
+    for (u32 i = 0; i < h.count; i++) {
+        if (cueIsCueEntry(&rows[i]))
+            gVcdSupport.noteScanDir(rows[i].name, root, PS1_ROW_CUE);
+        else {
+            char dir[256];
+            if (rows[i].vcdFolder == 0)
+                snprintf(dir, sizeof(dir), "%s%s", root, POPS_FOLDER);
+            else
+                snprintf(dir, sizeof(dir), "%s%s%d", root, POPS_FOLDER, rows[i].vcdFolder - 1);
+            gVcdSupport.noteScanDir(rows[i].name, dir);
+        }
+    }
+    free(*outGames);
+    *outGames = rows;
+    return (int)h.count;
+}
+
+static void ps1SaveCache(const char *path, const base_game_info_t *rows, int count, u32 filters)
+{
+    if (count <= 0) {
+        remove(path);
+        return;
+    }
+    FILE *file = fopen(path, "wb");
+    if (file == NULL)
+        return;
+    Ps1CacheHeader h = {0x31535052u, sizeof(base_game_info_t), (u32)count, filters};
+    int ok = fwrite(&h, sizeof(h), 1, file) == 1 &&
+             fwrite(rows, sizeof(*rows), count, file) == (size_t)count;
+    if (fclose(file) != 0)
+        ok = 0;
+    if (!ok)
+        remove(path);
+}
+
+int ps1ReadCachedList(const char *root, base_game_info_t **outGames, int previousCount,
+                      int mode, int bit, int readOnly, int emberOnly, const char *cuePrefix)
+{
+    // Separate from the PS2 first-read latch: either view may be opened first.
+    static u32 usedModes;
+    const u32 mask = mode >= 0 && mode < 32 ? 1u << mode : 0;
+    const int first = mask && !(usedModes & mask);
+    usedModes |= mask;
+    // A split SMB Ember share cannot be identified by its mount alias alone;
+    // don't reuse a combined cache from a different share.
+    char path[256];
+    const int n = root != NULL ? snprintf(path, sizeof(path), "%sps1games.bin", root) : -1;
+    const int enabled = outGames != NULL && bit >= 0 && bit < 32 &&
+                        ((gGameListCache >> bit) & 1) && n > 0 && n < (int)sizeof(path) &&
+                        (cuePrefix == NULL || !strcmp(root, cuePrefix));
+    const u32 filters = ps1CacheFilters(emberOnly);
+    if (enabled && first && previousCount == 0) {
+        int count = ps1LoadCache(path, root, outGames, filters);
+        if (count >= 0) {
+            ps1ScanIncomplete = 0;
+            return count;
+        }
+    }
+    ps1ScanIncomplete = 0;
+    int count = emberOnly ? cueFillGameList(root, outGames) :
+                            ps1FillGameList(root, outGames, previousCount, cuePrefix);
+    if (enabled && !readOnly && count >= 0 && !ps1ScanIncomplete && filters == ps1CacheFilters(emberOnly))
+        ps1SaveCache(path, *outGames, count, filters);
+    return count;
+}
