@@ -59,7 +59,7 @@ enum { _STR_EMBER_SELECT_DISC=1, _STR_EMBER_DISC_ENTRY, _STR_EMBER_DISCS_INVALID
 static const char *_l(int id) { return id == _STR_EMBER_DISC_ENTRY ? "Disc %d: %s" : "message"; }
 static char root[1024];
 static int picker, dialogs, errors;
-static int fail_alloc, fail_open, fail_read, read_count, read_error;
+static int fail_alloc, fail_open, fail_read, read_count, read_error, directoryOpens;
 static void *tracked_calloc(size_t n,size_t s) {
     if (fail_alloc) { fail_alloc=0;return NULL; } return calloc(n,s);
 }
@@ -73,11 +73,11 @@ static const char *mapped(const char *path) {
     return result;
 }
 static FILE *mapped_fopen(const char *path,const char *mode) {
-    if(fail_open && mode[0]=='r') {errno=EIO;return NULL;}
+    if(fail_open && mode[0]=='r') {errno=fail_open;return NULL;}
     read_count=read_error=0;return fopen(mapped(path),mode);
 }
 static int mapped_open(const char *path,int flags) { return open(mapped(path),flags); }
-static DIR *mapped_opendir(const char *path) { return opendir(mapped(path)); }
+static DIR *mapped_opendir(const char *path) { ++directoryOpens; return opendir(mapped(path)); }
 static int injected_getc(FILE *f) {
     if(fail_read && ++read_count>5) {read_error=1;return EOF;} return fgetc(f);
 }
@@ -123,7 +123,14 @@ int main(int argc,char **argv) {
     cue_disc_list_t *list=NULL;char argument[192],path[640],prefix[1100];
     snprintf(prefix,sizeof(prefix),"%s/",root);
     manifest(NULL);assert(cueReadDiscList(prefix,"Game",&list)==0 && !list);
-    fail_open=1;assert(cueReadDiscList("mmce0:/","Game",&list)==0 && !list);fail_open=0;
+    fail_open=EIO;assert(cueReadDiscList("mmce0:/","Game",&list)==0 && !list);fail_open=0;
+    directoryOpens=0;
+    for(int err=1;err<=5;err++) {
+        fail_open=err;
+        assert(cueReadDiscList("mass0:/","Game",&list)==(err==4 || err==5 ? 0 : -1) && !list);
+    }
+    assert(directoryOpens==0); /* neither definite FatFs absence nor explicit failure needs a probe */
+    fail_open=0;
     manifest("\xef\xbb\xbf" "Disc 2.cue\r\n\r\nDisc 1.cue");
     assert(cueReadDiscList(prefix,"Game",&list)==2);
     assert(!strcmp(list->names[0],"Disc 2.cue") && !strcmp(list->names[1],"Disc 1.cue"));free(list);
@@ -138,7 +145,7 @@ int main(int argc,char **argv) {
     manifest(oversized);assert(cueReadDiscList(prefix,"Game",&list)==-1 && !list);
     manifest("Disc 1.cue\nDisc 2.cue\n");fail_alloc=1;
     assert(cueReadDiscList(prefix,"Game",&list)==-1 && !list);
-    fail_open=1;assert(cueReadDiscList(prefix,"Game",&list)==-1 && !list);fail_open=0;
+    fail_open=EIO;assert(cueReadDiscList(prefix,"Game",&list)==-1 && !list);fail_open=0;
     fail_read=1;assert(cueReadDiscList(prefix,"Game",&list)==-1 && !list);fail_read=0;
     assert(cueBuildDiscArgument("Game","Disc 2.cue",argument,sizeof(argument)));
     assert(!strcmp(argument,"Game/Disc 2.cue"));

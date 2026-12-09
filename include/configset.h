@@ -45,6 +45,8 @@ public:
     char *filenameForOpen() { return filename_; }
     bool rename(const char *fileName);
     bool modified() const { return modified_ != 0; }
+    bool readMissing() const { return readMissing_; }
+    void setReadMissing(bool missing) { readMissing_ = missing; }
     void markModified() { modified_ = 1; }
     void clearModified() { modified_ = 0; }
     // Direct, successfully read game CFGs may be removed when no serialized keys remain.
@@ -101,6 +103,7 @@ private:
     config_value_t *tail_ = NULL;
     char *filename_ = NULL;
     int modified_ = 0;
+    bool readMissing_ = false; // only a confirmed missing-file result, never a failed read
     bool removeEmptyFile_ = false;
     bool removeEmptyFileAfterWrite_ = false;
     int format_ = 0;

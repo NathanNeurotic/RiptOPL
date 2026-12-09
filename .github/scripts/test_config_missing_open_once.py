@@ -44,7 +44,7 @@ def function_text(source, signature):
 
 absent = function_text(src, 'static int configOpenFailureIsAbsent(const char *path, int err)')
 single = function_text(src, 'static file_buffer_t *configOpenSingleShot(const char *path, int *missing)')
-for_read = function_text(src, 'static file_buffer_t *configOpenForRead(const char *path)')
+for_read = function_text(src, 'static file_buffer_t *configOpenForRead(')
 
 # Static check: no read-only fallback pair is left that opens the same path twice.
 read_fn = function_text(src, 'int configRead(config_set_t *configSet)')
@@ -103,7 +103,9 @@ int main()
     file_buffer_t *fb;
 
     opens = bufferedOpens = 0; fileExists = 0; fileSize = 0;
-    fb = configOpenForRead(path);
+    int confirmedMissing = -1;
+    fb = configOpenForRead(path, &confirmedMissing);
+    CHECK(confirmedMissing == 1, "missing file status not propagated");
     CHECK(fb == NULL, "missing file returned a buffer");
     CHECK(opens == 1, "missing file opened %d times, want 1", opens);
     CHECK(bufferedOpens == 0, "missing file retried with the buffered reader");
@@ -114,7 +116,8 @@ int main()
     CHECK(opens == 1 && bufferedOpens == 0, "small file: %d opens, %d buffered", opens, bufferedOpens);
 
     opens = bufferedOpens = 0; fileExists = 1; fileSize = 900; failFirstWith = EIO;
-    fb = configOpenForRead(path);
+    fb = configOpenForRead(path, &confirmedMissing);
+    CHECK(confirmedMissing == 0, "transient first open misclassified as absence");
     CHECK(fb == &storeBuffered, "a transient first-open failure did not get the buffered retry");
     CHECK(opens == 2 && bufferedOpens == 1, "transient failure: %d opens, %d buffered", opens, bufferedOpens);
     failFirstWith = 0;

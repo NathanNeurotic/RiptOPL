@@ -297,8 +297,11 @@ static int cueReadDiscListWithImage(const char *devPrefix, const char *folder, c
     if (file == NULL) {
         const int error = errno;
         // BDM exposes raw FatFs FRESULT values, not POSIX errno.
-        // FR_INT_ERR (2) is NOT ENOENT on mass devices.
-        if (!strncmp(path, "mass", 4) ? (error == 4 || error == 5) : (error == ENOENT || error == ENOTDIR))
+        // FR_INT_ERR (2) is NOT ENOENT on mass devices. FatFs dread can mask
+        // read errors as EOF, so never use a listing to excuse another FatFs error.
+        if (!strncmp(path, "mass", 4))
+            return (error == 4 || error == 5) ? 0 : -1;
+        if (error == ENOENT || error == ENOTDIR)
             return 0;
         if (scanned != NULL)
             *scanned = 1;
@@ -392,12 +395,7 @@ int cuePrepareLaunch(const char *devPrefix, const char *folder, const char *embe
     return 1;
 }
 
-// The extensions Ember's io_find_disc accepts, in ITS priority order (.cue beats .exe beats .bin).
-// The scan tests presence; cueResolveGameImage follows the order to pick the image Ember will use.
-// A folder holding just a .bin is still a valid game. Case-insensitive, as io_find_disc's own
-// strcasecmp is.
-
-
+// A folder holding just a .bin is still a valid game. Case-insensitive, like Ember.
 // CUE_IMAGE_* when d_name (length len) carries one of Ember's launchable image extensions, else 0.
 // cueDiscExts is in CUE_IMAGE_* order, so a lower value is the image Ember prefers.
 static int cueNameIsDiscImage(const char *name, int len)

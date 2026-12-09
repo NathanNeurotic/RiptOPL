@@ -1541,7 +1541,8 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
     config_set_t *config = configAlloc(0, NULL, path);
     if (config == NULL)
         return NULL;
-    int configLoaded = configRead(config); // Does not matter if the config file could be loaded or not.
+    int configLoaded = configRead(config);
+    bool nameReliable = configLoaded || config->readMissing();
     if (cfgDir == NULL && !isPs1) {
         if (configLoaded)
             config->allowEmptyFileRemoval();
@@ -1556,8 +1557,10 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
         snprintf(devicePath, sizeof(devicePath), "%sCFG%s%s.cfg", prefix, sep, cfgKey);
         if (config->rename(devicePath)) {
             configLoaded = configRead(config);
+            nameReliable = nameReliable && (configLoaded || config->readMissing());
             config->rename(path);
-        }
+        } else
+            nameReliable = false;
     }
 
     // PS1 rows (both cores): CFG/<title id>.cfg, keyed by the same id the cover art uses (original
@@ -1571,11 +1574,15 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
     // verified in the background, which keeps the CFG Titles all-rows pass from opening disc images.
     if (isPs1) {
         char idKey[VCD_ID_MAX] = {0};
+        bool serialReliable = true;
         if (ps1RowIdCached(game->name, isVcd ? PS1_ROW_VCD : PS1_ROW_CUE, idKey, sizeof(idKey), prefix) && strcmp(idKey, cfgKey) != 0) {
             snprintf(path, sizeof(path), "%sCFG%s%s.cfg", prefix, sep, idKey);
             config_set_t *byId = configAlloc(0, NULL, path);
+            serialReliable = false;
             if (byId != NULL) {
-                if (configRead(byId)) {
+                const int loaded = configRead(byId);
+                serialReliable = loaded || byId->readMissing();
+                if (loaded) {
                     bool wasModified = config->modified();
                     for (const config_value_t *v = byId->entries(); v != NULL; v = v->next) {
                         const char *have = NULL;
@@ -1592,7 +1599,10 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
         }
         // The Info worker may reuse this CFG only while its effective serial
         // remains the same. This is runtime state, never written to disk.
-        configSetStr(config, CONFIG_ITEM_PS1_CFG_ID, idKey);
+        if (nameReliable && serialReliable)
+            configSetStr(config, CONFIG_ITEM_PS1_CFG_ID, idKey);
+        else
+            configRemoveKey(config, CONFIG_ITEM_PS1_CFG_ID);
     }
 
     // Get game size if not already set (deferred off the scroll path; see sbConfigStatSizeEnabled). A .VCD (PS1) has

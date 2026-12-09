@@ -429,6 +429,8 @@ static int writes;
 struct config_set_t {
     std::string file; std::map<std::string, std::string> kv; bool mod = false; config_value_t *head = nullptr;
     bool modified() const { return mod; }
+    bool missing = false;
+    bool readMissing() const { return missing; }
     void clearModified() { mod = false; }
     const config_value_t *entries()
     {
@@ -446,7 +448,16 @@ struct config_set_t {
 static config_set_t sets[4];
 static int used;
 static config_set_t *configAlloc(int, void *, const char *f) { config_set_t *c = &sets[used++]; *c = config_set_t(); c->file = f; return c; }
-static int configRead(config_set_t *c) { auto it = disk.find(c->file); if (it == disk.end()) return 0; c->kv = it->second; return 1; }
+static const char *failPath = NULL;
+static int configRead(config_set_t *c) {
+    c->missing = false;
+    if (failPath && c->file == failPath) return 0;
+    auto it = disk.find(c->file);
+    if (it == disk.end()) { c->missing = true; return 0; }
+    c->kv = it->second;
+    return 1;
+}
+static void configRemoveKey(config_set_t *c, const char *key) { c->kv.erase(key); }
 static void configFree(config_set_t *) {}
 static int configGetStr(config_set_t *c, const char *k, const char **v) { auto it = c->kv.find(k); if (it == c->kv.end()) return 0; *v = it->second.c_str(); return 1; }
 static int configSetStr(config_set_t *c, const char *k, const char *v) { c->kv[k] = v; if (k[0] != '#') c->mod = true; return 1; }
@@ -464,6 +475,7 @@ static config_set_t *populate(const char *name, int isVcd, int dirty)
     snprintf(path, sizeof(path), "%sCFG%s%s.cfg", prefix, sep, cfgKey);
     config_set_t *config = configAlloc(0, NULL, path);
     int configLoaded = configRead(config);
+    bool nameReliable = configLoaded || config->readMissing();
     if (dirty)
         config->mod = true;
 @META@
@@ -490,6 +502,16 @@ int main(void)
     /* A pending edit stays pending. */
     assert(populate("Crash (USA)", 0, 1)->modified());
     /* No id, or a row already named by its id: nothing else is read. */
+    failPath = "mass0:/CFG/SLUS_012.34.cfg";
+    c = populate("Crash (USA)", 0, 0);
+    assert(get(c, CONFIG_ITEM_PS1_CFG_ID) == NULL);
+    failPath = "mass0:/CFG/Crash (USA).cfg";
+    c = populate("Crash (USA)", 0, 0);
+    assert(get(c, CONFIG_ITEM_PS1_CFG_ID) == NULL);
+    failPath = NULL;
+    rowId = "SLUS_777.77";
+    c = populate("Crash (USA)", 0, 0);
+    assert(!strcmp(get(c, CONFIG_ITEM_PS1_CFG_ID), "SLUS_777.77"));
     rowId = NULL;
     c = populate("Crash (USA)", 0, 0);
     assert(get(c, "Genre") == NULL && !strcmp(get(c, CONFIG_ITEM_PS1_CFG_ID), ""));
