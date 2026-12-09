@@ -550,6 +550,7 @@ void VcdSupport::resolveQueuedDisplayId()
     char name[256], root[256];
     char id[VCD_ID_MAX];
     int kind;
+    bool foreground;
 
     DIntr();
     if (!idReqPending_) {
@@ -559,6 +560,7 @@ void VcdSupport::resolveQueuedDisplayId()
     snprintf(name, sizeof(name), "%s", idReqName_);
     snprintf(root, sizeof(root), "%s", idReqRoot_);
     kind = idReqKind_;
+    foreground = idReqForeground_;
     idReqPending_ = 0;
     EIntr();
 
@@ -567,7 +569,9 @@ void VcdSupport::resolveQueuedDisplayId()
     // Async is not enough by itself: a device read can still starve the same USB/PFS channel
     // used by artwork and BGM. If either pipeline is busy, transition to DEFERRED with a throttled
     // retry frame (~1.5 s backoff) so the GUI thread does not flood the IO queue at 60 Hz.
-    if (cacheHasPendingArt() || !bgmDiscretionaryIoAllowed()) {
+    // A selected game missing its art key cannot wait for unrelated lookahead forever.
+    // Only that dependency may pass pending art; BGM reserve and read-failure backoff stay intact.
+    if ((!foreground && cacheHasPendingArt()) || !bgmDiscretionaryIoAllowed()) {
         if (m != NULL && m->state == VCD_ID_QUEUED) {
             m->state = VCD_ID_DEFERRED;
             m->retryFrame = guiFrameId + 90;
@@ -579,7 +583,7 @@ void VcdSupport::resolveQueuedDisplayId()
         host::ui().ps1IdResolved(name, kind, id);
 }
 
-void VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, const char *sourceRoot)
+void VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, const char *sourceRoot, bool foreground)
 {
     char parsed[VCD_ID_MAX];
 
@@ -594,8 +598,18 @@ void VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, 
     if (m == NULL || m->dir == NULL)
         return;
 
-    // If already resolved, marked absent, or already queued in ioman, no-op
-    if (m->state == VCD_ID_RESOLVED || m->state == VCD_ID_ABSENT || m->state == VCD_ID_QUEUED)
+    // A caption or visible neighbour may have queued the selected row first. Promote that
+    // exact pending request rather than issuing another read or changing the single-slot queue.
+    if (m->state == VCD_ID_QUEUED) {
+        if (foreground) {
+            DIntr();
+            if (idReqPending_ && idReqKind_ == kind && !strcmp(idReqName_, name) && !strcmp(idReqRoot_, m->dir))
+                idReqForeground_ = true;
+            EIntr();
+        }
+        return;
+    }
+    if (m->state == VCD_ID_RESOLVED || m->state == VCD_ID_ABSENT)
         return;
 
     // If deferred due to art/BGM activity, throttle retry attempts
@@ -614,6 +628,7 @@ void VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, 
     snprintf(idReqName_, sizeof(idReqName_), "%s", name);
     snprintf(idReqRoot_, sizeof(idReqRoot_), "%s", queuedRoot);
     idReqKind_ = (unsigned char)kind;
+    idReqForeground_ = foreground;
     idReqPending_ = 1;
     m->state = VCD_ID_QUEUED;
     EIntr();
@@ -633,9 +648,9 @@ void vcdRequestDisplayId(const char *name, int kind, const char *sourceRoot)
     gVcdSupport.requestRowId(name, kind, 0, sourceRoot);
 }
 
-void ps1RowIdRequest(const char *name, int kind, const char *sourceRoot)
+void ps1RowIdRequest(const char *name, int kind, const char *sourceRoot, bool foreground)
 {
-    gVcdSupport.requestRowId(name, kind, 1, sourceRoot);
+    gVcdSupport.requestRowId(name, kind, 1, sourceRoot, foreground);
 }
 
 int VcdSupport::rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot, bool stableOnly)

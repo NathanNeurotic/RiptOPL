@@ -226,6 +226,16 @@ int main(void)
     vcdInvalidateGameIds();
     assert(cached("Junk", PS1_ROW_VCD) == NULL);
     puts("PASS: PS1 id memo -- kinds, disc-first, discs.txt disc 1, dedup, deferral, absence, re-point");
+    // Selected unknown ID must not starve behind unrelated art. Promote a queued caption request.
+    gVcdSupport.noteScanDir("Priority", "mass0:/POPS");
+    artBusy = 1; bgmBusy = 0;
+    snprintf(vcdDisc, sizeof(vcdDisc), "%s", "SLUS-01234");
+    vcdRequestDisplayId("Priority", PS1_ROW_VCD, "mass0:");
+    ps1RowIdRequest("Priority", PS1_ROW_VCD, "mass0:", true);
+    int beforePriority = discReads;
+    run();
+    assert(discReads == beforePriority + 1);
+    artBusy = 0;
     return 0;
 }
 '''
@@ -420,7 +430,8 @@ assert 'strcmp(content_[i].key, value) != 0' in function(artload, 'int ImageCach
 # Only PS1 rows on device pages take the id path; favourites/apps match art against fav identities.
 art_id = function(gamesource, 'int GameSource::ps1ArtId(')
 assert 'FAV_MODE' in art_id and 'APP_MODE' in art_id and 'cueIsCueEntry(row)' in art_id and '".VCD"' in art_id
-assert art_id.index('ps1RowIdRequest(') < art_id.index('ps1RowIdCached(')
+assert art_id.index('ps1RowIdCached(') < art_id.index('ps1RowIdRequest(')
+assert 'selected && !known' in art_id
 assert 'rowPrefix(itemList, id)' in art_id
 assert 'if (verifyNamedId)' in art_id and 'vcdRequestDisplayId(' not in art_id
 assert 'isPriority != ART_REQUEST_LOOKAHEAD' in elems
