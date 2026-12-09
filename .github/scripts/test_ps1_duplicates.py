@@ -254,7 +254,17 @@ int main(int argc, char **argv) {
     scanCount = 0;
     assert(ps1ReadCachedList(root, &rows, 0, 7, 0, 0, 1, NULL) == 0 && scans == 10);
     assert(fopen(path, "rb") == NULL);
-    puts("PASS: PS1 cache first read, refresh, source identity, settings, read-only, corruption and incomplete scan");
+    // A disconnected first attempt must not consume the saved-list opportunity.
+    scanCount = 2;
+    assert(ps1ReadCachedList(root, &rows, 0, 9, 0, 0, 0, NULL) == 2 && scans == 11);
+    free(rows); rows = NULL;
+    failScan = 1;
+    assert(ps1ReadCachedList(root, &rows, 0, 10, -1, 0, 0, NULL) == -1 && scans == 12);
+    failScan = 0;
+    assert(ps1ReadCachedList(root, &rows, 0, 10, 0, 0, 0, NULL) == 2 && scans == 12);
+    assert(ps1ReadCachedList(root, &rows, 2, 10, 0, 0, 0, NULL) == 2 && scans == 13);
+    free(rows);
+    puts("PASS: PS1 cache first read, refresh, source identity, settings, read-only, corruption, incomplete scan and reconnect");
 }
 '''
 with tempfile.TemporaryDirectory(prefix="ps1cache-") as tmp:
