@@ -40,9 +40,11 @@ needs = function_text(bdm, "int BdmSource::needsUpdate(")
 
 # The real root reset deliberately does not force an update; the L3 path must.
 assert "if (sub_[mode][0] != '\\0' || levels_[mode] != 0)" in reset
-assert "libViewMarkDirty(support->mode);" in toggle
-assert toggle.index("if (!libViewStageAdvance(support->mode))") < toggle.index("libViewMarkDirty(support->mode);")
-assert toggle.index("libViewMarkDirty(support->mode);") < toggle.index("cacheDropQueuedArt();")
+libview = (ROOT / "src/ui/libview.cpp").read_text(encoding="utf-8")
+stage = function_text(libview, "int libViewStageAdvance(")
+assert "libDirty[mode] = 1;" in stage
+assert "libViewMarkDirty(support->mode);" not in toggle
+assert toggle.index("if (!libViewStageAdvance(support->mode))") < toggle.index("cacheDropQueuedArt();")
 # The mode-dirty escape must stay ABOVE the otherwise-skipping generation gate.
 assert needs.index("if (host::library().consumeDirty(itemList->mode))") < needs.index("pDeviceData->bdmDeviceTick == BdmGeneration")
 
@@ -96,10 +98,7 @@ static void folderReset(int mode) {
 static int libViewStageAdvance(int mode) {
     (void)mode; record('S');
     if (stageReject) return 0;
-    staged = 1; pending = 1; return 1;
-}
-static void libViewMarkDirty(int mode) {
-    (void)mode; record('D'); dirty++;
+    staged = 1; pending = 1; record('D'); dirty++; return 1;
 }
 static void cacheDropQueuedArt(void) { record('C'); cacheDrops++; }
 static void sfxPlay(int sound) { (void)sound; }
