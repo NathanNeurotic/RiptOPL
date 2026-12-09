@@ -116,7 +116,7 @@ inside `RIPTOPL-VARIANTS-*.zip`, the variants named `-extra1` are built with `EX
 which turns IGS on. They come in `pademu0`/`pademu1` and optional `-ds5` flavours. Building from
 source with `make IGS=1` (or `EXTRA_FEATURES=1`) works too.
 
-One combination is not available: the **RetroAchievements** loader (`RIPTOPL-RetroAchievements-*.zip`) is
+One combination is not available: the **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))** loader (`RIPTOPL-RetroAchievements-*.zip`) is
 deliberately built without `EXTRA_FEATURES`, because GSM 1080p plus IGS and RA cannot both fit in
 the `ram84` region — you can have achievements or in-game screenshots, not both.
 
@@ -131,14 +131,14 @@ Start + Select** no longer leaves the game at once: it **pauses** the game under
 |---|---|
 | **Resume** | Back to the game, exactly where it stopped. Start or the back button also resume. |
 | **Cheats** | Only when the game was started with cheats on. Every cheat of the game's `.cht` file, **ON** or **OFF**; the confirm button switches one, the back button returns. Changes apply when you resume. |
-| **Achievements** | RetroAchievements editions only. How many of the game's achievements you have unlocked and how many are left. The confirm button opens **Left To Hunt**: the locked ones one at a time, with points and how to earn each; Up and Down page through them. |
-| **Screen Position** | RetroAchievements editions only, and only when the game runs with **GSM** on, GSM's breakpoint is on and the game has set its picture's position (otherwise the row is not listed). The confirm button starts moving the picture: the D-pad moves it (4 units across, 2 lines down per press) and you see it move at once; Square puts it back where it launched; confirm or back ends. Up to 160 units each way. The change lasts until the game ends and is **not saved**; set it for good in the game's GSM settings. |
+| **Achievements** | [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) editions only. How many of the game's achievements you have unlocked and how many are left. The confirm button opens **Left To Hunt**: the locked ones one at a time, with points and how to earn each; Up and Down page through them. |
+| **Screen Position** | [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) editions only, and only when the game runs with **GSM** on, GSM's breakpoint is on and the game has set its picture's position (otherwise the row is not listed). The confirm button starts moving the picture: the D-pad moves it (4 units across, 2 lines down per press) and you see it move at once; Square puts it back where it launched; confirm or back ends. Up to 160 units each way. The change lasts until the game ends and is **not saved**; set it for good in the game's GSM settings. |
 | **Exit Game** | What the combo always did: leave for the **IGR Path** (or the PS2 browser). Press confirm twice. |
 | **Power Off** | Turns the console off. Press confirm twice. |
 
 Up and Down move; the confirm and back buttons are the ones RiptOPL's own menus use.
 The console's power button still works while the menu is open: once powers off, twice exits.
-In RetroAchievements editions the PC's reset (**RAR1**, see [RetroAchievements](RETROACHIEVEMENTS.md)) leaves the
+In [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) editions the PC's reset (**RAR1**, see [RetroAchievements](RETROACHIEVEMENTS.md)) leaves the
 game at once, as before, and does not open the menu.
 
 **Cheats, live.** The game's `.cht` file is read when the game starts (*Cheats* on in the game's
@@ -157,7 +157,7 @@ you play, without a restart. Things to know:
 * *Not applied yet* means the engine was in the middle of applying codes when you paused; resume and
   open the menu again.
 
-**Achievements, Left To Hunt.** RetroAchievements editions, *xeRAbora* mode. The menu cannot ask the PC while
+**Achievements, Left To Hunt.** [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) editions, *xeRAbora* mode. The menu cannot ask the PC while
 the game is paused, so it shows the list as the loader last saw it: open the game's achievements in the
 loader (*View achievements* in the game's menu) and the set it reads from the xeRAbora PC is also saved as
 `RA/<game ID>.ach` beside the game's watch list. The next launch of that game takes it into the menu.
@@ -205,7 +205,7 @@ into the picture the game is showing, which it finds through the same GS write b
   the panel stays until the game draws over it. If the IOP has no room for `igrmbox.irx` itself, the
   menu still opens, but with neither the silent pause nor the exact picture.
 * With *In-Game Menu* off, `igrmbox.irx` is left out of the game's module set.
-* In the **RetroAchievements** editions `ee_core` has no room for the menu beside RA, so there the menu is a
+* In the **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))** editions `ee_core` has no room for the menu beside RA, so there the menu is a
   small program of its own, `igrovl.elf`, that the loader copies into the top 16 KB of the module area
   (0xCC000 to 0xD0000) only for a launch with *In-Game Menu* on. A game whose modules are moved elsewhere
   (`mod_storage_location_list`), or whose launch data runs past 0xCC000, gets the plain combo in those
@@ -252,7 +252,7 @@ before the loader comes back. Every colour but grey shows with or without **Debu
 | **Mint green** | The first page was composed but VIF1 did not take it |
 | **Yellow** | A transfer of the game's on channel 1 (VIF1) or channel 2 (GIF) did not finish while it was paused, or its MFIFO did not empty |
 | **Red** | Both channels finished, but VIF1's status alone refused the menu |
-| **Grey** | The menu itself was not there to run (RetroAchievements editions: this launch had no room for it, see *Where it works* above). Only with **Debug Colors** on, and before the reset, not at its end |
+| **Grey** | The menu itself was not there to run ([RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) editions: this launch had no room for it, see *Where it works* above). Only with **Debug Colors** on, and before the reset, not at its end |
 
 **In-Game Menu is on, the picture freezes for a moment and the game resets (yellow or red blinks).**
 The game's channel 1 or 2 transfers did not finish while it was paused, or its VIF1 stayed stopped (on a VIF
@@ -270,7 +270,7 @@ a game that is never idle in that time is paused anyway and the check decides. K
 menu shows.
 
 Report the colour with the game's ID and the device it runs from. No blink at all means the combination
-never reached the menu: the launch had In-Game Menu off (or Mode 6 set) for that game, or, in a RetroAchievements
+never reached the menu: the launch had In-Game Menu off (or Mode 6 set) for that game, or, in a [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))
 edition with **Debug Colors** off, had no room for the menu.
 
 ---
@@ -291,7 +291,7 @@ edition with **Debug Colors** off, had no room for the menu.
 | `include/iosupport.h` | `COMPAT_MODE_6` — the Disable IGR flag |
 
 With Mode 6 off, the launcher places the 4 KiB IGR worker stack after the game
-modules, the RetroAchievements work area and the menu's page data. It uses only
+modules, the [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) work area and the menu's page data. It uses only
 spare room below 0xD0000 or below a loaded menu overlay. When that space is full
 or the modules have moved, as in Virtua Quest and Virtua Fighter Cyber
 Generation, the EE core gives the worker the bottom 4 KiB of its own stack
@@ -300,7 +300,7 @@ case. The Exit ELF entry switches to the main stack before wiping module storage
 
 IOP-reset interception in `ee_core/src/syshook.c` ensures the IGR worker and
 handler are installed whenever Mode 6 is off. In Mode 6, a tracked
-RetroAchievements game gets a VBLANK handler of its own for snapshots. A retained PadOpen patch
+[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) game gets a VBLANK handler of its own for snapshots. A retained PadOpen patch
 is not proof that those kernel objects survived. The installer is idempotent;
 the pad-memory scan still runs only when the patch is missing. This follows
 original `dc04f59c`; migration console verification remains separate.

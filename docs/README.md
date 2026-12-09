@@ -37,7 +37,7 @@ Use the references below for implementation details, exact limits and contributo
 | Console i.LINK ID | [Optional per-game native-core identity](CONSOLE-ILINK-ID.md) |
 | Neutrino | [Installation, core selection, arguments, cheats and VMC](NEUTRINO.md) |
 | PS1 | [POPSTARTER and Ember](VCD.md), including POPS UDPFS and device/core restrictions |
-| RetroAchievements | [RA setup and runtime limits](RETROACHIEVEMENTS.md); requires its separate kit |
+| [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) | [RA setup and runtime limits](RETROACHIEVEMENTS.md); requires its separate kit |
 | Experimental hardware | [PC CARD CF](PC-CARD-CF.md) · [PSX DESR DVR](DESR-DVR.md) |
 
 ## Settings and customization

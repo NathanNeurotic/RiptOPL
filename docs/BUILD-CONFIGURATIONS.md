@@ -1,7 +1,7 @@
 # ps2build configuration candidates
 
 The SDK has three release channels and one shared built-in multi-view theme.
-Standard RiptOPL is LLVM/Clang (`rolling`), RetroAchievements is GCC
+Standard RiptOPL is LLVM/Clang (`rolling`), [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) is GCC
 (`rolling-ra`) and standard/RA RiptOPLite are GCC (`rolling-lite`).
 Korium, IncebtIon and the separate RiptOPLLVM release are historical,
 not current release editions.
@@ -53,7 +53,7 @@ have their own object tree and output stage, separate from release kits.
 | `eesio_debug` | EE serial logging via the installed SIOCookie package, plus the menu debug resources. |
 | `ingame_debug_uart` | PPC UART menu/in-game debug modules and CDVDMAN diagnostics. |
 | `iopcore_debug_uart` | Also enable memory-card module diagnostics. |
-| `ingamediag` | In-game freeze report: after a freeze (the IGR combo, a power-button tap, or 15 s with no controller data) the report shows on the TV, then a power-button tap writes `mc0:/RIPTFRZ.TXT`, including the game's IOP allocations and 0xFF overrun runs. An IOP crash (exception code, module and offset, caller) shows on the page itself. Refused with RetroAchievements. |
+| `ingamediag` | In-game freeze report: after a freeze (the IGR combo, a power-button tap, or 15 s with no controller data) the report shows on the TV, then a power-button tap writes `mc0:/RIPTFRZ.TXT`, including the game's IOP allocations and 0xFF overrun runs. An IOP crash (exception code, module and offset, caller) shows on the page itself. Refused with [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)). |
 
 Menu/core transport flags agree (`TTY_PPC_UART` versus `TTY_PPC` is the existing
 interface between those components). In-game debug removes SMSTCPIP's reduced
@@ -80,7 +80,7 @@ Historical standard manifests without this new field remain verifiable.
 
 The `Rolling Release` PR and integration matrix verifies standard
 RiptOPL and its optional configurations on LLVM, standard and PADEMU0
-RetroAchievements on GCC, and modular standard and RA Lite
+[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) on GCC, and modular standard and RA Lite
 device configurations on GCC. `ps2build-configurations` independently
 checks additional requested compiler/configuration combinations.
 Not every cross-product is a supported production release.
