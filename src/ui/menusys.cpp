@@ -682,10 +682,9 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
             return;
     }
 
-    // An already-loaded PS1 CFG on the internal exFAT HDD needs only its size.
-    // BDM owns the row and knows the actual POPS/Ember root; the I/O worker serializes
-    // list scans with this operation. Publish only into the exact config generation
-    // we observed, never into a replacement or another game's settings.
+    // An already-loaded PS1 CFG needs only its size. Direct device sources own
+    // the row and know the appropriate POPS/Ember root. Keep proxy rows on the
+    // existing path. Publish only into the exact config generation we observed.
     unsigned int configGeneration = 0;
     bool sizeOnly = false;
     {
@@ -693,7 +692,10 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
         if (!menuInfoSizeStillWanted(list, configId, generation))
             return;
         if (itemConfig != NULL && itemConfigList == list && itemConfigId == configId &&
-            bdmModeIsATA(list->mode) && libListRowView(list, configId) == LIB_VIEW_PS1) {
+            ((list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST) ||
+             isMmceMode(list->mode) || list->mode == ETH_MODE ||
+             list->mode == UDPFS_MODE || list->mode == HDD_MODE) &&
+            libListRowView(list, configId) == LIB_VIEW_PS1) {
             int size = 0;
             if (configGetInt(itemConfig, CONFIG_ITEM_SIZE, &size) && size > 0)
                 return;
@@ -710,7 +712,9 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
             sbSetConfigStatSize(0);
             // The row may already have a cached size; ps1Size then does no I/O
             // and need not populate the temporary config.
-            int size = game->sizeMB;
+            int size = 0;
+            if (!configGetInt(sizeConfig, CONFIG_ITEM_SIZE, &size))
+                size = game->sizeMB;
             if (size > 0) {
                 raii::SemaLock lock(menuSemaId);
                 if (menuInfoSizeStillWanted(list, configId, generation) &&
