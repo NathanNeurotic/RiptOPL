@@ -450,7 +450,7 @@ def release_notes(options, sha, neutrino, version, repo="NathanNeurotic/RiptOPL"
         + release_table.tables(names, downloads, version, kit_zip, recommended,
                                kit_why=("For RetroAchievements (experimental); includes required RA runtime." if options["ra"]
                                         else release_table.KIT_WHY))
-    ))
+    )
 
 
 def same_release_asset(remote, file):

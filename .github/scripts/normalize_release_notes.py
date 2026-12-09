@@ -114,7 +114,7 @@ def render(assets, tag, revision, repository, server, version, neutrino, readme)
         + "\n\n[Installation and guides](https://nathanneurotic.github.io/RiptOPL/)\n\n</details>"
         + "\n\n<details>\n<summary>Credits</summary>\n\n" + credits(readme)
         + "\n\n</details>\n\n" + marker
-    ))
+    )
 
 
 def main():

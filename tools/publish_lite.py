@@ -310,4 +310,4 @@ def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
         f"[Wiki]({base}/wiki)\n\n"
         + ("**Other files:** " + support_links + "\n\n" if support_links else "")
         + release_table.CHANGELOG_CLOSE
-        + release_table.lite_picker()))
+        + release_table.lite_picker())
