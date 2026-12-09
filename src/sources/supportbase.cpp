@@ -3461,3 +3461,43 @@ void sysNeutrinoWarnPadEmu(config_set_t *configSet)
     (void)configSet;
 #endif
 }
+
+// Optical launches belong here with the other external-loader orchestration.
+int sbLaunchDiscNeutrino(int (*progress)(void), bool esr)
+{
+    char gameid[32];
+    const int probe = sysProbeNeutrinoDisc(progress, esr, gameid, sizeof(gameid));
+    if (probe < 0)
+        return probe;
+    const char *resolved = sbResolveNeutrinoPath(NULL);
+    char elf[320];
+    if (resolved == NULL || strlen(resolved) >= sizeof(elf)) {
+        host::ui().warningId(_STR_DISC_NEUTRINO_MISSING, 6);
+        return SYS_DISC_CANCELLED; // already explained; do not show a second generic error
+    }
+    snprintf(elf, sizeof(elf), "%s", resolved);
+    if (!sysNeutrinoDiscRuntimeReady(elf, esr)) {
+        if (esr)
+            host::ui().warningId(_STR_DISC_ESR_RUNTIME, 6);
+        else
+            host::ui().warningId(_STR_DISC_NEUTRINO_MISSING, 6);
+        return SYS_DISC_CANCELLED;
+    }
+
+    const char *driver = esr ? "esr-disc" : "disc";
+    // Neutrino owns boot discovery. Preflight before MMCE and one-way teardown.
+    if (sysNeutrinoDiscArgsPreflight(elf, esr) < 0)
+        return SYS_DISC_CANCELLED;
+
+    if (!esr && gameid[0] != '\0')
+        mmceSendGameID(gameid, elf, 0);
+    const int mode = host::app().pathToMode(elf);
+    // Keep the loader's mount, not a fictitious ISO/game device. For MC/host
+    // paths with no registered source mode use the Apps-style spare policy.
+    host::app().deinitEx(sbNeutrinoDeinitException(elf), mode >= 0 ? mode : IO_MODE_SELECTED_ALL_SPARE, mode);
+    sysLaunchNeutrino(driver, "", NULL, 0, esr ? 0 : gPS2Logo,
+                      elf, "", gNeutrinoVideoDefault, gNeutrinoGsmCompDefault, 0, -1, NULL);
+    // A failed external handoff cannot return to the already-deinitialized menu.
+    LoadExecPS2("rom0:OSDSYS", 0, NULL);
+    return 0;
+}

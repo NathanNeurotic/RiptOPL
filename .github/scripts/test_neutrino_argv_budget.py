@@ -299,6 +299,39 @@ int main(void)
         }
     }
 
+    /* Physical disc arguments never describe an image or inherit stale game state. */
+    gNeutrinoArgs[0] = '\0';
+    for (int esr = 0; esr <= 1; esr++) {
+        const char *driver = esr ? "esr-disc" : "disc";
+        beforeLoads = loads;
+        if (sysRunNeutrinoLaunch(driver, "", NULL, 0, 1, "mc0:/neutrino/neutrino.elf",
+                                 "", 2, 0, 0, -1, NULL, 0) != 0 ||
+            loads != beforeLoads + 1 || lastArgc != (esr ? 6 : 7) ||
+            strcmp(lastArgs[1], "-bsd=no") || strcmp(lastArgs[2], esr ? "-dvd=esr" : "-dvd=no") ||
+            strcmp(lastArgs[3], "-elf=auto")) {
+            puts("FAIL physical disc argv");
+            failures++;
+        }
+        for (int i = 0; i < lastArgc; i++)
+            if (!strcmp(lastArgs[i], "-qb") || (esr && !strcmp(lastArgs[i], "-logo"))) {
+                puts("FAIL inappropriate physical disc flag");
+                failures++;
+            }
+    }
+    const char *badDiscArgs[] = {"-dvd=usb:game.iso", "-bsd=usb", "-bsdfs=bd", "-elf=other.elf",
+                                 "-cwd=mass:/other", "-cfg=other", "-qb", "-mc0=card.bin", "-logo",
+                                 "-qbextra", "-logoextra", "--b -cwd=mass:/other", "-ra=stale"};
+    for (unsigned i = 0; i < sizeof(badDiscArgs) / sizeof(badDiscArgs[0]); ++i) {
+        snprintf(gNeutrinoArgs, sizeof(gNeutrinoArgs), "%s", badDiscArgs[i]);
+        beforeLoads = loads;
+        if (sysRunNeutrinoLaunch("esr-disc", "", NULL, 0, 0, "mc0:/neutrino/neutrino.elf",
+                                 "", 0, 0, 0, -1, NULL, 1) >= 0 || loads != beforeLoads) {
+            puts("FAIL conflicting ESR argument accepted");
+            failures++;
+        }
+    }
+    gNeutrinoArgs[0] = '\0';
+
     /* DVR is a filesystem path, never a bdfs tuple or an automatic quickboot/logo pass. */
     gNeutrinoArgs[0] = '\0';
     beforeLoads = loads;

@@ -168,6 +168,10 @@ void Renderer::endFrame(bool updaterWait)
 {
     int completed = 1;
     if (hires_) {
+#ifdef __OPLDIAG
+        if (updaterWait)
+            diagSetWatchStep(MENUWATCH_UPDATE_QUEUE);
+#endif
         gsKit_hires_sync(gsGlobal);
         if (gsKit_TexManager_starved()) {
             gsKit_queue_reset(gsGlobal->CurQueue);
@@ -176,10 +180,19 @@ void Renderer::endFrame(bool updaterWait)
             gsKit_hires_flip(gsGlobal);
         }
     } else {
-        gsKit_set_finish(gsGlobal);
+        // sdk-world gsKit_queue_exec_real appends its own FINISH to every nonempty queue.
+        // A second marker can leave a late CSR.FINISH event after the next submission clears it,
+        // incorrectly retiring the new frame and its texture references. Use the SDK marker only.
+#ifdef __OPLDIAG
+        if (updaterWait)
+            diagSetWatchStep(MENUWATCH_UPDATE_QUEUE);
+#endif
         gsKit_queue_exec(gsGlobal);
 
         if (updaterWait) {
+#ifdef __OPLDIAG
+            diagSetWatchStep(MENUWATCH_UPDATE_FINISH);
+#endif
             // Yield to the update worker while the GIF/GS owns this frame.
             // Do not abandon an unfinished queue: the texture manager must not
             // release pixels or reuse buffers still referenced by DMA.
@@ -198,9 +211,12 @@ void Renderer::endFrame(bool updaterWait)
             gsKit_finish();
 
         if (!gsGlobal->FirstFrame) {
-            if (updaterWait)
+            if (updaterWait) {
+#ifdef __OPLDIAG
+                diagSetWatchStep(MENUWATCH_UPDATE_VSYNC);
+#endif
                 waitUpdaterVsync();
-            else if (vsyncSema >= 0) {
+            } else if (vsyncSema >= 0) {
                 // Discard a tick from before the completed frame; the next interrupt
                 // is latched even if it arrives between PollSema and WaitSema.
                 PollSema(vsyncSema);
