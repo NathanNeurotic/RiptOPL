@@ -899,7 +899,9 @@ int cueResolveGameImage(const char *devPrefix, const char *name, char *out, int 
         return -1;
     }
 
-    while ((de = readdir(dir)) != NULL) {
+    // Once the first usable CUE is found, no later entry can outrank it.
+    // Do not continue issuing directory reads just to reach EOF.
+    while (best != 0 && (de = readdir(dir)) != NULL) {
         int len = (int)strlen(de->d_name);
 
         if (len < 5)
