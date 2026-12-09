@@ -213,6 +213,11 @@ if not failures:
 # --- what diaRenderItem draws -------------------------------------------------------------------------------------
 
 render = function(dia, 'static void diaRenderItem(')
+# #743: the full row highlight is drawn before the value. The editing marker must not fill over its text.
+if 'diaDrawBoundingBox(' in render or \
+        'rmDrawRect(x - 2, y + *h + 4, *w + 4, haveFocus ? 4 : 3,' not in render or \
+        'haveFocus || diaRowBarShown ? setuiAccent(0x80) : setuiInk(0x80)' not in render:
+    failures.append('diaRenderItem: editing must mark the value below its text, using theme contrast')
 for kind, call in (('UI_OK', 'diaRenderValue(x, y, txt, txtcol, selected)'),
                    ('UI_INT', 'diaRenderValue(x, y, tmp, txtcol, selected)'),
                    ('UI_BOOL', 'diaRenderValue(x, y, txtval, txtcol, selected)'),
