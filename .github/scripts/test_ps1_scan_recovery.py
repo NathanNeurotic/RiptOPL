@@ -23,7 +23,7 @@ def function(source, signature):
 needs = function(eth, 'int EthSource::needsUpdate(').replace('EthSource::needsUpdate', 'ethNeedsUpdate')
 start = eth.index('            const int nfs = gEthSupport.nfs();')
 publish = eth[start:eth.index('            // NULL sub', start)]
-start = udp.index('        int r = ps1FillGameList(')
+start = udp.index('        int r = ps1ReadCachedList(')
 udp_publish = udp[start:udp.index('\n    }', start)]
 start = udp.index('    if (host::library().consumeDirty(itemList->mode))', udp.index('int UdpfsSource::needsUpdate('))
 udp_retry = udp[start:udp.index('\n    if (!gUdpfsSupport.isoScanned_)', start)]
@@ -43,7 +43,10 @@ program = r'''
 #include <ctime>
 #include <sys/stat.h>
 struct base_game_info_t { int tag; };
-struct item_list_t { int mode; };
+struct item_list_t { int mode, flags; };
+#define GLC_ETH 7
+#define GLC_UDPFS 8
+#define MODE_FLAG_READ_ONLY 8
 enum { LIB_VIEW_ISO, LIB_VIEW_PS1, LIB_VIEW_MIXED };
 static int view, dirty, gNetworkStartup, scanResult, incomplete;
 static char gPCShareName[16] = "games";
@@ -60,6 +63,9 @@ static int ps1FillGameList(const char*, base_game_info_t **rows, int previousCou
 static int ps1GameListNeedsRetry() { return incomplete; }
 // NFS lists Ember only (cueFillGameList); the SMB session under test takes the union scanner.
 static int cueFillGameList(const char*, base_game_info_t **) { assert(!"NFS scan on an SMB session"); return -1; }
+static int ps1ReadCachedList(const char *root, base_game_info_t **rows, int count, int, int, int, int emberOnly = 0, const char *cuePrefix = nullptr) {
+    return emberOnly ? cueFillGameList(root, rows) : ps1FillGameList(root, rows, count, cuePrefix);
+}
 struct Library {
     int consumeDirty(int) { int value = dirty; dirty = 0; return value; }
     int listViewActive(item_list_t*) { return view; }
@@ -70,6 +76,7 @@ static int mock_stat(const char*, struct stat *st) { memset(st, 0, sizeof(*st));
 static int sbIsSameSize(const char*, int) { return 1; }
 @NEEDS@
 static void publishEth() {
+    item_list_t list{}, *itemList = &list;
 @PUBLISH@
 }
 static int udpfsPs1Scanned;
@@ -80,6 +87,7 @@ static int udpfsServerAnswers() { return serverAnswers; }
 struct { base_game_info_t *ps1Games_; int ps1GameCount_; } gUdpfsSupport;
 static const char *udpfsPrefix = "udpfs:/";
 static void publishUdp(int answeredBefore) {
+    item_list_t list{}, *itemList = &list;
 @UDP_PUBLISH@
 }
 static int retryUdp(item_list_t *itemList) {
