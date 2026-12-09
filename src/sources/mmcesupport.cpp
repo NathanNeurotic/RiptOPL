@@ -574,6 +574,7 @@ void MmceSlotState::probePresence(void)
         }
         if (probe >= MMCE_PRESENCE_PROBE_MAX) {
             present = 0;
+            ps1Scanned = 0; // even a peer-slot presence probe must retire reuse eligibility
             prefix[0] = '\0';
         } else {
             // Still present. Rebuild prefix from CURRENT gMMCEPrefix so prefix changes apply immediately.
@@ -865,6 +866,8 @@ int MmceSource::needsUpdate(item_list_t *itemList)
 
     // VCD view: force a rescan once on toggle, then skip the disc heuristics while showing VCDs.
     if (host::library().consumeDirty(itemList->mode)) {
+        if (!host::library().viewCanReusePending(itemList->mode))
+            slot->ps1Scanned = 0;
         slot->ps1ScanRetries = 0;
         slot->isoScanRetries = 0;
         slot->folderRetries = 0; // Refresh also retries a still-missing CFG folder.
@@ -978,7 +981,8 @@ int MmceSource::update(item_list_t *itemList)
         return 0;
     }
 
-    if (view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED || slot->ps1ScanFailed) {
+    const int reusePs1 = host::library().viewCanReusePending(itemList->mode) && slot->ps1Scanned && !slot->ps1ScanFailed;
+    if ((view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED || slot->ps1ScanFailed) && !reusePs1) {
         char ps1Root[sizeof(slot->prefix)];
         slot->getDeviceRoot(ps1Root, sizeof(ps1Root));
         int r = ps1ReadCachedList(ps1Root, &slot->ps1Games, slot->ps1GameCount, itemList->mode, GLC_MMCE, (itemList->flags & MODE_FLAG_READ_ONLY) != 0);
@@ -992,8 +996,9 @@ int MmceSource::update(item_list_t *itemList)
         }
         if (!slot->ps1ScanFailed)
             slot->ps1ScanRetries = 0;
-        result += slot->ps1GameCount;
     }
+    if (view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED || slot->ps1ScanFailed)
+        result += slot->ps1GameCount;
     if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) {
         sbListCacheFirstRead(itemList->mode, GLC_MMCE);
         sbReadList(&slot->games, slot->prefix, folderGetSub(itemList->mode), &slot->ulSizePrev, &slot->gameCount);
