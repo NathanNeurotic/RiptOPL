@@ -5,16 +5,16 @@ This repository uses one pinned **ps2build SDK** and three release channels:
 | Edition | Channel | Release compiler | Built-in theme |
 | --- | --- | --- | --- |
 | RiptOPL (GitHub Latest) | `rolling` | **LLVM/Clang** | Unified `<OPL>` multi-view theme |
-| RetroAchievements | `rolling-ra` | **GCC** | The same unified theme |
+| [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) | `rolling-ra` | **GCC** | The same unified theme |
 | RiptOPLite and RiptOPLite RA | `rolling-lite` | **GCC** | The same unified theme |
 
 Korium and IncebtIon are retired as **separate editions**. The historical
 `rolling-llvm` release is superseded by LLVM becoming the standard RiptOPL
 compiler. Existing release history, third-party licenses and human credits
-remain intact. RetroAchievements and every Lite variant stay on GCC until
+remain intact. [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) and every Lite variant stay on GCC until
 LLVM performance and hardware behavior have been accepted.
 
-The full RiptOPL and RetroAchievements editions retain their install kits,
+The full RiptOPL and [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) editions retain their install kits,
 language packs, release bundles, verified Neutrino companions and separate
 compiler provenance. RiptOPLite carries feature-specific standalone ELFs;
 RiptOPLite RA adds its required pinned RA companion runtime in each ZIP.
@@ -111,7 +111,7 @@ supported PADEMU0 and unpacked RA loaders.
 
 `rolling-lite` publishes:
 
-- Modular builds: 64 standard and 32 RetroAchievements feature configurations, each packed and unpacked, with matching PSUs and RA runtime ZIPs.
+- Modular builds: 64 standard and 32 [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) feature configurations, each packed and unpacked, with matching PSUs and RA runtime ZIPs.
 - One download per configuration and format. Retired single-device updater aliases are no longer generated, listed or published.
 - Verified licenses, source and provenance files, checksums and manifests.
 
@@ -132,7 +132,7 @@ source SHA, clean state, SDK consistency, exact file inventory, source ZIP
 commit, installed ELF/PSU bytes and all checksums before touching GitHub.
 An integration branch that advanced during the build must be rebuilt instead.
 GitHub-reported asset sizes/digests and final tag SHA are verified on publication.
-RiptOPL (`rolling`) owns GitHub's Latest marker until the first stable release; from then on Latest is always the newest stable release and every rolling channel is a pre-release. RetroAchievements and RiptOPLite have their own stable URLs.
+RiptOPL (`rolling`) owns GitHub's Latest marker until the first stable release; from then on Latest is always the newest stable release and every rolling channel is a pre-release. [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) and RiptOPLite have their own stable URLs.
 
 The three GitHub release updates are sequential, not an atomic transaction.
 A network/API failure can leave a partial publication and must be inspected
@@ -142,7 +142,7 @@ before retrying. No historical production releases are deleted or rewritten.
 
 A stable release is one versioned GitHub release, tagged `v<version>` (for example `v1.3.0`),
 holding every build the three rolling channels carry, from one commit: both full install kits,
-every RiptOPL and RetroAchievements variant, debug and bug-report bundles, all current RiptOPLite
+every RiptOPL and [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) variant, debug and bug-report bundles, all current RiptOPLite
 builds (the RA ones as ZIPs with their runtime), languages, sources, manifests, licences and one
 `SHA256SUMS.txt` and a complete `SHA256SUMS-ALL.txt` inventory. Retired single-device and broken 1.0.0 updater aliases are excluded. Its notes open with the recommended full kit and visible version-pinned download tables, including every modular RiptOPLite build.
 

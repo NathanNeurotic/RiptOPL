@@ -48,7 +48,7 @@ pin with whitespace ignored (`diff -w`), or follow its `/* FORK */` markers.
 ## smbman
 
 Our copy is ps2sdk's `iop/network/smbman` with five changes. ps2sdk has not changed those sources since
-`d44e0128` (2024-12-12). Every edition embeds our copy; before 2026-10-27 only the RetroAchievements
+`d44e0128` (2024-12-12). Every edition embeds our copy; before 2026-10-27 only the [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))
 edition did. Only the menu loads it; in-game SMB access uses RiptOPL's own driver in
 `modules/iopcore/cdvdman`.
 
@@ -239,7 +239,7 @@ This is horizonends's finding, posted on #908 on 2026-08-01. (Source.)
 
 Our copy is ps2sdk's `iop/tcpip/tcpips/src/ps2ips.c` with five fixes; master has not changed the file
 since `8451bd58` (2026-07-09). Four fixes are marked "RA fix" in the source; the DNS fix is unmarked.
-Every edition embeds it, but only the RetroAchievements edition's own code calls the receive and DNS
+Every edition embeds it, but only the [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) edition's own code calls the receive and DNS
 paths. The EE side stays ps2sdk's stock libps2ips, which a loader cannot change.
 
 ### Every recv() that returns data writes 16 bytes past an EE buffer
@@ -318,7 +318,7 @@ fails on master's code and passes on ours.
 
 This was a defect in our copy, not in ps2sdk. Because of the 128-byte workaround above, when the unaligned
 tail of a receive was longer than 48 bytes, the IRX lowered the returned length after lwIP had already
-consumed the bytes, so a TCP stream silently lost up to 15 bytes. It affected the RetroAchievements
+consumed the bytes, so a TCP stream silently lost up to 15 bytes. It affected the [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))
 edition's TCP readers in `src/sources/ranet.cpp` and `src/sources/ratls_ps2.cpp`. Since 2026-10-27 our copy peeks with
 `MSG_PEEK` and then receives only the bytes whose tail fits (`rests_fit()`). lwIP 2.2's TCP peek copies
 from the first queued buffer and leaves it queued, so the second receive returns exactly what it asks

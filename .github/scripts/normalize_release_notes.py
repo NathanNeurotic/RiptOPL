@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-from release_table import download_buttons
+from release_table import download_buttons, link_ra_mentions
 
 
 def description(name):
@@ -106,7 +106,7 @@ def render(assets, tag, revision, repository, server, version, neutrino, readme)
         raise ValueError("Cannot publish notes without attached downloads")
     # Neutrino Watch consumes this exact phrase, including the following space.
     marker = f"<!-- Neutrino Included build: {neutrino} -->\n\n" if neutrino else ""
-    return (
+    return link_ra_mentions(
         download_buttons() + header + "\n\n"
         + "<details>\n<summary>Changelog</summary>\n\nLatest 10 commits included in this build:\n\n" + changes
         + f"\n\n[Full changelog]({base}/commits/{sha})\n\n</details>\n\n"

@@ -156,5 +156,22 @@ class ReleaseNotesTests(unittest.TestCase):
             notes.changelog("refs/tags/does-not-exist", "https://github.com/owner/repo")
 
 
+
+class AttributionTests(unittest.TestCase):
+    def test_links_preserve_existing_targets_and_are_idempotent(self):
+        original = ("RetroAchievements; **RetroAchievements**; "
+                    "`RIPTOPL-RetroAchievements.zip`; "
+                    "[RetroAchievements install kit](https://example.org/kit.zip); "
+                    "https://github.com/RetroAchievements/rcheevos")
+        expected = ("[RetroAchievements](https://retroachievements.org/) "
+                    "([XeRAbora](https://hacan359.github.io/xerabora/))")
+        linked = notes.link_ra_mentions(original)
+        self.assertEqual(linked.count(expected), 2)
+        self.assertIn("`RIPTOPL-RetroAchievements.zip`", linked)
+        self.assertIn("[RetroAchievements install kit](https://example.org/kit.zip)", linked)
+        self.assertIn("https://github.com/RetroAchievements/rcheevos", linked)
+        self.assertEqual(notes.link_ra_mentions(linked), linked)
+
+
 if __name__ == "__main__":
     unittest.main()

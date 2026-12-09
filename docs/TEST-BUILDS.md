@@ -6,7 +6,7 @@ sign into GitHub, then download the requested ZIP from Artifacts. Expired artifa
 
 | Workflow | Artifact | What it holds |
 | --- | --- | --- |
-| Rolling Release | `release-riptopl-attempt<run>`, `release-ra-attempt<run>` | The complete install kit for the standard or RetroAchievements edition |
+| Rolling Release | `release-riptopl-attempt<run>`, `release-ra-attempt<run>` | The complete install kit for the standard or [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) edition |
 | Rolling Release | `variant-<edition>-<configuration>-attempt<run>` | One configuration build (ELF, manifest and licences); the VARIANTS, DEBUG, BUGREPORT and RA-VARIANTS release zips are made from these |
 | ps2build-configurations | `configuration-<edition>-<configuration>-<gcc or llvm>` | Configuration build with its manifest, resolved definition and licenses, for the targets in the workflow matrix |
 | Rolling Release | `lite-batch-<edition>-<batch>-attempt<run>` | Modular RiptOPLite build batches; choose the feature code inside |
@@ -91,7 +91,7 @@ crash (#185).
 If the combo does nothing, report that and confirm Compatibility Mode 6 was off. An unresponsive
 combo alone does not establish a main-CPU freeze: IGR can be disabled or fail to detect input.
 Compatibility Mode 6 turns IGR off, so it also turns this report off. The configuration is
-otherwise a normal RiptOPL build; it is refused for RetroAchievements, which runs
+otherwise a normal RiptOPL build; it is refused for [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)), which runs
 IGR from VBLANK.
 
 ## Favorites and automatic VMC failure recovery
