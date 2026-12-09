@@ -21,7 +21,7 @@ for state in ('ps1Scanned', 'ps1ScanFailed', 'ps1ScanRetries'):
     assert f'{state} = 0;' in mmce_reset
 
 # Exercise the caller as well as the merge: a positive count can still need recovery.
-start = mmce.index('        int r = ps1FillGameList(ps1Root, &slot->ps1Games, slot->ps1GameCount);')
+start = mmce.index('        int r = ps1ReadCachedList(ps1Root, &slot->ps1Games, slot->ps1GameCount,')
 publish = mmce[start:mmce.index('        result += slot->ps1GameCount;', start)]
 start = mmce.index('        if (!slot->ps1Scanned')
 retry = mmce[start:mmce.index('        if (host::library().viewActive', start)]
@@ -50,12 +50,14 @@ static int half(int count,base_game_info_t **out,int tag,const char *ext) {
 static int vcdFillGameList(const char *p,base_game_info_t **out) { (void)p;return half(vc,out,11,".VCD"); }
 static int cueFillGameListUnsorted(const char *p,base_game_info_t **out) { (void)p;return half(cc,out,22,".CUE"); }
 int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount, const char *cuePrefix = NULL); // as cuesupport.h
-''' + cue[cue.index('int cueIsCueEntry('):cue.index('\n}', cue.index('int cueIsCueEntry(')) + 2] + '\n' + cue[cue.index('static int ps1ScanIncomplete;'):] + '''
+''' + cue[cue.index('int cueIsCueEntry('):cue.index('\n}', cue.index('int cueIsCueEntry(')) + 2] + '\n' + cue[cue.index('static int ps1ScanIncomplete;'):cue.index('// Filesystem counterpart')] + '''
+static int ps1ReadCachedList(const char *root, base_game_info_t **rows, int count, int, int, int) { return ps1FillGameList(root, rows, count); }
+#define GLC_MMCE 6
 struct MmceSlotState {
     base_game_info_t *ps1Games;
     int ps1GameCount, ps1Scanned, ps1ScanFailed, ps1ScanRetries;
 } gMmceSlot, *slot = &gMmceSlot;
-struct item_list_t { int updateDelay; } itemListInstance;
+struct item_list_t { int updateDelay, mode; } itemListInstance;
 static item_list_t *itemList = &itemListInstance;
 #define gMmceSupport gMmceSlot
 #define MMCE_MODE_UPDATE_DELAY 2
