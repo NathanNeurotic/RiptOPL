@@ -708,8 +708,10 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
             sbSetConfigStatSize(1);
             gsOf(list)->ps1Size(list, game, sizeConfig);
             sbSetConfigStatSize(0);
-            int size = 0;
-            if (configGetInt(sizeConfig, CONFIG_ITEM_SIZE, &size) && size > 0) {
+            // The row may already have a cached size; ps1Size then does no I/O
+            // and need not populate the temporary config.
+            int size = game->sizeMB;
+            if (size > 0) {
                 raii::SemaLock lock(menuSemaId);
                 if (menuInfoSizeStillWanted(list, configId, generation) &&
                     itemConfig != NULL && itemConfigList == list && itemConfigId == configId &&
