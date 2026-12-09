@@ -514,7 +514,13 @@ assert update.index("const unsigned int cfgScanGeneration = bdmGetGeneration();"
 assert "cfgScanGeneration == cfgDeviceGeneration" in update
 assert "const bool cfgGenerationChanged = cfgDeviceGeneration != bdmGetGeneration();" in update
 assert "libViewCanReusePending(mdl->support->mode) && !cfgGenerationChanged" in update
-assert 'static const char *ps1ArtNames[] = {"Both", "GameID", "File/Folder Name", NULL};' in (ROOT / "src/ui/guisettings.cpp").read_text(encoding="utf-8")
+art_settings = (ROOT / "src/ui/guisettings.cpp").read_text(encoding="utf-8")
+assert 'static const char *ps1ArtNames[] = {"Both", "GameID", "File/Folder Name", NULL};' in art_settings
+assert "intSetting(CONFIG_OPL_PS1_ART_NAMING, &gPs1ArtNaming, PS1_ART_ID)" in (ROOT / "src/core/settings.cpp").read_text(encoding="utf-8")
+assert "int gPs1ArtNaming = PS1_ART_ID;" in opl
+assert "gPs1ArtNaming = PS1_ART_ID;" in (ROOT / "src/app/settingsio.cpp").read_text(encoding="utf-8")
+assert "ps1ArtNaming == PS1_ART_AUTO && previousPs1ArtNaming != PS1_ART_AUTO" in art_settings
+assert "!guiMsgBox(_l(_STR_PS1_ART_BOTH_CONFIRM), 1, NULL))\n            ps1ArtNaming = previousPs1ArtNaming;" in art_settings
 assert update.index("const bool reuseLateCfgTitles") < update.index("libViewFinishPending(")
 assert prefill < early < update.index("guiDeferUpdate(gup);") < update.index("libViewFinishPending(") < late < update.index("GUI_OP_SORT")
 assert "gup->submenu.text = mdl->support->mode == FAV_MODE ? const_cast<char *>(favGetItemDisplay(i)) : gsOf(mdl->support)->name(mdl->support, i);" in update  # identity unchanged

@@ -122,5 +122,5 @@ CHECK(gCrtFilter == (0));
 CHECK(gShowTemperature == (0));
 CHECK(gGameListCache == (0));
 CHECK(gCoverShape == (0));
-CHECK(gPs1ArtNaming == (PS1_ART_AUTO));
+CHECK(gPs1ArtNaming == (PS1_ART_ID));
 CHECK(gAppsArtSource == (APPS_ART_SRC_APP)); // Apps Art Source: the app's own device, no other device started

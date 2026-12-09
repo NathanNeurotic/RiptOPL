@@ -3276,7 +3276,12 @@ static int guiSettingsShowTheme(void)
         diaGetInt(ui, UICFG_COVERART, &gEnableArt);
         diaGetInt(ui, UICFG_COVER_SHAPE, &gCoverShape); // read as each cover draws: nothing to rebuild
         const int previousPs1ArtNaming = gPs1ArtNaming;
-        diaGetInt(ui, UICFG_PS1_ART_NAMING, &gPs1ArtNaming);
+        int ps1ArtNaming = previousPs1ArtNaming;
+        diaGetInt(ui, UICFG_PS1_ART_NAMING, &ps1ArtNaming);
+        if (ps1ArtNaming == PS1_ART_AUTO && previousPs1ArtNaming != PS1_ART_AUTO &&
+            !guiMsgBox(_l(_STR_PS1_ART_BOTH_CONFIRM), 1, NULL))
+            ps1ArtNaming = previousPs1ArtNaming;
+        gPs1ArtNaming = ps1ArtNaming;
         const int previousCoverArt = gCoverArt;
         diaGetInt(ui, UICFG_COVER_ART, &gCoverArt);
         const int previousAppsArtSource = gAppsArtSource;

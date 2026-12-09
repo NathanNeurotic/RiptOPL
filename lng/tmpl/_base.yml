@@ -3145,4 +3145,6 @@ gui_strings:
   label: PS1_ART_NAMING
   string: PS1 Art Naming
 - label: HINT_PS1_ART_NAMING
-  string: "Both tries GameID first, then the file/folder name. GameID uses a disc ID or a serial already in the file/folder name (no disc verification required). File/Folder Name uses the Ember folder or VCD basename only and skips disc ID lookup for art. Favourites keep their existing naming."
+  string: "GameID (default) uses a disc ID or a serial in the file/folder name without disc verification. File/Folder Name skips disc ID lookup for art. Both tries GameID first, then the name, and may load artwork more slowly. Favourites keep their existing naming."
+- label: PS1_ART_BOTH_CONFIRM
+  string: "Both artwork naming methods may slow PS1 artwork population because missing artwork requires additional lookups. Enable Both?"
