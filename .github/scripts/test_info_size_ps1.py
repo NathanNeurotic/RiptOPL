@@ -119,3 +119,96 @@ assert resolve.count("host::ui().lock()") == 2, "snapshot and write back under t
 gate = function(base, "int SupportBase::configStatSizeEnabled(")
 assert "GetThreadId()" in gate and "GetThreadId()" in function(base, "void SupportBase::setConfigStatSize(")
 print("PASS: info-page moves re-request #Size; HDD scans keep mounted-only sizes; the gate is per thread")
+
+
+# Exercise the production Info worker with a counting source and a replaceable UI config.
+# No HDD is needed to prove that an existing CFG is not reopened for a size-only request.
+worker_program = r'''
+#include <assert.h>
+#include <stddef.h>
+#define CONFIG_ITEM_SIZE "#Size"
+enum { LIB_VIEW_PS1 = 1 };
+struct config_set_t { int size; int savedSetting; };
+struct base_game_info_t { unsigned int sizeMB; };
+struct item_list_t { int mode; int view; };
+static item_list_t ata = {1, LIB_VIEW_PS1}, other = {2, LIB_VIEW_PS1}, ps2 = {1, 0};
+static item_list_t *itemConfigList;
+static int itemConfigId, menuSemaId;
+static unsigned int itemConfigGeneration;
+static config_set_t *itemConfig;
+static bool wanted, bgmAllowed, statEnabled, replaceDuringSize;
+static int fullReads, sizeReads, sleeps;
+static base_game_info_t row;
+namespace raii { struct SemaLock { explicit SemaLock(int) {} }; }
+static bool menuInfoSizeStillWanted(item_list_t *, int, unsigned int) { return wanted; }
+static int libListRowView(item_list_t *list, int) { return list->view; }
+static bool bdmModeIsATA(int mode) { return mode == 1; }
+static bool bgmDiscretionaryIoAllowed() { return bgmAllowed; }
+static void DelayThread(int) { ++sleeps; wanted = false; }
+static bool configGetInt(config_set_t *c, const char *, int *value) { *value = c->size; return true; }
+static void configSetInt(config_set_t *c, const char *, int size) { c->size = size; }
+static config_set_t *configAlloc(int, void *, void *) { return new config_set_t{0, 0}; }
+static void configFree(config_set_t *c) { delete c; }
+static void sbSetConfigStatSize(int enabled) { statEnabled = enabled; }
+struct Source {
+    void *game(item_list_t *, int) { return &row; }
+    void ps1Size(item_list_t *, base_game_info_t *g, config_set_t *c) {
+        assert(statEnabled);
+        if (!g->sizeMB) { ++sizeReads; g->sizeMB = 123; c->size = 123; }
+        if (replaceDuringSize) ++itemConfigGeneration;
+    }
+    config_set_t *config(item_list_t *, int) {
+        assert(statEnabled); ++fullReads; return new config_set_t{456, 99};
+    }
+};
+static Source source;
+static Source *gsOf(item_list_t *) { return &source; }
+''' + function(read("src/ui/menusys.cpp"), "static void menuResolveInfoSizeRequest(") + r'''
+static void reset(item_list_t *list, int size) {
+    delete itemConfig;
+    itemConfig = new config_set_t{size, 42};
+    itemConfigList = list; itemConfigId = 7; itemConfigGeneration = 1;
+    wanted = bgmAllowed = true; statEnabled = replaceDuringSize = false;
+    fullReads = sizeReads = sleeps = 0; row.sizeMB = 0;
+}
+int main() {
+    reset(&ata, 128);
+    bgmAllowed = false;
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 0 && sizeReads == 0 && sleeps == 0 && itemConfig->savedSetting == 42);
+    reset(&ata, 0);
+    auto *original = itemConfig;
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 0 && sizeReads == 1 && itemConfig == original);
+    assert(itemConfig->size == 123 && itemConfig->savedSetting == 42 && !statEnabled);
+    reset(&ata, 0);
+    row.sizeMB = 321;
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 0 && sizeReads == 0 && itemConfig->size == 321);
+    reset(&ata, 0);
+    replaceDuringSize = true;
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(itemConfig->size == 0 && fullReads == 0 && !statEnabled);
+    reset(&ata, 0);
+    wanted = false;
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 0 && sizeReads == 0);
+    reset(&ata, 0);
+    delete itemConfig; itemConfig = NULL;
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 1 && sizeReads == 0 && itemConfig->size == 456);
+    reset(&other, 0);
+    menuResolveInfoSizeRequest(&other, 7, 1);
+    assert(fullReads == 1 && sizeReads == 0);
+    reset(&ps2, 0);
+    menuResolveInfoSizeRequest(&ps2, 7, 1);
+    assert(fullReads == 1 && sizeReads == 0);
+    delete itemConfig;
+}
+'''
+with tempfile.TemporaryDirectory(prefix="info-worker-") as tmp:
+    src, exe = Path(tmp) / "worker.cpp", Path(tmp) / "worker"
+    src.write_text(worker_program, encoding="utf-8")
+    subprocess.run(["c++", "-std=gnu++17", "-Wall", "-Werror", str(src), "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
+print("PASS: PS1 Info worker reuses loaded CFG and cached HDD size; stale results cannot replace settings")
