@@ -374,6 +374,14 @@ def source_checks():
           "only updater frames may pause the usual background animation and bypass overlays")
     check("updater_frame_lock_nonblocking", re.search(r"if \(!guiTryStartHandoffFrame\(\)\)\s*return;", wait) is not None,
           "a missed updater redraw cannot block the worker completion poll")
+    renderer = (ROOT / "src/gfx/renderman.cpp").read_text(encoding="utf-8")
+    diag = (ROOT / "src/platform/diaglog.cpp").read_text(encoding="utf-8")
+    watchdog = (ROOT / "src/ui/menuwatch.cpp").read_text(encoding="utf-8")
+    check("updater_watchdog_layering", "menuWatchStep(" not in renderer and
+          all(f"diagSetWatchStep(MENUWATCH_UPDATE_{stage})" in renderer for stage in ("QUEUE", "FINISH", "VSYNC")) and
+          "void diagSetWatchStep(int step)" in diag and "int diagGetWatchStep(void)" in diag and
+          "diagSetWatchStep(step);" in watchdog and "stepName(diagGetWatchStep())" in watchdog,
+          "renderer checkpoints must use platform-owned state read by the UI watchdog")
     panel = (ROOT / "src/ui/settingsnav.cpp").read_text(encoding="utf-8").split("void setuiMessageFrame(int behind)", 1)[1].split("\n}\n", 1)[0]
     plasma = (ROOT / "src/gfx/plasma.cpp").read_text(encoding="utf-8").split("void PlasmaBackground::drawStill(", 1)[1].split("\n}\n", 1)[0]
     check("update_draws_still_plasma", "guiRenderTextScreen(text, !updateStatus_ && !updaterWait_, updaterWait_)" in wait and

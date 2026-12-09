@@ -15,7 +15,6 @@
 #include "include/ioman.h"
 #include "include/texmanager.h"
 #include "include/diaglog.h"
-#include "include/menuwatch.h"
 
 // Allocateable space in vram, as indicated in GsKit's code
 #define __VRAM_SIZE 4194304
@@ -171,7 +170,7 @@ void Renderer::endFrame(bool updaterWait)
     if (hires_) {
 #ifdef __OPLDIAG
         if (updaterWait)
-            menuWatchStep(MENUWATCH_UPDATE_QUEUE);
+            diagSetWatchStep(MENUWATCH_UPDATE_QUEUE);
 #endif
         gsKit_hires_sync(gsGlobal);
         if (gsKit_TexManager_starved()) {
@@ -186,13 +185,13 @@ void Renderer::endFrame(bool updaterWait)
         // incorrectly retiring the new frame and its texture references. Use the SDK marker only.
 #ifdef __OPLDIAG
         if (updaterWait)
-            menuWatchStep(MENUWATCH_UPDATE_QUEUE);
+            diagSetWatchStep(MENUWATCH_UPDATE_QUEUE);
 #endif
         gsKit_queue_exec(gsGlobal);
 
         if (updaterWait) {
 #ifdef __OPLDIAG
-            menuWatchStep(MENUWATCH_UPDATE_FINISH);
+            diagSetWatchStep(MENUWATCH_UPDATE_FINISH);
 #endif
             // Yield to the update worker while the GIF/GS owns this frame.
             // Do not abandon an unfinished queue: the texture manager must not
@@ -214,7 +213,7 @@ void Renderer::endFrame(bool updaterWait)
         if (!gsGlobal->FirstFrame) {
             if (updaterWait) {
 #ifdef __OPLDIAG
-                menuWatchStep(MENUWATCH_UPDATE_VSYNC);
+                diagSetWatchStep(MENUWATCH_UPDATE_VSYNC);
 #endif
                 waitUpdaterVsync();
             } else if (vsyncSema >= 0) {

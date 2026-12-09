@@ -50,7 +50,6 @@
 
 extern void *_gp;
 
-static volatile int watchStep = MENUWATCH_BOOT;
 static int guiThreadId = -1;
 static u8 watchStack[MENUWATCH_STACK_SIZE] __attribute__((aligned(16)));
 static char report[MENUWATCH_REPORT_SIZE];
@@ -199,7 +198,7 @@ static int buildReport(int stalledFor, int frameAge, int frame)
               "GUI thread %d last entered: %s\r\n"
               "longest run of missed pad reads: %u polls; of empty reads: %u polls\r\n\r\n",
               OPL_VERSION, (int)(clock() / CLOCKS_PER_SEC), stalledFor, frameNote,
-              guiThreadId, stepName(watchStep), (unsigned)notReady, (unsigned)empty);
+              guiThreadId, stepName(diagGetWatchStep()), (unsigned)notReady, (unsigned)empty);
 
     len = addEpcSamples(len);
     len = add(len, "\r\nEE threads (id, state, priority, entry, wait type/id, wakeups):\r\n");
@@ -305,23 +304,23 @@ static void watchThread(void *arg)
     // their own rmStartFrame/rmEndFrame loop and never advance guiFrameId, so a dialog left open
     // read as a frozen menu.
     unsigned int lastFrame = rmFramesDrawn;
-    int lastStep = watchStep, stalledPolls = 0, framePolls = 0, stallLimit, countFrames, len;
+    int lastStep = diagGetWatchStep(), stalledPolls = 0, framePolls = 0, stallLimit, countFrames, len;
 
     (void)arg;
     for (;;) {
         DelayThread(MENUWATCH_POLL_US);
         // The menu limit counts from the first menu step, not from the last boot splash frame, and
         // each boot stage gets its own limit: a boot that moves on is not stuck.
-        if (watchStep != lastStep) {
+        if (diagGetWatchStep() != lastStep) {
             if (isBootStep(lastStep))
                 stalledPolls = 0;
-            lastStep = watchStep;
+            lastStep = diagGetWatchStep();
         }
         // The boot splash keeps drawing while it waits for the deferred device start-up, so until
         // that finishes its frames prove nothing: the stage counts from its start, with a longer
         // limit. After it, the splash is only playing the boot sound or holding for the theme,
         // which can take as long as a theme likes, so frames count again.
-        countFrames = watchStep != MENUWATCH_BOOT_INTRO || guiInitComplete();
+        countFrames = diagGetWatchStep() != MENUWATCH_BOOT_INTRO || guiInitComplete();
         if (rmFramesDrawn != lastFrame) {
             lastFrame = rmFramesDrawn;
             framePolls = 0;
@@ -331,10 +330,10 @@ static void watchThread(void *arg)
             }
         } else
             framePolls++;
-        if (watchStep == MENUWATCH_BOOT_INTRO)
+        if (diagGetWatchStep() == MENUWATCH_BOOT_INTRO)
             stallLimit = MENUWATCH_INTRO_S;
         else
-            stallLimit = isBootStep(watchStep) ? MENUWATCH_BOOT_S : MENUWATCH_STALL_S;
+            stallLimit = isBootStep(diagGetWatchStep()) ? MENUWATCH_BOOT_S : MENUWATCH_STALL_S;
         if (++stalledPolls < stallLimit * (1000000 / MENUWATCH_POLL_US))
             continue;
         if (crashCount)
@@ -409,7 +408,7 @@ static void crashReport(void)
               "s0 %08x s1 %08x s2 %08x s3 %08x s4 %08x s5 %08x s6 %08x s7 %08x\r\n"
               "gp %08x sp %08x fp %08x ra %08x\r\n",
               OPL_VERSION, (int)(clock() / CLOCKS_PER_SEC), (unsigned)code, exceptionName(code),
-              tid, tid == guiThreadId ? " (GUI)" : "", stepName(watchStep),
+              tid, tid == guiThreadId ? " (GUI)" : "", stepName(diagGetWatchStep()),
               (unsigned)crashRegs.epc, (unsigned)crashRegs.badvaddr, (unsigned)crashRegs.cause, (unsigned)crashRegs.status,
               (unsigned)crashRegs.at, (unsigned)crashRegs.v0, (unsigned)crashRegs.v1, (unsigned)crashRegs.a0,
               (unsigned)crashRegs.a1, (unsigned)crashRegs.a2, (unsigned)crashRegs.a3,
@@ -560,7 +559,7 @@ void menuWatchStep(int step)
         } else
             bootTrace(stepName(step));
     }
-    watchStep = step;
+    diagSetWatchStep(step);
 }
 
 void menuWatchStart(void)
