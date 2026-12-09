@@ -307,6 +307,8 @@ void UdpfsSupport::clearGameLists()
 static void udpfsSetWaitingForServer(int waiting)
 {
     udpfsWaitingForServer = waiting;
+    if (waiting)
+        udpfsPs1Scanned = 0;
     // Keep the lightweight background poll alive until THM, LNG and ART resolution complete. The server
     // root/game folders can become usable slightly before those folders; without this, a failed first
     // attempt drops back to the normal cadence and, with Automatic Refresh off, is never retried for
@@ -585,6 +587,8 @@ int UdpfsSource::needsUpdate(item_list_t *itemList)
 
     // PS1/Ember view: force a rescan once on toggle, then refresh on toggle only (skip disc heuristics).
     if (host::library().consumeDirty(itemList->mode)) {
+        if (!host::library().viewCanReusePending(itemList->mode))
+            udpfsPs1Scanned = 0;
         udpfsPs1ScanRetries = 0;
         return 1;
     }
@@ -670,7 +674,9 @@ int UdpfsSource::update(item_list_t *itemList)
     if (answeredBefore)
         udpfsDiscoverLanguages();
 
-    if (view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED) {
+    const int reusePs1 = host::library().viewCanReusePending(itemList->mode) &&
+                         udpfsPs1Scanned && answeredBefore && !udpfsWaitingForServer;
+    if ((view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED) && !reusePs1) {
         // Ember inherits this mount; POPSTARTER restores networking through the UDPFS BDMA pair.
         int r = ps1ReadCachedList(udpfsPrefix, &gUdpfsSupport.ps1Games_, gUdpfsSupport.ps1GameCount_,
                                   itemList->mode, answeredBefore ? GLC_UDPFS : -1,
