@@ -162,6 +162,9 @@ static void bdmBuildPs1Prefix(char *t, int n, int slot) { snprintf(t, n, "mass%d
 static int ps1FillGameList(const char *p, base_game_info_t **g, int previousCount) { (void)p; (void)g; (void)previousCount; ps1Scans++; return ps1Result; }
 static int ps1GameListNeedsRetry(void) { return ps1Incomplete; }
 static int cueFillGameList(const char *p, base_game_info_t **g) { (void)p; (void)g; ps1Scans++; return cueResult; }
+static int ps1ReadCachedList(const char *p, base_game_info_t **g, int previousCount, int, int, int, int emberOnly) {
+    return emberOnly ? cueFillGameList(p, g) : ps1FillGameList(p, g, previousCount);
+}
 static const char *folderGetSub(int mode) { (void)mode; return browseSub; }
 static int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int *fsize, int *count)
 {
