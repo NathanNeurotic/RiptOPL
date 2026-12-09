@@ -101,9 +101,9 @@ int main(void) {
     // Large mixed libraries, many-to-many twins, stable order and parallel metadata.
     const int halfCount = 2048;
     const int total = 2 * halfCount;
-    auto *large = (base_game_info_t *)calloc(total, sizeof(*large));
-    auto *original = (base_game_info_t *)calloc(total, sizeof(*original));
-    auto *tags = (int *)calloc(total, sizeof(*tags));
+    auto *large = (base_game_info_t *)calloc(total, sizeof(base_game_info_t));
+    auto *original = (base_game_info_t *)calloc(total, sizeof(base_game_info_t));
+    auto *tags = (int *)calloc(total, sizeof(int));
     assert(large && original && tags);
     for (int i = 0; i < halfCount; i++) {
         snprintf(original[i].name, sizeof(original[i].name), "XX.SLUS_005.94.Title%04d", i / 2);
