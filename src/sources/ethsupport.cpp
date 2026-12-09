@@ -1765,7 +1765,7 @@ config_set_t *EthSource::config(item_list_t *itemList, int id)
     base_game_info_t *game = gEthSupport.gameForView(itemList, id);
     char cfgDir[256];
     const char *readOnlyDir = (itemList->flags & MODE_FLAG_READ_ONLY) ? ethReadOnlyCfgDir(cfgDir, sizeof(cfgDir)) : NULL;
-    config_set_t *config = game != NULL ? sbPopulateConfigIn(game, gEthSupport.prefix(), "\\", readOnlyDir) : NULL;
+    config_set_t *config = game != NULL ? sbPopulateConfigIn(game, gEthSupport.prefix(), "\\", readOnlyDir, rowPrefix(itemList, id)) : NULL;
     ps1Size(itemList, game, config);
     return config;
 }

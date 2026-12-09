@@ -505,7 +505,10 @@ int cueScanDir(const char *devPrefix, cue_entry_t **outList)
         // keep the whole last-good list, so getting this wrong would freeze the PS1 page of every
         // device that only uses one core.
         const int openError = errno;
-        if (openError == ENOENT)
+        // BDM returns raw FatFs FRESULTs: 4/5 mean absence, 1/2 mean errors.
+        if (!strncmp(gamesDir, "mass", 4))
+            return (openError == 4 || openError == 5) ? 0 : -1;
+        if (openError == ENOENT || openError == ENOTDIR)
             return 0;
         if (openError == 0 || openError == EPERM) {
             char corePath[sizeof(gamesDir)];

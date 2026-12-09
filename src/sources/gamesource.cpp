@@ -63,7 +63,7 @@ int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, cha
         kind = PS1_ROW_CUE;
     else if (strcasecmp(row->extension, ".VCD") != 0)
         return 0;
-    const char *root = gsOf(itemList)->prefix(itemList);
+    const char *root = rowPrefix(itemList, id);
     if (verifyNamedId)
         ps1RowIdRequest(startup, kind, root); // foreground artwork still corrects mislabeled images
     else

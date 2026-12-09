@@ -172,7 +172,7 @@ static int fake_stat(const char *path, struct stat *st)
 static DIR *opendir(const char *path)
 {
     size_t n = strlen(GAMES_PATH);
-    if (!strcmp(path, GAMES_PATH)) {
+    if (!strcmp(path, GAMES_PATH) || !strcmp(path, "mmce0:/EMBER/games")) {
         if (!gamesOpens) {
             errno = gamesErrno;
             return NULL;
@@ -217,7 +217,7 @@ static int fails;
 static const char *const games[] = {".", "..", "Alpha", "Beta", "empty_GroupVMC", "file_readme.txt", NULL};
 static const char *const vaporGames[] = {"Tomba!", NULL};
 
-static void expect(const char *what, const char *core, int opens, int err, int want)
+static void expect(const char *what, const char *core, int opens, int err, int want, const char *prefix = "mass0:/")
 {
     cue_entry_t *list = NULL;
     coreFile = core;
@@ -225,8 +225,8 @@ static void expect(const char *what, const char *core, int opens, int err, int w
     gamesErrno = err;
     gameNames = games;
     coreProbes = 0;
-    int got = cueScanDir("mass0:/", &list);
-    if ((!opens && (err == 0 || err == EPERM)) ? coreProbes == 0 : coreProbes != 0) {
+    int got = cueScanDir(prefix, &list);
+    if ((!opens && strncmp(prefix, "mass", 4) && (err == 0 || err == EPERM)) ? coreProbes == 0 : coreProbes != 0) {
         printf("FAIL %s: unexpected core probes %d\n", what, coreProbes);
         fails++;
     }
@@ -247,11 +247,13 @@ int main(void)
 
     expect("core present, games listed", core, 1, 0, 2);
     expect("core MISSING still lists the game folders", NULL, 1, 0, 2);
-    expect("core missing, no EMBER folder (ENOENT) is empty", NULL, 0, ENOENT, 0);
-    expect("core missing, driver collapses errno: still empty, never -1", NULL, 0, EPERM, 0);
-    expect("core missing, definite I/O failure preserves list", NULL, 0, EIO, -1);
-    expect("core present, absent games folder is empty", core, 0, ENOENT, 0);
-    expect("core present, unreadable games folder keeps the last-good list", core, 0, EIO, -1);
+    expect("FatFs missing path is empty", NULL, 0, 5, 0);
+    expect("FatFs missing file is empty", core, 0, 4, 0);
+    expect("FatFs internal error preserves list", core, 0, 2, -1);
+    expect("FatFs disk error preserves list", NULL, 0, 1, -1);
+    expect("legacy driver ambiguous missing core remains empty", NULL, 0, EPERM, 0, "mmce0:/");
+    expect("POSIX missing path is empty", NULL, 0, ENOENT, 0, "mmce0:/");
+    expect("POSIX I/O error preserves list", NULL, 0, EIO, -1, "mmce0:/");
 
     childOpenError=1; expect("child open EIO",core,1,0,-1); childOpenError=0;
     parentReadError=1; expect("parent readdir EIO",core,1,0,-1); parentReadError=0;

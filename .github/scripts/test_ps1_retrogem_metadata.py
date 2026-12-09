@@ -395,6 +395,7 @@ assert 'strcmp(content_[i].key, value) != 0' in function(artload, 'int ImageCach
 art_id = function(gamesource, 'int GameSource::ps1ArtId(')
 assert 'FAV_MODE' in art_id and 'APP_MODE' in art_id and 'cueIsCueEntry(row)' in art_id and '".VCD"' in art_id
 assert art_id.index('ps1RowIdRequest(') < art_id.index('ps1RowIdCached(')
+assert 'rowPrefix(itemList, id)' in art_id
 assert 'if (verifyNamedId)' in art_id and 'vcdRequestDisplayId(' in art_id
 assert 'isPriority != ART_REQUEST_LOOKAHEAD' in elems
 consumer = function(elems, 'GSTEXTURE *getGameImageTextureEx(')
@@ -462,9 +463,10 @@ static void configFree(config_set_t *) {}
 static int configGetStr(config_set_t *c, const char *k, const char **v) { auto it = c->kv.find(k); if (it == c->kv.end()) return 0; *v = it->second.c_str(); return 1; }
 static int configSetStr(config_set_t *c, const char *k, const char *v) { c->kv[k] = v; if (k[0] != '#') c->mod = true; return 1; }
 static const char *rowId = "SLUS_012.34";
-static int ps1RowIdCached(const char *, int, char *out, int size, const char *root) { if (!rowId || !root) return 0; snprintf(out, size, "%s", rowId); return 1; }
+static const char *expectedRoot = "mass0:/";
+static int ps1RowIdCached(const char *, int, char *out, int size, const char *root) { if (!rowId || !root || strcmp(root, expectedRoot)) return 0; snprintf(out, size, "%s", rowId); return 1; }
 struct game_t { char name[64]; };
-static config_set_t *populate(const char *name, int isVcd, int dirty)
+static config_set_t *populate(const char *name, int isVcd, int dirty, const char *ps1Root = "mass0:/")
 {
     game_t g, *game = &g;
     snprintf(g.name, sizeof(g.name), "%s", name);
@@ -493,6 +495,10 @@ int main(void)
         assert(!strcmp(get(c, "$EmberTiming"), "2") && get(c, "#Size") == NULL);
         assert(!c->modified() && c->file == "mass0:/CFG/Crash (USA).cfg"); /* the save target is the name cfg */
     }
+    expectedRoot = "nfs1:/";
+    config_set_t *split = populate("Crash (USA)", 0, 0, expectedRoot);
+    assert(!strcmp(get(split, "Title"), "Crash Bandicoot") && split->file == "mass0:/CFG/Crash (USA).cfg");
+    expectedRoot = "mass0:/";
     /* Beside a name cfg: its own values win, missing metadata fills in, settings never cross. */
     disk["mass0:/CFG/Crash (USA).cfg"] = {{"Title", "My Crash"}, {"Description", ""}, {"$VMC_0", "card"}};
     config_set_t *c = populate("Crash (USA)", 0, 0);

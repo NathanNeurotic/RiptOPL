@@ -171,7 +171,7 @@ static void sbSetConfigStatSize(int enabled) { statEnabled = enabled; }
 struct Source {
     void *game(item_list_t *, int) { return &row; }
     int ps1RowKind(item_list_t *, int, int *ember) { *ember = 0; return 1; }
-    const char *prefix(item_list_t *) { return "mass0:/"; }
+    const char *rowPrefix(item_list_t *, int) { return "mass0:/"; }
     void ps1Size(item_list_t *, base_game_info_t *g, config_set_t *c) {
         assert(statEnabled);
         if (!g->sizeMB) { ++sizeReads; g->sizeMB = 123; c->size = 123; }
