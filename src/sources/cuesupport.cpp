@@ -1335,8 +1335,23 @@ int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int prev
 // the existing Remember Game List bit, and trusted only on a page's first
 // PS1 read of the session. The file lives on the actual game source.
 struct Ps1CacheHeader {
-    u32 magic, recordSize, count, filters;
+    u32 magic, recordSize, count, filters, checksum;
 };
+
+// Version 2 rejects old snapshots and detects damaged records. Rows are zero-initialized
+// by the live scanners; the checksum includes every serialized byte and the filter signature.
+static constexpr u32 PS1_CACHE_MAGIC = 0x32535052u;
+
+static u32 ps1CacheChecksum(const base_game_info_t *rows, u32 count, u32 filters)
+{
+    u32 hash = 2166136261u ^ filters;
+    const unsigned char *bytes = (const unsigned char *)rows;
+    for (size_t i = 0; i < (size_t)count * sizeof(*rows); i++) {
+        hash ^= bytes[i];
+        hash *= 16777619u;
+    }
+    return hash;
+}
 
 static u32 ps1CacheFilters(int emberOnly)
 {
@@ -1352,7 +1367,7 @@ static int ps1LoadCache(const char *path, const char *root, base_game_info_t **o
         return -1;
     Ps1CacheHeader h;
     const u32 maxCount = (0x7fffffffu - sizeof(h)) / sizeof(base_game_info_t);
-    if (fread(&h, sizeof(h), 1, file) != 1 || h.magic != 0x31535052u ||
+    if (fread(&h, sizeof(h), 1, file) != 1 || h.magic != PS1_CACHE_MAGIC ||
         h.recordSize != sizeof(base_game_info_t) || h.filters != filters ||
         h.count == 0 || h.count > maxCount ||
         fseek(file, 0, SEEK_END) != 0 ||
@@ -1362,7 +1377,8 @@ static int ps1LoadCache(const char *path, const char *root, base_game_info_t **o
         return -1;
     }
     base_game_info_t *rows = (base_game_info_t *)memalign(64, h.count * sizeof(*rows));
-    int ok = rows != NULL && fread(rows, sizeof(*rows), h.count, file) == h.count;
+    int ok = rows != NULL && fread(rows, sizeof(*rows), h.count, file) == h.count &&
+             ps1CacheChecksum(rows, h.count, h.filters) == h.checksum;
     fclose(file);
     for (u32 i = 0; ok && i < h.count; i++) {
         const base_game_info_t &row = rows[i];
@@ -1401,22 +1417,53 @@ static int ps1LoadCache(const char *path, const char *root, base_game_info_t **o
     return (int)h.count;
 }
 
-static void ps1SaveCache(const char *path, const base_game_info_t *rows, int count, u32 filters)
+// A matching version, filter, count, length and checksum avoids a redundant write.
+static int ps1CacheUnchanged(const char *path, const Ps1CacheHeader &expected)
+{
+    FILE *file = fopen(path, "rb");
+    if (file == NULL)
+        return 0;
+    Ps1CacheHeader h;
+    int same = fread(&h, sizeof(h), 1, file) == 1 &&
+               h.magic == expected.magic && h.recordSize == expected.recordSize &&
+               h.count == expected.count && h.filters == expected.filters &&
+               h.checksum == expected.checksum &&
+               fseek(file, 0, SEEK_END) == 0 &&
+               ftell(file) == (long)(sizeof(h) + (size_t)h.count * h.recordSize);
+    fclose(file);
+    return same;
+}
+
+static void ps1SaveCache(const char *path, const base_game_info_t *rows, int count, u32 filters, int repair)
 {
     if (count <= 0) {
         remove(path);
         return;
     }
-    FILE *file = fopen(path, "wb");
-    if (file == NULL)
+    if (rows == NULL || (u32)count > (0x7fffffffu - sizeof(Ps1CacheHeader)) / sizeof(*rows))
         return;
-    Ps1CacheHeader h = {0x31535052u, sizeof(base_game_info_t), (u32)count, filters};
-    int ok = fwrite(&h, sizeof(h), 1, file) == 1 &&
-             fwrite(rows, sizeof(*rows), count, file) == (size_t)count;
-    if (fclose(file) != 0)
-        ok = 0;
-    if (!ok)
-        remove(path);
+    Ps1CacheHeader h = {PS1_CACHE_MAGIC, sizeof(base_game_info_t), (u32)count, filters,
+                        ps1CacheChecksum(rows, (u32)count, filters)};
+    if (!repair && ps1CacheUnchanged(path, h))
+        return;
+
+    // One aligned write from offset zero, rather than separate header/row writes.
+    // The optional cache must never make listing fail under memory pressure.
+    size_t bytes = sizeof(h) + (size_t)count * sizeof(*rows);
+    unsigned char *buffer = (unsigned char *)memalign(64, bytes);
+    if (buffer == NULL)
+        return;
+    memcpy(buffer, &h, sizeof(h));
+    memcpy(buffer + sizeof(h), rows, bytes - sizeof(h));
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd >= 0) {
+        int ok = write(fd, buffer, bytes) == (ssize_t)bytes;
+        if (close(fd) != 0)
+            ok = 0;
+        if (!ok)
+            remove(path); // a short write never leaves a trusted snapshot
+    }
+    free(buffer);
 }
 
 int ps1ReadCachedList(const char *root, base_game_info_t **outGames, int previousCount,
@@ -1432,22 +1479,24 @@ int ps1ReadCachedList(const char *root, base_game_info_t **outGames, int previou
     // A split SMB Ember share cannot be identified by its mount alias alone;
     // don't reuse a combined cache from a different share.
     char path[256];
-    const int n = root != NULL ? snprintf(path, sizeof(path), "%sps1games.bin", root) : -1;
+    const int n = root != NULL && root[0] ? snprintf(path, sizeof(path), "%sps1games.bin", root) : -1;
     const int enabled = outGames != NULL && bit >= 0 && bit < 32 &&
                         ((gGameListCache >> bit) & 1) && n > 0 && n < (int)sizeof(path) &&
                         (cuePrefix == NULL || !strcmp(root, cuePrefix));
     const u32 filters = ps1CacheFilters(emberOnly);
+    int repair = 0;
     if (enabled && first && previousCount == 0) {
         int count = ps1LoadCache(path, root, outGames, filters);
         if (count >= 0) {
             ps1ScanIncomplete = 0;
             return count;
         }
+        repair = 1; // even a same-length corrupt file must be replaced after a successful scan
     }
     ps1ScanIncomplete = 0;
     int count = emberOnly ? cueFillGameList(root, outGames) :
                             ps1FillGameList(root, outGames, previousCount, cuePrefix);
     if (enabled && !readOnly && count >= 0 && !ps1ScanIncomplete && filters == ps1CacheFilters(emberOnly))
-        ps1SaveCache(path, *outGames, count, filters);
+        ps1SaveCache(path, *outGames, count, filters, repair);
     return count;
 }

@@ -165,6 +165,10 @@ cache = r'''
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#include <utime.h>
 typedef unsigned int u32;
 typedef struct { char name[161], startup[161], extension[5]; unsigned char parts, media, format, vcdFolder; u32 sizeMB; } base_game_info_t;
 enum { GAME_FORMAT_ISO = 2, CUE_IMAGE_CUE = 1, CUE_IMAGE_EXE, CUE_IMAGE_BIN, PS1_ROW_CUE = 1 };
@@ -263,8 +267,25 @@ int main(int argc, char **argv) {
     failScan = 0;
     assert(ps1ReadCachedList(root, &rows, 0, 10, 0, 0, 0, NULL) == 2 && scans == 12);
     assert(ps1ReadCachedList(root, &rows, 2, 10, 0, 0, 0, NULL) == 2 && scans == 13);
+    // Mark the existing snapshot, then prove an identical scan does not rewrite it.
+    struct utimbuf stamp = {123456789, 123456789};
+    struct stat st;
+    assert(utime(path, &stamp) == 0);
+    assert(ps1ReadCachedList(root, &rows, 2, 10, 0, 0, 0, NULL) == 2 && scans == 14);
+    assert(stat(path, &st) == 0 && st.st_mtime == stamp.modtime);
+
+    // Corrupt an ordinary character without changing the file size or header.
+    // The checksum must reject it and a complete fallback scan must repair it.
+    file = fopen(path, "r+b"); assert(file);
+    assert(fseek(file, sizeof(Ps1CacheHeader), SEEK_SET) == 0);
+    assert(fputc('X', file) != EOF); assert(fclose(file) == 0);
+    free(rows); rows = NULL;
+    assert(ps1ReadCachedList(root, &rows, 0, 11, 0, 0, 0, NULL) == 2 && scans == 15);
+    assert(!strcmp(rows[0].name, "Title0"));
+    free(rows); rows = NULL;
+    assert(ps1ReadCachedList(root, &rows, 0, 12, 0, 0, 0, NULL) == 2 && scans == 15);
     free(rows);
-    puts("PASS: PS1 cache first read, refresh, source identity, settings, read-only, corruption, incomplete scan and reconnect");
+    puts("PASS: PS1 cache first read, refresh, source identity, settings, read-only, corruption, unchanged writes and reconnect");
 }
 '''
 with tempfile.TemporaryDirectory(prefix="ps1cache-") as tmp:
