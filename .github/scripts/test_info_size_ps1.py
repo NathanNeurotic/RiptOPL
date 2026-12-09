@@ -220,3 +220,47 @@ with tempfile.TemporaryDirectory(prefix="info-worker-") as tmp:
     subprocess.run(["c++", "-std=gnu++17", "-Wall", "-Werror", str(src), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
 print("PASS: PS1 Info worker reuses loaded CFG and cached HDD size; stale results cannot replace settings")
+
+# Execute the APA resolver's row selection with same-named games on distinct partitions.
+hdd_selection = r'''
+#include <assert.h>
+#include <stddef.h>
+#include <string.h>
+#define CONFIG_ITEM_SIZE "#Size"
+struct item_list_t {};
+struct base_game_info_t { const char *name; };
+struct config_set_t { int size; };
+static base_game_info_t games[] = {{"Same title"}, {"Same title"}};
+static struct {
+    base_game_info_t *vcdGames = games;
+    int vcdGameCount = 2;
+    int findVcdByName(const char *name) {
+        for (int i = 0; i < vcdGameCount; ++i)
+            if (!strcmp(name, vcdGames[i].name)) return i;
+        return -1;
+    }
+} gHddSupport;
+static bool sbConfigStatSizeEnabled() { return true; }
+static struct HostUI { void lock() {} void unlock() {} } ui;
+namespace host { static HostUI &ui() { return ::ui; } }
+static int hddVcdResolveSize(int id) { return 100 + id; }
+static void configSetInt(config_set_t *c, const char *, int size) { c->size = size; }
+struct HddSource { void ps1Size(item_list_t *, base_game_info_t *, config_set_t *); };
+''' + function(hdd, "void HddSource::ps1Size(") + r'''
+int main() {
+    HddSource source;
+    config_set_t config{0};
+    source.ps1Size(NULL, &games[1], &config);
+    assert(config.size == 101);
+    base_game_info_t favorite{"Same title"};
+    source.ps1Size(NULL, &favorite, &config);
+    assert(config.size == 100); // existing name-addressed favourite path
+}
+'''
+with tempfile.TemporaryDirectory(prefix="apa-size-row-") as tmp:
+    src, exe = Path(tmp) / "row.cpp", Path(tmp) / "row"
+    src.write_text(hdd_selection, encoding="utf-8")
+    subprocess.run(["c++", "-std=gnu++17", "-Wall", "-Werror", str(src), "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
+assert 'strcmp(gHddSupport.vcdParts[id], part) == 0' in resolve
+print("PASS: APA size resolves the exact selected row, not a same-name partition")
