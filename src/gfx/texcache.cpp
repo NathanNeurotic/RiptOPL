@@ -353,6 +353,12 @@ unsigned int cacheArtFocusEpoch(void)
     return gArtW.focusEpoch;
 }
 
+void cacheParkAbsent(int *cacheId, int *uid)
+{
+    *cacheId = -2;
+    *uid = (int)gArtW.failEpoch;
+}
+
 bool ImageCache::isKnownAbsent(int cacheId, int uid) const
 {
     if (cacheId == -2 || cacheId == CACHE_ID_PS1_BOTH_ABSENT)

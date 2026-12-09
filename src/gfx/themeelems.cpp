@@ -1354,13 +1354,19 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
             libListRowView(list, item->id) == LIB_VIEW_PS1) {
             const bool idOnly = gPs1ArtNaming == PS1_ART_ID;
             cacheUpdateSelectedFocus(list, startup, isPriority);
-            if (gsOf(list)->ps1ArtId(list, item->id, startup, id, sizeof(id), isPriority != ART_REQUEST_LOOKAHEAD, idOnly, isPriority == 1)) {
+            const int idState = gsOf(list)->ps1ArtId(list, item->id, startup, id, sizeof(id), isPriority != ART_REQUEST_LOOKAHEAD, idOnly, isPriority == 1);
+            if (idState > 0) {
                 if (idOnly)
                     return cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority, false, true);
                 return cacheGetTextureIdOrName(cache, list, cacheId, cacheUid, id, startup, isPriority);
             }
-            if (idOnly)
-                return NULL; // no name-keyed lookup while the ID is being resolved
+            if (idOnly) {
+                if (idState < 0)
+                    cacheParkAbsent(cacheId, cacheUid);
+                else
+                    *cacheId = -1; // a rescan may have re-armed ID resolution
+                return NULL; // never fall back to the name in ID-only mode
+            }
         }
         return cacheGetTextureEx(cache, list, cacheId, cacheUid, startup, isPriority);
     }

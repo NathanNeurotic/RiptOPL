@@ -663,7 +663,7 @@ void ps1RowIdRequest(const char *name, int kind, const char *sourceRoot, bool fo
     gVcdSupport.requestRowId(name, kind, 1, sourceRoot, foreground);
 }
 
-int VcdSupport::rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot)
+int VcdSupport::rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot, bool reportUnavailable)
 {
     char parsed[VCD_ID_MAX];
 
@@ -683,7 +683,8 @@ int VcdSupport::rowIdCached(const char *name, int kind, char *idOut, int idSize,
         snprintf(idOut, idSize, "%s", parsed);
         return 1;
     }
-    return 0;
+    // No ID request can complete for an absent or untracked row in this scan.
+    return reportUnavailable && (m == NULL || m->dir == NULL || m->state == VCD_ID_ABSENT) ? -1 : 0;
 }
 
 int ps1RowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot)

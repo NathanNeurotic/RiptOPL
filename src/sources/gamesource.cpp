@@ -67,10 +67,10 @@ int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, cha
     // Deep artwork lookahead may use a known serial or the filename, but must not
     // open disc images ahead of the visible games. Only a selected row lacking the
     // required art key gets priority over speculative artwork.
-    const int known = ps1RowIdCached(startup, kind, out, outSize, root);
+    const int known = gVcdSupport.rowIdCached(startup, kind, out, outSize, root, idOnly);
     // ID-only art uses a known filename serial immediately. Other metadata may still verify
     // it independently; the artwork cache checks the key if that answer changes.
-    if (verifyNamedId && (!idOnly || !known))
+    if (verifyNamedId && (!idOnly || known == 0))
         ps1RowIdRequest(startup, kind, root, selected && !known);
     return known;
 }

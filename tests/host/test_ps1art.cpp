@@ -444,6 +444,11 @@ int main()
             tex = cacheGetTextureEx(cache, &source, &cacheId, &uid, verified, 0, false, true);
         CHECK(tex != NULL && !cache->slotKeyedOther(cacheId, verified));
         CHECK(!cache->isKnownAbsent(cacheId, uid));
+        // A missing ID settles the row, but a later ID must reopen the artwork lookup.
+        cacheParkAbsent(&cacheId, &uid);
+        CHECK(cacheId == -2 && cache->isKnownAbsent(cacheId, uid));
+        CHECK(cacheGetTextureEx(cache, &source, &cacheId, &uid, verified, 0, false, true) == tex);
+        CHECK(!cache->isKnownAbsent(cacheId, uid));
         FakeSource::gIdArt = 0;
         cacheDestroyCache(cache);
     }

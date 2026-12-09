@@ -118,6 +118,8 @@ int main(void)
     assert(!strcmp(cached("SLUS_999.99.Crash", PS1_ROW_CUE), "SCES_000.02"));
     assert(!strcmp(cached("SLUS_999.99.Crash", PS1_ROW_VCD), "SLUS_012.34"));
     assert(!ps1RowIdCached("Never", PS1_ROW_VCD, id, sizeof(id), "mass0:"));
+    assert(gVcdSupport.rowIdCached("Never", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == -1);
+    assert(gVcdSupport.rowIdCached("SLUS_999.99.Crash", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == 1);
 
     /* The caption asks for an Ember row's own (CUE) entry: a folder without an id in its name is
        read from disc 1 once, and a well-named folder costs nothing. */
@@ -150,6 +152,7 @@ int main(void)
     /* A disc with no id retries a bounded number of times, then is absent for the session. */
     vcdDisc[0] = '\0';
     gVcdSupport.noteScanDir("Junk", "mass0:/POPS");
+    assert(gVcdSupport.rowIdCached("Junk", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == 0);
     for (int i = 0; i < 10; i++) {
         guiFrameId += 200;
         ps1RowIdRequest("Junk", PS1_ROW_VCD, "mass0:");
@@ -157,6 +160,7 @@ int main(void)
             run();
     }
     assert(cached("Junk", PS1_ROW_VCD) == NULL);
+    assert(gVcdSupport.rowIdCached("Junk", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == -1);
     reads = discReads;
     guiFrameId += 200;
     ps1RowIdRequest("Junk", PS1_ROW_VCD, "mass0:");
@@ -451,10 +455,10 @@ assert 'strcmp(content_[i].key, value) != 0' in function(artload, 'int ImageCach
 # Only PS1 rows on device pages take the id path; favourites/apps match art against fav identities.
 art_id = function(gamesource, 'int GameSource::ps1ArtId(')
 assert 'FAV_MODE' in art_id and 'APP_MODE' in art_id and 'cueIsCueEntry(row)' in art_id and '".VCD"' in art_id
-assert art_id.index('ps1RowIdCached(') < art_id.index('ps1RowIdRequest(')
+assert art_id.index('gVcdSupport.rowIdCached(') < art_id.index('ps1RowIdRequest(')
 assert 'selected && !known' in art_id
 assert 'rowPrefix(itemList, id)' in art_id
-assert 'if (verifyNamedId && (!idOnly || !known))' in art_id and 'vcdRequestDisplayId(' not in art_id
+assert 'if (verifyNamedId && (!idOnly || known == 0))' in art_id and 'vcdRequestDisplayId(' not in art_id
 assert 'isPriority != ART_REQUEST_LOOKAHEAD' in elems
 consumer = function(elems, 'GSTEXTURE *getGameImageTextureEx(')
 assert consumer.index('ps1ArtId(') < consumer.index('cacheGetTextureIdOrName(') < consumer.rindex('cacheGetTextureEx(')
@@ -465,7 +469,9 @@ assert 'cache->slotKeyedOther(*cacheId, value)' in function(texcache, 'GSTEXTURE
 focus = function(texcache, 'void cacheUpdateSelectedFocus(')
 assert 'isPriority != ART_REQUEST_LOOKAHEAD' in focus
 assert 'gArtW.updateFocus(list, name)' in focus
-assert 'if (idOnly)\n                return NULL;' in consumer
+assert 'if (idState > 0)' in consumer
+assert 'if (idState < 0)' in consumer and 'cacheParkAbsent(cacheId, cacheUid);' in consumer
+assert '*cacheId = -1; // a rescan may have re-armed ID resolution' in consumer
 # Ember rows are noted with their device root; the scan stays string-only.
 fill = function(cue, 'cueFillGameListUnsorted(') if 'cueFillGameListUnsorted(' in cue else cue
 assert 'gVcdSupport.noteScanDir(entries[i].name, devPrefix, PS1_ROW_CUE);' in fill

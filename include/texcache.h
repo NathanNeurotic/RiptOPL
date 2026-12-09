@@ -266,6 +266,8 @@ int cacheIsPsbbnArt(const GSTEXTURE *txt);
 
 /** 1 when `uid` (a parked row's cache_uid) is the current fail generation, i.e. the absence still holds. */
 int cacheAbsenceIsCurrent(int uid);
+// Park a row with no usable artwork key in the current fail generation.
+void cacheParkAbsent(int *cacheId, int *uid);
 
 /** Nonzero while any cover art is queued for, or currently being, read+decoded by the IO worker.
  * menuUpdateHook uses it to keep background device rescans out of the shared queue until the art
