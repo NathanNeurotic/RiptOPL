@@ -439,7 +439,7 @@ support = (root / "src/sources/supportbase.cpp").read_text(encoding="utf-8")
 disc_launch = support[support.index("int sbLaunchDiscNeutrino("):]
 assert "mode == BDM_MODE && sbNeutrinoRuntimeUsesMx4sio(elf)" in disc_launch
 assert "bdmReadDeviceIdentity(root, driver, sizeof(driver), &deviceIndex)" in support
-assert disc_launch.index("mmceSendGameID(") < disc_launch.index("mmceGameIdSettle(5000)") < disc_launch.index("deinitEx(")
+assert disc_launch.index("sbNeutrinoRuntimeUsesMx4sio(elf)") < disc_launch.index("mmceSendGameID(") < disc_launch.index("mmceGameIdSettle(5000)") < disc_launch.index("deinitEx(")
 assert "_STR_MMCE_GAMEID_UNSETTLED" in disc_launch
 
 print("Neutrino handoff: ATA quick boot and logo, exact child argv budget, VMC and pre-teardown refusal passed")

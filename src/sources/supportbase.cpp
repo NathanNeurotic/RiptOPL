@@ -3507,12 +3507,15 @@ int sbLaunchDiscNeutrino(int (*progress)(void), bool esr)
         return SYS_DISC_CANCELLED;
 
     const int mode = host::app().pathToMode(elf);
-    if (!esr && gameid[0] != '\0' && mmceSendGameID(gameid, elf, 0) < 0 &&
-        mode == BDM_MODE && sbNeutrinoRuntimeUsesMx4sio(elf)) {
-        // MX4SIO shares SIO2 with MMCE. Use the same bounded settle gate as game launches;
-        // ordinary optical, USB, HDD and memory-card runtimes do not need this wait.
-        if (mmceGameIdSettle(5000) < 0)
-            host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
+    if (!esr && gameid[0] != '\0') {
+        // Identify the runtime before sending GameID: the MMCE switch may use the same SIO2 bus.
+        const int mx4sioRuntime = mode == BDM_MODE && sbNeutrinoRuntimeUsesMx4sio(elf);
+        if (mmceSendGameID(gameid, elf, 0) < 0 && mx4sioRuntime) {
+            // MX4SIO shares SIO2 with MMCE. Use the same bounded settle gate as game launches;
+            // ordinary optical, USB, HDD and memory-card runtimes do not need this wait.
+            if (mmceGameIdSettle(5000) < 0)
+                host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
+        }
     }
     // Keep the loader's mount, not a fictitious ISO/game device. For MC/host
     // paths with no registered source mode use the Apps-style spare policy.
