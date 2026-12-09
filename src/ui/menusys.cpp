@@ -660,6 +660,19 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
     if (list == NULL || configId < 0)
         return;
 
+    // If the browse worker has already loaded this PS1 row's size, there is no reason
+    // to open its CFG again (including the name/serial fallback).
+    {
+        raii::SemaLock lock(menuSemaId);
+        if (!menuInfoSizeStillWanted(list, configId, generation))
+            return;
+        int size = 0;
+        if (itemConfig != NULL && itemConfigList == list && itemConfigId == configId &&
+            libListRowView(list, configId) == LIB_VIEW_PS1 &&
+            configGetInt(itemConfig, CONFIG_ITEM_SIZE, &size) && size > 0)
+            return;
+    }
+
     // #Size is cosmetic/discretionary IO. Wait for BGM reserve, but stop waiting on a target that
     // has already been superseded or a selection the user left; the next loop takes the newest.
     while (!bgmDiscretionaryIoAllowed()) {
@@ -667,6 +680,46 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
         raii::SemaLock lock(menuSemaId);
         if (!menuInfoSizeStillWanted(list, configId, generation))
             return;
+    }
+
+    // An already-loaded PS1 CFG on the internal exFAT HDD needs only its size.
+    // BDM owns the row and knows the actual POPS/Ember root; the I/O worker serializes
+    // list scans with this operation. Publish only into the exact config generation
+    // we observed, never into a replacement or another game's settings.
+    unsigned int configGeneration = 0;
+    bool sizeOnly = false;
+    {
+        raii::SemaLock lock(menuSemaId);
+        if (!menuInfoSizeStillWanted(list, configId, generation))
+            return;
+        if (itemConfig != NULL && itemConfigList == list && itemConfigId == configId &&
+            bdmModeIsATA(list->mode) && libListRowView(list, configId) == LIB_VIEW_PS1) {
+            int size = 0;
+            if (configGetInt(itemConfig, CONFIG_ITEM_SIZE, &size) && size > 0)
+                return;
+            configGeneration = itemConfigGeneration;
+            sizeOnly = true;
+        }
+    }
+    if (sizeOnly) {
+        base_game_info_t *game = static_cast<base_game_info_t *>(gsOf(list)->game(list, configId));
+        config_set_t *sizeConfig = configAlloc(0, NULL, NULL);
+        if (game != NULL && sizeConfig != NULL) {
+            sbSetConfigStatSize(1);
+            gsOf(list)->ps1Size(list, game, sizeConfig);
+            sbSetConfigStatSize(0);
+            int size = 0;
+            if (configGetInt(sizeConfig, CONFIG_ITEM_SIZE, &size) && size > 0) {
+                raii::SemaLock lock(menuSemaId);
+                if (menuInfoSizeStillWanted(list, configId, generation) &&
+                    itemConfig != NULL && itemConfigList == list && itemConfigId == configId &&
+                    itemConfigGeneration == configGeneration)
+                    configSetInt(itemConfig, CONFIG_ITEM_SIZE, size);
+            }
+        }
+        if (sizeConfig != NULL)
+            configFree(sizeConfig);
+        return;
     }
 
     // itemGetConfig runs outside menuSemaId: it is the slow CFG+stat operation.
