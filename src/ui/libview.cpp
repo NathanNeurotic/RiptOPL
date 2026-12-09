@@ -33,6 +33,7 @@ static unsigned char mixedViewInitialized[LIB_VIEW_ENTRIES];
 static unsigned char libDirty[MODE_COUNT];
 static unsigned char pendingView[MODE_COUNT];
 static unsigned char pendingViewValid[MODE_COUNT];
+static unsigned char pendingViewReusable[MODE_COUNT];
 static unsigned char pendingViewUsesMixedRing[MODE_COUNT];
 static unsigned char bdmSlotType[BDM_MODE_COUNT]; // BDM_TYPE_* + 1 of the device on each BDM page; 0 = none
 
@@ -203,6 +204,7 @@ int libViewStageAdvance(int mode)
 
     pendingViewUsesMixedRing[mode] = mode != FAV_MODE && mode != APP_MODE && gDefaultGameView == GAME_VIEW_MIXED;
     pendingViewValid[mode] = 1;
+    pendingViewReusable[mode] = !libDirty[mode]; // an already queued refresh still wins
     libDirty[mode] = 1;
     return 1;
 }
@@ -210,6 +212,11 @@ int libViewStageAdvance(int mode)
 int libViewPending(int mode)
 {
     return mode >= 0 && mode < MODE_COUNT && pendingViewValid[mode];
+}
+
+int libViewCanReusePending(int mode)
+{
+    return libViewPending(mode) && pendingViewReusable[mode];
 }
 
 int libViewPendingTarget(int mode)
@@ -264,15 +271,17 @@ int libViewConsumeDirty(int mode)
 
 void libViewMarkDirty(int mode)
 {
-    if (mode >= 0 && mode < MODE_COUNT)
+    if (mode >= 0 && mode < MODE_COUNT) {
+        pendingViewReusable[mode] = 0;
         libDirty[mode] = 1;
+    }
 }
 
 void libViewMarkAllDirty(void)
 {
     int mode;
     for (mode = 0; mode < MODE_COUNT; mode++)
-        libDirty[mode] = 1;
+        libViewMarkDirty(mode);
 }
 
 /*
