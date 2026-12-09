@@ -31,6 +31,7 @@
 #include "include/ps2cnf.h"
 #include "include/gui.h"
 #include "include/bdmsupport.h"
+#include "include/bdmint.h"
 #include "include/ethsupport.h"
 #include "include/udpfssupport.h"
 #include "include/hddsupport.h"
@@ -3463,6 +3464,21 @@ void sysNeutrinoWarnPadEmu(config_set_t *configSet)
 }
 
 // Optical launches belong here with the other external-loader orchestration.
+static int sbNeutrinoRuntimeUsesMx4sio(const char *elf)
+{
+    char root[32], driver[32];
+    int deviceIndex;
+    const char *colon = strchr(elf, ':');
+    if (colon == NULL || (size_t)(colon - elf) + 2 > sizeof(root))
+        return 0;
+
+    size_t rootLength = (size_t)(colon - elf) + 1;
+    memcpy(root, elf, rootLength);
+    root[rootLength++] = '/';
+    root[rootLength] = '\0';
+    return bdmReadDeviceIdentity(root, driver, sizeof(driver), &deviceIndex) >= 0 && bdmDriverIsMx4sio(driver);
+}
+
 int sbLaunchDiscNeutrino(int (*progress)(void), bool esr)
 {
     char gameid[32];
@@ -3491,7 +3507,7 @@ int sbLaunchDiscNeutrino(int (*progress)(void), bool esr)
 
     const int mode = host::app().pathToMode(elf);
     if (!esr && gameid[0] != '\0' && mmceSendGameID(gameid, elf, 0) < 0 &&
-        mode == BDM_MODE && bdmDriverIsMx4sio(bdmCurrentDriver)) {
+        mode == BDM_MODE && sbNeutrinoRuntimeUsesMx4sio(elf)) {
         // MX4SIO shares SIO2 with MMCE. Use the same bounded settle gate as game launches;
         // ordinary optical, USB, HDD and memory-card runtimes do not need this wait.
         if (mmceGameIdSettle(5000) < 0)
