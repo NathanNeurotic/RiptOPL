@@ -98,6 +98,35 @@ int main(void) {
     assert(!strcmp(hdd[0].name, "Only VCD") && !strcmp(parts[0], "__.POPS1"));
     assert(!strcmp(hdd[1].name, "Crash Bandicoot") && !strcmp(parts[1], "__.EMBER"));
     assert(cueIsCueEntry(&hdd[1]) && hdd[1].ember == 1);
+    // Large mixed libraries, many-to-many twins, stable order and parallel metadata.
+    const int halfCount = 2048;
+    const int total = 2 * halfCount;
+    auto *large = (base_game_info_t *)calloc(total, sizeof(*large));
+    auto *original = (base_game_info_t *)calloc(total, sizeof(*original));
+    auto *tags = (int *)calloc(total, sizeof(*tags));
+    assert(large && original && tags);
+    for (int i = 0; i < halfCount; i++) {
+        snprintf(original[i].name, sizeof(original[i].name), "XX.SLUS_005.94.Title%04d", i / 2);
+        snprintf(original[halfCount + i].name, sizeof(original[i].name), "title%04d", 512 + i / 2);
+    }
+    for (int prefer = PS1_DUP_BOTH; prefer <= PS1_DUP_POPSTARTER; prefer++) {
+        memcpy(large, original, total * sizeof(*large));
+        for (int i = 0; i < total; i++) tags[i] = i;
+        int count = ps1DropTwins(large, tags, sizeof(*tags), halfCount, halfCount, prefer);
+        int out = 0;
+        for (int i = 0; i < total; i++) {
+            bool drop = (prefer == PS1_DUP_EMBER && i >= 1024 && i < halfCount) ||
+                        (prefer == PS1_DUP_POPSTARTER && i >= halfCount && i < halfCount + 1024);
+            if (drop) continue;
+            assert(out < count && tags[out] == i);
+            assert(!strcmp(large[out].name, original[i].name));
+            out++;
+        }
+        assert(out == count);
+    }
+    free(tags);
+    free(original);
+    free(large);
     puts("PASS: PS1 Duplicates keeps both, the Ember twin or the VCD twin; a POPSTARTER prefix, a real disc ID and case are ignored");
     return 0;
 }
