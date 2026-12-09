@@ -260,16 +260,31 @@ static void guiDrawWaitBar(int done, int total)
     rmDrawRect(x, y, (int)((long long)w * done / total), h, gColFocus);
 }
 
+static u64 handoffLastFrame;
+
+// During a bounded drain, draw only the already-resident loading icon, without
+// menu rendering, new asset reads, input polling or waiting on the GUI lock.
+// Cap redraws to 30 Hz; the caller yields independently even in HIRES.
+void guiPumpHandoffFrame()
+{
+    const u64 now = GetTimerSystemTime();
+    if (now - handoffLastFrame < kBUSCLK / 30 || !guiTryStartHandoffFrame())
+        return;
+    rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, gColBlack);
+    guiDrawLoadingIcon(rmFramesDrawn >> 1, 0x80, true);
+    guiEndFrame();
+    handoffLastFrame = GetTimerSystemTime();
+}
+
 /* One step of the launch/exit handoff: black, with the theme's loading icon where the theme places it (the
  * bottom-right corner in the built-in theme). Ronaldo Marinho's idea: the cover's expand-and-fade goes straight to
  * the game, without a "Please wait" page and its progress bar. Each step shows the icon's next frames, so a launch
  * that stalls is still told apart from one that is moving. No guiShow(): the menu and art are being torn down;
  * the theme and its pictures are freed only after the last step (deinitEx: thmEnd).
  *
- * Nothing between deinit() and the next program reprograms a GS display register (see the #269 note in
- * guigameid.cpp, seen on hardware: a strip left in the last frame stayed up for a whole USB load), so the
- * LAST frame drawn here stays on screen through the IOP reset, the module loads and the game's ELF load,
- * until the game (or the PS2 logo) sets up the GS itself. frames > 1 puts it in both buffers. */
+ * The last frame can persist until the next program changes the GS. Issue #742 reports a black interval
+ * before the native logo, so do not promise that this frame survives BIOS graphics initialization.
+ * frames > 1 puts it in both buffers. */
 void guiRenderHandoffStep(int step, int frames)
 {
     while (frames-- > 0) {
@@ -277,6 +292,7 @@ void guiRenderHandoffStep(int step, int frames)
         rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, gColBlack);
         guiDrawLoadingIcon(step * 2, 0x80, true);
         guiEndFrame();
+        handoffLastFrame = GetTimerSystemTime();
     }
 }
 

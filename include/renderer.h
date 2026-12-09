@@ -48,7 +48,7 @@ public:
     void setOverscan(int overscan);
     unsigned char getHsync(void);
 
-    // Vsync interrupt: wake the GUI thread once per frame (called from the handler in renderman.cpp).
+    // Vsync interrupt: signal the renderer's dedicated frame event.
     void onVSync();
 
 private:
@@ -83,7 +83,6 @@ private:
     int order_ = 0;
     short int vmode_ = -1;
     u8 hires_ = 0;
-    u8 wakeCount_ = 0;
     int vsyncId_ = -1;
     // The thread gsKit_hires_init_screen raised to priority 2, and the priority it had before (-1: none).
     int hiresThread_ = -1;
