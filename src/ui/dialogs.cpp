@@ -2398,15 +2398,19 @@ struct UIItem diaAbout[] = {
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"oMrRexD - pcm720 - Pentaa555 - Polo35 - RandQalan - reprep", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"oMrRexD - pcm720 - Pentaa555 - Polo35 - RandQalan", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"sahlberg - saildot4k - seaweedflow - shaan - ShaolinAssassin", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"reprep - Rmarinho01 - sahlberg - saildot4k", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"SP193 - techwritescode - TheRealNextria - TnA - V3ditata", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"seaweedflow - shaan - ShaolinAssassin - SP193", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"techwritescode - TheRealNextria - TnA - V3ditata", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
