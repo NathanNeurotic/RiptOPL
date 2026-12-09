@@ -992,9 +992,10 @@ int EthSource::update(item_list_t *itemList)
             // set. NFS lists Ember ONLY, as UDPBD does: POPSTARTER resets the IOP and dials SMB itself, while
             // Ember keeps the live nfs: mount. Keep readable rows while retrying.
             const int nfs = gEthSupport.nfs();
-            int r = nfs ? cueFillGameList(gEthSupport.ps1Prefix(), &gEthSupport.ps1Games()) :
-                          ps1FillGameList(gEthSupport.prefix(), &gEthSupport.ps1Games(), gEthSupport.ps1GameCount(),
-                                          gEthSupport.ps1Prefix());
+            int r = ps1ReadCachedList(nfs ? gEthSupport.ps1Prefix() : gEthSupport.prefix(),
+                                      &gEthSupport.ps1Games(), gEthSupport.ps1GameCount(),
+                                      itemList->mode, GLC_ETH, (itemList->flags & MODE_FLAG_READ_ONLY) != 0,
+                                      nfs, nfs ? NULL : gEthSupport.ps1Prefix());
             if (r >= 0) // r < 0: transient scan failure -> preserve the last-good list
                 gEthSupport.ps1GameCount() = r;
             gEthSupport.ps1ScanFailed() = r < 0 || (!nfs && ps1GameListNeedsRetry());
