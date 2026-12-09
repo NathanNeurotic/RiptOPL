@@ -982,7 +982,8 @@ int MmceSource::update(item_list_t *itemList)
     }
 
     const int reusePs1 = host::library().viewCanReusePending(itemList->mode) && slot->ps1Scanned && !slot->ps1ScanFailed;
-    if ((view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED || slot->ps1ScanFailed) && !reusePs1) {
+    const int wantsPs1 = view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED || slot->ps1ScanFailed;
+    if (wantsPs1 && !reusePs1) {
         char ps1Root[sizeof(slot->prefix)];
         slot->getDeviceRoot(ps1Root, sizeof(ps1Root));
         int r = ps1ReadCachedList(ps1Root, &slot->ps1Games, slot->ps1GameCount, itemList->mode, GLC_MMCE, (itemList->flags & MODE_FLAG_READ_ONLY) != 0);
@@ -997,7 +998,7 @@ int MmceSource::update(item_list_t *itemList)
         if (!slot->ps1ScanFailed)
             slot->ps1ScanRetries = 0;
     }
-    if (view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED || slot->ps1ScanFailed)
+    if (wantsPs1)
         result += slot->ps1GameCount;
     if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) {
         sbListCacheFirstRead(itemList->mode, GLC_MMCE);
