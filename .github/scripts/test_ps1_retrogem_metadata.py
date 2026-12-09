@@ -402,7 +402,7 @@ assert consumer.index('ps1ArtId(') < consumer.index('cacheGetTextureIdOrName(') 
 # Ember rows are noted with their device root; the scan stays string-only.
 fill = function(cue, 'cueFillGameListUnsorted(') if 'cueFillGameListUnsorted(' in cue else cue
 assert 'gVcdSupport.noteScanDir(entries[i].name, devPrefix, PS1_ROW_CUE);' in fill
-assert 'cueReadDiscList(' in function(cue, 'int cueResolveFirstDiscImage(')
+assert 'cueReadDiscListWithImage(' in function(cue, 'int cueResolveFirstDiscImage(')
 # The caption reads the row's own core entry; the old VCD-only caption reader is gone.
 caption = function(elems, 'void drawItemText(')
 assert 'ps1RowKind(' in caption and 'ps1RowIdCached(startup, ember ? PS1_ROW_CUE : PS1_ROW_VCD' in caption

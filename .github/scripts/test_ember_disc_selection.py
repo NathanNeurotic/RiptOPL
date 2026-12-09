@@ -23,6 +23,7 @@ def function(path, signature):
 
 header = (ROOT / 'include/cuesupport.h').read_text()
 constants = '\n'.join(re.findall(r'^#define (?:CUE_(?:NAME_MAX|NAME_LAUNCH_MAX|MAX_DISCS)|EMBER_(?:FOLDER_DEFAULT|GAMES_FOLDER))\s+\S+', header, re.M))
+exts = re.search(r'static const char \*const cueDiscExts\[\] = \{[^}]*\};', (ROOT / 'src/sources/cuesupport.cpp').read_text()).group()
 disc_type = re.search(r'typedef struct cue_disc_list\s*\{.*?\} cue_disc_list_t;', header, re.S).group()
 dia = (ROOT / 'include/dia.h').read_text()
 enum = dia[dia.index('typedef enum'):dia.index('} UIItemType;') + len('} UIItemType;')]
@@ -31,7 +32,8 @@ ui_type = dia[start:dia.index('\n};', start) + 3]
 functions = '\n\n'.join(function('src/sources/cuesupport.cpp', signature) for signature in (
     'static char cueSep(', 'static const char *cueEmberFolder(', 'static void cueBuildGamesDir(',
     'int cueNameLaunchable(', 'int cueBuildDiscArgument(', 'int cueBuildDiscPath(',
-    'static int cueAppendDiscLine(', 'static int cueConfirmDiscListAbsent(', 'int cueReadDiscList(',
+    'static int cueAppendDiscLine(', 'static int cueScanImageDirectory(', 'static int cueConfirmDiscListAbsent(',
+    'static int cueReadDiscListWithImage(', 'int cueReadDiscList(',
     'int cuePrepareLaunch(',
 ))
 gui = '\n\n'.join(function('src/ui/guisettings.cpp', signature) for signature in (
@@ -50,6 +52,7 @@ HARNESS = r'''
 #define LOG(...) ((void)0)
 @CONSTANTS@
 @DISC_TYPE@
+@EXTS@
 @UI_TYPES@
 enum { _STR_EMBER_SELECT_DISC=1, _STR_EMBER_DISC_ENTRY, _STR_EMBER_DISCS_INVALID,
        _STR_EMBER_DISC_ARGS_TOO_LONG, _STR_ERR_FILE_INVALID };
@@ -181,7 +184,7 @@ with tempfile.TemporaryDirectory() as directory:
     game.mkdir(parents=True)
     for name in ('Disc 1.cue', 'Disc 2.cue'):
         (game / name).write_text('FILE "game.bin" BINARY\n')
-    source = HARNESS.replace('@CONSTANTS@', constants).replace('@DISC_TYPE@', disc_type)
+    source = HARNESS.replace('@CONSTANTS@', constants).replace('@DISC_TYPE@', disc_type).replace('@EXTS@', exts)
     source = source.replace('@UI_TYPES@', enum + '\n' + ui_type)
     source = source.replace('@FUNCTIONS@', functions).replace('@GUI@', gui)
     cfile = folder / 'discs.c'

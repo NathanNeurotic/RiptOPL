@@ -208,45 +208,81 @@ static int cueAppendDiscLine(cue_disc_list_t *list, char *line, int first, const
     return 1;
 }
 
-// Stock mmceman answers a bare -1 for a missing file too. A complete listing of the folder proves the
-// manifest absent; an unreadable one is never mistaken for "not present".
-static int cueConfirmDiscListAbsent(const char *manifest)
+// Ember's image preference, shared by the scan and fallback resolver.
+static const char *const cueDiscExts[] = {".cue", ".exe", ".bin"};
+
+// When checking for an ambiguous manifest miss, continue to EOF even after a
+// CUE is found. Never publish a candidate from a partial or unreadable listing.
+static int cueScanImageDirectory(const char *directory, char sep, char *out, int outSize, int confirmAbsent)
+{
+    DIR *dir = opendir(directory);
+    if (out != NULL && outSize > 0)
+        out[0] = '\0';
+    if (dir == NULL)
+        return -1;
+
+    int best = (int)(sizeof(cueDiscExts) / sizeof(cueDiscExts[0]));
+    int result = 0;
+    const size_t length = strlen(directory);
+    const char separator[2] = {sep, '\0'};
+    const char *join = length > 0 && directory[length - 1] == sep ? "" : separator;
+    while (confirmAbsent || best != 0) {
+        errno = 0;
+        struct dirent *entry = readdir(dir);
+        if (entry == NULL) {
+            if (errno != 0)
+                result = -1;
+            break;
+        }
+        if (confirmAbsent && !strcasecmp(entry->d_name, "discs.txt")) {
+            result = -1;
+            break;
+        }
+        if (out == NULL || outSize <= 0)
+            continue;
+        const size_t len = strlen(entry->d_name);
+        if (len < 5)
+            continue;
+        for (int i = 0; i < best; i++) {
+            if (!strcasecmp(entry->d_name + len - 4, cueDiscExts[i])) {
+                if (length + strlen(join) + len < (size_t)outSize) {
+                    snprintf(out, outSize, "%s%s%s", directory, join, entry->d_name);
+                    best = i;
+                    result = 1;
+                }
+                break;
+            }
+        }
+    }
+    closedir(dir);
+    if (result < 0 && out != NULL && outSize > 0)
+        out[0] = '\0';
+    return result;
+}
+
+// Stock mmceman may report an ambiguous open failure. A complete directory
+// listing proves absence; reuse that listing for image selection if requested.
+static int cueConfirmDiscListAbsent(const char *manifest, char sep, char *out, int outSize)
 {
     char parent[640];
-    DIR *dir;
-    struct dirent *entry;
-    int length = (int)strlen(manifest) - 9; // strip the known "discs.txt" suffix
-    int error;
-
+    int length = (int)strlen(manifest) - 9;
     if (length <= 0 || length >= (int)sizeof(parent))
         return -1;
     memcpy(parent, manifest, length);
     parent[length] = '\0';
-    dir = opendir(parent);
-    if (dir == NULL)
-        return -1;
-    for (;;) {
-        errno = 0;
-        entry = readdir(dir);
-        if (entry == NULL) {
-            error = errno;
-            closedir(dir);
-            return error == 0 ? 0 : -1;
-        }
-        if (strcasecmp(entry->d_name, "discs.txt") == 0) {
-            closedir(dir);
-            return -1;
-        }
-    }
+    return cueScanImageDirectory(parent, sep, out, outSize, 1) < 0 ? -1 : 0;
 }
 
-int cueReadDiscList(const char *devPrefix, const char *folder, cue_disc_list_t **outList)
+static int cueReadDiscListWithImage(const char *devPrefix, const char *folder, cue_disc_list_t **outList,
+                                    char *out, int outSize, int *scanned)
 {
     char games[288], path[640], line[CUE_NAME_MAX + 3];
     cue_disc_list_t *list;
     FILE *file;
     int c, length = 0, first = 1, bytes = 0, result;
 
+    if (scanned != NULL)
+        *scanned = 0;
     if (outList == NULL)
         return -1;
     *outList = NULL;
@@ -256,11 +292,17 @@ int cueReadDiscList(const char *devPrefix, const char *folder, cue_disc_list_t *
     result = snprintf(path, sizeof(path), "%s%c%s%cdiscs.txt", games, cueSep(devPrefix), folder, cueSep(devPrefix));
     if (result < 0 || result >= (int)sizeof(path))
         return -1;
+    errno = 0;
     file = fopen(path, "rb");
     if (file == NULL) {
-        if (errno == ENOENT || errno == ENOTDIR)
+        const int error = errno;
+        // BDM exposes raw FatFs FRESULT values, not POSIX errno.
+        // FR_INT_ERR (2) is NOT ENOENT on mass devices.
+        if (!strncmp(path, "mass", 4) ? (error == 4 || error == 5) : (error == ENOENT || error == ENOTDIR))
             return 0;
-        return cueConfirmDiscListAbsent(path);
+        if (scanned != NULL)
+            *scanned = 1;
+        return cueConfirmDiscListAbsent(path, cueSep(devPrefix), out, outSize);
     }
     list = (cue_disc_list_t *)calloc(1, sizeof(*list));
     if (list == NULL) {
@@ -295,6 +337,11 @@ invalid:
     fclose(file);
     free(list);
     return -1;
+}
+
+int cueReadDiscList(const char *devPrefix, const char *folder, cue_disc_list_t **outList)
+{
+    return cueReadDiscListWithImage(devPrefix, folder, outList, NULL, 0, NULL);
 }
 
 int cuePrepareLaunch(const char *devPrefix, const char *folder, const char *emberElf, char *argument, int argumentSize)
@@ -349,7 +396,7 @@ int cuePrepareLaunch(const char *devPrefix, const char *folder, const char *embe
 // The scan tests presence; cueResolveGameImage follows the order to pick the image Ember will use.
 // A folder holding just a .bin is still a valid game. Case-insensitive, as io_find_disc's own
 // strcasecmp is.
-static const char *const cueDiscExts[] = {".cue", ".exe", ".bin"};
+
 
 // CUE_IMAGE_* when d_name (length len) carries one of Ember's launchable image extensions, else 0.
 // cueDiscExts is in CUE_IMAGE_* order, so a lower value is the image Ember prefers.
@@ -861,52 +908,18 @@ void cueApplySettings(const char *devPrefix, const char *name, config_set_t *con
 // Ember's own choice of image for a folder, in io_find_disc's priority (.cue, then .exe, then .bin).
 int cueResolveGameImage(const char *devPrefix, const char *name, char *out, int outSize)
 {
-    char gamesDir[288];
-    char gameDir[320];
-    struct dirent *de;
-    DIR *dir;
-    int best = (int)(sizeof(cueDiscExts) / sizeof(cueDiscExts[0]));
-    int found = 0;
-
+    char gamesDir[288], gameDir[320];
     if (out == NULL || outSize <= 0)
         return 0;
     out[0] = '\0';
     if (devPrefix == NULL || name == NULL || name[0] == '\0')
         return 0;
-
     cueBuildGamesDir(devPrefix, gamesDir, sizeof(gamesDir));
-    if (gamesDir[0] == '\0')
+    if (gamesDir[0] == '\0' ||
+        snprintf(gameDir, sizeof(gameDir), "%s%c%s", gamesDir, cueSep(devPrefix), name) >= (int)sizeof(gameDir))
         return 0;
-    snprintf(gameDir, sizeof(gameDir), "%s%c%s", gamesDir, cueSep(devPrefix), name);
-
-    dir = opendir(gameDir);
-    if (dir == NULL) {
-        LOG("[CUE] cannot probe '%s' while resolving Ember disc image\n", gameDir);
-        return -1;
-    }
-
-    // Once the first usable CUE is found, no later entry can outrank it.
-    // Do not continue issuing directory reads just to reach EOF.
-    while (best != 0 && (de = readdir(dir)) != NULL) {
-        int len = (int)strlen(de->d_name);
-
-        if (len < 5)
-            continue; // shortest possible match is "x.cue"
-        for (int i = 0; i < best; i++) {
-            if (strcasecmp(de->d_name + len - 4, cueDiscExts[i]) == 0) {
-                int n = snprintf(out, outSize, "%s%c%s", gameDir, cueSep(devPrefix), de->d_name);
-                if (n > 0 && n < outSize) {
-                    best = i;
-                    found = 1;
-                }
-                break;
-            }
-        }
-    }
-    closedir(dir);
-    return found;
+    return cueScanImageDirectory(gameDir, cueSep(devPrefix), out, outSize, 0);
 }
-
 int CueSupport::gameHasImage(const char *devPrefix, const char *name)
 {
     char imagePath[640];
@@ -924,15 +937,18 @@ int CueSupport::gameHasImage(const char *devPrefix, const char *name)
 int cueResolveFirstDiscImage(const char *devPrefix, const char *name, char *out, int outSize)
 {
     cue_disc_list_t *list = NULL;
-    int count, resolved;
+    int count, resolved, scanned = 0;
+    if (out == NULL || outSize <= 0)
+        return 0;
+    out[0] = '\0';
 
     // A multi-disc folder is identified by disc 1 -- the first discs.txt entry -- whichever disc
     // starts, matching the RetroGEM convention instead of whichever CUE readdir lists first.
-    count = cueReadDiscList(devPrefix, name, &list);
+    count = cueReadDiscListWithImage(devPrefix, name, &list, out, outSize, &scanned);
     if (count > 0)
         resolved = cueBuildDiscPath(devPrefix, name, list->names[0], out, outSize);
     else
-        resolved = count == 0 && cueResolveGameImage(devPrefix, name, out, outSize) == 1;
+        resolved = count == 0 && (scanned ? out[0] != '\0' : cueResolveGameImage(devPrefix, name, out, outSize) == 1);
     free(list);
     return resolved;
 }
