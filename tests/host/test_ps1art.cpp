@@ -413,5 +413,29 @@ int main()
         FakeSource::gPsbbnArt = 0;
     }
 
+    // ID-only: a provisional serial's miss is keyed, so the corrected serial can load
+    // without a list rebuild or a global cache invalidation.
+    {
+        resetRows();
+        FakeSource::gIdArt = 0;
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 5);
+        int cacheId = -1, uid = 0;
+        char provisional[] = "SLUS_999.99", verified[] = "SLUS_000.01";
+        for (int f = 0; f < 5; ++f, drainWorker())
+            cacheGetTextureEx(cache, &source, &cacheId, &uid, provisional, 0, false, true);
+        CHECK(cacheId >= 0 && !cache->slotKeyedOther(cacheId, provisional));
+        int before = gDeviceReads;
+        for (int f = 0; f < 5; ++f, drainWorker())
+            cacheGetTextureEx(cache, &source, &cacheId, &uid, provisional, 0, false, true);
+        CHECK(gDeviceReads == before);
+        FakeSource::gIdArt = 1;
+        GSTEXTURE *tex = NULL;
+        for (int f = 0; f < 5; ++f, drainWorker())
+            tex = cacheGetTextureEx(cache, &source, &cacheId, &uid, verified, 0, false, true);
+        CHECK(tex != NULL && !cache->slotKeyedOther(cacheId, verified));
+        FakeSource::gIdArt = 0;
+        cacheDestroyCache(cache);
+    }
+
     TEST_DONE("ps1art");
 }

@@ -149,3 +149,10 @@ assert 'texLoadFromMemory(' in function(artload, 'static int artTarDecode(')
 for build_file, needle in (('ps2.yaml', 'png, jpeg'), ('Makefile', '-ljpeg')):
     assert needle not in (root / build_file).read_text(), build_file + ' must not link libjpeg'
 print('ok   PNG-only loose art and archives, OPL Manager aliases, no libjpeg')
+
+# The same existing reader consumes the signature for loose and bounded-memory PNGs.
+# An unsupported signature is terminal; a short read still raises the reader's error.
+loader = function(tex, 'static int texLoadAll(')
+assert loader.index('if (setjmp(png_jmpbuf(pngPtr)))') < loader.index('readFunction(pngPtr, signature, sizeof(signature))')
+assert 'if (png_sig_cmp(signature, 0, sizeof(signature)) != 0)\n        return texEnd(pngPtr, infoPtr, pFileBuffer, fd, ERR_BAD_FILE);' in loader
+assert loader.index('png_set_sig_bytes(pngPtr, sizeof(signature))') < loader.index('png_read_info(pngPtr, infoPtr)')

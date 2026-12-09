@@ -80,7 +80,7 @@ public:
     // disc-verified, or the free filename parse until the queued background verify lands. 0 for
     // PS2 rows, Favourites and Apps. Never device IO on the calling (render) thread.
     // Lookahead uses cached IDs only. ID-only art waits for a stable ID before parking misses.
-    int ps1ArtId(item_list_t *itemList, int id, const char *startup, char *out, int outSize, bool verifyNamedId = true, bool stableId = false, bool selected = false);
+    int ps1ArtId(item_list_t *itemList, int id, const char *startup, char *out, int outSize, bool verifyNamedId = true, bool idOnly = false, bool selected = false);
     // 1 and *ember for the PS1 row behind id (an Ember .CUE row or a POPSTARTER .VCD row), else 0.
     int ps1RowKind(item_list_t *itemList, int id, int *ember);
 

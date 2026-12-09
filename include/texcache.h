@@ -119,7 +119,7 @@ private:
     friend void cacheDropArtOnNextLoad(void);
     friend void cacheDropLoadedArt(void);
     friend int cacheIsPsbbnArt(const GSTEXTURE *);
-    friend GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *, int *, int *, char *, int, bool);
+    friend GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *, int *, int *, char *, int, bool, bool);
     friend GSTEXTURE *cacheLookupTexture(image_cache_t *, int *, int *);
     friend void cacheAbortOtherBackgrounds(image_cache_t *, const char *);
 
@@ -208,8 +208,9 @@ GSTEXTURE *cacheGetTexture(image_cache_t *cache, item_list_t *list, int *cacheId
 constexpr int ART_REQUEST_LOOKAHEAD = 2;
 // Publish the selected game independently of its artwork filename (also used by game BGM).
 void cacheUpdateSelectedFocus(item_list_t *list, const char *name, int isPriority);
+unsigned int cacheArtFocusEpoch(void);
 int cacheRequestIsSIO2(item_list_t *list, const char *value);
-GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus = true);
+GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus = true, bool keepMissKey = false);
 
 /** PS1 rows: probe `id` first and fall back to `name`, through the row's single (cacheId, UID) pair.
  * Once the id is parked absent and the name owns a slot, the row stays on that slot for as long as

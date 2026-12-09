@@ -368,7 +368,7 @@ static int tarParseFile(TarKind kind, const char *path)
             if (basename != NULL)
                 cleanName = basename + 1;
             if (strlen(cleanName) > nameMax) {
-                if (lseek64(fd.get(), paddedSize, SEEK_CUR) == (u64)-1)
+                if (lseek64(fd.get(), paddedSize, SEEK_CUR) < 0)
                     return -1;
                 continue;
             }
@@ -383,6 +383,12 @@ static int tarParseFile(TarKind kind, const char *path)
             return -1;
     }
 
+    // A successfully scanned empty archive is still a valid index, just like an empty sidecar.
+    if (s_index[kind] == NULL) {
+        s_index[kind] = malloc(1);
+        if (s_index[kind] == NULL)
+            return -1;
+    }
     indexed = true;
     fd.reset();
     if (cacheName)
@@ -407,7 +413,7 @@ static int tarParseFile(TarKind kind, const char *path)
 //     exact load. Only tarClose()/tarInvalidate() may clear it.
 int tarLoadFile(TarKind kind, const char *path)
 {
-    if (s_isExact[kind] && s_index[kind] != NULL && s_count[kind] > 0 &&
+    if (s_isExact[kind] && s_index[kind] != NULL &&
         strcmp(s_exactPath[kind], path) == 0)
         return 0;
 
@@ -491,7 +497,7 @@ TarEntryBase *tarFind(TarKind kind, const char *filename)
     if (s_inactive[kind])
         return NULL;
 
-    if (!s_index[kind] || s_count[kind] == 0)
+    if (!s_index[kind])
         if (tarLoadFromAnyDevice(kind) < 0)
             return NULL;
 
@@ -524,7 +530,7 @@ TarEntryBase *tarFindPrefix(TarKind kind, const char *prefix)
     if (s_inactive[kind])
         return NULL;
 
-    if (!s_index[kind] || s_count[kind] == 0)
+    if (!s_index[kind])
         if (tarLoadFromAnyDevice(kind) < 0)
             return NULL;
 

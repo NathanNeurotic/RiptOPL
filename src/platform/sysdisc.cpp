@@ -293,7 +293,7 @@ int sysProbeNeutrinoDisc(int (*progress)(void), bool esr, char *gameid, int game
     // Original media can supply a GameID for MMCE, but Neutrino itself owns
     // boot-file discovery. Failure to read the native boot path is not fatal.
     char path[64];
-    if (!esr && sysReadDiscBootPath(path, sizeof(path)) == 0) {
+    if (!esr && gMMCEEnableGameID != MMCE_GAMEID_OFF && sysReadDiscBootPath(path, sizeof(path)) == 0) {
         const char *start = path;
         for (const char *q = path; *q; ++q)
             if (*q == '\\' || *q == '/' || *q == ':')

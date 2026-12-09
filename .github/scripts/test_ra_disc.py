@@ -332,6 +332,8 @@ run('physical_neutrino_media', r'''
 #include <string.h>
 constexpr int SYS_DISC_CANCELLED = -4;
 constexpr int SCECdPS2DVD = 0x14, SCECdPS2CD = 0x12, SCECdDVDV = 0xfe, SCECdNODISC = 0;
+constexpr int MMCE_GAMEID_OFF = 0;
+static int gMMCEEnableGameID;
 static int media, reads, readResult;
 static const char *boot = "cdrom0:\\BOOT\\SLUS_201.74;1";
 static char lastId[32];
@@ -355,7 +357,9 @@ int main(void) {
     media = SCECdPS2CD;
     assert(sysProbeNeutrinoDisc(NULL, true, lastId, sizeof(lastId)) == -2 && reads == 0);
     assert(sysGetDiscBootPath(path, sizeof(path), NULL) == 0 && !strcmp(path, boot) && reads == 1);
-    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == 0 && !strcmp(lastId, "SLUS_201.74"));
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == 0 && !lastId[0] && reads == 1);
+    gMMCEEnableGameID = 1;
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == 0 && !strcmp(lastId, "SLUS_201.74") && reads == 2);
     media = SCECdPS2DVD;
     readResult = -3;
     assert(sysGetDiscBootPath(path, sizeof(path), NULL) == -3);

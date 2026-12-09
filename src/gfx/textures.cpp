@@ -1010,7 +1010,14 @@ static int texLoadAll(GSTEXTURE *texture, const char *filePath, int texId, const
     // allocates rows for them (YAOPL 07c868d).
     png_set_user_limits(pngPtr, 1024, 1024);
     png_set_read_fn(pngPtr, readData, readFunction);
-    png_set_sig_bytes(pngPtr, 0);
+    // Consume the signature through the existing reader. A complete non-PNG signature is
+    // unusable artwork, not a transient I/O error. Short reads still take the retryable
+    // longjmp path, and no extra open/seek is needed for either loose or archived art.
+    unsigned char signature[8];
+    readFunction(pngPtr, signature, sizeof(signature));
+    if (png_sig_cmp(signature, 0, sizeof(signature)) != 0)
+        return texEnd(pngPtr, infoPtr, pFileBuffer, fd, ERR_BAD_FILE);
+    png_set_sig_bytes(pngPtr, sizeof(signature));
     png_read_info(pngPtr, infoPtr);
 
     png_get_IHDR(pngPtr, infoPtr, &pngWidth, &pngHeight, &bitDepth, &colorType, &interlaceType, NULL, NULL);

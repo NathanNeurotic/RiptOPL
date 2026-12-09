@@ -344,7 +344,7 @@ public:
     // keeps the caption's zero-IO contract for well-named rows; the metadata path passes 1.
     void requestRowId(const char *name, int kind, int verifyParsedName, const char *sourceRoot = NULL, bool foreground = false);
     // ps1RowIdCached's body: memo hit or free filename parse, never device IO.
-    int rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL, bool stableOnly = false);
+    int rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL);
     // The device IO behind the memo: resolves one row's disc id, memoizing hit AND miss. I/O thread
     // only (the queued resolve, and ps1RowIdResolve for the CFG Titles pass).
     int resolveRowId(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL);
@@ -370,7 +370,7 @@ private:
     char idReqName_[256] = {};                         // one-slot request: the GUI writes it, the io worker reads + clears
     char idReqRoot_[256] = {};                         // the queued row's source root: same names on two cards stay apart
     volatile int idReqPending_ = 0;                    // DIntr/EIntr-guarded, like the SFX dispatch ring
-    bool idReqForeground_ = false;                     // selected row needs this ID to find its artwork
+    unsigned int idReqForegroundEpoch_ = 0;            // nonzero only for the selected artwork dependency
     volatile unsigned char idReqKind_ = PS1_ROW_VCD;   // the queued row's core: same-named rows never cross
     char customPopsFor_[sizeof(gPopstarterPath)] = {}; // gPopstarterPath value the cache resolved for
     char customPopsElf_[256] = {};                     // the file it resolved to ("" on a miss)

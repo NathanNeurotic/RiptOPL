@@ -59,6 +59,8 @@ static void (*queued)(void);
 static void DIntr(void) {}
 static void EIntr(void) {}
 static int cacheHasPendingArt(void) { return artBusy; }
+static unsigned int focusEpoch = 1;
+static unsigned int cacheArtFocusEpoch(void) { return focusEpoch; }
 static int bgmDiscretionaryIoAllowed(void) { return !bgmBusy; }
 static int ioPutRequest(int type, void *fn) { assert(type == IO_CUSTOM_SIMPLEACTION); ioCalls++; if (ioFails) return 1; queued = (void (*)(void))fn; return IO_OK; }
 /* The disc: a VCD image's SYSTEM.CNF id, or "" when the read fails. */
@@ -95,7 +97,6 @@ int main(void)
     /* The caption keeps its zero-IO contract for well-named rows; metadata still verifies them. */
     vcdRequestDisplayId("SLUS_999.99.Crash", PS1_ROW_VCD, "mass0:");
     assert(ioCalls == 0);
-    assert(!gVcdSupport.rowIdCached("SLUS_999.99.Crash", PS1_ROW_VCD, id, sizeof(id), "mass0:", true));
     ps1RowIdRequest("SLUS_999.99.Crash", PS1_ROW_VCD, "mass0:");
     assert(ioCalls == 1);
     ps1RowIdRequest("SLUS_999.99.Crash", PS1_ROW_VCD, "mass0:"); /* queued: deduped */
@@ -105,7 +106,6 @@ int main(void)
     /* The disc beats the name, canonicalized to the caption's one shape. */
     assert(!strcmp(cached("SLUS_999.99.Crash", PS1_ROW_VCD), "SLUS_012.34"));
     assert(ps1RowIdCached("SLUS_999.99.Crash", PS1_ROW_VCD, id, sizeof(id), "mass0:") && !strcmp(id, "SLUS_012.34"));
-    assert(gVcdSupport.rowIdCached("SLUS_999.99.Crash", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) && !strcmp(id, "SLUS_012.34"));
     ps1RowIdRequest("SLUS_999.99.Crash", PS1_ROW_VCD, "mass0:"); /* resolved: never read again */
     assert(ioCalls == 1);
 
@@ -236,7 +236,27 @@ int main(void)
     int beforePriority = discReads;
     run();
     assert(discReads == beforePriority + 1);
+    // A selected row replaces a different queued row without queuing a second thunk.
+    gVcdSupport.noteScanDir("Old", "mass0:/POPS");
+    gVcdSupport.noteScanDir("New", "mass0:/POPS");
+    ps1RowIdRequest("Old", PS1_ROW_VCD, "mass0:", true);
+    int beforeReplace = ioCalls;
+    ++focusEpoch;
+    ps1RowIdRequest("New", PS1_ROW_VCD, "mass0:", true);
+    assert(ioCalls == beforeReplace);
+    run();
+    assert(!strcmp(lastPath, "mass0:/POPS/New.VCD"));
+    // An old foreground dependency must not bypass artwork after the selection changes.
+    ps1RowIdRequest("Old", PS1_ROW_VCD, "mass0:", true);
+    ++focusEpoch;
+    beforePriority = discReads;
+    run();
+    assert(discReads == beforePriority);
     artBusy = 0;
+    guiFrameId += 91;
+    ps1RowIdRequest("Old", PS1_ROW_VCD, "mass0:", true);
+    run();
+    assert(discReads == beforePriority + 1 && !strcmp(lastPath, "mass0:/POPS/Old.VCD"));
     return 0;
 }
 '''
@@ -434,19 +454,18 @@ assert 'FAV_MODE' in art_id and 'APP_MODE' in art_id and 'cueIsCueEntry(row)' in
 assert art_id.index('ps1RowIdCached(') < art_id.index('ps1RowIdRequest(')
 assert 'selected && !known' in art_id
 assert 'rowPrefix(itemList, id)' in art_id
-assert 'if (verifyNamedId)' in art_id and 'vcdRequestDisplayId(' not in art_id
+assert 'if (verifyNamedId && (!idOnly || !known))' in art_id and 'vcdRequestDisplayId(' not in art_id
 assert 'isPriority != ART_REQUEST_LOOKAHEAD' in elems
 consumer = function(elems, 'GSTEXTURE *getGameImageTextureEx(')
 assert consumer.index('ps1ArtId(') < consumer.index('cacheGetTextureIdOrName(') < consumer.rindex('cacheGetTextureEx(')
 assert consumer.index('gPs1ArtNaming != PS1_ART_NAME') < consumer.index('ps1ArtId(')
 assert consumer.index('cacheUpdateSelectedFocus(list, startup, isPriority)') < consumer.index('ps1ArtId(')
-assert 'cache->slotKeyedOther(*cacheId, id)' in consumer
-assert 'return cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority, false);' in consumer
+assert 'return cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority, false, true);' in consumer
+assert 'cache->slotKeyedOther(*cacheId, value)' in function(texcache, 'GSTEXTURE *cacheGetTextureEx(')
 focus = function(texcache, 'void cacheUpdateSelectedFocus(')
 assert 'isPriority != ART_REQUEST_LOOKAHEAD' in focus
 assert 'gArtW.updateFocus(list, name)' in focus
 assert 'if (idOnly)\n                return NULL;' in consumer
-assert 'gVcdSupport.rowIdCached(startup, kind, out, outSize, root, true)' in art_id
 # Ember rows are noted with their device root; the scan stays string-only.
 fill = function(cue, 'cueFillGameListUnsorted(') if 'cueFillGameListUnsorted(' in cue else cue
 assert 'gVcdSupport.noteScanDir(entries[i].name, devPrefix, PS1_ROW_CUE);' in fill

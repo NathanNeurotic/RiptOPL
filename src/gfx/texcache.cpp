@@ -348,7 +348,12 @@ void cacheUpdateSelectedFocus(item_list_t *list, const char *name, int isPriorit
         gArtW.updateFocus(list, name);
 }
 
-GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus)
+unsigned int cacheArtFocusEpoch(void)
+{
+    return gArtW.focusEpoch;
+}
+
+GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus, bool keepMissKey)
 {
     int i, rtime;
     if (cache == NULL || list == NULL || cacheId == NULL || UID == NULL || value == NULL || value[0] == '\0')
@@ -369,6 +374,11 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     // calls per frame on a 294 MHz CPU); the fast path below must stay a couple of integer
     // compares, exactly what the hardware-validated builds did. The memo is consulted at the
     // ENQUEUE decision instead -- the only place it saves anything real (an IO attempt).
+
+    // A PS1 serial can change after disc verification. Keep its misses associated with a
+    // real keyed slot instead of a row-wide -2 sentinel, and reject slots for the old key.
+    if (keepMissKey && (*cacheId < -1 || cache->slotKeyedOther(*cacheId, value)))
+        *cacheId = -1;
 
     if (*cacheId == -2) {
         // Parked as absent. Honour it only while it belongs to the CURRENT fail generation, so
@@ -405,8 +415,10 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                     // an absent answer from the OLD generation. Honour only this generation's
                     // (original #1037); a stale one falls through and is asked again.
                     if (entry->failEpoch == gArtW.failEpoch) {
-                        *cacheId = -2;
-                        *UID = (int)gArtW.failEpoch;
+                        if (!keepMissKey) {
+                            *cacheId = -2;
+                            *UID = (int)gArtW.failEpoch;
+                        }
                         return NULL;
                     }
                 } else {
@@ -459,8 +471,8 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
 
                 if (entry->lastUsed == 0) { // known absent, from this generation
                     if (entry->failEpoch == gArtW.failEpoch) {
-                        *cacheId = -2;
-                        *UID = (int)gArtW.failEpoch;
+                        *cacheId = keepMissKey ? i : -2;
+                        *UID = keepMissKey ? entry->UID : (int)gArtW.failEpoch;
                         return NULL;
                     }
                     break; // stale memo: fall through and re-probe

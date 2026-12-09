@@ -111,6 +111,20 @@ int main()
     CHECK(tarFindExact(TAR_KIND_ART, longCover.c_str()) != NULL);
     CHECK(tarFindExact(TAR_KIND_ART, maxCover.c_str()) != NULL);
 
+    // Even an archive with no indexable members stays loaded until explicitly closed.
+    const std::string emptyTar = dir + "empty.tar";
+    write_file(emptyTar, put(tooLong.c_str(), "ignored") + eof());
+    unlink((dir + "art_cache.bin").c_str());
+    CHECK(tarClose(TAR_KIND_ART) == 0);
+    CHECK(tarLoadFile(TAR_KIND_ART, emptyTar.c_str()) == 0);
+    CHECK(tarFindExact(TAR_KIND_ART, tooLong.substr(0, 63).c_str()) == NULL);
+    // Remove both files to prove the second load is not reopening or rescanning.
+    unlink(emptyTar.c_str());
+    unlink((dir + "art_cache.bin").c_str());
+    CHECK(tarLoadFile(TAR_KIND_ART, emptyTar.c_str()) == 0);
+    CHECK(tarClose(TAR_KIND_ART) == 0);
+    CHECK(tarLoadFile(TAR_KIND_ART, emptyTar.c_str()) != 0);
+
     // CFG kind uses its own (smaller) entry layout.
     write_file(dir + "cfg.tar", put("CFG/SLUS_203.70.cfg", cfg) + eof());
     CHECK(tarLoadFile(TAR_KIND_CFG, (dir + "cfg.tar").c_str()) == 0);

@@ -694,9 +694,9 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
             return;
     }
 
-    // #Size is cosmetic/discretionary IO. Let artwork and BGM finish their pending work first.
-    // Stop waiting when the target is superseded or the user leaves the Info screen.
-    while (cacheHasPendingArt() || !bgmDiscretionaryIoAllowed()) {
+    // #Size is cosmetic/discretionary IO. Preserve BGM reserve, but do not hold the shared
+    // I/O worker waiting for unrelated artwork. A superseded selection exits the wait.
+    while (!bgmDiscretionaryIoAllowed()) {
         DelayThread(10 * 1000);
         raii::SemaLock lock(menuSemaId);
         if (!menuInfoSizeStillWanted(list, configId, generation))

@@ -50,7 +50,7 @@ int GameSource::ps1RowKind(item_list_t *itemList, int id, int *ember)
     return *ember || strcasecmp(row->extension, ".VCD") == 0;
 }
 
-int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, char *out, int outSize, bool verifyNamedId, bool stableId, bool selected)
+int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, char *out, int outSize, bool verifyNamedId, bool idOnly, bool selected)
 {
     // Favourites match the art value against fav identities (favGetArtMode); keep them name-keyed.
     if (itemList->mode == FAV_MODE || itemList->mode == APP_MODE || !hasGame())
@@ -67,9 +67,10 @@ int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, cha
     // Deep artwork lookahead may use a known serial or the filename, but must not
     // open disc images ahead of the visible games. Only a selected row lacking the
     // required art key gets priority over speculative artwork.
-    const int known = stableId ? gVcdSupport.rowIdCached(startup, kind, out, outSize, root, true) :
-                                 ps1RowIdCached(startup, kind, out, outSize, root);
-    if (verifyNamedId)
+    const int known = ps1RowIdCached(startup, kind, out, outSize, root);
+    // ID-only art uses a known filename serial immediately. Other metadata may still verify
+    // it independently; the artwork cache checks the key if that answer changes.
+    if (verifyNamedId && (!idOnly || !known))
         ps1RowIdRequest(startup, kind, root, selected && !known);
     return known;
 }

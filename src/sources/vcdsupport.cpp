@@ -550,7 +550,7 @@ void VcdSupport::resolveQueuedDisplayId()
     char name[256], root[256];
     char id[VCD_ID_MAX];
     int kind;
-    bool foreground;
+    unsigned int foregroundEpoch;
 
     DIntr();
     if (!idReqPending_) {
@@ -560,7 +560,7 @@ void VcdSupport::resolveQueuedDisplayId()
     snprintf(name, sizeof(name), "%s", idReqName_);
     snprintf(root, sizeof(root), "%s", idReqRoot_);
     kind = idReqKind_;
-    foreground = idReqForeground_;
+    foregroundEpoch = idReqForegroundEpoch_;
     idReqPending_ = 0;
     EIntr();
 
@@ -571,6 +571,7 @@ void VcdSupport::resolveQueuedDisplayId()
     // retry frame (~1.5 s backoff) so the GUI thread does not flood the IO queue at 60 Hz.
     // A selected game missing its art key cannot wait for unrelated lookahead forever.
     // Only that dependency may pass pending art; BGM reserve and read-failure backoff stay intact.
+    const bool foreground = foregroundEpoch != 0 && foregroundEpoch == cacheArtFocusEpoch();
     if ((!foreground && cacheHasPendingArt()) || !bgmDiscretionaryIoAllowed()) {
         if (m != NULL && m->state == VCD_ID_QUEUED) {
             m->state = VCD_ID_DEFERRED;
@@ -604,7 +605,7 @@ void VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, 
         if (foreground) {
             DIntr();
             if (idReqPending_ && idReqKind_ == kind && !strcmp(idReqName_, name) && !strcmp(idReqRoot_, m->dir))
-                idReqForeground_ = true;
+                idReqForegroundEpoch_ = cacheArtFocusEpoch();
             EIntr();
         }
         return;
@@ -620,20 +621,29 @@ void VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, 
     if (strlen(name) >= sizeof(idReqName_) || strlen(queuedRoot) >= sizeof(idReqRoot_))
         return; // pathological basename/root: leave the title
 
+    // Only the render thread writes the request buffers; the worker only clears pending.
+    // Look up the superseded memo before disabling interrupts (the memo can be large).
+    vcd_id_memo_t *old = foreground && idReqPending_ ? idMemoFind(idReqName_, idReqKind_, idReqRoot_) : NULL;
+    // Reuse the already queued thunk when a newer selected game needs an ID.
     DIntr();
-    if (idReqPending_) {
-        EIntr();
-        return;
+    const bool replacePending = idReqPending_ != 0;
+    if (replacePending) {
+        if (!foreground) {
+            EIntr();
+            return;
+        }
+        if (old != NULL && old->state == VCD_ID_QUEUED)
+            old->state = VCD_ID_UNREQUESTED;
     }
     snprintf(idReqName_, sizeof(idReqName_), "%s", name);
     snprintf(idReqRoot_, sizeof(idReqRoot_), "%s", queuedRoot);
     idReqKind_ = (unsigned char)kind;
-    idReqForeground_ = foreground;
+    idReqForegroundEpoch_ = foreground ? cacheArtFocusEpoch() : 0;
     idReqPending_ = 1;
     m->state = VCD_ID_QUEUED;
     EIntr();
 
-    if (ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&VcdSupport::resolveQueuedDisplayIdThunk)) != IO_OK) {
+    if (!replacePending && ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&VcdSupport::resolveQueuedDisplayIdThunk)) != IO_OK) {
         // Enqueue failed: throttle retry so we don't spam
         DIntr();
         idReqPending_ = 0;
@@ -653,7 +663,7 @@ void ps1RowIdRequest(const char *name, int kind, const char *sourceRoot, bool fo
     gVcdSupport.requestRowId(name, kind, 1, sourceRoot, foreground);
 }
 
-int VcdSupport::rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot, bool stableOnly)
+int VcdSupport::rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot)
 {
     char parsed[VCD_ID_MAX];
 
@@ -667,10 +677,6 @@ int VcdSupport::rowIdCached(const char *name, int kind, char *idOut, int idSize,
         snprintf(idOut, idSize, "%s", m->id);
         return 1;
     }
-    // ID-only art must not park an absence under a provisional ID that can change later.
-    // A terminal failed inspection still permits the filename's ID as the final fallback.
-    if (stableOnly && m != NULL && m->state != VCD_ID_ABSENT)
-        return 0;
     // Zero-IO provisional id from a PSBBN/BatchKit-style row name (Ember folder names too). A
     // queued verify corrects it later if the name lies.
     if (vcdExtractGameId(name, parsed, sizeof(parsed))) {
