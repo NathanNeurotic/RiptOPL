@@ -270,11 +270,15 @@ int main(void)
     serverOnline = 0;
     udpfsSetWaitingForServer(0);
     check("unresolved ART keeps polling after theme discovery", instance.updateDelay == MENU_UPD_DELAY_GENREFRESH);
+    udpfsPs1Scanned = 1;
     udpfsDiscoverAssets();
     check("offline share does not latch", !udpfsArtCaseChecked && rootOpens == 0);
+    check("offline asset probe invalidates PS1 reuse", udpfsWaitingForServer && !udpfsPs1Scanned);
     serverOnline = 1;
     udpfsDiscoverAssets();
     check("fresh share keeps the ART default", udpfsArtCaseChecked && udpfsArtCaseIndex == 0);
+    check("game recovery still pending", instance.updateDelay == MENU_UPD_DELAY_GENREFRESH);
+    udpfsSetWaitingForServer(0); // successful game-list update
     check("completed ART retires the temporary cadence", instance.updateDelay == UDPFS_MODE_UPDATE_DELAY);
 
     reset();

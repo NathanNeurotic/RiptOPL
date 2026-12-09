@@ -218,6 +218,38 @@ if 'diaDrawBoundingBox(' in render or \
         'rmDrawRect(x - 2, y + *h + 4, *w + 4, haveFocus ? 4 : 3,' not in render or \
         'haveFocus || diaRowBarShown ? setuiAccent(0x80) : setuiInk(0x80)' not in render:
     failures.append('diaRenderItem: editing must mark the value below its text, using theme contrast')
+# Compile the actual guard, not an exact formatting string, so a missing edit-focus
+# branch is caught even if the rectangle itself stays unchanged.
+marker = re.search(r'if\s*\((selected\b.*?)\)\s*rmDrawRect\(x - 2,', render, re.S)
+if marker is None:
+    failures.append('diaRenderItem: editing marker guard not found')
+else:
+    marker_program = r'''
+#include <assert.h>
+enum { UI_BUTTON, UI_ENUM, UI_INT, DIA_ROW_BAR_PARTS = 2 };
+static int marker(int selected, int haveFocus, int diaRowBarShown, int type)
+{
+    struct { int type; } value = {type}, *item = &value;
+    return @GUARD@;
+}
+int main(void)
+{
+    assert(marker(1, 1, 1, UI_ENUM));
+    assert(!marker(1, 0, 1, UI_ENUM));
+    assert(marker(1, 1, DIA_ROW_BAR_PARTS, UI_ENUM));
+    assert(!marker(1, 0, DIA_ROW_BAR_PARTS, UI_ENUM));
+    assert(marker(1, 0, DIA_ROW_BAR_PARTS, UI_INT));
+    assert(marker(1, 0, 0, UI_ENUM));
+    assert(!marker(0, 1, 1, UI_ENUM));
+    return 0;
+}
+'''.replace('@GUARD@', marker.group(1))
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / 'marker.c'
+        exe = Path(tmp) / ('marker' + ('.exe' if sys.platform == 'win32' else ''))
+        src.write_text(marker_program, encoding='utf-8')
+        subprocess.run(['gcc', '-std=c99', '-Wall', '-Werror', str(src), '-o', str(exe)], check=True)
+        subprocess.run([str(exe)], check=True, timeout=10)
 for kind, call in (('UI_OK', 'diaRenderValue(x, y, txt, txtcol, selected)'),
                    ('UI_INT', 'diaRenderValue(x, y, tmp, txtcol, selected)'),
                    ('UI_BOOL', 'diaRenderValue(x, y, txtval, txtcol, selected)'),

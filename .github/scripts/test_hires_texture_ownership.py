@@ -109,6 +109,10 @@ for i in range(brace, len(render_source)):
 else:
     raise SystemExit("unterminated Renderer::endFrame")
 
+vsync_start = render_source.index("void Renderer::onVSync()")
+vsync_end = render_source.index("\n}", vsync_start) + 2
+vsync_handler = render_source[vsync_start:vsync_end]
+
 frame_end_program = r'''
 #include <cstdio>
 #include <ctime>
@@ -142,9 +146,21 @@ static GSGLOBAL globalStore, *gsGlobal = &globalStore;
 typedef int s32;
 static int vsyncSema = 6, sleeps, polls, tokens = 1;
 static int PollSema(int id) { if (id != vsyncSema) return -1; polls++; if (!tokens) return -1; tokens = 0; return id; }
-static int WaitSema(int id) { if (id != vsyncSema || tokens) return -1; sleeps++; return id; }
+static int iPollSema(int id) { if (id != vsyncSema || !tokens) return -1; --tokens; return id; }
+static int iSignalSema(int id) { if (id != vsyncSema || tokens) return -1; ++tokens; return id; }
 enum { GS_SETTING_ON = 1 };
-class Renderer { public: int hires_ = 1; void endFrame(bool updaterWait = false); };
+class Renderer { public: int hires_ = 1; void endFrame(bool updaterWait = false); void onVSync(); };
+@VSYNC_HANDLER@
+static int WaitSema(int id) {
+    if (id != vsyncSema) return -1;
+    if (!tokens) {
+        ++sleeps;
+        Renderer{}.onVSync(); // deliver the next interrupt to a blocked waiter
+    }
+    if (!tokens) return -1; // model failure instead of hanging if the handler never signals
+    --tokens;
+    return id;
+}
 static int starved, syncs, flips, resets, commits, lastCompleted;
 static void gsKit_hires_sync(GSGLOBAL *) { syncs++; }
 static void gsKit_hires_flip(GSGLOBAL *) { flips++; }
@@ -174,7 +190,10 @@ int main() {
     plain.endFrame();
     CHECK(sleeps == 1 && polls == 1 && tokens == 0);
     plain.endFrame();
-    CHECK(sleeps == 2 && polls == 2);
+    CHECK(sleeps == 2 && polls == 2 && tokens == 0);
+    // Producer coalesces interrupts; an already-available token is consumed without waiting.
+    plain.onVSync(); plain.onVSync();
+    CHECK(tokens == 1 && WaitSema(vsyncSema) == vsyncSema && tokens == 0 && sleeps == 2);
     // The updater yields to the worker and polls VBLANK without waiting on the GUI interrupt.
     gsGlobal->DoubleBuffering = GS_SETTING_ON;
     plain.endFrame(true);
@@ -192,7 +211,7 @@ int main() {
     if (!failures) std::printf("PASS: HIRES ownership, dedicated VSync, and bounded polling fallback\n");
     return failures ? 1 : 0;
 }
-'''.replace("@FRAME_END@", frame_end)
+'''.replace("@FRAME_END@", frame_end).replace("@VSYNC_HANDLER@", vsync_handler)
 
 manager_program = r'''
 #include <cstdio>

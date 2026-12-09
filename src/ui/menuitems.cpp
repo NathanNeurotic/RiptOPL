@@ -243,6 +243,7 @@ void itemExecRefresh(struct menu_item *curMenu)
         // ...and for artwork removed or replaced since it was loaded: drop the loaded pictures, so each is read
         // again or shows as missing (a removed cover stayed until the console restarted).
         cacheDropLoadedArt();
+        ps1CacheForceRefresh(support->mode);
         // FAV has no device to rescan: loadFavourites() re-reads favourites.bin and schedules its
         // own rebuild. HDD's VCD view is intentionally cached across ordinary L3 flips, so an
         // explicit user Refresh must invalidate that cache before posting the deferred update.

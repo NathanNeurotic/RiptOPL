@@ -227,6 +227,10 @@ int ps1GameListNeedsRetry(void);
 // cuePrefix, when not NULL, is where the Ember half is read instead (ETH's SMB Ember Share, smb1:).
 int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount, const char *cuePrefix = NULL);
 // First-read cache for filesystem sources; subsequent reads always enumerate.
+// Explicit refresh retires the first-read opportunity even while a source is offline.
+void ps1CacheForceRefresh(int mode);
+// A UI filter change retires the cache-write eligibility of an in-flight scan.
+void ps1CacheFiltersChanged(void);
 int ps1ReadCachedList(const char *root, base_game_info_t **outGames, int previousCount,
                       int mode, int bit, int readOnly, int emberOnly = 0, const char *cuePrefix = NULL);
 /* Interface > PS1 Duplicates over rows = vcdCount VCD rows then cueCount Ember rows (PS1_DUP_*).

@@ -393,8 +393,12 @@ typedef struct {
 static int udpfsReadAssetNames(UdpfsAssetNames *names)
 {
     names->count = 0;
-    if (!udpfsIomanModLoaded || !udpfsServerAnswers())
+    if (!udpfsIomanModLoaded)
         return 0;
+    if (!udpfsServerAnswers()) {
+        udpfsSetWaitingForServer(1);
+        return 0;
+    }
     DIR *root = opendir(udpfsPrefix);
     if (root == NULL)
         return 0;

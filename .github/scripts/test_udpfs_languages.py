@@ -80,7 +80,7 @@ int main(void) {
     assert(!strcmp(paths[0],"udpfs:/lng") && !strcmp(paths[1],"udpfs:/LNG"));
     assert(udpfsGameList.updateDelay==UDPFS_MODE_UPDATE_DELAY);
     int saved=opens;testDiscoverLanguages();assert(opens==saved && adds==2);
-    reset();names[0]="LnG";online=0;testDiscoverLanguages();assert(!opens && !adds);
+    reset();names[0]="LnG";online=0;udpfsPs1Scanned=1;testDiscoverLanguages();assert(!opens && !adds && udpfsWaitingForServer && !udpfsPs1Scanned);
     online=1;root_ready=0;testDiscoverLanguages();assert(!udpfsLanguagesScanned && !adds);
     root_ready=1;child_ready=0;testDiscoverLanguages();assert(!udpfsLanguagesScanned && !adds);
     child_ready=1;testDiscoverLanguages();assert(udpfsLanguagesScanned && adds==1);

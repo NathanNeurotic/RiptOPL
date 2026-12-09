@@ -1353,6 +1353,23 @@ static u32 ps1CacheChecksum(const base_game_info_t *rows, u32 count, u32 filters
     return hash;
 }
 
+// UI requests are sticky for the session: an explicit refresh must never be
+// satisfied from the first-read snapshot, even if the device is still offline.
+// Separate per-mode bytes avoid a shared read/modify/write with the IO worker.
+static volatile unsigned char ps1CacheRefreshRequested[32];
+static volatile u32 ps1CacheFilterGeneration;
+
+void ps1CacheForceRefresh(int mode)
+{
+    if (mode >= 0 && mode < 32)
+        ps1CacheRefreshRequested[mode] = 1;
+}
+
+void ps1CacheFiltersChanged(void)
+{
+    ps1CacheFilterGeneration = ps1CacheFilterGeneration + 1;
+}
+
 static u32 ps1CacheFilters(int emberOnly)
 {
     return (gVcdFirstDiscOnly ? 1u : 0u) | (gAutosort ? 2u : 0u) |
@@ -1472,7 +1489,7 @@ int ps1ReadCachedList(const char *root, base_game_info_t **outGames, int previou
     // Separate from the PS2 first-read latch: either view may be opened first.
     static u32 usedModes;
     const u32 mask = mode >= 0 && mode < 32 ? 1u << mode : 0;
-    const int first = mask && !(usedModes & mask);
+    const int first = mask && !(usedModes & mask) && !ps1CacheRefreshRequested[mode];
     // An unavailable source has not had its first usable read yet.
     if (bit >= 0 && bit < 32)
         usedModes |= mask;
@@ -1483,6 +1500,7 @@ int ps1ReadCachedList(const char *root, base_game_info_t **outGames, int previou
     const int enabled = outGames != NULL && bit >= 0 && bit < 32 &&
                         ((gGameListCache >> bit) & 1) && n > 0 && n < (int)sizeof(path) &&
                         (cuePrefix == NULL || !strcmp(root, cuePrefix));
+    const u32 filterGeneration = ps1CacheFilterGeneration;
     const u32 filters = ps1CacheFilters(emberOnly);
     int repair = 0;
     if (enabled && first && previousCount == 0) {
@@ -1496,7 +1514,8 @@ int ps1ReadCachedList(const char *root, base_game_info_t **outGames, int previou
     ps1ScanIncomplete = 0;
     int count = emberOnly ? cueFillGameList(root, outGames) :
                             ps1FillGameList(root, outGames, previousCount, cuePrefix);
-    if (enabled && !readOnly && count >= 0 && !ps1ScanIncomplete && filters == ps1CacheFilters(emberOnly))
+    if (enabled && !readOnly && count >= 0 && !ps1ScanIncomplete &&
+        filters == ps1CacheFilters(emberOnly) && filterGeneration == ps1CacheFilterGeneration)
         ps1SaveCache(path, *outGames, count, filters, repair);
     return count;
 }

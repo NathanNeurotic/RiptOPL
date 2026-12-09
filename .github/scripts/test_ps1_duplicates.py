@@ -174,7 +174,8 @@ typedef struct { char name[161], startup[161], extension[5]; unsigned char parts
 enum { GAME_FORMAT_ISO = 2, CUE_IMAGE_CUE = 1, CUE_IMAGE_EXE, CUE_IMAGE_BIN, PS1_ROW_CUE = 1 };
 #define POPS_FOLDER "POPS"
 static int gVcdFirstDiscOnly, gAutosort, gVcdHideGameId, gPs1Duplicates, gGameListCache = 1;
-static int ps1ScanIncomplete, scans, incomplete, scanCount = 2, failScan;
+static int ps1ScanIncomplete, scans, incomplete, scanCount = 2, failScan, flipFilter;
+void ps1CacheFiltersChanged(void);
 static void *memalign(int, size_t n) { return malloc(n); }
 static int cueIsCueEntry(const base_game_info_t *r) { return !strcmp(r->extension, ".CUE"); }
 static int cueNameLaunchable(const char *name) { return *name && !strpbrk(name, ":/\\"); }
@@ -189,6 +190,12 @@ static struct {
 static int scan(base_game_info_t **out, int emberOnly) {
     scans++;
     ps1ScanIncomplete = incomplete;
+    if (flipFilter) {
+        gVcdFirstDiscOnly = !gVcdFirstDiscOnly;
+        ps1CacheFiltersChanged();
+        gVcdFirstDiscOnly = !gVcdFirstDiscOnly;
+        ps1CacheFiltersChanged();
+    }
     if (failScan) return -1;
     free(*out);
     *out = scanCount ? (base_game_info_t *)calloc(scanCount, sizeof(**out)) : NULL;
@@ -284,8 +291,22 @@ int main(int argc, char **argv) {
     assert(!strcmp(rows[0].name, "Title0"));
     free(rows); rows = NULL;
     assert(ps1ReadCachedList(root, &rows, 0, 12, 0, 0, 0, NULL) == 2 && scans == 15);
+    free(rows); rows = NULL;
+    // SELECT while offline retires first-read eligibility, unlike an automatic retry.
+    ps1CacheForceRefresh(13);
+    failScan = 1;
+    assert(ps1ReadCachedList(root, &rows, 0, 13, -1, 0, 0, NULL) == -1 && scans == 16);
+    failScan = 0; scanCount = 1;
+    assert(ps1ReadCachedList(root, &rows, 0, 13, 0, 0, 0, NULL) == 1 && scans == 17);
+    free(rows); rows = NULL;
+    // An ABA filter change during enumeration cannot overwrite the valid snapshot.
+    flipFilter = 1; scanCount = 2;
+    assert(ps1ReadCachedList(root, &rows, 0, 13, 0, 0, 0, NULL) == 2 && scans == 18);
+    flipFilter = 0;
+    free(rows); rows = NULL;
+    assert(ps1ReadCachedList(root, &rows, 0, 14, 0, 0, 0, NULL) == 1 && scans == 18);
     free(rows);
-    puts("PASS: PS1 cache first read, refresh, source identity, settings, read-only, corruption, unchanged writes and reconnect");
+    puts("PASS: PS1 cache first read, explicit offline refresh, filter generation, read-only, corruption, unchanged writes and reconnect");
 }
 '''
 with tempfile.TemporaryDirectory(prefix="ps1cache-") as tmp:
