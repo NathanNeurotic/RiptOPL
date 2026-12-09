@@ -23,6 +23,7 @@
 #include "include/ioman.h"      // LOG (BDMA equip probe trace)
 #include "include/bdmsupport.h" // BDM_TYPE_* + bdmGetDeviceRootByType (BDMA source differentiation)
 #include "include/hddsupport.h"
+#include "include/riptlite.h"
 #include "include/ethsupport.h"  // active mounted SMB prefix for manual POPS DAT import
 #include "include/mmcesupport.h" // mmceLoadModules (ensure mmceman for the MMCE BDMA source)
 #include "include/gui.h"         // guiWarning (passing toast on a failed launch-path BDMA equip)
@@ -271,8 +272,8 @@ static int vcdEntryCmp(const void *a, const void *b)
 //   2. every answer MEMOIZED for the session, hit AND miss, so a game is read at most once no matter
 //      how often a background rescan rebuilds the list;
 //   3. a per-scan budget caps how many discs one build may open, so a large badly-named library
-//      degrades to "some ids resolve, the rest show their filename" instead of stalling the list.
-//      The remainder resolve on later builds, a few at a time.
+//      avoids opening a large library while populating the list. Selected rows outside the
+//      bounded memo can recover their exact directory and replace an old memo on demand.
 constexpr int VCD_ID_PROBE_BUDGET = 8; // discs opened per scan
 constexpr int VCD_ID_MEMO_MAX = 512;   // ids remembered for the session
 constexpr int VCD_ID_MAX_RETRIES = 3;  // transient read attempts before marking absent
@@ -289,7 +290,7 @@ struct vcd_id_memo
 {
     vcd_id_memo *next;
     char id[VCD_ID_MAX];     // resolved disc id; empty once absent
-    char *dir;               // directory this row was scanned from -- the ONLY correct path source
+    char *dir;               // exact scan directory (or recorded APA partition for selected recovery)
     unsigned char kind;      // PS1_ROW_VCD (POPS dir) or PS1_ROW_CUE (device root)
     unsigned char state;     // vcd_id_state_t
     unsigned char retries;   // count of failed read attempts before transitioning to ABSENT
@@ -299,6 +300,15 @@ struct vcd_id_memo
 
 typedef struct vcd_id_memo vcd_id_memo_t;
 
+// The EE's interrupt guard prevents a render/IO thread switch while a memo node is borrowed.
+// Never hold it across allocation or device IO.
+class VcdMemoGuard
+{
+public:
+    VcdMemoGuard() { DIntr(); }
+    ~VcdMemoGuard() { EIntr(); }
+};
+
 static size_t vcdSourceRootSize(const char *path)
 {
     const char *colon = path != NULL ? strchr(path, ':') : NULL;
@@ -307,6 +317,11 @@ static size_t vcdSourceRootSize(const char *path)
 
 static int vcdSameSourceRoot(const char *dirPath, const char *sourceRoot)
 {
+    if (dirPath == NULL || sourceRoot == NULL)
+        return 0;
+    // APA recovery uses the actual partition, not an interchangeable PFS scratch slot.
+    if (!strncmp(dirPath, "hdd0:", 5) || !strncmp(sourceRoot, "hdd0:", 5))
+        return !strcmp(dirPath, sourceRoot);
     size_t dirSize = vcdSourceRootSize(dirPath), rootSize = vcdSourceRootSize(sourceRoot);
     if (dirSize != 0 && dirSize == rootSize && !strncmp(dirPath, sourceRoot, dirSize))
         return 1;
@@ -339,48 +354,93 @@ vcd_id_memo_t *VcdSupport::idMemoFind(const char *name, int kind, const char *so
 // cannot work out for itself: vcdScanDir appends POPS/ to a device root while vcdScanDirRoot takes a
 // directory directly (the APA/PFS HDD), so any attempt to reconstruct the path later can only be
 // right about one of the two layouts. The Ember scan notes its rows here too, with the device root.
-void VcdSupport::noteScanDir(const char *name, const char *dirPath, int kind)
+void VcdSupport::noteScanDir(const char *name, const char *dirPath, int kind, bool recoverSelected, unsigned int recoveryEpoch)
 {
     if (name == NULL || dirPath == NULL || name[0] == '\0')
         return;
 
-    vcd_id_memo_t *m = idMemoFind(name, kind, dirPath);
-    if (m != NULL) {
-        if (m->dir == NULL || strcmp(m->dir, dirPath) != 0) {
-            free(m->dir); // same source, a new scan directory: re-point and re-ask the disc
-            m->dir = strdup(dirPath);
-            m->state = VCD_ID_UNREQUESTED;
-            m->retries = 0;
-            m->retryFrame = 0;
-            m->id[0] = '\0';
-        }
-        return;
+    unsigned int epoch;
+    {
+        VcdMemoGuard guard;
+        epoch = recoverSelected ? recoveryEpoch : memoEpoch_;
+        if (epoch != memoEpoch_)
+            return;
+        vcd_id_memo_t *existing = idMemoFind(name, kind, dirPath);
+        if (existing != NULL && existing->dir != NULL && !strcmp(existing->dir, dirPath))
+            return;
+        if (existing == NULL && memoCount_ >= VCD_ID_MEMO_MAX && !recoverSelected)
+            return; // ordinary scans never evict
     }
 
-    if (memoCount_ >= VCD_ID_MEMO_MAX)
-        return; // full: this game simply keeps showing its filename
-
     size_t len = strlen(name);
-    m = (vcd_id_memo_t *)malloc(sizeof(vcd_id_memo_t) + len + 1);
+    vcd_id_memo_t *m = (vcd_id_memo_t *)malloc(sizeof(vcd_id_memo_t) + len + 1);
     if (m == NULL)
         return;
     memcpy(m->name, name, len + 1);
     m->kind = (unsigned char)kind;
     m->id[0] = '\0';
-    m->state = VCD_ID_UNREQUESTED;
+    m->state = recoverSelected ? VCD_ID_QUEUED : VCD_ID_UNREQUESTED;
     m->retries = 0;
     m->retryFrame = 0;
     m->dir = strdup(dirPath);
-    m->next = memoHead_;
-    memoHead_ = m;
-    memoCount_++;
+    if (m->dir == NULL) {
+        free(m);
+        return;
+    }
+
+    // Publish only after allocation succeeded. The selected-row worker can replace the
+    // oldest nonqueued memo, with the same 512-entry cap; scans may only repoint a known row.
+    vcd_id_memo_t *victim = NULL;
+    bool inserted = false;
+    {
+        VcdMemoGuard guard;
+        if (memoEpoch_ == epoch) {
+            vcd_id_memo_t *existing = idMemoFind(name, kind, dirPath);
+            vcd_id_memo_t **replace = NULL;
+            if (existing != NULL && (existing->dir == NULL || strcmp(existing->dir, dirPath))) {
+                for (vcd_id_memo_t **link = &memoHead_; *link != NULL; link = &(*link)->next)
+                    if (*link == existing) {
+                        replace = link;
+                        break;
+                    }
+            } else if (existing == NULL && recoverSelected && memoCount_ >= VCD_ID_MEMO_MAX) {
+                for (vcd_id_memo_t **link = &memoHead_; *link != NULL; link = &(*link)->next)
+                    if ((*link)->state != VCD_ID_QUEUED)
+                        replace = link;
+            }
+            if (replace != NULL) {
+                victim = *replace;
+                *replace = victim->next;
+                memoCount_--;
+            }
+            if (replace != NULL || (existing == NULL && memoCount_ < VCD_ID_MEMO_MAX)) {
+                m->next = memoHead_;
+                memoHead_ = m;
+                memoCount_++;
+                inserted = true;
+            }
+        }
+    }
+    if (victim != NULL) {
+        free(victim->dir);
+        free(victim);
+    }
+    if (!inserted) {
+        free(m->dir);
+        free(m);
+    }
 }
 
 void VcdSupport::invalidateGameIds()
 {
+    DIntr();
     vcd_id_memo_t *m = memoHead_;
     memoHead_ = NULL;
     memoCount_ = 0;
+    memoEpoch_++;
+    idReqPending_ = 0;
+    recoverRetryFrame_ = 0;
+    EIntr();
     while (m != NULL) {
         vcd_id_memo_t *next = m->next;
         free(m->dir);
@@ -455,43 +515,57 @@ int VcdSupport::resolveRowId(const char *name, int kind, char *idOut, int idSize
         return 0;
     idOut[0] = '\0';
 
-    vcd_id_memo_t *m = idMemoFind(name, kind, sourceRoot);
-    if (m == NULL || m->dir == NULL)
-        return 0; // never scanned (or the table was full): caller falls back to the filename
-
-    if (m->state == VCD_ID_RESOLVED) {
-        snprintf(idOut, idSize, "%s", m->id);
-        return 1;
+    // Copy the path before the blocking read; a hotplug may invalidate the memo while
+    // the IO worker is waiting. Never borrow a node across device IO.
+    char dir[256];
+    unsigned int epoch;
+    {
+        VcdMemoGuard guard;
+        epoch = memoEpoch_;
+        vcd_id_memo_t *m = idMemoFind(name, kind, sourceRoot);
+        if (m == NULL || m->dir == NULL)
+            return 0;
+        if (m->state == VCD_ID_RESOLVED) {
+            snprintf(idOut, idSize, "%s", m->id);
+            return 1;
+        }
+        if (m->state == VCD_ID_ABSENT ||
+            (m->state == VCD_ID_DEFERRED && (unsigned int)guiFrameId < m->retryFrame))
+            return 0;
+        if (snprintf(dir, sizeof(dir), "%s", m->dir) >= (int)sizeof(dir)) {
+            m->state = VCD_ID_ABSENT;
+            return 0;
+        }
     }
-    if (m->state == VCD_ID_ABSENT)
-        return 0;
-    // A failed read is retried only after its backoff. The CFG title path calls this directly, so
-    // without this it re-read every frame, used up the retries inside a second and marked the row
-    // ABSENT for a transient failure.
-    if (m->state == VCD_ID_DEFERRED && (unsigned int)guiFrameId < m->retryFrame)
-        return 0;
-
-    char discId[RETROGEM_GAMEID_MAX];
+    char discId[RETROGEM_GAMEID_MAX] = {0};
     int found = 0;
 
     // The image is ground truth, and this is the SAME resolver (and, for Ember, the same disc-1
     // image) the RetroGEM barcode uses at launch, so a game reports one id to the theme, to the
     // scanner and to art/CFG metadata.
-    if (m->kind == PS1_ROW_CUE) {
+    if (!strncmp(dir, "hdd0:", 5)) {
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
+        found = hddReadPs1RowId(dir, name, kind, discId, sizeof(discId)) && discId[0] != '\0';
+#endif
+    } else if (kind == PS1_ROW_CUE) {
         char imagePath[640];
-        found = cueResolveFirstDiscImage(m->dir, name, imagePath, sizeof(imagePath)) &&
+        found = cueResolveFirstDiscImage(dir, name, imagePath, sizeof(imagePath)) &&
                 retrogemGetPs1ImageGameID(imagePath, discId, sizeof(discId)) && discId[0] != '\0';
     } else {
         char vcdPath[256];
-        size_t dl = strlen(m->dir);
-        const char *sep = (dl > 0 && m->dir[dl - 1] == '/') ? "" : "/";
+        size_t dl = strlen(dir);
+        const char *sep = (dl > 0 && dir[dl - 1] == '/') ? "" : "/";
 
-        if (snprintf(vcdPath, sizeof(vcdPath), "%s%s%s.VCD", m->dir, sep, name) >= (int)sizeof(vcdPath)) {
-            m->state = VCD_ID_ABSENT;
-            return 0;
-        }
-        found = retrogemGetVcdGameID(vcdPath, discId, sizeof(discId)) && discId[0] != '\0';
+        if (snprintf(vcdPath, sizeof(vcdPath), "%s%s%s.VCD", dir, sep, name) < (int)sizeof(vcdPath))
+            found = retrogemGetVcdGameID(vcdPath, discId, sizeof(discId)) && discId[0] != '\0';
     }
+
+    VcdMemoGuard guard;
+    if (epoch != memoEpoch_)
+        return 0;
+    vcd_id_memo_t *m = idMemoFind(name, kind, dir);
+    if (m == NULL || m->dir == NULL || strcmp(m->dir, dir))
+        return 0;
 
     if (found) {
         // Canonicalise BEFORE the memo stores it: the caption renders one id shape whether this id
@@ -550,7 +624,8 @@ void VcdSupport::resolveQueuedDisplayId()
     char name[256], root[256];
     char id[VCD_ID_MAX];
     int kind;
-    unsigned int foregroundEpoch;
+    unsigned int foregroundEpoch, memoEpoch;
+    bool recover;
 
     DIntr();
     if (!idReqPending_) {
@@ -561,10 +636,10 @@ void VcdSupport::resolveQueuedDisplayId()
     snprintf(root, sizeof(root), "%s", idReqRoot_);
     kind = idReqKind_;
     foregroundEpoch = idReqForegroundEpoch_;
+    memoEpoch = memoEpoch_;
+    recover = idReqRecover_;
     idReqPending_ = 0;
     EIntr();
-
-    vcd_id_memo_t *m = idMemoFind(name, kind, root[0] ? root : NULL);
 
     // Async is not enough by itself: a device read can still starve the same USB/PFS channel
     // used by artwork and BGM. If either pipeline is busy, transition to DEFERRED with a throttled
@@ -572,85 +647,111 @@ void VcdSupport::resolveQueuedDisplayId()
     // A selected game missing its art key cannot wait for unrelated lookahead forever.
     // Only that dependency may pass pending art; BGM reserve and read-failure backoff stay intact.
     const bool foreground = foregroundEpoch != 0 && foregroundEpoch == cacheArtFocusEpoch();
-    if ((!foreground && cacheHasPendingArt()) || !bgmDiscretionaryIoAllowed()) {
-        if (m != NULL && m->state == VCD_ID_QUEUED) {
-            m->state = VCD_ID_DEFERRED;
-            m->retryFrame = guiFrameId + 90;
+    if (recover && foreground)
+        noteScanDir(name, root, kind, true, memoEpoch);
+    const bool defer = (!foreground && cacheHasPendingArt()) || !bgmDiscretionaryIoAllowed();
+    {
+        VcdMemoGuard guard;
+        if (memoEpoch != memoEpoch_)
+            return;
+        vcd_id_memo_t *m = idMemoFind(name, kind, root[0] ? root : NULL);
+        if (m == NULL || m->dir == NULL) {
+            if (recover && foreground)
+                recoverRetryFrame_ = guiFrameId + 60;
+            return;
         }
-        return;
+        if (recover && !foreground)
+            return; // superseded recovery never opens an image
+        if (defer) {
+            if (m->state == VCD_ID_QUEUED) {
+                m->state = VCD_ID_DEFERRED;
+                m->retryFrame = guiFrameId + 90;
+            }
+            return;
+        }
     }
 
     if (resolveRowId(name, kind, id, sizeof(id), root[0] ? root : NULL))
         host::ui().ps1IdResolved(name, kind, id);
 }
 
-void VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, const char *sourceRoot, bool foreground)
+bool VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, const char *sourceRoot, bool foreground, const char *selectedDir)
 {
     char parsed[VCD_ID_MAX];
 
     if (name == NULL || name[0] == '\0')
-        return;
+        return false;
 
-    // Filename already supplies exactly what ItemText needs: zero IO
     if (!verifyParsedName && vcdExtractGameId(name, parsed, sizeof(parsed)))
-        return;
+        return true;
 
-    vcd_id_memo_t *m = idMemoFind(name, kind, sourceRoot);
-    if (m == NULL || m->dir == NULL)
-        return;
+    bool replacePending;
+    unsigned int epoch;
+    {
+        VcdMemoGuard guard;
+        epoch = memoEpoch_;
+        vcd_id_memo_t *m = idMemoFind(name, kind, sourceRoot);
+        const bool recover = m == NULL || m->dir == NULL;
+        if (recover && (!foreground || selectedDir == NULL || selectedDir[0] == '\0'))
+            return false;
+        if (recover && guiFrameId < recoverRetryFrame_)
+            return true; // bounded enqueue/allocation retry
 
-    // A caption or visible neighbour may have queued the selected row first. Promote that
-    // exact pending request rather than issuing another read or changing the single-slot queue.
-    if (m->state == VCD_ID_QUEUED) {
-        if (foreground) {
-            DIntr();
-            if (idReqPending_ && idReqKind_ == kind && !strcmp(idReqName_, name) && !strcmp(idReqRoot_, m->dir))
+        if (!recover) {
+            if (m->state == VCD_ID_QUEUED) {
+                if (foreground && idReqPending_ && idReqKind_ == kind && !strcmp(idReqName_, name) && !strcmp(idReqRoot_, m->dir))
+                    idReqForegroundEpoch_ = cacheArtFocusEpoch();
+                return true;
+            }
+            if (m->state == VCD_ID_RESOLVED)
+                return true;
+            if (m->state == VCD_ID_ABSENT)
+                return false;
+            if (m->state == VCD_ID_DEFERRED && guiFrameId < m->retryFrame)
+                return true;
+        }
+
+        const char *queuedRoot = recover ? selectedDir : m->dir;
+        if (strlen(name) >= sizeof(idReqName_) || strlen(queuedRoot) >= sizeof(idReqRoot_))
+            return false;
+
+        // Reuse the already queued thunk when a newer selected game needs an ID.
+        replacePending = idReqPending_ != 0;
+        if (replacePending) {
+            if (!foreground)
+                return false;
+            if (idReqKind_ == kind && !strcmp(idReqName_, name) && !strcmp(idReqRoot_, queuedRoot)) {
                 idReqForegroundEpoch_ = cacheArtFocusEpoch();
-            EIntr();
+                return true;
+            }
+            vcd_id_memo_t *old = idMemoFind(idReqName_, idReqKind_, idReqRoot_);
+            if (old != NULL && old->state == VCD_ID_QUEUED)
+                old->state = VCD_ID_UNREQUESTED;
         }
-        return;
+        snprintf(idReqName_, sizeof(idReqName_), "%s", name);
+        snprintf(idReqRoot_, sizeof(idReqRoot_), "%s", queuedRoot);
+        idReqKind_ = (unsigned char)kind;
+        idReqForegroundEpoch_ = foreground ? cacheArtFocusEpoch() : 0;
+        idReqRecover_ = recover;
+        idReqPending_ = 1;
+        if (!recover)
+            m->state = VCD_ID_QUEUED;
     }
-    if (m->state == VCD_ID_RESOLVED || m->state == VCD_ID_ABSENT)
-        return;
-
-    // If deferred due to art/BGM activity, throttle retry attempts
-    if (m->state == VCD_ID_DEFERRED && guiFrameId < m->retryFrame)
-        return;
-
-    const char *queuedRoot = m->dir;
-    if (strlen(name) >= sizeof(idReqName_) || strlen(queuedRoot) >= sizeof(idReqRoot_))
-        return; // pathological basename/root: leave the title
-
-    // Only the render thread writes the request buffers; the worker only clears pending.
-    // Look up the superseded memo before disabling interrupts (the memo can be large).
-    vcd_id_memo_t *old = foreground && idReqPending_ ? idMemoFind(idReqName_, idReqKind_, idReqRoot_) : NULL;
-    // Reuse the already queued thunk when a newer selected game needs an ID.
-    DIntr();
-    const bool replacePending = idReqPending_ != 0;
-    if (replacePending) {
-        if (!foreground) {
-            EIntr();
-            return;
-        }
-        if (old != NULL && old->state == VCD_ID_QUEUED)
-            old->state = VCD_ID_UNREQUESTED;
-    }
-    snprintf(idReqName_, sizeof(idReqName_), "%s", name);
-    snprintf(idReqRoot_, sizeof(idReqRoot_), "%s", queuedRoot);
-    idReqKind_ = (unsigned char)kind;
-    idReqForegroundEpoch_ = foreground ? cacheArtFocusEpoch() : 0;
-    idReqPending_ = 1;
-    m->state = VCD_ID_QUEUED;
-    EIntr();
 
     if (!replacePending && ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&VcdSupport::resolveQueuedDisplayIdThunk)) != IO_OK) {
-        // Enqueue failed: throttle retry so we don't spam
-        DIntr();
-        idReqPending_ = 0;
-        m->state = VCD_ID_DEFERRED;
-        m->retryFrame = guiFrameId + 60;
-        EIntr();
+        VcdMemoGuard guard;
+        if (epoch == memoEpoch_ && idReqPending_) {
+            vcd_id_memo_t *m = idMemoFind(idReqName_, idReqKind_, idReqRoot_);
+            idReqPending_ = 0;
+            if (idReqRecover_ && m == NULL)
+                recoverRetryFrame_ = guiFrameId + 60;
+            else if (m != NULL && m->state == VCD_ID_QUEUED) {
+                m->state = VCD_ID_DEFERRED;
+                m->retryFrame = guiFrameId + 60;
+            }
+        }
     }
+    return true;
 }
 
 void vcdRequestDisplayId(const char *name, int kind, const char *sourceRoot)
@@ -672,10 +773,15 @@ int VcdSupport::rowIdCached(const char *name, int kind, char *idOut, int idSize,
     idOut[0] = '\0';
 
     // Disc-verified answer first: metadata must match the id the RetroGEM barcode reports at launch.
-    vcd_id_memo_t *m = idMemoFind(name, kind, sourceRoot);
-    if (m != NULL && m->state == VCD_ID_RESOLVED && m->id[0] != '\0') {
-        snprintf(idOut, idSize, "%s", m->id);
-        return 1;
+    bool unavailable;
+    {
+        VcdMemoGuard guard;
+        vcd_id_memo_t *m = idMemoFind(name, kind, sourceRoot);
+        if (m != NULL && m->state == VCD_ID_RESOLVED && m->id[0] != '\0') {
+            snprintf(idOut, idSize, "%s", m->id);
+            return 1;
+        }
+        unavailable = m == NULL || m->dir == NULL || m->state == VCD_ID_ABSENT;
     }
     // Zero-IO provisional id from a PSBBN/BatchKit-style row name (Ember folder names too). A
     // queued verify corrects it later if the name lies.
@@ -684,7 +790,7 @@ int VcdSupport::rowIdCached(const char *name, int kind, char *idOut, int idSize,
         return 1;
     }
     // No ID request can complete for an absent or untracked row in this scan.
-    return reportUnavailable && (m == NULL || m->dir == NULL || m->state == VCD_ID_ABSENT) ? -1 : 0;
+    return reportUnavailable && unavailable ? -1 : 0;
 }
 
 int ps1RowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot)
@@ -882,7 +988,7 @@ static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSi
 }
 
 // Canonical directory codes are shared by scanning, the row and path consumers.
-static int vcdBuildPopsDir(const char *root, int folder, char *out, int outSize)
+int vcdBuildPopsDir(const char *root, int folder, char *out, int outSize)
 {
     if (root == NULL || out == NULL || outSize <= 0 || folder < 0 || folder > 10)
         return 0;

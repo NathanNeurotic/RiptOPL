@@ -71,6 +71,7 @@ static int retrogemGetVcdGameID(const char *path, char *out, int size) { discRea
 static int retrogemGetPs1ImageGameID(const char *path, char *out, int size) { discReads++; snprintf(lastPath, sizeof(lastPath), "%s", path); snprintf(out, size, "%s", cueDisc); return cueDisc[0] != '\0'; }
 /* Disc 1 per discs.txt; the real resolver is executed by test_retrogem_ember.py. */
 static int cueResolveFirstDiscImage(const char *dev, const char *name, char *out, int size) { cueReads++; snprintf(out, size, "%sEMBER/games/%s/Disc 1.cue", dev, name); return 1; }
+static int hddReadPs1RowId(const char *partition, const char *name, int, char *out, int size) { discReads++; snprintf(lastPath, sizeof(lastPath), "%s/%s", partition, name); snprintf(out, size, "%s", vcdDisc); return vcdDisc[0] != '\0'; }
 @ROWS@
 @SKIP@
 @EXTRACT@
@@ -261,6 +262,68 @@ int main(void)
     ps1RowIdRequest("Old", PS1_ROW_VCD, "mass0:", true);
     run();
     assert(discReads == beforePriority + 1 && !strcmp(lastPath, "mass0:/POPS/Old.VCD"));
+
+    // Saturate the scan memo. Ordinary scans and speculative requests cannot evict it.
+    vcdInvalidateGameIds();
+    for (int i = 0; i < VCD_ID_MEMO_MAX; ++i) {
+        char name[32];
+        snprintf(name, sizeof(name), "Library %d", i);
+        gVcdSupport.noteScanDir(name, "mass0:/POPS");
+    }
+    gVcdSupport.noteScanDir("Overflow", "mmce1:/POPS9");
+    assert(gVcdSupport.rowIdCached("Overflow", PS1_ROW_VCD, id, sizeof(id), "mmce1:", true) == -1);
+    calls = ioCalls;
+    reads = discReads;
+    assert(!gVcdSupport.requestRowId("Overflow", PS1_ROW_VCD, 1, "mmce1:", false, "mmce1:/POPS9"));
+    assert(ioCalls == calls && discReads == reads);
+    // Recovery shares the queue, dedupes per selected row, honors BGM and reads the exact folder.
+    bgmBusy = 1;
+    assert(gVcdSupport.requestRowId("Overflow", PS1_ROW_VCD, 1, "mmce1:", true, "mmce1:/POPS9"));
+    assert(gVcdSupport.requestRowId("Overflow", PS1_ROW_VCD, 1, "mmce1:", true, "mmce1:/POPS9"));
+    assert(ioCalls == calls + 1);
+    run();
+    assert(discReads == reads);
+    assert(gVcdSupport.rowIdCached("Overflow", PS1_ROW_VCD, id, sizeof(id), "mmce1:", true) == 0);
+    assert(gVcdSupport.rowIdCached("Library 0", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == -1);
+    assert(gVcdSupport.rowIdCached("Library 1", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == 0);
+    bgmBusy = 0;
+    guiFrameId += 91;
+    assert(gVcdSupport.requestRowId("Overflow", PS1_ROW_VCD, 1, "mmce1:", true, "mmce1:/POPS9"));
+    run();
+    assert(discReads == reads + 1 && !strcmp(lastPath, "mmce1:/POPS9/Overflow.VCD"));
+    assert(!strcmp(cachedOn("Overflow", PS1_ROW_VCD, "mmce1:"), "SLUS_012.34"));
+    // Evicted rows are themselves eligible for recovery, without growing the memo.
+    assert(gVcdSupport.requestRowId("Library 0", PS1_ROW_VCD, 1, "mass0:", true, "mass0:/POPS"));
+    run();
+    assert(!strcmp(lastPath, "mass0:/POPS/Library 0.VCD"));
+    assert(gVcdSupport.rowIdCached("Library 1", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == -1);
+    // A superseded recovery must not evict or probe an unrelated game.
+    assert(gVcdSupport.requestRowId("Abandoned", PS1_ROW_CUE, 1, "udpfs:", true, "udpfs:/"));
+    ++focusEpoch;
+    reads = discReads;
+    run();
+    assert(discReads == reads);
+    assert(gVcdSupport.rowIdCached("Abandoned", PS1_ROW_CUE, id, sizeof(id), "udpfs:", true) == -1);
+    assert(gVcdSupport.requestRowId("Abandoned", PS1_ROW_CUE, 1, "udpfs:", true, "udpfs:/"));
+    run();
+    assert(!strcmp(lastPath, "udpfs:/EMBER/games/Abandoned/Disc 1.cue"));
+    // APA identities are partitions, not a shared pfs scratch slot.
+    assert(gVcdSupport.requestRowId("Shared APA", PS1_ROW_VCD, 1, "hdd0:__.POPS1", true, "hdd0:__.POPS1"));
+    run();
+    assert(!strcmp(lastPath, "hdd0:__.POPS1/Shared APA"));
+    assert(gVcdSupport.rowIdCached("Shared APA", PS1_ROW_VCD, id, sizeof(id), "hdd0:__.POPS2", true) == -1);
+    assert(gVcdSupport.requestRowId("Shared APA", PS1_ROW_VCD, 1, "hdd0:__.POPS2", true, "hdd0:__.POPS2"));
+    run();
+    assert(!strcmp(lastPath, "hdd0:__.POPS2/Shared APA"));
+    assert(cachedOn("Shared APA", PS1_ROW_VCD, "hdd0:__.POPS1") != NULL);
+    // Pending recovery cannot resurrect an old-media path after invalidation.
+    assert(gVcdSupport.requestRowId("Removed", PS1_ROW_VCD, 1, "mass0:", true, "mass0:/POPS"));
+    reads = discReads;
+    vcdInvalidateGameIds();
+    run();
+    assert(discReads == reads);
+    assert(gVcdSupport.rowIdCached("Removed", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == -1);
+    puts("PASS: bounded selected-row recovery, exact numbered directories, APA identity, and invalidation");
     return 0;
 }
 '''
@@ -458,6 +521,9 @@ assert 'FAV_MODE' in art_id and 'APP_MODE' in art_id and 'cueIsCueEntry(row)' in
 assert art_id.index('gVcdSupport.rowIdCached(') < art_id.index('ps1RowIdRequest(')
 assert 'selected && !known' in art_id
 assert 'rowPrefix(itemList, id)' in art_id
+assert 'vcdBuildPopsDir(scanRoot, row->vcdFolder, dir, sizeof(dir))' in art_id
+assert 'hddPs1IdPartition(itemList, id, partition, sizeof(partition))' in art_id
+assert 'selected && verifyNamedId && known <= 0' in art_id
 assert 'if (verifyNamedId && (!idOnly || known == 0))' in art_id and 'vcdRequestDisplayId(' not in art_id
 assert 'isPriority != ART_REQUEST_LOOKAHEAD' in elems
 consumer = function(elems, 'GSTEXTURE *getGameImageTextureEx(')

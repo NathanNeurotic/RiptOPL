@@ -16,6 +16,7 @@
 #include "include/cuesupport.h" // Ember rows share the HDD PS1 list with the VCD ones
 #include "include/saveicon.h"   // saveIconPs1Directory
 #include "include/vcdsupport.h" // HDD VCD view: vcdScanDirRoot + vcd_entry_t
+#include "include/retrogem.h"
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
 #include "include/util.h"
 #include "include/themes.h"
@@ -3070,6 +3071,51 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
 // and cache the result in the row. Runs only on the thread holding the info-size gate (the IO
 // worker, which also owns the scan slot). The list can be republished meanwhile, so snapshot under
 // the UI lock and write back only if the same row is still there.
+int hddPs1IdPartition(item_list_t *itemList, int id, char *out, int outSize)
+{
+    if (itemList == NULL || out == NULL || outSize <= 0 || gHddSupport.vcdParts == NULL)
+        return 0;
+    int row = gsOf(itemList)->sourceId(itemList, id);
+    if (row < 0 || row >= gHddSupport.vcdGameCount || gHddSupport.vcdParts[row][0] == '\0')
+        return 0;
+    int n = snprintf(out, outSize, "hdd0:%s", gHddSupport.vcdParts[row]);
+    return n > 0 && n < outSize;
+}
+
+int hddReadPs1RowId(const char *partition, const char *name, int kind, char *out, int outSize)
+{
+    if (partition == NULL || strncmp(partition, "hdd0:", 5) || name == NULL || out == NULL || outSize <= 0 ||
+        partition[5] == '\0' || strpbrk(partition + 5, ":/\\") != NULL)
+        return 0;
+    const char *part = partition + 5;
+    if (kind == PS1_ROW_VCD && vcdPopsPartitionTitleOffset(part)) {
+        // The validated PP label already supplies the serial, so no mount is needed.
+        if (vcdExtractGameId(part + 3, out, outSize))
+            return 1;
+        int n = snprintf(out, outSize, "%.10s", part + 3);
+        return n > 0 && n < outSize;
+    }
+
+    // The persistent ART/CFG mount must never be disturbed. Do not steal an occupied scratch slot.
+    const bool liveHome = gHDDPrefix != NULL && !strcmp(gOPLPart, partition);
+    if (!liveHome && fileXioMount("pfs1:", partition, FIO_MT_RDONLY) != 0)
+        return 0;
+    const char *root = liveHome ? "pfs0:/" : "pfs1:/";
+    int found = 0;
+    if (kind == PS1_ROW_CUE) {
+        char image[640];
+        found = cueResolveFirstDiscImage(root, name, image, sizeof(image)) &&
+                retrogemGetPs1ImageGameID(image, out, outSize);
+    } else {
+        char image[256];
+        int n = snprintf(image, sizeof(image), "%s%s.VCD", root, name);
+        found = n > 0 && n < (int)sizeof(image) && retrogemGetVcdGameID(image, out, outSize);
+    }
+    if (!liveHome)
+        fileXioUmount("pfs1:");
+    return found;
+}
+
 static u32 hddVcdResolveSize(int id)
 {
     char part[APA_IDMAX + 1], name[ISO_GAME_NAME_MAX + 1], mountSrc[64];

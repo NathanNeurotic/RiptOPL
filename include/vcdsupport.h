@@ -122,6 +122,8 @@ int vcdFillGameList(const char *devPrefix, base_game_info_t **outGames);
 // spelling returned by the scan, so case-sensitive PFS/SMB filesystems retain their extension case.
 // Returns 0 on success; no list ownership is changed here.
 int vcdRenameFile(const char *devPrefix, const char *oldName, const char *newName, int folder = 0);
+// Compose the exact POPS/POPS0..9 directory for a scanned row. No device IO.
+int vcdBuildPopsDir(const char *root, int folder, char *out, int outSize);
 // Build a path to a scanned VCD (or its save directory, with ext = ""). No device IO.
 int vcdBuildGamePath(const char *root, const char *name, int folder, const char *ext, char *out, int outSize);
 // Find the scanned row on its PS1 source, or -1 if the row is unavailable.
@@ -333,7 +335,7 @@ public:
     // Scan-side hook: remember which directory a scanned PS1 row lives in (STRING WORK ONLY -- the
     // scan path must never touch the device). A .VCD row passes its directory, a .CUE row the device
     // root (PS1_ROW_CUE).
-    void noteScanDir(const char *name, const char *dirPath, int kind = PS1_ROW_VCD);
+    void noteScanDir(const char *name, const char *dirPath, int kind = PS1_ROW_VCD, bool recoverSelected = false, unsigned int recoveryEpoch = 0);
     // Forget every remembered id and scan directory, so swapped media is not described by the
     // previous disc. Cheap: ids re-resolve lazily as rows are settled on.
     void invalidateGameIds();
@@ -342,7 +344,7 @@ public:
     // Ask for a row's id to be resolved off-thread (one queued resolve per row per session,
     // memo-deduped). A cold memo with a request already in flight is a no-op. verifyParsedName=0
     // keeps the caption's zero-IO contract for well-named rows; the metadata path passes 1.
-    void requestRowId(const char *name, int kind, int verifyParsedName, const char *sourceRoot = NULL, bool foreground = false);
+    bool requestRowId(const char *name, int kind, int verifyParsedName, const char *sourceRoot = NULL, bool foreground = false, const char *selectedDir = NULL);
     // Memo hit or free filename parse, never device IO. Only ID-only art opts into -1
     // for a missing/unresolvable memo; existing metadata callers retain the 0/1 result.
     int rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL, bool reportUnavailable = false);
@@ -368,6 +370,9 @@ private:
 
     struct vcd_id_memo *memoHead_ = NULL;
     int memoCount_ = 0;
+    unsigned int memoEpoch_ = 0;                      // invalidate queued recovery on media changes
+    unsigned int recoverRetryFrame_ = 0;              // allocation/enqueue failure backoff
+    bool idReqRecover_ = false;                       // selected row supplied its own exact scan directory
     char idReqName_[256] = {};                         // one-slot request: the GUI writes it, the io worker reads + clears
     char idReqRoot_[256] = {};                         // the queued row's source root: same names on two cards stay apart
     volatile int idReqPending_ = 0;                    // DIntr/EIntr-guarded, like the SFX dispatch ring
