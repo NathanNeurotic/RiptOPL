@@ -1169,27 +1169,36 @@ static const char *ps1TwinKey(const char *name)
 // Out of memory keeps every row (the setting is cosmetic, the list is not).
 int ps1DropTwins(base_game_info_t *rows, void *parallel, size_t stride, int vcdCount, int cueCount, int prefer)
 {
-    int i, j, out = 0, total = vcdCount + cueCount;
-    unsigned char *drop;
+    int out = 0, total = vcdCount + cueCount;
 
     if (prefer == PS1_DUP_BOTH || vcdCount <= 0 || cueCount <= 0)
         return total;
-    drop = (unsigned char *)calloc(total, 1);
-    if (drop == NULL)
+
+    // Index only the preferred core's keys. Keep the row order and partition
+    // metadata untouched until every lookup is complete; keys point into rows.
+    const int preferredStart = prefer == PS1_DUP_EMBER ? vcdCount : 0;
+    const int preferredCount = prefer == PS1_DUP_EMBER ? cueCount : vcdCount;
+    const char **keys = (const char **)calloc((size_t)preferredCount, sizeof(*keys));
+    unsigned char *drop = (unsigned char *)calloc(total, 1);
+    if (keys == NULL || drop == NULL) {
+        free(keys);
+        free(drop);
         return total;
-    for (i = 0; i < vcdCount; i++) {
-        const char *key = ps1TwinKey(rows[i].name);
-        for (j = vcdCount; j < total; j++) {
-            if (!drop[j] && !strcasecmp(key, ps1TwinKey(rows[j].name))) {
-                if (prefer == PS1_DUP_EMBER) {
-                    drop[i] = 1; // one Ember twin is enough to hide this VCD
-                    break;
-                }
-                drop[j] = 1; // POPSTARTER: hide every Ember copy of it
-            }
-        }
     }
-    for (i = 0; i < total; i++) {
+    for (int i = 0; i < preferredCount; i++)
+        keys[i] = ps1TwinKey(rows[preferredStart + i].name);
+    auto compare = [](const void *a, const void *b) -> int {
+        return strcasecmp(*(const char *const *)a, *(const char *const *)b);
+    };
+    qsort(keys, preferredCount, sizeof(*keys), compare);
+    const int first = prefer == PS1_DUP_EMBER ? 0 : vcdCount;
+    const int end = prefer == PS1_DUP_EMBER ? vcdCount : total;
+    for (int i = first; i < end; i++) {
+        const char *key = ps1TwinKey(rows[i].name);
+        drop[i] = bsearch(&key, keys, preferredCount, sizeof(*keys), compare) != NULL;
+    }
+    free(keys);
+    for (int i = 0; i < total; i++) {
         if (!drop[i]) {
             if (out != i) {
                 rows[out] = rows[i];
