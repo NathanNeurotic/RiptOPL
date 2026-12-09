@@ -1729,7 +1729,7 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
                             // Coverflow draws after the Background element. If its selected cover is still
                             // pending, starting a full-screen BG read here would occupy the art worker before
                             // the carousel gets to enqueue its visible neighbours. Hold only this background
-                            // request for that short window. A loaded cover, disabled art, or a confirmed
+                            // request for that short window. A loaded cover, disabled art, or a
                             // confirmed absent cover (including a keyed miss) releases the gate immediately.
                             if (gEnableArt && coverTexture == NULL && cfImg->cache->userId() >= 0 &&
                                 cfImg->cache->userId() < item->item.cache_count && item->item.cache_id != NULL && item->item.cache_uid != NULL &&
