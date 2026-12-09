@@ -985,7 +985,7 @@ int EthSource::update(item_list_t *itemList)
 
         // An L3 view flip changes which list the page shows, not what is on the share, so it reuses the
         // PS1 rows already scanned: the scan opens every Ember folder. Refresh and reconnect still scan.
-        const int reusePs1 = host::library().viewPending(itemList->mode) && gEthSupport.ps1Games() != NULL && !gEthSupport.ps1ScanFailed() &&
+        const int reusePs1 = host::library().viewCanReusePending(itemList->mode) && gEthSupport.ps1Games() != NULL && !gEthSupport.ps1ScanFailed() &&
                              !gEthSupport.ps1Rescan();
         if ((view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED) && !reusePs1) {
             // SMB: one list, both cores: POPSTARTER's from the Share, Ember's from the Ember Share when one is
