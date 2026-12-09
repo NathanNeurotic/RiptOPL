@@ -228,22 +228,26 @@ static char *keptCopy(const char *kept)
     return copy;
 }
 
-/* What a memo is keyed by: the row's view (a PS1 and a PS2 game can share a name) and its name. */
+/* Match the CFG's identity: PS1 uses the full name, PS2 uses the startup serial.
+   A Favourites proxy can point at a different device with the same identity. */
 static char *memoKey(item_list_t *support, int id, unsigned int *hash)
 {
-    const char *name = gsOf(support)->name(support, id);
+    const bool ps1 = libListRowView(support, id) == LIB_VIEW_PS1;
+    const int owner = support->mode == FAV_MODE ? favGetItemSourceMode(id) : support->mode;
+    const char *name = ps1 ? gsOf(support)->name(support, id) : gsOf(support)->startup(support, id);
     size_t len;
     char *key;
     unsigned int h = 2166136261u;
 
-    if (name == NULL)
+    if (name == NULL || name[0] == '\0' || owner < 0 || owner >= MODE_COUNT)
         return NULL;
     len = strlen(name);
-    key = (char *)malloc(len + 2);
+    key = (char *)malloc(len + 3);
     if (key == NULL)
         return NULL;
-    key[0] = libListRowView(support, id) == LIB_VIEW_PS1 ? '1' : '2';
-    memcpy(key + 1, name, len + 1);
+    key[0] = ps1 ? '1' : '2';
+    key[1] = (char)('A' + owner);
+    memcpy(key + 2, name, len + 1);
     for (const char *p = key; *p; p++)
         h = (h ^ (unsigned char)*p) * 16777619u;
     *hash = h;
@@ -292,6 +296,17 @@ void CfgTitles::memoKeep(Slot *slot, char *key, unsigned int hash, const char *t
     slot->memoCount++;
 }
 
+void CfgTitles::clearMemo(Slot *slot)
+{
+    for (int j = 0; j < slot->memoCount; j++) {
+        free(slot->memo[j].key);
+        free(slot->memo[j].title);
+    }
+    free(slot->memo);
+    slot->memo = NULL;
+    slot->memoCount = slot->memoSize = 0;
+}
+
 CfgTitles::~CfgTitles()
 {
     int i, j;
@@ -300,26 +315,36 @@ CfgTitles::~CfgTitles()
         for (j = 0; j < slot->count; j++)
             free(slot->title[j]);
         free(slot->title);
-        for (j = 0; j < slot->memoCount; j++) {
-            free(slot->memo[j].key);
-            free(slot->memo[j].title);
-        }
-        free(slot->memo);
+        clearMemo(slot);
     }
 }
 
-int CfgTitles::prefill(item_list_t *support, int count)
+int CfgTitles::prefill(item_list_t *support, int count, bool retainOtherViews, unsigned int generation)
 {
     Slot *slot;
     char **fresh;
     int i, misses = 0;
 
-    if (!gCfgTitlesInLists || support == NULL || support->mode == APP_MODE || count <= 0 ||
-        (slot = claimSlot(support)) == NULL)
+    if (!gCfgTitlesInLists || support == NULL || support->mode == APP_MODE || count <= 0) {
+        slot = findSlot(support);
+        if (slot != NULL)
+            clearMemo(slot);
         return 0;
+    }
+    if ((slot = claimSlot(support)) == NULL)
+        return 0;
+    // A hotplug or Game Sources apply may replace a device under the same mode.
+    // Discard all old answers before they can be published on the new device.
+    if (slot->generation != generation) {
+        clearMemo(slot);
+        slot->generation = generation;
+    }
     fresh = (char **)malloc((size_t)count * sizeof(char *));
-    if (fresh == NULL)
+    if (fresh == NULL) {
+        if (!retainOtherViews)
+            clearMemo(slot);
         return count;
+    }
     memset(fresh, 0, (size_t)count * sizeof(char *));
     for (i = 0; i < count; i++) {
         unsigned int hash;
@@ -337,6 +362,11 @@ int CfgTitles::prefill(item_list_t *support, int count)
             misses++;
     }
     swapTable(slot, fresh, count);
+    // On a real refresh, retain the prefilled display table but retire all memo
+    // answers. The following CFG pass repopulates only the rows it actually reads.
+    // This prevents a later L3 switch from trusting an unrefreshed other view.
+    if (!retainOtherViews)
+        clearMemo(slot);
     return misses;
 }
 
@@ -491,7 +521,7 @@ const char *CfgTitles::sortName(item_list_t *support, int id, const char *text)
 
 // Forwarding API follows the existing RaBadge cache boundary.
 int cfgTitleClean(const char *in, char *out, int size) { return CfgTitles::clean(in, out, size); }
-int cfgTitlePrefill(item_list_t *support, int count) { return gCfgTitles.prefill(support, count); }
+int cfgTitlePrefill(item_list_t *support, int count, bool retainOtherViews, unsigned int generation) { return gCfgTitles.prefill(support, count, retainOtherViews, generation); }
 void cfgTitleRefresh(item_list_t *support, int count, bool reusePositive) { gCfgTitles.refresh(support, count, reusePositive); }
 void cfgTitleForget(item_list_t *support) { gCfgTitles.forget(support); }
 const char *cfgTitleForRow(item_list_t *support, int id) { return gCfgTitles.forRow(support, id); }

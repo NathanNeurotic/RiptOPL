@@ -3223,7 +3223,7 @@ static int guiSettingsShowTheme(void)
     static const char *coverArtNames[] = {"Normal", "PSBBN", "Crop", NULL};
     diaSetEnum(ui, UICFG_COVER_ART, coverArtNames);
     diaSetInt(ui, UICFG_COVER_ART, gCoverArt);
-    static const char *ps1ArtNames[] = {"Automatic", "Game ID", "Folder/File Name", NULL};
+    static const char *ps1ArtNames[] = {"Both", "GameID", "File/Folder Name", NULL};
     diaSetEnum(ui, UICFG_PS1_ART_NAMING, ps1ArtNames);
     diaSetInt(ui, UICFG_PS1_ART_NAMING, gPs1ArtNaming);
     static ChoiceRow appsArt;

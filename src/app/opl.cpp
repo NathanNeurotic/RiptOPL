@@ -790,6 +790,7 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
 
     // read the new game list
     struct gui_update_t *gup = NULL;
+    const unsigned int cfgScanGeneration = bdmGetGeneration();
     int count = gsOf(mdl->support)->update(mdl->support);
     // #565: which list sits under which title. One line per device list build, for DIAG.TXT.
     if (!favPage && mdl->support->mode != APP_MODE) {
@@ -810,8 +811,10 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     // file names and switch a moment later (CosmicScale saw it on every PS1/PS2 view switch). The titles
     // this source showed before come from memory at once; only a list with rows memory cannot answer
     // (its first visit after boot) waits for the CFG pass here. After the badges, which titles copy.
-    int titlesPending = cfgTitlePrefill(mdl->support, count) > 0;
-    const bool reuseCfgTitles = viewTransition && mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode);
+    const unsigned int cfgDeviceGeneration = bdmGetGeneration();
+    const bool reuseCfgTitles = viewTransition && mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode) &&
+                                cfgScanGeneration == cfgDeviceGeneration;
+    int titlesPending = cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgDeviceGeneration) > 0;
     if (titlesPending)
         cfgTitleRefresh(mdl->support, count, reuseCfgTitles);
 
@@ -933,7 +936,7 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
 
     // A pure L3 switch may reuse positive titles, but must still retry negative memos.
     // Real device refreshes continue to revalidate every title.
-    const bool reuseLateCfgTitles = reuseCfgTitles && libViewCanReusePending(mdl->support->mode);
+    const bool reuseLateCfgTitles = reuseCfgTitles && libViewCanReusePending(mdl->support->mode) && cfgDeviceGeneration == bdmGetGeneration();
     if (viewTransition)
         libViewFinishPending(mdl->support->mode);
     if (!titlesPending)
