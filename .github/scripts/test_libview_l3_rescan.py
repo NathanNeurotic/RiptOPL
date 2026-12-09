@@ -176,8 +176,8 @@ protocol = r'''
 #define APP_MODE 7
 enum { LIB_VIEW_ISO, LIB_VIEW_PS1, LIB_VIEW_ELF, LIB_VIEW_ALL, LIB_VIEW_MIXED,
        LIB_VIEW_PS1_ELF, LIB_VIEW_RECENT, LIB_VIEW_FAVS };
-enum { GAME_VIEW_BOTH, GAME_VIEW_MIXED, APPS_DISPLAY_SPLIT };
-static int gAllGames, gAppsDisplay, gDefaultGameView;
+enum { GAME_VIEW_BOTH, GAME_VIEW_MIXED };
+static int gAllGames, gDefaultGameView;
 static unsigned char libDirty[MODE_COUNT], pendingView[MODE_COUNT], pendingViewValid[MODE_COUNT],
                      pendingViewReusable[MODE_COUNT], pendingViewUsesMixedRing[MODE_COUNT];
 static int libViewRingUsable(int mode) { return mode >= 0 && mode < MODE_COUNT; }
