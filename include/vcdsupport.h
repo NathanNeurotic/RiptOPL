@@ -370,7 +370,7 @@ private:
     char idReqName_[256] = {};                         // one-slot request: the GUI writes it, the io worker reads + clears
     char idReqRoot_[256] = {};                         // the queued row's source root: same names on two cards stay apart
     volatile int idReqPending_ = 0;                    // DIntr/EIntr-guarded, like the SFX dispatch ring
-    bool idReqForeground_ = false;                   // selected row needs this ID to find its artwork
+    bool idReqForeground_ = false;                     // selected row needs this ID to find its artwork
     volatile unsigned char idReqKind_ = PS1_ROW_VCD;   // the queued row's core: same-named rows never cross
     char customPopsFor_[sizeof(gPopstarterPath)] = {}; // gPopstarterPath value the cache resolved for
     char customPopsElf_[256] = {};                     // the file it resolved to ("" on a miss)
