@@ -320,8 +320,8 @@ int main(void)
     }
     const char *badDiscArgs[] = {"-dvd=usb:game.iso", "-bsd=usb", "-bsdfs=bd", "-elf=other.elf",
                                  "-cwd=mass:/other", "-cfg=other", "-qb", "-mc0=card.bin", "-logo"};
-    for (const char *bad : badDiscArgs) {
-        snprintf(gNeutrinoArgs, sizeof(gNeutrinoArgs), "%s", bad);
+    for (unsigned i = 0; i < sizeof(badDiscArgs) / sizeof(badDiscArgs[0]); ++i) {
+        snprintf(gNeutrinoArgs, sizeof(gNeutrinoArgs), "%s", badDiscArgs[i]);
         beforeLoads = loads;
         if (sysRunNeutrinoLaunch("esr-disc", "", NULL, 0, 0, "mc0:/neutrino/neutrino.elf",
                                  "", 0, 0, 0, -1, NULL, 1) >= 0 || loads != beforeLoads) {

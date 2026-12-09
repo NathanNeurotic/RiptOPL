@@ -1218,16 +1218,16 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
         return -1;
     }
 
-    const bool esrDisc = !strcmp(driver, "esr-disc");
-    const bool physicalDisc = esrDisc || !strcmp(driver, "disc");
+    const int esrDisc = !strcmp(driver, "esr-disc");
+    const int physicalDisc = esrDisc || !strcmp(driver, "disc");
     const char *deviceName = physicalDisc ? "no" : getDeviceName(driver);
     if (physicalDisc) {
         // The selected optical mode, auto boot ELF and resolved runtime must
         // not be replaced by image-launch defaults or arbitrary config files.
         const char *const incompatible[] = {"-dvd=", "-bsd=", "-bsdfs=", "-elf=", "-cwd=", "-cfg=", "-qb",
                                             "-mc0=", "-mc1=", "-ata0=", "-ata1=", "-ata0id=", "-ata1id="};
-        for (const char *flag : incompatible)
-            if (neutrinoArgHasActiveFlag(gNeutrinoArgs, flag) || neutrinoArgHasActiveFlag(extraArgs, flag))
+        for (unsigned i = 0; i < sizeof(incompatible) / sizeof(incompatible[0]); ++i)
+            if (neutrinoArgHasActiveFlag(gNeutrinoArgs, incompatible[i]) || neutrinoArgHasActiveFlag(extraArgs, incompatible[i]))
                 return -1;
         if (esrDisc && (neutrinoArgHasActiveFlag(gNeutrinoArgs, "-logo") || neutrinoArgHasActiveFlag(extraArgs, "-logo")))
             return -1;

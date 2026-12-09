@@ -322,6 +322,58 @@ int main(void) {
 ''')
 
 
+# Exercise the actual media gate and dispatcher without accessing a physical drive.
+# Native path keeps its boot-file requirement; ESR must never call the native reader.
+disc_source = (root / 'src/platform/sysdisc.cpp').read_text(encoding='utf-8')
+disc_dispatch = disc_source[disc_source.index('int sysGetDiscBootPath('):disc_source.index('#ifdef PADEMU\nstatic bool sysParseDiscPadConfig')]
+run('physical_neutrino_media', r'''
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+constexpr int SYS_DISC_CANCELLED = -4;
+constexpr int SCECdPS2DVD = 0x14, SCECdPS2CD = 0x12, SCECdDVDV = 0xfe, SCECdNODISC = 0;
+static int media, reads, launches, lastEsr, readResult;
+static const char *boot = "cdrom0:\\BOOT\\SLUS_201.74;1";
+static char lastId[32];
+static int sysDiscMediaType(int (*progress)(void)) {
+    return progress && progress() ? SYS_DISC_CANCELLED : media;
+}
+static int sysReadDiscBootPath(char *path, int size) {
+    ++reads;
+    snprintf(path, size, "%s", boot);
+    return readResult;
+}
+static int sysLaunchNeutrinoPhysicalDisc(bool esr, const char *id) {
+    ++launches;
+    lastEsr = esr;
+    snprintf(lastId, sizeof(lastId), "%s", id);
+    return 0;
+}
+static int cancel(void) { return 1; }
+''' + disc_dispatch + r'''
+int main(void) {
+    char path[64];
+    media = SCECdDVDV;
+    assert(sysGetDiscBootPath(path, sizeof(path), NULL) == -2 && reads == 0);
+    assert(sysLaunchDiscNeutrino(NULL, false) == -2 && launches == 0);
+    assert(sysLaunchDiscNeutrino(cancel, true) == SYS_DISC_CANCELLED && launches == 0);
+    assert(sysLaunchDiscNeutrino(NULL, true) == 0 && launches == 1 && lastEsr && reads == 0 && !lastId[0]);
+    media = SCECdPS2CD;
+    assert(sysLaunchDiscNeutrino(NULL, true) == -2 && launches == 1);
+    assert(sysGetDiscBootPath(path, sizeof(path), NULL) == 0 && !strcmp(path, boot) && reads == 1);
+    assert(sysLaunchDiscNeutrino(NULL, false) == 0 && launches == 2 && !lastEsr && !strcmp(lastId, "SLUS_201.74"));
+    media = SCECdPS2DVD;
+    readResult = -3;
+    assert(sysGetDiscBootPath(path, sizeof(path), NULL) == -3);
+    assert(sysLaunchDiscNeutrino(NULL, false) == 0 && launches == 3 && !lastId[0]);
+    media = SCECdNODISC;
+    assert(sysLaunchDiscNeutrino(NULL, false) == -2 && sysLaunchDiscNeutrino(NULL, true) == -2 && launches == 3);
+    media = -1;
+    assert(sysLaunchDiscNeutrino(NULL, false) == -1 && launches == 3);
+    puts("PASS: optical media selection, cancellation, native boot-path contract and ESR bypass");
+}
+''')
+
 # A Launchstation process gets one override, and a nested BOOT2 keeps both
 # its executable path and the basename used for loader compatibility checks.
 s = (root / 'src/platform/sysdisc.cpp').read_text(encoding='utf-8')
