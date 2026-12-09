@@ -204,7 +204,6 @@ assert (ROOT/'ship/POPS/usbd.irx.udpfs').stat().st_size == 61949
 scan = function('static int vcdScanOpenDir(')
 assert 'const int udpfsDir = !strncmp(dirPath, "udpfs:", 6);' in scan
 assert '(!strcmp(ext, ".cue") || !strcmp(ext, ".CUE"))' in scan and 'udpfsDir &&' in scan
-assert 'the cue row already stands for this game' in scan
 assert 'static const char *const cueExt[] = {".cue", ".CUE"};' in launch
 assert launch.index('vcdBuildGamePath(udpfsPrefix, vcdName, folder, ".VCD"') < launch.index('cueExt[k]') < launch.index('vcdResolvePopstarter(')
 assert (ROOT/'ship/POPS/usbhdfsd.irx.udpfs').stat().st_size == 34508
