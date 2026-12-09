@@ -49,7 +49,12 @@ constexpr int IO_CUSTOM_SIMPLEACTION = 1, IO_OK = 0;
 char gPopstarterPath[256];
 unsigned int guiFrameId;
 static int artBusy, bgmBusy, ioFails, ioCalls, discReads, cueReads, refreshEvents;
-static void menuPs1IdResolved(const char *, int, const char *id) { assert(id && *id); ++refreshEvents; }
+namespace host {
+struct TestUi {
+    void ps1IdResolved(const char *, int, const char *id) { assert(id && *id); ++refreshEvents; }
+};
+static TestUi &ui() { static TestUi instance; return instance; }
+}
 static void (*queued)(void);
 static void DIntr(void) {}
 static void EIntr(void) {}

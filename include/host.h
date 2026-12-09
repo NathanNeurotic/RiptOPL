@@ -39,6 +39,8 @@ public:
     virtual void bootStatusStickyCopy(const char *label) = 0;
     virtual void renderTextScreen(const char *message) = 0;
     virtual void manageCheats(config_set_t *configSet) = 0;
+    // A resolved PS1 serial may update the selected Info row; no device I/O in this notification.
+    virtual void ps1IdResolved(const char *name, int kind, const char *id) = 0;
     virtual int showVcdUsbMode() = 0;
     // Ember starting disc from a discs.txt list: its index, or -1 for Back.
     virtual int pickEmberDisc(const char *folder, const struct cue_disc_list *list) = 0;
