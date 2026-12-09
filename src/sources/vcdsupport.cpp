@@ -922,17 +922,49 @@ static int vcdScanDir(const char *devPrefix, vcd_entry_t **outList)
             return -1;
         }
         merged = grown;
-        for (int i = 0; i < n; i++) {
-            int j = 0;
-            while (j < count && (caseSensitive ? strcmp(merged[j].name, entries[i].name)
-                                               : strcasecmp(merged[j].name, entries[i].name)) != 0)
-                j++;
-            if (j < count)
+        // Sort a temporary pointer index, not the rows: folder precedence and
+        // the original enumeration order (including Autosort off) stay intact.
+        // Earlier rows win ties; keep any duplicates already in the first folder,
+        // just as the previous merge did.
+        const int total = count + n;
+        memcpy(merged + count, entries, (size_t)n * sizeof(*entries));
+        free(entries);
+        vcd_entry_t **index = (vcd_entry_t **)calloc((size_t)total, sizeof(*index));
+        if (index == NULL) {
+            free(merged);
+            return -1;
+        }
+        for (int i = 0; i < total; i++)
+            index[i] = &merged[i];
+        auto compareExact = [](const void *a, const void *b) -> int {
+            const vcd_entry_t *left = *(vcd_entry_t *const *)a;
+            const vcd_entry_t *right = *(vcd_entry_t *const *)b;
+            int order = strcmp(left->name, right->name);
+            return order ? order : (left > right) - (left < right);
+        };
+        auto compareFolded = [](const void *a, const void *b) -> int {
+            const vcd_entry_t *left = *(vcd_entry_t *const *)a;
+            const vcd_entry_t *right = *(vcd_entry_t *const *)b;
+            int order = strcasecmp(left->name, right->name);
+            return order ? order : (left > right) - (left < right);
+        };
+        qsort(index, total, sizeof(*index), caseSensitive ? +compareExact : +compareFolded);
+        vcd_entry_t *winner = index[0];
+        for (int i = 1; i < total; i++) {
+            vcd_entry_t *candidate = index[i];
+            if ((caseSensitive ? strcmp(winner->name, candidate->name)
+                               : strcasecmp(winner->name, candidate->name)) != 0)
+                winner = candidate;
+            else if (candidate >= merged + count)
+                candidate->name[0] = '\0'; // discard only a newly appended duplicate
+        }
+        free(index);
+        for (int i = count; i < total; i++) {
+            if (merged[i].name[0] == '\0')
                 continue;
-            merged[count] = entries[i];
+            merged[count] = merged[i];
             merged[count++].folder = (unsigned char)folder;
         }
-        free(entries);
     }
     if (gAutosort && count > 1)
         qsort(merged, count, sizeof(vcd_entry_t), &vcdEntryCmp);
