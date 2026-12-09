@@ -935,6 +935,8 @@ int EthSource::needsUpdate(item_list_t *itemList)
     // A requested rebuild still records the CD/DVD folder times below. Returning before that left them
     // unset, so the next Automatic Refresh tick saw a "change" and scanned the whole share a second time.
     if (host::library().consumeDirty(itemList->mode)) {
+        if (!host::library().viewCanReusePending(itemList->mode))
+            gEthSupport.ps1Rescan() = 1;
         gEthSupport.ps1ScanRetries() = 0;
         result = 1;
     } else if (gEthSupport.shareChosen() && gNetworkStartup == 0 && gEthSupport.ps1ScanFailed() &&
