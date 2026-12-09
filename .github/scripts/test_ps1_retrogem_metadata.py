@@ -421,6 +421,7 @@ CFG_HARNESS = r"""
 #include <map>
 #include <string>
 constexpr int VCD_ID_MAX = 16;
+#define CONFIG_ITEM_PS1_CFG_ID "#Ps1CfgId"
 enum { PS1_ROW_VCD = 0, PS1_ROW_CUE };
 struct config_value_t { char key[48]; char val[256]; config_value_t *next; };
 static std::map<std::string, std::map<std::string, std::string>> disk;
@@ -485,12 +486,13 @@ int main(void)
     config_set_t *c = populate("Crash (USA)", 0, 0);
     assert(!strcmp(get(c, "Title"), "My Crash") && !strcmp(get(c, "Description"), "A bandicoot."));
     assert(!strcmp(get(c, "Genre"), "Platform") && get(c, "$EmberTiming") == NULL && !strcmp(get(c, "$VMC_0"), "card"));
-    assert(!c->modified());
+    assert(!c->modified() && !strcmp(get(c, CONFIG_ITEM_PS1_CFG_ID), "SLUS_012.34"));
     /* A pending edit stays pending. */
     assert(populate("Crash (USA)", 0, 1)->modified());
     /* No id, or a row already named by its id: nothing else is read. */
     rowId = NULL;
-    assert(get(populate("Crash (USA)", 0, 0), "Genre") == NULL);
+    c = populate("Crash (USA)", 0, 0);
+    assert(get(c, "Genre") == NULL && !strcmp(get(c, CONFIG_ITEM_PS1_CFG_ID), ""));
     rowId = "Crash (USA)";
     assert(get(populate("Crash (USA)", 0, 0), "Genre") == NULL && used == 1);
     puts("PASS: CFG/<id>.cfg -- whole without a name cfg, metadata-only beside one, never the save target");

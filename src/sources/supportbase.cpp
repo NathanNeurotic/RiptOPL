@@ -1570,7 +1570,7 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
     // Zero disc IO: the memo answers from the free filename parse or an id the art path already
     // verified in the background, which keeps the CFG Titles all-rows pass from opening disc images.
     if (isPs1) {
-        char idKey[VCD_ID_MAX];
+        char idKey[VCD_ID_MAX] = {0};
         if (ps1RowIdCached(game->name, isVcd ? PS1_ROW_VCD : PS1_ROW_CUE, idKey, sizeof(idKey), prefix) && strcmp(idKey, cfgKey) != 0) {
             snprintf(path, sizeof(path), "%sCFG%s%s.cfg", prefix, sep, idKey);
             config_set_t *byId = configAlloc(0, NULL, path);
@@ -1590,6 +1590,9 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
                 configFree(byId);
             }
         }
+        // The Info worker may reuse this CFG only while its effective serial
+        // remains the same. This is runtime state, never written to disk.
+        configSetStr(config, CONFIG_ITEM_PS1_CFG_ID, idKey);
     }
 
     // Get game size if not already set (deferred off the scroll path; see sbConfigStatSizeEnabled). A .VCD (PS1) has

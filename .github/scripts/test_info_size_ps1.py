@@ -127,11 +127,21 @@ worker_program = r'''
 #include <assert.h>
 #include <stddef.h>
 #include <initializer_list>
+#include <string.h>
+#include <stdio.h>
 #define CONFIG_ITEM_SIZE "#Size"
+#define CONFIG_ITEM_PS1_CFG_ID "#Ps1CfgId"
+#define VCD_ID_MAX 16
+enum { PS1_ROW_VCD, PS1_ROW_CUE };
 enum { LIB_VIEW_PS1 = 1 };
 enum { BDM_MODE = 0, BDM_MODE_LAST = 7, ETH_MODE = 8, HDD_MODE = 9, MMCE_MODE = 10, UDPFS_MODE = 11, MMCE_MODE1 = 12, FAV_MODE = 13 };
-struct config_set_t { int size; int savedSetting; };
-struct base_game_info_t { unsigned int sizeMB; };
+struct config_set_t {
+    int size; int savedSetting;
+    const char *serial = "";
+    int uid = 0;
+    void refreshUid() { ++uid; }
+};
+struct base_game_info_t { unsigned int sizeMB; const char *name = "Game"; };
 struct item_list_t { int mode; int view; };
 static item_list_t ata = {1, LIB_VIEW_PS1}, other = {FAV_MODE, LIB_VIEW_PS1}, ps2 = {1, 0};
 static item_list_t *itemConfigList;
@@ -148,19 +158,27 @@ static bool isMmceMode(int mode) { return mode == MMCE_MODE || mode == MMCE_MODE
 static bool bgmDiscretionaryIoAllowed() { return bgmAllowed; }
 static void DelayThread(int) { ++sleeps; wanted = false; }
 static bool configGetInt(config_set_t *c, const char *, int *value) { *value = c->size; return c->size != 0; }
-static void configSetInt(config_set_t *c, const char *, int size) { c->size = size; }
+static int configSetInt(config_set_t *c, const char *, int size) { c->size = size; return 1; }
+static int configGetStr(config_set_t *c, const char *, const char **out) { *out = c->serial; return c->serial != NULL; }
+static const char *currentId = "";
+static int ps1RowIdCached(const char *, int, char *out, int size, const char *) {
+    snprintf(out, size, "%s", currentId);
+    return *out != '\0';
+}
 static config_set_t *configAlloc(int, void *, void *) { return new config_set_t{0, 0}; }
 static void configFree(config_set_t *c) { delete c; }
 static void sbSetConfigStatSize(int enabled) { statEnabled = enabled; }
 struct Source {
     void *game(item_list_t *, int) { return &row; }
+    int ps1RowKind(item_list_t *, int, int *ember) { *ember = 0; return 1; }
+    const char *prefix(item_list_t *) { return "mass0:/"; }
     void ps1Size(item_list_t *, base_game_info_t *g, config_set_t *c) {
         assert(statEnabled);
         if (!g->sizeMB) { ++sizeReads; g->sizeMB = 123; c->size = 123; }
         if (replaceDuringSize) ++itemConfigGeneration;
     }
     config_set_t *config(item_list_t *, int) {
-        assert(statEnabled); ++fullReads; return new config_set_t{456, 99};
+        assert(statEnabled); ++fullReads; return new config_set_t{456, 99, currentId};
     }
 };
 static Source source;
@@ -171,7 +189,7 @@ static void reset(item_list_t *list, int size) {
     itemConfig = new config_set_t{size, 42};
     itemConfigList = list; itemConfigId = 7; itemConfigGeneration = 1;
     wanted = bgmAllowed = true; statEnabled = replaceDuringSize = false;
-    fullReads = sizeReads = sleeps = 0; row.sizeMB = 0;
+    fullReads = sizeReads = sleeps = 0; row.sizeMB = 0; currentId = "";
 }
 int main() {
     reset(&ata, 128);
@@ -182,7 +200,16 @@ int main() {
     auto *original = itemConfig;
     menuResolveInfoSizeRequest(&ata, 7, 1);
     assert(fullReads == 0 && sizeReads == 1 && itemConfig == original);
-    assert(itemConfig->size == 123 && itemConfig->savedSetting == 42 && !statEnabled);
+    assert(itemConfig->size == 123 && itemConfig->savedSetting == 42 && itemConfig->uid == 1 && !statEnabled);
+    reset(&ata, 128);
+    currentId = "SLUS_012.34";
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 1 && sizeReads == 0 && !strcmp(itemConfig->serial, currentId));
+    reset(&ata, 0);
+    itemConfig->serial = "SLUS_999.99";
+    currentId = "SLUS_012.34";
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 1 && sizeReads == 0 && !strcmp(itemConfig->serial, currentId));
     reset(&ata, 0);
     row.sizeMB = 321;
     menuResolveInfoSizeRequest(&ata, 7, 1);

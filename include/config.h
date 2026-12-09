@@ -36,6 +36,7 @@ enum CONFIG_INDEX {
 #define CONFIG_ITEM_NAME             "#Name"
 #define CONFIG_ITEM_LONGNAME         "#LongName"
 #define CONFIG_ITEM_SIZE             "#Size"
+#define CONFIG_ITEM_PS1_CFG_ID       "#Ps1CfgId" // runtime: serial fallback used when this CFG was populated
 #define CONFIG_ITEM_FORMAT           "#Format"
 #define CONFIG_ITEM_MEDIA            "#Media"
 #define CONFIG_ITEM_SYSTEM           "#System"   // console axis (PS1/PS2); #Media stays the disc axis (CD/DVD) -- FR #49

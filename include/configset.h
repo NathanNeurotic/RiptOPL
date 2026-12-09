@@ -39,6 +39,7 @@ public:
 
     int type() const { return type_; }
     u32 uid() const { return uid_; }
+    void refreshUid(); // invalidate cached presentation values after a live runtime update
     const char *filename() const { return filename_; }
     // openFile()/openFileBuffer() resolve an "mc?" placeholder in place, so they need the real buffer.
     char *filenameForOpen() { return filename_; }

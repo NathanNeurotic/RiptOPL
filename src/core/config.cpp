@@ -694,6 +694,11 @@ void configEnd()
     }
 }
 
+void ConfigSet::refreshUid()
+{
+    uid_ = ++currentUID;
+}
+
 config_set_t *configAlloc(int type, config_set_t *configSet, const char *fileName)
 {
     u32 uid = ++currentUID;

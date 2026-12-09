@@ -660,16 +660,37 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
     if (list == NULL || configId < 0)
         return;
 
-    // If the browse worker has already loaded this PS1 row's size, there is no reason
-    // to open its CFG again (including the name/serial fallback).
+    // Reuse a direct PS1 row's CFG only if the serial fallback is still current.
+    // The memo lookup is string-only and runs on the existing I/O worker.
+    const auto reusablePs1Config = [&]() {
+        if (itemConfig == NULL || itemConfigList != list || itemConfigId != configId ||
+            libListRowView(list, configId) != LIB_VIEW_PS1 ||
+            !((list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST) ||
+              isMmceMode(list->mode) || list->mode == ETH_MODE ||
+              list->mode == UDPFS_MODE || list->mode == HDD_MODE))
+            return false;
+        const char *loadedId = NULL;
+        if (!configGetStr(itemConfig, CONFIG_ITEM_PS1_CFG_ID, &loadedId) || loadedId == NULL)
+            return false;
+        int ember = 0;
+        if (!gsOf(list)->ps1RowKind(list, configId, &ember))
+            return false;
+        const base_game_info_t *game = static_cast<const base_game_info_t *>(gsOf(list)->game(list, configId));
+        const char *root = gsOf(list)->prefix(list); // same root as sbPopulateConfigIn
+        if (game == NULL || root == NULL)
+            return false;
+        char id[VCD_ID_MAX] = {0};
+        ps1RowIdCached(game->name, ember ? PS1_ROW_CUE : PS1_ROW_VCD, id, sizeof(id), root);
+        return strcmp(loadedId, id) == 0;
+    };
+
+    // A measured size and current metadata need no further I/O.
     {
         raii::SemaLock lock(menuSemaId);
         if (!menuInfoSizeStillWanted(list, configId, generation))
             return;
         int size = 0;
-        if (itemConfig != NULL && itemConfigList == list && itemConfigId == configId &&
-            libListRowView(list, configId) == LIB_VIEW_PS1 &&
-            configGetInt(itemConfig, CONFIG_ITEM_SIZE, &size) && size > 0)
+        if (reusablePs1Config() && configGetInt(itemConfig, CONFIG_ITEM_SIZE, &size) && size > 0)
             return;
     }
 
@@ -691,11 +712,7 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
         raii::SemaLock lock(menuSemaId);
         if (!menuInfoSizeStillWanted(list, configId, generation))
             return;
-        if (itemConfig != NULL && itemConfigList == list && itemConfigId == configId &&
-            ((list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST) ||
-             isMmceMode(list->mode) || list->mode == ETH_MODE ||
-             list->mode == UDPFS_MODE || list->mode == HDD_MODE) &&
-            libListRowView(list, configId) == LIB_VIEW_PS1) {
+        if (reusablePs1Config()) {
             int size = 0;
             if (configGetInt(itemConfig, CONFIG_ITEM_SIZE, &size) && size > 0)
                 return;
@@ -719,8 +736,9 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
                 raii::SemaLock lock(menuSemaId);
                 if (menuInfoSizeStillWanted(list, configId, generation) &&
                     itemConfig != NULL && itemConfigList == list && itemConfigId == configId &&
-                    itemConfigGeneration == configGeneration)
-                    configSetInt(itemConfig, CONFIG_ITEM_SIZE, size);
+                    itemConfigGeneration == configGeneration &&
+                    configSetInt(itemConfig, CONFIG_ITEM_SIZE, size))
+                    itemConfig->refreshUid();
             }
         }
         if (sizeConfig != NULL)
