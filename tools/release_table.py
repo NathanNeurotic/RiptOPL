@@ -93,6 +93,19 @@ EXPERIMENTAL_NOTICE = ("RetroAchievements and IGR Menu are Experimental, Regular
                        "Reliability and Compatibility.")
 
 
+RA_LINK = "[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))"
+
+
+def link_ra_mentions(notes):
+    """Link prose without changing existing Markdown links, URLs or asset names."""
+    import re
+
+    pattern = (r'(`+[^`]*`+|!?\[[^\]\n]*\]\([^\)\n]*\)|'
+               r'<[^>\n]*>|https?://[^\s)\]>]+)|'
+               r'(?<![\w/-])RetroAchievements(?![\w/-])')
+    return re.sub(pattern, lambda m: m.group(0) if m.group(1) else RA_LINK, notes)
+
+
 def notice(kit_url):
     """The shared download buttons and compatibility warning."""
     name = kit_url.rsplit("/", 1)[1]

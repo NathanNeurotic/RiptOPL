@@ -430,7 +430,7 @@ def release_notes(options, sha, neutrino, version, repo="NathanNeurotic/RiptOPL"
     recommended = [(elf, "already installed: replace your " + elf + ", or use Check for Updates in RiptOPL.")]
     regular = EDITIONS["riptopl"]
     regular_kit = f"{base}/releases/download/{regular['tag']}/{versioned(kit_archive_name(regular), version)}"
-    return (
+    return release_table.link_ra_mentions(
         release_table.notice(regular_kit)
         + release_table.CHANGELOG_OPEN
         + f"**{display}** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
@@ -450,7 +450,7 @@ def release_notes(options, sha, neutrino, version, repo="NathanNeurotic/RiptOPL"
         + release_table.tables(names, downloads, version, kit_zip, recommended,
                                kit_why=("For RetroAchievements (experimental); includes required RA runtime." if options["ra"]
                                         else release_table.KIT_WHY))
-    )
+    ))
 
 
 def same_release_asset(remote, file):
