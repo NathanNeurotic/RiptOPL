@@ -49,6 +49,13 @@ enum MenuWatchStep {
     MENUWATCH_BOOT_PADS,     // white: controller scan and wait
     MENUWATCH_BOOT_SETTINGS, // grey: loading the settings (skipped with START)
     MENUWATCH_BOOT_INTRO,    // purple: intro screen, device start-up
+    // Appended outside the boot-stage range; no boot colour or timing changes.
+    MENUWATCH_UPDATE_WAIT,
+    MENUWATCH_UPDATE_DRAW,
+    MENUWATCH_UPDATE_QUEUE,
+    MENUWATCH_UPDATE_FINISH,
+    MENUWATCH_UPDATE_VSYNC,
+    MENUWATCH_UPDATE_RESULT,
 };
 
 #ifdef __OPLDIAG

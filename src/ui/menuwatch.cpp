@@ -86,7 +86,10 @@ static const char *stepName(int step)
                                         "boot: IO thread and menu setup (cyan)",
                                         "boot: controller scan and wait (white)",
                                         "boot: loading the settings (grey)",
-                                        "boot: intro screen and device start-up (purple)"};
+                                        "boot: intro screen and device start-up (purple)",
+                                        "updater: completion/status polling or yield", "updater: status draw",
+                                        "updater: graphics queue submission / HIRES sync", "updater: GS FINISH wait",
+                                        "updater: VBLANK wait", "updater: worker result / next prompt"};
 
     return (step > 0 && step < (int)(sizeof(names) / sizeof(names[0]))) ? names[step] : names[0];
 }
