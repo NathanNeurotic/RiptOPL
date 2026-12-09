@@ -7,7 +7,8 @@
   PS1 list out of both cores' libraries. See include/cuesupport.h for the measured Ember contract
   this implements, and docs/EMBER-INTEGRATION-PLAN.md for its derivation.
 
-  POSIX IO only -- the newlib port rejects direct fileXio use here, same rule as vcdsupport.c.
+  POSIX IO for ordinary paths. UDPFS size accounting uses raw directory records because
+  POSIX readdir discards the size that UDPFS already returned.
 */
 
 #include <ctype.h>
@@ -30,6 +31,10 @@
 #include "include/lang.h"
 #include "include/retrogem.h"
 #include "include/saveicon.h"
+
+#define NEWLIB_PORT_AWARE
+#include <fileXio_rpc.h>
+#include <io_common.h>
 
 // The one CUE support instance (declared in include/cuesupport.h). Constant-initialized: it owns
 // only the extension table the launch-path image probe matches against.
@@ -988,6 +993,31 @@ unsigned int cueGameSizeMB(const char *devPrefix, const char *name)
     cueBuildGamesDir(devPrefix, gamesDir, sizeof(gamesDir));
     if (gamesDir[0] == '\0' || snprintf(gameDir, sizeof(gameDir), "%s%c%s", gamesDir, cueSep(devPrefix), name) >= (int)sizeof(gameDir))
         return 0;
+    // UDPFS DREAD already returns file mode and the complete 64-bit size. Do not issue
+    // a GETSTAT RPC for every track. Keep a separate raw directory handle (never mix
+    // it with a POSIX DIR), and reject a failed listing rather than caching a partial size.
+    if (!strncmp(devPrefix, "udpfs:", 6)) {
+        int fd = fileXioDopen(gameDir);
+        if (fd < 0)
+            return 0;
+        iox_dirent_t entry;
+        int result;
+        while ((result = fileXioDread(fd, &entry)) > 0) {
+            entry.name[sizeof(entry.name) - 1] = '\0';
+            int len = (int)strlen(entry.name);
+            if (len < 5 || strcasecmp(entry.name + len - 4, ".bin") != 0)
+                continue;
+            if ((entry.stat.mode & 0xf000) == FIO_S_IFREG)
+                total += ((u64)entry.stat.hisize << 32) | (u32)entry.stat.size;
+            else if ((entry.stat.mode & 0xf000) != FIO_S_IFDIR &&
+                     snprintf(filePath, sizeof(filePath), "%s%c%s", gameDir, cueSep(devPrefix), entry.name) < (int)sizeof(filePath) &&
+                     stat(filePath, &st) == 0 && S_ISREG(st.st_mode))
+                total += (u64)st.st_size; // preserve the existing fallback for nonstandard entries
+        }
+        fileXioDclose(fd);
+        return result == 0 ? (unsigned int)(total >> 20) : 0;
+    }
+
     DIR *dir = opendir(gameDir);
     if (dir == NULL)
         return 0;

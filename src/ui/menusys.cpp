@@ -2742,7 +2742,8 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
     // three draw functions that consume the config argument. It is per-FAMILY, so the info screen
     // still loads what it needs the moment it is shown.
     // SaveIcon reads the row's VMC names from that config too -- but only while 3D Save Icons is on.
-    if ((elems->needsItemConfig || (elems->needsSaveIconConfig && gEnableSaveIcons)) && menuCanRequestItemConfig(list))
+    // PS1 save icons use their source's dedicated card paths, never the game's CFG.
+    if ((elems->needsItemConfig || (elems->needsSaveIconConfig && gEnableSaveIcons && menuSelectedRowView(list) != LIB_VIEW_PS1)) && menuCanRequestItemConfig(list))
         _menuRequestConfig();
 
     // Deep VCD ID inspection is cosmetic and must be explicit-theme-demand only. ItemText is

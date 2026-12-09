@@ -694,8 +694,13 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     // that claim evicted a visible cover, after every rebuild.
     {
         GSTEXTURE *adopted;
-        if (cache->adoptFallback(name, cacheId, cacheUid, &adopted))
+        if (cache->adoptFallback(name, cacheId, cacheUid, &adopted)) {
+            // Adopted pending work needs the same current focus generation and promotion
+            // as a normal cache hit. Otherwise the worker may cancel it before reading.
+            if (adopted == NULL && *cacheId >= 0)
+                return cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority, false);
             return adopted;
+        }
     }
 
     // UID alone cannot tell which value owns the slot: when another value does (or an absence is
