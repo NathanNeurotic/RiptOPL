@@ -190,4 +190,7 @@ for path, signature, prefix in (
     assert at < body.index('host::app().deinit('), path
 barcode = function(cue, 'int cueResolveFirstDiscImage(')
 assert barcode.index('cueReadDiscList(') < barcode.index('cueResolveGameImage('), 'discs.txt decides disc 1'
+resolver = function(cue, 'int cueResolveGameImage(')
+assert 'while (best != 0 && (de = readdir(dir)) != NULL)' in resolver, 'do not read more entries after first usable CUE'
+assert exts.index('".cue"') < exts.index('".exe"') < exts.index('".bin"'), 'preserve Ember priority'
 print('PASS: five Ember legs emit the RetroGEM barcode before teardown')
