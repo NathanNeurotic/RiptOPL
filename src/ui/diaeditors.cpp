@@ -32,16 +32,6 @@ constexpr int KEYB_WIDTH = 12;
 constexpr int KEYB_HEIGHT = 4;
 constexpr int KEYB_ITEMS = (KEYB_WIDTH * KEYB_HEIGHT);
 
-void diaDrawBoundingBox(int x, int y, int w, int h, int focus)
-{
-    u64 color = focus ? gTheme->selTextColor : gTheme->textColor;
-
-    color |= GS_SETREG_RGBA(0, 0, 0, 0xFF);
-    color &= gColFocus;
-
-    rmDrawRect(x - 5, y, w + 10, h + 10, color);
-}
-
 // One on-screen keyboard key, drawn as a keycap the way Launchstation's keyboard draws its keys: a faint
 // cap behind every key so a tiny glyph ('.', ',', '`', '\'') still has a visible key around it, the
 // glyph centred in the cap in the theme's text colour (not uiTextColor, the dim blue that sank into the

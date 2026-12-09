@@ -12,7 +12,6 @@
 extern int diaScreenWidth;
 extern int diaScreenHeight;
 
-void diaDrawBoundingBox(int x, int y, int w, int h, int focus);
 int diaShowNumPad(char *text, int maxLen, int minv, int maxv);
 int diaShowColSel(unsigned char *r, unsigned char *g, unsigned char *b);
 struct UIItem *diaFindByID(struct UIItem *ui, int id);
