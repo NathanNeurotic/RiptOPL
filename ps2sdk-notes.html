@@ -28,7 +28,7 @@
 </header>
 <!-- experimental-notice:start -->
 <div class="exp-notice" role="alert">
-  <p class="exp-notice-title">RetroAchievements and IGR Menu are Experimental, Regular Build Kit Recommended for Best Reliability and Compatibility.</p>
+  <p class="exp-notice-title"><a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) and IGR Menu are Experimental, Regular Build Kit Recommended for Best Reliability and Compatibility.</p>
   <p class="exp-notice-sub">Regular Build Kit: <code>RIPTOPL-&lt;version&gt;.zip</code> from the <a href="https://github.com/NathanNeurotic/RiptOPL/releases/latest">latest release</a>.</p>
 </div>
 <!-- experimental-notice:end -->
@@ -212,7 +212,7 @@ against that commit. atad was added already reformatted and changed (<code>bcac6
 pin with whitespace ignored (<code>diff -w</code>), or follow its <code>/* FORK */</code> markers.</p>
 <h2 id="smbman">smbman</h2>
 <p>Our copy is ps2sdk's <code>iop/network/smbman</code> with five changes. ps2sdk has not changed those sources since
-<code>d44e0128</code> (2024-12-12). Every edition embeds our copy; before 2026-10-27 only the RetroAchievements
+<code>d44e0128</code> (2024-12-12). Every edition embeds our copy; before 2026-10-27 only the <a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>)
 edition did. Only the menu loads it; in-game SMB access uses RiptOPL's own driver in
 <code>modules/iopcore/cdvdman</code>.</p>
 <h3 id="a-short-write-is-reported-as-complete">A short write is reported as complete</h3>
@@ -384,7 +384,7 @@ This is horizonends's finding, posted on #908 on 2026-08-01. (Source.)</p>
 <h2 id="ps2ips">ps2ips</h2>
 <p>Our copy is ps2sdk's <code>iop/tcpip/tcpips/src/ps2ips.c</code> with five fixes; master has not changed the file
 since <code>8451bd58</code> (2026-07-09). Four fixes are marked "RA fix" in the source; the DNS fix is unmarked.
-Every edition embeds it, but only the RetroAchievements edition's own code calls the receive and DNS
+Every edition embeds it, but only the <a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) edition's own code calls the receive and DNS
 paths. The EE side stays ps2sdk's stock libps2ips, which a loader cannot change.</p>
 <h3 id="every-recv-that-returns-data-writes-16-bytes-past-an-ee-buffer">Every recv() that returns data writes 16 bytes past an EE buffer</h3>
 <p><strong>Still in master.</strong></p>
@@ -452,7 +452,7 @@ fails on master's code and passes on ours.</p>
 <h3 id="our-defect-fixed-a-receive-with-a-long-unaligned-tail-lost-data">Our defect, fixed: a receive with a long unaligned tail lost data</h3>
 <p>This was a defect in our copy, not in ps2sdk. Because of the 128-byte workaround above, when the unaligned
 tail of a receive was longer than 48 bytes, the IRX lowered the returned length after lwIP had already
-consumed the bytes, so a TCP stream silently lost up to 15 bytes. It affected the RetroAchievements
+consumed the bytes, so a TCP stream silently lost up to 15 bytes. It affected the <a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>)
 edition's TCP readers in <code>src/sources/ranet.cpp</code> and <code>src/sources/ratls_ps2.cpp</code>. Since 2026-10-27 our copy peeks with
 <code>MSG_PEEK</code> and then receives only the bytes whose tail fits (<code>rests_fit()</code>). lwIP 2.2's TCP peek copies
 from the first queued buffer and leaves it queued, so the second receive returns exactly what it asks

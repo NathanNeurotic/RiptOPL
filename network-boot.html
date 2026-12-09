@@ -28,7 +28,7 @@
 </header>
 <!-- experimental-notice:start -->
 <div class="exp-notice" role="alert">
-  <p class="exp-notice-title">RetroAchievements and IGR Menu are Experimental, Regular Build Kit Recommended for Best Reliability and Compatibility.</p>
+  <p class="exp-notice-title"><a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) and IGR Menu are Experimental, Regular Build Kit Recommended for Best Reliability and Compatibility.</p>
   <p class="exp-notice-sub">Regular Build Kit: <code>RIPTOPL-&lt;version&gt;.zip</code> from the <a href="https://github.com/NathanNeurotic/RiptOPL/releases/latest">latest release</a>.</p>
 </div>
 <!-- experimental-notice:end -->
@@ -390,7 +390,7 @@ unwritable bsd toml still returns to the menu with its message.</p>
 
 <p>On the OPL core the game keeps the network: after the IOP reset OPL reloads the same block driver
 the menu used, gives it the static PS2 IP from <b>Settings → Network</b>, and fakes the game's own DEV9
-and SMAP modules. There is no RetroAchievements telemetry and no in-game UDPTTY on that path. UDPBD
+and SMAP modules. There is no <a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) telemetry and no in-game UDPTTY on that path. UDPBD
 reads at most 16 KiB per request. If the block driver does not start, the screen blinks red and the
 console stops instead of hanging on black. <b>Not tested on hardware yet.</b></p>
 
@@ -712,7 +712,7 @@ Each network transport loads its modules once per boot. If an SMB driver is alre
   <li>The server must offer <b>SMB 3.0</b> on TCP <b>445</b> with NTLM login and no signing or encryption, such as the PS2 Servers <b>SMBv3</b> card on port 445. The <b>SMB Version</b> row does not apply.</li>
   <li>Use plain ASCII user names and passwords of at most 31 characters.</li>
   <li>A game with a VMC, a ZSO or UL image, a port other than 445, or a Neutrino folder without the SMB files launches on OPL's core with a warning instead.</li>
-  <li>The RetroAchievements kit's NULD (formerly ORBIT) runtime does not have this backend yet.</li>
+  <li>The <a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) kit's NULD (formerly ORBIT) runtime does not have this backend yet.</li>
 </ul>
 
 <p>Full setup and limits: <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/NEUTRINO.md#smb-through-neutrino-experimental">SMB through Neutrino</a>. <b>Not tested on hardware.</b></p>
