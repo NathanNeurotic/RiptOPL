@@ -253,8 +253,9 @@ static MmceSlotState slot;
 static item_list_t list;
 static int ioPutRequestUnlessWaiting(int request, void *data) { assert(request == IO_MENU_UPDATE_DEFFERED && data == &list.mode); queued++; return 0; }
 static MmceSlotState *mmceSlotStateOf(item_list_t *) { return &slot; }
+#define GLC_MMCE 6
 static int fillResult, fillCalls, needsRetry;
-static int ps1FillGameList(const char *root, void *, int &) {
+static int ps1ReadCachedList(const char *root, void *, int &, int, int, int) {
     assert(!strcmp(root, "mmce1:/"));
     fillCalls++;
     return fillResult;
