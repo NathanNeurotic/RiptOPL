@@ -324,6 +324,14 @@ int main() {
     reset(&ata, 128);
     currentId = "SLUS_012.34";
     infoScreen = false;
+    menuPs1IdResolved("Other", PS1_ROW_VCD, currentId);
+    menuPs1IdResolved("Game", PS1_ROW_CUE, currentId);
+    menuPs1IdResolved("Game", PS1_ROW_VCD, "SLUS_999.99");
+    assert(queueCalls == 0 && itemConfigSerialRefreshGeneration == 0);
+    itemConfig->serial = currentId;
+    menuPs1IdResolved("Game", PS1_ROW_VCD, currentId);
+    assert(queueCalls == 0 && itemConfigSerialRefreshGeneration == 0);
+    itemConfig->serial = "";
     menuPs1IdResolved("Game", PS1_ROW_VCD, currentId);
     assert(queueCalls == 0 && itemConfigSerialRefreshGeneration == itemConfigGeneration);
     _menuRequestConfig();

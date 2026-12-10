@@ -845,13 +845,6 @@ static void menuQueueInfoSize(const char *resolvedName, int resolvedKind, const 
             SignalSema(menuSemaId);
             return;
         }
-        if (!guiScreenInInfo()) {
-            // Browse-time config is refreshed only if the theme requests it again.
-            // Leave the old object alive for a dialog that may still be using it.
-            itemConfigSerialRefreshGeneration = itemConfigGeneration;
-            SignalSema(menuSemaId);
-            return;
-        }
         int ember = 0;
         const base_game_info_t *game = static_cast<const base_game_info_t *>(gsOf(list)->game(list, configId));
         char memoBuf[64];
@@ -863,6 +856,13 @@ static void menuQueueInfoSize(const char *resolvedName, int resolvedKind, const 
             !ps1RowIdCached(game->name, resolvedKind, currentId, sizeof(currentId), root) ||
             strcmp(currentId, resolvedId) ||
             (configGetStr(itemConfig, CONFIG_ITEM_PS1_CFG_ID, &loadedId) && loadedId != NULL && !strcmp(loadedId, currentId))) {
+            SignalSema(menuSemaId);
+            return;
+        }
+        if (!guiScreenInInfo()) {
+            // Browse-time config is refreshed only if the theme requests it again.
+            // Leave the old object alive for a dialog that may still be using it.
+            itemConfigSerialRefreshGeneration = itemConfigGeneration;
             SignalSema(menuSemaId);
             return;
         }
