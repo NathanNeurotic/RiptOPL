@@ -42,7 +42,7 @@ HARNESS = r'''
 #define MAX_BDM_DEVICES 10
 #define BDM_TYPE_USB 7
 #define LOG(...) ((void)0)
-static int writes, failWrite, failRestore, noSpace, corruptWrite, mc0Absent, mc1Absent, mkdirDeny;
+static int writes, failWrite, failRestore, noSpace, corruptWrite, mc0Absent, mc1Absent, mkdirDeny, mc0RootFail;
 static const char *deny;
 static const char *mapped(const char *p) {
  static char b[8][512];static unsigned next;
@@ -69,6 +69,7 @@ static int hostMkdir(const char *p,int mode) {
 static int hostUnlink(const char *p) {return unlink(mapped(p));}
 static DIR *hostOpendir(const char *p) {
  if((!strncmp(p,"mc0:",4)&&mc0Absent)||(!strncmp(p,"mc1:",4)&&mc1Absent)){errno=ENODEV;return NULL;}
+ if(!strcmp(p,"mc0:/")&&mc0RootFail){errno=EIO;return NULL;}
  return opendir(mapped(p));
 }
 static int vcdFindPopstarterMc(char *out,int n) {
@@ -178,6 +179,14 @@ int main(void) {
  unlink(ip0);unlink(srv0);mc0Absent=1;
  CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(ip1,ip) && equals(srv1,srv));
  mc0Absent=0;
+ // Transient root-opendir failure on mc0 must still probe mc0 DAT before treating it as absent.
+ unlink(ip1);unlink(srv1);mkdir("MC0/POPSTARTER",0777);
+ put(ip0,ip);put("udpfs:/POPS/IPCONFIG.DAT","different game config");
+ mc0RootFail=1;
+ CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(ip0,ip));
+ deny=ip0;
+ CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")!=0);
+ deny=NULL;mc0RootFail=0;
  printf("POPS UDPFS: %d population, precedence, config and rollback checks passed\n",checks);return 0;
 }
 '''
