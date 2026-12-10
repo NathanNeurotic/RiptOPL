@@ -382,6 +382,20 @@ def source_checks():
           "void diagSetWatchStep(int step)" in diag and "int diagGetWatchStep(void)" in diag and
           "diagSetWatchStep(step);" in watchdog and "stepName(diagGetWatchStep())" in watchdog,
           "renderer checkpoints must use platform-owned state read by the UI watchdog")
+    end_frame = renderer[renderer.index("void Renderer::endFrame(bool updaterWait)"):renderer.index("void Renderer::discardFrame(")]
+    check("updater_gs_finish_wait",
+          "!(GS_CSR_FINISH)" not in end_frame and
+          "constexpr u64 finish = 1u << 1;" in end_frame and
+          "while (!(*GS_CSR & finish))" in end_frame,
+          "non-HIRES updater frames must mask bit 1 directly instead of using unparenthesized GS_CSR_FINISH")
+    renderer_init = renderer[renderer.index("void Renderer::init()"):renderer.index("int Renderer::setMode(int force)")]
+    renderer_set_mode = renderer[renderer.index("int Renderer::setMode(int force)"):renderer.index("void Renderer::getScreenExtentsNative(")]
+    check("hires_priority_on_render_thread",
+          "renderThread_ = GetThreadId();" in renderer_init and
+          "targetThread != callerThread" in renderer_set_mode and
+          "ChangeThreadPriority(targetThread, raisedPriority);" in renderer_set_mode and
+          "ChangeThreadPriority(callerThread, callerPriority);" in renderer_set_mode,
+          "off-thread HIRES initialization must transfer priority 2 to the render thread and restore the caller")
     panel = (ROOT / "src/ui/settingsnav.cpp").read_text(encoding="utf-8").split("void setuiMessageFrame(int behind)", 1)[1].split("\n}\n", 1)[0]
     plasma = (ROOT / "src/gfx/plasma.cpp").read_text(encoding="utf-8").split("void PlasmaBackground::drawStill(", 1)[1].split("\n}\n", 1)[0]
     check("update_draws_still_plasma", "guiRenderTextScreen(text, !updateStatus_ && !updaterWait_, updaterWait_)" in wait and

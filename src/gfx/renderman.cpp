@@ -277,9 +277,12 @@ void Renderer::endFrame(bool updaterWait)
             // Yield to the update worker while the GIF/GS owns this frame.
             // Do not abandon an unfinished queue: the texture manager must not
             // release pixels or reuse buffers still referenced by DMA.
+            // gsInit.h defines GS_CSR_FINISH without outer parentheses, so negating it parses as
+            // (!((*GS_CSR) >> 1)) & 1 and exits early whenever any upper CSR bit is set.
+            constexpr u64 finish = 1u << 1;
             const clock_t start = clock();
             bool reported = false;
-            while (!(GS_CSR_FINISH)) {
+            while (!(*GS_CSR & finish)) {
                 if (!reported && (clock_t)(clock() - start) >= CLOCKS_PER_SEC) {
                     diagLog("Update: GS FINISH still pending after 1 s");
                     reported = true;
@@ -378,6 +381,7 @@ static void rmVSyncEnd(int &handler)
 
 void Renderer::init()
 {
+    renderThread_ = GetThreadId();
     short int mode = gsKit_check_rom();
 
     rm_mode_table[RM_VMODE_AUTO].mode = mode;
@@ -477,13 +481,35 @@ int Renderer::setMode(int force)
             // otherwise one visit to a 704-wide, 720p or 1080i mode left the GUI thread (31 since
             // main) at 2 until reboot, above the background-music threads (30/31) it normally yields
             // to, in every mode chosen after it.
-            // setMode can also run on the IO worker (applyConfig from _loadConfig), so the thread is
-            // recorded, not assumed to be guiThreadID.
+            // setMode can also run on the IO worker (applyConfig from _loadConfig), so the priority
+            // bump is transferred to the render/GUI thread instead of elevating the IO worker above it.
             ee_thread_status_t status;
-            hiresThread_ = GetThreadId();
-            hiresPriority_ = (ReferThreadStatus(hiresThread_, &status) >= 0) ? status.current_priority : -1;
+            const int callerThread = GetThreadId();
+            const int callerPriority = (ReferThreadStatus(callerThread, &status) >= 0) ? status.current_priority : -1;
+            const int targetThread = (renderThread_ >= 0) ? renderThread_ : callerThread;
+            hiresThread_ = targetThread;
+            if (targetThread == callerThread)
+                hiresPriority_ = callerPriority;
+            else
+                hiresPriority_ = (ReferThreadStatus(targetThread, &status) >= 0) ? status.current_priority : -1;
             gsKit_hires_init_screen(gsGlobal, rm_mode_table[vmode_].passes);
             rmHiresGuardInit();
+            if (targetThread != callerThread) {
+                const int raisedPriority = (ReferThreadStatus(callerThread, &status) >= 0) ? status.current_priority : -1;
+                if (raisedPriority >= 0 && raisedPriority != callerPriority) {
+                    if (hiresPriority_ >= 0)
+                        ChangeThreadPriority(targetThread, raisedPriority);
+                    else {
+                        hiresThread_ = -1;
+                        hiresPriority_ = -1;
+                    }
+                    if (callerPriority >= 0)
+                        ChangeThreadPriority(callerThread, callerPriority);
+                } else {
+                    hiresThread_ = -1;
+                    hiresPriority_ = -1;
+                }
+            }
             gsGlobal->PrimAlphaEnable = GS_SETTING_ON;
         } else {
             gsKit_init_screen(gsGlobal);
