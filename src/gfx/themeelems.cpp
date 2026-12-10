@@ -1354,10 +1354,11 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
             libListRowView(list, item->id) == LIB_VIEW_PS1) {
             const bool idOnly = gPs1ArtNaming == PS1_ART_ID;
             cacheUpdateSelectedFocus(list, startup, isPriority);
-            // Neighbours can use a cached serial or the row name. Only the
-            // highlighted game may open a disc image to find its artwork key.
+            // Give the highlighted game's serial first claim on I/O. Visible
+            // neighbours can resolve on idle frames; deep lookahead is cache-only.
             const bool selected = isPriority == 1;
-            const int idState = gsOf(list)->ps1ArtId(list, item->id, startup, id, sizeof(id), selected, idOnly, selected);
+            const bool verifyId = selected || (isPriority != ART_REQUEST_LOOKAHEAD && !cacheHasPendingArt());
+            const int idState = gsOf(list)->ps1ArtId(list, item->id, startup, id, sizeof(id), verifyId, idOnly, selected);
             if (idState > 0) {
                 if (idOnly)
                     return cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority, false, true);
