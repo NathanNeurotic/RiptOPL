@@ -178,6 +178,7 @@ udpfs = read("src/sources/udpfssupport.cpp")
 run("pops_launch", r'''
 #include <cassert>
 #include <cerrno>
+#include <cstdint>
 #include <cstring>
 #include <cstdio>
 #include <strings.h>
@@ -195,7 +196,7 @@ static std::vector<int> events;
 static const char *_l(int id) { return reinterpret_cast<const char*>(long(id + 1)); }
 namespace host {
 struct Ui {
-    void msgBox(const char *text, int, void*) { error = int(reinterpret_cast<long>(text)) - 1; }
+    void msgBox(const char *text, int, void*) { error = int(reinterpret_cast<intptr_t>(text)) - 1; }
     void missingFile(const char *text, const char*) { msgBox(text, 0, nullptr); }
     void renderTextScreen(const char*) { events.push_back(1); }
 };
