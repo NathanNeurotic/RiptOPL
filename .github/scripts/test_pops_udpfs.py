@@ -180,10 +180,16 @@ int main(void) {
  CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(ip1,ip) && equals(srv1,srv));
  mc0Absent=0;
  // Transient root-opendir failure on mc0 must still probe mc0 DAT before treating it as absent.
- unlink(ip1);unlink(srv1);mkdir("MC0/POPSTARTER",0777);
+ mkdir("MC0/POPSTARTER",0777);
  put(ip0,ip);put("udpfs:/POPS/IPCONFIG.DAT","different game config");
+ put(ip1,"192.168.1.30 255.255.255.0 0.0.0.0\n");
  mc0RootFail=1;
  CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(ip0,ip));
+ CHECK(vcdReadPopsUdpfsNet(&c)==0 && !c.invalid && c.ps2Ip[3]==20);
+ changed=c;changed.ps2Ip[3]=25;
+ CHECK(vcdWritePopsUdpfsNet(&changed)==0 &&
+       equals(ip0,"192.168.1.25 255.255.255.0 0.0.0.0\n") &&
+       equals(ip1,"192.168.1.30 255.255.255.0 0.0.0.0\n"));
  deny=ip0;
  CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")!=0);
  deny=NULL;mc0RootFail=0;
