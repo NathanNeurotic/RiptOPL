@@ -96,7 +96,7 @@ typedef struct cue_disc_list
     char names[CUE_MAX_DISCS][CUE_NAME_MAX];
 } cue_disc_list_t;
 
-// Launch-time only: 0 = no discs.txt (folder launch), >0 = ordered CUE entries, -1 = unreadable or
+// Optional manifest: 0 = no discs.txt (folder launch), >0 = ordered CUE entries, -1 = unreadable or
 // malformed. Only a successful result allocates *outList; the caller frees it.
 int cueReadDiscList(const char *devPrefix, const char *folder, cue_disc_list_t **outList);
 // "<folder>/<disc>" for Ember, and the disc's device path, without changing the folder identity.
