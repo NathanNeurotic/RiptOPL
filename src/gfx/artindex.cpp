@@ -71,14 +71,14 @@ unsigned int ArtIndex::hashName(const char *s, size_t n)
     return h;
 }
 
-// Where a picture's extension starts (its last '.') when it is .png, .jpg or .jpeg in any letter case; -1 otherwise.
+// Where a picture's extension starts (its last '.') when it is .png in any letter case; -1 otherwise.
 int ArtIndex::pictureExt(const char *name)
 {
     const char *dot = strrchr(name, '.');
 
     if (dot == NULL || dot == name)
         return -1;
-    if (strcasecmp(dot, ".png") && strcasecmp(dot, ".jpg") && strcasecmp(dot, ".jpeg"))
+    if (strcasecmp(dot, ".png"))
         return -1;
     return (int)(dot - name);
 }
@@ -200,7 +200,7 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
         return slot;
     }
 
-    // The pictures' real names (RIPPS2 build 115), so findPicture can answer for any letter case and for .jpg.
+    // The pictures' real names (RIPPS2 build 115), so findPicture can answer for PNG in any letter case.
     // Best effort: if either buffer cannot be had, or the names outgrow kNamesMax, the slot keeps no names.
     Pic *pics = (Pic *)malloc(kMaxEntries * sizeof(Pic));
     int picCount = 0, namesUsed = 0, namesSize = 16 * 1024;
@@ -448,8 +448,8 @@ int ArtIndex::findPicture(const char *stemPath, char *out, int outSize)
         // A hash match is only a maybe: the name must be exactly base plus one picture extension.
         if (strncasecmp(name, base, baseLen) != 0 || name[baseLen] != '.' || strchr(&name[baseLen + 1], '.') != NULL)
             continue;
-        if (best == NULL || !strcasecmp(&name[baseLen], ".png")) // a PNG first, as the probes always went
-            best = name;
+        best = name; // pictureExt admitted only PNG entries
+        break;
     }
 
     if (gen_ != genBefore)
