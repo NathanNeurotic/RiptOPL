@@ -611,7 +611,8 @@ assert 'sbPopulateConfigIn(g, gHDDPrefix, "/", NULL, memoRoot)' in hdd_cfg
 assert 'gsOf(list)->ps1IdRoot(list, configId, partition, sizeof(partition))' in function(menusys, 'static void menuResolveInfoSizeRequest(')
 assert 'gsOf(list)->ps1IdRoot(list, configId, partition, sizeof(partition))' in function(menusys, 'static void menuQueueInfoSize(')
 read_title_cfg = function(cfgtitle, 'static config_set_t *readListTitleConfig(')
-assert 'gsOf(support)->ps1IdRoot(support, id, partition, sizeof(partition))' in read_title_cfg
+assert 'gsOf(support)->ps1IdRoot(support, id, memoBuf, sizeof(memoBuf))' in read_title_cfg
+assert 'const char *idRoot = memoRoot != NULL ? memoRoot : root;' in read_title_cfg
 assert 'snprintf(path, sizeof(path), "%sCFG%s%s.cfg", prefix, sep, idKey)' in read_title_cfg
 
 # CFG/<id>.cfg: executed against a fake config set. Zero disc IO (cached id only), never written.
