@@ -20,7 +20,8 @@ def function(signature):
 
 
 methods = "\n\n".join(function(s) for s in (
-    "static int menuConfigSourceMode(", "config_set_t *menuLoadConfig()",
+    "static int menuConfigSourceMode(", "static bool menuSerialConfigRefreshPending()",
+    "static config_set_t *menuBorrowItemConfig()", "config_set_t *menuLoadConfig()",
     "config_set_t *gameMenuLoadConfig(", "static int menuCanRequestItemConfig(",
 ))
 program = r'''
@@ -29,7 +30,7 @@ program = r'''
 enum { FAV_MODE, MMCE_MODE, MMCE_MODE1, APP_MODE, HDD_MODE };
 static inline int isMmceMode(int mode) { return mode == MMCE_MODE || mode == MMCE_MODE1; }
 constexpr int MENU_APP_CONFIG_IDLE_FRAMES = 1, MENU_MMCE_CONFIG_IDLE_FRAMES = 3;
-struct config_set_t { int serial; };
+struct config_set_t { int serial; bool modified() const { return false; } };
 struct item_list_t { int mode; };
 struct UIItem {};
 struct Row { struct { int id; } item; } row{{8}};
@@ -38,7 +39,7 @@ struct Menu { Item *item; } menu;
 static Menu *selected_item = &menu;
 static config_set_t *itemConfig;
 static item_list_t *itemConfigList;
-static unsigned int itemConfigGeneration;
+static unsigned int itemConfigGeneration, itemConfigSerialRefreshGeneration;
 static int itemConfigId = -1, actionStatus, menuSemaId, depth, reads, frees, flushes;
 static int guiInactiveFrames, ownerMode, mmceCancels, otherCancels;
 static bool failRead, duplicate, switchList;

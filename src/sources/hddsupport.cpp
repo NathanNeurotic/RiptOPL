@@ -3130,8 +3130,12 @@ static u32 hddVcdResolveSize(int id, u8 *format = NULL)
 
     snprintf(mountSrc, sizeof(mountSrc), "hdd0:%s", part);
     const bool liveHome = gHDDPrefix != NULL && !strcmp(gOPLPart, mountSrc);
-    if (!liveHome && fileXioMount("pfs1:", mountSrc, FIO_MT_RDONLY) != 0)
-        return 0;
+    if (!liveHome) {
+        // Recover the scratch slot if the previous unmount was busy.
+        fileXioUmount("pfs1:");
+        if (fileXioMount("pfs1:", mountSrc, FIO_MT_RDONLY) != 0)
+            return 0;
+    }
     const char *root = liveHome ? "pfs0:/" : "pfs1:/";
     if (ember) {
         sizeMB = cueGameSizeMB(root, name, image);

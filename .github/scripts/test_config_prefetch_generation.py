@@ -11,6 +11,8 @@ def function(signature):
     return source[start:source.index("\n}", start) + 2]
 
 methods = "\n".join(function(s) for s in (
+    "static bool menuSerialConfigRefreshPending()", "static bool menuSerialConfigReadSucceeded(",
+    "static config_set_t *menuBorrowItemConfig()",
     "static void _menuLoadConfigAsync()", "static void _menuRequestConfig()",
     "void menuInvalidateConfig()", "static void menuNextH()", "static void menuPrevH()",
 ))
@@ -18,7 +20,13 @@ program = r'''
 #include <cassert>
 #include <cstdio>
 #include <vector>
-struct config_set_t { int serial; bool modified() const { return false; } };
+struct config_set_t { int serial; const char *ps1Id = nullptr; bool modified() const { return false; } };
+#define CONFIG_ITEM_PS1_CFG_ID "#Ps1CfgId"
+static int configGetStr(config_set_t *config, const char *, const char **value)
+{
+    *value = config->ps1Id;
+    return *value != nullptr;
+}
 struct item_list_t { int delay; } first{1}, second{1};
 struct Row { struct { int id; bool isFolder=false; } item; } row{{1}};
 struct Item { void *userdata; Row *current; int visible=1; } item{&first,&row};
@@ -33,7 +41,8 @@ static int itemConfigId=-1, menuSemaId, actionStatus, guiInactiveFrames=9, guiFr
 static unsigned char itemConfigWorkerPending;
 static unsigned int itemConfigGeneration, itemConfigSerialRefreshGeneration, itemConfigRetryFrame;
 static int reads, frees, queues, scenario, waiterCalls, moves;
-static bool failQueue, failRead;
+static bool failQueue, failRead, reliableSerial;
+static config_set_t *borrowed;
 static std::vector<void *> pending;
 constexpr int IO_CUSTOM_SIMPLEACTION=1, IO_OK=0;
 static void WaitSema(int) { assert(depth++==0); }
@@ -45,6 +54,7 @@ static void menuFolderResetLeaving(Menu *) { assert(depth==1); ++moves; }
 constexpr int SFX_CURSOR=1;
 static void sfxPlay(int sound) { assert(!depth && sound==SFX_CURSOR); } // audio RPCs run outside menuSemaId (#980)
 static void _menuRequestConfig();
+static config_set_t *menuBorrowItemConfig();
 static void menuInvalidateConfig();
 static int ioPutRequest(int type,void *fn) { assert(!depth && type==IO_CUSTOM_SIMPLEACTION); ++queues; if(failQueue)return -1; pending.push_back(fn); return IO_OK; }
 struct Source { config_set_t *config(item_list_t *list,int id) {
@@ -54,9 +64,10 @@ struct Source { config_set_t *config(item_list_t *list,int id) {
         if (scenario==2) { item.userdata=&second; _menuRequestConfig(); item.userdata=&first; _menuRequestConfig(); }
         if (scenario==3) { menuInvalidateConfig(); _menuRequestConfig(); }
         if (scenario==4) { row.item.id=2; } // cursor moved but has not settled/requested yet
+        if (scenario==5) { WaitSema(menuSemaId); borrowed=menuBorrowItemConfig(); SignalSema(menuSemaId); }
     }
     (void)list; (void)id;
-    return failRead ? nullptr : new config_set_t{reads};
+    return failRead ? nullptr : new config_set_t{reads, reliableSerial ? "SLUS_012.34" : nullptr};
 } } source;
 static Source *gsOf(item_list_t *) { return &source; }
 @METHODS@
@@ -64,6 +75,7 @@ static void reset() {
     assert(!depth && !itemConfigWorkerPending); if(itemConfig)configFree(itemConfig);
     itemConfig=nullptr; itemConfigList=nullptr; itemConfigId=-1; itemConfigGeneration=0;
     itemConfigSerialRefreshGeneration=itemConfigRetryFrame=guiFrameId=0;
+    reliableSerial=false; borrowed=nullptr;
     row.item.id=1; item.userdata=&first; item.current=&row; menu.item=&item; selected_item=&menu;
     actionStatus=0; guiInactiveFrames=9; reads=frees=queues=scenario=0; failQueue=failRead=false; pending.clear();
 }
@@ -87,6 +99,22 @@ int main() {
     failQueue=false; _menuRequestConfig(); run(); assert(itemConfig && queues==2);
     reset(); failRead=true; _menuRequestConfig(); run(); assert(!itemConfig && !itemConfigWorkerPending);
     menuInvalidateConfig(); failRead=false; _menuRequestConfig(); run(); assert(itemConfig);
+    reset(); _menuRequestConfig(); run();
+    auto *good=itemConfig;
+    itemConfigSerialRefreshGeneration=itemConfigGeneration;
+    _menuRequestConfig(); run();
+    assert(itemConfig==good && reads==2 && frees==1);
+    guiFrameId=59; _menuRequestConfig(); assert(queues==2);
+    guiFrameId=60; reliableSerial=true; _menuRequestConfig(); run();
+    assert(itemConfig!=good && reads==3 && frees==2);
+    _menuRequestConfig(); assert(queues==3);
+    reset(); _menuRequestConfig(); run();
+    good=itemConfig;
+    itemConfigSerialRefreshGeneration=itemConfigGeneration;
+    reads=0; scenario=5; reliableSerial=true;
+    _menuRequestConfig(); run();
+    assert(borrowed==good && itemConfig==good && reads==1 && frees==1);
+    _menuRequestConfig(); assert(queues==2);
     reset(); _menuRequestConfig(); selected_item=nullptr; run(); assert(!reads && !itemConfig);
     reset(); _menuRequestConfig(); actionStatus=7; run(); assert(actionStatus==7); // browse worker cannot release a dialog waiter
     reset(); itemConfigList=&first; itemConfigId=0; guiInactiveFrames=0; _menuRequestConfig(); assert(!queues);
