@@ -177,14 +177,16 @@ int main() {
 udpfs = read("src/sources/udpfssupport.cpp")
 run("pops_launch", r'''
 #include <cassert>
+#include <cerrno>
 #include <cstring>
 #include <cstdio>
 #include <strings.h>
 #include <string>
 #include <vector>
 #define POPS_FOLDER "POPS"
+#define diagLog(...) ((void)0)
 enum { _STR_ERR_FILE_INVALID, _STR_POPSTARTER_NOT_FOUND, _STR_PLEASE_WAIT, _STR_BDMA_ERR_SPACE, _STR_BDMA_ERR_IO,
-       _STR_BDMA_ERR_OLD, _STR_BDMA_ERR_SRC, _STR_POPS_UDPFS_DRIVER_NOT_READY, O_RDONLY, VCD_PREFIX_MASS };
+       _STR_POPS_UDPFS_NET_ERR_IO, _STR_BDMA_ERR_OLD, _STR_BDMA_ERR_SRC, _STR_POPS_UDPFS_DRIVER_NOT_READY, O_RDONLY, VCD_PREFIX_MASS };
 constexpr int VCD_BDMA_UDPFS = 6;
 struct item_list_t { int mode; }; struct config_set_t {};
 static const char *udpfsPrefix = "udpfs:/";
@@ -260,7 +262,7 @@ int main() {
     equipError = -5; assert(!launch() && error == _STR_BDMA_ERR_OLD); equipError = -4;
     assert(!launch() && error == _STR_BDMA_ERR_SRC); equipError = 0;
     configError = -2; assert(!launch(VCD_BDMA_UDPFS) && error == _STR_BDMA_ERR_SPACE && !equips);
-    configError = -3; assert(!launch(VCD_BDMA_UDPFS) && error == _STR_BDMA_ERR_IO); configError = 0;
+    configError = -3; assert(!launch(VCD_BDMA_UDPFS) && error == _STR_POPS_UDPFS_NET_ERR_IO); configError = 0;
     events.clear(); ready = VCD_BDMA_UDPFS; clean = 0; source.launchVcd(&item, "title", nullptr);
     assert(!events.empty() && events.back() == 4);                     // RA module refused: no teardown
     for (missing = 1; missing <= 2; ++missing) assert(!launch(VCD_BDMA_UDPFS));
