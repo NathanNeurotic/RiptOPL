@@ -113,6 +113,7 @@ struct FakeSource {
     config_set_t *config(item_list_t *l, int i) { return l->itemGetConfig(l, i); }
     char *prefix(item_list_t *) { return const_cast<char *>("mass0:"); }
     char *rowPrefix(item_list_t *, int) { return const_cast<char *>("mass0:"); }
+    const char *ps1IdRoot(item_list_t *l, int i, char *, int) { return rowPrefix(l, i); }
     int ps1RowKind(item_list_t *l, int i, int *ember) { (void)l; *ember = ps1Ember[i]; return ps1Row[i]; }
 };
 static FakeSource sourceObject;
