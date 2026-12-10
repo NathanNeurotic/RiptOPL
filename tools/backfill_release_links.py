@@ -37,10 +37,6 @@ def main():
             updated = link_ra_mentions(body)
             if updated == body:
                 continue
-            if release.get("immutable"):
-                print(f"{tag}: immutable, skipped")
-                failures.append(tag)
-                continue
             print(f"{tag}: {len(updated) - len(body):+d} characters")
             if not args.apply:
                 continue

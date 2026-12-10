@@ -16,6 +16,7 @@
 #include "include/util.h"
 #include "include/sound.h"
 #include "include/setui.h"
+#include <algorithm>
 #include <time.h> // clock(), for the right stick's page slide
 
 #define UI_SETTINGS_SPACING_H 10
@@ -607,9 +608,11 @@ static void diaRenderItem(int x, int y, struct UIItem *item, int selected, int h
     // The row bar is drawn behind the text. Mark an actively edited value below its text, never with another
     // fill over it (#743). A thicker underline distinguishes editing from browsing a multi-control row.
     if (selected && (haveFocus || !diaRowBarShown ||
-                     (diaRowBarShown == DIA_ROW_BAR_PARTS && item->type != UI_BUTTON && item->type != UI_ENUM)))
-        rmDrawRect(x - 2, y + *h + 4, *w + 4, haveFocus ? 4 : 3,
+                     (diaRowBarShown == DIA_ROW_BAR_PARTS && item->type != UI_BUTTON && item->type != UI_ENUM))) {
+        const int underlineOffset = std::max(*h + 4, fntLineBottom(gTheme->fonts[0]));
+        rmDrawRect(x - 2, y + underlineOffset, *w + 4, haveFocus ? 2 : 1,
                    haveFocus || diaRowBarShown ? setuiAccent(0x80) : setuiInk(0x80));
+    }
 
     if (item->fixedWidth != 0) {
         int newSize;

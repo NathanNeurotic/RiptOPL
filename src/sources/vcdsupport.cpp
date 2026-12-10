@@ -1724,6 +1724,8 @@ int vcdSafeWriteFile(const char *dstPath, const void *buf, int len)
                 }
                 if (close(rfd) < 0 || !rok)
                     unlink(writePath);
+            } else {
+                unlink(writePath);
             }
         } else {
             unlink(writePath);
@@ -2706,38 +2708,31 @@ static int vcdPopsUdpfsConfigPath(const char *name, char *path, int pathSize)
 {
     static const char *roots[] = {"mc0:/", "mc1:/"};
     static const char *homes[] = {"mc0:/SYS-CONF", "mc1:/SYS-CONF"};
-    int probed[2] = {0, 0};
     int firstPresent = -1;
     for (int i = 0; i < 2; i++) {
-        DIR *root = opendir(roots[i]);
-        if (root == NULL)
-            continue;
-        closedir(root);
-        probed[i] = 1;
-        if (firstPresent < 0)
-            firstPresent = i;
+        // A root listing can fail even when the effective DAT is readable.
         snprintf(path, pathSize, "%s/%s", homes[i], name);
         int fd = open(path, O_RDONLY);
         if (fd >= 0) {
             close(fd);
             return 1;
         }
-        if (errno != ENOENT && errno != ENODEV)
+        const int fileError = errno;
+        DIR *root = opendir(roots[i]);
+        const int rootError = root == NULL ? errno : 0;
+        if (root != NULL) {
+            closedir(root);
+            if (firstPresent < 0)
+                firstPresent = i;
+        }
+        // The driver can report EIO opening a file on an empty slot.
+        if (fileError != ENOENT && fileError != ENODEV &&
+            !(fileError == EIO && rootError == ENODEV))
             return -3;
     }
     char card[64];
     if (vcdFindPopstarterMc(card, sizeof(card))) {
-        int idx = (card[2] == '1') ? 1 : 0;
         snprintf(path, pathSize, "%.4s/SYS-CONF/%s", card, name);
-        if (!probed[idx]) {
-            int fd = open(path, O_RDONLY);
-            if (fd >= 0) {
-                close(fd);
-                return 1;
-            }
-            if (errno != ENOENT && errno != ENODEV)
-                return -3;
-        }
         return 0;
     }
     if (firstPresent >= 0) {

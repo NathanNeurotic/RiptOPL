@@ -37,10 +37,14 @@ run("safe_file_io", r'''
 #include <cstring>
 #include <algorithm>
 enum { O_RDONLY, O_WRONLY, O_CREAT = 4, O_TRUNC = 8, SEEK_END, SEEK_SET, VCD_COPY_CHUNK = 4 };
-static bool full, closeFails, readFails, writeFails, zeroWrite, removed;
+static bool full, closeFails, readFails, writeFails, zeroWrite, removed, restoreOpenFails;
 static int sourceOffset, written, opens;
 static int vcdMcHasSpace(const char*, int) { return !full; }
-static int open(const char*, int flags, ...) { ++opens; return flags == O_RDONLY ? 1 : 2; }
+static int open(const char*, int flags, ...) {
+    ++opens;
+    if (restoreOpenFails && opens == 3) return -1;
+    return flags == O_RDONLY ? 1 : 2;
+}
 static int lseek(int, int, int mode) { return mode == SEEK_END ? 6 : 0; }
 static int read(int fd, void *out, int length) {
     assert(fd == 1); if (readFails) return -1;
@@ -48,14 +52,14 @@ static int read(int fd, void *out, int length) {
     memcpy(out, "abcdef" + sourceOffset, size); sourceOffset += size; return size;
 }
 static int write(int fd, const void *buf, int length) {
-    assert(fd == 2); if (writeFails) return -1; if (zeroWrite) return 0;
+    assert(fd == 2); if (writeFails || (restoreOpenFails && written)) return -1; if (zeroWrite) return 0;
     int size = std::min(length, 2); // Successful partial writes must be retried.
     assert(!memcmp(buf, "abcdef" + written, size)); written += size; return size;
 }
 static int close(int fd) { return fd == 2 && closeFails ? -1 : 0; }
 static int unlink(const char*) { removed = true; return 0; }
 static void reset() {
-    full = closeFails = readFails = writeFails = zeroWrite = removed = false;
+    full = closeFails = readFails = writeFails = zeroWrite = removed = restoreOpenFails = false;
     sourceOffset = written = opens = 0;
 }
 ''' + function(vcd, "static int vcdSafeCopyFile(") + "\n" + function(vcd, "int vcdSafeWriteFile(") + r'''
@@ -70,6 +74,9 @@ int main() {
     }
     reset(); closeFails = true;
     assert(vcdSafeWriteFile("broadcast", nullptr, 0) == -3 && removed);
+    reset(); restoreOpenFails = true;
+    assert(vcdSafeWriteFile("mc0:/SYS-CONF/SMBCONFIG.DAT", "abcdef", 6) == -3);
+    assert(written == 2 && opens == 3 && removed);
     reset(); readFails = true; assert(vcdSafeCopyFile("src", "dst") == -3 && removed);
     reset(); full = true; assert(vcdSafeWriteFile("dst", "abcdef", 6) == -2 && opens == 0 && !removed);
     reset(); full = true; assert(vcdSafeCopyFile("src", "dst") == -2 && opens == 1 && !removed);

@@ -172,6 +172,35 @@ class AttributionTests(unittest.TestCase):
         self.assertIn("https://github.com/RetroAchievements/rcheevos", linked)
         self.assertEqual(notes.link_ra_mentions(linked), linked)
 
+    def test_links_preserve_markdown_code_and_reference_links(self):
+        examples = (
+            "~~~text\nRetroAchievements\n~~~",
+            "    RetroAchievements in indented code\n\tRetroAchievements in tab-indented code",
+            "````text\n```\nRetroAchievements\n````",
+            "``RetroAchievements ` example``",
+            "[RetroAchievements][ra], ![RetroAchievements][], [RetroAchievements]",
+            '[ra]: https://retroachievements.org/ "RetroAchievements"',
+        )
+        protected = "\n\n".join(examples)
+        original = "RetroAchievements\n\n" + protected + "\n\nRetroAchievements"
+        link = notes.link_ra_mentions("RetroAchievements")
+        self.assertEqual(notes.link_ra_mentions(original), f"{link}\n\n{protected}\n\n{link}")
+
+    def test_backfill_only_updates_the_body_of_immutable_releases(self):
+        import backfill_release_links as backfill
+
+        release = {"draft": False, "immutable": True, "id": 1, "tag_name": "v1",
+                   "body": "RetroAchievements"}
+        draft = {**release, "draft": True, "id": 2, "tag_name": "draft"}
+        updated = notes.link_ra_mentions(release["body"])
+        endpoint = "repos/NathanNeurotic/RiptOPL/releases/1"
+        with patch.object(sys, "argv", ["backfill_release_links.py", "--apply"]), \
+             patch.object(backfill, "api", side_effect=[[[release, draft]], release, {"body": updated}]) as api, \
+             contextlib.redirect_stdout(io.StringIO()):
+            backfill.main()
+        self.assertEqual(api.call_count, 3)
+        api.assert_called_with(endpoint, "--method", "PATCH", "--input", "-", payload={"body": updated})
+
 
 if __name__ == "__main__":
     unittest.main()
