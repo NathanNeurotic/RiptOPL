@@ -117,7 +117,7 @@ class ChannelTests(unittest.TestCase):
     VERSION = '#define OPL_VERSION "v1.2.0-Beta-4000-abcdef0-PS2BUILD-Korium-GCC"\n'
     SUITE = {"ps2build_version": "ps2build 1", "components": {"ps2sdk": "abc"}, "ports": {"libogg": "def"}}
 
-    def make_root(self, root, sha, tamper=None, modular=None):
+    def make_root(self, root, sha, tamper=None, modular=None, missing_kit_file=None):
         kit = {**self.SUITE, "version": self.VERSION}
         write_manifest(root / "release-ra", **kit)
         (root / "release-ra" / "LICENSE-USMB2.txt").write_text("lgpl", encoding="utf-8")
@@ -125,6 +125,8 @@ class ChannelTests(unittest.TestCase):
             z.writestr("BUILD-MANIFEST.json", json.dumps(kit))
             for name in ("neutrino/neutrino.elf", "neutrino/modules/raagent.irx", "neutrino/ORBIT-RA.txt",
                          "neutrino/ORBIT-RA.json", "neutrino/LICENSE", *publish_lite.RA_KIT_FILES):
+                if name == missing_kit_file:
+                    continue
                 if name == "PFS2-HDD-Manager.url":
                     z.write(ROOT / "tools/pc" / name, name)
                 else:
@@ -177,6 +179,7 @@ class ChannelTests(unittest.TestCase):
                     self.assertEqual(z.read("PFS2-HDD-Manager.url").decode("ascii").splitlines(), [
                         "[InternetShortcut]", "URL=https://github.com/GDX-X/PFS2-HDD-Manager",
                     ])
+                    self.assertIn(b"PFS2-HDD-Manager.url", z.read("README.txt"))
                     # Only the loader's own folder: never the full loader's, never a bare ELF at the top.
                     self.assertEqual({n.split("/")[1] for n in names if n.startswith("APPS/")}, {folder})
                     self.assertNotIn(ra, names)
@@ -250,6 +253,15 @@ class ChannelTests(unittest.TestCase):
         self.assertEqual({line[66:] for line in compact.splitlines()},
                          support | updates | {f"RIPTOPLITE-RA-N-{version}.zip"})
         self.assertLess(len(compact.encode()), publish_lite.SUMS_LIMIT)
+
+    def test_a_kit_missing_the_hdd_manager_shortcut_is_refused(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            sha = "a" * 40
+            self.make_root(root, sha, missing_kit_file="PFS2-HDD-Manager.url")
+            with self.assertRaisesRegex(ValueError, r"RA install kit is missing PFS2-HDD-Manager\.url"):
+                publish_lite.assemble(root, sha)
+            self.assertFalse((root / publish_lite.CHANNEL).exists())
 
     def test_a_build_from_another_commit_is_refused(self):
         with tempfile.TemporaryDirectory() as temp:
