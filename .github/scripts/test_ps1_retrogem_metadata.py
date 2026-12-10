@@ -579,8 +579,10 @@ assert 'vcdBuildPopsDir(scanRoot, row->vcdFolder, dir, sizeof(dir))' in art_id
 assert 'hddPs1IdPartition(itemList, id, partition, sizeof(partition))' in art_id
 assert 'selected && verifyNamedId && known == -2' in art_id
 assert 'if (verifyNamedId && (known == 0 || (!idOnly && known > 0)))' in art_id and 'vcdRequestDisplayId(' not in art_id
-assert 'isPriority != ART_REQUEST_LOOKAHEAD' in elems
 consumer = function(elems, 'GSTEXTURE *getGameImageTextureEx(')
+assert 'const bool selected = isPriority == 1;' in consumer
+assert 'selected || (isPriority != ART_REQUEST_LOOKAHEAD && !cacheHasPendingArt())' in consumer
+assert 'sizeof(id), verifyId, idOnly, selected)' in consumer
 assert consumer.index('ps1ArtId(') < consumer.index('cacheGetTextureIdOrName(') < consumer.rindex('cacheGetTextureEx(')
 assert consumer.index('gPs1ArtNaming != PS1_ART_NAME') < consumer.index('ps1ArtId(')
 assert consumer.index('cacheUpdateSelectedFocus(list, startup, isPriority)') < consumer.index('ps1ArtId(')

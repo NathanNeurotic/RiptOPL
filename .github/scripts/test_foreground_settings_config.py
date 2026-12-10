@@ -20,7 +20,8 @@ def function(signature):
 
 
 methods = "\n\n".join(function(s) for s in (
-    "static int menuConfigSourceMode(", "config_set_t *menuLoadConfig()",
+    "static int menuConfigSourceMode(", "static config_set_t *menuBorrowItemConfig()",
+    "config_set_t *menuLoadConfig()",
     "config_set_t *gameMenuLoadConfig(", "static int menuCanRequestItemConfig(",
 ))
 program = r'''
@@ -38,7 +39,10 @@ struct Menu { Item *item; } menu;
 static Menu *selected_item = &menu;
 static config_set_t *itemConfig;
 static item_list_t *itemConfigList;
-static unsigned int itemConfigGeneration;
+static unsigned int itemConfigGeneration, itemConfigSerialRefreshGeneration;
+static item_list_t *infoSizeRequestList;
+static int infoSizeRequestId = -1;
+static unsigned int infoSizeRequestGeneration;
 static int itemConfigId = -1, actionStatus, menuSemaId, depth, reads, frees, flushes;
 static int guiInactiveFrames, ownerMode, mmceCancels, otherCancels;
 static bool failRead, duplicate, switchList;
