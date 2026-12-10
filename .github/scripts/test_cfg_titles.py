@@ -6,6 +6,7 @@ sort by that title; identity (item.text, startup, file name, Favorites, art, ren
 touched. Off (the default) reads nothing. src/cfgtitle.c is compiled against stubs.
 """
 import re
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -111,6 +112,7 @@ struct FakeSource {
     config_set_t *config(item_list_t *l, int i) { return l->itemGetConfig(l, i); }
     char *prefix(item_list_t *) { return const_cast<char *>("mass0:"); }
     char *rowPrefix(item_list_t *, int) { return const_cast<char *>("mass0:"); }
+    const char *ps1IdRoot(item_list_t *list, int id, char *, int) { return rowPrefix(list, id); }
     int ps1RowKind(item_list_t *l, int i, int *ember) { (void)l; *ember = ps1Ember[i]; return ps1Row[i]; }
 };
 static FakeSource sourceObject;
@@ -366,7 +368,7 @@ with tempfile.TemporaryDirectory() as tmp:
     src.write_text(harness + source + tests, encoding="utf-8")
     for flags in ([], ["-DRETROACHIEVEMENTS"]):  # standard and RA builds (badge prefix)
         exe = Path(tmp) / ("titles%s.exe" % ("_ra" if flags else ""))
-        subprocess.run(["c++", "-std=c++17", "-fsanitize=address,undefined", "-fno-omit-frame-pointer", "-no-pie", "-Wall", "-Werror", "-Wno-unused-function", *flags, str(src), "-o", str(exe)], check=True)
+        subprocess.run(["c++", "-std=c++17", *(["-fsanitize=address,undefined", "-fno-omit-frame-pointer", "-no-pie"] if os.name != "nt" else []), "-Wall", "-Werror", "-Wno-unused-function", *flags, str(src), "-o", str(exe)], check=True)
         subprocess.run([str(exe)], check=True)
 
 # Wiring: refresh after each scan; rows and sorting draw through the display name; off by default.

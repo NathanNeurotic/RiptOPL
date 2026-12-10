@@ -83,6 +83,7 @@ public:
     int ps1ArtId(item_list_t *itemList, int id, const char *startup, char *out, int outSize, bool requestId, bool idOnly, bool selected);
     // 1 and *ember for the PS1 row behind id (an Ember .CUE row or a POPSTARTER .VCD row), else 0.
     int ps1RowKind(item_list_t *itemList, int id, int *ember);
+    const char *ps1IdRoot(item_list_t *itemList, int id, char *buf, int bufSize);
 
     bool hasPrefix() const { return !(caps_ & OMIT_PREFIX); }
     bool hasGame() const { return !(caps_ & OMIT_GAME); }

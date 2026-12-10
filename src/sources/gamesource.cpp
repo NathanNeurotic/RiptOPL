@@ -4,6 +4,7 @@
 #include "include/gamesource.h"
 #include "include/cuesupport.h"  // cueIsCueEntry
 #include "include/supportbase.h" // sbResolvePs1Size
+#include "include/hddsupport.h"
 #include "include/vcdsupport.h"  // PS1_ROW_* + the PS1-row id memo
 
 GameSource::GameSource(short int mode_, char appsPriority_, unsigned char flags_, int delay_, int updateDelay_, unsigned caps)
@@ -50,6 +51,20 @@ int GameSource::ps1RowKind(item_list_t *itemList, int id, int *ember)
     return *ember || strcasecmp(row->extension, ".VCD") == 0;
 }
 
+const char *GameSource::ps1IdRoot(item_list_t *itemList, int id, char *buf, int bufSize)
+{
+    if (itemList == NULL)
+        return NULL;
+    if (itemList->mode == HDD_MODE) {
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
+        return hddPs1IdPartition(itemList, id, buf, bufSize) ? buf : NULL;
+#else
+        return NULL;
+#endif
+    }
+    return rowPrefix(itemList, id);
+}
+
 int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, char *out, int outSize, bool requestId, bool idOnly, bool selected)
 {
     // Favourites match the art value against fav identities (favGetArtMode); keep them name-keyed.
@@ -63,7 +78,10 @@ int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, cha
         kind = PS1_ROW_CUE;
     else if (strcasecmp(row->extension, ".VCD") != 0)
         return 0;
-    const char *root = rowPrefix(itemList, id);
+    char partition[64];
+    const char *root = ps1IdRoot(itemList, id, partition, sizeof(partition));
+    if (root == NULL)
+        return idOnly ? -1 : 0;
     const int state = gVcdSupport.rowIdCached(startup, kind, out, outSize, root, idOnly);
     if (requestId && (state == 0 || (selected && !idOnly)))
         ps1RowIdRequest(startup, kind, root, selected);

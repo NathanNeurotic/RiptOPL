@@ -701,7 +701,8 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
         if (!gsOf(list)->ps1RowKind(list, configId, &ember))
             return false;
         const base_game_info_t *game = static_cast<const base_game_info_t *>(gsOf(list)->game(list, configId));
-        const char *root = gsOf(list)->rowPrefix(list, configId);
+        char partition[64];
+        const char *root = gsOf(list)->ps1IdRoot(list, configId, partition, sizeof(partition));
         if (game == NULL || root == NULL)
             return false;
         char id[VCD_ID_MAX] = {0};
@@ -873,7 +874,8 @@ static void menuQueueInfoSize(const char *resolvedName, int resolvedKind, const 
         }
         int ember = 0;
         const base_game_info_t *game = static_cast<const base_game_info_t *>(gsOf(list)->game(list, configId));
-        const char *root = gsOf(list)->rowPrefix(list, configId);
+        char partition[64];
+        const char *root = gsOf(list)->ps1IdRoot(list, configId, partition, sizeof(partition));
         char currentId[VCD_ID_MAX] = {0};
         const char *loadedId = NULL;
         if (game == NULL || root == NULL || strcmp(game->name, resolvedName) ||

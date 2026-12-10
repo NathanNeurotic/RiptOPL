@@ -307,6 +307,10 @@ static size_t vcdSourceRootSize(const char *path)
 
 static int vcdSameSourceRoot(const char *dirPath, const char *sourceRoot)
 {
+    if (dirPath == NULL || sourceRoot == NULL)
+        return 0;
+    if (!strncmp(dirPath, "hdd0:", 5) || !strncmp(sourceRoot, "hdd0:", 5))
+        return strcmp(dirPath, sourceRoot) == 0;
     size_t dirSize = vcdSourceRootSize(dirPath), rootSize = vcdSourceRootSize(sourceRoot);
     if (dirSize != 0 && dirSize == rootSize && !strncmp(dirPath, sourceRoot, dirSize))
         return 1;
@@ -477,7 +481,11 @@ int VcdSupport::resolveRowId(const char *name, int kind, char *idOut, int idSize
     // The image is ground truth, and this is the SAME resolver (and, for Ember, the same disc-1
     // image) the RetroGEM barcode uses at launch, so a game reports one id to the theme, to the
     // scanner and to art/CFG metadata.
-    if (m->kind == PS1_ROW_CUE) {
+    if (!strncmp(m->dir, "hdd0:", 5)) {
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
+        found = hddReadPs1RowId(m->dir, name, kind, discId, sizeof(discId)) && discId[0] != '\0';
+#endif
+    } else if (m->kind == PS1_ROW_CUE) {
         char imagePath[640];
         found = cueResolveFirstDiscImage(m->dir, name, imagePath, sizeof(imagePath)) &&
                 retrogemGetPs1ImageGameID(imagePath, discId, sizeof(discId)) && discId[0] != '\0';

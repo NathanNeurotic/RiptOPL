@@ -8,6 +8,10 @@ int hddEquipPopstarterBdmaFromCommon(int mode, char *diag, int diagSize);
 // Hand visit() __common/POPS/, read only, when the HDD stack is already up (nothing is started for it).
 // Returns what visit() returned, 0 when the folder could not be reached.
 int hddVisitCommonPops(int (*visit)(const char *folder, void *arg), void *arg);
+// Exact APA owner of a published PS1 row (string work under the GUI frame lock).
+int hddPs1IdPartition(item_list_t *itemList, int id, char *out, int outSize);
+// IO worker only: read a PS1 ID on its recorded partition using a read-only scratch mount.
+int hddReadPs1RowId(const char *partition, const char *name, int kind, char *out, int outSize);
 
 #define HDD_MODE_UPDATE_DELAY MENU_UPD_DELAY_NOUPDATE
 

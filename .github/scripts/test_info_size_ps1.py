@@ -246,6 +246,7 @@ struct Source {
     void *game(item_list_t *, int) { return &row; }
     int ps1RowKind(item_list_t *, int, int *ember) { *ember = 0; return 1; }
     const char *rowPrefix(item_list_t *, int) { return "mass0:/"; }
+    const char *ps1IdRoot(item_list_t *list, int id, char *, int) { return rowPrefix(list, id); }
     void ps1Size(item_list_t *, base_game_info_t *g, config_set_t *c) {
         assert(statEnabled);
         if (!g->sizeMB) { ++sizeReads; g->sizeMB = 123; c->size = 123; c->format = "CUE"; }

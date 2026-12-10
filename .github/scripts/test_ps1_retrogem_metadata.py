@@ -22,6 +22,7 @@ texcache = (ROOT / 'src/gfx/texcache.cpp').read_text()
 gamesource = (ROOT / 'src/sources/gamesource.cpp').read_text()
 supportbase = (ROOT / 'src/sources/supportbase.cpp').read_text()
 cue = (ROOT / 'src/sources/cuesupport.cpp').read_text()
+hdd = (ROOT / 'src/sources/hddsupport.cpp').read_text()
 
 
 def function(source, signature):
@@ -72,6 +73,23 @@ static int cueResolveFirstDiscImage(const char *dev, const char *name, char *out
 @ROWS@
 @SKIP@
 @EXTRACT@
+#define FIO_MT_RDONLY 1
+static int mountCalls, unmountCalls, mountBusy;
+static const char *gHDDPrefix;
+static char gOPLPart[64], lastMount[64];
+static int fileXioMount(const char *slot, const char *partition, int flags) {
+    assert(!strcmp(slot, "pfs1:") && flags == FIO_MT_RDONLY);
+    ++mountCalls;
+    snprintf(lastMount, sizeof(lastMount), "%s", partition);
+    return mountBusy ? -1 : 0;
+}
+static int fileXioUmount(const char *slot) {
+    assert(!strcmp(slot, "pfs1:"));
+    ++unmountCalls;
+    return 0;
+}
+@PPLABEL@
+@HDDREAD@
 @CLASS@
 VcdSupport gVcdSupport;
 @MEMO@
@@ -224,6 +242,24 @@ int main(void)
     assert(queued == NULL);
     vcdInvalidateGameIds();
     assert(cached("Junk", PS1_ROW_VCD) == NULL);
+    gVcdSupport.noteScanDir("Same title", "hdd0:__.POPS1");
+    gVcdSupport.noteScanDir("Same title", "hdd0:__.POPS2");
+    strcpy(vcdDisc, "SLUS-01234");
+    ps1RowIdRequest("Same title", PS1_ROW_VCD, "hdd0:__.POPS1", true);
+    run();
+    assert(!strcmp(cachedOn("Same title", PS1_ROW_VCD, "hdd0:__.POPS1"), "SLUS_012.34"));
+    assert(!strcmp(lastMount, "hdd0:__.POPS1") && mountCalls == 1 && unmountCalls == 1);
+    assert(cachedOn("Same title", PS1_ROW_VCD, "hdd0:__.POPS2") == NULL);
+    mountBusy = 1;
+    assert(!hddReadPs1RowId("hdd0:__.POPS2", "Same title", PS1_ROW_VCD, id, sizeof(id)));
+    assert(mountCalls == 2 && unmountCalls == 1);
+    assert(hddReadPs1RowId("hdd0:PP.SLUS-00551.POPS.Game", "Game", PS1_ROW_VCD, id, sizeof(id)));
+    assert(!strcmp(id, "SLUS_005.51") && mountCalls == 2);
+    strcpy(gOPLPart, "hdd0:__.EMBER");
+    gHDDPrefix = "pfs0:/";
+    assert(hddReadPs1RowId(gOPLPart, "Ember", PS1_ROW_CUE, id, sizeof(id)));
+    assert(!strcmp(lastPath, "pfs0:/EMBER/games/Ember/Disc 1.cue"));
+    assert(mountCalls == 2 && unmountCalls == 1);
     puts("PASS: PS1 id memo -- kinds, disc-first, discs.txt disc 1, dedup, deferral, absence, re-point");
     return 0;
 }
@@ -389,7 +425,9 @@ with tempfile.TemporaryDirectory() as directory:
     folder = Path(directory)
     for label, source in (
         ('memo', MEMO_HARNESS.replace('@ROWS@', row_enum).replace('@SKIP@', skip).replace('@EXTRACT@', extract)
-                 .replace('@CLASS@', klass).replace('@MEMO@', memo)),
+                 .replace('@PPLABEL@', function(vcd, 'int vcdPopsPartitionTitleOffset('))
+               .replace('@HDDREAD@', function(hdd, 'int hddReadPs1RowId('))
+               .replace('@CLASS@', klass).replace('@MEMO@', memo)),
         ('art', ART_HARNESS.replace('@ART@', function(texcache, 'GSTEXTURE *cacheGetTextureIdOrName('))),
     ):
         cfile = folder / (label + '.cpp')
@@ -404,7 +442,7 @@ assert 'strcmp(content_[i].key, value) != 0' in function(artload, 'int ImageCach
 art_id = function(gamesource, 'int GameSource::ps1ArtId(')
 assert 'FAV_MODE' in art_id and 'APP_MODE' in art_id and 'cueIsCueEntry(row)' in art_id and '".VCD"' in art_id
 assert art_id.index('rowIdCached(') < art_id.index('ps1RowIdRequest(')
-assert 'rowPrefix(itemList, id)' in art_id
+assert 'ps1IdRoot(itemList, id' in art_id
 assert 'state == 0 || (selected && !idOnly)' in art_id
 assert 'isPriority != ART_REQUEST_LOOKAHEAD' in elems
 consumer = function(elems, 'GSTEXTURE *getGameImageTextureEx(')
@@ -416,7 +454,7 @@ assert 'cueReadDiscListWithImage(' in function(cue, 'int cueResolveFirstDiscImag
 # The caption reads the row's own core entry; the old VCD-only caption reader is gone.
 caption = function(elems, 'void drawItemText(')
 assert 'ps1RowKind(' in caption and 'ps1RowIdCached(startup, ember ? PS1_ROW_CUE : PS1_ROW_VCD' in caption
-assert 'gsOf(support)->rowPrefix(support, item->item.id)' in caption, 'PS1 caption must resolve source-specific memo root, including favourites'
+assert 'gsOf(support)->ps1IdRoot(support, item->item.id' in caption, 'PS1 caption must resolve source-specific memo root, including favourites'
 assert 'vcdDisplayIdCached' not in vcd + vcd_h + elems
 
 # CFG/<id>.cfg: executed against a fake config set. Zero disc IO (cached id only), never written.
