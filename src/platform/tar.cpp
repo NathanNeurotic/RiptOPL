@@ -368,7 +368,7 @@ static int tarParseFile(TarKind kind, const char *path)
             if (basename != NULL)
                 cleanName = basename + 1;
             if (strlen(cleanName) > nameMax) {
-                if (lseek64(fd.get(), paddedSize, SEEK_CUR) == (u64)-1)
+                if (lseek64(fd.get(), paddedSize, SEEK_CUR) < 0)
                     return -1;
                 continue;
             }
