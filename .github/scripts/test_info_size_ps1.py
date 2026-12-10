@@ -51,6 +51,15 @@ struct iox_dirent_t {
     char name[256];
 };
 static int udpfsPos, udpfsClose, udpfsError;
+static bool udpfsUnknownMode, failCueStat;
+static int testStat(const char *path, struct stat *st) {
+    if ((failCueStat && strstr(path, "Spyro.cue")) || (udpfsUnknownMode && !strncmp(path, "udpfs:", 6))) {
+        errno = EIO;
+        return -1;
+    }
+    return stat(path, st);
+}
+#define stat(...) testStat(__VA_ARGS__)
 static int fileXioDopen(const char *path) {
     assert(!strcmp(path, "udpfs:/EMBER/games/Spyro")); udpfsPos = 0; return 7;
 }
@@ -63,6 +72,7 @@ static int fileXioDread(int fd, iox_dirent_t *entry) {
     snprintf(entry->name, sizeof(entry->name), "%s",
         i == 0 ? "Track 1.bin" : i == 1 ? "Track 2.BIN" : i == 2 ? "extra.bin" : "Spyro.cue");
     entry->stat.mode = i == 2 ? FIO_S_IFDIR : FIO_S_IFREG;
+    if (udpfsUnknownMode && i == 3) entry->stat.mode = 0;
     entry->stat.size = (i == 0 ? 4u : i == 1 ? 1u : 9u) << 20;
     entry->stat.hisize = i == 0 ? 1 : 0;
     return 1;
@@ -109,6 +119,13 @@ int main(int argc, char **argv) {
     udpfsError = 1;
     image = CUE_IMAGE_PENDING;
     assert(cueGameSizeMB("udpfs:/", "Spyro", image) == 0 && udpfsClose == 2 && image == CUE_IMAGE_PENDING);
+    udpfsError = 0; udpfsUnknownMode = true;
+    assert(cueGameSizeMB("udpfs:/", "Spyro", image) == 0 && udpfsClose == 3 && image == CUE_IMAGE_PENDING);
+    /* A failed CUE stat must not cache the BIN size or overwrite the preferred format. */
+    failCueStat = true;
+    sbResolvePs1Size(&ember, rootDir, &c);
+    assert(ember.sizeMB == 0 && ember.media == CUE_IMAGE_PENDING && c.format == NULL);
+    failCueStat = false;
     /* Ember: every top-level .bin track counts; the .cue, other files and sub-folders do not. */
     c.size = -1; sbResolvePs1Size(&ember, rootDir, &c); assert(c.size == 5 && ember.sizeMB == 5);
     assert(ember.media == CUE_IMAGE_CUE && c.format != NULL && !strcmp(c.format, "CUE"));
@@ -154,12 +171,15 @@ scan = hdd[hdd.index('int n = cueScanDir("pfs1:/", &cues);'):]
 assert scan.index("cueGameSizeMB") > scan.index('fileXioUmount("pfs1:")'), "the Ember scan does not measure every row"
 assert "vcdScanOpenDir(dirPath, outList, 1)" in function(read("src/sources/vcdsupport.cpp"), "int vcdScanDirRoot(")
 resolve = function(hdd, "static u32 hddVcdResolveSize(")
-assert "sbConfigStatSizeEnabled()" in resolve and "hddIsPopsPartitionGame(part)" in resolve
-assert 'cueGameSizeMB(root, name, image)' in resolve and 'fileXioUmount("pfs1:")' in resolve
+assert "sbConfigStatSizeEnabled()" in resolve
+assert "hddIsPopsPartitionGame(part)" in resolve
+assert 'cueGameSizeMB(root, name, image)' in resolve
+assert re.search(r'if \(!liveHome\) \{.*?fileXioUmount\("pfs1:"\);\s*if \(fileXioMount\(', resolve, re.S)
 assert resolve.count("host::ui().lock()") == 2, "snapshot and write back under the UI lock"
 
 gate = function(base, "int SupportBase::configStatSizeEnabled(")
-assert "GetThreadId()" in gate and "GetThreadId()" in function(base, "void SupportBase::setConfigStatSize(")
+assert "GetThreadId()" in gate
+assert "GetThreadId()" in function(base, "void SupportBase::setConfigStatSize(")
 print("PASS: info-page moves re-request details; APA Ember details are on demand; the gate is per thread")
 
 
@@ -198,7 +218,7 @@ static unsigned int itemConfigRetryFrame;
 static int guiFrameId, guiInactiveFrames, actionStatus;
 static bool itemConfigWorkerPending;
 static config_set_t *itemConfig;
-static bool wanted, bgmAllowed, statEnabled, replaceDuringSize;
+static bool wanted, bgmAllowed, statEnabled, replaceDuringSize, inconclusiveRead;
 static int fullReads, sizeReads, sleeps;
 static base_game_info_t row;
 namespace raii { struct SemaLock { explicit SemaLock(int) {} }; }
@@ -232,7 +252,8 @@ struct Source {
         if (replaceDuringSize) ++itemConfigGeneration;
     }
     config_set_t *config(item_list_t *, int) {
-        assert(statEnabled); ++fullReads; return new config_set_t{456, 99, currentId};
+        assert(statEnabled); ++fullReads;
+        return new config_set_t{456, 99, inconclusiveRead ? nullptr : currentId};
     }
 };
 static Source source;
@@ -256,7 +277,9 @@ static void _menuLoadConfig() {}
 static void _menuLoadConfigAsync() {}
 enum { IO_CUSTOM_SIMPLEACTION, IO_OK = 0 };
 static int ioPutRequest(int, void *) { assert(lockDepth == 0); ++queueCalls; return queueFailure; }
-''' + function(read("src/ui/menusys.cpp"), "static void menuResolveInfoSizeRequest(") + "\n" \
+''' + function(read("src/ui/menusys.cpp"), "static bool menuSerialConfigRefreshPending(") + "\n" \
+    + function(read("src/ui/menusys.cpp"), "static bool menuSerialConfigReadSucceeded(") + "\n" \
+    + function(read("src/ui/menusys.cpp"), "static void menuResolveInfoSizeRequest(") + "\n" \
     + function(read("src/ui/menusys.cpp"), "static void menuQueueInfoSize(") + "\n" \
     + function(read("src/ui/menusys.cpp"), "void menuPs1IdResolved(") + "\n" \
     + function(read("src/ui/menusys.cpp"), "static void _menuRequestConfig(") + r'''
@@ -265,7 +288,8 @@ static void reset(item_list_t *list, int size) {
     itemConfig = new config_set_t{size, 42};
     itemConfigList = list; itemConfigId = 7; itemConfigGeneration = 1;
     itemConfigSerialRefreshGeneration = 0;
-    wanted = bgmAllowed = true; statEnabled = replaceDuringSize = false;
+    itemConfigRetryFrame = guiFrameId = 0;
+    wanted = bgmAllowed = true; statEnabled = replaceDuringSize = inconclusiveRead = false;
     fullReads = sizeReads = sleeps = 0; row.sizeMB = 0; currentId = "";
 }
 int main() {
@@ -322,7 +346,7 @@ int main() {
     menuPs1IdResolved("Game", PS1_ROW_VCD, currentId);
     assert(queueCalls == 0 && itemConfigSerialRefreshGeneration == itemConfigGeneration);
     _menuRequestConfig();
-    assert(queueCalls == 1 && itemConfig == NULL && itemConfigWorkerPending);
+    assert(queueCalls == 1 && itemConfig->savedSetting == 42 && itemConfigWorkerPending);
     _menuRequestConfig();
     assert(queueCalls == 1); // one worker for the same highlighted row
     queueCalls = 0;
@@ -354,8 +378,14 @@ int main() {
     assert(queueCalls == 1 && infoSizeWorkerPending && infoSizeRequestList == &ata && infoSizeRequestId == 7);
     menuPs1IdResolved("Game", PS1_ROW_VCD, currentId);
     assert(queueCalls == 1);
+    inconclusiveRead = true;
+    original = itemConfig;
     menuResolveInfoSizeRequest(&ata, 7, 1);
-    assert(fullReads == 1 && !strcmp(itemConfig->serial, currentId));
+    assert(fullReads == 1 && itemConfig == original && itemConfig->savedSetting == 42 && itemConfigRetryFrame == 60);
+    inconclusiveRead = false;
+    guiFrameId = 60;
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 2 && !strcmp(itemConfig->serial, currentId));
     delete itemConfig;
 }
 '''

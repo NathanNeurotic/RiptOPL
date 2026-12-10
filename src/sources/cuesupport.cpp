@@ -997,17 +997,25 @@ unsigned int cueGameSizeMB(const char *devPrefix, const char *name, u8 &image)
         while ((result = fileXioDread(fd, &entry)) > 0) {
             entry.name[sizeof(entry.name) - 1] = '\0';
             const int kind = cueNameIsDiscImage(entry.name, (int)strlen(entry.name));
-            if ((entry.stat.mode & 0xf000) == FIO_S_IFDIR)
+            const unsigned int mode = entry.stat.mode & 0xf000;
+            if (!kind || mode == FIO_S_IFDIR || (kind != CUE_IMAGE_BIN && kind >= best))
                 continue;
-            if (kind && kind < best)
+            if (mode == FIO_S_IFREG) {
+                if (kind == CUE_IMAGE_BIN)
+                    total += ((u64)entry.stat.hisize << 32) | (u32)entry.stat.size;
+            } else {
+                if (snprintf(filePath, sizeof(filePath), "%s%c%s", gameDir, cueSep(devPrefix), entry.name) >= (int)sizeof(filePath) ||
+                    stat(filePath, &st) != 0) {
+                    result = -1;
+                    break;
+                }
+                if (!S_ISREG(st.st_mode))
+                    continue;
+                if (kind == CUE_IMAGE_BIN)
+                    total += (u64)st.st_size;
+            }
+            if (kind < best)
                 best = kind;
-            if (kind != CUE_IMAGE_BIN)
-                continue;
-            if ((entry.stat.mode & 0xf000) == FIO_S_IFREG)
-                total += ((u64)entry.stat.hisize << 32) | (u32)entry.stat.size;
-            else if (snprintf(filePath, sizeof(filePath), "%s%c%s", gameDir, cueSep(devPrefix), entry.name) < (int)sizeof(filePath) &&
-                     stat(filePath, &st) == 0 && S_ISREG(st.st_mode))
-                total += (u64)st.st_size; // preserve the existing fallback for nonstandard entries
         }
         fileXioDclose(fd);
         if (result == 0 && best != CUE_IMAGE_PENDING)
@@ -1029,7 +1037,11 @@ unsigned int cueGameSizeMB(const char *devPrefix, const char *name, u8 &image)
         if (!kind || (kind != CUE_IMAGE_BIN && kind >= best))
             continue;
         if (snprintf(filePath, sizeof(filePath), "%s%c%s", gameDir, cueSep(devPrefix), de->d_name) >= (int)sizeof(filePath) ||
-            stat(filePath, &st) != 0 || !S_ISREG(st.st_mode))
+            stat(filePath, &st) != 0) {
+            readError = 1;
+            break;
+        }
+        if (!S_ISREG(st.st_mode))
             continue;
         if (kind < best)
             best = kind;
