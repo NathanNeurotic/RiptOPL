@@ -171,7 +171,7 @@ cache = r'''
 #include <utime.h>
 typedef unsigned int u32;
 typedef struct { char name[161], startup[161], extension[5]; unsigned char parts, media, format, vcdFolder; u32 sizeMB; } base_game_info_t;
-enum { GAME_FORMAT_ISO = 2, CUE_IMAGE_CUE = 1, CUE_IMAGE_EXE, CUE_IMAGE_BIN, PS1_ROW_CUE = 1 };
+enum { GAME_FORMAT_ISO = 2, CUE_IMAGE_CUE = 1, CUE_IMAGE_EXE, CUE_IMAGE_BIN, CUE_IMAGE_PENDING, PS1_ROW_CUE = 1 };
 #define POPS_FOLDER "POPS"
 static int gVcdFirstDiscOnly, gAutosort, gVcdHideGameId, gPs1Duplicates, gGameListCache = 1;
 static int ps1ScanIncomplete, scans, incomplete, scanCount = 2, failScan, flipFilter;
@@ -206,7 +206,7 @@ static int scan(base_game_info_t **out, int emberOnly) {
         strcpy(row.extension, i || emberOnly ? ".CUE" : ".VCD");
         row.parts = 1;
         row.format = GAME_FORMAT_ISO;
-        row.media = i || emberOnly ? CUE_IMAGE_BIN : 0;
+        row.media = i || emberOnly ? CUE_IMAGE_PENDING : 0;
         row.vcdFolder = i || emberOnly ? 0 : 3;
     }
     return scanCount;
@@ -225,7 +225,7 @@ int main(int argc, char **argv) {
     free(rows); rows = NULL;
     // New session/page: no scanner calls; reconstructed metadata and folder identity.
     assert(ps1ReadCachedList(root, &rows, 0, 1, 0, 0, 0, NULL) == 2 && scans == 1);
-    assert(rows[0].vcdFolder == 3 && rows[1].media == CUE_IMAGE_BIN);
+    assert(rows[0].vcdFolder == 3 && rows[1].media == CUE_IMAGE_PENDING);
     assert(gVcdSupport.notes == 2 && !strcmp(gVcdSupport.vcdDir, want));
     assert(!ps1ScanIncomplete);
     // Subsequent refresh uses the scanner and replaces the cache.

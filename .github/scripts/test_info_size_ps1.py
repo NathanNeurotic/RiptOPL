@@ -1,8 +1,8 @@
 """Info-screen #Size for PS1 rows and for rows reached by moving on the info page (original #1057).
 
 Compiles sbResolvePs1Size and cueGameSizeMB from the production sources against a temporary PS1
-root, then checks the wiring: every info-page move re-requests the size, HDD scans carry the sizes
-they can only read while a partition is mounted, and the stat permission belongs to one thread.
+root, then checks that info-page moves re-request details, APA sizes are read on the
+selected partition, and the stat permission belongs to one thread.
 """
 from pathlib import Path
 import re
@@ -31,6 +31,7 @@ base = read("src/sources/supportbase.cpp")
 program = r'''
 #include <assert.h>
 #include <dirent.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
@@ -41,6 +42,8 @@ program = r'''
 typedef long long s64;
 typedef unsigned int u32;
 typedef unsigned long long u64;
+typedef unsigned char u8;
+enum { CUE_IMAGE_NONE, CUE_IMAGE_CUE, CUE_IMAGE_EXE, CUE_IMAGE_BIN, CUE_IMAGE_PENDING };
 #define FIO_S_IFREG 0x2000
 #define FIO_S_IFDIR 0x1000
 struct iox_dirent_t {
@@ -70,11 +73,13 @@ static int fileXioDclose(int fd) { assert(fd == 7); ++udpfsClose; return 0; }
 #define EMBER_GAMES_FOLDER "games"
 #define CUE_ROW_EXTENSION ".CUE"
 #define CONFIG_ITEM_SIZE "#Size"
-typedef struct { char name[161], startup[13], extension[8]; u32 sizeMB; unsigned char vcdFolder; } base_game_info_t;
-typedef struct { int size; } config_set_t;
+#define CONFIG_ITEM_FORMAT "#Format"
+typedef struct { char name[161], startup[13], extension[8]; u32 sizeMB; u8 vcdFolder, media; } base_game_info_t;
+typedef struct { int size; const char *format; } config_set_t;
 static int gate = 1;
 static struct { int configStatSizeEnabled() { return gate; } } gSupportBase;
 static void configSetInt(config_set_t *c, const char *, int v) { c->size = v; }
+static void configSetStr(config_set_t *c, const char *, const char *v) { c->format = v; }
 static int vcdBuildGamePath(const char *root, const char *name, int folder, const char *ext, char *out, int size) {
     if (folder < 0 || folder > 10) return 0;
     char dir[6] = "POPS";
@@ -83,25 +88,33 @@ static int vcdBuildGamePath(const char *root, const char *name, int folder, cons
     return n >= 0 && n < size;
 }
 static int cueIsCueEntry(const base_game_info_t *g) { return g && !strcasecmp(g->extension, CUE_ROW_EXTENSION); }
-''' + "\n".join(function(cue, s) for s in ("static char cueSep(", "static const char *cueEmberFolder(",
-                                            "static void cueBuildGamesDir(", "unsigned int cueGameSizeMB(")) \
+''' + re.search(r'static const char \*const cueDiscExts\[\] = \{[^}]*\};', cue).group(0) + "\n" \
+    + "\n".join(function(cue, s) for s in ("static char cueSep(", "static const char *cueEmberFolder(",
+                                            "static void cueBuildGamesDir(", "static int cueNameIsDiscImage(",
+                                            "const char *cueImageFormat(u8", "const char *cueImageFormat(const base_game_info_t",
+                                            "unsigned int cueGameSizeMB(")) \
     + "\n" + function(base, "static int sbFileSizeMB(") + "\n" + function(base, "void sbResolvePs1Size(") + r'''
 int main(int argc, char **argv) {
     char rootDir[512];
     snprintf(rootDir, sizeof(rootDir), "%s/", argv[1]);
-    config_set_t c = {-1};
-    base_game_info_t vcd = {"Crash", "Crash", ".VCD", 0, 3}, ember = {"Spyro", "Spyro", ".CUE", 0, 0}, iso = {"Gt", "Gt", ".iso", 0, 0};
+    config_set_t c = {-1, NULL};
+    base_game_info_t vcd = {"Crash", "Crash", ".VCD", 0, 3, 0};
+    base_game_info_t ember = {"Spyro", "Spyro", ".CUE", 0, 0, CUE_IMAGE_PENDING};
+    base_game_info_t iso = {"Gt", "Gt", ".iso", 0, 0, 0};
     gate = 0; sbResolvePs1Size(&vcd, rootDir, &c); assert(c.size == -1 && vcd.sizeMB == 0); /* scroll path: no IO */
     gate = 1; sbResolvePs1Size(&vcd, rootDir, &c); assert(c.size == 3 && vcd.sizeMB == 3);
     /* UDPFS supplies 64-bit sizes in DREAD; a failed scan must not publish a partial total. */
-    assert(cueGameSizeMB("udpfs:/", "Spyro") == 4101 && udpfsClose == 1);
+    u8 image = CUE_IMAGE_PENDING;
+    assert(cueGameSizeMB("udpfs:/", "Spyro", image) == 4101 && udpfsClose == 1 && image == CUE_IMAGE_CUE);
     udpfsError = 1;
-    assert(cueGameSizeMB("udpfs:/", "Spyro") == 0 && udpfsClose == 2);
+    image = CUE_IMAGE_PENDING;
+    assert(cueGameSizeMB("udpfs:/", "Spyro", image) == 0 && udpfsClose == 2 && image == CUE_IMAGE_PENDING);
     /* Ember: every top-level .bin track counts; the .cue, other files and sub-folders do not. */
     c.size = -1; sbResolvePs1Size(&ember, rootDir, &c); assert(c.size == 5 && ember.sizeMB == 5);
+    assert(ember.media == CUE_IMAGE_CUE && c.format != NULL && !strcmp(c.format, "CUE"));
     c.size = -1; sbResolvePs1Size(&iso, rootDir, &c); assert(c.size == -1);   /* not a PS1 row */
     c.size = -1; sbResolvePs1Size(&vcd, rootDir, &c); assert(c.size == -1);   /* cached: no restat */
-    base_game_info_t missing = {"Gone", "Gone", ".CUE", 0, 0};
+    base_game_info_t missing = {"Gone", "Gone", ".CUE", 0, 0, CUE_IMAGE_PENDING};
     c.size = -1; sbResolvePs1Size(&missing, rootDir, &c); assert(c.size == 0);
     assert(argc == 2 && argv[1][0]);
     puts("PASS: PS1 #Size resolves the VCD and the Ember tracks under the PS1 root, only on the info path");
@@ -136,17 +149,18 @@ for path in ("src/sources/bdmsupport.cpp", "src/sources/mmcesupport.cpp", "src/s
 assert "gsOf(o)->ps1Size(o, &game, config)" in read("src/sources/favsupport.cpp")
 
 hdd = read("src/sources/hddsupport.cpp")
-assert "g->sizeMB = vcds[i].sizeMB;" in hdd and "g->sizeMB = cueSizes != NULL ? cueSizes[i] : 0;" in hdd
+assert "g->sizeMB = vcds[i].sizeMB;" in hdd
 scan = hdd[hdd.index('int n = cueScanDir("pfs1:/", &cues);'):]
-assert scan.index("cueGameSizeMB") < scan.index('fileXioUmount("pfs1:")'), "Ember sizes are read while mounted"
+assert scan.index("cueGameSizeMB") > scan.index('fileXioUmount("pfs1:")'), "the Ember scan does not measure every row"
 assert "vcdScanOpenDir(dirPath, outList, 1)" in function(read("src/sources/vcdsupport.cpp"), "int vcdScanDirRoot(")
 resolve = function(hdd, "static u32 hddVcdResolveSize(")
 assert "sbConfigStatSizeEnabled()" in resolve and "hddIsPopsPartitionGame(part)" in resolve
+assert 'cueGameSizeMB(root, name, image)' in resolve and 'fileXioUmount("pfs1:")' in resolve
 assert resolve.count("host::ui().lock()") == 2, "snapshot and write back under the UI lock"
 
 gate = function(base, "int SupportBase::configStatSizeEnabled(")
 assert "GetThreadId()" in gate and "GetThreadId()" in function(base, "void SupportBase::setConfigStatSize(")
-print("PASS: info-page moves re-request #Size; HDD scans keep mounted-only sizes; the gate is per thread")
+print("PASS: info-page moves re-request details; APA Ember details are on demand; the gate is per thread")
 
 
 # Exercise the production Info worker with a counting source and a replaceable UI config.
@@ -158,6 +172,7 @@ worker_program = r'''
 #include <string.h>
 #include <stdio.h>
 #define CONFIG_ITEM_SIZE "#Size"
+#define CONFIG_ITEM_FORMAT "#Format"
 #define CONFIG_ITEM_PS1_CFG_ID "#Ps1CfgId"
 #define VCD_ID_MAX 16
 enum { PS1_ROW_VCD, PS1_ROW_CUE };
@@ -166,17 +181,22 @@ enum { BDM_MODE = 0, BDM_MODE_LAST = 7, ETH_MODE = 8, HDD_MODE = 9, MMCE_MODE = 
 struct config_set_t {
     int size; int savedSetting;
     const char *serial = "";
+    const char *format = nullptr;
     int uid = 0;
     bool dirty = false;
     bool modified() const { return dirty; }
     void refreshUid() { ++uid; }
 };
 struct base_game_info_t { unsigned int sizeMB; const char *name = "Game"; };
-struct item_list_t { int mode; int view; };
+struct item_list_t { int mode; int view; int delay = 0; };
 static item_list_t ata = {1, LIB_VIEW_PS1}, other = {FAV_MODE, LIB_VIEW_PS1}, ps2 = {1, 0};
 static item_list_t *itemConfigList;
 static int itemConfigId, menuSemaId;
 static unsigned int itemConfigGeneration;
+static unsigned int itemConfigSerialRefreshGeneration;
+static unsigned int itemConfigRetryFrame;
+static int guiFrameId, guiInactiveFrames, actionStatus;
+static bool itemConfigWorkerPending;
 static config_set_t *itemConfig;
 static bool wanted, bgmAllowed, statEnabled, replaceDuringSize;
 static int fullReads, sizeReads, sleeps;
@@ -189,7 +209,11 @@ static bool bgmDiscretionaryIoAllowed() { return bgmAllowed; }
 static void DelayThread(int) { ++sleeps; wanted = false; }
 static bool configGetInt(config_set_t *c, const char *, int *value) { *value = c->size; return c->size != 0; }
 static int configSetInt(config_set_t *c, const char *, int size) { c->size = size; return 1; }
-static int configGetStr(config_set_t *c, const char *, const char **out) { *out = c->serial; return c->serial != NULL; }
+static int configGetStr(config_set_t *c, const char *key, const char **out) {
+    *out = !strcmp(key, CONFIG_ITEM_FORMAT) ? c->format : c->serial;
+    return *out != NULL;
+}
+static int configSetStr(config_set_t *c, const char *, const char *value) { c->format = value; return 1; }
 static const char *currentId = "";
 static int ps1RowIdCached(const char *, int, char *out, int size, const char *) {
     snprintf(out, size, "%s", currentId);
@@ -205,7 +229,7 @@ struct Source {
     const char *ps1IdRoot(item_list_t *l, int i, char *, int) { return rowPrefix(l, i); }
     void ps1Size(item_list_t *, base_game_info_t *g, config_set_t *c) {
         assert(statEnabled);
-        if (!g->sizeMB) { ++sizeReads; g->sizeMB = 123; c->size = 123; }
+        if (!g->sizeMB) { ++sizeReads; g->sizeMB = 123; c->size = 123; c->format = "CUE"; }
         if (replaceDuringSize) ++itemConfigGeneration;
     }
     config_set_t *config(item_list_t *, int) {
@@ -229,15 +253,19 @@ static bool guiScreenInInfo() { return infoScreen; }
 static void WaitSema(int) { assert(lockDepth++ == 0); }
 static void SignalSema(int) { assert(--lockDepth == 0); }
 static void _menuResolveInfoSize() {}
+static void _menuLoadConfig() {}
+static void _menuLoadConfigAsync() {}
 enum { IO_CUSTOM_SIMPLEACTION, IO_OK = 0 };
 static int ioPutRequest(int, void *) { assert(lockDepth == 0); ++queueCalls; return queueFailure; }
 ''' + function(read("src/ui/menusys.cpp"), "static void menuResolveInfoSizeRequest(") + "\n" \
     + function(read("src/ui/menusys.cpp"), "static void menuQueueInfoSize(") + "\n" \
-    + function(read("src/ui/menusys.cpp"), "void menuPs1IdResolved(") + r'''
+    + function(read("src/ui/menusys.cpp"), "void menuPs1IdResolved(") + "\n" \
+    + function(read("src/ui/menusys.cpp"), "static void _menuRequestConfig(") + r'''
 static void reset(item_list_t *list, int size) {
     delete itemConfig;
     itemConfig = new config_set_t{size, 42};
     itemConfigList = list; itemConfigId = 7; itemConfigGeneration = 1;
+    itemConfigSerialRefreshGeneration = 0;
     wanted = bgmAllowed = true; statEnabled = replaceDuringSize = false;
     fullReads = sizeReads = sleeps = 0; row.sizeMB = 0; currentId = "";
 }
@@ -255,6 +283,7 @@ int main() {
     menuResolveInfoSizeRequest(&ata, 7, 1);
     assert(fullReads == 0 && sizeReads == 1 && itemConfig == original);
     assert(itemConfig->size == 123 && itemConfig->savedSetting == 42 && itemConfig->uid == 1 && !statEnabled);
+    assert(itemConfig->format != NULL && !strcmp(itemConfig->format, "CUE"));
     reset(&ata, 128);
     currentId = "SLUS_012.34";
     menuResolveInfoSizeRequest(&ata, 7, 1);
@@ -296,7 +325,23 @@ int main() {
     currentId = "SLUS_012.34";
     infoScreen = false;
     menuPs1IdResolved("Game", PS1_ROW_VCD, currentId);
+    assert(queueCalls == 0 && itemConfigSerialRefreshGeneration == itemConfigGeneration);
+    _menuRequestConfig();
+    assert(queueCalls == 1 && itemConfig == NULL && itemConfigWorkerPending);
+    _menuRequestConfig();
+    assert(queueCalls == 1); // one worker for the same highlighted row
+    queueCalls = 0;
+    itemConfigWorkerPending = false;
+    guiFrameId = 10; itemConfigRetryFrame = 11;
+    _menuRequestConfig();
     assert(queueCalls == 0);
+    guiFrameId = 11;
+    _menuRequestConfig();
+    assert(queueCalls == 1 && itemConfigWorkerPending);
+    reset(&ata, 128);
+    queueCalls = 0;
+    itemConfigWorkerPending = false;
+    currentId = "SLUS_012.34";
     infoScreen = true;
     menuPs1IdResolved("Other", PS1_ROW_VCD, currentId);
     menuPs1IdResolved("Game", PS1_ROW_CUE, currentId);
@@ -332,6 +377,9 @@ hdd_selection = r'''
 #include <stddef.h>
 #include <string.h>
 #define CONFIG_ITEM_SIZE "#Size"
+#define CONFIG_ITEM_FORMAT "#Format"
+typedef unsigned char u8;
+enum { CUE_IMAGE_NONE };
 struct item_list_t {};
 struct base_game_info_t { const char *name; };
 struct config_set_t { int size; };
@@ -348,8 +396,10 @@ static struct {
 static bool sbConfigStatSizeEnabled() { return true; }
 static struct HostUI { void lock() {} void unlock() {} } ui;
 namespace host { static HostUI &ui() { return ::ui; } }
-static int hddVcdResolveSize(int id) { return 100 + id; }
+static int hddVcdResolveSize(int id, u8 *) { return 100 + id; }
+static const char *cueImageFormat(u8) { return NULL; }
 static void configSetInt(config_set_t *c, const char *, int size) { c->size = size; }
+static void configSetStr(config_set_t *, const char *, const char *) {}
 struct HddSource { void ps1Size(item_list_t *, base_game_info_t *, config_set_t *); };
 ''' + function(hdd, "void HddSource::ps1Size(") + r'''
 int main() {
