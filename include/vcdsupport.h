@@ -64,7 +64,7 @@ enum {
 //     render path; the answer lands in the memo and the next lookup upgrades. Never opens the image
 //     synchronously, and verifies a parsed name too, so art matches the id the barcode reports.
 int ps1RowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL);
-void ps1RowIdRequest(const char *name, int kind, const char *sourceRoot = NULL);
+void ps1RowIdRequest(const char *name, int kind, const char *sourceRoot = NULL, bool selected = false);
 //   ps1RowIdResolve -- read the disc id NOW for a row whose name carries none (memoised, hit and miss).
 //     I/O thread only: the opt-in CFG Titles pass, so a CFG/<id>.cfg title shows from the first build.
 void ps1RowIdResolve(const char *name, int kind, const char *sourceRoot = NULL);
@@ -342,9 +342,9 @@ public:
     // Ask for a row's id to be resolved off-thread (one queued resolve per row per session,
     // memo-deduped). A cold memo with a request already in flight is a no-op. verifyParsedName=0
     // keeps the caption's zero-IO contract for well-named rows; the metadata path passes 1.
-    void requestRowId(const char *name, int kind, int verifyParsedName, const char *sourceRoot = NULL);
+    void requestRowId(const char *name, int kind, int verifyParsedName, const char *sourceRoot = NULL, bool selected = false);
     // ps1RowIdCached's body: memo hit or free filename parse, never device IO.
-    int rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL);
+    int rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL, bool reportUnavailable = false);
     // The device IO behind the memo: resolves one row's disc id, memoizing hit AND miss. I/O thread
     // only (the queued resolve, and ps1RowIdResolve for the CFG Titles pass).
     int resolveRowId(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL);
@@ -371,6 +371,7 @@ private:
     char idReqRoot_[256] = {};                         // the queued row's source root: same names on two cards stay apart
     volatile int idReqPending_ = 0;                    // DIntr/EIntr-guarded, like the SFX dispatch ring
     volatile unsigned char idReqKind_ = PS1_ROW_VCD;   // the queued row's core: same-named rows never cross
+    bool idReqSelected_ = false;
     char customPopsFor_[sizeof(gPopstarterPath)] = {}; // gPopstarterPath value the cache resolved for
     char customPopsElf_[256] = {};                     // the file it resolved to ("" on a miss)
 };

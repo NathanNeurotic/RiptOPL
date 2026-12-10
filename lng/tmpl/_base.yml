@@ -3144,3 +3144,9 @@ gui_strings:
   string: "ESR runtime incomplete. Install the complete updated Neutrino runtime, including all three ESR modules."
 - label: DISC_NEUTRINO_ARGS
   string: "Disc launch arguments conflict with the optical mode or exceed the launch limit. Check Neutrino Defaults."
+- label: PS1_ART_NAMING
+  string: PS1 Art Naming
+- label: HINT_PS1_ART_NAMING
+  string: "GameID (default) uses disc IDs for artwork. File/Folder Name uses the filename or folder. Both looks for either."
+- label: PS1_ART_BOTH_CONFIRM
+  string: "Both artwork naming methods can add extra lookups. Enable Both?"

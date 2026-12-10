@@ -559,6 +559,7 @@ void VcdSupport::resolveQueuedDisplayId()
     snprintf(name, sizeof(name), "%s", idReqName_);
     snprintf(root, sizeof(root), "%s", idReqRoot_);
     kind = idReqKind_;
+    const bool selected = idReqSelected_;
     idReqPending_ = 0;
     EIntr();
 
@@ -567,7 +568,7 @@ void VcdSupport::resolveQueuedDisplayId()
     // Async is not enough by itself: a device read can still starve the same USB/PFS channel
     // used by artwork and BGM. If either pipeline is busy, transition to DEFERRED with a throttled
     // retry frame (~1.5 s backoff) so the GUI thread does not flood the IO queue at 60 Hz.
-    if (cacheHasPendingArt() || !bgmDiscretionaryIoAllowed()) {
+    if ((!selected && cacheHasPendingArt()) || !bgmDiscretionaryIoAllowed()) {
         if (m != NULL && m->state == VCD_ID_QUEUED) {
             m->state = VCD_ID_DEFERRED;
             m->retryFrame = guiFrameId + 90;
@@ -579,7 +580,7 @@ void VcdSupport::resolveQueuedDisplayId()
         host::ui().ps1IdResolved(name, kind, id);
 }
 
-void VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, const char *sourceRoot)
+void VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, const char *sourceRoot, bool selected)
 {
     char parsed[VCD_ID_MAX];
 
@@ -614,6 +615,7 @@ void VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, 
     snprintf(idReqName_, sizeof(idReqName_), "%s", name);
     snprintf(idReqRoot_, sizeof(idReqRoot_), "%s", queuedRoot);
     idReqKind_ = (unsigned char)kind;
+    idReqSelected_ = selected;
     idReqPending_ = 1;
     m->state = VCD_ID_QUEUED;
     EIntr();
@@ -633,12 +635,12 @@ void vcdRequestDisplayId(const char *name, int kind, const char *sourceRoot)
     gVcdSupport.requestRowId(name, kind, 0, sourceRoot);
 }
 
-void ps1RowIdRequest(const char *name, int kind, const char *sourceRoot)
+void ps1RowIdRequest(const char *name, int kind, const char *sourceRoot, bool selected)
 {
-    gVcdSupport.requestRowId(name, kind, 1, sourceRoot);
+    gVcdSupport.requestRowId(name, kind, 1, sourceRoot, selected);
 }
 
-int VcdSupport::rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot)
+int VcdSupport::rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot, bool reportUnavailable)
 {
     char parsed[VCD_ID_MAX];
 
@@ -658,7 +660,7 @@ int VcdSupport::rowIdCached(const char *name, int kind, char *idOut, int idSize,
         snprintf(idOut, idSize, "%s", parsed);
         return 1;
     }
-    return 0;
+    return reportUnavailable && (m == NULL || m->dir == NULL || m->state == VCD_ID_ABSENT) ? -1 : 0;
 }
 
 int ps1RowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot)

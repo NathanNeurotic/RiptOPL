@@ -75,6 +75,7 @@ static int cueResolveFirstDiscImage(const char *dev, const char *name, char *out
 @CLASS@
 VcdSupport gVcdSupport;
 @MEMO@
+void ps1RowIdRequest(const char *, int, const char *, bool selected = false);
 static void run(void) { void (*fn)(void) = queued; queued = NULL; assert(fn != NULL); fn(); }
 static const char *cached(const char *name, int kind) { static char id[VCD_ID_MAX]; return ps1RowIdCached(name, kind, id, sizeof(id), NULL) ? id : NULL; }
 static const char *cachedOn(const char *name, int kind, const char *root) { static char id[VCD_ID_MAX]; return ps1RowIdCached(name, kind, id, sizeof(id), root) ? id : NULL; }
@@ -284,10 +285,12 @@ struct image_cache_t {
         return 0;
     }
 };
+static struct { void updateFocus(item_list_t *, const char *) {} } gArtW;
+static constexpr int ART_REQUEST_LOOKAHEAD = -1;
 static int cacheAbsenceIsCurrent(int uid) { return uid == EPOCH; }
 /* texcache.cpp's contract: fast path by (id, UID), a parked -2 honoured for this fail epoch,
    reunion by value (loading adopts, absent parks, ready returns), else claim a slot and queue. */
-static GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *, int *cacheId, int *uid, char *value, int)
+static GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *, int *cacheId, int *uid, char *value, int, bool)
 {
     if (*cacheId == -2) {
         if (*uid == EPOCH)
@@ -400,9 +403,9 @@ assert 'strcmp(content_[i].key, value) != 0' in function(artload, 'int ImageCach
 # Only PS1 rows on device pages take the id path; favourites/apps match art against fav identities.
 art_id = function(gamesource, 'int GameSource::ps1ArtId(')
 assert 'FAV_MODE' in art_id and 'APP_MODE' in art_id and 'cueIsCueEntry(row)' in art_id and '".VCD"' in art_id
-assert art_id.index('ps1RowIdRequest(') < art_id.index('ps1RowIdCached(')
+assert art_id.index('rowIdCached(') < art_id.index('ps1RowIdRequest(')
 assert 'rowPrefix(itemList, id)' in art_id
-assert 'if (verifyNamedId)' in art_id and 'vcdRequestDisplayId(' in art_id
+assert 'state == 0 || (selected && !idOnly)' in art_id
 assert 'isPriority != ART_REQUEST_LOOKAHEAD' in elems
 consumer = function(elems, 'GSTEXTURE *getGameImageTextureEx(')
 assert consumer.index('ps1ArtId(') < consumer.index('cacheGetTextureIdOrName(') < consumer.rindex('cacheGetTextureEx(')

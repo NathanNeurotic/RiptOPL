@@ -50,7 +50,7 @@ int GameSource::ps1RowKind(item_list_t *itemList, int id, int *ember)
     return *ember || strcasecmp(row->extension, ".VCD") == 0;
 }
 
-int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, char *out, int outSize, bool verifyNamedId)
+int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, char *out, int outSize, bool requestId, bool idOnly, bool selected)
 {
     // Favourites match the art value against fav identities (favGetArtMode); keep them name-keyed.
     if (itemList->mode == FAV_MODE || itemList->mode == APP_MODE || !hasGame())
@@ -64,9 +64,8 @@ int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, cha
     else if (strcasecmp(row->extension, ".VCD") != 0)
         return 0;
     const char *root = rowPrefix(itemList, id);
-    if (verifyNamedId)
-        ps1RowIdRequest(startup, kind, root); // foreground artwork still corrects mislabeled images
-    else
-        vcdRequestDisplayId(startup, kind, root); // skip speculative verification of known filename IDs
-    return ps1RowIdCached(startup, kind, out, outSize, root);
+    const int state = gVcdSupport.rowIdCached(startup, kind, out, outSize, root, idOnly);
+    if (requestId && (state == 0 || (selected && !idOnly)))
+        ps1RowIdRequest(startup, kind, root, selected);
+    return state;
 }

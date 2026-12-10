@@ -283,6 +283,7 @@ int gSelStyle = SEL_STYLE_COLOR | SEL_STYLE_CURSOR | SEL_STYLE_HIGHLIGHT;
 // User Wallpaper (Berion's request): wallpaper.png from the settings folder instead of the theme's background.
 int gThemeWallpaper;
 int gCoverShape = COVER_SHAPE_MIXED;
+int gPs1ArtNaming = PS1_ART_ID;
 int gCoverArt = COVER_ART_NORMAL;
 int gAppsArtSource = APPS_ART_SRC_APP;
 int gEnableAmbientEffects = 1;
