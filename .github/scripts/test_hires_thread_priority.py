@@ -76,12 +76,13 @@ static int ReferThreadStatus(int id, ee_thread_status_t *s) { if (referFails) re
 static void ChangeThreadPriority(int id, int p) { priority[id] = p; priorityWrites++; }
 
 static int hiresActive = 0;
+static int hiresGuardLive = 0;
 static GSGLOBAL *gsKit_init_global() { memset(&globalStore, 0, sizeof(globalStore)); globalStore.Test = &globalStore.testStore; return &globalStore; }
 static GSGLOBAL *gsKit_hires_init_global() { return gsKit_init_global(); }
 static void gsKit_TexManager_setQueueLatency(int) {}
 static void gsKit_TexManager_flush() {}
 static void gsKit_deinit_global(GSGLOBAL *) {}
-static void gsKit_hires_deinit_global(GSGLOBAL *) { assert(hiresActive); hiresActive = 0; } // never restores (gsHires.c)
+static void gsKit_hires_deinit_global(GSGLOBAL *) { assert(hiresActive && !hiresGuardLive); hiresActive = 0; } // never restores (gsHires.c)
 static void gsKit_hires_init_screen(GSGLOBAL *, int) { hiresActive = 1; ChangeThreadPriority(GetThreadId(), 2); } // the HACK
 static void gsKit_init_screen(GSGLOBAL *) {}
 static void gsKit_mode_switch(GSGLOBAL *, int) {}
@@ -101,6 +102,8 @@ static void DeleteSema(int id) { assert(id == 6 && semaLive && !handlerLive); se
 static int gsKit_add_vsync_handler(int (*)(int)) { assert(semaLive && !handlerLive); if (failHandler) return -1; handlerLive = 1; return 7; }
 static void gsKit_remove_vsync_handler(int id) { assert(id == 7 && handlerLive && semaLive); handlerLive = 0; }
 static int rmOnVSync(int) { return 0; }
+static void rmHiresGuardInit() { assert(hiresActive && !hiresGuardLive); hiresGuardLive = 1; }
+static void rmHiresGuardEnd() { assert(hiresActive && hiresGuardLive); hiresGuardLive = 0; }
 @VSYNC_INIT@
 @VSYNC_END@
 
@@ -152,7 +155,7 @@ int main()
     for (int m = 0; m < NUM_RM_VMODES; m++) if (rm_mode_table[m].passes == 1) to(m);
     assert(priorityWrites == writes);
 
-    r.end(); assert(!semaLive && !handlerLive);
+    r.end(); assert(!semaLive && !handlerLive && !hiresGuardLive);
     failSema = 1; to(2); assert(!semaLive && !handlerLive && vsyncSema < 0); r.end();
     failSema = 0; failHandler = 1; to(2); assert(!semaLive && !handlerLive && vsyncSema < 0); r.end();
     failHandler = 0; to(2); assert(semaLive && handlerLive); r.end(); assert(!semaLive && !handlerLive);
