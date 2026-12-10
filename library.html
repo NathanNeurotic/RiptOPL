@@ -356,26 +356,27 @@ goes and a message says so. Then the game's CFG, its art (any letter case; PNG, 
 OPL Manager names too) and its cheats go, and so does its line in <code>hidden.txt</code>.</p>
 <p>Delete is still refused on a starred game and on the Favourites page: unstar it first. The APA
 HDD page offers no delete, because that would change the partition table.</p>
-<h2 id="game-art-jpg-any-letter-case-and-opl-manager-names">Game art: JPG, any letter case and OPL Manager names</h2>
+<h2 id="game-art-png-any-letter-case-and-opl-manager-names">Game art: PNG, any letter case and OPL Manager names</h2>
 <ul>
-<li>Art can be <code>.png</code>, <code>.jpg</code> or <code>.jpeg</code>. A JPG saved with a <code>.png</code> name loads too, because the
-decoder reads the file's bytes, not its name. JPGs are shrunk while they decode: backgrounds to
-720 x 512, other art to 512 on the longer side.</li>
-<li>In an <code>ART</code> folder that RiptOPL lists, file names match in any letter case:
-<code>Slus_123.45_cov.JPG</code> is found for <code>SLUS_123.45_COV</code>. This matters on the APA HDD, whose PFS
-minds case. SMB, UDPFS and unlisted folders still try <code>&lt;name&gt;.png</code>, then <code>.jpg</code>, then <code>.jpeg</code>.</li>
-<li>OPL Manager's names <code>_BG_00</code>, <code>_SCR_00</code> and <code>_SCR_01</code> are tried when <code>_BG</code>, <code>_SCR</code> and <code>_SCR2</code>
-are missing, and the other way round, in <code>ART</code> folders and in the <code>ART</code> .tar. The .tar also
-reads JPG members.</li>
-<li>Theme images still load only as <code>&lt;path&gt;.png</code>.</li>
+<li>RiptOPL loads PNG artwork only, including artwork in ART archives. Convert existing
+JPG/JPEG files to real PNG files; renaming their extension does not convert them.
+JPEG files are not removed automatically.</li>
+<li>In indexed ART folders, file names match in any letter case:
+<code>Slus_123.45_cov.PNG</code> is found for <code>SLUS_123.45_COV</code>. SMB, UDPFS and unlisted
+folders use the existing direct <code>&lt;name&gt;.png</code> lookup.</li>
+<li>OPL Manager aliases <code>_BG_00</code>, <code>_SCR_00</code> and <code>_SCR_01</code> still work in loose art
+and ART archives. Theme images remain PNG-only.</li>
+<li>Removing the JPEG decoder eliminates the two extra format probes on missing art
+and avoids linking libjpeg. PNG sizes should still be appropriate for the PS2;
+converting a large JPEG to PNG does not guarantee a smaller file.</li>
 </ul>
-<p>JPG support costs about 261 KB in the ELF (101 KB packed).</p>
 <h2 id="see-also">See also</h2>
 <ul>
 <li><a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/FAVORITES-STORAGE.md">Favourites storage</a> for how <code>favourites.bin</code> and <code>recents.bin</code> are saved.</li>
 <li><a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/DEFAULTS.md">Fresh-start defaults</a> for every setting's starting value.</li>
 <li><a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/FORK-GAP-STATUS-2026-10-28.md">Fork-gap status</a> for the rest of the <a href="https://gitlab.com/akilluminati247/RIPPS2">RIPPS2</a> port.</li>
 </ul>
+<p><strong>PS1 Art Naming (Theme Settings):</strong> GameID (default) uses only the cached disc ID or the serial parsed from the name; it requests disc identification only when no serial is known. File/Folder Name uses only the Ember folder or POPSTARTER VCD basename and does not request disc identification for artwork. Both is opt-in and prefers GameID artwork when its ID is known, otherwise name artwork may appear while disc identification is pending and be replaced by GameID artwork once available. Missing ID artwork falls back to the file/folder name. It warns that additional lookups can slow PS1 artwork population. Existing saved choices remain unchanged. Other features (CFG, launch, captions and RetroAchievements) retain their own identity rules. Favourites retain their existing name-addressed artwork routing.</p>
 </main>
   <aside class="toc"><div class="toc-h">On this page</div><nav id="toc-nav"></nav></aside>
 </div>
