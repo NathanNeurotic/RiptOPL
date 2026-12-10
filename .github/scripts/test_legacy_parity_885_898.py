@@ -40,11 +40,12 @@ run('ember_images', r'''
 #include <dirent.h>
 #include <sys/stat.h>
 #include <cerrno>
+#include <filesystem>
 #include <set>
 #include <string>
 enum { ISO_GAME_NAME_MAX = 160, CUE_NAME_LAUNCH_MAX = 160 };
 typedef unsigned char u8;
-enum { CUE_IMAGE_NONE, CUE_IMAGE_CUE, CUE_IMAGE_EXE, CUE_IMAGE_BIN };
+enum { CUE_IMAGE_NONE, CUE_IMAGE_CUE, CUE_IMAGE_EXE, CUE_IMAGE_BIN, CUE_IMAGE_PENDING };
 struct cue_entry_t { char name[256]; u8 image; };
 static char gamesRoot[288];
 static int opens;
@@ -77,24 +78,34 @@ static dirent *probeRead(DIR *d) {
 #undef readdir
 static void put(const char *path) { FILE *f = fopen(path, "wb"); assert(f); fputs("image", f); fclose(f); }
 int main() {
-    strcpy(gamesRoot, "games"); assert(mkdir(gamesRoot, 0700) == 0);
+    strcpy(gamesRoot, "games"); assert(std::filesystem::create_directory(gamesRoot));
     const char *names[] = {"cue", "exe", "bin", "empty", "group", "nested"};
-    for (const char *name : names) { std::string path = std::string("games/") + name; assert(mkdir(path.c_str(), 0700) == 0); }
+    for (const char *name : names) assert(std::filesystem::create_directory(std::string("games/") + name));
     put("games/cue/title.CUE"); put("games/exe/title.ExE"); put("games/bin/title.bin");
-    put("games/cue/track1.bin"); put("games/exe/track1.bin"); // the badge names what Ember boots: cue > exe > bin
+    put("games/cue/track1.bin"); put("games/exe/track1.bin");
     put("games/group/MC1.vmc"); put("games/group/readme.txt"); put("games/loose.bin");
-    assert(mkdir("games/nested/subdir", 0700) == 0); put("games/nested/subdir/title.bin");
-    dirent entry{}; strcpy(entry.d_name, "empty"); entry.d_type = DT_DIR;
+    assert(std::filesystem::create_directory("games/nested/subdir")); put("games/nested/subdir/title.bin");
+    dirent entry{}; strcpy(entry.d_name, "empty");
+#ifdef DT_DIR
+    entry.d_type = DT_DIR;
+#endif
     assert(!cueEntryIsGame("mass0:/", gamesRoot, &entry));
     strcpy(entry.d_name, "loose.bin"); assert(!cueEntryIsGame("mass0:/", gamesRoot, &entry));
-    strcpy(entry.d_name, "cue"); entry.d_type = DT_REG; // A lying d_type cannot hide a real game folder.
+    strcpy(entry.d_name, "cue");
+#ifdef DT_REG
+    entry.d_type = DT_REG; // A lying d_type cannot hide a real game folder.
+#endif
     assert(cueEntryIsGame("mass0:/", gamesRoot, &entry));
     assert(cueEntryIsGame("smb0:\\", gamesRoot, &entry) && lastProbe == "games\\cue");
     cue_entry_t *list = nullptr;
     assert(cueScanDir("mass0:/", &list) == 3);
     std::set<std::string> found; for (int i = 0; i < 3; ++i) found.insert(list[i].name);
-    for (int i = 0; i < 3; ++i) // the #Format badge: the image Ember will boot, whatever order readdir gives
-        assert(list[i].image == (!strcmp(list[i].name, "cue") ? CUE_IMAGE_CUE : !strcmp(list[i].name, "exe") ? CUE_IMAGE_EXE : CUE_IMAGE_BIN));
+    for (int i = 0; i < 3; ++i) {
+        if (list[i].image == CUE_IMAGE_CUE)
+            assert(!strcmp(list[i].name, "cue"));
+        else
+            assert(list[i].image == CUE_IMAGE_PENDING);
+    }
     assert((found == std::set<std::string>{"cue", "exe", "bin"})); free(list);
     // Missing core no longer hides valid games; launch diagnostics name the absent file.
     corePresent = false; list = nullptr; assert(cueScanDir("mass0:/", &list) == 3 && list); free(list);

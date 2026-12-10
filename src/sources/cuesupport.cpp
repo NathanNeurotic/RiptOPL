@@ -421,10 +421,8 @@ static int cueNameIsDiscImage(const char *name, int len)
 // And being a folder is not enough. An Ember game is a folder holding a *.cue / *.exe / *.bin at
 // its TOP level -- io_find_disc does not recurse -- so a folder without one is a row whose X button
 // cannot work: an empty folder, or the group-VMC folders game installers drop into EMBER/games/
-// (reported by CosmicScale, October 2026). The image test rides the same opendir the dir probe
-// already pays for, so the scan costs no extra directory opens. It reads on past a .bin or .exe
-// until a .cue turns up (or the folder ends), so the returned CUE_IMAGE_* is the image Ember will
-// boot: the info screen's format badge (CosmicScale, November 2026).
+// (reported by CosmicScale, October 2026). One supported image proves membership.
+// A CUE also proves the preferred format; after a BIN or EXE, defer the format lookup to Info.
 static int cueEntryIsGame(const char *devPrefix, const char *gamesDir, const struct dirent *de)
 {
     char probe[320];
@@ -453,7 +451,7 @@ static int cueEntryIsGame(const char *devPrefix, const char *gamesDir, const str
         return 0;
     }
 
-    while (found != CUE_IMAGE_CUE) {
+    while (!found) {
         errno = 0;
         sub = readdir(d);
         if (sub == NULL) {
@@ -463,15 +461,13 @@ static int cueEntryIsGame(const char *devPrefix, const char *gamesDir, const str
             }
             break;
         }
-        int kind = cueNameIsDiscImage(sub->d_name, (int)strlen(sub->d_name));
-        if (kind && (!found || kind < found))
-            found = kind;
+        found = cueNameIsDiscImage(sub->d_name, (int)strlen(sub->d_name));
     }
     closedir(d);
 
     if (!found)
         LOG("[CUE] skip (folder holds no .cue/.exe/.bin): %s\n", de->d_name);
-    return found;
+    return found > CUE_IMAGE_CUE ? CUE_IMAGE_PENDING : found;
 }
 
 int cueScanDir(const char *devPrefix, cue_entry_t **outList)
@@ -976,31 +972,74 @@ int cueGameHasImage(const char *devPrefix, const char *name)
 
 // Info-screen #Size of an Ember row: the sum of the .bin tracks at the top of the game folder (a
 // multi-track .cue names several, so the .cue alone says nothing). Top level only, as Ember reads.
-unsigned int cueGameSizeMB(const char *devPrefix, const char *name)
+unsigned int cueGameSizeMB(const char *devPrefix, const char *name, u8 &image)
 {
     char gamesDir[288], gameDir[320], filePath[640];
     struct dirent *de;
     struct stat st;
     u64 total = 0;
+    int best = CUE_IMAGE_PENDING;
 
     if (devPrefix == NULL || name == NULL || name[0] == '\0')
         return 0;
     cueBuildGamesDir(devPrefix, gamesDir, sizeof(gamesDir));
     if (gamesDir[0] == '\0' || snprintf(gameDir, sizeof(gameDir), "%s%c%s", gamesDir, cueSep(devPrefix), name) >= (int)sizeof(gameDir))
         return 0;
+    // UDPFS DREAD already returns file mode and the complete 64-bit size. Do not issue
+    // a GETSTAT RPC for every track. Keep a separate raw directory handle (never mix
+    // it with a POSIX DIR), and reject a failed listing rather than caching a partial size.
+    if (!strncmp(devPrefix, "udpfs:", 6)) {
+        int fd = fileXioDopen(gameDir);
+        if (fd < 0)
+            return 0;
+        iox_dirent_t entry;
+        int result;
+        while ((result = fileXioDread(fd, &entry)) > 0) {
+            entry.name[sizeof(entry.name) - 1] = '\0';
+            const int kind = cueNameIsDiscImage(entry.name, (int)strlen(entry.name));
+            if ((entry.stat.mode & 0xf000) == FIO_S_IFDIR)
+                continue;
+            if (kind && kind < best)
+                best = kind;
+            if (kind != CUE_IMAGE_BIN)
+                continue;
+            if ((entry.stat.mode & 0xf000) == FIO_S_IFREG)
+                total += ((u64)entry.stat.hisize << 32) | (u32)entry.stat.size;
+            else if (snprintf(filePath, sizeof(filePath), "%s%c%s", gameDir, cueSep(devPrefix), entry.name) < (int)sizeof(filePath) &&
+                     stat(filePath, &st) == 0 && S_ISREG(st.st_mode))
+                total += (u64)st.st_size; // preserve the existing fallback for nonstandard entries
+        }
+        fileXioDclose(fd);
+        if (result == 0 && best != CUE_IMAGE_PENDING)
+            image = (u8)best;
+        return result == 0 ? (unsigned int)(total >> 20) : 0;
+    }
+
     DIR *dir = opendir(gameDir);
     if (dir == NULL)
         return 0;
-    while ((de = readdir(dir)) != NULL) {
-        int len = (int)strlen(de->d_name);
-        if (len < 5 || strcasecmp(de->d_name + len - 4, ".bin") != 0)
+    int readError;
+    for (;;) {
+        errno = 0;
+        de = readdir(dir);
+        readError = errno;
+        if (de == NULL)
+            break;
+        const int kind = cueNameIsDiscImage(de->d_name, (int)strlen(de->d_name));
+        if (!kind || (kind != CUE_IMAGE_BIN && kind >= best))
             continue;
-        if (snprintf(filePath, sizeof(filePath), "%s%c%s", gameDir, cueSep(devPrefix), de->d_name) < (int)sizeof(filePath) &&
-            stat(filePath, &st) == 0 && S_ISREG(st.st_mode))
+        if (snprintf(filePath, sizeof(filePath), "%s%c%s", gameDir, cueSep(devPrefix), de->d_name) >= (int)sizeof(filePath) ||
+            stat(filePath, &st) != 0 || !S_ISREG(st.st_mode))
+            continue;
+        if (kind < best)
+            best = kind;
+        if (kind == CUE_IMAGE_BIN)
             total += (u64)st.st_size;
     }
     closedir(dir);
-    return (unsigned int)(total >> 20);
+    if (readError == 0 && best != CUE_IMAGE_PENDING)
+        image = (u8)best;
+    return readError == 0 ? (unsigned int)(total >> 20) : 0;
 }
 
 int cueRenameGame(const char *devPrefix, const char *oldName, const char *newName)
@@ -1043,13 +1082,18 @@ int cueRenameGame(const char *devPrefix, const char *oldName, const char *newNam
     return 0;
 }
 
-const char *cueImageFormat(const base_game_info_t *game)
+const char *cueImageFormat(u8 image)
 {
     static const char *const formats[] = {"CUE", "EXE", "BIN"};
 
-    if (!cueIsCueEntry(game) || game->media < CUE_IMAGE_CUE || game->media > CUE_IMAGE_BIN)
+    if (image < CUE_IMAGE_CUE || image > CUE_IMAGE_BIN)
         return NULL;
-    return formats[game->media - CUE_IMAGE_CUE];
+    return formats[image - CUE_IMAGE_CUE];
+}
+
+const char *cueImageFormat(const base_game_info_t *game)
+{
+    return cueIsCueEntry(game) ? cueImageFormat(game->media) : NULL;
 }
 
 int cueIsCueEntry(const base_game_info_t *game)
@@ -1406,7 +1450,7 @@ static int ps1LoadCache(const char *path, const char *root, base_game_info_t **o
         if (!ok)
             break;
         if (cueIsCueEntry(&row))
-            ok = cueNameLaunchable(row.name) && row.media >= CUE_IMAGE_CUE && row.media <= CUE_IMAGE_BIN;
+            ok = cueNameLaunchable(row.name) && row.media >= CUE_IMAGE_CUE && row.media <= CUE_IMAGE_PENDING;
         else
             ok = !(filters & 8u) && !strcmp(row.extension, ".VCD") &&
                  row.vcdFolder <= 10 && !strpbrk(row.name, ":/\\") &&

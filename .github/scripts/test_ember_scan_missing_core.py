@@ -147,7 +147,7 @@ static int fake_errno;
 @ENTRY@
 
 struct dirent { char d_name[256]; };
-typedef struct { int isGames; int hasImage; int isTomba; int pos; } DIR;
+typedef struct { int isGames; int hasImage; int isTomba; int isMultiTrack; int pos; } DIR;
 
 static const char *coreFile;           /* the one path open() accepts; NULL = ember.elf missing */
 static int gamesOpens;                 /* does EMBER/games open at all? */
@@ -155,6 +155,7 @@ static int gamesErrno;                 /* errno when it does not */
 static const char *const *gameNames;   /* its entries; "file_*" are files, "empty_*" folders hold no image */
 static int childOpenError, parentReadError, childReadError;
 static int statProbeFailure;
+static int multiTrackReads;
 static DIR gamesDir, probeDir;
 static struct dirent ent, probeEnt;    /* separate storage: a probe reads WHILE the games dir is mid-enumeration */
 #define GAMES_PATH "mass0:/EMBER/games"
@@ -186,6 +187,7 @@ static DIR *opendir(const char *path)
         probeDir.isGames = 0;
         probeDir.hasImage = strncmp(path + n + 1, "empty_", 6) != 0;
         probeDir.isTomba = strcmp(path + n + 1, "Tomba!") == 0;
+        probeDir.isMultiTrack = strcmp(path + n + 1, "MultiTrack") == 0;
         probeDir.pos = 0;
         return &probeDir; /* a game folder answers its probe */
     }
@@ -197,6 +199,13 @@ static struct dirent *readdir(DIR *d)
 {
     if ((d->isGames && parentReadError && d->pos >= (parentReadError==2 ? 3 : 0)) || (!d->isGames && childReadError)) { errno=EIO; return NULL; }
     if (!d->isGames) {
+        if (d->isMultiTrack) {
+            multiTrackReads++;
+            if (d->pos == 3)
+                return NULL;
+            snprintf(probeEnt.d_name, sizeof(probeEnt.d_name), "%s", d->pos++ < 2 ? "track.bin" : "game.cue");
+            return &probeEnt;
+        }
         /* a folder probe: the folder holds "game.cue" unless it is an empty_ folder */
         if (!d->hasImage || d->pos != 0)
             return NULL;
@@ -216,6 +225,7 @@ static int closedir(DIR *d) { (void)d; return 0; }
 static int fails;
 static const char *const games[] = {".", "..", "Alpha", "Beta", "empty_GroupVMC", "file_readme.txt", NULL};
 static const char *const vaporGames[] = {"Tomba!", NULL};
+static const char *const multiTrackGames[] = {"MultiTrack", NULL};
 
 static void expect(const char *what, const char *core, int opens, int err, int want, const char *prefix)
 {
@@ -276,6 +286,15 @@ int main(void)
         fails++;
     }
     free(vaporList);
+    gameNames = multiTrackGames;
+    cue_entry_t *multiTrackList = NULL;
+    int multiTrackCount = cueScanDir("mass0:/", &multiTrackList);
+    if (multiTrackCount != 1 || multiTrackList == NULL ||
+        multiTrackList[0].image != CUE_IMAGE_PENDING || multiTrackReads != 1) {
+        puts("FAIL: a BIN should confirm the row without enumerating the remaining tracks");
+        fails++;
+    }
+    free(multiTrackList);
     /* Large libraries are no longer clipped at 2048 folders. */
     static char largeNames[2200][24];
     static const char *largeGames[2201];

@@ -134,6 +134,8 @@ static item_list_t *itemConfigList;
 // Protected by menuSemaId; generations distinguish invalidation followed by the same list/id.
 static unsigned char itemConfigWorkerPending;
 static unsigned int itemConfigGeneration;
+static unsigned int itemConfigSerialRefreshGeneration;
+static unsigned int itemConfigRetryFrame;
 // One Info/#Size worker at a time, with a latest-wins target. Repeated enter/back/enter on the
 // SAME row does not queue duplicate CFG+stat reads; moving to another row while one is active replaces
 // the requested target and the worker loops to that newest row before releasing its latch.
@@ -635,6 +637,8 @@ static void _menuLoadConfigAsync()
         }
         raii::SemaLock lock(menuSemaId);
         if (itemConfigGeneration == generation) {
+            if (list != NULL && itemConfig == NULL)
+                itemConfigRetryFrame = (unsigned int)guiFrameId + 60;
             itemConfigWorkerPending = 0;
             return;
         }
@@ -733,13 +737,19 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
             int size = 0;
             if (!configGetInt(sizeConfig, CONFIG_ITEM_SIZE, &size))
                 size = game->sizeMB;
-            if (size > 0) {
+            const char *format = NULL;
+            configGetStr(sizeConfig, CONFIG_ITEM_FORMAT, &format);
+            if (size > 0 || format != NULL) {
                 raii::SemaLock lock(menuSemaId);
                 if (menuInfoSizeStillWanted(list, configId, generation) &&
                     itemConfig != NULL && itemConfigList == list && itemConfigId == configId &&
-                    itemConfigGeneration == configGeneration &&
-                    configSetInt(itemConfig, CONFIG_ITEM_SIZE, size))
-                    itemConfig->refreshUid();
+                    itemConfigGeneration == configGeneration) {
+                    bool changed = size > 0 && configSetInt(itemConfig, CONFIG_ITEM_SIZE, size);
+                    if (format != NULL)
+                        changed = configSetStr(itemConfig, CONFIG_ITEM_FORMAT, format) || changed;
+                    if (changed)
+                        itemConfig->refreshUid();
+                }
             }
         }
         if (sizeConfig != NULL)
@@ -829,9 +839,16 @@ static void menuQueueInfoSize(const char *resolvedName, int resolvedKind, const 
     if (resolvedName != NULL) {
         // A late serial is an event, not a periodic retry. Never reopen CFGs for
         // background rows or while the game settings dialog owns the config.
-        if (!guiScreenInInfo() || libListRowView(list, configId) != LIB_VIEW_PS1 ||
+        if (libListRowView(list, configId) != LIB_VIEW_PS1 ||
             itemConfig == NULL || itemConfigList != list || itemConfigId != configId ||
             itemConfig->modified()) {
+            SignalSema(menuSemaId);
+            return;
+        }
+        if (!guiScreenInInfo()) {
+            // Browse-time config is refreshed only if the theme requests it again.
+            // Leave the old object alive for a dialog that may still be using it.
+            itemConfigSerialRefreshGeneration = itemConfigGeneration;
             SignalSema(menuSemaId);
             return;
         }
@@ -948,8 +965,12 @@ static void _menuRequestConfig()
     if (selected_item == NULL || selected_item->item == NULL || selected_item->item->current == NULL) {
         // The list can be rebuilt out from under us between the GUI's check and this callback.
         actionStatus = 0;
+    } else if (selected_item->item->current->item.isFolder) {
+        actionStatus = 0;
     } else if (itemConfigId != selected_item->item->current->item.id ||
-               itemConfigList != selected_item->item->userdata) {
+               itemConfigList != selected_item->item->userdata ||
+               (!waiterPending && itemConfig != NULL && !itemConfig->modified() &&
+                itemConfigSerialRefreshGeneration == itemConfigGeneration)) {
         if (itemConfig) {
             configFree(itemConfig);
             itemConfig = NULL;
@@ -959,6 +980,7 @@ static void _menuRequestConfig()
             itemConfigId = selected_item->item->current->item.id;
             itemConfigList = list;
             itemConfigGeneration++;
+            itemConfigRetryFrame = 0;
             if (waiterPending || !itemConfigWorkerPending) {
                 if (!waiterPending)
                     itemConfigWorkerPending = 1;
@@ -966,9 +988,13 @@ static void _menuRequestConfig()
             }
         } else
             actionStatus = 0; // still settling: nothing queued, so release the waiter now
-    } else if (itemConfig == NULL && actionStatus != 0) {
+    } else if (itemConfig == NULL &&
+               (waiterPending || (!itemConfigWorkerPending &&
+                                  (unsigned int)guiFrameId >= itemConfigRetryFrame))) {
         itemConfigGeneration++;
-        shouldQueueLoad = 1; // right row, but its config never landed -- ask again
+        if (!waiterPending)
+            itemConfigWorkerPending = 1;
+        shouldQueueLoad = 1;
     } else
         actionStatus = 0;
 
@@ -2761,6 +2787,20 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
     // SaveIcon reads the row's VMC names from that config too -- but only while 3D Save Icons is on.
     if ((elems->needsItemConfig || (elems->needsSaveIconConfig && gEnableSaveIcons)) && menuCanRequestItemConfig(list))
         _menuRequestConfig();
+
+    // The selected CFG may be keyed by disc ID even when art is set to filename-only
+    // or the theme has no art. Use the same one-slot request as the highlighted cover.
+    if (elems->needsItemConfig && list != NULL && list->mode != FAV_MODE &&
+        guiInactiveFrames >= list->delay && menuSelectedRowView(list) == LIB_VIEW_PS1 &&
+        selected_item->item->current != NULL) {
+        const int id = selected_item->item->current->item.id;
+        const char *name = gsOf(list)->startup(list, id);
+        if (name != NULL && name[0] != '\0') {
+            char serial[VCD_ID_MAX];
+            cacheUpdateSelectedFocus(list, name, 1);
+            gsOf(list)->ps1ArtId(list, id, name, serial, sizeof(serial), true, true, true);
+        }
+    }
 
     // Deep VCD ID inspection is cosmetic and must be explicit-theme-demand only. ItemText is
     // the sole render element that consumes the caption id, so a family without ItemText does
