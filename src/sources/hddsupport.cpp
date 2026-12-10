@@ -3065,12 +3065,6 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     sysLaunchLoaderElf(filename, "HDD_MODE", size_irx, static_cast<void **>(irx), size_mcemu_irx, hdd_mcemu_irx, EnablePS2Logo, compatMode);
 }
 
-// #Size of an HDD PS1 row on the info screen. Pooled __.POPS and __.EMBER rows were measured by
-// the scan while their partition was mounted; a one-game PP. partition is never mounted by the scan,
-// so it is measured here, once: mount it read-only on the pfs1: scan slot, stat IMAGE0.VCD, unmount,
-// and cache the result in the row. Runs only on the thread holding the info-size gate (the IO
-// worker, which also owns the scan slot). The list can be republished meanwhile, so snapshot under
-// the UI lock and write back only if the same row is still there.
 int hddPs1IdPartition(item_list_t *itemList, int id, char *out, int outSize)
 {
     if (itemList == NULL || out == NULL || outSize <= 0 || gHddSupport.vcdParts == NULL)
@@ -3116,6 +3110,12 @@ int hddReadPs1RowId(const char *partition, const char *name, int kind, char *out
     return found;
 }
 
+// #Size of an HDD PS1 row on the info screen. Pooled __.POPS and __.EMBER rows were measured by
+// the scan while their partition was mounted; a one-game PP. partition is never mounted by the scan,
+// so it is measured here, once: mount it read-only on the pfs1: scan slot, stat IMAGE0.VCD, unmount,
+// and cache the result in the row. Runs only on the thread holding the info-size gate (the IO
+// worker, which also owns the scan slot). The list can be republished meanwhile, so snapshot under
+// the UI lock and write back only if the same row is still there.
 static u32 hddVcdResolveSize(int id)
 {
     char part[APA_IDMAX + 1], name[ISO_GAME_NAME_MAX + 1], mountSrc[64];

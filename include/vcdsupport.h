@@ -345,8 +345,9 @@ public:
     // memo-deduped). A cold memo with a request already in flight is a no-op. verifyParsedName=0
     // keeps the caption's zero-IO contract for well-named rows; the metadata path passes 1.
     bool requestRowId(const char *name, int kind, int verifyParsedName, const char *sourceRoot = NULL, bool foreground = false, const char *selectedDir = NULL);
-    // Memo hit or free filename parse, never device IO. Only ID-only art opts into -1
-    // for a missing/unresolvable memo; existing metadata callers retain the 0/1 result.
+    // Memo hit or free filename parse, never device IO. Detailed art status: -2 untracked
+    // (eligible for selected recovery), -1 terminal absence, 0 pending, 1 known.
+    // Existing metadata callers retain the 0/1 result.
     int rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL, bool reportUnavailable = false);
     // The device IO behind the memo: resolves one row's disc id, memoizing hit AND miss. I/O thread
     // only (the queued resolve, and ps1RowIdResolve for the CFG Titles pass).

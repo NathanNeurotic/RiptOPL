@@ -82,10 +82,10 @@ int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, cha
     // Deep artwork lookahead may use a known serial or the filename, but must not
     // open disc images ahead of the visible games. Only a selected row lacking the
     // required art key gets priority over speculative artwork.
-    const int known = gVcdSupport.rowIdCached(startup, kind, out, outSize, root, idOnly);
+    const int known = gVcdSupport.rowIdCached(startup, kind, out, outSize, root, true);
     // ID-only art uses a known filename serial immediately. Other metadata may still verify
     // it independently; the artwork cache checks the key if that answer changes.
-    if (selected && verifyNamedId && known <= 0 && root != NULL) {
+    if (selected && verifyNamedId && known == -2 && root != NULL) {
         char dir[256], deviceRoot[256];
         const char *scanRoot = root;
         // BDM and MMCE PS1 libraries live at the physical root, not the PS2 prefix.
@@ -104,7 +104,11 @@ int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, cha
         if (haveDir && gVcdSupport.requestRowId(startup, kind, 1, root, true, dir))
             return 0; // selected recovery accepted; keep artwork pending, never fall back in ID-only mode
     }
-    if (verifyNamedId && (!idOnly || known == 0))
-        ps1RowIdRequest(startup, kind, root, selected && !known);
-    return known;
+    if (verifyNamedId && (known == 0 || (!idOnly && known > 0))) {
+        // A tracked pending row needs no path reconstruction. For selected rows, a
+        // structurally unqueueable request must settle instead of holding the UI forever.
+        if (!gVcdSupport.requestRowId(startup, kind, 1, root, selected && known == 0) && selected && known == 0)
+            return -1;
+    }
+    return known < 0 ? -1 : known;
 }

@@ -773,7 +773,7 @@ int VcdSupport::rowIdCached(const char *name, int kind, char *idOut, int idSize,
     idOut[0] = '\0';
 
     // Disc-verified answer first: metadata must match the id the RetroGEM barcode reports at launch.
-    bool unavailable;
+    int status;
     {
         VcdMemoGuard guard;
         vcd_id_memo_t *m = idMemoFind(name, kind, sourceRoot);
@@ -781,7 +781,7 @@ int VcdSupport::rowIdCached(const char *name, int kind, char *idOut, int idSize,
             snprintf(idOut, idSize, "%s", m->id);
             return 1;
         }
-        unavailable = m == NULL || m->dir == NULL || m->state == VCD_ID_ABSENT;
+        status = m == NULL || m->dir == NULL ? -2 : m->state == VCD_ID_ABSENT ? -1 : 0;
     }
     // Zero-IO provisional id from a PSBBN/BatchKit-style row name (Ember folder names too). A
     // queued verify corrects it later if the name lies.
@@ -789,8 +789,8 @@ int VcdSupport::rowIdCached(const char *name, int kind, char *idOut, int idSize,
         snprintf(idOut, idSize, "%s", parsed);
         return 1;
     }
-    // No ID request can complete for an absent or untracked row in this scan.
-    return reportUnavailable && unavailable ? -1 : 0;
+    // An untracked row can recover on selection; a terminal miss cannot until invalidation.
+    return reportUnavailable ? status : 0;
 }
 
 int ps1RowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot)

@@ -22,6 +22,7 @@ texcache = (ROOT / 'src/gfx/texcache.cpp').read_text()
 gamesource = (ROOT / 'src/sources/gamesource.cpp').read_text()
 supportbase = (ROOT / 'src/sources/supportbase.cpp').read_text()
 cue = (ROOT / 'src/sources/cuesupport.cpp').read_text()
+hdd = (ROOT / 'src/sources/hddsupport.cpp').read_text()
 
 
 def function(source, signature):
@@ -44,7 +45,7 @@ MEMO_HARNESS = r'''
 #include <string.h>
 #include <strings.h>
 constexpr int VCD_ID_MAX = 16;
-constexpr int RETROGEM_GAMEID_MAX = 12;
+constexpr int RETROGEM_GAMEID_MAX = 13;
 constexpr int IO_CUSTOM_SIMPLEACTION = 1, IO_OK = 0;
 char gPopstarterPath[256];
 unsigned int guiFrameId;
@@ -71,10 +72,27 @@ static int retrogemGetVcdGameID(const char *path, char *out, int size) { discRea
 static int retrogemGetPs1ImageGameID(const char *path, char *out, int size) { discReads++; snprintf(lastPath, sizeof(lastPath), "%s", path); snprintf(out, size, "%s", cueDisc); return cueDisc[0] != '\0'; }
 /* Disc 1 per discs.txt; the real resolver is executed by test_retrogem_ember.py. */
 static int cueResolveFirstDiscImage(const char *dev, const char *name, char *out, int size) { cueReads++; snprintf(out, size, "%sEMBER/games/%s/Disc 1.cue", dev, name); return 1; }
-static int hddReadPs1RowId(const char *partition, const char *name, int, char *out, int size) { discReads++; snprintf(lastPath, sizeof(lastPath), "%s/%s", partition, name); snprintf(out, size, "%s", vcdDisc); return vcdDisc[0] != '\0'; }
+static int mountCalls, unmountCalls, mountBusy;
+static char lastMount[64];
+static char gOPLPart[64];
+static const char *gHDDPrefix;
+constexpr int FIO_MT_RDONLY = 1;
+static int fileXioMount(const char *slot, const char *partition, int flags) {
+    assert(!strcmp(slot, "pfs1:") && flags == FIO_MT_RDONLY);
+    ++mountCalls;
+    snprintf(lastMount, sizeof(lastMount), "%s", partition);
+    return mountBusy ? -1 : 0;
+}
+static int fileXioUmount(const char *slot) {
+    assert(!strcmp(slot, "pfs1:"));
+    ++unmountCalls;
+    return 0;
+}
 @ROWS@
 @SKIP@
 @EXTRACT@
+@PPLABEL@
+@HDDREAD@
 @CLASS@
 VcdSupport gVcdSupport;
 void ps1RowIdRequest(const char *, int, const char *, bool foreground = false);
@@ -119,7 +137,7 @@ int main(void)
     assert(!strcmp(cached("SLUS_999.99.Crash", PS1_ROW_CUE), "SCES_000.02"));
     assert(!strcmp(cached("SLUS_999.99.Crash", PS1_ROW_VCD), "SLUS_012.34"));
     assert(!ps1RowIdCached("Never", PS1_ROW_VCD, id, sizeof(id), "mass0:"));
-    assert(gVcdSupport.rowIdCached("Never", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == -1);
+    assert(gVcdSupport.rowIdCached("Never", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == -2);
     assert(gVcdSupport.rowIdCached("SLUS_999.99.Crash", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == 1);
 
     /* The caption asks for an Ember row's own (CUE) entry: a folder without an id in its name is
@@ -166,6 +184,8 @@ int main(void)
     guiFrameId += 200;
     ps1RowIdRequest("Junk", PS1_ROW_VCD, "mass0:");
     assert(queued == NULL && discReads == reads);
+    assert(!gVcdSupport.requestRowId("Junk", PS1_ROW_VCD, 1, "mass0:", true, "mass0:/POPS"));
+    assert(queued == NULL && discReads == reads); // selected recovery must not rearm terminal absence
 
     /* The same name on another card gets its own read and answer. */
     strcpy(vcdDisc, "SCUS_944.26");
@@ -271,7 +291,7 @@ int main(void)
         gVcdSupport.noteScanDir(name, "mass0:/POPS");
     }
     gVcdSupport.noteScanDir("Overflow", "mmce1:/POPS9");
-    assert(gVcdSupport.rowIdCached("Overflow", PS1_ROW_VCD, id, sizeof(id), "mmce1:", true) == -1);
+    assert(gVcdSupport.rowIdCached("Overflow", PS1_ROW_VCD, id, sizeof(id), "mmce1:", true) == -2);
     calls = ioCalls;
     reads = discReads;
     assert(!gVcdSupport.requestRowId("Overflow", PS1_ROW_VCD, 1, "mmce1:", false, "mmce1:/POPS9"));
@@ -284,7 +304,7 @@ int main(void)
     run();
     assert(discReads == reads);
     assert(gVcdSupport.rowIdCached("Overflow", PS1_ROW_VCD, id, sizeof(id), "mmce1:", true) == 0);
-    assert(gVcdSupport.rowIdCached("Library 0", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == -1);
+    assert(gVcdSupport.rowIdCached("Library 0", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == -2);
     assert(gVcdSupport.rowIdCached("Library 1", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == 0);
     bgmBusy = 0;
     guiFrameId += 91;
@@ -296,33 +316,57 @@ int main(void)
     assert(gVcdSupport.requestRowId("Library 0", PS1_ROW_VCD, 1, "mass0:", true, "mass0:/POPS"));
     run();
     assert(!strcmp(lastPath, "mass0:/POPS/Library 0.VCD"));
-    assert(gVcdSupport.rowIdCached("Library 1", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == -1);
+    assert(gVcdSupport.rowIdCached("Library 1", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == -2);
     // A superseded recovery must not evict or probe an unrelated game.
     assert(gVcdSupport.requestRowId("Abandoned", PS1_ROW_CUE, 1, "udpfs:", true, "udpfs:/"));
     ++focusEpoch;
     reads = discReads;
     run();
     assert(discReads == reads);
-    assert(gVcdSupport.rowIdCached("Abandoned", PS1_ROW_CUE, id, sizeof(id), "udpfs:", true) == -1);
+    assert(gVcdSupport.rowIdCached("Abandoned", PS1_ROW_CUE, id, sizeof(id), "udpfs:", true) == -2);
     assert(gVcdSupport.requestRowId("Abandoned", PS1_ROW_CUE, 1, "udpfs:", true, "udpfs:/"));
     run();
     assert(!strcmp(lastPath, "udpfs:/EMBER/games/Abandoned/Disc 1.cue"));
-    // APA identities are partitions, not a shared pfs scratch slot.
+    // APA identities are partitions, not a shared pfs scratch slot. Execute the
+    // production mount helper rather than substituting the entire resolver.
     assert(gVcdSupport.requestRowId("Shared APA", PS1_ROW_VCD, 1, "hdd0:__.POPS1", true, "hdd0:__.POPS1"));
     run();
-    assert(!strcmp(lastPath, "hdd0:__.POPS1/Shared APA"));
-    assert(gVcdSupport.rowIdCached("Shared APA", PS1_ROW_VCD, id, sizeof(id), "hdd0:__.POPS2", true) == -1);
+    assert(!strcmp(lastMount, "hdd0:__.POPS1") && !strcmp(lastPath, "pfs1:/Shared APA.VCD"));
+    assert(mountCalls == 1 && unmountCalls == 1);
+    assert(gVcdSupport.rowIdCached("Shared APA", PS1_ROW_VCD, id, sizeof(id), "hdd0:__.POPS2", true) == -2);
     assert(gVcdSupport.requestRowId("Shared APA", PS1_ROW_VCD, 1, "hdd0:__.POPS2", true, "hdd0:__.POPS2"));
     run();
-    assert(!strcmp(lastPath, "hdd0:__.POPS2/Shared APA"));
+    assert(!strcmp(lastMount, "hdd0:__.POPS2") && !strcmp(lastPath, "pfs1:/Shared APA.VCD"));
+    assert(mountCalls == 2 && unmountCalls == 2);
     assert(cachedOn("Shared APA", PS1_ROW_VCD, "hdd0:__.POPS1") != NULL);
+
+    // A busy scratch mount must never be unmounted or read through.
+    mountBusy = 1;
+    reads = discReads;
+    assert(!hddReadPs1RowId("hdd0:__.POPS3", "Other", PS1_ROW_VCD, id, sizeof(id)));
+    assert(mountCalls == 3 && unmountCalls == 2 && discReads == reads);
+    mountBusy = 0;
+    // A valid partition label supplies the serial without touching the disc.
+    assert(hddReadPs1RowId("hdd0:PP.SLUS-01234.POPS.Game", "Game", PS1_ROW_VCD, id, sizeof(id)));
+    assert(!strcmp(id, "SLUS-01234") && mountCalls == 3 && discReads == reads);
+    // Existing data home stays mounted, even on a read failure.
+    strcpy(gOPLPart, "hdd0:__.EMBER");
+    gHDDPrefix = "pfs0:/";
+    assert(hddReadPs1RowId(gOPLPart, "Ember Game", PS1_ROW_CUE, id, sizeof(id)));
+    assert(!strcmp(lastPath, "pfs0:/EMBER/games/Ember Game/Disc 1.cue"));
+    assert(mountCalls == 3 && unmountCalls == 2);
+    vcdDisc[0] = '\0';
+    assert(!hddReadPs1RowId("hdd0:__.POPS4", "Unreadable", PS1_ROW_VCD, id, sizeof(id)));
+    assert(mountCalls == 4 && unmountCalls == 3);
+    strcpy(vcdDisc, "SLUS-01234");
+    gHDDPrefix = NULL;
     // Pending recovery cannot resurrect an old-media path after invalidation.
     assert(gVcdSupport.requestRowId("Removed", PS1_ROW_VCD, 1, "mass0:", true, "mass0:/POPS"));
     reads = discReads;
     vcdInvalidateGameIds();
     run();
     assert(discReads == reads);
-    assert(gVcdSupport.rowIdCached("Removed", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == -1);
+    assert(gVcdSupport.rowIdCached("Removed", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == -2);
     puts("PASS: bounded selected-row recovery, exact numbered directories, APA identity, and invalidation");
     return 0;
 }
@@ -504,6 +548,8 @@ with tempfile.TemporaryDirectory() as directory:
     folder = Path(directory)
     for label, source in (
         ('memo', MEMO_HARNESS.replace('@ROWS@', row_enum).replace('@SKIP@', skip).replace('@EXTRACT@', extract)
+                 .replace('@PPLABEL@', function(vcd, 'int vcdPopsPartitionTitleOffset('))
+                 .replace('@HDDREAD@', function(hdd, 'int hddReadPs1RowId('))
                  .replace('@CLASS@', klass).replace('@MEMO@', memo)),
         ('art', ART_HARNESS.replace('@ART@', function(texcache, 'GSTEXTURE *cacheGetTextureIdOrName('))),
     ):
@@ -518,13 +564,13 @@ assert 'strcmp(content_[i].key, value) != 0' in function(artload, 'int ImageCach
 # Only PS1 rows on device pages take the id path; favourites/apps match art against fav identities.
 art_id = function(gamesource, 'int GameSource::ps1ArtId(')
 assert 'FAV_MODE' in art_id and 'APP_MODE' in art_id and 'cueIsCueEntry(row)' in art_id and '".VCD"' in art_id
-assert art_id.index('gVcdSupport.rowIdCached(') < art_id.index('ps1RowIdRequest(')
-assert 'selected && !known' in art_id
+assert art_id.index('gVcdSupport.rowIdCached(') < art_id.index('gVcdSupport.requestRowId(')
+assert 'selected && known == 0' in art_id
 assert 'rowPrefix(itemList, id)' in art_id
 assert 'vcdBuildPopsDir(scanRoot, row->vcdFolder, dir, sizeof(dir))' in art_id
 assert 'hddPs1IdPartition(itemList, id, partition, sizeof(partition))' in art_id
-assert 'selected && verifyNamedId && known <= 0' in art_id
-assert 'if (verifyNamedId && (!idOnly || known == 0))' in art_id and 'vcdRequestDisplayId(' not in art_id
+assert 'selected && verifyNamedId && known == -2' in art_id
+assert 'if (verifyNamedId && (known == 0 || (!idOnly && known > 0)))' in art_id and 'vcdRequestDisplayId(' not in art_id
 assert 'isPriority != ART_REQUEST_LOOKAHEAD' in elems
 consumer = function(elems, 'GSTEXTURE *getGameImageTextureEx(')
 assert consumer.index('ps1ArtId(') < consumer.index('cacheGetTextureIdOrName(') < consumer.rindex('cacheGetTextureEx(')
