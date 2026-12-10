@@ -32,8 +32,8 @@ typedef struct { int visible; item_list_t *userdata; Row *current; char *text; i
 typedef struct menu_list { Item *item; struct menu_list *next,*prev; } menu_list_t;
 static int menuItemShown(const Item *item) { return item != NULL && item->visible; }
 static menu_list_t *selected_item, *replaceOnLock;
-static int itemConfigId=-1, menuSemaId=1, depth, waits, signals, sounds, resets, queues;
-static unsigned int itemConfigGeneration;
+static int itemConfigId=-1, menuSemaId=1, depth, waits, signals, sounds, resets, queues, guiFrameId;
+static unsigned int itemConfigGeneration, itemConfigRetryFrame;
 static item_list_t *itemConfigList;
 static config_set_t *itemConfig;
 static unsigned char itemConfigWorkerPending;

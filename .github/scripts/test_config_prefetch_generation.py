@@ -18,9 +18,9 @@ program = r'''
 #include <cassert>
 #include <cstdio>
 #include <vector>
-struct config_set_t { int serial; };
+struct config_set_t { int serial; bool modified() const { return false; } };
 struct item_list_t { int delay; } first{1}, second{1};
-struct Row { struct { int id; } item; } row{{1}};
+struct Row { struct { int id; bool isFolder=false; } item; } row{{1}};
 struct Item { void *userdata; Row *current; int visible=1; } item{&first,&row};
 static int menuItemShown(const Item *i) { return i != nullptr && i->visible; }
 struct menu_list { Item *item; menu_list *next=nullptr, *prev=nullptr; };
@@ -29,9 +29,9 @@ static Menu menu{&item};
 static Menu *selected_item=&menu;
 static config_set_t *itemConfig;
 static item_list_t *itemConfigList;
-static int itemConfigId=-1, menuSemaId, actionStatus, guiInactiveFrames=9, depth;
+static int itemConfigId=-1, menuSemaId, actionStatus, guiInactiveFrames=9, guiFrameId, depth;
 static unsigned char itemConfigWorkerPending;
-static unsigned int itemConfigGeneration;
+static unsigned int itemConfigGeneration, itemConfigSerialRefreshGeneration, itemConfigRetryFrame;
 static int reads, frees, queues, scenario, waiterCalls, moves;
 static bool failQueue, failRead;
 static std::vector<void *> pending;
@@ -63,6 +63,7 @@ static Source *gsOf(item_list_t *) { return &source; }
 static void reset() {
     assert(!depth && !itemConfigWorkerPending); if(itemConfig)configFree(itemConfig);
     itemConfig=nullptr; itemConfigList=nullptr; itemConfigId=-1; itemConfigGeneration=0;
+    itemConfigSerialRefreshGeneration=itemConfigRetryFrame=guiFrameId=0;
     row.item.id=1; item.userdata=&first; item.current=&row; menu.item=&item; selected_item=&menu;
     actionStatus=0; guiInactiveFrames=9; reads=frees=queues=scenario=0; failQueue=failRead=false; pending.clear();
 }
