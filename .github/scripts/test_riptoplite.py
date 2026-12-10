@@ -125,7 +125,10 @@ class ChannelTests(unittest.TestCase):
             z.writestr("BUILD-MANIFEST.json", json.dumps(kit))
             for name in ("neutrino/neutrino.elf", "neutrino/modules/raagent.irx", "neutrino/ORBIT-RA.txt",
                          "neutrino/ORBIT-RA.json", "neutrino/LICENSE", *publish_lite.RA_KIT_FILES):
-                z.writestr(name, name)
+                if name == "PFS2-HDD-Manager.url":
+                    z.write(ROOT / "tools/pc" / name, name)
+                else:
+                    z.writestr(name, name)
             z.writestr("APPS/APP_RIPTOPL-RA/RIPTOPL-RA.ELF", "full")
         for ra, device in publish_lite.release_builds(modular):
             edition = editions.LITE_RA if ra else editions.LITE
@@ -171,6 +174,9 @@ class ChannelTests(unittest.TestCase):
                     self.assertEqual(z.read(f"{folder}.psu"), (path / f"{folder}.psu").read_bytes())
                     self.assertIn("neutrino/modules/raagent.irx", names)  # ORBIT's runtime, RA's outside need
                     self.assertLessEqual({"README.txt", "BUILD-MANIFEST.json", *publish_lite.RA_KIT_FILES}, names)
+                    self.assertEqual(z.read("PFS2-HDD-Manager.url").decode("ascii").splitlines(), [
+                        "[InternetShortcut]", "URL=https://github.com/GDX-X/PFS2-HDD-Manager",
+                    ])
                     # Only the loader's own folder: never the full loader's, never a bare ELF at the top.
                     self.assertEqual({n.split("/")[1] for n in names if n.startswith("APPS/")}, {folder})
                     self.assertNotIn(ra, names)

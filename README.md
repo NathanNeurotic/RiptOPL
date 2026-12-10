@@ -1122,6 +1122,9 @@ With special and sincere thanks to:
   project inspired this fork's **folder browsing** in the game list.
 - **[Irfanlesnar](https://github.com/Irfanlesnar)** — creator of [**PS2-Launcher**](https://github.com/Irfanlesnar/PS2-Launcher),
   for UI, feature ideas, and contributions across the OPL fork ecosystem.
+- **[GDX-X](https://github.com/GDX-X)** contributed artwork lookahead and Info screen artwork loading
+  ([#703](https://github.com/NathanNeurotic/RiptOPL/pull/703)). The kits include a shortcut to his
+  [PFS2 HDD Manager](https://github.com/GDX-X/PFS2-HDD-Manager).
 - **Ronaldo Marinho** — for the **game launch transition** idea: the cover expands and fades straight
   into the game, with only the theme's loading icon in the corner instead of a "Please wait" page.
 - **[Ifcaro](https://github.com/ifcaro)** and **[jimmikaelkael](https://github.com/jimmikaelkael)** — the original Open PS2 Loader authors — and every
