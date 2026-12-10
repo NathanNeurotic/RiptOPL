@@ -694,7 +694,7 @@ bool VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, 
         const bool recover = m == NULL || m->dir == NULL;
         if (recover && (!foreground || selectedDir == NULL || selectedDir[0] == '\0'))
             return false;
-        if (recover && guiFrameId < recoverRetryFrame_)
+        if (recover && (unsigned int)guiFrameId < recoverRetryFrame_)
             return true; // bounded enqueue/allocation retry
 
         if (!recover) {
@@ -707,7 +707,7 @@ bool VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, 
                 return true;
             if (m->state == VCD_ID_ABSENT)
                 return false;
-            if (m->state == VCD_ID_DEFERRED && guiFrameId < m->retryFrame)
+            if (m->state == VCD_ID_DEFERRED && (unsigned int)guiFrameId < m->retryFrame)
                 return true;
         }
 

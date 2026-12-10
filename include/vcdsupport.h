@@ -370,9 +370,9 @@ private:
 
     struct vcd_id_memo *memoHead_ = NULL;
     int memoCount_ = 0;
-    unsigned int memoEpoch_ = 0;                      // invalidate queued recovery on media changes
-    unsigned int recoverRetryFrame_ = 0;              // allocation/enqueue failure backoff
-    bool idReqRecover_ = false;                       // selected row supplied its own exact scan directory
+    unsigned int memoEpoch_ = 0;                       // invalidate queued recovery on media changes
+    unsigned int recoverRetryFrame_ = 0;               // allocation/enqueue failure backoff
+    bool idReqRecover_ = false;                        // selected row supplied its own exact scan directory
     char idReqName_[256] = {};                         // one-slot request: the GUI writes it, the io worker reads + clears
     char idReqRoot_[256] = {};                         // the queued row's source root: same names on two cards stay apart
     volatile int idReqPending_ = 0;                    // DIntr/EIntr-guarded, like the SFX dispatch ring
