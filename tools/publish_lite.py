@@ -31,7 +31,7 @@ CHANNEL = "release-lite"
 TAG = LITES[LITE]["tag"]
 assert LITES[LITE_RA]["tag"] == TAG
 # The RA kit entries an RA lite ZIP takes (everything under neutrino/, plus these).
-RA_KIT_FILES = ("xeRAbora.url", "LICENSE-MBEDTLS.txt", "LICENSE-USMB2.txt", "LICENSE", "CREDITS")
+RA_KIT_FILES = ("xeRAbora.url", "PFS2-HDD-Manager.url", "LICENSE-MBEDTLS.txt", "LICENSE-USMB2.txt", "LICENSE", "CREDITS")
 ISSUES = "https://github.com/NathanNeurotic/RiptOPL/issues"
 ALL_SUMS = "SHA256SUMS-ALL.txt"
 # suFetch in src/ui/selfupdate.cpp also enforces this limit in installed builds.
