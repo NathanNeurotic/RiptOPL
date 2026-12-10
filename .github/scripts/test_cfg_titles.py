@@ -41,6 +41,7 @@ struct item_list {
 #define VCD_ID_MAX 16
 static int gCfgTitlesInLists, configReads, configFrees, locks, unlocks, mallocFailAt = -1, mallocs;
 static const char *titles[8];
+static const char *startups[8];
 static base_game_info_t games[8];
 static const char *names[8] = {"Dragon Quest VIII", "SLPM_655.55", "Game C", "Folder", "Game E", "Game F", "Game G", "Game H"};
 static config_set_t configs[8];
@@ -109,10 +110,11 @@ struct FakeSource {
     bool hasGame() const { return true; }
     void *game(item_list_t *l, int i) { return l->itemGet(l, i); }
     char *name(item_list_t *l, int i) { return l->itemGetName(l, i); }
+    char *startup(item_list_t *l, int i) { return startups[i] ? const_cast<char *>(startups[i]) : l->itemGetName(l, i); }
     config_set_t *config(item_list_t *l, int i) { return l->itemGetConfig(l, i); }
     char *prefix(item_list_t *) { return const_cast<char *>("mass0:"); }
     char *rowPrefix(item_list_t *, int) { return const_cast<char *>("mass0:"); }
-    const char *ps1IdRoot(item_list_t *list, int id, char *, int) { return rowPrefix(list, id); }
+    const char *ps1IdRoot(item_list_t *l, int i, char *, int) { return rowPrefix(l, i); }
     int ps1RowKind(item_list_t *l, int i, int *ember) { (void)l; *ember = ps1Ember[i]; return ps1Row[i]; }
 };
 static FakeSource sourceObject;
@@ -343,6 +345,18 @@ int main(void)
         configReads = 0;
         assert(memo.prefill(&hdd, 4) == 0 && configReads == 0); /* every row answered, untitled ones too */
         assert(!strcmp(memo.forRow(&hdd, 0), "Title Zero") && memo.forRow(&hdd, 1) == NULL);
+        /* A pure L3 switch keeps positive titles even if their CFG is temporarily
+           unreadable, but retries negative memos so newly available titles appear. */
+        titles[0] = NULL;
+        titles[1] = "Recovered Title";
+        memo.refresh(&hdd, 4, true);
+        assert(configReads == 3);
+        assert(!strcmp(memo.forRow(&hdd, 0), "Title Zero"));
+        assert(!strcmp(memo.forRow(&hdd, 1), "Recovered Title"));
+        /* A real refresh still reads all rows, including a formerly positive title. */
+        configReads = 0;
+        memo.refresh(&hdd, 4);
+        assert(configReads == 4 && memo.forRow(&hdd, 0) == NULL);
         /* a changed title arrives with the pass after the rows */
         titles[0] = "Title Changed";
         memo.refresh(&hdd, 4);
@@ -357,6 +371,119 @@ int main(void)
         assert(memo.prefill(&hdd, 4) == 0);
         gCfgTitlesInLists = 1;
     } /* the destructor frees the table and the memo (ASan checks) */
+    /* Two equal display names with different PS2 startup IDs have different CFG titles. */
+    {
+        CfgTitles memo;
+        item_list_t hdd = {HDD_MODE, getName, getGame, getConfig};
+        const char *oldName = names[1];
+        names[1] = names[0];
+        startups[0] = "SLUS_210.41"; startups[1] = "SLUS_210.44";
+        titles[0] = "First Game"; titles[1] = "Second Game";
+        gCfgTitlesInLists = 1;
+        memo.refresh(&hdd, 2);
+        memo.forget(&hdd);
+        configReads = 0;
+        assert(memo.prefill(&hdd, 2) == 0);
+        memo.refresh(&hdd, 2, true);
+        assert(configReads == 0);
+        assert(!strcmp(memo.forRow(&hdd, 0), "First Game"));
+        assert(!strcmp(memo.forRow(&hdd, 1), "Second Game"));
+        startups[0] = startups[1] = NULL; names[1] = oldName;
+    }
+    /* Equal VCD and Ember names can fall back to different disc-ID CFGs. */
+    {
+        CfgTitles memo;
+        item_list_t hdd = {HDD_MODE, getName, getGame, getConfig};
+        hdd.flags = MODE_FLAG_READ_ONLY;
+        const char *oldName = names[1];
+        names[1] = names[0];
+        ps1Row[0] = ps1Row[1] = 1;
+        ps1Ember[0] = 0; ps1Ember[1] = 1;
+        titles[0] = "VCD Title"; titles[1] = "Ember Title";
+        memo.refresh(&hdd, 2);
+        memo.forget(&hdd);
+        configReads = 0;
+        assert(memo.prefill(&hdd, 2) == 0);
+        memo.refresh(&hdd, 2, true);
+        assert(configReads == 0);
+        assert(!strcmp(memo.forRow(&hdd, 0), "VCD Title"));
+        assert(!strcmp(memo.forRow(&hdd, 1), "Ember Title"));
+        names[1] = oldName;
+        ps1Row[0] = ps1Row[1] = ps1Ember[0] = ps1Ember[1] = 0;
+    }
+    /* A real refresh retires the unseen view; a new device generation also
+       retires the visible view before prefill, even if its names are identical. */
+    {
+        CfgTitles memo;
+        item_list_t hdd = {HDD_MODE, getName, getGame, getConfig};
+        hdd.flags = MODE_FLAG_READ_ONLY;
+        ps1Row[0] = 1;
+        titles[0] = "Old PS1";
+        assert(memo.prefill(&hdd, 1, true, 7) == 1);
+        memo.refresh(&hdd, 1, true);
+        memo.forget(&hdd);
+        ps1Row[0] = 0;
+        assert(memo.prefill(&hdd, 0, true, 7) == 0);
+        memo.refresh(&hdd, 0, true);
+        ps1Row[0] = 1;
+        configReads = 0;
+        assert(memo.prefill(&hdd, 1, true, 7) == 0);
+        memo.refresh(&hdd, 1, true);
+        assert(configReads == 0 && !strcmp(memo.forRow(&hdd, 0), "Old PS1"));
+        memo.forget(&hdd);
+        ps1Row[0] = 0;
+        titles[0] = "PS2";
+        assert(memo.prefill(&hdd, 1, true, 7) == 1);
+        memo.refresh(&hdd, 1, true);
+        memo.forget(&hdd);
+        ps1Row[0] = 1;
+        assert(memo.prefill(&hdd, 1, true, 7) == 0);
+        assert(!strcmp(memo.forRow(&hdd, 0), "Old PS1"));
+        memo.forget(&hdd);
+        ps1Row[0] = 0;
+        assert(memo.prefill(&hdd, 1, false, 7) == 0);
+        memo.refresh(&hdd, 1);
+        memo.forget(&hdd);
+        ps1Row[0] = 1;
+        titles[0] = "New PS1";
+        assert(memo.prefill(&hdd, 1, true, 7) == 1 && memo.forRow(&hdd, 0) == NULL);
+        memo.refresh(&hdd, 1, true);
+        assert(!strcmp(memo.forRow(&hdd, 0), "New PS1"));
+        memo.forget(&hdd);
+        titles[0] = "Replacement PS1";
+        assert(memo.prefill(&hdd, 1, true, 8) == 1 && memo.forRow(&hdd, 0) == NULL);
+        memo.refresh(&hdd, 1, true);
+        assert(!strcmp(memo.forRow(&hdd, 0), "Replacement PS1"));
+        memo.forget(&hdd);
+        ps1Row[0] = 0;
+        // An empty view still invalidates other views on a generation change.
+        assert(memo.prefill(&hdd, 0, true, 9) == 0);
+        memo.refresh(&hdd, 0, true);
+        ps1Row[0] = 1;
+        assert(memo.prefill(&hdd, 1, true, 9) == 1);
+        memo.refresh(&hdd, 1, true);
+        memo.forget(&hdd);
+        ps1Row[0] = 0;
+        assert(memo.prefill(&hdd, 0, false, 9) == 0);
+        memo.refresh(&hdd, 0, false);
+        ps1Row[0] = 1;
+        assert(memo.prefill(&hdd, 1, true, 9) == 1);
+        memo.refresh(&hdd, 1, true);
+        memo.forget(&hdd);
+        ps1Row[0] = 0;
+        // Reuse revoked after the early refresh: a full refresh must clear unseen memos.
+        titles[0] = "Early PS2";
+        assert(memo.prefill(&hdd, 1, true, 9) == 1);
+        memo.refresh(&hdd, 1, true);
+        titles[0] = "Revalidated PS2";
+        configReads = 0;
+        memo.refresh(&hdd, 1, false);
+        assert(configReads == 1 && !strcmp(memo.forRow(&hdd, 0), "Revalidated PS2"));
+        memo.forget(&hdd);
+        ps1Row[0] = 1;
+        assert(memo.prefill(&hdd, 1, true, 9) == 1);
+        ps1Row[0] = 0;
+    }
     assert(locks == unlocks);
     puts("ok");
     return 0;
@@ -375,16 +502,16 @@ with tempfile.TemporaryDirectory() as tmp:
 opl = (ROOT / "src/app/opl.cpp").read_text(encoding="utf-8")
 update = opl[opl.index("static void updateMenuFromGameList("):]
 update = update[:update.index("\n}\n")]
-# Memory titles are available before rows. Only non-PS1 cold listing retains the
-# existing pre-publish CFG pass. PS1 keeps the current row after the late sort.
-prefill = update.index("const bool titlesPending = cfgTitlePrefill(mdl->support, count) > 0;")
+# Cached titles precede any row. Cold PS1 rows become visible before slow CFG
+# reads, and only a clean same-generation view switch can reuse known titles.
+prefill = update.index("cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgGeneration)")
 assert update.index("cfgTitleForget(mdl->support);") < update.index("gsOf(mdl->support)->update(mdl->support)") < prefill
-assert update.index("raBadgeRefresh(mdl->support, count);") < prefill
-assert update.count("cfgTitleRefresh(mdl->support, count);") == 2
-early = update.index("if (titlesPending && !ps1View)\n        cfgTitleRefresh(mdl->support, count);")
-late = update.index("if (ps1View || !titlesPending)\n        cfgTitleRefresh(mdl->support, count);")
+early = update.index("if (titlesPending && !ps1View)\n        cfgTitleRefresh(")
+late = update.index("cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles)")
 assert prefill < early < update.index("guiDeferUpdate(gup);") < update.index("libViewFinishPending(") < late < update.index("GUI_OP_SORT")
 assert "gup->menu.preserveSelection = ps1View && titlesPending;" in update
+assert "cfgScanGeneration == cfgGeneration && viewTransition" in update
+assert "reuseCfgTitles && !generationChanged && libViewCanReusePending" in update
 assert "gup->submenu.text = mdl->support->mode == FAV_MODE ? const_cast<char *>(favGetItemDisplay(i)) : gsOf(mdl->support)->name(mdl->support, i);" in update  # identity unchanged
 menusys = (ROOT / "src/ui/menusys.cpp").read_text(encoding="utf-8")
 sort = menusys[menusys.index("static int submenuSortCompare("):]

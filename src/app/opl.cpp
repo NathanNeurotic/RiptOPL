@@ -762,6 +762,7 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         }
     }
 
+    const unsigned int cfgScanGeneration = bdmGetGeneration();
     cfgTitleForget(mdl->support); // publish no titles before replacing the source rows
     clearMenuGameList(mdl);
     // An L3 transition is staged while the old submenu is still live. Commit only after that submenu
@@ -811,9 +812,12 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     // Publish the PS1 rows with any remembered titles. Cold CFG and serial
     // reads can run after the rows are visible.
     const bool ps1View = libListViewActive(mdl->support) == LIB_VIEW_PS1;
-    const bool titlesPending = cfgTitlePrefill(mdl->support, count) > 0;
+    const unsigned int cfgGeneration = bdmGetGeneration();
+    const bool reuseCfgTitles = cfgScanGeneration == cfgGeneration && viewTransition &&
+                                mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode);
+    const bool titlesPending = cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgGeneration) > 0;
     if (titlesPending && !ps1View)
-        cfgTitleRefresh(mdl->support, count);
+        cfgTitleRefresh(mdl->support, count, reuseCfgTitles);
 
     // Folder browsing: while inside a subfolder, show the breadcrumb ("Device: RPGs/SNES") as the page
     // title. folderGetSub() points at persistent static state, so the char* stays valid. At the device
@@ -931,11 +935,15 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         }
     }
 
-    // Complete the view transition before the optional slow per-game CFG pass.
+    const unsigned int lateCfgGeneration = bdmGetGeneration();
+    const bool generationChanged = cfgGeneration != lateCfgGeneration;
+    const bool reuseLateCfgTitles = reuseCfgTitles && !generationChanged && libViewCanReusePending(mdl->support->mode);
     if (viewTransition)
         libViewFinishPending(mdl->support->mode);
-    if (ps1View || !titlesPending)
-        cfgTitleRefresh(mdl->support, count);
+    if (generationChanged)
+        cfgTitlePrefill(mdl->support, count, false, lateCfgGeneration);
+    if (ps1View || !titlesPending || generationChanged || (reuseCfgTitles && !reuseLateCfgTitles))
+        cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles);
 
     // The Favourites Recent stop is already in play order; sorting it would undo the point.
     if (gAutosort && !(mdl->support->mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT)) {
