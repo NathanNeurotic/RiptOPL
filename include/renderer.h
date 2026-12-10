@@ -84,6 +84,9 @@ private:
     short int vmode_ = -1;
     u8 hires_ = 0;
     int vsyncId_ = -1;
+    // The thread Renderer::init() started on (the GUI thread), so off-thread HIRES mode changes
+    // transfer gsKit_hires_init_screen's priority bump here rather than leaving the IO worker above it.
+    int renderThread_ = -1;
     // The thread gsKit_hires_init_screen raised to priority 2, and the priority it had before (-1: none).
     int hiresThread_ = -1;
     int hiresPriority_ = -1;
