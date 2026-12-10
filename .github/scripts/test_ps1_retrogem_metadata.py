@@ -23,6 +23,8 @@ gamesource = (ROOT / 'src/sources/gamesource.cpp').read_text()
 supportbase = (ROOT / 'src/sources/supportbase.cpp').read_text()
 cue = (ROOT / 'src/sources/cuesupport.cpp').read_text()
 hdd = (ROOT / 'src/sources/hddsupport.cpp').read_text()
+menusys = (ROOT / 'src/ui/menusys.cpp').read_text()
+cfgtitle = (ROOT / 'src/ui/cfgtitle.cpp').read_text()
 
 
 def function(source, signature):
@@ -346,9 +348,15 @@ int main(void)
     assert(!hddReadPs1RowId("hdd0:__.POPS3", "Other", PS1_ROW_VCD, id, sizeof(id)));
     assert(mountCalls == 3 && unmountCalls == 2 && discReads == reads);
     mountBusy = 0;
-    // A valid partition label supplies the serial without touching the disc.
+    // A valid partition label supplies the normalized canonical serial without touching the disc.
     assert(hddReadPs1RowId("hdd0:PP.SLUS-01234.POPS.Game", "Game", PS1_ROW_VCD, id, sizeof(id)));
-    assert(!strcmp(id, "SLUS-01234") && mountCalls == 3 && discReads == reads);
+    assert(!strcmp(id, "SLUS_012.34") && mountCalls == 3 && discReads == reads);
+    assert(hddReadPs1RowId("hdd0:PP.slus-00551.POPS.Game", "Game", PS1_ROW_VCD, id, sizeof(id)));
+    assert(!strcmp(id, "SLUS_005.51") && mountCalls == 3 && discReads == reads);
+    assert(hddReadPs1RowId("hdd0:PP.SLUS-00551.01.POPS.Game", "Game", PS1_ROW_VCD, id, sizeof(id)));
+    assert(!strcmp(id, "SLUS_005.51") && mountCalls == 3 && discReads == reads);
+    assert(hddReadPs1RowId("hdd0:PP.SLUS_005.51.POPS.Game", "Game", PS1_ROW_VCD, id, sizeof(id)));
+    assert(!strcmp(id, "SLUS_005.51") && mountCalls == 3 && discReads == reads);
     // Existing data home stays mounted, even on a read failure.
     strcpy(gOPLPart, "hdd0:__.EMBER");
     gHDDPrefix = "pfs0:/";
@@ -591,8 +599,18 @@ assert 'cueReadDiscListWithImage(' in function(cue, 'int cueResolveFirstDiscImag
 # The caption reads the row's own core entry; the old VCD-only caption reader is gone.
 caption = function(elems, 'void drawItemText(')
 assert 'ps1RowKind(' in caption and 'ps1RowIdCached(startup, ember ? PS1_ROW_CUE : PS1_ROW_VCD' in caption
-assert 'gsOf(support)->rowPrefix(support, item->item.id)' in caption, 'PS1 caption must resolve source-specific memo root, including favourites'
+assert 'gsOf(support)->ps1IdRoot(support, item->item.id' in caption, 'PS1 caption must resolve source-specific memo root, including favourites'
 assert 'vcdDisplayIdCached' not in vcd + vcd_h + elems
+
+# HDD APA memo key contract: art, CFG, Info, and CFG titles all key the memo by APA partition while keeping PFS for CFG IO.
+hdd_cfg = function(hdd, 'config_set_t *HddSource::config(')
+assert 'hddPs1IdPartition(itemList, id, ps1Root, sizeof(ps1Root))' in hdd_cfg
+assert 'sbPopulateConfigIn(g, gHDDPrefix, "/", NULL, memoRoot)' in hdd_cfg
+assert 'gsOf(list)->ps1IdRoot(list, configId, memoBuf, sizeof(memoBuf))' in function(menusys, 'static void menuResolveInfoSizeRequest(')
+assert 'gsOf(list)->ps1IdRoot(list, configId, memoBuf, sizeof(memoBuf))' in function(menusys, 'static void menuQueueInfoSize(')
+read_title_cfg = function(cfgtitle, 'static config_set_t *readListTitleConfig(')
+assert 'gsOf(support)->ps1IdRoot(support, id, memoBuf, sizeof(memoBuf))' in read_title_cfg
+assert 'snprintf(path, sizeof(path), "%sCFG%s%s.cfg", prefix, sep, idKey)' in read_title_cfg
 
 # CFG/<id>.cfg: executed against a fake config set. Zero disc IO (cached id only), never written.
 meta = supportbase[supportbase.index('    if (isPs1) {\n        char idKey'):supportbase.index('    // Get game size if not already set')]

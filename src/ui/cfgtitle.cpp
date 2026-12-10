@@ -401,10 +401,13 @@ static config_set_t *readListTitleConfig(item_list_t *support, int id)
 
     const int kind = ember ? PS1_ROW_CUE : PS1_ROW_VCD;
     const char *root = gsOf(support)->rowPrefix(support, id);
+    char memoBuf[64];
+    const char *memoRoot = gsOf(support)->ps1IdRoot(support, id, memoBuf, sizeof(memoBuf));
+    const char *idRoot = memoRoot != NULL ? memoRoot : root;
     const char *prefix = gsOf(support)->prefix(support);
     if ((support->flags & MODE_FLAG_READ_ONLY) || prefix == NULL || prefix[0] == '\0' ||
         root == NULL || strcmp(root, prefix) != 0) {
-        ps1RowIdResolve(game->name, kind, root);
+        ps1RowIdResolve(game->name, kind, idRoot);
         return gsOf(support)->config(support, id);
     }
 
@@ -423,9 +426,9 @@ static config_set_t *readListTitleConfig(item_list_t *support, int id)
         return config;
 
     // Only a missing title needs the serial. Preserve the first-build lookup for ID-less names.
-    if (!ps1RowIdCached(game->name, kind, idKey, sizeof(idKey), root)) {
-        ps1RowIdResolve(game->name, kind, root);
-        if (!ps1RowIdCached(game->name, kind, idKey, sizeof(idKey), root))
+    if (!ps1RowIdCached(game->name, kind, idKey, sizeof(idKey), idRoot)) {
+        ps1RowIdResolve(game->name, kind, idRoot);
+        if (!ps1RowIdCached(game->name, kind, idKey, sizeof(idKey), idRoot))
             return config;
     }
     if (!strcmp(game->name, idKey) ||

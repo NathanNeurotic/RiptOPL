@@ -54,6 +54,20 @@ int GameSource::ps1RowKind(item_list_t *itemList, int id, int *ember)
     return *ember || strcasecmp(row->extension, ".VCD") == 0;
 }
 
+const char *GameSource::ps1IdRoot(item_list_t *itemList, int id, char *buf, int bufSize)
+{
+    if (itemList == NULL)
+        return NULL;
+    if (itemList->mode == HDD_MODE) {
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
+        return hddPs1IdPartition(itemList, id, buf, bufSize) ? buf : NULL;
+#else
+        return NULL;
+#endif
+    }
+    return rowPrefix(itemList, id);
+}
+
 int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, char *out, int outSize, bool verifyNamedId, bool idOnly, bool selected)
 {
     // Favourites match the art value against fav identities (favGetArtMode); keep them name-keyed.

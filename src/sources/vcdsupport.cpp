@@ -649,7 +649,6 @@ void VcdSupport::resolveQueuedDisplayId()
     const bool foreground = foregroundEpoch != 0 && foregroundEpoch == cacheArtFocusEpoch();
     if (recover && foreground)
         noteScanDir(name, root, kind, true, memoEpoch);
-    const bool defer = (!foreground && cacheHasPendingArt()) || !bgmDiscretionaryIoAllowed();
     {
         VcdMemoGuard guard;
         if (memoEpoch != memoEpoch_)
@@ -660,9 +659,10 @@ void VcdSupport::resolveQueuedDisplayId()
                 recoverRetryFrame_ = guiFrameId + 60;
             return;
         }
-        if (recover && !foreground)
+        const bool stillForeground = foregroundEpoch != 0 && foregroundEpoch == cacheArtFocusEpoch();
+        if (recover && !stillForeground)
             return; // superseded recovery never opens an image
-        if (defer) {
+        if ((!stillForeground && cacheHasPendingArt()) || !bgmDiscretionaryIoAllowed()) {
             if (m->state == VCD_ID_QUEUED) {
                 m->state = VCD_ID_DEFERRED;
                 m->retryFrame = guiFrameId + 90;

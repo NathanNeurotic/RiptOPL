@@ -3086,6 +3086,12 @@ int hddReadPs1RowId(const char *partition, const char *name, int kind, char *out
         // The validated PP label already supplies the serial, so no mount is needed.
         if (vcdExtractGameId(part + 3, out, outSize))
             return 1;
+        // Convert Form B (AAAA-NNNNN[.NN]) to canonical AAAA_NNN.NN before validation.
+        char normalized[16];
+        if (part[7] == '-' &&
+            snprintf(normalized, sizeof(normalized), "%.4s_%.3s.%.2s", part + 3, part + 8, part + 11) == 11 &&
+            vcdExtractGameId(normalized, out, outSize))
+            return 1;
         int n = snprintf(out, outSize, "%.10s", part + 3);
         return n > 0 && n < outSize;
     }
@@ -3185,8 +3191,11 @@ config_set_t *HddSource::config(item_list_t *itemList, int id)
         int vcdRow = sourceId(itemList, id);
         hddVcdResolveSize(vcdRow); // PP. rows: measured on the info screen only; cached in the row
         base_game_info_t *g = gHddSupport.activeVcd(vcdRow);
-        if (gHDDPrefix != NULL)
-            return sbPopulateConfig(g, gHDDPrefix, "/");
+        if (gHDDPrefix != NULL) {
+            char ps1Root[64];
+            const char *memoRoot = hddPs1IdPartition(itemList, id, ps1Root, sizeof(ps1Root)) ? ps1Root : gHDDPrefix;
+            return sbPopulateConfigIn(g, gHDDPrefix, "/", NULL, memoRoot);
+        }
 
         config = configAlloc(0, NULL, NULL);
         if (config == NULL)
