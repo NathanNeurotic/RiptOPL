@@ -289,7 +289,7 @@ void Gui::handleOp(struct gui_update_t *item)
                 item->menu.menu->last = tail;
             }
 
-            if (!item->menu.menu->remindLast)
+            if ((!item->menu.preserveSelection && !item->menu.menu->remindLast) || item->menu.menu->current == NULL)
                 item->menu.menu->current = item->menu.menu->submenu;
 
             item->menu.menu->pagestart = item->menu.menu->current;

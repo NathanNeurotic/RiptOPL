@@ -375,16 +375,16 @@ with tempfile.TemporaryDirectory() as tmp:
 opl = (ROOT / "src/app/opl.cpp").read_text(encoding="utf-8")
 update = opl[opl.index("static void updateMenuFromGameList("):]
 update = update[:update.index("\n}\n")]
-# Titles are in place before any row is queued, so no row shows its file name before its title
-# (CosmicScale: the PS1/PS2 switch flashed them). Remembered titles fill the table at once; only rows
-# memory cannot answer make the CFG pass run before the rows, otherwise it runs after them.
-prefill = update.index("int titlesPending = cfgTitlePrefill(mdl->support, count) > 0;")
+# Memory titles are available before rows. Only non-PS1 cold listing retains the
+# existing pre-publish CFG pass. PS1 keeps the current row after the late sort.
+prefill = update.index("const bool titlesPending = cfgTitlePrefill(mdl->support, count) > 0;")
 assert update.index("cfgTitleForget(mdl->support);") < update.index("gsOf(mdl->support)->update(mdl->support)") < prefill
 assert update.index("raBadgeRefresh(mdl->support, count);") < prefill
 assert update.count("cfgTitleRefresh(mdl->support, count);") == 2
-early = update.index("if (titlesPending)\n        cfgTitleRefresh(mdl->support, count);")
-late = update.index("if (!titlesPending)\n        cfgTitleRefresh(mdl->support, count);")
+early = update.index("if (titlesPending && !ps1View)\n        cfgTitleRefresh(mdl->support, count);")
+late = update.index("if (ps1View || !titlesPending)\n        cfgTitleRefresh(mdl->support, count);")
 assert prefill < early < update.index("guiDeferUpdate(gup);") < update.index("libViewFinishPending(") < late < update.index("GUI_OP_SORT")
+assert "gup->menu.preserveSelection = ps1View && titlesPending;" in update
 assert "gup->submenu.text = mdl->support->mode == FAV_MODE ? const_cast<char *>(favGetItemDisplay(i)) : gsOf(mdl->support)->name(mdl->support, i);" in update  # identity unchanged
 menusys = (ROOT / "src/ui/menusys.cpp").read_text(encoding="utf-8")
 sort = menusys[menusys.index("static int submenuSortCompare("):]

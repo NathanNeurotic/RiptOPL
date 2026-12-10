@@ -808,12 +808,11 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     raBadgeRefresh(mdl->support, count);
 #endif
 
-    // CFG titles (when shown) must be in place before any row is queued, or the rows arrive with their
-    // file names and switch a moment later (CosmicScale saw it on every PS1/PS2 view switch). The titles
-    // this source showed before come from memory at once; only a list with rows memory cannot answer
-    // (its first visit after boot) waits for the CFG pass here. After the badges, which titles copy.
-    int titlesPending = cfgTitlePrefill(mdl->support, count) > 0;
-    if (titlesPending)
+    // Publish the PS1 rows with any remembered titles. Cold CFG and serial
+    // reads can run after the rows are visible.
+    const bool ps1View = libListViewActive(mdl->support) == LIB_VIEW_PS1;
+    const bool titlesPending = cfgTitlePrefill(mdl->support, count) > 0;
+    if (titlesPending && !ps1View)
         cfgTitleRefresh(mdl->support, count);
 
     // Folder browsing: while inside a subfolder, show the breadcrumb ("Device: RPGs/SNES") as the page
@@ -935,8 +934,8 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     // Complete the view transition before the optional slow per-game CFG pass.
     if (viewTransition)
         libViewFinishPending(mdl->support->mode);
-    if (!titlesPending)
-        cfgTitleRefresh(mdl->support, count); // the rows already show remembered titles: this catches changes
+    if (ps1View || !titlesPending)
+        cfgTitleRefresh(mdl->support, count);
 
     // The Favourites Recent stop is already in play order; sorting it would undo the point.
     if (gAutosort && !(mdl->support->mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT)) {
@@ -944,6 +943,7 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         if (gup) { // OOM: an unsorted list beats dereferencing NULL, same as the append loop above
             gup->menu.menu = &mdl->menuItem;
             gup->menu.subMenu = &mdl->subMenu;
+            gup->menu.preserveSelection = ps1View && titlesPending;
             guiDeferUpdate(gup);
         }
     }
