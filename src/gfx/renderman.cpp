@@ -23,6 +23,87 @@ GSGLOBAL *gsGlobal;
 // Dedicated normal-renderer VBlank event (RIPPS2 build 146). No thread wakeup credits
 // can be consumed by unrelated waits. HIRES retains gsKit's own synchronization.
 static int vsyncSema = -1;
+static int hiresGsRearmId = -1;
+static int hiresVBlankGuardId = -1;
+static volatile u32 hiresGsIrqs = 0;
+static u32 hiresLastGsIrqs = 0;
+static u32 hiresSilentVBlanks = 0;
+
+// gsKit's HIRES hsync_callback clears GS_CSR.HSINT at entry and exits without re-arming GS_IMR.
+// Because INTC_GS is rising-edge triggered on ((GS_CSR & ~GS_IMR) != 0), an HSync arriving before
+// the handler finishes can leave GS_CSR.HSINT latched high so INTC_GS never fires again, stalling
+// both dma_to_gs_thread (__sema_hsync_id) and the GUI thread (__sema_vsync_id).
+static int rmHiresGsRearm(int cause)
+{
+    constexpr u64 hsint = 1u << 2;
+    (void)cause;
+    hiresGsIrqs++;
+    if (*GS_CSR & hsint) {
+        const u64 imr = iGsGetIMR();
+        iGsPutIMR(0xFF00);
+        iGsPutIMR(imr);
+    }
+    ExitHandler();
+    return 0;
+}
+
+// Safety net on INTC_VBLANK_S (a separate EE interrupt line): if INTC_GS goes silent for two
+// consecutive VBlanks while HIRES is active, clear any latched HSINT/VSINT and toggle GS_IMR
+// so the next HSync produces a fresh rising edge.
+static int rmHiresVBlankGuard(int cause)
+{
+    constexpr u64 hsint = 1u << 2;
+    constexpr u64 vsint = 1u << 3;
+    constexpr u64 hsmsk = 1u << 10;
+    (void)cause;
+    if (hiresGsIrqs == hiresLastGsIrqs) {
+        if (++hiresSilentVBlanks >= 2) {
+            const u64 imr = iGsGetIMR();
+            iGsPutIMR(0xFF00);
+            *GS_CSR = hsint | vsint;
+            iGsPutIMR(imr & ~hsmsk);
+            iEnableIntc(INTC_GS);
+            hiresSilentVBlanks = 0;
+        }
+    } else {
+        hiresLastGsIrqs = hiresGsIrqs;
+        hiresSilentVBlanks = 0;
+    }
+    ExitHandler();
+    return 0;
+}
+
+static void rmHiresGuardInit()
+{
+    const int on = DIntr();
+    hiresGsIrqs = 0;
+    hiresLastGsIrqs = 0;
+    hiresSilentVBlanks = 0;
+    if (hiresGsRearmId < 0)
+        hiresGsRearmId = AddIntcHandler(INTC_GS, rmHiresGsRearm, -1);
+    if (hiresVBlankGuardId < 0) {
+        hiresVBlankGuardId = AddIntcHandler(INTC_VBLANK_S, rmHiresVBlankGuard, 0);
+        if (hiresVBlankGuardId >= 0)
+            EnableIntc(INTC_VBLANK_S);
+    }
+    if (on)
+        EIntr();
+}
+
+static void rmHiresGuardEnd()
+{
+    const int on = DIntr();
+    if (hiresVBlankGuardId >= 0) {
+        RemoveIntcHandler(INTC_VBLANK_S, hiresVBlankGuardId);
+        hiresVBlankGuardId = -1;
+    }
+    if (hiresGsRearmId >= 0) {
+        RemoveIntcHandler(INTC_GS, hiresGsRearmId);
+        hiresGsRearmId = -1;
+    }
+    if (on)
+        EIntr();
+}
 
 static Renderer gRenderer;
 
@@ -402,6 +483,7 @@ int Renderer::setMode(int force)
             hiresThread_ = GetThreadId();
             hiresPriority_ = (ReferThreadStatus(hiresThread_, &status) >= 0) ? status.current_priority : -1;
             gsKit_hires_init_screen(gsGlobal, rm_mode_table[vmode_].passes);
+            rmHiresGuardInit();
             gsGlobal->PrimAlphaEnable = GS_SETTING_ON;
         } else {
             gsKit_init_screen(gsGlobal);
@@ -470,6 +552,7 @@ void Renderer::getScreenExtents(int *w, int *h)
 void Renderer::end(void)
 {
     if (hires_) {
+        rmHiresGuardEnd();
         gsKit_hires_deinit_global(gsGlobal);
         // Undo gsKit_hires_init_screen's priority bump (see setMode). ReferThreadStatus returns the
         // status (>= 0) on the EE, so a failed lookup is the only case left at -1 and skipped.
