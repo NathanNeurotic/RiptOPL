@@ -43,7 +43,7 @@ def run(name, code, cwd):
 
 # ---- 1. the log (platform/diaglog.cpp) and DIAG.TXT (core/diagsave.cpp) ----
 diag = read('src/platform/diaglog.cpp') + '\n' + read('src/core/diagsave.cpp')
-body = re.sub(r'#include "include/[a-z]+\.h"\n', '', diag).replace('#include <kernel.h>\n', '')
+body = re.sub(r'#include "include/[a-z]+\.h"\n', '', diag).replace('#include <kernel.h>\n', '').replace('#include <unistd.h>\n', '')
 ds = read('src/ui/drivestatus.cpp')
 # The actual report writer, with a captured snapshot supplied by the fixture.
 summary = ds[ds.index('#define DS_LINE_SIZE'):ds.index('// "12.3 GB" from KB')]
@@ -56,6 +56,17 @@ log_mocks = r'''
 #include <stdlib.h>
 #include <assert.h>
 #include <stdarg.h>
+#include <unistd.h>
+static int zeroByteWriteSeen = 0;
+static ssize_t checkedWrite(int fd, const void *buf, size_t n)
+{
+    if (n == 0)
+        zeroByteWriteSeen = 1;
+    if (n > 7)
+        n = 7;
+    return write(fd, buf, n);
+}
+#define write checkedWrite
 typedef unsigned int u32;
 #define OPL_VERSION "test"
 ''' + "\n".join(re.findall(r"^#define MMCE_GAMEID_\w+.*$", read("include/mmcesupport.h"), re.M)) + "\n" + function(read("include/mmcesupport.h"), "static inline const char *mmceGameIdModeLabel(") + r'''
@@ -178,6 +189,7 @@ int main(void)
     strcpy(cfgHome, "./OPL/");
     diagSaveBeforeLaunch();
     assert(slurp("./OPL/DIAG.TXT", file, sizeof(file)) > 0);
+    assert(!zeroByteWriteSeen);
     puts("diaglog ok");
     return 0;
 }

@@ -300,8 +300,18 @@ static int dsUpdateSection(int modified)
 
 static int dsWriteLine(int fd, const char *line)
 {
-    const int len = strlen(line);
-    return write(fd, line, len) == len && write(fd, "\r\n", 2) == 2;
+    char buf[DS_SUMMARY_LINE_SIZE + 4];
+    int len = snprintf(buf, sizeof(buf), "%s\r\n", line);
+    if (len <= 0 || len >= (int)sizeof(buf))
+        return 0;
+    int off = 0;
+    while (off < len) {
+        int w = write(fd, buf + off, len - off);
+        if (w <= 0)
+            return 0;
+        off += w;
+    }
+    return 1;
 }
 
 static int dsWriteSummary(int fd)

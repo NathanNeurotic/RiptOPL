@@ -42,7 +42,7 @@ HARNESS = r'''
 #define MAX_BDM_DEVICES 10
 #define BDM_TYPE_USB 7
 #define LOG(...) ((void)0)
-static int writes, failWrite, failRestore, noSpace, corruptWrite;
+static int writes, failWrite, failRestore, noSpace, corruptWrite, mc0Absent, mc1Absent, mkdirDeny, mc0RootFail;
 static const char *deny;
 static const char *mapped(const char *p) {
  static char b[8][512];static unsigned next;
@@ -54,10 +54,12 @@ static const char *mapped(const char *p) {
  char *out=b[(next++)%8];snprintf(out,512,"%s%s",prefix,p+(!strncmp(p,"udpfs:",6)?7:5));return out;
 }
 static int hostOpen(const char *p,int f) {
+ if((!strncmp(p,"mc0:",4)&&mc0Absent)||(!strncmp(p,"mc1:",4)&&mc1Absent)){errno=EIO;return -1;}
  if(deny && !strcmp(p,deny)){errno=EACCES;return -1;}
  return open(mapped(p),f|O_BINARY,0644);
 }
 static int hostMkdir(const char *p,int mode) {
+ if(mkdirDeny){errno=EACCES;return -1;}
 #ifdef _WIN32
  (void)mode; return mkdir(mapped(p));
 #else
@@ -65,7 +67,11 @@ static int hostMkdir(const char *p,int mode) {
 #endif
 }
 static int hostUnlink(const char *p) {return unlink(mapped(p));}
-static DIR *hostOpendir(const char *p) {return opendir(mapped(p));}
+static DIR *hostOpendir(const char *p) {
+ if((!strncmp(p,"mc0:",4)&&mc0Absent)||(!strncmp(p,"mc1:",4)&&mc1Absent)){errno=ENODEV;return NULL;}
+ if(!strcmp(p,"mc0:/")&&mc0RootFail){errno=EIO;return NULL;}
+ return opendir(mapped(p));
+}
 static int vcdFindPopstarterMc(char *out,int n) {
  for(int i=0;i<2;i++){snprintf(out,n,"mc%d:/POPSTARTER",i);DIR*d=hostOpendir(out);if(d){closedir(d);return 1;}}
  return 0;
@@ -161,6 +167,26 @@ int main(void) {
     put("udpfs:/POPS/UDPFSCONFIG.DAT",srv);
     noSpace=1;CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==-2 && !exists(srv1));noSpace=0;
     corruptWrite=1;CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")!=0 && !exists(srv1));
+ // mc0-only (mc1 empty with non-ENOENT errno) and mc1-only (mc0 empty with non-ENOENT errno) both install cleanly.
+ unlink(ip1);unlink(srv1);unlink(ip0);unlink(srv0);
+ put(ip0,ip);mc1Absent=1;
+ CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(srv0,srv));
+ // Existing SYS-CONF skips mkdir (even if mkdir would return EACCES).
+ unlink(srv0);mkdirDeny=1;
+ CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(srv0,srv));
+ mkdirDeny=0;mc1Absent=0;
+ // mc1-only console with mc0 absent returning EIO on open.
+ unlink(ip0);unlink(srv0);mc0Absent=1;
+ CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(ip1,ip) && equals(srv1,srv));
+ mc0Absent=0;
+ // Transient root-opendir failure on mc0 must still probe mc0 DAT before treating it as absent.
+ unlink(ip1);unlink(srv1);mkdir("MC0/POPSTARTER",0777);
+ put(ip0,ip);put("udpfs:/POPS/IPCONFIG.DAT","different game config");
+ mc0RootFail=1;
+ CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(ip0,ip));
+ deny=ip0;
+ CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")!=0);
+ deny=NULL;mc0RootFail=0;
  printf("POPS UDPFS: %d population, precedence, config and rollback checks passed\n",checks);return 0;
 }
 '''
