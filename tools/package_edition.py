@@ -268,7 +268,10 @@ def package(edition, neutrino_archive, orbit_archive=None, compiler=None):
         # a drive the stock pair finds was not found (FifthFox, i.LINK). Refuse to package if upstream
         # stopped shipping the files bsd-ilink.toml loads.
         validate_neutrino_ilink_pair(kit / "neutrino")
-        shortcuts = {name: name for name in ("PS2-Servers.url", "OrbitPS2-Manager.url", "OPL-PS1-AIO-Converter-GUI.url", "PS2RD-CHT-Manager.url")}
+        shortcuts = {name: name for name in (
+            "PS2-Servers.url", "OrbitPS2-Manager.url", "OPL-PS1-AIO-Converter-GUI.url",
+            "PS2RD-CHT-Manager.url", "PFS2-HDD-Manager.url",
+        )}
         shortcuts["android-udpfs-server.url"] = "udpfs-server.url"
         if options["ra"]:
             shortcuts["xeRAbora.url"] = "xeRAbora.url"

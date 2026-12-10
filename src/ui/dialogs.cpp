@@ -2379,15 +2379,19 @@ struct UIItem diaAbout[] = {
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Gageformer - gledson999 - hacan359 - hominem.te.esse", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Gageformer - GDX-X - gledson999 - hacan359", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"icyson55 - ifcaro - Irfanlesnar - israpps - izdubar", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"hominem.te.esse - icyson55 - ifcaro - Irfanlesnar", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Jay-Jay-OPL - jennyjan107-web - jimmikaelkael - jolek", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"israpps - izdubar - Jay-Jay-OPL - jennyjan107-web", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"jimmikaelkael - jolek", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},

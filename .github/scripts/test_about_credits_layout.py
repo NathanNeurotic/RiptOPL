@@ -40,7 +40,7 @@ wall = " - ".join(re.findall(r'\{\.label = \{"([^"]+)", -1\}\}', dia_about[first
 names = [n.strip() for n in wall.split(" - ")]
 expected = """NathanNeurotic BatRastard bbsan2k belek666 crazyc dlanor doctorxyz hacan359 oMrRexD hominem.te.esse ifcaro
 izdubar jimmikaelkael KrahJohlito kr_ps2 Maximus32 misfire Polo35 reprep saildot4k SP193 volca Akilluminati47
-belomaxorka darkladark mihhru danielnuld sahlberg techwritescode zokzot fjtrujy Gageformer krHACKen Okeanos israpps
+belomaxorka darkladark mihhru danielnuld sahlberg techwritescode zokzot fjtrujy Gageformer GDX-X krHACKen Okeanos israpps
 algol Berion Blade1984 El_Patas EP gledson999 jolek lee4 Vapor LocalH RandQalan ShaolinAssassin yoshi314 zero35
 zackcage6 CosmicScale eliminator1403 TnA V3ditata AcidReach Aerosol Aislinn AndrewBento bodvenomz Ethyls FifthFox
 jennyjan107-web lucaslmgv nuno6573 Volventura icyson55 classiphil seaweedflow Rmarinho01
