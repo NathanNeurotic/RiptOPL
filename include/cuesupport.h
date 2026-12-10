@@ -69,8 +69,8 @@
      be passed. That is why the games live under the ember.elf's own directory, and why there is
      deliberately no POPSTARTER-style "Ember device" picker -- such a control could not work.
 
-  POSIX directory IO only (opendir/readdir/closedir), like vcdsupport.c: the newlib port rejects
-  direct fileXio use from these paths.
+  POSIX directory IO for ordinary paths; UDPFS size accounting uses raw directory records
+  to reuse the file statistics supplied by DREAD.
 */
 
 #ifndef __CUESUPPORT_H

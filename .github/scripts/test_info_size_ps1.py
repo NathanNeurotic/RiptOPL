@@ -41,6 +41,30 @@ program = r'''
 typedef long long s64;
 typedef unsigned int u32;
 typedef unsigned long long u64;
+#define FIO_S_IFREG 0x2000
+#define FIO_S_IFDIR 0x1000
+struct iox_dirent_t {
+    struct { u32 mode, size, hisize; } stat;
+    char name[256];
+};
+static int udpfsPos, udpfsClose, udpfsError;
+static int fileXioDopen(const char *path) {
+    assert(!strcmp(path, "udpfs:/EMBER/games/Spyro")); udpfsPos = 0; return 7;
+}
+static int fileXioDread(int fd, iox_dirent_t *entry) {
+    assert(fd == 7);
+    if (udpfsError && udpfsPos == 1) return -5;
+    int i = udpfsPos++;
+    if (i == 4) return 0;
+    memset(entry, 0, sizeof(*entry));
+    snprintf(entry->name, sizeof(entry->name), "%s",
+        i == 0 ? "Track 1.bin" : i == 1 ? "Track 2.BIN" : i == 2 ? "extra.bin" : "Spyro.cue");
+    entry->stat.mode = i == 2 ? FIO_S_IFDIR : FIO_S_IFREG;
+    entry->stat.size = (i == 0 ? 4u : i == 1 ? 1u : 9u) << 20;
+    entry->stat.hisize = i == 0 ? 1 : 0;
+    return 1;
+}
+static int fileXioDclose(int fd) { assert(fd == 7); ++udpfsClose; return 0; }
 #define POPS_FOLDER "POPS"
 #define EMBER_FOLDER_DEFAULT "EMBER"
 #define EMBER_GAMES_FOLDER "games"
@@ -69,6 +93,10 @@ int main(int argc, char **argv) {
     base_game_info_t vcd = {"Crash", "Crash", ".VCD", 0, 3}, ember = {"Spyro", "Spyro", ".CUE", 0, 0}, iso = {"Gt", "Gt", ".iso", 0, 0};
     gate = 0; sbResolvePs1Size(&vcd, rootDir, &c); assert(c.size == -1 && vcd.sizeMB == 0); /* scroll path: no IO */
     gate = 1; sbResolvePs1Size(&vcd, rootDir, &c); assert(c.size == 3 && vcd.sizeMB == 3);
+    /* UDPFS supplies 64-bit sizes in DREAD; a failed scan must not publish a partial total. */
+    assert(cueGameSizeMB("udpfs:/", "Spyro") == 4101 && udpfsClose == 1);
+    udpfsError = 1;
+    assert(cueGameSizeMB("udpfs:/", "Spyro") == 0 && udpfsClose == 2);
     /* Ember: every top-level .bin track counts; the .cue, other files and sub-folders do not. */
     c.size = -1; sbResolvePs1Size(&ember, rootDir, &c); assert(c.size == 5 && ember.sizeMB == 5);
     c.size = -1; sbResolvePs1Size(&iso, rootDir, &c); assert(c.size == -1);   /* not a PS1 row */
@@ -174,6 +202,7 @@ struct Source {
     void *game(item_list_t *, int) { return &row; }
     int ps1RowKind(item_list_t *, int, int *ember) { *ember = 0; return 1; }
     const char *rowPrefix(item_list_t *, int) { return "mass0:/"; }
+    const char *ps1IdRoot(item_list_t *l, int i, char *, int) { return rowPrefix(l, i); }
     void ps1Size(item_list_t *, base_game_info_t *g, config_set_t *c) {
         assert(statEnabled);
         if (!g->sizeMB) { ++sizeReads; g->sizeMB = 123; c->size = 123; }
@@ -217,6 +246,10 @@ int main() {
     bgmAllowed = false;
     menuResolveInfoSizeRequest(&ata, 7, 1);
     assert(fullReads == 0 && sizeReads == 0 && sleeps == 0 && itemConfig->savedSetting == 42);
+    reset(&ata, 0);
+    bgmAllowed = false;
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 0 && sizeReads == 0 && sleeps == 1);
     reset(&ata, 0);
     auto *original = itemConfig;
     menuResolveInfoSizeRequest(&ata, 7, 1);
@@ -336,3 +369,6 @@ with tempfile.TemporaryDirectory(prefix="apa-size-row-") as tmp:
     subprocess.run([str(exe)], check=True)
 assert 'strcmp(gHddSupport.vcdParts[id], part) == 0' in resolve
 print("PASS: APA size resolves the exact selected row, not a same-name partition")
+
+# Optional size reads must not occupy the shared IO worker until all art drains.
+assert 'cacheHasPendingArt()' not in function(read("src/ui/menusys.cpp"), "static void menuResolveInfoSizeRequest(")

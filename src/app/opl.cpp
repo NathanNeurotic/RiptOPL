@@ -281,6 +281,7 @@ int gSelStyle = SEL_STYLE_COLOR | SEL_STYLE_CURSOR | SEL_STYLE_HIGHLIGHT;
 // User Wallpaper (Berion's request): wallpaper.png from the settings folder instead of the theme's background.
 int gThemeWallpaper;
 int gCoverShape = COVER_SHAPE_MIXED;
+int gPs1ArtNaming = PS1_ART_ID;
 int gCoverArt = COVER_ART_NORMAL;
 int gAppsArtSource = APPS_ART_SRC_APP;
 int gEnableAmbientEffects = 1;
@@ -789,6 +790,7 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
 
     // read the new game list
     struct gui_update_t *gup = NULL;
+    const unsigned int cfgScanGeneration = bdmGetGeneration();
     int count = gsOf(mdl->support)->update(mdl->support);
     // #565: which list sits under which title. One line per device list build, for DIAG.TXT.
     if (!favPage && mdl->support->mode != APP_MODE) {
@@ -809,9 +811,12 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     // file names and switch a moment later (CosmicScale saw it on every PS1/PS2 view switch). The titles
     // this source showed before come from memory at once; only a list with rows memory cannot answer
     // (its first visit after boot) waits for the CFG pass here. After the badges, which titles copy.
-    int titlesPending = cfgTitlePrefill(mdl->support, count) > 0;
+    const unsigned int cfgDeviceGeneration = bdmGetGeneration();
+    const bool reuseCfgTitles = viewTransition && mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode) &&
+                                cfgScanGeneration == cfgDeviceGeneration;
+    int titlesPending = cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgDeviceGeneration) > 0;
     if (titlesPending)
-        cfgTitleRefresh(mdl->support, count);
+        cfgTitleRefresh(mdl->support, count, reuseCfgTitles);
 
     // Folder browsing: while inside a subfolder, show the breadcrumb ("Device: RPGs/SNES") as the page
     // title. folderGetSub() points at persistent static state, so the char* stays valid. At the device
@@ -929,11 +934,15 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         }
     }
 
-    // Complete the view transition before the optional slow per-game CFG pass.
+    // A pure L3 switch may reuse positive titles, but must still retry negative memos.
+    // Real device refreshes continue to revalidate every title.
+    const bool cfgGenerationChanged = cfgDeviceGeneration != bdmGetGeneration();
+    const bool reuseLateCfgTitles = reuseCfgTitles && libViewCanReusePending(mdl->support->mode) && !cfgGenerationChanged;
     if (viewTransition)
         libViewFinishPending(mdl->support->mode);
-    if (!titlesPending)
-        cfgTitleRefresh(mdl->support, count); // the rows already show remembered titles: this catches changes
+    // A generation change or revoked reuse also invalidates an early CFG pass.
+    if (!titlesPending || cfgGenerationChanged || (reuseCfgTitles && !reuseLateCfgTitles))
+        cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles);
 
     // The Favourites Recent stop is already in play order; sorting it would undo the point.
     if (gAutosort && !(mdl->support->mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT)) {

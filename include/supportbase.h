@@ -107,7 +107,10 @@ int sbConfigStatSizeEnabled(void);
 // Info-screen #Size of a PS1 row (VCD or Ember folder) under the device's PS1 root.
 void sbResolvePs1Size(base_game_info_t *game, const char *ps1Root, config_set_t *config);
 void sbMakeDirTree(const char *path);
+// Exact-name bits from a complete root listing; zero preserves the normal creation path.
+unsigned int sbStandardFolderBit(const char *name);
 void sbCreateFolders(const char *path, int createDiscImgFolders);
+void sbCreateFoldersKnownRoot(const char *path, int createDiscImgFolders, unsigned int existing);
 
 // ISO9660 filesystem management functions.
 u32 sbGetISO9660MaxLBA(const char *path);
@@ -146,6 +149,7 @@ int sbResolveCustomLoaderPath(const char *requested, char *out, int outSize);
 // A Memory Card / HDD (APA) choice migrated from the retired picker also gets that picker's
 // case-tolerant probe until the migrated path is edited (see configReadNeutrinoGlobals).
 const char *sbResolveNeutrinoPath(const char *activePrefix);
+int sbLaunchDiscNeutrino(int (*progress)(void), bool esr);
 
 // Deinit exception mask for an external ELF that is opened AFTER OPL's teardown. Every loader path
 // keeps its mount; PFS additionally keeps the IOP-side descriptors because hddCleanUp's

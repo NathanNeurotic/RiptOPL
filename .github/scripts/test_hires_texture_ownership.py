@@ -167,7 +167,8 @@ static void gsKit_hires_flip(GSGLOBAL *) { flips++; }
 static void gsKit_queue_reset(GSQUEUE *) { resets++; }
 static int gsKit_TexManager_starved() { return starved; }
 static void gsKit_TexManager_commitFrame(int completed) { commits++; lastCompleted = completed; }
-static void gsKit_set_finish(GSGLOBAL *) {}
+// The pinned SDK appends FINISH inside gsKit_queue_exec_real. Do not provide
+// a manual marker stub: an accidental explicit append must fail compilation.
 static void gsKit_queue_exec(GSGLOBAL *) { csr.value &= ~2ull; }
 static void gsKit_finish() {}
 #define GS_SET_DISPFB2(a,b,c,d,e) (++presented)

@@ -676,7 +676,8 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
         if (!gsOf(list)->ps1RowKind(list, configId, &ember))
             return false;
         const base_game_info_t *game = static_cast<const base_game_info_t *>(gsOf(list)->game(list, configId));
-        const char *root = gsOf(list)->rowPrefix(list, configId);
+        char memoBuf[64];
+        const char *root = gsOf(list)->ps1IdRoot(list, configId, memoBuf, sizeof(memoBuf));
         if (game == NULL || root == NULL)
             return false;
         char id[VCD_ID_MAX] = {0};
@@ -694,8 +695,8 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
             return;
     }
 
-    // #Size is cosmetic/discretionary IO. Wait for BGM reserve, but stop waiting on a target that
-    // has already been superseded or a selection the user left; the next loop takes the newest.
+    // #Size is cosmetic/discretionary IO. Preserve BGM reserve, but do not hold the shared
+    // I/O worker waiting for unrelated artwork. A superseded selection exits the wait.
     while (!bgmDiscretionaryIoAllowed()) {
         DelayThread(10 * 1000);
         raii::SemaLock lock(menuSemaId);
@@ -836,7 +837,8 @@ static void menuQueueInfoSize(const char *resolvedName, int resolvedKind, const 
         }
         int ember = 0;
         const base_game_info_t *game = static_cast<const base_game_info_t *>(gsOf(list)->game(list, configId));
-        const char *root = gsOf(list)->rowPrefix(list, configId);
+        char memoBuf[64];
+        const char *root = gsOf(list)->ps1IdRoot(list, configId, memoBuf, sizeof(memoBuf));
         char currentId[VCD_ID_MAX] = {0};
         const char *loadedId = NULL;
         if (game == NULL || root == NULL || strcmp(game->name, resolvedName) ||
@@ -2624,7 +2626,22 @@ void menuHandleInputMenu()
             // this runs on the GUI thread, so without it the menu simply stops dead (issue #465).
             // That same callback carries the cancel press back, and a wait the user ended on
             // purpose is not an error -- returning quietly to the menu IS the acknowledgement.
-            int discResult = sysLaunchDisc(&guiRenderProbeFrame); // success never returns; <0 -> stay in OPL
+            struct UIItem discMethods[] = {
+                {UI_HEADER, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_LAUNCH_PS2_DISC}}},
+                {UI_BREAK},
+                {UI_BUTTON, 1, 1, 1, -1, 0, 0, {.label = {NULL, _STR_DISC_NATIVE}}},
+                {UI_BREAK},
+                {UI_BUTTON, 2, 1, 1, -1, 0, 0, {.label = {NULL, _STR_DISC_NEUTRINO}}},
+                {UI_BREAK},
+                {UI_BUTTON, 3, 1, 1, -1, 0, 0, {.label = {NULL, _STR_DISC_NEUTRINO_ESR}}},
+                {UI_TERMINATOR},
+            };
+            const int method = diaExecuteDialog(discMethods, 1, 1, NULL);
+            int discResult = SYS_DISC_CANCELLED;
+            if (method == 1)
+                discResult = sysLaunchDisc(&guiRenderProbeFrame);
+            else if (method == 2 || method == 3)
+                discResult = sbLaunchDiscNeutrino(&guiRenderProbeFrame, method == 3);
             if (discResult < 0 && discResult != SYS_DISC_CANCELLED)
                 guiMsgBox(_l(_STR_DISC_LAUNCH_ERR), 0, NULL);
         } else if (id == MENU_RANDOM_GAME) {
@@ -2742,7 +2759,8 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
     // three draw functions that consume the config argument. It is per-FAMILY, so the info screen
     // still loads what it needs the moment it is shown.
     // SaveIcon reads the row's VMC names from that config too -- but only while 3D Save Icons is on.
-    if ((elems->needsItemConfig || (elems->needsSaveIconConfig && gEnableSaveIcons)) && menuCanRequestItemConfig(list))
+    // PS1 save icons use their source's dedicated card paths, never the game's CFG.
+    if ((elems->needsItemConfig || (elems->needsSaveIconConfig && gEnableSaveIcons && menuSelectedRowView(list) != LIB_VIEW_PS1)) && menuCanRequestItemConfig(list))
         _menuRequestConfig();
 
     // Deep VCD ID inspection is cosmetic and must be explicit-theme-demand only. ItemText is

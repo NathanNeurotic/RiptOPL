@@ -61,10 +61,10 @@ void rmReleaseTexture(GSTEXTURE *texture)
     texture->Clut = NULL;
 }
 int tarLoadFile(TarKind, const char *) { return -1; }
-TarEntryBase *tarFindPrefix(TarKind, const char *) { return NULL; }
-TarEntryBase *tarFindPrefixExact(TarKind, const char *) { return NULL; }
+TarEntryBase *tarFind(TarKind, const char *) { return NULL; }
+TarEntryBase *tarFindExact(TarKind, const char *) { return NULL; }
 u32 tarRead(TarKind, const TarEntryBase *, void *, u32) { return 0; }
-int texLoadArtFromMemory(GSTEXTURE *, const void *, u32, int) { return -1; }
+int texLoadFromMemory(GSTEXTURE *, const void *, u32) { return -1; }
 void texPrepareArtForDisplay(GSTEXTURE *, int) {}
 int texArtAlias(const char *, char *, int) { return 0; }
 void texSetLoadAbortFlag(volatile int *) {}
@@ -411,6 +411,46 @@ int main()
         gCoverArt = COVER_ART_NORMAL;
         FakeSource::gIdArt = 0;
         FakeSource::gPsbbnArt = 0;
+    }
+
+    // ID-only: a provisional serial's miss is keyed, so the corrected serial can load
+    // without a list rebuild or a global cache invalidation.
+    {
+        resetRows();
+        FakeSource::gIdArt = 0;
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 5);
+        int cacheId = -1, uid = 0;
+        char provisional[] = "SLUS_999.99", verified[] = "SLUS_000.01";
+        for (int f = 0; f < 5; ++f, drainWorker())
+            cacheGetTextureEx(cache, &source, &cacheId, &uid, provisional, 0, false, true);
+        CHECK(cacheId >= 0 && !cache->slotKeyedOther(cacheId, provisional));
+        CHECK(cache->isKnownAbsent(cacheId, uid));
+        CHECK(!cache->isKnownAbsent(cacheId, uid + 1));
+        CHECK(!cache->isKnownAbsent(-1, uid));
+        CHECK(!cache->isKnownAbsent(cache->count(), uid));
+        int before = gDeviceReads;
+        for (int f = 0; f < 5; ++f, drainWorker())
+            cacheGetTextureEx(cache, &source, &cacheId, &uid, provisional, 0, false, true);
+        CHECK(gDeviceReads == before);
+        cacheInvalidateFailMemo();
+        CHECK(!cache->isKnownAbsent(cacheId, uid));
+        cacheGetTextureEx(cache, &source, &cacheId, &uid, provisional, 0, false, true);
+        CHECK(!cache->isKnownAbsent(cacheId, uid));
+        drainWorker();
+        CHECK(cache->isKnownAbsent(cacheId, uid));
+        FakeSource::gIdArt = 1;
+        GSTEXTURE *tex = NULL;
+        for (int f = 0; f < 5; ++f, drainWorker())
+            tex = cacheGetTextureEx(cache, &source, &cacheId, &uid, verified, 0, false, true);
+        CHECK(tex != NULL && !cache->slotKeyedOther(cacheId, verified));
+        CHECK(!cache->isKnownAbsent(cacheId, uid));
+        // A missing ID settles the row, but a later ID must reopen the artwork lookup.
+        cacheParkAbsent(&cacheId, &uid);
+        CHECK(cacheId == -2 && cache->isKnownAbsent(cacheId, uid));
+        CHECK(cacheGetTextureEx(cache, &source, &cacheId, &uid, verified, 0, false, true) == tex);
+        CHECK(!cache->isKnownAbsent(cacheId, uid));
+        FakeSource::gIdArt = 0;
+        cacheDestroyCache(cache);
     }
 
     TEST_DONE("ps1art");

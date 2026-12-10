@@ -3129,3 +3129,22 @@ gui_strings:
   string: Menu Box Opacity
 - label: HINT_PANEL_OPACITY
   string: How solid the boxes behind menus and lists are. Lower lets the background show through.
+- label: DISC_NATIVE
+  string: Native (PS2)
+- label: DISC_NEUTRINO
+  string: Neutrino
+- label: DISC_NEUTRINO_ESR
+  string: Neutrino (ESR)
+- label: DISC_NEUTRINO_MISSING
+  string: "Neutrino not found. Install the complete runtime or set Neutrino Path."
+- label: DISC_ESR_RUNTIME
+  string: "ESR runtime incomplete. Install the complete updated Neutrino runtime, including all three ESR modules."
+- label: DISC_NEUTRINO_ARGS
+  string: "Disc launch arguments conflict with the optical mode or exceed the launch limit. Check Neutrino Defaults."
+- comment: Theme Settings artwork naming for PS1 device lists. Choices are Both, GameID, and File/Folder Name.
+  label: PS1_ART_NAMING
+  string: PS1 Art Naming
+- label: HINT_PS1_ART_NAMING
+  string: "GameID (default) uses a disc ID or a serial in the file/folder name without disc verification. File/Folder Name skips disc ID lookup for art. Both prefers GameID, but name artwork may appear while the ID is pending. Both may load artwork more slowly. Favourites keep their existing naming."
+- label: PS1_ART_BOTH_CONFIRM
+  string: "Both artwork naming methods may slow PS1 artwork population because missing artwork requires additional lookups. Enable Both?"

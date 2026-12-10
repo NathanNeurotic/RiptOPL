@@ -6,6 +6,52 @@ boot better under Neutrino, or for users who prefer Neutrino's loader and its la
 
 > The core selector and the launch-args fields described here are specific to this fork.
 
+## Physical discs
+
+The Start menu's **Launch Disc** selector offers **Native (PS2)** (the existing
+PS2LOGO/PADEMU path), **Neutrino** (original PS2 CDs and DVDs), and
+**Neutrino (ESR)** (ESR-patched DVDs, experimental). The selected mode is not
+saved; Native is focused each time. The separate RetroAchievements disc
+entry and Launchstation's existing disc arguments retain their old behavior.
+
+Neutrino uses the existing installation search and its own optical drive:
+`-bsd=no -dvd=no -elf=auto` for originals, or `-bsd=no -dvd=esr -elf=auto`
+for ESR. The resolved runtime's working directory is passed automatically.
+Global video/GSM and optical-safe arguments (`-gsm=`, `-gc=`, `-dbc`, and
+`-logo` on original discs only) are forwarded. Other active extra arguments,
+including image/backing-store, VMC, HDD, custom ELF/config/working-directory,
+quick boot and ELF argument tails, are refused rather than allowed to replace
+the selected disc mode. Disabled options are ignored.
+
+The ESR route does not use the PS2 logo or require the native disc boot-file
+probe. A DVD-Video report is only a media-type gate, not proof of ESR patching;
+choose ESR only for a known ESR-patched disc. Native still rejects DVD-Video.
+
+Original-disc compatibility is being tracked in
+[Neutrino #206](https://github.com/ps2max32/neutrino/issues/206). ESR requires a
+complete runtime incorporating [Neutrino PR #263](https://github.com/ps2max32/neutrino/pull/263)
+(AllowDVDV, BIOS disc-type hook and corrected IOP memory scan); it was open
+when this feature was written. Both optical routes need readable system and
+compatibility configs. The ESR config must list the three module files in load
+order, and they must be readable and nonempty: `allowdvdv.irx`,
+`cdvdman_esr1.irx`, `cdvdman_esr2.irx`. File presence cannot certify their
+revision. Use the complete corrected upstream build, not a mixture of old
+and new modules. General ESR compatibility is still tracked in
+[Neutrino #12](https://github.com/ps2max32/neutrino/issues/12).
+Standard kits continue to use published upstream builds; NULD/RA kit
+compatibility must be verified separately. No experimental archive is
+silently substituted.
+
+The original-disc path can send an MMCE GameID notification when the disc ID
+is available and **Send GameID on Launch** (off by default) is enabled for a
+slot. Protected or unavailable cards are skipped. When a notification was sent
+but settling is unconfirmed, an MX4SIO-hosted runtime uses the existing bounded
+settle check on any BDM slot; an MMCE-hosted runtime uses its existing final
+card-readiness check before handoff. Other runtime locations do not incur
+these waits. ESR does not know the GameID until Neutrino initializes the disc.
+Native controller emulation, RA tracking, per-game VMCs and cheats are not
+promised on these new paths. Physical-console validation is required.
+
 ## Credit and licence
 
 **[Neutrino](https://github.com/ps2max32/neutrino) is created by [rickgaiser](https://github.com/rickgaiser)** — a *"Small, Fast and Modular
