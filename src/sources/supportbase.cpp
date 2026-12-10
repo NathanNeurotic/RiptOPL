@@ -2,6 +2,7 @@
 #include "include/diaglog.h"
 #include "include/host.h"
 #include <limits.h>
+#include <string.h>
 #include "include/opl.h"
 #include "include/riptlite.h"
 #include "include/lang.h"
@@ -1702,7 +1703,26 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
     return config;
 }
 
-static void sbCreateFoldersFromList(const char *path, const char **folders)
+// RA watch lists belong at the library root just like CFG and CHT.
+static const char *const basicFolders[] = {"CFG", "THM", "LNG", "ART", "VMC", "CHT", "APPS", "POPS",
+#ifdef RETROACHIEVEMENTS
+                                           "RA",
+#endif
+                                           NULL};
+static const char *const discImgFolders[] = {"CD", "DVD", NULL};
+
+unsigned int sbStandardFolderBit(const char *name)
+{
+    for (int i = 0; basicFolders[i] != NULL; i++)
+        if (!strcmp(name, basicFolders[i]))
+            return 1u << i;
+    for (int i = 0; discImgFolders[i] != NULL; i++)
+        if (!strcmp(name, discImgFolders[i]))
+            return 1u << (16 + i);
+    return 0;
+}
+
+static void sbCreateFoldersFromList(const char *path, const char *const *folders, unsigned int existing)
 {
     int i;
     char fullpath[256];
@@ -1716,6 +1736,8 @@ static void sbCreateFoldersFromList(const char *path, const char **folders)
     }
 
     for (i = 0; folders[i] != NULL; i++) {
+        if (existing & sbStandardFolderBit(folders[i]))
+            continue;
         if (sep != '\0')
             snprintf(fullpath, sizeof(fullpath), "%s%c%s", path, sep, folders[i]);
         else
@@ -1753,24 +1775,18 @@ void sbMakeDirTree(const char *path)
     mkdir(temp, 0777);
 }
 
-void sbCreateFolders(const char *path, int createDiscImgFolders)
+void sbCreateFoldersKnownRoot(const char *path, int createDiscImgFolders, unsigned int existing)
 {
-    const char *basicFolders[] = {"CFG", "THM", "LNG", "ART", "VMC", "CHT", "APPS", "POPS",
-#ifdef RETROACHIEVEMENTS
-                                  // RA watch lists, one <startup>.wl per tracked game. Sits at the
-                                  // root of each activated device exactly like CHT/, per the
-                                  // folders-vs-settings rule: library folders go to the device
-                                  // root, never to the memory card and never to the CWD.
-                                  "RA",
-#endif
-                                  NULL};
-    const char *discImgFolders[] = {"CD", "DVD", NULL};
-
-    sbMakeDirTree(path);
-    sbCreateFoldersFromList(path, basicFolders);
+    sbCreateFoldersFromList(path, basicFolders, existing);
 
     if (createDiscImgFolders)
-        sbCreateFoldersFromList(path, discImgFolders);
+        sbCreateFoldersFromList(path, discImgFolders, existing);
+}
+
+void sbCreateFolders(const char *path, int createDiscImgFolders)
+{
+    sbMakeDirTree(path);
+    sbCreateFoldersKnownRoot(path, createDiscImgFolders, 0);
 }
 
 /*
