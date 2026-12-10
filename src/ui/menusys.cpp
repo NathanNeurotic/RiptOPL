@@ -967,6 +967,15 @@ static void _menuRequestConfig()
         // The list can be rebuilt out from under us between the GUI's check and this callback.
         actionStatus = 0;
     } else if (selected_item->item->current->item.isFolder) {
+        if (itemConfigList != NULL) {
+            if (itemConfig != NULL) {
+                configFree(itemConfig);
+                itemConfig = NULL;
+            }
+            itemConfigId = -1;
+            itemConfigList = NULL;
+            itemConfigGeneration++;
+        }
         actionStatus = 0;
     } else if (itemConfigId != selected_item->item->current->item.id ||
                itemConfigList != selected_item->item->userdata ||

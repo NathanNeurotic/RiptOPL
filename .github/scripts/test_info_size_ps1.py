@@ -341,6 +341,13 @@ int main() {
     reset(&ata, 128);
     queueCalls = 0;
     itemConfigWorkerPending = false;
+    selectedRow.item.isFolder = 1;
+    _menuRequestConfig();
+    assert(queueCalls == 0 && itemConfig == NULL && itemConfigList == NULL);
+    selectedRow.item.isFolder = 0;
+    reset(&ata, 128);
+    queueCalls = 0;
+    itemConfigWorkerPending = false;
     currentId = "SLUS_012.34";
     infoScreen = true;
     menuPs1IdResolved("Other", PS1_ROW_VCD, currentId);
