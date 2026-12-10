@@ -57,6 +57,9 @@ log_mocks = r'''
 #include <assert.h>
 #include <stdarg.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#endif
 static int zeroByteWriteSeen = 0;
 static ssize_t checkedWrite(int fd, const void *buf, size_t n)
 {
@@ -104,6 +107,11 @@ int main(void)
     static char file[DIAG_SIZE * 2];
     char path[128];
     int wrapped = 1, len, i;
+
+#ifdef _WIN32
+    /* The PS2 file I/O fixtures operate on bytes, including explicit CRLF. */
+    assert(_set_fmode(_O_BINARY) == 0);
+#endif
 
     len = diagCopy(buf, sizeof(buf), &wrapped);
     assert(len == 0 && !wrapped);
