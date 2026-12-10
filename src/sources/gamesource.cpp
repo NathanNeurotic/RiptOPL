@@ -82,8 +82,37 @@ int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, cha
     const char *root = ps1IdRoot(itemList, id, partition, sizeof(partition));
     if (root == NULL)
         return idOnly ? -1 : 0;
-    const int state = gVcdSupport.rowIdCached(startup, kind, out, outSize, root, idOnly);
-    if (requestId && (state == 0 || (selected && !idOnly)))
-        ps1RowIdRequest(startup, kind, root, selected);
-    return state;
+
+    // Deep artwork lookahead may use a known serial or the filename, but must not
+    // open disc images ahead of the visible games. Only a selected row lacking the
+    // required art key gets priority over speculative artwork.
+    const int known = gVcdSupport.rowIdCached(startup, kind, out, outSize, root, true);
+    // ID-only art uses a known filename serial immediately. Other metadata may still verify
+    // it independently; the artwork cache checks the key if that answer changes.
+    if (selected && requestId && known == -2 && root != NULL) {
+        char dir[256], deviceRoot[256];
+        const char *scanRoot = root;
+        // BDM and MMCE PS1 libraries live at the physical root, not the PS2 prefix.
+        if ((itemList->mode >= BDM_MODE && itemList->mode <= BDM_MODE_LAST) || isMmceMode(itemList->mode)) {
+            const char *colon = strchr(root, ':');
+            if (colon == NULL || colon - root >= (int)sizeof(deviceRoot) - 3)
+                return known;
+            snprintf(deviceRoot, sizeof(deviceRoot), "%.*s/", (int)(colon - root + 1), root);
+            scanRoot = deviceRoot;
+        }
+        bool haveDir;
+        if (itemList->mode == HDD_MODE || kind == PS1_ROW_CUE)
+            haveDir = snprintf(dir, sizeof(dir), "%s", scanRoot) < (int)sizeof(dir);
+        else
+            haveDir = vcdBuildPopsDir(scanRoot, row->vcdFolder, dir, sizeof(dir));
+        if (haveDir && gVcdSupport.requestRowId(startup, kind, 1, root, true, dir))
+            return 0; // selected recovery accepted; keep artwork pending, never fall back in ID-only mode
+    }
+    if (requestId && (known == 0 || (!idOnly && known > 0))) {
+        // A tracked pending row needs no path reconstruction. For selected rows, a
+        // structurally unqueueable request must settle instead of holding the UI forever.
+        if (!gVcdSupport.requestRowId(startup, kind, 1, root, selected && known == 0) && selected && known == 0)
+            return -1;
+    }
+    return known < 0 ? -1 : known;
 }

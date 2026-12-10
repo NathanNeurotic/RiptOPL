@@ -1,5 +1,6 @@
 """Host coverage of filesystem POPS directory discovery and path identity."""
 from pathlib import Path
+import os
 import subprocess
 import tempfile
 
@@ -13,7 +14,11 @@ def function(signature, offset=0):
     for end in range(source.index("{", start), len(source)):
         depth += {"{": 1, "}": -1}.get(source[end], 0)
         if depth == 0:
-            return source[start:end + 1]
+            body = source[start:end + 1]
+            if os.name == "nt":
+                # Windows dirent does not expose d_type. Exercise the DT_UNKNOWN path.
+                body = body.replace("de->d_type != DT_DIR && de->d_type != DT_UNKNOWN", "false")
+            return body
     raise AssertionError(signature)
 
 
@@ -58,7 +63,7 @@ static void *testRealloc(void *p, size_t bytes) {
 #define opendir testOpen
 ''' + "\n".join(function(s) for s in ("static char vcdDirSep(",)) + "\n" \
     + function("static int vcdJoinDirFile(", source.index("static char vcdDirSep(")) + "\n" \
-    + "\n".join(function(s) for s in ("static int vcdScanOpenDir(", "static int vcdBuildPopsDir(",
+    + "\n".join(function(s) for s in ("static int vcdScanOpenDir(", "int vcdBuildPopsDir(",
                                       "static int vcdScanDir(", "int vcdBuildGamePath(")) + r'''
 int main(int argc, char **argv) {
     assert(argc == 2);
