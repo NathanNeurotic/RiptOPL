@@ -111,6 +111,7 @@ struct Renderer {
     short int vmode_ = -1;
     unsigned char hires_ = 0;
     int vsyncId_ = -1;
+    int renderThread_ = -1;
     int hiresThread_ = -1;
     int hiresPriority_ = -1;
     int setMode(int force);
@@ -142,8 +143,14 @@ int main()
     for (int i = 0; i < 12; i++) { to(6 + i % 6); to(i % 2 ? 14 : 15); }
     assert(priority[1] == 31);
 
-    // Entered on the IO worker, left on the GUI thread: the WORKER gets its 40 back and the GUI thread is untouched.
+    // Entered on the IO worker before renderThread_ is known: the WORKER gets its 40 back when left.
     current = 2; to(11); assert(priority[2] == 2);
+    current = 1; to(2); assert(priority[2] == 40 && priority[1] == 31);
+
+    // With renderThread_ recorded (after Renderer::init on thread 1), entering HIRES on the IO worker
+    // transfers priority 2 to the GUI thread and restores the IO worker to 40 immediately.
+    r.renderThread_ = 1;
+    current = 2; to(11); assert(priority[2] == 40 && priority[1] == 2);
     current = 1; to(2); assert(priority[2] == 40 && priority[1] == 31);
 
     // ReferThreadStatus failing: no garbage priority written on the way out.
