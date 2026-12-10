@@ -3148,3 +3148,6 @@ gui_strings:
   string: "GameID (default) uses a disc ID or a serial in the file/folder name without disc verification. File/Folder Name skips disc ID lookup for art. Both prefers GameID, but name artwork may appear while the ID is pending. Both may load artwork more slowly. Favourites keep their existing naming."
 - label: PS1_ART_BOTH_CONFIRM
   string: "Both artwork naming methods may slow PS1 artwork population because missing artwork requires additional lookups. Enable Both?"
+- comment: UDPFS POPSTARTER launch stopped because IPCONFIG.DAT or UDPFSCONFIG.DAT could not be written to the memory card.
+  label: POPS_UDPFS_NET_ERR_IO
+  string: Error writing the POPSTARTER UDPFS network configuration to the memory card.
