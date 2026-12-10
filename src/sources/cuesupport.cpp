@@ -24,6 +24,7 @@
 #include "include/ioman.h"      // LOG
 #include "include/textures.h"   // texDiscoverLoad + ERR_BAD_FILE (folder cover fallback)
 #include "include/vcdsupport.h" // vcdFillGameList + vcdSortKey -- the POPSTARTER half of the union
+#include "include/system.h"     // POPS_FOLDER for restoring cached row directories
 #include "include/cuesupport.h"
 #include "include/host.h"
 #include "include/lang.h"
@@ -1328,4 +1329,195 @@ int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int prev
 
     *outGames = merged;
     return total;
+}
+
+// Filesystem counterpart to the APA vcdgames.bin cache. This is opt-in via
+// the existing Remember Game List bit, and trusted only on a page's first
+// PS1 read of the session. The file lives on the actual game source.
+struct Ps1CacheHeader {
+    u32 magic, recordSize, count, filters, checksum;
+};
+
+// Version 2 rejects old snapshots and detects damaged records. Rows are zero-initialized
+// by the live scanners; the checksum includes every serialized byte and the filter signature.
+static constexpr u32 PS1_CACHE_MAGIC = 0x32535052u;
+
+static u32 ps1CacheChecksum(const base_game_info_t *rows, u32 count, u32 filters)
+{
+    u32 hash = 2166136261u ^ filters;
+    const unsigned char *bytes = (const unsigned char *)rows;
+    for (size_t i = 0; i < (size_t)count * sizeof(*rows); i++) {
+        hash ^= bytes[i];
+        hash *= 16777619u;
+    }
+    return hash;
+}
+
+// UI requests are sticky for the session: an explicit refresh must never be
+// satisfied from the first-read snapshot, even if the device is still offline.
+// Separate per-mode bytes avoid a shared read/modify/write with the IO worker.
+static volatile unsigned char ps1CacheRefreshRequested[32];
+static volatile u32 ps1CacheFilterGeneration;
+
+void ps1CacheForceRefresh(int mode)
+{
+    if (mode >= 0 && mode < 32)
+        ps1CacheRefreshRequested[mode] = 1;
+}
+
+void ps1CacheFiltersChanged(void)
+{
+    ps1CacheFilterGeneration = ps1CacheFilterGeneration + 1;
+}
+
+static u32 ps1CacheFilters(int emberOnly)
+{
+    return (gVcdFirstDiscOnly ? 1u : 0u) | (gAutosort ? 2u : 0u) |
+           (gVcdHideGameId ? 4u : 0u) | (emberOnly ? 8u : 0u) |
+           ((u32)gPs1Duplicates << 4);
+}
+
+static int ps1LoadCache(const char *path, const char *root, base_game_info_t **outGames, u32 filters)
+{
+    FILE *file = fopen(path, "rb");
+    if (file == NULL)
+        return -1;
+    Ps1CacheHeader h;
+    const u32 maxCount = (0x7fffffffu - sizeof(h)) / sizeof(base_game_info_t);
+    if (fread(&h, sizeof(h), 1, file) != 1 || h.magic != PS1_CACHE_MAGIC ||
+        h.recordSize != sizeof(base_game_info_t) || h.filters != filters ||
+        h.count == 0 || h.count > maxCount ||
+        fseek(file, 0, SEEK_END) != 0 ||
+        ftell(file) != (long)(sizeof(h) + h.count * sizeof(base_game_info_t)) ||
+        fseek(file, sizeof(h), SEEK_SET) != 0) {
+        fclose(file);
+        return -1;
+    }
+    base_game_info_t *rows = (base_game_info_t *)memalign(64, h.count * sizeof(*rows));
+    int ok = rows != NULL && fread(rows, sizeof(*rows), h.count, file) == h.count &&
+             ps1CacheChecksum(rows, h.count, h.filters) == h.checksum;
+    fclose(file);
+    for (u32 i = 0; ok && i < h.count; i++) {
+        const base_game_info_t &row = rows[i];
+        ok = memchr(row.name, 0, sizeof(row.name)) != NULL &&
+             memchr(row.startup, 0, sizeof(row.startup)) != NULL &&
+             memchr(row.extension, 0, sizeof(row.extension)) != NULL &&
+             row.name[0] && row.format == GAME_FORMAT_ISO && row.parts == 1;
+        if (!ok)
+            break;
+        if (cueIsCueEntry(&row))
+            ok = cueNameLaunchable(row.name) && row.media >= CUE_IMAGE_CUE && row.media <= CUE_IMAGE_BIN;
+        else
+            ok = !(filters & 8u) && !strcmp(row.extension, ".VCD") &&
+                 row.vcdFolder <= 10 && !strpbrk(row.name, ":/\\") &&
+                 strcasecmp(row.name, "POPSTARTER") != 0;
+    }
+    if (!ok) {
+        free(rows);
+        return -1;
+    }
+    // Restore the string-only side effect of the live enumeration for lazy ID resolution.
+    for (u32 i = 0; i < h.count; i++) {
+        if (cueIsCueEntry(&rows[i]))
+            gVcdSupport.noteScanDir(rows[i].name, root, PS1_ROW_CUE);
+        else {
+            char dir[256];
+            if (rows[i].vcdFolder == 0)
+                snprintf(dir, sizeof(dir), "%s%s", root, POPS_FOLDER);
+            else
+                snprintf(dir, sizeof(dir), "%s%s%d", root, POPS_FOLDER, rows[i].vcdFolder - 1);
+            gVcdSupport.noteScanDir(rows[i].name, dir);
+        }
+    }
+    free(*outGames);
+    *outGames = rows;
+    return (int)h.count;
+}
+
+// A matching version, filter, count, length and checksum avoids a redundant write.
+static int ps1CacheUnchanged(const char *path, const Ps1CacheHeader &expected)
+{
+    FILE *file = fopen(path, "rb");
+    if (file == NULL)
+        return 0;
+    Ps1CacheHeader h;
+    int same = fread(&h, sizeof(h), 1, file) == 1 &&
+               h.magic == expected.magic && h.recordSize == expected.recordSize &&
+               h.count == expected.count && h.filters == expected.filters &&
+               h.checksum == expected.checksum &&
+               fseek(file, 0, SEEK_END) == 0 &&
+               ftell(file) == (long)(sizeof(h) + (size_t)h.count * h.recordSize);
+    fclose(file);
+    return same;
+}
+
+static void ps1SaveCache(const char *path, const base_game_info_t *rows, int count, u32 filters, int repair)
+{
+    if (count <= 0) {
+        remove(path);
+        return;
+    }
+    if (rows == NULL || (u32)count > (0x7fffffffu - sizeof(Ps1CacheHeader)) / sizeof(*rows))
+        return;
+    Ps1CacheHeader h = {PS1_CACHE_MAGIC, sizeof(base_game_info_t), (u32)count, filters,
+                        ps1CacheChecksum(rows, (u32)count, filters)};
+    if (!repair && ps1CacheUnchanged(path, h))
+        return;
+
+    // One aligned write from offset zero, rather than separate header/row writes.
+    // The optional cache must never make listing fail under memory pressure.
+    size_t bytes = sizeof(h) + (size_t)count * sizeof(*rows);
+    unsigned char *buffer = (unsigned char *)memalign(64, bytes);
+    if (buffer == NULL)
+        return;
+    memcpy(buffer, &h, sizeof(h));
+    memcpy(buffer + sizeof(h), rows, bytes - sizeof(h));
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd >= 0) {
+        int ok = write(fd, buffer, bytes) == (ssize_t)bytes;
+        if (close(fd) != 0)
+            ok = 0;
+        if (!ok)
+            remove(path); // a short write never leaves a trusted snapshot
+    }
+    free(buffer);
+}
+
+int ps1ReadCachedList(const char *root, base_game_info_t **outGames, int previousCount,
+                      int mode, int bit, int readOnly, int emberOnly, const char *cuePrefix)
+{
+    // Separate from the PS2 first-read latch: either view may be opened first.
+    static u32 usedModes;
+    const u32 mask = mode >= 0 && mode < 32 ? 1u << mode : 0;
+    const int first = mask && !(usedModes & mask) && !ps1CacheRefreshRequested[mode];
+    // An unavailable source has not had its first usable read yet.
+    if (bit >= 0 && bit < 32)
+        usedModes |= mask;
+    ps1ScanIncomplete = 0;
+    // A split SMB Ember share cannot be identified by its mount alias alone.
+    if (outGames == NULL || bit < 0 || bit >= 32 || !(gGameListCache & (1u << bit)) ||
+        root == NULL || root[0] == '\0' || (cuePrefix != NULL && strcmp(root, cuePrefix) != 0))
+        return emberOnly ? cueFillGameList(root, outGames) : ps1FillGameList(root, outGames, previousCount, cuePrefix);
+
+    char path[256];
+    const int n = snprintf(path, sizeof(path), "%sps1games.bin", root);
+    if (n < 0 || n >= (int)sizeof(path))
+        return emberOnly ? cueFillGameList(root, outGames) : ps1FillGameList(root, outGames, previousCount, cuePrefix);
+    const u32 filterGeneration = ps1CacheFilterGeneration;
+    const u32 filters = ps1CacheFilters(emberOnly);
+    int repair = 0;
+    if (first && previousCount == 0) {
+        int count = ps1LoadCache(path, root, outGames, filters);
+        if (count >= 0) {
+            ps1ScanIncomplete = 0;
+            return count;
+        }
+        repair = 1; // even a same-length corrupt file must be replaced after a successful scan
+    }
+    int count = emberOnly ? cueFillGameList(root, outGames) :
+                            ps1FillGameList(root, outGames, previousCount, cuePrefix);
+    if (!readOnly && count >= 0 && !ps1ScanIncomplete &&
+        filters == ps1CacheFilters(emberOnly) && filterGeneration == ps1CacheFilterGeneration)
+        ps1SaveCache(path, *outGames, count, filters, repair);
+    return count;
 }

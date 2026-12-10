@@ -935,6 +935,8 @@ int EthSource::needsUpdate(item_list_t *itemList)
     // A requested rebuild still records the CD/DVD folder times below. Returning before that left them
     // unset, so the next Automatic Refresh tick saw a "change" and scanned the whole share a second time.
     if (host::library().consumeDirty(itemList->mode)) {
+        if (!host::library().viewCanReusePending(itemList->mode))
+            gEthSupport.ps1Rescan() = 1;
         gEthSupport.ps1ScanRetries() = 0;
         result = 1;
     } else if (gEthSupport.shareChosen() && gNetworkStartup == 0 && gEthSupport.ps1ScanFailed() &&
@@ -985,16 +987,17 @@ int EthSource::update(item_list_t *itemList)
 
         // An L3 view flip changes which list the page shows, not what is on the share, so it reuses the
         // PS1 rows already scanned: the scan opens every Ember folder. Refresh and reconnect still scan.
-        const int reusePs1 = host::library().viewPending(itemList->mode) && gEthSupport.ps1Games() != NULL && !gEthSupport.ps1ScanFailed() &&
+        const int reusePs1 = host::library().viewCanReusePending(itemList->mode) && gEthSupport.ps1Games() != NULL && !gEthSupport.ps1ScanFailed() &&
                              !gEthSupport.ps1Rescan();
         if ((view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED) && !reusePs1) {
             // SMB: one list, both cores: POPSTARTER's from the Share, Ember's from the Ember Share when one is
             // set. NFS lists Ember ONLY, as UDPBD does: POPSTARTER resets the IOP and dials SMB itself, while
             // Ember keeps the live nfs: mount. Keep readable rows while retrying.
             const int nfs = gEthSupport.nfs();
-            int r = nfs ? cueFillGameList(gEthSupport.ps1Prefix(), &gEthSupport.ps1Games()) :
-                          ps1FillGameList(gEthSupport.prefix(), &gEthSupport.ps1Games(), gEthSupport.ps1GameCount(),
-                                          gEthSupport.ps1Prefix());
+            int r = ps1ReadCachedList(nfs ? gEthSupport.ps1Prefix() : gEthSupport.prefix(),
+                                      &gEthSupport.ps1Games(), gEthSupport.ps1GameCount(),
+                                      itemList->mode, GLC_ETH, (itemList->flags & MODE_FLAG_READ_ONLY) != 0,
+                                      nfs, nfs ? NULL : gEthSupport.ps1Prefix());
             if (r >= 0) // r < 0: transient scan failure -> preserve the last-good list
                 gEthSupport.ps1GameCount() = r;
             gEthSupport.ps1ScanFailed() = r < 0 || (!nfs && ps1GameListNeedsRetry());

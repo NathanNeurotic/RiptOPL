@@ -1108,6 +1108,11 @@ void menuUpdateHook()
             artIndexInvalidate();   // the listing is only as current as the device it was read from
             bgmInvalidateDefault();
             vcdInvalidateGameIds(); // ...and neither is a PS1 disc id read off the old media
+            // Their lists are reusable only while the global lazy-ID memo remains valid.
+            for (int mode = 0; mode < MODE_COUNT; mode++) {
+                if (isMmceMode(mode) || mode == ETH_MODE || mode == UDPFS_MODE)
+                    libViewMarkDirty(mode);
+            }
         }
         // Consume the generation bump only if every hotplug-driven enqueue is ACCEPTED:
         // ioPutRequest can fail (queue blocked during teardown, allocation failure), and

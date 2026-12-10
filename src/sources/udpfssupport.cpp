@@ -308,6 +308,8 @@ void UdpfsSupport::clearGameLists()
 static void udpfsSetWaitingForServer(int waiting)
 {
     udpfsWaitingForServer = waiting;
+    if (waiting)
+        udpfsPs1Scanned = 0;
     // Keep the lightweight background poll alive until THM, LNG and ART resolution complete. The server
     // root/game folders can become usable slightly before those folders; without this, a failed first
     // attempt drops back to the normal cadence and, with Automatic Refresh off, is never retried for
@@ -381,66 +383,95 @@ int UdpfsSource::sourceId(item_list_t *itemList, int id)
 // different folders. Worse, sbCreateFolders makes an empty "THM" beside a user's "thm", and a fixed
 // "THM" open then found that empty one and latched with no themes. So list the root and scan every
 // folder whose name is THM in any case -- an empty auto-created one costs nothing.
-static void udpfsDiscoverThemes(void)
+// Shared root enumeration inspired by RIPPS2 build 153 (akilluminati47).
+// Keep the actual case and order of all ART/THM/LNG entries. There are only
+// eight ASCII case permutations of each three-letter folder name.
+typedef struct {
+    char names[24][4];
+    int count;
+} UdpfsAssetNames;
+
+static int udpfsReadAssetNames(UdpfsAssetNames *names)
+{
+    names->count = 0;
+    if (!udpfsIomanModLoaded)
+        return 0;
+    if (!udpfsServerAnswers()) {
+        udpfsSetWaitingForServer(1);
+        return 0;
+    }
+    DIR *root = opendir(udpfsPrefix);
+    if (root == NULL)
+        return 0;
+    int error = 0;
+    for (;;) {
+        errno = 0;
+        struct dirent *entry = readdir(root);
+        if (entry == NULL) {
+            error = errno;
+            break;
+        }
+        if (strlen(entry->d_name) != 3 ||
+            (strcasecmp(entry->d_name, "ART") && strcasecmp(entry->d_name, "THM") && strcasecmp(entry->d_name, "LNG")))
+            continue;
+        int i;
+        for (i = 0; i < names->count; i++)
+            if (!strcmp(names->names[i], entry->d_name))
+                break;
+        if (i != names->count)
+            continue;
+        if (names->count == (int)(sizeof(names->names) / sizeof(names->names[0]))) {
+            error = 1;
+            break;
+        }
+        memcpy(names->names[names->count++], entry->d_name, 4);
+    }
+    if (closedir(root) < 0)
+        error = 1;
+    // No callbacks or latches based on a partial root read.
+    return !error;
+}
+
+static void udpfsDiscoverThemes(const UdpfsAssetNames *names)
 {
     char themePath[128];
-    DIR *root, *dir;
-    struct dirent *entry;
     int found = 0;
 
-    if (udpfsThemesScanned || !udpfsIomanModLoaded || !udpfsServerAnswers())
+    if (udpfsThemesScanned)
         return;
-
-    root = opendir(udpfsPrefix);
-    if (root == NULL)
-        return;
-    while ((entry = readdir(root)) != NULL) {
-        if (strcasecmp(entry->d_name, "THM") != 0)
+    for (int i = 0; i < names->count; i++) {
+        if (strcasecmp(names->names[i], "THM") != 0)
             continue;
-        snprintf(themePath, sizeof(themePath), "%s%s", udpfsPrefix, entry->d_name);
-        dir = opendir(themePath); // a directory, whatever d_type the driver reports
+        snprintf(themePath, sizeof(themePath), "%s%s", udpfsPrefix, names->names[i]);
+        DIR *dir = opendir(themePath);
         if (dir == NULL)
             continue;
         closedir(dir);
         thmAddElements(themePath, "/", 1);
         found = 1;
     }
-    closedir(root);
 
     if (!found)
         return;
     udpfsThemesScanned = 1;
-    // If server-waiting is already clear, retire the temporary general-refresh cadence now that
-    // theme discovery really completed. If the server is still considered down, preserve that wait.
     udpfsSetWaitingForServer(udpfsWaitingForServer);
 }
 
 // UDPFS registered no languages at all (original #1035). Match the shared LNG registration the other
 // devices use, scanning every case variant so an empty auto-created LNG cannot hide a populated lng.
 // A failed root listing or an unopenable LNG keeps retrying.
-static void udpfsDiscoverLanguages(void)
+static void udpfsDiscoverLanguages(const UdpfsAssetNames *names)
 {
     char path[128];
-    DIR *root, *dir;
-    struct dirent *entry;
-    int found = 0, failed = 0, error;
+    int found = 0, failed = 0;
 
-    if (udpfsLanguagesScanned || !udpfsIomanModLoaded || !udpfsServerAnswers())
+    if (udpfsLanguagesScanned)
         return;
-    root = opendir(udpfsPrefix);
-    if (root == NULL)
-        return;
-    for (;;) {
-        errno = 0;
-        entry = readdir(root);
-        if (entry == NULL) {
-            error = errno;
-            break;
-        }
-        if (strcasecmp(entry->d_name, "LNG") != 0)
+    for (int i = 0; i < names->count; i++) {
+        if (strcasecmp(names->names[i], "LNG") != 0)
             continue;
-        snprintf(path, sizeof(path), "%s%s", udpfsPrefix, entry->d_name);
-        dir = opendir(path);
+        snprintf(path, sizeof(path), "%s%s", udpfsPrefix, names->names[i]);
+        DIR *dir = opendir(path);
         if (dir == NULL) {
             failed = 1;
             continue;
@@ -449,8 +480,7 @@ static void udpfsDiscoverLanguages(void)
         lngAddLanguages(path, "/", (*udpfsInstance()).mode);
         found = 1;
     }
-    closedir(root);
-    if (!found || failed || error)
+    if (!found || failed)
         return;
     udpfsLanguagesScanned = 1;
     udpfsSetWaitingForServer(udpfsWaitingForServer);
@@ -491,37 +521,21 @@ static int udpfsArtFolderHasFiles(unsigned int variant)
 // and a populated art, the populated one wins. A single canonical ART costs no extra directory open.
 // Discovery always ends by re-arming covers parked as missing and the art index: first-connect probes
 // can memoize both before the server's ART is known (original #1037).
-static void udpfsDiscoverArtFolder(void)
+static void udpfsDiscoverArtFolder(const UdpfsAssetNames *names)
 {
-    DIR *root;
-    struct dirent *entry;
     unsigned int candidates = 0;
     unsigned int chosen = 0;
-    int readError;
 
-    if (udpfsArtCaseChecked || !udpfsIomanModLoaded || !udpfsServerAnswers())
+    if (udpfsArtCaseChecked)
         return;
-
-    root = opendir(udpfsPrefix);
-    if (root == NULL)
-        return;
-    for (;;) {
-        errno = 0;
-        if ((entry = readdir(root)) == NULL)
-            break;
-        if (strlen(entry->d_name) == 3 && strcasecmp(entry->d_name, "ART") == 0) {
-            for (unsigned int i = 0; i < 8; i++) {
-                if (strcmp(entry->d_name, udpfsArtCaseNames[i]) == 0) {
-                    candidates |= 1u << i;
-                    break;
-                }
+    for (int n = 0; n < names->count; n++) {
+        for (unsigned int i = 0; i < 8; i++) {
+            if (strcmp(names->names[n], udpfsArtCaseNames[i]) == 0) {
+                candidates |= 1u << i;
+                break;
             }
         }
     }
-    readError = errno;
-    closedir(root);
-    if (readError != 0)
-        return; // an incomplete root listing must not become a permanent answer
 
     if (candidates != 0 && !(candidates & 1u)) {
         for (unsigned int i = 1; i < 8; i++) {
@@ -574,18 +588,32 @@ static void udpfsDiscoverArtFolder(void)
     udpfsSetWaitingForServer(udpfsWaitingForServer);
 }
 
+// The snapshot is local to this pass. Unresolved assets can see newly added
+// folders on the next retry; successful discovery performs no further I/O.
+static void udpfsDiscoverAssets(void)
+{
+    if (udpfsArtCaseChecked && udpfsThemesScanned && udpfsLanguagesScanned)
+        return;
+    UdpfsAssetNames names;
+    if (!udpfsReadAssetNames(&names))
+        return;
+    udpfsDiscoverArtFolder(&names);
+    udpfsDiscoverThemes(&names);
+    udpfsDiscoverLanguages(&names);
+}
+
 int UdpfsSource::needsUpdate(item_list_t *itemList)
 {
     int result = 0;
 
     // Keep this before every view-specific early return so a remembered PS1/Ember page cannot
     // suppress theme, language or ART discovery.
-    udpfsDiscoverThemes();
-    udpfsDiscoverLanguages();
-    udpfsDiscoverArtFolder();
+    udpfsDiscoverAssets();
 
     // PS1/Ember view: force a rescan once on toggle, then refresh on toggle only (skip disc heuristics).
     if (host::library().consumeDirty(itemList->mode)) {
+        if (!host::library().viewCanReusePending(itemList->mode))
+            udpfsPs1Scanned = 0;
         udpfsPs1ScanRetries = 0;
         return 1;
     }
@@ -652,28 +680,26 @@ int UdpfsSource::update(item_list_t *itemList)
     // such a pass always keeps polling, and the next poll rescans once the server answers.
     answeredBefore = udpfsServerAnswers();
 
-    // Resolve an existing lowercase ART before sbCreateFolders creates an empty ART beside it.
+    // Resolve existing case variants before creating any empty canonical folders.
     if (answeredBefore)
-        udpfsDiscoverArtFolder();
+        udpfsDiscoverAssets();
 
-    // Latch only once the server can hear us. A scan that ran before it answered used to latch here, so
-    // the CD/DVD folders were never created for the rest of the boot.
+    // A fresh share may gain its first THM/LNG during folder creation. Retry the
+    // shared pass only when discovery is still incomplete; a ready share costs
+    // no additional root enumeration.
     if (!gUdpfsSupport.foldersCreated_ && answeredBefore) {
         sbCreateFolders(udpfsPrefix, 1);
         gUdpfsSupport.foldersCreated_ = 1;
+        udpfsDiscoverAssets();
     }
 
-    // Folder creation includes THM. Discover only AFTER that pass so a fresh share gets the same
-    // chance as one that already contained THM; udpfsDiscoverThemes itself refuses to latch a failed
-    // directory open and leaves the background retry cadence armed.
-    if (answeredBefore)
-        udpfsDiscoverThemes();
-    if (answeredBefore)
-        udpfsDiscoverLanguages();
-
-    if (view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED) {
+    const int reusePs1 = host::library().viewCanReusePending(itemList->mode) &&
+                         udpfsPs1Scanned && answeredBefore && !udpfsWaitingForServer;
+    if ((view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED) && !reusePs1) {
         // Ember inherits this mount; POPSTARTER restores networking through the UDPFS BDMA pair.
-        int r = ps1FillGameList(udpfsPrefix, &gUdpfsSupport.ps1Games_, gUdpfsSupport.ps1GameCount_);
+        int r = ps1ReadCachedList(udpfsPrefix, &gUdpfsSupport.ps1Games_, gUdpfsSupport.ps1GameCount_,
+                                  itemList->mode, answeredBefore ? GLC_UDPFS : -1,
+                                  (itemList->flags & MODE_FLAG_READ_ONLY) != 0);
         // Clear an earlier success too: an explicit refresh can discover a new partial failure.
         udpfsPs1Scanned = answeredBefore && r >= 0 && !ps1GameListNeedsRetry();
         if (udpfsPs1Scanned)

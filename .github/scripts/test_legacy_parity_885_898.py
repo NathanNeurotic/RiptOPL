@@ -187,6 +187,7 @@ static void artIndexInvalidate() { ++artIndexEpoch; }
 static void cacheInvalidateFailMemo() { assert(artIndexEpoch == artFailEpoch + 1); ++artFailEpoch; }
 static int artDrops;
 static void cacheDropLoadedArt() { assert(artFailEpoch == artIndexEpoch); ++artDrops; }
+static void ps1CacheForceRefresh(int) {}
 static void loadFavourites() { ++favReloads; }
 static int libListViewActive(item_list_t*) { return view; }
 static void hddVcdInvalidateCache() { ++hddInvalidations; }

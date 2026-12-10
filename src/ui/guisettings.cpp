@@ -1323,6 +1323,7 @@ static void guiShowVcdListConfig(void)
             int previousHideGameId = gVcdHideGameId;
             diaGetInt(diaVcdListConfig, CFG_VCD_HIDE_GAMEID, &gVcdHideGameId);
             if (gVcdHideGameId != previousHideGameId) {
+                ps1CacheFiltersChanged();
                 libViewMarkAllDirty();
                 rebuildVcdLists = 1;
             }
@@ -1334,6 +1335,7 @@ static void guiShowVcdListConfig(void)
             int previousFirstDiscOnly = gVcdFirstDiscOnly;
             diaGetInt(diaVcdListConfig, CFG_VCD_FIRST_DISC_ONLY, &gVcdFirstDiscOnly);
             if (gVcdFirstDiscOnly != previousFirstDiscOnly) {
+                ps1CacheFiltersChanged();
                 libViewMarkAllDirty();
                 hddVcdInvalidateCache(); // scan-time filter changed -> the cached HDD VCD list is stale
                 rebuildVcdLists = 1;
@@ -3111,6 +3113,8 @@ static int guiSettingsShowInterface(void)
         int previousCfgTitles = gCfgTitlesInLists, previousPs1Dup = gPs1Duplicates;
         diaGetInt(ui, UICFG_CFG_TITLES, &gCfgTitlesInLists);
         diaGetInt(ui, UICFG_PS1_DUPLICATES, &gPs1Duplicates);
+        if (previousSort != gAutosort || previousPs1Dup != gPs1Duplicates)
+            ps1CacheFiltersChanged();
         // A new sort needs the rows rebuilt: Last played ranks are resolved as each row is built.
         // A PS1 Duplicates change rebuilds them the same way.
         int cfgTitlesChanged = previousCfgTitles != gCfgTitlesInLists || previousSort != gAutosort || previousPs1Dup != gPs1Duplicates;

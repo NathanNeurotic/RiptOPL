@@ -40,9 +40,11 @@ needs = function_text(bdm, "int BdmSource::needsUpdate(")
 
 # The real root reset deliberately does not force an update; the L3 path must.
 assert "if (sub_[mode][0] != '\\0' || levels_[mode] != 0)" in reset
-assert "libViewMarkDirty(support->mode);" in toggle
-assert toggle.index("if (!libViewStageAdvance(support->mode))") < toggle.index("libViewMarkDirty(support->mode);")
-assert toggle.index("libViewMarkDirty(support->mode);") < toggle.index("cacheDropQueuedArt();")
+libview = (ROOT / "src/ui/libview.cpp").read_text(encoding="utf-8")
+stage = function_text(libview, "int libViewStageAdvance(")
+assert "libDirty[mode] = 1;" in stage
+assert "libViewMarkDirty(support->mode);" not in toggle
+assert toggle.index("if (!libViewStageAdvance(support->mode))") < toggle.index("cacheDropQueuedArt();")
 # The mode-dirty escape must stay ABOVE the otherwise-skipping generation gate.
 assert needs.index("if (host::library().consumeDirty(itemList->mode))") < needs.index("pDeviceData->bdmDeviceTick == BdmGeneration")
 
@@ -96,10 +98,7 @@ static void folderReset(int mode) {
 static int libViewStageAdvance(int mode) {
     (void)mode; record('S');
     if (stageReject) return 0;
-    staged = 1; pending = 1; return 1;
-}
-static void libViewMarkDirty(int mode) {
-    (void)mode; record('D'); dirty++;
+    staged = 1; pending = 1; record('D'); dirty++; return 1;
 }
 static void cacheDropQueuedArt(void) { record('C'); cacheDrops++; }
 static void sfxPlay(int sound) { (void)sound; }
@@ -167,3 +166,56 @@ with tempfile.TemporaryDirectory(prefix="opl-l3-scan-") as temp:
     print(run.stdout, end="")
     if run.returncode:
         sys.exit("L3 harness FAILED:\n" + run.stderr)
+
+
+# Exercise the production transition/dirty protocol itself, not just the UI mock.
+protocol = r'''
+#include <cassert>
+#define MODE_COUNT 8
+#define FAV_MODE 6
+#define APP_MODE 7
+enum { LIB_VIEW_ISO, LIB_VIEW_PS1, LIB_VIEW_ELF, LIB_VIEW_ALL, LIB_VIEW_MIXED,
+       LIB_VIEW_PS1_ELF, LIB_VIEW_RECENT, LIB_VIEW_FAVS };
+enum { GAME_VIEW_BOTH, GAME_VIEW_MIXED };
+static int gAllGames, gDefaultGameView;
+static unsigned char libDirty[MODE_COUNT], pendingView[MODE_COUNT], pendingViewValid[MODE_COUNT],
+                     pendingViewReusable[MODE_COUNT], pendingViewUsesMixedRing[MODE_COUNT];
+static int libViewRingUsable(int mode) { return mode >= 0 && mode < MODE_COUNT; }
+static int libViewActive(int) { return LIB_VIEW_ISO; }
+''' + "\n".join(function_text(libview, sig) for sig in (
+    "int libViewStageAdvance(", "int libViewPending(", "int libViewCanReusePending(",
+    "void libViewFinishPending(", "int libViewConsumeDirty(",
+    "void libViewMarkDirty(", "void libViewMarkAllDirty(")) + r'''
+int main() {
+    const int mode = 2;
+    assert(!libViewCanReusePending(mode) && !libViewCanReusePending(-1));
+    assert(libViewStageAdvance(mode));
+    assert(libViewCanReusePending(mode) && libViewConsumeDirty(mode));
+    assert(libViewCanReusePending(mode) && !libViewConsumeDirty(mode));
+    libViewFinishPending(mode);
+    assert(!libViewCanReusePending(mode));
+    // SELECT already queued before the L3 transition: no reuse.
+    libViewMarkDirty(mode);
+    assert(libViewStageAdvance(mode) && !libViewCanReusePending(mode));
+    assert(libViewConsumeDirty(mode));
+    libViewFinishPending(mode);
+    // SELECT arrives after L3 is staged: also no reuse.
+    assert(libViewStageAdvance(mode) && libViewCanReusePending(mode));
+    libViewMarkDirty(mode);
+    assert(!libViewCanReusePending(mode) && libViewConsumeDirty(mode));
+    libViewFinishPending(mode);
+    // Settings changes invalidate every pending page without discarding its target.
+    assert(libViewStageAdvance(mode) && libViewCanReusePending(mode));
+    libViewMarkAllDirty();
+    assert(libViewPending(mode) && !libViewCanReusePending(mode));
+    for (int i = 0; i < MODE_COUNT; ++i) assert(libViewConsumeDirty(i));
+    libViewFinishPending(mode);
+    assert(libViewStageAdvance(mode) && libViewCanReusePending(mode));
+}
+'''
+with tempfile.TemporaryDirectory(prefix="opl-l3-dirty-") as temp:
+    src, exe = Path(temp) / "protocol.cpp", Path(temp) / "protocol"
+    src.write_text(protocol, encoding="utf-8")
+    subprocess.run(["c++", "-Wall", "-Wextra", "-Werror", str(src), "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
+    print("L3: explicit refresh before/after staging and global settings changes prevent reuse")
