@@ -2210,7 +2210,7 @@ config_set_t *BdmSource::config(item_list_t *itemList, int id)
         }
         useCfgDir = 1;
     }
-    config = sbPopulateConfigIn(game, pDeviceData->bdmPrefix, "/", useCfgDir ? cfgDir : NULL);
+    config = sbPopulateConfigIn(game, pDeviceData->bdmPrefix, "/", useCfgDir ? cfgDir : NULL, pDeviceData->bdmPrefix);
     ps1Size(itemList, game, config);
     bdmLogIdentityDiagnosticLive("config-create", itemList, config);
     return config;

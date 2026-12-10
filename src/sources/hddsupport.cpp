@@ -1863,8 +1863,8 @@ int HddSupport::buildVcdGameList()
                 continue;
             }
 
-            // cueScanDir gates itself on open()ing the core, so an __.EMBER partition that does
-            // not actually hold an install costs this mount plus one failed open and returns 0.
+            // cueScanDir lists games regardless of core availability; it probes the core only
+            // to distinguish ambiguous legacy-driver directory-open failures.
             cue_entry_t *cues = NULL;
             int n = cueScanDir("pfs1:/", &cues);
             // #Size: the partition is only mounted here, so measure each folder now. A failed
@@ -3097,19 +3097,30 @@ static u32 hddVcdResolveSize(int id)
     fileXioUmount("pfs1:");
 
     host::ui().lock();
-    if (gHddSupport.vcdGames != NULL && id < gHddSupport.vcdGameCount && strcmp(gHddSupport.vcdGames[id].name, name) == 0)
+    if (gHddSupport.vcdGames != NULL && gHddSupport.vcdParts != NULL && id < gHddSupport.vcdGameCount &&
+        strcmp(gHddSupport.vcdGames[id].name, name) == 0 && strcmp(gHddSupport.vcdParts[id], part) == 0)
         gHddSupport.vcdGames[id].sizeMB = sizeMB;
     host::ui().unlock();
     return sizeMB;
 }
 
-// HDD-backed PS1 favourites take the owner row's size by name.
+// Direct Info rows carry their exact owner entry; favourites carry a stack copy.
 void HddSource::ps1Size(item_list_t *, base_game_info_t *game, config_set_t *config)
 {
     if (game == NULL || config == NULL || !sbConfigStatSizeEnabled())
         return;
     host::ui().lock();
-    int id = gHddSupport.findVcdByName(game->name);
+    int id = -1;
+    if (gHddSupport.vcdGames != NULL) {
+        for (int i = 0; i < gHddSupport.vcdGameCount; i++) {
+            if (game == &gHddSupport.vcdGames[i]) {
+                id = i;
+                break;
+            }
+        }
+    }
+    if (id < 0)
+        id = gHddSupport.findVcdByName(game->name);
     host::ui().unlock();
     if (id >= 0)
         configSetInt(config, CONFIG_ITEM_SIZE, hddVcdResolveSize(id));

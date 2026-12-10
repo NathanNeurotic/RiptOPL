@@ -660,6 +660,40 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
     if (list == NULL || configId < 0)
         return;
 
+    // Reuse a direct PS1 row's CFG only if the serial fallback is still current.
+    // The memo lookup is string-only and runs on the existing I/O worker.
+    const auto reusablePs1Config = [&]() {
+        if (itemConfig == NULL || itemConfigList != list || itemConfigId != configId ||
+            libListRowView(list, configId) != LIB_VIEW_PS1 ||
+            !((list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST) ||
+              isMmceMode(list->mode) || list->mode == ETH_MODE ||
+              list->mode == UDPFS_MODE || list->mode == HDD_MODE))
+            return false;
+        const char *loadedId = NULL;
+        if (!configGetStr(itemConfig, CONFIG_ITEM_PS1_CFG_ID, &loadedId) || loadedId == NULL)
+            return false;
+        int ember = 0;
+        if (!gsOf(list)->ps1RowKind(list, configId, &ember))
+            return false;
+        const base_game_info_t *game = static_cast<const base_game_info_t *>(gsOf(list)->game(list, configId));
+        const char *root = gsOf(list)->rowPrefix(list, configId);
+        if (game == NULL || root == NULL)
+            return false;
+        char id[VCD_ID_MAX] = {0};
+        ps1RowIdCached(game->name, ember ? PS1_ROW_CUE : PS1_ROW_VCD, id, sizeof(id), root);
+        return strcmp(loadedId, id) == 0;
+    };
+
+    // A measured size and current metadata need no further I/O.
+    {
+        raii::SemaLock lock(menuSemaId);
+        if (!menuInfoSizeStillWanted(list, configId, generation))
+            return;
+        int size = 0;
+        if (reusablePs1Config() && configGetInt(itemConfig, CONFIG_ITEM_SIZE, &size) && size > 0)
+            return;
+    }
+
     // #Size is cosmetic/discretionary IO. Wait for BGM reserve, but stop waiting on a target that
     // has already been superseded or a selection the user left; the next loop takes the newest.
     while (!bgmDiscretionaryIoAllowed()) {
@@ -667,6 +701,49 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
         raii::SemaLock lock(menuSemaId);
         if (!menuInfoSizeStillWanted(list, configId, generation))
             return;
+    }
+
+    // An already-loaded PS1 CFG needs only its size. Direct device sources own
+    // the row and know the appropriate POPS/Ember root. Keep proxy rows on the
+    // existing path. Publish only into the exact config generation we observed.
+    unsigned int configGeneration = 0;
+    bool sizeOnly = false;
+    {
+        raii::SemaLock lock(menuSemaId);
+        if (!menuInfoSizeStillWanted(list, configId, generation))
+            return;
+        if (reusablePs1Config()) {
+            int size = 0;
+            if (configGetInt(itemConfig, CONFIG_ITEM_SIZE, &size) && size > 0)
+                return;
+            configGeneration = itemConfigGeneration;
+            sizeOnly = true;
+        }
+    }
+    if (sizeOnly) {
+        base_game_info_t *game = static_cast<base_game_info_t *>(gsOf(list)->game(list, configId));
+        config_set_t *sizeConfig = configAlloc(0, NULL, NULL);
+        if (game != NULL && sizeConfig != NULL) {
+            sbSetConfigStatSize(1);
+            gsOf(list)->ps1Size(list, game, sizeConfig);
+            sbSetConfigStatSize(0);
+            // The row may already have a cached size; ps1Size then does no I/O
+            // and need not populate the temporary config.
+            int size = 0;
+            if (!configGetInt(sizeConfig, CONFIG_ITEM_SIZE, &size))
+                size = game->sizeMB;
+            if (size > 0) {
+                raii::SemaLock lock(menuSemaId);
+                if (menuInfoSizeStillWanted(list, configId, generation) &&
+                    itemConfig != NULL && itemConfigList == list && itemConfigId == configId &&
+                    itemConfigGeneration == configGeneration &&
+                    configSetInt(itemConfig, CONFIG_ITEM_SIZE, size))
+                    itemConfig->refreshUid();
+            }
+        }
+        if (sizeConfig != NULL)
+            configFree(sizeConfig);
+        return;
     }
 
     // itemGetConfig runs outside menuSemaId: it is the slow CFG+stat operation.
@@ -726,7 +803,7 @@ static void _menuResolveInfoSize()
 
 // Queued when the info screen opens: resolve #Size without blocking the UI. Same-row repeats dedupe;
 // a different row replaces the target even when the worker is already active.
-void menuRequestInfoSize(void)
+static void menuQueueInfoSize(const char *resolvedName, int resolvedKind, const char *resolvedId)
 {
     int queueWorker = 0;
 
@@ -746,6 +823,30 @@ void menuRequestInfoSize(void)
         (list->mode == HDD_MODE && libListRowView(list, configId) != LIB_VIEW_PS1)) {
         SignalSema(menuSemaId);
         return;
+    }
+
+    if (resolvedName != NULL) {
+        // A late serial is an event, not a periodic retry. Never reopen CFGs for
+        // background rows or while the game settings dialog owns the config.
+        if (!guiScreenInInfo() || libListRowView(list, configId) != LIB_VIEW_PS1 ||
+            itemConfig == NULL || itemConfigList != list || itemConfigId != configId ||
+            itemConfig->modified()) {
+            SignalSema(menuSemaId);
+            return;
+        }
+        int ember = 0;
+        const base_game_info_t *game = static_cast<const base_game_info_t *>(gsOf(list)->game(list, configId));
+        const char *root = gsOf(list)->rowPrefix(list, configId);
+        char currentId[VCD_ID_MAX] = {0};
+        const char *loadedId = NULL;
+        if (game == NULL || root == NULL || strcmp(game->name, resolvedName) ||
+            !gsOf(list)->ps1RowKind(list, configId, &ember) || resolvedKind != (ember ? PS1_ROW_CUE : PS1_ROW_VCD) ||
+            !ps1RowIdCached(game->name, resolvedKind, currentId, sizeof(currentId), root) ||
+            strcmp(currentId, resolvedId) ||
+            (configGetStr(itemConfig, CONFIG_ITEM_PS1_CFG_ID, &loadedId) && loadedId != NULL && !strcmp(loadedId, currentId))) {
+            SignalSema(menuSemaId);
+            return;
+        }
     }
 
     if (infoSizeWorkerPending && infoSizeRequestList == list && infoSizeRequestId == configId) {
@@ -769,6 +870,16 @@ void menuRequestInfoSize(void)
         infoSizeRequestId = -1;
         SignalSema(menuSemaId);
     }
+}
+
+void menuRequestInfoSize(void)
+{
+    menuQueueInfoSize(NULL, 0, NULL);
+}
+
+void menuPs1IdResolved(const char *name, int kind, const char *id)
+{
+    menuQueueInfoSize(name, kind, id);
 }
 
 static void _menuSaveConfig()

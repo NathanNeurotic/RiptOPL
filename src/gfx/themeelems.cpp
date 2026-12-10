@@ -1350,7 +1350,7 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
         // keeps showing. Favourites/Apps are excluded: favGetArtMode matches this value against fav
         // identities. The id resolves off-thread into the memo; the request makes that happen even
         // without an ItemText element. This only changes which file a cover is READ from.
-        if (gsOf(list)->ps1ArtId(list, item->id, startup, id, sizeof(id)))
+        if (gsOf(list)->ps1ArtId(list, item->id, startup, id, sizeof(id), isPriority != ART_REQUEST_LOOKAHEAD))
             return cacheGetTextureIdOrName(cache, list, cacheId, cacheUid, id, startup, isPriority);
         return cacheGetTextureEx(cache, list, cacheId, cacheUid, startup, isPriority);
     }

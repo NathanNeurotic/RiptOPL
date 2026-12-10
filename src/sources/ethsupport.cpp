@@ -292,6 +292,7 @@ public:
     char *prefix(item_list_t *itemList) override;
     char *rowPrefix(item_list_t *itemList, int id) override;
     char *altArtPrefix(item_list_t *itemList) override;
+    void ps1Size(item_list_t *itemList, base_game_info_t *game, config_set_t *config) override;
 };
 
 static EthSource *ethInstance()
@@ -1764,12 +1765,18 @@ config_set_t *EthSource::config(item_list_t *itemList, int id)
     base_game_info_t *game = gEthSupport.gameForView(itemList, id);
     char cfgDir[256];
     const char *readOnlyDir = (itemList->flags & MODE_FLAG_READ_ONLY) ? ethReadOnlyCfgDir(cfgDir, sizeof(cfgDir)) : NULL;
-    config_set_t *config = game != NULL ? sbPopulateConfigIn(game, gEthSupport.prefix(), "\\", readOnlyDir) : NULL;
-    if (game != NULL && cueIsCueEntry(game))
-        sbResolvePs1Size(game, gEthSupport.ps1Prefix(), config); // the image is on the Ember export or share, if there is one
-    else
-        ps1Size(itemList, game, config);
+    config_set_t *config = game != NULL ? sbPopulateConfigIn(game, gEthSupport.prefix(), "\\", readOnlyDir, rowPrefix(itemList, id)) : NULL;
+    ps1Size(itemList, game, config);
     return config;
+}
+
+void EthSource::ps1Size(item_list_t *itemList, base_game_info_t *game, config_set_t *config)
+{
+    // Ember may live on a separate SMB share or NFS export.
+    if (game != NULL && cueIsCueEntry(game))
+        sbResolvePs1Size(game, gEthSupport.ps1Prefix(), config);
+    else
+        GameSource::ps1Size(itemList, game, config);
 }
 
 int EthSource::image(item_list_t *itemList, char *folder, int isRelative, char *value, char *suffix, GSTEXTURE *resultTex, short psm)

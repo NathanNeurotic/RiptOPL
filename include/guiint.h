@@ -17,6 +17,7 @@ void guiDrawBusy(int alpha);
 // One frame (any number, wrapped) of the loading icon; handoff also permits the built-in fallback.
 void guiDrawLoadingIcon(int frame, int alpha, bool handoff = false);
 int guiScreenInMenu(void);
+int guiScreenInInfo(void);
 
 // Deep copies of the NULL-terminated name lists (language/theme pickers). Defined in guisettings.cpp.
 const char **guiCopyNameList(const char **src);
