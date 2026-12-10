@@ -40,6 +40,9 @@ static item_list_t *itemConfigList;
 static int itemConfigId=-1, menuSemaId, actionStatus, guiInactiveFrames=9, guiFrameId, depth;
 static unsigned char itemConfigWorkerPending;
 static unsigned int itemConfigGeneration, itemConfigSerialRefreshGeneration, itemConfigRetryFrame;
+static item_list_t *infoSizeRequestList;
+static int infoSizeRequestId = -1;
+static unsigned int infoSizeRequestGeneration;
 static int reads, frees, queues, scenario, waiterCalls, moves;
 static bool failQueue, failRead, reliableSerial;
 static config_set_t *borrowed;
@@ -75,6 +78,7 @@ static void reset() {
     assert(!depth && !itemConfigWorkerPending); if(itemConfig)configFree(itemConfig);
     itemConfig=nullptr; itemConfigList=nullptr; itemConfigId=-1; itemConfigGeneration=0;
     itemConfigSerialRefreshGeneration=itemConfigRetryFrame=guiFrameId=0;
+    infoSizeRequestList=nullptr; infoSizeRequestId=-1; infoSizeRequestGeneration=0;
     reliableSerial=false; borrowed=nullptr;
     row.item.id=1; item.userdata=&first; item.current=&row; menu.item=&item; selected_item=&menu;
     actionStatus=0; guiInactiveFrames=9; reads=frees=queues=scenario=0; failQueue=failRead=false; pending.clear();
@@ -111,9 +115,11 @@ int main() {
     reset(); _menuRequestConfig(); run();
     good=itemConfig;
     itemConfigSerialRefreshGeneration=itemConfigGeneration;
+    infoSizeRequestList=itemConfigList; infoSizeRequestId=itemConfigId;
     reads=0; scenario=5; reliableSerial=true;
     _menuRequestConfig(); run();
     assert(borrowed==good && itemConfig==good && reads==1 && frees==1);
+    assert(infoSizeRequestList==nullptr && infoSizeRequestId==-1 && infoSizeRequestGeneration==1);
     _menuRequestConfig(); assert(queues==2);
     reset(); _menuRequestConfig(); selected_item=nullptr; run(); assert(!reads && !itemConfig);
     reset(); _menuRequestConfig(); actionStatus=7; run(); assert(actionStatus==7); // browse worker cannot release a dialog waiter

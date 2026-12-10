@@ -739,7 +739,10 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
         if (!menuInfoSizeStillWanted(list, configId, generation))
             return;
         configGeneration = itemConfigGeneration;
-        serialRefresh = itemConfigList == list && itemConfigId == configId && menuSerialConfigRefreshPending();
+        serialRefresh = itemConfig != NULL && itemConfigList == list && itemConfigId == configId &&
+                        itemConfigSerialRefreshGeneration == configGeneration;
+        if (serialRefresh && itemConfig->modified())
+            return;
         if (reusablePs1Config()) {
             int size = 0;
             if (configGetInt(itemConfig, CONFIG_ITEM_SIZE, &size) && size > 0)
@@ -1066,8 +1069,15 @@ static int menuConfigSourceMode(item_list_t *list)
 // pending serial replacement before handing the pointer to the foreground.
 static config_set_t *menuBorrowItemConfig()
 {
-    if (itemConfig != NULL && itemConfigSerialRefreshGeneration == itemConfigGeneration)
-        itemConfigGeneration++;
+    if (itemConfig != NULL) {
+        if (itemConfigSerialRefreshGeneration == itemConfigGeneration)
+            itemConfigGeneration++;
+        if (infoSizeRequestList == itemConfigList && infoSizeRequestId == itemConfigId) {
+            infoSizeRequestList = NULL;
+            infoSizeRequestId = -1;
+            infoSizeRequestGeneration++;
+        }
+    }
     return itemConfig;
 }
 

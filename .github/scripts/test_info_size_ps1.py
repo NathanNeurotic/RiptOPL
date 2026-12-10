@@ -398,6 +398,10 @@ int main() {
     assert(queueCalls == 1 && infoSizeWorkerPending && infoSizeRequestList == &ata && infoSizeRequestId == 7);
     menuPs1IdResolved("Game", PS1_ROW_VCD, currentId);
     assert(queueCalls == 1);
+    itemConfig->dirty = true;
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 0 && itemConfig->savedSetting == 42);
+    itemConfig->dirty = false;
     inconclusiveRead = true;
     original = itemConfig;
     menuResolveInfoSizeRequest(&ata, 7, 1);
