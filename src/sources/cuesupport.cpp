@@ -7,7 +7,8 @@
   PS1 list out of both cores' libraries. See include/cuesupport.h for the measured Ember contract
   this implements, and docs/EMBER-INTEGRATION-PLAN.md for its derivation.
 
-  POSIX IO only -- the newlib port rejects direct fileXio use here, same rule as vcdsupport.c.
+  POSIX I/O for ordinary paths. UDPFS uses its raw directory records for sizes
+  that POSIX readdir does not expose.
 */
 
 #include <ctype.h>
@@ -30,6 +31,9 @@
 #include "include/lang.h"
 #include "include/retrogem.h"
 #include "include/saveicon.h"
+
+#define NEWLIB_PORT_AWARE
+#include <fileXio_rpc.h>
 
 // The one CUE support instance (declared in include/cuesupport.h). Constant-initialized: it owns
 // only the extension table the launch-path image probe matches against.

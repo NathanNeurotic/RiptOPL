@@ -600,7 +600,7 @@ void VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, 
         return;
 
     // If deferred due to art/BGM activity, throttle retry attempts
-    if (m->state == VCD_ID_DEFERRED && guiFrameId < m->retryFrame)
+    if (m->state == VCD_ID_DEFERRED && (unsigned int)guiFrameId < m->retryFrame)
         return;
 
     const char *queuedRoot = m->dir;
