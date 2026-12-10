@@ -164,10 +164,6 @@ int fmExists(const char *path)
         close(fd);
         return 1;
     }
-    if (p != path && (fd = open(path, O_RDONLY)) >= 0) {
-        close(fd);
-        return 1;
-    }
     if ((d = opendir(path)) != NULL) {
         closedir(d);
         return 1;
@@ -316,33 +312,6 @@ static int fmRoomFor(const char *dstDir, long long size)
     return 1;
 }
 
-// Confirm a memory-card destination is absent before opening with O_TRUNC.
-// Returns 1 if it exists, 0 only on confirmed ENOENT, or -1 if indeterminate.
-static int fmMcCheckAbsent(const char *dst, const char *d)
-{
-    for (int tries = 0; tries < 4; tries++) {
-        const char *p = ((tries & 1) && d != dst) ? dst : d;
-        errno = 0;
-        int fd = open(p, O_RDONLY);
-        if (fd >= 0) {
-            close(fd);
-            return 1;
-        }
-        int err = errno;
-        errno = 0;
-        DIR *dir = opendir(dst);
-        if (dir != NULL) {
-            closedir(dir);
-            return 1;
-        }
-        int dirErr = errno;
-        if (err == ENOENT && (dirErr == ENOENT || dirErr == ENOTDIR))
-            return 0;
-        fmPause();
-    }
-    return -1;
-}
-
 static int fmCopyFile(const char *src, const char *dst, unsigned char *buf)
 {
     char sbuf[FM_PATH], dbuf[FM_PATH];
@@ -351,11 +320,8 @@ static int fmCopyFile(const char *src, const char *dst, unsigned char *buf)
     unsigned long long copied = 0;
     long long size;
 
-    for (tries = 0; tries < 4 && (in = open(s, O_RDONLY)) < 0 && fmIsMc(src); tries++) {
-        if (s != src && (in = open(src, O_RDONLY)) >= 0)
-            break;
+    for (tries = 0; tries < 4 && (in = open(s, O_RDONLY)) < 0 && fmIsMc(src); tries++)
         fmPause();
-    }
     if (in < 0)
         return fmFail(FM_ERR_READ);
     size = fmSeekEnd(in);
@@ -363,25 +329,9 @@ static int fmCopyFile(const char *src, const char *dst, unsigned char *buf)
         close(in);
         return fmFail(FM_ERR_WRITE);
     }
-    const char *openedDst = d;
-    if (fmIsMc(dst)) {
-        // mcman does not honor O_EXCL reliably; require confirmed absence before O_TRUNC.
-        int present = fmMcCheckAbsent(dst, d);
-        if (present != 0) {
-            close(in);
-            return fmFail(present > 0 ? FM_ERR_EXISTS : FM_ERR_WRITE);
-        }
-        for (tries = 0; tries < 4; tries++) {
-            openedDst = ((tries & 1) && d != dst) ? dst : d;
-            out = open(openedDst, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-            if (out >= 0)
-                break;
-            fmPause();
-        }
-    } else {
-        // O_EXCL: never onto something that is there (the caller checked; this closes the gap)
-        out = open(d, O_WRONLY | O_CREAT | O_EXCL, 0666);
-    }
+    // O_EXCL: never onto something that is there (the caller checked; this closes the gap)
+    for (tries = 0; tries < 4 && (out = open(d, O_WRONLY | O_CREAT | O_EXCL, 0666)) < 0 && fmIsMc(dst); tries++)
+        fmPause();
     if (out < 0) {
         close(in);
         return fmFail(fmExists(dst) ? FM_ERR_EXISTS : FM_ERR_WRITE);
@@ -404,13 +354,10 @@ static int fmCopyFile(const char *src, const char *dst, unsigned char *buf)
         fmErr = FM_ERR_READ;
         ok = 0;
     }
-    if (close(out) < 0) {
-        fmErr = FM_ERR_WRITE;
-        ok = 0;
-    }
+    close(out);
     close(in);
     if (ok) { // read back for its size before it counts
-        int chk = open(openedDst, O_RDONLY);
+        int chk = open(d, O_RDONLY);
         long long got = chk >= 0 ? fmSeekEnd(chk) : -1;
         if (chk >= 0)
             close(chk);
@@ -420,7 +367,7 @@ static int fmCopyFile(const char *src, const char *dst, unsigned char *buf)
         }
     }
     if (!ok)
-        remove(openedDst);
+        remove(dst);
     return ok;
 }
 

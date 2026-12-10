@@ -68,15 +68,11 @@ if init:
     if "if (udpfsBase != NULL)" not in init:
         failures.append("udpfsInit must only remove stale UDPFS theme registrations on re-init")
 
-asset_type = src[src.index("typedef struct {\n    char names[24][4];"):src.index("} UdpfsAssetNames;") + len("} UdpfsAssetNames;")]
-support_source = (root / 'src/sources/supportbase.cpp').read_text(encoding='utf-8')
-folder_bits = support_source[support_source.index('static const char *const basicFolders[]'):support_source.index('static void sbCreateFoldersFromList(')]
-reader = function_body(src, "static int udpfsReadAssetNames(UdpfsAssetNames *names, int serverAnswered)")
-discover = function_body(src, "static void udpfsDiscoverThemes(const UdpfsAssetNames *names)")
+discover = function_body(src, "static void udpfsDiscoverThemes(void)")
 if discover:
     expected = (
-        "if (udpfsThemesScanned)",
-        'if (strcasecmp(names->names[i], "THM") != 0)',
+        "if (udpfsThemesScanned || !udpfsIomanModLoaded || !udpfsServerAnswers())",
+        'if (strcasecmp(entry->d_name, "THM") != 0)',
         "dir = opendir(themePath);",
         'thmAddElements(themePath, "/", 1);',
         "if (!found)",
@@ -98,7 +94,6 @@ if discover:
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
-#include <errno.h>
 
 typedef struct { int unused; } DIR;
 struct dirent { char d_name[64]; };
@@ -143,12 +138,6 @@ static int thmAddElements(char *path, const char *sep, int force)
 }
 
 @FUNCTION@
-static void testDiscoverThemes(void)
-{
-    UdpfsAssetNames names;
-    if (!udpfsThemesScanned && udpfsReadAssetNames(&names, 0))
-        udpfsDiscoverThemes(&names);
-}
 
 static int fails;
 static void reset(int opens)
@@ -172,7 +161,7 @@ int main(void)
     reset(1);
     rootNames[0] = "CD"; rootNames[1] = "thm"; rootNames[2] = "THM"; rootNames[3] = "DVD";
     dirsThatOpen[0] = "udpfs:/thm"; dirsThatOpen[1] = "udpfs:/THM";
-    testDiscoverThemes();
+    udpfsDiscoverThemes();
     expect("lowercase thm beside an empty THM", 1, 2);
     if (nAdded == 2 && (strcmp(added[0], "udpfs:/thm") != 0 || strcmp(added[1], "udpfs:/THM") != 0)) {
         printf("FAIL scanned %s and %s\n", added[0], added[1]);
@@ -182,28 +171,28 @@ int main(void)
     reset(1);
     rootNames[0] = "Thm";
     dirsThatOpen[0] = "udpfs:/Thm";
-    testDiscoverThemes();
+    udpfsDiscoverThemes();
     expect("mixed-case Thm only", 1, 1);
 
     reset(1);
     rootNames[0] = "CD"; rootNames[1] = "DVD";
-    testDiscoverThemes();
+    udpfsDiscoverThemes();
     expect("no THM folder yet (keep retrying)", 0, 0);
 
     reset(1);
     rootNames[0] = "THM"; /* a FILE named THM: never opens as a directory */
-    testDiscoverThemes();
+    udpfsDiscoverThemes();
     expect("a file named THM", 0, 0);
 
     reset(0);
-    testDiscoverThemes();
+    udpfsDiscoverThemes();
     expect("root not reachable yet", 0, 0);
 
     reset(1);
     rootNames[0] = "THM";
     dirsThatOpen[0] = "udpfs:/THM";
-    testDiscoverThemes();
-    testDiscoverThemes();
+    udpfsDiscoverThemes();
+    udpfsDiscoverThemes();
     expect("a second call after the latch", 1, 1);
 
     if (!fails)
@@ -214,7 +203,7 @@ int main(void)
     with tempfile.TemporaryDirectory() as tmp:
         csrc = Path(tmp) / "thm_case.c"
         exe = Path(tmp) / ("thm_case" + (".exe" if sys.platform == "win32" else ""))
-        csrc.write_text(HARNESS.replace("@FUNCTION@", folder_bits + "\n" + asset_type + "\n" + reader + "\n" + discover), encoding="utf-8")
+        csrc.write_text(HARNESS.replace("@FUNCTION@", discover), encoding="utf-8")
         build = subprocess.run(["gcc", "-std=gnu99", "-Wall", "-Werror", "-o", str(exe), str(csrc)],
                                capture_output=True, text=True, check=False)
         if build.returncode != 0:
@@ -232,7 +221,7 @@ if entry_fn and (entry_fn.count('strncasecmp(name, "thm_", 4) == 0') != 2 or 'st
 
 needs = function_body(src, "int UdpfsSource::needsUpdate(item_list_t *itemList)")
 if needs:
-    call = needs.find("udpfsDiscoverAssets(0);")
+    call = needs.find("udpfsDiscoverThemes();")
     if call < 0:
         failures.append("udpfsNeedsUpdate does not try theme discovery")
     for label, needle in (("dirty-view", "libViewConsumeDirty(itemList->mode)"),
@@ -251,10 +240,10 @@ if update:
         failures.append("udpfsUpdateGameList must ask the server BEFORE scanning")
     elif scan >= 0 and asked > scan:
         failures.append("the pre-scan server check must come before the Ember scan")
-    if "udpfsReadAssetNames(&names, 1)" not in update or "udpfsApplyAssetNames(&names);" not in update:
-        failures.append("a cold scan that reaches the server must also register its themes")
+    if "if (answeredBefore)\n        udpfsDiscoverThemes();" not in update:
+        failures.append("a scan that reaches the server must also register its themes")
     folders = update.find("sbCreateFolders(udpfsPrefix, 1);")
-    discover_after = update.rfind("udpfsDiscoverAssets(1);")
+    discover_after = update.find("udpfsDiscoverThemes();")
     if folders < 0 or discover_after < 0 or discover_after < folders:
         failures.append("UDPFS must create the standard folders before attempting THM discovery")
     if "udpfsSetWaitingForServer(!answeredBefore || (!reached && !udpfsServerAnswers()));" not in update:

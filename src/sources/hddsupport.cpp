@@ -16,7 +16,6 @@
 #include "include/cuesupport.h" // Ember rows share the HDD PS1 list with the VCD ones
 #include "include/saveicon.h"   // saveIconPs1Directory
 #include "include/vcdsupport.h" // HDD VCD view: vcdScanDirRoot + vcd_entry_t
-#include "include/retrogem.h"
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
 #include "include/util.h"
 #include "include/themes.h"
@@ -1864,29 +1863,38 @@ int HddSupport::buildVcdGameList()
                 continue;
             }
 
-            // cueScanDir lists games regardless of core availability; it probes the core only
-            // to distinguish ambiguous legacy-driver directory-open failures.
+            // cueScanDir gates itself on open()ing the core, so an __.EMBER partition that does
+            // not actually hold an install costs this mount plus one failed open and returns 0.
             cue_entry_t *cues = NULL;
             int n = cueScanDir("pfs1:/", &cues);
+            // #Size: the partition is only mounted here, so measure each folder now. A failed
+            // allocation just leaves the sizes at 0.
+            u32 *cueSizes = n > 0 ? static_cast<u32 *>(calloc(n, sizeof(u32))) : NULL;
+            for (int i = 0; cueSizes != NULL && i < n; i++)
+                cueSizes[i] = cueGameSizeMB("pfs1:/", cues[i].name);
             fileXioUmount("pfs1:");
             if (n < 0) {
                 free(cues);
+                free(cueSizes);
                 scanIncomplete = 1;
                 continue;
             }
             if (n == 0) {
                 free(cues);
+                free(cueSizes);
                 continue;
             }
 
             if (n > maxEntries - total) {
                 free(cues);
+                free(cueSizes);
                 scanIncomplete = 1;
                 break;
             }
             base_game_info_t *grownGames = static_cast<base_game_info_t *>(realloc(newGames, (total + n) * sizeof(base_game_info_t)));
             if (grownGames == NULL) {
                 free(cues);
+                free(cueSizes);
                 scanIncomplete = 1;
                 break;
             }
@@ -1894,6 +1902,7 @@ int HddSupport::buildVcdGameList()
             char(*grownParts)[APA_IDMAX + 1] = static_cast<char(*)[APA_IDMAX + 1]>(realloc(newParts, (total + n) * sizeof(*newParts)));
             if (grownParts == NULL) {
                 free(cues);
+                free(cueSizes);
                 scanIncomplete = 1;
                 break;
             }
@@ -1927,11 +1936,13 @@ int HddSupport::buildVcdGameList()
                 snprintf(g->extension, sizeof(g->extension), "%s", CUE_ROW_EXTENSION);
                 g->parts = 1;
                 g->format = GAME_FORMAT_ISO; // harmless; the row's extension gates the launch path
-                g->media = cues[i].image; // The selected Info row resolves size and unknown format.
+                g->media = cues[i].image;    // CUE_IMAGE_*, the #Format badge (cuesupport.h)
+                g->sizeMB = cueSizes != NULL ? cueSizes[i] : 0;
                 snprintf(newParts[total + kept], APA_IDMAX + 1, "%s", emberParts.names[p]);
                 kept++;
             }
             free(cues);
+            free(cueSizes);
             total += kept;
         }
         hddFreePopsPartitionList(&emberParts);
@@ -3053,60 +3064,13 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     sysLaunchLoaderElf(filename, "HDD_MODE", size_irx, static_cast<void **>(irx), size_mcemu_irx, hdd_mcemu_irx, EnablePS2Logo, compatMode);
 }
 
-int hddPs1IdPartition(item_list_t *itemList, int id, char *out, int outSize)
-{
-    if (itemList == NULL || out == NULL || outSize <= 0 || gHddSupport.vcdParts == NULL)
-        return 0;
-    int row = gsOf(itemList)->sourceId(itemList, id);
-    if (row < 0 || row >= gHddSupport.vcdGameCount || gHddSupport.vcdParts[row][0] == '\0')
-        return 0;
-    int n = snprintf(out, outSize, "hdd0:%s", gHddSupport.vcdParts[row]);
-    return n > 0 && n < outSize;
-}
-
-int hddReadPs1RowId(const char *partition, const char *name, int kind, char *out, int outSize)
-{
-    if (partition == NULL || strncmp(partition, "hdd0:", 5) || name == NULL || out == NULL || outSize <= 0 ||
-        partition[5] == '\0' || strpbrk(partition + 5, ":/\\") != NULL)
-        return 0;
-    const char *part = partition + 5;
-    if (kind == PS1_ROW_VCD && vcdPopsPartitionTitleOffset(part)) {
-        // The validated PP label already supplies the serial, so no mount is needed.
-        if (vcdExtractGameId(part + 3, out, outSize))
-            return 1;
-        // Convert Form B (AAAA-NNNNN[.NN]) to canonical AAAA_NNN.NN before validation.
-        char normalized[16];
-        if (part[7] == '-' &&
-            snprintf(normalized, sizeof(normalized), "%.4s_%.3s.%.2s", part + 3, part + 8, part + 11) == 11 &&
-            vcdExtractGameId(normalized, out, outSize))
-            return 1;
-        int n = snprintf(out, outSize, "%.10s", part + 3);
-        return n > 0 && n < outSize;
-    }
-
-    // The persistent ART/CFG mount must never be disturbed. Do not steal an occupied scratch slot.
-    const bool liveHome = gHDDPrefix != NULL && !strcmp(gOPLPart, partition);
-    if (!liveHome && fileXioMount("pfs1:", partition, FIO_MT_RDONLY) != 0)
-        return 0;
-    const char *root = liveHome ? "pfs0:/" : "pfs1:/";
-    int found = 0;
-    if (kind == PS1_ROW_CUE) {
-        char image[640];
-        found = cueResolveFirstDiscImage(root, name, image, sizeof(image)) &&
-                retrogemGetPs1ImageGameID(image, out, outSize);
-    } else {
-        char image[256];
-        int n = snprintf(image, sizeof(image), "%s%s.VCD", root, name);
-        found = n > 0 && n < (int)sizeof(image) && retrogemGetVcdGameID(image, out, outSize);
-    }
-    if (!liveHome)
-        fileXioUmount("pfs1:");
-    return found;
-}
-
-// Pooled POPS rows carry their size from enumeration. For an Ember or one-game PP.
-// row, inspect only the selected game's partition and cache the result on that row.
-static u32 hddVcdResolveSize(int id, u8 *format = NULL)
+// #Size of an HDD PS1 row on the info screen. Pooled __.POPS and __.EMBER rows were measured by
+// the scan while their partition was mounted; a one-game PP. partition is never mounted by the scan,
+// so it is measured here, once: mount it read-only on the pfs1: scan slot, stat IMAGE0.VCD, unmount,
+// and cache the result in the row. Runs only on the thread holding the info-size gate (the IO
+// worker, which also owns the scan slot). The list can be republished meanwhile, so snapshot under
+// the UI lock and write back only if the same row is still there.
+static u32 hddVcdResolveSize(int id)
 {
     char part[APA_IDMAX + 1], name[ISO_GAME_NAME_MAX + 1], mountSrc[64];
     struct stat st;
@@ -3117,76 +3081,38 @@ static u32 hddVcdResolveSize(int id, u8 *format = NULL)
         return 0;
     }
     u32 sizeMB = gHddSupport.vcdGames[id].sizeMB;
-    const bool ember = cueIsCueEntry(&gHddSupport.vcdGames[id]);
-    u8 image = ember ? gHddSupport.vcdGames[id].media : (u8)CUE_IMAGE_NONE;
     snprintf(part, sizeof(part), "%s", gHddSupport.vcdParts[id]);
     snprintf(name, sizeof(name), "%s", gHddSupport.vcdGames[id].name);
     host::ui().unlock();
 
-    if (format != NULL)
-        *format = image;
-    if (sizeMB != 0 || !sbConfigStatSizeEnabled() || (!ember && !hddIsPopsPartitionGame(part)))
+    if (sizeMB != 0 || !sbConfigStatSizeEnabled() || !hddIsPopsPartitionGame(part))
         return sizeMB;
 
     snprintf(mountSrc, sizeof(mountSrc), "hdd0:%s", part);
-    const bool liveHome = gHDDPrefix != NULL && !strcmp(gOPLPart, mountSrc);
-    if (!liveHome) {
-        // Recover the scratch slot if the previous unmount was busy.
-        fileXioUmount("pfs1:");
-        if (fileXioMount("pfs1:", mountSrc, FIO_MT_RDONLY) != 0)
-            return 0;
-    }
-    const char *root = liveHome ? "pfs0:/" : "pfs1:/";
-    if (ember) {
-        sizeMB = cueGameSizeMB(root, name, image);
-    } else {
-        char imagePath[24];
-        snprintf(imagePath, sizeof(imagePath), "%sIMAGE0.VCD", root);
-        if (stat(imagePath, &st) == 0)
-            sizeMB = (u32)(st.st_size >> 20);
-    }
-    if (!liveHome)
-        fileXioUmount("pfs1:");
-    if (format != NULL)
-        *format = image;
+    fileXioUmount("pfs1:");
+    if (fileXioMount("pfs1:", mountSrc, FIO_MT_RDONLY) < 0)
+        return 0;
+    if (stat("pfs1:/IMAGE0.VCD", &st) == 0)
+        sizeMB = (u32)(st.st_size >> 20);
+    fileXioUmount("pfs1:");
 
     host::ui().lock();
-    if (gHddSupport.vcdGames != NULL && gHddSupport.vcdParts != NULL && id < gHddSupport.vcdGameCount &&
-        strcmp(gHddSupport.vcdGames[id].name, name) == 0 && strcmp(gHddSupport.vcdParts[id], part) == 0 &&
-        cueIsCueEntry(&gHddSupport.vcdGames[id]) == ember) {
+    if (gHddSupport.vcdGames != NULL && id < gHddSupport.vcdGameCount && strcmp(gHddSupport.vcdGames[id].name, name) == 0)
         gHddSupport.vcdGames[id].sizeMB = sizeMB;
-        if (ember)
-            gHddSupport.vcdGames[id].media = image;
-    }
     host::ui().unlock();
     return sizeMB;
 }
 
-// Direct Info rows carry their exact owner entry; favourites carry a stack copy.
+// HDD-backed PS1 favourites take the owner row's size by name.
 void HddSource::ps1Size(item_list_t *, base_game_info_t *game, config_set_t *config)
 {
     if (game == NULL || config == NULL || !sbConfigStatSizeEnabled())
         return;
     host::ui().lock();
-    int id = -1;
-    if (gHddSupport.vcdGames != NULL) {
-        for (int i = 0; i < gHddSupport.vcdGameCount; i++) {
-            if (game == &gHddSupport.vcdGames[i]) {
-                id = i;
-                break;
-            }
-        }
-    }
-    if (id < 0)
-        id = gHddSupport.findVcdByName(game->name);
+    int id = gHddSupport.findVcdByName(game->name);
     host::ui().unlock();
-    if (id >= 0) {
-        u8 image = CUE_IMAGE_NONE;
-        configSetInt(config, CONFIG_ITEM_SIZE, hddVcdResolveSize(id, &image));
-        const char *format = cueImageFormat(image);
-        if (format != NULL)
-            configSetStr(config, CONFIG_ITEM_FORMAT, format);
-    }
+    if (id >= 0)
+        configSetInt(config, CONFIG_ITEM_SIZE, hddVcdResolveSize(id));
 }
 
 config_set_t *HddSource::config(item_list_t *itemList, int id)
@@ -3200,13 +3126,10 @@ config_set_t *HddSource::config(item_list_t *itemList, int id)
     // return a runtime-only config instead of dereferencing a NULL prefix or hiding the whole list.
     if (rowView(itemList, id) == LIB_VIEW_PS1) {
         int vcdRow = sourceId(itemList, id);
-        hddVcdResolveSize(vcdRow); // Lazy details are cached on the selected row.
+        hddVcdResolveSize(vcdRow); // PP. rows: measured on the info screen only; cached in the row
         base_game_info_t *g = gHddSupport.activeVcd(vcdRow);
-        if (gHDDPrefix != NULL) {
-            char ps1Root[64];
-            const char *memoRoot = hddPs1IdPartition(itemList, id, ps1Root, sizeof(ps1Root)) ? ps1Root : gHDDPrefix;
-            return sbPopulateConfigIn(g, gHDDPrefix, "/", NULL, memoRoot);
-        }
+        if (gHDDPrefix != NULL)
+            return sbPopulateConfig(g, gHDDPrefix, "/");
 
         config = configAlloc(0, NULL, NULL);
         if (config == NULL)

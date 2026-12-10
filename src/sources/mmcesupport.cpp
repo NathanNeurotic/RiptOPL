@@ -574,7 +574,6 @@ void MmceSlotState::probePresence(void)
         }
         if (probe >= MMCE_PRESENCE_PROBE_MAX) {
             present = 0;
-            ps1Scanned = 0; // even a peer-slot presence probe must retire reuse eligibility
             prefix[0] = '\0';
         } else {
             // Still present. Rebuild prefix from CURRENT gMMCEPrefix so prefix changes apply immediately.
@@ -866,8 +865,6 @@ int MmceSource::needsUpdate(item_list_t *itemList)
 
     // VCD view: force a rescan once on toggle, then skip the disc heuristics while showing VCDs.
     if (host::library().consumeDirty(itemList->mode)) {
-        if (!host::library().viewCanReusePending(itemList->mode))
-            slot->ps1Scanned = 0;
         slot->ps1ScanRetries = 0;
         slot->isoScanRetries = 0;
         slot->folderRetries = 0; // Refresh also retries a still-missing CFG folder.
@@ -981,12 +978,10 @@ int MmceSource::update(item_list_t *itemList)
         return 0;
     }
 
-    const int reusePs1 = host::library().viewCanReusePending(itemList->mode) && slot->ps1Scanned && !slot->ps1ScanFailed;
-    const int wantsPs1 = view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED || slot->ps1ScanFailed;
-    if (wantsPs1 && !reusePs1) {
+    if (view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED || slot->ps1ScanFailed) {
         char ps1Root[sizeof(slot->prefix)];
         slot->getDeviceRoot(ps1Root, sizeof(ps1Root));
-        int r = ps1ReadCachedList(ps1Root, &slot->ps1Games, slot->ps1GameCount, itemList->mode, GLC_MMCE, (itemList->flags & MODE_FLAG_READ_ONLY) != 0);
+        int r = ps1FillGameList(ps1Root, &slot->ps1Games, slot->ps1GameCount);
         if (r >= 0) {
             slot->ps1Scanned = 1;
             slot->ps1GameCount = r;
@@ -997,9 +992,8 @@ int MmceSource::update(item_list_t *itemList)
         }
         if (!slot->ps1ScanFailed)
             slot->ps1ScanRetries = 0;
-    }
-    if (wantsPs1)
         result += slot->ps1GameCount;
+    }
     if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) {
         sbListCacheFirstRead(itemList->mode, GLC_MMCE);
         sbReadList(&slot->games, slot->prefix, folderGetSub(itemList->mode), &slot->ulSizePrev, &slot->gameCount);
@@ -1031,7 +1025,7 @@ int mmceEnsurePs1List(item_list_t *itemList)
 
     char root[sizeof(slot->prefix)];
     slot->getDeviceRoot(root, sizeof(root));
-    int result = ps1ReadCachedList(root, &slot->ps1Games, slot->ps1GameCount, itemList->mode, GLC_MMCE, (itemList->flags & MODE_FLAG_READ_ONLY) != 0);
+    int result = ps1FillGameList(root, &slot->ps1Games, slot->ps1GameCount);
     if (result < 0) {
         itemList->updateDelay = MMCE_MODE_UPDATE_DELAY;
         ioPutRequestUnlessWaiting(IO_MENU_UPDATE_DEFFERED, &itemList->mode);

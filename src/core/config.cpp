@@ -282,7 +282,6 @@ bool ConfigSet::init(int type, const char *fileName, u32 uid)
     tail_ = NULL;
     filename_ = NULL;
     modified_ = 0;
-    readMissing_ = false;
     removeEmptyFile_ = false;
     removeEmptyFileAfterWrite_ = false;
     // A set with no file on disk yet defaults to OUR format: it is the interoperable one (OPL,
@@ -693,11 +692,6 @@ void configEnd()
         configSet->release();
         index++;
     }
-}
-
-void ConfigSet::refreshUid()
-{
-    uid_ = ++currentUID;
 }
 
 config_set_t *configAlloc(int type, config_set_t *configSet, const char *fileName)
@@ -1199,7 +1193,7 @@ static int configReadFileBuffer(file_buffer_t *fileBuffer, config_set_t *configS
         }
     }
     configSet->clearModified();
-    return !fileBuffer->readError;
+    return 1;
 }
 
 int configReadBuffer(config_set_t *configSet, const void *buffer, int size)
@@ -1415,14 +1409,12 @@ static int configGlobalIndex(const config_set_t *configSet)
 // openFile(path, O_RDONLY), so retrying it after an ENOENT only fails again, and every settings
 // name has several fallback names (wOPL, legacy, carry-over) that are tried in turn. On an MMCE each
 // of those failed opens is a full round trip over SIO2, which made a settings load from mmce0 slow.
-static file_buffer_t *configOpenForRead(const char *path, int *confirmedMissing)
+static file_buffer_t *configOpenForRead(const char *path)
 {
     int missing;
     file_buffer_t *fileBuffer = configOpenSingleShot(path, &missing);
     if (fileBuffer == NULL && !missing)
         fileBuffer = openFileBuffer((char *)path, O_RDONLY, 0, 4096);
-    if (confirmedMissing != NULL)
-        *confirmedMissing = missing;
     return fileBuffer;
 }
 
@@ -1433,7 +1425,7 @@ static file_buffer_t *configOpenCarryOver(const char *name)
     file_buffer_t *fileBuffer;
 
     snprintf(path, sizeof(path), "%s%s", configCarryOverDir, name);
-    fileBuffer = configOpenForRead(path, NULL);
+    fileBuffer = configOpenForRead(path);
     if (fileBuffer != NULL)
         LOG("CONFIG no RiptOPL settings in this home; carrying over %s read-only\n", path);
     return fileBuffer;
@@ -1444,7 +1436,6 @@ int configRead(config_set_t *configSet)
     if (configSet == NULL)
         return 0;
 
-    configSet->setReadMissing(false);
     int fromCarryOver = 0;
 
     if (configSet->type() == CONFIG_OPL) {
@@ -1455,15 +1446,13 @@ int configRead(config_set_t *configSet)
         return 0;
     }
     int ret;
-    int confirmedMissing = 0;
-    file_buffer_t *fileBuffer = configOpenForRead(configSet->filenameForOpen(), &confirmedMissing);
+    file_buffer_t *fileBuffer = configOpenForRead(configSet->filenameForOpen());
 
     if (fileBuffer == NULL && configSet->filename() != NULL) {
         // Our name is absent -- wOPL may have moved this file's data to its own name (see above).
         char woplPath[256];
         if (configBuildWoplPath(configSet->filename(), woplPath, sizeof(woplPath))) {
-            confirmedMissing = 0; // additional candidates: be conservative
-            fileBuffer = configOpenForRead(woplPath, NULL);
+            fileBuffer = configOpenForRead(woplPath);
             if (fileBuffer != NULL) {
                 LOG("CONFIG %s absent; reading wOPL's %s instead\n", configSet->filename(), woplPath);
                 // Point the set at the file we actually read, so a later save updates THAT file rather
@@ -1478,10 +1467,8 @@ int configRead(config_set_t *configSet)
         // A global file the current home lacks, carried over from the previous home (see above). The
         // master set has its own, later rung after its legacy name.
         int index = configGlobalIndex(configSet);
-        if (index >= 0) {
-            confirmedMissing = 0;
+        if (index >= 0)
             fileBuffer = configOpenCarryOver(configFilenames[index]);
-        }
     }
 
     if (fileBuffer == NULL && configSet->type() == CONFIG_OPL && configSet->filename() != NULL) {
@@ -1490,8 +1477,7 @@ int configRead(config_set_t *configSet)
         // new name. configSet->filename() stays the new name, so configWrite migrates transparently.
         char legacyPath[256];
         configBuildLegacyOplPath(configSet->filename(), legacyPath, sizeof(legacyPath));
-        confirmedMissing = 0;
-        fileBuffer = configOpenForRead(legacyPath, NULL);
+        fileBuffer = configOpenForRead(legacyPath);
         if (fileBuffer != NULL)
             LOG("CONFIG migrating settings from legacy %s\n", legacyPath);
     }
@@ -1499,7 +1485,6 @@ int configRead(config_set_t *configSet)
     if (fileBuffer == NULL && configSet->type() == CONFIG_OPL && configSet->filename() != NULL &&
         configCarryOverDir[0] != '\0') {
         // RiptOPL settings the user already saved in a previous home.
-        confirmedMissing = 0;
         fileBuffer = configOpenCarryOver(CONFIG_OPL_FILENAME);
         if (fileBuffer == NULL)
             fileBuffer = configOpenCarryOver(CONFIG_OPL_FILENAME_LEGACY);
@@ -1508,7 +1493,6 @@ int configRead(config_set_t *configSet)
 
     if (!fileBuffer) {
         LOG("CONFIG No file %s.\n", configSet->filename());
-        configSet->setReadMissing(confirmedMissing != 0);
         configSet->clearModified();
         return 0;
     }

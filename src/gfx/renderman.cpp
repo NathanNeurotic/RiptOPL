@@ -20,90 +20,7 @@
 #define __VRAM_SIZE 4194304
 
 GSGLOBAL *gsGlobal;
-// Dedicated normal-renderer VBlank event (RIPPS2 build 146). No thread wakeup credits
-// can be consumed by unrelated waits. HIRES retains gsKit's own synchronization.
-static int vsyncSema = -1;
-static int hiresGsRearmId = -1;
-static int hiresVBlankGuardId = -1;
-static volatile u32 hiresGsIrqs = 0;
-static u32 hiresLastGsIrqs = 0;
-static u32 hiresSilentVBlanks = 0;
-
-// gsKit's HIRES hsync_callback clears GS_CSR.HSINT at entry and exits without re-arming GS_IMR.
-// Because INTC_GS is rising-edge triggered on ((GS_CSR & ~GS_IMR) != 0), an HSync arriving before
-// the handler finishes can leave GS_CSR.HSINT latched high so INTC_GS never fires again, stalling
-// both dma_to_gs_thread (__sema_hsync_id) and the GUI thread (__sema_vsync_id).
-static int rmHiresGsRearm(int cause)
-{
-    constexpr u64 hsint = 1u << 2;
-    (void)cause;
-    hiresGsIrqs++;
-    if (*GS_CSR & hsint) {
-        const u64 imr = iGsGetIMR();
-        iGsPutIMR(0xFF00);
-        iGsPutIMR(imr);
-    }
-    ExitHandler();
-    return 0;
-}
-
-// Safety net on INTC_VBLANK_S (a separate EE interrupt line): if INTC_GS goes silent for two
-// consecutive VBlanks while HIRES is active, clear any latched HSINT/VSINT and toggle GS_IMR
-// so the next HSync produces a fresh rising edge.
-static int rmHiresVBlankGuard(int cause)
-{
-    constexpr u64 hsint = 1u << 2;
-    constexpr u64 vsint = 1u << 3;
-    constexpr u64 hsmsk = 1u << 10;
-    (void)cause;
-    if (hiresGsIrqs == hiresLastGsIrqs) {
-        if (++hiresSilentVBlanks >= 2) {
-            const u64 imr = iGsGetIMR();
-            iGsPutIMR(0xFF00);
-            *GS_CSR = hsint | vsint;
-            iGsPutIMR(imr & ~hsmsk);
-            iEnableIntc(INTC_GS);
-            hiresSilentVBlanks = 0;
-        }
-    } else {
-        hiresLastGsIrqs = hiresGsIrqs;
-        hiresSilentVBlanks = 0;
-    }
-    ExitHandler();
-    return 0;
-}
-
-static void rmHiresGuardInit()
-{
-    const int on = DIntr();
-    hiresGsIrqs = 0;
-    hiresLastGsIrqs = 0;
-    hiresSilentVBlanks = 0;
-    if (hiresGsRearmId < 0)
-        hiresGsRearmId = AddIntcHandler(INTC_GS, rmHiresGsRearm, -1);
-    if (hiresVBlankGuardId < 0) {
-        hiresVBlankGuardId = AddIntcHandler(INTC_VBLANK_S, rmHiresVBlankGuard, 0);
-        if (hiresVBlankGuardId >= 0)
-            EnableIntc(INTC_VBLANK_S);
-    }
-    if (on)
-        EIntr();
-}
-
-static void rmHiresGuardEnd()
-{
-    const int on = DIntr();
-    if (hiresVBlankGuardId >= 0) {
-        RemoveIntcHandler(INTC_VBLANK_S, hiresVBlankGuardId);
-        hiresVBlankGuardId = -1;
-    }
-    if (hiresGsRearmId >= 0) {
-        RemoveIntcHandler(INTC_GS, hiresGsRearmId);
-        hiresGsRearmId = -1;
-    }
-    if (on)
-        EIntr();
-}
+s32 guiThreadID; // the thread that waits in endFrame for the VSync to wake it (see there)
 
 static Renderer gRenderer;
 
@@ -249,10 +166,6 @@ void Renderer::endFrame(bool updaterWait)
 {
     int completed = 1;
     if (hires_) {
-#ifdef __OPLDIAG
-        if (updaterWait)
-            diagSetWatchStep(MENUWATCH_UPDATE_QUEUE);
-#endif
         gsKit_hires_sync(gsGlobal);
         if (gsKit_TexManager_starved()) {
             gsKit_queue_reset(gsGlobal->CurQueue);
@@ -261,28 +174,16 @@ void Renderer::endFrame(bool updaterWait)
             gsKit_hires_flip(gsGlobal);
         }
     } else {
-        // sdk-world gsKit_queue_exec_real appends its own FINISH to every nonempty queue.
-        // A second marker can leave a late CSR.FINISH event after the next submission clears it,
-        // incorrectly retiring the new frame and its texture references. Use the SDK marker only.
-#ifdef __OPLDIAG
-        if (updaterWait)
-            diagSetWatchStep(MENUWATCH_UPDATE_QUEUE);
-#endif
+        gsKit_set_finish(gsGlobal);
         gsKit_queue_exec(gsGlobal);
 
         if (updaterWait) {
-#ifdef __OPLDIAG
-            diagSetWatchStep(MENUWATCH_UPDATE_FINISH);
-#endif
             // Yield to the update worker while the GIF/GS owns this frame.
             // Do not abandon an unfinished queue: the texture manager must not
             // release pixels or reuse buffers still referenced by DMA.
-            // gsInit.h defines GS_CSR_FINISH without outer parentheses, so negating it parses as
-            // (!((*GS_CSR) >> 1)) & 1 and exits early whenever any upper CSR bit is set.
-            constexpr u64 finish = 1u << 1;
             const clock_t start = clock();
             bool reported = false;
-            while (!(*GS_CSR & finish)) {
+            while (!(GS_CSR_FINISH)) {
                 if (!reported && (clock_t)(clock() - start) >= CLOCKS_PER_SEC) {
                     diagLog("Update: GS FINISH still pending after 1 s");
                     reported = true;
@@ -295,18 +196,27 @@ void Renderer::endFrame(bool updaterWait)
             gsKit_finish();
 
         if (!gsGlobal->FirstFrame) {
-            if (updaterWait) {
-#ifdef __OPLDIAG
-                diagSetWatchStep(MENUWATCH_UPDATE_VSYNC);
-#endif
+            if (updaterWait)
                 waitUpdaterVsync();
-            } else if (vsyncSema >= 0) {
-                // Discard a tick from before the completed frame; the next interrupt
-                // is latched even if it arrives between PollSema and WaitSema.
-                PollSema(vsyncSema);
-                WaitSema(vsyncSema);
-            } else
-                waitUpdaterVsync(); // handler/semaphore allocation failed: bounded GS polling
+            else {
+                // A VSync that fired while this frame was still being drawn has already queued a wakeup,
+                // and sleeping on it would return at once and flip in the middle of the scanout. Drop it
+                // (with interrupts off, so a VSync can't land between the two steps and be lost) and wait
+                // for the next one. A slow frame then shows one field late instead of torn.
+                //
+                // The VSync handler wakes the thread that drew this frame. That is the GUI thread, except
+                // when the power button's callback draws the exit fade on libpoweroff's own thread: with the
+                // GUI thread's id fixed here, that thread slept for good on its first fade frame, still
+                // holding the GUI lock, so the menu froze and a tap of the power button never powered off.
+                const s32 self = GetThreadId();
+                DIntr();
+                wakeCount_ = 0;
+                guiThreadID = self;
+                CancelWakeupThread(self);
+                EIntr();
+                SleepThread();
+                wakeCount_ = 0;
+            }
 
             if (gsGlobal->DoubleBuffering == GS_SETTING_ON) {
                 GS_SET_DISPFB2(gsGlobal->ScreenBuffer[gsGlobal->ActiveBuffer & 1] / 8192,
@@ -335,9 +245,9 @@ void Renderer::discardFrame(void)
 
 void Renderer::onVSync()
 {
-    if (vsyncSema >= 0) {
-        iPollSema(vsyncSema);
-        iSignalSema(vsyncSema);
+    if (wakeCount_ == 0) {
+        wakeCount_ = 1;
+        iWakeupThread(guiThreadID);
     }
 }
 
@@ -349,39 +259,8 @@ static int rmOnVSync(int cause)
     return 0;
 }
 
-static int rmVSyncInit()
-{
-    ee_sema_t sema = {};
-    sema.max_count = 1;
-    sema.init_count = 0;
-    vsyncSema = CreateSema(&sema);
-    if (vsyncSema < 0)
-        return -1;
-
-    const int handler = gsKit_add_vsync_handler(&rmOnVSync);
-    if (handler < 0) {
-        DeleteSema(vsyncSema);
-        vsyncSema = -1;
-    }
-    return handler;
-}
-
-static void rmVSyncEnd(int &handler)
-{
-    // Stop the interrupt before releasing the semaphore it signals.
-    if (handler >= 0) {
-        gsKit_remove_vsync_handler(handler);
-        handler = -1;
-    }
-    if (vsyncSema >= 0) {
-        DeleteSema(vsyncSema);
-        vsyncSema = -1;
-    }
-}
-
 void Renderer::init()
 {
-    renderThread_ = GetThreadId();
     short int mode = gsKit_check_rom();
 
     rm_mode_table[RM_VMODE_AUTO].mode = mode;
@@ -398,6 +277,8 @@ void Renderer::init()
 
     order_ = 0;
 
+    wakeCount_ = 0;
+    guiThreadID = GetThreadId();
 }
 
 int Renderer::setMode(int force)
@@ -419,7 +300,7 @@ int Renderer::setMode(int force)
             gsGlobal = gsKit_hires_init_global();
         } else {
             gsGlobal = gsKit_init_global();
-            vsyncId_ = rmVSyncInit();
+            vsyncId_ = gsKit_add_vsync_handler(&rmOnVSync);
         }
         gsGlobal->Mode = rm_mode_table[vmode_].mode;
         gsGlobal->Width = rm_mode_table[vmode_].width;
@@ -481,35 +362,12 @@ int Renderer::setMode(int force)
             // otherwise one visit to a 704-wide, 720p or 1080i mode left the GUI thread (31 since
             // main) at 2 until reboot, above the background-music threads (30/31) it normally yields
             // to, in every mode chosen after it.
-            // setMode can also run on the IO worker (applyConfig from _loadConfig), so the priority
-            // bump is transferred to the render/GUI thread instead of elevating the IO worker above it.
+            // setMode can also run on the IO worker (applyConfig from _loadConfig), so the thread is
+            // recorded, not assumed to be guiThreadID.
             ee_thread_status_t status;
-            const int callerThread = GetThreadId();
-            const int callerPriority = (ReferThreadStatus(callerThread, &status) >= 0) ? status.current_priority : -1;
-            const int targetThread = (renderThread_ >= 0) ? renderThread_ : callerThread;
-            hiresThread_ = targetThread;
-            if (targetThread == callerThread)
-                hiresPriority_ = callerPriority;
-            else
-                hiresPriority_ = (ReferThreadStatus(targetThread, &status) >= 0) ? status.current_priority : -1;
+            hiresThread_ = GetThreadId();
+            hiresPriority_ = (ReferThreadStatus(hiresThread_, &status) >= 0) ? status.current_priority : -1;
             gsKit_hires_init_screen(gsGlobal, rm_mode_table[vmode_].passes);
-            rmHiresGuardInit();
-            if (targetThread != callerThread) {
-                const int raisedPriority = (ReferThreadStatus(callerThread, &status) >= 0) ? status.current_priority : -1;
-                if (raisedPriority >= 0 && raisedPriority != callerPriority) {
-                    if (hiresPriority_ >= 0)
-                        ChangeThreadPriority(targetThread, raisedPriority);
-                    else {
-                        hiresThread_ = -1;
-                        hiresPriority_ = -1;
-                    }
-                    if (callerPriority >= 0)
-                        ChangeThreadPriority(callerThread, callerPriority);
-                } else {
-                    hiresThread_ = -1;
-                    hiresPriority_ = -1;
-                }
-            }
             gsGlobal->PrimAlphaEnable = GS_SETTING_ON;
         } else {
             gsKit_init_screen(gsGlobal);
@@ -578,7 +436,6 @@ void Renderer::getScreenExtents(int *w, int *h)
 void Renderer::end(void)
 {
     if (hires_) {
-        rmHiresGuardEnd();
         gsKit_hires_deinit_global(gsGlobal);
         // Undo gsKit_hires_init_screen's priority bump (see setMode). ReferThreadStatus returns the
         // status (>= 0) on the EE, so a failed lookup is the only case left at -1 and skipped.
@@ -587,8 +444,8 @@ void Renderer::end(void)
         hiresThread_ = -1;
         hiresPriority_ = -1;
     } else {
-        rmVSyncEnd(vsyncId_);
         gsKit_deinit_global(gsGlobal);
+        gsKit_remove_vsync_handler(vsyncId_);
     }
 
     gsKit_TexManager_flush();

@@ -513,7 +513,6 @@ file_buffer_t *openFileBuffer(char *fpath, int mode, short allocResult, unsigned
     fileBuffer->allocResult = allocResult;
     fileBuffer->fd = fd;
     fileBuffer->mode = mode;
-    fileBuffer->readError = 0;
     fileBuffer->writeError = 0;
     fileBuffer->totalQueued = 0;
 
@@ -539,7 +538,6 @@ file_buffer_t *openFileBufferBuffer(short allocResult, const void *buffer, unsig
     fileBuffer->allocResult = allocResult;
     fileBuffer->fd = -1;
     fileBuffer->mode = O_RDONLY;
-    fileBuffer->readError = 0;
     fileBuffer->writeError = 0;
     fileBuffer->totalQueued = 0;
 
@@ -551,9 +549,6 @@ file_buffer_t *openFileBufferBuffer(short allocResult, const void *buffer, unsig
 
 int readFileBuffer(file_buffer_t *fileBuffer, char **outBuf)
 {
-    if (fileBuffer->readError)
-        return 0;
-
     int lineSize = 0, readSize, length;
     char *posLF = NULL;
 
@@ -583,10 +578,9 @@ int readFileBuffer(file_buffer_t *fileBuffer, char **outBuf)
                 // LOG("##### Asking for %d characters to complete buffer\n", length);
                 readSize = read(fileBuffer->fd, fileBuffer->buffer + lineSize, length);
                 if (readSize < 0) {
-                    fileBuffer->readError = 1;
                     close(fileBuffer->fd);
                     fileBuffer->fd = -1;
-                    return 0; // never publish an incomplete line as a clean EOF
+                    readSize = 0;
                 }
                 fileBuffer->buffer[lineSize + readSize] = '\0';
 

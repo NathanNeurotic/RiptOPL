@@ -342,34 +342,7 @@ void cacheAbortOtherBackgrounds(image_cache_t *cache, const char *value)
     }
 }
 
-void cacheUpdateSelectedFocus(item_list_t *list, const char *name, int isPriority)
-{
-    if (isPriority && isPriority != ART_REQUEST_LOOKAHEAD)
-        gArtW.updateFocus(list, name);
-}
-
-unsigned int cacheArtFocusEpoch(void)
-{
-    return gArtW.focusEpoch;
-}
-
-void cacheParkAbsent(int *cacheId, int *uid)
-{
-    *cacheId = -2;
-    *uid = (int)gArtW.failEpoch;
-}
-
-bool ImageCache::isKnownAbsent(int cacheId, int uid) const
-{
-    if (cacheId == -2 || cacheId == CACHE_ID_PS1_BOTH_ABSENT)
-        return cacheAbsenceIsCurrent(uid);
-    if (cacheId < 0 || cacheId >= count_)
-        return false;
-    const cache_entry_t *entry = &content_[cacheId];
-    return entry->UID == uid && entry->qr == NULL && entry->lastUsed == 0 && entry->failEpoch == gArtW.failEpoch;
-}
-
-GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus, bool keepMissKey)
+GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority)
 {
     int i, rtime;
     if (cache == NULL || list == NULL || cacheId == NULL || UID == NULL || value == NULL || value[0] == '\0')
@@ -381,7 +354,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     const bool lookahead = isPriority == ART_REQUEST_LOOKAHEAD;
     if (lookahead)
         isPriority = 0;
-    if (isPriority && updateFocus)
+    if (isPriority)
         gArtW.updateFocus(list, value);
 
     // NO memo lookup here. This function runs for EVERY art element on screen EVERY frame --
@@ -390,11 +363,6 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     // calls per frame on a 294 MHz CPU); the fast path below must stay a couple of integer
     // compares, exactly what the hardware-validated builds did. The memo is consulted at the
     // ENQUEUE decision instead -- the only place it saves anything real (an IO attempt).
-
-    // A PS1 serial can change after disc verification. Keep its misses associated with a
-    // real keyed slot instead of a row-wide -2 sentinel, and reject slots for the old key.
-    if (keepMissKey && (*cacheId < -1 || cache->slotKeyedOther(*cacheId, value)))
-        *cacheId = -1;
 
     if (*cacheId == -2) {
         // Parked as absent. Honour it only while it belongs to the CURRENT fail generation, so
@@ -431,10 +399,8 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                     // an absent answer from the OLD generation. Honour only this generation's
                     // (original #1037); a stale one falls through and is asked again.
                     if (entry->failEpoch == gArtW.failEpoch) {
-                        if (!keepMissKey) {
-                            *cacheId = -2;
-                            *UID = (int)gArtW.failEpoch;
-                        }
+                        *cacheId = -2;
+                        *UID = (int)gArtW.failEpoch;
                         return NULL;
                     }
                 } else {
@@ -487,8 +453,8 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
 
                 if (entry->lastUsed == 0) { // known absent, from this generation
                     if (entry->failEpoch == gArtW.failEpoch) {
-                        *cacheId = keepMissKey ? i : -2;
-                        *UID = keepMissKey ? entry->UID : (int)gArtW.failEpoch;
+                        *cacheId = -2;
+                        *UID = (int)gArtW.failEpoch;
                         return NULL;
                     }
                     break; // stale memo: fall through and re-probe
@@ -695,11 +661,6 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
 // The row has one (cacheId, UID) pair for both values.
 GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int *cacheId, int *cacheUid, char *id, char *name, int isPriority)
 {
-    // The serial and filename are alternative artwork keys for ONE selected game.
-    // Changing focus between them cancels useful requests without any cursor movement.
-    if (isPriority && isPriority != ART_REQUEST_LOOKAHEAD)
-        gArtW.updateFocus(list, name);
-
     // Both values asked and parked absent in this fail generation: nothing to ask, no slot held.
     if (*cacheId == CACHE_ID_PS1_BOTH_ABSENT) {
         if (cacheAbsenceIsCurrent(*cacheUid))
@@ -715,7 +676,7 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     // cover when it failed, over and over. Once the slot is evicted the row asks for the id again,
     // which is when id art added since shows up.
     if (cache->holdsFallback(*cacheId, *cacheUid, name)) {
-        GSTEXTURE *nameTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority, false);
+        GSTEXTURE *nameTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority);
         if (*cacheId == -2)
             *cacheId = CACHE_ID_PS1_BOTH_ABSENT;
         return nameTex;
@@ -728,20 +689,15 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     // that claim evicted a visible cover, after every rebuild.
     {
         GSTEXTURE *adopted;
-        if (cache->adoptFallback(name, cacheId, cacheUid, &adopted)) {
-            // Adopted pending work needs the same current focus generation and promotion
-            // as a normal cache hit. Otherwise the worker may cancel it before reading.
-            if (adopted == NULL && *cacheId >= 0)
-                return cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority, false);
+        if (cache->adoptFallback(name, cacheId, cacheUid, &adopted))
             return adopted;
-        }
     }
 
     // UID alone cannot tell which value owns the slot: when another value does (or an absence is
     // parked with no value attached), let reunion-by-value find the id's own slot.
     if (*cacheId == -2 || cache->slotKeyedOther(*cacheId, id))
         *cacheId = -1;
-    GSTEXTURE *idTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority, false);
+    GSTEXTURE *idTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority);
     if (idTex != NULL)
         return idTex;
     if (*cacheId != -2) {
@@ -755,7 +711,7 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     // the slot untouched (a loading or resident name entry owns the slot).
     int parkId = *cacheId, parkUid = *cacheUid;
     *cacheId = -1;
-    GSTEXTURE *nameTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority, false);
+    GSTEXTURE *nameTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority);
     if (*cacheId == -1) {
         *cacheId = parkId;
         *cacheUid = parkUid;

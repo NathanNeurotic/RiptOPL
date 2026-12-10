@@ -9,6 +9,7 @@
 #include <errno.h>         // errno/ENOENT in the staging-arm open classifier (transitively via opl.h, but be explicit)
 #include <kernel.h>
 #include <png.h>
+#include <jpeglib.h>
 #include <math.h>
 #include <setjmp.h>
 #include <strings.h> // strcasecmp, strncasecmp
@@ -382,7 +383,7 @@ typedef struct
     int fd;
     int position;
     int length;
-    alignas(64) unsigned char buffer[4096]; // avoid unaligned fileXio head/tail transfers
+    unsigned char buffer[4096];
 } tex_file_reader_t;
 
 static int texEnd(png_structp pngPtr, png_infop infoPtr, void *pFileBuffer, int fd, int status)
@@ -1010,14 +1011,7 @@ static int texLoadAll(GSTEXTURE *texture, const char *filePath, int texId, const
     // allocates rows for them (YAOPL 07c868d).
     png_set_user_limits(pngPtr, 1024, 1024);
     png_set_read_fn(pngPtr, readData, readFunction);
-    // Consume the signature through the existing reader. A complete non-PNG signature is
-    // unusable artwork, not a transient I/O error. Short reads still take the retryable
-    // longjmp path, and no extra open/seek is needed for either loose or archived art.
-    unsigned char signature[8];
-    readFunction(pngPtr, signature, sizeof(signature));
-    if (png_sig_cmp(signature, 0, sizeof(signature)) != 0)
-        return texEnd(pngPtr, infoPtr, pFileBuffer, fd, ERR_BAD_FILE);
-    png_set_sig_bytes(pngPtr, sizeof(signature));
+    png_set_sig_bytes(pngPtr, 0);
     png_read_info(pngPtr, infoPtr);
 
     png_get_IHDR(pngPtr, infoPtr, &pngWidth, &pngHeight, &bitDepth, &colorType, &interlaceType, NULL, NULL);
@@ -1123,7 +1117,160 @@ int texLoadFromMemory(GSTEXTURE *texture, const void *buf, u32 size)
     return texLoadAll(texture, NULL, -1, buf, size);
 }
 
-constexpr int TEX_BG_MAX_W = 720, TEX_BG_MAX_H = 512;
+// ---- JPG game art (ported from RIPPS2 builds 95/115/118 by akilluminati47) ----
+// Old OPL art packs and OPL Manager downloads are JPG. A JPG is read whole and decoded to 24-bit RGB, shrunk to
+// fit the box its kind is shown in: libjpeg's own 1/2, 1/4 or 1/8 first, then plain sampling for the rest. The
+// kind is told by what the file holds, not by its name, so a JPG saved as .png loads too.
+constexpr int TEX_ART_MAX_W = 512, TEX_ART_MAX_H = 512; // covers, discs, screenshots, logos
+constexpr int TEX_BG_MAX_W = 720, TEX_BG_MAX_H = 512;   // a background fills the screen
+
+struct TexJpgError
+{
+    struct jpeg_error_mgr pub;
+    jmp_buf jmp;
+};
+
+static void texJpgFail(j_common_ptr info)
+{
+    longjmp(((TexJpgError *)info->err)->jmp, 1);
+}
+
+static void texJpgQuiet(j_common_ptr info)
+{
+    (void)info; // libjpeg's warnings go to stderr otherwise
+}
+
+static int texIsJpg(const void *buf, u32 size)
+{
+    const u8 *b = (const u8 *)buf;
+    return size >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF;
+}
+
+static int texLoadJpgMemory(GSTEXTURE *texture, const void *buf, u32 size, int maxW, int maxH)
+{
+    struct jpeg_decompress_struct info;
+    TexJpgError err;
+    JSAMPLE *volatile row = NULL;
+    int outW, outH;
+
+    if (!texIsJpg(buf, size))
+        return ERR_SET_JMP;
+
+    texPrepare(texture);
+    memset(&info, 0, sizeof(info));
+    info.err = jpeg_std_error(&err.pub);
+    err.pub.error_exit = &texJpgFail;
+    err.pub.output_message = &texJpgQuiet;
+    if (setjmp(err.jmp)) {
+        int aborted = texLoadAbortRequested();
+        jpeg_destroy_decompress(&info);
+        free((void *)row);
+        texFree(texture);
+        return aborted ? ERR_LOAD_ABORTED : ERR_SET_JMP;
+    }
+    jpeg_create_decompress(&info);
+    jpeg_mem_src(&info, (unsigned char *)buf, size);
+    jpeg_read_header(&info, TRUE);
+    info.out_color_space = JCS_RGB;
+    // The size it ends up at, then libjpeg's largest 1/2^n that still covers it (never decode smaller than shown)
+    unsigned int fitW = info.image_width, fitH = info.image_height;
+    if (fitW > (unsigned int)maxW) {
+        fitH = fitH * maxW / fitW;
+        fitW = maxW;
+    }
+    if (fitH > (unsigned int)maxH) {
+        fitW = fitW * maxH / fitH;
+        fitH = maxH;
+    }
+    info.scale_num = 1;
+    info.scale_denom = 1;
+    while (info.scale_denom < 8 && info.image_width / (info.scale_denom * 2) >= fitW && info.image_height / (info.scale_denom * 2) >= fitH)
+        info.scale_denom *= 2;
+    jpeg_start_decompress(&info);
+    if (info.output_components != 3 || info.output_width == 0 || info.output_height == 0)
+        longjmp(err.jmp, 1);
+
+    int srcW = (int)info.output_width, srcH = (int)info.output_height;
+    outW = srcW;
+    outH = srcH;
+    if (outW > maxW) {
+        outH = outH * maxW / outW;
+        outW = maxW;
+    }
+    if (outH > maxH) {
+        outW = outW * maxH / outH;
+        outH = maxH;
+    }
+    if (outW < 1)
+        outW = 1;
+    if (outH < 1)
+        outH = 1;
+
+    texture->Width = outW;
+    texture->Height = outH;
+    texture->PSM = GS_PSM_CT24;
+    if (texSizeValidate(outW, outH, GS_PSM_CT24) < 0)
+        longjmp(err.jmp, 1);
+    texture->Mem = static_cast<u32 *>(memalign(128, gsKit_texture_size_ee(outW, outH, GS_PSM_CT24)));
+    row = static_cast<JSAMPLE *>(malloc((size_t)srcW * 3));
+    if (texture->Mem == NULL || row == NULL)
+        longjmp(err.jmp, 1);
+
+    u8 *dst = (u8 *)texture->Mem;
+    int y = 0;
+    while (info.output_scanline < info.output_height) {
+        int srcY = (int)info.output_scanline;
+        JSAMPROW r = (JSAMPROW)row;
+        if (jpeg_read_scanlines(&info, &r, 1) != 1 || ((srcY & 15) == 0 && texLoadAbortRequested()))
+            longjmp(err.jmp, 1);
+        // outH <= srcH, so each kept row is a different source row, in order
+        while (y < outH && (y * srcH) / outH == srcY) {
+            u8 *out = dst + (size_t)y * outW * 3;
+            if (outW == srcW) {
+                memcpy(out, (const void *)row, (size_t)srcW * 3);
+            } else {
+                for (int x = 0; x < outW; x++)
+                    memcpy(out + x * 3, (const u8 *)row + ((x * srcW) / outW) * 3, 3);
+            }
+            y++;
+        }
+    }
+    jpeg_finish_decompress(&info);
+    jpeg_destroy_decompress(&info);
+    free((void *)row);
+    return 0;
+}
+
+// A whole art file read into RAM and decoded as a JPG. pngResult is what the PNG loader made of the same file
+// (or ERR_SET_JMP when it was never tried); it is returned unchanged when the file is not a JPG either.
+static int texLoadJpgFile(GSTEXTURE *texture, const char *filePath, int maxW, int maxH, int pngResult)
+{
+    void *buffer = NULL;
+    u32 size = 0;
+    int fd, result;
+
+    if (texLoadAbortRequested())
+        return ERR_LOAD_ABORTED;
+    errno = 0;
+    fd = open(filePath, O_RDONLY, 0);
+    if (fd < 0)
+        return texStagedOpenIsAbsence(filePath, errno) ? ERR_BAD_FILE : ERR_FILE_IO;
+    result = texStageExternalFileIntoMemory(fd, &buffer, &size, !strncmp(filePath, "mmce", 4));
+    close(fd);
+    if (result < 0)
+        return result;
+    result = texIsJpg(buffer, size) ? texLoadJpgMemory(texture, buffer, size, maxW, maxH) : pngResult;
+    free(buffer);
+    return result;
+}
+
+// A background is <key>_BG, or OPL Manager's <key>_BG_00 to _BG_06; everything else is shown smaller.
+static int texArtIsBackground(const char *stemEnd, const char *start)
+{
+    if (stemEnd - start >= 3 && !strncasecmp(stemEnd - 3, "_BG", 3))
+        return 1;
+    return stemEnd - start >= 6 && !strncasecmp(stemEnd - 6, "_BG_0", 5);
+}
 
 void texPrepareArtForDisplay(GSTEXTURE *texture, int background)
 {
@@ -1209,22 +1356,72 @@ void texPrepareArtForDisplay(GSTEXTURE *texture, int background)
     texture->PSM = GS_PSM_CT16S;
 }
 
-// One PNG art name without extension. Use the device's actual case when indexed;
-// otherwise issue exactly one .png lookup (UDPFS/SMB deliberately skip the index).
+// A PNG or JPG game art picture already in RAM (an ART .tar member). background picks the box a JPG is shrunk to.
+int texLoadArtFromMemory(GSTEXTURE *texture, const void *buf, u32 size, int background)
+{
+    int result = texLoadAll(texture, NULL, -1, buf, size);
+    if (result >= 0 || result == ERR_LOAD_ABORTED || !texIsJpg(buf, size))
+        return result;
+    return texLoadJpgMemory(texture, buf, size, background ? TEX_BG_MAX_W : TEX_ART_MAX_W, background ? TEX_BG_MAX_H : TEX_ART_MAX_H);
+}
+
+// One art file, whatever it holds: a .png through the PNG loader, then (if that loader refuses its bytes) as a JPG;
+// a .jpg/.jpeg straight to the JPG decoder. Absent and transient results are never retried as another format.
+static int texLoadArtFile(GSTEXTURE *texture, const char *filePath)
+{
+    const char *dot = strrchr(filePath, '.');
+    const char *slash = strrchr(filePath, '/');
+    int result = ERR_SET_JMP;
+
+    if (dot != NULL && slash != NULL && dot < slash)
+        dot = NULL; // a dot in a folder name is not an extension
+    int bg = texArtIsBackground(dot != NULL ? dot : filePath + strlen(filePath), filePath);
+
+    void *buf;
+    int size;
+    int inTar = tarThemeRead(filePath, &buf, &size); // a theme's attribute picture in its .tar (texLoad)
+    if (inTar != 0) {
+        result = inTar > 0 ? texLoadArtFromMemory(texture, buf, size, bg) : ERR_BAD_FILE;
+        free(buf);
+        return result;
+    }
+
+    if (dot == NULL || !strcasecmp(dot, ".png")) {
+        result = texLoad(texture, filePath);
+        if (result >= 0 || result == ERR_BAD_FILE || result == ERR_FILE_IO || result == ERR_LOAD_ABORTED)
+            return result;
+        LOG("texLoadArtFile: %s is not a PNG (%d), trying it as a JPG\n", filePath, result);
+    }
+    return texLoadJpgFile(texture, filePath, bg ? TEX_BG_MAX_W : TEX_ART_MAX_W, bg ? TEX_BG_MAX_H : TEX_ART_MAX_H, result);
+}
+
+// One art name without extension. Where the art worker holds the folder's listing, one look in RAM finds it in any
+// letter case as .png, .jpg or .jpeg and opens it by the name the device lists (PFS minds case). Without a listing
+// (SMB, UDPFS, a folder too big to index) <stem>.png, <stem>.jpg and then <stem>.jpeg are tried on the device.
 static int texFindArt(GSTEXTURE *texture, const char *stem)
 {
+    static const char *const ext[] = {"png", "jpg", "jpeg"};
     char filePath[256];
+    int result = ERR_BAD_FILE;
     int found = artIndexFindPicture(stem, filePath, sizeof(filePath));
-    if (found == 0)
-        return ERR_BAD_FILE;
-    if (found == 1)
-        return texLoad(texture, filePath);
 
-    if (snprintf(filePath, sizeof(filePath), "%s.png", stem) >= (int)sizeof(filePath))
+    if (found == 0) {
+        LOG("texDiscoverLoad: '%s' absent per directory index (no device access)\n", stem);
         return ERR_BAD_FILE;
-    if (!artIndexMayExist(filePath))
-        return ERR_BAD_FILE;
-    return texLoad(texture, filePath);
+    }
+    if (found == 1)
+        return texLoadArtFile(texture, filePath);
+
+    for (unsigned int i = 0; i < sizeof(ext) / sizeof(ext[0]); i++) {
+        if (snprintf(filePath, sizeof(filePath), "%s.%s", stem, ext[i]) >= (int)sizeof(filePath))
+            return ERR_BAD_FILE;
+        if (!artIndexMayExist(filePath))
+            continue;
+        result = texLoadArtFile(texture, filePath);
+        if (result != ERR_BAD_FILE || texLoadAbortRequested())
+            return result;
+    }
+    return ERR_BAD_FILE;
 }
 
 // OPL Manager names a background <key>_BG_00 and the screenshots <key>_SCR_00 and <key>_SCR_01, where OPL themes ask
@@ -1255,7 +1452,7 @@ int texArtAlias(const char *stem, char *out, int outSize)
     return 0;
 }
 
-// Game art (RIPPS2 build 115): the name asked for, as PNG in any letter case, then OPL Manager's name for the
+// Game art (RIPPS2 build 115): the name asked for, as PNG or JPG in any letter case, then OPL Manager's name for the
 // same piece. A picture found, an abort or a transient failure ends the search. Only the itemGetImage callers use
 // this; theme images stay on texDiscoverLoad's single .png probe.
 int texDiscoverArt(GSTEXTURE *texture, const char *path)

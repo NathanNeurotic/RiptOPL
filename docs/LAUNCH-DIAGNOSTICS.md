@@ -9,7 +9,7 @@ Neutrino, POPStarter, Ember or an achievements runtime on that transport.
 | Installation | What to preserve and check |
 | --- | --- |
 | Standard complete kit | Keep its supplied `neutrino/`, `EMBER/`, POPS support files and notices together. The loose loader ELF alone does not refresh them |
-| [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) complete kit | Use its paired companion and pinned NULD (formerly ORBIT) Neutrino runtime; see [RA setup](RETROACHIEVEMENTS.md). A newer companion release is not automatically the tested pairing |
+| RetroAchievements complete kit | Use its paired companion and pinned NULD (formerly ORBIT) Neutrino runtime; see [RA setup](RETROACHIEVEMENTS.md). A newer companion release is not automatically the tested pairing |
 | PR/Actions artifact | Record PR, commit, workflow, edition, configuration and artifact name. Read the artifact's contents rather than assuming it is a full install kit; see [test builds](TEST-BUILDS.md) |
 | External or older runtime | Record the runtime version and actual path. RiptOPL's argument-length checks do not establish that an arbitrary runtime recognizes every option |
 
@@ -75,7 +75,7 @@ The ELF is not compressed and its program starts 0x80 bytes into the file, like 
 link. Volventura's console starts that layout from uLaunchELF on `mmce0:` where the compressed
 builds showed a black screen; the bug-report build has the same layout but has not been tried
 there yet, so its README asks the tester to say if it does not start. Copy it next to the normal
-`RIPTOPL.ELF`; both share settings. The [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) channel has none: RA builds have no
+`RIPTOPL.ELF`; both share settings. The RetroAchievements channel has none: RA builds have no
 `diag` configuration. Requested by Volventura on 2026-11-01. NOT TESTED on hardware.
 
 ## Drive Status and DIAG.TXT

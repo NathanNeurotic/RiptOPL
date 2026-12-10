@@ -64,7 +64,7 @@ enum {
 //     render path; the answer lands in the memo and the next lookup upgrades. Never opens the image
 //     synchronously, and verifies a parsed name too, so art matches the id the barcode reports.
 int ps1RowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL);
-void ps1RowIdRequest(const char *name, int kind, const char *sourceRoot = NULL, bool foreground = false);
+void ps1RowIdRequest(const char *name, int kind, const char *sourceRoot = NULL);
 //   ps1RowIdResolve -- read the disc id NOW for a row whose name carries none (memoised, hit and miss).
 //     I/O thread only: the opt-in CFG Titles pass, so a CFG/<id>.cfg title shows from the first build.
 void ps1RowIdResolve(const char *name, int kind, const char *sourceRoot = NULL);
@@ -122,8 +122,6 @@ int vcdFillGameList(const char *devPrefix, base_game_info_t **outGames);
 // spelling returned by the scan, so case-sensitive PFS/SMB filesystems retain their extension case.
 // Returns 0 on success; no list ownership is changed here.
 int vcdRenameFile(const char *devPrefix, const char *oldName, const char *newName, int folder = 0);
-// Compose the exact POPS/POPS0..9 directory for a scanned row. No device IO.
-int vcdBuildPopsDir(const char *root, int folder, char *out, int outSize);
 // Build a path to a scanned VCD (or its save directory, with ext = ""). No device IO.
 int vcdBuildGamePath(const char *root, const char *name, int folder, const char *ext, char *out, int outSize);
 // Find the scanned row on its PS1 source, or -1 if the row is unavailable.
@@ -335,7 +333,7 @@ public:
     // Scan-side hook: remember which directory a scanned PS1 row lives in (STRING WORK ONLY -- the
     // scan path must never touch the device). A .VCD row passes its directory, a .CUE row the device
     // root (PS1_ROW_CUE).
-    void noteScanDir(const char *name, const char *dirPath, int kind = PS1_ROW_VCD, bool recoverSelected = false, unsigned int recoveryEpoch = 0);
+    void noteScanDir(const char *name, const char *dirPath, int kind = PS1_ROW_VCD);
     // Forget every remembered id and scan directory, so swapped media is not described by the
     // previous disc. Cheap: ids re-resolve lazily as rows are settled on.
     void invalidateGameIds();
@@ -344,11 +342,9 @@ public:
     // Ask for a row's id to be resolved off-thread (one queued resolve per row per session,
     // memo-deduped). A cold memo with a request already in flight is a no-op. verifyParsedName=0
     // keeps the caption's zero-IO contract for well-named rows; the metadata path passes 1.
-    bool requestRowId(const char *name, int kind, int verifyParsedName, const char *sourceRoot = NULL, bool foreground = false, const char *selectedDir = NULL);
-    // Memo hit or free filename parse, never device IO. Detailed art status: -2 untracked
-    // (eligible for selected recovery), -1 terminal absence, 0 pending, 1 known.
-    // Existing metadata callers retain the 0/1 result.
-    int rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL, bool reportUnavailable = false);
+    void requestRowId(const char *name, int kind, int verifyParsedName, const char *sourceRoot = NULL);
+    // ps1RowIdCached's body: memo hit or free filename parse, never device IO.
+    int rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL);
     // The device IO behind the memo: resolves one row's disc id, memoizing hit AND miss. I/O thread
     // only (the queued resolve, and ps1RowIdResolve for the CFG Titles pass).
     int resolveRowId(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL);
@@ -371,13 +367,9 @@ private:
 
     struct vcd_id_memo *memoHead_ = NULL;
     int memoCount_ = 0;
-    unsigned int memoEpoch_ = 0;                       // invalidate queued recovery on media changes
-    unsigned int recoverRetryFrame_ = 0;               // allocation/enqueue failure backoff
-    bool idReqRecover_ = false;                        // selected row supplied its own exact scan directory
     char idReqName_[256] = {};                         // one-slot request: the GUI writes it, the io worker reads + clears
     char idReqRoot_[256] = {};                         // the queued row's source root: same names on two cards stay apart
     volatile int idReqPending_ = 0;                    // DIntr/EIntr-guarded, like the SFX dispatch ring
-    unsigned int idReqForegroundEpoch_ = 0;            // nonzero only for the selected artwork dependency
     volatile unsigned char idReqKind_ = PS1_ROW_VCD;   // the queued row's core: same-named rows never cross
     char customPopsFor_[sizeof(gPopstarterPath)] = {}; // gPopstarterPath value the cache resolved for
     char customPopsElf_[256] = {};                     // the file it resolved to ("" on a miss)

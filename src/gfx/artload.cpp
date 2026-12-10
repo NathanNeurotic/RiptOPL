@@ -18,7 +18,6 @@
 #include "include/favsupport.h" // favGetArtMode -- so are FAV rows
 #include "include/hddsupport.h" // hddGetArtArchivePath -- exact HDD tar home
 #include <kernel.h>
-#include "include/handoffwait.h"
 #include <delaythread.h> // DelayThread -- must be included explicitly, it is not pulled in by kernel.h
 
 // Cover-art loading: the art worker thread and its lifecycle, queue cancellation, the .tar art-pack lookup and the PNG load path.
@@ -69,12 +68,12 @@ static u8 gArtStack[ART_THREAD_STACK_SIZE] __attribute__((aligned(16)));
 //     - tarFind() lazily probes up to 13 devices (mass0-7, mmce0/1, hdd0:, pfs0:, smb0:) with one
 //       open() each; mmce* and smb0: are the slow ones. tar.c's s_inactive[] latch stops a failed
 //       probe from repeating.
-//     - a successful parse then WRITES a sidecar index (art_cache.bin, ~80 bytes per entry) next to
+//     - a successful parse then WRITES a sidecar index (art_cache.bin, ~64 bytes per entry) next to
 //       the archive. That is a genuine write on the art path, unlike official's read-only one. It is
 //       non-fatal (tarParseFile ignores the result) and happens only when the archive changes, but it
 //       is the thing to instrument first if a .tar-enabled build ever feels worse than a plain one.
 //   DEFAULT PATH: gEnableArtTar ships 0, so none of the above is reachable unless the user opts in.
-// The archive's member for a piece of art: "<value>_<suffix>.png" and then OPL Manager's name for the same piece
+// The archive's member for a piece of art: "<value>_<suffix>." and then OPL Manager's name for the same piece
 // (_BG_00, _SCR_00, _SCR_01 for _BG, _SCR, _SCR2, and the other way), as the loose-file lookup tries them.
 static TarEntryBase *artTarFindPiece(const char *value, const char *suffix, int exact)
 {
@@ -85,17 +84,17 @@ static TarEntryBase *artTarFindPiece(const char *value, const char *suffix, int 
     int hasAlias = snprintf(artPath, sizeof(artPath), "ART/%s_%s", value, suffix) < (int)sizeof(artPath) &&
                    texArtAlias(artPath, alias, sizeof(alias));
 
-    if (snprintf(prefix, sizeof(prefix), "%s_%s.png", value, suffix) >= (int)sizeof(prefix))
+    if (snprintf(prefix, sizeof(prefix), "%s_%s.", value, suffix) >= (int)sizeof(prefix))
         return NULL;
-    entry = exact ? tarFindExact(TAR_KIND_ART, prefix) : tarFind(TAR_KIND_ART, prefix);
-    if (entry == NULL && hasAlias && snprintf(prefix, sizeof(prefix), "%s.png", alias + 4) < (int)sizeof(prefix))
-        entry = exact ? tarFindExact(TAR_KIND_ART, prefix) : tarFind(TAR_KIND_ART, prefix);
+    entry = exact ? tarFindPrefixExact(TAR_KIND_ART, prefix) : tarFindPrefix(TAR_KIND_ART, prefix);
+    if (entry == NULL && hasAlias && snprintf(prefix, sizeof(prefix), "%s.", alias + 4) < (int)sizeof(prefix))
+        entry = exact ? tarFindPrefixExact(TAR_KIND_ART, prefix) : tarFindPrefix(TAR_KIND_ART, prefix);
     if (entry == NULL)
         LOG("ART TAR: '%s_%s' not in the archive index\n", value, suffix);
     return entry;
 }
 
-// Read and decode the selected PNG member.
+// The member read whole and decoded, PNG or JPG (RIPPS2 build 118 by akilluminati47: packs hold both).
 static int artTarDecode(TarEntryBase *entry, const char *value, const char *suffix, GSTEXTURE *texture)
 {
     void *buffer;
@@ -113,7 +112,7 @@ static int artTarDecode(TarEntryBase *entry, const char *value, const char *suff
         return -1;
     }
 
-    result = texLoadFromMemory(texture, buffer, entry->rawSize);
+    result = texLoadArtFromMemory(texture, buffer, entry->rawSize, !strncmp(suffix, "BG", 2));
     if (result < 0)
         LOG("ART TAR: '%s_%s' found (%u bytes) but could not be decoded (%d)\n", value, suffix, entry->rawSize, result);
     free(buffer);
@@ -899,9 +898,9 @@ void cacheTickArt(void)
         cacheWakeArtWorker();
 }
 
-int cacheEnd(int forceStop, void (*pump)(void))
+int cacheEnd(int forceStop)
 {
-    const int ms = forceStop ? ART_JOIN_MS_TERMINAL : ART_JOIN_MS_LAUNCH;
+    int ms = forceStop ? ART_JOIN_MS_TERMINAL : ART_JOIN_MS_LAUNCH;
 
     if (!gArtW.running)
         return 1;
@@ -910,7 +909,8 @@ int cacheEnd(int forceStop, void (*pump)(void))
     gArtW.terminate = 1;
     cacheWakeArtWorker();
 
-    handoffWaitWhile([] { return gArtW.running != 0; }, ms, pump);
+    while (gArtW.running && ms-- > 0)
+        DelayThread(1000);
 
     if (gArtW.running) {
         // ABANDON, never TerminateThread. Killing a thread parked inside fileXio leaves the shared

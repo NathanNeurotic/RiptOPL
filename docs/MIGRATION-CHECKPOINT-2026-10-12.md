@@ -138,7 +138,7 @@ acceptance gate. Installed SDK `dvr`/`dvrfile` packages exist; absence of a cust
 PCCF package is not a confirmed SDK deficiency. See docs/DESR-DVR.md.
 
 Validation for this checkpoint: all 78 Python host tests, the HTTP tests and
-seven C++ host suites passed. Native ps2build LLVM [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) linked,
+seven C++ host suites passed. Native ps2build LLVM RetroAchievements linked,
 stripped and packed successfully after language regeneration; its ELF SHA-256
 is `73de2ea70739a2d8effec968c596cab3e41ccce750b2818467fbe596a4f7d789`.
 This is local build evidence, not console acceptance. GitHub checks and review
@@ -842,7 +842,7 @@ publisher verification against GitHub's PR merge revision
 Fresh integration CI also passed at `0dae1255`. These are separate source
 revisions; do not relabel the PR candidate as a final integration artifact.
 
-Korium, [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) and IncebtIon now have complete ps2build-only release
+Korium, RetroAchievements and IncebtIon now have complete ps2build-only release
 candidate workflows. No GitHub releases were published during this work;
 publication remains an explicit dispatch from the tested integration head.
 The RA edition builds and packages, but newer RA/ORBIT behavior and console

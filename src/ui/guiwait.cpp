@@ -46,7 +46,6 @@
 #include <time.h>
 #include <delaythread.h>
 #include "include/diaglog.h"
-#include "include/menuwatch.h"
 
 #include "include/guiwait.h"
 #include "include/selfupdate.h"
@@ -120,10 +119,6 @@ DeferredIoStart DeferredIoWait::runWithMessage()
     clock_t lastUpdaterDraw = startTick - updaterDrawInterval;
     bool drewUpdaterFrame = false;
     while (*flag_) {
-#ifdef __OPLDIAG
-        if (updaterWait_)
-            menuWatchStep(MENUWATCH_UPDATE_WAIT);
-#endif
         if (timeoutMs_ > 0 && (clock() - startTick) >= limitTicks) {
             LOG("DeferredIoWait: deferred IO unfinished after %d ms; storage stuck, abandoning wait\n", timeoutMs_);
             *flag_ = 0;
@@ -145,37 +140,23 @@ DeferredIoStart DeferredIoWait::runWithMessage()
                 DelayThread(10000);
                 continue;
             }
-            // The worker can finish while the status callback is formatting. Do not
-            // enter another rendering wait for a job that has already completed.
-            if (!*flag_)
-                break;
             lastUpdaterDraw = now;
             if (!drewUpdaterFrame)
-                diagLog("Update: first progress draw attempt begin");
+                diagLog("Update: first progress frame begin");
         }
         guiRenderTextScreen(text, !updateStatus_ && !updaterWait_, updaterWait_);
         if (updaterWait_) {
             if (!drewUpdaterFrame) {
-                diagLog("Update: first progress draw attempt returned");
+                diagLog("Update: first progress frame end");
                 drewUpdaterFrame = true;
             }
-            // Yield after a draw attempt too, including HIRES, where the DMA
-            // scheduler raises the GUI thread above the I/O worker. A completed
-            // job should proceed to its result rather than sleeping again.
-            if (!*flag_)
-                break;
-#ifdef __OPLDIAG
-            menuWatchStep(MENUWATCH_UPDATE_WAIT);
-#endif
+            // Yield after a successful frame too, including HIRES, where
+            // the DMA scheduler raises the GUI thread above the I/O worker.
             DelayThread(10000);
         }
     }
-    if (updaterWait_) {
-#ifdef __OPLDIAG
-        menuWatchStep(MENUWATCH_UPDATE_RESULT);
-#endif
+    if (updaterWait_)
         diagLog("Update: GUI wait returned (busy %d)", (int)*flag_);
-    }
     return DeferredIoStart::Submitted;
 }
 
@@ -279,31 +260,16 @@ static void guiDrawWaitBar(int done, int total)
     rmDrawRect(x, y, (int)((long long)w * done / total), h, gColFocus);
 }
 
-static u64 handoffLastFrame;
-
-// During a bounded drain, draw only the already-resident loading icon, without
-// menu rendering, new asset reads, input polling or waiting on the GUI lock.
-// Cap redraws to 30 Hz; the caller yields independently even in HIRES.
-void guiPumpHandoffFrame()
-{
-    const u64 now = GetTimerSystemTime();
-    if (now - handoffLastFrame < kBUSCLK / 30 || !guiTryStartHandoffFrame())
-        return;
-    rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, gColBlack);
-    guiDrawLoadingIcon(rmFramesDrawn >> 1, 0x80, true);
-    guiEndFrame();
-    handoffLastFrame = GetTimerSystemTime();
-}
-
 /* One step of the launch/exit handoff: black, with the theme's loading icon where the theme places it (the
  * bottom-right corner in the built-in theme). Ronaldo Marinho's idea: the cover's expand-and-fade goes straight to
  * the game, without a "Please wait" page and its progress bar. Each step shows the icon's next frames, so a launch
  * that stalls is still told apart from one that is moving. No guiShow(): the menu and art are being torn down;
  * the theme and its pictures are freed only after the last step (deinitEx: thmEnd).
  *
- * The last frame can persist until the next program changes the GS. Issue #742 reports a black interval
- * before the native logo, so do not promise that this frame survives BIOS graphics initialization.
- * frames > 1 puts it in both buffers. */
+ * Nothing between deinit() and the next program reprograms a GS display register (see the #269 note in
+ * guigameid.cpp, seen on hardware: a strip left in the last frame stayed up for a whole USB load), so the
+ * LAST frame drawn here stays on screen through the IOP reset, the module loads and the game's ELF load,
+ * until the game (or the PS2 logo) sets up the GS itself. frames > 1 puts it in both buffers. */
 void guiRenderHandoffStep(int step, int frames)
 {
     while (frames-- > 0) {
@@ -311,25 +277,12 @@ void guiRenderHandoffStep(int step, int frames)
         rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, gColBlack);
         guiDrawLoadingIcon(step * 2, 0x80, true);
         guiEndFrame();
-        handoffLastFrame = GetTimerSystemTime();
     }
 }
 
 void guiRenderTextScreen(const char *message, bool drawMenu, bool updaterWait)
 {
-    if (updaterWait) {
-#ifdef __OPLDIAG
-        menuWatchStep(MENUWATCH_UPDATE_DRAW);
-#endif
-        // An updater frame is optional; the result is not. Use the existing
-        // nonblocking frame entry so a contended GUI lock cannot prevent the
-        // wait loop from observing worker completion. Theme/glyph refresh can
-        // resume with the normal UI once the updater leaves its status screen.
-        if (!guiTryStartHandoffFrame())
-            return;
-    } else {
-        guiStartFrame();
-    }
+    guiStartFrame();
 
     if (drawMenu)
         guiShow();

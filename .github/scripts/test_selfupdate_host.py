@@ -372,30 +372,6 @@ def source_checks():
           re.search(r"if \(!updaterWait\)\s*guiDrawOverlays\(\);", wait) is not None and
           "updaterWait ? SETUI_MSG_STILL_PLASMA : SETUI_MSG_PLASMA" in wait,
           "only updater frames may pause the usual background animation and bypass overlays")
-    check("updater_frame_lock_nonblocking", re.search(r"if \(!guiTryStartHandoffFrame\(\)\)\s*return;", wait) is not None,
-          "a missed updater redraw cannot block the worker completion poll")
-    renderer = (ROOT / "src/gfx/renderman.cpp").read_text(encoding="utf-8")
-    diag = (ROOT / "src/platform/diaglog.cpp").read_text(encoding="utf-8")
-    watchdog = (ROOT / "src/ui/menuwatch.cpp").read_text(encoding="utf-8")
-    check("updater_watchdog_layering", "menuWatchStep(" not in renderer and
-          all(f"diagSetWatchStep(MENUWATCH_UPDATE_{stage})" in renderer for stage in ("QUEUE", "FINISH", "VSYNC")) and
-          "void diagSetWatchStep(int step)" in diag and "int diagGetWatchStep(void)" in diag and
-          "diagSetWatchStep(step);" in watchdog and "stepName(diagGetWatchStep())" in watchdog,
-          "renderer checkpoints must use platform-owned state read by the UI watchdog")
-    end_frame = renderer[renderer.index("void Renderer::endFrame(bool updaterWait)"):renderer.index("void Renderer::discardFrame(")]
-    check("updater_gs_finish_wait",
-          "!(GS_CSR_FINISH)" not in end_frame and
-          "constexpr u64 finish = 1u << 1;" in end_frame and
-          "while (!(*GS_CSR & finish))" in end_frame,
-          "non-HIRES updater frames must mask bit 1 directly instead of using unparenthesized GS_CSR_FINISH")
-    renderer_init = renderer[renderer.index("void Renderer::init()"):renderer.index("int Renderer::setMode(int force)")]
-    renderer_set_mode = renderer[renderer.index("int Renderer::setMode(int force)"):renderer.index("void Renderer::getScreenExtentsNative(")]
-    check("hires_priority_on_render_thread",
-          "renderThread_ = GetThreadId();" in renderer_init and
-          "targetThread != callerThread" in renderer_set_mode and
-          "ChangeThreadPriority(targetThread, raisedPriority);" in renderer_set_mode and
-          "ChangeThreadPriority(callerThread, callerPriority);" in renderer_set_mode,
-          "off-thread HIRES initialization must transfer priority 2 to the render thread and restore the caller")
     panel = (ROOT / "src/ui/settingsnav.cpp").read_text(encoding="utf-8").split("void setuiMessageFrame(int behind)", 1)[1].split("\n}\n", 1)[0]
     plasma = (ROOT / "src/gfx/plasma.cpp").read_text(encoding="utf-8").split("void PlasmaBackground::drawStill(", 1)[1].split("\n}\n", 1)[0]
     check("update_draws_still_plasma", "guiRenderTextScreen(text, !updateStatus_ && !updaterWait_, updaterWait_)" in wait and
@@ -478,7 +454,7 @@ DEFERRED_PROGRESS_DRIVER = r"""
 static volatile int busy;
 static int gLastDeferredTimedOut, artDrained, submitStatus, submissions, frames, yields;
 static const char *expectedText;
-static bool expectedMenu, completeInStatus, completeInFrame;
+static bool expectedMenu;
 static clock_t ticks, previousFrame;
 constexpr int IO_OK = 0;
 static clock_t fakeClock() { return ticks; }
@@ -489,17 +465,13 @@ static void padRumbleFlush() {}
 static int cacheAbortMmceImageLoadsTimed(int) { return artDrained; }
 static int cacheCancelPendingImageLoadsTimed(int) { return artDrained; }
 static int ioPutRequest(int, void *) { submissions++; return submitStatus; }
-static bool updateStatus(char *status, int) {
-    std::strcpy(status, "Progress");
-    if (completeInStatus) busy = 0;
-    return true;
-}
+static bool updateStatus(char *status, int) { std::strcpy(status, "Progress"); return true; }
 static void guiRenderTextScreen(const char *text, bool drawMenu, bool updater) {
     assert(drawMenu == expectedMenu && !std::strcmp(text, expectedText));
     if (updater && frames > 0) assert(ticks - previousFrame >= CLOCKS_PER_SEC / 10);
     previousFrame = ticks;
     frames++;
-    if (!updater || completeInFrame) busy = 0;
+    if (!updater) busy = 0;
 }
 static void DelayThread(int us) {
     assert(us == 10000 && ++yields <= 40);
@@ -525,7 +497,6 @@ static void prepare(int drained, int queued) {
     ticks = previousFrame = submissions = frames = yields = 0;
     expectedText = "Progress";
     expectedMenu = false;
-    completeInStatus = completeInFrame = false;
 }
 
 int main() {
@@ -539,14 +510,6 @@ int main() {
     prepare(1, IO_OK);
     assert(wait.runWithMessage() == DeferredIoStart::Submitted);
     assert(!busy && !gLastDeferredTimedOut && submissions == 1 && frames == 4 && yields == 35);
-    prepare(1, IO_OK);
-    completeInStatus = true;
-    assert(wait.runWithMessage() == DeferredIoStart::Submitted);
-    assert(!busy && submissions == 1 && !frames && !yields);
-    prepare(1, IO_OK);
-    completeInFrame = true;
-    assert(wait.runWithMessage() == DeferredIoStart::Submitted);
-    assert(!busy && submissions == 1 && frames == 1 && !yields);
     prepare(1, IO_OK);
     wait.updateStatus_ = nullptr;
     expectedText = "Working";

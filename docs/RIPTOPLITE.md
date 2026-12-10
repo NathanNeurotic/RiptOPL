@@ -19,7 +19,7 @@ code letter, and the build's name lists the letters in this order:
 | `M` | MMCE | MMCE games page, Game ID and the IGR boot-card switch |
 
 No letters is `CORE`. Examples: `RIPTOPLITE-CORE.ELF`, `RIPTOPLITE-NHM.ELF`,
-`RIPTOPLITE-RA-NM-UNPAKT.ELF`. [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) needs `N`, so there are 64 standard and 32 RA
+`RIPTOPLITE-RA-NM-UNPAKT.ELF`. RetroAchievements needs `N`, so there are 64 standard and 32 RA
 configurations, each packed and unpacked (`-UNPAKT`), each with its PSU, and RA ones also as a ZIP.
 
 A build with `N` has Check for Updates and always updates to the same build: the same letters, RA or
@@ -51,7 +51,7 @@ an offline modular build (no N) has no in-app updater.
 
 ## Why the RA builds are ZIPs
 
-[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) needs files outside the loader: NULD's (formerly ORBIT) Neutrino RA runtime replaces upstream
+RetroAchievements needs files outside the loader: NULD's (formerly ORBIT) Neutrino RA runtime replaces upstream
 Neutrino for every RA launch (see [RetroAchievements](RETROACHIEVEMENTS.md#neutrino-in-the-ra-edition)).
 Each `RIPTOPLITE-RA-<DEVICE>.zip` therefore carries the loader's folder
 (`APPS/APP_RIPTOPLITE-RA-<DEVICE>/`) and its PSU, `neutrino/` (copied from the verified RA install kit
@@ -76,7 +76,7 @@ for Updates replaces the running ELF where it is, so it works in any folder.
 
 The first time a loader starts from its own folder, that folder has no settings yet. It then reads the
 full loader's settings once from the folder beside it (`APP_RIPTOPL`, or `APP_RIPTOPL-RA` for a
-[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) build) and saves in its own folder from then on. The full loader's folder is never
+RetroAchievements build) and saves in its own folder from then on. The full loader's folder is never
 changed or deleted. A RiptOPLite ELF that already lives in `APP_RIPTOPL` keeps working as before.
 
 ## Settings

@@ -13,15 +13,12 @@ def function(signature):
     return source[start:source.index('\n}', start) + 2]
 
 
-asset_type = source[source.index('typedef struct {\n    char names[24][4];'):source.index('} UdpfsAssetNames;') + len('} UdpfsAssetNames;')]
-support_source = (ROOT / 'src/sources/supportbase.cpp').read_text(encoding='utf-8')
-folder_bits = support_source[support_source.index('static const char *const basicFolders[]'):support_source.index('static void sbCreateFoldersFromList(')]
-discover = folder_bits + '\n' + asset_type + '\n' + function('static int udpfsReadAssetNames(') + '\n' + function('static void udpfsDiscoverLanguages(')
+discover = function('static void udpfsDiscoverLanguages(')
 waiter = function('static void udpfsSetWaitingForServer(')
 needs = function('int UdpfsSource::needsUpdate(')
-assert needs.index('udpfsDiscoverAssets(0);') < needs.index('host::library().consumeDirty(')
+assert needs.index('udpfsDiscoverLanguages();') < needs.index('host::library().consumeDirty(')
 update = function('int UdpfsSource::update(')
-assert update.index('sbCreateFoldersKnownRoot(') < update.rindex('udpfsDiscoverAssets(1);')
+assert update.index('sbCreateFolders(') < update.index('udpfsDiscoverLanguages();')
 assert 'udpfsLanguagesScanned = 0;' in function('void UdpfsSource::init(')
 harness = r'''
 #include <assert.h>
@@ -36,7 +33,7 @@ static struct dirent entry;
 static const char *udpfsPrefix="udpfs:/";
 static struct {int mode, updateDelay;} udpfsGameList={7,0};
 #define udpfsInstance() (&udpfsGameList)
-static int udpfsLanguagesScanned, udpfsThemesScanned=1, udpfsWaitingForServer, udpfsPs1Scanned;
+static int udpfsLanguagesScanned, udpfsThemesScanned=1, udpfsWaitingForServer;
 static int udpfsArtCaseChecked=1; // ART already resolved in this harness, as THM is
 static int udpfsIomanModLoaded=1, online=1, root_ready=1, child_ready=1;
 static int position, fault_at=-1, opens, adds;
@@ -63,11 +60,6 @@ static int lngAddLanguages(char *path,const char *separator,int mode) {
 }
 @WAITER@
 @DISCOVER@
-static void testDiscoverLanguages(void) {
-    UdpfsAssetNames names;
-    if (!udpfsLanguagesScanned && udpfsReadAssetNames(&names, 0))
-        udpfsDiscoverLanguages(&names);
-}
 static void reset(void) {
     udpfsLanguagesScanned=udpfsWaitingForServer=0;udpfsThemesScanned=1;
     udpfsIomanModLoaded=online=root_ready=child_ready=1;
@@ -77,24 +69,24 @@ static void reset(void) {
 }
 int main(void) {
     reset();names[0]="CD";names[1]="lng";names[2]="LNG";names[3]="DVD";
-    testDiscoverLanguages();
+    udpfsDiscoverLanguages();
     assert(udpfsLanguagesScanned && adds==2);
     assert(!strcmp(paths[0],"udpfs:/lng") && !strcmp(paths[1],"udpfs:/LNG"));
     assert(udpfsGameList.updateDelay==UDPFS_MODE_UPDATE_DELAY);
-    int saved=opens;testDiscoverLanguages();assert(opens==saved && adds==2);
-    reset();names[0]="LnG";online=0;udpfsPs1Scanned=1;testDiscoverLanguages();assert(!opens && !adds && udpfsWaitingForServer && !udpfsPs1Scanned);
-    online=1;root_ready=0;testDiscoverLanguages();assert(!udpfsLanguagesScanned && !adds);
-    root_ready=1;child_ready=0;testDiscoverLanguages();assert(!udpfsLanguagesScanned && !adds);
-    child_ready=1;testDiscoverLanguages();assert(udpfsLanguagesScanned && adds==1);
-    reset();names[0]="LNG";fault_at=1;testDiscoverLanguages();
-    assert(!udpfsLanguagesScanned && adds==0); // partial root publishes nothing
-    fault_at=-1;testDiscoverLanguages();assert(udpfsLanguagesScanned && adds==1);
-    reset();names[0]="CD";testDiscoverLanguages();assert(!udpfsLanguagesScanned && !adds);
-    names[1]="LNG";udpfsThemesScanned=0;testDiscoverLanguages();
+    int saved=opens;udpfsDiscoverLanguages();assert(opens==saved && adds==2);
+    reset();names[0]="LnG";online=0;udpfsDiscoverLanguages();assert(!opens && !adds);
+    online=1;root_ready=0;udpfsDiscoverLanguages();assert(!udpfsLanguagesScanned && !adds);
+    root_ready=1;child_ready=0;udpfsDiscoverLanguages();assert(!udpfsLanguagesScanned && !adds);
+    child_ready=1;udpfsDiscoverLanguages();assert(udpfsLanguagesScanned && adds==1);
+    reset();names[0]="LNG";fault_at=1;udpfsDiscoverLanguages();
+    assert(!udpfsLanguagesScanned && adds==1); // never publish partial root EOF as complete
+    fault_at=-1;udpfsDiscoverLanguages();assert(udpfsLanguagesScanned && adds==2);
+    reset();names[0]="CD";udpfsDiscoverLanguages();assert(!udpfsLanguagesScanned && !adds);
+    names[1]="LNG";udpfsThemesScanned=0;udpfsDiscoverLanguages();
     assert(udpfsLanguagesScanned && udpfsGameList.updateDelay==MENU_UPD_DELAY_GENREFRESH);
     udpfsThemesScanned=1;udpfsSetWaitingForServer(1);
     assert(udpfsGameList.updateDelay==MENU_UPD_DELAY_GENREFRESH);
-    reset();names[0]="LNG";udpfsIomanModLoaded=0;testDiscoverLanguages();assert(!opens);
+    reset();names[0]="LNG";udpfsIomanModLoaded=0;udpfsDiscoverLanguages();assert(!opens);
     puts("PASS: UDPFS LNG discovery, mixed case, late server, failed/partial directories and retry cadence");
 }
 '''

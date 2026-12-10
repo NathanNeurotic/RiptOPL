@@ -114,7 +114,7 @@ typedef struct
     int bdmGameCount;
     base_game_info_t *bdmPs1Games;
     int bdmPs1GameCount;
-    int ps1Scanned, ps1ScanFailed, ps1ScanRetries, ps1RetryPass;
+    int ps1ScanFailed, ps1ScanRetries, ps1RetryPass;
 } bdm_device_data_t;
 
 static int bdmDeviceModeStarted;
@@ -124,7 +124,6 @@ static unsigned int BdmGeneration = 1;
 static int view = LIB_VIEW_ISO;
 static const char *browseSub = "";
 static int dirty;              /* SELECT / L3 pending */
-static int reusePending;
 static int deviceResults[64];  /* what bdmUpdateDeviceData returns, pass by pass (0 after the list) */
 static int deviceResultCount, deviceCalls;
 static int scanFails = 1;      /* sbReadList: 1 = neither CD nor DVD opens (keeps -2), 0 = success */
@@ -139,7 +138,6 @@ static void moduleUpdateMenu(int mode, int a, int b) { (void)mode; (void)a; (voi
 static int gAllGames;
 static void loadFavourites(void) {}
 static int libViewConsumeDirty(int mode) { (void)mode; int d = dirty; dirty = 0; return d; }
-static int libViewCanReusePending(int mode) { (void)mode; return reusePending; }
 static int folderConsumeDirty(int mode) { (void)mode; return 0; }
 static int bdmShouldQueueModuleLoad(void) { return 0; }
 static void bdmLoadBlockDeviceModules(void *arg) { (void)arg; }
@@ -164,9 +162,6 @@ static void bdmBuildPs1Prefix(char *t, int n, int slot) { snprintf(t, n, "mass%d
 static int ps1FillGameList(const char *p, base_game_info_t **g, int previousCount) { (void)p; (void)g; (void)previousCount; ps1Scans++; return ps1Result; }
 static int ps1GameListNeedsRetry(void) { return ps1Incomplete; }
 static int cueFillGameList(const char *p, base_game_info_t **g) { (void)p; (void)g; ps1Scans++; return cueResult; }
-static int ps1ReadCachedList(const char *p, base_game_info_t **g, int previousCount, int, int, int, int emberOnly) {
-    return emberOnly ? cueFillGameList(p, g) : ps1FillGameList(p, g, previousCount);
-}
 static const char *folderGetSub(int mode) { (void)mode; return browseSub; }
 static int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int *fsize, int *count)
 {
@@ -334,25 +329,6 @@ static void retryThenViewChange(void)
     CHECK(scans == ps2Before + 1 && !dev.ps1RetryPass, "a view change after the retry was chosen must scan PS2");
 }
 
-static void ps1ViewReuse(void)
-{
-    reset(); scanFails = 0; view = LIB_VIEW_PS1;
-    ps1Result = 2; ps1Incomplete = 0; connectDevice();
-    CHECK(dev.ps1Scanned, "complete scan must be reusable");
-    int before = ps1Scans;
-    reusePending = 1; dirty = 1; pass();
-    CHECK(ps1Scans == before, "pure L3 must reuse completed PS1 list");
-    reusePending = 0; dirty = 1; view = LIB_VIEW_ISO; pass();
-    CHECK(!dev.ps1Scanned, "explicit refresh in PS2 must invalidate PS1 reuse");
-    view = LIB_VIEW_PS1; reusePending = 1; dirty = 1; pass();
-    CHECK(ps1Scans == ++before, "return to PS1 after refresh must scan");
-    BdmGeneration++; dirty = 1; pass();
-    CHECK(ps1Scans == ++before, "generation change must bypass L3 reuse");
-    dev.ForceRefresh = 1; dirty = 1; pass();
-    CHECK(ps1Scans == ++before, "forced refresh must bypass L3 reuse");
-    reusePending = 0;
-}
-
 static void ps1Recovery(void)
 {
     for (int mixed = 0; mixed < 2; mixed++) {
@@ -416,7 +392,6 @@ int main(void)
     successIsQuiet();
     subfolderAndPs1AreQuiet();
     ps1Recovery();
-    ps1ViewReuse();
     retryThenViewChange();
     if (!failed)
         printf("bdm scan retry: all cases passed\n");

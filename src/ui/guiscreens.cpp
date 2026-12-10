@@ -38,11 +38,6 @@ bool ScreenManager::inMenu()
     return current()->inMenu != 0;
 }
 
-bool ScreenManager::inInfo() const
-{
-    return (target_ != nullptr ? target_ : current_) == &screenHandlers[GUI_SCREEN_INFO];
-}
-
 void ScreenManager::setCurrent(int screen)
 {
     current_ = &screenHandlers[screen];
@@ -135,11 +130,6 @@ void ScreenManager::dispatchInput()
 int guiScreenInMenu(void)
 {
     return gScreens.inMenu();
-}
-
-int guiScreenInInfo(void)
-{
-    return gScreens.inInfo();
 }
 
 void guiSwitchScreen(int target)

@@ -193,7 +193,7 @@ before(update_list, 'if (sbListCacheReadOnly)\n        return 0;', 'fopen(', 'up
 
 # Game settings next to OPL's own; the device's CFG still read once.
 populate = function(SUPPORTBASE, 'config_set_t *sbPopulateConfigIn(', 'sbPopulateConfigIn')
-if 'return sbPopulateConfigIn(game, prefix, sep, NULL, prefix);' not in SUPPORTBASE:
+if 'return sbPopulateConfigIn(game, prefix, sep, NULL);' not in SUPPORTBASE:
     failures.append('sbPopulateConfig must be sbPopulateConfigIn with no cfgDir')
 # C moves the set with configMove(set, name), C++ with set->rename(name).
 move_device, move_back = (('config->rename(devicePath)', 'config->rename(path);') if CPP else
@@ -206,7 +206,7 @@ before(populate, move_device, move_back,
        'sbPopulateConfigIn: read the device CFG, then point the config back at cfgDir so a save never writes the device')
 if not re.search(r'if \(\(itemList->flags & MODE_FLAG_READ_ONLY\) && home != NULL && home\[0\] != \'\\0\' && '
                  r'!bdmIsReadOnlyPath\(home\)\)', BDM) or \
-        'sbPopulateConfigIn(game, pDeviceData->bdmPrefix, "/", useCfgDir ? cfgDir : NULL, pDeviceData->bdmPrefix);' not in BDM:
+        'sbPopulateConfigIn(game, pDeviceData->bdmPrefix, "/", useCfgDir ? cfgDir : NULL);' not in BDM:
     failures.append('BDM config: a read-only device keeps game settings in <OPL settings home>/CFG/')
 
 # No VMC on a read-only device, on either core.

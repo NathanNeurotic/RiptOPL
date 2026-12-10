@@ -9,7 +9,7 @@ until you choose the entry: RiptOPL never checks or downloads on its own.
 | Build | GitHub release | Matched by |
 | --- | --- | --- |
 | RiptOPL (LLVM) | `rolling` | Standard, PadEmu Off, DS5, Extras or Extras+DS5, packed or unpacked |
-| [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) (GCC) | `rolling-ra` | Standard or PadEmu Off, packed or unpacked |
+| RetroAchievements (GCC) | `rolling-ra` | Standard or PadEmu Off, packed or unpacked |
 | RiptOPLite (GCC) | `rolling-lite` | Selected modular features including N, RA or standard, packed or unpacked |
 | RiptOPL DEBUGUPDATER (LLVM) | Same as RiptOPL (LLVM) | Itself only (`RIPTOPL-DEBUGUPDATER.ELF`) |
 | Stable editions | [Latest stable](https://github.com/NathanNeurotic/RiptOPL/releases/latest) | Same edition, configuration and packing format; never a rolling build |
@@ -85,7 +85,7 @@ Settings and themes stay in place.
 HTTPS verifies the certificate, host name and date against four built-in roots. GitHub uses Sectigo
 E46 and R46, and its release download host uses ISRG X1 and X2. Redirects are followed
 only to `github.com`, `release-assets.githubusercontent.com` and `objects.githubusercontent.com`, at
-most three times. The [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) build uses TLS 1.3 and 1.2, with RSA-PSS for TLS 1.3 handshakes
+most three times. The RetroAchievements build uses TLS 1.3 and 1.2, with RSA-PSS for TLS 1.3 handshakes
 when the server uses an RSA certificate. The standard LLVM build uses TLS 1.2.
 
 A time read from a web server (see Requirements) comes over plain HTTP, so it is only as trustworthy

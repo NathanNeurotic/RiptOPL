@@ -26,8 +26,7 @@ extractor = retrogem[retrogem.index('#define PS1_SECTOR_DATA_SIZE'):retrogem.ind
 cue_functions = '\n\n'.join(function(cue, signature) for signature in (
     'static char cueSep(', 'static const char *cueEmberFolder(', 'static void cueBuildGamesDir(',
     'int cueNameLaunchable(', 'int cueBuildDiscArgument(', 'int cueBuildDiscPath(',
-    'static int cueAppendDiscLine(', 'static int cueScanImageDirectory(', 'static int cueConfirmDiscListAbsent(',
-    'static int cueReadDiscListWithImage(', 'int cueReadDiscList(',
+    'static int cueAppendDiscLine(', 'static int cueConfirmDiscListAbsent(', 'int cueReadDiscList(',
     'int cueResolveGameImage(', 'int cueResolveFirstDiscImage(', 'void cuePrepareRetroGemBarcode(',
 ))
 exts = re.search(r'static const char \*const cueDiscExts\[\] = \{[^}]*\};', cue).group()
@@ -53,31 +52,8 @@ static int gPopstarterRetroGemGameID = 1;
 static char shown[32];
 static int shownCount;
 static void displayRetroGemGameID(const char *id, int frames) { assert(frames == 2); snprintf(shown, sizeof(shown), "%s", id); shownCount++; }
-static unsigned int imageOpenCalls;
-static FILE *countedOpen(const char *path, const char *mode) {
-    ++imageOpenCalls;
-    return fopen(path, mode);
-}
-#define fopen countedOpen
 @EXTRACTOR@
-#undef fopen
-static int directoryOpens, forceManifestError, directoryReadError, directoryReads;
-static FILE *manifestOpen(const char *path, const char *mode) {
-    if (forceManifestError && strstr(path, "discs.txt")) { errno = forceManifestError; return NULL; }
-    return fopen(path, mode);
-}
-static DIR *countedDirectoryOpen(const char *path) { ++directoryOpens; directoryReads = 0; return opendir(path); }
-static struct dirent *countedDirectoryRead(DIR *dir) {
-    if (directoryReadError && ++directoryReads > 1) { errno = EIO; return NULL; }
-    return readdir(dir);
-}
-#define fopen manifestOpen
-#define opendir countedDirectoryOpen
-#define readdir countedDirectoryRead
 @CUE@
-#undef fopen
-#undef opendir
-#undef readdir
 static const char *dir;
 static char path[1024];
 static const char *at(const char *name) { snprintf(path, sizeof(path), "%s/%s", dir, name); return path; }
@@ -96,22 +72,13 @@ int main(int argc, char **argv)
     expect("game.vcd", "SLUS_012.34");
     assert(retrogemGetVcdGameID(at("game.vcd"), out, sizeof(out)) && !strcmp(out, "SLUS_012.34"));
     expect("raw.bin", "SCES_000.01");
-    imageOpenCalls = 0;
     expect("cooked.iso", "SLPS_999.99");
-    assert(imageOpenCalls == 1); /* raw-to-cooked fallback shares the file */
-    imageOpenCalls = 0;
     expect("track.cue", "SCUS_944.26");          /* follows FILE to the MODE2 data track */
-    assert(imageOpenCalls == 2); /* one CUE and one image */
     expect("subdir.bin", "SCUS_946.06");         /* BOOT in a folder (Wild Arms): the file name is the id */
     expect("lightspan.bin", "LSP99016.101");     /* Lightspan: LSP + 5 digits + 3 (CosmicScale) */
     expect("SLUS_000.01.bin", NULL);             /* no filesystem: never the file name */
     expect("game.exe", NULL);
-    imageOpenCalls = 0;
     expect("missing.bin", NULL);
-    assert(imageOpenCalls == 1); /* one failed open, not one per layout */
-    imageOpenCalls = 0;
-    expect("SLUS_000.01.bin", NULL);
-    assert(imageOpenCalls == 1); /* unrecognized image uses one handle */
     assert(!retrogemGetPs1ImageGameID(at("raw.bin"), out, 8)); /* undersized output refused */
     /* Serial normalization (CosmicScale's PSBBN rules). */
     assert(retrogemNormalizeGameID("slusp-01234", out, sizeof(out)) && !strcmp(out, "SLUS_012.34"));
@@ -124,17 +91,8 @@ int main(int argc, char **argv)
 
     /* Ember barcode: discs.txt's first entry wins over readdir order; no manifest uses Ember's pick. */
     snprintf(prefix, sizeof(prefix), "%s/", dir);
-    directoryOpens = 0;
     cuePrepareRetroGemBarcode(prefix, "Multi");
-    assert(shownCount == 1 && !strcmp(shown, "SCES_000.02") && directoryOpens == 0);
-    forceManifestError = EIO;
-    directoryOpens = 0;
-    assert(cueResolveFirstDiscImage(prefix, "Single", path, sizeof(path)) == 1 && strstr(path, "Disc.cue") && directoryOpens == 1);
-    directoryOpens = 0;
-    assert(!cueResolveFirstDiscImage(prefix, "Multi", path, sizeof(path)) && !path[0] && directoryOpens == 1);
-    directoryReadError = 1;
-    assert(!cueResolveFirstDiscImage(prefix, "Single", path, sizeof(path)) && !path[0]);
-    directoryReadError = forceManifestError = 0;
+    assert(shownCount == 1 && !strcmp(shown, "SCES_000.02"));
     cuePrepareRetroGemBarcode(prefix, "Single");
     assert(shownCount == 2 && !strcmp(shown, "SCUS_944.26"));
     cuePrepareRetroGemBarcode(prefix, "Broken");  /* malformed discs.txt: no barcode, no crash */
@@ -231,8 +189,5 @@ for path, signature, prefix in (
     assert body.index('cuePrepareLaunch(') < at and body.index('cueGameHasImage(') < at, path
     assert at < body.index('host::app().deinit('), path
 barcode = function(cue, 'int cueResolveFirstDiscImage(')
-assert barcode.index('cueReadDiscListWithImage(') < barcode.index('cueResolveGameImage('), 'discs.txt decides disc 1'
-resolver = function(cue, 'static int cueScanImageDirectory(')
-assert 'while (confirmAbsent || best != 0)' in resolver, 'only manifest absence needs the complete scan'
-assert exts.index('".cue"') < exts.index('".exe"') < exts.index('".bin"'), 'preserve Ember priority'
+assert barcode.index('cueReadDiscList(') < barcode.index('cueResolveGameImage('), 'discs.txt decides disc 1'
 print('PASS: five Ember legs emit the RetroGEM barcode before teardown')

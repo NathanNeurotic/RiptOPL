@@ -350,7 +350,7 @@ computes for the same file. Confirm against the author's client, not against a l
    (`gemini-recovery-rebuild-82`). If it does not apply, do not import a silent debug-logging kill.
 6. **Refuse clearly on the three unsupported legs.** If the selected game's `$CoreLoader` is
    Neutrino, or the device is UDPFS, or the entry is a PS1/VCD title, the RA menu action must say so
-   ("[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) needs OPL's own loader core") instead of hashing something that will never be
+   ("RetroAchievements needs OPL's own loader core") instead of hashing something that will never be
    watched. See §1.3.
 
 **The NIC collision — settle it here, explicitly.** `gNetworkProtocol` makes SMB / UDPBD / UDPFS
@@ -423,7 +423,7 @@ Upstream hardware results do not validate this port.
 3. `.github/workflows/docs-sync.yml` — add the PC client to the `html_section` template (and its
    README counterpart in the same file) once the author publishes it, crediting **[hacan359](https://github.com/hacan359)** with a
    link. Verify the licence he ships it under before writing one down.
-4. `CREDITS` — [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) integration, [hacan359](https://github.com/hacan359). Also the two vendored files and their
+4. `CREDITS` — RetroAchievements integration, [hacan359](https://github.com/hacan359). Also the two vendored files and their
    licences.
 5. `CHANGELOG` / rolling release notes.
 6. `ROLLING_RELEASE.md` — the new variant filenames.

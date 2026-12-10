@@ -109,10 +109,6 @@ for i in range(brace, len(render_source)):
 else:
     raise SystemExit("unterminated Renderer::endFrame")
 
-vsync_start = render_source.index("void Renderer::onVSync()")
-vsync_end = render_source.index("\n}", vsync_start) + 2
-vsync_handler = render_source[vsync_start:vsync_end]
-
 frame_end_program = r'''
 #include <cstdio>
 #include <ctime>
@@ -144,33 +140,24 @@ struct GSGLOBAL {
 };
 static GSGLOBAL globalStore, *gsGlobal = &globalStore;
 typedef int s32;
-static int vsyncSema = 6, sleeps, polls, tokens = 1;
-static int PollSema(int id) { if (id != vsyncSema) return -1; polls++; if (!tokens) return -1; tokens = 0; return id; }
-static int iPollSema(int id) { if (id != vsyncSema || !tokens) return -1; --tokens; return id; }
-static int iSignalSema(int id) { if (id != vsyncSema || tokens) return -1; ++tokens; return id; }
+static int guiThreadID = 1, cancelled = -1, sleeps;
+static int callerThread = 1;
+static int GetThreadId() { return callerThread; }
 enum { GS_SETTING_ON = 1 };
-class Renderer { public: int hires_ = 1; void endFrame(bool updaterWait = false); void onVSync(); };
-@VSYNC_HANDLER@
-static int WaitSema(int id) {
-    if (id != vsyncSema) return -1;
-    if (!tokens) {
-        ++sleeps;
-        Renderer{}.onVSync(); // deliver the next interrupt to a blocked waiter
-    }
-    if (!tokens) return -1; // model failure instead of hanging if the handler never signals
-    --tokens;
-    return id;
-}
+class Renderer { public: int hires_ = 1, wakeCount_ = 0; void endFrame(bool updaterWait = false); };
 static int starved, syncs, flips, resets, commits, lastCompleted;
 static void gsKit_hires_sync(GSGLOBAL *) { syncs++; }
 static void gsKit_hires_flip(GSGLOBAL *) { flips++; }
 static void gsKit_queue_reset(GSQUEUE *) { resets++; }
 static int gsKit_TexManager_starved() { return starved; }
 static void gsKit_TexManager_commitFrame(int completed) { commits++; lastCompleted = completed; }
-// The pinned SDK appends FINISH inside gsKit_queue_exec_real. Do not provide
-// a manual marker stub: an accidental explicit append must fail compilation.
+static void gsKit_set_finish(GSGLOBAL *) {}
 static void gsKit_queue_exec(GSGLOBAL *) { csr.value &= ~2ull; }
 static void gsKit_finish() {}
+static void DIntr() {}
+static void EIntr() {}
+static void CancelWakeupThread(int id) { cancelled = id; }
+static void SleepThread() { sleeps++; }
 #define GS_SET_DISPFB2(a,b,c,d,e) (++presented)
 static void gsKit_setactive(GSGLOBAL *) {}
 @FRAME_END@
@@ -184,17 +171,16 @@ int main() {
     starved = 0;
     renderer.endFrame();
     CHECK(syncs == 2 && flips == 1 && resets == 1 && commits == 2 && lastCompleted == 1);
-    // Non-HIRES: discard a stale VBlank and wait on the dedicated semaphore,
-    // independent of which serialized renderer caller owns this frame.
+    // Non-hires: the VSync handler wakes guiThreadID, so it must name the thread that drew the frame and
+    // sleeps in endFrame -- the power button's callback draws the exit fade on its own thread.
     Renderer plain;
     plain.hires_ = 0;
+    callerThread = 0x70;
     plain.endFrame();
-    CHECK(sleeps == 1 && polls == 1 && tokens == 0);
+    CHECK(sleeps == 1 && guiThreadID == 0x70 && cancelled == 0x70);
+    callerThread = 1;
     plain.endFrame();
-    CHECK(sleeps == 2 && polls == 2 && tokens == 0);
-    // Producer coalesces interrupts; an already-available token is consumed without waiting.
-    plain.onVSync(); plain.onVSync();
-    CHECK(tokens == 1 && WaitSema(vsyncSema) == vsyncSema && tokens == 0 && sleeps == 2);
+    CHECK(sleeps == 2 && guiThreadID == 1 && cancelled == 1);
     // The updater yields to the worker and polls VBLANK without waiting on the GUI interrupt.
     gsGlobal->DoubleBuffering = GS_SETTING_ON;
     plain.endFrame(true);
@@ -204,15 +190,10 @@ int main() {
     vblankAvailable = false;
     plain.endFrame(true);
     CHECK(sleeps == 2 && sleepsForIo >= 50 && presented == 2 && gsGlobal->ActiveBuffer == 0);
-    vsyncSema = -1;
-    sleepsForIo = 0;
-    vblankAvailable = true;
-    plain.endFrame();
-    CHECK(sleeps == 2 && polls == 2 && sleepsForIo == 3 && presented == 3);
-    if (!failures) std::printf("PASS: HIRES ownership, dedicated VSync, and bounded polling fallback\n");
+    if (!failures) std::printf("PASS: starved frame resets without flipping, then completes normally; the VSync wakes the thread that drew\n");
     return failures ? 1 : 0;
 }
-'''.replace("@FRAME_END@", frame_end).replace("@VSYNC_HANDLER@", vsync_handler)
+'''.replace("@FRAME_END@", frame_end)
 
 manager_program = r'''
 #include <cstdio>

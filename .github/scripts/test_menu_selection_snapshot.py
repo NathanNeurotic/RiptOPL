@@ -17,7 +17,6 @@ def function(signature):
 
 
 functions = '\n'.join(function(signature) for signature in (
-    'static bool menuSerialConfigRefreshPending()', 'static bool menuSerialConfigReadSucceeded(',
     'static void menuFolderResetLeaving(', 'static void menuNextH()',
     'static void menuPrevH()', 'static void _menuLoadConfigAsync()',
 ))
@@ -25,18 +24,16 @@ program = r'''
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
-struct config_set_t { int serial; bool modified() const { return false; } };
-#define CONFIG_ITEM_PS1_CFG_ID "#Ps1CfgId"
-static int configGetStr(config_set_t *, const char *, const char **) { return 0; }
+typedef struct { int serial; } config_set_t;
 typedef struct item_list item_list_t;
 struct item_list { int mode; config_set_t *(*itemGetConfig)(item_list_t *,int); int (*itemTextId)(item_list_t *); };
-struct Row { struct { int id; bool isFolder=false; } item; };
+typedef struct { struct { int id; } item; } Row;
 typedef struct { int visible; item_list_t *userdata; Row *current; char *text; int text_id; } Item;
 typedef struct menu_list { Item *item; struct menu_list *next,*prev; } menu_list_t;
 static int menuItemShown(const Item *item) { return item != NULL && item->visible; }
 static menu_list_t *selected_item, *replaceOnLock;
-static int itemConfigId=-1, menuSemaId=1, depth, waits, signals, sounds, resets, queues, guiFrameId;
-static unsigned int itemConfigGeneration, itemConfigRetryFrame, itemConfigSerialRefreshGeneration;
+static int itemConfigId=-1, menuSemaId=1, depth, waits, signals, sounds, resets, queues;
+static unsigned int itemConfigGeneration;
 static item_list_t *itemConfigList;
 static config_set_t *itemConfig;
 static unsigned char itemConfigWorkerPending;

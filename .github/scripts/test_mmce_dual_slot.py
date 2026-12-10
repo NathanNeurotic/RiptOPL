@@ -231,7 +231,7 @@ ps1_ensure = r'''
 #include <string.h>
 #define MMCE_VCD_SCAN_RETRY_MAX 15
 #define MMCE_MODE_UPDATE_DELAY 0
-struct item_list_t { int mode, updateDelay, flags; };
+struct item_list_t { int mode, updateDelay; };
 enum { LIB_VIEW_ISO, LIB_VIEW_PS1, LIB_VIEW_MIXED };
 class MmceSource { public: int count(item_list_t *); };
 namespace host {
@@ -253,10 +253,8 @@ static MmceSlotState slot;
 static item_list_t list;
 static int ioPutRequestUnlessWaiting(int request, void *data) { assert(request == IO_MENU_UPDATE_DEFFERED && data == &list.mode); queued++; return 0; }
 static MmceSlotState *mmceSlotStateOf(item_list_t *) { return &slot; }
-#define GLC_MMCE 6
-#define MODE_FLAG_READ_ONLY 8
 static int fillResult, fillCalls, needsRetry;
-static int ps1ReadCachedList(const char *root, void *, int &, int, int, int) {
+static int ps1FillGameList(const char *root, void *, int &) {
     assert(!strcmp(root, "mmce1:/"));
     fillCalls++;
     return fillResult;

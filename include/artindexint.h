@@ -15,7 +15,7 @@ public:
     // 1 = this file may exist, probe it normally; 0 = definitely NOT there, skip the open.
     int mayExist(const char *fullPath);
     int mayExistCached(const char *fullPath);
-    // A picture by its path WITHOUT extension, in any letter case, as .png.
+    // A picture by its path WITHOUT extension, in any letter case, as .png, .jpg or .jpeg (a .png first).
     // 1 = found, its real path (as the device lists it) in out; 0 = definitely none; -1 = don't know.
     int findPicture(const char *stemPath, char *out, int outSize);
     // Drop every cached listing; safe from any thread (marks the slots unusable, frees nothing).

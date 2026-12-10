@@ -27,7 +27,7 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
   OSD Defaults, Controller Emulation, Controller Macros, VCD Games List Settings, POPSTARTER
   Network Settings) still fill the screen as before.
 * Most changes take effect when you leave the tab: Back to the category list, L1/R1, or Start. On Game Sources,
-  General & System, Network, [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)), Game Launching and PS Emulation Settings, Back or L1/R1 off the page
+  General & System, Network, RetroAchievements, Game Launching and PS Emulation Settings, Back or L1/R1 off the page
   without changing a row applies nothing; the other pages re-apply their rows even then. Audio rows
   and the Interface page's screen position, overscan and widescreen rows apply as you change them.
   Nothing is written to the memory card or device until **Save Changes**, except the cases in the
@@ -54,7 +54,7 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
 * Each setting has one row in one place. A button marked *Modify* opens a sub-page and returns to
   the page that opened it.
 * Some rows exist only in some editions: RiptOPLite carries one game source, the
-  [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) rows are only in RA editions, Controller Emulation and Macros only where
+  RetroAchievements rows are only in RA editions, Controller Emulation and Macros only where
   PADEMU is built in, and the IGR menu only where it fits in the core.
 
 ## Game Sources
@@ -113,7 +113,7 @@ or UDPFS owns the adapter.
 | ETH Prefix Path | A folder on the SMB share or NFS export that holds the game folders. | `eth_prefix` |
 | HDD Spindown | Minutes before the internal HDD spins down (0 = never). | `hdd_spindown` |
 | Remember Game List: Internal HDD (APA) | Off by default. On: the APA drive opens with the game list it saved last time instead of reading every game partition. SELECT (Refresh) reads the drive again. | `hdd_game_list_cache` |
-| Remember Game List *(one row for each other device: Internal HDD (exFAT), USB, MX4SIO, PC CARD CF, iLink, UDPBD, MMCE, Network (SMB/NFS), UDPFS)* | Off for every device by default. On: the first time a device's page lists its PS2 games after start-up, it shows the list saved in that device's `CD/games.bin` and `DVD/games.bin` without reading the CD and DVD folders. SELECT (Refresh), a replug, a reconnect, or a delete or rename reads the folders again. A game added or removed on a PC shows only after SELECT. It is not used while Browse Folders in Game List is on, except on the Network page, which has no folder browsing. PS1 lists independently use the device-root `ps1games.bin` on their first read when enabled (except unsupported PC CARD CF PS1 and split SMB Ember shares). Subsequent PS1 refreshes scan normally; incomplete scans never replace the saved list. L3 view changes can reuse a complete PS1 list already held for the connected device, even with Remember Game List off; SELECT forces a refresh of the active library, and failed scans, device changes and settings changes prevent stale in-memory reuse. Read-only sources can read but cannot update the cache. PS1 filter and sorting changes invalidate incompatible saved lists; the versioned cache verifies its checksum and length, and unchanged complete scans skip rewriting it. The device still reads `ul.cfg` for PS2. UDPFS shares one root directory walk for artwork, theme and language discovery, independently of this cache option. | `game_list_cache` (one bit per device: exFAT HDD 8, USB 1, iLink 2, MX4SIO 4, UDPBD 16, PC CARD CF 32, MMCE 64, Network 128, UDPFS 256) |
+| Remember Game List *(one row for each other device: Internal HDD (exFAT), USB, MX4SIO, PC CARD CF, iLink, UDPBD, MMCE, Network (SMB/NFS), UDPFS)* | Off for every device by default. On: the first time a device's page lists its PS2 games after start-up, it shows the list saved in that device's `CD/games.bin` and `DVD/games.bin` without reading the CD and DVD folders. SELECT (Refresh), a replug, a reconnect, or a delete or rename reads the folders again. A game added or removed on a PC shows only after SELECT. It is not used while Browse Folders in Game List is on, except on the Network page, which has no folder browsing. PS1 lists are not affected. The device still reads `ul.cfg`. | `game_list_cache` (one bit per device: exFAT HDD 8, USB 1, iLink 2, MX4SIO 4, UDPBD 16, PC CARD CF 32, MMCE 64, Network 128, UDPFS 256) |
 | In-Game Read Buffer: USB, MX4SIO, iLink, UDPBD | Only while a game runs; nothing to do with game lists. The game's small disc reads come from a buffer of this many 2 KB blocks (default 16 = 32 KB, 0 turns it off). Also used for Internal HDD (exFAT), PC CARD CF and UDPFS. | `bdm_cache` |
 | In-Game Read Buffer: Internal HDD (APA) | The same for the APA drive (default 8 = 16 KB). | `hdd_cache` |
 | In-Game Read Buffer: Network (SMB/NFS) | The same for a network share (default 16 = 32 KB). | `smb_cache` |
@@ -155,7 +155,7 @@ On a fresh installation of **full RiptOPL**, Network Connectivity starts **Off**
 remembered Protocol is **UDPFS Files**. RiptOPLite editions have their own source-specific
 startup policy; see [RIPTOPLITE.md](RIPTOPLITE.md). Enabling Connectivity selects UDPFS Files; the user must configure a reachable
 UDPFS server and static PS2 IP. Boot does not start the network while Connectivity is Off, but
-three features can still bring the SMB stack up on their own: the [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) lookup,
+three features can still bring the SMB stack up on their own: the RetroAchievements lookup,
 **Set from Internet** and **Check for Updates**. Existing installations keep their saved protocol; legacy configurations with no saved
 protocol pick retain their previous SMB fallback.
 
@@ -164,14 +164,14 @@ Settings**.
 
 ## RetroAchievements
 
-[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) editions only; the standard editions have no such page.
+RetroAchievements editions only; the standard editions have no such page.
 
 | Row | What it does | Key |
 | --- | --- | --- |
 | RA Mode | The PC client: Xerabora (the default) or Caduceus. | `ra_mode` |
 | RA companion IP | Optional: the PC client's own address. 0.0.0.0 (the default) uses the SMB or HTTP server's address, or xeRAbora discovery. | `ra_host_ip` |
-| [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) telemetry | The master switch, Off by default. Off launches games exactly as a standard edition does. | `ra_telemetry` |
-| [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) badges | Marks games that have achievements in the list; nothing shows while telemetry is Off. | `ra_badges` |
+| RetroAchievements telemetry | The master switch, Off by default. Off launches games exactly as a standard edition does. | `ra_telemetry` |
+| RetroAchievements badges | Marks games that have achievements in the list; nothing shows while telemetry is Off. | `ra_badges` |
 | RA mark in game list | Prefix puts "RA " before the name, Suffix puts " [RA]" after it. | `ra_badge_suffix` |
 | Experimental achievement cards | Off by default; needs telemetry. On: an unlock shows a small text card instead of the gold pulse. | `ra_experimental_cards` |
 
@@ -209,7 +209,6 @@ Open **Theme & Artwork** from the Settings category list. The artwork controls a
 | Theme View | List, Coverflow (3), Coverflow (5), PSBBN Flow, Grid or Grid (7x2); holding L3 cycles it too. | `theme_view`, `coverflow_count`, `grid_compact` |
 | Layout Settings *(Modify)* | Center scale, animation speed, side-cover dimming, grid layout. | `coverflow_scale`, `coverflow_anim`, `coverflow_dim`, `grid_layout` |
 | Cover Art | Loads cover art for games. | `enable_coverart` |
-| PS1 Art Naming | GameID (default), File/Folder Name, or Both (may load artwork more slowly; confirmation required when enabling Both). | `ps1_art_naming` |
 | Apps Art Source | Where APPS pictures come from. App Device (default) reads them from the device each app is on. USB, HDD, SMB, UDPFS or MMCE reads every app's pictures from that device's `ART` folder, and starts that device the first time they are needed if its start mode is Manual. A device that is Off is never started. With a chosen device, app pictures are read as files from its `ART` folder, not from an `art.tar` archive (HDD reads its own `ART/art.tar` first, as for games). | `apps_art_source` (0 App Device, 1 USB, 2 HDD, 3 SMB, 4 UDPFS, 5 MMCE) |
 | Disc Artwork | Shows disc art and ICO images. | `enable_discart` |
 | Logo Artwork | Shows LGO images. | `enable_logoart` |
@@ -300,7 +299,7 @@ Opened from a game's Triangle menu, saved in the game's own CFG file. Most of th
 | Display | Text | Interface: font size, Show Legend, notifications |
 | Theme & Artwork | Theme, Artwork, Background | Theme Settings |
 | PS2 Games | Starting, In-game reset, Neutrino | Game Launching |
-| PS2 Games | [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) | [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) (RA editions only) |
+| PS2 Games | RetroAchievements | RetroAchievements (RA editions only) |
 | PS1 Games | POPSTARTER, Ember, Drivers | PS Emulation Settings |
 | Controller | | Controller Settings |
 | Sound | | Audio Settings |
@@ -360,7 +359,7 @@ Each of these used to be reachable from two or three pages and is now on one:
 | POPSTARTER Network Settings | PS Emulation Settings (was also on Network) |
 | PS2/PS1 Game Display | Interface (was also on PS Emulation Settings) |
 | Video Mode | Interface (a second copy in a separate display table is gone) |
-| The six [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) rows | [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)), in RA editions (were on Network) |
+| The six RetroAchievements rows | RetroAchievements, in RA editions (were on Network) |
 | Show Hidden Games | Library → Lists (was Library → Pages, on Game Sources) |
 | Default Menu, Applications Page Start Mode, Favorites Page Start Mode | Devices → Start Modes (were on Library → Pages) |
 

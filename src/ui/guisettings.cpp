@@ -1323,7 +1323,6 @@ static void guiShowVcdListConfig(void)
             int previousHideGameId = gVcdHideGameId;
             diaGetInt(diaVcdListConfig, CFG_VCD_HIDE_GAMEID, &gVcdHideGameId);
             if (gVcdHideGameId != previousHideGameId) {
-                ps1CacheFiltersChanged();
                 libViewMarkAllDirty();
                 rebuildVcdLists = 1;
             }
@@ -1335,7 +1334,6 @@ static void guiShowVcdListConfig(void)
             int previousFirstDiscOnly = gVcdFirstDiscOnly;
             diaGetInt(diaVcdListConfig, CFG_VCD_FIRST_DISC_ONLY, &gVcdFirstDiscOnly);
             if (gVcdFirstDiscOnly != previousFirstDiscOnly) {
-                ps1CacheFiltersChanged();
                 libViewMarkAllDirty();
                 hddVcdInvalidateCache(); // scan-time filter changed -> the cached HDD VCD list is stale
                 rebuildVcdLists = 1;
@@ -3113,8 +3111,6 @@ static int guiSettingsShowInterface(void)
         int previousCfgTitles = gCfgTitlesInLists, previousPs1Dup = gPs1Duplicates;
         diaGetInt(ui, UICFG_CFG_TITLES, &gCfgTitlesInLists);
         diaGetInt(ui, UICFG_PS1_DUPLICATES, &gPs1Duplicates);
-        if (previousSort != gAutosort || previousPs1Dup != gPs1Duplicates)
-            ps1CacheFiltersChanged();
         // A new sort needs the rows rebuilt: Last played ranks are resolved as each row is built.
         // A PS1 Duplicates change rebuilds them the same way.
         int cfgTitlesChanged = previousCfgTitles != gCfgTitlesInLists || previousSort != gAutosort || previousPs1Dup != gPs1Duplicates;
@@ -3223,9 +3219,6 @@ static int guiSettingsShowTheme(void)
     static const char *coverArtNames[] = {"Normal", "PSBBN", "Crop", NULL};
     diaSetEnum(ui, UICFG_COVER_ART, coverArtNames);
     diaSetInt(ui, UICFG_COVER_ART, gCoverArt);
-    static const char *ps1ArtNames[] = {"Both", "GameID", "File/Folder Name", NULL};
-    diaSetEnum(ui, UICFG_PS1_ART_NAMING, ps1ArtNames);
-    diaSetInt(ui, UICFG_PS1_ART_NAMING, gPs1ArtNaming);
     static ChoiceRow appsArt;
     appsArt.all = 0;
     choiceRowAdd(appsArt, 1, APPS_ART_SRC_APP, "App Device");
@@ -3275,13 +3268,6 @@ static int guiSettingsShowTheme(void)
         diaGetInt(ui, UICFG_THEME, &themeID);
         diaGetInt(ui, UICFG_COVERART, &gEnableArt);
         diaGetInt(ui, UICFG_COVER_SHAPE, &gCoverShape); // read as each cover draws: nothing to rebuild
-        const int previousPs1ArtNaming = gPs1ArtNaming;
-        int ps1ArtNaming = previousPs1ArtNaming;
-        diaGetInt(ui, UICFG_PS1_ART_NAMING, &ps1ArtNaming);
-        if (ps1ArtNaming == PS1_ART_AUTO && previousPs1ArtNaming != PS1_ART_AUTO &&
-            !guiMsgBox(_l(_STR_PS1_ART_BOTH_CONFIRM), 1, NULL))
-            ps1ArtNaming = previousPs1ArtNaming;
-        gPs1ArtNaming = ps1ArtNaming;
         const int previousCoverArt = gCoverArt;
         diaGetInt(ui, UICFG_COVER_ART, &gCoverArt);
         const int previousAppsArtSource = gAppsArtSource;
@@ -3365,13 +3351,12 @@ static int guiSettingsShowTheme(void)
         }
         const int coverChanged = (gCoverArt == COVER_ART_PSBBN) != (previousCoverArt == COVER_ART_PSBBN);
         const int appsArtChanged = gAppsArtSource != previousAppsArtSource;
-        const int ps1ArtChanged = gPs1ArtNaming != previousPs1ArtNaming;
-        if (coverChanged || appsArtChanged || ps1ArtChanged) {
+        if (coverChanged || appsArtChanged) {
             // Cover Art PSBBN: every cover on screen came from the other folder. Normal and Crop read the same
             // pictures: nothing to reload. Apps Art Source: every app picture came from the other device, so
             // every loaded picture (covers, backgrounds, discs, logos, screenshots) is dropped. Both are asked
             // for again, including the ones that were not there before.
-            if (appsArtChanged || ps1ArtChanged)
+            if (appsArtChanged)
                 cacheDropArtOnNextLoad();
             if (coverChanged)
                 cacheDropCoversOnNextLoad();
@@ -3380,7 +3365,6 @@ static int guiSettingsShowTheme(void)
             if (!thmReload()) {
                 gCoverArt = previousCoverArt;
                 gAppsArtSource = previousAppsArtSource;
-                gPs1ArtNaming = previousPs1ArtNaming;
             }
         }
         sfxInit(0);

@@ -430,7 +430,7 @@ def release_notes(options, sha, neutrino, version, repo="NathanNeurotic/RiptOPL"
     recommended = [(elf, "already installed: replace your " + elf + ", or use Check for Updates in RiptOPL.")]
     regular = EDITIONS["riptopl"]
     regular_kit = f"{base}/releases/download/{regular['tag']}/{versioned(kit_archive_name(regular), version)}"
-    return release_table.link_ra_mentions(
+    return (
         release_table.notice(regular_kit)
         + release_table.CHANGELOG_OPEN
         + f"**{display}** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"

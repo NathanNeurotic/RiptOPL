@@ -86,8 +86,6 @@ public:
     /// 1 when slot `i` holds another value than `value` (one short enough to be keyed). A row that
     /// probes two values through one slot (PS1 id art, then its name) re-finds its own by value.
     int slotKeyedOther(int i, const char *value) const;
-    // True only for a confirmed absence in the current fail generation (including keyed misses).
-    bool isKnownAbsent(int cacheId, int uid) const;
     /// 1 when slot `i` is still this row's (UID matches), keyed `value`, and marked as its name fallback.
     int holdsFallback(int i, int uid, const char *value) const;
     /// Mark slot `i` (if it is still the row's) as the row's name fallback.
@@ -121,7 +119,7 @@ private:
     friend void cacheDropArtOnNextLoad(void);
     friend void cacheDropLoadedArt(void);
     friend int cacheIsPsbbnArt(const GSTEXTURE *);
-    friend GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *, int *, int *, char *, int, bool, bool);
+    friend GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *, int *, int *, char *, int);
     friend GSTEXTURE *cacheLookupTexture(image_cache_t *, int *, int *);
     friend void cacheAbortOtherBackgrounds(image_cache_t *, const char *);
 
@@ -175,7 +173,7 @@ void cacheInit();
  *
  * Signature changed from `void cacheEnd()` when the art thread landed. Safe: it had ZERO callers.
  */
-int cacheEnd(int forceStop, void (*pump)(void) = nullptr);
+int cacheEnd(int forceStop);
 
 /** Once per video frame, from the GUI thread (guiReadPads). Samples held direction for the SIO2
  * defer, and re-wakes the worker if a queue is sitting with nothing running. O(1), never blocks.
@@ -208,11 +206,8 @@ int cacheRowPairsReady(int **ids, int **uids, int *capacity, unsigned int *rowGe
 GSTEXTURE *cacheGetTexture(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value);
 // Speculative loads leave the selected game's focus intact and allow one pending load per cache.
 constexpr int ART_REQUEST_LOOKAHEAD = 2;
-// Publish the selected game independently of its artwork filename (also used by game BGM).
-void cacheUpdateSelectedFocus(item_list_t *list, const char *name, int isPriority);
-unsigned int cacheArtFocusEpoch(void);
 int cacheRequestIsSIO2(item_list_t *list, const char *value);
-GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus = true, bool keepMissKey = false);
+GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority);
 
 /** PS1 rows: probe `id` first and fall back to `name`, through the row's single (cacheId, UID) pair.
  * Once the id is parked absent and the name owns a slot, the row stays on that slot for as long as
@@ -266,8 +261,6 @@ int cacheIsPsbbnArt(const GSTEXTURE *txt);
 
 /** 1 when `uid` (a parked row's cache_uid) is the current fail generation, i.e. the absence still holds. */
 int cacheAbsenceIsCurrent(int uid);
-// Park a row with no usable artwork key in the current fail generation.
-void cacheParkAbsent(int *cacheId, int *uid);
 
 /** Nonzero while any cover art is queued for, or currently being, read+decoded by the IO worker.
  * menuUpdateHook uses it to keep background device rescans out of the shared queue until the art

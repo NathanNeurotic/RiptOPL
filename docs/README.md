@@ -37,7 +37,7 @@ Use the references below for implementation details, exact limits and contributo
 | Console i.LINK ID | [Optional per-game native-core identity](CONSOLE-ILINK-ID.md) |
 | Neutrino | [Installation, core selection, arguments, cheats and VMC](NEUTRINO.md) |
 | PS1 | [POPSTARTER and Ember](VCD.md), including POPS UDPFS and device/core restrictions |
-| [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) | [RA setup and runtime limits](RETROACHIEVEMENTS.md); requires its separate kit |
+| RetroAchievements | [RA setup and runtime limits](RETROACHIEVEMENTS.md); requires its separate kit |
 | Experimental hardware | [PC CARD CF](PC-CARD-CF.md) · [PSX DESR DVR](DESR-DVR.md) |
 
 ## Settings and customization
@@ -48,10 +48,6 @@ Use the references below for implementation details, exact limits and contributo
 - [Favorites storage](FAVORITES-STORAGE.md), [per-game parental locks](PARENTAL-LOCK.md) and [autolaunch/global settings](AUTOLAUNCH-GLOBAL-SETTINGS.md).
 - [SIO2MAN compatibility](SIO2MAN-COMPATIBILITY.md) for contributors investigating VMC/pad hooks.
 - [Notes for ps2sdk](PS2SDK-NOTES.md): the ps2sdk defects behind every IOP module RiptOPL builds or patches, with patches for ps2sdk.
-
-## Credits
-
-See the [project CREDITS](../CREDITS) and [Credits & Sources](https://nathanneurotic.github.io/RiptOPL/credits.html) for upstream contributors and community testers, including [Rmarinho01](https://github.com/Rmarinho01) for startup and USB exFAT/BGM regression reports ([#592](https://github.com/NathanNeurotic/RiptOPL/issues/592), [#591](https://github.com/NathanNeurotic/RiptOPL/issues/591)).
 
 ## Migration and history
 

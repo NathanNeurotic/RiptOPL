@@ -58,12 +58,12 @@ class PublicationTests(unittest.TestCase):
             self.assertIn("/commit/" + "b" * 40, body)
             self.assertIn("/commits/" + sha, body)
             display = publisher.edition_display_name(options)
-            self.assertIn(publisher.release_table.link_ra_mentions(f"**{display}** `v1.2.0-Beta-3925`"), body)
+            self.assertIn(f"**{display}** `v1.2.0-Beta-3925`", body)
             # The shared buttons lead, followed by the notice and regular kit.
             regular = ("https://github.com/NathanNeurotic/RiptOPL/releases/download/rolling/"
                        "RIPTOPL-v1.2.0-Beta-3925.zip")
             self.assertTrue(body.startswith(publisher.release_table.download_buttons() +
-                "> [!WARNING]\n> ## [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) and IGR Menu are Experimental, Regular Build Kit Recommended "
+                "> [!WARNING]\n> ## RetroAchievements and IGR Menu are Experimental, Regular Build Kit Recommended "
                 f"for Best Reliability and Compatibility.\n>\n> Regular Build Kit: [RIPTOPL-v1.2.0-Beta-3925.zip]({regular})"
                 "\n\n"), body[:300])
             kit = publisher.versioned(publisher.kit_archive_name(options), "v1.2.0-Beta-3925")

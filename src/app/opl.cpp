@@ -28,7 +28,9 @@
 #include "include/system.h"
 #include "include/debug.h"
 #include "include/fntsys.h"
-#include "include/handoffwait.h"
+#ifdef __OPLDIAG
+#include <delaythread.h>
+#endif
 #include "include/config.h"
 #include "include/util.h"
 #include "include/riptlite.h"
@@ -281,7 +283,6 @@ int gSelStyle = SEL_STYLE_COLOR | SEL_STYLE_CURSOR | SEL_STYLE_HIGHLIGHT;
 // User Wallpaper (Berion's request): wallpaper.png from the settings folder instead of the theme's background.
 int gThemeWallpaper;
 int gCoverShape = COVER_SHAPE_MIXED;
-int gPs1ArtNaming = PS1_ART_ID;
 int gCoverArt = COVER_ART_NORMAL;
 int gAppsArtSource = APPS_ART_SRC_APP;
 int gEnableAmbientEffects = 1;
@@ -790,7 +791,6 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
 
     // read the new game list
     struct gui_update_t *gup = NULL;
-    const unsigned int cfgScanGeneration = bdmGetGeneration();
     int count = gsOf(mdl->support)->update(mdl->support);
     // #565: which list sits under which title. One line per device list build, for DIAG.TXT.
     if (!favPage && mdl->support->mode != APP_MODE) {
@@ -811,12 +811,9 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     // file names and switch a moment later (CosmicScale saw it on every PS1/PS2 view switch). The titles
     // this source showed before come from memory at once; only a list with rows memory cannot answer
     // (its first visit after boot) waits for the CFG pass here. After the badges, which titles copy.
-    const unsigned int cfgDeviceGeneration = bdmGetGeneration();
-    const bool reuseCfgTitles = viewTransition && mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode) &&
-                                cfgScanGeneration == cfgDeviceGeneration;
-    int titlesPending = cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgDeviceGeneration) > 0;
+    int titlesPending = cfgTitlePrefill(mdl->support, count) > 0;
     if (titlesPending)
-        cfgTitleRefresh(mdl->support, count, reuseCfgTitles);
+        cfgTitleRefresh(mdl->support, count);
 
     // Folder browsing: while inside a subfolder, show the breadcrumb ("Device: RPGs/SNES") as the page
     // title. folderGetSub() points at persistent static state, so the char* stays valid. At the device
@@ -934,15 +931,11 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         }
     }
 
-    // A pure L3 switch may reuse positive titles, but must still retry negative memos.
-    // Real device refreshes continue to revalidate every title.
-    const bool cfgGenerationChanged = cfgDeviceGeneration != bdmGetGeneration();
-    const bool reuseLateCfgTitles = reuseCfgTitles && libViewCanReusePending(mdl->support->mode) && !cfgGenerationChanged;
+    // Complete the view transition before the optional slow per-game CFG pass.
     if (viewTransition)
         libViewFinishPending(mdl->support->mode);
-    // A generation change or revoked reuse also invalidates an early CFG pass.
-    if (!titlesPending || cfgGenerationChanged || (reuseCfgTitles && !reuseLateCfgTitles))
-        cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles);
+    if (!titlesPending)
+        cfgTitleRefresh(mdl->support, count); // the rows already show remembered titles: this catches changes
 
     // The Favourites Recent stop is already in play order; sorting it would undo the point.
     if (gAutosort && !(mdl->support->mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT)) {
@@ -1115,12 +1108,6 @@ void menuUpdateHook()
             artIndexInvalidate();   // the listing is only as current as the device it was read from
             bgmInvalidateDefault();
             vcdInvalidateGameIds(); // ...and neither is a PS1 disc id read off the old media
-            // The memo is global, including directories on non-BDM sources. Do not reuse
-            // their PS1 lists until a scan has restored those lazy-ID paths.
-            for (int mode = 0; mode < MODE_COUNT; mode++) {
-                if (isMmceMode(mode) || mode == ETH_MODE || mode == UDPFS_MODE)
-                    libViewMarkDirty(mode);
-            }
         }
         // Consume the generation bump only if every hotplug-driven enqueue is ACCEPTED:
         // ioPutRequest can fail (queue blocked during teardown, allocation failure), and
@@ -1390,17 +1377,8 @@ int gArtAbandoned = 0;
 // bound in any sense that mattered; a launch pressed with covers queued simply waited for all of
 // them. Values below are the ORIGINAL INTENT expressed in real ticks. If delay() is ever given a
 // real time base, convert these with it -- do not just scale the numbers again.
-constexpr int LAUNCH_IO_DRAIN_TICKS = 40; // ~10 s; retained for the headless autolaunch path
-
-static void drainHandoffIo()
-{
-    // Refuse new requests before polling the existing queue. Unlike the legacy
-    // quarter-second spin, the launch-only wait yields and renders while work remains.
-    // Adapted from RIPPS2 build 70; keep the original exit/launch budgets in real time.
-    ioBlockOpsTimed(1, 0);
-    handoffWaitWhile([] { return ioHasPendingRequests() != 0; },
-                     gDeinitTerminal ? 1000u : 10000u, guiPumpHandoffFrame);
-}
+constexpr int EXIT_IO_DRAIN_TICKS = 4;    // ~1 s
+constexpr int LAUNCH_IO_DRAIN_TICKS = 40; // ~10 s, as the paragraph above always meant
 
 void deinitEx(int exception, int modeSelected, int modeSelected2)
 {
@@ -1408,14 +1386,15 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     gDeinitTerminal = policy.terminalCleanup;
 
     // Say something BEFORE the blocking teardown below, because it can hold this thread for the
-    // whole of the launch drain budget (~10 s) even when the device is slow. Measured on
+    // whole of LAUNCH_IO_DRAIN_TICKS (~10 s) and nothing repaints while it does. Measured on
     // hardware: roughly seven seconds of black screen between pressing X and the game's first
     // output, with a loading spinner visible for only the first instant. A user cannot tell that
     // from a freeze, and reasonably concludes the console has hung.
     //
     // This is the one place worth doing it: every launch and the exit path all funnel through here,
     // so a per-launch-leg banner would have to be repeated in each and would still miss some. The
-    // frame remains visible between redraws; the bounded drains below can pump the same icon.
+    // frame flips and then persists on its own -- nothing draws again until the handoff -- so one
+    // call covers the entire wait.
     //
     // A launch optionally converges the ambient field before the existing fade; terminal exits keep
     // just the fade. Eight fade frames (issue #85) prevent a hard cut to the status screen, using the
@@ -1426,7 +1405,7 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     //
     // The status screen is black with the theme's loading icon (guiRenderHandoffStep, gui.h), one step
     // along: 1 here, 2 when the drain is done, 3 when the modules are torn down. Step 3 is drawn into both
-    // buffers and is the last frame OPL draws; it can remain until the next program changes the GS. A
+    // buffers and is the last frame OPL draws; it stays up through the IOP reset and the game's load. A
     // plain fade to black here left the whole load on a black screen that read as a freeze.
     cacheHoldArtStarts();
     const int played = guiConsumeLaunchTransition();
@@ -1463,7 +1442,7 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     bgmQuiesce();
 
     // block all io ops, wait for the ones still running to finish (BOUNDED -- see the note above)
-    drainHandoffIo();
+    ioBlockOpsTimed(1, gDeinitTerminal ? EXIT_IO_DRAIN_TICKS : LAUNCH_IO_DRAIN_TICKS);
 
     // Drain is finished: one step along before the device teardown.
     guiRenderHandoffStep(2, 1);
@@ -1471,7 +1450,7 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     // JOIN the art worker before anything unmounts a device under it. Its RESULT IS LOAD-BEARING and
     // used to be thrown away: a 0 means a thread is still inside a device read, and the teardown
     // below is about to unmount that device and close its descriptors.
-    gArtAbandoned = !cacheEnd(gDeinitTerminal, guiPumpHandoffFrame);
+    gArtAbandoned = !cacheEnd(gDeinitTerminal);
     guiExecDeferredOps();
     if (gLaunchDiag)
         launchDiagMark(6); // io + art drain done -- the per-module teardown below runs next
@@ -1516,14 +1495,15 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     gDeinitTerminal = policy.terminalCleanup;
 
     // Say something BEFORE the blocking teardown below, because it can hold this thread for the
-    // whole of the launch drain budget (~10 s) even when the device is slow. Measured on
+    // whole of LAUNCH_IO_DRAIN_TICKS (~10 s) and nothing repaints while it does. Measured on
     // hardware: roughly seven seconds of black screen between pressing X and the game's first
     // output, with a loading spinner visible for only the first instant. A user cannot tell that
     // from a freeze, and reasonably concludes the console has hung.
     //
     // This is the one place worth doing it: every launch and the exit path all funnel through here,
     // so a per-launch-leg banner would have to be repeated in each and would still miss some. The
-    // frame remains visible between redraws; the bounded drains below can pump the same icon.
+    // frame flips and then persists on its own -- nothing draws again until the handoff -- so one
+    // call covers the entire wait.
     //
     // A launch optionally converges the ambient field before the existing fade; terminal exits keep
     // just the fade. Eight fade frames (issue #85) prevent a hard cut to the status screen, using the
@@ -1534,7 +1514,7 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     //
     // The status screen is black with the theme's loading icon (guiRenderHandoffStep, gui.h), one step
     // along: 1 here, 2 when the drain is done, 3 when the modules are torn down. Step 3 is drawn into both
-    // buffers and is the last frame OPL draws; it can remain until the next program changes the GS. A
+    // buffers and is the last frame OPL draws; it stays up through the IOP reset and the game's load. A
     // plain fade to black here left the whole load on a black screen that read as a freeze.
     cacheHoldArtStarts();
     const int played = guiConsumeLaunchTransition();
@@ -1571,7 +1551,7 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     bgmQuiesce();
 
     // block all io ops, wait for the ones still running to finish (BOUNDED -- see the note above)
-    drainHandoffIo();
+    ioBlockOpsTimed(1, gDeinitTerminal ? EXIT_IO_DRAIN_TICKS : LAUNCH_IO_DRAIN_TICKS);
 
     // Drain is finished: one step along before the device teardown.
     guiRenderHandoffStep(2, 1);
@@ -1579,7 +1559,7 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     // JOIN the art worker before anything unmounts a device under it. Its RESULT IS LOAD-BEARING and
     // used to be thrown away: a 0 means a thread is still inside a device read, and the teardown
     // below is about to unmount that device and close its descriptors.
-    gArtAbandoned = !cacheEnd(gDeinitTerminal, guiPumpHandoffFrame);
+    gArtAbandoned = !cacheEnd(gDeinitTerminal);
     guiExecDeferredOps();
     if (gLaunchDiag)
         launchDiagMark(6); // io + art drain done -- the per-module teardown below runs next

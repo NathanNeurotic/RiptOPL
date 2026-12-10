@@ -4,7 +4,7 @@
 
 [![Latest Stable](https://img.shields.io/badge/Latest%20Stable-176449?style=for-the-badge)](https://github.com/NathanNeurotic/RiptOPL/releases/latest) [![Latest Rolling](https://img.shields.io/badge/Latest%20Rolling-395362?style=for-the-badge)](https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling) [![RiptOPLite picker](https://img.shields.io/badge/RiptOPLite%20picker-20598a?style=for-the-badge)](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite) [![RetroAchievements Rolling](https://img.shields.io/badge/RetroAchievements%20Rolling-783d70?style=for-the-badge)](https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-ra)
 
-Start with Latest Stable for a first install. Choose Latest Rolling for recent changes, RiptOPLite to pick your features from the current rolling Lite release, or [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) Rolling to play with the PC companion.
+Start with Latest Stable for a first install. Choose Latest Rolling for recent changes, RiptOPLite to pick your features from the current rolling Lite release, or RetroAchievements Rolling to play with the PC companion.
 
 <!-- project-links:start (generated, see https://github.com/NathanNeurotic/NathanNeurotic/tree/main/project-links) -->
 <p align="center"><sub><b>RiptOPL</b> · <a href="https://github.com/NathanNeurotic/Launchstation">Launchstation</a> · <a href="https://github.com/NathanNeurotic/PS2-Servers">PS2-Servers</a> · <a href="https://github.com/NathanNeurotic/launcHER">launcHER</a> · <a href="https://github.com/NathanNeurotic/Simple-Media-System">Simple-Media-System</a> · <a href="https://github.com/NathanNeurotic/POPSLoader">POPSLoader</a> · <a href="https://github.com/NathanNeurotic/PS2SP">PlayStation 2 Software Plaza</a></sub></p>
@@ -15,7 +15,7 @@ Start with Latest Stable for a first install. Choose Latest Rolling for recent c
 
 <!-- experimental-notice:start (same words on the site, the wiki and every release description) -->
 > [!WARNING]
-> ## [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) and IGR Menu are Experimental, Regular Build Kit Recommended for Best Reliability and Compatibility.
+> ## RetroAchievements and IGR Menu are Experimental, Regular Build Kit Recommended for Best Reliability and Compatibility.
 > **Upgrading from stable 1.0.3?** Its updater can freeze. Manually install the matching build from the [latest stable release](https://github.com/NathanNeurotic/RiptOPL/releases/latest) once; see [Check for Updates](docs/CHECK-FOR-UPDATES.md).
 > Regular Build Kit: `RIPTOPL-<version>.zip` from the [latest release](https://github.com/NathanNeurotic/RiptOPL/releases/latest).
 <!-- experimental-notice:end -->
@@ -57,7 +57,7 @@ A heartfelt thank you to developers who have contributed pull requests directly 
 ### [@dnunezx](https://github.com/dnunezx) (darkladark) of [LUNA](https://github.com/dnunezx/LUNA)
 - **[#733](https://github.com/NathanNeurotic/Open-PS2-Loader/pull/733)** (`Cover art flow`): **PSBBN Flow** — Contributed [LUNA](https://github.com/dnunezx/LUNA)'s Collection display and its perspective cover animation (`src/opluna_collection.c`) to the legacy Open-PS2-Loader edition. RiptOPL's built-in PSBBN Flow theme (`src/gfx/psbbnflow.cpp`) is his work, ported from that PR; the regular Coverflow is [KrahJohlito](https://github.com/KrahJohlito)'s.
 
-> **C++ / ps2build edition:** This repository is RiptOPL's main line. The C codebase continues as the [legacy Open-PS2-Loader edition](https://github.com/NathanNeurotic/Open-PS2-Loader). One pinned **ps2build SDK** supports the current release channels: standard **RiptOPL** on LLVM/Clang (`rolling`), **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))** on GCC (`rolling-ra`), and **RiptOPLite / RiptOPLite RA** on GCC (`rolling-lite`). All share the same built-in theme. Korium, IncebtIon, and the separate RiptOPLLVM release are historical channels; both compilers remain CI validation targets. See the [release contract](ROLLING_RELEASE.md), [migration checkpoint](docs/MIGRATION-CHECKPOINT-2026-10-12.md), [parity ledger](docs/UPSTREAM-PARITY-2026-10-12.md), [documentation site](https://nathanneurotic.github.io/RiptOPL/) and [wiki](https://github.com/NathanNeurotic/RiptOPL/wiki). A passing build does not establish hardware acceptance; test the exact edition and commit on your console.
+> **C++ / ps2build edition:** This repository is RiptOPL's main line. The C codebase continues as the [legacy Open-PS2-Loader edition](https://github.com/NathanNeurotic/Open-PS2-Loader). One pinned **ps2build SDK** supports the current release channels: standard **RiptOPL** on LLVM/Clang (`rolling`), **RetroAchievements** on GCC (`rolling-ra`), and **RiptOPLite / RiptOPLite RA** on GCC (`rolling-lite`). All share the same built-in theme. Korium, IncebtIon, and the separate RiptOPLLVM release are historical channels; both compilers remain CI validation targets. See the [release contract](ROLLING_RELEASE.md), [migration checkpoint](docs/MIGRATION-CHECKPOINT-2026-10-12.md), [parity ledger](docs/UPSTREAM-PARITY-2026-10-12.md), [documentation site](https://nathanneurotic.github.io/RiptOPL/) and [wiki](https://github.com/NathanNeurotic/RiptOPL/wiki). A passing build does not establish hardware acceptance; test the exact edition and commit on your console.
 
 **An [Open PS2 Loader](https://github.com/ps2homebrew/Open-PS2-Loader) fork — aiming to be the "definitive build."**
 <br>
@@ -122,7 +122,7 @@ See [interface captures and artwork credits](docs/UI-CAPTURES.md) and the [contr
 Compare full kits and standalone loaders in the [download table](https://nathanneurotic.github.io/RiptOPL/releases.html#channels).
 
 The three current ps2build release channels are **RiptOPL** (`rolling`, LLVM/Clang),
-**[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))** (`rolling-ra`, GCC), and **RiptOPLite / RiptOPLite RA**
+**RetroAchievements** (`rolling-ra`, GCC), and **RiptOPLite / RiptOPLite RA**
 (`rolling-lite`, GCC). All variants share the same built-in multi-view theme.
 Korium, IncebtIon and RiptOPLLVM are historical releases, not current editions.
 GCC and LLVM remain mandatory CI validation targets; a successful build does not
@@ -136,10 +136,10 @@ builds remain Actions artifacts. See [release channels and packaging](ROLLING_RE
 
 **Moving from Korium, IncebtIon or RiptOPLLVM?** Install the current full kit once to switch channels. Back up your settings and saves, then copy the updated companion folders from the kit for the cores you use.
 
-**Updating:** published RiptOPL, [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) and RiptOPLite builds use
+**Updating:** published RiptOPL, RetroAchievements and RiptOPLite builds use
 **Check for Updates** to download a verified replacement for their own configuration
 (debug and bug-report builds have no updater).
-The updater preserves packed or unpacked format, including [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) ELFs
+The updater preserves packed or unpacked format, including RetroAchievements ELFs
 launched from a qualified APA path such as `hdd0:__system:pfs:/launcher/RIPTOPL-RA.ELF`.
 A successful update also writes the new build number to `version.txt` beside the ELF.
 See [Check for Updates](docs/CHECK-FOR-UPDATES.md) for supported paths and first-time setup.
@@ -162,7 +162,7 @@ edition is merged, including the RA browser, client and ORBIT integration; see t
 
 ### Minimal startup path
 
-1. Extract the archive for the standard RiptOPL or [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) edition (Lite has device-specific standalone ELFs). Copy the supplied app folder under `APPS/` to your device, or import its matching `.psu` with a PS2 save manager. See the [download contract](ROLLING_RELEASE.md#download-contract) for the three ps2build release channels and their contents.
+1. Extract the archive for the standard RiptOPL or RetroAchievements edition (Lite has device-specific standalone ELFs). Copy the supplied app folder under `APPS/` to your device, or import its matching `.psu` with a PS2 save manager. See the [download contract](ROLLING_RELEASE.md#download-contract) for the three ps2build release channels and their contents.
 2. Copy `ART/` to the device's artwork directory. For Neutrino, copy the complete `neutrino/` folder to `mc0:/neutrino/` or `mc1:/neutrino/`. Install the `POPS/` and `EMBER/` companions for PS1 as described in [PS1 games](#ps1-games-two-cores-one-list). The PSU contains the app files only.
 3. Prepare your game's source: `CD/` or `DVD/` for folder-based PS2 libraries, HDLoader partitions for APA, or `games.csv` for HTTP. See [How to use](#how-to-use).
 4. In **Settings → Game Sources**, enable the device and its start mode. For a network source, set **Network Connectivity** to **Manual** or **Auto** and pick the **Protocol** under it, then enter your server's settings in **Network**.
@@ -172,7 +172,7 @@ edition is merged, including the RA browser, client and ORBIT integration; see t
 ### Known limitations
 
 - **HTTP:** implemented and host-tested, but not yet tested on PS2 hardware. ISO only; no VMC, Neutrino or PS1. DVD9 probing is implemented but unproven. [HTTP guide](docs/HTTP.md).
-- **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)):** a separate development package; the console integration has not been hardware-tested. It requires [xeRAbora v2.4.0](https://github.com/hacan359/xerabora/releases/tag/v2.4.0) or v1.0.1 (alpha.17 or later) on a PC and OPL-core launching. Update the loader and PC client together and run **RA: check game support** again for each game. The RA build includes main-menu actions to check and launch a physical PS2 disc with achievements; this path also needs hardware validation. Keep games you play with achievements on a local device — upstream reports on hardware that a game with an achievement set stops loading about a minute in from a network share. [RA guide](docs/RETROACHIEVEMENTS.md).
+- **RetroAchievements:** a separate development package; the console integration has not been hardware-tested. It requires [xeRAbora v2.4.0](https://github.com/hacan359/xerabora/releases/tag/v2.4.0) or v1.0.1 (alpha.17 or later) on a PC and OPL-core launching. Update the loader and PC client together and run **RA: check game support** again for each game. The RA build includes main-menu actions to check and launch a physical PS2 disc with achievements; this path also needs hardware validation. Keep games you play with achievements on a local device — upstream reports on hardware that a game with an achievement set stops loading about a minute in from a network share. [RA guide](docs/RETROACHIEVEMENTS.md).
 - **i.LINK:** native OPL, the bundled Neutrino driver and POPStarter retry transient configuration ROM reads after reset. The reported enclosure still needs a passing console retest. Use the current kit's `neutrino/` and `POPS/` folders when testing. [i.LINK issue](https://github.com/NathanNeurotic/RiptOPL/issues/86).
 - **Core switching is source-dependent.** HTTP uses OPL. SMB, NFS, UDPFS and UDPBD follow the global Loader Core unless a game picks its own. In RA editions, UDPFS Files and Image default to Neutrino, with `<OPL>` available per game. See the [source table](#introduction), [SMB through Neutrino](docs/NEUTRINO.md#smb-through-neutrino-experimental) and [NFS through Neutrino](docs/NEUTRINO.md#nfs-through-neutrino-experimental).
 - **Neutrino over SMB or NFS is experimental.** Standard kits now select the newest published upstream archive, including [v1.9.0-beta](https://github.com/ps2max32/neutrino/releases/tag/v1.9.0-beta), which includes both drivers. Games fall back to the OPL core if the installed Neutrino is missing the required backend or the game needs an unsupported image or VMC.
@@ -492,7 +492,7 @@ and then, still holding them, press the second half:
 
 The console's own power button works too: **one press** powers off, **two presses** reset.
 
-**In-Game Menu (beta)** (*Settings -> Game Launching*, off by default; from [akilluminati47](https://gitlab.com/akilluminati247)'s [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2)): with it on, the reset combination pauses an OPL-core game under a panel with **Resume**, **Cheats** (switch the game's cheats on or off while playing), **Achievements** ([RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) editions), **Exit Game** and **Power Off**. The pause is silent and Resume gives back the exact picture. PCSX2 and games the menu cannot draw on keep the plain combination. NOT TESTED on hardware; see [docs/IGR.md](docs/IGR.md#the-in-game-menu-beta).
+**In-Game Menu (beta)** (*Settings -> Game Launching*, off by default; from [akilluminati47](https://gitlab.com/akilluminati247)'s [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2)): with it on, the reset combination pauses an OPL-core game under a panel with **Resume**, **Cheats** (switch the game's cheats on or off while playing), **Achievements** (RetroAchievements editions), **Exit Game** and **Power Off**. The pause is silent and Resume gives back the exact picture. PCSX2 and games the menu cannot draw on keep the plain combination. NOT TESTED on hardware; see [docs/IGR.md](docs/IGR.md#the-in-game-menu-beta).
 
 Three cases where the combinations do nothing, all expected: before the game has opened a controller
 (the hook patches the game's own pad-open call - `scePadPortOpen` or `scePad2CreateSocket`), when
@@ -1083,15 +1083,15 @@ With special and sincere thanks to:
   unique features and unmerged work alive. Thank you.
 - **[bbsan2k](https://github.com/bbsan2k)** — for the **MMCE (Memory Card Mass Storage) protocol** that makes SD-via-memory-card
   loading through the PS2's memory-card slot possible. OPL's MMCE support builds directly on it.
-- **[hacan359 (yoba)](https://github.com/hacan359)** — for **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) on real PS2 hardware** and the
+- **[hacan359 (yoba)](https://github.com/hacan359)** — for **RetroAchievements on real PS2 hardware** and the
   **[xeRAbora PC client (v2.4.0)](https://github.com/hacan359/xerabora/releases/tag/v2.4.0)** (MIT). The console identifies the
   game and streams the memory addresses its achievements watch; [xeRAbora](https://github.com/hacan359/xerabora) handles rcheevos, the
-  [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) service, and login. RiptOPL implements the published wire protocol in its
+  RetroAchievements service, and login. RiptOPL implements the published wire protocol in its
   `RIPTOPL-RetroAchievements-*.zip` build, which includes a shortcut to xeRAbora.
 - **[oMrRexD](https://github.com/oMrRexD)** — for the critical **thread-safe font subsystem fix**
   ([#789](https://github.com/NathanNeurotic/Open-PS2-Loader/pull/789)) eliminating the boot-freeze
   race condition on real hardware (111 consecutive clean boots verified), and the decisive **real-hardware
-  [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) stabilization pass** behind PRs [#702](https://github.com/NathanNeurotic/Open-PS2-Loader/pull/702)–[#705](https://github.com/NathanNeurotic/Open-PS2-Loader/pull/705):
+  RetroAchievements stabilization pass** behind PRs [#702](https://github.com/NathanNeurotic/Open-PS2-Loader/pull/702)–[#705](https://github.com/NathanNeurotic/Open-PS2-Loader/pull/705):
   tracing the ee_core stack corruption, restoring MMCE's in-game DEV9 dependency, making cold telemetry launches
   bring networking up safely, and putting the RA controls back where they are actually read and saved. The fixes were
   narrow, well-tested, and explicitly kept from contaminating normal build behavior.
@@ -1159,7 +1159,7 @@ work it is built on:
 Enormous thanks to the testers who run rolling builds on real consoles and file the
 reports that shape the fixes — **eliminator1403, [lucaslmgv](https://github.com/lucaslmgv), [AndrewBento](https://github.com/AndrewBento), [AcidReach](https://github.com/AcidReach), bodvenomz,
 [nuno6573](https://github.com/nuno6573), [zackcage6](https://github.com/zackcage6), [Blade1984](https://github.com/Blade1984), Aislinn🏳️‍⚧️, FifthFox, [jennyjan107-web](https://github.com/jennyjan107-web), Ethyls,
-Davood TiTaN, Volventura and [Rmarinho01](https://github.com/Rmarinho01)**.
+Davood TiTaN and Volventura**.
 
 ### The upstream project
 

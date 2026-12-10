@@ -242,30 +242,6 @@ int main()
     }
 
     // ---- failure modes ---------------------------------------------------------------------------------
-    // Execute the real buffered reader and CFG parser with a read fault after one complete line.
-    // A failed refill is not a successful EOF, and the incomplete line must not become a setting.
-    {
-        const char data[] = "Title=Complete\nDescription=truncated";
-        file_buffer_t *buffer = openFileBufferBuffer(0, data, sizeof(data) - 1);
-        CHECK(buffer != NULL);
-        int fd = open((dir + "partial.cfg").c_str(), O_RDWR | O_CREAT | O_TRUNC, 0600);
-        CHECK(fd >= 0);
-        CHECK(close(fd) == 0);
-        buffer->fd = fd; // deterministic EBADF when the real reader refills
-        config_set_t *partial = configAlloc(0, NULL, (dir + "partial.cfg").c_str());
-        CHECK(configReadFileBuffer(buffer, partial) == 0);
-        CHECK(buffer->readError && !partial->readMissing());
-        CHECK(str(partial, "Title") == "Complete");
-        CHECK(str(partial, "Description") == "<none>");
-        closeFileBuffer(buffer);
-        configFree(partial);
-
-        // A normal final line without a newline still parses successfully.
-        config_set_t *complete = configAlloc(0, NULL, (dir + "partial.cfg").c_str());
-        CHECK(configReadBuffer(complete, data, sizeof(data) - 1) == 1);
-        CHECK(str(complete, "Description") == "truncated");
-        configFree(complete);
-    }
     config_set_t *e = configAlloc(CONFIG_GAME, NULL, (char *)(dir + "no/such/dir/e.cfg").c_str());
     CHECK(configRead(e) == 0); // unreadable file: reports failure, no crash
 

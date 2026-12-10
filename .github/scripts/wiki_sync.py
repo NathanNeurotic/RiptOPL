@@ -32,7 +32,7 @@ CREATOR_BANNER = (f"[![Make your own RiptOPL theme: drag things around on a live
                   f"**[Open the Theme Creator]({CREATOR})** · [Browse community themes]({GALLERY})\n\n")
 # The maintainer's notice (2026-11-28), first on the wiki's Home and atop the sidebar of every page. Same
 # words as the README, the site and every release description (tools/release_table.py); keep them exact.
-EXPERIMENTAL_NOTICE = ("[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) and IGR Menu are Experimental, Regular Build Kit Recommended for Best "
+EXPERIMENTAL_NOTICE = ("RetroAchievements and IGR Menu are Experimental, Regular Build Kit Recommended for Best "
                        "Reliability and Compatibility.")
 NOTICE_BANNER = (f"> [!WARNING]\n> ## {EXPERIMENTAL_NOTICE}\n>\n"
                  f"> Regular Build Kit: `RIPTOPL-<version>.zip` from the [Releases]({REPO}/releases/latest) page.\n\n")

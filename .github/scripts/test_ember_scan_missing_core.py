@@ -147,7 +147,7 @@ static int fake_errno;
 @ENTRY@
 
 struct dirent { char d_name[256]; };
-typedef struct { int isGames; int hasImage; int isTomba; int isMultiTrack; int pos; } DIR;
+typedef struct { int isGames; int hasImage; int isTomba; int pos; } DIR;
 
 static const char *coreFile;           /* the one path open() accepts; NULL = ember.elf missing */
 static int gamesOpens;                 /* does EMBER/games open at all? */
@@ -155,13 +155,11 @@ static int gamesErrno;                 /* errno when it does not */
 static const char *const *gameNames;   /* its entries; "file_*" are files, "empty_*" folders hold no image */
 static int childOpenError, parentReadError, childReadError;
 static int statProbeFailure;
-static int multiTrackReads;
 static DIR gamesDir, probeDir;
 static struct dirent ent, probeEnt;    /* separate storage: a probe reads WHILE the games dir is mid-enumeration */
 #define GAMES_PATH "mass0:/EMBER/games"
 
-static int coreProbes;
-static int open(const char *path, int flags) { (void)flags; ++coreProbes; return coreFile != NULL && !strcmp(path, coreFile) ? 3 : -1; }
+static int open(const char *path, int flags) { (void)flags; return coreFile != NULL && !strcmp(path, coreFile) ? 3 : -1; }
 static int close(int fd) { (void)fd; return 0; }
 static int fake_stat(const char *path, struct stat *st)
 {
@@ -173,7 +171,7 @@ static int fake_stat(const char *path, struct stat *st)
 static DIR *opendir(const char *path)
 {
     size_t n = strlen(GAMES_PATH);
-    if (!strcmp(path, GAMES_PATH) || !strcmp(path, "mmce0:/EMBER/games")) {
+    if (!strcmp(path, GAMES_PATH)) {
         if (!gamesOpens) {
             errno = gamesErrno;
             return NULL;
@@ -187,7 +185,6 @@ static DIR *opendir(const char *path)
         probeDir.isGames = 0;
         probeDir.hasImage = strncmp(path + n + 1, "empty_", 6) != 0;
         probeDir.isTomba = strcmp(path + n + 1, "Tomba!") == 0;
-        probeDir.isMultiTrack = strcmp(path + n + 1, "MultiTrack") == 0;
         probeDir.pos = 0;
         return &probeDir; /* a game folder answers its probe */
     }
@@ -199,13 +196,6 @@ static struct dirent *readdir(DIR *d)
 {
     if ((d->isGames && parentReadError && d->pos >= (parentReadError==2 ? 3 : 0)) || (!d->isGames && childReadError)) { errno=EIO; return NULL; }
     if (!d->isGames) {
-        if (d->isMultiTrack) {
-            multiTrackReads++;
-            if (d->pos == 3)
-                return NULL;
-            snprintf(probeEnt.d_name, sizeof(probeEnt.d_name), "%s", d->pos++ < 2 ? "track.bin" : "game.cue");
-            return &probeEnt;
-        }
         /* a folder probe: the folder holds "game.cue" unless it is an empty_ folder */
         if (!d->hasImage || d->pos != 0)
             return NULL;
@@ -225,21 +215,15 @@ static int closedir(DIR *d) { (void)d; return 0; }
 static int fails;
 static const char *const games[] = {".", "..", "Alpha", "Beta", "empty_GroupVMC", "file_readme.txt", NULL};
 static const char *const vaporGames[] = {"Tomba!", NULL};
-static const char *const multiTrackGames[] = {"MultiTrack", NULL};
 
-static void expect(const char *what, const char *core, int opens, int err, int want, const char *prefix)
+static void expect(const char *what, const char *core, int opens, int err, int want)
 {
     cue_entry_t *list = NULL;
     coreFile = core;
     gamesOpens = opens;
     gamesErrno = err;
     gameNames = games;
-    coreProbes = 0;
-    int got = cueScanDir(prefix, &list);
-    if ((!opens && strncmp(prefix, "mass", 4) && (err == 0 || err == EPERM)) ? coreProbes == 0 : coreProbes != 0) {
-        printf("FAIL %s: unexpected core probes %d\n", what, coreProbes);
-        fails++;
-    }
+    int got = cueScanDir("mass0:/", &list);
     if (got != want) {
         printf("FAIL %s: cueScanDir returned %d, expected %d\n", what, got, want);
         fails++;
@@ -255,23 +239,21 @@ int main(void)
 {
     const char *core = "mass0:/EMBER/ember.elf";
 
-    expect("core present, games listed", core, 1, 0, 2, "mass0:/");
-    expect("core MISSING still lists the game folders", NULL, 1, 0, 2, "mass0:/");
-    expect("FatFs missing path is empty", NULL, 0, 5, 0, "mass0:/");
-    expect("FatFs missing file is empty", core, 0, 4, 0, "mass0:/");
-    expect("FatFs internal error preserves list", core, 0, 2, -1, "mass0:/");
-    expect("FatFs disk error preserves list", NULL, 0, 1, -1, "mass0:/");
-    expect("legacy driver ambiguous missing core remains empty", NULL, 0, EPERM, 0, "mmce0:/");
-    expect("POSIX missing path is empty", NULL, 0, ENOENT, 0, "mmce0:/");
-    expect("POSIX I/O error preserves list", NULL, 0, EIO, -1, "mmce0:/");
+    expect("core present, games listed", core, 1, 0, 2);
+    expect("core MISSING still lists the game folders", NULL, 1, 0, 2);
+    expect("core missing, no EMBER folder (ENOENT) is empty", NULL, 0, ENOENT, 0);
+    expect("core missing, driver collapses errno: still empty, never -1", NULL, 0, EPERM, 0);
+    expect("core missing, definite I/O failure preserves list", NULL, 0, EIO, -1);
+    expect("core present, absent games folder is empty", core, 0, ENOENT, 0);
+    expect("core present, unreadable games folder keeps the last-good list", core, 0, EIO, -1);
 
-    childOpenError=1; expect("child open EIO",core,1,0,-1, "mass0:/"); childOpenError=0;
-    parentReadError=1; expect("parent readdir EIO",core,1,0,-1, "mass0:/"); parentReadError=0;
-    parentReadError=2; expect("parent EIO after one good game",core,1,0,-1, "mass0:/"); parentReadError=0;
-    childReadError=1; expect("child readdir EIO",core,1,0,-1, "mass0:/"); childReadError=0;
+    childOpenError=1; expect("child open EIO",core,1,0,-1); childOpenError=0;
+    parentReadError=1; expect("parent readdir EIO",core,1,0,-1); parentReadError=0;
+    parentReadError=2; expect("parent EIO after one good game",core,1,0,-1); parentReadError=0;
+    childReadError=1; expect("child readdir EIO",core,1,0,-1); childReadError=0;
     /* RiptOPL #594: an entry that neither opens nor stats (BDM FatFs lists an exFAT name outside its
      * code page as "?") is skipped; the folders that do open still list. */
-    statProbeFailure=1; expect("an entry that neither opens nor stats is skipped",core,1,0,2, "mass0:/"); statProbeFailure=0;
+    statProbeFailure=1; expect("an entry that neither opens nor stats is skipped",core,1,0,2); statProbeFailure=0;
 
     /* Exact USB layout reported by Vapor: mass0:/EMBER/games/Tomba!/CDROM.CUE,
      * with an uppercase disc suffix and an exclamation mark in the folder name. */
@@ -286,15 +268,6 @@ int main(void)
         fails++;
     }
     free(vaporList);
-    gameNames = multiTrackGames;
-    cue_entry_t *multiTrackList = NULL;
-    int multiTrackCount = cueScanDir("mass0:/", &multiTrackList);
-    if (multiTrackCount != 1 || multiTrackList == NULL ||
-        multiTrackList[0].image != CUE_IMAGE_PENDING || multiTrackReads != 1) {
-        puts("FAIL: a BIN should confirm the row without enumerating the remaining tracks");
-        fails++;
-    }
-    free(multiTrackList);
     /* Large libraries are no longer clipped at 2048 folders. */
     static char largeNames[2200][24];
     static const char *largeGames[2201];

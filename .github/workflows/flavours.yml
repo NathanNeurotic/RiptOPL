@@ -43,11 +43,6 @@ jobs:
           python3 .github/scripts/test_riptoplite.py
           python3 .github/scripts/test_game_size_fallback.py
           python3 .github/scripts/test_ps1_duplicates.py
-          python3 .github/scripts/test_info_size_ps1.py
-          python3 .github/scripts/test_ps1_retrogem_metadata.py
-          python3 .github/scripts/test_retrogem_ember.py
-          python3 .github/scripts/test_ember_disc_selection.py
-          python3 .github/scripts/test_ember_scan_missing_core.py
           python3 .github/scripts/test_list_cfg_text.py
           python3 .github/scripts/test_menu_crash_catcher.py
           python3 .github/scripts/test_config_save_integrity.py
@@ -157,8 +152,6 @@ jobs:
         run: python3 .github/scripts/test_vmode_confirm.py
       - name: Check that leaving a 704-wide, 720p or 1080i mode gives the GUI thread its priority back
         run: python3 .github/scripts/test_hires_thread_priority.py
-      - name: Check bounded cooperative launch-handoff waits
-        run: python3 .github/scripts/test_launch_handoff_wait.py
       - name: Check that the 480i/576i HIRES modes draw inside a 4:3 safe area
         run: python3 .github/scripts/test_vmode_safe_area.py
       - name: Check that the flicker-filtered HIRES modes blend each line with the next in the merge circuit

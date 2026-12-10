@@ -22,20 +22,6 @@ thm_free = themes[free_start:themes.index('\n}\n', free_start)]
 failures = []
 if 'rmDiscardFrame' in publish:
     failures.append('the theme publish flips HIRES to an empty frame (black until the next frame)')
-# Terminal teardown must preserve the final launch frame too. Both teardown paths
-# release the theme before stopping the renderer, which drains the HIRES replay
-# before flushing deferred pixel frees.
-shutdown = re.search(r'^void thmEnd\(void\)\n\{.*?^\}', themes, re.M | re.S).group(0)
-if 'rmDiscardFrame(' in shutdown:
-    failures.append('terminal theme shutdown flips HIRES to an empty frame after the loading icon')
-if 'thmFree(gTheme);' not in shutdown:
-    failures.append('terminal theme shutdown no longer releases the theme')
-opl = (root / 'src/app/opl.cpp').read_text()
-if len(re.findall(r'thmEnd\(\);\s*rmEnd\(\);', opl)) != 2:
-    failures.append('both handoff paths must stop the renderer after releasing the theme')
-renderer_end = re.search(r'^void Renderer::end\(void\)\n\{.*?^\}', renderer, re.M | re.S).group(0)
-if not (renderer_end.index('gsKit_hires_deinit_global(') < renderer_end.index('gsKit_TexManager_flush(')):
-    failures.append('HIRES replay must stop before pending pixel frees are flushed')
 if not (publish.index('gTheme = newT;') < publish.index('thmFree(curT);') < publish.index('host::ui().unlock();')):
     failures.append('the theme publish no longer swaps and frees the old theme under the GUI lock')
 if 'rmReleaseTexture(' not in thm_free or re.search(r'\bfree\([^)]*->Mem\)|texFree\(', thm_free):
@@ -54,4 +40,4 @@ if failures:
     for failure in failures:
         print('FAIL:', failure)
     sys.exit(1)
-print('PASS: theme publish and terminal shutdown avoid empty HIRES flips; old pixels go through the texture manager')
+print('PASS: the theme publish keeps the last frame up (no flip to an empty frame); old pixels go through the texture manager')

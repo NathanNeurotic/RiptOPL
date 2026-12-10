@@ -69,8 +69,8 @@
      be passed. That is why the games live under the ember.elf's own directory, and why there is
      deliberately no POPSTARTER-style "Ember device" picker -- such a control could not work.
 
-  POSIX directory IO for ordinary paths; UDPFS size accounting uses raw directory records
-  to reuse the file statistics supplied by DREAD.
+  POSIX directory IO only (opendir/readdir/closedir), like vcdsupport.c: the newlib port rejects
+  direct fileXio use from these paths.
 */
 
 #ifndef __CUESUPPORT_H
@@ -96,7 +96,7 @@ typedef struct cue_disc_list
     char names[CUE_MAX_DISCS][CUE_NAME_MAX];
 } cue_disc_list_t;
 
-// Optional manifest: 0 = no discs.txt (folder launch), >0 = ordered CUE entries, -1 = unreadable or
+// Launch-time only: 0 = no discs.txt (folder launch), >0 = ordered CUE entries, -1 = unreadable or
 // malformed. Only a successful result allocates *outList; the caller frees it.
 int cueReadDiscList(const char *devPrefix, const char *folder, cue_disc_list_t **outList);
 // "<folder>/<disc>" for Ember, and the disc's device path, without changing the folder identity.
@@ -120,20 +120,20 @@ int cuePrepareLaunch(const char *devPrefix, const char *folder, const char *embe
 // through Ember, and nothing else about them differs. ISO_GAME_EXTENSION_MAX is 4, so it fits.
 #define CUE_ROW_EXTENSION ".CUE"
 
-// Ember's image preference (.cue, then .exe, then .bin). A library scan can
-// confirm a game before it knows the format; Info resolves that for the selected row.
+// Which image Ember boots from a game folder, in Ember's own order (.cue, then .exe, then .bin).
+// The scan learns it from the opendir it already pays for and keeps it in the row's otherwise
+// unused `media` byte, so the info screen's #Format badge costs no device IO. 0 = not known.
 enum {
     CUE_IMAGE_NONE = 0,
     CUE_IMAGE_CUE,
     CUE_IMAGE_EXE,
-    CUE_IMAGE_BIN,
-    CUE_IMAGE_PENDING
+    CUE_IMAGE_BIN
 };
 
 typedef struct
 {
     char name[CUE_NAME_MAX]; // game FOLDER name under EMBER/games/ -- the launch argument and identity
-    u8 image;                // CUE_IMAGE_CUE or CUE_IMAGE_PENDING during discovery
+    u8 image;                // CUE_IMAGE_*: what Ember will boot from this folder
 } cue_entry_t;
 
 
@@ -176,9 +176,8 @@ void cueApplySettings(const char *devPrefix, const char *name, config_set_t *con
 // Returns 1 when an image is present, 0 when the folder is readable and holds none, and 1 when the
 // folder cannot be read at all (never block a launch on a probe that itself failed).
 int cueGameHasImage(const char *devPrefix, const char *name);
-// Total MiB of the .bin tracks for Info and the preferred image type in the same walk.
-// An unreadable folder returns zero and leaves the supplied image type unchanged.
-unsigned int cueGameSizeMB(const char *devPrefix, const char *name, u8 &image);
+// Total MiB of the .bin tracks in an Ember game folder (info-screen #Size); 0 if unreadable.
+unsigned int cueGameSizeMB(const char *devPrefix, const char *name);
 
 // The exact image Ember would select for this folder (.cue, then .exe, then .bin). 1 and the full
 // path, 0 if readable but empty, -1 if the folder could not be probed. Identity stays the folder.
@@ -196,9 +195,8 @@ void cuePrepareRetroGemBarcode(const char *devPrefix, const char *name);
 // 1 when a published row is an Ember title rather than a POPSTARTER one. THE row-kind test; use it
 // for launch dispatch and art fallback instead of asking which view the page is on.
 int cueIsCueEntry(const base_game_info_t *game);
-// "CUE" / "EXE" / "BIN" for a resolved #Format badge, or NULL while the format is unknown.
+// "CUE" / "EXE" / "BIN" -- the #Format badge an Ember row shows -- or NULL when the scan did not record it.
 const char *cueImageFormat(const base_game_info_t *game);
-const char *cueImageFormat(u8 image);
 
 
 // Rename an Ember game by renaming its FOLDER under EMBER/games/. The folder name IS the identity
@@ -228,13 +226,6 @@ int ps1GameListNeedsRetry(void);
 // already-visible rows without introducing a second, permanent per-core cache.
 // cuePrefix, when not NULL, is where the Ember half is read instead (ETH's SMB Ember Share, smb1:).
 int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount, const char *cuePrefix = NULL);
-// First-read cache for filesystem sources; subsequent reads always enumerate.
-// Explicit refresh retires the first-read opportunity even while a source is offline.
-void ps1CacheForceRefresh(int mode);
-// A UI filter change retires the cache-write eligibility of an in-flight scan.
-void ps1CacheFiltersChanged(void);
-int ps1ReadCachedList(const char *root, base_game_info_t **outGames, int previousCount,
-                      int mode, int bit, int readOnly, int emberOnly = 0, const char *cuePrefix = NULL);
 /* Interface > PS1 Duplicates over rows = vcdCount VCD rows then cueCount Ember rows (PS1_DUP_*).
    Returns the rows kept, packed in order; `parallel` (stride bytes per row, or NULL) follows them. */
 int ps1DropTwins(base_game_info_t *rows, void *parallel, size_t stride, int vcdCount, int cueCount, int prefer);

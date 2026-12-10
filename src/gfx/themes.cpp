@@ -2335,9 +2335,7 @@ char *thmGetFilePath(int themeID)
 
 void thmEnd(void)
 {
-    // Terminal teardown follows the last handoff frame. Flipping to an empty HIRES
-    // queue here can erase the loading icon. The texture manager retains any pixels
-    // still referenced by the replay until rmEnd() stops it and flushes pending frees.
+    rmDiscardFrame();
     gridReleaseGlyphs();
     thmFree(gTheme);
     gCatalog.end();

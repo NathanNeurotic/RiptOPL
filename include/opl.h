@@ -608,11 +608,6 @@ BLURT output char blurttext[128];
 #define COVER_SHAPE_PS1   2
 #define COVER_SHAPE_APP   3
 extern int gCoverShape;
-// PS1 device-list artwork key selection (not a game identity or launch setting).
-#define PS1_ART_AUTO 0
-#define PS1_ART_ID   1
-#define PS1_ART_NAME 2
-extern int gPs1ArtNaming;
 // Cover Art: Normal (ART/<id>_COV), PSBBN (ART/PSBBN/<id>, the square PSBBN Art Database pictures LUNA uses, the Normal
 // cover when a game has none) or Crop (FifthFox: every Normal cover with its logo strip cut off, in one box a little
 // shorter than a PS2 case, whatever Cover Shape says).

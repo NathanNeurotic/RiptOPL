@@ -335,7 +335,7 @@ class StableReleaseTests(unittest.TestCase):
 
             # Notes: the recommended downloads first, then every file in the generated tables.
             # The shared buttons lead, followed by the notice and this release's regular kit.
-            notice = ("> [!WARNING]\n> ## [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) and IGR Menu are Experimental, Regular Build Kit "
+            notice = ("> [!WARNING]\n> ## RetroAchievements and IGR Menu are Experimental, Regular Build Kit "
                       "Recommended for Best Reliability and Compatibility.\n>\n> Regular Build Kit: "
                       "[RIPTOPL-v1.3.0-4400.zip](https://github.com/NathanNeurotic/RiptOPL/releases/download/v1.3.0/"
                       "RIPTOPL-v1.3.0-4400.zip)\n\n")

@@ -290,7 +290,7 @@ def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
     support = [name for name in sorted(set(names)) if release_table.loader_part(name, version) is None
                and name not in release_table.LEGACY_UNPACKED]
     support_links = " · ".join(release_table.link(downloads, name) for name in support)
-    return release_table.link_ra_mentions(
+    return (
         release_table.notice(kit)
         + release_table.CHANGELOG_OPEN
         + f"**RiptOPLite** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
