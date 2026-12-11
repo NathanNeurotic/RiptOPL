@@ -14,9 +14,20 @@ Titles must be valid UTF-8 without control characters. Leading/trailing spaces
 and tabs are trimmed. Long titles are shortened at a character boundary to fit
 the 128-byte title buffer. Glyph display depends on the selected font.
 
-Enabling this setting reads a CFG for each game when refreshing a list. Large
-or network libraries can take longer to refresh. Reads run on the IO worker;
-rendering and sorting use an owned cache and perform no configuration IO.
+Title lookups run on the I/O worker. Rendering and sorting use cached results.
+Large libraries can take longer to refresh.
+
+On UDPFS, the PS1 title pass lists the shared `CFG` directory once. It checks
+name-based titles first and uses known disc IDs for serial-based titles. If
+the directory is missing or contains no serial filenames, the title pass skips
+disc reads. An incomplete listing falls back to direct CFG lookups.
+
+When a serial-based title is possible and the ID is unknown, the row can show
+its filename while you browse. The loader checks one such game at a time
+while the UDPFS list is idle and artwork has no pending requests. If titles
+change, automatic sorting runs once at the end and keeps the selected game.
+Artwork, Info and launch can still request individual disc IDs.
+
 Changing the setting queues fresh device, HTTP and Favorites lists even when
 automatic refresh is disabled. Turning it off restores names immediately.
 

@@ -365,3 +365,68 @@ if failures:
     print("\n".join(failures))
     sys.exit(1)
 print("UDPFS ART: resolver retried from needsUpdate, zero per-image I/O, art index rejects partial sweeps")
+
+# Exercise the streaming PNG callback with the cover size from the UDPFS trace.
+textures = (ROOT / 'src/gfx/textures.cpp').read_text(encoding="utf-8")
+reader_end = textures.index('} tex_file_reader_t;') + len('} tex_file_reader_t;')
+reader = textures[textures.rindex('typedef struct', 0, reader_end):reader_end]
+with tempfile.TemporaryDirectory() as directory:
+    src = Path(directory) / "reader.cpp"
+    exe = Path(directory) / "reader"
+    src.write_text(r'''
+#include <cassert>
+#include <cstdlib>
+#include <cstring>
+#include <cstdint>
+using png_structp = void *;
+using png_bytep = unsigned char *;
+using png_size_t = size_t;
+static unsigned char file[43444], data[sizeof(file)];
+static size_t pos, reads, abortAt, limit;
+static bool oom;
+static void *png_get_io_ptr(void *p) { return p; }
+static void png_error(void *, const char *why) { throw why; }
+static bool texLoadAbortRequested() { return abortAt && reads >= abortAt; }
+static void *testAlloc(size_t alignment, size_t size) {
+    return oom ? nullptr : std::aligned_alloc(alignment, size);
+}
+#define memalign testAlloc
+static int read(int fd, void *dest, size_t n) {
+    assert(fd == 7 && reinterpret_cast<uintptr_t>(dest) % 64 == 0);
+    ++reads;
+    if (limit && n > limit) n = limit;
+    if (n > sizeof(file) - pos) n = sizeof(file) - pos;
+    memcpy(dest, file + pos, n); pos += n;
+    return static_cast<int>(n);
+}
+''' + reader + '\n' + function(textures, 'static void *texInitFileReader(') + '\n' +
+                   function(textures, 'static void texReadFileFunction(') + r'''
+static void check(const char *path, size_t expected, bool noMemory = false, size_t shortRead = 0) {
+    tex_file_reader_t reader;
+    pos = reads = 0; oom = noMemory; limit = shortRead;
+    void *block = texInitFileReader(&reader, 7, path);
+    memset(data, 0, sizeof(data));
+    texReadFileFunction(&reader, data, 8);
+    texReadFileFunction(&reader, data + 8, sizeof(data) - 8);
+    assert(reads == expected && !memcmp(data, file, sizeof(data)));
+    try { texReadFileFunction(&reader, data, 1); assert(false); }
+    catch (const char *why) { assert(!strcmp(why, "png read failed")); }
+    free(block);
+}
+int main() {
+    for (size_t i = 0; i < sizeof(file); ++i) file[i] = i % 251;
+    check("udpfs:/ART/test.png", 3);
+    check("udpfs:/ART/test.png", 11, true);
+    check("udpfs:/ART/test.png", 7, false, 7000);
+    check("smb0:ART/test.png", 11);
+    tex_file_reader_t reader;
+    pos = reads = 0; abortAt = 1;
+    void *block = texInitFileReader(&reader, 7, "udpfs:/ART/test.png");
+    try { texReadFileFunction(&reader, data, sizeof(data)); assert(false); }
+    catch (const char *why) { assert(!strcmp(why, "png read aborted") && reads == 1); }
+    free(block);
+}
+''', encoding="utf-8")
+    subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", str(src), "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
+print("UDPFS PNG reader: 43,444 bytes in 3 refills, short reads, EOF, cancellation and allocation fallback passed")

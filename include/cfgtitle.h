@@ -5,6 +5,7 @@
 #include "include/iosupport.h"
 
 constexpr int CFG_TITLE_MAX = 128;
+class UdpfsTitleIndex;
 
 // Per-source presentation cache. Source/launch/CFG/art/Favorites identity stays unchanged.
 // Refresh/forget belong to the IO worker; GUI readers borrow titles within the frame lock.
@@ -18,6 +19,9 @@ public:
     int prefill(item_list_t *support, int count, bool retainOtherViews = true, unsigned int generation = 0);
     // reusePositive is valid only after prefill of the same rows on a pure view switch.
     void refresh(item_list_t *support, int count, bool reusePositive = false);
+    // The GUI tests only for work. The I/O worker owns the index and row IDs.
+    bool hasPendingUdpfs() const { return pendingUdpfs_ != nullptr; }
+    bool resolveNextUdpfs(item_list_t *support, unsigned int generation);
     void forget(item_list_t *support);
     const char *forRow(item_list_t *support, int id);
     const char *displayName(item_list_t *support, int id, const char *text);
@@ -25,6 +29,9 @@ public:
     const char *sortName(item_list_t *support, int id, const char *text);
 
 private:
+    UdpfsTitleIndex *volatile pendingUdpfs_ = nullptr;
+    void cancelUdpfs();
+
     struct Memo
     {
         unsigned int hash;
@@ -41,6 +48,7 @@ private:
         unsigned int generation;
     };
     Slot slots_[MODE_COUNT] = {};
+    static char *readTitle(Slot *slot, int id, UdpfsTitleIndex *index, bool defer);
     Slot *findSlot(item_list_t *support);
     Slot *claimSlot(item_list_t *support);
     static void swapTable(Slot *slot, char **fresh, int count);

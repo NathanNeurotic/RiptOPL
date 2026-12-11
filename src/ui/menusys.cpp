@@ -37,8 +37,8 @@
 #include "include/rapatch.h"
 #include "include/ethsupport.h"
 #include "include/udpfssupport.h"
-#include "include/texcache.h"
 #endif
+#include "include/texcache.h"
 #include "include/ioman.h"
 #include "include/sound.h"
 #include "include/gamesource.h"
@@ -3054,6 +3054,30 @@ static void menuFillPage(void)
     SignalSema(menuSemaId);
 }
 
+// A USB/network scan, a requested cover or a new selection always goes first.
+// Check again on the worker since the player can move after the frame queues it.
+static bool menuCanReadUdpfsTitle()
+{
+    return gCfgTitlesInLists && gCfgTitles.hasPendingUdpfs() && guiInactiveFrames >= 60 &&
+           !libViewPending(UDPFS_MODE) && !cacheHasPendingArt() && bgmDiscretionaryIoAllowed();
+}
+
+static void menuReadUdpfsTitle()
+{
+    opl_io_module_t *mod = oplGetModule(UDPFS_MODE);
+    if (mod == NULL || mod->support == NULL || !mod->support->enabled || !menuCanReadUdpfsTitle())
+        return;
+    if (gCfgTitles.resolveNextUdpfs(mod->support, bdmGetGeneration()) && gAutosort) {
+        gui_update_t *sort = guiOpCreate(GUI_OP_SORT);
+        if (sort != NULL) {
+            sort->menu.menu = &mod->menuItem;
+            sort->menu.subMenu = &mod->subMenu;
+            sort->menu.preserveSelection = true;
+            guiDeferUpdate(sort);
+        }
+    }
+}
+
 void menuRenderMain(void)
 {
     coverGlideFrame();
@@ -3089,6 +3113,10 @@ void menuRenderMain(void)
         menuFillPage();
     }
     menuRenderElements(kindElems);
+    // Let this frame request its selected ID and visible artwork first. Never
+    // put a chain of disc reads ahead of the next foreground request.
+    if (list->mode == UDPFS_MODE && menuCanReadUdpfsTitle() && !ioHasPendingRequests())
+        ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&menuReadUdpfsTitle));
 }
 
 int menuRenderLaunchCover(float in)
