@@ -1382,7 +1382,31 @@ static int vcdSafeCopyFile(const char *srcPath, const char *dstPath)
         close(sfd);
         return -3;
     }
-    int dfd = open(dstPath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    const bool isMc = (dstPath[0] == 'm' || dstPath[0] == 'M') &&
+                      (dstPath[1] == 'c' || dstPath[1] == 'C') &&
+                      (dstPath[2] == '0' || dstPath[2] == '1') && dstPath[3] == ':';
+    char altPath[256];
+    const char *writePath = dstPath;
+    int dfd = open(writePath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (dfd < 0 && isMc) {
+        size_t len = strlen(dstPath);
+        if (dstPath[4] == '/' && dstPath[5] != '\0' && len < sizeof(altPath)) {
+            memcpy(altPath, dstPath, 4);
+            memcpy(altPath + 4, dstPath + 5, len - 4);
+            writePath = altPath;
+            dfd = open(writePath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        } else if (dstPath[4] != '/' && dstPath[4] != '\0' && len + 2 <= sizeof(altPath)) {
+            memcpy(altPath, dstPath, 4);
+            altPath[4] = '/';
+            memcpy(altPath + 5, dstPath + 4, len - 3);
+            writePath = altPath;
+            dfd = open(writePath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        }
+        if (dfd < 0) {
+            writePath = dstPath;
+            dfd = open(writePath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        }
+    }
     if (dfd < 0) {
         free(buf);
         close(sfd);
@@ -1411,12 +1435,12 @@ static int vcdSafeCopyFile(const char *srcPath, const char *dstPath)
     close(sfd);
     free(buf);
     if (rc != 0)
-        unlink(dstPath); // never leave a truncated module/config behind
+        unlink(writePath); // never leave a truncated module/config behind
     return rc;
 }
 
 // Write `len` bytes from `buf` to dstPath, gated by the same MC free-space check.
-//   0 success   -2 MC too full (nothing written)   -3 write/IO error (partial dst removed)
+//   0 success   -2 MC too full (nothing written)   -3 write/IO error (partial dst removed or existing MC file restored)
 int vcdSafeWriteFile(const char *dstPath, const void *buf, int len)
 {
     if (dstPath == NULL || len < 0 || (buf == NULL && len > 0))
@@ -1424,9 +1448,67 @@ int vcdSafeWriteFile(const char *dstPath, const void *buf, int len)
     if (vcdMcHasSpace(dstPath, len) == 0)
         return -2;
 
-    int dfd = open(dstPath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (dfd < 0)
+    const bool isMc = (dstPath[0] == 'm' || dstPath[0] == 'M') &&
+                      (dstPath[1] == 'c' || dstPath[1] == 'C') &&
+                      (dstPath[2] == '0' || dstPath[2] == '1') && dstPath[3] == ':';
+    char altPath[256];
+    const char *writePath = dstPath;
+    if (isMc) {
+        size_t dlen = strlen(dstPath);
+        if (dstPath[4] == '/' && dstPath[5] != '\0' && dlen < sizeof(altPath)) {
+            memcpy(altPath, dstPath, 4);
+            memcpy(altPath + 4, dstPath + 5, dlen - 4);
+        } else if (dstPath[4] != '/' && dstPath[4] != '\0' && dlen + 2 <= sizeof(altPath)) {
+            memcpy(altPath, dstPath, 4);
+            altPath[4] = '/';
+            memcpy(altPath + 5, dstPath + 4, dlen - 3);
+        } else {
+            altPath[0] = '\0';
+        }
+    } else {
+        altPath[0] = '\0';
+    }
+
+    // Preserve an existing small MC file if overwriting fails midway.
+    char *backup = NULL;
+    int backupLen = 0;
+    if (isMc) {
+        int rfd = open(dstPath, O_RDONLY);
+        if (rfd < 0 && altPath[0] != '\0')
+            rfd = open(altPath, O_RDONLY);
+        if (rfd >= 0) {
+            int sz = lseek(rfd, 0, SEEK_END);
+            if (sz > 0 && sz <= 4096 && lseek(rfd, 0, SEEK_SET) == 0) {
+                backup = (char *)malloc(sz);
+                if (backup != NULL) {
+                    int got = 0, rd = 0;
+                    while (got < sz && (rd = read(rfd, backup + got, sz - got)) > 0)
+                        got += rd;
+                    if (got == sz)
+                        backupLen = sz;
+                    else {
+                        free(backup);
+                        backup = NULL;
+                    }
+                }
+            }
+            close(rfd);
+        }
+    }
+
+    int dfd = open(writePath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (dfd < 0 && isMc && altPath[0] != '\0') {
+        writePath = altPath;
+        dfd = open(writePath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (dfd < 0) {
+            writePath = dstPath;
+            dfd = open(writePath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        }
+    }
+    if (dfd < 0) {
+        free(backup);
         return -3;
+    }
     const char *p = (const char *)buf;
     int off = 0, rc = 0;
     while (off < len) {
@@ -1439,8 +1521,29 @@ int vcdSafeWriteFile(const char *dstPath, const void *buf, int len)
     }
     if (close(dfd) < 0)
         rc = -3;
-    if (rc != 0)
-        unlink(dstPath);
+    if (rc != 0) {
+        if (backup != NULL) {
+            int rfd = open(writePath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (rfd >= 0) {
+                int roff = 0, rok = 1;
+                while (roff < backupLen) {
+                    int rw = write(rfd, backup + roff, backupLen - roff);
+                    if (rw <= 0) {
+                        rok = 0;
+                        break;
+                    }
+                    roff += rw;
+                }
+                if (close(rfd) < 0 || !rok)
+                    unlink(writePath);
+            } else {
+                unlink(writePath);
+            }
+        } else {
+            unlink(writePath);
+        }
+    }
+    free(backup);
     return rc;
 }
 
@@ -2415,15 +2518,28 @@ static int vcdUdpfsParseQuad(const char **text, int quad[4])
 // An unreadable existing file is an error, never permission to overwrite it.
 static int vcdPopsUdpfsConfigPath(const char *name, char *path, int pathSize)
 {
+    static const char *roots[] = {"mc0:/", "mc1:/"};
     static const char *homes[] = {"mc0:/SYS-CONF", "mc1:/SYS-CONF"};
+    int firstPresent = -1;
     for (int i = 0; i < 2; i++) {
+        // A root listing can fail even when the effective DAT is readable.
         snprintf(path, pathSize, "%s/%s", homes[i], name);
         int fd = open(path, O_RDONLY);
         if (fd >= 0) {
             close(fd);
             return 1;
         }
-        if (errno != ENOENT && errno != ENODEV)
+        const int fileError = errno;
+        DIR *root = opendir(roots[i]);
+        const int rootError = root == NULL ? errno : 0;
+        if (root != NULL) {
+            closedir(root);
+            if (firstPresent < 0)
+                firstPresent = i;
+        }
+        // The driver can report EIO opening a file on an empty slot.
+        if (fileError != ENOENT && fileError != ENODEV &&
+            !(fileError == EIO && rootError == ENODEV))
             return -3;
     }
     char card[64];
@@ -2431,13 +2547,9 @@ static int vcdPopsUdpfsConfigPath(const char *name, char *path, int pathSize)
         snprintf(path, pathSize, "%.4s/SYS-CONF/%s", card, name);
         return 0;
     }
-    for (int i = 0; i < 2; i++) {
-        DIR *root = opendir(i == 0 ? "mc0:/" : "mc1:/");
-        if (root != NULL) {
-            closedir(root);
-            snprintf(path, pathSize, "%s/%s", homes[i], name);
-            return 0;
-        }
+    if (firstPresent >= 0) {
+        snprintf(path, pathSize, "%s/%s", homes[firstPresent], name);
+        return 0;
     }
     return -3;
 }
@@ -2483,8 +2595,15 @@ int vcdInstallPopsUdpfsNet(const char *popsDir)
             return -3;
         snprintf(home, sizeof(home), "%s", dst);
         *strrchr(home, '/') = '\0';
-        if (mkdir(home, 0777) != 0 && errno != EEXIST)
-            return -3;
+        DIR *homeDir = opendir(home);
+        if (homeDir != NULL) {
+            closedir(homeDir);
+        } else if (mkdir(home, 0777) != 0 && errno != EEXIST) {
+            DIR *retryDir = opendir(home);
+            if (retryDir == NULL)
+                return -3;
+            closedir(retryDir);
+        }
         int result = vcdWritePopsUdpfsFile(dst, data, size);
         if (result != 0) {
             unlink(dst); // only this call's newly created file

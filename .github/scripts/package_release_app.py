@@ -331,6 +331,7 @@ def verify(args: argparse.Namespace) -> None:
             "OrbitPS2-Manager.url",
             "OPL-PS1-AIO-Converter-GUI.url",
             "PS2RD-CHT-Manager.url",
+            "PFS2-HDD-Manager.url",
             "LICENSE-USMB2.txt",  # every loader embeds usmb2 (MIT)
         }
         required.update(f"APPS/{args.app_name}/{name}" for name in APP_COMPANIONS)

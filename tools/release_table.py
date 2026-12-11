@@ -93,6 +93,28 @@ EXPERIMENTAL_NOTICE = ("RetroAchievements and IGR Menu are Experimental, Regular
                        "Reliability and Compatibility.")
 
 
+RA_LINK = "[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))"
+
+RA_MENTION = re.compile(
+    r"(?P<protected>"
+    r"^ {0,3}(?P<fence>(?P<marker>\x60|~)(?P=marker){2,})(?![\x60~])[^\n]*\n"
+    r".*?(?:^ {0,3}(?P=fence)(?P=marker)*[ \t]*\r?$|\Z)"
+    r"|^(?: {4}|\t|\x20{1,3}\t)[^\n]*"
+    r"|^ {0,3}\[[^\]\n]+\]:[^\n]*"
+    r"|(?<!\x60)(?P<ticks>\x60+)(?!\x60)[^\n]*?(?<!\x60)(?P=ticks)(?!\x60)"
+    r"|!?\[[^\]\n]*\](?:[ \t]*\[[^\]\n]*\]|\((?:[^()\n]|\([^()\n]*\))*\))?"
+    r"|<!--.*?(?:-->|\Z)"
+    r"|<[^>\n]*>|https?://[^\s)\]>]+"
+    r")|(?<![\w/-])RetroAchievements(?![\w/-])",
+    re.MULTILINE | re.DOTALL,
+)
+
+
+def link_ra_mentions(notes):
+    """Link prose while preserving Markdown code, existing links and asset names."""
+    return RA_MENTION.sub(lambda m: m.group(0) if m.group("protected") else RA_LINK, notes)
+
+
 def notice(kit_url):
     """The shared download buttons and compatibility warning."""
     name = kit_url.rsplit("/", 1)[1]
