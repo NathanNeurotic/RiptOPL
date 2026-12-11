@@ -1,6 +1,6 @@
 # retrOPLore external cores
 
-Put the packed `retrOPLore.elf` in the `RETROPLORE/` folder on the game device, the first USB drive, or a memory card. The [rolling download](https://github.com/NathanNeurotic/retrOPLore/releases/tag/rolling) also offers a separate USB test kit. The two legacy cores and their default runtime modules are built into the packed ELF.
+Put the packed `retrOPLore.elf` in the `RETROPLORE/` folder on the first USB volume, a memory card, or the mounted OPL data partition for APA games. For SMB games, use the first USB volume or a memory card. The [rolling download](https://github.com/NathanNeurotic/retrOPLore/releases/tag/rolling) also offers a separate USB test kit. The two legacy cores and their default runtime modules are built into the packed ELF.
 
 In the game's compatibility settings, choose **retrOPLore 093** or **retrOPLore 093plus** under Loader Core. Open **retrOPLore settings** to select its compatibility modes and edit optional arguments. Returning to the OPL or Neutrino choice preserves each loader's saved settings. The global defaults keep their existing OPL and Neutrino choices.
 

@@ -1747,6 +1747,11 @@ static int guiGameDialogCoreIsNeutrino(int neverNeutrino, int defaultCore)
     return (coreChoice == 1) || (coreChoice == 2 && defaultCore == 1);
 }
 
+bool guiGameUsesRetroplore(void)
+{
+    return retroploreAvailable && coreLoader >= RETROPLORE_FIRST_CHOICE;
+}
+
 /* Read before changing any configuration; an invalid edit must not be saved. */
 static int guiGameReadILinkID(char normalized[17])
 {
@@ -1938,6 +1943,9 @@ void guiGameShowCompatConfig(int id, item_list_t *support, config_set_t *configS
     }
 
     guiGameSetCoreAwareState(); // apply the initial grey-out before the dialog is drawn
+    const int previousRetroploreModes = retroploreModes;
+    char previousRetroploreArgs[sizeof(retroploreArgs)];
+    memcpy(previousRetroploreArgs, retroploreArgs, sizeof(previousRetroploreArgs));
     int result;
 reshow_compat:
     result = diaExecuteDialog(diaCompatConfig, -1, 1, &guiGameCompatUpdater);
@@ -1954,7 +1962,7 @@ reshow_compat:
                                      sourceMode == HDD_MODE);
         goto reshow_compat;
     }
-    if (result) {
+    if (result > 0) {
         if (result == COMPAT_LOADFROMDISC) {
             if (sysGetDiscID(hexDiscID) >= 0)
                 diaSetString(diaCompatConfig, COMPAT_GAMEID, hexDiscID);
@@ -1966,6 +1974,11 @@ reshow_compat:
         diaGetInt(diaCompatConfig, COMPAT_LOADER, &coreLoader);
         diaGetString(diaCompatConfig, COMPAT_GAMEID, hexid, sizeof(hexid));
         diaGetString(diaCompatConfig, COMPAT_ALTSTARTUP, altStartup, sizeof(altStartup));
+    } else {
+        diaSetInt(diaCompatConfig, COMPAT_LOADER, coreLoader);
+        retroploreModes = previousRetroploreModes;
+        memcpy(retroploreArgs, previousRetroploreArgs, sizeof(retroploreArgs));
+        guiGameSetCoreAwareState();
     }
 }
 
@@ -2003,15 +2016,16 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
         result = configSetInt(configSet, CONFIG_ITEM_COMPAT, compatMode);
 
     diaGetInt(diaCompatConfig, COMPAT_LOADER, &coreLoader);
-    if (retroploreAvailable && coreLoader >= RETROPLORE_FIRST_CHOICE) {
+    if (guiGameUsesRetroplore()) {
         result = configSetInt(configSet, CONFIG_ITEM_RETROPLORE_CORE, coreLoader == RETROPLORE_FIRST_CHOICE ? RETROPLORE_093 : RETROPLORE_093PLUS);
-    } else if (coreLoader == 2) // "Default" -> drop the per-game key so the game uses the source's default
-        configRemoveKey(configSet, CONFIG_ITEM_CORE_LOADER);
-    else // 0=<OPL>, 1=Neutrino -> explicit per-game override (writes even 0 so it beats a Neutrino global)
-        result = configSetInt(configSet, CONFIG_ITEM_CORE_LOADER, coreLoader);
+    } else {
+        configRemoveKey(configSet, CONFIG_ITEM_RETROPLORE_CORE);
+        if (coreLoader == 2)
+            configRemoveKey(configSet, CONFIG_ITEM_CORE_LOADER);
+        else
+            result = configSetInt(configSet, CONFIG_ITEM_CORE_LOADER, coreLoader);
+    }
     if (retroploreAvailable) {
-        if (coreLoader < RETROPLORE_FIRST_CHOICE)
-            configRemoveKey(configSet, CONFIG_ITEM_RETROPLORE_CORE);
         if (retroploreModes)
             result = configSetInt(configSet, CONFIG_ITEM_RETROPLORE_MODES, retroploreModes);
         else

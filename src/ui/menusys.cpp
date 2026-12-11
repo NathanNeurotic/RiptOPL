@@ -28,7 +28,6 @@
 #include "include/gui.h"
 #include "include/coverglide.h"
 #include "include/guigame.h"
-#include "include/retroplore.h"
 #include "include/guiint.h" // gGuiScreenWidth, gGuiScreenHeight -- the launch cover
 #include "include/system.h"
 #ifdef RETROACHIEVEMENTS
@@ -3929,10 +3928,7 @@ void menuHandleInputGameMenu()
     if (getKeyOn(gSelectButton)) {
         // execute the item via looking at the id of it
         int menuID = gameMenuCurrent->item.id;
-        item_list_t *gameSupport = selected_item != NULL && selected_item->item != NULL ? static_cast<item_list_t *>(selected_item->item->userdata) : NULL;
-        const bool usesRetroplore = retroploreGameCore(itemConfig) && gameSupport != NULL &&
-                                    retroploreGameSource(menuConfigSourceMode(gameSupport)) &&
-                                    menuSelectedRowView(gameSupport) == LIB_VIEW_ISO;
+        const bool usesRetroplore = guiGameUsesRetroplore();
 
         sfxPlay(SFX_CONFIRM);
 
