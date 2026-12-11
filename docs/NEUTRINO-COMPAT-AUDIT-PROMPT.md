@@ -4,6 +4,13 @@ You are performing an independent review of the RiptOPL pull request that change
 
 Do not treat the PR description, comments, previous assistant analysis, or this prompt's claims as proof. Re-fetch the PR diff, base branch, current upstream Neutrino sources/releases, and relevant RiptOPL code. Verify each claim independently. The repository target is NathanNeurotic/RiptOPL, base branch rebuild/main.
 
+## Execution environment
+
+- Perform this review in ChatGPT chat mode using the connected GitHub app. Do not require Work mode or assume a local checkout is available.
+- Read the PR, base branch and head branch directly from GitHub. Fetch exact file contents at both refs and inspect commit diffs. If the connector does not expose a PR-wide diff, reconstruct the relevant diff from the base/head file contents and commit history; do not claim to have reviewed material you could not access.
+- Use GitHub Actions run/job status and logs as the evidence for CI. Do not infer test results from workflow definitions.
+- If a GitHub operation is unavailable, state exactly what could not be inspected and use a read-only alternative where possible.
+
 ## Objectives
 
 1. Ensure the Compatibility UI only enables modes that the selected core actually implements.
@@ -99,7 +106,7 @@ Do not infer that a test passed because it is listed in the workflow. If a test 
 - Look for shell quoting, path handling, stale manifest files, race conditions, duplicate dispatches, missing permissions and failure paths.
 - Check that the change is limited to this compatibility and watcher task. Identify unrelated or unnecessary changes.
 - Prefer the smallest correction that closes a verified issue. Do not broaden the feature or add speculative compatibility modes.
-- Do not merge the PR or push to rebuild/main. If a confirmed defect needs fixing, make the smallest change on the PR branch and report exactly what changed.
+- This is an audit-only task. Do not edit files, create commits, push, merge, change branch protection, or dispatch workflows. Report exact proposed minimal fixes and wait for explicit authorization before implementing anything.
 - Do not add AI/tool attribution or co-author trailers.
 
 ## Required audit report
