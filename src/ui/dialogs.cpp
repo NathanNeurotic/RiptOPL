@@ -1590,7 +1590,7 @@ struct UIItem diaCompatConfig[] = {
     {UI_SPACER},
     {UI_ENUM, COMPAT_LOADER, 1, 1, _STR_HINT_CORE_LOADER, 0, 0, {.intvalue = {0, 0}}},
     {UI_SPACER},
-    {UI_BUTTON, COMPAT_RETROPLORE_SETTINGS, 1, 0, -1, 0, 0, {.label = {"retrOPLore settings", -1}}},
+    {UI_BUTTON, COMPAT_RETROPLORE_SETTINGS, 1, 0, _STR_HINT_RETROPLORE_SETTINGS, 0, 0, {.label = {NULL, _STR_RETROPLORE_SETTINGS}}},
     {UI_SPLITTER},
 
     {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_DMA_MODE}}},

@@ -3929,6 +3929,10 @@ void menuHandleInputGameMenu()
     if (getKeyOn(gSelectButton)) {
         // execute the item via looking at the id of it
         int menuID = gameMenuCurrent->item.id;
+        item_list_t *gameSupport = selected_item != NULL && selected_item->item != NULL ? static_cast<item_list_t *>(selected_item->item->userdata) : NULL;
+        const bool usesRetroplore = retroploreGameCore(itemConfig) && gameSupport != NULL &&
+                                    retroploreGameSource(menuConfigSourceMode(gameSupport)) &&
+                                    menuSelectedRowView(gameSupport) == LIB_VIEW_ISO;
 
         sfxPlay(SFX_CONFIRM);
 
@@ -3977,22 +3981,21 @@ void menuHandleInputGameMenu()
 #endif
             if (menuID == GAME_COMPAT_SETTINGS) {
             guiGameShowCompatConfig(selected_item->item->current->item.id, static_cast<item_list_t *>(selected_item->item->userdata), itemConfig);
-        } else if (retroploreGameCore(itemConfig) &&
-                   (menuID == GAME_GSM_SETTINGS || menuID == GAME_VMC_SETTINGS || menuID == GAME_CHEAT_SETTINGS ||
+        } else if (menuID == GAME_CHEAT_SETTINGS) {
+            if (usesRetroplore)
+                guiMsgBox(_l(_STR_RETROPLORE_SETTING_UNAVAILABLE), 0, NULL);
+            else
+                guiGameShowCheatConfig(gameMenuCoreIsNeutrino());
+        } else if (usesRetroplore &&
+                   (menuID == GAME_GSM_SETTINGS || menuID == GAME_VMC_SETTINGS ||
 #ifdef PADEMU
                     menuID == GAME_PADEMU_SETTINGS || menuID == GAME_PADMACRO_SETTINGS ||
 #endif
-                    menuID == GAME_OSD_LANGUAGE_SETTINGS) &&
-                   selected_item->item->userdata != NULL &&
-                   retroploreGameSource(menuConfigSourceMode(static_cast<item_list_t *>(selected_item->item->userdata))) &&
-                   menuSelectedRowView(static_cast<item_list_t *>(selected_item->item->userdata)) == LIB_VIEW_ISO) {
+                    menuID == GAME_OSD_LANGUAGE_SETTINGS)) {
             if (menuID == GAME_GSM_SETTINGS || menuID == GAME_VMC_SETTINGS)
-                guiMsgBox("Set -gsm= or -mc0=/-mc1= in Additional retrOPLore arguments.", 0, NULL);
+                guiMsgBox(_l(_STR_RETROPLORE_SETTING_ARGS), 0, NULL);
             else
-                guiMsgBox("This setting is handled by the OPL or Neutrino launch path.", 0, NULL);
-        } else if (menuID == GAME_CHEAT_SETTINGS) {
-            // Both cores run cheats now; only the PS2RD .img row is OPL-core-only.
-            guiGameShowCheatConfig(gameMenuCoreIsNeutrino());
+                guiMsgBox(_l(_STR_RETROPLORE_SETTING_UNAVAILABLE), 0, NULL);
         } else if (menuID == GAME_GSM_SETTINGS) {
             // Neutrino's video and GSM compatibility rows live in the Compatibility dialog.
             // Keep the OPL-specific GSM page for games using the OPL core.
