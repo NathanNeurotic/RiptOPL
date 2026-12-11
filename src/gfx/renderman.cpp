@@ -22,6 +22,87 @@
 GSGLOBAL *gsGlobal;
 s32 guiThreadID; // the thread that waits in endFrame for the VSync to wake it (see there)
 
+static int hiresGsRearmId = -1;
+static int hiresVBlankGuardId = -1;
+static volatile u32 hiresGsIrqs = 0;
+static u32 hiresLastGsIrqs = 0;
+static u32 hiresSilentVBlanks = 0;
+
+// gsKit's HIRES hsync_callback clears GS_CSR.HSINT at entry and exits without re-arming GS_IMR.
+// Because INTC_GS is rising-edge triggered on ((GS_CSR & ~GS_IMR) != 0), an HSync arriving before
+// the handler finishes can leave GS_CSR.HSINT latched high so INTC_GS never fires again, stalling
+// both dma_to_gs_thread (__sema_hsync_id) and the GUI thread (__sema_vsync_id).
+static int rmHiresGsRearm(int cause)
+{
+    constexpr u64 hsint = 1u << 2;
+    (void)cause;
+    ++hiresGsIrqs;
+    if (*GS_CSR & hsint) {
+        const u64 imr = iGsGetIMR();
+        iGsPutIMR(imr | (1u << 10));
+        iGsPutIMR(imr);
+    }
+    ExitHandler();
+    return 0;
+}
+
+// Safety net on INTC_VBLANK_S (a separate EE interrupt line): if INTC_GS goes silent for two
+// consecutive VBlanks, re-arm HSync. Leave VSINT for gsKit to reset its scanline
+// counter and wait for a real DMA completion before releasing any textures.
+static int rmHiresVBlankGuard(int cause)
+{
+    constexpr u64 hsint = 1u << 2;
+    constexpr u64 hsmsk = 1u << 10;
+    (void)cause;
+    if (hiresGsIrqs == hiresLastGsIrqs) {
+        if (++hiresSilentVBlanks >= 2) {
+            const u64 imr = iGsGetIMR();
+            iGsPutIMR(imr | hsmsk);
+            *GS_CSR = hsint;
+            iGsPutIMR(imr & ~hsmsk);
+            iEnableIntc(INTC_GS);
+            hiresSilentVBlanks = 0;
+        }
+    } else {
+        hiresLastGsIrqs = hiresGsIrqs;
+        hiresSilentVBlanks = 0;
+    }
+    ExitHandler();
+    return 0;
+}
+
+static void rmHiresGuardInit()
+{
+    const int on = DIntr();
+    hiresGsIrqs = 0;
+    hiresLastGsIrqs = 0;
+    hiresSilentVBlanks = 0;
+    if (hiresGsRearmId < 0)
+        hiresGsRearmId = AddIntcHandler(INTC_GS, rmHiresGsRearm, -1);
+    if (hiresGsRearmId >= 0 && hiresVBlankGuardId < 0) {
+        hiresVBlankGuardId = AddIntcHandler(INTC_VBLANK_S, rmHiresVBlankGuard, 0);
+        if (hiresVBlankGuardId >= 0)
+            EnableIntc(INTC_VBLANK_S);
+    }
+    if (on)
+        EIntr();
+}
+
+static void rmHiresGuardEnd()
+{
+    const int on = DIntr();
+    if (hiresVBlankGuardId >= 0) {
+        RemoveIntcHandler(INTC_VBLANK_S, hiresVBlankGuardId);
+        hiresVBlankGuardId = -1;
+    }
+    if (hiresGsRearmId >= 0) {
+        RemoveIntcHandler(INTC_GS, hiresGsRearmId);
+        hiresGsRearmId = -1;
+    }
+    if (on)
+        EIntr();
+}
+
 static Renderer gRenderer;
 
 
@@ -271,6 +352,7 @@ static int rmOnVSync(int cause)
 
 void Renderer::init()
 {
+    renderThread_ = GetThreadId();
     short int mode = gsKit_check_rom();
 
     rm_mode_table[RM_VMODE_AUTO].mode = mode;
@@ -372,12 +454,35 @@ int Renderer::setMode(int force)
             // otherwise one visit to a 704-wide, 720p or 1080i mode left the GUI thread (31 since
             // main) at 2 until reboot, above the background-music threads (30/31) it normally yields
             // to, in every mode chosen after it.
-            // setMode can also run on the IO worker (applyConfig from _loadConfig), so the thread is
-            // recorded, not assumed to be guiThreadID.
+            // setMode can also run on the IO worker (applyConfig from _loadConfig), so the priority
+            // bump is transferred to the render/GUI thread instead of elevating the IO worker above it.
             ee_thread_status_t status;
-            hiresThread_ = GetThreadId();
-            hiresPriority_ = (ReferThreadStatus(hiresThread_, &status) >= 0) ? status.current_priority : -1;
+            const int callerThread = GetThreadId();
+            const int callerPriority = (ReferThreadStatus(callerThread, &status) >= 0) ? status.current_priority : -1;
+            const int targetThread = (renderThread_ >= 0) ? renderThread_ : callerThread;
+            hiresThread_ = targetThread;
+            if (targetThread == callerThread)
+                hiresPriority_ = callerPriority;
+            else
+                hiresPriority_ = (ReferThreadStatus(targetThread, &status) >= 0) ? status.current_priority : -1;
             gsKit_hires_init_screen(gsGlobal, rm_mode_table[vmode_].passes);
+            rmHiresGuardInit();
+            if (targetThread != callerThread) {
+                const int raisedPriority = (ReferThreadStatus(callerThread, &status) >= 0) ? status.current_priority : -1;
+                if (raisedPriority >= 0 && raisedPriority != callerPriority) {
+                    if (hiresPriority_ >= 0)
+                        ChangeThreadPriority(targetThread, raisedPriority);
+                    else {
+                        hiresThread_ = -1;
+                        hiresPriority_ = -1;
+                    }
+                    if (callerPriority >= 0)
+                        ChangeThreadPriority(callerThread, callerPriority);
+                } else {
+                    hiresThread_ = -1;
+                    hiresPriority_ = -1;
+                }
+            }
             gsGlobal->PrimAlphaEnable = GS_SETTING_ON;
         } else {
             gsKit_init_screen(gsGlobal);
@@ -446,6 +551,7 @@ void Renderer::getScreenExtents(int *w, int *h)
 void Renderer::end(void)
 {
     if (hires_) {
+        rmHiresGuardEnd();
         gsKit_hires_deinit_global(gsGlobal);
         // Undo gsKit_hires_init_screen's priority bump (see setMode). ReferThreadStatus returns the
         // status (>= 0) on the EE, so a failed lookup is the only case left at -1 and skipped.

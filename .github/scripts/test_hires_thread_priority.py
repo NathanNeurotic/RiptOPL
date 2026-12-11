@@ -10,8 +10,8 @@ gsKit/kernel that bumps the caller exactly as gsHires.c does, and checks:
 
 - a hires -> single-pass switch puts the GUI thread back at 31;
 - hires -> hires -> single-pass and repeated back-and-forth trips always end at 31;
-- the restore targets the thread that ENTERED the mode, even if another thread leaves it (setMode can run on the IO
-  worker through applyConfig);
+- off-thread applyConfig returns the boost to the GUI thread without starving it behind a download;
+- a missed graphics interrupt is recovered without simulating a completed frame or disturbing VSINT;
 - a failed ReferThreadStatus leaves the priority alone rather than writing a garbage one;
 - single-pass modes never touch thread priorities.
 """
@@ -76,12 +76,41 @@ static int ReferThreadStatus(int id, ee_thread_status_t *s) { if (referFails) re
 static void ChangeThreadPriority(int id, int p) { priority[id] = p; priorityWrites++; }
 
 static int hiresActive = 0;
+using u32 = unsigned int;
+enum { INTC_GS, INTC_VBLANK_S };
+static int disabled, failInterrupt = -1, enables, writesIMR;
+static int (*handlers[2])(int);
+static u64 imr = 0xfb00;
+struct Csr {
+    u64 flags = 0;
+    operator u64() const { return flags; }
+    void operator=(u64 bits) { flags &= ~bits; }
+} csr;
+#define GS_CSR (&csr)
+static int DIntr() { int on = !disabled; disabled = 1; return on; }
+static void EIntr() { disabled = 0; }
+static void ExitHandler() {}
+static u64 iGsGetIMR() { return imr; }
+static void iGsPutIMR(u64 value) { imr = value; ++writesIMR; }
+static void iEnableIntc(int n) { assert(n == INTC_GS); ++enables; }
+static void EnableIntc(int n) { assert(n == INTC_VBLANK_S && handlers[n]); }
+static int AddIntcHandler(int n, int (*fn)(int), int order) {
+    assert(disabled && hiresActive && !handlers[n] && order == (n == INTC_GS ? -1 : 0));
+    if (failInterrupt == n) return -1;
+    handlers[n] = fn;
+    return n + 4;
+}
+static void RemoveIntcHandler(int n, int id) {
+    assert(disabled && hiresActive && handlers[n] && id == n + 4);
+    handlers[n] = nullptr;
+}
+@GUARD@
 static GSGLOBAL *gsKit_init_global() { memset(&globalStore, 0, sizeof(globalStore)); globalStore.Test = &globalStore.testStore; return &globalStore; }
 static GSGLOBAL *gsKit_hires_init_global() { return gsKit_init_global(); }
 static void gsKit_TexManager_setQueueLatency(int) {}
 static void gsKit_TexManager_flush() {}
 static void gsKit_deinit_global(GSGLOBAL *) {}
-static void gsKit_hires_deinit_global(GSGLOBAL *) { assert(hiresActive); hiresActive = 0; } // never restores (gsHires.c)
+static void gsKit_hires_deinit_global(GSGLOBAL *) { assert(hiresActive && !handlers[0] && !handlers[1]); hiresActive = 0; } // never restores (gsHires.c)
 static void gsKit_hires_init_screen(GSGLOBAL *, int) { hiresActive = 1; ChangeThreadPriority(GetThreadId(), 2); } // the HACK
 static void gsKit_init_screen(GSGLOBAL *) {}
 static void gsKit_mode_switch(GSGLOBAL *, int) {}
@@ -101,6 +130,7 @@ struct Renderer {
     short int vmode_ = -1;
     unsigned char hires_ = 0;
     int vsyncId_ = -1;
+    int renderThread_ = -1;
     int hiresThread_ = -1;
     int hiresPriority_ = -1;
     int setMode(int force);
@@ -136,6 +166,36 @@ int main()
     current = 2; to(11); assert(priority[2] == 2);
     current = 1; to(2); assert(priority[2] == 40 && priority[1] == 31);
 
+    // Saved HIRES mode applied from IO: the GUI, not the downloader, runs at 2.
+    r.renderThread_ = 1;
+    current = 2; to(11); assert(priority[2] == 40 && priority[1] == 2 && !disabled);
+    current = 1;
+    assert(handlers[0] && handlers[1]);
+    const u64 initialMask = imr;
+    for (int i = 0; i < 10; ++i) { handlers[0](0); handlers[1](1); }
+    assert(!writesIMR && !enables);
+    csr.flags = 4;
+    handlers[0](0);
+    assert(imr == initialMask && writesIMR == 2 && csr.flags == 4);
+    handlers[1](1); // last active field
+    csr.flags = 2 | 4 | 8;
+    handlers[1](1); // one quiet field must not trigger recovery
+    assert(!enables && writesIMR == 2);
+    handlers[1](1); // second missed field re-arms HSINT only
+    assert(enables == 1 && writesIMR == 4 && imr == initialMask && csr.flags == (2 | 8));
+    handlers[0](0); handlers[1](1);
+    assert(enables == 1 && writesIMR == 4);
+    to(2);
+    assert(priority[2] == 40 && priority[1] == 31 && !handlers[0] && !handlers[1]);
+    for (int n = 0; n < 2; ++n) {
+        failInterrupt = n;
+        to(10);
+        assert(!handlers[1]); // no watchdog without a counter
+        to(2);
+        assert(!handlers[0] && !handlers[1] && !disabled);
+    }
+    failInterrupt = -1;
+
     // ReferThreadStatus failing: no garbage priority written on the way out.
     referFails = 1; to(11); int writes = priorityWrites; to(2); assert(priorityWrites == writes); referFails = 0;
     priority[1] = 31;
@@ -149,7 +209,8 @@ int main()
     return 0;
 }
 '''
-program = program.replace('@TABLE@', table).replace('@SETMODE@', set_mode).replace('@END@', end)
+guard = src[src.index('static int hiresGsRearmId'):src.index('static Renderer gRenderer;')]
+program = program.replace('@GUARD@', guard).replace('@TABLE@', table).replace('@SETMODE@', set_mode).replace('@END@', end)
 
 with tempfile.TemporaryDirectory() as tmp:
     c = Path(tmp) / 'hires_priority.cpp'
