@@ -361,6 +361,15 @@ HDD page offers no delete, because that would change the partition table.</p>
 <li>RiptOPL loads PNG artwork only, including artwork in ART archives. Convert existing
 JPG/JPEG files to real PNG files; renaming their extension does not convert them.
 JPEG files are not removed automatically.</li>
+</ul>
+<p>In Theme Settings, <strong>PS1 Art Naming</strong> defaults to <strong>GameID</strong>. It uses a known
+serial or requests identification when the selected game's ID is unknown.
+<strong>File/Folder Name</strong> looks for the POPSTARTER VCD basename or Ember folder.
+<strong>Both</strong> prefers GameID artwork and can fall back to filename artwork. That
+mode can take longer because it can look for both names. Existing saved choices
+keep their configured value. This option controls artwork lookup on the PS1
+device lists. CFG, launch, and Favourites keep their existing lookup rules.</p>
+<ul>
 <li>In indexed ART folders, file names match in any letter case:
 <code>Slus_123.45_cov.PNG</code> is found for <code>SLUS_123.45_COV</code>. SMB, UDPFS and unlisted
 folders use the existing direct <code>&lt;name&gt;.png</code> lookup.</li>
