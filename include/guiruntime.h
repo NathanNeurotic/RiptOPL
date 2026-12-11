@@ -19,6 +19,8 @@ public:
     void lock();
     void unlock();
     void startFrame();
+    // startFrame without waiting: false (nothing started) when another thread holds the frame lock.
+    bool tryStartFrame();
     void endFrame(bool updaterWait = false);
 
     // One frame of the active screen.

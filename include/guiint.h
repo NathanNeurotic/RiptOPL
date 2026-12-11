@@ -8,6 +8,8 @@ extern int gGuiScreenWidth;
 extern int gGuiScreenHeight;
 
 void guiStartFrame(void);
+// guiStartFrame, or false at once (and no frame) when the GUI lock is busy.
+bool guiTryStartFrame(void);
 void guiEndFrame(bool updaterWait = false);
 void guiDrawOverlays(void);
 void guiResetNotifications(void);

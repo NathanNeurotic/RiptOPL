@@ -126,6 +126,16 @@ void Gui::startFrame()
     guiFrameId++;
 }
 
+bool Gui::tryStartFrame()
+{
+    if (lockReady_ && PollSema(lockSema_) != lockSema_)
+        return false;
+    thmGlyphSetRefresh();
+    rmStartFrame();
+    guiFrameId++;
+    return true;
+}
+
 void Gui::endFrame(bool updaterWait)
 {
     rmEndFrame(updaterWait);
@@ -534,6 +544,7 @@ void guiEnd() { gGui.shutdown(); }
 void guiLock(void) { gGui.lock(); }
 void guiUnlock(void) { gGui.unlock(); }
 void guiStartFrame(void) { gGui.startFrame(); }
+bool guiTryStartFrame(void) { return gGui.tryStartFrame(); }
 void guiEndFrame(bool updaterWait) { gGui.endFrame(updaterWait); }
 void guiShow() { gGui.show(); }
 void guiShowToast(const char *text, int iconId) { gGui.showToast(text, iconId); }

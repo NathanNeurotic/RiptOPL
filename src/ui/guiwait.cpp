@@ -140,6 +140,9 @@ DeferredIoStart DeferredIoWait::runWithMessage()
                 DelayThread(10000);
                 continue;
             }
+            // The status callback may have run while the worker finished: go to the result, not another frame.
+            if (!*flag_)
+                break;
             lastUpdaterDraw = now;
             if (!drewUpdaterFrame)
                 diagLog("Update: first progress frame begin");
@@ -150,6 +153,8 @@ DeferredIoStart DeferredIoWait::runWithMessage()
                 diagLog("Update: first progress frame end");
                 drewUpdaterFrame = true;
             }
+            if (!*flag_)
+                break;
             // Yield after a successful frame too, including HIRES, where
             // the DMA scheduler raises the GUI thread above the I/O worker.
             DelayThread(10000);
@@ -282,7 +287,13 @@ void guiRenderHandoffStep(int step, int frames)
 
 void guiRenderTextScreen(const char *message, bool drawMenu, bool updaterWait)
 {
-    guiStartFrame();
+    // An updater progress frame is optional and its result is not: when another thread holds the GUI lock, skip
+    // this frame rather than wait on it, so the wait loop keeps seeing the worker's flag and reaches the result.
+    if (updaterWait) {
+        if (!guiTryStartFrame())
+            return;
+    } else
+        guiStartFrame();
 
     if (drawMenu)
         guiShow();

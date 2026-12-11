@@ -368,6 +368,10 @@ def source_checks():
           re.search(r"case SU_ERR_ART_BUSY:\s*snprintf.*_STR_UPDATE_ERR_ART_BUSY", src) is not None and
           re.search(r"case SU_ERR_IO_QUEUE:\s*snprintf.*_STR_UPDATE_ERR_IO_QUEUE", src) is not None,
           "artwork and queue failures must have their own dialogs")
+    check("updater_frame_never_waits_for_lock",
+          re.search(r"if \(updaterWait\) \{\s*if \(!guiTryStartFrame\(\)\)\s*return;", wait) is not None and
+          wait.count("if (!*flag_)\n                break;") >= 2,
+          "an updater progress frame is skipped, not waited for, and the wait leaves as soon as the worker is done")
     check("normal_menu_rendering_preserved",
           re.search(r"if \(!updaterWait\)\s*guiDrawOverlays\(\);", wait) is not None and
           "updaterWait ? SETUI_MSG_STILL_PLASMA : SETUI_MSG_PLASMA" in wait,
@@ -452,7 +456,7 @@ DEFERRED_PROGRESS_DRIVER = r"""
 @DEFERRED_START@
 
 static volatile int busy;
-static int gLastDeferredTimedOut, artDrained, submitStatus, submissions, frames, yields;
+static int gLastDeferredTimedOut, artDrained, submitStatus, submissions, frames, yields, finishOnFrame;
 static const char *expectedText;
 static bool expectedMenu;
 static clock_t ticks, previousFrame;
@@ -471,7 +475,7 @@ static void guiRenderTextScreen(const char *text, bool drawMenu, bool updater) {
     if (updater && frames > 0) assert(ticks - previousFrame >= CLOCKS_PER_SEC / 10);
     previousFrame = ticks;
     frames++;
-    if (!updater) busy = 0;
+    if (!updater || frames == finishOnFrame) busy = 0;
 }
 static void DelayThread(int us) {
     assert(us == 10000 && ++yields <= 40);
@@ -494,7 +498,7 @@ static void prepare(int drained, int queued) {
     busy = gLastDeferredTimedOut = 1;
     artDrained = drained;
     submitStatus = queued;
-    ticks = previousFrame = submissions = frames = yields = 0;
+    ticks = previousFrame = submissions = frames = yields = finishOnFrame = 0;
     expectedText = "Progress";
     expectedMenu = false;
 }
@@ -510,6 +514,11 @@ int main() {
     prepare(1, IO_OK);
     assert(wait.runWithMessage() == DeferredIoStart::Submitted);
     assert(!busy && !gLastDeferredTimedOut && submissions == 1 && frames == 4 && yields == 35);
+    // A worker that finishes during a progress frame goes straight to its result: no yield after that frame.
+    prepare(1, IO_OK);
+    finishOnFrame = 2;
+    assert(wait.runWithMessage() == DeferredIoStart::Submitted);
+    assert(!busy && frames == 2 && yields == 10);
     prepare(1, IO_OK);
     wait.updateStatus_ = nullptr;
     expectedText = "Working";
