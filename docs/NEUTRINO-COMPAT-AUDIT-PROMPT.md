@@ -23,6 +23,7 @@ Do not treat the PR description, comments, previous assistant analysis, or this 
 ## Upstream facts to re-verify
 
 - Inspect ps2max32/neutrino's compat.toml at the currently selected published release and current master. Do not assume the published beta and master are identical.
+- Inspect ee/loader/src/main.c's command-line compatibility parser: each -gc digit loads the matching MODE<n> entry from compat.toml. A NOP table entry therefore makes that digit a no-op even if older README text still lists its historical name for MODE2 or MODE5.
 - Neutrino 1.9.0-beta3 marks MODE1, MODE2 and MODE5 NOP. Its release notes state that MODE2 and MODE5 were removed as active compatibility flags.
 - Neutrino MODE3 is the syscall-unhook behavior; MODE7 is the IOP buffer-overrun fix; MODE0 is FAST_READ.
 - Neutrino MODE9 is currently a NOP placeholder. It is not RiptOPL's Mode 9.
