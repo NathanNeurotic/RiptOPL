@@ -27,7 +27,7 @@ enum { BDM_MODE, ETH_MODE, HDD_MODE, APP_MODE, FAV_MODE, UDPFS_MODE };
 #define GAME_FORMAT_FOLDER 9
 
 struct config_set_t { const char *title; int present; bool missing; bool readMissing() const { return missing; } };
-typedef struct { int format; char name[32]; } base_game_info_t;
+typedef struct { int format; char name[32]; int vcdFolder; } base_game_info_t;
 enum { LIB_VIEW_ISO, LIB_VIEW_PS1 };
 enum { PS1_ROW_VCD, PS1_ROW_CUE };
 typedef struct item_list item_list_t;
@@ -60,7 +60,7 @@ static dirent *readdir(DIR *dir) {
 static int closedir(DIR *) { ++closes; return closeError; }
 #define MODE_FLAG_READ_ONLY 8
 #define VCD_ID_MAX 16
-static int gCfgTitlesInLists, configReads, configFrees, locks, unlocks, mallocFailAt = -1, mallocs;
+static int gCfgTitlesInLists, guiFrameId, configReads, configFrees, locks, unlocks, mallocFailAt = -1, mallocs;
 static const char *titles[8];
 static const char *startups[8];
 static base_game_info_t games[8];
@@ -118,13 +118,27 @@ static const char *vcdDisplayNameForRow(item_list_t *l, int id, const char *text
 static char resolvedName[32];
 static int resolvedKind = -1;
 static int libListRowView(item_list_t *l, int id) { (void)l; return ps1Row[id] ? LIB_VIEW_PS1 : LIB_VIEW_ISO; }
-static bool idKnown, resolvesToId;
-static int ps1RowIdCached(const char *, int, char *out, int size, const char *) {
-    if (!idKnown) return 0;
+static bool idKnown, resolvesToId, idCanRetry;
+int vcdExtractGameId(const char *name, char *out, int size);
+static int ps1RowIdCached(const char *name, int, char *out, int size, const char *) {
+    if (!idKnown) return vcdExtractGameId(name, out, size) != 0;
     snprintf(out, size, "%s", idValue);
     return 1;
 }
-static void ps1RowIdResolve(const char *name, int kind, const char *root) { assert(root && (!strcmp(root, "mass0:") || !strcmp(root, "udpfs:/") || !strcmp(root, "smb1:") || !strncmp(root, "hdd0:", 5))); resolves++; snprintf(resolvedName, sizeof(resolvedName), "%s", name); resolvedKind = kind; idKnown = resolvesToId; }
+static int vcdBuildPopsDir(const char *root, int folder, char *out, int size) {
+    assert(!strcmp(root, "udpfs:/") && folder == 0);
+    return snprintf(out, size, "%sPOPS", root) < size;
+}
+static bool ps1RowIdResolve(const char *name, int kind, const char *root, const char *scanDir = NULL) {
+    assert(root && (!strcmp(root, "mass0:") || !strcmp(root, "udpfs:/") || !strcmp(root, "smb1:") || !strncmp(root, "hdd0:", 5)));
+    if (!strcmp(root, "udpfs:/"))
+        assert(scanDir && !strcmp(scanDir, kind == PS1_ROW_CUE ? "udpfs:/" : "udpfs:/POPS"));
+    resolves++;
+    snprintf(resolvedName, sizeof(resolvedName), "%s", name);
+    resolvedKind = kind;
+    idKnown = resolvesToId;
+    return !idKnown && idCanRetry;
+}
 static int favSource[8];
 static int favGetItemSourceMode(int id) { return favSource[id]; }
 #ifdef RETROACHIEVEMENTS
@@ -171,19 +185,24 @@ struct opl_io_module_t { item_list_t *support; int menuItem, subMenu; };
 struct gui_update_t { struct { int *menu, *subMenu; bool preserveSelection; } menu; };
 static opl_io_module_t udpModule;
 static gui_update_t sort;
-static int guiInactiveFrames, sorts;
-static bool artBusy, viewPending, bgmBusy;
+static int guiInactiveFrames, sorts, titleActions;
+static bool artBusy, viewPending, bgmBusy, ioBusy, sortAllocateFails, sortEnqueueFails;
+struct MenuItem { void *userdata; };
+struct MenuSelection { MenuItem *item; };
+static MenuSelection *selected_item;
 static unsigned generation;
 static constexpr int GUI_OP_SORT = 1;
+static constexpr int IO_CUSTOM_SIMPLEACTION = 2;
 static bool cacheHasPendingArt() { return artBusy; }
 static bool libViewPending(int mode) { assert(mode == UDPFS_MODE); return viewPending; }
 static bool bgmDiscretionaryIoAllowed() { return !bgmBusy; }
-static unsigned bdmGetGeneration() { return generation; }
+static bool ioHasPendingRequests() { return ioBusy; }
+static int ioPutRequest(int type, void *action) { assert(type == IO_CUSTOM_SIMPLEACTION && action); return ++titleActions; }
 static opl_io_module_t *oplGetModule(int mode) { assert(mode == UDPFS_MODE); return &udpModule; }
-static gui_update_t *guiOpCreate(int op) { assert(op == GUI_OP_SORT); return &sort; }
-static void guiDeferUpdate(gui_update_t *op) {
+static gui_update_t *guiOpCreate(int op) { assert(op == GUI_OP_SORT); return sortAllocateFails ? NULL : &sort; }
+static int guiDeferUpdate(gui_update_t *op) {
     assert(op->menu.preserveSelection && op->menu.menu == &udpModule.menuItem);
-    ++sorts;
+    return sortEnqueueFails ? -1 : sorts++;
 }
 ''' + menusys[menusys.index('static bool menuCanReadUdpfsTitle('):menusys.index('void menuRenderMain(void)')]
 tests = r'''
@@ -631,10 +650,23 @@ int main(void)
         artBusy = false; viewPending = true; menuReadUdpfsTitle();
         viewPending = false; bgmBusy = true; menuReadUdpfsTitle();
         assert(!resolves && !serialReads && !sorts);
+        MenuItem active{&udp};
+        MenuSelection selection{&active};
+        selected_item = &selection;
+        bgmBusy = false; ioBusy = true; menuQueueUdpfsTitle();
+        assert(!titleActions);
+        ioBusy = false; menuQueueUdpfsTitle();
+        assert(titleActions == 1);
         bgmBusy = false; menuReadUdpfsTitle();
         assert(resolves == 1 && resolvedKind == PS1_ROW_CUE && serialReads == 1 && !sorts);
         assert(!strcmp(cfgTitleForRow(&udp, 0), serialTitle) && gCfgTitles.hasPendingUdpfs());
-        idKnown = false; menuReadUdpfsTitle();
+        // USB hotplug clears the shared ID memo; the unchanged UDPFS list still owns its row IDs.
+        ++generation;
+        idKnown = false; sortAllocateFails = true; menuReadUdpfsTitle();
+        assert(resolves == 2 && !sorts && gCfgTitles.hasPendingUdpfs());
+        sortAllocateFails = false; sortEnqueueFails = true; menuReadUdpfsTitle();
+        assert(resolves == 2 && !sorts && gCfgTitles.hasPendingUdpfs());
+        sortEnqueueFails = false; menuReadUdpfsTitle();
         assert(resolves == 2 && resolvedKind == PS1_ROW_VCD && serialReads == 2 && sorts == 1);
         assert(!strcmp(cfgTitleForRow(&udp, 1), serialTitle) && !gCfgTitles.hasPendingUdpfs() && opens == 4);
 
@@ -668,8 +700,30 @@ int main(void)
         menuReadUdpfsTitle();
         assert(!gCfgTitles.hasPendingUdpfs() && resolves == 2);
         cfgTitleRefresh(&udp, rowCount);
-        ++generation; menuReadUdpfsTitle();
+        cfgTitlePrefill(&udp, rowCount, false, ++generation); // a real list replacement cancels the pass
+        menuReadUdpfsTitle();
         assert(!gCfgTitles.hasPendingUdpfs() && resolves == 2);
+
+        rowCount = 1;
+        strcpy(games[0].name, "SLUS_012.34.Croc");
+        idKnown = false; cfgTitleRefresh(&udp, rowCount);
+        assert(!strcmp(cfgTitleForRow(&udp, 0), serialTitle));
+        assert(!gCfgTitles.hasPendingUdpfs() && resolves == 2);
+
+        strcpy(games[0].name, "Croc");
+        resolvesToId = false; idCanRetry = true; cfgTitleRefresh(&udp, rowCount);
+        menuReadUdpfsTitle();
+        assert(resolves == 3 && gCfgTitles.hasPendingUdpfs() && !cfgTitleForRow(&udp, 0));
+        idKnown = true; // artwork has found the ID in the meantime
+        guiFrameId += 119; menuReadUdpfsTitle();
+        assert(!cfgTitleForRow(&udp, 0) && resolves == 3);
+        ++guiFrameId; menuReadUdpfsTitle();
+        assert(!strcmp(cfgTitleForRow(&udp, 0), serialTitle) && !gCfgTitles.hasPendingUdpfs() && resolves == 3);
+
+        idKnown = idCanRetry = false; cfgTitleRefresh(&udp, rowCount);
+        menuReadUdpfsTitle(); // a terminal miss is not queued forever
+        assert(!gCfgTitles.hasPendingUdpfs() && resolves == 4);
+        selected_item = NULL;
     }
     assert(locks == unlocks);
     puts("ok");
@@ -693,10 +747,11 @@ update = update[:update.index("\n}\n")]
 # reads, and only a clean same-generation view switch can reuse known titles.
 prefill = update.index("cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgGeneration)")
 assert update.index("cfgTitleForget(mdl->support);") < update.index("gsOf(mdl->support)->update(mdl->support)") < prefill
-early = update.index("if (titlesPending && !ps1View)\n        cfgTitleRefresh(")
+early = update.index("if (titlesPending && !deferTitles)\n        cfgTitleRefresh(")
 late = update.index("cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles)")
 assert prefill < early < update.index("guiDeferUpdate(gup);") < update.index("libViewFinishPending(") < late < update.index("GUI_OP_SORT")
-assert "gup->menu.preserveSelection = ps1View && titlesPending;" in update
+assert "gup->menu.preserveSelection = deferTitles && titlesPending;" in update
+assert "mdl->support->mode == UDPFS_MODE && listView == LIB_VIEW_MIXED" in update
 assert "cfgScanGeneration == cfgGeneration && viewTransition" in update
 assert "reuseCfgTitles && !generationChanged && libViewCanReusePending" in update
 assert "gup->submenu.text = mdl->support->mode == FAV_MODE ? const_cast<char *>(favGetItemDisplay(i)) : gsOf(mdl->support)->name(mdl->support, i);" in update  # identity unchanged
@@ -724,9 +779,12 @@ assert "libViewMarkAllDirty();" in refresh and "oplQueueLibraryDeviceUpdates();"
 assert gui.count("guiRefreshCfgTitles();") == 4  # the CFG-title and Show Hidden Games flip (Interface), the RA badge (#1039) flip, the All Games flip, the Show Hidden Games restore
 base = (ROOT / "lng/tmpl/_base.yml").read_text(encoding="utf-8")
 assert base.index("- label: CFG_TITLES") > base.index("- label: AUTO_VMC_TIMEOUT")
-render = menusys[menusys.index("void menuRenderMain(void)\n{"):menusys.index("int menuRenderLaunchCover(")]
-assert render.index("menuRenderElements(kindElems);") < render.index("!ioHasPendingRequests()") < render.index("&menuReadUdpfsTitle")
-assert "list->mode == UDPFS_MODE && menuCanReadUdpfsTitle()" in render
+frame = (ROOT / "src/ui/gui.cpp").read_text(encoding="utf-8")
+loop = frame[frame.index("void Gui::mainLoop()"):frame.index("/* Render ONE frame")]
+assert loop.index("show();") < loop.index("frameHook_();") < loop.index("menuQueueUdpfsTitle();")
+queue = menusys[menusys.index("void menuQueueUdpfsTitle()"):menusys.index("void menuRenderMain(void)")]
+assert queue.index("ioHasPendingRequests()") < queue.index("&menuReadUdpfsTitle")
+assert "list != NULL && list->mode == UDPFS_MODE" in queue
 print("PASS: CFG titles preserve game identity and defer unknown UDPFS IDs behind artwork")
 
 # Execute the settings refresh helper: dirty flags alone do not enqueue HDD or

@@ -413,7 +413,7 @@ public:
     }
 
     const int count;
-    int queued = 0, next = 0;
+    int queued = 0, next = 0, retries = 0;
     bool changed = false;
 
     void scan(const char *prefix)
@@ -506,13 +506,14 @@ void CfgTitles::cancelUdpfs()
 {
     UdpfsTitleIndex *old = pendingUdpfs_;
     pendingUdpfs_ = nullptr;
+    udpfsRetryFrame_ = 0;
     free(old);
 }
 
 // The title pass does not need runtime attributes, settings merges or size probes.
 // Use the same configRead parser and name-first precedence as sbPopulateConfigIn.
 // Read-only sources and split-root network layouts retain their source-specific loader.
-static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &reliable, UdpfsTitleIndex *index, bool defer)
+static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &reliable, UdpfsTitleIndex *index, bool defer, bool *retry)
 {
     reliable = true;
     int ember = 0;
@@ -539,7 +540,7 @@ static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &rel
     };
     if ((support->flags & MODE_FLAG_READ_ONLY) || prefix == NULL || prefix[0] == '\0' ||
         root == NULL || strcmp(root, prefix) != 0) {
-        ps1RowIdResolve(game->name, kind, idRoot);
+        (void)ps1RowIdResolve(game->name, kind, idRoot);
         return fullConfig();
     }
 
@@ -573,10 +574,21 @@ static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &rel
             reliable = false; // unresolved is not a negative title memo
             return config;
         }
-        ps1RowIdResolve(game->name, kind, idRoot);
+        char discDir[256];
+        const char *scanDir = NULL;
+        if (index != NULL) {
+            // A hotplug can clear the shared memo without replacing this UDPFS list.
+            if (ember)
+                scanDir = root;
+            else if (vcdBuildPopsDir(root, game->vcdFolder, discDir, sizeof(discDir)))
+                scanDir = discDir;
+        }
+        const bool retryId = ps1RowIdResolve(game->name, kind, idRoot, scanDir);
         if (!ps1RowIdCached(game->name, kind, idKey, sizeof(idKey), idRoot)) {
             if (index != NULL)
                 reliable = false;
+            if (retry != NULL)
+                *retry = retryId;
             return config;
         }
     }
@@ -599,10 +611,10 @@ static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &rel
     return NULL;
 }
 
-char *CfgTitles::readTitle(Slot *slot, int id, UdpfsTitleIndex *index, bool defer)
+char *CfgTitles::readTitle(Slot *slot, int id, UdpfsTitleIndex *index, bool defer, bool *retry)
 {
     bool reliable;
-    config_set_t *config = readListTitleConfig(slot->support, id, reliable, index, defer);
+    config_set_t *config = readListTitleConfig(slot->support, id, reliable, index, defer, retry);
     if (config == NULL)
         return NULL;
     const char *title = NULL;
@@ -679,34 +691,61 @@ void CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
     swapTable(slot, fresh, freshCount);
 }
 
-// Idle I/O action. Recheck the live table and read at most one disc. Publish
-// titles as they arrive, but request only one sort after the last result.
-bool CfgTitles::resolveNextUdpfs(item_list_t *support, unsigned int generation)
+bool CfgTitles::udpfsReady(unsigned int frame) const
 {
-    UdpfsTitleIndex *index = pendingUdpfs_;
-    if (index == NULL)
+    const unsigned int retryFrame = udpfsRetryFrame_;
+    return hasPendingUdpfs() && (retryFrame == 0 || (int)(frame - retryFrame) >= 0);
+}
+
+// Idle I/O action. Read at most one disc. Compact retryable rows at the front
+// of the same allocation and request a sort once per pass.
+bool CfgTitles::resolveNextUdpfs(item_list_t *support)
+{
+    if (!udpfsReady(guiFrameId))
         return false;
+    UdpfsTitleIndex *index = pendingUdpfs_;
     Slot *slot = findSlot(support);
+    // Prefill, refresh and forget cancel work for an actual UDPFS list replacement.
+    // A global BDM generation change alone does not replace UDPFS rows.
     if (!gCfgTitlesInLists || slot == NULL || support->mode != UDPFS_MODE ||
-        slot->generation != generation || slot->count != index->count ||
+        slot->count != index->count ||
         gsOf(support)->count(support) != index->count) {
         cancelUdpfs();
         return false;
     }
 
-    const int id = index->rows[index->next++];
-    char *kept = readTitle(slot, id, index, false);
-    if (kept != NULL) {
-        guiLock();
-        slot->title[id] = kept; // only rows without a title were deferred
-        guiUnlock();
-        index->changed = true;
+    if (index->next < index->queued) {
+        const int id = index->rows[index->next++];
+        bool retry = false;
+        char *kept = readTitle(slot, id, index, false, &retry);
+        if (kept != NULL) {
+            guiLock();
+            slot->title[id] = kept; // only rows without a title were deferred
+            guiUnlock();
+            index->changed = true;
+        }
+        if (retry)
+            index->rows[index->retries++] = id;
     }
     if (index->next < index->queued)
         return false;
-    const bool changed = index->changed;
-    cancelUdpfs();
-    return changed;
+    if (index->changed)
+        return true; // keep the completed pass until the GUI can accept its sort
+    finishUdpfsPass();
+    return false;
+}
+
+void CfgTitles::finishUdpfsPass()
+{
+    UdpfsTitleIndex *index = pendingUdpfs_;
+    if (index->retries == 0) {
+        cancelUdpfs();
+        return;
+    }
+    index->queued = index->retries;
+    index->next = index->retries = 0;
+    index->changed = false;
+    udpfsRetryFrame_ = (unsigned int)guiFrameId + 120;
 }
 
 const char *CfgTitles::forRow(item_list_t *support, int id)

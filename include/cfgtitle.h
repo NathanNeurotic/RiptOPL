@@ -21,7 +21,9 @@ public:
     void refresh(item_list_t *support, int count, bool reusePositive = false);
     // The GUI tests only for work. The I/O worker owns the index and row IDs.
     bool hasPendingUdpfs() const { return pendingUdpfs_ != nullptr; }
-    bool resolveNextUdpfs(item_list_t *support, unsigned int generation);
+    bool udpfsReady(unsigned int frame) const;
+    bool resolveNextUdpfs(item_list_t *support);
+    void finishUdpfsPass();
     void forget(item_list_t *support);
     const char *forRow(item_list_t *support, int id);
     const char *displayName(item_list_t *support, int id, const char *text);
@@ -30,6 +32,7 @@ public:
 
 private:
     UdpfsTitleIndex *volatile pendingUdpfs_ = nullptr;
+    volatile unsigned int udpfsRetryFrame_ = 0;
     void cancelUdpfs();
 
     struct Memo
@@ -48,7 +51,7 @@ private:
         unsigned int generation;
     };
     Slot slots_[MODE_COUNT] = {};
-    static char *readTitle(Slot *slot, int id, UdpfsTitleIndex *index, bool defer);
+    static char *readTitle(Slot *slot, int id, UdpfsTitleIndex *index, bool defer, bool *retry = nullptr);
     Slot *findSlot(item_list_t *support);
     Slot *claimSlot(item_list_t *support);
     static void swapTable(Slot *slot, char **fresh, int count);

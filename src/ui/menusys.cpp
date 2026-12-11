@@ -3058,7 +3058,7 @@ static void menuFillPage(void)
 // Check again on the worker since the player can move after the frame queues it.
 static bool menuCanReadUdpfsTitle()
 {
-    return gCfgTitlesInLists && gCfgTitles.hasPendingUdpfs() && guiInactiveFrames >= 60 &&
+    return gCfgTitlesInLists && gCfgTitles.udpfsReady(guiFrameId) && guiInactiveFrames >= 60 &&
            !libViewPending(UDPFS_MODE) && !cacheHasPendingArt() && bgmDiscretionaryIoAllowed();
 }
 
@@ -3067,15 +3067,29 @@ static void menuReadUdpfsTitle()
     opl_io_module_t *mod = oplGetModule(UDPFS_MODE);
     if (mod == NULL || mod->support == NULL || !mod->support->enabled || !menuCanReadUdpfsTitle())
         return;
-    if (gCfgTitles.resolveNextUdpfs(mod->support, bdmGetGeneration()) && gAutosort) {
+    if (!gCfgTitles.resolveNextUdpfs(mod->support))
+        return;
+    if (gAutosort) {
         gui_update_t *sort = guiOpCreate(GUI_OP_SORT);
-        if (sort != NULL) {
-            sort->menu.menu = &mod->menuItem;
-            sort->menu.subMenu = &mod->subMenu;
-            sort->menu.preserveSelection = true;
-            guiDeferUpdate(sort);
-        }
+        if (sort == NULL)
+            return;
+        sort->menu.menu = &mod->menuItem;
+        sort->menu.subMenu = &mod->subMenu;
+        sort->menu.preserveSelection = true;
+        if (guiDeferUpdate(sort) < 0)
+            return;
     }
+    gCfgTitles.finishUdpfsPass();
+}
+
+void menuQueueUdpfsTitle()
+{
+    // Called after the frame has requested visible art and the update hook has queued due scans.
+    if (!menuCanReadUdpfsTitle() || ioHasPendingRequests())
+        return;
+    const item_list_t *list = selected_item && selected_item->item ? static_cast<const item_list_t *>(selected_item->item->userdata) : NULL;
+    if (list != NULL && list->mode == UDPFS_MODE)
+        ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&menuReadUdpfsTitle));
 }
 
 void menuRenderMain(void)
@@ -3113,10 +3127,6 @@ void menuRenderMain(void)
         menuFillPage();
     }
     menuRenderElements(kindElems);
-    // Let this frame request its selected ID and visible artwork first. Never
-    // put a chain of disc reads ahead of the next foreground request.
-    if (list->mode == UDPFS_MODE && menuCanReadUdpfsTitle() && !ioHasPendingRequests())
-        ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&menuReadUdpfsTitle));
 }
 
 int menuRenderLaunchCover(float in)

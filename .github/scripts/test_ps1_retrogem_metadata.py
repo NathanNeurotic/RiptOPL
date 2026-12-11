@@ -36,6 +36,7 @@ klass = re.search(r'class VcdSupport\n\{.*?\n\};', vcd_h, re.S).group()
 row_enum = re.search(r'enum\s*\{\s*PS1_ROW_VCD.*?\};', vcd_h, re.S).group()
 memo = vcd[vcd.index('constexpr int VCD_ID_PROBE_BUDGET'):vcd.index('int ps1RowIdCached(')]
 memo += function(vcd, 'int ps1RowIdCached(')
+memo += '\n' + function(vcd, 'bool ps1RowIdResolve(')
 extract = function(vcd, 'int vcdExtractGameId(')
 skip = function(vcd, 'static int vcdSkipPopstarterPrefix(') if 'static int vcdSkipPopstarterPrefix(' in vcd else None
 assert skip is not None, 'vcdExtractGameId prefix helper moved'
@@ -193,6 +194,19 @@ int main(void)
     assert(queued == NULL && discReads == reads);
     assert(!gVcdSupport.requestRowId("Junk", PS1_ROW_VCD, 1, "mass0:", true, "mass0:/POPS"));
     assert(queued == NULL && discReads == reads); // selected recovery must not rearm terminal absence
+    assert(!ps1RowIdResolve("Junk", PS1_ROW_VCD, "mass0:", "mass0:/POPS") && discReads == reads);
+
+    // A USB hotplug can discard the memo while the UDPFS row and its numbered directory remain valid.
+    assert(!ps1RowIdCached("Remote", PS1_ROW_VCD, id, sizeof(id), "udpfs:/share/"));
+    assert(ps1RowIdResolve("Remote", PS1_ROW_VCD, "udpfs:/share/", "udpfs:/share/POPS3"));
+    assert(discReads == reads + 1 && !strcmp(lastPath, "udpfs:/share/POPS3/Remote.VCD"));
+    assert(ps1RowIdResolve("Remote", PS1_ROW_VCD, "udpfs:/share/", "udpfs:/share/POPS3"));
+    assert(discReads == reads + 1);
+    strcpy(vcdDisc, "SCUS_944.26");
+    guiFrameId += 120;
+    assert(!ps1RowIdResolve("Remote", PS1_ROW_VCD, "udpfs:/share/", "udpfs:/share/POPS3"));
+    assert(discReads == reads + 2);
+    assert(!strcmp(cachedOn("Remote", PS1_ROW_VCD, "udpfs:/share/"), "SCUS_944.26"));
 
     /* The same name on another card gets its own read and answer. */
     strcpy(vcdDisc, "SCUS_944.26");

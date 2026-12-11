@@ -43,6 +43,11 @@ bool ScreenManager::inInfo() const
     return (target_ != nullptr ? target_ : current_) == &screenHandlers[GUI_SCREEN_INFO];
 }
 
+bool ScreenManager::inMain() const
+{
+    return current_ == &screenHandlers[GUI_SCREEN_MAIN] && !transitioning();
+}
+
 void ScreenManager::setCurrent(int screen)
 {
     current_ = &screenHandlers[screen];
