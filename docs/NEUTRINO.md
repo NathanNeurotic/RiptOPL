@@ -16,7 +16,7 @@ Neutrino is found the same way as for a game: the path in Settings, then the mem
 drives and MMCE. It gets only `-bsd=no`, `-dvd=no` or `-dvd=esr`, `-cwd=` (its own folder), `-logo` on
 an original disc when the PS2 logo is on, and `-dbc` with Debug Colors. It reads the boot ELF from the
 disc itself. The global and per-game Neutrino arguments are not passed, because they name images, VMCs
-and devices that would replace the disc. With **Show Neutrino arguments** on, the preview comes up
+and devices that would replace the disc. With **Show Launch Arguments** on, the preview comes up
 before anything is torn down. An original disc's ID goes to an MMCE, as with Launch Disc.
 
 ESR needs a Neutrino build that has ESR support and its ESR modules in the install. Physical-console
