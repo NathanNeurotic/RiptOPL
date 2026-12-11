@@ -66,6 +66,7 @@ Confirm the mapping against actual source/configuration, not only names or comme
 - Verify an unsupported-only mask does not emit an empty -gc argument.
 - Verify short output buffers remain NUL-terminated and do not overflow.
 - Verify Mode 9 is never translated into Neutrino MODE9.
+- Verify Mode 10 / MODE0 FAST_READ bypasses the new global timing model in upstream builds that contain PR #262, and that the docs do not imply older bundled builds already contain that model.
 
 ### OPL behavior
 
