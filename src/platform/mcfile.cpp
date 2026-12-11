@@ -159,12 +159,17 @@ void mcfBackup(mcf_backup_t *b, const char *path)
     snprintf(b->path, sizeof(b->path), "%s", path);
     b->size = -1;
     b->usable = 1;
+    int unsure = 0;
     for (int i = 0; i < 2; i++) {
         if (forms[i] == NULL)
             continue;
+        errno = 0;
         int fd = open(forms[i], O_RDONLY);
-        if (fd < 0)
+        if (fd < 0) {
+            if (errno != ENOENT)
+                unsure = 1; // maybe there but unreadable: not proof of absence
             continue;
+        }
         char *data = (char *)malloc(kMcfBackupMax);
         int size = 0, got = 0;
         while (data != NULL && size < kMcfBackupMax && (got = read(fd, data + size, kMcfBackupMax - size)) > 0)
@@ -181,6 +186,10 @@ void mcfBackup(mcf_backup_t *b, const char *path)
         close(fd);
         return;
     }
+    // Only a clean "no such file" from every spelling makes a failed write safe to undo by removing the
+    // path. An open that failed some other way (EIO, a busy card) may hide a file that must not be removed.
+    if (unsure)
+        b->usable = 0;
 }
 
 void mcfFinish(mcf_backup_t *b, int ok)
@@ -219,6 +228,7 @@ int mcfReplaceFile(const char *path, const void *buf, int len)
     }
     if (!backup.usable && !ok && fd >= 0)
         remove(opened); // never leave a short file behind when the old one could not be kept anyway
-    mcfFinish(&backup, ok);
+    // No write was opened: nothing on the card changed, so there is nothing to roll back.
+    mcfFinish(&backup, ok || fd < 0);
     return ok ? 0 : -3;
 }
