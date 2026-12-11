@@ -57,6 +57,11 @@ typedef struct
     int ps1ScanFailed;
     int ps1ScanRetries;
     int ps1RetryPass; // 1 + the view, when this pass is only the PS1 retry for that view; else 0
+    // L3 view reuse: 1 + the BdmGeneration a view's list was last read whole at, 0 = never. An L3 flip back to
+    // a view read this generation publishes the list it holds instead of reading the folders again; a
+    // Refresh, a device event (new generation) or a settings change still reads them.
+    unsigned int ps1ListGen;
+    unsigned int isoListGen;
     char bdmDriver[32];
     int bdmDeviceType;      // Type of BDM device, see BDM_TYPE_* above
     int bdmDeviceTick;      // Used alongside BdmGeneration to tell if device data needs to be refreshed

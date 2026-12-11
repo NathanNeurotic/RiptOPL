@@ -1762,6 +1762,8 @@ void BdmSource::init(item_list_t *itemList)
     pDeviceData->bdmPs1Games = NULL;
     pDeviceData->ps1ScanFailed = 0;
     pDeviceData->ps1ScanRetries = 0;
+    pDeviceData->ps1ListGen = 0;
+    pDeviceData->isoListGen = 0;
     pDeviceData->FoldersCreated = 0;
     pDeviceData->bdmDeviceType = BDM_TYPE_UNKNOWN;
     pDeviceData->bdmHddIsLBA48 = -1;
@@ -2021,12 +2023,23 @@ int BdmSource::update(item_list_t *itemList)
     if (pDeviceData->ps1RetryPass != 0 && pDeviceData->ps1RetryPass != 1 + view)
         pDeviceData->ps1RetryPass = 0;
 
+    // L3 view reuse (plan D4): a flip only changes which list this page shows. When the list for the new
+    // view was read whole in this device generation, publish it as it is; nothing on the device moved
+    // that the generation would not have noticed. Refresh (SELECT), a hotplug and settings changes are not
+    // flips, so they still read the folders. Folder browsing keeps its own path (a subfolder is not cached).
+    const unsigned int gen = 1u + BdmGeneration;
+    const int flip = host::library().viewPending(itemList->mode) && !pDeviceData->ps1RetryPass;
+    const int reusePs1 = flip && pDeviceData->ps1ListGen == gen && !pDeviceData->ps1ScanFailed;
+    const int reuseIso = flip && pDeviceData->isoListGen == gen && folderGetSub(itemList->mode)[0] == '\0';
+
     // #120: each view scans into its OWN array (see bdm_device_data_t). Previously both shared
     // bdmGames, so a VCD scan reporting failure (r < 0) left the ISO list published under the VCD
     // view -- the L3 toggle then "never changed the list" (Nathan, HW, ATA/HDD_BD), and a device with
     // no POPS folder hit that on every single toggle.
     // CF games are native PS2 only: no PS1 core can restore the PC CARD transport.
-    if (pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && (view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED)) {
+    if (pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && (view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED) && reusePs1) {
+        result += pDeviceData->bdmPs1GameCount;
+    } else if (pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && (view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED)) {
         char ps1Prefix[BDM_DEVICE_ROOT_MAX + 2];
         bdmBuildPs1Prefix(ps1Prefix, sizeof(ps1Prefix), itemList->mode); // device root, NOT gBDMPrefix
         // Ordinary BDM devices merge both cores. UDPBD deliberately publishes Ember ONLY:
@@ -2041,12 +2054,15 @@ int BdmSource::update(item_list_t *itemList)
         pDeviceData->ps1ScanFailed = r < 0 || (pDeviceData->bdmDeviceType != BDM_TYPE_UDPBD && ps1GameListNeedsRetry());
         if (!pDeviceData->ps1ScanFailed)
             pDeviceData->ps1ScanRetries = 0;
+        pDeviceData->ps1ListGen = pDeviceData->ps1ScanFailed ? 0 : gen;
         result += pDeviceData->bdmPs1GameCount;
     }
     // A PS1 retry pass re-reads only the PS1 folders. Nothing told us the PS2 folders changed, and
     // rescanning them on every retry (up to BDM_PS1_SCAN_RETRY_MAX, one every ~2 s of idle) kept the
     // I/O worker busy long enough to stall covers, music and the settings save.
-    if ((view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) && !pDeviceData->ps1RetryPass) {
+    if ((view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) && !pDeviceData->ps1RetryPass && reuseIso) {
+        result += pDeviceData->bdmGameCount;
+    } else if ((view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) && !pDeviceData->ps1RetryPass) {
         const char *sub = folderGetSub(itemList->mode);
         sbListCacheFirstRead(itemList->mode, pDeviceData->bdmDeviceType);
         sbListCacheReadOnly = (itemList->flags & MODE_FLAG_READ_ONLY) != 0;
@@ -2057,6 +2073,8 @@ int BdmSource::update(item_list_t *itemList)
         // delete/rename pass scans, so this cannot repeat on its own.
         if (pDeviceData->bdmULSizePrev == -2 && sub[0] == '\0' && pDeviceData->bdmPrefix[0] != '\0')
             host::app().setErrorPath(_STR_BDM_PS2_FOLDERS_UNREADABLE, pDeviceData->bdmPrefix, sbGetReadListError());
+        // Only a whole root listing can be reused by a later L3 flip.
+        pDeviceData->isoListGen = (sub[0] == '\0' && pDeviceData->bdmULSizePrev != -2) ? gen : 0;
         result += pDeviceData->bdmGameCount;
     } else if (view == LIB_VIEW_MIXED) {
         result += pDeviceData->bdmGameCount; // retry pass: the PS2 rows already held still count
