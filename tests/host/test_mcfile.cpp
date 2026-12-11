@@ -16,8 +16,25 @@ static ssize_t testWrite(int fd, const void *buf, size_t n)
         n = g_shortWrites;
     return write(fd, buf, n);
 }
+#include <stdarg.h>
+#include <errno.h>
+static int g_openEio = 0; // every open() fails with EIO: a file that may be there but cannot be read
+static int testOpen(const char *path, int flags, ...)
+{
+    va_list ap;
+    va_start(ap, flags);
+    int mode = (flags & O_CREAT) ? va_arg(ap, int) : 0;
+    va_end(ap);
+    if (g_openEio) {
+        errno = EIO;
+        return -1;
+    }
+    return open(path, flags, mode);
+}
 #define write testWrite
+#define open testOpen
 #include "../../src/platform/mcfile.cpp"
+#undef open
 #undef write
 #include "check.h"
 
@@ -70,6 +87,24 @@ int main()
     g_shortWrites = -1;
     CHECK(mcfReplaceFile(fresh.c_str(), "x", 1) == -3);
     CHECK(mcfExists(fresh.c_str()) == 0);
+
+    // an existing file that cannot be opened (EIO) is never removed by a failed replace
+    {
+        FILE *f = fopen(p, "wb");
+        fputs("keep me", f);
+        fclose(f);
+        g_openEio = 1;
+        CHECK(mcfReplaceFile(p, "new", 3) == -3);
+        g_openEio = 0;
+        CHECK(slurp(p) == "keep me");
+        mcf_backup_t b;
+        g_openEio = 1;
+        mcfBackup(&b, p);
+        g_openEio = 0;
+        CHECK(b.usable == 0);
+        mcfFinish(&b, 0);
+        CHECK(slurp(p) == "keep me");
+    }
 
     // zero-length writes are never issued, and an empty file is fine
     CHECK(mcfWriteAll(-1, "x", 1) == 0);
