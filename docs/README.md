@@ -44,7 +44,7 @@ Use the references below for implementation details, exact limits and contributo
 
 - [Controls](CONTROLS.md), [in-game reset](IGR.md), [GSM video](GSM.md) and [PADEMU](PADEMU.md).
 - [Interface, folders and audio](INTERFACE.md), [theme authoring](THEME_ENGINE.md), [languages](LANGUAGES.md), [Unicode game titles](UNICODE-GAME-TITLES.md) and [CFG titles](CFG-TITLES.md).
-- [Game library](GAME-LIBRARY.md): [listing limits by source](GAME-LIBRARY.md#game-listing-limits-by-source), All Games, Recent, Sort Games, Random Game, Hide Game, Delete and JPG art.
+- [Game library](GAME-LIBRARY.md): [listing limits by source](GAME-LIBRARY.md#game-listing-limits-by-source), All Games, Recent, Sort Games, Random Game, Hide Game, Delete and PNG artwork.
 - [Favorites storage](FAVORITES-STORAGE.md), [per-game parental locks](PARENTAL-LOCK.md) and [autolaunch/global settings](AUTOLAUNCH-GLOBAL-SETTINGS.md).
 - [SIO2MAN compatibility](SIO2MAN-COMPATIBILITY.md) for contributors investigating VMC/pad hooks.
 - [Notes for ps2sdk](PS2SDK-NOTES.md): the ps2sdk defects behind every IOP module RiptOPL builds or patches, with patches for ps2sdk.
