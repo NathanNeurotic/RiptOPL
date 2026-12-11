@@ -3138,3 +3138,14 @@ gui_strings:
   string: "GameID (default) finds PS1 artwork by disc ID, as PS2 games do, and uses the file or folder name for a game with no ID. File/Folder Name uses only the name. Both tries the ID, then the name."
 - label: PS1_ART_BOTH_CONFIRM
   string: "Both looks for artwork under the disc ID and then the name, which can add lookups on slow devices. Enable Both?"
+- comment: Start menu entry that boots the disc in the drive through Neutrino instead of the console's own disc boot.
+  label: LAUNCH_NEUTRINO_DISC
+  string: Launch Disc with Neutrino
+- label: DISC_NEUTRINO
+  string: Neutrino (original disc)
+- label: DISC_NEUTRINO_ESR
+  string: Neutrino (ESR-patched disc)
+- label: DISC_NEUTRINO_NOT_FOUND
+  string: Neutrino was not found. Put a complete Neutrino install on a memory card, USB drive or MMCE, or set its path in Settings.
+- label: DISC_NEUTRINO_NO_DISC
+  string: No PS2 or ESR-patched disc in the drive.

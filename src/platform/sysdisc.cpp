@@ -147,16 +147,12 @@ static int sysDiscSettle(int (*progress)(void), int budgetMs, int *cancelled)
     return type;
 }
 
-int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void))
+// The disc type once the drive has settled, re-detecting a disc an idle drive spun down. -1 tray open,
+// SYS_DISC_CANCELLED when the progress callback ended the wait.
+static int sysDiscDetect(int (*progress)(void))
 {
-    u8 key[16];
-    char boot[16], cnf[1024];
-    u32 k32;
-    int type, fd, len;
+    int type;
     int cancelled = 0;
-
-    if (path == NULL || pathSize < 64)
-        return -3;
 
     if (sceCdStatus() == SCECdErOPENS) // tray open
         return -1;
@@ -208,7 +204,22 @@ int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void))
         if (cancelled)
             return SYS_DISC_CANCELLED;
     }
+    return type;
+}
 
+int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void))
+{
+    u8 key[16];
+    char boot[16], cnf[1024];
+    u32 k32;
+    int type, fd, len;
+
+    if (path == NULL || pathSize < 64)
+        return -3;
+
+    type = sysDiscDetect(progress);
+    if (type < 0)
+        return type;
     if (type != SCECdPS2DVD && type != SCECdPS2CD) // no disc / not a PS2 game disc
         return -2;
 
@@ -288,6 +299,49 @@ static bool sysParseDiscPadConfig(const char *arg, bool &enabled, unsigned int &
 }
 #endif
 
+// The disc's id for the MMCE (#183) and the EE core's compatibility checks.
+// Disc paths are "cdrom0:\\SLUS_123.45;1" -- strip the prefix and semicolon so we pass the pure id.
+// A naive strchr(';') would also match the ";1" if there is NO slash (a leading slash the MMCE would
+// never match) instead of a clean id. Take whichever separator comes last.
+static void sysDiscIdFromBootPath(const char *path, char *gameid, int size)
+{
+    const char *sep = strrchr(path, '\\');
+    const char *fwd = strrchr(path, '/');
+    const char *colon = strrchr(path, ':');
+    if (fwd != NULL && (sep == NULL || fwd > sep))
+        sep = fwd;
+    if (colon != NULL && (sep == NULL || colon > sep))
+        sep = colon;
+    const char *idStart = (sep != NULL) ? sep + 1 : path;
+    int i = 0;
+    while (idStart[i] != '\0' && idStart[i] != ';' && i < size - 1) {
+        gameid[i] = idStart[i];
+        i++;
+    }
+    gameid[i] = '\0';
+}
+
+int sysProbeNeutrinoDisc(int (*progress)(void), int esr, char *gameid, int gameidSize)
+{
+    gameid[0] = '\0';
+    if (!esr) {
+        char path[64];
+        int result = sysGetDiscBootPath(path, sizeof(path), progress);
+        if (result < 0)
+            return result;
+        sysDiscIdFromBootPath(path, gameid, gameidSize);
+        return 0;
+    }
+    // An ESR-patched disc reads as DVD-Video to the drive, and its ID is unknown until Neutrino starts it.
+    const int type = sysDiscDetect(progress);
+    if (type < 0)
+        return type;
+    if (type != SCECdDVDV)
+        return -2;
+    sceCdDiskReady(0);
+    return 0;
+}
+
 int sysLaunchDisc(int (*progress)(void), const char *discArg)
 {
     char path[64];
@@ -304,28 +358,7 @@ int sysLaunchDisc(int (*progress)(void), const char *discArg)
         return result;
 
     LOG("[DISC] booting %s\n", path);
-
-    // The disc's id for the MMCE (#183) and the EE core's compatibility checks.
-    // Disc paths are "cdrom0:\SLUS_123.45;1" (see path[] above) -- strip the prefix and semicolon so
-    // we pass the pure id. A naive strchr(';') would also match the ";1" if there is NO slash
-    // (a leading slash the MMCE would never match) instead of a clean id. Take whichever separator
-    // comes last.
-    {
-        const char *sep = strrchr(path, '\\');
-        const char *fwd = strrchr(path, '/');
-        const char *colon = strrchr(path, ':');
-        if (fwd != NULL && (sep == NULL || fwd > sep))
-            sep = fwd;
-        if (colon != NULL && (sep == NULL || colon > sep))
-            sep = colon;
-        const char *idStart = (sep != NULL) ? sep + 1 : path;
-        int i = 0;
-        while (idStart[i] != '\0' && idStart[i] != ';' && i < (int)sizeof(gameid) - 1) {
-            gameid[i] = idStart[i];
-            i++;
-        }
-        gameid[i] = '\0';
-    }
+    sysDiscIdFromBootPath(path, gameid, sizeof(gameid));
 
 #ifdef PADEMU
     // An override applies to this launch only. Bare "disc", malformed settings and Launch Disc in the

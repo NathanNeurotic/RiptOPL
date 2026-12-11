@@ -1541,3 +1541,54 @@ void sysLaunchNeutrino(const char *driver, const char *path, const char *startup
             path != NULL ? path : "?", startup != NULL ? startup : "?");
     sysRunNeutrinoLaunch(driver, path, startup, compatmask, EnablePS2Logo, neutrinoPath, extraArgs, neutrinoVideo, neutrinoGsmComp, neutrinoBsdfs, bdDevNr, vmcArgs, 0);
 }
+
+// Launch Disc with Neutrino: Neutrino runs the disc in the drive with its own optical driver
+// (-bsd=no), as an original (-dvd=no) or an ESR-patched disc (-dvd=esr); it reads the boot ELF
+// from the disc itself (-elf=auto, its default). Nothing of a game's per-game or global argument
+// strings is forwarded: those name images, VMCs and devices that would replace the disc. -logo
+// only for an original disc (an ESR disc has no PS2 logo to show), -dbc with Debug Colors.
+// checkOnly: compose, check the loader budget and ask the argument preview; 0 = go,
+// NEUTRINO_LAUNCH_DECLINED = backed out, -1 = refused. Otherwise hand off (returns only on failure).
+int sysNeutrinoDiscLaunch(const char *neutrinoPath, int esr, int enableLogo, int checkOnly)
+{
+    if (neutrinoPath == NULL || neutrinoPath[0] == '\0')
+        return -1;
+
+    static char bsdArg[] = "-bsd=no";
+    static char dvdNo[] = "-dvd=no";
+    static char dvdEsr[] = "-dvd=esr";
+    static char logoArg[] = "-logo";
+    static char dbcArg[] = "-dbc";
+    static char cwdArg[288]; // outlives argv[] until the handoff
+    char *argv[8];
+    int argc = 0;
+
+    argv[argc++] = (char *)neutrinoPath;
+    argv[argc++] = bsdArg;
+    argv[argc++] = esr ? dvdEsr : dvdNo;
+    const char *slash = sysLastPathSeparator(neutrinoPath);
+    if (slash != NULL) {
+        snprintf(cwdArg, sizeof(cwdArg), "-cwd=%.*s", (int)(slash - neutrinoPath) + 1, neutrinoPath);
+        argv[argc++] = cwdArg;
+    }
+    if (enableLogo && !esr)
+        argv[argc++] = logoArg;
+    if (gEnableDebug)
+        argv[argc++] = dbcArg;
+
+    if (!elfldrArgsFit(neutrinoPath, argc, argv, NULL, NULL)) {
+        LOG("[NEUTRINO] disc argv exceeds launch budget\n");
+        return -1;
+    }
+    if (checkOnly)
+        return sysNeutrinoConfirmArgv(argc, argv) ? 0 : NEUTRINO_LAUNCH_DECLINED;
+
+    diagLog("launch: Neutrino %s, %s disc", neutrinoPath, esr ? "ESR" : "original");
+    for (int i = 0; i < argc; i++)
+        LOG("[NEUTRINO]   argv[%d]=%s\n", i, argv[i]);
+    if (sysLoadELFKeepIOP(neutrinoPath, "", argc, argv) < 0) {
+        LOG("[NEUTRINO] keep-IOP handoff failed for %s\n", neutrinoPath);
+        return -1;
+    }
+    return 0;
+}

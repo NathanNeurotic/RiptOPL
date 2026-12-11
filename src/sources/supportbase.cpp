@@ -3606,3 +3606,43 @@ void sysNeutrinoWarnPadEmu(config_set_t *configSet)
     (void)configSet;
 #endif
 }
+
+// Launch Disc with Neutrino (Start menu, opt-in): the disc in the drive through Neutrino's own
+// optical driver, as an original or an ESR-patched disc. Plain Launch Disc stays on the console's own
+// boot. Neutrino is found as for a game with no device of its own (custom path, memory cards, mounted
+// drives, MMCE). Returns only when nothing launched: SYS_DISC_CANCELLED when the user backed out,
+// -1 when the reason is already on screen, -2 no usable disc.
+int sbLaunchDiscNeutrino(int (*progress)(void), int esr)
+{
+    const char *neutrinoPath = sbResolveNeutrinoPath(NULL);
+    if (neutrinoPath == NULL) {
+        host::ui().warningId(_STR_DISC_NEUTRINO_NOT_FOUND, 6);
+        return -1;
+    }
+    char path[320];
+    snprintf(path, sizeof(path), "%s", neutrinoPath); // the resolver's buffer is reused by later lookups
+
+    char gameid[32];
+    int result = sysProbeNeutrinoDisc(progress, esr, gameid, sizeof(gameid));
+    if (result < 0)
+        return result == SYS_DISC_CANCELLED ? result : -2;
+
+    result = sysNeutrinoDiscLaunch(path, esr, gPS2Logo, 1);
+    if (result == -2)
+        return SYS_DISC_CANCELLED; // Back on the argument preview
+    if (result < 0) {
+        host::ui().warningId(_STR_NEUTRINO_LAUNCH_ARGS_OVERFLOW, 6);
+        return -1;
+    }
+
+    // As Launch Disc: tell an MMCE which game is about to boot (#183). An ESR disc's ID is not known yet.
+    if (gameid[0] != '\0')
+        mmceSendGameID(gameid, path, 0);
+
+    // Keep the device that holds Neutrino mounted: it reads its config and modules from there (-cwd).
+    const int neutrinoMode = host::app().pathToMode(path);
+    host::app().deinitEx(sbNeutrinoDeinitException(path), neutrinoMode >= 0 ? neutrinoMode : IO_MODE_SELECTED_NONE,
+                         IO_MODE_SELECTED_NONE);
+    sysNeutrinoDiscLaunch(path, esr, gPS2Logo, 0);
+    return -1; // a successful handoff never returns
+}
