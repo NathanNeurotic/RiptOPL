@@ -1585,6 +1585,43 @@ static int compatDefaultCore = 0;
 // checkboxes.
 static int compatShownNeutrino = 0;
 static int compatShownDevice = TITLE_DEV_OTHER;
+// The game had a saved compatibility key when the screen opened, and the mask the screen last filled in itself.
+// While the game follows the title defaults (no key) and nobody has ticked a box, switching the Loader row refills
+// the boxes with that core's defaults. A box the user changed is theirs and is saved, whatever core is picked.
+static int compatHadKey = 0;
+static int compatFilledMask = 0;
+static config_set_t *compatConfigSet = NULL;
+
+static int guiGameReadCompatMask(void)
+{
+    int mask = 0;
+    for (int i = 0; i < COMPAT_MODE_COUNT; ++i) {
+        int on = 0;
+        diaGetInt(diaCompatConfig, COMPAT_MODE_BASE + i, &on);
+        mask |= (on ? 1 : 0) << i;
+    }
+    return mask;
+}
+
+static void guiGameFillCompatMask(int mask)
+{
+    for (int i = 0; i < COMPAT_MODE_COUNT; ++i)
+        diaSetInt(diaCompatConfig, COMPAT_MODE_BASE + i, (mask >> i) & 1);
+    compatFilledMask = mask;
+}
+
+static int guiGameCompatEdited(void)
+{
+    return guiGameReadCompatMask() != compatFilledMask;
+}
+
+static void guiGameFollowCompatDefaults(int neutrino)
+{
+    if (neutrino == compatShownNeutrino || compatHadKey || compatConfigSet == NULL || guiGameCompatEdited())
+        return;
+    compatShownNeutrino = neutrino;
+    guiGameFillCompatMask(sbTitleCompatDefault(compatConfigSet, neutrino, compatShownDevice));
+}
 
 // Appended "Default" (follow the global) enum indices for the per-game Neutrino Video / GSM-comp
 // pickers: values 0..5 / 0..3 persist 1:1 (system.c gsmVideoTokens); "Default" removes the key so
@@ -1709,12 +1746,10 @@ static void guiGameSetCoreAwareState(void)
     // -bsdfs override: Neutrino-only AND block-backed-device-only (mmce/udpfs have no fs layer;
     // APA is always hdl). The launch side guards independently -- this grey is just honest UI.
     diaSetEnabled(diaCompatConfig, COMPAT_NEUTRINO_BSDFS, neutrino && bsdfsDeviceCapable);
-    diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 3, !neutrino); // Mode 4 Skip Videos: OPL core only
-    diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 5, !neutrino); // Mode 6 Disable IGR: OPL core only
-    diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 6, neutrino);  // Mode 7 -gc=7 fix buffer overrun: Neutrino only
-    diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 7, !neutrino); // Mode 8 Slow Reads: OPL core only
-    diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 8, !neutrino); // Mode 9 Seek Delay: OPL core only
-    diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 9, neutrino);  // Mode 10 -gc=0 fast reads: Neutrino only
+    // Each mode row is live only for a core that implements it (COMPAT_MODES_FOR_CORE in iosupport.h).
+    for (int i = 0; i < COMPAT_MODE_COUNT; i++)
+        diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + i, (COMPAT_MODES_FOR_CORE(neutrino) >> i) & 1);
+    guiGameFollowCompatDefaults(neutrino);
 }
 
 static int guiGameCompatUpdater(int modified)
@@ -1802,6 +1837,7 @@ void guiGameShowCompatConfig(int id, item_list_t *support, config_set_t *configS
         diaSetEnabled(diaCompatConfig, COMPAT_LOADER, 1);
     }
 
+    compatConfigSet = configSet; // the title defaults the Loader row may switch between, for this dialog only
     guiGameSetCoreAwareState(); // apply the initial grey-out before the dialog is drawn
     int result;
 reshow_compat:
@@ -1832,6 +1868,7 @@ reshow_compat:
         diaGetString(diaCompatConfig, COMPAT_GAMEID, hexid, sizeof(hexid));
         diaGetString(diaCompatConfig, COMPAT_ALTSTARTUP, altStartup, sizeof(altStartup));
     }
+    compatConfigSet = NULL;
 }
 
 static int guiGamePrepareParentalLock(config_set_t *configSet)
@@ -1871,10 +1908,13 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
     // The screen showed the title default for the core it was loaded with. Saving that unchanged keeps following the
     // defaults (a default limited to one core must not become a saved value that applies to both); anything
     // else is saved, including an explicit 0 ("none"), or the title default would come back.
-    if (compatMode == sbTitleCompatDefault(configSet, compatShownNeutrino, compatShownDevice))
-        configRemoveKey(configSet, CONFIG_ITEM_COMPAT);
-    else
+    // Unless the boxes were changed, a game that followed the defaults keeps following them (for whichever core
+    // it launches on) and a game with a saved key keeps it. A change is saved as it is, an explicit 0 included,
+    // so a default the user turned off stays off when the core changes.
+    if (guiGameCompatEdited() || compatHadKey)
         result = configSetInt(configSet, CONFIG_ITEM_COMPAT, compatMode);
+    else
+        configRemoveKey(configSet, CONFIG_ITEM_COMPAT);
 
     diaGetInt(diaCompatConfig, COMPAT_LOADER, &coreLoader);
     if (coreLoader == 2) // "Default" -> drop the per-game key so the game uses the source's default
@@ -2586,8 +2626,11 @@ void guiGameLoadConfig(int id, item_list_t *support, config_set_t *configSet)
     compatShownNeutrino = guiGameDialogCoreIsNeutrino(neverNeutrino, bdmDefaultCoreForMode(sourceMode));
     compatShownDevice = bdmModeIsSIO2(sourceMode) ? TITLE_DEV_MX4SIO : TITLE_DEV_OTHER;
     compatMode = sbGetCompatModes(configSet, compatShownNeutrino, compatShownDevice);
-    for (i = 0; i < COMPAT_MODE_COUNT; ++i)
-        diaSetInt(diaCompatConfig, COMPAT_MODE_BASE + i, (compatMode & (1 << i)) > 0 ? 1 : 0);
+    {
+        int saved = 0;
+        compatHadKey = configSet != NULL && configGetInt(configSet, CONFIG_ITEM_COMPAT, &saved);
+    }
+    guiGameFillCompatMask(compatMode);
 
     guiGameLoadGSMConfig(configSet, configGame);
 

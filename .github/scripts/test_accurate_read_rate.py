@@ -111,7 +111,13 @@ if not re.search(r'#define COMPAT_MODE_8\s+0x80\b', iosupport) or count is None 
     failures.append('iosupport.h: COMPAT_MODE_8 must be 0x80 and COMPAT_MODE_COUNT at least 8, or the screen drops Mode 8')
 if '{UI_BOOL, COMPAT_MODE_BASE + 7, 1, 1, _STR_HINT_MODE8,' not in read('src/ui/dialogs.cpp'):
     failures.append('dialogs.cpp: the Compatibility screen has no Mode 8 checkbox')
-if 'diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 7, !neutrino);' not in read('src/ui/guigame.cpp'):
+def _core_mask(name):
+    import re as _re
+    hdr = read('include/iosupport.h') if 'read' in globals() else (root / 'include/iosupport.h').read_text(encoding='utf-8')
+    m = _re.search(r'#define ' + name + r' \(([^\n]*)\)\n', hdr)
+    return set(_re.findall(r'COMPAT_MODE_(\d+)', m.group(1))) if m else set()
+if ('8' not in _core_mask('COMPAT_MODES_OPL') or '8' in _core_mask('COMPAT_MODES_NEUTRINO')
+        or '(COMPAT_MODES_FOR_CORE(neutrino) >> i) & 1' not in read('src/ui/guigame.cpp')):
     failures.append('guigame.cpp: Mode 8 must grey out under Neutrino (the OPL core reader is the only one it slows)')
 if 'COMPAT_MODE_8' in function(read('src/platform/sysneutrino.cpp'), r'^static int convertCompatmaskToModes\(', 'sysneutrino.cpp'):
     failures.append('sysneutrino.cpp: Mode 8 is OPL-core only and must not reach Neutrino -gc')

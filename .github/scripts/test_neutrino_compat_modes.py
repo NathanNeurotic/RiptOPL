@@ -14,7 +14,7 @@ header = (root / "include/iosupport.h").read_text(encoding="utf-8").replace("\r\
 match = re.search(r"^static int convertCompatmaskToModes\([^)]*\)\s*\{", source, re.M)
 assert match is not None, "missing convertCompatmaskToModes"
 function = source[match.start():source.index("\n}", match.start()) + 2]
-defines = "\n".join(re.findall(r"^#define COMPAT_MODE_\d+ .*$", header, re.M))
+defines = "\n".join(re.findall(r"^#define COMPAT_MODES?_\w+ .*$", header, re.M))
 assert "COMPAT_MODE_10" in defines, "missing COMPAT_MODE_10"
 
 program = defines + "\n#include <stdio.h>\n#include <string.h>\n" + function + r'''
@@ -34,11 +34,13 @@ int main(void)
     char tiny[2];
     bad |= check(0, "");
     bad |= check(COMPAT_MODE_10, "0");
-    bad |= check(COMPAT_MODE_10 | COMPAT_MODE_1 | COMPAT_MODE_3 | COMPAT_MODE_7, "0137");
-    bad |= check(COMPAT_MODE_1 | COMPAT_MODE_2 | COMPAT_MODE_3 | COMPAT_MODE_5 | COMPAT_MODE_7, "12357");
+    bad |= check(COMPAT_MODE_10 | COMPAT_MODE_1 | COMPAT_MODE_3 | COMPAT_MODE_7, "037");
+    /* Neutrino 1.9's MODE1, MODE2 and MODE5 are no-ops: stale bits from an older CFG are not forwarded. */
+    bad |= check(COMPAT_MODE_1 | COMPAT_MODE_2 | COMPAT_MODE_3 | COMPAT_MODE_5 | COMPAT_MODE_7, "37");
+    bad |= check(COMPAT_MODE_1 | COMPAT_MODE_2 | COMPAT_MODE_5, "");
     bad |= check(COMPAT_MODE_4 | COMPAT_MODE_6 | COMPAT_MODE_8 | COMPAT_MODE_9, "");
     /* A short buffer keeps its terminator. */
-    if (convertCompatmaskToModes(COMPAT_MODE_10 | COMPAT_MODE_1, tiny, sizeof(tiny)) != 1 || strcmp(tiny, "0") != 0)
+    if (convertCompatmaskToModes(COMPAT_MODE_10 | COMPAT_MODE_3, tiny, sizeof(tiny)) != 1 || strcmp(tiny, "0") != 0)
         bad = 1;
     puts(bad ? "FAIL" : "ok");
     return bad;

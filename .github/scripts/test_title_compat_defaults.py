@@ -61,7 +61,8 @@ assert launch.count('sbEnsureIgrUsbDrivers(') == 1
 
 # The settings screen saves only a change from the default it showed (core AND device), so a core- or
 # device-limited default never turns into a saved value for all cores/devices.
-assert 'if (compatMode == sbTitleCompatDefault(configSet, compatShownNeutrino, compatShownDevice))' in src['src/ui/guigame.cpp']
+assert 'if (guiGameCompatEdited() || compatHadKey)' in src['src/ui/guigame.cpp']
+assert 'return modes & COMPAT_MODES_FOR_CORE(neutrino);' in src['src/sources/supportbase.cpp']
 assert 'compatShownNeutrino = guiGameDialogCoreIsNeutrino(neverNeutrino, bdmDefaultCoreForMode(sourceMode));' in src['src/ui/guigame.cpp']
 assert 'compatShownDevice = bdmModeIsSIO2(sourceMode) ? TITLE_DEV_MX4SIO : TITLE_DEV_OTHER;' in src['src/ui/guigame.cpp']
 assert 'compatMode = sbGetCompatModes(configSet, compatShownNeutrino, compatShownDevice);' in src['src/ui/guigame.cpp']
