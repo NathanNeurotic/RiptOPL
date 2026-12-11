@@ -584,8 +584,15 @@ void VcdSupport::settleRowId(ps1_id_cache_t *cache, const char *key, const char 
         ps1CachePut(cache, key, PS1C_ID_KNOWN, image, m->id);
     else if (m != NULL && m->state == VCD_ID_ABSENT)
         ps1CachePut(cache, key, PS1C_ID_KNOWN, image, "");
-    else
-        ps1CachePut(cache, key, 0, image, ""); // a read that failed for now: the next scan tries again
+    else {
+        // Nothing yet: a busy device or a disc with no id look the same from here. Try again on the next
+        // scans, and after PS1C_TRIES_MAX of them take it as a disc with no id, so it is not read forever.
+        int tries = (hit ? (flags & PS1C_TRIES_MASK) >> PS1C_TRIES_SHIFT : 0) + 1;
+        if (tries >= PS1C_TRIES_MAX)
+            ps1CachePut(cache, key, PS1C_ID_KNOWN, image, "");
+        else
+            ps1CachePut(cache, key, tries << PS1C_TRIES_SHIFT, image, "");
+    }
 }
 
 // ---- Async display-id resolution for the caption (issue #380, step-170) -------------------------

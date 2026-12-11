@@ -19,7 +19,10 @@ extern "C" {
 typedef struct ps1_id_cache ps1_id_cache_t;
 
 enum {
-    PS1C_ID_KNOWN = 1, // the disc was read: id holds its id, or "" when it has none
+    PS1C_ID_KNOWN = 1,    // the disc was read: id holds its id, or "" when it has none
+    PS1C_TRIES_SHIFT = 1, // bits 1-2: scans whose disc read found nothing yet (a busy device, or no id)
+    PS1C_TRIES_MASK = 3 << PS1C_TRIES_SHIFT,
+    PS1C_TRIES_MAX = 3,   // after this many, the disc is taken to have no id and is not read again
 };
 
 // Load the cache at path. Returns an empty cache when the file is missing or unreadable, NULL only on

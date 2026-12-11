@@ -29,8 +29,8 @@ if args.ref:
 production = ''.join(function(cue, signature) for signature in (
     'static char cueSep(', 'const char *cueEmberFolder(', 'static int cueResolveEmberFile(',
     'int cueResolveEmber(', 'void cueBuildGamesDir(', 'int cueNameLaunchable(',
-    'static int cueNameIsDiscImage(', 'static int cueEntryIsGame(', 'int cueScanDir(',
-))
+    'static int cueNameIsDiscImage(', 'static int cueEntryIsGame(',
+)) + 'static int cueCachedImage(const char *) { return 0; } /* id cache closed: probe every folder */\n' + function(cue, 'int cueScanDir(')
 extensions = re.search(r'^static const char \*const cueDiscExts\[\] = \{[^}]*\};', cue, re.M)[0]
 header = (root / 'include/cuesupport.h').read_text()
 constants = '\n'.join(line for line in header.splitlines() if line.startswith(('#define CUE_', '#define EMBER_')))

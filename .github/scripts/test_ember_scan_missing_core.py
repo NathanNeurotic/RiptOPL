@@ -75,8 +75,10 @@ functions = ''.join(function_text(cue, 'src/sources/cuesupport.cpp', sig) for si
     'int cueNameLaunchable(',
     'static int cueNameIsDiscImage(',
     'static int cueEntryIsGame(',
-    'int cueScanDir(',
 ))
+# The id cache is closed outside cueFillGameListUnsorted, so every folder is probed here.
+functions += 'static int cueCachedImage(const char *) { return 0; }\n'
+functions += function_text(cue, 'src/sources/cuesupport.cpp', 'int cueScanDir(')
 
 # cueNameIsDiscImage matches against the same extension table the scan uses -- extract it verbatim
 # so the fixture can never drift from what Ember accepts.

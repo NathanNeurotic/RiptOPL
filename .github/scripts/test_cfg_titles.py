@@ -46,9 +46,9 @@ static int ps1Row[8], ps1Ember[8], resolves, resolvesBeforeRefresh = -1;
 static config_set_t *getConfig(item_list_t *l, int i)
 {
     (void)l;
-    /* While armed, a PS1 row's CFG may be read only AFTER its id was resolved in this refresh. */
+    /* While armed, a PS1 row's CFG is read with no disc read before it: the id came from the scan. */
     if (resolvesBeforeRefresh >= 0 && ps1Row[i])
-        assert(resolves > resolvesBeforeRefresh);
+        assert(resolves == resolvesBeforeRefresh);
     configReads++;
     configs[i].title = titles[i];
     return &configs[i];
@@ -64,10 +64,7 @@ static const char *vcdDisplayNameForRow(item_list_t *l, int id, const char *text
     (void)l, (void)id;
     return hideVcdPrefix && !strncmp(text, "SLUS_012.15.", 12) ? text + 12 : text;
 }
-static char resolvedName[32];
-static int resolvedKind = -1;
 static int libListRowView(item_list_t *l, int id) { (void)l; return ps1Row[id] ? LIB_VIEW_PS1 : LIB_VIEW_ISO; }
-static void ps1RowIdResolve(const char *name, int kind, const char *root) { assert(root && !strcmp(root, "mass0:")); resolves++; snprintf(resolvedName, sizeof(resolvedName), "%s", name); resolvedKind = kind; }
 static int favSource[8];
 static int favGetItemSourceMode(int id) { return favSource[id]; }
 #ifdef RETROACHIEVEMENTS
@@ -220,9 +217,8 @@ int main(void)
     cfgTitleRefresh(&bdm, 2);
 #endif
 
-    /* ps1_id_first_build: a PS1 row's disc id is resolved before its CFG is read, so CFG/<id>.cfg
-       supplies the title on the first build, not only after a refresh (CosmicScale). PS2 rows never
-       ask; the row view gates the call, as a PS2 HDD row is not a base_game_info_t. */
+    /* ps1_id_from_scan: a PS1 row's disc id is settled by the list scan (PS1 games.bin), as a PS2 row's is,
+       so CFG/<id>.cfg supplies the title on the first build and this pass reads no disc for either core. */
     gCfgTitlesInLists = 1;
     snprintf(games[0].name, sizeof(games[0].name), "Metal Gear Solid Integral");
     ps1Row[0] = 1;
@@ -230,15 +226,12 @@ int main(void)
     resolves = 0;
     resolvesBeforeRefresh = 0;
     cfgTitleRefresh(&bdm, 3);
-    resolvesBeforeRefresh = -1;
-    assert(resolves == 1 && !strcmp(resolvedName, "Metal Gear Solid Integral") && resolvedKind == PS1_ROW_CUE);
     ps1Ember[0] = 0;
     cfgTitleRefresh(&bdm, 1);
-    assert(resolves == 2 && resolvedKind == PS1_ROW_VCD);
+    resolvesBeforeRefresh = -1;
+    assert(resolves == 0);
     ps1Row[0] = 0;
     gCfgTitlesInLists = 0;
-    cfgTitleRefresh(&bdm, 3);
-    assert(resolves == 2); /* off: no disc reads either */
 
     /* alloc_failure: no table means names, never a crash. */
     gCfgTitlesInLists = 1;
