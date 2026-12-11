@@ -68,9 +68,9 @@ for index in (0, 1, 3, 4, 5, 7, 8):
 for index in (6, 9):
     line = f"diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + {index}, neutrino);"
     assert line in state, f"Mode {index + 1} must be Neutrino-only"
-for unsupported in ("COMPAT_MODE_1", "COMPAT_MODE_2", "COMPAT_MODE_4", "COMPAT_MODE_5",
-                    "COMPAT_MODE_6", "COMPAT_MODE_8", "COMPAT_MODE_9"):
-    assert unsupported not in function, f"unsupported {unsupported} must not reach Neutrino -gc"
+for unsupported_mode in (1, 2, 4, 5, 6, 8, 9):
+    unsupported = rf"\\bCOMPAT_MODE_{unsupported_mode}\\b"
+    assert re.search(unsupported, function) is None, f"unsupported COMPAT_MODE_{unsupported_mode} must not reach Neutrino -gc"
 assert "if (convertCompatmaskToModes(compatmask, gcModes, sizeof(gcModes)) > 0)" in source, "do not emit an empty -gc"
 assert "COMPAT_MODE_BASE + 2" not in state, "shared Mode 3 must remain enabled for both cores"
 assert "diaSetInt(" not in state and "diaSetString(" not in state, "core-aware greying must not mutate saved values"
