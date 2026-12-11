@@ -93,7 +93,10 @@ static void ExitHandler() {}
 static u64 iGsGetIMR() { return imr; }
 static void iGsPutIMR(u64 value) { imr = value; ++writesIMR; }
 static void iEnableIntc(int n) { assert(n == INTC_GS); ++enables; }
-static void EnableIntc(int n) { assert(n == INTC_VBLANK_S && handlers[n]); }
+static u32 intcMask;
+#define RM_INTC_MASK intcMask
+static void EnableIntc(int n) { assert(n == INTC_VBLANK_S && handlers[n]); intcMask |= 1u << n; }
+static void DisableIntc(int n) { assert(n == INTC_VBLANK_S && !handlers[n]); intcMask &= ~(1u << n); }
 static int AddIntcHandler(int n, int (*fn)(int), int order) {
     assert(disabled && hiresActive && !handlers[n] && order == (n == INTC_GS ? -1 : 0));
     if (failInterrupt == n) return -1;
@@ -195,6 +198,10 @@ int main()
         assert(!handlers[0] && !handlers[1] && !disabled);
     }
     failInterrupt = -1;
+
+    // The guard hands VBLANK_S back as it found it: off stays off (1.0.7 left HIRES that way), on stays on.
+    intcMask = 0; to(11); assert(intcMask & (1u << INTC_VBLANK_S)); to(2); assert(!(intcMask & (1u << INTC_VBLANK_S)));
+    intcMask = 1u << INTC_VBLANK_S; to(11); to(2); assert(intcMask & (1u << INTC_VBLANK_S));
 
     // ReferThreadStatus failing: no garbage priority written on the way out.
     referFails = 1; to(11); int writes = priorityWrites; to(2); assert(priorityWrites == writes); referFails = 0;
