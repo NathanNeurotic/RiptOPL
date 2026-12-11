@@ -1596,15 +1596,19 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     // The last frame OPL draws (both buffers): it stays on screen until the next program sets up the GS.
     guiRenderHandoffStep(3, 2);
     audioEnd();
+    sysLaunchMark(LAUNCH_MARK_AUDIO_END);
     ioEnd();
     guiEnd();
     menuEnd();
     lngEnd();
     fntEnd();
     thmEnd();
+    sysLaunchMark(LAUNCH_MARK_MENU_END);
     rmEnd();
+    sysLaunchMark(LAUNCH_MARK_RENDER_END);
     menuWatchStop(); // diagnostic builds: no VBlank handler or exception hooks survive the handoff
     configEnd();
+    sysLaunchMark(LAUNCH_MARK_DEINIT_END);
 }
 
 void deinit(int exception, int modeSelected)
