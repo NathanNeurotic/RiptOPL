@@ -94,17 +94,20 @@ load_end = ui.index("    guiGameSetCompatModes(compatDisplayedModes);", load_sta
 load_modes = ui[load_start:ui.index("\n", load_end)]
 
 dialog_program = defines + r'''
+#ifdef TEST_CFG_IO
 #include "include/opl.h"
 #include "include/config.h"
+int gEnableDebug;
+#endif
 #include <cassert>
 enum { COMPAT_MODE_COUNT = 10, COMPAT_MODE_BASE = 0, diaCompatConfig = 0 };
-int gEnableDebug;
 static int rows[COMPAT_MODE_COUNT];
 static int compatShownNeutrino, compatTitleDefaults[2], compatDisplayedModes, compatEditedModes;
 static bool compatModesExplicit;
 static void diaGetInt(int, int row, int *value) { *value = rows[row]; }
 static void diaSetInt(int, int row, int value) { rows[row] = value; }
 ''' + "\n".join(ui_helpers) + r'''
+#ifdef TEST_CFG_IO
 static int sbTitleCompatDefault(config_set_t *configSet, int neutrino, int)
 {
     const char *startup = NULL;
@@ -128,6 +131,7 @@ static void saveDialogModes(config_set_t *configSet)
     assert(result || guiGameInheritsCompatModes(compatMode));
     assert(configWrite(configSet));
 }
+#endif
 
 int main()
 {
@@ -171,6 +175,7 @@ int main()
     assert(compatShownNeutrino == 0 && guiGameReadCompatModes() == 0);
     assert(!guiGameInheritsCompatModes(0));
 
+#ifdef TEST_CFG_IO
     // Save a real CFG on Neutrino after disabling the inherited Mode 1 under OPL.
     config_set_t *config = configAlloc(0, NULL, "SLES_511.14.cfg");
     assert(config != NULL && configSetStr(config, CONFIG_ITEM_STARTUP, "SLES_511.14"));
@@ -189,20 +194,24 @@ int main()
     loadDialogModes(config, 0);
     assert(compatModesExplicit && guiGameReadCompatModes() == 0);
     configFree(config);
+#endif
 }
 '''
 
 with tempfile.TemporaryDirectory() as tmp:
     src, exe = Path(tmp) / "dialog.cpp", Path(tmp) / "dialog"
     src.write_text(dialog_program)
-    host = root / "tests/host"
-    includes = [str(host / "stub"), str(host / "stub/include"), str(root / "include"), str(root)]
-    sanitizers = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined"] if os.name != "nt" else []
-    subprocess.run(
-        ["c++", "-std=gnu++17", *sanitizers, *(f"-I{path}" for path in includes),
-         str(src), str(host / "lib_config_host.cpp"), "-o", str(exe)],
-        check=True,
-    )
+    options = ["-std=gnu++17"]
+    inputs = [str(src)]
+    # The production file-buffer host library uses POSIX APIs. Keep the native Windows
+    # converter and dialog checks runnable, and run the CFG round trip in Linux CI.
+    if os.name != "nt":
+        host = root / "tests/host"
+        includes = (host / "stub", host / "stub/include", root / "include", root)
+        options += ["-DTEST_CFG_IO", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-no-pie"]
+        options += [f"-I{path}" for path in includes]
+        inputs.append(str(host / "lib_config_host.cpp"))
+    subprocess.run(["c++", *options, *inputs, "-o", str(exe)], check=True)
     subprocess.run([str(exe)], cwd=tmp, check=True)
 
 table_match = re.search(r"sbTitleCompatDefaults\[\]\s*=\s*\{(.*?)\n\};", support, re.S)
