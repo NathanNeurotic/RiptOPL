@@ -299,6 +299,39 @@ int main(void)
         }
     }
 
+    /* Physical disc arguments never describe an image or inherit stale game state. */
+    gNeutrinoArgs[0] = '\0';
+    for (int esr = 0; esr <= 1; esr++) {
+        const char *driver = esr ? "esr-disc" : "disc";
+        beforeLoads = loads;
+        if (sysRunNeutrinoLaunch(driver, "", NULL, 0, 1, "mc0:/neutrino/neutrino.elf",
+                                 "", 2, 0, 0, -1, NULL, 0) != 0 ||
+            loads != beforeLoads + 1 || lastArgc != (esr ? 6 : 7) ||
+            strcmp(lastArgs[1], "-bsd=no") || strcmp(lastArgs[2], esr ? "-dvd=esr" : "-dvd=no") ||
+            strcmp(lastArgs[3], "-elf=auto")) {
+            puts("FAIL physical disc argv");
+            failures++;
+        }
+        for (int i = 0; i < lastArgc; i++)
+            if (!strcmp(lastArgs[i], "-qb") || (esr && !strcmp(lastArgs[i], "-logo"))) {
+                puts("FAIL inappropriate physical disc flag");
+                failures++;
+            }
+    }
+    const char *badDiscArgs[] = {"-dvd=usb:game.iso", "-bsd=usb", "-bsdfs=bd", "-elf=other.elf",
+                                 "-cwd=mass:/other", "-cfg=other", "-qb", "-mc0=card.bin", "-logo",
+                                 "-qbextra", "-logoextra", "--b -cwd=mass:/other", "-ra=stale"};
+    for (unsigned i = 0; i < sizeof(badDiscArgs) / sizeof(badDiscArgs[0]); ++i) {
+        snprintf(gNeutrinoArgs, sizeof(gNeutrinoArgs), "%s", badDiscArgs[i]);
+        beforeLoads = loads;
+        if (sysRunNeutrinoLaunch("esr-disc", "", NULL, 0, 0, "mc0:/neutrino/neutrino.elf",
+                                 "", 0, 0, 0, -1, NULL, 1) >= 0 || loads != beforeLoads) {
+            puts("FAIL conflicting ESR argument accepted");
+            failures++;
+        }
+    }
+    gNeutrinoArgs[0] = '\0';
+
     /* DVR is a filesystem path, never a bdfs tuple or an automatic quickboot/logo pass. */
     gNeutrinoArgs[0] = '\0';
     beforeLoads = loads;
@@ -397,5 +430,27 @@ with tempfile.TemporaryDirectory() as tmp:
         assert build.returncode == 0, build.stderr
         result = subprocess.run([str(exe)], capture_output=True, text=True)
         assert result.returncode == 0, result.stdout + result.stderr
+
+
+# The disc handoff only needs the MMCE settle gate when its resolved Neutrino
+# runtime is on MX4SIO, which shares SIO2 with MMCE. Keep the notification and
+# any required settle ahead of the one-way menu teardown.
+support = (root / "src/sources/supportbase.cpp").read_text(encoding="utf-8")
+disc_launch = support[support.index("int sbLaunchDiscNeutrino("):]
+assert "mode >= BDM_MODE && mode <= BDM_MODE_LAST && sbNeutrinoRuntimeUsesMx4sio(elf)" in disc_launch
+assert "mode == MMCE_MODE || mode == MMCE_MODE1" in disc_launch
+assert disc_launch.index("mmceSendGameID(") < disc_launch.index("gMmceSupport.waitBeforeHandoff(root)") < disc_launch.index("deinitEx(")
+assert "gMmceSupport.settleAfterSwitch(root)" in disc_launch
+assert "bdmReadDeviceIdentity(root, driver, sizeof(driver), &deviceIndex)" in support
+assert disc_launch.index("sbNeutrinoRuntimeUsesMx4sio(elf)") < disc_launch.index("mmceSendGameID(") < disc_launch.index("mmceGameIdSettle(5000)") < disc_launch.index("deinitEx(")
+assert "_STR_MMCE_GAMEID_UNSETTLED" in disc_launch
+
+menu = (root / "src/ui/menusys.cpp").read_text(encoding="utf-8")
+native = menu.split("if (id == MENU_LAUNCH_PS2_DISC) {", 1)[1].split("} else if (id == MENU_LAUNCH_NEUTRINO_DISC)", 1)[0]
+assert "sysLaunchDisc(&guiRenderProbeFrame)" in native
+assert "sbLaunchDiscNeutrino" not in native and "diaExecuteDialog" not in native
+opt_in = menu.split("} else if (id == MENU_LAUNCH_NEUTRINO_DISC) {", 1)[1].split("} else if (id == MENU_RANDOM_GAME)", 1)[0]
+assert "if (method == 1 || method == 2)" in opt_in
+assert "sbLaunchDiscNeutrino(&guiRenderProbeFrame, method == 2)" in opt_in
 
 print("Neutrino handoff: ATA quick boot and logo, exact child argv budget, VMC and pre-teardown refusal passed")

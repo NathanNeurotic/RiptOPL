@@ -1760,6 +1760,7 @@ void BdmSource::init(item_list_t *itemList)
     pDeviceData->bdmGames = NULL;
     pDeviceData->bdmPs1GameCount = 0; // #120: separate VCD store (see bdm_device_data_t)
     pDeviceData->bdmPs1Games = NULL;
+    pDeviceData->ps1Scanned = 0;
     pDeviceData->ps1ScanFailed = 0;
     pDeviceData->ps1ScanRetries = 0;
     pDeviceData->FoldersCreated = 0;
@@ -1844,10 +1845,13 @@ int BdmSource::needsUpdate(item_list_t *itemList)
 
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
     pDeviceData->ps1RetryPass = 0;
+    if (pDeviceData->bdmDeviceTick < 0 || (unsigned int)pDeviceData->bdmDeviceTick != BdmGeneration || pDeviceData->bdmMissCount)
+        pDeviceData->ps1Scanned = 0;
 
     // Check for forced refresh from deleting or renaming a game.
     if (pDeviceData->ForceRefresh != 0) {
         pDeviceData->ForceRefresh = 0;
+        pDeviceData->ps1Scanned = 0;
         pDeviceData->ps1ScanRetries = 0;
         return 1;
     }
@@ -1873,6 +1877,8 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     // every USB stick is, the moment its ISO list loads -- short-circuits at the gate and never
     // rescans, leaving the VCD (PS1/POPSTARTER) list permanently empty on USB/BDM while MMCE worked.
     if (host::library().consumeDirty(itemList->mode)) {
+        if (!host::library().viewCanReusePending(itemList->mode))
+            pDeviceData->ps1Scanned = 0;
         pDeviceData->ps1ScanRetries = 0;
         return 1;
     }
@@ -1948,6 +1954,8 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     // Check if the device has been connected or removed. "No change" means nothing to do, including
     // for a page whose first scan failed (see the -2 note above).
     result = bdmUpdateDeviceData(itemList);
+    if (result != 0 || pDeviceData->bdmMissCount)
+        pDeviceData->ps1Scanned = 0;
     if (result == 0)
         return 0;
 
@@ -2026,23 +2034,30 @@ int BdmSource::update(item_list_t *itemList)
     // view -- the L3 toggle then "never changed the list" (Nathan, HW, ATA/HDD_BD), and a device with
     // no POPS folder hit that on every single toggle.
     // CF games are native PS2 only: no PS1 core can restore the PC CARD transport.
-    if (pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && (view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED)) {
+    const int wantsPs1 = pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && (view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED);
+    const int reusePs1 = host::library().viewCanReusePending(itemList->mode) && pDeviceData->ps1Scanned &&
+                         !pDeviceData->ps1ScanFailed && !pDeviceData->ForceRefresh && !pDeviceData->bdmMissCount &&
+                         (unsigned int)pDeviceData->bdmDeviceTick == BdmGeneration;
+    if (wantsPs1 && !reusePs1) {
         char ps1Prefix[BDM_DEVICE_ROOT_MAX + 2];
         bdmBuildPs1Prefix(ps1Prefix, sizeof(ps1Prefix), itemList->mode); // device root, NOT gBDMPrefix
         // Ordinary BDM devices merge both cores. UDPBD deliberately publishes Ember ONLY:
         // POPSTARTER resets the IOP and cannot restore that network block device, while Ember keeps
         // the live mount. A listed row must never be a title this transport cannot launch.
-        int r = (pDeviceData->bdmDeviceType == BDM_TYPE_UDPBD) ?
-                    cueFillGameList(ps1Prefix, &pDeviceData->bdmPs1Games) :
-                    ps1FillGameList(ps1Prefix, &pDeviceData->bdmPs1Games, pDeviceData->bdmPs1GameCount);
+        int r = ps1ReadCachedList(ps1Prefix, &pDeviceData->bdmPs1Games, pDeviceData->bdmPs1GameCount,
+                                  itemList->mode, pDeviceData->bdmDeviceType,
+                                  (itemList->flags & MODE_FLAG_READ_ONLY) != 0,
+                                  pDeviceData->bdmDeviceType == BDM_TYPE_UDPBD);
         if (r >= 0) // r < 0: transient scan failure -> keep THIS view's last-good (empty if never scanned)
             pDeviceData->bdmPs1GameCount = r;
         // UDPBD scans Ember alone; ignore the union scanner's previous-device retry flag.
         pDeviceData->ps1ScanFailed = r < 0 || (pDeviceData->bdmDeviceType != BDM_TYPE_UDPBD && ps1GameListNeedsRetry());
+        pDeviceData->ps1Scanned = !pDeviceData->ps1ScanFailed;
         if (!pDeviceData->ps1ScanFailed)
             pDeviceData->ps1ScanRetries = 0;
-        result += pDeviceData->bdmPs1GameCount;
     }
+    if (wantsPs1)
+        result += pDeviceData->bdmPs1GameCount;
     // A PS1 retry pass re-reads only the PS1 folders. Nothing told us the PS2 folders changed, and
     // rescanning them on every retry (up to BDM_PS1_SCAN_RETRY_MAX, one every ~2 s of idle) kept the
     // I/O worker busy long enough to stall covers, music and the settings save.
@@ -2210,7 +2225,7 @@ config_set_t *BdmSource::config(item_list_t *itemList, int id)
         }
         useCfgDir = 1;
     }
-    config = sbPopulateConfigIn(game, pDeviceData->bdmPrefix, "/", useCfgDir ? cfgDir : NULL);
+    config = sbPopulateConfigIn(game, pDeviceData->bdmPrefix, "/", useCfgDir ? cfgDir : NULL, pDeviceData->bdmPrefix);
     ps1Size(itemList, game, config);
     bdmLogIdentityDiagnosticLive("config-create", itemList, config);
     return config;

@@ -27,6 +27,7 @@ struct gui_update_t
     {
         menu_item_t *menu;
         submenu_list_t **subMenu;
+        bool preserveSelection; // late CFG title sort must keep the current row
     } menu;
 
     union

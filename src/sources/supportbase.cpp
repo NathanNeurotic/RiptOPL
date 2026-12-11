@@ -2,6 +2,7 @@
 #include "include/diaglog.h"
 #include "include/host.h"
 #include <limits.h>
+#include <string.h>
 #include "include/opl.h"
 #include "include/riptlite.h"
 #include "include/lang.h"
@@ -31,10 +32,12 @@
 #include "include/ps2cnf.h"
 #include "include/gui.h"
 #include "include/bdmsupport.h"
+#include "include/bdmint.h"
 #include "include/ethsupport.h"
 #include "include/udpfssupport.h"
 #include "include/hddsupport.h"
 #include "include/mmcesupport.h"
+#include "include/mmceint.h"
 
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h>              // fileXioMount("iso:", ***), fileXioUmount("iso:")
@@ -1492,15 +1495,23 @@ void sbResolvePs1Size(base_game_info_t *game, const char *ps1Root, config_set_t 
 {
     char gamepath[256];
 
-    if (!gSupportBase.configStatSizeEnabled() || game == NULL || ps1Root == NULL || config == NULL || game->sizeMB != 0)
+    if (!gSupportBase.configStatSizeEnabled() || game == NULL || ps1Root == NULL || config == NULL)
+        return;
+    if (game->sizeMB != 0 && (!cueIsCueEntry(game) || game->media != CUE_IMAGE_PENDING))
         return;
 
     if (!strcasecmp(game->extension, ".VCD")) {
         if (vcdBuildGamePath(ps1Root, game->name, game->vcdFolder, game->extension, gamepath, sizeof(gamepath)))
             game->sizeMB = sbFileSizeMB(gamepath);
-    } else if (cueIsCueEntry(game))
-        game->sizeMB = cueGameSizeMB(ps1Root, game->name);
-    else
+    } else if (cueIsCueEntry(game)) {
+        bool measured;
+        const unsigned int sizeMB = cueGameSizeMB(ps1Root, game->name, game->media, measured);
+        if (measured)
+            game->sizeMB = sizeMB;
+        const char *format = cueImageFormat(game);
+        if (format != NULL)
+            configSetStr(config, CONFIG_ITEM_FORMAT, format);
+    } else
         return;
 
     configSetInt(config, CONFIG_ITEM_SIZE, game->sizeMB);
@@ -1508,10 +1519,10 @@ void sbResolvePs1Size(base_game_info_t *game, const char *ps1Root, config_set_t 
 
 config_set_t *sbPopulateConfig(base_game_info_t *game, const char *prefix, const char *sep)
 {
-    return sbPopulateConfigIn(game, prefix, sep, NULL);
+    return sbPopulateConfigIn(game, prefix, sep, NULL, prefix);
 }
 
-config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, const char *sep, const char *cfgDir)
+config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, const char *sep, const char *cfgDir, const char *ps1Root)
 {
     char path[256];
     struct stat st;
@@ -1541,7 +1552,8 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
     config_set_t *config = configAlloc(0, NULL, path);
     if (config == NULL)
         return NULL;
-    int configLoaded = configRead(config); // Does not matter if the config file could be loaded or not.
+    int configLoaded = configRead(config);
+    bool nameReliable = configLoaded || config->readMissing();
     if (cfgDir == NULL && !isPs1) {
         if (configLoaded)
             config->allowEmptyFileRemoval();
@@ -1556,8 +1568,10 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
         snprintf(devicePath, sizeof(devicePath), "%sCFG%s%s.cfg", prefix, sep, cfgKey);
         if (config->rename(devicePath)) {
             configLoaded = configRead(config);
+            nameReliable = nameReliable && (configLoaded || config->readMissing());
             config->rename(path);
-        }
+        } else
+            nameReliable = false;
     }
 
     // PS1 rows (both cores): CFG/<title id>.cfg, keyed by the same id the cover art uses (original
@@ -1570,16 +1584,20 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
     // Zero disc IO: the memo answers from the free filename parse or an id the art path already
     // verified in the background, which keeps the CFG Titles all-rows pass from opening disc images.
     if (isPs1) {
-        char idKey[VCD_ID_MAX];
-        if (ps1RowIdCached(game->name, isVcd ? PS1_ROW_VCD : PS1_ROW_CUE, idKey, sizeof(idKey), prefix) && strcmp(idKey, cfgKey) != 0) {
+        char idKey[VCD_ID_MAX] = {0};
+        bool serialReliable = true;
+        if (ps1RowIdCached(game->name, isVcd ? PS1_ROW_VCD : PS1_ROW_CUE, idKey, sizeof(idKey), ps1Root) && strcmp(idKey, cfgKey) != 0) {
             snprintf(path, sizeof(path), "%sCFG%s%s.cfg", prefix, sep, idKey);
             config_set_t *byId = configAlloc(0, NULL, path);
+            serialReliable = false;
             if (byId != NULL) {
-                if (configRead(byId)) {
+                const int loaded = configRead(byId);
+                serialReliable = loaded || byId->readMissing();
+                if (loaded) {
                     bool wasModified = config->modified();
                     for (const config_value_t *v = byId->entries(); v != NULL; v = v->next) {
                         const char *have = NULL;
-                        if (v->key[0] == '#' || (configLoaded && v->key[0] == '$') ||
+                        if (v->key[0] == '#' || ((configLoaded || !nameReliable) && v->key[0] == '$') ||
                             (configGetStr(config, v->key, &have) && have != NULL && have[0] != '\0'))
                             continue;
                         configSetStr(config, v->key, v->val);
@@ -1590,6 +1608,12 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
                 configFree(byId);
             }
         }
+        // The Info worker may reuse this CFG only while its effective serial
+        // remains the same. This is runtime state, never written to disk.
+        if (nameReliable && serialReliable)
+            configSetStr(config, CONFIG_ITEM_PS1_CFG_ID, idKey);
+        else
+            configRemoveKey(config, CONFIG_ITEM_PS1_CFG_ID);
     }
 
     // Get game size if not already set (deferred off the scroll path; see sbConfigStatSizeEnabled). A .VCD (PS1) has
@@ -1684,7 +1708,26 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
     return config;
 }
 
-static void sbCreateFoldersFromList(const char *path, const char **folders)
+// RA watch lists belong at the library root just like CFG and CHT.
+static const char *const basicFolders[] = {"CFG", "THM", "LNG", "ART", "VMC", "CHT", "APPS", "POPS",
+#ifdef RETROACHIEVEMENTS
+                                           "RA",
+#endif
+                                           NULL};
+static const char *const discImgFolders[] = {"CD", "DVD", NULL};
+
+unsigned int sbStandardFolderBit(const char *name)
+{
+    for (int i = 0; basicFolders[i] != NULL; i++)
+        if (!strcmp(name, basicFolders[i]))
+            return 1u << i;
+    for (int i = 0; discImgFolders[i] != NULL; i++)
+        if (!strcmp(name, discImgFolders[i]))
+            return 1u << (16 + i);
+    return 0;
+}
+
+static void sbCreateFoldersFromList(const char *path, const char *const *folders, unsigned int existing)
 {
     int i;
     char fullpath[256];
@@ -1698,6 +1741,8 @@ static void sbCreateFoldersFromList(const char *path, const char **folders)
     }
 
     for (i = 0; folders[i] != NULL; i++) {
+        if (existing & sbStandardFolderBit(folders[i]))
+            continue;
         if (sep != '\0')
             snprintf(fullpath, sizeof(fullpath), "%s%c%s", path, sep, folders[i]);
         else
@@ -1735,24 +1780,18 @@ void sbMakeDirTree(const char *path)
     mkdir(temp, 0777);
 }
 
-void sbCreateFolders(const char *path, int createDiscImgFolders)
+void sbCreateFoldersKnownRoot(const char *path, int createDiscImgFolders, unsigned int existing)
 {
-    const char *basicFolders[] = {"CFG", "THM", "LNG", "ART", "VMC", "CHT", "APPS", "POPS",
-#ifdef RETROACHIEVEMENTS
-                                  // RA watch lists, one <startup>.wl per tracked game. Sits at the
-                                  // root of each activated device exactly like CHT/, per the
-                                  // folders-vs-settings rule: library folders go to the device
-                                  // root, never to the memory card and never to the CWD.
-                                  "RA",
-#endif
-                                  NULL};
-    const char *discImgFolders[] = {"CD", "DVD", NULL};
-
-    sbMakeDirTree(path);
-    sbCreateFoldersFromList(path, basicFolders);
+    sbCreateFoldersFromList(path, basicFolders, existing);
 
     if (createDiscImgFolders)
-        sbCreateFoldersFromList(path, discImgFolders);
+        sbCreateFoldersFromList(path, discImgFolders, existing);
+}
+
+void sbCreateFolders(const char *path, int createDiscImgFolders)
+{
+    sbMakeDirTree(path);
+    sbCreateFoldersKnownRoot(path, createDiscImgFolders, 0);
 }
 
 /*
@@ -3447,4 +3486,74 @@ void sysNeutrinoWarnPadEmu(config_set_t *configSet)
 #else
     (void)configSet;
 #endif
+}
+
+// Optical launches belong here with the other external-loader orchestration.
+static int sbNeutrinoRuntimeUsesMx4sio(const char *elf)
+{
+    char root[32], driver[32];
+    int deviceIndex;
+    const char *colon = strchr(elf, ':');
+    if (colon == NULL || (size_t)(colon - elf) + 2 > sizeof(root))
+        return 0;
+
+    size_t rootLength = (size_t)(colon - elf) + 1;
+    memcpy(root, elf, rootLength);
+    root[rootLength++] = '/';
+    root[rootLength] = '\0';
+    return bdmReadDeviceIdentity(root, driver, sizeof(driver), &deviceIndex) >= 0 && bdmDriverIsMx4sio(driver);
+}
+
+int sbLaunchDiscNeutrino(int (*progress)(void), bool esr)
+{
+    char gameid[32];
+    const int probe = sysProbeNeutrinoDisc(progress, esr, gameid, sizeof(gameid));
+    if (probe < 0)
+        return probe;
+    const char *resolved = sbResolveNeutrinoPath(NULL);
+    char elf[320];
+    if (resolved == NULL || strlen(resolved) >= sizeof(elf)) {
+        host::ui().warningId(_STR_DISC_NEUTRINO_MISSING, 6);
+        return SYS_DISC_CANCELLED; // already explained; do not show a second generic error
+    }
+    snprintf(elf, sizeof(elf), "%s", resolved);
+    if (!sysNeutrinoDiscRuntimeReady(elf, esr)) {
+        if (esr)
+            host::ui().warningId(_STR_DISC_ESR_RUNTIME, 6);
+        else
+            host::ui().warningId(_STR_DISC_NEUTRINO_MISSING, 6);
+        return SYS_DISC_CANCELLED;
+    }
+
+    const char *driver = esr ? "esr-disc" : "disc";
+    // Neutrino owns boot discovery. Preflight before MMCE and one-way teardown.
+    if (sysNeutrinoDiscArgsPreflight(elf, esr) < 0)
+        return SYS_DISC_CANCELLED;
+
+    const int mode = host::app().pathToMode(elf);
+    if (!esr && gameid[0] != '\0') {
+        // Identify the runtime before sending GameID: the MMCE switch may use the same SIO2 bus.
+        const int mx4sioRuntime = mode >= BDM_MODE && mode <= BDM_MODE_LAST && sbNeutrinoRuntimeUsesMx4sio(elf);
+        if (mmceSendGameID(gameid, elf, 0) < 0) {
+            // MX4SIO shares SIO2 with MMCE, regardless of the mass slot.
+            if (mx4sioRuntime) {
+                if (mmceGameIdSettle(5000) < 0)
+                    host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
+            } else if (mode == MMCE_MODE || mode == MMCE_MODE1) {
+                // The send watches its target card, but a deferred switch can begin after
+                // that window. Reuse the MMCE-hosted launch's final bounded readiness check.
+                const char *root = mode == MMCE_MODE1 ? "mmce1:/" : "mmce0:/";
+                if (gMmceSupport.waitBeforeHandoff(root))
+                    gMmceSupport.settleAfterSwitch(root);
+            }
+        }
+    }
+    // Keep the loader's mount, not a fictitious ISO/game device. For MC/host
+    // paths with no registered source mode use the Apps-style spare policy.
+    host::app().deinitEx(sbNeutrinoDeinitException(elf), mode >= 0 ? mode : IO_MODE_SELECTED_ALL_SPARE, mode);
+    sysLaunchNeutrino(driver, "", NULL, 0, esr ? 0 : gPS2Logo,
+                      elf, "", gNeutrinoVideoDefault, gNeutrinoGsmCompDefault, 0, -1, NULL);
+    // A failed external handoff cannot return to the already-deinitialized menu.
+    LoadExecPS2("rom0:OSDSYS", 0, NULL);
+    return 0;
 }

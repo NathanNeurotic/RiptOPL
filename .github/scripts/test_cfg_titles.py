@@ -6,6 +6,7 @@ sort by that title; identity (item.text, startup, file name, Favorites, art, ren
 touched. Off (the default) reads nothing. src/cfgtitle.c is compiled against stubs.
 """
 import re
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -24,7 +25,7 @@ harness = r'''
 enum { BDM_MODE, ETH_MODE, HDD_MODE, APP_MODE, FAV_MODE };
 #define GAME_FORMAT_FOLDER 9
 
-typedef struct { const char *title; int present; } config_set_t;
+struct config_set_t { const char *title; int present; bool missing; bool readMissing() const { return missing; } };
 typedef struct { int format; char name[32]; } base_game_info_t;
 enum { LIB_VIEW_ISO, LIB_VIEW_PS1 };
 enum { PS1_ROW_VCD, PS1_ROW_CUE };
@@ -34,9 +35,13 @@ struct item_list {
     char *(*itemGetName)(item_list_t *, int);
     void *(*itemGet)(item_list_t *, int);
     config_set_t *(*itemGetConfig)(item_list_t *, int);
+    int flags = 0;
 };
+#define MODE_FLAG_READ_ONLY 8
+#define VCD_ID_MAX 16
 static int gCfgTitlesInLists, configReads, configFrees, locks, unlocks, mallocFailAt = -1, mallocs;
 static const char *titles[8];
+static const char *startups[8];
 static base_game_info_t games[8];
 static const char *names[8] = {"Dragon Quest VIII", "SLPM_655.55", "Game C", "Folder", "Game E", "Game F", "Game G", "Game H"};
 static config_set_t configs[8];
@@ -53,8 +58,32 @@ static config_set_t *getConfig(item_list_t *l, int i)
     configs[i].title = titles[i];
     return &configs[i];
 }
-static int configGetStr(config_set_t *c, const char *key, const char **out) { assert(!strcmp(key, "Title")); *out = c->title; return c->title != NULL; }
+#define CONFIG_ITEM_PS1_CFG_ID "#Ps1CfgId"
+static bool splitRoot, unreliableFullRead;
+static int configGetStr(config_set_t *c, const char *key, const char **out) {
+    if (!strcmp(key, CONFIG_ITEM_PS1_CFG_ID)) { *out = ""; return !unreliableFullRead; }
+    assert(!strcmp(key, "Title")); *out = c->title; return c->title != NULL;
+}
 static void configFree(config_set_t *c) { (void)c; configFrees++; }
+static config_set_t titleConfigs[2];
+static const char *nameTitle, *serialTitle;
+static const char *idValue = "SLUS_012.34";
+static const char *partitionRoots[8];
+static bool failNameRead;
+static int titleReads, nameReads, serialReads;
+static config_set_t *configAlloc(int, void *, const char *path) {
+    const bool serial = strstr(path, idValue) != NULL;
+    config_set_t *c = &titleConfigs[serial];
+    c->title = serial ? serialTitle : nameTitle;
+    c->present = serial;
+    return c;
+}
+static int configRead(config_set_t *c) {
+    ++titleReads;
+    if (c->present) ++serialReads; else ++nameReads;
+    c->missing = c->title == NULL && (c->present || !failNameRead);
+    return c->title != NULL && (c->present || !failNameRead);
+}
 static void guiLock(void) { locks++; }
 static void guiUnlock(void) { unlocks++; }
 static int folderModeSupported(int mode) { return mode == BDM_MODE; }
@@ -67,7 +96,13 @@ static const char *vcdDisplayNameForRow(item_list_t *l, int id, const char *text
 static char resolvedName[32];
 static int resolvedKind = -1;
 static int libListRowView(item_list_t *l, int id) { (void)l; return ps1Row[id] ? LIB_VIEW_PS1 : LIB_VIEW_ISO; }
-static void ps1RowIdResolve(const char *name, int kind, const char *root) { assert(root && !strcmp(root, "mass0:")); resolves++; snprintf(resolvedName, sizeof(resolvedName), "%s", name); resolvedKind = kind; }
+static bool idKnown, resolvesToId;
+static int ps1RowIdCached(const char *, int, char *out, int size, const char *) {
+    if (!idKnown) return 0;
+    snprintf(out, size, "%s", idValue);
+    return 1;
+}
+static void ps1RowIdResolve(const char *name, int kind, const char *root) { assert(root && (!strcmp(root, "mass0:") || !strcmp(root, "smb1:") || !strncmp(root, "hdd0:", 5))); resolves++; snprintf(resolvedName, sizeof(resolvedName), "%s", name); resolvedKind = kind; idKnown = resolvesToId; }
 static int favSource[8];
 static int favGetItemSourceMode(int id) { return favSource[id]; }
 #ifdef RETROACHIEVEMENTS
@@ -84,8 +119,11 @@ struct FakeSource {
     bool hasGame() const { return true; }
     void *game(item_list_t *l, int i) { return l->itemGet(l, i); }
     char *name(item_list_t *l, int i) { return l->itemGetName(l, i); }
+    char *startup(item_list_t *l, int i) { return startups[i] ? const_cast<char *>(startups[i]) : l->itemGetName(l, i); }
     config_set_t *config(item_list_t *l, int i) { return l->itemGetConfig(l, i); }
-    char *rowPrefix(item_list_t *, int) { return const_cast<char *>("mass0:"); }
+    char *prefix(item_list_t *) { return const_cast<char *>("mass0:"); }
+    char *rowPrefix(item_list_t *, int) { return const_cast<char *>(splitRoot ? "smb1:" : "mass0:"); }
+    const char *ps1IdRoot(item_list_t *l, int i, char *, int) { return partitionRoots[i] ? partitionRoots[i] : rowPrefix(l, i); }
     int ps1RowKind(item_list_t *l, int i, int *ember) { (void)l; *ember = ps1Ember[i]; return ps1Row[i]; }
 };
 static FakeSource sourceObject;
@@ -228,17 +266,75 @@ int main(void)
     ps1Row[0] = 1;
     ps1Ember[0] = 1;
     resolves = 0;
-    resolvesBeforeRefresh = 0;
-    cfgTitleRefresh(&bdm, 3);
-    resolvesBeforeRefresh = -1;
+    nameTitle = "Name wins"; serialTitle = "Disc title";
+    titleReads = nameReads = serialReads = 0;
+    cfgTitleRefresh(&bdm, 1);
+    assert(resolves == 0 && nameReads == 1 && serialReads == 0);
+    assert(!strcmp(cfgTitleForRow(&bdm, 0), "Name wins"));
+
+    nameTitle = NULL;
+    failNameRead = idKnown = true;
+    serialReads = 0;
+    cfgTitleRefresh(&bdm, 1);
+    assert(serialReads == 0 && cfgTitleForRow(&bdm, 0) == NULL);
+    failNameRead = idKnown = false;
+
+    nameTitle = NULL; resolvesToId = true;
+    titleReads = nameReads = serialReads = 0;
+    cfgTitleRefresh(&bdm, 1);
     assert(resolves == 1 && !strcmp(resolvedName, "Metal Gear Solid Integral") && resolvedKind == PS1_ROW_CUE);
-    ps1Ember[0] = 0;
+    assert(nameReads == 1 && serialReads == 1 && !strcmp(cfgTitleForRow(&bdm, 0), "Disc title"));
+
+    titleReads = nameReads = serialReads = 0;
+    cfgTitleRefresh(&bdm, 1);
+    assert(resolves == 1 && nameReads == 1 && serialReads == 1); /* cached ID, no disc read */
+    idValue = "SCES_987.65";
+    serialTitle = "Verified disc title";
+    assert(cfgTitlePrefill(&bdm, 1) == 1);
+    cfgTitleRefresh(&bdm, 1, true);
+    assert(!strcmp(cfgTitleForRow(&bdm, 0), "Verified disc title"));
+    idValue = "SLUS_012.34";
+    serialTitle = "Disc title";
+
+    ps1Ember[0] = 0; idKnown = false;
     cfgTitleRefresh(&bdm, 1);
     assert(resolves == 2 && resolvedKind == PS1_ROW_VCD);
+    idKnown = false; resolvesToId = false;
+    titleReads = nameReads = serialReads = 0;
+    cfgTitleRefresh(&bdm, 1);
+    assert(resolves == 3 && nameReads == 1 && serialReads == 0 && cfgTitleForRow(&bdm, 0) == NULL);
+
+    bdm.flags = MODE_FLAG_READ_ONLY;
+    resolvesBeforeRefresh = resolves;
+    titleReads = 0;
+    cfgTitleRefresh(&bdm, 1);
+    assert(resolves == 4 && titleReads == 0); /* retain the full source-specific read-only path */
+    resolvesBeforeRefresh = -1;
+    bdm.flags = 0;
     ps1Row[0] = 0;
     gCfgTitlesInLists = 0;
     cfgTitleRefresh(&bdm, 3);
-    assert(resolves == 2); /* off: no disc reads either */
+    assert(resolves == 4); /* off: no disc reads either */
+
+    // An uncertain full-loader result from a split Ember share can be shown
+    // for this pass only. A reliable title becomes reusable on the next pass.
+    {
+        const char *saved = titles[0];
+        item_list_t smb = {ETH_MODE, getName, getGame, getConfig};
+        gCfgTitlesInLists = ps1Row[0] = ps1Ember[0] = 1;
+        splitRoot = unreliableFullRead = true;
+        titles[0] = "Serial fallback";
+        cfgTitleRefresh(&smb, 1);
+        assert(!strcmp(cfgTitleForRow(&smb, 0), "Serial fallback"));
+        assert(cfgTitlePrefill(&smb, 1) == 1);
+        unreliableFullRead = false;
+        titles[0] = "Preferred name";
+        cfgTitleRefresh(&smb, 1, true);
+        assert(!strcmp(cfgTitleForRow(&smb, 0), "Preferred name"));
+        assert(cfgTitlePrefill(&smb, 1) == 0);
+        splitRoot = false; ps1Row[0] = ps1Ember[0] = 0; titles[0] = saved;
+        gCfgTitlesInLists = 0; cfgTitleRefresh(&smb, 1);
+    }
 
     /* alloc_failure: no table means names, never a crash. */
     gCfgTitlesInLists = 1;
@@ -292,6 +388,18 @@ int main(void)
         configReads = 0;
         assert(memo.prefill(&hdd, 4) == 0 && configReads == 0); /* every row answered, untitled ones too */
         assert(!strcmp(memo.forRow(&hdd, 0), "Title Zero") && memo.forRow(&hdd, 1) == NULL);
+        /* A pure L3 switch keeps positive titles even if their CFG is temporarily
+           unreadable, but retries negative memos so newly available titles appear. */
+        titles[0] = NULL;
+        titles[1] = "Recovered Title";
+        memo.refresh(&hdd, 4, true);
+        assert(configReads == 3);
+        assert(!strcmp(memo.forRow(&hdd, 0), "Title Zero"));
+        assert(!strcmp(memo.forRow(&hdd, 1), "Recovered Title"));
+        /* A real refresh still reads all rows, including a formerly positive title. */
+        configReads = 0;
+        memo.refresh(&hdd, 4);
+        assert(configReads == 4 && memo.forRow(&hdd, 0) == NULL);
         /* a changed title arrives with the pass after the rows */
         titles[0] = "Title Changed";
         memo.refresh(&hdd, 4);
@@ -306,6 +414,141 @@ int main(void)
         assert(memo.prefill(&hdd, 4) == 0);
         gCfgTitlesInLists = 1;
     } /* the destructor frees the table and the memo (ASan checks) */
+    /* Two equal display names with different PS2 startup IDs have different CFG titles. */
+    {
+        CfgTitles memo;
+        item_list_t hdd = {HDD_MODE, getName, getGame, getConfig};
+        const char *oldName = names[1];
+        names[1] = names[0];
+        startups[0] = "SLUS_210.41"; startups[1] = "SLUS_210.44";
+        titles[0] = "First Game"; titles[1] = "Second Game";
+        gCfgTitlesInLists = 1;
+        memo.refresh(&hdd, 2);
+        memo.forget(&hdd);
+        configReads = 0;
+        assert(memo.prefill(&hdd, 2) == 0);
+        memo.refresh(&hdd, 2, true);
+        assert(configReads == 0);
+        assert(!strcmp(memo.forRow(&hdd, 0), "First Game"));
+        assert(!strcmp(memo.forRow(&hdd, 1), "Second Game"));
+        startups[0] = startups[1] = NULL; names[1] = oldName;
+    }
+    /* Same-name rows on different APA partitions keep distinct titles. */
+    {
+        CfgTitles memo;
+        item_list_t hdd = {HDD_MODE, getName, getGame, getConfig};
+        hdd.flags = MODE_FLAG_READ_ONLY;
+        const char *oldName = names[1];
+        names[1] = names[0];
+        ps1Row[0] = ps1Row[1] = 1;
+        ps1Ember[0] = ps1Ember[1] = 0;
+        partitionRoots[0] = "hdd0:__.POPS1";
+        partitionRoots[1] = "hdd0:__.POPS2";
+        titles[0] = "First APA title"; titles[1] = "Second APA title";
+        memo.refresh(&hdd, 2);
+        memo.forget(&hdd);
+        assert(memo.prefill(&hdd, 2) == 0);
+        memo.refresh(&hdd, 2, true);
+        assert(!strcmp(memo.forRow(&hdd, 0), "First APA title"));
+        assert(!strcmp(memo.forRow(&hdd, 1), "Second APA title"));
+        names[1] = oldName;
+        ps1Row[0] = ps1Row[1] = 0;
+        partitionRoots[0] = partitionRoots[1] = NULL;
+    }
+    /* Equal VCD and Ember names can fall back to different disc-ID CFGs. */
+    {
+        CfgTitles memo;
+        item_list_t hdd = {HDD_MODE, getName, getGame, getConfig};
+        hdd.flags = MODE_FLAG_READ_ONLY;
+        const char *oldName = names[1];
+        names[1] = names[0];
+        ps1Row[0] = ps1Row[1] = 1;
+        ps1Ember[0] = 0; ps1Ember[1] = 1;
+        titles[0] = "VCD Title"; titles[1] = "Ember Title";
+        memo.refresh(&hdd, 2);
+        memo.forget(&hdd);
+        configReads = 0;
+        assert(memo.prefill(&hdd, 2) == 0);
+        memo.refresh(&hdd, 2, true);
+        assert(configReads == 0);
+        assert(!strcmp(memo.forRow(&hdd, 0), "VCD Title"));
+        assert(!strcmp(memo.forRow(&hdd, 1), "Ember Title"));
+        names[1] = oldName;
+        ps1Row[0] = ps1Row[1] = ps1Ember[0] = ps1Ember[1] = 0;
+    }
+    /* A real refresh retires the unseen view; a new device generation also
+       retires the visible view before prefill, even if its names are identical. */
+    {
+        CfgTitles memo;
+        item_list_t hdd = {HDD_MODE, getName, getGame, getConfig};
+        hdd.flags = MODE_FLAG_READ_ONLY;
+        ps1Row[0] = 1;
+        titles[0] = "Old PS1";
+        assert(memo.prefill(&hdd, 1, true, 7) == 1);
+        memo.refresh(&hdd, 1, true);
+        memo.forget(&hdd);
+        ps1Row[0] = 0;
+        assert(memo.prefill(&hdd, 0, true, 7) == 0);
+        memo.refresh(&hdd, 0, true);
+        ps1Row[0] = 1;
+        configReads = 0;
+        assert(memo.prefill(&hdd, 1, true, 7) == 0);
+        memo.refresh(&hdd, 1, true);
+        assert(configReads == 0 && !strcmp(memo.forRow(&hdd, 0), "Old PS1"));
+        memo.forget(&hdd);
+        ps1Row[0] = 0;
+        titles[0] = "PS2";
+        assert(memo.prefill(&hdd, 1, true, 7) == 1);
+        memo.refresh(&hdd, 1, true);
+        memo.forget(&hdd);
+        ps1Row[0] = 1;
+        assert(memo.prefill(&hdd, 1, true, 7) == 0);
+        assert(!strcmp(memo.forRow(&hdd, 0), "Old PS1"));
+        memo.forget(&hdd);
+        ps1Row[0] = 0;
+        assert(memo.prefill(&hdd, 1, false, 7) == 0);
+        memo.refresh(&hdd, 1);
+        memo.forget(&hdd);
+        ps1Row[0] = 1;
+        titles[0] = "New PS1";
+        assert(memo.prefill(&hdd, 1, true, 7) == 1 && memo.forRow(&hdd, 0) == NULL);
+        memo.refresh(&hdd, 1, true);
+        assert(!strcmp(memo.forRow(&hdd, 0), "New PS1"));
+        memo.forget(&hdd);
+        titles[0] = "Replacement PS1";
+        assert(memo.prefill(&hdd, 1, true, 8) == 1 && memo.forRow(&hdd, 0) == NULL);
+        memo.refresh(&hdd, 1, true);
+        assert(!strcmp(memo.forRow(&hdd, 0), "Replacement PS1"));
+        memo.forget(&hdd);
+        ps1Row[0] = 0;
+        // An empty view still invalidates other views on a generation change.
+        assert(memo.prefill(&hdd, 0, true, 9) == 0);
+        memo.refresh(&hdd, 0, true);
+        ps1Row[0] = 1;
+        assert(memo.prefill(&hdd, 1, true, 9) == 1);
+        memo.refresh(&hdd, 1, true);
+        memo.forget(&hdd);
+        ps1Row[0] = 0;
+        assert(memo.prefill(&hdd, 0, false, 9) == 0);
+        memo.refresh(&hdd, 0, false);
+        ps1Row[0] = 1;
+        assert(memo.prefill(&hdd, 1, true, 9) == 1);
+        memo.refresh(&hdd, 1, true);
+        memo.forget(&hdd);
+        ps1Row[0] = 0;
+        // Reuse revoked after the early refresh: a full refresh must clear unseen memos.
+        titles[0] = "Early PS2";
+        assert(memo.prefill(&hdd, 1, true, 9) == 1);
+        memo.refresh(&hdd, 1, true);
+        titles[0] = "Revalidated PS2";
+        configReads = 0;
+        memo.refresh(&hdd, 1, false);
+        assert(configReads == 1 && !strcmp(memo.forRow(&hdd, 0), "Revalidated PS2"));
+        memo.forget(&hdd);
+        ps1Row[0] = 1;
+        assert(memo.prefill(&hdd, 1, true, 9) == 1);
+        ps1Row[0] = 0;
+    }
     assert(locks == unlocks);
     puts("ok");
     return 0;
@@ -317,23 +560,23 @@ with tempfile.TemporaryDirectory() as tmp:
     src.write_text(harness + source + tests, encoding="utf-8")
     for flags in ([], ["-DRETROACHIEVEMENTS"]):  # standard and RA builds (badge prefix)
         exe = Path(tmp) / ("titles%s.exe" % ("_ra" if flags else ""))
-        subprocess.run(["c++", "-std=c++17", "-fsanitize=address,undefined", "-fno-omit-frame-pointer", "-no-pie", "-Wall", "-Werror", "-Wno-unused-function", *flags, str(src), "-o", str(exe)], check=True)
+        subprocess.run(["c++", "-std=c++17", *(["-fsanitize=address,undefined", "-fno-omit-frame-pointer", "-no-pie"] if os.name != "nt" else []), "-Wall", "-Werror", "-Wno-unused-function", *flags, str(src), "-o", str(exe)], check=True)
         subprocess.run([str(exe)], check=True)
 
 # Wiring: refresh after each scan; rows and sorting draw through the display name; off by default.
 opl = (ROOT / "src/app/opl.cpp").read_text(encoding="utf-8")
 update = opl[opl.index("static void updateMenuFromGameList("):]
 update = update[:update.index("\n}\n")]
-# Titles are in place before any row is queued, so no row shows its file name before its title
-# (CosmicScale: the PS1/PS2 switch flashed them). Remembered titles fill the table at once; only rows
-# memory cannot answer make the CFG pass run before the rows, otherwise it runs after them.
-prefill = update.index("int titlesPending = cfgTitlePrefill(mdl->support, count) > 0;")
+# Cached titles precede any row. Cold PS1 rows become visible before slow CFG
+# reads, and only a clean same-generation view switch can reuse known titles.
+prefill = update.index("cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgGeneration)")
 assert update.index("cfgTitleForget(mdl->support);") < update.index("gsOf(mdl->support)->update(mdl->support)") < prefill
-assert update.index("raBadgeRefresh(mdl->support, count);") < prefill
-assert update.count("cfgTitleRefresh(mdl->support, count);") == 2
-early = update.index("if (titlesPending)\n        cfgTitleRefresh(mdl->support, count);")
-late = update.index("if (!titlesPending)\n        cfgTitleRefresh(mdl->support, count);")
+early = update.index("if (titlesPending && !ps1View)\n        cfgTitleRefresh(")
+late = update.index("cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles)")
 assert prefill < early < update.index("guiDeferUpdate(gup);") < update.index("libViewFinishPending(") < late < update.index("GUI_OP_SORT")
+assert "gup->menu.preserveSelection = ps1View && titlesPending;" in update
+assert "cfgScanGeneration == cfgGeneration && viewTransition" in update
+assert "reuseCfgTitles && !generationChanged && libViewCanReusePending" in update
 assert "gup->submenu.text = mdl->support->mode == FAV_MODE ? const_cast<char *>(favGetItemDisplay(i)) : gsOf(mdl->support)->name(mdl->support, i);" in update  # identity unchanged
 menusys = (ROOT / "src/ui/menusys.cpp").read_text(encoding="utf-8")
 sort = menusys[menusys.index("static int submenuSortCompare("):]

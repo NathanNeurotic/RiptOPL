@@ -4,6 +4,7 @@
 #include "include/gamesource.h"
 #include "include/cuesupport.h"  // cueIsCueEntry
 #include "include/supportbase.h" // sbResolvePs1Size
+#include "include/hddsupport.h"
 #include "include/vcdsupport.h"  // PS1_ROW_* + the PS1-row id memo
 
 GameSource::GameSource(short int mode_, char appsPriority_, unsigned char flags_, int delay_, int updateDelay_, unsigned caps)
@@ -50,7 +51,21 @@ int GameSource::ps1RowKind(item_list_t *itemList, int id, int *ember)
     return *ember || strcasecmp(row->extension, ".VCD") == 0;
 }
 
-int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, char *out, int outSize)
+const char *GameSource::ps1IdRoot(item_list_t *itemList, int id, char *buf, int bufSize)
+{
+    if (itemList == NULL)
+        return NULL;
+    if (itemList->mode == HDD_MODE) {
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
+        return hddPs1IdPartition(itemList, id, buf, bufSize) ? buf : NULL;
+#else
+        return NULL;
+#endif
+    }
+    return rowPrefix(itemList, id);
+}
+
+int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, char *out, int outSize, bool requestId, bool idOnly, bool selected)
 {
     // Favourites match the art value against fav identities (favGetArtMode); keep them name-keyed.
     if (itemList->mode == FAV_MODE || itemList->mode == APP_MODE || !hasGame())
@@ -63,7 +78,41 @@ int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, cha
         kind = PS1_ROW_CUE;
     else if (strcasecmp(row->extension, ".VCD") != 0)
         return 0;
-    const char *root = gsOf(itemList)->prefix(itemList);
-    ps1RowIdRequest(startup, kind, root); // verify provisional filename ids too
-    return ps1RowIdCached(startup, kind, out, outSize, root);
+    char partition[64];
+    const char *root = ps1IdRoot(itemList, id, partition, sizeof(partition));
+    if (root == NULL)
+        return idOnly ? -1 : 0;
+
+    // Deep artwork lookahead may use a known serial or the filename, but must not
+    // open disc images ahead of the visible games. Only a selected row lacking the
+    // required art key gets priority over speculative artwork.
+    const int known = gVcdSupport.rowIdCached(startup, kind, out, outSize, root, true);
+    // ID-only art uses a known filename serial immediately. Other metadata may still verify
+    // it independently; the artwork cache checks the key if that answer changes.
+    if (selected && requestId && known == -2 && root != NULL) {
+        char dir[256], deviceRoot[256];
+        const char *scanRoot = root;
+        // BDM and MMCE PS1 libraries live at the physical root, not the PS2 prefix.
+        if ((itemList->mode >= BDM_MODE && itemList->mode <= BDM_MODE_LAST) || isMmceMode(itemList->mode)) {
+            const char *colon = strchr(root, ':');
+            if (colon == NULL || colon - root >= (int)sizeof(deviceRoot) - 3)
+                return known;
+            snprintf(deviceRoot, sizeof(deviceRoot), "%.*s/", (int)(colon - root + 1), root);
+            scanRoot = deviceRoot;
+        }
+        bool haveDir;
+        if (itemList->mode == HDD_MODE || kind == PS1_ROW_CUE)
+            haveDir = snprintf(dir, sizeof(dir), "%s", scanRoot) < (int)sizeof(dir);
+        else
+            haveDir = vcdBuildPopsDir(scanRoot, row->vcdFolder, dir, sizeof(dir));
+        if (haveDir && gVcdSupport.requestRowId(startup, kind, 1, root, true, dir))
+            return 0; // selected recovery accepted; keep artwork pending, never fall back in ID-only mode
+    }
+    if (requestId && (known == 0 || (!idOnly && known > 0))) {
+        // A tracked pending row needs no path reconstruction. For selected rows, a
+        // structurally unqueueable request must settle instead of holding the UI forever.
+        if (!gVcdSupport.requestRowId(startup, kind, 1, root, selected && known == 0) && selected && known == 0)
+            return -1;
+    }
+    return known < 0 ? -1 : known;
 }

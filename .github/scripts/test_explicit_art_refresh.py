@@ -26,6 +26,8 @@ static void ethRequestCheckedRefresh() { checkEpoch(); ++eth; }
 static int libListViewActive(item_list_t *) { return view; }
 static void hddVcdInvalidateCache() { checkEpoch(); ++vcd; }
 static void hddRequestHdlRescan() { checkEpoch(); ++hdl; }
+static int ps1RefreshMode = -1;
+static void ps1CacheForceRefresh(int mode) { checkEpoch(); ps1RefreshMode = mode; }
 static void libViewMarkDirty(int) { checkEpoch(); ++dirty; }
 static void ioPutRequest(int kind, int *) { assert(kind == IO_MENU_UPDATE_DEFFERED); checkEpoch(); ++queued; }
 static void sfxPlay(int kind) { assert(kind == SFX_CONFIRM); ++sounds; }
@@ -50,7 +52,7 @@ int main()
             list.mode = mode;
             itemExecRefresh(&menu);
             checkEpoch();
-            assert(sounds == 1);
+            assert(sounds == 1 && ps1RefreshMode == mode);
             assert(favourites == (mode == FAV_MODE));
             assert(eth == (mode == ETH_MODE));
             assert(vcd == (mode == HDD_MODE && view != LIB_VIEW_PS2));

@@ -12,8 +12,8 @@
   (vcdDisplayNameForRow).
 
   Cost, which is why it is opt-in: each list rebuild reads every game's CFG
-  once, on the I/O thread, through the same loader the info page uses
-  (itemGetConfig). Reading them all is what lets the list sort by what it
+  on the I/O thread, using the same CFG parser as the info page.
+  Reading them all is what lets the list sort by what it
   shows. Each source remembers every result its passes found (the PS1 and
   PS2 views both), so a rebuild first fills the table from memory: when that
   answers every row, the rows are listed at once with their titles and the
@@ -228,22 +228,36 @@ static char *keptCopy(const char *kept)
     return copy;
 }
 
-/* What a memo is keyed by: the row's view (a PS1 and a PS2 game can share a name) and its name. */
+/* Match the CFG identity and the PS1 serial available to the fallback.
+   The length-prefixed root keeps same-name rows on separate APA partitions apart. */
 static char *memoKey(item_list_t *support, int id, unsigned int *hash)
 {
-    const char *name = gsOf(support)->name(support, id);
-    size_t len;
-    char *key;
-    unsigned int h = 2166136261u;
-
-    if (name == NULL)
+    const bool ps1 = libListRowView(support, id) == LIB_VIEW_PS1;
+    const int owner = support->mode == FAV_MODE ? favGetItemSourceMode(id) : support->mode;
+    const char *name = ps1 ? gsOf(support)->name(support, id) : gsOf(support)->startup(support, id);
+    if (name == NULL || name[0] == '\0' || owner < 0 || owner >= MODE_COUNT)
         return NULL;
-    len = strlen(name);
-    key = (char *)malloc(len + 2);
+
+    int ember = 0;
+    char partition[64], serial[VCD_ID_MAX] = {};
+    const char *root = "";
+    if (ps1) {
+        if (!gsOf(support)->ps1RowKind(support, id, &ember))
+            return NULL;
+        root = gsOf(support)->ps1IdRoot(support, id, partition, sizeof(partition));
+        if (root == NULL)
+            return NULL;
+        ps1RowIdCached(name, ember ? PS1_ROW_CUE : PS1_ROW_VCD, serial, sizeof(serial), root);
+    }
+
+    const size_t rootLen = strlen(root);
+    const size_t size = rootLen + strlen(name) + strlen(serial) + 32;
+    char *key = (char *)malloc(size);
     if (key == NULL)
         return NULL;
-    key[0] = libListRowView(support, id) == LIB_VIEW_PS1 ? '1' : '2';
-    memcpy(key + 1, name, len + 1);
+    snprintf(key, size, "%c%c%u:%s%s:%s", ps1 ? (ember ? '3' : '1') : '2',
+             (char)('A' + owner), (unsigned int)rootLen, root, serial, name);
+    unsigned int h = 2166136261u;
     for (const char *p = key; *p; p++)
         h = (h ^ (unsigned char)*p) * 16777619u;
     *hash = h;
@@ -292,6 +306,17 @@ void CfgTitles::memoKeep(Slot *slot, char *key, unsigned int hash, const char *t
     slot->memoCount++;
 }
 
+void CfgTitles::clearMemo(Slot *slot)
+{
+    for (int j = 0; j < slot->memoCount; j++) {
+        free(slot->memo[j].key);
+        free(slot->memo[j].title);
+    }
+    free(slot->memo);
+    slot->memo = NULL;
+    slot->memoCount = slot->memoSize = 0;
+}
+
 CfgTitles::~CfgTitles()
 {
     int i, j;
@@ -300,26 +325,41 @@ CfgTitles::~CfgTitles()
         for (j = 0; j < slot->count; j++)
             free(slot->title[j]);
         free(slot->title);
-        for (j = 0; j < slot->memoCount; j++) {
-            free(slot->memo[j].key);
-            free(slot->memo[j].title);
-        }
-        free(slot->memo);
+        clearMemo(slot);
     }
 }
 
-int CfgTitles::prefill(item_list_t *support, int count)
+int CfgTitles::prefill(item_list_t *support, int count, bool retainOtherViews, unsigned int generation)
 {
     Slot *slot;
     char **fresh;
     int i, misses = 0;
 
-    if (!gCfgTitlesInLists || support == NULL || support->mode == APP_MODE || count <= 0 ||
-        (slot = claimSlot(support)) == NULL)
+    if (!gCfgTitlesInLists || support == NULL || support->mode == APP_MODE) {
+        slot = findSlot(support);
+        if (slot != NULL)
+            clearMemo(slot);
         return 0;
+    }
+    if ((slot = claimSlot(support)) == NULL)
+        return 0;
+    // A hotplug or Game Sources apply may replace a device under the same mode.
+    // Discard all old answers before they can be published on the new device.
+    if (slot->generation != generation) {
+        clearMemo(slot);
+        slot->generation = generation;
+    }
+    if (count <= 0) {
+        if (!retainOtherViews)
+            clearMemo(slot);
+        return 0; // an empty pure L3 view does not invalidate the other view
+    }
     fresh = (char **)malloc((size_t)count * sizeof(char *));
-    if (fresh == NULL)
+    if (fresh == NULL) {
+        if (!retainOtherViews)
+            clearMemo(slot);
         return count;
+    }
     memset(fresh, 0, (size_t)count * sizeof(char *));
     for (i = 0; i < count; i++) {
         unsigned int hash;
@@ -337,6 +377,11 @@ int CfgTitles::prefill(item_list_t *support, int count)
             misses++;
     }
     swapTable(slot, fresh, count);
+    // On a real refresh, retain the prefilled display table but retire all memo
+    // answers. The following CFG pass repopulates only the rows it actually reads.
+    // This prevents a later L3 switch from trusting an unrefreshed other view.
+    if (!retainOtherViews)
+        clearMemo(slot);
     return misses;
 }
 
@@ -348,7 +393,83 @@ void CfgTitles::forget(item_list_t *support)
         swapTable(slot, NULL, 0);
 }
 
-void CfgTitles::refresh(item_list_t *support, int count)
+// The title pass does not need runtime attributes, settings merges or size probes.
+// Use the same configRead parser and name-first precedence as sbPopulateConfigIn.
+// Read-only sources and split-root network layouts retain their source-specific loader.
+static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &reliable)
+{
+    reliable = true;
+    int ember = 0;
+    if (libListRowView(support, id) != LIB_VIEW_PS1 || !gsOf(support)->ps1RowKind(support, id, &ember))
+        return gsOf(support)->config(support, id);
+
+    const base_game_info_t *game = static_cast<const base_game_info_t *>(gsOf(support)->game(support, id));
+    if (game == NULL)
+        return gsOf(support)->config(support, id);
+
+    const int kind = ember ? PS1_ROW_CUE : PS1_ROW_VCD;
+    const char *root = gsOf(support)->rowPrefix(support, id);
+    char memoBuf[64];
+    const char *memoRoot = gsOf(support)->ps1IdRoot(support, id, memoBuf, sizeof(memoBuf));
+    const char *idRoot = memoRoot != NULL ? memoRoot : root;
+    const char *prefix = gsOf(support)->prefix(support);
+    // The full PS1 loader omits the marker after an inconclusive name or
+    // serial read. Its fallback may be displayed now but must not be memoized.
+    const auto fullConfig = [&]() {
+        config_set_t *config = gsOf(support)->config(support, id);
+        const char *serial = NULL;
+        reliable = config != NULL && configGetStr(config, CONFIG_ITEM_PS1_CFG_ID, &serial);
+        return config;
+    };
+    if ((support->flags & MODE_FLAG_READ_ONLY) || prefix == NULL || prefix[0] == '\0' ||
+        root == NULL || strcmp(root, prefix) != 0) {
+        ps1RowIdResolve(game->name, kind, idRoot);
+        return fullConfig();
+    }
+
+    const char *sep = support->mode == ETH_MODE ? "\\" : "/";
+    char path[256], idKey[VCD_ID_MAX];
+    if (snprintf(path, sizeof(path), "%sCFG%s%s.cfg", prefix, sep, game->name) >= (int)sizeof(path))
+        return fullConfig();
+
+    config_set_t *config = configAlloc(0, NULL, path);
+    if (config == NULL)
+        return NULL;
+    if (!configRead(config) && !config->readMissing()) {
+        configFree(config);
+        return NULL;
+    }
+    const char *title = NULL;
+    // A nonempty name title always wins, even if presentation cleaning later rejects it.
+    if (configGetStr(config, "Title", &title) && title != NULL && title[0] != '\0')
+        return config;
+
+    // Only a missing title needs the serial. Preserve the first-build lookup for ID-less names.
+    if (!ps1RowIdCached(game->name, kind, idKey, sizeof(idKey), idRoot)) {
+        ps1RowIdResolve(game->name, kind, idRoot);
+        if (!ps1RowIdCached(game->name, kind, idKey, sizeof(idKey), idRoot))
+            return config;
+    }
+    if (!strcmp(game->name, idKey) ||
+        snprintf(path, sizeof(path), "%sCFG%s%s.cfg", prefix, sep, idKey) >= (int)sizeof(path))
+        return config;
+
+    config_set_t *byId = configAlloc(0, NULL, path);
+    if (byId != NULL) {
+        if (configRead(byId)) {
+            configFree(config);
+            return byId;
+        }
+        const bool missing = byId->readMissing();
+        configFree(byId);
+        if (missing)
+            return config;
+    }
+    configFree(config);
+    return NULL;
+}
+
+void CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
 {
     Slot *slot;
     char **fresh = NULL;
@@ -357,13 +478,15 @@ void CfgTitles::refresh(item_list_t *support, int count)
     if (support == NULL || (slot = claimSlot(support)) == NULL)
         return;
 
+    // Reuse can be revoked after prefill by a device change or queued refresh.
+    // Retire every old view before a non-reusing pass repopulates the current one.
+    if (!reusePositive)
+        clearMemo(slot);
+
     if (gCfgTitlesInLists && support->mode != APP_MODE && count > 0) {
         fresh = (char **)malloc((size_t)count * sizeof(char *));
         if (fresh != NULL) {
             char clean[CFG_TITLE_MAX];
-
-            /* which rows' CFGs were read in full: only those results are remembered (calloc: no failure path) */
-            unsigned char *read = (unsigned char *)calloc((size_t)count, 1);
 
             memset(fresh, 0, (size_t)count * sizeof(char *));
             freshCount = count;
@@ -373,40 +496,40 @@ void CfgTitles::refresh(item_list_t *support, int count)
 
                 if (untitledRow(support, i))
                     continue;
-                {
-                    /* A PS1 row named without its id finds CFG/<id>.cfg only once the disc id is
-                       known. The art and caption paths learn it later, so ask the disc here, on the
-                       I/O thread, or the first build shows file names until a refresh (CosmicScale). */
-                    int ember = 0;
-                    if (libListRowView(support, i) == LIB_VIEW_PS1 && gsOf(support)->ps1RowKind(support, i, &ember))
-                        ps1RowIdResolve(((base_game_info_t *)gsOf(support)->game(support, i))->name,
-                                        ember ? PS1_ROW_CUE : PS1_ROW_VCD, gsOf(support)->rowPrefix(support, i));
+                // Revalidate the row's effective serial before trusting a positive title.
+                if (reusePositive) {
+                    unsigned int hash;
+                    char *key = memoKey(support, i, &hash);
+                    Memo *memo = key != NULL ? memoFind(slot, hash, key) : NULL;
+                    free(key);
+                    if (memo != NULL && memo->title != NULL) {
+                        const char *cached = memo->title;
+#ifdef RETROACHIEVEMENTS
+                        cached += strlen(cached) + 1; // clean title: rebuild the current RA badge
+#endif
+                        fresh[i] = keepTitle(support, i, cached);
+                        if (fresh[i] != NULL)
+                            continue;
+                    }
                 }
-                config = gsOf(support)->config(support, i);
+                bool reliable;
+                config = readListTitleConfig(support, i, reliable);
                 if (config == NULL)
                     continue; /* not a result: out of memory or a stale row (a game with no CFG still gets a config) */
                 if (configGetStr(config, "Title", &title) && cfgTitleClean(title, clean, sizeof(clean)))
                     fresh[i] = keepTitle(support, i, clean);
                 else
                     title = NULL;
-                if (read != NULL)
-                    read[i] = title == NULL || fresh[i] != NULL; /* an out-of-memory title is not a result */
+                // Record successful results in this same pass, including missing titles.
+                // An allocation failure is not a result; keep the previous memo in that case.
+                if (reliable && (title == NULL || fresh[i] != NULL)) {
+                    unsigned int hash;
+                    char *key = memoKey(support, i, &hash);
+                    if (key != NULL)
+                        memoKeep(slot, key, hash, fresh[i]);
+                }
                 configFree(config);
             }
-            /* Remember every row's result, so the next rebuild of this list (or a view switch back to
-               it) can show the titles before it reads them again. A row whose CFG could not be read
-               is not remembered, so it is read before its rows the next time too. */
-            for (i = 0; i < count; i++) {
-                unsigned int hash;
-                char *key;
-
-                if (read == NULL || !read[i] || untitledRow(support, i))
-                    continue;
-                key = memoKey(support, i, &hash);
-                if (key != NULL)
-                    memoKeep(slot, key, hash, fresh[i]);
-            }
-            free(read);
         }
     }
 
@@ -443,8 +566,8 @@ const char *CfgTitles::sortName(item_list_t *support, int id, const char *text)
 
 // Forwarding API follows the existing RaBadge cache boundary.
 int cfgTitleClean(const char *in, char *out, int size) { return CfgTitles::clean(in, out, size); }
-int cfgTitlePrefill(item_list_t *support, int count) { return gCfgTitles.prefill(support, count); }
-void cfgTitleRefresh(item_list_t *support, int count) { gCfgTitles.refresh(support, count); }
+int cfgTitlePrefill(item_list_t *support, int count, bool retainOtherViews, unsigned int generation) { return gCfgTitles.prefill(support, count, retainOtherViews, generation); }
+void cfgTitleRefresh(item_list_t *support, int count, bool reusePositive) { gCfgTitles.refresh(support, count, reusePositive); }
 void cfgTitleForget(item_list_t *support) { gCfgTitles.forget(support); }
 const char *cfgTitleForRow(item_list_t *support, int id) { return gCfgTitles.forRow(support, id); }
 const char *cfgTitleDisplayName(item_list_t *support, int id, const char *text) { return gCfgTitles.displayName(support, id, text); }

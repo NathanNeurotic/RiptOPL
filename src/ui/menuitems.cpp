@@ -21,6 +21,7 @@
 #include "include/dia.h"
 #include "include/dialogs.h"
 #include "include/menusys.h"
+#include "include/raii.h"
 #include "include/system.h"
 #include "include/debug.h"
 #ifdef __OPLDIAG
@@ -130,6 +131,9 @@ static void itemExecSelect(struct menu_item *curMenu)
                 config_set_t *configSet = menuLoadConfig();
                 if (configSet == NULL)
                     return;
+                auto releaseConfig = raii::scopeExit([configSet] {
+                    menuReleaseConfig(configSet);
+                });
                 guiLock();
                 if (curMenu->current == NULL) {
                     guiUnlock();
@@ -164,6 +168,7 @@ static void itemExecSelect(struct menu_item *curMenu)
                     configSet = menuTakeLaunchConfig(configSet, support, launchId);
                     if (configSet == NULL)
                         return;
+                    releaseConfig.dismiss();
                     ownsConfig = 1;
                     if (!guiGameAutoCreateVmc(support, launchId, configSet)) {
                         configFree(configSet);
@@ -243,6 +248,7 @@ void itemExecRefresh(struct menu_item *curMenu)
         // ...and for artwork removed or replaced since it was loaded: drop the loaded pictures, so each is read
         // again or shows as missing (a removed cover stayed until the console restarted).
         cacheDropLoadedArt();
+        ps1CacheForceRefresh(support->mode);
         // FAV has no device to rescan: loadFavourites() re-reads favourites.bin and schedules its
         // own rebuild. HDD's VCD view is intentionally cached across ordinary L3 flips, so an
         // explicit user Refresh must invalidate that cache before posting the deferred update.
@@ -288,12 +294,8 @@ void itemExecToggleView(struct menu_item *curMenu)
     if (!libViewStageAdvance(support->mode))
         return;
 
-    // L3 changes the displayed library without changing the device generation or its ISO
-    // file stats. At the device root folderReset() leaves no dirty flag, so bdmNeedsUpdate()
-    // can reject this queued update as unchanged. That commits PS1 with an empty, never-scanned
-    // list. Force one scan of the selected view; the worker consumes this flag before its
-    // generation cache gate. No extra background polls or module reloads are needed.
-    libViewMarkDirty(support->mode);
+    // libViewStageAdvance already marks this page dirty, including at the device root.
+    // Do not mark it as an explicit refresh: a completed source may reuse its PS1 rows.
 
     // Every cover already queued belongs to the view being discarded, and none of them will be
     // cancelled on their own: the loader's per-row cancellation keys on a row having scrolled away,

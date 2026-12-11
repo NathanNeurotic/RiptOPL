@@ -1344,14 +1344,27 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
         int *cacheUid = &item->cache_uid[cache->userId()];
         char id[VCD_ID_MAX];
 
-        // PS1 rows on device pages (original #1049): the RetroGEM disc id is the PRIMARY art key --
-        // ART/<id>_COV.png, the rule a PS2 title gets from its disc id -- so PSBBN/RetroGEM packs
-        // work without renaming a library. The row name stays the fallback, so existing name art
-        // keeps showing. Favourites/Apps are excluded: favGetArtMode matches this value against fav
-        // identities. The id resolves off-thread into the memo; the request makes that happen even
-        // without an ItemText element. This only changes which file a cover is READ from.
-        if (gsOf(list)->ps1ArtId(list, item->id, startup, id, sizeof(id)))
-            return cacheGetTextureIdOrName(cache, list, cacheId, cacheUid, id, startup, isPriority);
+        // Favourites and Apps have their own name-based artwork routing.
+        if (gPs1ArtNaming != PS1_ART_NAME && list->mode != FAV_MODE && list->mode != APP_MODE &&
+            libListRowView(list, item->id) == LIB_VIEW_PS1) {
+            const bool idOnly = gPs1ArtNaming == PS1_ART_ID;
+            const bool selected = isPriority == 1;
+            const bool requestId = selected || (isPriority != ART_REQUEST_LOOKAHEAD && !cacheHasPendingArt());
+            cacheUpdateSelectedFocus(list, startup, isPriority);
+            const int state = gsOf(list)->ps1ArtId(list, item->id, startup, id, sizeof(id), requestId, idOnly, selected);
+            if (state > 0) {
+                if (idOnly)
+                    return cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority, false, true);
+                return cacheGetTextureIdOrName(cache, list, cacheId, cacheUid, id, startup, isPriority);
+            }
+            if (idOnly) {
+                if (state < 0)
+                    cacheParkAbsent(cacheId, cacheUid);
+                else
+                    *cacheId = -1;
+                return NULL;
+            }
+        }
         return cacheGetTextureEx(cache, list, cacheId, cacheUid, startup, isPriority);
     }
 
@@ -1457,7 +1470,7 @@ bool thmPrepareInfoArtwork(const theme_elems_t *family, struct menu_list *menu, 
             continue;
         keepLastBackground(image);
         GSTEXTURE *texture = getGameImageTextureEx(image->cache, list, &row->item, 1);
-        if (texture == NULL && row->item.cache_id[image->cache->userId()] >= -1)
+        if (texture == NULL && !image->cache->isKnownAbsent(row->item.cache_id[image->cache->userId()], row->item.cache_uid[image->cache->userId()]))
             waiting = true;
     }
     if (waiting) {
@@ -1496,9 +1509,9 @@ void thmPrefetchViewArtwork(const theme_elems_t *family, struct menu_list *menu,
             if (viewArtwork(elem, menu, row, true) != image)
                 continue;
             const int slot = cache->userId();
-            if (slot < 0 || slot >= row->item.cache_count || row->item.cache_id == NULL)
+            if (slot < 0 || slot >= row->item.cache_count || row->item.cache_id == NULL || row->item.cache_uid == NULL)
                 continue;
-            if (getGameImageCached(cache, &row->item) == NULL && row->item.cache_id[slot] >= -1)
+            if (getGameImageCached(cache, &row->item) == NULL && !cache->isKnownAbsent(row->item.cache_id[slot], row->item.cache_uid[slot]))
                 continue;
         }
         getGameImageTextureEx(cache, menu->item->userdata, &next->item, ART_REQUEST_LOOKAHEAD);
@@ -1534,9 +1547,9 @@ static GSTEXTURE *holdLastBackground(mutable_image_t *gameImage, struct menu_lis
     const item_list_t *list = (const item_list_t *)menu->item->userdata;
     const int state = item->cache_id[userId];
     // A request Coverflow is still holding back (state -1 while its selected cover settles) is coming too, however long
-    // the cover takes; the known-absent states (-2, -3) are not.
-    const int pending = state >= 0 ||
-                        (state == -1 && (requestDeferred || (list != NULL && guiInactiveFrames <= list->delay + BG_HOLD_GRACE_FRAMES)));
+    // the cover takes; a confirmed absence (including a keyed miss) is not pending.
+    const int pending = !cache->isKnownAbsent(state, item->cache_uid[userId]) &&
+                        (state != -1 || requestDeferred || (list != NULL && guiInactiveFrames <= list->delay + BG_HOLD_GRACE_FRAMES));
     if (!gEnableArt || item->isFolder || (cache->suffix() != NULL && strcmp(cache->suffix(), "BG") == 0 && !gEnableBGArt) ||
         !pending) {
         gameImage->lastCacheId = -1;
@@ -1722,8 +1735,8 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
                             // request for that short window. A loaded cover, disabled art, or a confirmed
                             // absent cover (-2, or -3 for a PS1 row with neither art) releases the gate immediately.
                             if (gEnableArt && coverTexture == NULL && cfImg->cache->userId() >= 0 &&
-                                cfImg->cache->userId() < item->item.cache_count && item->item.cache_id != NULL &&
-                                item->item.cache_id[cfImg->cache->userId()] >= -1)
+                                cfImg->cache->userId() < item->item.cache_count && item->item.cache_id != NULL && item->item.cache_uid != NULL &&
+                                !cfImg->cache->isKnownAbsent(item->item.cache_id[cfImg->cache->userId()], item->item.cache_uid[cfImg->cache->userId()]))
                                 coverflowCoverSettled = 0;
                         }
                     }
@@ -3057,7 +3070,9 @@ void drawItemText(struct menu_list *menu, struct submenu_list *item, config_set_
                     const char *text = vcdDisplayNameForRow(support, item->item.id, startup);
                     int ember = 0;
                     gsOf(support)->ps1RowKind(support, item->item.id, &ember);
-                    if (ps1RowIdCached(startup, ember ? PS1_ROW_CUE : PS1_ROW_VCD, vcdId, sizeof(vcdId), gsOf(support)->rowPrefix(support, item->item.id)))
+                    char partition[64];
+                    const char *root = gsOf(support)->ps1IdRoot(support, item->item.id, partition, sizeof(partition));
+                    if (root != NULL && ps1RowIdCached(startup, ember ? PS1_ROW_CUE : PS1_ROW_VCD, vcdId, sizeof(vcdId), root))
                         text = vcdId;
                     thmDrawElemText(elem, SIZING_NONE, text, 1);
                     return;

@@ -14,9 +14,10 @@ public:
     ~CfgTitles();
     static int clean(const char *in, char *out, int size);
     // Fast, before the rows are listed: titles this source showed in an earlier pass (any view), from memory.
-    // Returns how many rows it had no answer for (those need the slow pass before they are shown).
-    int prefill(item_list_t *support, int count);
-    void refresh(item_list_t *support, int count);
+    // Returns how many rows still need a title lookup.
+    int prefill(item_list_t *support, int count, bool retainOtherViews = true, unsigned int generation = 0);
+    // reusePositive is valid only after prefill of the same rows on a pure view switch.
+    void refresh(item_list_t *support, int count, bool reusePositive = false);
     void forget(item_list_t *support);
     const char *forRow(item_list_t *support, int id);
     const char *displayName(item_list_t *support, int id, const char *text);
@@ -27,7 +28,7 @@ private:
     struct Memo
     {
         unsigned int hash;
-        char *key;   // the row's view and name
+        char *key;   // the row's view/core, source owner and CFG identity
         char *title; // as keepTitle made it
     };
     struct Slot
@@ -37,19 +38,21 @@ private:
         char **title;
         Memo *memo; // every title a pass found, kept across rebuilds and view switches; IO thread only
         int memoCount, memoSize;
+        unsigned int generation;
     };
     Slot slots_[MODE_COUNT] = {};
     Slot *findSlot(item_list_t *support);
     Slot *claimSlot(item_list_t *support);
     static void swapTable(Slot *slot, char **fresh, int count);
+    static void clearMemo(Slot *slot);
     static Memo *memoFind(Slot *slot, unsigned int hash, const char *key);
     static void memoKeep(Slot *slot, char *key, unsigned int hash, const char *title);
 };
 
 extern CfgTitles gCfgTitles;
 int cfgTitleClean(const char *in, char *out, int size);
-int cfgTitlePrefill(item_list_t *support, int count);
-void cfgTitleRefresh(item_list_t *support, int count);
+int cfgTitlePrefill(item_list_t *support, int count, bool retainOtherViews = true, unsigned int generation = 0);
+void cfgTitleRefresh(item_list_t *support, int count, bool reusePositive = false);
 void cfgTitleForget(item_list_t *support);
 const char *cfgTitleForRow(item_list_t *support, int id);
 const char *cfgTitleDisplayName(item_list_t *support, int id, const char *text);

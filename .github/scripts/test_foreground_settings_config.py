@@ -1,5 +1,6 @@
 """Exercise actual foreground settings/cache methods without an available IO worker."""
 from pathlib import Path
+import os
 import subprocess
 import tempfile
 
@@ -20,7 +21,8 @@ def function(signature):
 
 
 methods = "\n\n".join(function(s) for s in (
-    "static int menuConfigSourceMode(", "config_set_t *menuLoadConfig()",
+    "static int menuConfigSourceMode(",
+    "static config_set_t *menuBorrowItemConfig()", "config_set_t *menuLoadConfig()",
     "config_set_t *gameMenuLoadConfig(", "static int menuCanRequestItemConfig(",
 ))
 program = r'''
@@ -29,16 +31,18 @@ program = r'''
 enum { FAV_MODE, MMCE_MODE, MMCE_MODE1, APP_MODE, HDD_MODE };
 static inline int isMmceMode(int mode) { return mode == MMCE_MODE || mode == MMCE_MODE1; }
 constexpr int MENU_APP_CONFIG_IDLE_FRAMES = 1, MENU_MMCE_CONFIG_IDLE_FRAMES = 3;
-struct config_set_t { int serial; };
+struct config_set_t { int serial; bool modified() const { return false; } };
 struct item_list_t { int mode; };
 struct UIItem {};
 struct Row { struct { int id; } item; } row{{8}};
+static bool itemConfigBorrowed;
+static unsigned int itemConfigGeneration, itemConfigSerialRefreshGeneration;
 struct Item { void *userdata; Row *current; } item;
 struct Menu { Item *item; } menu;
 static Menu *selected_item = &menu;
 static config_set_t *itemConfig;
 static item_list_t *itemConfigList;
-static unsigned int itemConfigGeneration;
+
 static int itemConfigId = -1, actionStatus, menuSemaId, depth, reads, frees, flushes;
 static int guiInactiveFrames, ownerMode, mmceCancels, otherCancels;
 static bool failRead, duplicate, switchList;
@@ -110,6 +114,6 @@ with tempfile.TemporaryDirectory() as tmp:
     exe = Path(tmp) / "test"
     cpp.write_text(program, encoding="utf-8")
     subprocess.run(["g++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
-                    "-fsanitize=address,undefined", "-fno-pie", "-no-pie",
+                    *(["-fsanitize=address,undefined", "-fno-pie", "-no-pie"] if os.name != "nt" else []),
                     str(cpp), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True, timeout=15)

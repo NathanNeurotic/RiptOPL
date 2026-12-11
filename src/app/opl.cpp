@@ -283,6 +283,7 @@ int gSelStyle = SEL_STYLE_COLOR | SEL_STYLE_CURSOR | SEL_STYLE_HIGHLIGHT;
 // User Wallpaper (Berion's request): wallpaper.png from the settings folder instead of the theme's background.
 int gThemeWallpaper;
 int gCoverShape = COVER_SHAPE_MIXED;
+int gPs1ArtNaming = PS1_ART_ID;
 int gCoverArt = COVER_ART_NORMAL;
 int gAppsArtSource = APPS_ART_SRC_APP;
 int gEnableAmbientEffects = 1;
@@ -761,6 +762,7 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         }
     }
 
+    const unsigned int cfgScanGeneration = bdmGetGeneration();
     cfgTitleForget(mdl->support); // publish no titles before replacing the source rows
     clearMenuGameList(mdl);
     // An L3 transition is staged while the old submenu is still live. Commit only after that submenu
@@ -807,13 +809,15 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     raBadgeRefresh(mdl->support, count);
 #endif
 
-    // CFG titles (when shown) must be in place before any row is queued, or the rows arrive with their
-    // file names and switch a moment later (CosmicScale saw it on every PS1/PS2 view switch). The titles
-    // this source showed before come from memory at once; only a list with rows memory cannot answer
-    // (its first visit after boot) waits for the CFG pass here. After the badges, which titles copy.
-    int titlesPending = cfgTitlePrefill(mdl->support, count) > 0;
-    if (titlesPending)
-        cfgTitleRefresh(mdl->support, count);
+    // Publish the PS1 rows with any remembered titles. Cold CFG and serial
+    // reads can run after the rows are visible.
+    const bool ps1View = libListViewActive(mdl->support) == LIB_VIEW_PS1;
+    const unsigned int cfgGeneration = bdmGetGeneration();
+    const bool reuseCfgTitles = cfgScanGeneration == cfgGeneration && viewTransition &&
+                                mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode);
+    const bool titlesPending = cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgGeneration) > 0;
+    if (titlesPending && !ps1View)
+        cfgTitleRefresh(mdl->support, count, reuseCfgTitles);
 
     // Folder browsing: while inside a subfolder, show the breadcrumb ("Device: RPGs/SNES") as the page
     // title. folderGetSub() points at persistent static state, so the char* stays valid. At the device
@@ -931,11 +935,15 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         }
     }
 
-    // Complete the view transition before the optional slow per-game CFG pass.
+    const unsigned int lateCfgGeneration = bdmGetGeneration();
+    const bool generationChanged = cfgGeneration != lateCfgGeneration;
+    const bool reuseLateCfgTitles = reuseCfgTitles && !generationChanged && libViewCanReusePending(mdl->support->mode);
     if (viewTransition)
         libViewFinishPending(mdl->support->mode);
-    if (!titlesPending)
-        cfgTitleRefresh(mdl->support, count); // the rows already show remembered titles: this catches changes
+    if (generationChanged)
+        cfgTitlePrefill(mdl->support, count, false, lateCfgGeneration);
+    if (ps1View || !titlesPending || generationChanged || (reuseCfgTitles && !reuseLateCfgTitles))
+        cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles);
 
     // The Favourites Recent stop is already in play order; sorting it would undo the point.
     if (gAutosort && !(mdl->support->mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT)) {
@@ -943,6 +951,7 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         if (gup) { // OOM: an unsorted list beats dereferencing NULL, same as the append loop above
             gup->menu.menu = &mdl->menuItem;
             gup->menu.subMenu = &mdl->subMenu;
+            gup->menu.preserveSelection = ps1View && titlesPending;
             guiDeferUpdate(gup);
         }
     }
@@ -1108,6 +1117,11 @@ void menuUpdateHook()
             artIndexInvalidate();   // the listing is only as current as the device it was read from
             bgmInvalidateDefault();
             vcdInvalidateGameIds(); // ...and neither is a PS1 disc id read off the old media
+            // Their lists are reusable only while the global lazy-ID memo remains valid.
+            for (int mode = 0; mode < MODE_COUNT; mode++) {
+                if (isMmceMode(mode) || mode == ETH_MODE || mode == UDPFS_MODE)
+                    libViewMarkDirty(mode);
+            }
         }
         // Consume the generation bump only if every hotplug-driven enqueue is ACCEPTED:
         // ioPutRequest can fail (queue blocked during teardown, allocation failure), and

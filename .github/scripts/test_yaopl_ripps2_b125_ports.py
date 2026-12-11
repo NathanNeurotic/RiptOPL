@@ -44,8 +44,9 @@ hb = elems[elems.index("static GSTEXTURE *holdLastBackground(") :]
 hb = hb[: hb.index("\n}\n")]
 assert "cacheLookupTexture(cache, &lastId, &lastUid)" in hb, "the kept art must be revalidated against the cache"
 assert "!gEnableBGArt" in hb and "!gEnableArt" in hb, "art switched off holds nothing"
-assert "state >= 0 ||" in hb and "(state == -1 && (" in hb, "known-absent art (-2/-3) draws the default"
-assert "(state == -1 && (requestDeferred ||" in hb, "a background Coverflow holds back is still coming"
+assert "!cache->isKnownAbsent(state, item->cache_uid[userId]) &&" in hb, \
+    "known-absent art (-2/-3 or a keyed miss) draws the default"
+assert "(state != -1 || requestDeferred ||" in hb, "a background Coverflow holds back is still coming"
 assert "mutableImage->lastCacheId = -1;" in elems
 empty = elems[elems.index("} else if (elem->type == ELEM_TYPE_BACKGROUND) {") :]
 assert empty.index("gameImage->lastCacheId = -1;") < empty.index("rmDrawPixmap("), "an empty page drops the kept art"

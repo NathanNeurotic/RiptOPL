@@ -5,6 +5,7 @@
 #include "include/opl.h"
 #include "include/cfgtitle.h"
 #include "include/gui.h"
+#include "include/menusys.h"
 #include "include/libview.h"
 #include "include/lang.h"
 #include "include/cheatman.h"
@@ -55,6 +56,7 @@ public:
     void bootStatusStickyCopy(const char *label) override { guiSetBootStatusStickyCopy(label); }
     void renderTextScreen(const char *message) override { guiRenderTextScreen(message); }
     void manageCheats(config_set_t *configSet) override { guiManageCheats(configSet); }
+    void ps1IdResolved(const char *name, int kind, const char *id) override { menuPs1IdResolved(name, kind, id); }
     int showVcdUsbMode() override { return guiShowVcdUsbMode(); }
     int pickEmberDisc(const char *folder, const struct cue_disc_list *list) override { return guiShowEmberDiscList(folder, list); }
     int promptRebootIop() override { return guiPromptRebootIop(); }
@@ -113,6 +115,7 @@ public:
     int consumeDirty(int mode) override { return libViewConsumeDirty(mode); }
     void markDirty(int mode) override { libViewMarkDirty(mode); }
     int viewPending(int mode) override { return libViewPending(mode); }
+    int viewCanReusePending(int mode) override { return libViewCanReusePending(mode); }
     int listRowView(item_list_t *itemList, int id) override { return libListRowView(itemList, id); }
     int listSourceId(item_list_t *itemList, int id) override { return libListSourceId(itemList, id); }
     const char *listDisplayName(item_list_t *itemList, int id, const char *text) override { return cfgTitleDisplayName(itemList, id, text); }

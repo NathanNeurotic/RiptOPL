@@ -17,7 +17,7 @@ def is_cxx(source):
     # src/*.cpp snippets carry C++ casts; ee_core/*.c snippets are still C
     return any(k in source for k in ('static_cast', 'reinterpret_cast', 'const_cast', 'constexpr'))
 
-def run(name, source, extra=()):
+def run(name, source, extra=(), *, cwd=None):
     cxx = is_cxx(source)
     path = tmp / (name + ('.cpp' if cxx else '.c'))
     path.write_text(source, encoding='utf-8')
@@ -37,7 +37,7 @@ def run(name, source, extra=()):
                 objs.append(e)
         subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Wextra', '-Werror', '-Wno-write-strings', '-I', str(root),
                         str(path), *objs, '-o', str(exe)], check=True)
-    subprocess.run([str(exe)], check=True)
+    subprocess.run([str(exe)], check=True, cwd=cwd)
 
 s = (root / 'src/platform/ioprp.cpp').read_text(encoding='utf-8')
 entry = s[s.index('struct romdir_entry'):s.index('/* Pointers')]
@@ -321,6 +321,142 @@ int main(void) {
 }
 ''')
 
+
+# Exercise the actual media gate and dispatcher without accessing a physical drive.
+# Native path keeps its boot-file requirement; ESR must never call the native reader.
+disc_source = (root / 'src/platform/sysdisc.cpp').read_text(encoding='utf-8')
+disc_dispatch = disc_source[disc_source.index('int sysGetDiscBootPath('):disc_source.index('#ifdef PADEMU\nstatic bool sysParseDiscPadConfig')]
+run('physical_neutrino_media', r'''
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+constexpr int SYS_DISC_CANCELLED = -4;
+constexpr int SCECdPS2DVD = 0x14, SCECdPS2CD = 0x12, SCECdDVDV = 0xfe, SCECdNODISC = 0;
+constexpr int MMCE_GAMEID_OFF = 0;
+static int gMMCEEnableGameID;
+static int media, reads, readResult;
+static const char *boot = "cdrom0:\\BOOT\\SLUS_201.74;1";
+static char lastId[32];
+static int sysDiscMediaType(int (*progress)(void)) {
+    return progress && progress() ? SYS_DISC_CANCELLED : media;
+}
+static int sysReadDiscBootPath(char *path, int size) {
+    ++reads;
+    snprintf(path, size, "%s", boot);
+    return readResult;
+}
+static int cancel(void) { return 1; }
+''' + disc_dispatch + r'''
+int main(void) {
+    char path[64];
+    media = SCECdDVDV;
+    assert(sysGetDiscBootPath(path, sizeof(path), NULL) == -2 && reads == 0);
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == -2 && reads == 0);
+    assert(sysProbeNeutrinoDisc(cancel, true, lastId, sizeof(lastId)) == SYS_DISC_CANCELLED && reads == 0);
+    assert(sysProbeNeutrinoDisc(NULL, true, lastId, sizeof(lastId)) == 0 && reads == 0 && !lastId[0]);
+    media = SCECdPS2CD;
+    assert(sysProbeNeutrinoDisc(NULL, true, lastId, sizeof(lastId)) == -2 && reads == 0);
+    assert(sysGetDiscBootPath(path, sizeof(path), NULL) == 0 && !strcmp(path, boot) && reads == 1);
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == 0 && !lastId[0] && reads == 1);
+    gMMCEEnableGameID = 1;
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == 0 && !strcmp(lastId, "SLUS_201.74") && reads == 2);
+    media = SCECdPS2DVD;
+    readResult = -3;
+    assert(sysGetDiscBootPath(path, sizeof(path), NULL) == -3);
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == 0 && !lastId[0]);
+    media = SCECdNODISC;
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == -2);
+    assert(sysProbeNeutrinoDisc(NULL, true, lastId, sizeof(lastId)) == -2);
+    media = -1;
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == -1);
+    puts("PASS: optical media selection, cancellation, native boot-path contract and ESR bypass");
+}
+''')
+
+# The real runtime preflight, against a temporary nested or flat install.
+neutrino_source = (root / 'src/platform/sysneutrino.cpp').read_text(encoding='utf-8')
+def disc_function(signature):
+    begin = neutrino_source.index(signature)
+    return neutrino_source[begin:neutrino_source.index('\n}', begin) + 2]
+
+runtime_functions = '\n'.join(disc_function(sig) for sig in (
+    'static const char *sysLastPathSeparator(',
+    'static bool sysNeutrinoDiscFileReady(',
+    'bool sysNeutrinoDiscRuntimeReady(',
+))
+run('physical_neutrino_runtime', r'''
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#include <stdlib.h>
+#include <string>
+constexpr int force_cxx = 1;
+static void put(const char *path, const char *content) {
+    FILE *file = fopen(path, "w");
+    assert(file);
+    assert(fputs(content, file) >= 0);
+    assert(fclose(file) == 0);
+}
+''' + runtime_functions + r'''
+int main(void) {
+#ifdef _WIN32
+    assert(mkdir("config") == 0);
+    assert(mkdir("modules") == 0);
+#else
+    assert(mkdir("config", 0700) == 0);
+    assert(mkdir("modules", 0700) == 0);
+#endif
+    const char *elf = "./neutrino.elf";
+    const char *esr = "file = \"allowdvdv.irx\"\nfile = \"cdvdman_esr1.irx\"\nfile = \"cdvdman_esr2.irx\"\n";
+    assert(!sysNeutrinoDiscRuntimeReady(elf, false));
+    put("config/system.toml", "system");
+    assert(!sysNeutrinoDiscRuntimeReady(elf, false));
+    put("config/compat.toml", "compat");
+    assert(sysNeutrinoDiscRuntimeReady(elf, false));
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    put("config/emu-dvd-esr.toml", esr);
+    put("modules/allowdvdv.irx", "a");
+    put("modules/cdvdman_esr1.irx", "b");
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    put("modules/cdvdman_esr2.irx", "");
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    put("modules/cdvdman_esr2.irx", "c");
+    assert(sysNeutrinoDiscRuntimeReady(elf, true));
+    const std::string padding(256, ' ');
+    put("config/emu-dvd-esr.toml", (padding + esr).c_str());
+    assert(sysNeutrinoDiscRuntimeReady(elf, true));
+    put("config/emu-dvd-esr.toml", ("file" + padding + "=" + padding + (esr + 7)).c_str());
+    assert(sysNeutrinoDiscRuntimeReady(elf, true));
+    const std::string longComment = "#" + std::string(1400, 'x');
+    put("config/emu-dvd-esr.toml", (longComment + "\n" + esr).c_str());
+    assert(sysNeutrinoDiscRuntimeReady(elf, true));
+    put("config/emu-dvd-esr.toml", (longComment + esr).c_str());
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    put("config/emu-dvd-esr.toml", "# file = \"allowdvdv.irx\"\nfile = \"cdvdman_esr1.irx\"\nfile = \"cdvdman_esr2.irx\"\n");
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    put("config/emu-dvd-esr.toml", "file = \"cdvdman_esr1.irx\"\nfile = \"allowdvdv.irx\"\nfile = \"cdvdman_esr2.irx\"\n");
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    assert(unlink("config/system.toml") == 0);
+    put("system.toml", "system");
+    put("compat.toml", "compat");
+    put("emu-dvd-esr.toml", esr);
+    put("allowdvdv.irx", "a");
+    put("cdvdman_esr1.irx", "b");
+    put("cdvdman_esr2.irx", "c");
+    assert(sysNeutrinoDiscRuntimeReady(elf, true));
+    assert(unlink("allowdvdv.irx") == 0);
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    const char *files[] = {"config/compat.toml", "config/emu-dvd-esr.toml", "modules/allowdvdv.irx",
+                           "modules/cdvdman_esr1.irx", "modules/cdvdman_esr2.irx", "system.toml",
+                           "compat.toml", "emu-dvd-esr.toml", "cdvdman_esr1.irx", "cdvdman_esr2.irx"};
+    for (const char *file : files) assert(unlink(file) == 0);
+    assert(rmdir("config") == 0 && rmdir("modules") == 0);
+    puts("PASS: optical runtime layout, required configs, ESR modules and active load order");
+}
+''', cwd=tmp)
 
 # A Launchstation process gets one override, and a nested BOOT2 keeps both
 # its executable path and the basename used for loader compatibility checks.

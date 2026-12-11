@@ -1,5 +1,6 @@
 """Host coverage of filesystem POPS directory discovery and path identity."""
 from pathlib import Path
+import os
 import subprocess
 import tempfile
 
@@ -13,7 +14,11 @@ def function(signature, offset=0):
     for end in range(source.index("{", start), len(source)):
         depth += {"{": 1, "}": -1}.get(source[end], 0)
         if depth == 0:
-            return source[start:end + 1]
+            body = source[start:end + 1]
+            if os.name == "nt":
+                # Windows dirent does not expose d_type. Exercise the DT_UNKNOWN path.
+                body = body.replace("de->d_type != DT_DIR && de->d_type != DT_UNKNOWN", "false")
+            return body
     raise AssertionError(signature)
 
 
@@ -58,7 +63,7 @@ static void *testRealloc(void *p, size_t bytes) {
 #define opendir testOpen
 ''' + "\n".join(function(s) for s in ("static char vcdDirSep(",)) + "\n" \
     + function("static int vcdJoinDirFile(", source.index("static char vcdDirSep(")) + "\n" \
-    + "\n".join(function(s) for s in ("static int vcdScanOpenDir(", "static int vcdBuildPopsDir(",
+    + "\n".join(function(s) for s in ("static int vcdScanOpenDir(", "int vcdBuildPopsDir(",
                                       "static int vcdScanDir(", "int vcdBuildGamePath(")) + r'''
 int main(int argc, char **argv) {
     assert(argc == 2);
@@ -114,6 +119,50 @@ int main(int argc, char **argv) {
     }
     failAlloc = -1;
     assert(vcdScanDir(root, &rows) == 2203);
+    free(rows);
+    // Cross-folder duplicates are case-insensitive on this transport.
+    // With sorting disabled, retained rows must still follow enumeration order.
+    gAutosort = 0;
+    snprintf(path, sizeof(path), "%sPOPS9/bULK0001.VCD", root);
+    FILE *duplicate = fopen(path, "wb");
+    assert(duplicate);
+    fclose(duplicate);
+    snprintf(path, sizeof(path), "%sPOPS9/Extra.VCD", root);
+    FILE *extra = fopen(path, "wb");
+    assert(extra);
+    fclose(extra);
+    snprintf(path, sizeof(path), "%sPOPS9/extra.VCD", root);
+    extra = fopen(path, "wb");
+    assert(extra);
+    fclose(extra);
+
+    // Capture actual enumeration order; filesystems need not enumerate by creation order.
+    char expected[256] = {};
+    snprintf(path, sizeof(path), "%sPOPS9", root);
+    DIR *last = opendir(path);
+    assert(last);
+    for (struct dirent *de; (de = readdir(last)) != NULL;) {
+        if (!strcasecmp(de->d_name, "extra.VCD")) {
+            snprintf(expected, sizeof(expected), "%.*s", 5, de->d_name);
+            break;
+        }
+    }
+    closedir(last);
+    assert(expected[0]);
+    n = vcdScanDir(root, &rows);
+    assert(n == 2204);
+    int found = 0, lastFolder = 0;
+    for (int i = 0; i < n; i++) {
+        assert(rows[i].folder >= lastFolder);
+        lastFolder = rows[i].folder;
+        if (!strcasecmp(rows[i].name, "Bulk0001"))
+            assert(rows[i].folder == 3 && !strcmp(rows[i].name, "Bulk0001"));
+        if (!strcasecmp(rows[i].name, "Extra")) {
+            assert(rows[i].folder == 10 && !strcmp(rows[i].name, expected));
+            found++;
+        }
+    }
+    assert(found == 1);
     free(rows);
     puts("POPS numbered folders: sparse discovery, duplicates, order, path identity, >2048 rows and failed-scan behavior passed");
 }
