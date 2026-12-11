@@ -373,15 +373,8 @@ void CfgTitles::refresh(item_list_t *support, int count)
 
                 if (untitledRow(support, i))
                     continue;
-                {
-                    /* A PS1 row named without its id finds CFG/<id>.cfg only once the disc id is
-                       known. The art and caption paths learn it later, so ask the disc here, on the
-                       I/O thread, or the first build shows file names until a refresh (CosmicScale). */
-                    int ember = 0;
-                    if (libListRowView(support, i) == LIB_VIEW_PS1 && gsOf(support)->ps1RowKind(support, i, &ember))
-                        ps1RowIdResolve(((base_game_info_t *)gsOf(support)->game(support, i))->name,
-                                        ember ? PS1_ROW_CUE : PS1_ROW_VCD, gsOf(support)->rowPrefix(support, i));
-                }
+                /* A PS1 row's disc id, which finds CFG/<id>.cfg, comes from the scan (PS1 games.bin), as a PS2
+                   row's does: this pass never reads a disc. */
                 config = gsOf(support)->config(support, i);
                 if (config == NULL)
                     continue; /* not a result: out of memory or a stale row (a game with no CFG still gets a config) */
