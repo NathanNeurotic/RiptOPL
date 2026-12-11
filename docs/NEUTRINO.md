@@ -256,7 +256,7 @@ settings:
 | `-bsdfs=<exfat\|hdl\|bd>` | only if the per-game **Neutrino Filesystem** picker (Compatibility screen) is set off Auto; block-backed devices only (never mmce/udpfs — no filesystem layer there). `hdl`/`bd` also reshape `-dvd` to `hdl:`/`bdfs:`. A hand-typed `-bsdfs=` in the args wins over the picker (per-game args over global ones, last one wins) and reshapes `-dvd` the same way; a hand-typed `-dvd=` wins if it is forwarded (a long argument list can drop it). `bd` names the drive as `<driver><N>p0` (a second USB stick is `usb1p0`), using the device number the drive reported; if it never reported one, the launch is refused while the menu is still up, not guessed as device 0 -- whether `bd` came from the picker or was typed, and even beside a typed `-dvd=` (a long argument list can drop it). ATA is exempt (one device, always 0) |
 | `-dvd=<path>` / `-dvd=hdl:<partition>` | always (the game image/partition) |
 | `-qb` | USB, i.LINK, filesystem-backed internal ATA/exFAT, UDPBD and both UDPFS legs (`udpfs`/`udpfsbd`), including USB raw-BD launches. ATA quick boot uses the live filesystem mount to map the image before reset; only ATA HDL and ATA raw-BD modes use Neutrino’s regular loader path. RiptOPL's no-reset ELF bridge deliberately preserves the already-mounted BDM/UDPFS environment; quick boot makes Neutrino enter its load environment without resetting that inherited stack away. For UDPFS an IOP reset also triggers a secondary DISCOVERY that collides with active server streams. Without it, UDPBD reconnected on its own after the reset, read the image's partition table and never reached the game. A user-supplied active `-qb` is never duplicated |
-| `-gc=<modes>` | only if the game has OPL compatibility modes set |
+| `-gc=<modes>` | only if a supported Neutrino compatibility mode is selected (Mode 3, 7 or 10) |
 | `-dbc` | only if **Debug Colors** is enabled |
 | `-logo` | only if **PS2 Logo** is enabled — and never on mmce, UDPBD, DVR or the UDPFS legs: rom0:PS2LOGO's extra IOP reboot drops the resident backend stack (issue #56 class), so the global toggle is suppressed there. A hand-typed `-logo` in the global/per-game args bypasses that suppression and carries the same resident-backend-stack risk. Internal ATA/exFAT can keep the PS2 Logo enabled with quick boot; that combination still needs a physical-console retest |
 | `-gsm=<mode>[:<comp>]` | only if a **Neutrino Video** mode resolves for the game (per-game picker, or the global **Settings → Game Launching → Neutrino Video** default when the per-game picker is "Default"). The `:<comp>` half is appended only when a **Neutrino GSM Fix** type is set — it is never emitted on its own |
@@ -546,13 +546,25 @@ When a game's core is **Neutrino**:
   > **Settings → Game Launching → Neutrino Video** and leave games on "Default". Neutrino itself exposes only the
   > listed `1080i` modes; it does not expose RiptOPL's separate, GSM-synthetic forced-progressive
   > 1080p mode used by the native OPL core.
-  OPL compat **mode 4 (Skip Videos)** and **mode 6 (Disable IGR)** are greyed —
-  they're OPL ee-core features with **no Neutrino equivalent** (Neutrino has no in-game reset, and
-  no PSS/BIK video-skip), so OPL never forwards them. Modes 1/2/3/5 *do* map to `-gc`, and a Neutrino-only
-  **mode 7** (greyed under the OPL core — the inverse of 4/6) maps to `-gc=7` (fix games that overrun
-  an IOP buffer), and a Neutrino-only **mode 10** (also greyed under the OPL core) maps to `-gc=0`,
-  Neutrino's MODE0 "fast reads". In Neutrino 1.9 MODE1, MODE2 and MODE5 do nothing (its
-  `compat.toml` names them NOP), so modes 1, 2 and 5 only change the OPL core there.
+  OPL compat **modes 1, 2, 4, 5, 6, 8 and 9** are greyed under Neutrino. Modes 1 (Accurate Reads),
+  2 (Synchronous Reads) and 5 (DVD-DL) are NOP in Neutrino 1.9; modes 4 (Skip Videos), 6 (Disable
+  IGR), 8 (Slow Reads) and 9 (Seek Delay) are OPL-core features with no Neutrino equivalent.
+  **Mode 3 (Unhook Syscalls)** is shared and maps to `-gc=3`. Neutrino-only **Mode 7** (fix games
+  that overrun an IOP buffer) maps to `-gc=7`, and Neutrino-only **Mode 10 (Fast Reads)** maps to
+  `-gc=0` (Neutrino MODE0). The converter omits every unsupported/no-op flag, including stale
+  Mode 1/2/5 bits from older per-game CFG files. Neutrino's own **MODE9** is currently a NOP
+  placeholder; it is not RiptOPL's OPL-only Mode 9.
+  **Seek timing is not a compatibility mode.** RiptOPL Mode 9 is an OPL-only per-game delay:
+  100 ms when a read starts more than 32 sectors from the previous read's end. The Tales of the Abyss
+  default uses that OPL path. Upstream [Neutrino PR #262](https://github.com/ps2max32/neutrino/pull/262)
+  instead adds a measured, global CDVDMAN drive-timing and read-ahead model; it does not add or use
+  `-gc=9`. It applies automatically in a Neutrino archive containing that change. Do not assume the
+  currently installed companion contains it until the selected upstream archive is verified.
+  The standard rolling manifest records the exact archive filename and SHA-256, and Neutrino Watch
+  compares both so a same-name archive replacement triggers a rebuild.
+
+  **Mode 10 / `-gc=0` enables FAST_READ**, which bypasses Neutrino's accurate drive-timing model.
+  Leave it off when testing timing-sensitive titles such as Tales of the Abyss.
 - **Neutrino GSM Fix** (Compatibility screen, beside Neutrino Video) — **Off / Type 1
   (GSM/OPL) / Type 2 / Type 3 / Default** — supplies the `:<comp>` half of `-gsm=<mode>:<comp>`,
   a field-flipping fix for shake/tear. The comp half is **never** emitted without a video mode (a
