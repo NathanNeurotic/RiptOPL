@@ -46,6 +46,7 @@
 #include <time.h>
 #include <delaythread.h>
 #include "include/diaglog.h"
+#include "include/menuwatch.h"
 
 #include "include/guiwait.h"
 #include "include/selfupdate.h"
@@ -119,6 +120,10 @@ DeferredIoStart DeferredIoWait::runWithMessage()
     clock_t lastUpdaterDraw = startTick - updaterDrawInterval;
     bool drewUpdaterFrame = false;
     while (*flag_) {
+#ifdef __OPLDIAG
+        if (updaterWait_)
+            menuWatchStep(MENUWATCH_UPDATE_WAIT);
+#endif
         if (timeoutMs_ > 0 && (clock() - startTick) >= limitTicks) {
             LOG("DeferredIoWait: deferred IO unfinished after %d ms; storage stuck, abandoning wait\n", timeoutMs_);
             *flag_ = 0;
@@ -135,6 +140,9 @@ DeferredIoStart DeferredIoWait::runWithMessage()
             text = status;
         }
         if (updaterWait_) {
+            // The worker may finish while the status callback formats its text.
+            if (!*flag_)
+                break;
             const clock_t now = clock();
             if (now - lastUpdaterDraw < updaterDrawInterval) {
                 DelayThread(10000);
@@ -142,21 +150,31 @@ DeferredIoStart DeferredIoWait::runWithMessage()
             }
             lastUpdaterDraw = now;
             if (!drewUpdaterFrame)
-                diagLog("Update: first progress frame begin");
+                diagLog("Update: first progress draw attempt begin");
         }
         guiRenderTextScreen(text, !updateStatus_ && !updaterWait_, updaterWait_);
         if (updaterWait_) {
             if (!drewUpdaterFrame) {
-                diagLog("Update: first progress frame end");
+                diagLog("Update: first progress draw attempt returned");
                 drewUpdaterFrame = true;
             }
-            // Yield after a successful frame too, including HIRES, where
-            // the DMA scheduler raises the GUI thread above the I/O worker.
+            // Yield after a draw attempt too, including HIRES, where the DMA
+            // scheduler raises the GUI thread above the I/O worker. A completed
+            // job should proceed to its result rather than sleeping again.
+            if (!*flag_)
+                break;
+#ifdef __OPLDIAG
+            menuWatchStep(MENUWATCH_UPDATE_WAIT);
+#endif
             DelayThread(10000);
         }
     }
-    if (updaterWait_)
+    if (updaterWait_) {
+#ifdef __OPLDIAG
+        menuWatchStep(MENUWATCH_UPDATE_RESULT);
+#endif
         diagLog("Update: GUI wait returned (busy %d)", (int)*flag_);
+    }
     return DeferredIoStart::Submitted;
 }
 
@@ -282,7 +300,17 @@ void guiRenderHandoffStep(int step, int frames)
 
 void guiRenderTextScreen(const char *message, bool drawMenu, bool updaterWait)
 {
-    guiStartFrame();
+    if (updaterWait) {
+#ifdef __OPLDIAG
+        menuWatchStep(MENUWATCH_UPDATE_DRAW);
+#endif
+        // Skip a contended frame so the GUI can still observe worker completion.
+        // Theme and glyph changes resume on return to the normal UI.
+        if (!guiTryStartHandoffFrame())
+            return;
+    } else {
+        guiStartFrame();
+    }
 
     if (drawMenu)
         guiShow();

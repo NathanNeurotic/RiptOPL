@@ -126,6 +126,16 @@ void Gui::startFrame()
     guiFrameId++;
 }
 
+bool Gui::tryStartHandoffFrame()
+{
+    // A missed progress frame must not prevent the next worker completion check.
+    if (!lockReady_ || PollSema(lockSema_) < 0)
+        return false;
+    rmStartFrame();
+    guiFrameId++;
+    return true;
+}
+
 void Gui::endFrame(bool updaterWait)
 {
     rmEndFrame(updaterWait);
@@ -536,6 +546,7 @@ void guiEnd() { gGui.shutdown(); }
 void guiLock(void) { gGui.lock(); }
 void guiUnlock(void) { gGui.unlock(); }
 void guiStartFrame(void) { gGui.startFrame(); }
+bool guiTryStartHandoffFrame() { return gGui.tryStartHandoffFrame(); }
 void guiEndFrame(bool updaterWait) { gGui.endFrame(updaterWait); }
 void guiShow() { gGui.show(); }
 void guiShowToast(const char *text, int iconId) { gGui.showToast(text, iconId); }

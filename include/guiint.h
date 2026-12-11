@@ -8,6 +8,7 @@ extern int gGuiScreenWidth;
 extern int gGuiScreenHeight;
 
 void guiStartFrame(void);
+bool guiTryStartHandoffFrame();
 void guiEndFrame(bool updaterWait = false);
 void guiDrawOverlays(void);
 void guiResetNotifications(void);
