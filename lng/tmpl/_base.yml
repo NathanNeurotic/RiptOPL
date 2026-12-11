@@ -3129,3 +3129,6 @@ gui_strings:
   string: Menu Box Opacity
 - label: HINT_PANEL_OPACITY
   string: How solid the boxes behind menus and lists are. Lower lets the background show through.
+- comment: UDPFS POPSTARTER launch stopped because IPCONFIG.DAT or UDPFSCONFIG.DAT could not be written to the memory card.
+  label: POPS_UDPFS_NET_ERR_IO
+  string: Error writing the POPSTARTER UDPFS network configuration to the memory card.

@@ -152,7 +152,10 @@ def build(tmp, rename_fails=False, disk_fills=False, rename_lies=False):
                    ['-c', str(SRC), '-o', str(obj)], check=True)
     subprocess.run([compiler, '-Wall', '-I', str(root)] + lang + ['-c', str(drv), '-o', str(tmp / 'driver.o')],
                    check=True)  # the same language as filemgr, so the names link
-    subprocess.run([compiler, str(obj), str(tmp / 'driver.o'), '-o', str(exe)], check=True)
+    mcf = tmp / (exe.name + '.mcfile.o')
+    subprocess.run(['g++', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', '-DMCFILE_HOST_TEST', '-I', str(root)] + extra +
+                   ['-c', str(root / 'src/platform/mcfile.cpp'), '-o', str(mcf)], check=True)
+    subprocess.run([compiler, str(obj), str(mcf), str(tmp / 'driver.o'), '-o', str(exe)], check=True)
     return exe
 
 

@@ -42,7 +42,9 @@ def run(name, code, cwd):
 
 
 # ---- 1. the log (platform/diaglog.cpp) and DIAG.TXT (core/diagsave.cpp) ----
-diag = read('src/platform/diaglog.cpp') + '\n' + read('src/core/diagsave.cpp')
+diag = (read('src/platform/mcfile.cpp').replace('#include "include/mcfile.h"', read('include/mcfile.h'))
+        .replace('#ifndef MCFILE_HOST_TEST', '#if 0') + '\n' +
+        read('src/platform/diaglog.cpp') + '\n' + read('src/core/diagsave.cpp'))
 body = re.sub(r'#include "include/[a-z]+\.h"\n', '', diag).replace('#include <kernel.h>\n', '')
 ds = read('src/ui/drivestatus.cpp')
 # The actual report writer, with a captured snapshot supplied by the fixture.

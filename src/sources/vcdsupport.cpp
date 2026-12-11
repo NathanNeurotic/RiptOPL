@@ -36,6 +36,7 @@
 #include "include/libview.h"    // which list a page is showing (the L3 ring)
 #include "include/retrogem.h"
 #include "include/gamesource.h"
+#include "include/mcfile.h"  // card writes: both path spellings, short writes, keep-old-on-failure
 
 VcdSupport gVcdSupport;
 
@@ -1382,7 +1383,8 @@ static int vcdSafeCopyFile(const char *srcPath, const char *dstPath)
         close(sfd);
         return -3;
     }
-    int dfd = open(dstPath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    char opened[256];
+    int dfd = mcfOpenWrite(dstPath, O_WRONLY | O_CREAT | O_TRUNC, opened, sizeof(opened));
     if (dfd < 0) {
         free(buf);
         close(sfd);
@@ -1391,17 +1393,10 @@ static int vcdSafeCopyFile(const char *srcPath, const char *dstPath)
 
     int rc = 0, r;
     while ((r = read(sfd, buf, VCD_COPY_CHUNK)) > 0) {
-        int off = 0;
-        while (off < r) {
-            int w = write(dfd, buf + off, r - off);
-            if (w <= 0) {
-                rc = -3;
-                break;
-            }
-            off += w;
-        }
-        if (rc != 0)
+        if (!mcfWriteAll(dfd, buf, r)) {
+            rc = -3;
             break;
+        }
     }
     if (r < 0)
         rc = -3;
@@ -1411,7 +1406,7 @@ static int vcdSafeCopyFile(const char *srcPath, const char *dstPath)
     close(sfd);
     free(buf);
     if (rc != 0)
-        unlink(dstPath); // never leave a truncated module/config behind
+        unlink(opened); // never leave a truncated module/config behind
     return rc;
 }
 
@@ -1423,25 +1418,7 @@ int vcdSafeWriteFile(const char *dstPath, const void *buf, int len)
         return -3;
     if (vcdMcHasSpace(dstPath, len) == 0)
         return -2;
-
-    int dfd = open(dstPath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (dfd < 0)
-        return -3;
-    const char *p = (const char *)buf;
-    int off = 0, rc = 0;
-    while (off < len) {
-        int w = write(dfd, p + off, len - off);
-        if (w <= 0) {
-            rc = -3;
-            break;
-        }
-        off += w;
-    }
-    if (close(dfd) < 0)
-        rc = -3;
-    if (rc != 0)
-        unlink(dstPath);
-    return rc;
+    return mcfReplaceFile(dstPath, buf, len); // the old file stays when the new one cannot be written
 }
 
 // ---- BDMA (BDMAssault exFAT driver) equip -------------------------------------------
@@ -2415,15 +2392,18 @@ static int vcdUdpfsParseQuad(const char **text, int quad[4])
 // An unreadable existing file is an error, never permission to overwrite it.
 static int vcdPopsUdpfsConfigPath(const char *name, char *path, int pathSize)
 {
+    // Only a slot with a card in it is asked: an empty slot answers with an errno that is not ENOENT on some
+    // consoles, and that used to fail every UDPFS POPStarter launch on an mc0-only console (#749).
     static const char *homes[] = {"mc0:/SYS-CONF", "mc1:/SYS-CONF"};
+    const int present[2] = {mcfCardPresent(0), mcfCardPresent(1)};
     for (int i = 0; i < 2; i++) {
+        if (!present[i])
+            continue;
         snprintf(path, pathSize, "%s/%s", homes[i], name);
-        int fd = open(path, O_RDONLY);
-        if (fd >= 0) {
-            close(fd);
+        const int there = mcfExists(path);
+        if (there > 0)
             return 1;
-        }
-        if (errno != ENOENT && errno != ENODEV)
+        if (there < 0)
             return -3;
     }
     char card[64];
@@ -2432,9 +2412,7 @@ static int vcdPopsUdpfsConfigPath(const char *name, char *path, int pathSize)
         return 0;
     }
     for (int i = 0; i < 2; i++) {
-        DIR *root = opendir(i == 0 ? "mc0:/" : "mc1:/");
-        if (root != NULL) {
-            closedir(root);
+        if (present[i]) {
             snprintf(path, pathSize, "%s/%s", homes[i], name);
             return 0;
         }
@@ -2483,11 +2461,13 @@ int vcdInstallPopsUdpfsNet(const char *popsDir)
             return -3;
         snprintf(home, sizeof(home), "%s", dst);
         *strrchr(home, '/') = '\0';
-        if (mkdir(home, 0777) != 0 && errno != EEXIST)
+        if (!mcfEnsureDir(home)) // an existing SYS-CONF is fine whatever errno mkdir gives
             return -3;
         int result = vcdWritePopsUdpfsFile(dst, data, size);
         if (result != 0) {
-            unlink(dst); // only this call's newly created file
+            if (mcfExists(dst) > 0)
+                unlink(dst); // only this call's newly created file (none was there before)
+            LOG("[POPSTARTER] could not install %s (%d)\n", dst, result);
             return result;
         }
         LOG("[POPSTARTER] installed %s from %s\n", dst, src);
