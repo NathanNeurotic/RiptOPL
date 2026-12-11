@@ -20,6 +20,9 @@ public:
     int findPicture(const char *stemPath, char *out, int outSize);
     // Drop every cached listing; safe from any thread (marks the slots unusable, frees nothing).
     void invalidate();
+    // SMB/UDPFS: remember that the device answered "no such file" for this exact path (owner thread only), so the
+    // next probe of it is answered from RAM until invalidate(). Those devices are never listed (see mayExist).
+    void noteAbsent(const char *fullPath);
     // Debug HUD: directories currently held, probes answered "absent", sweeps that failed.
     void debug(int *dirsHeld, unsigned int *absentAnswered, unsigned int *sweepsFailed);
 
@@ -71,6 +74,15 @@ private:
     Dir *build(const char *dir);
     Dir *cachedSlotFor(const char *dir);
     Dir *slotFor(const char *dir);
+
+    // Network absences: 64-bit keys of exact paths the device itself answered ENOENT for, open addressing, dropped
+    // whole when the generation moves. Two independent 32-bit hashes make a false "absent" vanishingly unlikely.
+    static constexpr int kNetAbsentMax = 2048; // a power of two
+    static unsigned long long netKey(const char *fullPath);
+    bool netAbsent(const char *fullPath);
+    unsigned long long netAbsent_[kNetAbsentMax] = {};
+    int netAbsentCount_ = 0;
+    unsigned int netAbsentGen_ = 0;
 
     Dir slots_[kSlots] = {};
     int next_ = 0; // round-robin replacement; see slotFor()
