@@ -1624,28 +1624,40 @@ bool sysNeutrinoDiscRuntimeReady(const char *elf, bool esr)
     if (file == NULL)
         return false;
     const char *const modules[] = {"allowdvdv.irx", "cdvdman_esr1.irx", "cdvdman_esr2.irx"};
-    // Match active entries in order. Drain any remainder of a long line so a
-    // comment continuation cannot be mistaken for a separate file entry.
+    // Consume a key, separator and quoted module on one physical line. Whitespace
+    // can span any number of stdio buffers. Never parse the tail of a comment.
     unsigned next = 0;
-    char line[256];
-    while (next < sizeof(modules) / sizeof(modules[0]) && fgets(line, sizeof(line), file) != NULL) {
-        if (strchr(line, '\n') == NULL && !feof(file)) {
-            int ch;
-            do {
-                ch = fgetc(file);
-            } while (ch != '\n' && ch != EOF);
+    int ch = fgetc(file);
+    const auto skipSpace = [&]() {
+        while (ch == ' ' || ch == '\t')
+            ch = fgetc(file);
+    };
+    const auto consume = [&](const char *token) {
+        while (*token != '\0') {
+            if (ch != *token++)
+                return false;
+            ch = fgetc(file);
         }
-        const char *key = line + strspn(line, " \t");
-        if (strncmp(key, "file", 4))
-            continue;
-        const char *eq = key + 4 + strspn(key + 4, " \t");
-        if (*eq != '=')
-            continue;
-        const char *value = eq + 1 + strspn(eq + 1, " \t");
-        const size_t len = strlen(modules[next]);
-        if ((*value == '"' || *value == '\'') && strlen(value) >= len + 2 &&
-            !strncmp(value + 1, modules[next], len) && value[len + 1] == *value)
-            ++next;
+        return true;
+    };
+    while (next < sizeof(modules) / sizeof(modules[0]) && ch != EOF) {
+        skipSpace();
+        if (consume("file")) {
+            skipSpace();
+            if (consume("=")) {
+                skipSpace();
+                const int quote = ch;
+                if (quote == '"' || quote == '\'') {
+                    ch = fgetc(file);
+                    if (consume(modules[next]) && ch == quote)
+                        ++next;
+                }
+            }
+        }
+        while (ch != '\n' && ch != EOF)
+            ch = fgetc(file);
+        if (ch == '\n')
+            ch = fgetc(file);
     }
     const bool complete = !ferror(file) && next == sizeof(modules) / sizeof(modules[0]);
     fclose(file);

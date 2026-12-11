@@ -396,8 +396,9 @@ void CfgTitles::forget(item_list_t *support)
 // The title pass does not need runtime attributes, settings merges or size probes.
 // Use the same configRead parser and name-first precedence as sbPopulateConfigIn.
 // Read-only sources and split-root network layouts retain their source-specific loader.
-static config_set_t *readListTitleConfig(item_list_t *support, int id)
+static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &reliable)
 {
+    reliable = true;
     int ember = 0;
     if (libListRowView(support, id) != LIB_VIEW_PS1 || !gsOf(support)->ps1RowKind(support, id, &ember))
         return gsOf(support)->config(support, id);
@@ -412,16 +413,24 @@ static config_set_t *readListTitleConfig(item_list_t *support, int id)
     const char *memoRoot = gsOf(support)->ps1IdRoot(support, id, memoBuf, sizeof(memoBuf));
     const char *idRoot = memoRoot != NULL ? memoRoot : root;
     const char *prefix = gsOf(support)->prefix(support);
+    // The full PS1 loader omits the marker after an inconclusive name or
+    // serial read. Its fallback may be displayed now but must not be memoized.
+    const auto fullConfig = [&]() {
+        config_set_t *config = gsOf(support)->config(support, id);
+        const char *serial = NULL;
+        reliable = config != NULL && configGetStr(config, CONFIG_ITEM_PS1_CFG_ID, &serial);
+        return config;
+    };
     if ((support->flags & MODE_FLAG_READ_ONLY) || prefix == NULL || prefix[0] == '\0' ||
         root == NULL || strcmp(root, prefix) != 0) {
         ps1RowIdResolve(game->name, kind, idRoot);
-        return gsOf(support)->config(support, id);
+        return fullConfig();
     }
 
     const char *sep = support->mode == ETH_MODE ? "\\" : "/";
     char path[256], idKey[VCD_ID_MAX];
     if (snprintf(path, sizeof(path), "%sCFG%s%s.cfg", prefix, sep, game->name) >= (int)sizeof(path))
-        return gsOf(support)->config(support, id);
+        return fullConfig();
 
     config_set_t *config = configAlloc(0, NULL, path);
     if (config == NULL)
@@ -503,7 +512,8 @@ void CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
                             continue;
                     }
                 }
-                config = readListTitleConfig(support, i);
+                bool reliable;
+                config = readListTitleConfig(support, i, reliable);
                 if (config == NULL)
                     continue; /* not a result: out of memory or a stale row (a game with no CFG still gets a config) */
                 if (configGetStr(config, "Title", &title) && cfgTitleClean(title, clean, sizeof(clean)))
@@ -512,7 +522,7 @@ void CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
                     title = NULL;
                 // Record successful results in this same pass, including missing titles.
                 // An allocation failure is not a result; keep the previous memo in that case.
-                if (title == NULL || fresh[i] != NULL) {
+                if (reliable && (title == NULL || fresh[i] != NULL)) {
                     unsigned int hash;
                     char *key = memoKey(support, i, &hash);
                     if (key != NULL)

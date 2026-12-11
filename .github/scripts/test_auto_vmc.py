@@ -219,6 +219,8 @@ static config_set_t config,replacement,*itemConfig;
 static item_list_t support,*itemConfigList;
 static unsigned int itemConfigGeneration;
 static bool itemConfigBorrowed;
+static bool menuResumeInfoSize() { return false; }
+static void menuRequestInfoSize() { assert(false); }
 static int itemConfigId,menuSemaId=1,sema=1,launches,autoCalls,autoResult=1,mutation,gameIds;
 static menu_item menu;
 static row selected;

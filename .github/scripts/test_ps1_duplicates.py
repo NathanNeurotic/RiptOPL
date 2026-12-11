@@ -62,7 +62,14 @@ static int has(base_game_info_t *rows, int n, const char *name, int ember) {
         if (!strcmp(rows[i].name, name) && rows[i].ember == ember) return 1;
     return 0;
 }
+static int failAllocation;
+static void *testCalloc(size_t n, size_t size) {
+    if (failAllocation && --failAllocation == 0) return NULL;
+    return calloc(n, size);
+}
+#define calloc testCalloc
 ''' + pieces + r'''
+#undef calloc
 int main(void) {
     base_game_info_t *rows = NULL;
     gPs1Duplicates = PS1_DUP_BOTH;
@@ -73,7 +80,11 @@ int main(void) {
     assert((n = ps1FillGameList("smb0:PS2\\", &rows, n, "smb1:")) == 13);
     assert(!strcmp(vcdFrom, "smb0:PS2\\") && !strcmp(cueFrom, "smb1:"));
     gPs1Duplicates = PS1_DUP_EMBER;
-    assert((n = ps1FillGameList("mass0:/", &rows, n)) == 9);
+    for (int allocation = 1; allocation <= 2; ++allocation) {
+        failAllocation = allocation;
+        assert((n = ps1FillGameList("mass0:/", &rows, n)) == 13 && ps1ScanIncomplete);
+    }
+    assert((n = ps1FillGameList("mass0:/", &rows, n)) == 9 && !ps1ScanIncomplete);
     assert(has(rows, n, "Ape Escape", 1) && has(rows, n, "MediEvil", 1) && !has(rows, n, "XX.SCUS_944.26.Ape Escape", 0));
     assert(has(rows, n, "crash bandicoot", 1) && has(rows, n, "Spyro the Dragon", 1) && has(rows, n, "SPYRO THE DRAGON", 1));
     assert(has(rows, n, "Only VCD", 0) && has(rows, n, "Only Ember", 1));
@@ -94,6 +105,9 @@ int main(void) {
     /* The HDD list keeps each row's partition in a parallel array: it moves with its row. */
     base_game_info_t hdd[3] = {{"SLUS_005.94.Crash Bandicoot", ".VCD", 0}, {"Only VCD", ".VCD", 0}, {"Crash Bandicoot", ".CUE", 1}};
     char parts[3][33] = {"__.POPS", "__.POPS1", "__.EMBER"};
+    failAllocation = 1;
+    assert(ps1DropTwins(hdd, parts, sizeof(parts[0]), 2, 1, PS1_DUP_EMBER) == -1);
+    assert(!strcmp(hdd[0].name, "SLUS_005.94.Crash Bandicoot") && !strcmp(parts[0], "__.POPS"));
     assert(ps1DropTwins(hdd, parts, sizeof(parts[0]), 2, 1, PS1_DUP_EMBER) == 2);
     assert(!strcmp(hdd[0].name, "Only VCD") && !strcmp(parts[0], "__.POPS1"));
     assert(!strcmp(hdd[1].name, "Crash Bandicoot") && !strcmp(parts[1], "__.EMBER"));
@@ -305,6 +319,17 @@ int main(int argc, char **argv) {
     flipFilter = 0;
     free(rows); rows = NULL;
     assert(ps1ReadCachedList(root, &rows, 0, 14, 0, 0, 0, NULL) == 1 && scans == 18);
+    free(rows); rows = NULL;
+    // Force a live scan over a damaged body with the original header still intact.
+    file = fopen(path, "r+b"); assert(file);
+    assert(fseek(file, sizeof(Ps1CacheHeader), SEEK_SET) == 0);
+    assert(fputc('X', file) != EOF); assert(fclose(file) == 0);
+    scanCount = 1;
+    ps1CacheForceRefresh(15);
+    assert(ps1ReadCachedList(root, &rows, 0, 15, 0, 0, 0, NULL) == 1 && scans == 19);
+    free(rows); rows = NULL;
+    assert(ps1ReadCachedList(root, &rows, 0, 16, 0, 0, 0, NULL) == 1 && scans == 19);
+    assert(!strcmp(rows[0].name, "Title0"));
     free(rows);
     puts("PASS: PS1 cache first read, explicit offline refresh, filter generation, read-only, corruption, unchanged writes and reconnect");
 }

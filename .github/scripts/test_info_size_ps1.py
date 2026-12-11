@@ -51,9 +51,9 @@ struct iox_dirent_t {
     char name[256];
 };
 static int udpfsPos, udpfsClose, udpfsError;
-static bool udpfsUnknownMode, failCueStat;
+static bool udpfsUnknownMode, failCueStat, failBinStat;
 static int testStat(const char *path, struct stat *st) {
-    if ((failCueStat && strstr(path, "Spyro.cue")) || (udpfsUnknownMode && !strncmp(path, "udpfs:", 6))) {
+    if ((failBinStat && strstr(path, "Track 1")) || (failCueStat && strstr(path, "Spyro.cue")) || (udpfsUnknownMode && !strncmp(path, "udpfs:", 6))) {
         errno = EIO;
         return -1;
     }
@@ -72,7 +72,7 @@ static int fileXioDread(int fd, iox_dirent_t *entry) {
     snprintf(entry->name, sizeof(entry->name), "%s",
         i == 0 ? "Track 1.bin" : i == 1 ? "Track 2.BIN" : i == 2 ? "extra.bin" : "Spyro.cue");
     entry->stat.mode = i == 2 ? FIO_S_IFDIR : FIO_S_IFREG;
-    if (udpfsUnknownMode && i == 3) entry->stat.mode = 0;
+    if ((udpfsUnknownMode && i == 3) || (failBinStat && i == 0)) entry->stat.mode = 0;
     entry->stat.size = (i == 0 ? 4u : i == 1 ? 1u : 9u) << 20;
     entry->stat.hisize = i == 0 ? 1 : 0;
     return 1;
@@ -122,6 +122,11 @@ int main(int argc, char **argv) {
     assert(cueGameSizeMB("udpfs:/", "Spyro", image, measured) == 0 && !measured && udpfsClose == 2 && image == CUE_IMAGE_PENDING);
     udpfsError = 0; udpfsUnknownMode = true;
     assert(cueGameSizeMB("udpfs:/", "Spyro", image, measured) == 4101 && measured && udpfsClose == 3 && image == CUE_IMAGE_PENDING);
+    udpfsUnknownMode = false; failBinStat = true;
+    assert(cueGameSizeMB("udpfs:/", "Spyro", image, measured) == 0 && !measured && image == CUE_IMAGE_CUE);
+    image = CUE_IMAGE_PENDING;
+    assert(cueGameSizeMB(rootDir, "Spyro", image, measured) == 0 && !measured && image == CUE_IMAGE_CUE);
+    failBinStat = false;
     /* An uncertain alternate format must neither discard a complete BIN size nor replace the format. */
     failCueStat = true;
     sbResolvePs1Size(&ember, rootDir, &c);
@@ -181,6 +186,7 @@ assert "sbConfigStatSizeEnabled()" in resolve
 assert "hddIsPopsPartitionGame(part)" in resolve
 assert 'cueGameSizeMB(root, name, image, measured)' in resolve
 assert 'ps1SizeKnown' in resolve and 'if (measured)' in resolve
+assert re.search(r'if \(fileXioMount\([^\n]+!= 0\)\s*return sizeMB;', resolve), "a format retry must preserve measured size"
 assert re.search(r'if \(!liveHome\) \{.*?fileXioUmount\("pfs1:"\);\s*if \(fileXioMount\(', resolve, re.S)
 assert resolve.count("host::ui().lock()") == 2, "snapshot and write back under the UI lock"
 
@@ -214,7 +220,8 @@ struct config_set_t {
     bool modified() const { return dirty; }
     void refreshUid() { ++uid; }
 };
-struct base_game_info_t { unsigned int sizeMB; const char *name = "Game"; };
+enum { CUE_IMAGE_CUE = 1, CUE_IMAGE_PENDING = 4 };
+struct base_game_info_t { unsigned int sizeMB; const char *name = "Game"; int media = 0; };
 struct item_list_t { int mode; int view; int delay = 0; };
 static item_list_t ata = {1, LIB_VIEW_PS1}, other = {FAV_MODE, LIB_VIEW_PS1}, ps2 = {1, 0};
 static item_list_t *itemConfigList;
@@ -234,7 +241,12 @@ static bool menuInfoSizeStillWanted(item_list_t *, int, unsigned int) { return w
 static int libListRowView(item_list_t *list, int) { return list->view; }
 static bool isMmceMode(int mode) { return mode == MMCE_MODE || mode == MMCE_MODE1; }
 static bool bgmDiscretionaryIoAllowed() { return bgmAllowed; }
-static void DelayThread(int) { ++sleeps; wanted = false; }
+static bool borrowOnDelay;
+static void DelayThread(int) {
+    ++sleeps;
+    if (borrowOnDelay) { itemConfigBorrowed = true; bgmAllowed = true; }
+    else wanted = false;
+}
 static bool configGetInt(config_set_t *c, const char *, int *value) { *value = c->size; return c->size != 0; }
 static int configSetInt(config_set_t *c, const char *, int size) { c->size = size; return 1; }
 static int configGetStr(config_set_t *c, const char *key, const char **out) {
@@ -252,12 +264,13 @@ static void configFree(config_set_t *c) { delete c; }
 static void sbSetConfigStatSize(int enabled) { statEnabled = enabled; }
 struct Source {
     void *game(item_list_t *, int) { return &row; }
-    int ps1RowKind(item_list_t *, int, int *ember) { *ember = 0; return 1; }
+    int ps1RowKind(item_list_t *, int, int *ember) { *ember = row.media != 0; return 1; }
     const char *rowPrefix(item_list_t *, int) { return "mass0:/"; }
     const char *ps1IdRoot(item_list_t *list, int id, char *, int) { return rowPrefix(list, id); }
     void ps1Size(item_list_t *, base_game_info_t *g, config_set_t *c) {
         assert(statEnabled);
-        if (!g->sizeMB) { ++sizeReads; g->sizeMB = 123; c->size = 123; c->format = "CUE"; }
+        if (g->media == CUE_IMAGE_PENDING) { ++sizeReads; g->media = CUE_IMAGE_CUE; c->format = "CUE"; }
+        else if (!g->sizeMB) { ++sizeReads; g->sizeMB = 123; c->size = 123; c->format = "CUE"; }
         if (replaceDuringSize) ++itemConfigGeneration;
     }
     config_set_t *config(item_list_t *, int) {
@@ -281,7 +294,6 @@ static bool infoScreen;
 static bool guiScreenInInfo() { return infoScreen; }
 static void WaitSema(int) { assert(lockDepth++ == 0); }
 static void SignalSema(int) { assert(--lockDepth == 0); }
-static void _menuResolveInfoSize() {}
 static void _menuLoadConfig() {}
 static void _menuLoadConfigAsync() {}
 enum { IO_CUSTOM_SIMPLEACTION, IO_OK = 0 };
@@ -289,7 +301,10 @@ static int ioPutRequest(int, void *) { assert(lockDepth == 0); ++queueCalls; ret
 ''' + function(read("src/ui/menusys.cpp"), "static bool menuSerialConfigRefreshPending(") + "\n" \
     + function(read("src/ui/menusys.cpp"), "static bool menuSerialConfigReadSucceeded(") + "\n" \
     + function(read("src/ui/menusys.cpp"), "static void menuResolveInfoSizeRequest(") + "\n" \
+    + function(read("src/ui/menusys.cpp"), "static void _menuResolveInfoSize(") + "\n" \
     + function(read("src/ui/menusys.cpp"), "static void menuQueueInfoSize(") + "\n" \
+    + function(read("src/ui/menusys.cpp"), "void menuRequestInfoSize(") + "\n" \
+    + function(read("src/ui/menusys.cpp"), "static bool menuResumeInfoSize(") + "\n" \
     + function(read("src/ui/menusys.cpp"), "void menuPs1IdResolved(") + "\n" \
     + function(read("src/ui/menusys.cpp"), "static config_set_t *menuBorrowItemConfig(") + "\n" \
     + function(read("src/ui/menusys.cpp"), "void menuReleaseConfig(") + "\n" \
@@ -302,7 +317,9 @@ static void reset(item_list_t *list, int size) {
     itemConfigBorrowed = false;
     itemConfigRetryFrame = guiFrameId = 0;
     wanted = bgmAllowed = true; statEnabled = replaceDuringSize = inconclusiveRead = false;
-    fullReads = sizeReads = sleeps = 0; row.sizeMB = 0; currentId = "";
+    fullReads = sizeReads = sleeps = 0; row = {}; currentId = "";
+    borrowOnDelay = false;
+    infoSizeWorkerPending = 0; infoSizeRequestList = nullptr; infoSizeRequestId = -1;
 }
 int main() {
     reset(&ata, 128);
@@ -316,9 +333,46 @@ int main() {
     menuResolveInfoSizeRequest(&ata, 7, 1);
     assert(fullReads == 0 && itemConfig == borrowed && borrowed->savedSetting == 42);
     menuReleaseConfig(borrowed);
-    assert(menuSerialConfigRefreshPending());
-    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(menuSerialConfigRefreshPending() && infoSizeWorkerPending && queueCalls == 1);
+    _menuResolveInfoSize();
     assert(fullReads == 1 && !strcmp(itemConfig->serial, currentId));
+    reset(&ata, 0);
+    queueCalls = 0;
+    bgmAllowed = false; borrowOnDelay = true;
+    menuRequestInfoSize();
+    _menuResolveInfoSize();
+    assert(sleeps == 1 && sizeReads == 0 && !infoSizeWorkerPending && itemConfigBorrowed);
+    menuReleaseConfig(itemConfig);
+    assert(queueCalls == 2 && infoSizeWorkerPending);
+    _menuResolveInfoSize();
+    assert(sizeReads == 1 && itemConfig->size == 123 && !infoSizeWorkerPending);
+    // If release wins the race with a queued worker, reuse its queue slot.
+    reset(&ata, 0);
+    queueCalls = 0;
+    menuRequestInfoSize();
+    auto generation = infoSizeRequestGeneration;
+    borrowed = menuBorrowItemConfig();
+    menuReleaseConfig(borrowed);
+    assert(queueCalls == 1 && infoSizeRequestGeneration != generation);
+    _menuResolveInfoSize();
+    assert(sizeReads == 1 && !infoSizeWorkerPending);
+    // Leaving Info or changing rows must discard a deferred request.
+    for (int leave = 0; leave < 2; ++leave) {
+        reset(&ata, 0);
+        infoScreen = true;
+        queueCalls = 0;
+        borrowed = menuBorrowItemConfig();
+        menuRequestInfoSize();
+        if (leave) infoScreen = false; else wanted = false;
+        menuReleaseConfig(borrowed);
+        assert(!infoSizeWorkerPending && !queueCalls && !infoSizeRequestList);
+    }
+    reset(&ata, 128);
+    row.media = CUE_IMAGE_PENDING; row.sizeMB = 128;
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(sizeReads == 1 && fullReads == 0 && itemConfig->size == 128 && !strcmp(itemConfig->format, "CUE"));
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(sizeReads == 1);
     infoScreen = false;
     reset(&ata, 128);
     bgmAllowed = false;

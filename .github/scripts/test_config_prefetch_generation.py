@@ -55,6 +55,8 @@ static void _menuLoadConfig() { assert(!depth); ++waiterCalls; actionStatus=0; }
 static void menuFolderResetLeaving(Menu *) { assert(depth==1); ++moves; }
 constexpr int SFX_CURSOR=1;
 static void sfxPlay(int sound) { assert(!depth && sound==SFX_CURSOR); } // audio RPCs run outside menuSemaId (#980)
+static bool menuResumeInfoSize() { return false; }
+static void menuRequestInfoSize() { assert(false); }
 static void _menuRequestConfig();
 static config_set_t *menuBorrowItemConfig();
 static void menuInvalidateConfig();

@@ -1951,7 +1951,11 @@ int HddSupport::buildVcdGameList()
     // latched as complete. A fully successful zero/nonzero scan is latched unless invalidated mid-run.
     // Interface > PS1 Duplicates, as on every other device. The partition array moves with its rows.
     // (An Ember folder named exactly like a VCD is already skipped above: launches resolve by name.)
-    total = ps1DropTwins(newGames, newParts, sizeof(*newParts), vcdRows, total - vcdRows, ps1Duplicates);
+    const int filtered = ps1DropTwins(newGames, newParts, sizeof(*newParts), vcdRows, total - vcdRows, ps1Duplicates);
+    if (filtered < 0)
+        scanIncomplete = 1;
+    else
+        total = filtered;
     int complete = !scanIncomplete && (genAtEntry == vcdCacheGen);
     if (complete)
         hddSaveVcdListCache(newGames, newParts, total, ps1Duplicates); // before publish: the arrays are still ours
@@ -3133,7 +3137,7 @@ static u32 hddVcdResolveSize(int id, u8 *format = NULL)
         // Recover the scratch slot if the previous unmount was busy.
         fileXioUmount("pfs1:");
         if (fileXioMount("pfs1:", mountSrc, FIO_MT_RDONLY) != 0)
-            return 0;
+            return sizeMB;
     }
     const char *root = liveHome ? "pfs0:/" : "pfs1:/";
     bool measured = false;

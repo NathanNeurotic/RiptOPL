@@ -82,7 +82,7 @@ int main() {
     const char *names[] = {"cue", "exe", "bin", "empty", "group", "nested"};
     for (const char *name : names) assert(std::filesystem::create_directory(std::string("games/") + name));
     put("games/cue/title.CUE"); put("games/exe/title.ExE"); put("games/bin/title.bin");
-    put("games/cue/track1.bin"); put("games/exe/track1.bin");
+    put("games/exe/track1.bin");
     put("games/group/MC1.vmc"); put("games/group/readme.txt"); put("games/loose.bin");
     assert(std::filesystem::create_directory("games/nested/subdir")); put("games/nested/subdir/title.bin");
     dirent entry{}; strcpy(entry.d_name, "empty");
@@ -101,8 +101,8 @@ int main() {
     assert(cueScanDir("mass0:/", &list) == 3);
     std::set<std::string> found; for (int i = 0; i < 3; ++i) found.insert(list[i].name);
     for (int i = 0; i < 3; ++i) {
-        if (list[i].image == CUE_IMAGE_CUE)
-            assert(!strcmp(list[i].name, "cue"));
+        if (!strcmp(list[i].name, "cue"))
+            assert(list[i].image == CUE_IMAGE_CUE);
         else
             assert(list[i].image == CUE_IMAGE_PENDING);
     }

@@ -58,7 +58,12 @@ static config_set_t *getConfig(item_list_t *l, int i)
     configs[i].title = titles[i];
     return &configs[i];
 }
-static int configGetStr(config_set_t *c, const char *key, const char **out) { assert(!strcmp(key, "Title")); *out = c->title; return c->title != NULL; }
+#define CONFIG_ITEM_PS1_CFG_ID "#Ps1CfgId"
+static bool splitRoot, unreliableFullRead;
+static int configGetStr(config_set_t *c, const char *key, const char **out) {
+    if (!strcmp(key, CONFIG_ITEM_PS1_CFG_ID)) { *out = ""; return !unreliableFullRead; }
+    assert(!strcmp(key, "Title")); *out = c->title; return c->title != NULL;
+}
 static void configFree(config_set_t *c) { (void)c; configFrees++; }
 static config_set_t titleConfigs[2];
 static const char *nameTitle, *serialTitle;
@@ -97,7 +102,7 @@ static int ps1RowIdCached(const char *, int, char *out, int size, const char *) 
     snprintf(out, size, "%s", idValue);
     return 1;
 }
-static void ps1RowIdResolve(const char *name, int kind, const char *root) { assert(root && (!strcmp(root, "mass0:") || !strncmp(root, "hdd0:", 5))); resolves++; snprintf(resolvedName, sizeof(resolvedName), "%s", name); resolvedKind = kind; idKnown = resolvesToId; }
+static void ps1RowIdResolve(const char *name, int kind, const char *root) { assert(root && (!strcmp(root, "mass0:") || !strcmp(root, "smb1:") || !strncmp(root, "hdd0:", 5))); resolves++; snprintf(resolvedName, sizeof(resolvedName), "%s", name); resolvedKind = kind; idKnown = resolvesToId; }
 static int favSource[8];
 static int favGetItemSourceMode(int id) { return favSource[id]; }
 #ifdef RETROACHIEVEMENTS
@@ -117,7 +122,7 @@ struct FakeSource {
     char *startup(item_list_t *l, int i) { return startups[i] ? const_cast<char *>(startups[i]) : l->itemGetName(l, i); }
     config_set_t *config(item_list_t *l, int i) { return l->itemGetConfig(l, i); }
     char *prefix(item_list_t *) { return const_cast<char *>("mass0:"); }
-    char *rowPrefix(item_list_t *, int) { return const_cast<char *>("mass0:"); }
+    char *rowPrefix(item_list_t *, int) { return const_cast<char *>(splitRoot ? "smb1:" : "mass0:"); }
     const char *ps1IdRoot(item_list_t *l, int i, char *, int) { return partitionRoots[i] ? partitionRoots[i] : rowPrefix(l, i); }
     int ps1RowKind(item_list_t *l, int i, int *ember) { (void)l; *ember = ps1Ember[i]; return ps1Row[i]; }
 };
@@ -310,6 +315,26 @@ int main(void)
     gCfgTitlesInLists = 0;
     cfgTitleRefresh(&bdm, 3);
     assert(resolves == 4); /* off: no disc reads either */
+
+    // An uncertain full-loader result from a split Ember share can be shown
+    // for this pass only. A reliable title becomes reusable on the next pass.
+    {
+        const char *saved = titles[0];
+        item_list_t smb = {ETH_MODE, getName, getGame, getConfig};
+        gCfgTitlesInLists = ps1Row[0] = ps1Ember[0] = 1;
+        splitRoot = unreliableFullRead = true;
+        titles[0] = "Serial fallback";
+        cfgTitleRefresh(&smb, 1);
+        assert(!strcmp(cfgTitleForRow(&smb, 0), "Serial fallback"));
+        assert(cfgTitlePrefill(&smb, 1) == 1);
+        unreliableFullRead = false;
+        titles[0] = "Preferred name";
+        cfgTitleRefresh(&smb, 1, true);
+        assert(!strcmp(cfgTitleForRow(&smb, 0), "Preferred name"));
+        assert(cfgTitlePrefill(&smb, 1) == 0);
+        splitRoot = false; ps1Row[0] = ps1Ember[0] = 0; titles[0] = saved;
+        gCfgTitlesInLists = 0; cfgTitleRefresh(&smb, 1);
+    }
 
     /* alloc_failure: no table means names, never a crash. */
     gCfgTitlesInLists = 1;

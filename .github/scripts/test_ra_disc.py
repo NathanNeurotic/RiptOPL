@@ -425,6 +425,11 @@ int main(void) {
     assert(!sysNeutrinoDiscRuntimeReady(elf, true));
     put("modules/cdvdman_esr2.irx", "c");
     assert(sysNeutrinoDiscRuntimeReady(elf, true));
+    const std::string padding(256, ' ');
+    put("config/emu-dvd-esr.toml", (padding + esr).c_str());
+    assert(sysNeutrinoDiscRuntimeReady(elf, true));
+    put("config/emu-dvd-esr.toml", ("file" + padding + "=" + padding + (esr + 7)).c_str());
+    assert(sysNeutrinoDiscRuntimeReady(elf, true));
     const std::string longComment = "#" + std::string(1400, 'x');
     put("config/emu-dvd-esr.toml", (longComment + "\n" + esr).c_str());
     assert(sysNeutrinoDiscRuntimeReady(elf, true));

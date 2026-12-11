@@ -236,7 +236,8 @@ void ps1CacheFiltersChanged(void);
 int ps1ReadCachedList(const char *root, base_game_info_t **outGames, int previousCount,
                       int mode, int bit, int readOnly, int emberOnly = 0, const char *cuePrefix = NULL);
 /* Interface > PS1 Duplicates over rows = vcdCount VCD rows then cueCount Ember rows (PS1_DUP_*).
-   Returns the rows kept, packed in order; `parallel` (stride bytes per row, or NULL) follows them. */
+   Returns the rows kept, packed in order; `parallel` (stride bytes per row, or NULL) follows them.
+   Returns -1 on allocation failure, leaving both arrays intact for display and retry. */
 int ps1DropTwins(base_game_info_t *rows, void *parallel, size_t stride, int vcdCount, int cueCount, int prefer);
 
 // The CUE support instance (defined in src/sources/cuesupport.cpp). The module is deliberately

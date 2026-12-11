@@ -1028,7 +1028,7 @@ unsigned int cueGameSizeMB(const char *devPrefix, const char *name, u8 &image, b
         }
         fileXioDclose(fd);
         measured = result == 0 && complete;
-        if (measured && best != CUE_IMAGE_PENDING && best <= uncertain)
+        if (result == 0 && best != CUE_IMAGE_PENDING && best <= uncertain)
             image = (u8)best;
         return measured ? (unsigned int)(total >> 20) : 0;
     }
@@ -1063,7 +1063,7 @@ unsigned int cueGameSizeMB(const char *devPrefix, const char *name, u8 &image, b
     }
     closedir(dir);
     measured = readError == 0 && complete;
-    if (measured && best != CUE_IMAGE_PENDING && best <= uncertain)
+    if (readError == 0 && best != CUE_IMAGE_PENDING && best <= uncertain)
         image = (u8)best;
     return measured ? (unsigned int)(total >> 20) : 0;
 }
@@ -1237,7 +1237,7 @@ static const char *ps1TwinKey(const char *name)
 
 // rows holds vcdCount VCD rows, then cueCount Ember rows. Returns the number of rows kept, packed at
 // the front in their order; `parallel` (stride bytes per row, may be NULL) is packed the same way.
-// Out of memory keeps every row (the setting is cosmetic, the list is not).
+// On allocation failure leave the arrays untouched and signal an incomplete scan.
 int ps1DropTwins(base_game_info_t *rows, void *parallel, size_t stride, int vcdCount, int cueCount, int prefer)
 {
     int out = 0, total = vcdCount + cueCount;
@@ -1254,7 +1254,7 @@ int ps1DropTwins(base_game_info_t *rows, void *parallel, size_t stride, int vcdC
     if (keys == NULL || drop == NULL) {
         free(keys);
         free(drop);
-        return total;
+        return -1;
     }
     for (int i = 0; i < preferredCount; i++)
         keys[i] = ps1TwinKey(rows[preferredStart + i].name);
@@ -1391,7 +1391,11 @@ int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int prev
     free(cueGames);
     free(*outGames);
 
-    total = ps1DropTwins(merged, NULL, 0, vcdTotal, cueTotal, gPs1Duplicates);
+    const int filtered = ps1DropTwins(merged, NULL, 0, vcdTotal, cueTotal, gPs1Duplicates);
+    if (filtered < 0)
+        ps1ScanIncomplete = 1;
+    else
+        total = filtered;
 
     // As before, keep the two cores' scan order when sorting is disabled.
     if (gAutosort && total > 1)
@@ -1504,8 +1508,8 @@ static int ps1LoadCache(const char *path, const char *root, base_game_info_t **o
     return (int)h.count;
 }
 
-// A matching version, filter, count, length and checksum avoids a redundant write.
-static int ps1CacheUnchanged(const char *path, const Ps1CacheHeader &expected)
+// SELECT bypasses the cache loader. Verify the body too before skipping a write.
+static int ps1CacheUnchanged(const char *path, const Ps1CacheHeader &expected, const base_game_info_t *rows)
 {
     FILE *file = fopen(path, "rb");
     if (file == NULL)
@@ -1514,9 +1518,17 @@ static int ps1CacheUnchanged(const char *path, const Ps1CacheHeader &expected)
     int same = fread(&h, sizeof(h), 1, file) == 1 &&
                h.magic == expected.magic && h.recordSize == expected.recordSize &&
                h.count == expected.count && h.filters == expected.filters &&
-               h.checksum == expected.checksum &&
-               fseek(file, 0, SEEK_END) == 0 &&
-               ftell(file) == (long)(sizeof(h) + (size_t)h.count * h.recordSize);
+               h.checksum == expected.checksum;
+    const unsigned char *data = reinterpret_cast<const unsigned char *>(rows);
+    size_t remaining = (size_t)expected.count * sizeof(*rows);
+    unsigned char buffer[512];
+    while (same && remaining > 0) {
+        const size_t bytes = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
+        same = fread(buffer, 1, bytes, file) == bytes && !memcmp(buffer, data, bytes);
+        data += bytes;
+        remaining -= bytes;
+    }
+    same = same && fgetc(file) == EOF && !ferror(file);
     fclose(file);
     return same;
 }
@@ -1531,7 +1543,7 @@ static void ps1SaveCache(const char *path, const base_game_info_t *rows, int cou
         return;
     Ps1CacheHeader h = {PS1_CACHE_MAGIC, sizeof(base_game_info_t), (u32)count, filters,
                         ps1CacheChecksum(rows, (u32)count, filters)};
-    if (!repair && ps1CacheUnchanged(path, h))
+    if (!repair && ps1CacheUnchanged(path, h, rows))
         return;
 
     // One aligned write from offset zero, rather than separate header/row writes.
