@@ -279,7 +279,9 @@ class PublisherTests(unittest.TestCase):
     """Small synthetic kits exercise manifest/provenance checks, not PS2 acceptance."""
     sha = "1234567890abcdef" * 2 + "12345678"
 
-    def kit(self, root, configuration="standard", dirty=False, source=None, ra_neutrino="NULD-v1.2.14.zip"):
+    def kit(self, root, configuration="standard", dirty=False, source=None, ra_neutrino=None):
+        if ra_neutrino is None:
+            ra_neutrino = json.loads(publish_editions.ORBIT_PIN.read_text(encoding="utf-8"))["asset"]
         for edition, options in editions.EDITIONS.items():
             path = root / ("release-" + edition)
             path.mkdir()
