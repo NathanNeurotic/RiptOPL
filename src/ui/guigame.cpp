@@ -40,7 +40,6 @@
 
 static int configSourceID;
 static int dmaMode;
-static int compatMode;
 static int coreLoader;
 
 static int EnableGSM;
@@ -1579,11 +1578,11 @@ static int ilinkIdNativeCapable = 1;
 // would otherwise resolve to the global and un-grey them).
 static int coreNeverNeutrino = 0;
 static int compatDefaultCore = 0;
-// The core and device whose title defaults filled the compatibility checkboxes in guiGameLoadConfig.
-// Saving compares against those defaults: the Loader row can change afterwards without refilling the
-// checkboxes.
 static int compatShownNeutrino = 0;
-static int compatShownDevice = TITLE_DEV_OTHER;
+static int compatTitleDefaults[2]; // OPL, Neutrino, both for the selected source device
+static int compatDisplayedModes;
+static int compatEditedModes;
+static bool compatModesExplicit;
 
 // Appended "Default" (follow the global) enum indices for the per-game Neutrino Video / GSM-comp
 // pickers: values 0..5 / 0..3 persist 1:1 (system.c gsmVideoTokens); "Default" removes the key so
@@ -1689,9 +1688,46 @@ static int guiGameReadILinkID(char normalized[17])
     return result;
 }
 
+static int guiGameReadCompatModes()
+{
+    int modes = 0;
+    for (int i = 0; i < COMPAT_MODE_COUNT; ++i) {
+        int enabled = 0;
+        diaGetInt(diaCompatConfig, COMPAT_MODE_BASE + i, &enabled);
+        if (enabled)
+            modes |= 1 << i;
+    }
+    return modes;
+}
+
+static void guiGameSetCompatModes(int modes)
+{
+    for (int i = 0; i < COMPAT_MODE_COUNT; ++i)
+        diaSetInt(diaCompatConfig, COMPAT_MODE_BASE + i, (modes & (1 << i)) != 0);
+}
+
+static void guiGameRefreshCompatDefaults(int neutrino)
+{
+    if (!compatModesExplicit) {
+        const int selected = guiGameReadCompatModes();
+        const int changed = selected ^ compatDisplayedModes;
+        // Keep deliberate edits across core switches, even if a different core has that same default.
+        compatEditedModes = (compatEditedModes & ~changed) |
+                            (changed & (selected ^ compatTitleDefaults[compatShownNeutrino]));
+        compatDisplayedModes = selected;
+        if (neutrino != compatShownNeutrino) {
+            compatDisplayedModes = (selected & compatEditedModes) |
+                                   (compatTitleDefaults[neutrino] & ~compatEditedModes);
+            guiGameSetCompatModes(compatDisplayedModes);
+        }
+    }
+    compatShownNeutrino = neutrino;
+}
+
 static void guiGameSetCoreAwareState(void)
 {
     const int neutrino = guiGameDialogCoreIsNeutrino(coreNeverNeutrino, compatDefaultCore);
+    guiGameRefreshCompatDefaults(neutrino);
     int neutrinoVideo = 0;
     diaGetInt(diaCompatConfig, COMPAT_NEUTRINO_VIDEO, &neutrinoVideo);
     // Resolve the "Default" row to the global it follows, so the comp-half grey below reflects the
@@ -1728,7 +1764,6 @@ static int guiGameCompatUpdater(int modified)
 
 void guiGameShowCompatConfig(int id, item_list_t *support, config_set_t *configSet)
 {
-    int i;
     int sourceMode = support == NULL           ? -1 :
                      support->mode == FAV_MODE ? favGetItemSourceMode(id) :
                                                  support->mode;
@@ -1815,13 +1850,6 @@ reshow_compat:
         goto reshow_compat;
     }
     if (result) {
-        compatMode = 0;
-        for (i = 0; i < COMPAT_MODE_COUNT; ++i) {
-            int mdpart;
-            diaGetInt(diaCompatConfig, COMPAT_MODE_BASE + i, &mdpart);
-            compatMode |= (mdpart ? 1 : 0) << i;
-        }
-
         if (result == COMPAT_LOADFROMDISC) {
             if (sysGetDiscID(hexDiscID) >= 0)
                 diaSetString(diaCompatConfig, COMPAT_GAMEID, hexDiscID);
@@ -1851,16 +1879,9 @@ static int guiGamePrepareParentalLock(config_set_t *configSet)
 // sets variables without writing to users cfg file.. follow up with menuSaveConfig() to write
 static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
 {
-    int i;
     int result = 0;
     config_set_t *configGame = configGetByType(CONFIG_GAME);
-
-    compatMode = 0;
-    for (i = 0; i < COMPAT_MODE_COUNT; ++i) {
-        int mdpart;
-        diaGetInt(diaCompatConfig, COMPAT_MODE_BASE + i, &mdpart);
-        compatMode |= (mdpart ? 1 : 0) << i;
-    }
+    const int compatMode = guiGameReadCompatModes();
 
     if (gameEffectiveFlags(support) & MODE_FLAG_COMPAT_DMA) {
         diaGetInt(diaCompatConfig, COMPAT_DMA, &dmaMode);
@@ -1870,10 +1891,9 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
             configRemoveKey(configSet, CONFIG_ITEM_DMA);
     }
 
-    // The screen showed the title default for the core it was loaded with. Saving that unchanged keeps following the
-    // defaults (a default limited to one core must not become a saved value that applies to both); anything
-    // else is saved, including an explicit 0 ("none"), or the title default would come back.
-    if (compatMode == sbTitleCompatDefault(configSet, compatShownNeutrino, compatShownDevice))
+    // A saved mask is an explicit override, including zero. An inherited mask stays unset
+    // when it matches the current core's title default for this device.
+    if (!compatModesExplicit && compatMode == compatTitleDefaults[compatShownNeutrino])
         configRemoveKey(configSet, CONFIG_ITEM_COMPAT);
     else
         result = configSetInt(configSet, CONFIG_ITEM_COMPAT, compatMode);
@@ -2547,7 +2567,6 @@ static void guiGameLoadOSDLanguageConfig(config_set_t *configSet, config_set_t *
 // loads defaults if no config found
 void guiGameLoadConfig(int id, item_list_t *support, config_set_t *configSet)
 {
-    int i;
     // A Favourite launches through the source it points back to, so its core follows that source.
     int sourceMode = support == NULL           ? -1 :
                      support->mode == FAV_MODE ? favGetItemSourceMode(id) :
@@ -2586,10 +2605,14 @@ void guiGameLoadConfig(int id, item_list_t *support, config_set_t *configSet)
     int neverNeutrino = support != NULL && (libListRowView(support, id) == LIB_VIEW_PS1 ||
                                             sourceMode == HTTP_MODE || bdmModeIsPCCF(sourceMode));
     compatShownNeutrino = guiGameDialogCoreIsNeutrino(neverNeutrino, bdmDefaultCoreForMode(sourceMode));
-    compatShownDevice = bdmModeIsSIO2(sourceMode) ? TITLE_DEV_MX4SIO : TITLE_DEV_OTHER;
-    compatMode = sbGetCompatModes(configSet, compatShownNeutrino, compatShownDevice);
-    for (i = 0; i < COMPAT_MODE_COUNT; ++i)
-        diaSetInt(diaCompatConfig, COMPAT_MODE_BASE + i, (compatMode & (1 << i)) > 0 ? 1 : 0);
+    const int device = bdmModeIsSIO2(sourceMode) ? TITLE_DEV_MX4SIO : TITLE_DEV_OTHER;
+    compatTitleDefaults[0] = sbTitleCompatDefault(configSet, 0, device);
+    compatTitleDefaults[1] = sbTitleCompatDefault(configSet, 1, device);
+    compatEditedModes = 0;
+    compatModesExplicit = configGetInt(configSet, CONFIG_ITEM_COMPAT, &compatDisplayedModes);
+    if (!compatModesExplicit)
+        compatDisplayedModes = compatTitleDefaults[compatShownNeutrino];
+    guiGameSetCompatModes(compatDisplayedModes);
 
     guiGameLoadGSMConfig(configSet, configGame);
 

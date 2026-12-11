@@ -19,9 +19,9 @@ for sid, modes, cores, devs in rows:
     entries[key] = modes.strip()
 assert len(rows) == table.count('{"'), 'every sbTitleCompatDefaults entry must name its cores and devices'
 
-# Shadow Hearts: Covenant (USA), both discs: Accurate Reads on both cores (PCSX2 #7139).
+# Shadow Hearts: Covenant (USA), both discs: Accurate Reads on the OPL core (PCSX2 #7139).
 for disc in ('SLUS_210.41', 'SLUS_210.44'):
-    assert entries.get((disc, 'TITLE_CORE_ALL', 'TITLE_DEV_ALL')) == 'COMPAT_MODE_1', disc
+    assert entries.get((disc, 'TITLE_CORE_OPL', 'TITLE_DEV_ALL')) == 'COMPAT_MODE_1', disc
 # Klonoa 2 (USA): Synchronous reads on the OPL core only; it already runs smoothly on Neutrino.
 assert entries.get(('SLUS_201.51', 'TITLE_CORE_OPL', 'TITLE_DEV_ALL')) == 'COMPAT_MODE_2'
 # Jak and Daxter: The Precursor Legacy, every region: Unhook Syscalls + Disable IGR on the OPL core
@@ -59,12 +59,12 @@ launch = mmce[mmce.index('void MmceSource::launch('):]
 assert launch.index('_STR_NEUTRINO_NOT_FOUND') < launch.index('sbEnsureIgrUsbDrivers(compatmask);') < launch.index('compatmask = sbGetCompatModes(configSet, 1);')
 assert launch.count('sbEnsureIgrUsbDrivers(') == 1
 
-# The settings screen saves only a change from the default it showed (core AND device), so a core- or
-# device-limited default never turns into a saved value for all cores/devices.
-assert 'if (compatMode == sbTitleCompatDefault(configSet, compatShownNeutrino, compatShownDevice))' in src['src/ui/guigame.cpp']
+# The settings screen preserves saved overrides and compares inherited values with the active core and device.
+assert 'if (!compatModesExplicit && compatMode == compatTitleDefaults[compatShownNeutrino])' in src['src/ui/guigame.cpp']
 assert 'compatShownNeutrino = guiGameDialogCoreIsNeutrino(neverNeutrino, bdmDefaultCoreForMode(sourceMode));' in src['src/ui/guigame.cpp']
-assert 'compatShownDevice = bdmModeIsSIO2(sourceMode) ? TITLE_DEV_MX4SIO : TITLE_DEV_OTHER;' in src['src/ui/guigame.cpp']
-assert 'compatMode = sbGetCompatModes(configSet, compatShownNeutrino, compatShownDevice);' in src['src/ui/guigame.cpp']
+assert 'device = bdmModeIsSIO2(sourceMode) ? TITLE_DEV_MX4SIO : TITLE_DEV_OTHER;' in src['src/ui/guigame.cpp']
+for core in (0, 1):
+    assert f'compatTitleDefaults[{core}] = sbTitleCompatDefault(configSet, {core}, device);' in src['src/ui/guigame.cpp']
 
 # The screen resolves the Loader row using the launching source's default, including for Favourites.
 gui = src['src/ui/guigame.cpp']

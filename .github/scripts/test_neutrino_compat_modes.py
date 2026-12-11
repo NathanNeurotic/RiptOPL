@@ -74,6 +74,61 @@ for unsupported_mode in (1, 2, 4, 5, 6, 8, 9):
 assert "if (convertCompatmaskToModes(compatmask, gcModes, sizeof(gcModes)) > 0)" in source, "do not emit an empty -gc"
 assert "COMPAT_MODE_BASE + 2" not in state, "shared Mode 3 must remain enabled for both cores"
 assert "diaSetInt(" not in state and "diaSetString(" not in state, "core-aware greying must not mutate saved values"
+assert "guiGameRefreshCompatDefaults(neutrino);" in state, "core changes must also refresh inherited mode values"
+
+ui_helpers = []
+for signature in (
+    "static int guiGameReadCompatModes()",
+    "static void guiGameSetCompatModes(int modes)",
+    "static void guiGameRefreshCompatDefaults(int neutrino)",
+):
+    start = ui.index(signature)
+    ui_helpers.append(ui[start:ui.index("\n}", start) + 2])
+
+dialog_program = defines + r'''
+#include <cassert>
+enum { COMPAT_MODE_COUNT = 10, COMPAT_MODE_BASE = 0, diaCompatConfig = 0 };
+static int rows[COMPAT_MODE_COUNT];
+static int compatShownNeutrino, compatTitleDefaults[2], compatDisplayedModes, compatEditedModes;
+static bool compatModesExplicit;
+static void diaGetInt(int, int row, int *value) { *value = rows[row]; }
+static void diaSetInt(int, int row, int value) { rows[row] = value; }
+''' + "\n".join(ui_helpers) + r'''
+int main()
+{
+    compatTitleDefaults[0] = COMPAT_MODE_1;
+    compatShownNeutrino = 1;
+    guiGameRefreshCompatDefaults(0);
+    assert(compatShownNeutrino == 0 && guiGameReadCompatModes() == COMPAT_MODE_1);
+    guiGameRefreshCompatDefaults(1);
+    assert(compatShownNeutrino == 1 && guiGameReadCompatModes() == 0);
+
+    // A manual change follows the dialog across core switches; other bits inherit.
+    guiGameSetCompatModes(COMPAT_MODE_3);
+    guiGameRefreshCompatDefaults(0);
+    assert(guiGameReadCompatModes() == (COMPAT_MODE_1 | COMPAT_MODE_3));
+    guiGameSetCompatModes(COMPAT_MODE_3);
+    guiGameRefreshCompatDefaults(1);
+    guiGameRefreshCompatDefaults(0);
+    assert(guiGameReadCompatModes() == COMPAT_MODE_3);
+    guiGameSetCompatModes(COMPAT_MODE_1 | COMPAT_MODE_3);
+    guiGameRefreshCompatDefaults(0);
+    guiGameRefreshCompatDefaults(1);
+    assert(guiGameReadCompatModes() == COMPAT_MODE_3);
+
+    // An explicit zero remains zero when choosing a core with an OPL-only default.
+    compatModesExplicit = true;
+    guiGameSetCompatModes(0);
+    guiGameRefreshCompatDefaults(0);
+    assert(compatShownNeutrino == 0 && guiGameReadCompatModes() == 0);
+}
+'''
+
+with tempfile.TemporaryDirectory() as tmp:
+    src, exe = Path(tmp) / "dialog.cpp", Path(tmp) / "dialog"
+    src.write_text(dialog_program)
+    subprocess.run(["c++", "-std=c++17", "-Wall", "-Werror", str(src), "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
 
 table_match = re.search(r"sbTitleCompatDefaults\[\]\s*=\s*\{(.*?)\n\};", support, re.S)
 assert table_match is not None, "missing title compatibility defaults"
