@@ -811,12 +811,14 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
 
     // Publish the PS1 rows with any remembered titles. Cold CFG and serial
     // reads can run after the rows are visible.
-    const bool ps1View = libListViewActive(mdl->support) == LIB_VIEW_PS1;
+    const int listView = libListViewActive(mdl->support);
+    const bool deferTitles = listView == LIB_VIEW_PS1 ||
+                             (mdl->support->mode == UDPFS_MODE && listView == LIB_VIEW_MIXED);
     const unsigned int cfgGeneration = bdmGetGeneration();
     const bool reuseCfgTitles = cfgScanGeneration == cfgGeneration && viewTransition &&
                                 mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode);
     const bool titlesPending = cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgGeneration) > 0;
-    if (titlesPending && !ps1View)
+    if (titlesPending && !deferTitles)
         cfgTitleRefresh(mdl->support, count, reuseCfgTitles);
 
     // Folder browsing: while inside a subfolder, show the breadcrumb ("Device: RPGs/SNES") as the page
@@ -942,7 +944,7 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         libViewFinishPending(mdl->support->mode);
     if (generationChanged)
         cfgTitlePrefill(mdl->support, count, false, lateCfgGeneration);
-    if (ps1View || !titlesPending || generationChanged || (reuseCfgTitles && !reuseLateCfgTitles))
+    if (deferTitles || !titlesPending || generationChanged || (reuseCfgTitles && !reuseLateCfgTitles))
         cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles);
 
     // The Favourites Recent stop is already in play order; sorting it would undo the point.
@@ -951,7 +953,7 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         if (gup) { // OOM: an unsorted list beats dereferencing NULL, same as the append loop above
             gup->menu.menu = &mdl->menuItem;
             gup->menu.subMenu = &mdl->subMenu;
-            gup->menu.preserveSelection = ps1View && titlesPending;
+            gup->menu.preserveSelection = deferTitles && titlesPending;
             guiDeferUpdate(gup);
         }
     }

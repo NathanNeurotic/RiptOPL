@@ -800,13 +800,17 @@ int ps1RowIdCached(const char *name, int kind, char *idOut, int idSize, const ch
     return gVcdSupport.rowIdCached(name, kind, idOut, idSize, sourceRoot);
 }
 
-void ps1RowIdResolve(const char *name, int kind, const char *sourceRoot)
+bool ps1RowIdResolve(const char *name, int kind, const char *sourceRoot, const char *scanDir)
 {
     char id[VCD_ID_MAX];
 
     if (name == NULL || vcdExtractGameId(name, id, sizeof(id)))
-        return; // the name already carries the id: no device IO
-    gVcdSupport.resolveRowId(name, kind, id, sizeof(id), sourceRoot);
+        return false; // the name already carries the id: no device IO
+    if (scanDir != NULL && gVcdSupport.rowIdCached(name, kind, id, sizeof(id), sourceRoot, true) == -2)
+        gVcdSupport.noteScanDir(name, scanDir, kind);
+    if (gVcdSupport.resolveRowId(name, kind, id, sizeof(id), sourceRoot))
+        return false;
+    return gVcdSupport.rowIdCached(name, kind, id, sizeof(id), sourceRoot, true) == 0;
 }
 
 // dirPath is the directory that was just opened; fileName is what readdir returned (with ".VCD");

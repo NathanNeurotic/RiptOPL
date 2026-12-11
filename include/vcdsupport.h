@@ -67,7 +67,9 @@ int ps1RowIdCached(const char *name, int kind, char *idOut, int idSize, const ch
 void ps1RowIdRequest(const char *name, int kind, const char *sourceRoot = NULL, bool foreground = false);
 //   ps1RowIdResolve -- read the disc id NOW for a row whose name carries none (memoised, hit and miss).
 //     I/O thread only: the opt-in CFG Titles pass, so a CFG/<id>.cfg title shows from the first build.
-void ps1RowIdResolve(const char *name, int kind, const char *sourceRoot = NULL);
+//   Returns true if a tracked ID is still eligible for retry. A filesystem scanDir can restore a
+//   missing memo for an already listed row without evicting another game's ID.
+bool ps1RowIdResolve(const char *name, int kind, const char *sourceRoot = NULL, const char *scanDir = NULL);
 
 // Ask for a settled PS1 row's id (kind: PS1_ROW_*) to be resolved off-thread for the caption (one
 // queued resolve per row per session, memo-deduped, only under explicit ItemText demand; a name that

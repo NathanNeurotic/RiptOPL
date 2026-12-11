@@ -398,6 +398,8 @@ void Gui::mainLoop()
         menuWatchStep(MENUWATCH_FRAME_HOOK);
         if (frameHook_)
             frameHook_();
+        if (gScreens.inMain())
+            menuQueueUdpfsTitle();
     }
 }
 

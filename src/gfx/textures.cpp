@@ -382,8 +382,24 @@ typedef struct
     int fd;
     int position;
     int length;
+    int capacity;
+    unsigned char *data;
     alignas(64) unsigned char buffer[4096]; // avoid unaligned fileXio head/tail transfers
 } tex_file_reader_t;
+
+// UDPFS shares the RPC channel with the list worker. Refill a fileXio block
+// at a time while keeping cancellation between reads. texEnd owns the optional
+// allocation on every exit, including a libpng error or cancelled decode.
+static void *texInitFileReader(tex_file_reader_t *reader, int fd, const char *path)
+{
+    constexpr int udpfsBlock = 16 * 1024;
+    void *block = !strncmp(path, "udpfs:", 6) ? memalign(64, udpfsBlock) : NULL;
+    reader->fd = fd;
+    reader->position = reader->length = 0;
+    reader->data = block ? static_cast<unsigned char *>(block) : reader->buffer;
+    reader->capacity = block ? udpfsBlock : sizeof(reader->buffer);
+    return block;
+}
 
 static int texEnd(png_structp pngPtr, png_infop infoPtr, void *pFileBuffer, int fd, int status)
 {
@@ -451,7 +467,7 @@ static void texReadFileFunction(png_structp pngPtr, png_bytep data, png_size_t l
             png_error(pngPtr, "png read aborted");
 
         if (reader->position >= reader->length) {
-            reader->length = read(reader->fd, reader->buffer, sizeof(reader->buffer));
+            reader->length = read(reader->fd, reader->data, reader->capacity);
             reader->position = 0;
 
             if (reader->length <= 0)
@@ -460,7 +476,7 @@ static void texReadFileFunction(png_structp pngPtr, png_bytep data, png_size_t l
 
         available = reader->length - reader->position;
         chunk = available < (int)length ? available : (int)length;
-        memcpy(data, &reader->buffer[reader->position], chunk);
+        memcpy(data, &reader->data[reader->position], chunk);
 
         data += chunk;
         length -= chunk;
@@ -974,8 +990,7 @@ static int texLoadAll(GSTEXTURE *texture, const char *filePath, int texId, const
                 return texStagedOpenIsAbsence(filePath, errno) ? ERR_BAD_FILE : ERR_FILE_IO;
             }
 
-            memset(&fileReader, 0, sizeof(fileReader));
-            fileReader.fd = fd;
+            pFileBuffer = texInitFileReader(&fileReader, fd, filePath);
             readData = &fileReader;
             readFunction = &texReadFileFunction;
         }

@@ -37,8 +37,8 @@
 #include "include/rapatch.h"
 #include "include/ethsupport.h"
 #include "include/udpfssupport.h"
-#include "include/texcache.h"
 #endif
+#include "include/texcache.h"
 #include "include/ioman.h"
 #include "include/sound.h"
 #include "include/gamesource.h"
@@ -3052,6 +3052,44 @@ static void menuFillPage(void)
         page->pagestart = top;
     }
     SignalSema(menuSemaId);
+}
+
+// A USB/network scan, a requested cover or a new selection always goes first.
+// Check again on the worker since the player can move after the frame queues it.
+static bool menuCanReadUdpfsTitle()
+{
+    return gCfgTitlesInLists && gCfgTitles.udpfsReady(guiFrameId) && guiInactiveFrames >= 60 &&
+           !libViewPending(UDPFS_MODE) && !cacheHasPendingArt() && bgmDiscretionaryIoAllowed();
+}
+
+static void menuReadUdpfsTitle()
+{
+    opl_io_module_t *mod = oplGetModule(UDPFS_MODE);
+    if (mod == NULL || mod->support == NULL || !mod->support->enabled || !menuCanReadUdpfsTitle())
+        return;
+    if (!gCfgTitles.resolveNextUdpfs(mod->support))
+        return;
+    if (gAutosort) {
+        gui_update_t *sort = guiOpCreate(GUI_OP_SORT);
+        if (sort == NULL)
+            return;
+        sort->menu.menu = &mod->menuItem;
+        sort->menu.subMenu = &mod->subMenu;
+        sort->menu.preserveSelection = true;
+        if (guiDeferUpdate(sort) < 0)
+            return;
+    }
+    gCfgTitles.finishUdpfsPass();
+}
+
+void menuQueueUdpfsTitle()
+{
+    // Called after the frame has requested visible art and the update hook has queued due scans.
+    if (!menuCanReadUdpfsTitle() || ioHasPendingRequests())
+        return;
+    const item_list_t *list = selected_item && selected_item->item ? static_cast<const item_list_t *>(selected_item->item->userdata) : NULL;
+    if (list != NULL && list->mode == UDPFS_MODE)
+        ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&menuReadUdpfsTitle));
 }
 
 void menuRenderMain(void)
