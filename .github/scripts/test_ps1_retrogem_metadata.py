@@ -403,6 +403,26 @@ int main(void)
     run();
     assert(discReads == reads);
     assert(gVcdSupport.rowIdCached("Removed", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == -2);
+    // BGM that never refills past its resume mark delays a selected ID once, not forever.
+    vcdInvalidateGameIds();
+    gVcdSupport.noteScanDir("Starved", "mass0:/POPS");
+    ++focusEpoch;
+    bgmBusy = 1;
+    reads = discReads;
+    assert(gVcdSupport.requestRowId("Starved", PS1_ROW_VCD, 1, "mass0:", true));
+    run();
+    assert(discReads == reads);
+    guiFrameId += 91;
+    assert(gVcdSupport.requestRowId("Starved", PS1_ROW_VCD, 1, "mass0:", true));
+    run();
+    assert(discReads == reads + 1 && !strcmp(lastPath, "mass0:/POPS/Starved.VCD"));
+    // Background requests still wait for BGM.
+    gVcdSupport.noteScanDir("Lookahead", "mass0:/POPS");
+    reads = discReads;
+    assert(gVcdSupport.requestRowId("Lookahead", PS1_ROW_VCD, 1, "mass0:", false));
+    run();
+    assert(discReads == reads);
+    bgmBusy = 0;
     puts("PASS: bounded selected-row recovery, exact numbered directories, APA identity, and invalidation");
     return 0;
 }
