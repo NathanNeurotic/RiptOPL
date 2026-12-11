@@ -1,5 +1,6 @@
 """Compile the real Neutrino -gc converter and pin the per-core compatibility contract."""
 from pathlib import Path
+import os
 import re
 import subprocess
 import tempfile
@@ -86,15 +87,48 @@ for signature in (
     start = ui.index(signature)
     ui_helpers.append(ui[start:ui.index("\n}", start) + 2])
 
+save_start = ui.index("    if (guiGameInheritsCompatModes(compatMode))")
+save_modes = ui[save_start:ui.index("    diaGetInt(diaCompatConfig, COMPAT_LOADER", save_start)]
+load_start = ui.index("    compatTitleDefaults[0] = sbTitleCompatDefault")
+load_end = ui.index("    guiGameSetCompatModes(compatDisplayedModes);", load_start)
+load_modes = ui[load_start:ui.index("\n", load_end)]
+
 dialog_program = defines + r'''
+#include "include/opl.h"
+#include "include/config.h"
 #include <cassert>
 enum { COMPAT_MODE_COUNT = 10, COMPAT_MODE_BASE = 0, diaCompatConfig = 0 };
+int gEnableDebug;
 static int rows[COMPAT_MODE_COUNT];
 static int compatShownNeutrino, compatTitleDefaults[2], compatDisplayedModes, compatEditedModes;
 static bool compatModesExplicit;
 static void diaGetInt(int, int row, int *value) { *value = rows[row]; }
 static void diaSetInt(int, int row, int value) { rows[row] = value; }
 ''' + "\n".join(ui_helpers) + r'''
+static int sbTitleCompatDefault(config_set_t *configSet, int neutrino, int)
+{
+    const char *startup = NULL;
+    assert(configGetStr(configSet, CONFIG_ITEM_STARTUP, &startup));
+    assert(!strcmp(startup, "SLES_511.14"));
+    return neutrino ? 0 : COMPAT_MODE_1;
+}
+
+static void loadDialogModes(config_set_t *configSet, int neutrino)
+{
+    const int device = 0;
+    compatShownNeutrino = neutrino;
+''' + load_modes + r'''
+}
+
+static void saveDialogModes(config_set_t *configSet)
+{
+    const int compatMode = guiGameReadCompatModes();
+    int result = 0;
+''' + save_modes + r'''
+    assert(result || guiGameInheritsCompatModes(compatMode));
+    assert(configWrite(configSet));
+}
+
 int main()
 {
     compatTitleDefaults[0] = COMPAT_MODE_1;
@@ -136,14 +170,40 @@ int main()
     guiGameRefreshCompatDefaults(0);
     assert(compatShownNeutrino == 0 && guiGameReadCompatModes() == 0);
     assert(!guiGameInheritsCompatModes(0));
+
+    // Save a real CFG on Neutrino after disabling the inherited Mode 1 under OPL.
+    config_set_t *config = configAlloc(0, NULL, "SLES_511.14.cfg");
+    assert(config != NULL && configSetStr(config, CONFIG_ITEM_STARTUP, "SLES_511.14"));
+    loadDialogModes(config, 0);
+    assert(guiGameReadCompatModes() == COMPAT_MODE_1);
+    guiGameSetCompatModes(0);
+    guiGameRefreshCompatDefaults(1);
+    saveDialogModes(config);
+    configFree(config);
+
+    config = configAlloc(0, NULL, "SLES_511.14.cfg");
+    assert(config != NULL && configRead(config));
+    int reopenedModes = -1;
+    assert(configGetInt(config, CONFIG_ITEM_COMPAT, &reopenedModes) && reopenedModes == 0);
+    configSetStr(config, CONFIG_ITEM_STARTUP, "SLES_511.14"); // restored by the game source on reopen
+    loadDialogModes(config, 0);
+    assert(compatModesExplicit && guiGameReadCompatModes() == 0);
+    configFree(config);
 }
 '''
 
 with tempfile.TemporaryDirectory() as tmp:
     src, exe = Path(tmp) / "dialog.cpp", Path(tmp) / "dialog"
     src.write_text(dialog_program)
-    subprocess.run(["c++", "-std=c++17", "-Wall", "-Werror", str(src), "-o", str(exe)], check=True)
-    subprocess.run([str(exe)], check=True)
+    host = root / "tests/host"
+    includes = [str(host / "stub"), str(host / "stub/include"), str(root / "include"), str(root)]
+    sanitizers = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined"] if os.name != "nt" else []
+    subprocess.run(
+        ["c++", "-std=gnu++17", *sanitizers, *(f"-I{path}" for path in includes),
+         str(src), str(host / "lib_config_host.cpp"), "-o", str(exe)],
+        check=True,
+    )
+    subprocess.run([str(exe)], cwd=tmp, check=True)
 
 table_match = re.search(r"sbTitleCompatDefaults\[\]\s*=\s*\{(.*?)\n\};", support, re.S)
 assert table_match is not None, "missing title compatibility defaults"
