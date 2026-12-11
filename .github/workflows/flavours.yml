@@ -23,6 +23,11 @@ jobs:
           persist-credentials: false
       - name: Install release-definition dependency
         run: python3 -m pip install -r requirements.txt
+      - name: Check Neutrino compatibility modes and moving-archive detection
+        run: |
+          python3 .github/scripts/test_neutrino_compat_modes.py
+          python3 .github/scripts/test_accurate_read_rate.py
+          python3 .github/scripts/test_neutrino_watch_digest.py
       - name: Check reset argument bounds and failure lifecycle
         run: |
           python3 .github/scripts/test_reset_arg_bounds.py

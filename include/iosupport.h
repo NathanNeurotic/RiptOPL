@@ -125,15 +125,15 @@ enum ERROR_CODE {
 #define MODE_FLAG_NO_UPDATE  0x04 // Retired updater capability bit; keep the flag value stable for existing support definitions.
 #define MODE_FLAG_READ_ONLY  0x08 // The device does not keep what is written (a read-only UDPBD/UDPFS IMG server).
 
-#define COMPAT_MODE_1 0x01  // Accurate Reads
-#define COMPAT_MODE_2 0x02  // Alternative data read method (Synchronous)
-#define COMPAT_MODE_3 0x04  // Unhook Syscalls
-#define COMPAT_MODE_4 0x08  // Skip Videos: Apply 0 (zero) file size to PSS videos and also skip Bink (.BIK) ones
-#define COMPAT_MODE_5 0x10  // Emulate DVD-DL
-#define COMPAT_MODE_6 0x20  // Disable IGR
+#define COMPAT_MODE_1 0x01  // Accurate Reads: OPL core only; Neutrino MODE1 is NOP
+#define COMPAT_MODE_2 0x02  // Synchronous Reads: OPL core only; Neutrino MODE2 is NOP
+#define COMPAT_MODE_3 0x04  // Unhook Syscalls: supported by both OPL and Neutrino
+#define COMPAT_MODE_4 0x08  // Skip Videos: OPL core only (PSS/Bink video skip)
+#define COMPAT_MODE_5 0x10  // Emulate DVD-DL: OPL core only; Neutrino MODE5 is NOP
+#define COMPAT_MODE_6 0x20  // Disable IGR: OPL core only
 #define COMPAT_MODE_7 0x40  // Neutrino only: fix game buffer overrun (-gc=7)
 #define COMPAT_MODE_8 0x80  // Slow Reads: Accurate Reads with DVD media at the CD rate (~900KB/s), OPL core only
-#define COMPAT_MODE_9 0x100 // Seek Delay: wait like a disc seek before a read that jumps (IOPCORE_COMPAT_SEEK_DELAY), OPL core only
+#define COMPAT_MODE_9 0x100 // Seek Delay: wait like a disc seek before a read that jumps (IOPCORE_COMPAT_SEEK_DELAY), OPL core only; not Neutrino MODE9
 
 #define COMPAT_MODE_10 0x200 // Neutrino only: fast reads (-gc=0, Neutrino MODE0)
 
