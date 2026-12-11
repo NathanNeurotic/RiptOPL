@@ -114,7 +114,7 @@ if '{UI_BOOL, COMPAT_MODE_BASE + 7, 1, 1, _STR_HINT_MODE8,' not in read('src/ui/
 def _core_mask(name):
     import re as _re
     hdr = read('include/iosupport.h') if 'read' in globals() else (root / 'include/iosupport.h').read_text(encoding='utf-8')
-    m = _re.search(r'#define ' + name + r' \(([^\n]*)\)\n', hdr)
+    m = _re.search(r'#define ' + name + r'\s+\(([^\n]*)\)\n', hdr)
     return set(_re.findall(r'COMPAT_MODE_(\d+)', m.group(1))) if m else set()
 if ('8' not in _core_mask('COMPAT_MODES_OPL') or '8' in _core_mask('COMPAT_MODES_NEUTRINO')
         or '(COMPAT_MODES_FOR_CORE(neutrino) >> i) & 1' not in read('src/ui/guigame.cpp')):
