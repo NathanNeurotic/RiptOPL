@@ -372,6 +372,15 @@ int main() {
     infoScreen = false;
     menuPs1IdResolved("Game", PS1_ROW_VCD, currentId);
     assert(queueCalls == 0 && itemConfigSerialRefreshGeneration == itemConfigGeneration);
+    // The serial arrived before settings opened. Closing without edits must
+    // let the next browse request refresh the CFG without a second ID event.
+    WaitSema(menuSemaId);
+    borrowed = menuBorrowItemConfig();
+    SignalSema(menuSemaId);
+    _menuRequestConfig();
+    assert(queueCalls == 0 && itemConfig == borrowed && !menuSerialConfigRefreshPending());
+    menuReleaseConfig(borrowed);
+    assert(menuSerialConfigRefreshPending());
     _menuRequestConfig();
     assert(queueCalls == 1 && itemConfig->savedSetting == 42 && itemConfigWorkerPending);
     _menuRequestConfig();

@@ -1061,14 +1061,16 @@ static int menuConfigSourceMode(item_list_t *list)
     return list != NULL ? list->mode : -1;
 }
 
-// Launch and settings borrow this object outside menuSemaId. Invalidate a
-// pending serial replacement before handing the pointer to the foreground.
+// Launch and settings borrow this object outside menuSemaId. Invalidate any
+// in-flight read but keep the serial refresh pending until the CFG is released.
 static config_set_t *menuBorrowItemConfig()
 {
     if (itemConfig != NULL) {
         itemConfigBorrowed = true;
-        if (itemConfigSerialRefreshGeneration == itemConfigGeneration)
+        if (itemConfigSerialRefreshGeneration == itemConfigGeneration) {
             itemConfigGeneration++;
+            itemConfigSerialRefreshGeneration = itemConfigGeneration;
+        }
     }
     return itemConfig;
 }

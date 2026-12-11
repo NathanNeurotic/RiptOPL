@@ -13,7 +13,7 @@ def function(signature):
 
 methods = "\n".join(function(s) for s in (
     "static bool menuSerialConfigRefreshPending()", "static bool menuSerialConfigReadSucceeded(",
-    "static config_set_t *menuBorrowItemConfig()",
+    "static config_set_t *menuBorrowItemConfig()", "void menuReleaseConfig(",
     "static void _menuLoadConfigAsync()", "static void _menuRequestConfig()",
     "void menuInvalidateConfig()", "static void menuNextH()", "static void menuPrevH()",
 ))
@@ -117,6 +117,11 @@ int main() {
     _menuRequestConfig(); run();
     assert(borrowed==good && itemConfig==good && reads==1 && frees==1);
     _menuRequestConfig(); assert(queues==2);
+    menuReleaseConfig(borrowed);
+    assert(menuSerialConfigRefreshPending());
+    _menuRequestConfig(); run();
+    assert(itemConfig!=good && itemConfig->ps1Id && reads==2 && frees==2);
+    _menuRequestConfig(); assert(queues==3);
     reset(); _menuRequestConfig(); selected_item=nullptr; run(); assert(!reads && !itemConfig);
     reset(); _menuRequestConfig(); actionStatus=7; run(); assert(actionStatus==7); // browse worker cannot release a dialog waiter
     reset(); itemConfigList=&first; itemConfigId=0; guiInactiveFrames=0; _menuRequestConfig(); assert(!queues);
