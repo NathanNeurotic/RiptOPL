@@ -338,7 +338,7 @@ void UdpfsSource::init(item_list_t *itemList)
     gUdpfsSupport.clearGameLists();
     (*udpfsInstance()).delay = gArtDelay;
     udpfsSetWaitingForServer(0);
-    ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&udpfsLoadModules));
+    ioPutRequestNamed(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&udpfsLoadModules), "UDPFS drivers");
     (*udpfsInstance()).enabled = 1;
 }
 

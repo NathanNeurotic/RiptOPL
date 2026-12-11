@@ -219,6 +219,9 @@ bool guiWaitSecondsStatus(char *text, int size);
 enum class DeferredIoStart;
 DeferredIoStart guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs,
                                    bool (*updateStatus)(char *, int) = nullptr, bool updaterWait = false);
+// As guiHandleDeferedIO for a settings save (an IO_CUSTOM_SIMPLEACTION): the request goes right behind the one the
+// worker is running, ahead of queued background work (list rebuilds, PS1 id reads), since the user is waiting on it.
+DeferredIoStart guiHandleDeferedSave(volatile int *ptr, const char *message, void *data, int timeoutMs);
 
 void guiGameHandleDeferedIO(int *ptr, struct UIItem *ui, int type, void *data);
 
@@ -228,6 +231,8 @@ void guiRenderTextScreen(const char *message, bool drawMenu = true, bool updater
 /* Launch/exit handoff: a black screen with a small spinner in the bottom-right corner, turned a quarter per
    step (0 to 3), drawn frames times. The last one drawn stays on screen until the next program sets up the GS. */
 void guiRenderHandoffStep(int step, int frames);
+/* The handoff screen of step 1 with a line of status under the spinner's corner: what the handoff still waits for. */
+void guiRenderHandoffStatus(int step, const char *status);
 /* Main-thread-only fade before an explicit display-mode change. */
 void guiFadeCurrentScreenToBlack(void);
 /* Main-thread launch-only ambient convergence followed by the ordinary fade. */

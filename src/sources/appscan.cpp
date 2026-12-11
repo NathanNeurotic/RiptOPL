@@ -93,6 +93,8 @@ static int scanApps(int (*callback)(const char *path, config_set_t *appConfig, v
     count = 0;
     if ((pdir = opendir(appsPath)) != NULL) {
         while ((pdirent = readdir(pdir)) != NULL) {
+            if (ioAbortRequested()) // a launch or exit is stopping the worker
+                break;
             if (exception && strchr(pdirent->d_name, '_') == NULL)
                 continue;
 

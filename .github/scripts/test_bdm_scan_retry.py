@@ -500,6 +500,7 @@ struct game_cache_list
 
 static int gEnableFolderNav;
 static int sbListCacheTrust; /* Cache Game List: off in this harness, so every scan reads the folders */
+static int ioAbortRequested(void) { return 0; } /* no launch is stopping the worker here */
 
 /* Scripted device: which folder names refuse opendir, and with what errno. Opened folders are empty. */
 static const char *failPath1, *failPath2;

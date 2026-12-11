@@ -465,7 +465,7 @@ DEFERRED_PROGRESS_DRIVER = r"""
 @DEFERRED_START@
 
 static volatile int busy;
-static int gLastDeferredTimedOut, artDrained, submitStatus, submissions, frames, yields, finishOnFrame;
+static int gLastDeferredTimedOut, artDrained, submitStatus, submissions, frontSubmissions, frames, yields, finishOnFrame;
 static const char *expectedText;
 static bool expectedMenu;
 static clock_t ticks, previousFrame;
@@ -478,6 +478,7 @@ static void padRumbleFlush() {}
 static int cacheAbortMmceImageLoadsTimed(int) { return artDrained; }
 static int cacheCancelPendingImageLoadsTimed(int) { return artDrained; }
 static int ioPutRequest(int, void *) { submissions++; return submitStatus; }
+static int ioPutRequestFront(int, void *) { submissions++; frontSubmissions++; return submitStatus; }
 static bool updateStatus(char *status, int) { std::strcpy(status, "Progress"); return true; }
 static void guiRenderTextScreen(const char *text, bool drawMenu, bool updater) {
     assert(drawMenu == expectedMenu && !std::strcmp(text, expectedText));
@@ -498,6 +499,7 @@ struct DeferredIoWait {
     void *data_ = nullptr;
     bool (*updateStatus_)(char *, int) = updateStatus;
     bool updaterWait_ = true;
+    bool front_ = false;
     DeferredIoStart runWithMessage();
 };
 
@@ -507,7 +509,7 @@ static void prepare(int drained, int queued) {
     busy = gLastDeferredTimedOut = 1;
     artDrained = drained;
     submitStatus = queued;
-    ticks = previousFrame = submissions = frames = yields = finishOnFrame = 0;
+    ticks = previousFrame = submissions = frontSubmissions = frames = yields = finishOnFrame = 0;
     expectedText = "Progress";
     expectedMenu = false;
 }
@@ -538,7 +540,14 @@ int main() {
     expectedText = "Working";
     expectedMenu = true;
     assert(wait.runWithMessage() == DeferredIoStart::Submitted);
-    assert(!busy && !gLastDeferredTimedOut && submissions == 1 && frames == 1 && !yields);
+    assert(!busy && !gLastDeferredTimedOut && submissions == 1 && frames == 1 && !yields && !frontSubmissions);
+    // A save the user waits on goes ahead of the queued work (guiHandleDeferedSave): same wait, front of the queue.
+    prepare(0, IO_OK);
+    wait.front_ = true;
+    expectedText = "Working";
+    expectedMenu = true;
+    assert(wait.runWithMessage() == DeferredIoStart::Submitted);
+    assert(!busy && submissions == 1 && frontSubmissions == 1 && frames == 1 && !yields);
 }
 """
 

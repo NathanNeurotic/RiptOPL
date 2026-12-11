@@ -32,6 +32,7 @@
 #include "include/folderbrowse.h"
 #include "include/gamesource.h"
 #include "include/supportbase.h" /* sbCfgIndexArm */
+#include "include/ioman.h"       /* ioAbortRequested: a launch stops the pass */
 #include "include/favsupport.h" /* favGetItemSourceMode: Favorites from the Apps tab are apps */
 #ifdef RETROACHIEVEMENTS
 #include "include/rabadge.h"
@@ -373,6 +374,8 @@ void CfgTitles::refresh(item_list_t *support, int count)
                 config_set_t *config;
                 const char *title = NULL;
 
+                if (ioAbortRequested())
+                    break; /* a launch is stopping the worker: rows not read are not remembered (read[i] 0) */
                 if (untitledRow(support, i))
                     continue;
                 /* A PS1 row's disc id, which finds CFG/<id>.cfg, comes from the scan (PS1 games.bin), as a PS2

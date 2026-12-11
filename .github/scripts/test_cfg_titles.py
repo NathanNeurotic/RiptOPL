@@ -58,6 +58,7 @@ static int configGetStr(config_set_t *c, const char *key, const char **out) { as
 static void configFree(config_set_t *c) { (void)c; configFrees++; }
 static void guiLock(void) { locks++; }
 static void guiUnlock(void) { unlocks++; }
+static int ioAbortRequested(void) { return 0; } /* no launch is stopping the worker here */
 static void sbCfgIndexArm(int on) { cfgIndexArmed = on; }
 static int folderModeSupported(int mode) { return mode == BDM_MODE; }
 static int hideVcdPrefix;

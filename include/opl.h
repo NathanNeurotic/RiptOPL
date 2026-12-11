@@ -95,7 +95,8 @@ void deinitTerminal(int exception, int modeSelected);
 // Neutrino/POPSTARTER ELF) until sysLoadELFKeepIOP has opened the child.
 void deinitEx(int exception, int modeSelected, int modeSelected2);
 extern int gDeinitTerminal; // ALL/NONE device-cleanup policy; visual transition intent is separate.
-extern int gArtAbandoned;   // 1 when cacheEnd() could NOT join the art worker: a thread is still inside a
+extern int gArtAbandoned;   // 1 when cacheEnd() could NOT join the art worker (or the I/O worker did not stop
+                            // in time, ioQuiesce): a thread is still inside a
                             // device read while teardown proceeds. hddCleanUp skips its unmount and
                             // PDIOC_CLOSEALL when set -- see the comment there.
 // Enqueue a deferred list rebuild for every enabled page that has a list ring (libViewMarkAllDirty is

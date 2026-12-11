@@ -42,6 +42,8 @@ public:
     {
     }
     DeferredIoStart run();
+    // Queue the request right behind the running one (ioPutRequestFront) instead of at the tail.
+    void putFront() { front_ = true; }
 
 private:
     DeferredIoStart runWithMessage();
@@ -55,6 +57,7 @@ private:
     int timeoutMs_;
     bool (*updateStatus_)(char *, int) = nullptr;
     bool updaterWait_ = false;
+    bool front_ = false;
 };
 
 #endif

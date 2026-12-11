@@ -37,7 +37,10 @@
 #include "include/retrogem.h"
 #include "include/gamesource.h"
 #include "include/ps1idcache.h" // the scan-time PS1 id cache (games.bin model)
-#include "include/mcfile.h"  // card writes: both path spellings, short writes, keep-old-on-failure
+#include "include/ps1settle.h"  // the scan's disc-read budget; the rest is read while the menu is idle
+#include "include/diaglog.h"    // per-scan PS1 id counts for DIAG.TXT
+#include <time.h>
+#include "include/mcfile.h" // card writes: both path spellings, short writes, keep-old-on-failure
 
 VcdSupport gVcdSupport;
 
@@ -389,17 +392,22 @@ void VcdSupport::noteScanDir(const char *name, const char *dirPath, int kind)
     memoCount_++;
 }
 
-void VcdSupport::invalidateGameIds()
+void VcdSupport::invalidateGameIds(const char *rootPrefix)
 {
-    memoCount_ = 0;
+    const size_t prefixLen = rootPrefix != NULL ? strlen(rootPrefix) : 0;
     for (int b = 0; b < kMemoBuckets; b++) {
-        vcd_id_memo_t *m = memo_[b];
-        memo_[b] = NULL;
-        while (m != NULL) {
-            vcd_id_memo_t *next = m->next;
+        vcd_id_memo_t **at = &memo_[b];
+        while (*at != NULL) {
+            vcd_id_memo_t *m = *at;
+            if (prefixLen != 0 && (m->dir == NULL || strncmp(m->dir, rootPrefix, prefixLen) != 0)) {
+                at = &m->next;
+                continue;
+            }
+            *at = m->next;
             free(m->dir);
             free(m);
-            m = next;
+            if (memoCount_ > 0)
+                memoCount_--;
         }
     }
 }
@@ -407,6 +415,11 @@ void VcdSupport::invalidateGameIds()
 void vcdInvalidateGameIds(void)
 {
     gVcdSupport.invalidateGameIds();
+}
+
+void vcdInvalidateGameIdsUnder(const char *rootPrefix)
+{
+    gVcdSupport.invalidateGameIds(rootPrefix);
 }
 
 // DISPLAY ONLY, and lazy. Returns 1 and writes the disc's own id, or 0 when there is none to show.
@@ -556,13 +569,13 @@ void VcdSupport::seedRowId(const char *name, int kind, const char *sourceRoot, c
     m->retries = 0;
 }
 
-void VcdSupport::settleRowId(ps1_id_cache_t *cache, const char *key, const char *name, int kind, const char *sourceRoot, int image)
+int VcdSupport::settleRowId(ps1_id_cache_t *cache, const char *key, const char *name, int kind, const char *sourceRoot, int image, int mayRead)
 {
     char id[VCD_ID_MAX] = "";
     int flags = 0, cachedImage = 0;
 
     if (name == NULL || key == NULL)
-        return;
+        return PS1_SETTLE_KNOWN;
     int hit = ps1CacheLookup(cache, key, &flags, &cachedImage, id, sizeof(id));
     // The name carries the id, as PS2 file names do: trust it, read nothing. An Ember row still keeps
     // its record, for the folder probe the next scan skips.
@@ -570,19 +583,25 @@ void VcdSupport::settleRowId(ps1_id_cache_t *cache, const char *key, const char 
     if (vcdExtractGameId(name, parsed, sizeof(parsed))) {
         if (kind == PS1_ROW_CUE)
             ps1CachePut(cache, key, hit ? flags : 0, image, hit ? id : "");
-        return;
+        return PS1_SETTLE_KNOWN;
     }
     if (hit && (flags & PS1C_ID_KNOWN)) {
         seedRowId(name, kind, sourceRoot, id);
         if (cachedImage != image)
             ps1CachePut(cache, key, flags, image, id);
-        return;
+        return PS1_SETTLE_KNOWN;
     }
+    // The disc is needed. A scan past its read budget lists the row now and leaves the read to the idle slices
+    // (ps1settle.cpp); its record, if any, was marked seen by the lookup above, so the scan keeps it.
+    if (!mayRead)
+        return PS1_SETTLE_DEFERRED;
     resolveRowId(name, kind, id, sizeof(id), sourceRoot);
     vcd_id_memo_t *m = idMemoFind(name, kind, sourceRoot);
-    if (m != NULL && m->state == VCD_ID_RESOLVED)
+    if (m != NULL && m->state == VCD_ID_RESOLVED) {
         ps1CachePut(cache, key, PS1C_ID_KNOWN, image, m->id);
-    else if (m != NULL && m->state == VCD_ID_ABSENT)
+        return PS1_SETTLE_READ_ID;
+    }
+    if (m != NULL && m->state == VCD_ID_ABSENT)
         ps1CachePut(cache, key, PS1C_ID_KNOWN, image, "");
     else {
         // Nothing yet: a busy device or a disc with no id look the same from here. Try again on the next
@@ -593,6 +612,7 @@ void VcdSupport::settleRowId(ps1_id_cache_t *cache, const char *key, const char 
         else
             ps1CachePut(cache, key, tries << PS1C_TRIES_SHIFT, image, "");
     }
+    return PS1_SETTLE_READ_NONE;
 }
 
 // ---- Async display-id resolution for the caption (issue #380, step-170) -------------------------
@@ -1378,15 +1398,33 @@ static void vcdSettleScanIds(const char *devPrefix, const base_game_info_t *game
     ps1_id_cache_t *cache = ps1CacheOpen(path);
     if (cache == NULL)
         return;
+    // Discs are read for PS1_SETTLE_SCAN_MS at most; the rest are listed now and read while the menu is idle.
+    const clock_t start = clock();
+    int known = 0, read = 0, deferred = 0;
+    ps1SettleScanBegin(path);
     for (int i = 0; i < count; i++) {
+        if (ioAbortRequested()) { // a launch is stopping the worker: leave, and write nothing
+            ps1CacheDiscard(cache);
+            return;
+        }
         if (!vcdBuildPopsDir(devPrefix, games[i].vcdFolder, dirPath, sizeof(dirPath)))
             continue;
         // POPS and POPS0 can hold same-named files that are different games: the folder is in the key.
         snprintf(key, sizeof(key), "%u:%s", (unsigned)games[i].vcdFolder, games[i].name);
-        gVcdSupport.settleRowId(cache, key, games[i].name, PS1_ROW_VCD, dirPath, 0);
+        const int r = gVcdSupport.settleRowId(cache, key, games[i].name, PS1_ROW_VCD, dirPath, 0, ps1SettleScanMayRead());
+        if (r == VcdSupport::PS1_SETTLE_DEFERRED) {
+            ps1SettleDefer(path, key, games[i].name, PS1_ROW_VCD, dirPath, 0);
+            deferred++;
+        } else if (r == VcdSupport::PS1_SETTLE_KNOWN)
+            known++;
+        else
+            read++;
     }
     if (ps1CacheClose(cache) != 0)
         LOG("[VCD] could not write %s (errno %d); ids are read again next session\n", path, errno);
+    if (read > 0 || deferred > 0)
+        diagLog("list: PS1 ids %s: %d known, %d read, %d left for idle (%d ms)", path, known, read, deferred,
+                (int)((clock() - start) / (CLOCKS_PER_SEC / 1000)));
 }
 
 int vcdFillGameList(const char *devPrefix, base_game_info_t **outGames)

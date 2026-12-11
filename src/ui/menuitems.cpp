@@ -508,7 +508,7 @@ void itemExecFav(struct menu_item *curMenu)
     }
 
     sfxPlay(SFX_CONFIRM);
-    ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&loadFavourites));
+    ioPutRequestNamed(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&loadFavourites), "Favourites");
 }
 
 void itemExecTriangle(struct menu_item *curMenu)

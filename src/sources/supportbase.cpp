@@ -403,6 +403,10 @@ static int scanForISO(char *path, char type, struct game_list_t **glist, struct 
         return count;
     }
 
+    // The rows this call adds go on the front of *glist: a scan stopped part way takes back exactly those.
+    struct game_list_t *const entryHead = *glist;
+    int stopped = 0;
+
     errno = 0; // so the failure branch reads THIS opendir's errno
     if ((dir = opendir(path)) != NULL) {
         int pathLen = snprintf(fullpath, sizeof(fullpath), "%s", path);
@@ -414,6 +418,11 @@ static int scanForISO(char *path, char type, struct game_list_t **glist, struct 
         fullpath[base_path_len] = '/';
 
         while ((dirent = readdir(dir)) != NULL) {
+            // A launch or exit is stopping the worker: no more disc probes for a menu about to go.
+            if (ioAbortRequested()) {
+                stopped = 1;
+                break;
+            }
             int NameLen;
             int format = isValidIsoName(dirent->d_name, &NameLen);
 
@@ -514,6 +523,20 @@ static int scanForISO(char *path, char type, struct game_list_t **glist, struct 
         sbReadListErrno = errno;
         if (cacheLoaded)
             freeISOGameListCache(&cache);
+        return -1;
+    }
+
+    // Stopped part way: a partial list must not become this folder's games.bin, so it is not written, and the
+    // scan reports a failed read (the caller keeps the list it had).
+    if (stopped) {
+        while (*glist != entryHead) {
+            struct game_list_t *next = (*glist)->next;
+            free(*glist);
+            *glist = next;
+        }
+        if (cacheLoaded)
+            freeISOGameListCache(&cache);
+        sbReadListErrno = EINTR;
         return -1;
     }
 

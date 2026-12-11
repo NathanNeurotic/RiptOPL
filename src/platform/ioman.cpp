@@ -1,7 +1,8 @@
 #include "include/opl.h"
 #include "include/ioman.h"
 #include "include/ioqueue.h"
-#include "include/util.h" // delay() -- bounded drain in ioBlockOpsTimed
+#include "include/util.h"    // delay() -- bounded drain in ioBlockOpsTimed
+#include "include/diaglog.h" // slow requests and the launch quiesce go to DIAG.TXT
 #include <kernel.h>
 #include <stdarg.h>
 #include <delaythread.h> // DelayThread -- ioInit waits for a previous worker to leave
@@ -138,15 +139,29 @@ void IoQueue::workerLoop()
                 break;
 
             Request *req = head_;
+            currentType_ = req->type;
+            currentData_ = req->data;
+            currentName_ = req->name;
+            currentSince_ = clock();
             current_ = req;
             process(req);
+
+            // DIAG.TXT: every request that held the worker long enough to hold up a list, a save or a launch,
+            // so a hardware log says where the time went (which device's list, which driver load). Named here,
+            // while this thread still owns req, and logged after the queue lock is released. Not by the app's
+            // describer once a handoff is stopping the worker: a request that outlived ioQuiesce's wait returns
+            // after the pages it would name were torn down (quiesce already logged what was running).
+            const clock_t took = clock() - currentSince_;
+            char slow[64];
+            slow[0] = '\0';
+            if (took >= (clock_t)(CLOCKS_PER_SEC * 2 / 5))
+                describe(req->type, req->data, req->name, slow, sizeof(slow), !abort_);
 
             // lock the queue tip as well now
             WaitSema(endSema_);
             current_ = NULL;
 
-            if (req->type > 0 && req->type < IO_REQ_TYPE_COUNT && pendingByType_[req->type] > 0)
-                pendingByType_[req->type]--;
+            unlinkedLocked(req);
 
             // can't be sure if the request was
             head_ = req->next;
@@ -156,6 +171,9 @@ void IoQueue::workerLoop()
                 tail_ = NULL;
 
             SignalSema(endSema_);
+
+            if (slow[0] != '\0')
+                diagLog("io: %s took %d ms%s", slow, (int)(took / (CLOCKS_PER_SEC / 1000)), abort_ ? " (stopping)" : "");
         }
         SignalSema(procSema_);
     }
@@ -166,6 +184,7 @@ void IoQueue::workerLoop()
         head_ = head_->next;
         free(req);
     }
+    queued_ = queuedBackground_ = 0;
 
     // delete the semaphores
     DeleteSema(procSema_);
@@ -200,12 +219,14 @@ void IoQueue::start()
     }
     // The new worker starts with an open queue, whatever the previous session left behind.
     blocked_ = 0;
+    abort_ = 0;
 
     terminate_ = 0;
     handlerCount_ = 0;
     head_ = NULL;
     tail_ = NULL;
     current_ = NULL;
+    queued_ = queuedBackground_ = 0;
 
     threadId_ = 0;
 
@@ -256,7 +277,7 @@ void IoQueue::start()
 
 // Link a request at the queue tail. Caller holds endSema_ (and has checked blocked_ and the
 // handler); the caller also wakes the worker once the semaphore is released.
-int IoQueue::appendLocked(int type, void *data)
+int IoQueue::appendLocked(int type, void *data, const char *name, bool background)
 {
     // We don't have to lock the tip of the queue...
     // If it exists, it won't be touched, if it does not exist, it is not being processed
@@ -276,15 +297,30 @@ int IoQueue::appendLocked(int type, void *data)
     req->next = NULL;
     req->type = type;
     req->data = data;
+    req->name = name;
+    req->background = background;
 
     if (type > 0 && type < IO_REQ_TYPE_COUNT) {
         pendingByType_[type]++;
         totalByType_[type]++;
     }
+    queued_++;
+    if (background)
+        queuedBackground_++;
     return IO_OK;
 }
 
-int IoQueue::put(int type, void *data)
+void IoQueue::unlinkedLocked(const Request *req)
+{
+    if (req->type > 0 && req->type < IO_REQ_TYPE_COUNT && pendingByType_[req->type] > 0)
+        pendingByType_[req->type]--;
+    if (queued_ > 0)
+        queued_--;
+    if (req->background && queuedBackground_ > 0)
+        queuedBackground_--;
+}
+
+int IoQueue::put(int type, void *data, const char *name, bool background)
 {
     int result;
 
@@ -296,7 +332,7 @@ int IoQueue::put(int type, void *data)
         return IO_ERR_INVALID_HANDLER;
 
     WaitSema(endSema_);
-    result = appendLocked(type, data);
+    result = appendLocked(type, data, name, background);
     SignalSema(endSema_);
 
     // Worker thread cannot wake itself up (WakeupThread will return an error), but it will find the new request before sleeping.
@@ -328,6 +364,119 @@ int IoQueue::putUnlessWaiting(int type, void *data)
     if (!found && result == IO_OK)
         WakeupThread(threadId_);
     return result;
+}
+
+int IoQueue::putFront(int type, void *data)
+{
+    if (blocked_)
+        return IO_ERR_IO_BLOCKED;
+    if (!findHandler(type))
+        return IO_ERR_INVALID_HANDLER;
+
+    // Never in front of the head: the worker reads head_ before it marks it running, so a node linked ahead of it
+    // could be skipped and lost. Right behind it is the earliest place that is always safe.
+    Request *req = static_cast<Request *>(malloc(sizeof(Request)));
+    if (req == NULL)
+        return IO_ERR_TOO_MANY_REQUESTS;
+    req->type = type;
+    req->data = data;
+    req->name = NULL;
+    req->background = false;
+    WaitSema(endSema_);
+    if (head_ == NULL) {
+        req->next = NULL;
+        head_ = tail_ = req;
+    } else {
+        req->next = head_->next;
+        head_->next = req;
+        if (tail_ == head_)
+            tail_ = req;
+    }
+    if (type > 0 && type < IO_REQ_TYPE_COUNT) {
+        pendingByType_[type]++;
+        totalByType_[type]++;
+    }
+    queued_++;
+    SignalSema(endSema_);
+    WakeupThread(threadId_);
+    return IO_OK;
+}
+
+void IoQueue::describe(int type, void *data, const char *name, char *out, int size, bool useDescriber)
+{
+    if (name != NULL)
+        snprintf(out, size, "%s", name);
+    else if (!useDescriber || describer_ == NULL || !describer_(type, data, out, size))
+        snprintf(out, size, type == IO_MENU_UPDATE_DEFFERED ? "list" : "task %p", data);
+}
+
+int IoQueue::describeCurrent(char *out, int size)
+{
+    if (out == NULL || size <= 0)
+        return -1;
+    out[0] = '\0';
+    // One read of each: the worker rewrites them when it takes the next request.
+    const int type = currentType_;
+    void *data = currentData_;
+    const char *name = currentName_;
+    const clock_t since = currentSince_;
+    if (current_ == NULL)
+        return -1;
+    describe(type, data, name, out, size);
+    return (int)((clock() - since) / (CLOCKS_PER_SEC / 1000));
+}
+
+int IoQueue::quiesce(int timeoutMs, void (*waitFrame)(const char *status))
+{
+    // No new work from here on, and the queued work is for a menu about to be torn down: drop it instead of
+    // running it. The old drain RAN every queued request first -- a list rebuild for each device still waiting,
+    // each a whole device scan -- and a launch with a few of those queued used up its whole budget and then tore
+    // the devices down under the one still running. Only the head stays: the worker may already hold it.
+    blocked_ = 1;
+    abort_ = 1;
+    int dropped = 0;
+    WaitSema(endSema_);
+    if (head_ != NULL) {
+        Request *req = head_->next;
+        while (req != NULL) {
+            Request *next = req->next;
+            unlinkedLocked(req);
+            free(req);
+            dropped++;
+            req = next;
+        }
+        head_->next = NULL;
+        tail_ = head_;
+    }
+    SignalSema(endSema_);
+
+    // Then wait for the worker to be idle. This thread SLEEPS between looks (DelayThread), so the worker gets the
+    // CPU whatever priority this one runs at (2 under a HIRES mode); the old drain spun a NOP loop instead.
+    const clock_t start = clock();
+    const clock_t limit = (clock_t)timeoutMs * (CLOCKS_PER_SEC / 1000);
+    clock_t lastFrame = start;
+    char first[64] = "";
+    describeCurrent(first, sizeof(first));
+    while (head_ != NULL) {
+        const clock_t now = clock();
+        if (timeoutMs >= 0 && now - start >= limit)
+            break;
+        if (waitFrame != NULL && now - start >= CLOCKS_PER_SEC && now - lastFrame >= CLOCKS_PER_SEC / 4) {
+            char what[64], status[96];
+            const int ms = describeCurrent(what, sizeof(what));
+            if (ms >= 0)
+                snprintf(status, sizeof(status), "%s (%d s)", what, ms / 1000);
+            else
+                snprintf(status, sizeof(status), "...");
+            waitFrame(status);
+            lastFrame = clock();
+        }
+        DelayThread(10 * 1000);
+    }
+    const int idle = head_ == NULL;
+    diagLog("io: stop for handoff %s in %d ms (%d queued dropped%s%s)", idle ? "done" : "TIMED OUT",
+            (int)((clock() - start) / (CLOCKS_PER_SEC / 1000)), dropped, first[0] ? ", running " : "", first);
+    return idle;
 }
 
 void IoQueue::stop()
@@ -392,6 +541,7 @@ int IoQueue::blockOps(int block, int timeoutTicks)
         // now all io should be blocked
     } else if (!block && blocked_) {
         blocked_ = 0;
+        abort_ = 0;
     }
 
     return IO_OK;
@@ -422,6 +572,46 @@ int ioPutRequest(int type, void *data)
 int ioPutRequestUnlessWaiting(int type, void *data)
 {
     return gQueue.putUnlessWaiting(type, data);
+}
+
+int ioPutRequestNamed(int type, void *data, const char *name)
+{
+    return gQueue.put(type, data, name);
+}
+
+int ioPutRequestBackground(int type, void *data, const char *name)
+{
+    return gQueue.put(type, data, name, true);
+}
+
+int ioHasForegroundRequests(void)
+{
+    return gQueue.hasForeground() ? 1 : 0;
+}
+
+int ioPutRequestFront(int type, void *data)
+{
+    return gQueue.putFront(type, data);
+}
+
+int ioQuiesce(int timeoutMs, void (*waitFrame)(const char *status))
+{
+    return gQueue.quiesce(timeoutMs, waitFrame);
+}
+
+int ioAbortRequested(void)
+{
+    return gQueue.abortRequested() ? 1 : 0;
+}
+
+int ioDescribeCurrent(char *out, int size)
+{
+    return gQueue.describeCurrent(out, size);
+}
+
+void ioSetDescriber(int (*describer)(int type, void *data, char *out, int size))
+{
+    gQueue.setDescriber(describer);
 }
 
 void ioEnd(void)

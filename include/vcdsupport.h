@@ -76,6 +76,10 @@ void vcdRequestDisplayId(const char *name, int kind, const char *sourceRoot = NU
 // Forget every remembered id and scan directory, so swapped media is not described by the previous
 // disc. Cheap: ids re-resolve lazily as rows are settled on.
 void vcdInvalidateGameIds(void);
+// As vcdInvalidateGameIds, for the rows scanned under one kind of root only ("mass": the BDM devices, whose slots a
+// hotplug can hand to another stick). The UDPFS, SMB, MMCE and HDD rows keep their ids: nothing about them changed,
+// and only a periodic rescan would give them back.
+void vcdInvalidateGameIdsUnder(const char *rootPrefix);
 
 // Resolve only the final memory-card POPSTARTER.ELF tier. This performs no custom-path or
 // game-device probing, so callers that already attempted those tiers can fall back without
@@ -330,6 +334,14 @@ class VcdSupport
 public:
     static constexpr int kMemoBuckets = 256; // memo rows hashed by name: a lookup walks one short chain
 
+    // What settleRowId did with a row.
+    enum {
+        PS1_SETTLE_DEFERRED = 0,  // the row needs a disc read and none was allowed
+        PS1_SETTLE_KNOWN = 1,     // answered without a read (the name carries the id, or the cache knew it)
+        PS1_SETTLE_READ_NONE = 2, // the disc was read and gave no id (yet)
+        PS1_SETTLE_READ_ID = 3,   // the disc was read and gave its id
+    };
+
     // ---- disc-id memo + async resolve slot (#380) ----
     // Scan-side hook: remember which directory a scanned PS1 row lives in (STRING WORK ONLY -- the
     // scan path must never touch the device). A .VCD row passes its directory, a .CUE row the device
@@ -337,7 +349,7 @@ public:
     void noteScanDir(const char *name, const char *dirPath, int kind = PS1_ROW_VCD);
     // Forget every remembered id and scan directory, so swapped media is not described by the
     // previous disc. Cheap: ids re-resolve lazily as rows are settled on.
-    void invalidateGameIds();
+    void invalidateGameIds(const char *rootPrefix = NULL); // NULL: every row
     // Render-thread half: returns the ALREADY-resolved id from the memo, 0 if not yet resolved.
     // Never touches the device, never queues -- safe to call every frame.
     // Ask for a row's id to be resolved off-thread (one queued resolve per row per session,
@@ -351,8 +363,10 @@ public:
     int resolveRowId(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL);
     // Scan-time half of the PS1 id cache: answer the row from the cache file when it is there (no device
     // IO), else read its disc once and record the answer. A row whose name carries an id needs neither.
-    // I/O thread only (the list scan). image is the Ember folder probe's CUE_IMAGE_* (0 for a VCD).
-    void settleRowId(struct ps1_id_cache *cache, const char *key, const char *name, int kind, const char *sourceRoot, int image);
+    // I/O thread only (the list scan and the idle slices, ps1settle.cpp). image is the Ember folder probe's
+    // CUE_IMAGE_* (0 for a VCD). With mayRead 0 a row that needs its disc is left alone: PS1_SETTLE_DEFERRED,
+    // and the caller hands it to ps1SettleDefer. Returns PS1_SETTLE_*.
+    int settleRowId(struct ps1_id_cache *cache, const char *key, const char *name, int kind, const char *sourceRoot, int image, int mayRead = 1);
     // Seed a row's memo entry from a cached answer (id "" = the disc has none).
     void seedRowId(const char *name, int kind, const char *sourceRoot, const char *id);
 

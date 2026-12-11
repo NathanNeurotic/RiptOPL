@@ -261,6 +261,16 @@ int ps1CacheClose(ps1_id_cache_t *c)
     return rc;
 }
 
+int ps1CacheCloseKeep(ps1_id_cache_t *c)
+{
+    if (c == NULL)
+        return 0;
+    for (int b = 0; b < kBuckets; b++)
+        for (ps1c_rec *r = c->bucket[b]; r != NULL; r = r->next)
+            r->seen = 1;
+    return ps1CacheClose(c);
+}
+
 void ps1CacheDiscard(ps1_id_cache_t *c)
 {
     if (c != NULL)

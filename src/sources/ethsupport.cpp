@@ -912,7 +912,7 @@ void EthSource::init(item_list_t *itemList)
         gEthSupport.ps1Games() = NULL;
         (*ethInstance()).delay = gArtDelay;
         gNetworkStartup = ERROR_ETH_NOT_STARTED;
-        ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&smbLoadModules));
+        ioPutRequestNamed(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&smbLoadModules), "SMB drivers");
         (*ethInstance()).enabled = 1;
     }
 }
@@ -1518,7 +1518,7 @@ void EthSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
         gEthSupport.ps1ScanRetries() = 0;
         gEthSupport.ps1Rescan() = 1;
         ioPutRequest(IO_MENU_UPDATE_DEFFERED, &(*ethInstance()).mode); // clear the share list
-        ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&ethInitSMB));
+        ioPutRequestNamed(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&ethInitSMB), "SMB connect");
         ioPutRequest(IO_MENU_UPDATE_DEFFERED, &(*ethInstance()).mode); // reload the game list
         return;
     }

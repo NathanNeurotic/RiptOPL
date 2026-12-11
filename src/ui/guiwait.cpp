@@ -93,7 +93,7 @@ DeferredIoStart DeferredIoWait::runWithMessage()
     // A rejected request never runs, so nothing will ever clear *flag_ -- without this the loop below
     // would spin forever on a queue-full/failed put. Clear it here so the caller falls into its
     // normal failure path instead of hanging.
-    const int submitResult = ioPutRequest(type_, data_);
+    const int submitResult = front_ ? ioPutRequestFront(type_, data_) : ioPutRequest(type_, data_);
     if (submitResult != IO_OK) {
         if (updaterWait_)
             diagLog("Update: worker request rejected (queue status %d)", submitResult);
@@ -229,6 +229,13 @@ DeferredIoStart guiHandleDeferedIO(volatile int *ptr, const char *message, int t
     return wait.run();
 }
 
+DeferredIoStart guiHandleDeferedSave(volatile int *ptr, const char *message, void *data, int timeoutMs)
+{
+    DeferredIoWait wait(ptr, message, IO_CUSTOM_SIMPLEACTION, data, timeoutMs, nullptr, false);
+    wait.putFront();
+    return wait.run();
+}
+
 void guiGameHandleDeferedIO(int *ptr, struct UIItem *ui, int type, void *data)
 {
     DeferredIoWait wait(ptr, ui, type, data);
@@ -283,6 +290,19 @@ void guiRenderHandoffStep(int step, int frames)
         guiDrawLoadingIcon(step * 2, 0x80, true);
         guiEndFrame();
     }
+}
+
+void guiRenderHandoffStatus(int step, const char *status)
+{
+    // Called a few times a second while the handoff waits: the icon keeps turning, so the wait reads as work.
+    static unsigned int turn;
+    guiStartFrame();
+    rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, gColBlack);
+    guiDrawLoadingIcon(step * 2 + (int)(turn++ >> 1), 0x80, true);
+    // Dim, small and out of the way: it only matters when the wait is long enough to read it.
+    if (status != NULL && status[0] != '\0' && gTheme != NULL)
+        fntRenderString(gTheme->fonts[0], 24, gGuiScreenHeight - 44, ALIGN_LEFT, 0, 0, status, GS_SETREG_RGBA(0x60, 0x60, 0x60, 0x80));
+    guiEndFrame();
 }
 
 void guiRenderTextScreen(const char *message, bool drawMenu, bool updaterWait)

@@ -2264,6 +2264,8 @@ int BdmSource::textId(item_list_t *itemList)
     int mode = _STR_BDM_GAMES;
 
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
+    if (pDeviceData == NULL) // a slot torn down or never allocated; the HUD and DIAG.TXT name pages too
+        return mode;
 
     if (bdmDriverIsUSB(pDeviceData->bdmDriver))
         mode = _STR_USB_GAMES;

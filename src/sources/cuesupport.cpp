@@ -21,6 +21,9 @@
 #include <sys/stat.h>
 
 #include "include/ps1idcache.h"
+#include "include/ps1settle.h" // the scan's disc-read budget; the rest is read while the menu is idle
+#include "include/diaglog.h"
+#include <time.h>
 #include "include/opl.h"        // pulls <dirent.h> (opendir/readdir/DIR) + strcasecmp, like vcdsupport.c
 #include "include/ioman.h"      // LOG
 #include "include/textures.h"   // texDiscoverLoad + ERR_BAD_FILE (folder cover fallback)
@@ -1124,6 +1127,11 @@ static int cueFillGameListUnsorted(const char *devPrefix, base_game_info_t **out
     }
     memset(games, 0, n * sizeof(base_game_info_t));
 
+    // Discs are read for PS1_SETTLE_SCAN_MS at most; the rest are listed now and read while the menu is idle.
+    const clock_t settleStart = clock();
+    int known = 0, read = 0, deferred = 0;
+    if (cueScanCache != NULL)
+        ps1SettleScanBegin(cachePath);
     for (i = 0; i < n; i++) {
         // IDENTITY is the folder name, and it stays the folder name: it is Ember's launch argument,
         // and art / per-game CFG / favourites all key off it. Exactly the discipline the VCD rows
@@ -1138,13 +1146,31 @@ static int cueFillGameListUnsorted(const char *devPrefix, base_game_info_t **out
         // RetroGEM art/CFG id for this row resolves lazily from here, never on the scan path.
         gVcdSupport.noteScanDir(entries[i].name, devPrefix, PS1_ROW_CUE);
         // Settle the id now, from the cache or one disc read (VcdSupport::settleRowId), so browsing
-        // never reads a disc. The record also keeps the image kind for the next scan's listing.
-        if (cueScanCache != NULL)
-            gVcdSupport.settleRowId(cueScanCache, entries[i].name, entries[i].name, PS1_ROW_CUE, devPrefix, entries[i].image);
+        // never reads a disc. The record also keeps the image kind for the next scan's listing. Past the
+        // scan's read budget the row is listed now and its disc read while the menu is idle (ps1settle.cpp).
+        // A launch stopping the worker ends the settling: nothing more is read, and the cache is not written.
+        if (cueScanCache != NULL && ioAbortRequested()) {
+            ps1CacheDiscard(cueScanCache);
+            cueScanCache = NULL;
+        }
+        if (cueScanCache != NULL) {
+            const int r = gVcdSupport.settleRowId(cueScanCache, entries[i].name, entries[i].name, PS1_ROW_CUE, devPrefix,
+                                                  entries[i].image, ps1SettleScanMayRead());
+            if (r == VcdSupport::PS1_SETTLE_DEFERRED) {
+                ps1SettleDefer(cachePath, entries[i].name, entries[i].name, PS1_ROW_CUE, devPrefix, entries[i].image);
+                deferred++;
+            } else if (r == VcdSupport::PS1_SETTLE_KNOWN)
+                known++;
+            else
+                read++;
+        }
     }
     if (cueScanCache != NULL && ps1CacheClose(cueScanCache) != 0)
         LOG("[CUE] could not write the Ember id cache (errno %d); ids are read again next session\n", errno);
     cueScanCache = NULL;
+    if (read > 0 || deferred > 0)
+        diagLog("list: PS1 ids %s: %d known, %d read, %d left for idle (%d ms)", cachePath, known, read, deferred,
+                (int)((clock() - settleStart) / (CLOCKS_PER_SEC / 1000)));
 
     free(entries);
     // The replacement is complete: only now release the published last-good list. On allocation or

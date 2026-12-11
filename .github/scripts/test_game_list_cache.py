@@ -93,6 +93,7 @@ struct game_cache_list
 static int gGameListCache;
 static int gEnableFolderNav;
 static int sbListCacheReadOnly;
+static int ioAbortRequested(void) { return 0; } /* no launch is stopping the worker here */
 
 /* Scripted device: two folders of ISO names, and the games.bin each folder holds (written by the
    real updateISOGameList through the FILE stubs below). */
