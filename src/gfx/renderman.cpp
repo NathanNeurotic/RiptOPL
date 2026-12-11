@@ -24,107 +24,6 @@ s32 guiThreadID; // the thread that waits in endFrame for the VSync to wake it (
 
 static Renderer gRenderer;
 
-// ---- HIRES interrupt watch -------------------------------------------------------------------------------------
-// gsKit's HIRES mode runs every pass from HSync interrupts (INTC_GS). Its handler clears GS_CSR.HSINT and returns.
-// INTC_GS fires on a rising edge of (GS_CSR & ~GS_IMR), so an HSync that lands while the handler is still running
-// leaves HSINT set with no new edge, and INTC_GS never fires again: the DMA thread waits on HSync and the GUI thread
-// on VSync for good (a 1080i freeze during device scans, seen on hardware). Two small handlers keep that from sticking:
-//   - after gsKit's own INTC_GS handler, a still-set HSINT is turned into a fresh edge (mask and unmask HSync);
-//   - on VBlank start, if INTC_GS has been silent for two whole fields, HSINT is cleared and HSync re-armed.
-// VSINT is left to gsKit. Both handlers exist only while a HIRES mode is up.
-namespace {
-constexpr u64 kGsCsrHsint = 1u << 2;
-constexpr u64 kGsImrHsMask = 1u << 10;
-// INTC_MASK: bit n set = EE interrupt cause n enabled.
-inline bool rmIntcEnabled(int cause) { return (*(volatile u32 *)0x1000F010 & (1u << cause)) != 0; }
-
-struct HiresIrqWatch
-{
-    int gsId = -1;
-    int vblankId = -1;
-    bool vblankWasOn = true; // INTC_VBLANK_S's state before the watch: the game loader must get it back as it was
-    volatile u32 gsCount = 0;
-    u32 seenCount = 0;
-    u32 silentFields = 0;
-};
-HiresIrqWatch gHiresIrq;
-
-int rmHiresAfterGs(int cause)
-{
-    (void)cause;
-    gHiresIrq.gsCount++;
-    if (*GS_CSR & kGsCsrHsint) {
-        const u64 imr = iGsGetIMR();
-        iGsPutIMR(imr | kGsImrHsMask);
-        iGsPutIMR(imr);
-    }
-    ExitHandler();
-    return 0;
-}
-
-int rmHiresOnVBlank(int cause)
-{
-    (void)cause;
-    const u32 now = gHiresIrq.gsCount;
-    if (now != gHiresIrq.seenCount) {
-        gHiresIrq.seenCount = now;
-        gHiresIrq.silentFields = 0;
-    } else if (++gHiresIrq.silentFields >= 2) {
-        const u64 imr = iGsGetIMR();
-        iGsPutIMR(imr | kGsImrHsMask);
-        *GS_CSR = kGsCsrHsint; // write 1 to clear
-        iGsPutIMR(imr & ~kGsImrHsMask);
-        iEnableIntc(INTC_GS);
-        gHiresIrq.silentFields = 0;
-    }
-    ExitHandler();
-    return 0;
-}
-
-void rmHiresIrqWatchStart()
-{
-    const int was = DIntr();
-    gHiresIrq.gsCount = 0;
-    gHiresIrq.seenCount = 0;
-    gHiresIrq.silentFields = 0;
-    if (gHiresIrq.gsId < 0)
-        gHiresIrq.gsId = AddIntcHandler(INTC_GS, rmHiresAfterGs, -1); // -1: after gsKit's handler
-    if (gHiresIrq.gsId >= 0 && gHiresIrq.vblankId < 0) {
-        gHiresIrq.vblankWasOn = rmIntcEnabled(INTC_VBLANK_S);
-        gHiresIrq.vblankId = AddIntcHandler(INTC_VBLANK_S, rmHiresOnVBlank, 0);
-        if (gHiresIrq.vblankId >= 0)
-            EnableIntc(INTC_VBLANK_S);
-    }
-    if (was)
-        EIntr();
-}
-
-void rmHiresIrqWatchStop()
-{
-    const int was = DIntr();
-    if (gHiresIrq.vblankId >= 0) {
-        RemoveIntcHandler(INTC_VBLANK_S, gHiresIrq.vblankId);
-        gHiresIrq.vblankId = -1;
-        // 1.0.7 never enabled this line; leaving it on hands ee_core an interrupt it did not ask for.
-        if (!gHiresIrq.vblankWasOn)
-            DisableIntc(INTC_VBLANK_S);
-        gHiresIrq.vblankWasOn = true;
-    }
-    if (gHiresIrq.gsId >= 0) {
-        RemoveIntcHandler(INTC_GS, gHiresIrq.gsId);
-        gHiresIrq.gsId = -1;
-    }
-    if (was)
-        EIntr();
-}
-
-int rmThreadPriority(int thread)
-{
-    ee_thread_status_t status;
-    return (thread >= 0 && ReferThreadStatus(thread, &status) >= 0) ? status.current_priority : -1;
-}
-} // namespace
-
 
 constexpr int NUM_RM_VMODES = 20;
 constexpr int RM_VMODE_AUTO = 0;
@@ -284,10 +183,7 @@ void Renderer::endFrame(bool updaterWait)
             // release pixels or reuse buffers still referenced by DMA.
             const clock_t start = clock();
             bool reported = false;
-            // GS_CSR_FINISH has no outer parentheses ("((*GS_CSR) >> 1)&1"), so !(GS_CSR_FINISH) parsed as
-            // (!(*GS_CSR >> 1)) & 1 and left this wait early whenever any higher CSR bit was set.
-            constexpr u64 finish = 1u << 1;
-            while (!(*GS_CSR & finish)) {
+            while (!(GS_CSR_FINISH)) {
                 if (!reported && (clock_t)(clock() - start) >= CLOCKS_PER_SEC) {
                     diagLog("Update: GS FINISH still pending after 1 s");
                     reported = true;
@@ -365,7 +261,6 @@ static int rmOnVSync(int cause)
 
 void Renderer::init()
 {
-    renderThread_ = GetThreadId();
     short int mode = gsKit_check_rom();
 
     rm_mode_table[RM_VMODE_AUTO].mode = mode;
@@ -461,31 +356,18 @@ int Renderer::setMode(int force)
             // other _gsKit_create_passes caller is gsKit_hires_set_bg, which OPL never calls (and
             // must not casually: a bg texture replaces the baked clear entirely).
             gsGlobal->PrimAlphaEnable = GS_SETTING_OFF;
-            // gsKit_hires_init_screen raises its CALLER to priority 2 (a HACK in gsHires.c, so the caller sits
-            // right under gsKit's priority-1 DMA thread) and gsKit_hires_deinit_global never lowers it. That raised
-            // priority belongs to the thread that draws frames. setMode can run on the I/O worker (applyConfig from
-            // _loadConfig, a saved HIRES mode at boot): left alone, the worker would sit at 2 above the GUI (31) and
-            // starve every frame it waits on. So the caller gets its own priority back and the render thread takes
-            // the raised one. end() puts the render thread back where it was, so one visit to a 704-wide, 720p or
-            // 1080i mode does not leave the GUI above the background-music threads for good.
-            const int caller = GetThreadId();
-            const int callerPriority = rmThreadPriority(caller);
-            const int drawer = (renderThread_ >= 0) ? renderThread_ : caller;
-            const int drawerPriority = (drawer == caller) ? callerPriority : rmThreadPriority(drawer);
+            // gsKit_hires_init_screen raises its CALLER to priority 2 (a HACK in gsHires.c, so the
+            // caller sits right under its priority-1 DMA thread) and gsKit_hires_deinit_global never
+            // lowers it again. Remember who that is and what it ran at, so end() can put it back:
+            // otherwise one visit to a 704-wide, 720p or 1080i mode left the GUI thread (31 since
+            // main) at 2 until reboot, above the background-music threads (30/31) it normally yields
+            // to, in every mode chosen after it.
+            // setMode can also run on the IO worker (applyConfig from _loadConfig), so the thread is
+            // recorded, not assumed to be guiThreadID.
+            ee_thread_status_t status;
+            hiresThread_ = GetThreadId();
+            hiresPriority_ = (ReferThreadStatus(hiresThread_, &status) >= 0) ? status.current_priority : -1;
             gsKit_hires_init_screen(gsGlobal, rm_mode_table[vmode_].passes);
-            const int raised = rmThreadPriority(caller);
-            hiresThread_ = -1;
-            hiresPriority_ = -1;
-            if (raised >= 0 && drawerPriority >= 0 && raised != callerPriority) {
-                if (drawer != caller) {
-                    ChangeThreadPriority(drawer, raised);
-                    if (callerPriority >= 0)
-                        ChangeThreadPriority(caller, callerPriority);
-                }
-                hiresThread_ = drawer;
-                hiresPriority_ = drawerPriority;
-            }
-            rmHiresIrqWatchStart();
             gsGlobal->PrimAlphaEnable = GS_SETTING_ON;
         } else {
             gsKit_init_screen(gsGlobal);
@@ -554,7 +436,6 @@ void Renderer::getScreenExtents(int *w, int *h)
 void Renderer::end(void)
 {
     if (hires_) {
-        rmHiresIrqWatchStop();
         gsKit_hires_deinit_global(gsGlobal);
         // Undo gsKit_hires_init_screen's priority bump (see setMode). ReferThreadStatus returns the
         // status (>= 0) on the EE, so a failed lookup is the only case left at -1 and skipped.
