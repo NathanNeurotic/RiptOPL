@@ -474,6 +474,10 @@ struct image_cache_t {
     }
 };
 static int cacheAbsenceIsCurrent(int uid) { return uid == EPOCH; }
+static unsigned idHash16(const char *s) { unsigned h = 0; while (*s) h = h * 31 + (unsigned char)*s++; return h & 0xFFFF; }
+static int cacheBothAbsentUid(const char *id) { return (EPOCH << 16) | (int)idHash16(id); }
+static int cacheAbsenceEpochIsCurrent(int uid) { return ((unsigned)uid >> 16) == (unsigned)EPOCH; }
+static int cacheBothAbsentIsCurrent(int uid, const char *id) { return uid == cacheBothAbsentUid(id); }
 /* texcache.cpp's contract: fast path by (id, UID), a parked -2 honoured for this fail epoch,
    reunion by value (loading adopts, absent parks, ready returns), else claim a slot and queue. */
 static GSTEXTURE *cacheGetTextureEx(image_cache_t * , item_list_t *list, int *cacheId, int *uid, char *value, int priority, bool updateFocus = true)

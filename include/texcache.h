@@ -266,6 +266,12 @@ int cacheIsPsbbnArt(const GSTEXTURE *txt);
 
 /** 1 when `uid` (a parked row's cache_uid) is the current fail generation, i.e. the absence still holds. */
 int cacheAbsenceIsCurrent(int uid);
+/** CACHE_ID_PS1_BOTH_ABSENT's uid: the current fail generation and the disc id that was asked. */
+int cacheBothAbsentUid(const char *id);
+/** 1 when a CACHE_ID_PS1_BOTH_ABSENT uid belongs to the current fail generation, whatever its id. */
+int cacheAbsenceEpochIsCurrent(int uid);
+/** 1 when a CACHE_ID_PS1_BOTH_ABSENT uid is current and was parked for this disc id. */
+int cacheBothAbsentIsCurrent(int uid, const char *id);
 // Park a row with no usable artwork key in the current fail generation.
 void cacheParkAbsent(int *cacheId, int *uid);
 

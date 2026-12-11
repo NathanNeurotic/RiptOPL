@@ -361,8 +361,10 @@ void cacheParkAbsent(int *cacheId, int *uid)
 
 bool ImageCache::isKnownAbsent(int cacheId, int uid) const
 {
-    if (cacheId == -2 || cacheId == CACHE_ID_PS1_BOTH_ABSENT)
+    if (cacheId == -2)
         return cacheAbsenceIsCurrent(uid);
+    if (cacheId == CACHE_ID_PS1_BOTH_ABSENT)
+        return cacheAbsenceEpochIsCurrent(uid);
     if (cacheId < 0 || cacheId >= count_)
         return false;
     const cache_entry_t *entry = &content_[cacheId];
@@ -701,9 +703,13 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
         gArtW.updateFocus(list, name);
 
     // Both values asked and parked absent in this fail generation: nothing to ask, no slot held.
+    // The memo also names the id that was asked. When disc verification replaces that id, ask
+    // for the new one; the name's absence alone must not answer for it.
+    bool idChanged = false;
     if (*cacheId == CACHE_ID_PS1_BOTH_ABSENT) {
-        if (cacheAbsenceIsCurrent(*cacheUid))
+        if (cacheBothAbsentIsCurrent(*cacheUid, id))
             return NULL;
+        idChanged = cacheAbsenceEpochIsCurrent(*cacheUid);
         *cacheId = -1;
     }
 
@@ -716,8 +722,10 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     // which is when id art added since shows up.
     if (cache->holdsFallback(*cacheId, *cacheUid, name)) {
         GSTEXTURE *nameTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority, false);
-        if (*cacheId == -2)
+        if (*cacheId == -2) {
             *cacheId = CACHE_ID_PS1_BOTH_ABSENT;
+            *cacheUid = cacheBothAbsentUid(id);
+        }
         return nameTex;
     }
 
@@ -729,11 +737,20 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     {
         GSTEXTURE *adopted;
         if (cache->adoptFallback(name, cacheId, cacheUid, &adopted)) {
+            if (*cacheId == CACHE_ID_PS1_BOTH_ABSENT) {
+                // A parked name absence speaks for the id asked with it, not for a new id.
+                if (idChanged)
+                    *cacheId = -1;
+                else
+                    *cacheUid = cacheBothAbsentUid(id);
+            }
             // Adopted pending work needs the same current focus generation and promotion
             // as a normal cache hit. Otherwise the worker may cancel it before reading.
-            if (adopted == NULL && *cacheId >= 0)
-                return cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority, false);
-            return adopted;
+            if (*cacheId != -1) {
+                if (adopted == NULL && *cacheId >= 0)
+                    return cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority, false);
+                return adopted;
+            }
         }
     }
 
@@ -760,7 +777,8 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
         *cacheId = parkId;
         *cacheUid = parkUid;
     } else if (*cacheId == -2) {
-        *cacheId = CACHE_ID_PS1_BOTH_ABSENT; // cacheUid already holds the fail generation
+        *cacheId = CACHE_ID_PS1_BOTH_ABSENT;
+        *cacheUid = cacheBothAbsentUid(id); // the fail generation and the id that was asked
     } else {
         cache->markFallback(*cacheId, *cacheUid);
     }

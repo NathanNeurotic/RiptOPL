@@ -296,6 +296,31 @@ int cacheAbsenceIsCurrent(int uid)
     return (unsigned int)uid == gArtW.failEpoch;
 }
 
+// CACHE_ID_PS1_BOTH_ABSENT packs the fail generation's low 16 bits with a 16-bit hash of the
+// disc id that was asked. A stale generation needs 65536 invalidations to wrap around.
+static unsigned int cacheIdHash16(const char *id)
+{
+    unsigned int h = 2166136261u;
+    for (; id != NULL && *id; ++id)
+        h = (h ^ (unsigned char)*id) * 16777619u;
+    return (h ^ (h >> 16)) & 0xFFFFu;
+}
+
+int cacheBothAbsentUid(const char *id)
+{
+    return (int)(((gArtW.failEpoch & 0xFFFFu) << 16) | cacheIdHash16(id));
+}
+
+int cacheAbsenceEpochIsCurrent(int uid)
+{
+    return (((unsigned int)uid >> 16) & 0xFFFFu) == (gArtW.failEpoch & 0xFFFFu);
+}
+
+int cacheBothAbsentIsCurrent(int uid, const char *id)
+{
+    return cacheAbsenceEpochIsCurrent(uid) && ((unsigned int)uid & 0xFFFFu) == cacheIdHash16(id);
+}
+
 // LOOKUP ONLY: hand back this item's texture if its slot is still live, and never claim a slot,
 // never queue a load, never touch the fail memo. For a caller that wants to keep DRAWING art it
 // already has while deliberately not asking for more -- without this, "don't request" also means
