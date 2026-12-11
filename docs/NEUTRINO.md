@@ -566,8 +566,9 @@ When a game's core is **Neutrino**:
   The standard rolling manifest records the exact archive filename and SHA-256, and Neutrino Watch
   compares both so a same-name archive replacement triggers a rebuild.
 
-  **Mode 10 / `-gc=0` enables FAST_READ**, which bypasses Neutrino's accurate drive-timing model.
-  Leave it off when testing timing-sensitive titles such as Tales of the Abyss.
+  **Mode 10 / `-gc=0` enables FAST_READ**. In Neutrino builds containing PR #262's drive-timing
+  model, FAST_READ bypasses that model. Leave it off when testing timing-sensitive titles such as Tales
+  of the Abyss.
 - **Neutrino GSM Fix** (Compatibility screen, beside Neutrino Video) — **Off / Type 1
   (GSM/OPL) / Type 2 / Type 3 / Default** — supplies the `:<comp>` half of `-gsm=<mode>:<comp>`,
   a field-flipping fix for shake/tear. The comp half is **never** emitted without a video mode (a
