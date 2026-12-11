@@ -1,15 +1,10 @@
+#include "include/opl.h"
 #include "include/retroplore.h"
 #include "include/retroplore_args.h"
 
-#include "include/bdmsupport.h"
 #include "include/ethsupport.h"
 #include "include/host.h"
-#include "include/iosupport.h"
-#include "include/opl.h"
-#include "include/supportbase.h"
 #include "include/system.h"
-#include <fcntl.h>
-#include <unistd.h>
 
 int retroploreGameCore(config_set_t *config)
 {
@@ -44,9 +39,7 @@ void retroploreLaunch(config_set_t *config, int profile, const char *prefix, int
         unsigned char magic[4];
         const int n = read(fd, magic, sizeof(magic));
         close(fd);
-        if (n == sizeof(magic) && !memcmp(magic, "\x7f"
-                                                 "ELF",
-                                          sizeof(magic))) {
+        if (n == sizeof(magic) && !memcmp(magic, "\177ELF", sizeof(magic))) {
             found = true;
             break;
         }

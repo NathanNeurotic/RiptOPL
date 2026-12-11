@@ -19,7 +19,7 @@ def function(signature):
 
 launch = function("void HddSource::launch(")
 start = launch.index("    if (gAutoLaunchGame == NULL) {\n        game =")
-end = launch.index("    // D8:", start)
+end = launch.index("\n\n", start)
 selection = launch[start:end]
 signature = "static int hddResolveAutoLaunchGame("
 resolver = function(signature) if signature in source else ""
@@ -27,6 +27,8 @@ if resolver:
     assert "hddGetHDLGamelist(&list)" in resolver and "hddFreeHDLGamelist(&list)" in resolver
     assert not any(s in resolver for s in ("fileXio", "hddWrite", "hddReadSectors", "delay("))
     assert launch.index("hddResolveAutoLaunchGame(game)") < launch.index("hddTryNeutrinoLaunch(game, configSet)")
+    if "retroploreLaunch(" in launch:
+        assert launch.index("hddResolveAutoLaunchGame(game)") < launch.index("retroploreLaunch(")
 types = header[header.index("typedef struct"):header.index("// HDD PS1/VCD")]
 apa_copy = re.search(r'snprintf\(apaPart, sizeof\(apaPart\), "%s", game->partition_name\);', source).group(0)
 dvd = re.search(r'snprintf\(filePath, sizeof\(filePath\), "-dvd=hdl:%s", path\);', system).group(0)
