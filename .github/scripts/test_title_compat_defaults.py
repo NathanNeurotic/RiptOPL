@@ -60,7 +60,7 @@ assert launch.index('_STR_NEUTRINO_NOT_FOUND') < launch.index('sbEnsureIgrUsbDri
 assert launch.count('sbEnsureIgrUsbDrivers(') == 1
 
 # The settings screen preserves saved overrides and compares inherited values with the active core and device.
-assert 'if (!compatModesExplicit && compatMode == compatTitleDefaults[compatShownNeutrino])' in src['src/ui/guigame.cpp']
+assert 'if (guiGameInheritsCompatModes(compatMode))' in src['src/ui/guigame.cpp']
 assert 'compatShownNeutrino = guiGameDialogCoreIsNeutrino(neverNeutrino, bdmDefaultCoreForMode(sourceMode));' in src['src/ui/guigame.cpp']
 assert 'device = bdmModeIsSIO2(sourceMode) ? TITLE_DEV_MX4SIO : TITLE_DEV_OTHER;' in src['src/ui/guigame.cpp']
 for core in (0, 1):

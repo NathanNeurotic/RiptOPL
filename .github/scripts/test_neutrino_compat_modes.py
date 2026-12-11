@@ -81,6 +81,7 @@ for signature in (
     "static int guiGameReadCompatModes()",
     "static void guiGameSetCompatModes(int modes)",
     "static void guiGameRefreshCompatDefaults(int neutrino)",
+    "static bool guiGameInheritsCompatModes(int modes)",
 ):
     start = ui.index(signature)
     ui_helpers.append(ui[start:ui.index("\n}", start) + 2])
@@ -102,6 +103,19 @@ int main()
     assert(compatShownNeutrino == 0 && guiGameReadCompatModes() == COMPAT_MODE_1);
     guiGameRefreshCompatDefaults(1);
     assert(compatShownNeutrino == 1 && guiGameReadCompatModes() == 0);
+    assert(guiGameInheritsCompatModes(0));
+
+    // Disable the OPL title default, then save on Neutrino, whose default is already zero.
+    guiGameRefreshCompatDefaults(0);
+    guiGameSetCompatModes(0);
+    guiGameRefreshCompatDefaults(1);
+    assert(guiGameReadCompatModes() == 0 && !guiGameInheritsCompatModes(0));
+    guiGameRefreshCompatDefaults(0);
+    assert(guiGameReadCompatModes() == 0);
+    guiGameSetCompatModes(COMPAT_MODE_1);
+    guiGameRefreshCompatDefaults(0);
+    guiGameRefreshCompatDefaults(1);
+    assert(guiGameInheritsCompatModes(0));
 
     // A manual change follows the dialog across core switches; other bits inherit.
     guiGameSetCompatModes(COMPAT_MODE_3);
@@ -121,6 +135,7 @@ int main()
     guiGameSetCompatModes(0);
     guiGameRefreshCompatDefaults(0);
     assert(compatShownNeutrino == 0 && guiGameReadCompatModes() == 0);
+    assert(!guiGameInheritsCompatModes(0));
 }
 '''
 

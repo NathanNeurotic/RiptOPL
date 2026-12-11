@@ -1724,6 +1724,11 @@ static void guiGameRefreshCompatDefaults(int neutrino)
     compatShownNeutrino = neutrino;
 }
 
+static bool guiGameInheritsCompatModes(int modes)
+{
+    return !compatModesExplicit && compatEditedModes == 0 && modes == compatTitleDefaults[compatShownNeutrino];
+}
+
 static void guiGameSetCoreAwareState(void)
 {
     const int neutrino = guiGameDialogCoreIsNeutrino(coreNeverNeutrino, compatDefaultCore);
@@ -1891,9 +1896,8 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
             configRemoveKey(configSet, CONFIG_ITEM_DMA);
     }
 
-    // A saved mask is an explicit override, including zero. An inherited mask stays unset
-    // when it matches the current core's title default for this device.
-    if (!compatModesExplicit && compatMode == compatTitleDefaults[compatShownNeutrino])
+    // Persist edits made under either core, including a zero that disables an OPL default.
+    if (guiGameInheritsCompatModes(compatMode))
         configRemoveKey(configSet, CONFIG_ITEM_COMPAT);
     else
         result = configSetInt(configSet, CONFIG_ITEM_COMPAT, compatMode);
