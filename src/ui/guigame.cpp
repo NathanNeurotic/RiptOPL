@@ -1561,13 +1561,12 @@ static unsigned char gameEffectiveFlags(item_list_t *support)
     return (support->mode == FAV_MODE) ? favGetFlags(support) : support->flags;
 }
 
-// Core-aware per-game settings: grey the rows the *other* core ignores, so the
-// Compatibility screen only offers what the selected Loader Core actually honors.
-// OPL compat mode 4 (Skip Videos) and mode 6 (Disable IGR) are OPL ee-core features
-// with no Neutrino equivalent (Neutrino has no IGR and no PSS/BIK video-skip), so
-// convertCompatmaskToModes (system.c) forwards only bits 1/2/3/5 as -gc; DL-Defaults
-// pulls OPL-bitmask data that does not map to -gc. Under the OPL core, the Neutrino
-// Args field is never read. See docs/NEUTRINO.md for the full capability mapping.
+// Core-aware per-game settings: grey the rows the selected Loader Core does not honor.
+// Neutrino 1.9 marks MODE1, MODE2 and MODE5 NOP; modes 4/6/8/9 are OPL-only.
+// Only Mode 3 is shared; Neutrino-only Modes 7 and 10 map to -gc=7 and -gc=0.
+// RiptOPL Mode 9 remains its OPL-only per-game seek delay; Neutrino MODE9 is a NOP,
+// not an equivalent flag. The launch converter independently filters unsupported bits.
+// Under the OPL core, the Neutrino Args field is never read. See docs/NEUTRINO.md.
 // Device capability for the -bsdfs row: set once per dialog entry in guiGameShowCompatConfig
 // (which has the item_list_t), then AND-ed into the core-aware grey below. Needed because the
 // updater re-runs guiGameSetCoreAwareState on EVERY dialog change with no device handle -- a
@@ -1709,7 +1708,10 @@ static void guiGameSetCoreAwareState(void)
     // -bsdfs override: Neutrino-only AND block-backed-device-only (mmce/udpfs have no fs layer;
     // APA is always hdl). The launch side guards independently -- this grey is just honest UI.
     diaSetEnabled(diaCompatConfig, COMPAT_NEUTRINO_BSDFS, neutrino && bsdfsDeviceCapable);
+    diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 0, !neutrino); // Mode 1 Accurate Reads: Neutrino MODE1 is NOP
+    diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 1, !neutrino); // Mode 2 Synchronous Reads: Neutrino MODE2 is NOP
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 3, !neutrino); // Mode 4 Skip Videos: OPL core only
+    diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 4, !neutrino); // Mode 5 DVD-DL: Neutrino MODE5 is NOP
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 5, !neutrino); // Mode 6 Disable IGR: OPL core only
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 6, neutrino);  // Mode 7 -gc=7 fix buffer overrun: Neutrino only
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 7, !neutrino); // Mode 8 Slow Reads: OPL core only
