@@ -871,6 +871,7 @@ static const struct
     int cores;
     int devices;
 } sbTitleCompatDefaults[] = {
+    // Modes 1 and 6 have no Neutrino implementation; defaults for them must stay OPL-scoped.
     {"SLES_511.14", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Pro Evolution Soccer 2 (Europe): streamed audio breaks without Accurate Reads (upstream OPL #1686)
     {"SLUS_210.41", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Shadow Hearts: Covenant (USA) disc 1: black screens / lock-ups on area changes and save loads (PCSX2 #7139: Mode 1 fixes it under OPL)
     {"SLUS_210.44", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Shadow Hearts: Covenant (USA) disc 2: same engine and streaming as disc 1
