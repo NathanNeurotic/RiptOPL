@@ -10,9 +10,8 @@ gsKit/kernel that bumps the caller exactly as gsHires.c does, and checks:
 
 - a hires -> single-pass switch puts the GUI thread back at 31;
 - hires -> hires -> single-pass and repeated back-and-forth trips always end at 31;
-- a mode entered on the IO worker (applyConfig from _loadConfig at boot) hands the raised priority to the GUI
-  (render) thread and gives the worker its own back, so the worker never sits above the thread that draws;
-- the HIRES interrupt watch starts with every multi-pass mode and stops before gsKit's HIRES teardown;
+- the restore targets the thread that ENTERED the mode, even if another thread leaves it (setMode can run on the IO
+  worker through applyConfig);
 - a failed ReferThreadStatus leaves the priority alone rather than writing a garbage one;
 - single-pass modes never touch thread priorities.
 """
@@ -43,7 +42,6 @@ def function_text(source, signature):
 table = src[src.index('static struct rm_mode rm_mode_table'):]
 table = table[:table.index('};') + 2]
 set_mode = function_text(src, 'int Renderer::setMode(int force)')
-thread_priority = function_text(src, 'int rmThreadPriority(int thread)')
 end = function_text(src, 'void Renderer::end(void)')
 
 program = r'''
@@ -77,10 +75,7 @@ static int GetThreadId() { return current; }
 static int ReferThreadStatus(int id, ee_thread_status_t *s) { if (referFails) return -1; s->current_priority = priority[id]; return id; } // the EE returns the thread id, not 0
 static void ChangeThreadPriority(int id, int p) { priority[id] = p; priorityWrites++; }
 
-static int hiresActive = 0, watchActive = 0;
-static void rmHiresIrqWatchStart() { assert(hiresActive); watchActive = 1; }
-static void rmHiresIrqWatchStop() { assert(hiresActive); watchActive = 0; }
-@PRIO@
+static int hiresActive = 0;
 static GSGLOBAL *gsKit_init_global() { memset(&globalStore, 0, sizeof(globalStore)); globalStore.Test = &globalStore.testStore; return &globalStore; }
 static GSGLOBAL *gsKit_hires_init_global() { return gsKit_init_global(); }
 static void gsKit_TexManager_setQueueLatency(int) {}
@@ -106,7 +101,6 @@ struct Renderer {
     short int vmode_ = -1;
     unsigned char hires_ = 0;
     int vsyncId_ = -1;
-    int renderThread_ = 1; // Renderer::init runs on the GUI thread
     int hiresThread_ = -1;
     int hiresPriority_ = -1;
     int setMode(int force);
@@ -129,10 +123,8 @@ int main()
         to(2);
         to(hires);
         assert(priority[1] == 2);  // the bump gsKit relies on while the mode is up
-        assert(watchActive);
         to(2);
         assert(priority[1] == 31); // and gone once it is left
-        assert(!watchActive);
     }
 
     // hires -> hires -> single-pass, and a dozen trips, still end at 31
@@ -140,12 +132,9 @@ int main()
     for (int i = 0; i < 12; i++) { to(6 + i % 6); to(i % 2 ? 14 : 15); }
     assert(priority[1] == 31);
 
-    // Entered on the IO worker: the GUI thread takes the raised priority and the worker keeps its 40.
-    current = 2; to(11); assert(priority[1] == 2 && priority[2] == 40);
-    // Left on the GUI thread or on the worker: the GUI thread is back at 31 either way.
+    // Entered on the IO worker, left on the GUI thread: the WORKER gets its 40 back and the GUI thread is untouched.
+    current = 2; to(11); assert(priority[2] == 2);
     current = 1; to(2); assert(priority[2] == 40 && priority[1] == 31);
-    current = 2; to(10); to(3); assert(priority[2] == 40 && priority[1] == 31);
-    current = 1;
 
     // ReferThreadStatus failing: no garbage priority written on the way out.
     referFails = 1; to(11); int writes = priorityWrites; to(2); assert(priorityWrites == writes); referFails = 0;
@@ -160,7 +149,7 @@ int main()
     return 0;
 }
 '''
-program = program.replace('@TABLE@', table).replace('@PRIO@', thread_priority).replace('@SETMODE@', set_mode).replace('@END@', end)
+program = program.replace('@TABLE@', table).replace('@SETMODE@', set_mode).replace('@END@', end)
 
 with tempfile.TemporaryDirectory() as tmp:
     c = Path(tmp) / 'hires_priority.cpp'
