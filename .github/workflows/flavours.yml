@@ -283,6 +283,8 @@ jobs:
         run: python3 .github/scripts/test_cfg_dir_index.py
       - name: Settle an MMCE boot path without a slot number on the card that holds the ELF
         run: python3 .github/scripts/test_mmce_boot_wildcard.py
+      - name: Check Launch Disc with Neutrino (optical arguments, preview before teardown)
+        run: python3 .github/scripts/test_neutrino_disc.py
       - name: Check PS1 RetroGEM ids, the scan-time PS1 id cache and id-keyed art/CFG
         run: python3 .github/scripts/test_ps1_retrogem_metadata.py
       - name: Check logo artwork toggle and cache isolation

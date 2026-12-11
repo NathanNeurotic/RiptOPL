@@ -326,6 +326,9 @@ int main(void) {
 # its executable path and the basename used for loader compatibility checks.
 s = (root / 'src/platform/sysdisc.cpp').read_text(encoding='utf-8')
 s = s[s.index('#ifdef PADEMU\nstatic bool sysParseDiscPadConfig'):]
+# Launch Disc with Neutrino's probe shares this file; it is checked by the build, not by this harness.
+probe = s.index('int sysProbeNeutrinoDisc(')
+s = s[:probe] + s[s.index('int sysLaunchDisc(', probe):]
 run('launchstation_disc', r'''
 #define PADEMU 1
 #include <assert.h>
