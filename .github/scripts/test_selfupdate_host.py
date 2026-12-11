@@ -372,6 +372,16 @@ def source_checks():
           re.search(r"if \(!updaterWait\)\s*guiDrawOverlays\(\);", wait) is not None and
           "updaterWait ? SETUI_MSG_STILL_PLASMA : SETUI_MSG_PLASMA" in wait,
           "only updater frames may pause the usual background animation and bypass overlays")
+    check("updater_frame_lock_nonblocking", re.search(r"if \(!guiTryStartHandoffFrame\(\)\)\s*return;", wait) is not None,
+          "a missed updater redraw cannot block the worker completion poll")
+    renderer = (ROOT / "src/gfx/renderman.cpp").read_text(encoding="utf-8")
+    diag = (ROOT / "src/platform/diaglog.cpp").read_text(encoding="utf-8")
+    watchdog = (ROOT / "src/ui/menuwatch.cpp").read_text(encoding="utf-8")
+    check("updater_watchdog_layering", "menuWatchStep(" not in renderer and
+          all(f"diagSetWatchStep(MENUWATCH_UPDATE_{stage})" in renderer for stage in ("QUEUE", "FINISH", "VSYNC")) and
+          "void diagSetWatchStep(int step)" in diag and "int diagGetWatchStep(void)" in diag and
+          "diagSetWatchStep(step);" in watchdog and "stepName(diagGetWatchStep())" in watchdog,
+          "renderer checkpoints must use platform-owned state read by the UI watchdog")
     panel = (ROOT / "src/ui/settingsnav.cpp").read_text(encoding="utf-8").split("void setuiMessageFrame(int behind)", 1)[1].split("\n}\n", 1)[0]
     plasma = (ROOT / "src/gfx/plasma.cpp").read_text(encoding="utf-8").split("void PlasmaBackground::drawStill(", 1)[1].split("\n}\n", 1)[0]
     check("update_draws_still_plasma", "guiRenderTextScreen(text, !updateStatus_ && !updaterWait_, updaterWait_)" in wait and
@@ -454,7 +464,17 @@ DEFERRED_PROGRESS_DRIVER = r"""
 static volatile int busy;
 static int gLastDeferredTimedOut, artDrained, submitStatus, submissions, frames, yields;
 static const char *expectedText;
-static bool expectedMenu;
+static bool expectedMenu, completeInStatus, completeInFrame, lockBusy;
+static int guiFrameId, starts, polls;
+static int PollSema(int id) { assert(id == 3); ++polls; return lockBusy ? -1 : 0; }
+static void rmStartFrame() { ++starts; }
+struct Gui {
+    bool lockReady_ = true;
+    int lockSema_ = 3;
+    bool tryStartHandoffFrame();
+};
+static Gui gui;
+@TRY_FRAME@
 static clock_t ticks, previousFrame;
 constexpr int IO_OK = 0;
 static clock_t fakeClock() { return ticks; }
@@ -465,13 +485,18 @@ static void padRumbleFlush() {}
 static int cacheAbortMmceImageLoadsTimed(int) { return artDrained; }
 static int cacheCancelPendingImageLoadsTimed(int) { return artDrained; }
 static int ioPutRequest(int, void *) { submissions++; return submitStatus; }
-static bool updateStatus(char *status, int) { std::strcpy(status, "Progress"); return true; }
+static bool updateStatus(char *status, int) {
+    std::strcpy(status, "Progress");
+    if (completeInStatus) busy = 0;
+    return true;
+}
 static void guiRenderTextScreen(const char *text, bool drawMenu, bool updater) {
     assert(drawMenu == expectedMenu && !std::strcmp(text, expectedText));
+    if (updater && !gui.tryStartHandoffFrame()) return;
     if (updater && frames > 0) assert(ticks - previousFrame >= CLOCKS_PER_SEC / 10);
     previousFrame = ticks;
     frames++;
-    if (!updater) busy = 0;
+    if (!updater || completeInFrame) busy = 0;
 }
 static void DelayThread(int us) {
     assert(us == 10000 && ++yields <= 40);
@@ -497,6 +522,8 @@ static void prepare(int drained, int queued) {
     ticks = previousFrame = submissions = frames = yields = 0;
     expectedText = "Progress";
     expectedMenu = false;
+    completeInStatus = completeInFrame = lockBusy = false;
+    starts = polls = guiFrameId = 0;
 }
 
 int main() {
@@ -510,6 +537,18 @@ int main() {
     prepare(1, IO_OK);
     assert(wait.runWithMessage() == DeferredIoStart::Submitted);
     assert(!busy && !gLastDeferredTimedOut && submissions == 1 && frames == 4 && yields == 35);
+    prepare(1, IO_OK);
+    lockBusy = true;
+    assert(wait.runWithMessage() == DeferredIoStart::Submitted);
+    assert(!busy && submissions == 1 && polls == 4 && !starts && !guiFrameId && !frames && yields == 35);
+    prepare(1, IO_OK);
+    completeInStatus = true;
+    assert(wait.runWithMessage() == DeferredIoStart::Submitted);
+    assert(!busy && submissions == 1 && !frames && !yields);
+    prepare(1, IO_OK);
+    completeInFrame = true;
+    assert(wait.runWithMessage() == DeferredIoStart::Submitted);
+    assert(!busy && submissions == 1 && frames == 1 && !yields);
     prepare(1, IO_OK);
     wait.updateStatus_ = nullptr;
     expectedText = "Working";
@@ -698,8 +737,11 @@ def main():
         start_enum = re.search(r"^enum class DeferredIoStart \{[^}]+\};", wait_header, re.M).group(0)
         wait_start = gui_wait.index("DeferredIoStart DeferredIoWait::runWithMessage()")
         wait_end = gui_wait.index("\n}", wait_start) + 2
+        gui = (ROOT / "src/ui/gui.cpp").read_text(encoding="utf-8")
+        try_frame = gui[gui.index("bool Gui::tryStartHandoffFrame()"):].split("\n}", 1)[0] + "\n}"
         progress_src = tmp / "deferred-progress.cpp"
         progress_src.write_text(DEFERRED_PROGRESS_DRIVER.replace("@DEFERRED_START@", start_enum)
+                                .replace("@TRY_FRAME@", try_frame)
                                 .replace("@DEFERRED_WAIT@", gui_wait[wait_start:wait_end]))
         progress_exe = tmp / ("deferred-progress.exe" if os.name == "nt" else "deferred-progress")
         subprocess.run([os.environ.get("CXX", "c++"), "-O1", "-Wall", "-Wextra", "-Werror",

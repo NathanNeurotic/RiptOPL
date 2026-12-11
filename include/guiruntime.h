@@ -19,6 +19,7 @@ public:
     void lock();
     void unlock();
     void startFrame();
+    bool tryStartHandoffFrame();
     void endFrame(bool updaterWait = false);
 
     // One frame of the active screen.
