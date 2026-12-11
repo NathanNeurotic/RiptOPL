@@ -200,7 +200,17 @@ scale = function(gui, 'void Gui::updateScreenScale(')
 assert scale.index('lock();') < scale.index('if (thmRefreshFontSize())\n        menuResetPageStarts();') < scale.index('unlock();')
 assert 'loadedFontSize = gFontSize;' in function(theme, 'static int thmLoad(')
 assert 'itemsListFit(itemsList, elem->height);' in function(elems, 'void initItemsList(')
-assert font.count('int fontSize = fntScaleFontSize(fonts_[id].fontSize);') == 2, 'LTR and RTL baselines must match raster size'
+render_signature = 'int FontSystem::renderString('
+renderer_sources = font.split('\n' + render_signature)[1:]
+assert len(renderer_sources) == 2
+for source in renderer_sources:
+    renderer = function(render_signature + source, render_signature)
+    assert 'int fontSize = fntScaleFontSize(fonts_[id].fontSize);' in renderer, 'baseline must match raster size'
+    assert 'y += fntTopAlignedBaseline(fontSize);' in renderer
+line_bottom = function(font, 'int FontSystem::lineBottom(')
+assert 'fntScaleFontSize(fonts_[id].fontSize)' in line_bottom
+assert 'face->size->metrics.descender' in line_bottom
+assert 'fntTopAlignedBaseline(fontSize) + descent + 1' in line_bottom
 print('PASS: both config load paths, save/defaults, live preview and LTR/RTL wiring')
 
 dialog_types = re.search(r'^typedef enum\s*\{.*?\} UIItemType;', dia_header, re.M | re.S).group()
