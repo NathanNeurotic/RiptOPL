@@ -1,0 +1,76 @@
+"""Host test: an MMCE boot path without a slot number (OSDMenu's mmce?:/ or mmce:/, issue #750) settles on the
+slot that holds the running ELF, so the settings home and Check for Updates name one card."""
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+DRIVER = r"""
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include <stdarg.h>
+struct DIR { int x; };
+static DIR aDir;
+static char gBootDir[256], gBootLaunchDir[256], gBootElfName[64];
+static const char *present; // the one file or root that exists
+static int delays;
+static void mmceLoadModules() {}
+static void diagLog(const char *, ...) {}
+#define LOG(...) ((void)0)
+#define O_RDONLY 0
+static int open(const char *path, int) { return present && !strcmp(path, present) ? 3 : -1; }
+static void close(int) {}
+static DIR *opendir(const char *path) { return present && !strncmp(present, path, strlen(path)) ? &aDir : nullptr; }
+static void closedir(DIR *) {}
+static void delay(int) { delays++; }
+static void resolve() {
+    @BRANCH@
+}
+static void run(const char *dir, const char *elf, const char *exists, const char *want) {
+    snprintf(gBootDir, sizeof(gBootDir), "%s", dir);
+    snprintf(gBootLaunchDir, sizeof(gBootLaunchDir), "%s", dir);
+    snprintf(gBootElfName, sizeof(gBootElfName), "%s", elf);
+    present = exists;
+    delays = 0;
+    resolve();
+    if (strcmp(gBootDir, want) || strcmp(gBootLaunchDir, want)) {
+        fprintf(stderr, "%s -> %s / %s, wanted %s\n", dir, gBootDir, gBootLaunchDir, want);
+        assert(0);
+    }
+}
+int main() {
+    run("mmce?:/APPS/APP_RIPTOPL", "RIPTOPL.ELF", "mmce1:/APPS/APP_RIPTOPL/RIPTOPL.ELF", "mmce1:/APPS/APP_RIPTOPL");
+    run("mmce?:/APPS/APP_RIPTOPL", "RIPTOPL.ELF", "mmce0:/APPS/APP_RIPTOPL/RIPTOPL.ELF", "mmce0:/APPS/APP_RIPTOPL");
+    run("mmce:/APPS/APP_RIPTOPL", "RIPTOPL.ELF", "mmce1:/APPS/APP_RIPTOPL/RIPTOPL.ELF", "mmce1:/APPS/APP_RIPTOPL");
+    run("mmce0:/APPS/APP_RIPTOPL", "RIPTOPL.ELF", "mmce0:", "mmce0:/APPS/APP_RIPTOPL");
+    assert(delays == 0);
+    // Nothing found: the path is kept as given after the bounded wait.
+    run("mmce?:/APPS/APP_RIPTOPL", "RIPTOPL.ELF", nullptr, "mmce?:/APPS/APP_RIPTOPL");
+    assert(delays == 10);
+    puts("MMCE slot wildcard settles on the card that holds the ELF");
+    return 0;
+}
+"""
+
+
+def main():
+    src = (ROOT / "src/app/settingsio.cpp").read_text(encoding="utf-8")
+    start = src.index('    if (!strncmp(gBootDir, "mmce", 4)) {')
+    end = src.index("        return;\n    }\n", start) + len("        return;\n    }\n")
+    branch = src[start:end]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = pathlib.Path(tmp)
+        (tmp / "d.cpp").write_text(DRIVER.replace("@BRANCH@", branch), encoding="utf-8")
+        exe = tmp / "d"
+        subprocess.run([os.environ.get("CXX", "c++"), "-O1", "-Wall", "-Wextra", "-Werror", str(tmp / "d.cpp"),
+                        "-o", str(exe)], check=True)
+        subprocess.run([str(exe)], check=True)
+    print("PASS: MMCE boot wildcard")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

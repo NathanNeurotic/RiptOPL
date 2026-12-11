@@ -168,7 +168,19 @@ static bool suNumberedDevice(const char *path, const char *name)
     return end != unit && *end == ':';
 }
 
+static bool suResolveTargetIn(SuTarget &target, bool writing);
+
 static bool suResolveTarget(SuTarget &target, bool writing)
+{
+    if (suResolveTargetIn(target, writing))
+        return true;
+    // The boot path the launcher gave is what a report needs to tell an unknown launcher form from a bad card (#750).
+    diagLog("Update: running ELF not identified (dir '%s', launch dir '%s', name '%s')", gBootDir, gBootLaunchDir,
+            gBootElfName);
+    return false;
+}
+
+static bool suResolveTargetIn(SuTarget &target, bool writing)
 {
     if (gBootElfName[0] == '\0' || strpbrk(gBootElfName, "/\\:") != NULL ||
         strcasecmp(gBootElfName, "version.txt") == 0)

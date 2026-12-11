@@ -1446,11 +1446,40 @@ void resolveBootDirToMass(void)
         if (rootLen > 0 && rootLen < sizeof(devRoot)) {
             memcpy(devRoot, gBootDir, rootLen);
             devRoot[rootLen] = '\0';
+            // OSDMenu can hand over a boot path with no slot number (mmce?:/APPS/... or mmce:/APPS/..., #750). Like
+            // mc?:, settle it on the slot that holds this ELF, so the settings home and Check for Updates name one card.
+            const bool wildcard = (rootLen == 6 && devRoot[4] == '?') || rootLen == 5;
+            const char *rest = gBootDir + rootLen;
             for (int tries = 0; tries < 10; tries++) { // ~2 s total: the driver detects a present card in ms
-                DIR *dir = opendir(devRoot);
-                if (dir != NULL) {
-                    closedir(dir);
-                    diagLog("settings: %s readable after %d retries", devRoot, tries);
+                for (int slot = 0; slot < (wildcard ? 2 : 1); slot++) {
+                    char root[8];
+                    if (wildcard)
+                        snprintf(root, sizeof(root), "mmce%d:", slot);
+                    else
+                        snprintf(root, sizeof(root), "%s", devRoot);
+                    if (wildcard && gBootElfName[0] != '\0') {
+                        char probe[sizeof(gBootDir) + sizeof(gBootElfName) + 8];
+                        snprintf(probe, sizeof(probe), "%s%s/%s", root, rest, gBootElfName);
+                        int fd = open(probe, O_RDONLY);
+                        if (fd < 0)
+                            continue;
+                        close(fd);
+                    } else {
+                        DIR *dir = opendir(root);
+                        if (dir == NULL)
+                            continue;
+                        closedir(dir);
+                    }
+                    if (wildcard) {
+                        char settled[sizeof(gBootDir)];
+                        if (snprintf(settled, sizeof(settled), "%s%s", root, rest) < (int)sizeof(settled)) {
+                            diagLog("settings: boot dir %s settled on %s", gBootDir, settled);
+                            if (!strcmp(gBootLaunchDir, gBootDir))
+                                snprintf(gBootLaunchDir, sizeof(gBootLaunchDir), "%s", settled);
+                            snprintf(gBootDir, sizeof(gBootDir), "%s", settled);
+                        }
+                    }
+                    diagLog("settings: %s readable after %d retries", root, tries);
                     return; // mounted -- the boot dir is readable as-is
                 }
                 delay(1);

@@ -169,6 +169,8 @@ int fileXioMount(const char *, const char *partition, int) {
     return 0;
 }
 int fileXioUmount(const char *) { return 0; }
+static int unidentified;
+static void diagLog(const char *, ...) { unidentified++; }
 @APA_BOOT_PARSER@
 @SET_BOOT_DIR@
 @TARGET_RESOLVER@
@@ -193,6 +195,13 @@ int main() {
     assert(!strcmp(samePartition.path, "pfs0:/launcher/RIPTOPL.ELF"));
     assert(!strcmp(gBootLaunchDir, "hdd0:__system:pfs:/launcher"));
     assert(!strcmp(gBootElfName, "RIPTOPL.ELF"));
+    // A settled MMCE slot is a target; the unsettled OSDMenu wildcard is not, and leaves its paths in the log (#750).
+    setBootDir("mmce?:/APPS/APP_RIPTOPL/RIPTOPL.ELF");
+    SuTarget wildcard;
+    assert(!suResolveTarget(wildcard, false) && unidentified == 1);
+    setBootDir("mmce1:/APPS/APP_RIPTOPL/RIPTOPL.ELF");
+    SuTarget mmce;
+    assert(suResolveTarget(mmce, false) && !mmce.apa && !strcmp(mmce.path, "mmce1:/APPS/APP_RIPTOPL/RIPTOPL.ELF"));
     puts("APA update target survives settings-home transitions and reuses a same-partition pfs0 mount");
     return 0;
 }
