@@ -609,7 +609,7 @@ assert 'selected && requestId && known == -2' in art_id
 assert 'if (requestId && (known == 0 || (!idOnly && known > 0)))' in art_id and 'vcdRequestDisplayId(' not in art_id
 consumer = function(elems, 'GSTEXTURE *getGameImageTextureEx(')
 assert 'const bool selected = isPriority == 1;' in consumer
-assert 'selected || (isPriority != ART_REQUEST_LOOKAHEAD && !cacheHasPendingArt())' in consumer
+assert 'selected || (idOnly && isPriority != ART_REQUEST_LOOKAHEAD && !cacheHasPendingArt())' in consumer
 assert 'sizeof(id), requestId, idOnly, selected)' in consumer
 assert consumer.index('ps1ArtId(') < consumer.index('cacheGetTextureIdOrName(') < consumer.rindex('cacheGetTextureEx(')
 assert consumer.index('gPs1ArtNaming != PS1_ART_NAME') < consumer.index('ps1ArtId(')

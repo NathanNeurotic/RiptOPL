@@ -162,13 +162,15 @@ HDD page offers no delete, because that would change the partition table.
   JPG/JPEG files to real PNG files; renaming their extension does not convert them.
   JPEG files are not removed automatically.
 
-In Theme Settings, **PS1 Art Naming** defaults to **GameID**. It uses a known
-serial or requests identification when the selected game's ID is unknown.
-**File/Folder Name** looks for the POPSTARTER VCD basename or Ember folder.
-**Both** prefers GameID artwork and can fall back to filename artwork. That
-mode can take longer because it can look for both names. Existing saved choices
-keep their configured value. This option controls artwork lookup on the PS1
-device lists. CFG, launch, and Favourites keep their existing lookup rules.
+In Theme Settings, **PS1 Art Naming** defaults to **Both**. Both draws artwork
+named after the POPSTARTER VCD basename or Ember folder at once, and reads a
+disc's GameID only for the selected game, so a large network library does not
+open every visible disc image. When the GameID is known, GameID artwork wins and
+filename artwork stays as the fallback. **GameID** uses disc IDs only and reads
+them for visible games. **File/Folder Name** never reads a disc for artwork.
+Existing saved choices keep their configured value. This option controls artwork
+lookup on the PS1 device lists. CFG, launch, and Favourites keep their existing
+lookup rules.
 - In indexed ART folders, file names match in any letter case:
   `Slus_123.45_cov.PNG` is found for `SLUS_123.45_COV`. SMB, UDPFS and unlisted
   folders use the existing direct `<name>.png` lookup.
