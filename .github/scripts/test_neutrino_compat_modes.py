@@ -72,6 +72,8 @@ for unsupported in ("COMPAT_MODE_1", "COMPAT_MODE_2", "COMPAT_MODE_4", "COMPAT_M
                     "COMPAT_MODE_6", "COMPAT_MODE_8", "COMPAT_MODE_9"):
     assert unsupported not in function, f"unsupported {unsupported} must not reach Neutrino -gc"
 assert "if (convertCompatmaskToModes(compatmask, gcModes, sizeof(gcModes)) > 0)" in source, "do not emit an empty -gc"
+assert "COMPAT_MODE_BASE + 2" not in state, "shared Mode 3 must remain enabled for both cores"
+assert "diaSetInt(" not in state and "diaSetString(" not in state, "core-aware greying must not mutate saved values"
 
 table_match = re.search(r"sbTitleCompatDefaults\[\]\s*=\s*\{(.*?)\n\};", support, re.S)
 assert table_match is not None, "missing title compatibility defaults"
