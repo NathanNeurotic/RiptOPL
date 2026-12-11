@@ -40,8 +40,8 @@ typedef struct
 {
     char path[256];
     void *data;
-    int size;    // -1: there was no old file
-    int usable;  // 0: the old file could not be kept, so a failure only removes the new one
+    int size;   // -1: there was no old file
+    int usable; // 0: the old file could not be kept, so a failure only removes the new one
 } mcf_backup_t;
 void mcfBackup(mcf_backup_t *b, const char *path);
 void mcfFinish(mcf_backup_t *b, int ok);
