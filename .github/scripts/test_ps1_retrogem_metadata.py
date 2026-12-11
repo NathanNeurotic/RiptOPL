@@ -500,6 +500,7 @@ struct config_set_t {
 static config_set_t sets[4];
 static int used;
 static config_set_t *configAlloc(int, void *, const char *f) { config_set_t *c = &sets[used++]; *c = config_set_t(); c->file = f; return c; }
+static int sbCfgIndexMissing(const char *) { return 0; } /* the CFG folder index is off outside a list pass */
 static int configRead(config_set_t *c) { auto it = disk.find(c->file); if (it == disk.end()) return 0; c->kv = it->second; return 1; }
 static void configFree(config_set_t *) {}
 static int configGetStr(config_set_t *c, const char *k, const char **v) { auto it = c->kv.find(k); if (it == c->kv.end()) return 0; *v = it->second.c_str(); return 1; }

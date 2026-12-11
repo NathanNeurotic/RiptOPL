@@ -1200,26 +1200,56 @@ static const char *ps1TwinKey(const char *name)
 // Out of memory keeps every row (the setting is cosmetic, the list is not).
 int ps1DropTwins(base_game_info_t *rows, void *parallel, size_t stride, int vcdCount, int cueCount, int prefer)
 {
-    int i, j, out = 0, total = vcdCount + cueCount;
+    typedef struct
+    {
+        const char *key; // ps1TwinKey of the row's name
+        int row;
+    } ps1_twin_t;
+    struct Twin
+    {
+        static int cmp(const void *a, const void *b)
+        {
+            const ps1_twin_t *ta = (const ps1_twin_t *)a, *tb = (const ps1_twin_t *)b;
+            int r = strcasecmp(ta->key, tb->key);
+            return r != 0 ? r : ta->row - tb->row;
+        }
+    };
+    int i, out = 0, total = vcdCount + cueCount;
     unsigned char *drop;
+    ps1_twin_t *order;
 
     if (prefer == PS1_DUP_BOTH || vcdCount <= 0 || cueCount <= 0)
         return total;
     drop = (unsigned char *)calloc(total, 1);
-    if (drop == NULL)
+    order = (ps1_twin_t *)malloc((size_t)total * sizeof(ps1_twin_t));
+    if (drop == NULL || order == NULL) {
+        free(drop);
+        free(order);
         return total;
-    for (i = 0; i < vcdCount; i++) {
-        const char *key = ps1TwinKey(rows[i].name);
-        for (j = vcdCount; j < total; j++) {
-            if (!drop[j] && !strcasecmp(key, ps1TwinKey(rows[j].name))) {
-                if (prefer == PS1_DUP_EMBER) {
-                    drop[i] = 1; // one Ember twin is enough to hide this VCD
-                    break;
-                }
-                drop[j] = 1; // POPSTARTER: hide every Ember copy of it
-            }
-        }
     }
+    // Group rows by twin key in O(n log n) (the pairwise search was O(VCD x Ember)). In a group that holds
+    // both cores, Ember preference hides its VCDs; POPSTARTER preference hides its Ember copies.
+    for (i = 0; i < total; i++) {
+        order[i].key = ps1TwinKey(rows[i].name);
+        order[i].row = i;
+    }
+    qsort(order, total, sizeof(ps1_twin_t), Twin::cmp);
+    for (i = 0; i < total;) {
+        int end = i + 1, vcds = order[i].row < vcdCount, cues = order[i].row >= vcdCount;
+        while (end < total && !strcasecmp(order[i].key, order[end].key)) {
+            if (order[end].row < vcdCount)
+                vcds++;
+            else
+                cues++;
+            end++;
+        }
+        if (vcds && cues)
+            for (int k = i; k < end; k++)
+                if ((prefer == PS1_DUP_EMBER) == (order[k].row < vcdCount))
+                    drop[order[k].row] = 1;
+        i = end;
+    }
+    free(order);
     for (i = 0; i < total; i++) {
         if (!drop[i]) {
             if (out != i) {

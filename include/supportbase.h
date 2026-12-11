@@ -97,6 +97,9 @@ void sbRename(base_game_info_t **list, const char *prefix, const char *sep, int 
 config_set_t *sbPopulateConfig(base_game_info_t *game, const char *prefix, const char *sep);
 // As sbPopulateConfig, but the game's CFG is kept in cfgDir (ending in a separator) when cfgDir is set: the
 // game's device is read-only. With nothing saved there yet, the CFG on the device is read and saved to cfgDir.
+// Arm (1) or disarm (0) the CFG folder index for a whole-list pass on the calling thread: while armed,
+// sbPopulateConfig lists each CFG folder once and skips the files it does not hold.
+void sbCfgIndexArm(int on);
 config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, const char *sep, const char *cfgDir);
 // Gate for sbPopulateConfig's per-game size stat. OFF while scrolling the game list -- over SMB a
 // fresh stat() of an ISO can cost seconds, and the main page only needs the metadata-derived badges

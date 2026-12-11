@@ -741,6 +741,64 @@ int ps1RowIdCached(const char *name, int kind, char *idOut, int idSize, const ch
 
 static int vcdJoinDirFile(char *out, int outSize, const char *dirPath, const char *fileName);
 
+// Drop every row whose name repeats an earlier row's, keeping the rest in their order. -1 = out of memory.
+// Sorting (name, position) pairs finds every repeat in O(n log n); a pairwise search was O(n^2).
+static int vcdDropRepeatedNames(vcd_entry_t *rows, int *count, int caseSensitive, int mergeCue)
+{
+    typedef struct
+    {
+        const char *name;
+        int row;
+    } vcd_name_pos_t;
+    struct Cmp
+    {
+        static int exact(const void *a, const void *b)
+        {
+            const vcd_name_pos_t *x = (const vcd_name_pos_t *)a, *y = (const vcd_name_pos_t *)b;
+            int r = strcmp(x->name, y->name);
+            return r != 0 ? r : x->row - y->row;
+        }
+        static int folded(const void *a, const void *b)
+        {
+            const vcd_name_pos_t *x = (const vcd_name_pos_t *)a, *y = (const vcd_name_pos_t *)b;
+            int r = strcasecmp(x->name, y->name);
+            return r != 0 ? r : x->row - y->row;
+        }
+    };
+    int n = *count;
+    vcd_name_pos_t *order = (vcd_name_pos_t *)malloc((size_t)n * sizeof(vcd_name_pos_t));
+    unsigned char *drop = (unsigned char *)calloc((size_t)n, 1);
+    if (order == NULL || drop == NULL) {
+        free(order);
+        free(drop);
+        return -1;
+    }
+    for (int i = 0; i < n; i++) {
+        order[i].name = rows[i].name;
+        order[i].row = i;
+    }
+    qsort(order, n, sizeof(vcd_name_pos_t), caseSensitive ? Cmp::exact : Cmp::folded);
+    for (int i = 1, first = 0; i < n; i++) {
+        if ((caseSensitive ? strcmp(order[first].name, order[i].name) : strcasecmp(order[first].name, order[i].name)) != 0) {
+            first = i;
+            continue;
+        }
+        drop[order[i].row] = 1; // a later position than the first of its name
+        // mergeCue (one UDPFS POPS folder): a .VCD and a .cue of one name are one game, and the row is
+        // a cue row only when no real .VCD stands beside it.
+        if (mergeCue && !rows[order[i].row].cue)
+            rows[order[first].row].cue = 0;
+    }
+    int out = 0;
+    for (int i = 0; i < n; i++)
+        if (!drop[i])
+            rows[out++] = rows[i];
+    *count = out;
+    free(order);
+    free(drop);
+    return 0;
+}
+
 static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSize)
 {
     errno = 0; // clear BEFORE opendir so the NULL branch reads THIS call's errno, not a stale one
@@ -823,22 +881,10 @@ static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSi
         memcpy(entry.name, de->d_name, baseLen);
         entry.name[baseLen] = '\0';
         if (isCue) {
-            // One row per game: a real .VCD wins in the driver, and a .cue/.CUE pair is one game.
-            int dup = 0;
-            for (int k = 0; k < count && !dup; k++)
-                dup = !strcmp(list[k].name, entry.name);
-            if (dup)
-                continue;
+            // One row per game: a real .VCD wins in the driver, and a .cue/.CUE pair is one game. The
+            // repeats are merged after the listing, in one sort (vcdDropRepeatedNames).
             entry.cue = 1;
             cueCount++;
-        } else if (cueCount > 0) {
-            int k = 0;
-            while (k < count && strcmp(list[k].name, entry.name) != 0)
-                k++;
-            if (k < count) {
-                list[k].cue = 0; // the cue row already stands for this game, and launches the .VCD
-                continue;
-            }
         }
         if (count == capacity) {
             if (capacity == maxEntries) {
@@ -867,6 +913,10 @@ static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSi
         list[count++] = entry;
     }
     closedir(dir);
+    if (cueCount > 0 && count > 1 && vcdDropRepeatedNames(list, &count, 1, 1) < 0) {
+        free(list);
+        return -1; // out of memory: keep the last-good list
+    }
     LOG("[VCD] scanned '%s': found %d entries\n", dirPath, count);
 
     if (count == 0) {
@@ -881,7 +931,9 @@ static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSi
     // per-id partition-label array), and it holds no matter which publish path builds the rows.
     // Gated on the same Automatic Sorting switch the game lists honour: Autosort off = raw dir order,
     // as for every other list. Launch/favourites are unaffected either way -- VCDs resolve BY NAME.
-    if (gAutosort && count > 1)
+    // A POPS folder scan (statSize 0) is merged and sorted once by vcdScanDir; sorting each folder here too
+    // only repeated the work.
+    if (statSize && gAutosort && count > 1)
         qsort(list, count, sizeof(vcd_entry_t), &vcdEntryCmp);
 
     if (statSize) {
@@ -969,8 +1021,6 @@ static int vcdScanDir(const char *devPrefix, vcd_entry_t **outList)
                 merged[i].folder = (unsigned char)folder;
             continue;
         }
-        // At most eleven folders. Reserve the worst-case additional rows once per folder;
-        // do not lose the old allocation if realloc fails.
         if (n > maxEntries - count) {
             free(entries);
             free(merged);
@@ -984,16 +1034,16 @@ static int vcdScanDir(const char *devPrefix, vcd_entry_t **outList)
         }
         merged = grown;
         for (int i = 0; i < n; i++) {
-            int j = 0;
-            while (j < count && (caseSensitive ? strcmp(merged[j].name, entries[i].name)
-                                               : strcasecmp(merged[j].name, entries[i].name)) != 0)
-                j++;
-            if (j < count)
-                continue;
             merged[count] = entries[i];
             merged[count++].folder = (unsigned char)folder;
         }
         free(entries);
+    }
+    // One name, one row: POPS wins over POPS0, then POPS1... (the earlier folder). Sorting an index by
+    // (name, position) finds every repeat in O(n log n); the old pairwise search was O(n^2) on large libraries.
+    if (count > 1 && vcdDropRepeatedNames(merged, &count, caseSensitive, 0) < 0) {
+        free(merged);
+        return -1;
     }
     if (gAutosort && count > 1)
         qsort(merged, count, sizeof(vcd_entry_t), &vcdEntryCmp);

@@ -31,6 +31,7 @@
 #include "include/libview.h" /* libListRowView: only a PS1 row has a base_game_info_t PS1 name */
 #include "include/folderbrowse.h"
 #include "include/gamesource.h"
+#include "include/supportbase.h" /* sbCfgIndexArm */
 #include "include/favsupport.h" /* favGetItemSourceMode: Favorites from the Apps tab are apps */
 #ifdef RETROACHIEVEMENTS
 #include "include/rabadge.h"
@@ -367,6 +368,7 @@ void CfgTitles::refresh(item_list_t *support, int count)
 
             memset(fresh, 0, (size_t)count * sizeof(char *));
             freshCount = count;
+            sbCfgIndexArm(1); /* one CFG folder listing for the pass, not a failed open per row */
             for (i = 0; i < count; i++) {
                 config_set_t *config;
                 const char *title = NULL;
@@ -386,6 +388,7 @@ void CfgTitles::refresh(item_list_t *support, int count)
                     read[i] = title == NULL || fresh[i] != NULL; /* an out-of-memory title is not a result */
                 configFree(config);
             }
+            sbCfgIndexArm(0);
             /* Remember every row's result, so the next rebuild of this list (or a view switch back to
                it) can show the titles before it reads them again. A row whose CFG could not be read
                is not remembered, so it is read before its rows the next time too. */

@@ -42,13 +42,14 @@ static const char *names[8] = {"Dragon Quest VIII", "SLPM_655.55", "Game C", "Fo
 static config_set_t configs[8];
 static char *getName(item_list_t *l, int i) { (void)l; return const_cast<char *>(names[i]); }
 static void *getGame(item_list_t *l, int i) { (void)l; return &games[i]; }
-static int ps1Row[8], ps1Ember[8], resolves, resolvesBeforeRefresh = -1;
+static int ps1Row[8], ps1Ember[8], resolves, resolvesBeforeRefresh = -1, cfgIndexArmed;
 static config_set_t *getConfig(item_list_t *l, int i)
 {
     (void)l;
     /* While armed, a PS1 row's CFG is read with no disc read before it: the id came from the scan. */
     if (resolvesBeforeRefresh >= 0 && ps1Row[i])
         assert(resolves == resolvesBeforeRefresh);
+    assert(cfgIndexArmed); /* the pass lists each CFG folder once instead of a failed open per row */
     configReads++;
     configs[i].title = titles[i];
     return &configs[i];
@@ -57,6 +58,7 @@ static int configGetStr(config_set_t *c, const char *key, const char **out) { as
 static void configFree(config_set_t *c) { (void)c; configFrees++; }
 static void guiLock(void) { locks++; }
 static void guiUnlock(void) { unlocks++; }
+static void sbCfgIndexArm(int on) { cfgIndexArmed = on; }
 static int folderModeSupported(int mode) { return mode == BDM_MODE; }
 static int hideVcdPrefix;
 static const char *vcdDisplayNameForRow(item_list_t *l, int id, const char *text)
