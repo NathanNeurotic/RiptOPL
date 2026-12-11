@@ -131,7 +131,9 @@ static void itemExecSelect(struct menu_item *curMenu)
                 config_set_t *configSet = menuLoadConfig();
                 if (configSet == NULL)
                     return;
-                auto releaseConfig = raii::scopeExit([configSet] { menuReleaseConfig(configSet); });
+                auto releaseConfig = raii::scopeExit([configSet] {
+                    menuReleaseConfig(configSet);
+                });
                 guiLock();
                 if (curMenu->current == NULL) {
                     guiUnlock();
@@ -166,6 +168,7 @@ static void itemExecSelect(struct menu_item *curMenu)
                     configSet = menuTakeLaunchConfig(configSet, support, launchId);
                     if (configSet == NULL)
                         return;
+                    releaseConfig.dismiss();
                     ownsConfig = 1;
                     if (!guiGameAutoCreateVmc(support, launchId, configSet)) {
                         configFree(configSet);

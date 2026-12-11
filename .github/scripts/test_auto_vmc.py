@@ -21,7 +21,7 @@ def run(name, program):
     with tempfile.TemporaryDirectory(dir=directory) as temp:
         cpp, exe = Path(temp) / (name+'.cpp'), Path(temp) / name
         cpp.write_text(program, encoding='utf-8')
-        flags = ['-std=c++17', '-Wall', '-Wextra', '-Werror']
+        flags = ['-std=c++17', '-Wall', '-Wextra', '-Werror', '-I', str(root)]
         if os.name != 'nt':
             flags += ['-fsanitize=address,undefined', '-fno-sanitize-recover=undefined']
         subprocess.run(['c++', *flags, str(cpp), '-o', str(exe)], check=True)
@@ -206,6 +206,7 @@ run('auto_vmc_launch', r'''
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#include "include/raii.h"
 enum {SFX_CONFIRM,BDM_MODE,BDM_MODE_LAST=7,IO_MENU_UPDATE_DEFFERED};
 @STARTUP_LIMIT@
 static int gAutoCreateVmc=1;
@@ -217,14 +218,22 @@ struct opl_io_module_t {item_list_t *support;};
 static config_set_t config,replacement,*itemConfig;
 static item_list_t support,*itemConfigList;
 static unsigned int itemConfigGeneration;
+static bool itemConfigBorrowed;
 static int itemConfigId,menuSemaId=1,sema=1,launches,autoCalls,autoResult=1,mutation,gameIds;
 static menu_item menu;
 static row selected;
 static const char *name="SLUS_123.45";
 static int WaitSema(int) {assert(sema==1);sema=0;return 0;}
 static int SignalSema(int) {assert(sema==0);sema=1;return 0;}
+namespace raii {
+struct SemaLock {
+    int id;
+    explicit SemaLock(int id) : id(id) {WaitSema(id);}
+    ~SemaLock() {SignalSema(id);}
+};
+}
 static void configFree(config_set_t *cfg) {assert(cfg && !cfg->freed);cfg->freed++;}
-static config_set_t *menuLoadConfig() {return &config;}
+static config_set_t *menuLoadConfig() {itemConfigBorrowed=itemConfig==&config;return &config;}
 static struct {
     char *startup(item_list_t*,int) {return const_cast<char *>(name);}
     void launch(item_list_t*,int id,config_set_t *cfg) {assert(id==4 && cfg==&config && !cfg->freed);launches++;}
@@ -241,7 +250,7 @@ static void guiLock() {}
 static void guiUnlock() {}
 static int menuCheckGameParentalLock(config_set_t*) {return 0;}
 static int guiGameAutoCreateVmc(item_list_t*,int,config_set_t *cfg) {
-    autoCalls++;assert(cfg==&config && itemConfig==nullptr && !cfg->freed);
+    autoCalls++;assert(cfg==&config && itemConfig==nullptr && !itemConfigBorrowed && !cfg->freed);
     // Simulate background cache replacement while the progress screen yields.
     itemConfig=&replacement;
     if(mutation==1)selected.item.id=7;
@@ -259,10 +268,12 @@ static int recents;
 template <class S, class I> static void itemRecordRecent(S*, I*) {recents++;}
 ''' + function(read('src/ui/menusys.cpp'),'config_set_t *menuTakeLaunchConfig(')
     + '\n' + function(read('src/ui/menusys.cpp'),'void menuInvalidateConfig(')
+    + '\n' + function(read('src/ui/menusys.cpp'),'void menuReleaseConfig(')
     + '\n' + function(read('src/ui/menuitems.cpp'),'static void itemExecSelect(') + r'''
 static void reset() {
     config={};replacement={};support={};selected={};menu={&support,&selected};
     itemConfig=&config;itemConfigId=4;itemConfigList=&support;
+    itemConfigBorrowed=false;
     gAutoCreateVmc=1;name="SLUS_123.45";launches=autoCalls=gameIds=mutation=0;autoResult=1;
 }
 int main() {
@@ -272,9 +283,9 @@ int main() {
     }
     reset();autoResult=0;itemExecSelect(&menu);assert(!launches && !gameIds && config.freed==1);
     reset();itemConfig=&replacement;itemExecSelect(&menu);assert(!autoCalls && !launches && !config.freed && !replacement.freed);
-    reset();gAutoCreateVmc=0;itemExecSelect(&menu);assert(launches==1 && !autoCalls && !config.freed);
+    reset();gAutoCreateVmc=0;itemExecSelect(&menu);assert(launches==1 && !autoCalls && !config.freed && !itemConfigBorrowed);
     reset();assert(menuTakeLaunchConfig(&replacement,&support,4)==nullptr && itemConfig==&config);
-    reset();itemConfigId=8;itemExecSelect(&menu);assert(!autoCalls && !launches && !config.freed);
+    reset();itemConfigId=8;itemExecSelect(&menu);assert(!autoCalls && !launches && !config.freed && !itemConfigBorrowed);
     char longPath[256];memset(longPath,'x',255);longPath[255]='\0';
     reset();name=longPath;itemExecSelect(&menu);assert(launches==1 && config.freed==1);
 }
