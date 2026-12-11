@@ -35,6 +35,7 @@ struct config_set_t { int serial; bool modified() const { return false; } };
 struct item_list_t { int mode; };
 struct UIItem {};
 struct Row { struct { int id; } item; } row{{8}};
+static bool itemConfigBorrowed;
 static unsigned int itemConfigGeneration, itemConfigSerialRefreshGeneration;
 struct Item { void *userdata; Row *current; } item;
 struct Menu { Item *item; } menu;

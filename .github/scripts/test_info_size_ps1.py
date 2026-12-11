@@ -218,6 +218,7 @@ static unsigned int itemConfigRetryFrame;
 static int guiFrameId, guiInactiveFrames, actionStatus;
 static bool itemConfigWorkerPending;
 static config_set_t *itemConfig;
+static bool itemConfigBorrowed;
 static bool wanted, bgmAllowed, statEnabled, replaceDuringSize, inconclusiveRead;
 static int fullReads, sizeReads, sleeps;
 static base_game_info_t row;
@@ -283,17 +284,30 @@ static int ioPutRequest(int, void *) { assert(lockDepth == 0); ++queueCalls; ret
     + function(read("src/ui/menusys.cpp"), "static void menuResolveInfoSizeRequest(") + "\n" \
     + function(read("src/ui/menusys.cpp"), "static void menuQueueInfoSize(") + "\n" \
     + function(read("src/ui/menusys.cpp"), "void menuPs1IdResolved(") + "\n" \
+    + function(read("src/ui/menusys.cpp"), "static config_set_t *menuBorrowItemConfig(") + "\n" \
     + function(read("src/ui/menusys.cpp"), "static void _menuRequestConfig(") + r'''
 static void reset(item_list_t *list, int size) {
     delete itemConfig;
     itemConfig = new config_set_t{size, 42};
     itemConfigList = list; itemConfigId = 7; itemConfigGeneration = 1;
     itemConfigSerialRefreshGeneration = 0;
+    itemConfigBorrowed = false;
     itemConfigRetryFrame = guiFrameId = 0;
     wanted = bgmAllowed = true; statEnabled = replaceDuringSize = inconclusiveRead = false;
     fullReads = sizeReads = sleeps = 0; row.sizeMB = 0; currentId = "";
 }
 int main() {
+    reset(&ata, 128);
+    infoScreen = true;
+    WaitSema(menuSemaId);
+    auto *borrowed = menuBorrowItemConfig();
+    SignalSema(menuSemaId);
+    currentId = "SLUS_012.34";
+    menuPs1IdResolved("Game", PS1_ROW_VCD, currentId);
+    assert(itemConfigBorrowed && queueCalls == 0);
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 0 && itemConfig == borrowed && borrowed->savedSetting == 42);
+    infoScreen = false;
     reset(&ata, 128);
     bgmAllowed = false;
     menuResolveInfoSizeRequest(&ata, 7, 1);

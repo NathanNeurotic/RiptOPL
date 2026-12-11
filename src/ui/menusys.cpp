@@ -127,6 +127,7 @@ static int actionStatus;
 static int menuSaveResult; // last per-game configWrite() result, published by _menuSaveConfig
 static int itemConfigId;
 static config_set_t *itemConfig;
+static bool itemConfigBorrowed; // foreground uses this cache object outside menuSemaId
 // Owner of itemConfigId, including while an async read is in flight. IDs are only indices within a
 // list, so (id == id) across two tabs is not the same game/config. This also lets X/Triangle safely
 // reuse the browse-prefetched config instead of forcing a second device read.
@@ -597,7 +598,7 @@ static void _menuLoadConfig()
 // Caller holds menuSemaId.
 static bool menuSerialConfigRefreshPending()
 {
-    return itemConfig != NULL && !itemConfig->modified() &&
+    return itemConfig != NULL && !itemConfigBorrowed && !itemConfig->modified() &&
            itemConfigSerialRefreshGeneration == itemConfigGeneration;
 }
 
@@ -713,7 +714,7 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
     // A measured size and current metadata need no further I/O.
     {
         raii::SemaLock lock(menuSemaId);
-        if (!menuInfoSizeStillWanted(list, configId, generation))
+        if (itemConfigBorrowed || !menuInfoSizeStillWanted(list, configId, generation))
             return;
         int size = 0;
         if (reusablePs1Config() && configGetInt(itemConfig, CONFIG_ITEM_SIZE, &size) && size > 0)
@@ -725,7 +726,7 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
     while (!bgmDiscretionaryIoAllowed()) {
         DelayThread(10 * 1000);
         raii::SemaLock lock(menuSemaId);
-        if (!menuInfoSizeStillWanted(list, configId, generation))
+        if (itemConfigBorrowed || !menuInfoSizeStillWanted(list, configId, generation))
             return;
     }
 
@@ -737,7 +738,7 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
     bool serialRefresh;
     {
         raii::SemaLock lock(menuSemaId);
-        if (!menuInfoSizeStillWanted(list, configId, generation))
+        if (itemConfigBorrowed || !menuInfoSizeStillWanted(list, configId, generation))
             return;
         configGeneration = itemConfigGeneration;
         serialRefresh = itemConfigList == list && itemConfigId == configId && menuSerialConfigRefreshPending();
@@ -764,7 +765,7 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
             configGetStr(sizeConfig, CONFIG_ITEM_FORMAT, &format);
             if (size > 0 || format != NULL) {
                 raii::SemaLock lock(menuSemaId);
-                if (menuInfoSizeStillWanted(list, configId, generation) &&
+                if (!itemConfigBorrowed && menuInfoSizeStillWanted(list, configId, generation) &&
                     itemConfig != NULL && itemConfigList == list && itemConfigId == configId &&
                     itemConfigGeneration == configGeneration) {
                     bool changed = size > 0 && configSetInt(itemConfig, CONFIG_ITEM_SIZE, size);
@@ -788,7 +789,7 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
     // Publish only if this request is STILL the newest target and the same row is selected.
     {
         raii::SemaLock lock(menuSemaId);
-        if (menuInfoSizeStillWanted(list, configId, generation) &&
+        if (!itemConfigBorrowed && menuInfoSizeStillWanted(list, configId, generation) &&
             (!serialRefresh || (itemConfigGeneration == configGeneration && menuSerialConfigRefreshPending()))) {
             if (loadedConfig != NULL && (!serialRefresh || menuSerialConfigReadSucceeded(loadedConfig))) {
                 config_set_t *previous = itemConfig;
@@ -857,7 +858,7 @@ static void menuQueueInfoSize(const char *resolvedName, int resolvedKind, const 
     // Folder rows have no size; HDL rows already carry it in APA metadata (total_size_in_kb), so the
     // CFG+stat pass would be a redundant read. HDD PS1 rows go through: a one-game PP. partition is
     // only measured on demand.
-    if (list == NULL || selected_item->item->current->item.isFolder ||
+    if (list == NULL || selected_item->item->current->item.isFolder || itemConfigBorrowed ||
         (list->mode == HDD_MODE && libListRowView(list, configId) != LIB_VIEW_PS1)) {
         SignalSema(menuSemaId);
         return;
@@ -958,6 +959,7 @@ static void _menuSaveConfig()
 
     WaitSema(menuSemaId);
     result = configWrite(itemConfig);
+    itemConfigBorrowed = false;
     itemConfigId = -1; // to invalidate cache and force reload
     itemConfigGeneration++;
     menuSaveResult = result; // publish BEFORE actionStatus=0 -- that flag is the waiter's release signal
@@ -1001,6 +1003,7 @@ static void _menuRequestConfig()
         if (itemConfig) {
             configFree(itemConfig);
             itemConfig = NULL;
+            itemConfigBorrowed = false;
         }
         item_list_t *list = static_cast<item_list_t *>(selected_item->item->userdata);
         if (waiterPending || itemConfigId == -1 || guiInactiveFrames >= list->delay) {
@@ -1058,8 +1061,11 @@ static int menuConfigSourceMode(item_list_t *list)
 // pending serial replacement before handing the pointer to the foreground.
 static config_set_t *menuBorrowItemConfig()
 {
-    if (itemConfig != NULL && itemConfigSerialRefreshGeneration == itemConfigGeneration)
-        itemConfigGeneration++;
+    if (itemConfig != NULL) {
+        itemConfigBorrowed = true;
+        if (itemConfigSerialRefreshGeneration == itemConfigGeneration)
+            itemConfigGeneration++;
+    }
     return itemConfig;
 }
 
@@ -1084,6 +1090,7 @@ config_set_t *menuLoadConfig()
             if (itemConfig != NULL) {
                 configFree(itemConfig);
                 itemConfig = NULL;
+                itemConfigBorrowed = false;
             }
             itemConfigId = configId;
             itemConfigList = list;
@@ -1093,6 +1100,7 @@ config_set_t *menuLoadConfig()
         if (itemConfig != NULL) {
             configFree(itemConfig);
             itemConfig = NULL;
+            itemConfigBorrowed = false;
         }
         itemConfigId = -1;
         itemConfigGeneration++;
@@ -1141,6 +1149,7 @@ config_set_t *menuTakeLaunchConfig(config_set_t *expected, item_list_t *list, in
     if (itemConfig == expected && itemConfigList == list && itemConfigId == id) {
         owned = itemConfig;
         itemConfig = NULL;
+        itemConfigBorrowed = false;
         itemConfigId = -1;
         itemConfigGeneration++;
         itemConfigList = NULL;
@@ -1152,6 +1161,7 @@ config_set_t *menuTakeLaunchConfig(config_set_t *expected, item_list_t *list, in
 void menuInvalidateConfig()
 {
     WaitSema(menuSemaId);
+    itemConfigBorrowed = false;
     itemConfigId = -1; // a modal launch may have persisted after an old prefetch completed
     itemConfigGeneration++;
     SignalSema(menuSemaId);
@@ -1602,6 +1612,7 @@ void menuInit()
     itemConfigId = -1;
     itemConfigGeneration++;
     itemConfig = NULL;
+    itemConfigBorrowed = false;
     itemConfigList = NULL;
     itemConfigWorkerPending = 0;
     infoSizeWorkerPending = 0;
@@ -1660,6 +1671,7 @@ void menuEnd()
     if (itemConfig) {
         configFree(itemConfig);
         itemConfig = NULL;
+        itemConfigBorrowed = false;
     }
 
     DeleteSema(menuSemaId);

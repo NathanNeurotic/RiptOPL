@@ -40,6 +40,7 @@ static config_set_t *itemConfig;
 static item_list_t *itemConfigList;
 static int itemConfigId=-1, menuSemaId, actionStatus, guiInactiveFrames=9, depth;
 static unsigned char itemConfigWorkerPending;
+static bool itemConfigBorrowed;
 static unsigned int itemConfigGeneration, itemConfigRetryFrame, itemConfigSerialRefreshGeneration, guiFrameId;
 static int reads, frees, queues, scenario, waiterCalls, moves;
 static bool failQueue, failRead, reliableSerial;
@@ -76,7 +77,7 @@ static void reset() {
     assert(!depth && !itemConfigWorkerPending); if(itemConfig)configFree(itemConfig);
     itemConfig=nullptr; itemConfigList=nullptr; itemConfigId=-1; itemConfigGeneration=0;
     itemConfigSerialRefreshGeneration=itemConfigRetryFrame=guiFrameId=0;
-    reliableSerial=false; borrowed=nullptr;
+    reliableSerial=false; borrowed=nullptr; itemConfigBorrowed=false;
     row.item.id=1; item.userdata=&first; item.current=&row; menu.item=&item; selected_item=&menu;
     actionStatus=0; guiInactiveFrames=9; reads=frees=queues=scenario=0; failQueue=failRead=false; pending.clear();
 }
