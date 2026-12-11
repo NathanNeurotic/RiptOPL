@@ -348,12 +348,8 @@ vcd_id_memo_t *VcdSupport::idMemoFind(const char *name, int kind, const char *so
     return match;
 }
 
-// Called for EVERY entry the scan sees. STRING WORK ONLY -- no device access, deliberately: the scan
-// builds the list the user is waiting to see, and nothing that blocks it belongs here. All this does
-// is remember which directory a VCD came from, because that is the one thing the lazy resolver
-// cannot work out for itself: vcdScanDir appends POPS/ to a device root while vcdScanDirRoot takes a
-// directory directly (the APA/PFS HDD), so any attempt to reconstruct the path later can only be
-// right about one of the two layouts. The Ember scan notes its rows here too, with the device root.
+// Record the directory or APA partition of a published PS1 row. Filesystem
+// scans register their selected rows; APA registers only after deduplication.
 void VcdSupport::noteScanDir(const char *name, const char *dirPath, int kind, bool recoverSelected, unsigned int recoveryEpoch)
 {
     if (name == NULL || dirPath == NULL || name[0] == '\0')
@@ -660,8 +656,14 @@ void VcdSupport::resolveQueuedDisplayId()
             return;
         }
         const bool stillForeground = foregroundEpoch != 0 && foregroundEpoch == cacheArtFocusEpoch();
-        if (recover && !stillForeground)
-            return; // superseded recovery never opens an image
+        if (recover && !stillForeground) {
+            // A newer queued request for this row may already own the memo.
+            const bool queuedAgain = idReqPending_ && idReqKind_ == kind &&
+                                     !strcmp(idReqName_, name) && !strcmp(idReqRoot_, m->dir);
+            if (!queuedAgain && m->state == VCD_ID_QUEUED)
+                m->state = VCD_ID_UNREQUESTED;
+            return;
+        }
         if ((!stillForeground && cacheHasPendingArt()) || !bgmDiscretionaryIoAllowed()) {
             if (m->state == VCD_ID_QUEUED) {
                 m->state = VCD_ID_DEFERRED;
@@ -978,11 +980,6 @@ static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSi
     if (statSize && gAutosort && count > 1)
         qsort(list, count, sizeof(vcd_entry_t), &vcdEntryCmp);
 
-    if (statSize) {
-        // APA scans a mounted root; filesystem scans publish the merged winners below.
-        for (int i = 0; i < count; i++)
-            gVcdSupport.noteScanDir(list[i].name, dirPath);
-    }
     *outList = list;
     return count;
 }

@@ -858,7 +858,7 @@ static void menuQueueInfoSize(const char *resolvedName, int resolvedKind, const 
     // Folder rows have no size; HDL rows already carry it in APA metadata (total_size_in_kb), so the
     // CFG+stat pass would be a redundant read. HDD PS1 rows go through: a one-game PP. partition is
     // only measured on demand.
-    if (list == NULL || selected_item->item->current->item.isFolder || itemConfigBorrowed ||
+    if (list == NULL || selected_item->item->current->item.isFolder ||
         (list->mode == HDD_MODE && libListRowView(list, configId) != LIB_VIEW_PS1)) {
         SignalSema(menuSemaId);
         return;
@@ -891,10 +891,14 @@ static void menuQueueInfoSize(const char *resolvedName, int resolvedKind, const 
         itemConfigRetryFrame = 0;
         if (!guiScreenInInfo()) {
             // Browse-time config is refreshed only if the theme requests it again.
-            // Leave the old object alive for a dialog that may still be using it.
             SignalSema(menuSemaId);
             return;
         }
+    }
+
+    if (itemConfigBorrowed) {
+        SignalSema(menuSemaId);
+        return;
     }
 
     if (infoSizeWorkerPending && infoSizeRequestList == list && infoSizeRequestId == configId) {
@@ -1140,6 +1144,15 @@ config_set_t *menuLoadConfig()
         configFree(loadedConfig);
 
     return result;
+}
+
+void menuReleaseConfig(config_set_t *expected)
+{
+    if (menuSemaId < 0)
+        return;
+    raii::SemaLock lock(menuSemaId);
+    if (itemConfig == expected)
+        itemConfigBorrowed = false;
 }
 
 config_set_t *menuTakeLaunchConfig(config_set_t *expected, item_list_t *list, int id)
@@ -2857,11 +2870,20 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
     // zero .VCD opens/seeks here. The resolver itself is opportunistic and yields to art/BGM.
     if (elems->needsVcdDisplayId && list != NULL && menuSelectedRowView(list) == LIB_VIEW_PS1 &&
         selected_item->item->current != NULL) {
-        int id = selected_item->item->current->item.id, ember = 0;
-        char *vcdName = gsOf(list)->startup(list, id);
-        if (vcdName != NULL) {
-            gsOf(list)->ps1RowKind(list, id, &ember); // Ember rows ask for their own (CUE) entry
-            vcdRequestDisplayId(vcdName, ember ? PS1_ROW_CUE : PS1_ROW_VCD, gsOf(list)->rowPrefix(list, id));
+        const int id = selected_item->item->current->item.id;
+        const char *name = gsOf(list)->startup(list, id);
+        if (name != NULL) {
+            if (list->mode != FAV_MODE) {
+                char serial[VCD_ID_MAX];
+                cacheUpdateSelectedFocus(list, name, 1);
+                gsOf(list)->ps1ArtId(list, id, name, serial, sizeof(serial), true, true, true);
+            } else {
+                int ember = 0;
+                char partition[64];
+                const char *root = gsOf(list)->ps1IdRoot(list, id, partition, sizeof(partition));
+                if (root != NULL && gsOf(list)->ps1RowKind(list, id, &ember))
+                    vcdRequestDisplayId(name, ember ? PS1_ROW_CUE : PS1_ROW_VCD, root);
+            }
         }
     }
 
@@ -3936,6 +3958,7 @@ void menuHandleInputGameMenu()
     }
 
     if (getKeyOn(KEY_START) || getKeyOn(gSelectButton == KEY_CIRCLE ? KEY_CROSS : KEY_CIRCLE)) {
+        menuReleaseConfig(itemConfig);
         guiSwitchScreen(GUI_SCREEN_MAIN);
     }
 }

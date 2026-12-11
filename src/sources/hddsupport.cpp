@@ -1575,6 +1575,7 @@ int HddSupport::loadVcdListCache(unsigned int genAtEntry)
         if (ok) {
             games[i].name[ISO_GAME_NAME_MAX] = '\0';
             games[i].startup[GAME_STARTUP_MAX] = '\0';
+            games[i].ps1SizeKnown = 0; // legacy snapshots used this byte as padding
             games[i].extension[ISO_GAME_EXTENSION_MAX] = '\0';
             parts[i][APA_IDMAX] = '\0';
         }
@@ -3114,6 +3115,7 @@ static u32 hddVcdResolveSize(int id, u8 *format = NULL)
         return 0;
     }
     u32 sizeMB = gHddSupport.vcdGames[id].sizeMB;
+    const bool sizeKnown = sizeMB != 0 || gHddSupport.vcdGames[id].ps1SizeKnown;
     const bool ember = cueIsCueEntry(&gHddSupport.vcdGames[id]);
     u8 image = ember ? gHddSupport.vcdGames[id].media : (u8)CUE_IMAGE_NONE;
     snprintf(part, sizeof(part), "%s", gHddSupport.vcdParts[id]);
@@ -3122,7 +3124,7 @@ static u32 hddVcdResolveSize(int id, u8 *format = NULL)
 
     if (format != NULL)
         *format = image;
-    if (sizeMB != 0 || !sbConfigStatSizeEnabled() || (!ember && !hddIsPopsPartitionGame(part)))
+    if ((sizeKnown && image != CUE_IMAGE_PENDING) || !sbConfigStatSizeEnabled() || (!ember && !hddIsPopsPartitionGame(part)))
         return sizeMB;
 
     snprintf(mountSrc, sizeof(mountSrc), "hdd0:%s", part);
@@ -3134,12 +3136,16 @@ static u32 hddVcdResolveSize(int id, u8 *format = NULL)
             return 0;
     }
     const char *root = liveHome ? "pfs0:/" : "pfs1:/";
+    bool measured = false;
     if (ember) {
-        sizeMB = cueGameSizeMB(root, name, image);
+        const u32 trackSize = cueGameSizeMB(root, name, image, measured);
+        if (measured)
+            sizeMB = trackSize;
     } else {
         char imagePath[24];
         snprintf(imagePath, sizeof(imagePath), "%sIMAGE0.VCD", root);
-        if (stat(imagePath, &st) == 0)
+        measured = stat(imagePath, &st) == 0;
+        if (measured)
             sizeMB = (u32)(st.st_size >> 20);
     }
     if (!liveHome)
@@ -3151,8 +3157,11 @@ static u32 hddVcdResolveSize(int id, u8 *format = NULL)
     if (gHddSupport.vcdGames != NULL && gHddSupport.vcdParts != NULL && id < gHddSupport.vcdGameCount &&
         strcmp(gHddSupport.vcdGames[id].name, name) == 0 && strcmp(gHddSupport.vcdParts[id], part) == 0 &&
         cueIsCueEntry(&gHddSupport.vcdGames[id]) == ember) {
-        gHddSupport.vcdGames[id].sizeMB = sizeMB;
-        if (ember)
+        if (measured) {
+            gHddSupport.vcdGames[id].sizeMB = sizeMB;
+            gHddSupport.vcdGames[id].ps1SizeKnown = 1;
+        }
+        if (ember && image != CUE_IMAGE_PENDING)
             gHddSupport.vcdGames[id].media = image;
     }
     host::ui().unlock();

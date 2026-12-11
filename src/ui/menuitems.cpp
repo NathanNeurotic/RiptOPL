@@ -21,6 +21,7 @@
 #include "include/dia.h"
 #include "include/dialogs.h"
 #include "include/menusys.h"
+#include "include/raii.h"
 #include "include/system.h"
 #include "include/debug.h"
 #ifdef __OPLDIAG
@@ -130,6 +131,7 @@ static void itemExecSelect(struct menu_item *curMenu)
                 config_set_t *configSet = menuLoadConfig();
                 if (configSet == NULL)
                     return;
+                auto releaseConfig = raii::scopeExit([configSet] { menuReleaseConfig(configSet); });
                 guiLock();
                 if (curMenu->current == NULL) {
                     guiUnlock();

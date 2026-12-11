@@ -27,7 +27,8 @@ typedef struct
     u8 parts;
     u8 media;
     u8 format;
-    u8 vcdFolder; // filesystem PS1 VCD: 0 = POPS, 1..10 = POPS0..9; other rows ignore it
+    u8 vcdFolder;    // filesystem PS1 VCD: 0 = POPS, 1..10 = POPS0..9; other rows ignore it
+    u8 ps1SizeKnown; // APA Info measurement completed, including zero MiB
     u32 sizeMB;
 } base_game_info_t;
 

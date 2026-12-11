@@ -63,7 +63,12 @@ static void DIntr(void) {}
 static void EIntr(void) {}
 static int cacheHasPendingArt(void) { return artBusy; }
 static unsigned int focusEpoch = 1;
-static unsigned int cacheArtFocusEpoch(void) { return focusEpoch; }
+static int focusQueriesUntilChange;
+static unsigned int cacheArtFocusEpoch(void) {
+    if (focusQueriesUntilChange > 0 && --focusQueriesUntilChange == 0)
+        ++focusEpoch;
+    return focusEpoch;
+}
 static int bgmDiscretionaryIoAllowed(void) { return !bgmBusy; }
 static int ioPutRequest(int type, void *fn) { assert(type == IO_CUSTOM_SIMPLEACTION); ioCalls++; if (ioFails) return 1; queued = (void (*)(void))fn; return IO_OK; }
 /* The disc: a VCD image's SYSTEM.CNF id, or "" when the read fails. */
@@ -329,6 +334,15 @@ int main(void)
     assert(gVcdSupport.requestRowId("Abandoned", PS1_ROW_CUE, 1, "udpfs:", true, "udpfs:/"));
     run();
     assert(!strcmp(lastPath, "udpfs:/EMBER/games/Abandoned/Disc 1.cue"));
+    assert(gVcdSupport.requestRowId("Abandoned", PS1_ROW_VCD, 1, "mass0:", true, "mass0:/POPS"));
+    reads = discReads;
+    focusQueriesUntilChange = 2; // focus changes after publishing the recovery memo
+    run();
+    assert(discReads == reads);
+    assert(gVcdSupport.requestRowId("Abandoned", PS1_ROW_VCD, 1, "mass0:", true));
+    run();
+    assert(discReads == reads + 1 && !strcmp(lastPath, "mass0:/POPS/Abandoned.VCD"));
+
     // APA identities are partitions, not a shared pfs scratch slot. Execute the
     // production mount helper rather than substituting the entire resolver.
     assert(gVcdSupport.requestRowId("Shared APA", PS1_ROW_VCD, 1, "hdd0:__.POPS1", true, "hdd0:__.POPS1"));
@@ -608,6 +622,10 @@ assert 'vcdDisplayIdCached' not in vcd + vcd_h + elems
 hdd_cfg = function(hdd, 'config_set_t *HddSource::config(')
 assert 'hddPs1IdPartition(itemList, id, partition, sizeof(partition))' in hdd_cfg
 assert 'sbPopulateConfigIn(g, gHDDPrefix, "/", NULL, memoRoot)' in hdd_cfg
+caption_request = menusys[menusys.index('if (elems->needsVcdDisplayId'):]
+caption_request = caption_request[:caption_request.index('// A content fade')]
+assert 'ps1ArtId(list, id, name' in caption_request and 'ps1IdRoot(list, id' in caption_request
+assert 'noteScanDir' not in function(vcd, 'static int vcdScanOpenDir(')
 assert 'gsOf(list)->ps1IdRoot(list, configId, partition, sizeof(partition))' in function(menusys, 'static void menuResolveInfoSizeRequest(')
 assert 'gsOf(list)->ps1IdRoot(list, configId, partition, sizeof(partition))' in function(menusys, 'static void menuQueueInfoSize(')
 read_title_cfg = function(cfgtitle, 'static config_set_t *readListTitleConfig(')
@@ -719,6 +737,7 @@ int main(void)
     failPath = "mass0:/CFG/Crash (USA).cfg";
     c = populate("Crash (USA)", 0, 0);
     assert(get(c, CONFIG_ITEM_PS1_CFG_ID) == NULL);
+    assert(get(c, "$EmberTiming") == NULL && get(c, "Genre") != NULL);
     failPath = NULL;
     rowId = "SLUS_777.77";
     c = populate("Crash (USA)", 0, 0);

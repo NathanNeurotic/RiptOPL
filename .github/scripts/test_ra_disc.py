@@ -392,6 +392,7 @@ run('physical_neutrino_runtime', r'''
 #include <unistd.h>
 #include <sys/stat.h>
 #include <stdlib.h>
+#include <string>
 constexpr int force_cxx = 1;
 static void put(const char *path, const char *content) {
     FILE *file = fopen(path, "w");
@@ -424,6 +425,11 @@ int main(void) {
     assert(!sysNeutrinoDiscRuntimeReady(elf, true));
     put("modules/cdvdman_esr2.irx", "c");
     assert(sysNeutrinoDiscRuntimeReady(elf, true));
+    const std::string longComment = "#" + std::string(1400, 'x');
+    put("config/emu-dvd-esr.toml", (longComment + "\n" + esr).c_str());
+    assert(sysNeutrinoDiscRuntimeReady(elf, true));
+    put("config/emu-dvd-esr.toml", (longComment + esr).c_str());
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
     put("config/emu-dvd-esr.toml", "# file = \"allowdvdv.irx\"\nfile = \"cdvdman_esr1.irx\"\nfile = \"cdvdman_esr2.irx\"\n");
     assert(!sysNeutrinoDiscRuntimeReady(elf, true));
     put("config/emu-dvd-esr.toml", "file = \"cdvdman_esr1.irx\"\nfile = \"allowdvdv.irx\"\nfile = \"cdvdman_esr2.irx\"\n");

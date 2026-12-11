@@ -1620,39 +1620,36 @@ bool sysNeutrinoDiscRuntimeReady(const char *elf, bool esr)
         return true;
 
     snprintf(probe, sizeof(probe), "%.*s%semu-dvd-esr.toml", dirLen, elf, nested ? "config/" : "");
-    const int fd = open(probe, O_RDONLY);
-    if (fd < 0)
+    FILE *file = fopen(probe, "r");
+    if (file == NULL)
         return false;
-    char config[1024];
-    int n = read(fd, config, sizeof(config) - 1);
-    close(fd);
-    if (n <= 0 || n >= (int)sizeof(config) - 1)
-        return false;
-    config[n] = '\0';
     const char *const modules[] = {"allowdvdv.irx", "cdvdman_esr1.irx", "cdvdman_esr2.irx"};
-    // Check active file entries in load order, not commented-out module names.
+    // Match active entries in order. Drain any remainder of a long line so a
+    // comment continuation cannot be mistaken for a separate file entry.
     unsigned next = 0;
-    for (const char *line = config; *line && next < sizeof(modules) / sizeof(modules[0]);) {
-        const char *end = strchr(line, '\n');
-        if (end == NULL)
-            end = line + strlen(line);
-        const char *key = line + strspn(line, " \t");
-        if (end - key >= 4 && !strncmp(key, "file", 4)) {
-            const char *eq = key + 4;
-            eq += strspn(eq, " \t");
-            if (eq < end && *eq == '=') {
-                const char *value = eq + 1;
-                value += strspn(value, " \t");
-                const size_t len = strlen(modules[next]);
-                if (value < end && (*value == '"' || *value == '\'') &&
-                    (size_t)(end - value) >= len + 2 &&
-                    !strncmp(value + 1, modules[next], len) && value[len + 1] == *value)
-                    ++next;
-            }
+    char line[256];
+    while (next < sizeof(modules) / sizeof(modules[0]) && fgets(line, sizeof(line), file) != NULL) {
+        if (strchr(line, '\n') == NULL && !feof(file)) {
+            int ch;
+            do {
+                ch = fgetc(file);
+            } while (ch != '\n' && ch != EOF);
         }
-        line = *end ? end + 1 : end;
+        const char *key = line + strspn(line, " \t");
+        if (strncmp(key, "file", 4))
+            continue;
+        const char *eq = key + 4 + strspn(key + 4, " \t");
+        if (*eq != '=')
+            continue;
+        const char *value = eq + 1 + strspn(eq + 1, " \t");
+        const size_t len = strlen(modules[next]);
+        if ((*value == '"' || *value == '\'') && strlen(value) >= len + 2 &&
+            !strncmp(value + 1, modules[next], len) && value[len + 1] == *value)
+            ++next;
     }
-    if (next != sizeof(modules) / sizeof(modules[0]))
+    const bool complete = !ferror(file) && next == sizeof(modules) / sizeof(modules[0]);
+    fclose(file);
+    if (!complete)
         return false;
     for (const char *module : modules) {
         snprintf(probe, sizeof(probe), "%.*s%s%s", dirLen, elf, nested ? "modules/" : "", module);

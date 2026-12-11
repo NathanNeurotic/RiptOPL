@@ -976,13 +976,15 @@ int cueGameHasImage(const char *devPrefix, const char *name)
 
 // Info-screen #Size of an Ember row: the sum of the .bin tracks at the top of the game folder (a
 // multi-track .cue names several, so the .cue alone says nothing). Top level only, as Ember reads.
-unsigned int cueGameSizeMB(const char *devPrefix, const char *name, u8 &image)
+unsigned int cueGameSizeMB(const char *devPrefix, const char *name, u8 &image, bool &measured)
 {
     char gamesDir[288], gameDir[320], filePath[640];
     struct dirent *de;
     struct stat st;
     u64 total = 0;
-    int best = CUE_IMAGE_PENDING;
+    int best = CUE_IMAGE_PENDING, uncertain = CUE_IMAGE_PENDING;
+    bool complete = true;
+    measured = false;
 
     if (devPrefix == NULL || name == NULL || name[0] == '\0')
         return 0;
@@ -1010,8 +1012,11 @@ unsigned int cueGameSizeMB(const char *devPrefix, const char *name, u8 &image)
             } else {
                 if (snprintf(filePath, sizeof(filePath), "%s%c%s", gameDir, cueSep(devPrefix), entry.name) >= (int)sizeof(filePath) ||
                     stat(filePath, &st) != 0) {
-                    result = -1;
-                    break;
+                    if (kind == CUE_IMAGE_BIN)
+                        complete = false;
+                    if (kind < uncertain)
+                        uncertain = kind;
+                    continue;
                 }
                 if (!S_ISREG(st.st_mode))
                     continue;
@@ -1022,9 +1027,10 @@ unsigned int cueGameSizeMB(const char *devPrefix, const char *name, u8 &image)
                 best = kind;
         }
         fileXioDclose(fd);
-        if (result == 0 && best != CUE_IMAGE_PENDING)
+        measured = result == 0 && complete;
+        if (measured && best != CUE_IMAGE_PENDING && best <= uncertain)
             image = (u8)best;
-        return result == 0 ? (unsigned int)(total >> 20) : 0;
+        return measured ? (unsigned int)(total >> 20) : 0;
     }
 
     DIR *dir = opendir(gameDir);
@@ -1042,8 +1048,11 @@ unsigned int cueGameSizeMB(const char *devPrefix, const char *name, u8 &image)
             continue;
         if (snprintf(filePath, sizeof(filePath), "%s%c%s", gameDir, cueSep(devPrefix), de->d_name) >= (int)sizeof(filePath) ||
             stat(filePath, &st) != 0) {
-            readError = 1;
-            break;
+            if (kind == CUE_IMAGE_BIN)
+                complete = false;
+            if (kind < uncertain)
+                uncertain = kind;
+            continue;
         }
         if (!S_ISREG(st.st_mode))
             continue;
@@ -1053,9 +1062,10 @@ unsigned int cueGameSizeMB(const char *devPrefix, const char *name, u8 &image)
             total += (u64)st.st_size;
     }
     closedir(dir);
-    if (readError == 0 && best != CUE_IMAGE_PENDING)
+    measured = readError == 0 && complete;
+    if (measured && best != CUE_IMAGE_PENDING && best <= uncertain)
         image = (u8)best;
-    return readError == 0 ? (unsigned int)(total >> 20) : 0;
+    return measured ? (unsigned int)(total >> 20) : 0;
 }
 
 int cueRenameGame(const char *devPrefix, const char *oldName, const char *newName)

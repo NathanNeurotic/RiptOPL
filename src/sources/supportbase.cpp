@@ -1495,14 +1495,19 @@ void sbResolvePs1Size(base_game_info_t *game, const char *ps1Root, config_set_t 
 {
     char gamepath[256];
 
-    if (!gSupportBase.configStatSizeEnabled() || game == NULL || ps1Root == NULL || config == NULL || game->sizeMB != 0)
+    if (!gSupportBase.configStatSizeEnabled() || game == NULL || ps1Root == NULL || config == NULL)
+        return;
+    if (game->sizeMB != 0 && (!cueIsCueEntry(game) || game->media != CUE_IMAGE_PENDING))
         return;
 
     if (!strcasecmp(game->extension, ".VCD")) {
         if (vcdBuildGamePath(ps1Root, game->name, game->vcdFolder, game->extension, gamepath, sizeof(gamepath)))
             game->sizeMB = sbFileSizeMB(gamepath);
     } else if (cueIsCueEntry(game)) {
-        game->sizeMB = cueGameSizeMB(ps1Root, game->name, game->media);
+        bool measured;
+        const unsigned int sizeMB = cueGameSizeMB(ps1Root, game->name, game->media, measured);
+        if (measured)
+            game->sizeMB = sizeMB;
         const char *format = cueImageFormat(game);
         if (format != NULL)
             configSetStr(config, CONFIG_ITEM_FORMAT, format);
@@ -1592,7 +1597,7 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
                     bool wasModified = config->modified();
                     for (const config_value_t *v = byId->entries(); v != NULL; v = v->next) {
                         const char *have = NULL;
-                        if (v->key[0] == '#' || (configLoaded && v->key[0] == '$') ||
+                        if (v->key[0] == '#' || ((configLoaded || !nameReliable) && v->key[0] == '$') ||
                             (configGetStr(config, v->key, &have) && have != NULL && have[0] != '\0'))
                             continue;
                         configSetStr(config, v->key, v->val);

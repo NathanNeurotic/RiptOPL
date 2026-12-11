@@ -25,7 +25,7 @@ harness = r'''
 enum { BDM_MODE, ETH_MODE, HDD_MODE, APP_MODE, FAV_MODE };
 #define GAME_FORMAT_FOLDER 9
 
-typedef struct { const char *title; int present; } config_set_t;
+struct config_set_t { const char *title; int present; bool missing; bool readMissing() const { return missing; } };
 typedef struct { int format; char name[32]; } base_game_info_t;
 enum { LIB_VIEW_ISO, LIB_VIEW_PS1 };
 enum { PS1_ROW_VCD, PS1_ROW_CUE };
@@ -62,9 +62,12 @@ static int configGetStr(config_set_t *c, const char *key, const char **out) { as
 static void configFree(config_set_t *c) { (void)c; configFrees++; }
 static config_set_t titleConfigs[2];
 static const char *nameTitle, *serialTitle;
+static const char *idValue = "SLUS_012.34";
+static const char *partitionRoots[8];
+static bool failNameRead;
 static int titleReads, nameReads, serialReads;
 static config_set_t *configAlloc(int, void *, const char *path) {
-    const bool serial = strstr(path, "SLUS_012.34.cfg") != NULL;
+    const bool serial = strstr(path, idValue) != NULL;
     config_set_t *c = &titleConfigs[serial];
     c->title = serial ? serialTitle : nameTitle;
     c->present = serial;
@@ -73,7 +76,8 @@ static config_set_t *configAlloc(int, void *, const char *path) {
 static int configRead(config_set_t *c) {
     ++titleReads;
     if (c->present) ++serialReads; else ++nameReads;
-    return c->title != NULL;
+    c->missing = c->title == NULL && (c->present || !failNameRead);
+    return c->title != NULL && (c->present || !failNameRead);
 }
 static void guiLock(void) { locks++; }
 static void guiUnlock(void) { unlocks++; }
@@ -90,10 +94,10 @@ static int libListRowView(item_list_t *l, int id) { (void)l; return ps1Row[id] ?
 static bool idKnown, resolvesToId;
 static int ps1RowIdCached(const char *, int, char *out, int size, const char *) {
     if (!idKnown) return 0;
-    snprintf(out, size, "SLUS_012.34");
+    snprintf(out, size, "%s", idValue);
     return 1;
 }
-static void ps1RowIdResolve(const char *name, int kind, const char *root) { assert(root && !strcmp(root, "mass0:")); resolves++; snprintf(resolvedName, sizeof(resolvedName), "%s", name); resolvedKind = kind; idKnown = resolvesToId; }
+static void ps1RowIdResolve(const char *name, int kind, const char *root) { assert(root && (!strcmp(root, "mass0:") || !strncmp(root, "hdd0:", 5))); resolves++; snprintf(resolvedName, sizeof(resolvedName), "%s", name); resolvedKind = kind; idKnown = resolvesToId; }
 static int favSource[8];
 static int favGetItemSourceMode(int id) { return favSource[id]; }
 #ifdef RETROACHIEVEMENTS
@@ -114,7 +118,7 @@ struct FakeSource {
     config_set_t *config(item_list_t *l, int i) { return l->itemGetConfig(l, i); }
     char *prefix(item_list_t *) { return const_cast<char *>("mass0:"); }
     char *rowPrefix(item_list_t *, int) { return const_cast<char *>("mass0:"); }
-    const char *ps1IdRoot(item_list_t *l, int i, char *, int) { return rowPrefix(l, i); }
+    const char *ps1IdRoot(item_list_t *l, int i, char *, int) { return partitionRoots[i] ? partitionRoots[i] : rowPrefix(l, i); }
     int ps1RowKind(item_list_t *l, int i, int *ember) { (void)l; *ember = ps1Ember[i]; return ps1Row[i]; }
 };
 static FakeSource sourceObject;
@@ -263,6 +267,13 @@ int main(void)
     assert(resolves == 0 && nameReads == 1 && serialReads == 0);
     assert(!strcmp(cfgTitleForRow(&bdm, 0), "Name wins"));
 
+    nameTitle = NULL;
+    failNameRead = idKnown = true;
+    serialReads = 0;
+    cfgTitleRefresh(&bdm, 1);
+    assert(serialReads == 0 && cfgTitleForRow(&bdm, 0) == NULL);
+    failNameRead = idKnown = false;
+
     nameTitle = NULL; resolvesToId = true;
     titleReads = nameReads = serialReads = 0;
     cfgTitleRefresh(&bdm, 1);
@@ -272,6 +283,13 @@ int main(void)
     titleReads = nameReads = serialReads = 0;
     cfgTitleRefresh(&bdm, 1);
     assert(resolves == 1 && nameReads == 1 && serialReads == 1); /* cached ID, no disc read */
+    idValue = "SCES_987.65";
+    serialTitle = "Verified disc title";
+    assert(cfgTitlePrefill(&bdm, 1) == 1);
+    cfgTitleRefresh(&bdm, 1, true);
+    assert(!strcmp(cfgTitleForRow(&bdm, 0), "Verified disc title"));
+    idValue = "SLUS_012.34";
+    serialTitle = "Disc title";
 
     ps1Ember[0] = 0; idKnown = false;
     cfgTitleRefresh(&bdm, 1);
@@ -389,6 +407,28 @@ int main(void)
         assert(!strcmp(memo.forRow(&hdd, 0), "First Game"));
         assert(!strcmp(memo.forRow(&hdd, 1), "Second Game"));
         startups[0] = startups[1] = NULL; names[1] = oldName;
+    }
+    /* Same-name rows on different APA partitions keep distinct titles. */
+    {
+        CfgTitles memo;
+        item_list_t hdd = {HDD_MODE, getName, getGame, getConfig};
+        hdd.flags = MODE_FLAG_READ_ONLY;
+        const char *oldName = names[1];
+        names[1] = names[0];
+        ps1Row[0] = ps1Row[1] = 1;
+        ps1Ember[0] = ps1Ember[1] = 0;
+        partitionRoots[0] = "hdd0:__.POPS1";
+        partitionRoots[1] = "hdd0:__.POPS2";
+        titles[0] = "First APA title"; titles[1] = "Second APA title";
+        memo.refresh(&hdd, 2);
+        memo.forget(&hdd);
+        assert(memo.prefill(&hdd, 2) == 0);
+        memo.refresh(&hdd, 2, true);
+        assert(!strcmp(memo.forRow(&hdd, 0), "First APA title"));
+        assert(!strcmp(memo.forRow(&hdd, 1), "Second APA title"));
+        names[1] = oldName;
+        ps1Row[0] = ps1Row[1] = 0;
+        partitionRoots[0] = partitionRoots[1] = NULL;
     }
     /* Equal VCD and Ember names can fall back to different disc-ID CFGs. */
     {

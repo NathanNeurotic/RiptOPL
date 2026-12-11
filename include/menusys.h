@@ -143,6 +143,7 @@ void submenuSort(submenu_list_t **submenu, int mode);
 char *submenuItemGetText(submenu_item_t *it);
 char *menuItemGetText(menu_item_t *it);
 config_set_t *menuLoadConfig();
+void menuReleaseConfig(config_set_t *expected);
 // Transfer the current cached config to a modal launch; later list refreshes cannot free it.
 config_set_t *menuTakeLaunchConfig(config_set_t *expected, item_list_t *list, int id);
 void menuInvalidateConfig();

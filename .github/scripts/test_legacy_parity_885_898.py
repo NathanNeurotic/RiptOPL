@@ -111,11 +111,18 @@ int main() {
     corePresent = false; list = nullptr; assert(cueScanDir("mass0:/", &list) == 3 && list); free(list);
     for (int error : {0, EPERM, ENOENT, EIO, EBUSY}) {
         directoryError = error; list = nullptr;
-        assert(cueScanDir("mass0:/", &list) == (error == EIO || error == EBUSY ? -1 : 0) && !list);
+        assert(cueScanDir("smb0:\\", &list) == (error == EIO || error == EBUSY ? -1 : 0) && !list);
         corePresent = true;
-        assert(cueScanDir("mass0:/", &list) == (error == ENOENT ? 0 : -1) && !list);
+        assert(cueScanDir("smb0:\\", &list) == (error == ENOENT ? 0 : -1) && !list);
         corePresent = false;
     }
+    // Exercise the actual mass path for raw FatFs results, independent of core presence.
+    strcpy(gamesRoot, "mass0:/games");
+    for (int error : {0, 1, 2, 4, 5}) {
+        directoryError = error; list = nullptr;
+        assert(cueScanDir("mass0:/", &list) == (error == 4 || error == 5 ? 0 : -1) && !list);
+    }
+    strcpy(gamesRoot, "games");
     directoryError = -1; corePresent = true;
     // A loose file that FatFs answers with EIO (FR_NO_PATH) is still just a file.
     fileOpenError = EIO; list = nullptr; assert(cueScanDir("mass0:/", &list) == 3 && list); free(list);

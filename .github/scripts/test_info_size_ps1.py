@@ -115,17 +115,20 @@ int main(int argc, char **argv) {
     gate = 1; sbResolvePs1Size(&vcd, rootDir, &c); assert(c.size == 3 && vcd.sizeMB == 3);
     /* UDPFS supplies 64-bit sizes in DREAD; a failed scan must not publish a partial total. */
     u8 image = CUE_IMAGE_PENDING;
-    assert(cueGameSizeMB("udpfs:/", "Spyro", image) == 4101 && udpfsClose == 1 && image == CUE_IMAGE_CUE);
+    bool measured;
+    assert(cueGameSizeMB("udpfs:/", "Spyro", image, measured) == 4101 && measured && udpfsClose == 1 && image == CUE_IMAGE_CUE);
     udpfsError = 1;
     image = CUE_IMAGE_PENDING;
-    assert(cueGameSizeMB("udpfs:/", "Spyro", image) == 0 && udpfsClose == 2 && image == CUE_IMAGE_PENDING);
+    assert(cueGameSizeMB("udpfs:/", "Spyro", image, measured) == 0 && !measured && udpfsClose == 2 && image == CUE_IMAGE_PENDING);
     udpfsError = 0; udpfsUnknownMode = true;
-    assert(cueGameSizeMB("udpfs:/", "Spyro", image) == 0 && udpfsClose == 3 && image == CUE_IMAGE_PENDING);
-    /* A failed CUE stat must not cache the BIN size or overwrite the preferred format. */
+    assert(cueGameSizeMB("udpfs:/", "Spyro", image, measured) == 4101 && measured && udpfsClose == 3 && image == CUE_IMAGE_PENDING);
+    /* An uncertain alternate format must neither discard a complete BIN size nor replace the format. */
     failCueStat = true;
     sbResolvePs1Size(&ember, rootDir, &c);
-    assert(ember.sizeMB == 0 && ember.media == CUE_IMAGE_PENDING && c.format == NULL);
+    assert(ember.sizeMB == 5 && ember.media == CUE_IMAGE_PENDING && c.format == NULL);
     failCueStat = false;
+    image = CUE_IMAGE_PENDING;
+    assert(cueGameSizeMB(rootDir, "ExeOnly", image, measured) == 0 && measured && image == CUE_IMAGE_EXE);
     /* Ember: every top-level .bin track counts; the .cue, other files and sub-folders do not. */
     c.size = -1; sbResolvePs1Size(&ember, rootDir, &c); assert(c.size == 5 && ember.sizeMB == 5);
     assert(ember.media == CUE_IMAGE_CUE && c.format != NULL && !strcmp(c.format, "CUE"));
@@ -142,6 +145,9 @@ with tempfile.TemporaryDirectory(prefix="info-size-") as tmp:
     lib = tmp / "lib"
     (lib / "POPS2").mkdir(parents=True)
     (lib / "POPS2" / "Crash.VCD").write_bytes(b"\0" * (3 << 20))
+    exe_only = lib / "EMBER" / "games" / "ExeOnly"
+    exe_only.mkdir(parents=True)
+    (exe_only / "Demo.exe").write_bytes(b"fixture")
     game = lib / "EMBER" / "games" / "Spyro"
     (game / "extra").mkdir(parents=True)
     (game / "Spyro (Track 1).bin").write_bytes(b"\0" * (4 << 20))
@@ -173,7 +179,8 @@ assert "vcdScanOpenDir(dirPath, outList, 1)" in function(read("src/sources/vcdsu
 resolve = function(hdd, "static u32 hddVcdResolveSize(")
 assert "sbConfigStatSizeEnabled()" in resolve
 assert "hddIsPopsPartitionGame(part)" in resolve
-assert 'cueGameSizeMB(root, name, image)' in resolve
+assert 'cueGameSizeMB(root, name, image, measured)' in resolve
+assert 'ps1SizeKnown' in resolve and 'if (measured)' in resolve
 assert re.search(r'if \(!liveHome\) \{.*?fileXioUmount\("pfs1:"\);\s*if \(fileXioMount\(', resolve, re.S)
 assert resolve.count("host::ui().lock()") == 2, "snapshot and write back under the UI lock"
 
@@ -285,6 +292,7 @@ static int ioPutRequest(int, void *) { assert(lockDepth == 0); ++queueCalls; ret
     + function(read("src/ui/menusys.cpp"), "static void menuQueueInfoSize(") + "\n" \
     + function(read("src/ui/menusys.cpp"), "void menuPs1IdResolved(") + "\n" \
     + function(read("src/ui/menusys.cpp"), "static config_set_t *menuBorrowItemConfig(") + "\n" \
+    + function(read("src/ui/menusys.cpp"), "void menuReleaseConfig(") + "\n" \
     + function(read("src/ui/menusys.cpp"), "static void _menuRequestConfig(") + r'''
 static void reset(item_list_t *list, int size) {
     delete itemConfig;
@@ -307,6 +315,10 @@ int main() {
     assert(itemConfigBorrowed && queueCalls == 0);
     menuResolveInfoSizeRequest(&ata, 7, 1);
     assert(fullReads == 0 && itemConfig == borrowed && borrowed->savedSetting == 42);
+    menuReleaseConfig(borrowed);
+    assert(menuSerialConfigRefreshPending());
+    menuResolveInfoSizeRequest(&ata, 7, 1);
+    assert(fullReads == 1 && !strcmp(itemConfig->serial, currentId));
     infoScreen = false;
     reset(&ata, 128);
     bgmAllowed = false;

@@ -228,29 +228,36 @@ static char *keptCopy(const char *kept)
     return copy;
 }
 
-/* Match the CFG's identity: PS1 uses the full name and core (ID-based fallback
-   may differ between VCD and Ember), PS2 uses the startup serial. Include the source owner. */
+/* Match the CFG identity and the PS1 serial available to the fallback.
+   The length-prefixed root keeps same-name rows on separate APA partitions apart. */
 static char *memoKey(item_list_t *support, int id, unsigned int *hash)
 {
     const bool ps1 = libListRowView(support, id) == LIB_VIEW_PS1;
-    int ember = 0;
-    if (ps1 && !gsOf(support)->ps1RowKind(support, id, &ember))
-        return NULL; // an unidentified PS1 row cannot safely reuse another core's title
     const int owner = support->mode == FAV_MODE ? favGetItemSourceMode(id) : support->mode;
     const char *name = ps1 ? gsOf(support)->name(support, id) : gsOf(support)->startup(support, id);
-    size_t len;
-    char *key;
-    unsigned int h = 2166136261u;
-
     if (name == NULL || name[0] == '\0' || owner < 0 || owner >= MODE_COUNT)
         return NULL;
-    len = strlen(name);
-    key = (char *)malloc(len + 3);
+
+    int ember = 0;
+    char partition[64], serial[VCD_ID_MAX] = {};
+    const char *root = "";
+    if (ps1) {
+        if (!gsOf(support)->ps1RowKind(support, id, &ember))
+            return NULL;
+        root = gsOf(support)->ps1IdRoot(support, id, partition, sizeof(partition));
+        if (root == NULL)
+            return NULL;
+        ps1RowIdCached(name, ember ? PS1_ROW_CUE : PS1_ROW_VCD, serial, sizeof(serial), root);
+    }
+
+    const size_t rootLen = strlen(root);
+    const size_t size = rootLen + strlen(name) + strlen(serial) + 32;
+    char *key = (char *)malloc(size);
     if (key == NULL)
         return NULL;
-    key[0] = ps1 ? (ember ? '3' : '1') : '2';
-    key[1] = (char)('A' + owner);
-    memcpy(key + 2, name, len + 1);
+    snprintf(key, size, "%c%c%u:%s%s:%s", ps1 ? (ember ? '3' : '1') : '2',
+             (char)('A' + owner), (unsigned int)rootLen, root, serial, name);
+    unsigned int h = 2166136261u;
     for (const char *p = key; *p; p++)
         h = (h ^ (unsigned char)*p) * 16777619u;
     *hash = h;
@@ -419,7 +426,10 @@ static config_set_t *readListTitleConfig(item_list_t *support, int id)
     config_set_t *config = configAlloc(0, NULL, path);
     if (config == NULL)
         return NULL;
-    configRead(config);
+    if (!configRead(config) && !config->readMissing()) {
+        configFree(config);
+        return NULL;
+    }
     const char *title = NULL;
     // A nonempty name title always wins, even if presentation cleaning later rejects it.
     if (configGetStr(config, "Title", &title) && title != NULL && title[0] != '\0')
@@ -441,9 +451,13 @@ static config_set_t *readListTitleConfig(item_list_t *support, int id)
             configFree(config);
             return byId;
         }
+        const bool missing = byId->readMissing();
         configFree(byId);
+        if (missing)
+            return config;
     }
-    return config;
+    configFree(config);
+    return NULL;
 }
 
 void CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
@@ -473,16 +487,21 @@ void CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
 
                 if (untitledRow(support, i))
                     continue;
-                // A pure view switch has just prefilled the same rows from the memo.
-                // Reuse only positive titles; a previous miss may have been transient.
-                if (reusePositive && slot->count == count && slot->title != NULL && slot->title[i] != NULL) {
-                    const char *cached = slot->title[i];
+                // Revalidate the row's effective serial before trusting a positive title.
+                if (reusePositive) {
+                    unsigned int hash;
+                    char *key = memoKey(support, i, &hash);
+                    Memo *memo = key != NULL ? memoFind(slot, hash, key) : NULL;
+                    free(key);
+                    if (memo != NULL && memo->title != NULL) {
+                        const char *cached = memo->title;
 #ifdef RETROACHIEVEMENTS
-                    cached += strlen(cached) + 1; // clean title: rebuild the current RA badge
+                        cached += strlen(cached) + 1; // clean title: rebuild the current RA badge
 #endif
-                    fresh[i] = keepTitle(support, i, cached);
-                    if (fresh[i] != NULL)
-                        continue;
+                        fresh[i] = keepTitle(support, i, cached);
+                        if (fresh[i] != NULL)
+                            continue;
+                    }
                 }
                 config = readListTitleConfig(support, i);
                 if (config == NULL)
