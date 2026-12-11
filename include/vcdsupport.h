@@ -323,7 +323,7 @@ int vcdConfirmPopsFiles(const char *root);
 // scanning/parsing/equip work and stays behind the free functions above, reaching the state
 // through gVcdSupport.
 struct ps1_id_cache; // include/ps1idcache.h
-struct vcd_id_memo; // memo entry node, defined in vcdsupport.cpp (flexible-array name)
+struct vcd_id_memo;  // memo entry node, defined in vcdsupport.cpp (flexible-array name)
 
 class VcdSupport
 {
