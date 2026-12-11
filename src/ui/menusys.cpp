@@ -4068,6 +4068,7 @@ void menuHandleInputAppMenu()
             guiShowPsEmulationSettings();
         } else if (menuID == APP_EMBER_GAME_SETTINGS) {
             guiShowEmberGameSettings();
+            menuReleaseConfig(itemConfig);
         } else if (menuID == APP_HIDE_GAME) {
             menuHideGame(&appMenu);
 #ifdef RETROACHIEVEMENTS

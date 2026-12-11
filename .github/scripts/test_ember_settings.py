@@ -339,8 +339,8 @@ menusys_c = read('src/ui/menusys.cpp')
 vcd_menu = function_text(menusys_c, 'src/ui/menusys.cpp', 'void menuInitVcdMenu(')
 if vcd_menu and not re.search(r'if \(isEmber && !readOnly\)\s*submenuAppendItem\(&appMenu, -1, NULL, APP_EMBER_GAME_SETTINGS', vcd_menu):
     failures.append('src/ui/menusys.cpp: Ember Game Settings is not offered only on Ember rows')
-if 'guiShowEmberGameSettings();' not in menusys_c:
-    failures.append('src/ui/menusys.cpp: APP_EMBER_GAME_SETTINGS does not open guiShowEmberGameSettings')
+if not re.search(r'menuID == APP_EMBER_GAME_SETTINGS\)\s*\{\s*guiShowEmberGameSettings\(\);\s*menuReleaseConfig\(itemConfig\);', menusys_c):
+    failures.append('src/ui/menusys.cpp: APP_EMBER_GAME_SETTINGS must release the borrowed CFG after the dialog')
 if 'menuInitVcdMenu(kind == FAV_KIND_CUE, ' not in read('src/app/opl.cpp') + read('src/app/settingsio.cpp') + read('src/ui/menuitems.cpp'):
     failures.append('src/opl.c: the PS1 Triangle menu is not told whether the row is an Ember row')
 
