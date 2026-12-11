@@ -871,11 +871,11 @@ static const struct
     int cores;
     int devices;
 } sbTitleCompatDefaults[] = {
-    {"SLES_511.14", COMPAT_MODE_1, TITLE_CORE_ALL, TITLE_DEV_ALL}, // Pro Evolution Soccer 2 (Europe): streamed audio breaks without Accurate Reads (upstream OPL #1686)
-    {"SLUS_210.41", COMPAT_MODE_1, TITLE_CORE_ALL, TITLE_DEV_ALL}, // Shadow Hearts: Covenant (USA) disc 1: black screens / lock-ups on area changes and save loads (PCSX2 #7139: Mode 1 fixes it under OPL)
-    {"SLUS_210.44", COMPAT_MODE_1, TITLE_CORE_ALL, TITLE_DEV_ALL}, // Shadow Hearts: Covenant (USA) disc 2: same engine and streaming as disc 1
+    {"SLES_511.14", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Pro Evolution Soccer 2 (Europe): streamed audio breaks without Accurate Reads (upstream OPL #1686)
+    {"SLUS_210.41", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Shadow Hearts: Covenant (USA) disc 1: black screens / lock-ups on area changes and save loads (PCSX2 #7139: Mode 1 fixes it under OPL)
+    {"SLUS_210.44", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Shadow Hearts: Covenant (USA) disc 2: same engine and streaming as disc 1
     {"SLUS_201.51", COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Klonoa 2 (USA): gameplay micro-stutter on the OPL core, fixed by Synchronous reads (PSX-Place "Klonoa 2 & OPL"); smooth on Neutrino, so left alone there
-    {"SLUS_217.23", COMPAT_MODE_6, TITLE_CORE_ALL, TITLE_DEV_ALL}, // Fatal Fury: Battle Archives Volume 2 (USA): black screen with IGR's VBLANK_END handler (upstream OPL #1762)
+    {"SLUS_217.23", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Fatal Fury: Battle Archives Volume 2 (USA): black screen with IGR's VBLANK_END handler (upstream OPL #1762)
     // Jak and Daxter: The Precursor Legacy, every region (USA, Europe and its re-release, Japan and its
     // re-release): hangs on the "Sony presents" screen unless syscalls are unhooked and IGR is off
     // (upstream OPL #1171: "only modes 3 and 6"; PSX-Place OPL game bug reports, page 43: "Unhook
