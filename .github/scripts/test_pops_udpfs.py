@@ -268,7 +268,6 @@ static int closedir(DIR *) { return 0; }
 static int gAutosort = 1;
 static int vcdEntryCmp(const void *a, const void *b) { return strcmp(((const vcd_entry_t *)a)->name, ((const vcd_entry_t *)b)->name); }
 static int vcdJoinDirFile(char *, int, const char *, const char *) { return -1; }
-struct { void noteScanDir(const char *, const char *) {} } gVcdSupport;
 """ + function('static int vcdScanOpenDir(') + r"""
 static int scan(const char *dir, const char **names, vcd_entry_t **list) { gNames = names; return vcdScanOpenDir(dir, list, 0); }
 int main() {
