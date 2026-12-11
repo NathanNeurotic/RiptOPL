@@ -35,11 +35,14 @@ static Renderer gRenderer;
 namespace {
 constexpr u64 kGsCsrHsint = 1u << 2;
 constexpr u64 kGsImrHsMask = 1u << 10;
+// INTC_MASK: bit n set = EE interrupt cause n enabled.
+inline bool rmIntcEnabled(int cause) { return (*(volatile u32 *)0x1000F010 & (1u << cause)) != 0; }
 
 struct HiresIrqWatch
 {
     int gsId = -1;
     int vblankId = -1;
+    bool vblankWasOn = true; // INTC_VBLANK_S's state before the watch: the game loader must get it back as it was
     volatile u32 gsCount = 0;
     u32 seenCount = 0;
     u32 silentFields = 0;
@@ -87,6 +90,7 @@ void rmHiresIrqWatchStart()
     if (gHiresIrq.gsId < 0)
         gHiresIrq.gsId = AddIntcHandler(INTC_GS, rmHiresAfterGs, -1); // -1: after gsKit's handler
     if (gHiresIrq.gsId >= 0 && gHiresIrq.vblankId < 0) {
+        gHiresIrq.vblankWasOn = rmIntcEnabled(INTC_VBLANK_S);
         gHiresIrq.vblankId = AddIntcHandler(INTC_VBLANK_S, rmHiresOnVBlank, 0);
         if (gHiresIrq.vblankId >= 0)
             EnableIntc(INTC_VBLANK_S);
@@ -101,6 +105,10 @@ void rmHiresIrqWatchStop()
     if (gHiresIrq.vblankId >= 0) {
         RemoveIntcHandler(INTC_VBLANK_S, gHiresIrq.vblankId);
         gHiresIrq.vblankId = -1;
+        // 1.0.7 never enabled this line; leaving it on hands ee_core an interrupt it did not ask for.
+        if (!gHiresIrq.vblankWasOn)
+            DisableIntc(INTC_VBLANK_S);
+        gHiresIrq.vblankWasOn = true;
     }
     if (gHiresIrq.gsId >= 0) {
         RemoveIntcHandler(INTC_GS, gHiresIrq.gsId);
