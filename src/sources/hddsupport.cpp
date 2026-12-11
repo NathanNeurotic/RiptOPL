@@ -24,6 +24,7 @@
 #include "include/ioman.h"
 #include "include/texcache.h" // cache quiesce before the POPSTARTER launch remounts pfs0:
 #include "include/system.h"
+#include "include/retroplore.h"
 #include "include/nativevmc.h"
 #include "include/extern_irx.h"
 #include "include/cheatman.h"
@@ -2830,6 +2831,10 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
 
     if (gAutoLaunchGame == NULL && id >= (int)gHddSupport.hdlGames.count && id < hddPs2GameCount() &&
         rowView(itemList, id) == LIB_VIEW_ISO) {
+        if (retroploreGameCore(configSet)) {
+            host::ui().warning("retrOPLore needs an APA/HDLoader partition for internal HDD games.", 8);
+            return;
+        }
         hddLaunchDvrIso(id, configSet);
         return;
     }
@@ -2844,6 +2849,22 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
             LOG("HDD mini launch: no proven HDL partition at sector %u; refusing\n", (unsigned int)game->start_sector);
             return;
         }
+    }
+
+    if (const int profile = retroploreGameCore(configSet)) {
+        if (hddReadSectors(game->start_sector + OPL_HDD_MODE_PS2LOGO_OFFSET, 1, IOBuffer) < 0) {
+            host::ui().warning("Could not check the APA game image before starting retrOPLore.", 8);
+            return;
+        }
+        if (*(u32 *)IOBuffer == ZSO_MAGIC) {
+            host::ui().warning("retrOPLore needs an uncompressed APA/HDLoader game.", 8);
+            return;
+        }
+        char partition[sizeof(game->partition_name) + sizeof("hdl:")];
+        snprintf(partition, sizeof(partition), "hdl:%s", game->partition_name);
+        retroploreLaunch(configSet, profile, gHDDPrefix, HDD_MODE, "-bsd=ata", partition, false, game->startup,
+                         nullptr, gAutoLaunchGame != NULL);
+        return;
     }
 
     // D8: Neutrino core gets its own lean path FIRST -- everything below is native-core prep it

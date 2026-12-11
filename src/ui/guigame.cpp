@@ -23,6 +23,8 @@
 #include "include/cheatman.h"
 #include "include/system.h"
 #include "include/hddsupport.h" // hddVMCMapFits
+#include "include/retroplore.h"
+#include "include/retroplore_args.h"
 #include "include/guigame.h"
 #include "include/ds34common.h"
 #include "include/vmc_groups.h"
@@ -41,6 +43,85 @@
 static int configSourceID;
 static int dmaMode;
 static int coreLoader;
+static bool retroploreAvailable;
+static int retroploreModes;
+static char retroploreArgs[256];
+
+enum { RETROPLORE_FIRST_CHOICE = 3, RETROPLORE_MODE_ROW = 20, RETROPLORE_EDIT_ARGS = 28 };
+
+static void guiGameShowRetroploreSettings(int profile, bool ata)
+{
+    static struct UIItem dialog[] = {
+        {UI_HEADER, 0, 1, 1, -1, 0, 0, {.label = {"retrOPLore settings", -1}}},
+        {UI_SPLITTER},
+        {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"1 Accurate Reads", -1}}},
+        {UI_SPACER},
+        {UI_BOOL, RETROPLORE_MODE_ROW, 1, 1, -1, 0, 0, {.intvalue = {0, 0}}},
+        {UI_BREAK},
+        {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"2 Synchronous Reads", -1}}},
+        {UI_SPACER},
+        {UI_BOOL, RETROPLORE_MODE_ROW + 1, 1, 1, -1, 0, 0, {.intvalue = {0, 0}}},
+        {UI_BREAK},
+        {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"3 Unhook Syscalls", -1}}},
+        {UI_SPACER},
+        {UI_BOOL, RETROPLORE_MODE_ROW + 2, 1, 1, -1, 0, 0, {.intvalue = {0, 0}}},
+        {UI_BREAK},
+        {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"4 Skip Videos", -1}}},
+        {UI_SPACER},
+        {UI_BOOL, RETROPLORE_MODE_ROW + 3, 1, 1, -1, 0, 0, {.intvalue = {0, 0}}},
+        {UI_BREAK},
+        {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"5 Emulate DVD-DL", -1}}},
+        {UI_SPACER},
+        {UI_BOOL, RETROPLORE_MODE_ROW + 4, 1, 1, -1, 0, 0, {.intvalue = {0, 0}}},
+        {UI_BREAK},
+        {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"6 Disable IGR", -1}}},
+        {UI_SPACER},
+        {UI_BOOL, RETROPLORE_MODE_ROW + 5, 1, 1, -1, 0, 0, {.intvalue = {0, 0}}},
+        {UI_BREAK},
+        {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"7 High Module Storage", -1}}},
+        {UI_SPACER},
+        {UI_BOOL, RETROPLORE_MODE_ROW + 6, 1, 1, -1, 0, 0, {.intvalue = {0, 0}}},
+        {UI_BREAK},
+        {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"8 Hide DEV9 (093 only)", -1}}},
+        {UI_SPACER},
+        {UI_BOOL, RETROPLORE_MODE_ROW + 7, 1, 1, -1, 0, 0, {.intvalue = {0, 0}}},
+        {UI_SPLITTER},
+        {UI_BUTTON, RETROPLORE_EDIT_ARGS, 1, 1, -1, 0, 0, {.label = {"Additional retrOPLore arguments", -1}}},
+        {UI_BREAK},
+        {UI_OK, 1, 1, 1, -1, 0, 0, {.label = {NULL, _STR_OK}}},
+        {UI_TERMINATOR},
+    };
+
+    char options[sizeof(retroploreArgs)];
+    strcpy(options, retroploreArgs);
+    for (int i = 0; i < 8; ++i)
+        diaSetInt(dialog, RETROPLORE_MODE_ROW + i, !!(retroploreModes & (1 << i)));
+    diaSetEnabled(dialog, RETROPLORE_MODE_ROW + 7, profile == RETROPLORE_093);
+
+    while (true) {
+        const int selected = diaExecuteDialog(dialog, -1, 1, NULL);
+        if (selected == RETROPLORE_EDIT_ARGS) {
+            guiShowKeyboard(options, sizeof(options));
+            continue;
+        }
+        if (!selected)
+            return;
+        RetroploreArgs check{};
+        if (const char *error = check.appendOptions(options, profile, ata)) {
+            guiMsgBox(error, 0, NULL);
+            continue;
+        }
+        retroploreModes = 0;
+        for (int i = 0; i < 8; ++i) {
+            int enabled = 0;
+            diaGetInt(dialog, RETROPLORE_MODE_ROW + i, &enabled);
+            if (enabled)
+                retroploreModes |= 1 << i;
+        }
+        strcpy(retroploreArgs, options);
+        return;
+    }
+}
 
 static int EnableGSM;
 static int GSMVMode;
@@ -1732,6 +1813,10 @@ static bool guiGameInheritsCompatModes(int modes)
 static void guiGameSetCoreAwareState(void)
 {
     const int neutrino = guiGameDialogCoreIsNeutrino(coreNeverNeutrino, compatDefaultCore);
+    int choice = 0;
+    diaGetInt(diaCompatConfig, COMPAT_LOADER, &choice);
+    const bool retroplore = retroploreAvailable && choice >= RETROPLORE_FIRST_CHOICE;
+    diaSetVisible(diaCompatConfig, COMPAT_RETROPLORE_SETTINGS, retroplore);
     guiGameRefreshCompatDefaults(neutrino);
     int neutrinoVideo = 0;
     diaGetInt(diaCompatConfig, COMPAT_NEUTRINO_VIDEO, &neutrinoVideo);
@@ -1749,6 +1834,8 @@ static void guiGameSetCoreAwareState(void)
     // -bsdfs override: Neutrino-only AND block-backed-device-only (mmce/udpfs have no fs layer;
     // APA is always hdl). The launch side guards independently -- this grey is just honest UI.
     diaSetEnabled(diaCompatConfig, COMPAT_NEUTRINO_BSDFS, neutrino && bsdfsDeviceCapable);
+    for (int i = 0; i < 10; ++i)
+        diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + i, 1);
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 0, !neutrino); // Mode 1 Accurate Reads: Neutrino MODE1 is NOP
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 1, !neutrino); // Mode 2 Synchronous Reads: Neutrino MODE2 is NOP
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 3, !neutrino); // Mode 4 Skip Videos: OPL core only
@@ -1758,6 +1845,10 @@ static void guiGameSetCoreAwareState(void)
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 7, !neutrino); // Mode 8 Slow Reads: OPL core only
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 8, !neutrino); // Mode 9 Seek Delay: OPL core only
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 9, neutrino);  // Mode 10 -gc=0 fast reads: Neutrino only
+    if (retroplore) {
+        for (int i = 0; i < 10; ++i)
+            diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + i, 0);
+    }
 }
 
 static int guiGameCompatUpdater(int modified)
@@ -1789,7 +1880,9 @@ void guiGameShowCompatConfig(int id, item_list_t *support, config_set_t *configS
     // Keep 0/1 aligned with the stored $CoreLoader values. "Default" (2) names the source's default.
     static char loaderDefault[48];
     const char *loaders[] = {"<OPL>", "Neutrino", loaderDefault, NULL};
-    diaSetEnum(diaCompatConfig, COMPAT_LOADER, loaders);
+    const char *retroLoaders[] = {"<OPL>", "Neutrino", loaderDefault, "retrOPLore 093", "retrOPLore 093plus", NULL};
+    retroploreAvailable = support != NULL && libListRowView(support, id) == LIB_VIEW_ISO && retroploreGameSource(sourceMode);
+    diaSetEnum(diaCompatConfig, COMPAT_LOADER, retroploreAvailable ? retroLoaders : loaders);
 
     // Indices map 1:1 onto system.c's gsmVideoTokens (fp1/fp2/1080ix1/ix2/ix3) -- old configs
     // stored 0-3, which keep their meaning; x2/x3 and now "Default" are APPENDED so persisted
@@ -1854,6 +1947,13 @@ reshow_compat:
         guiShowNeutrinoArgsConfig(neutrinoArgs, sizeof(neutrinoArgs));
         goto reshow_compat;
     }
+    if (result == COMPAT_RETROPLORE_SETTINGS) {
+        int chosen = 0;
+        diaGetInt(diaCompatConfig, COMPAT_LOADER, &chosen);
+        guiGameShowRetroploreSettings(chosen == RETROPLORE_FIRST_CHOICE ? RETROPLORE_093 : RETROPLORE_093PLUS,
+                                     sourceMode == HDD_MODE);
+        goto reshow_compat;
+    }
     if (result) {
         if (result == COMPAT_LOADFROMDISC) {
             if (sysGetDiscID(hexDiscID) >= 0)
@@ -1903,10 +2003,24 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
         result = configSetInt(configSet, CONFIG_ITEM_COMPAT, compatMode);
 
     diaGetInt(diaCompatConfig, COMPAT_LOADER, &coreLoader);
-    if (coreLoader == 2) // "Default" -> drop the per-game key so the game uses the source's default
+    if (retroploreAvailable && coreLoader >= RETROPLORE_FIRST_CHOICE) {
+        result = configSetInt(configSet, CONFIG_ITEM_RETROPLORE_CORE, coreLoader == RETROPLORE_FIRST_CHOICE ? RETROPLORE_093 : RETROPLORE_093PLUS);
+    } else if (coreLoader == 2) // "Default" -> drop the per-game key so the game uses the source's default
         configRemoveKey(configSet, CONFIG_ITEM_CORE_LOADER);
     else // 0=<OPL>, 1=Neutrino -> explicit per-game override (writes even 0 so it beats a Neutrino global)
         result = configSetInt(configSet, CONFIG_ITEM_CORE_LOADER, coreLoader);
+    if (retroploreAvailable) {
+        if (coreLoader < RETROPLORE_FIRST_CHOICE)
+            configRemoveKey(configSet, CONFIG_ITEM_RETROPLORE_CORE);
+        if (retroploreModes)
+            result = configSetInt(configSet, CONFIG_ITEM_RETROPLORE_MODES, retroploreModes);
+        else
+            configRemoveKey(configSet, CONFIG_ITEM_RETROPLORE_MODES);
+        if (*retroploreArgs)
+            result = configSetStr(configSet, CONFIG_ITEM_RETROPLORE_ARGS, retroploreArgs);
+        else
+            configRemoveKey(configSet, CONFIG_ITEM_RETROPLORE_ARGS);
+    }
 
     /// GSM ///
     diaGetInt(diaGSConfig, GSMCFG_ENABLEGSM, &EnableGSM);
@@ -2178,6 +2292,9 @@ void guiGameRemoveSettings(config_set_t *configSet)
 
         // Neutrino
         configRemoveKey(configSet, CONFIG_ITEM_NEUTRINO_ARGS);
+        configRemoveKey(configSet, CONFIG_ITEM_RETROPLORE_CORE);
+        configRemoveKey(configSet, CONFIG_ITEM_RETROPLORE_MODES);
+        configRemoveKey(configSet, CONFIG_ITEM_RETROPLORE_ARGS);
         configRemoveKey(configSet, CONFIG_ITEM_NEUTRINO_VIDEO);
         configRemoveKey(configSet, CONFIG_ITEM_NEUTRINO_GSMCOMP);
         configRemoveKey(configSet, CONFIG_ITEM_NEUTRINO_BSDFS);
@@ -2602,6 +2719,14 @@ void guiGameLoadConfig(int id, item_list_t *support, config_set_t *configSet)
     // key maps to index 2 "Default" so the game uses the source's default.
     if (!configGetInt(configSet, CONFIG_ITEM_CORE_LOADER, &coreLoader))
         coreLoader = 2;
+    retroploreAvailable = support != NULL && libListRowView(support, id) == LIB_VIEW_ISO && retroploreGameSource(sourceMode);
+    const int retroCore = retroploreGameCore(configSet);
+    if (retroploreAvailable && retroCore != 0)
+        coreLoader = RETROPLORE_FIRST_CHOICE + (retroCore == RETROPLORE_093PLUS);
+    retroploreModes = 0;
+    retroploreArgs[0] = '\0';
+    configGetInt(configSet, CONFIG_ITEM_RETROPLORE_MODES, &retroploreModes);
+    configGetStrCopy(configSet, CONFIG_ITEM_RETROPLORE_ARGS, retroploreArgs, sizeof(retroploreArgs));
     diaSetInt(diaCompatConfig, COMPAT_LOADER, coreLoader);
 
     // Includes a title default for the selected core, so the screen matches what launches.
