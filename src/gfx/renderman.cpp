@@ -183,7 +183,10 @@ void Renderer::endFrame(bool updaterWait)
             // release pixels or reuse buffers still referenced by DMA.
             const clock_t start = clock();
             bool reported = false;
-            while (!(GS_CSR_FINISH)) {
+            // GS_CSR_FINISH has no outer parentheses ("((*GS_CSR) >> 1)&1"), so !(GS_CSR_FINISH) parsed as
+            // (!(*GS_CSR >> 1)) & 1 and left this wait early whenever any higher CSR bit was set.
+            constexpr u64 finish = 1u << 1;
+            while (!(*GS_CSR & finish)) {
                 if (!reported && (clock_t)(clock() - start) >= CLOCKS_PER_SEC) {
                     diagLog("Update: GS FINISH still pending after 1 s");
                     reported = true;
