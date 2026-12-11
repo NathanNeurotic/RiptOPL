@@ -78,10 +78,11 @@ int mcfExists(const char *path)
         if (errno != ENOENT)
             unsure = 1;
     }
-    // A card path is absent for sure only when its card is there to say so.
+    // A card path is absent for sure only when its card is there to say so. A card that lists proves the card
+    // is there, not that the file is not: an open that failed some other way (EIO) stays unknown.
     if (mcfIsCardPath(path) && !mcfCardPresent(mcfPort(path)))
         return -1;
-    return unsure && !mcfIsCardPath(path) ? -1 : 0;
+    return unsure ? -1 : 0;
 }
 
 int mcfOpenWrite(const char *path, int flags, char *opened, int openedSize)
