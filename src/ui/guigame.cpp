@@ -2585,7 +2585,6 @@ static void guiGameLoadOSDLanguageConfig(config_set_t *configSet, config_set_t *
 // loads defaults if no config found
 void guiGameLoadConfig(int id, item_list_t *support, config_set_t *configSet)
 {
-    int i;
     // A Favourite launches through the source it points back to, so its core follows that source.
     int sourceMode = support == NULL           ? -1 :
                      support->mode == FAV_MODE ? favGetItemSourceMode(id) :
