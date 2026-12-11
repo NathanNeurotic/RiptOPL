@@ -554,6 +554,9 @@ When a game's core is **Neutrino**:
   `-gc=0` (Neutrino MODE0). The converter omits every unsupported/no-op flag, including stale
   Mode 1/2/5 bits from older per-game CFG files. Neutrino's own **MODE9** is currently a NOP
   placeholder; it is not RiptOPL's OPL-only Mode 9.
+
+  This mapping matches Neutrino's [published 1.9.0-beta3 compat.toml](https://github.com/ps2max32/neutrino/blob/v1.9.0-beta3/ee/loader/config/compat.toml) and [current upstream compat.toml](https://github.com/ps2max32/neutrino/blob/master/ee/loader/config/compat.toml).
+
   **Seek timing is not a compatibility mode.** RiptOPL Mode 9 is an OPL-only per-game delay:
   100 ms when a read starts more than 32 sectors from the previous read's end. The Tales of the Abyss
   default uses that OPL path. Upstream [Neutrino PR #262](https://github.com/ps2max32/neutrino/pull/262)
