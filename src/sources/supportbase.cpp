@@ -1654,7 +1654,9 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
     config_set_t *config = configAlloc(0, NULL, path);
     if (config == NULL)
         return NULL;
-    int configLoaded = !sbCfgIndexMissing(path) && configRead(config); // Does not matter if the config file could be loaded or not.
+    // A row with no key (a folder row, a Favourites proxy) has no CFG of its own: CFG/.cfg was opened, and missed,
+    // for each one on every pass (UDPFS log, 11 Dec).
+    int configLoaded = cfgKey[0] != '\0' && !sbCfgIndexMissing(path) && configRead(config); // Does not matter if the config file could be loaded or not.
     if (cfgDir == NULL && !isPs1) {
         if (configLoaded)
             config->allowEmptyFileRemoval();

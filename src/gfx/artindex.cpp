@@ -32,6 +32,11 @@ int artIndexMayExist(const char *fullPath)
     return gArtIndex.mayExist(fullPath);
 }
 
+void artIndexNoteAbsent(const char *fullPath)
+{
+    gArtIndex.noteAbsent(fullPath);
+}
+
 int artIndexMayExistCached(const char *fullPath)
 {
     return gArtIndex.mayExistCached(fullPath);
@@ -361,8 +366,13 @@ int ArtIndex::mayExist(const char *fullPath)
     // first cover -- and again after ART discovery invalidated it. A missing cover there is one fast open.
     // The listing is also only as complete as the server says: PS2-Servers ends a listing early when it
     // cannot stat one entry, which this index would take as "every later cover is absent".
-    if (strchr(fullPath, '\\') != NULL || !strncmp(fullPath, "smb", 3) || !strncmp(fullPath, "udpfs", 5))
+    if (strchr(fullPath, '\\') != NULL || !strncmp(fullPath, "smb", 3) || !strncmp(fullPath, "udpfs", 5)) {
+        if (netAbsent(fullPath)) {
+            absentAnswered_++;
+            return 0; // the device itself said ENOENT for this exact path, this generation
+        }
         return 1;
+    }
 
     // Not the owner thread: never touch the slots at all. See ownerThread_.
     if (ownerThread_ < 0 || GetThreadId() != ownerThread_) {
@@ -465,6 +475,54 @@ int ArtIndex::findPicture(const char *stemPath, char *out, int outSize)
 
     absentAnswered_++;
     return 0;
+}
+
+unsigned long long ArtIndex::netKey(const char *fullPath)
+{
+    unsigned int a = 2166136261u, b = 5381u;
+    for (const unsigned char *p = (const unsigned char *)fullPath; *p != '\0'; p++) {
+        a = (a ^ *p) * 16777619u; // FNV-1a
+        b = b * 33u + *p;         // djb2
+    }
+    unsigned long long key = ((unsigned long long)a << 32) | b;
+    return key != 0 ? key : 1; // 0 marks an empty slot
+}
+
+bool ArtIndex::netAbsent(const char *fullPath)
+{
+    if (ownerThread_ < 0 || GetThreadId() != ownerThread_ || netAbsentGen_ != gen_ || netAbsentCount_ == 0)
+        return false;
+    const unsigned long long key = netKey(fullPath);
+    for (unsigned int i = (unsigned int)key & (kNetAbsentMax - 1), n = 0; n < (unsigned int)kNetAbsentMax; n++, i = (i + 1) & (kNetAbsentMax - 1)) {
+        if (netAbsent_[i] == 0)
+            return false;
+        if (netAbsent_[i] == key)
+            return true;
+    }
+    return false;
+}
+
+void ArtIndex::noteAbsent(const char *fullPath)
+{
+    if (fullPath == NULL || ownerThread_ < 0 || GetThreadId() != ownerThread_ ||
+        (strncmp(fullPath, "smb", 3) && strncmp(fullPath, "udpfs", 5)))
+        return;
+    if (netAbsentGen_ != gen_) { // the device may have changed: forget everything it said before
+        memset(netAbsent_, 0, sizeof(netAbsent_));
+        netAbsentCount_ = 0;
+        netAbsentGen_ = gen_;
+    }
+    if (netAbsentCount_ >= kNetAbsentMax * 3 / 4)
+        return; // full enough: later misses just go to the device, as before
+    const unsigned long long key = netKey(fullPath);
+    unsigned int i = (unsigned int)key & (kNetAbsentMax - 1);
+    while (netAbsent_[i] != 0) {
+        if (netAbsent_[i] == key)
+            return;
+        i = (i + 1) & (kNetAbsentMax - 1);
+    }
+    netAbsent_[i] = key;
+    netAbsentCount_++;
 }
 
 void ArtIndex::invalidate()
