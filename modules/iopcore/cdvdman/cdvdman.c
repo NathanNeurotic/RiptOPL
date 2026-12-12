@@ -129,6 +129,7 @@ unsigned char sync_flag;
 unsigned char cdvdman_cdinited = 0;
 static unsigned int ReadPos = 0; /* Current buffer offset in 2048-byte sectors. */
 static u32 SeekNextLsn = 0;      /* Where the last read ended, for IOPCORE_COMPAT_SEEK_DELAY. */
+static u32 SeekLastLsn = 0;      /* Where it started. */
 
 /* The drive's seek time for IOPCORE_COMPAT_SEEK_DELAY: Neutrino's model, from Rick Gaiser's measurements on
    a SCPH-70004 (ps2max32/neutrino PR #262). DVD 59 ms + 2.0 ms * cbrt(distance), CD 14.9 ms + 4.41 ms *
@@ -597,12 +598,16 @@ static int cdvdman_read_sectors(u32 lsn, unsigned int sectors, void *buf)
     }
 
     /* WizardDeliki's Tales of the Abyss fix (#185), enabled by the title list or Mode 9: wait as long as
-       the drive seeks, unless the read starts within what the drive has read ahead after the last one. */
-    if (cdvdman_settings.common.flags & IOPCORE_COMPAT_SEEK_DELAY) {
-        if (!(lsn >= SeekNextLsn && lsn - SeekNextLsn < SEEK_READ_AHEAD_SECTORS))
+       the drive seeks, unless the read starts within what the drive has read ahead after the last one.
+       The one sector just read, read again, is cdrom0: reading the rest of a sector, or dread its directory
+       sector once per entry; SCE CDVDMAN keeps that sector, so it costs no seek and the drive stays put. */
+    if (!(sectors == 1 && lsn == SeekLastLsn && SeekNextLsn == lsn + 1)) {
+        if ((cdvdman_settings.common.flags & IOPCORE_COMPAT_SEEK_DELAY) &&
+            !(lsn >= SeekNextLsn && lsn - SeekNextLsn < SEEK_READ_AHEAD_SECTORS))
             DelayThread(seek_delay_usec(SeekNextLsn, lsn));
+        SeekLastLsn = lsn;
+        SeekNextLsn = lsn + sectors;
     }
-    SeekNextLsn = lsn + sectors;
 
     cdvdman_stat.err = SCECdErNO;
     for (ptr = buf, remaining = sectors; remaining > 0;) {

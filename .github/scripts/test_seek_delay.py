@@ -6,8 +6,9 @@ real console. The wait is Neutrino's seek model (ps2max32/neutrino PR #262): DVD
 CD 14.9 ms + 4.41 ms * cbrt(d), +50 ms for a change of layer, d measured within each layer (PTP).
 Compiles the real delay lines and helpers from cdvdman.c against a fake DelayThread and checks how long
 each read waits: none for a read that starts at most 31 sectors after the previous end, the model's time
-for any other (behind it, or further ahead), and none while the flag is off. Then checks the flag bit, placement after the media trim and before the read loop, and
-activation by Mode 9 or the title list.
+for any other (behind it, or further ahead), none for the one sector just read, read again (cdrom0 keeps that
+sector, as SCE CDVDMAN does), and none while the flag is off. Then checks the flag bit, placement after the
+media trim and before the read loop, and activation by Mode 9 or the title list.
 """
 from pathlib import Path
 import re
@@ -45,7 +46,7 @@ for name, value in flags.items():
         failures.append('cdvd_config.h: IOPCORE_COMPAT_SEEK_DELAY shares a bit with %s' % name)
 
 read_fn = function(cdvdman, r'^static int cdvdman_read_sectors\(u32 lsn, unsigned int sectors, void \*buf\)\s*\{', 'cdvdman.c')
-delay = re.search(r'\n(    if \(cdvdman_settings\.common\.flags & IOPCORE_COMPAT_SEEK_DELAY\).*?\n    SeekNextLsn = lsn \+ sectors;)\n', read_fn, re.S)
+delay = re.search(r'\n(    if \(!\(sectors == 1 && lsn == SeekLastLsn && SeekNextLsn == lsn \+ 1\)\) \{\n.*?IOPCORE_COMPAT_SEEK_DELAY.*?\n        SeekNextLsn = lsn \+ sectors;\n    \})\n', read_fn, re.S)
 if delay is None:
     sys.exit('cdvdman.c: the seek delay block is not in cdvdman_read_sectors')
 if not (read_fn.index('sectors = mediaLsnCount - lsn;') < delay.start() < read_fn.index('for (ptr = buf, remaining = sectors;')):
@@ -55,6 +56,8 @@ if helpers is None:
     sys.exit('cdvdman.c: the seek model (SEEK_READ_AHEAD_SECTORS .. seek_delay_usec) not found')
 if not re.search(r'^static u32 SeekNextLsn = 0;', cdvdman, re.M):
     failures.append('cdvdman.c: SeekNextLsn must be a static u32 starting at 0')
+if not re.search(r'^static u32 SeekLastLsn = 0;', cdvdman, re.M):
+    failures.append('cdvdman.c: SeekLastLsn must be a static u32 starting at 0')
 
 HARNESS = r'''
 #include <stdio.h>
@@ -62,6 +65,7 @@ typedef unsigned int u32;
 #define IOPCORE_COMPAT_SEEK_DELAY %(seek)s
 static struct { struct { unsigned char media; unsigned short flags; u32 layer1_start; } common; } cdvdman_settings;
 static u32 SeekNextLsn = 0;
+static u32 SeekLastLsn = 0;
 static int waited;
 static void DelayThread(int usec) { waited += usec; }
 %(helpers)s
@@ -95,6 +99,12 @@ int main(void)
     cdvdman_settings.common.media = 0x12; /* PS2 CD */
     cdvdman_settings.common.layer1_start = 0;
     run(5000 + 1 + 1000, 1); /* 1000 ahead on a CD */
+    run(6001, 1);    /* the same sector again (cdrom0: the rest of a sector, dread): kept, no seek */
+    run(6001, 1);    /* and again: the drive has not moved */
+    run(6000, 1);    /* the sector before: a seek of 2 back from the end */
+    run(6000, 2);    /* two sectors from the last one's start: a real read, a seek of 1 back */
+    run(7000, 16);   /* 998 ahead */
+    run(7005, 1);    /* one sector inside that 16-sector read: not kept, a seek of 11 back */
     cdvdman_settings.common.flags = 0;
     run(5, 1);      /* flag off: never waits */
     run(900000, 1);
@@ -122,7 +132,9 @@ def model(dist, cd=False, layers=False):
 
 
 expected = [model(1000), 0, 0, model(32), 0, model(1), model(2098270 - 1118), model(0x3FFFFFF), 0, model(0x3FFFFFF),
-            model(98, layers=True), model(4899, layers=True), model(1000, cd=True), 0, 0]
+            model(98, layers=True), model(4899, layers=True), model(1000, cd=True),
+            0, 0, model(2, cd=True), model(1, cd=True), model(998, cd=True),
+            model(11, cd=True), 0, 0]
 expected = [str(x) for x in expected]
 # Sanity: the model's DVD times the console reports were measured against
 if not (79000 < model(1024) < 80000 and 314000 < model(2097152) < 316000):
