@@ -317,6 +317,10 @@ static void subfolderAndPs1AreQuiet(void)
     connectDevice();
     for (int i = 0; i < 10; i++)
         pass();
+    CHECK(deviceCalls == 1, "a published PS1 page probed its slot %d times, want 1", deviceCalls);
+    BdmGeneration++;
+    pass();
+    CHECK(deviceCalls == 2, "PS1 must still check the slot on hotplug");
     CHECK(scans == 0 && messages == 0, "PS1 view: %d PS2 scans / %d messages, want 0 / 0", scans, messages);
 }
 
