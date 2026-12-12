@@ -3158,3 +3158,11 @@ gui_strings:
   string: Set -gsm= or -mc0=/-mc1= in Additional retrOPLore arguments.
 - label: RETROPLORE_SETTING_UNAVAILABLE
   string: This setting is available for the OPL and Neutrino cores.
+- comment: xeRAbora 2.5.0 switch on the RetroAchievements page (ra_flush in the xeRAbora loader).
+  label: RA_FLUSH
+  string: RA exact memory read
+- label: HINT_RA_FLUSH
+  string: Writes the data cache to RAM before every RA read; can cost speed
+- comment: Game patches, when the xeRAbora PC client has HARDCORE switched on and sends no patches.
+  label: RA_PATCH_HARDCORE
+  string: Patches are off in hardcore mode. Turn hardcore off in the PC client.

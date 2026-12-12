@@ -153,6 +153,9 @@ static u32 ra_hb_rau = 0; /* unlock notices among them */
 /* The image hash of the game's watch list, behind the host in the load
    argument; empty when the list carries none (an older client's list). */
 static char ra_game_hash[RA_HASH_LEN + 1] = {0};
+/* xeRAbora 2.5.0 hardcore: the RA_MOD_* bits (two hex digits) and the build's proof
+   (RA_HASH_LEN) behind the hash; empty in a build without a key. */
+static char ra_game_proof[RA_ARG_PROOF_LEN + 1] = {0};
 
 /* Discovery socket, kept open for the PC's messages. */
 static int ra_sock = -1;
@@ -554,7 +557,7 @@ static int ra_request_mac(u32 ip)
 /* ---- Control messages to the PC: down the raw telemetry path, not lwIP,
    which puts nothing on the wire from a running game. Headers copied from
    the telemetry frame, lengths and checksum redone. */
-#define RA_CTL_MAX 64
+#define RA_CTL_MAX 96 /* "RAI1 <serial> <hash> <mods> <proof>" is 89 at most */
 
 static u8 ra_ctl_frame[RA_HDR_LEN + RA_CTL_MAX] __attribute__((aligned(16)));
 
@@ -1297,7 +1300,8 @@ static void ra_heartbeat(void)
 /* Every second: "RAI1 <serial> <hash>", so a PC client that has never
    seen this game -- another PC, or one that lost its record -- knows
    which image runs and loads its set (xeRAbora 2.1.0). Nothing without
-   a hash, and nothing to the Caduceus bridge, which has no such message. */
+   a hash, and nothing to the Caduceus bridge, which has no such message.
+   A build with a hardcore key appends " <mods> <proof>" (xeRAbora 2.5.0). */
 static void ra_identify(void)
 {
     char msg[RA_CTL_MAX];
@@ -1316,6 +1320,14 @@ static void ra_identify(void)
     msg[n++] = ' ';
     for (i = 0; i < RA_HASH_LEN; i++)
         msg[n++] = ra_game_hash[i];
+    if (ra_game_proof[0] != '\0') {
+        msg[n++] = ' ';
+        msg[n++] = ra_game_proof[0];
+        msg[n++] = ra_game_proof[1];
+        msg[n++] = ' ';
+        for (i = 2; i < RA_ARG_PROOF_LEN; i++)
+            msg[n++] = ra_game_proof[i];
+    }
     ra_ctl_send(msg, n);
 }
 
@@ -1391,13 +1403,29 @@ int _shutdown(void)
    argv[2] is the own IP in dotted form (followed by routing netmask and gateway,
    used to resolve the next hop). argv[0] is the module name, inserted
    by the IOP loader. */
+/* Hex digits at the start of s, at most max. */
+static int ra_hex_run(const char *s, int max)
+{
+    int k;
+
+    for (k = 0; k < max; k++) {
+        char c = s[k];
+
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+            break;
+    }
+    return k;
+}
+
 /* The RA_ARG_HOST field: the companion's address and, behind a ',', the
-   image hash of the watch list. The hash counts only whole: exactly
-   RA_HASH_LEN hex digits up to the end of the argument. */
+   image hash of the watch list, then behind another ',' the hardcore mods
+   and proof. Each counts only whole: exactly RA_HASH_LEN hex digits, then
+   exactly RA_ARG_PROOF_LEN, up to the end of the argument. Anything else
+   after the address drops both. */
 static void ra_parse_host(const char *tail)
 {
     char host[RA_ARG_HOST_MAX + 1];
-    int i, k;
+    int i, k, p = 0;
 
     for (i = 0; i < RA_ARG_HOST_MAX && tail[i] != '\0' && tail[i] != ','; i++)
         host[i] = tail[i];
@@ -1405,17 +1433,23 @@ static void ra_parse_host(const char *tail)
     ra_server_ip = inet_addr(host);
 
     ra_game_hash[0] = '\0';
+    ra_game_proof[0] = '\0';
     if (tail[i] != ',')
         return;
     tail += i + 1;
-    for (k = 0; k < RA_HASH_LEN; k++) {
-        char c = tail[k];
-
-        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
-            break;
-        ra_game_hash[k] = c;
+    k = ra_hex_run(tail, RA_HASH_LEN);
+    if (k == RA_HASH_LEN && tail[k] == ',')
+        p = ra_hex_run(&tail[k + 1], RA_ARG_PROOF_LEN);
+    if (k != RA_HASH_LEN || (tail[k] != '\0' && (tail[k] != ',' || p != RA_ARG_PROOF_LEN || tail[k + 1 + p] != '\0')))
+        return;
+    for (i = 0; i < RA_HASH_LEN; i++)
+        ra_game_hash[i] = tail[i];
+    ra_game_hash[RA_HASH_LEN] = '\0';
+    if (p == RA_ARG_PROOF_LEN) {
+        for (i = 0; i < RA_ARG_PROOF_LEN; i++)
+            ra_game_proof[i] = tail[k + 1 + i];
+        ra_game_proof[RA_ARG_PROOF_LEN] = '\0';
     }
-    ra_game_hash[(k == RA_HASH_LEN && tail[k] == '\0') ? RA_HASH_LEN : 0] = '\0';
 }
 
 int _start(int argc, char *argv[])

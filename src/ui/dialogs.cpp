@@ -93,6 +93,11 @@ struct UIItem diaRAConfig[] = {
     {UI_BOOL, NETCFG_RA_NETPAD, 1, 1, _STR_HINT_RA_NETPAD, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_RA_FLUSH}}},
+    {UI_SPACER},
+    {UI_BOOL, NETCFG_RA_FLUSH, 1, 1, _STR_HINT_RA_FLUSH, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
     {UI_OK, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_OK}}},
 
     // end of dialog

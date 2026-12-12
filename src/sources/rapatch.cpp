@@ -94,6 +94,11 @@ int raPatchParseKinds(const char *reply, int size, RaPatchKind *out)
     const char *end = reply + size;
     while (end > line && end[-1] == ' ')
         end--; // The client pads UDP replies for the PS2 socket DMA.
+    // xeRAbora 2.5.0 with HARDCORE on: "RAW1 OK 0 HARDCORE" and no kinds.
+    static const char hardcore[] = " HARDCORE";
+    if (count == 0 && end - line >= (int)sizeof(hardcore) - 1 && !memcmp(line, hardcore, sizeof(hardcore) - 1) &&
+        (end - line == (int)sizeof(hardcore) - 1 || line[sizeof(hardcore) - 1] == '\n'))
+        return RA_PATCH_HARDCORE;
     for (int i = 0; i < count; i++) {
         unsigned int bit = 0, entries = 0;
         if (line >= end || *line++ != '\n' || sscanf(line, "%2u %4u%n", &bit, &entries, &pos) != 2 ||

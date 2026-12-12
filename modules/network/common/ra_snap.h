@@ -103,6 +103,11 @@ struct ra_event
     unsigned int commit; /* last DMA word: must match seq */
 };
 
+/* xeRAbora 2.5.0 hardcore: a bit per thing besides the loader that changes the game, reported with
+   "RAI1 <serial> <hash> <mods> <proof>". Any bit set keeps hardcore off for that game. */
+#define RA_MOD_PATCHES 0x01 /* memory patches: xeRAbora patches, cheats, PS2RD images, .pnach */
+#define RA_MOD_GSM     0x02 /* a forced video mode (GSM) */
+
 /* The load argument ee_core hands raudp as argv[1], comma separated:
      RA_ARG_SNAP   eight hex digits, the snapshot buffer in IOP RAM
      RA_ARG_EVENT  eight hex digits, the event buffer in EE RAM
@@ -112,18 +117,21 @@ struct ra_event
      RA_ARG_ID     the game's serial, space-padded to RA_ARG_ID_MAX
      RA_ARG_HOST   the companion's IPv4 in dotted form; then, only when the
                    watch list carries an image hash, ',' and its RA_HASH_LEN
-                   hex digits
+                   hex digits; then, only in a build with a hardcore key
+                   (xeRAbora 2.5.0), ',' and RA_ARG_PROOF_LEN hex digits: the
+                   RA_MOD_* bits (two) and the build's proof (RA_HASH_LEN)
    argv[2..4] are SMAP's IP, netmask and gateway. Both sides build and
    parse the argument by these offsets. */
-#define RA_ARG_SNAP     0
-#define RA_ARG_EVENT    9
-#define RA_ARG_RX       18
-#define RA_ARG_ID       20
-#define RA_ARG_ID_MAX   15
-#define RA_ARG_HOST     (RA_ARG_ID + RA_ARG_ID_MAX + 1)
-#define RA_ARG_HOST_MAX 15
-/* The host field at its longest: the address, ',' and the hash. */
-#define RA_ARG_TAIL_MAX (RA_ARG_HOST_MAX + 1 + RA_HASH_LEN)
-#define RA_ARG_MAX      (RA_ARG_HOST + RA_ARG_TAIL_MAX) /* characters before the terminator */
+#define RA_ARG_SNAP      0
+#define RA_ARG_EVENT     9
+#define RA_ARG_RX        18
+#define RA_ARG_ID        20
+#define RA_ARG_ID_MAX    15
+#define RA_ARG_HOST      (RA_ARG_ID + RA_ARG_ID_MAX + 1)
+#define RA_ARG_HOST_MAX  15
+#define RA_ARG_PROOF_LEN (2 + RA_HASH_LEN)
+/* The host field at its longest: the address, ',' and the hash, ',' and the mods and proof. */
+#define RA_ARG_TAIL_MAX  (RA_ARG_HOST_MAX + 1 + RA_HASH_LEN + 1 + RA_ARG_PROOF_LEN)
+#define RA_ARG_MAX       (RA_ARG_HOST + RA_ARG_TAIL_MAX) /* characters before the terminator */
 
 #endif /* __RA_SNAP_H__ */

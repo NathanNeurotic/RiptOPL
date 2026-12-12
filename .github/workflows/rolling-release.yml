@@ -149,6 +149,10 @@ jobs:
       - name: Build the edition
         if: '!matrix.target.batch'
         shell: bash
+        env:
+          # xeRAbora 2.5.0 hardcore key, "<name>:<secret>", issued privately for RiptOPL. Only the RA editions use it
+          # (tools/assets.py writes it to the ignored asm/ra_build_key.h); pull requests never see it. Unset: no proof.
+          RA_BUILD_KEY: ${{ github.event_name != 'pull_request' && secrets.XERABORA_BUILD_KEY || '' }}
         run: |
           mkdir -p build
           device=()
@@ -160,6 +164,7 @@ jobs:
         env:
           LITE_EDITION: ${{ matrix.target.edition }}
           LITE_DEVICES: ${{ matrix.target.devices }}
+          RA_BUILD_KEY: ${{ github.event_name != 'pull_request' && secrets.XERABORA_BUILD_KEY || '' }}
         run: |
           set -euo pipefail
           mkdir -p build dist/modular
