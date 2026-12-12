@@ -134,7 +134,7 @@ bool settleDeviceChanged(const SettleRoot *root)
     return !strncmp(root->cachePath, "mass", 4) && root->generation != bdmGetGeneration();
 }
 
-void finishBatch(ps1_id_cache_t *cache, const SettleRoot *root)
+void finishBatch(ps1_id_cache_t *cache, SettleRoot *root)
 {
     if (cache == NULL)
         return;
@@ -142,6 +142,7 @@ void finishBatch(ps1_id_cache_t *cache, const SettleRoot *root)
         ps1CacheDiscard(cache);
     else if (ps1CacheCloseKeep(cache) != 0)
         LOG("[PS1] could not write %s\n", root->cachePath);
+    releaseRoot(root);
 }
 
 void settleSlice(void)
@@ -149,7 +150,7 @@ void settleSlice(void)
     const clock_t start = clock();
     const clock_t limit = (clock_t)PS1_SETTLE_SLICE_MS * (CLOCKS_PER_SEC / 1000);
     ps1_id_cache_t *cache = NULL;
-    const SettleRoot *cacheRoot = NULL;
+    SettleRoot *cacheRoot = NULL;
     int ids = 0;
     // A press resets the GUI's idle count. Stop at the next row then: the menu wants the device (MMCE and MX4SIO
     // share SIO2 with the pads, and a cover read waits for the device), and the next idle stretch carries on.
@@ -179,11 +180,14 @@ void settleSlice(void)
         gHead = row->next;
         if (gHead == NULL)
             gTail = NULL;
-        // Rows come in scan order, so one cache file serves a run of them: read it once, write it once.
-        if (cache == NULL || cacheRoot == NULL || cacheRoot != row->root) {
+        // Sorted POPS and POPS0 rows can alternate while sharing one cache. The batch owns
+        // the path through close, while each disc still resolves against its own source root.
+        if (cache == NULL || cacheRoot->generation != row->root->generation || strcmp(cacheRoot->cachePath, row->root->cachePath)) {
             finishBatch(cache, cacheRoot);
             cache = ps1CacheOpen(row->root->cachePath);
-            cacheRoot = row->root;
+            cacheRoot = cache ? row->root : NULL;
+            if (cacheRoot)
+                cacheRoot->refs++;
         }
         // The disc read finds the row's folder through the id memo, which a BDM hotplug clears for the mass devices
         // (vcdInvalidateGameIdsUnder): note it again, as the scan did (string work only).
@@ -194,12 +198,6 @@ void settleSlice(void)
         if (r == VcdSupport::PS1_SETTLE_READ_ID) {
             gRunIds++;
             ids++;
-        }
-        // The root outlives this row while the cache it names is open: release it only after the next switch.
-        if (cacheRoot == row->root && row->root->refs == 1) {
-            finishBatch(cache, cacheRoot);
-            cache = NULL;
-            cacheRoot = NULL;
         }
         freeRow(row);
     }

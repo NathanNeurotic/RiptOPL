@@ -44,6 +44,7 @@ harness = r'''
 #include <stdlib.h>
 #include <string.h>
 #define MAX_BDM_DEVICES 3
+static int gArtAbandoned;
 #define START_MODE_DISABLED 0
 #define START_MODE_MANUAL 1
 #define START_MODE_AUTO 2

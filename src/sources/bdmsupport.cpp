@@ -2315,6 +2315,9 @@ int BdmSource::iconId(item_list_t *itemList)
 // This may be called, even if bdmInit() was not.
 void BdmSource::cleanUp(item_list_t *itemList, int exception)
 {
+    // A timed-out worker can still publish scan results through priv until the handoff resets the IOP.
+    if (gArtAbandoned)
+        return;
     if (itemList->enabled) {
         LOG("BDMSUPPORT CleanUp\n");
 
@@ -2334,6 +2337,9 @@ void BdmSource::cleanUp(item_list_t *itemList, int exception)
 // This may be called, even if bdmInit() was not.
 void BdmSource::shutdown(item_list_t *itemList)
 {
+    // Avoid both a competing STOP request and freeing the active scan's buffers.
+    if (gArtAbandoned)
+        return;
     char path[BDM_DEVICE_ROOT_MAX];
     LOG("BDMSUPPORT Shutdown\n");
 

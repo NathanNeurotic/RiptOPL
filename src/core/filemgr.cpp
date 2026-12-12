@@ -313,6 +313,8 @@ static int fmRoomFor(const char *dstDir, long long size)
     return 1;
 }
 
+static int fmRemove(const char *path, int isDir);
+
 static int fmCopyFile(const char *src, const char *dst, unsigned char *buf)
 {
     char sbuf[FM_PATH], dbuf[FM_PATH];
@@ -385,8 +387,12 @@ static int fmCopyFile(const char *src, const char *dst, unsigned char *buf)
             ok = 0;
         }
     }
-    if (!ok)
-        remove(opened);
+    if (!ok) {
+        // Only this successful create owns the partial file. Keep the copy error across cleanup retries.
+        int err = fmErr;
+        fmRemove(opened, 0);
+        fmErr = err;
+    }
     return ok;
 }
 

@@ -12,7 +12,7 @@ scripted device and checks:
 - folder browsing (a non-NULL sub with folder browsing on) always reads the folders;
 - a CD folder with no games.bin is read, while DVD still comes from its games.bin;
 - a folder read as empty deletes its games.bin, so an emptied folder never comes back from it;
-- a scan a launch stopped part way keeps the discs it read in games.bin, with the saved rows it did not reach, so the next scan reads only the discs no scan has read (a big MX4SIO folder that was always stopped
+- a scan a launch stopped part way keeps the discs it read in games.part, with the saved rows it did not reach, so the next scan reads only the discs no scan has read (a big MX4SIO folder that was always stopped
   used to read every disc again at each boot);
 - a long scan saves what it has read every few seconds, not only at its end;
 - a listing cut short by a read error neither cuts games.bin down to the rows it read nor deletes it, and still
@@ -29,11 +29,12 @@ support = (root / 'src/sources/supportbase.cpp').read_text(encoding='utf-8').rep
 failures = []
 
 start = support.find('// Cache Game List: set by sbListCacheFirstRead')
-update_start = support.find('// Writes games.bin: count entries of list.')
+update_start = support.find('// Only finished scans write games.bin.')
 end_match = re.search(r'^int sbReadList\([^;{]*\)\s*\{', support, re.M)
 if start < 0 or update_start < 0 or end_match is None:
     print('FAIL: supportbase.cpp spans not found')
     sys.exit(1)
+loader = support[support.index('static void freeISOGameListCache('):support.index('// Set while the list of a read-only device')]
 first_read = support[start:support.index('\n}', start) + 3]
 update_end = support.find('static int updateISOGameList(', update_start)
 update_fn = support[update_start:support.index('\n}', update_end) + 3]
@@ -151,23 +152,6 @@ static int stub_closedir(DIR *d) { (void)d; return 0; }
 #define readdir stub_readdir
 #define closedir stub_closedir
 
-static int loadISOGameListCache(const char *path, struct game_cache_list *c)
-{
-    int dvd = strstr(path, "DVD") != NULL;
-    int n = dvd ? binDvdCount : binCdCount;
-    if (n <= 0)
-        return ENOENT;
-    c->games = (base_game_info_t *)malloc(n * sizeof(base_game_info_t));
-    memcpy(c->games, dvd ? binDvd : binCd, n * sizeof(base_game_info_t));
-    c->count = n;
-    return 0;
-}
-static void freeISOGameListCache(struct game_cache_list *c)
-{
-    free(c->games);
-    c->games = NULL;
-    c->count = 0;
-}
 static int queryISOGameListCache(const struct game_cache_list *c, base_game_info_t *g, const char *n, int *h)
 {
     (void)h;
@@ -183,19 +167,47 @@ static int queryISOGameListCache(const struct game_cache_list *c, base_game_info
 }
 
 /* The real updateISOGameList writes through these: capture what lands in each games.bin. */
-static int curDvd;
-static FILE *fake_fopen(const char *p, const char *m) { (void)m; curDvd = strstr(p, "DVD") != NULL; return (FILE *)&curDvd; }
-static int dvdWrites;
+static base_game_info_t partDvd[64];
+static int partCount = -1, curDvd, curPart, dvdWrites, failClose, failRead, failOpen, attempts;
+static FILE *fake_fopen(const char *p, const char *m)
+{
+    curDvd = strstr(p, "DVD") != NULL;
+    curPart = strstr(p, "games.part") != NULL;
+    if (*m == 'r') {
+        int n = curPart ? (curDvd ? partCount : -1) : (curDvd ? binDvdCount : binCdCount);
+        if (n < 0) { errno = ENOENT; return NULL; }
+        if (failRead && !curPart) { errno = EIO; return NULL; }
+        FILE *f = tmpfile();
+        if (!f || fwrite(curPart ? partDvd : curDvd ? binDvd : binCd, sizeof(base_game_info_t), n, f) != (size_t)n)
+            abort();
+        return f;
+    }
+    if (curPart) {
+        ++attempts;
+        if (failOpen) { failOpen = 0; errno = EIO; return NULL; }
+    }
+    return (FILE *)&curDvd;
+}
 static size_t fake_fwrite(const void *b, size_t sz, size_t n, FILE *f)
 {
     (void)f;
     dvdWrites += curDvd;
-    memcpy(curDvd ? binDvd : binCd, b, sz * n);
-    *(curDvd ? &binDvdCount : &binCdCount) = (int)n;
+    memcpy(curPart ? partDvd : curDvd ? binDvd : binCd, b, sz * n);
+    *(curPart ? &partCount : curDvd ? &binDvdCount : &binCdCount) = (int)n;
     return n;
 }
-static int fake_fclose(FILE *f) { (void)f; return 0; }
-static int fake_remove(const char *p) { removes++; *(strstr(p, "DVD") ? &binDvdCount : &binCdCount) = -1; return 0; }
+static int fake_fclose(FILE *f)
+{
+    if (f != (FILE *)&curDvd) return fclose(f);
+    if (failClose) { failClose = 0; return EOF; }
+    return 0;
+}
+static int fake_remove(const char *p)
+{
+    if (strstr(p, "games.part")) partCount = -1;
+    else { removes++; *(strstr(p, "DVD") ? &binDvdCount : &binCdCount) = -1; }
+    return 0;
+}
 #define fopen fake_fopen
 #define fwrite fake_fwrite
 #define fclose fake_fclose
@@ -225,6 +237,7 @@ static int stub_close(int fd) { (void)fd; return 0; }
 #define read stub_read
 #define close stub_close
 
+@LOADER@
 @FIRST_READ@
 
 @UPDATE@
@@ -329,7 +342,7 @@ int main(void)
     sbReadList(&list, "mass6:", "", &fsize, &count);
     check(removes == 1 && binCdCount == -1 && count == 4, "an emptied CD folder deletes its games.bin");
 
-    /* A first scan of six unread discs, stopped after three (a launch): the page keeps its list, and games.bin
+    /* A first scan of six unread discs, stopped after three (a launch): the page keeps its list, and games.part
        keeps the three discs read. The next scan reads only the other three. */
     static const char *six[] = {"A.iso", "B.iso", "C.iso", "D.iso", "E.iso", "F.iso"};
     cdCount = 0;
@@ -346,13 +359,16 @@ int main(void)
     sbListCacheFirstRead(8, 0);
     sbReadList(&list, "mass8:", "", &fsize, &count);
     check(count == 0 && list == NULL, "a stopped scan keeps the list the page had");
-    check(binDvdCount == 3, "a stopped scan keeps the three discs it read in games.bin");
+    check(binDvdCount == -1 && partCount == 3, "only the checkpoint stores a stopped first scan");
+    glcUsedModes = 0; /* reboot with Remember Game List enabled */
+    gGameListCache = 1;
+    sbListCacheFirstRead(8, 0);
     stopAfterMounts = -1;
     mounts = 0;
     sbReadList(&list, "mass8:", "", &fsize, &count);
-    check(mounts == 3 && count == 6 && binDvdCount == 6, "the next scan reads only the three discs not read yet");
+    check(mounts == 3 && count == 6 && binDvdCount == 6 && partCount == -1, "the next scan reads only the three discs not read yet");
 
-    /* Two new discs ahead of the six saved ones, stopped after one: games.bin keeps the new one read and all six
+    /* Two new discs ahead of the six saved ones, stopped after one: games.part keeps the new one read and all six
        saved rows the scan did not reach, and the next scan reads only the other new disc. */
     static const char *eight[] = {"G.iso", "H.iso", "A.iso", "B.iso", "C.iso", "D.iso", "E.iso", "F.iso"};
     memcpy(dvdNames, eight, sizeof(eight));
@@ -360,7 +376,9 @@ int main(void)
     mounts = 0;
     stopAfterMounts = 1;
     sbReadList(&list, "mass8:", "", &fsize, &count);
-    check(count == 6 && binDvdCount == 7, "a stop keeps the saved rows it did not reach as well as the disc it read");
+    check(count == 6 && binDvdCount == 6 && partCount == 7, "a stop keeps the saved rows it did not reach as well as the disc it read");
+    glcUsedModes = 0;
+    sbListCacheFirstRead(8, 0); /* a checkpoint also overrides an older complete list */
     stopAfterMounts = -1;
     mounts = 0;
     sbReadList(&list, "mass8:", "", &fsize, &count);
@@ -392,8 +410,38 @@ int main(void)
     mounts = 0;
     readFailsAt = 1;
     sbReadList(&list, "mass8:", "", &fsize, &count);
-    check(mounts == 1 && count == 1 && binDvdCount == 7, "a failed listing keeps the disc it read and the saved rows");
+    check(mounts == 1 && count == 1 && binDvdCount == 6 && partCount == 7, "a failed listing keeps the disc it read and the saved rows");
     readFailsAt = -1;
+
+    /* Refusing an unreadable cache must not truncate it after a one-row scan. */
+    partCount = -1;
+    failRead = 1;
+    stopAfterMounts = 1;
+    mounts = dvdWrites = 0;
+    sbReadList(&list, "mass8:", "", &fsize, &count);
+    check(mounts == 1 && !dvdWrites && binDvdCount == 6 && partCount == -1, "preserve an unreadable cache");
+    failRead = 0;
+
+    /* Fail the periodic open or flush, then interrupt before any further disc read. */
+    secondsPerMount = 6;
+    for (int flush = 0; flush <= 1; ++flush) {
+        partCount = -1;
+        failOpen = !flush;
+        failClose = flush;
+        mounts = attempts = 0;
+        sbReadList(&list, "mass8:", "", &fsize, &count);
+        check(attempts == 2 && binDvdCount == 6 && partCount == 7, "retry a failed checkpoint at handoff");
+    }
+    failClose = 1;
+    check(writeISOGameListCache("mass8:DVD", partDvd, 1) == EIO && binDvdCount == -1,
+          "failed final flush cannot leave a trusted file");
+    stopAfterMounts = -1;
+    secondsPerMount = 0;
+    mounts = 0;
+    memcpy(dvdNames + 1, six, sizeof(six));
+    dvdCount = 7;
+    sbReadList(&list, "mass8:", "", &fsize, &count);
+    check(!mounts && count == 7 && binDvdCount == 7 && partCount == -1, "promote even an exact checkpoint match");
 
     free(list);
     free(scanned);
@@ -403,7 +451,7 @@ int main(void)
 }
 '''
 
-program = HARNESS.replace('@FIRST_READ@', first_read).replace('@UPDATE@', update_fn).replace('@SPAN@', scan_span)
+program = HARNESS.replace('@LOADER@', loader).replace('@FIRST_READ@', first_read).replace('@UPDATE@', update_fn).replace('@SPAN@', scan_span)
 with tempfile.TemporaryDirectory() as tmp:
     c_file = Path(tmp) / 'glc.cpp'
     exe = Path(tmp) / 'glc'

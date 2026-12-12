@@ -46,6 +46,7 @@ settle = read('src/sources/ps1settle.cpp')
 
 io_functions = ''.join(function_text(ioman, 'src/platform/ioman.cpp', sig) for sig in (
     'io_request_handler_t IoQueue::findHandler(',
+    'IoQueue::Request *IoQueue::claimLocked(',
     'int IoQueue::appendLocked(',
     'void IoQueue::unlinkedLocked(',
     'int IoQueue::put(',
@@ -94,7 +95,7 @@ supportbase = read('src/sources/supportbase.cpp')
 iso = function_text(supportbase, 'src/sources/supportbase.cpp', 'static int scanForISO(')
 stop = iso.find('if (stopped) {')
 if 'ioAbortRequested()' not in iso or stop < 0 or 'saveISOScanProgress(' not in iso[stop:iso.find('return -1;', stop)]:
-    failures.append('scanForISO: a stopped scan must keep the discs it read in games.bin')
+    failures.append('scanForISO: a stopped scan must checkpoint the discs it read')
 if 'ISO_SCAN_SAVE_INTERVAL' not in iso:
     failures.append('scanForISO: a long scan must save its progress as it goes')
 listing = function_text(supportbase, 'src/sources/supportbase.cpp', 'int sbReadList(')
@@ -106,6 +107,7 @@ class_text = '#define private public\n' + ''.join(
     line for line in read('include/ioqueue.h').splitlines(True) if not line.startswith('#include')) + '#undef private\n'
 
 IO_HARNESS = r'''
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -186,14 +188,12 @@ static void waitFrame(const char *status)
     frames++;
     snprintf(lastStatus, sizeof(lastStatus), "%s", status);
 }
-/* The worker takes the head: what workerLoop does before process(). */
 static void startHead(void)
 {
-    q.currentType_ = q.head_->type;
-    q.currentData_ = q.head_->data;
-    q.currentName_ = q.head_->name;
-    q.currentSince_ = clock();
-    q.current_ = q.head_;
+    WaitSema(q.endSema_);
+    IoQueue::Request *req = q.claimLocked();
+    SignalSema(q.endSema_);
+    assert(req && req == q.head_ && q.current_ == req);
 }
 static int length(void)
 {
@@ -212,7 +212,7 @@ static void reset(void)
     q.tail_ = NULL;
     q.current_ = NULL;
     q.blocked_ = q.abort_ = 0;
-    q.queued_ = q.queuedBackground_ = 0;
+    q.foreground_ = 0;
     memset(q.pendingByType_, 0, sizeof(q.pendingByType_));
     workerMs = -1;
     slept = frames = 0;
@@ -226,6 +226,15 @@ int main(void)
     q.handlers_[1].type = IO_MENU_UPDATE_DEFFERED; q.handlers_[1].handler = handler;
     q.handlerCount_ = 2;
     q.setDescriber(describer);
+
+    // Quiesce sets abort before taking the lock to drop unclaimed requests.
+    q.put(IO_MENU_UPDATE_DEFFERED, &usbMode);
+    q.abort_ = 1;
+    WaitSema(q.endSema_);
+    assert(!q.claimLocked() && q.head_ && !q.current_);
+    SignalSema(q.endSema_);
+    assert(q.quiesce(1, NULL) && !q.hasPending() && !q.hasForeground());
+    reset();
 
     /* A save goes right behind the running request, ahead of the queued list rebuilds. */
     q.put(IO_MENU_UPDATE_DEFFERED, &usbMode);
@@ -247,7 +256,7 @@ int main(void)
     }
     q.putFront(IO_CUSTOM_SIMPLEACTION, (void *)&scanDevice);
     q.blocked_ = 1;
-    if (q.putFront(IO_CUSTOM_SIMPLEACTION, (void *)&saveSettings) != IO_ERR_IO_BLOCKED || q.queued_ != 3) {
+    if (q.putFront(IO_CUSTOM_SIMPLEACTION, (void *)&saveSettings) != IO_ERR_IO_BLOCKED || q.foreground_ != 3 || length() != 3) {
         printf("FAIL putFront must refuse on a blocked queue, like put\n");
         failed = 1;
     }
@@ -266,13 +275,13 @@ int main(void)
     }
     startHead();
     finishHead();
-    if (!q.hasForeground() || q.queuedBackground_ != 0 || q.queued_ != 1) {
-        printf("FAIL counters after the slice finished: queued %d background %d\n", q.queued_, q.queuedBackground_);
+    if (!q.hasForeground() || q.foreground_ != 1 || length() != 1) {
+        printf("FAIL counters after the slice finished: queued %d foreground %d\n", length(), q.foreground_);
         failed = 1;
     }
     startHead();
     finishHead();
-    if (q.hasForeground() || q.hasPending() || q.queued_ != 0 || q.pendingByType_[IO_MENU_UPDATE_DEFFERED] != 0) {
+    if (q.hasForeground() || q.hasPending() || length() != 0 || q.pendingByType_[IO_MENU_UPDATE_DEFFERED] != 0) {
         printf("FAIL an empty queue must report nothing pending\n");
         failed = 1;
     }
@@ -286,10 +295,10 @@ int main(void)
     q.putFront(IO_CUSTOM_SIMPLEACTION, (void *)&saveSettings);
     workerMs = 700;
     int idle = q.quiesce(20000, waitFrame);
-    if (!idle || q.head_ != NULL || q.queued_ != 0 || q.queuedBackground_ != 0 || !q.blocked_ || !q.abortRequested() ||
+    if (!idle || q.head_ != NULL || q.foreground_ != 0 || length() != 0 || !q.blocked_ || !q.abortRequested() ||
         q.pendingByType_[IO_CUSTOM_SIMPLEACTION] != 0 || q.pendingByType_[IO_MENU_UPDATE_DEFFERED] != 0) {
-        printf("FAIL quiesce: idle %d head %p queued %d background %d blocked %d abort %d\n", idle, (void *)q.head_,
-               q.queued_, q.queuedBackground_, q.blocked_, q.abort_);
+        printf("FAIL quiesce: idle %d head %p queued %d foreground %d blocked %d abort %d\n", idle, (void *)q.head_,
+               length(), q.foreground_, q.blocked_, q.abort_);
         failed = 1;
     }
     if (slept < 700 || slept > 720 || frames != 0) {
@@ -450,6 +459,8 @@ struct VcdSupport {
         assert(cache != NULL && mayRead == 1 && openNow == 1);
         assert(strstr(key, name) != NULL && sourceRoot[0] != '\0' && (kind == PS1_ROW_VCD || kind == PS1_ROW_CUE));
         (void)image;
+        if (name[0] == 'Z')
+            assert(!strcmp(sourceRoot, name[1] == '2' ? "mass0:/POPS0" : "mass0:/POPS"));
         strcat(order, name);
         strcat(order, " ");
         reads++;
@@ -568,9 +579,56 @@ int main(void)
     slice();
     assert(reads == before && ps1SettlePending() == 0 && !openNow);
 
+    int prior = opens;
+    readCost = 10;
+    ps1SettleScanBegin("mass0:/ps1ids.bin");
+    ps1SettleDefer("mass0:/ps1ids.bin", "0:Z1", "Z1", PS1_ROW_VCD, "mass0:/POPS", 0);
+    ps1SettleDefer("mass0:/ps1ids.bin", "1:Z2", "Z2", PS1_ROW_VCD, "mass0:/POPS0", 0);
+    ps1SettleDefer("mass0:/ps1ids.bin", "0:Z3", "Z3", PS1_ROW_VCD, "mass0:/POPS", 0);
+    ps1SettleSchedule();
+    slice();
+    assert(opens == prior + 1 && !openNow && !ps1SettlePending() && !gRoots);
+
     printf("ps1 settle: scans defer unknown IDs; idle slices read in order, one cache write per folder, "
            "and stop for a key press or a launch\n");
     return 0;
+}
+'''
+
+
+bdm = read('src/sources/bdmsupport.cpp')
+BDM_HARNESS = r'''
+#include <cassert>
+#include <cstdlib>
+#include <cstdio>
+#define LOG(...) ((void)0)
+const int BDM_DEVICE_ROOT_MAX = 32, USBMASS_DEVCTL_STOP_ALL = 1;
+int gArtAbandoned, gDeinitTerminal, stops;
+void fileXioDevctl(const char *, int, void *, int, void *, int) { ++stops; }
+struct bdm_device_data_t { char bdmDeviceRoot[32]; int *bdmGames, *bdmPs1Games; };
+struct item_list_t { int enabled, mode; void *priv; };
+struct BdmSource {
+    void cleanUp(item_list_t *, int);
+    void shutdown(item_list_t *);
+};
+''' + ''.join(function_text(bdm, 'bdmsupport.cpp', sig) for sig in (
+    'void BdmSource::cleanUp(', 'void BdmSource::shutdown(')) + r'''
+int main() {
+    BdmSource bdm;
+    for (int shutdown = 0; shutdown <= 1; ++shutdown) {
+        auto *data = (bdm_device_data_t *)calloc(1, sizeof(bdm_device_data_t));
+        data->bdmGames = (int *)malloc(sizeof(int));
+        data->bdmPs1Games = (int *)malloc(sizeof(int));
+        item_list_t page = {1, 0, data};
+        gDeinitTerminal = gArtAbandoned = 1;
+        if (shutdown) bdm.shutdown(&page); else bdm.cleanUp(&page, 0);
+        assert(page.priv == data && !stops);
+        *data->bdmGames = 1;
+        *data->bdmPs1Games = 2;
+        gArtAbandoned = 0;
+        if (shutdown) bdm.shutdown(&page); else bdm.cleanUp(&page, 0);
+        assert(!page.priv && stops == shutdown);
+    }
 }
 '''
 
@@ -582,7 +640,7 @@ def compile_and_run(name, program, sanitize):
         src.write_text(program, encoding='utf-8')
         cc = ['g++', '-std=gnu++17', '-Wall', '-Wno-unused-function', '-Wno-unused-variable', '-Wno-write-strings']
         if sanitize:
-            cc += ['-fsanitize=address,undefined', '-fno-omit-frame-pointer']
+            cc += ['-fsanitize=address,undefined', '-fno-sanitize-recover=undefined', '-fno-omit-frame-pointer']
         build = subprocess.run(cc + ['-o', str(exe), str(src)], capture_output=True, text=True)
         if build.returncode != 0:
             failures.append('%s harness did not compile:\n%s' % (name, build.stderr))
@@ -594,6 +652,7 @@ def compile_and_run(name, program, sanitize):
 
 
 if not failures:
+    compile_and_run('bdm_teardown', BDM_HARNESS, True)
     compile_and_run('io_handoff', IO_HARNESS.replace('@IO@', io_functions).replace('@CLASS@', class_text), True)
     compile_and_run('ps1_settle', SETTLE_HARNESS.replace('@HEADER@', settle_header).replace('@SETTLE@', settle_body), True)
 

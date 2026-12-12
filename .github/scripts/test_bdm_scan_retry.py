@@ -524,6 +524,7 @@ struct game_cache_list
 };
 
 static int gEnableFolderNav;
+static int sbListCacheReadOnly;
 static int sbListCacheTrust; /* Cache Game List: off in this harness, so every scan reads the folders */
 static int ioAbortRequested(void) { return 0; } /* no launch is stopping the worker here */
 
@@ -546,11 +547,11 @@ static int stub_closedir(DIR *d) { (void)d; return 0; }
 #define readdir stub_readdir
 #define closedir stub_closedir
 
-static int loadISOGameListCache(const char *path, struct game_cache_list *c) { (void)path; (void)c; errno = 99; return -1; }
+static int loadISOGameListCache(const char *path, struct game_cache_list *c, bool) { (void)path; (void)c; errno = 99; return -1; }
 static void freeISOGameListCache(struct game_cache_list *c) { (void)c; }
 static int queryISOGameListCache(const struct game_cache_list *c, base_game_info_t *g, const char *n, int *h) { (void)c; (void)g; (void)n; (void)h; return ENOENT; }
 static int updateISOGameList(const char *p, const struct game_cache_list *c, const struct game_list_t *h, int n) { (void)p; (void)c; (void)h; (void)n; return 0; }
-static void saveISOScanProgress(const char *p, const struct game_cache_list *c, const struct game_list_t *h, int n) { (void)p; (void)c; (void)h; (void)n; }
+static int saveISOScanProgress(const char *p, const struct game_cache_list *c, const struct game_list_t *h, int n) { (void)p; (void)c; (void)h; (void)n; return 0; }
 static int isValidIsoName(char *name, int *len) { (void)name; *len = 0; return 0; }
 static int fileXioMount(const char *m, const char *p, int f) { (void)m; (void)p; (void)f; return -1; }
 static int fileXioUmount(const char *m) { (void)m; return 0; }

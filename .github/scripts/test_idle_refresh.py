@@ -69,10 +69,22 @@ int main() {
     guiInactiveFrames = 9;
     for (int f = 0; f < 60; ++f) menuUpdateHook();
     for (int i = 1; i <= 7; ++i) assert(queued[i] == 2);
+    guiInactiveFrames = 100;
+    ticks += 3 * CLOCKS_PER_SEC;
+    emptyProbeSlot = reject = 3;
+    for (int f = 0; f < 60; ++f) menuUpdateHook();
+    assert(emptyProbeSlot == 3 && queued[3] == 2);
+    reject = -1;
+    for (int f = 0; f < 60; ++f) menuUpdateHook();
+    assert(emptyProbeSlot == 4 && queued[3] == 3);
+    devices[4].enabled = 0;
+    for (int f = 0; f < 60; ++f) menuUpdateHook();
+    assert(emptyProbeSlot == 5);
+    int prior = queued[UDPFS_MODE];
     gAutoRefresh = 0;
     guiInactiveFrames = 100;
     for (int f = 0; f < 600; ++f) menuUpdateHook();
-    assert(queued[UDPFS_MODE] == 1);
+    assert(queued[UDPFS_MODE] == prior);
 }
 """
 with tempfile.TemporaryDirectory() as tmp:

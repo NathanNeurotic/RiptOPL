@@ -122,6 +122,18 @@ void IoQueue::workerEntry(void *arg)
     gQueue.workerLoop();
 }
 
+IoQueue::Request *IoQueue::claimLocked()
+{
+    if (terminate_ || !head_ || abort_)
+        return NULL;
+    currentType_ = head_->type;
+    currentData_ = head_->data;
+    currentName_ = head_->name;
+    currentSince_ = clock();
+    current_ = head_;
+    return head_;
+}
+
 void IoQueue::workerLoop()
 {
     while (!terminate_) {
@@ -136,17 +148,10 @@ void IoQueue::workerLoop()
         for (;;) {
             // Claim the head under the same lock used by quiesce and putFront.
             WaitSema(endSema_);
-            if (terminate_ || !head_ || abort_) {
-                SignalSema(endSema_);
-                break;
-            }
-            Request *req = head_;
-            currentType_ = req->type;
-            currentData_ = req->data;
-            currentName_ = req->name;
-            currentSince_ = clock();
-            current_ = req;
+            Request *req = claimLocked();
             SignalSema(endSema_);
+            if (!req)
+                break;
             process(req);
 
             // DIAG.TXT: every request that held the worker long enough to hold up a list, a save or a launch,
@@ -187,7 +192,7 @@ void IoQueue::workerLoop()
         head_ = head_->next;
         free(req);
     }
-    queued_ = queuedBackground_ = 0;
+    foreground_ = 0;
 
     // delete the semaphores
     DeleteSema(procSema_);
@@ -229,7 +234,7 @@ void IoQueue::start()
     head_ = NULL;
     tail_ = NULL;
     current_ = NULL;
-    queued_ = queuedBackground_ = 0;
+    foreground_ = 0;
 
     threadId_ = 0;
 
@@ -309,9 +314,8 @@ int IoQueue::appendLocked(int type, void *data, const char *name, bool backgroun
         pendingByType_[type]++;
         totalByType_[type]++;
     }
-    queued_++;
-    if (background)
-        queuedBackground_++;
+    if (!background)
+        foreground_++;
     return IO_OK;
 }
 
@@ -319,10 +323,8 @@ void IoQueue::unlinkedLocked(const Request *req)
 {
     if (req->type > 0 && req->type < IO_REQ_TYPE_COUNT && pendingByType_[req->type] > 0)
         pendingByType_[req->type]--;
-    if (queued_ > 0)
-        queued_--;
-    if (req->background && queuedBackground_ > 0)
-        queuedBackground_--;
+    if (!req->background && foreground_ > 0)
+        foreground_--;
 }
 
 int IoQueue::put(int type, void *data, const char *name, bool background)
@@ -406,7 +408,7 @@ int IoQueue::putFront(int type, void *data)
         pendingByType_[type]++;
         totalByType_[type]++;
     }
-    queued_++;
+    foreground_++;
     SignalSema(endSema_);
     WakeupThread(threadId_);
     return IO_OK;

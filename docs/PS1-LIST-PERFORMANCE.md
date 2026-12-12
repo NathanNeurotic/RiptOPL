@@ -7,6 +7,10 @@ The PS1 page (POPSTARTER `.VCD` and Ember game folders) now loads the way the PS
 The PS2 scan reads the `DVD/` and `CD/` folders once. Each file is a row. A new image is opened once to
 read its game ID from `SYSTEM.CNF`, and the ID is kept in `games.bin`. Browsing never reads a disc.
 
+An interrupted scan saves disc metadata in `games.part`. Even with Remember Game List enabled,
+the next scan reads the directory and reuses those IDs. A complete scan updates `games.bin`
+and removes the checkpoint after the write succeeds.
+
 ## What the PS1 list does now
 
 - **`ps1ids.bin`.** Each device keeps `ps1ids.bin` at its root for POPS rows, and
@@ -16,6 +20,8 @@ read its game ID from `SYSTEM.CNF`, and the ID is kept in `games.bin`. Browsing 
   that is gone from the folder is dropped. A missing or damaged file is simply rebuilt. A failed write
   costs nothing but a re-read next session. The separate filename preserves the rolling
   game list snapshot in `ps1games.bin` when switching between builds.
+- **Numbered POPS folders** share the device cache during an idle slice. Each row keeps its own
+  source folder so that a sorted list can alternate folders without reopening the cache.
 - **Names that carry an ID are trusted**, as PS2 file names are: `SLUS_005.94.Crash.VCD` never reads
   its disc.
 - **A disc with no ID** (homebrew, demos) is read on three scans, in case the device was busy, and then

@@ -166,7 +166,11 @@ static DIR *probeDir(const char *p) {
                         '    if (n > 4096) n = 4096; /* and takes only part of a block */\n'
                         '    ssize_t w = write(fd, b, n); if (w > 0) fullWritten += w; return w; }\n'
                         '#define write fakeWrite\n'
-                        '#include <stdio.h>\n#include <errno.h>\n'  # and is another drive, so a move there is a copy
+                        '#include <stdio.h>\n#include <errno.h>\n'
+                        'static int flakyRemove(const char *p) { static int first = 1;\n'
+                        '    if (first) { first = 0; errno = EIO; return -1; } return remove(p); }\n'
+                        '#define remove flakyRemove\n'
+                        # Moving to another drive takes the copy path.
                         'static int fakeRename(const char *a, const char *b) { (void)a; (void)b; errno = EXDEV; return -1; }\n'
                         '#define rename fakeRename\n')
         extra = ['-include', str(shim)]
@@ -372,7 +376,7 @@ def main():
         fill.mkdir()
         r, err, *_ = result(run(full, 'copy', src / 'big.bin', 0, fill))
         check(r == 0 and err == ERR['WRITE'] and not (fill / 'big.bin').exists(),
-              'a copy onto a drive that fills part way fails as a write error, the cut-short file removed')
+              'a copy onto a drive that fills part way fails as a write error, the cut-short file removed after a transient cleanup failure')
         r, err, *_ = result(run(full, 'copy', src / 'sub' / 'deeper' / 'b.txt', 0, fill))
         check(r == 1 and (fill / 'b.txt').read_bytes() == b'world' * 1000,
               'writes that take part of a block are finished (a 5000-byte file copies whole)')

@@ -1155,6 +1155,7 @@ void menuUpdateHook()
         // event a hotplug gets. Leaving the generation unconsumed makes the next 1 s tick retry
         // the whole event instead.
         int genConsumed = 1;
+        bool retryEmpty = false;
         for (i = 0; i < MODE_COUNT; i++) {
             if ((list_support[i].support && list_support[i].support->enabled) && (list_support[i].support->updateDelay == 0)) {
                 int mode = list_support[i].support->mode;
@@ -1189,12 +1190,14 @@ void menuUpdateHook()
                         lastBgRescan[mode] = now;
                     else if (genChanged)
                         genConsumed = 0;
+                    else if (mode == emptyProbeSlot && !bdmSlotEverConnected(mode))
+                        retryEmpty = true;
                 }
             }
         }
         if (genConsumed)
             lastSeenBdmGeneration = gen;
-        if (longIdle && !genChanged)
+        if (longIdle && !genChanged && !retryEmpty)
             emptyProbeSlot = emptyProbeSlot == BDM_MODE_LAST ? BDM_MODE : emptyProbeSlot + 1;
     }
 
@@ -1397,7 +1400,7 @@ static void moduleCleanup(opl_io_module_t *mod, int exception, int modeSelected)
 int gDeinitTerminal = 0;
 
 // Set by deinit/deinitEx when cacheEnd() gave up waiting for the art worker, or ioQuiesce() for the I/O
-// worker, i.e. a thread is still inside a device read while the teardown proceeds. hddCleanUp reads it and skips the two operations
+// worker. BDM keeps the active device and game buffers alive. HDD cleanup skips the two operations
 // that would pull the ground out from under that thread -- unmounting pfs and PDIOC_CLOSEALL, which
 // closes EVERY pfs descriptor including the one the BGM decoder is streaming from. Leaving them is
 // free: every caller of deinit hands off to an ELF that resets the IOP anyway.

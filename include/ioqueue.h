@@ -42,8 +42,8 @@ public:
     void setDescriber(int (*describer)(int type, void *data, char *out, int size)) { describer_ = describer; }
     int pendingCount();
     bool hasPending() const { return head_ != NULL; }
-    // Any queued or running request that is not background work. Two unsynchronised reads: display only.
-    bool hasForeground() const { return queued_ > queuedBackground_; }
+    // Any queued or running request that is not background work. Auto Start reads one counter even during a background completion.
+    bool hasForeground() const { return foreground_ > 0; }
     int pending(int type) const;
     unsigned int total(int type) const;
     // Drain and block (or unblock) new requests; timeoutTicks < 0 waits unbounded.
@@ -63,7 +63,7 @@ private:
         int type;
         void *data;
         const char *name; // a string literal or NULL (describer_ then names it)
-        bool background;  // put(..., background): counted in queuedBackground_
+        bool background;  // put(..., background): excluded from foreground_
         Request *next;
     };
 
@@ -75,6 +75,7 @@ private:
 
     io_request_handler_t findHandler(int type) const;
     void process(Request *req);
+    Request *claimLocked(); // caller holds endSema_
     void workerLoop();
     // Link a request at the tail. Caller holds endSema_ and has checked blocked_ and the handler.
     int appendLocked(int type, void *data, const char *name = NULL, bool background = false);
@@ -106,9 +107,8 @@ private:
     int terminate_ = 0;
     int blocked_ = 0;
     volatile int abort_ = 0; // a launch or exit asked the running request to stop (quiesce)
-    // Requests linked in the queue (running one included), and how many of them are background work.
-    volatile int queued_ = 0;
-    volatile int queuedBackground_ = 0;
+    // Writers hold endSema_. The GUI samples one aligned word, including any running request.
+    volatile int foreground_ = 0;
     int workerRunning_ = 0;
 
     // DIAGNOSTIC ONLY: per-type counters for the debug HUD; read unsynchronised from the GUI thread.

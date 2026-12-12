@@ -190,10 +190,10 @@ if not re.search(r'sbListCacheReadOnly = \(itemList->flags & MODE_FLAG_READ_ONLY
     failures.append('BDM update: sbListCacheReadOnly must be set around sbReadList and cleared after it')
 update_list = function(SUPPORTBASE, 'static int updateISOGameList(', 'updateISOGameList')
 before(update_list, 'if (sbListCacheReadOnly)\n        return 0;', 'writeISOGameListCache(', 'updateISOGameList: return before games.bin is written')
-before(update_list, 'if (sbListCacheReadOnly)\n        return 0;', 'remove(filename);', 'updateISOGameList: return before games.bin is removed')
+before(update_list, 'if (sbListCacheReadOnly)\n        return 0;', 'remove(filename)', 'updateISOGameList: return before games.bin is removed')
 # A scan that stops part way saves what it read (saveISOScanProgress): never on a read-only device either.
-progress = function(SUPPORTBASE, 'static void saveISOScanProgress(', 'saveISOScanProgress')
-before(progress, 'if (sbListCacheReadOnly || count <= 0)\n        return;', 'writeISOGameListCache(',
+progress = function(SUPPORTBASE, 'static int saveISOScanProgress(', 'saveISOScanProgress')
+before(progress, 'if (sbListCacheReadOnly || count <= 0)\n        return 0;', 'writeISOGameListCache(',
        'saveISOScanProgress: return before games.bin is written on a read-only device')
 
 # Game settings next to OPL's own; the device's CFG still read once.
