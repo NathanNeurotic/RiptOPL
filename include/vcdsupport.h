@@ -51,7 +51,7 @@ int vcdPopsPartitionTitleOffset(const char *label);
 
 // The PS1 id cache file (include/ps1idcache.h): <device>ps1games.bin for POPS rows, and
 // <device>EMBER/ps1games.bin for Ember rows.
-#define PS1_ID_CACHE_FILE "ps1games.bin"
+#define PS1_ID_CACHE_FILE      "ps1games.bin"
 // How often a scan that keeps reading new discs writes the ids it has read so far (ps1CacheSave), as the PS2 scan
 // does with games.bin. Uses clock(): include <time.h>.
 #define PS1_SCAN_SAVE_INTERVAL (5 * CLOCKS_PER_SEC)
