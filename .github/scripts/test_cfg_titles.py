@@ -23,7 +23,7 @@ harness = r'''
 #include <errno.h>
 #include <new>
 #define MODE_COUNT 8
-enum { BDM_MODE, ETH_MODE, HDD_MODE, APP_MODE, FAV_MODE, UDPFS_MODE };
+enum { BDM_MODE, BDM_MODE_LAST, ETH_MODE, HDD_MODE, APP_MODE, FAV_MODE, UDPFS_MODE };
 #define GAME_FORMAT_FOLDER 9
 
 struct config_set_t { const char *title; int present; bool missing; bool readMissing() const { return missing; } };
@@ -45,7 +45,7 @@ static DIR directory;
 static const char *files[8];
 static int opens, closes, openError, readError, closeError, rowCount;
 static DIR *opendir(const char *path) {
-    assert(!strcmp(path,"udpfs:/CFG"));
+    assert(!strcmp(path,"udpfs:/CFG") || !strcmp(path, "mass0:CFG"));
     ++opens;
     if (openError) { errno = openError; return NULL; }
     directory.next = 0;
@@ -133,7 +133,7 @@ static int ps1RowIdCached(const char *name, int, char *out, int size, const char
     return 1;
 }
 static int vcdBuildPopsDir(const char *root, int folder, char *out, int size) {
-    assert(!strcmp(root, "udpfs:/") && folder == 0);
+    assert((!strcmp(root, "udpfs:/") || !strcmp(root, "mass0:")) && folder == 0);
     return snprintf(out, size, "%sPOPS", root) < size;
 }
 static bool ps1RowIdResolve(const char *name, int kind, const char *root, const char *scanDir = NULL) {
@@ -200,18 +200,20 @@ static MenuSelection *selected_item;
 static unsigned generation;
 static constexpr int GUI_OP_SORT = 1;
 static constexpr int IO_CUSTOM_SIMPLEACTION = 2;
+static bool mounted = true;
+static const char *bdmModeMountedRoot(int mode) { assert(mode == BDM_MODE); return mounted ? "mass0:" : NULL; }
 static bool cacheHasPendingArt() { return artBusy; }
-static bool libViewPending(int mode) { assert(mode == UDPFS_MODE); return viewPending; }
+static bool libViewPending(int mode) { assert(mode == UDPFS_MODE || mode == BDM_MODE); return viewPending; }
 static bool bgmDiscretionaryIoAllowed() { return !bgmBusy; }
 static bool ioHasPendingRequests() { return ioBusy; }
 static int ioPutRequest(int type, void *action) { assert(type == IO_CUSTOM_SIMPLEACTION && action); return ++titleActions; }
-static opl_io_module_t *oplGetModule(int mode) { assert(mode == UDPFS_MODE); return &udpModule; }
+static opl_io_module_t *oplGetModule(int mode) { assert(mode == UDPFS_MODE || mode == BDM_MODE); return &udpModule; }
 static gui_update_t *guiOpCreate(int op) { assert(op == GUI_OP_SORT); return sortAllocateFails ? NULL : &sort; }
 static int guiDeferUpdate(gui_update_t *op) {
     assert(op->menu.preserveSelection && op->menu.menu == &udpModule.menuItem);
     return sortEnqueueFails ? -1 : sorts++;
 }
-''' + menusys[menusys.index('static bool menuCanReadUdpfsTitle('):menusys.index('void menuRenderMain(void)')]
+''' + menusys[menusys.index('static volatile int titleMode'):menusys.index('void menuRenderMain(void)')]
 tests = r'''
 int main(void)
 {
@@ -636,52 +638,52 @@ int main(void)
         assert(!opens);
         gCfgTitlesInLists = 1; gAutosort = AUTOSORT_AZ;
         cfgTitleRefresh(&udp, rowCount);
-        assert(opens == 1 && closes == 1 && !resolves && !titleReads && !gCfgTitles.hasPendingUdpfs());
+        assert(opens == 1 && closes == 1 && !resolves && !titleReads && !gCfgTitles.pending(UDPFS_MODE));
         openError = ENOENT;
         cfgTitleRefresh(&udp, rowCount);
-        assert(opens == 2 && closes == 1 && !resolves && !titleReads && !gCfgTitles.hasPendingUdpfs());
+        assert(opens == 2 && closes == 1 && !resolves && !titleReads && !gCfgTitles.pending(UDPFS_MODE));
         openError = 0;
         files[0] = "cRoC.CFG"; files[1] = "SLUS_012.34.Title.cfg"; files[2] = "notes.txt";
         nameTitle = "Name wins";
         cfgTitleRefresh(&udp, rowCount);
-        assert(opens == 3 && closes == 2 && nameReads == 1 && !resolves && !gCfgTitles.hasPendingUdpfs());
+        assert(opens == 3 && closes == 2 && nameReads == 1 && !resolves && !gCfgTitles.pending(UDPFS_MODE));
         assert(!strcmp(cfgTitleForRow(&udp, 0), nameTitle) && cfgTitleForRow(&udp, 1) == NULL);
 
         // A newly added serial file is discovered on refresh. One idle action handles one
         // unknown row, even when both cores need an ID. Busy frames consume no work.
         files[0] = "slus_012.34.CFG"; files[1] = NULL; nameTitle = NULL;
         cfgTitleRefresh(&udp, rowCount);
-        assert(opens == 4 && !resolves && !serialReads && gCfgTitles.hasPendingUdpfs());
-        guiInactiveFrames = 2; menuReadUdpfsTitle();
-        guiInactiveFrames = 60; artBusy = true; menuReadUdpfsTitle();
-        artBusy = false; viewPending = true; menuReadUdpfsTitle();
-        viewPending = false; bgmBusy = true; menuReadUdpfsTitle();
+        assert(opens == 4 && !resolves && !serialReads && gCfgTitles.pending(UDPFS_MODE));
+        guiInactiveFrames = 2; menuReadIdleTitle();
+        guiInactiveFrames = 60; artBusy = true; menuReadIdleTitle();
+        artBusy = false; viewPending = true; menuReadIdleTitle();
+        viewPending = false; bgmBusy = true; menuReadIdleTitle();
         assert(!resolves && !serialReads && !sorts);
         MenuItem active{&udp};
         MenuSelection selection{&active};
         selected_item = &selection;
-        bgmBusy = false; ioBusy = true; menuQueueUdpfsTitle();
+        bgmBusy = false; ioBusy = true; menuQueueIdleTitle();
         assert(!titleActions);
-        ioBusy = false; menuQueueUdpfsTitle();
+        ioBusy = false; menuQueueIdleTitle();
         assert(titleActions == 1);
-        bgmBusy = false; menuReadUdpfsTitle();
+        bgmBusy = false; menuReadIdleTitle();
         assert(resolves == 1 && resolvedKind == PS1_ROW_CUE && serialReads == 1 && !sorts);
-        assert(!strcmp(cfgTitleForRow(&udp, 0), serialTitle) && gCfgTitles.hasPendingUdpfs());
+        assert(!strcmp(cfgTitleForRow(&udp, 0), serialTitle) && gCfgTitles.pending(UDPFS_MODE));
         // USB hotplug clears the shared ID memo; the unchanged UDPFS list still owns its row IDs.
         ++generation;
-        idKnown = false; sortAllocateFails = true; menuReadUdpfsTitle();
-        assert(resolves == 2 && !sorts && gCfgTitles.hasPendingUdpfs());
-        sortAllocateFails = false; sortEnqueueFails = true; menuReadUdpfsTitle();
-        assert(resolves == 2 && !sorts && gCfgTitles.hasPendingUdpfs());
-        sortEnqueueFails = false; menuReadUdpfsTitle();
+        idKnown = false; sortAllocateFails = true; menuReadIdleTitle();
+        assert(resolves == 2 && !sorts && gCfgTitles.pending(UDPFS_MODE));
+        sortAllocateFails = false; sortEnqueueFails = true; menuReadIdleTitle();
+        assert(resolves == 2 && !sorts && gCfgTitles.pending(UDPFS_MODE));
+        sortEnqueueFails = false; menuReadIdleTitle();
         assert(resolves == 2 && resolvedKind == PS1_ROW_VCD && serialReads == 2 && sorts == 1);
-        assert(!strcmp(cfgTitleForRow(&udp, 1), serialTitle) && !gCfgTitles.hasPendingUdpfs() && opens == 4);
+        assert(!strcmp(cfgTitleForRow(&udp, 1), serialTitle) && !gCfgTitles.pending(UDPFS_MODE) && opens == 4);
 
         // Cached/filename IDs are immediate. A known mismatch never opens a missing serial CFG.
         files[0] = "Croc.cfg"; files[1] = "SLUS_012.34.cfg"; nameTitle = "Preferred";
         cfgTitleRefresh(&udp, rowCount);
         assert(!strcmp(cfgTitleForRow(&udp, 0), nameTitle) && !strcmp(cfgTitleForRow(&udp, 1), serialTitle));
-        assert(!gCfgTitles.hasPendingUdpfs() && resolves == 2 && serialReads == 3);
+        assert(!gCfgTitles.pending(UDPFS_MODE) && resolves == 2 && serialReads == 3);
         files[0] = "LSP99016.101.cfg"; files[1] = NULL;
         cfgTitleRefresh(&udp, rowCount);
         assert(serialReads == 3 && nameReads == 2);
@@ -713,32 +715,72 @@ int main(void)
         files[0] = "SLUS_012.34.cfg"; idKnown = false;
         cfgTitleRefresh(&udp, rowCount);
         cfgTitleForget(&udp);
-        menuReadUdpfsTitle();
-        assert(!gCfgTitles.hasPendingUdpfs() && resolves == 2);
+        menuReadIdleTitle();
+        assert(!gCfgTitles.pending(UDPFS_MODE) && resolves == 2);
         cfgTitleRefresh(&udp, rowCount);
         cfgTitlePrefill(&udp, rowCount, false, ++generation); // a real list replacement cancels the pass
-        menuReadUdpfsTitle();
-        assert(!gCfgTitles.hasPendingUdpfs() && resolves == 2);
+        menuReadIdleTitle();
+        assert(!gCfgTitles.pending(UDPFS_MODE) && resolves == 2);
 
         rowCount = 1;
         strcpy(games[0].name, "SLUS_012.34.Croc");
         idKnown = false; cfgTitleRefresh(&udp, rowCount);
         assert(!strcmp(cfgTitleForRow(&udp, 0), serialTitle));
-        assert(!gCfgTitles.hasPendingUdpfs() && resolves == 2);
+        assert(!gCfgTitles.pending(UDPFS_MODE) && resolves == 2);
 
         strcpy(games[0].name, "Croc");
         resolvesToId = false; idCanRetry = true; cfgTitleRefresh(&udp, rowCount);
-        menuReadUdpfsTitle();
-        assert(resolves == 3 && gCfgTitles.hasPendingUdpfs() && !cfgTitleForRow(&udp, 0));
+        menuReadIdleTitle();
+        assert(resolves == 3 && gCfgTitles.pending(UDPFS_MODE) && !cfgTitleForRow(&udp, 0));
         idKnown = true; // artwork has found the ID in the meantime
-        guiFrameId += 119; menuReadUdpfsTitle();
+        guiFrameId += 119; menuReadIdleTitle();
         assert(!cfgTitleForRow(&udp, 0) && resolves == 3);
-        ++guiFrameId; menuReadUdpfsTitle();
-        assert(!strcmp(cfgTitleForRow(&udp, 0), serialTitle) && !gCfgTitles.hasPendingUdpfs() && resolves == 3);
+        ++guiFrameId; menuReadIdleTitle();
+        assert(!strcmp(cfgTitleForRow(&udp, 0), serialTitle) && !gCfgTitles.pending(UDPFS_MODE) && resolves == 3);
 
         idKnown = idCanRetry = false; cfgTitleRefresh(&udp, rowCount);
-        menuReadUdpfsTitle(); // a terminal miss is not queued forever
-        assert(!gCfgTitles.hasPendingUdpfs() && resolves == 4);
+        menuReadIdleTitle(); // a terminal miss is not queued forever
+        assert(!gCfgTitles.pending(UDPFS_MODE) && resolves == 4);
+        // A mixed BDM page shares the worker with later device probes. No
+        // directory, disc or per-game CFG reads belong in the connect pass.
+        active.userdata = &bdm;
+        rowCount = 2;
+        udpModule.support = &bdm;
+        ps1Row[0] = 1; ps1Ember[0] = 1; ps1Row[1] = 0;
+        titles[1] = "PS2 title";
+        startups[1] = "MyISO";
+        files[0] = "MyISO.cfg"; files[1] = NULL;
+        idKnown = false; resolvesToId = true;
+        opens = resolves = titleReads = configReads = 0;
+        cfgTitlePrefill(&bdm, 2, false, generation);
+        gCfgTitles.queueBdm(&bdm, 2, false);
+        assert(!opens && !resolves && !titleReads && !configReads);
+        active.userdata = &udp;
+        menuQueueIdleTitle(); menuReadIdleTitle();
+        assert(!opens && !configReads && gCfgTitles.pending(BDM_MODE));
+        active.userdata = &bdm;
+        artBusy = true; menuQueueIdleTitle(); menuReadIdleTitle();
+        assert(!opens && !resolves && !configReads);
+        mounted = false; artBusy = false; menuQueueIdleTitle(); menuReadIdleTitle();
+        assert(!opens && !resolves && !configReads);
+        mounted = true; menuQueueIdleTitle(); menuReadIdleTitle();
+        assert(opens == 1 && !resolves && !titleReads && !configReads);
+        menuReadIdleTitle();
+        assert(configReads == 1 && !strcmp(cfgTitleForRow(&bdm, 1), "PS2 title"));
+        // An empty directory must not turn into a full config read per ISO.
+        files[0] = NULL;
+        cfgTitlePrefill(&bdm, 2, false, generation);
+        gCfgTitles.queueBdm(&bdm, 2, false);
+        menuReadIdleTitle(); menuReadIdleTitle();
+        assert(configReads == 1 && !cfgTitleForRow(&bdm, 1));
+        files[0] = "SLUS_012.34.cfg";
+        cfgTitlePrefill(&bdm, 2, false, generation);
+        gCfgTitles.queueBdm(&bdm, 2, false);
+        menuReadIdleTitle();
+        assert(resolves == 1 && !strcmp(cfgTitleForRow(&bdm, 0), serialTitle));
+        cfgTitleForget(&bdm);
+        menuReadIdleTitle();
+        assert(configReads == 1 && !cfgTitleForRow(&bdm, 0));
         selected_item = NULL;
     }
     assert(locks == unlocks);
@@ -767,6 +809,7 @@ early = update.index("if (titlesPending && !deferTitles)\n        cfgTitleRefres
 late = update.index("cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles)")
 assert prefill < early < update.index("guiDeferUpdate(gup);") < update.index("libViewFinishPending(") < late < update.index("GUI_OP_SORT")
 assert "gup->menu.preserveSelection = deferTitles && titlesPending;" in update
+assert "gCfgTitles.queueBdm(" in update and "deferTitles = bdmTitles ||" in update
 assert "mdl->support->mode == UDPFS_MODE && listView == LIB_VIEW_MIXED" in update
 assert "cfgScanGeneration == cfgGeneration && viewTransition" in update
 assert "reuseCfgTitles && !generationChanged && libViewCanReusePending" in update
@@ -797,11 +840,11 @@ base = (ROOT / "lng/tmpl/_base.yml").read_text(encoding="utf-8")
 assert base.index("- label: CFG_TITLES") > base.index("- label: AUTO_VMC_TIMEOUT")
 frame = (ROOT / "src/ui/gui.cpp").read_text(encoding="utf-8")
 loop = frame[frame.index("void Gui::mainLoop()"):frame.index("/* Render ONE frame")]
-assert loop.index("show();") < loop.index("frameHook_();") < loop.index("menuQueueUdpfsTitle();")
-queue = menusys[menusys.index("void menuQueueUdpfsTitle()"):menusys.index("void menuRenderMain(void)")]
-assert queue.index("ioHasPendingRequests()") < queue.index("&menuReadUdpfsTitle")
-assert "list != NULL && list->mode == UDPFS_MODE" in queue
-print("PASS: CFG titles preserve game identity and defer unknown UDPFS IDs behind artwork")
+assert loop.index("show();") < loop.index("frameHook_();") < loop.index("menuQueueIdleTitle();")
+queue = menusys[menusys.index("void menuQueueIdleTitle()"):menusys.index("void menuRenderMain(void)")]
+assert queue.index("ioHasPendingRequests()") < queue.index("&menuReadIdleTitle")
+assert "titleMode = list ? list->mode : -1;" in queue
+print("PASS: CFG titles preserve game identity and defer BDM title reads and unknown UDPFS IDs behind artwork")
 
 # Execute the settings refresh helper: dirty flags alone do not enqueue HDD or
 # HTTP, and Favorites must resolve after every enabled source has been queued.

@@ -308,6 +308,17 @@ int main(void)
     run();
     assert(discReads == beforePriority + 1 && !strcmp(lastPath, "mass0:/POPS/Old.VCD"));
 
+    // A scroll can leave no art queued by the time the worker gets the old selection.
+    gVcdSupport.noteScanDir("Left", "mass0:/POPS");
+    ps1RowIdRequest("Left", PS1_ROW_VCD, "mass0:", true);
+    ++focusEpoch;
+    beforePriority = discReads;
+    run();
+    assert(discReads == beforePriority);
+    ps1RowIdRequest("Left", PS1_ROW_VCD, "mass0:", true);
+    run();
+    assert(discReads == beforePriority + 1);
+
     // Saturate the scan memo. Ordinary scans and speculative requests cannot evict it.
     vcdInvalidateGameIds();
     comparisons = 0; /* count actual string comparisons during registration */

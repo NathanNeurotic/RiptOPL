@@ -317,9 +317,9 @@ void CfgTitles::clearMemo(Slot *slot)
 
 CfgTitles::~CfgTitles()
 {
-    cancelUdpfs();
     int i, j;
     for (i = 0; i < MODE_COUNT; i++) {
+        cancel(i);
         Slot *slot = &slots_[i];
         for (j = 0; j < slot->count; j++)
             free(slot->title[j]);
@@ -334,8 +334,8 @@ int CfgTitles::prefill(item_list_t *support, int count, bool retainOtherViews, u
     char **fresh;
     int i, misses = 0;
 
-    if (support != NULL && support->mode == UDPFS_MODE)
-        cancelUdpfs();
+    if (support != NULL)
+        cancel(support->mode);
     if (!gCfgTitlesInLists || support == NULL || support->mode == APP_MODE) {
         slot = findSlot(support);
         if (slot != NULL)
@@ -390,26 +390,26 @@ void CfgTitles::forget(item_list_t *support)
 {
     Slot *slot = findSlot(support);
 
-    if (support != NULL && support->mode == UDPFS_MODE)
-        cancelUdpfs();
+    if (support != NULL)
+        cancel(support->mode);
     if (slot != NULL && slot->title != NULL)
         swapTable(slot, NULL, 0);
 }
 
-// One UDPFS directory listing per title pass. A missing CFG must not make every
+// One CFG directory listing per title pass. A missing CFG must not make every
 // ID-less row open a disc just to try a second missing CFG. Keep this local to
 // the pass so new configs are visible at the next refresh without invalidation.
-class UdpfsTitleIndex
+class CfgTitleIndex
 {
 public:
     // Keep row numbers, never pointers into a replaceable list. A single
     // allocation covers the index and at most one deferred lookup per row.
-    static UdpfsTitleIndex *create(int count)
+    static CfgTitleIndex *create(int count)
     {
-        if ((size_t)count > ((size_t)-1 - sizeof(UdpfsTitleIndex)) / sizeof(int))
+        if ((size_t)count > ((size_t)-1 - sizeof(CfgTitleIndex)) / sizeof(int))
             return nullptr;
-        void *block = malloc(sizeof(UdpfsTitleIndex) + (size_t)count * sizeof(int));
-        return block != NULL ? new (block) UdpfsTitleIndex(count) : nullptr;
+        void *block = malloc(sizeof(CfgTitleIndex) + (size_t)count * sizeof(int));
+        return block != NULL ? new (block) CfgTitleIndex(count) : nullptr;
     }
 
     const int count;
@@ -477,17 +477,17 @@ public:
         return nameCount_ > 0 && bsearch(&k, names_, nameCount_, sizeof(*names_), compareKeys) != NULL;
     }
 
-    ~UdpfsTitleIndex() { free(names_); }
-    static void destroy(UdpfsTitleIndex *index)
+    ~CfgTitleIndex() { free(names_); }
+    static void destroy(CfgTitleIndex *index)
     {
         if (index != nullptr) {
-            index->~UdpfsTitleIndex();
+            index->~CfgTitleIndex();
             free(index);
         }
     }
 
 private:
-    explicit UdpfsTitleIndex(int count) : count(count) {}
+    explicit CfgTitleIndex(int count) : count(count) {}
 
     // Two independent 32-bit hashes per name. The old 16 Kbit filter filled up on
     // large CFG folders and then sent nearly every missing title to the server.
@@ -536,22 +536,38 @@ public:
     int rows[];
 };
 
-void CfgTitles::cancelUdpfs()
+void CfgTitles::cancel(int mode)
 {
-    UdpfsTitleIndex *old = pendingUdpfs_;
-    pendingUdpfs_ = nullptr;
-    udpfsRetryFrame_ = 0;
-    UdpfsTitleIndex::destroy(old);
+    if (mode < 0 || mode >= MODE_COUNT)
+        return;
+    CfgTitleIndex *old = pending_[mode];
+    pending_[mode] = nullptr;
+    retryFrame_[mode] = 0;
+    CfgTitleIndex::destroy(old);
 }
 
 // The title pass does not need runtime attributes, settings merges or size probes.
 // Use the same configRead parser and name-first precedence as sbPopulateConfigIn.
 // Read-only sources and split-root network layouts retain their source-specific loader.
-static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &reliable, UdpfsTitleIndex *index, bool defer, bool *retry)
+static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &reliable, CfgTitleIndex *index, bool defer, bool *retry)
 {
     reliable = true;
     int ember = 0;
-    if (libListRowView(support, id) != LIB_VIEW_PS1 || !gsOf(support)->ps1RowKind(support, id, &ember))
+    if (libListRowView(support, id) != LIB_VIEW_PS1) {
+        // Writable BDM PS2 rows use CFG/<startup>.cfg. A read-only device may
+        // redirect to the settings home, so its local listing cannot prove absence.
+        if (index && support->mode >= BDM_MODE && support->mode <= BDM_MODE_LAST && !(support->flags & MODE_FLAG_READ_ONLY)) {
+            const char *prefix = gsOf(support)->prefix(support);
+            const char *key = gsOf(support)->startup(support, id);
+            if (prefix && *prefix && key && *key) {
+                index->scan(prefix);
+                if (!index->mayContain(key))
+                    return NULL;
+            }
+        }
+        return gsOf(support)->config(support, id);
+    }
+    if (!gsOf(support)->ps1RowKind(support, id, &ember))
         return gsOf(support)->config(support, id);
 
     const base_game_info_t *game = static_cast<const base_game_info_t *>(gsOf(support)->game(support, id));
@@ -645,7 +661,7 @@ static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &rel
     return NULL;
 }
 
-char *CfgTitles::readTitle(Slot *slot, int id, UdpfsTitleIndex *index, bool defer, bool *retry)
+char *CfgTitles::readTitle(Slot *slot, int id, CfgTitleIndex *index, bool defer, bool *retry)
 {
     bool reliable;
     config_set_t *config = readListTitleConfig(slot->support, id, reliable, index, defer, retry);
@@ -674,8 +690,7 @@ void CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
 
     if (support == NULL || (slot = claimSlot(support)) == NULL)
         return;
-    if (support->mode == UDPFS_MODE)
-        cancelUdpfs();
+    cancel(support->mode);
 
     // Reuse can be revoked after prefill by a device change or queued refresh.
     // Retire every old view before a non-reusing pass repopulates the current one.
@@ -685,7 +700,7 @@ void CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
     if (gCfgTitlesInLists && support->mode != APP_MODE && count > 0) {
         fresh = (char **)malloc((size_t)count * sizeof(char *));
         if (fresh != NULL) {
-            UdpfsTitleIndex *index = nullptr;
+            CfgTitleIndex *index = nullptr;
             bool needIndex = support->mode == UDPFS_MODE;
 
             memset(fresh, 0, (size_t)count * sizeof(char *));
@@ -710,41 +725,69 @@ void CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
                     }
                 }
                 if (needIndex && libListRowView(support, i) == LIB_VIEW_PS1) {
-                    index = UdpfsTitleIndex::create(count);
+                    index = CfgTitleIndex::create(count);
                     needIndex = false; // allocation failure falls back to direct lookups
                 }
                 fresh[i] = readTitle(slot, i, index, true);
             }
             if (index != NULL && index->queued)
-                pendingUdpfs_ = index;
+                pending_[support->mode] = index;
             else
-                UdpfsTitleIndex::destroy(index);
+                CfgTitleIndex::destroy(index);
         }
     }
 
     swapTable(slot, fresh, freshCount);
 }
 
-bool CfgTitles::udpfsReady(unsigned int frame) const
+// A BDM connect must release the shared worker before any optional title I/O.
+// Prefill already published remembered titles. Only keep row numbers until idle.
+void CfgTitles::queueBdm(item_list_t *support, int count, bool reusePositive)
 {
-    const unsigned int retryFrame = udpfsRetryFrame_;
-    return hasPendingUdpfs() && (retryFrame == 0 || (int)(frame - retryFrame) >= 0);
+    Slot *slot = findSlot(support);
+    if (!support || support->mode < BDM_MODE || support->mode > BDM_MODE_LAST)
+        return;
+    cancel(support->mode);
+    if (!gCfgTitlesInLists || !slot || !slot->title || count <= 0 || slot->count != count)
+        return;
+    if (!reusePositive)
+        clearMemo(slot);
+    CfgTitleIndex *index = CfgTitleIndex::create(count);
+    if (!index)
+        return;
+    for (int i = 0; i < count; ++i) {
+        if (!untitledRow(support, i) && !(reusePositive && slot->title[i]))
+            index->rows[index->queued++] = i;
+    }
+    if (index->queued)
+        pending_[support->mode] = index;
+    else
+        CfgTitleIndex::destroy(index);
+}
+
+bool CfgTitles::ready(int mode, unsigned int frame) const
+{
+    if (!pending(mode))
+        return false;
+    const unsigned int retryFrame = retryFrame_[mode];
+    return retryFrame == 0 || (int)(frame - retryFrame) >= 0;
 }
 
 // Idle I/O action. Read at most one disc. Compact retryable rows at the front
 // of the same allocation and request a sort once per pass.
-bool CfgTitles::resolveNextUdpfs(item_list_t *support)
+bool CfgTitles::resolveNext(item_list_t *support)
 {
-    if (!udpfsReady(guiFrameId))
+    const int mode = support->mode;
+    if (!ready(mode, guiFrameId))
         return false;
-    UdpfsTitleIndex *index = pendingUdpfs_;
+    CfgTitleIndex *index = pending_[mode];
     Slot *slot = findSlot(support);
-    // Prefill, refresh and forget cancel work for an actual UDPFS list replacement.
-    // A global BDM generation change alone does not replace UDPFS rows.
-    if (!gCfgTitlesInLists || slot == NULL || support->mode != UDPFS_MODE ||
+    // Prefill, refresh and forget cancel work for a list replacement.
+    // The global BDM generation alone does not replace UDPFS rows.
+    if (!gCfgTitlesInLists || slot == NULL ||
         slot->count != index->count ||
         gsOf(support)->count(support) != index->count) {
-        cancelUdpfs();
+        cancel(mode);
         return false;
     }
 
@@ -752,10 +795,12 @@ bool CfgTitles::resolveNextUdpfs(item_list_t *support)
         const int id = index->rows[index->next++];
         bool retry = false;
         char *kept = readTitle(slot, id, index, false, &retry);
-        if (kept != NULL) {
+        if (kept != NULL || (slot->title[id] != NULL && !retry)) {
             guiLock();
-            slot->title[id] = kept; // only rows without a title were deferred
+            char *old = slot->title[id];
+            slot->title[id] = kept;
             guiUnlock();
+            free(old);
             index->changed = true;
         }
         if (retry)
@@ -765,21 +810,21 @@ bool CfgTitles::resolveNextUdpfs(item_list_t *support)
         return false;
     if (index->changed)
         return true; // keep the completed pass until the GUI can accept its sort
-    finishUdpfsPass();
+    finishPass(mode);
     return false;
 }
 
-void CfgTitles::finishUdpfsPass()
+void CfgTitles::finishPass(int mode)
 {
-    UdpfsTitleIndex *index = pendingUdpfs_;
+    CfgTitleIndex *index = pending_[mode];
     if (index->retries == 0) {
-        cancelUdpfs();
+        cancel(mode);
         return;
     }
     index->queued = index->retries;
     index->next = index->retries = 0;
     index->changed = false;
-    udpfsRetryFrame_ = (unsigned int)guiFrameId + 120;
+    retryFrame_[mode] = (unsigned int)guiFrameId + 120;
 }
 
 const char *CfgTitles::forRow(item_list_t *support, int id)

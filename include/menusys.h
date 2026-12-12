@@ -159,7 +159,7 @@ void menuRequestInfoSize(void);
 void menuPs1IdResolved(const char *name, int kind, const char *id);
 
 void menuRenderMain();
-void menuQueueUdpfsTitle();
+void menuQueueIdleTitle();
 // The game launch animation: the selected game's cover in the middle of the screen with its name under it, `in`
 // of the way in (0..1). Draws nothing and returns 0 when its cover is not in memory; never asks for a load.
 int menuRenderLaunchCover(float in);
