@@ -409,7 +409,7 @@ void Gui::mainLoop()
         if (frameHook_)
             frameHook_();
         if (gScreens.inMain())
-            menuQueueUdpfsTitle();
+            menuQueueIdleTitle();
     }
 }
 

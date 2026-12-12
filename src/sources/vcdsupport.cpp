@@ -669,7 +669,9 @@ void VcdSupport::resolveQueuedDisplayId()
             return;
         }
         const bool stillForeground = foregroundEpoch != 0 && foregroundEpoch == cacheArtFocusEpoch();
-        if (recover && !stillForeground) {
+        // A selected cover can lose focus before the worker starts, even if the
+        // new page has no artwork queued. Leave it eligible for a later visit.
+        if (foregroundEpoch != 0 && !stillForeground) {
             // A newer queued request for this row may already own the memo.
             const bool queuedAgain = idReqPending_ && idReqKind_ == kind &&
                                      !strcmp(idReqName_, name) && !strcmp(idReqRoot_, m->dir);

@@ -795,10 +795,6 @@ static void cacheLoadImage(load_image_request_t *req)
     // that one. Single-core EE, so a context switch is a full sync and ordering the stores is all
     // that is required -- there is no barrier to add.
     //
-    // uOPL/rebuild-66 shape on failure: park the row (lastUsed = 0 -> cacheGetTexture moves it to
-    // the -2 "asked and answered" state) and do not ask again until a list rebuild. No memo, no
-    // retry budget -- both existed to soften a mis-detected absence, and absence is detected
-    // correctly now (rebuild-108). Retrying was also how the IO worker got pinned (rebuild-103/105).
     if (result >= 0) {
         req->entry->texture = staged;
         req->entry->psbbn = req->psbbn;
@@ -816,23 +812,9 @@ static void cacheLoadImage(load_image_request_t *req)
             return;
         }
 
-        // TRANSIENT vs ABSENT, and this distinction is the whole of issue #388's art half.
-        //
-        // Every failure used to park the row as "this file does not exist". textures.c already
-        // separates the two -- ERR_BAD_FILE for a real ENOENT, ERR_FILE_IO for a contended bus or a
-        // share mid-reconnect -- and this function threw that away by testing only `result < 0`.
-        // master does not: it parks only on ERR_BAD_FILE and gives anything else a retry.
-        //
-        // L10N37 on SMB: art worked on connect, then "dropping artwork altogether for a bunch of
-        // games", reconnecting did not fix it, two reboots ended with none at all. A network blip
-        // marked those covers missing and rebuild-155 made that verdict outlive the list rebuild
-        // that used to wipe it. Nathan: SMB art is instant on the fork -- correct, because the fork
-        // retries.
-        //
-        // A transient failure clears the slot instead of parking it, so the row asks again on its
-        // next draw. It cannot spin hot: the request still has to pass the settle gate and the
-        // serial worker, and a device that is genuinely gone fails its list scan too.
-        if (result != ERR_BAD_FILE) {
+        // A rejected PNG size or depth cannot improve on the next draw.
+        // Retry read, allocation and ambiguous decoder errors (#388).
+        if (result != ERR_BAD_FILE && result != ERR_BAD_DEPTH && result != ERR_BAD_DIMENSION) {
             gArtW.transientFail++;
             cacheClearItem(req->entry, 0);
             artReleaseRequest(req, 0);

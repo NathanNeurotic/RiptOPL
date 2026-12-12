@@ -5,7 +5,7 @@
 #include "include/iosupport.h"
 
 constexpr int CFG_TITLE_MAX = 128;
-class UdpfsTitleIndex;
+class CfgTitleIndex;
 
 // Per-source presentation cache. Source/launch/CFG/art/Favorites identity stays unchanged.
 // Refresh/forget belong to the IO worker; GUI readers borrow titles within the frame lock.
@@ -13,6 +13,7 @@ class CfgTitles
 {
 public:
     ~CfgTitles();
+    static bool idleMode(int mode) { return mode == FAV_MODE || mode == UDPFS_MODE || (mode >= BDM_MODE && mode <= BDM_MODE_LAST); }
     static int clean(const char *in, char *out, int size);
     // Fast, before the rows are listed: titles this source showed in an earlier pass (any view), from memory.
     // Returns how many rows still need a title lookup.
@@ -20,10 +21,10 @@ public:
     // reusePositive is valid only after prefill of the same rows on a pure view switch.
     void refresh(item_list_t *support, int count, bool reusePositive = false);
     // The GUI tests only for work. The I/O worker owns the index and row IDs.
-    bool hasPendingUdpfs() const { return pendingUdpfs_ != nullptr; }
-    bool udpfsReady(unsigned int frame) const;
-    bool resolveNextUdpfs(item_list_t *support);
-    void finishUdpfsPass();
+    bool pending(int mode) const { return mode >= 0 && mode < MODE_COUNT && pending_[mode] != nullptr; }
+    bool ready(int mode, unsigned int frame) const;
+    bool resolveNext(item_list_t *support);
+    void finishPass(int mode);
     void forget(item_list_t *support);
     const char *forRow(item_list_t *support, int id);
     const char *displayName(item_list_t *support, int id, const char *text);
@@ -31,9 +32,9 @@ public:
     const char *sortName(item_list_t *support, int id, const char *text);
 
 private:
-    UdpfsTitleIndex *volatile pendingUdpfs_ = nullptr;
-    volatile unsigned int udpfsRetryFrame_ = 0;
-    void cancelUdpfs();
+    CfgTitleIndex *volatile pending_[MODE_COUNT] = {};
+    volatile unsigned int retryFrame_[MODE_COUNT] = {};
+    void cancel(int mode);
 
     struct Memo
     {
@@ -51,7 +52,7 @@ private:
         unsigned int generation;
     };
     Slot slots_[MODE_COUNT] = {};
-    static char *readTitle(Slot *slot, int id, UdpfsTitleIndex *index, bool defer, bool *retry = nullptr);
+    static char *readTitle(Slot *slot, int id, CfgTitleIndex *index, bool *retry = nullptr);
     Slot *findSlot(item_list_t *support);
     Slot *claimSlot(item_list_t *support);
     static void swapTable(Slot *slot, char **fresh, int count);

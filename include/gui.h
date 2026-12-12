@@ -22,6 +22,7 @@ typedef enum {
 struct gui_update_t
 {
     gui_op_type_t type;
+    struct gui_update_t *next;
 
     struct
     {

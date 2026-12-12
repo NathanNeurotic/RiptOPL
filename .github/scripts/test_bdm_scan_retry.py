@@ -51,7 +51,8 @@ def function_text(signature):
 
 
 # The two are BdmSource members now; the harness stubs were written for free functions, so rename the extracted text.
-functions = (function_text('int BdmSource::needsUpdate(').replace('int BdmSource::needsUpdate(', 'static int bdmNeedsUpdate(', 1) +
+functions = (function_text('static int bdmPrepareLibrary(') +
+             function_text('int BdmSource::needsUpdate(').replace('int BdmSource::needsUpdate(', 'static int bdmNeedsUpdate(', 1) +
              function_text('int BdmSource::update(').replace('int BdmSource::update(', 'static int bdmUpdateGameList(', 1))
 
 HARNESS = r'''
@@ -169,10 +170,11 @@ static int bdmUpdateDeviceData(item_list_t *itemList)
     return r;
 }
 static void sfxPlay(int id) { (void)id; }
-static void sbCreateFolders(const char *path, int disc) { (void)path; (void)disc; }
+static int folderPasses, themePasses, languagePasses;
+static void sbCreateFolders(const char *path, int disc) { ++folderPasses; (void)path; (void)disc; }
 static int libListViewActive(item_list_t *itemList) { (void)itemList; return view; }
-static int thmAddElements(const char *p, const char *s, int m) { (void)p; (void)s; (void)m; return 0; }
-static int lngAddLanguages(const char *p, const char *s, int m) { (void)p; (void)s; (void)m; return 0; }
+static int thmAddElements(const char *p, const char *s, int m) { ++themePasses; (void)p; (void)s; (void)m; return 0; }
+static int lngAddLanguages(const char *p, const char *s, int m) { ++languagePasses; (void)p; (void)s; (void)m; return 0; }
 static void bdmBuildPs1Prefix(char *t, int n, int slot) { snprintf(t, n, "mass%d:/", slot); }
 static int ps1FillGameList(const char *p, base_game_info_t **g, int previousCount) { (void)p; (void)g; (void)previousCount; ps1Scans++; return ps1Result; }
 static int ps1GameListNeedsRetry(void) { return ps1Incomplete; }
@@ -212,6 +214,7 @@ static int failed;
 static void reset(void)
 {
     pending = rejected = continuations = 0;
+    folderPasses = themePasses = languagePasses = 0;
     memset(&dev, 0, sizeof(dev));
     dev.bdmULSizePrev = -2;
     dev.bdmDeviceType = BDM_TYPE_USB;
@@ -454,8 +457,10 @@ static void batchedConnect(void)
 {
     reset(); pending = 5; view = LIB_VIEW_MIXED;
     connectDevice();
+    CHECK(!folderPasses && !themePasses && !languagePasses, "setup ahead of other probes: folders=%d themes=%d languages=%d", folderPasses, themePasses, languagePasses);
     CHECK(owner.menuItem.visible && continuations == 1 && !scans && !ps1Scans, "list walked ahead of other probes");
     pass();
+    CHECK(folderPasses == 1 && themePasses == 1 && languagePasses == 1, "setup must run once before scanning");
     CHECK(scans == 1 && ps1Scans == 1 && continuations == 1 && deviceCalls == 1, "first list must run once");
     reset(); pending = 2; rejected = 1;
     connectDevice();
@@ -463,6 +468,7 @@ static void batchedConnect(void)
     reset(); pending = 2; connectDevice();
     deviceResults[1] = -1; deviceResultCount = 2; ++BdmGeneration;
     pass();
+    CHECK(!folderPasses && !themePasses && !languagePasses, "removed drive received setup");
     CHECK(deviceCalls == 2 && !scans && !dev.connectScanPending, "removed drive was scanned");
     reset(); pending = 2; connectDevice(); ++BdmGeneration;
     dev.bdmMissCount = 1; pass();

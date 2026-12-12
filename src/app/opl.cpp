@@ -818,9 +818,8 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
 
     // Publish the PS1 rows with any remembered titles. Cold CFG and serial
     // reads can run after the rows are visible.
-    const int listView = libListViewActive(mdl->support);
-    const bool deferTitles = listView == LIB_VIEW_PS1 ||
-                             (mdl->support->mode == UDPFS_MODE && listView == LIB_VIEW_MIXED);
+    const bool idleTitles = CfgTitles::idleMode(mdl->support->mode);
+    const bool deferTitles = idleTitles || libListViewActive(mdl->support) == LIB_VIEW_PS1;
     const unsigned int cfgGeneration = bdmGetGeneration();
     const bool reuseCfgTitles = cfgScanGeneration == cfgGeneration && viewTransition &&
                                 mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode);
@@ -853,7 +852,8 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         // and All Games, of the rows with that device, kind and name, the one with the kept
         // startup, else the first of them.
         int keepRow = -1, firstRow = -1;
-        for (i = 0; keepRow < 0 && i < count; ++i) {
+        const int keepCursor = keepStartup[0] || keepText[0];
+        for (i = 0; keepCursor && keepRow < 0 && i < count; ++i) {
             if (!gShowHidden && hiddenRow(mdl->support, i))
                 continue; // not listed, so not where the cursor can go
             if (favPage) {
@@ -874,7 +874,6 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         }
         if (keepRow < 0)
             keepRow = firstRow;
-        const int keepCursor = keepStartup[0] || keepText[0];
 
         for (pass = 0; pass < passes; ++pass) {
             for (i = 0; i < count; ++i) {
@@ -949,9 +948,10 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     const bool reuseLateCfgTitles = reuseCfgTitles && !generationChanged && libViewCanReusePending(mdl->support->mode);
     if (viewTransition)
         libViewFinishPending(mdl->support->mode);
-    if (generationChanged)
+    const bool reuseRevoked = reuseCfgTitles && !reuseLateCfgTitles;
+    if (generationChanged || (idleTitles && reuseRevoked))
         cfgTitlePrefill(mdl->support, count, false, lateCfgGeneration);
-    if (deferTitles || !titlesPending || generationChanged || (reuseCfgTitles && !reuseLateCfgTitles))
+    if (!idleTitles && (deferTitles || !titlesPending || generationChanged || reuseRevoked))
         cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles);
 
     // The Favourites Recent stop is already in play order; sorting it would undo the point.

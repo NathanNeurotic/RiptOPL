@@ -1515,7 +1515,7 @@ void loadFavourites(void)
     // the one-shot), so we must NOT clear here: an eager clear on every source refresh would blank
     // the tab (and reset its cursor) even when the favourites set did not change.
     gFavSupport.requestRebuild();
-    ioPutRequest(IO_MENU_UPDATE_DEFFERED, &(*favInstance()).mode);
+    ioPutRequestUnlessWaiting(IO_MENU_UPDATE_DEFFERED, &(*favInstance()).mode);
 }
 
 int addFavouriteItem(int mode, int id, int icon_id, int text_id, const char *text, int kind)

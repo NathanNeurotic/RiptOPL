@@ -74,7 +74,23 @@ functions = ''.join(function_text(artqueue, 'src/gfx/artqueue.cpp', sig) for sig
 _hdr = read('include/artqueue.h')
 class_text = '#define private public\n' + _hdr[_hdr.index('class ArtQueue'):_hdr.index('#endif')] + '#undef private\n'
 
+# Exercise the worker's actual failure path without a console decoder.
+worker = read('src/gfx/artload.cpp')
+errors = read('include/textures.h')
+functions += errors[errors.index('constexpr int ERR_BAD_FILE'):errors.index('int texLookupInternalTexId')]
+functions += '''
+struct FailedSlot { int lastUsed, failEpoch; };
+struct FailedRequest { FailedSlot *entry; int abortRequested, failEpoch; };
+static struct { int transientFail; } gArtW;
+static void cacheClearItem(FailedSlot *slot, int) { slot->lastUsed = -1; }
+static void artReleaseRequest(FailedRequest *, int) {}
+static void publishFailure(FailedRequest *req, int result) {
+''' + worker.split('texFree(&staged); // our own pixels', 1)[1].split('\n', 1)[1].split('\n    }\n    req->entry->qr', 1)[0] + '''
+}
+'''
+
 HARNESS = r'''
+#include <initializer_list>
 #include <stdio.h>
 #include <string.h>
 
@@ -143,6 +159,18 @@ static void drain(void)
 
 int main(void)
 {
+    for (int result : {ERR_BAD_FILE, ERR_BAD_DEPTH, ERR_BAD_DIMENSION, ERR_FILE_IO, ERR_SET_JMP}) {
+        FailedSlot slot = {1, 0};
+        FailedRequest req = {&slot, 0, 42};
+        publishFailure(&req, result);
+        bool retry = result == ERR_FILE_IO || result == ERR_SET_JMP;
+        if (slot.lastUsed != (retry ? -1 : 0) || slot.failEpoch != (retry ? 0 : 42))
+            return 1;
+        req.abortRequested = 1;
+        publishFailure(&req, result);
+        if (slot.lastUsed != -1)
+            return 1;
+    }
     // 1. Scrolling Coverflow A -> B -> C -> D. Each newly selected cover is a priority request. The
     //    ones already passed stay queued (they are still on screen as neighbours). The cover the user
     //    is LOOKING AT must be read first -- under #770's FIFO tier it was read last.
