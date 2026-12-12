@@ -1122,15 +1122,24 @@ void menuUpdateHook()
         // was re-probed over and over forever. That is the expensive direction: a lookup for a file
         // that is not there has to walk the whole directory before it can say so, and this build
         // measured art loads spanning 82 ms to 2922 ms with the decoded size held constant.
-        if (genChanged) {
+        // A rejected enqueue retries this generation without discarding IDs twice.
+        static unsigned int invalidatedGeneration;
+        if (genChanged && gen != invalidatedGeneration) {
+            const bool forced = (int)(bdmGetForcedGeneration() - invalidatedGeneration) > 0;
+            invalidatedGeneration = gen;
             cacheInvalidateFailMemo();
             artIndexInvalidate();   // the listing is only as current as the device it was read from
             bgmInvalidateDefault();
-            vcdInvalidateGameIds(); // ...and neither is a PS1 disc id read off the old media
-            // Their lists are reusable only while the global lazy-ID memo remains valid.
-            for (int mode = 0; mode < MODE_COUNT; mode++) {
-                if (isMmceMode(mode) || mode == ETH_MODE || mode == UDPFS_MODE)
-                    libViewMarkDirty(mode);
+            if (forced) {
+                vcdInvalidateGameIds();
+                for (int mode = 0; mode < MODE_COUNT; mode++) {
+                    if (isMmceMode(mode) || mode == ETH_MODE || mode == UDPFS_MODE)
+                        libViewMarkDirty(mode);
+                }
+            } else {
+                // Hardware events describe massN: only. Independent MMCE,
+                // SMB and UDPFS lists and pending disc reads remain usable.
+                vcdInvalidateBdmGameIds();
             }
         }
         // Consume the generation bump only if every hotplug-driven enqueue is ACCEPTED:

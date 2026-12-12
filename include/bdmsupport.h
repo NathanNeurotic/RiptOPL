@@ -160,6 +160,8 @@ int bdmEffectiveStartMode(void);
 // Current BDM device-change generation (bumped on hotplug / Device-Settings apply). The menu hook
 // reads this to bypass its background SIO2 rescan throttle when a real device change occurs.
 unsigned int bdmGetGeneration(void);
+// The generation the last forced refresh (a settings apply, not a hotplug) produced.
+unsigned int bdmGetForcedGeneration(void);
 int bdmLastPassWasPs1Retry(const item_list_t *itemList);
 
 // Diagnostic-only hooks used by the generic game-settings save worker. They are no-ops for

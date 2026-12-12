@@ -29,9 +29,13 @@ unsigned int bdmGetGeneration() { return generation; }
 void cacheInvalidateFailMemo() {}
 void artIndexInvalidate() {}
 void bgmInvalidateDefault() {}
-void vcdInvalidateGameIds() {}
+int resets, massResets, dirty;
+unsigned forcedGeneration;
+unsigned int bdmGetForcedGeneration() { return forcedGeneration; }
+void vcdInvalidateGameIds() { ++resets; }
+void vcdInvalidateBdmGameIds() { ++massResets; }
 bool isMmceMode(int) { return false; }
-void libViewMarkDirty(int) {}
+void libViewMarkDirty(int) { ++dirty; }
 bool bdmSlotEverConnected(int mode) { return mode == 0; }
 int ioPutRequest(int, short *mode) {
     if (*mode == reject) return -1;
@@ -94,6 +98,19 @@ int main() {
     guiInactiveFrames = 100;
     for (int f = 0; f < 600; ++f) menuUpdateHook();
     assert(queued[UDPFS_MODE] == prior);
+    assert(massResets == 1 && !resets && !dirty);
+    // A queue retry runs the probes again without forgetting IDs a second time.
+    reject = 1; ++generation;
+    for (int f = 0; f < 60; ++f) menuUpdateHook();
+    assert(massResets == 2 && lastSeenBdmGeneration != generation);
+    reject = -1;
+    for (int f = 0; f < 60; ++f) menuUpdateHook();
+    assert(massResets == 2 && lastSeenBdmGeneration == generation);
+    // A device settings apply followed immediately by an attach still resets all sources.
+    forcedGeneration = ++generation;
+    ++generation;
+    for (int f = 0; f < 60; ++f) menuUpdateHook();
+    assert(resets == 1 && massResets == 2 && dirty == 2);
 }
 """
 with tempfile.TemporaryDirectory() as tmp:

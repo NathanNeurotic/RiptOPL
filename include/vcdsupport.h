@@ -80,6 +80,7 @@ void vcdRequestDisplayId(const char *name, int kind, const char *sourceRoot = NU
 // Forget every remembered id and scan directory, so swapped media is not described by the previous
 // disc. Cheap: ids re-resolve lazily as rows are settled on.
 void vcdInvalidateGameIds(void);
+void vcdInvalidateBdmGameIds(void);
 
 // Resolve only the final memory-card POPSTARTER.ELF tier. This performs no custom-path or
 // game-device probing, so callers that already attempted those tiers can fall back without
@@ -340,7 +341,7 @@ public:
     void noteScanDir(const char *name, const char *dirPath, int kind = PS1_ROW_VCD, bool recoverSelected = false, unsigned int recoveryEpoch = 0);
     // Forget every remembered id and scan directory, so swapped media is not described by the
     // previous disc. Cheap: ids re-resolve lazily as rows are settled on.
-    void invalidateGameIds();
+    void invalidateGameIds(bool bdmOnly = false);
     // Render-thread half: returns the ALREADY-resolved id from the memo, 0 if not yet resolved.
     // Never touches the device, never queues -- safe to call every frame.
     // Ask for a row's id to be resolved off-thread (one queued resolve per row per session,
@@ -373,10 +374,19 @@ private:
 
     static constexpr unsigned int MemoBuckets = 128;
     static unsigned int memoBucket(const char *name);
-    struct vcd_id_memo *memoBuckets_[MemoBuckets] = {};
-    struct vcd_id_memo *memoHead_ = NULL;
-    int memoCount_ = 0;
-    unsigned int memoEpoch_ = 0;                       // invalidate queued recovery on media changes
+    // Separate massN: media so hotplug can detach its whole list in constant
+    // time under the interrupt guard. Both tables share one 512-row budget.
+    struct IdTable
+    {
+        struct vcd_id_memo *buckets[MemoBuckets] = {};
+        struct vcd_id_memo *head = NULL;
+        struct vcd_id_memo **append = &head;
+        unsigned int epoch = 0;
+        int count = 0;
+    };
+    IdTable massIds_, otherIds_;
+    unsigned int insertionOrder_ = 0;
+    IdTable &idsFor(const char *root);
     unsigned int recoverRetryFrame_ = 0;               // allocation/enqueue failure backoff
     unsigned int bgmDeferredFocus_ = 0;                // selection whose ID read already yielded to BGM once
     bool idReqRecover_ = false;                        // selected row supplied its own exact scan directory

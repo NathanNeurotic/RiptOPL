@@ -29,7 +29,7 @@ static int fileXioDopen(const char *path) {
 }
 static void fileXioDclose(int fd) { assert(fd == 7); closes++; }
 static void DelayThread(int us) { assert(us > 0 && us <= 600000); slept_us += us; }
-static void bdmForceDeviceRefresh(void) { refreshes++; }
+static void bdmReprobeDevices(void) { refreshes++; }
 static void bdmProbeMassSlots(const char *stage) { (void)stage; scans++; }
 static void run(void) {
 """ + probe + r"""

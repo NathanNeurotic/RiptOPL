@@ -94,6 +94,8 @@ item_list_t bdmDeviceList[MAX_BDM_DEVICES];
 int bdmDeviceListInitialized = 0;
 
 unsigned int BdmGeneration = 0;
+// The generation the last bdmForceDeviceRefresh (a settings apply) produced; hotplugs leave it.
+static unsigned int BdmForcedGeneration = 0;
 
 BdmSupport gBdmSupport;
 
@@ -1054,6 +1056,18 @@ void bdmDiagFlushPendingIopState(item_list_t *itemList)
 }
 #endif
 
+static void bdmReprobeDevices(void)
+{
+#ifdef __DEBUG
+    unsigned int previousGeneration = BdmGeneration;
+#endif
+    BdmGeneration++;
+#ifdef __DEBUG
+    LOG("[BDM DIAG] event=generation-change source=forced-refresh generation=%u->%u itemList=%p mode=-1\n",
+        previousGeneration, BdmGeneration, NULL);
+#endif
+}
+
 // Bump the device generation the per-device refresh latch keys off, exactly as a real hotplug event
 // (bdmEventHandler) does. This invalidates every device's bdmDeviceTick so the next bdmNeedsUpdate
 // pass re-evaluates presence + page visibility instead of short-circuiting on the latch. Called when
@@ -1066,19 +1080,14 @@ void bdmRequestPccfProbe(void)
         return;
     // A request during an in-flight attempt stays pending for the next worker pass.
     pccfProbeGeneration++;
-    bdmForceDeviceRefresh();
+    bdmReprobeDevices();
 }
 
 void bdmForceDeviceRefresh(void)
 {
-#ifdef __DEBUG
-    unsigned int previousGeneration = BdmGeneration;
-#endif
-    BdmGeneration++;
-#ifdef __DEBUG
-    LOG("[BDM DIAG] event=generation-change source=forced-refresh generation=%u->%u itemList=%p mode=-1\n",
-        previousGeneration, BdmGeneration, NULL);
-#endif
+    // A settings apply can change non-BDM roots. A late transport probe cannot.
+    bdmReprobeDevices();
+    BdmForcedGeneration = BdmGeneration;
 }
 
 // Read-only accessor so the menu hook can detect a real BDM device change (hotplug via bdmEventHandler
@@ -1087,6 +1096,11 @@ void bdmForceDeviceRefresh(void)
 unsigned int bdmGetGeneration(void)
 {
     return BdmGeneration;
+}
+
+unsigned int bdmGetForcedGeneration(void)
+{
+    return BdmForcedGeneration;
 }
 
 // 1 when the pass just run on this BDM page was only the PS1 retry (see BdmSource::needsUpdate):
@@ -1503,10 +1517,10 @@ void bdmLoadBlockDeviceModules(void)
     // nothing ever asked again.
     //
     // Bumping on a load that actually SUCCEEDED closes the window for every transport, not just SDC.
-    // Safe from this thread: bdmForceDeviceRefresh only increments the generation counter, and it is
+    // Safe from this thread: bdmReprobeDevices only increments the generation counter, and it is
     // called after SignalSema so it never runs under bdmLoadModuleLock.
     if (modsNow != modsWere && !wasFirstPass)
-        bdmForceDeviceRefresh();
+        bdmReprobeDevices();
 
     // Recheck late UDPBD roots once per enabled session on the IO worker.
     static int udpbdSecondProbeDone = 0;
@@ -1519,7 +1533,7 @@ void bdmLoadBlockDeviceModules(void)
         for (waitedMs = 0; waitedMs < 1500 && !bdmGetDeviceRootByType(BDM_TYPE_UDPBD, udpbdRoot, sizeof(udpbdRoot)); waitedMs += 100)
             DelayThread(100 * 1000);
         bdmProbeMassSlots("after-udpbd-settle");
-        bdmForceDeviceRefresh();
+        bdmReprobeDevices();
     }
 
     // MX4SIO initial discovery ("double tap"): the SIO2 SD card may still be completing its
@@ -1534,7 +1548,7 @@ void bdmLoadBlockDeviceModules(void)
         if (!bdmGetDeviceRootByType(BDM_TYPE_SDC, sdcRoot, sizeof(sdcRoot))) {
             mx4sioSecondProbeDone = 1;
             DelayThread(600 * 1000); // bounded settle for SIO2 SPI init
-            bdmForceDeviceRefresh(); // exactly one second probe
+            bdmReprobeDevices(); // exactly one second probe
         } else {
             mx4sioSecondProbeDone = 1; // found immediately -> done
         }
@@ -1558,7 +1572,7 @@ void bdmLoadBlockDeviceModules(void)
             DelayThread(100 * 1000);
         }
         bdmProbeMassSlots("after-usb-settle"); // forces FatFs's lazy mount on every slot
-        bdmForceDeviceRefresh();               // exactly one second probe, covering every slot
+        bdmReprobeDevices();               // exactly one second probe, covering every slot
     }
 
     // Recheck late iLink roots once per enabled session on the IO worker.
@@ -1602,7 +1616,7 @@ void bdmLoadBlockDeviceModules(void)
             host::ui().bootStatusStickyCopy(status);
         }
 #endif
-        bdmForceDeviceRefresh(); // publish either a newly ready root or the final absent result
+        bdmReprobeDevices(); // publish either a newly ready root or the final absent result
     }
 #ifdef __OPLDIAG
     else if (!iLinkModLoaded && !bdmDiagIlinkFailShown) {

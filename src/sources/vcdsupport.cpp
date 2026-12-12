@@ -290,6 +290,7 @@ struct vcd_id_memo
     unsigned char state;     // vcd_id_state_t
     unsigned char retries;   // count of failed read attempts before transitioning to ABSENT
     unsigned int retryFrame; // guiFrameId when deferred retry is next permitted
+    unsigned int order;      // preserve oldest-first eviction across both lists
     char name[];             // flexible: VCD basenames run long, most are far short of the cap
 };
 
@@ -335,41 +336,52 @@ unsigned int VcdSupport::memoBucket(const char *name)
     return hash % MemoBuckets;
 }
 
-vcd_id_memo_t *VcdSupport::idMemoFind(const char *name, int kind, const char *sourceRoot)
+VcdSupport::IdTable &VcdSupport::idsFor(const char *root)
 {
-    vcd_id_memo_t *match = NULL;
-    for (vcd_id_memo_t *m = memoBuckets_[memoBucket(name)]; m != NULL; m = m->bucketNext) {
-        if (m->kind != kind || strcmp(m->name, name))
-            continue;
-        if (sourceRoot != NULL) {
-            if (vcdSameSourceRoot(m->dir, sourceRoot))
-                return m;
-            continue;
-        }
-        if (match != NULL)
-            return NULL; // rootless compatibility lookup is ambiguous
-        match = m;
-    }
-    return match;
+    return root != NULL && !strncmp(root, "mass", 4) ? massIds_ : otherIds_;
 }
 
-// Record the directory or APA partition of a published PS1 row. Filesystem
-// scans register their selected rows; APA registers only after deduplication.
+vcd_id_memo_t *VcdSupport::idMemoFind(const char *name, int kind, const char *sourceRoot)
+{
+    const unsigned int bucket = memoBucket(name);
+    vcd_id_memo_t *match = NULL;
+    // Rootless lookups must still reject duplicate names across devices.
+    IdTable *table = &idsFor(sourceRoot);
+    for (;;) {
+        for (vcd_id_memo_t *m = table->buckets[bucket]; m != NULL; m = m->bucketNext) {
+            if (m->kind != kind || strcmp(m->name, name))
+                continue;
+            if (sourceRoot != NULL) {
+                if (vcdSameSourceRoot(m->dir, sourceRoot))
+                    return m;
+                continue;
+            }
+            if (match != NULL)
+                return NULL;
+            match = m;
+        }
+        if (sourceRoot != NULL || table == &massIds_)
+            return match;
+        table = &massIds_;
+    }
+}
+
 void VcdSupport::noteScanDir(const char *name, const char *dirPath, int kind, bool recoverSelected, unsigned int recoveryEpoch)
 {
     if (name == NULL || dirPath == NULL || name[0] == '\0')
         return;
 
+    IdTable &table = idsFor(dirPath);
     unsigned int epoch;
     {
         VcdMemoGuard guard;
-        epoch = recoverSelected ? recoveryEpoch : memoEpoch_;
-        if (epoch != memoEpoch_)
+        epoch = recoverSelected ? recoveryEpoch : table.epoch;
+        if (epoch != table.epoch)
             return;
         vcd_id_memo_t *existing = idMemoFind(name, kind, dirPath);
         if (existing != NULL && existing->dir != NULL && !strcmp(existing->dir, dirPath))
             return;
-        if (existing == NULL && memoCount_ >= VCD_ID_MEMO_MAX && !recoverSelected)
+        if (existing == NULL && massIds_.count + otherIds_.count >= VCD_ID_MEMO_MAX && !recoverSelected)
             return; // ordinary scans never evict
     }
 
@@ -395,36 +407,48 @@ void VcdSupport::noteScanDir(const char *name, const char *dirPath, int kind, bo
     bool inserted = false;
     {
         VcdMemoGuard guard;
-        if (memoEpoch_ == epoch) {
+        if (table.epoch == epoch) {
             vcd_id_memo_t *existing = idMemoFind(name, kind, dirPath);
             vcd_id_memo_t **replace = NULL;
             if (existing != NULL && (existing->dir == NULL || strcmp(existing->dir, dirPath))) {
-                for (vcd_id_memo_t **link = &memoHead_; *link != NULL; link = &(*link)->next)
+                for (vcd_id_memo_t **link = &table.head; *link != NULL; link = &(*link)->next)
                     if (*link == existing) {
                         replace = link;
                         break;
                     }
-            } else if (existing == NULL && recoverSelected && memoCount_ >= VCD_ID_MEMO_MAX) {
-                for (vcd_id_memo_t **link = &memoHead_; *link != NULL; link = &(*link)->next)
-                    if ((*link)->state != VCD_ID_QUEUED)
+            } else if (existing == NULL && recoverSelected && massIds_.count + otherIds_.count >= VCD_ID_MEMO_MAX) {
+                // Compare only the oldest eligible row from each list. A new
+                // MMCE or APA selection must not evict the one just resolved.
+                IdTable *sources[] = {&massIds_, &otherIds_};
+                for (IdTable *source : sources) {
+                    vcd_id_memo_t **link = &source->head;
+                    while (*link && (*link)->state == VCD_ID_QUEUED)
+                        link = &(*link)->next;
+                    if (*link && (!replace || (int)((*link)->order - (*replace)->order) < 0))
                         replace = link;
+                }
             }
             if (replace != NULL) {
                 victim = *replace;
                 *replace = victim->next;
-                vcd_id_memo_t **link = &memoBuckets_[memoBucket(victim->name)];
+                IdTable &owner = idsFor(victim->dir);
+                if (!victim->next)
+                    owner.append = replace;
+                vcd_id_memo_t **link = &owner.buckets[memoBucket(victim->name)];
                 while (*link != victim)
                     link = &(*link)->bucketNext;
                 *link = victim->bucketNext;
-                memoCount_--;
+                owner.count--;
             }
-            if (replace != NULL || (existing == NULL && memoCount_ < VCD_ID_MEMO_MAX)) {
+            if (replace != NULL || (existing == NULL && massIds_.count + otherIds_.count < VCD_ID_MEMO_MAX)) {
                 const unsigned int bucket = memoBucket(name);
-                m->bucketNext = memoBuckets_[bucket];
-                memoBuckets_[bucket] = m;
-                m->next = memoHead_;
-                memoHead_ = m;
-                memoCount_++;
+                m->bucketNext = table.buckets[bucket];
+                table.buckets[bucket] = m;
+                m->order = insertionOrder_++;
+                m->next = NULL;
+                *table.append = m;
+                table.append = &m->next;
+                table.count++;
                 inserted = true;
             }
         }
@@ -439,23 +463,40 @@ void VcdSupport::noteScanDir(const char *name, const char *dirPath, int kind, bo
     }
 }
 
-void VcdSupport::invalidateGameIds()
+void VcdSupport::invalidateGameIds(bool bdmOnly)
 {
-    DIntr();
-    vcd_id_memo_t *m = memoHead_;
-    memoHead_ = NULL;
-    memset(memoBuckets_, 0, sizeof(memoBuckets_));
-    memoCount_ = 0;
-    memoEpoch_++;
-    idReqPending_ = 0;
-    recoverRetryFrame_ = 0;
-    EIntr();
-    while (m != NULL) {
-        vcd_id_memo_t *next = m->next;
-        free(m->dir);
-        free(m);
-        m = next;
+    vcd_id_memo_t *discard[2] = {};
+    {
+        VcdMemoGuard guard;
+        auto detach = [](IdTable &table) {
+            vcd_id_memo_t *head = table.head;
+            table.head = NULL;
+            table.append = &table.head;
+            memset(table.buckets, 0, sizeof(table.buckets));
+            table.count = 0;
+            ++table.epoch;
+            return head;
+        };
+        discard[0] = detach(massIds_);
+        if (!bdmOnly)
+            discard[1] = detach(otherIds_);
+        if (!bdmOnly || &idsFor(idReqRoot_) == &massIds_)
+            idReqPending_ = 0;
+        recoverRetryFrame_ = 0;
     }
+    for (vcd_id_memo_t *m : discard) {
+        while (m != NULL) {
+            vcd_id_memo_t *next = m->next;
+            free(m->dir);
+            free(m);
+            m = next;
+        }
+    }
+}
+
+void vcdInvalidateBdmGameIds(void)
+{
+    gVcdSupport.invalidateGameIds(true);
 }
 
 void vcdInvalidateGameIds(void)
@@ -530,10 +571,10 @@ int VcdSupport::resolveRowId(const char *name, int kind, char *idOut, int idSize
     unsigned int epoch;
     {
         VcdMemoGuard guard;
-        epoch = memoEpoch_;
         vcd_id_memo_t *m = idMemoFind(name, kind, sourceRoot);
         if (m == NULL || m->dir == NULL)
             return 0;
+        epoch = idsFor(m->dir).epoch;
         if (m->state == VCD_ID_RESOLVED) {
             snprintf(idOut, idSize, "%s", m->id);
             return 1;
@@ -570,7 +611,7 @@ int VcdSupport::resolveRowId(const char *name, int kind, char *idOut, int idSize
     }
 
     VcdMemoGuard guard;
-    if (epoch != memoEpoch_)
+    if (epoch != idsFor(dir).epoch)
         return 0;
     vcd_id_memo_t *m = idMemoFind(name, kind, dir);
     if (m == NULL || m->dir == NULL || strcmp(m->dir, dir))
@@ -645,7 +686,7 @@ void VcdSupport::resolveQueuedDisplayId()
     snprintf(root, sizeof(root), "%s", idReqRoot_);
     kind = idReqKind_;
     foregroundEpoch = idReqForegroundEpoch_;
-    memoEpoch = memoEpoch_;
+    memoEpoch = idsFor(root).epoch;
     recover = idReqRecover_;
     idReqPending_ = 0;
     EIntr();
@@ -660,7 +701,7 @@ void VcdSupport::resolveQueuedDisplayId()
         noteScanDir(name, root, kind, true, memoEpoch);
     {
         VcdMemoGuard guard;
-        if (memoEpoch != memoEpoch_)
+        if (memoEpoch != idsFor(root).epoch)
             return;
         vcd_id_memo_t *m = idMemoFind(name, kind, root[0] ? root : NULL);
         if (m == NULL || m->dir == NULL) {
@@ -715,7 +756,6 @@ bool VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, 
     unsigned int epoch;
     {
         VcdMemoGuard guard;
-        epoch = memoEpoch_;
         vcd_id_memo_t *m = idMemoFind(name, kind, sourceRoot);
         const bool recover = m == NULL || m->dir == NULL;
         if (recover && (!foreground || selectedDir == NULL || selectedDir[0] == '\0'))
@@ -738,6 +778,7 @@ bool VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, 
         }
 
         const char *queuedRoot = recover ? selectedDir : m->dir;
+        epoch = idsFor(queuedRoot).epoch;
         if (strlen(name) >= sizeof(idReqName_) || strlen(queuedRoot) >= sizeof(idReqRoot_))
             return false;
 
@@ -766,7 +807,7 @@ bool VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, 
 
     if (!replacePending && ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&VcdSupport::resolveQueuedDisplayIdThunk)) != IO_OK) {
         VcdMemoGuard guard;
-        if (epoch == memoEpoch_ && idReqPending_) {
+        if (idReqPending_ && epoch == idsFor(idReqRoot_).epoch && idReqKind_ == kind && !strcmp(idReqName_, name)) {
             vcd_id_memo_t *m = idMemoFind(idReqName_, idReqKind_, idReqRoot_);
             idReqPending_ = 0;
             if (idReqRecover_ && m == NULL)

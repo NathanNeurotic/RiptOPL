@@ -83,7 +83,7 @@ static int bdmLoadOptionalModule(const char *,void *,int) {
 }
 struct App {void setError(int,int) {errors++;}};
 namespace host {static App app() {return App();}}
-static void bdmForceDeviceRefresh(void) {BdmGeneration++;}
+static void bdmReprobeDevices(void) {BdmGeneration++;}
 @REQUEST@
 static const char *rom;
 static int psx;
