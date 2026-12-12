@@ -108,9 +108,37 @@ with tempfile.TemporaryDirectory(prefix='ripps2-alias-') as temp:
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
-''' + alias + r'''
+#define ART_PSBBN_SUFFIX "PSBBN"
+#define ERR_BAD_FILE -1
+#define LOG(...) ((void)0)
+struct GSTEXTURE {};
+static int queries, opens;
+static bool gTexSio2 = true;
+static int gTexAbortThreadId = 10;
+static int GetThreadId() { return 10; }
+static char last[256];
+static int artIndexFindPicture(const char *, char *, int) { ++queries; return -1; }
+static int artIndexMayExist(const char *) { ++queries; return 1; }
+static bool texLoadAbortRequested() { return false; }
+static int texLoad(GSTEXTURE *, const char *path) {
+    ++opens;
+    strcpy(last, path);
+    return strstr(path, "_BG.png") ? ERR_BAD_FILE : 0;
+}
+''' + alias + function(tex, 'static int texFindArt(') + function(tex, 'int texDiscoverArt(') + r'''
 static const char *a(const char *stem) { static char out[256]; return texArtAlias(stem, out, sizeof(out)) ? out : ""; }
 int main(void) {
+    assert(!texDiscoverArt(nullptr, "mass1:ART/ID_COV"));
+    assert(opens == 1 && !strcmp(last, "mass1:ART/ID_COV.png"));
+    assert(!texDiscoverArt(nullptr, "mass1:ART/ID_BG"));
+    assert(opens == 3 && !strcmp(last, "mass1:ART/ID_BG_00.png"));
+    assert(!texDiscoverArt(nullptr, "mass1:ART/ID_PSBBN"));
+    assert(opens == 4 && !strcmp(last, "mass1:ART/PSBBN/ID.png") && queries == 0);
+    assert(!texDiscoverArt(nullptr, "mmce0:ART/ID_COV"));
+    assert(queries == 2 && opens == 5);
+    gTexSio2 = false;
+    assert(!texDiscoverArt(nullptr, "mass0:ART/ID_COV"));
+    assert(queries == 4 && opens == 6);
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG"), "mass0:ART/SLUS_123.45_BG_00"));
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG_00"), "mass0:ART/SLUS_123.45_BG"));
     assert(!strcmp(a("pfs0:ART/SLUS_123.45_SCR"), "pfs0:ART/SLUS_123.45_SCR_00"));
@@ -130,7 +158,7 @@ int main(void) {
 print('ok   OPL Manager names: _BG <-> _BG_00, _SCR <-> _SCR_00, _SCR2 <-> _SCR_01, ART folders only')
 
 discover = function(tex, 'int texDiscoverArt(')
-assert discover.index('texFindArt(texture, path)') < discover.index('texArtAlias(path'), 'alias must come after the asked-for name'
+assert discover.index('texFindArt(texture, path, direct)') < discover.index('texArtAlias(path'), 'alias must come after the asked-for name'
 find = function(tex, 'static int texFindArt(')
 assert 'artIndexFindPicture(' in find and '"%s.png"' in find and '.jpg' not in find and '.jpeg' not in find
 assert 'alignas(64) unsigned char buffer[4096]' in tex

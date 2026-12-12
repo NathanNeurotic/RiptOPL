@@ -26,7 +26,8 @@ static int reads, sectors, seekCalls;
 static unsigned long readPos, fileSize = sizeof(unsigned char[12 * 2048]), maxChunk = sizeof(unsigned char[12 * 2048]);
 static unsigned char image[12 * 2048];
 namespace host {
-struct UI { void warning(const char *, int) {} };
+static int warnings;
+struct UI { void warning(const char *, int) { ++warnings; } };
 static UI &ui() { static UI instance; return instance; }
 }
 static int ziso_init(ZISO_header *, u32) { assert(false); return 0; }
@@ -68,17 +69,20 @@ static void makeLogo(u32 checksum) {
         image[i] = ((plain[i] >> 3) | (plain[i] << 5)) ^ 0xa5;
 }
 int main() {
+    gEnableDebug = 1;
     makeLogo(0x120519); ConsoleRegion = 0;
     assert(CheckPS2Logo(3, 0) == 1 && reads == 1);
+    assert(host::warnings == 0);
     reads = seekCalls = 0;
     assert(CheckPS2Logo(0, 0) == 1 && reads == 1 && seekCalls == 1);
     assert(CheckPS2Logo(-1, 0) == 0 && reads == 1);
     sectors = 0;
     assert(CheckPS2Logo(0, 100) == 1 && sectors == 48);
     ConsoleRegion = CONSOLE_REGION_EUROPE;
-    assert(CheckPS2Logo(0, 0) == 0);
+    host::warnings = 0;
+    assert(CheckPS2Logo(0, 0) == 0 && host::warnings == 1);
     makeLogo(0x1555ab);
-    assert(CheckPS2Logo(0, 0) == 1);
+    assert(CheckPS2Logo(0, 0) == 1 && host::warnings == 1);
     reads = 0;
     maxChunk = 4096;
     fileSize = sizeof(image);

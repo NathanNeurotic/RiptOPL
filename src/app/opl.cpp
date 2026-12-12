@@ -1079,14 +1079,10 @@ void menuUpdateHook()
     if (ioHasPendingRequests())
         return;
 
-    // Yield to cover art still on its way. The rescans below enqueue one device probe per BDM page
-    // onto the SAME single IO worker the art loads use, so without this gate a settle puts a batch
-    // of probes AHEAD of the covers the user is looking at -- and since the gate opens again on the
-    // next idle window, every scroll-and-stop cycle adds another batch and the art falls further
-    // behind (hardware: ~15 s to fill after a few cycles). Device detection loses nothing: this
-    // only defers a periodic rescan by the length of the art queue, and a real hotplug still comes
-    // through BdmGeneration below once art is idle. Matches the fork.
-    if (cacheHasPendingArt())
+    // Art has its own worker. A slow cover must not hide a real attach or removal.
+    // Keep periodic probes off the bus until the queue drains.
+    const bool artBusy = cacheHasPendingArt();
+    if (artBusy && bdmGetGeneration() == lastSeenBdmGeneration)
         return;
 
     // Steady-state probes additionally require REAL idleness (see the define): a tap gap passes the
@@ -1097,7 +1093,7 @@ void menuUpdateHook()
     // schedule updates of all the list handlers
     // Periodic background rescans. Both steady-state rescans enqueue standard requests and are
     // rendered with the unified busy overlay.
-    if (gAutoRefresh && longIdle) {
+    if (gAutoRefresh && longIdle && !artBusy) {
         for (i = 0; i < MODE_COUNT; i++) {
             item_list_t *support = list_support[i].support;
             // The due frame can be busy with input, art or a previous scan. Keep it
@@ -1148,6 +1144,8 @@ void menuUpdateHook()
         for (i = 0; i < MODE_COUNT; i++) {
             if ((list_support[i].support && list_support[i].support->enabled) && (list_support[i].support->updateDelay == 0)) {
                 int mode = list_support[i].support->mode;
+                if (artBusy && (mode < BDM_MODE || mode > BDM_MODE_LAST))
+                    continue;
                 // elapsed form is single-wrap-safe; zero-initialized timestamp allows one immediate rescan.
                 // genChanged (hotplug / Device-Settings apply) deliberately requires NEITHER longIdle:
                 // it fires precisely BECAUSE a device changed, the scan populates a page the

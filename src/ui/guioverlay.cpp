@@ -18,6 +18,7 @@
 #include "include/pad.h"
 #include "include/sound.h" // sfxGetPlayDiag/sfxGetDropDiag -- SFX RPC cost + silent-drop counters for the debug HUD
 #include "include/texcache.h"
+#include "include/bdmsupport.h"
 #include "include/artindex.h"
 #include "include/util.h"
 
@@ -202,8 +203,12 @@ void Overlays::drawArtHud()
     snprintf(actBuf, sizeof(actBuf), "ACT%d%s/%d%s",
              padAct0, (padAct0 > 0 ? (padAln0 ? "a" : "u") : ""),
              padAct1, (padAct1 > 0 ? (padAln1 ? "a" : "u") : ""));
-    snprintf(artdbg, sizeof(artdbg), "Q%d A%d D%d X%d %dms(ok %dms %dx%d) O:%d/%d W%d@%d/%d/%d%c OE%u IX%d/%u/%u KL%u TF%u SX%u/%u SP%u/%u F%u/%u %s NR%u MT%u IO%d/%d",
-             q, a, d, cacheDebugDropped(), lastMs, okMs, w, h,
+    char scan[32];
+    bdmScanStatus(scan, sizeof(scan));
+    unsigned int stageMs;
+    const char *stage = cacheDebugStage(&stageMs);
+    snprintf(artdbg, sizeof(artdbg), "%sQ%d A%d D%d X%d %s%u %dms(ok %dms %dx%d) O:%d/%d W%d@%d/%d/%d%c OE%u IX%d/%u/%u KL%u TF%u SX%u/%u SP%u/%u F%u/%u %s NR%u MT%u IO%d/%d",
+             scan, q, a, d, cacheDebugDropped(), stage, stageMs, lastMs, okMs, w, h,
              gTexLastOpenMs, gTexLastMissOpenMs, wOpen, wPend, wMenu, wBgm, wMiss ? 'm' : 'h', gTexStagedOpenNonEnoent, ixDirs, ixAbsent, ixFailed, cacheDebugKeyTooLong(), cacheDebugTransientFail(), sxStale, sxFull, spLastMs, spMaxMs,
              (unsigned)(fLast / 1000), (unsigned)(fWorst / 1000),
              actBuf, (unsigned)padNR, (unsigned)padEmpty,

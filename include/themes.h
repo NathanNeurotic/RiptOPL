@@ -56,6 +56,8 @@ typedef struct
     // Background: the cache entry of the last game art it drew, kept on screen while the next game's art loads
     int lastCacheId;
     int lastUid;
+    int lastMode;
+    int lastItemId;
     int infoArtworkHoldFrame;
 
     // Background of a main page with User Wallpaper on: the theme's picture, drawn instead of defaultTexture (and

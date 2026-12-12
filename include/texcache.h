@@ -64,6 +64,7 @@ typedef struct
     // 1 when the picture is a PSBBN Art Database one (Cover Art PSBBN: ART/PSBBN/<id>): square key art with no logo
     // strip, which Cover Shape crops to the box without a logo trim (cacheIsPsbbnArt).
     unsigned char psbbn;
+    short sourceMode; // the same filename can be present on one page and absent on another
 } cache_entry_t;
 
 // A PS1 row's cache_id when its disc-id art AND its name art are both parked absent in the current
@@ -93,11 +94,11 @@ public:
     /// Mark slot `i` (if it is still the row's) as the row's name fallback.
     void markFallback(int i, int uid);
     /// The decoded texture of any slot keyed `value`, or NULL. Never claims a slot or queues a load.
-    GSTEXTURE *residentByValue(const char *value);
+    GSTEXTURE *residentByValue(short mode, const char *value);
     /// A row that holds no live slot (a list rebuild, an ISO/VCD toggle) re-finds a slot keyed `name`
     /// that some row already settled on as its name fallback, and takes it over: 1 when it did, with
     /// *tex the art (NULL while it is still loading, or when *cacheId became CACHE_ID_PS1_BOTH_ABSENT).
-    int adoptFallback(const char *name, int *cacheId, int *uid, GSTEXTURE **tex);
+    int adoptFallback(short mode, const char *name, int *cacheId, int *uid, GSTEXTURE **tex);
     /// directory prefix for this cache (if any)
     char *prefix() const { return prefix_; }
     int isPrefixRelative() const { return isPrefixRelative_; }
@@ -230,6 +231,7 @@ GSTEXTURE *cacheLookupTexture(image_cache_t *cache, int *cacheId, int *UID);
  */
 void cacheDebugCounters(int *queued, int *active, int *refused, int *done);
 int cacheDebugDropped(void);
+const char *cacheDebugStage(unsigned int *elapsedMs);
 
 /** Debug HUD: rows whose value did not fit cache_entry_t.key, and which therefore get none of the
  * reunion or the absence memo. Should be 0; see the field comment for what a non-zero value costs. */
@@ -311,17 +313,8 @@ static inline void cacheCancelPendingImageLoads(void)
 {
 }
 
-// Abandon every cover ALREADY QUEUED, because the view they belong to is being thrown away.
-//
-// Distinct from the per-row cancellation inside the loader, which keys on a row having scrolled away
-// (its lastUsed stamp going stale). A view toggle discards every row at once WITHOUT any of them
-// scrolling, so the stamps stay fresh and not one of those covers is cancelled -- they sit FIFO
-// ahead of the list rebuild on the single shared IO worker, and the page cannot become correct until
-// the device has served every cover for the view being discarded.
-//
-// Re-armable, unlike cacheShutdownArtLoads() below: this is a normal in-session event. Cheap, and
-// safe from the GUI thread -- it takes no lock and touches one counter. Each dropped request
-// releases its cache slot properly on the way out.
+// Drop queued covers on a page change. The worker retains ownership of a
+// running read and observes the abort at the next safe boundary.
 void cacheDropQueuedArt(void);
 
 // Stop servicing queued cover art for the rest of the process. TEARDOWN ONLY.

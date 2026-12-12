@@ -1,6 +1,7 @@
 // Cover-art worker state: wake and selection-focus tracking. Split out of texcache.cpp.
 #include "include/opl.h"
 #include "include/artworker.h"
+#include "include/texcache.h"
 #include "include/gamesource.h"
 #include "include/sound.h"
 
@@ -32,6 +33,11 @@ void ArtWorker::updateFocus(item_list_t *list, const char *value)
     if (focusList == list && focusLen == len && focusHash == hash)
         return;
 
+    // A new device cannot adopt this page's warmed neighbours. Release their
+    // slots immediately, without waiting for an outstanding device RPC.
+    if (focusList && focusList != list)
+        cacheDropQueuedArt();
+
     focusList = list;
     focusLen = len;
     focusHash = hash;
@@ -61,7 +67,7 @@ void ArtWorker::updateFocus(item_list_t *list, const char *value)
     } else
         bgmFocusGame(NULL);
 
-    // Do not forcibly kill the running request here. It may be a warmed neighbor that just became the
+    // Within one list keep the running request. It may be a warmed neighbor that just became the
     // selected cover; its priority lookup below will adopt it into this new epoch. If it is truly
     // obsolete, cacheLoadImage drops it before IO when possible; a whole-file RPC already in flight
     // remains intentionally unkillable for device/RPC safety.

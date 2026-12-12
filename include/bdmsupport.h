@@ -40,8 +40,6 @@ typedef struct
     char bdmDeviceRoot[BDM_DEVICE_ROOT_MAX]; // Device root used for filesystem access, currently the massN: compatibility root.
     char bdmPrefix[BDM_PREFIX_MAX];          // Full path to the folder where all the games are.
     int bdmULSizePrev;
-    time_t bdmModifiedCDPrev;
-    time_t bdmModifiedDVDPrev;
     int bdmGameCount;
     base_game_info_t *bdmGames;
     // #120: the PS2 (ISO) and PS1 (VCD) views must NOT share one backing store -- BDM was the last
@@ -67,6 +65,7 @@ typedef struct
     unsigned char ThemesLoaded;
     unsigned char LanguagesLoaded;
     unsigned char FoldersCreated;
+    unsigned char connectScanPending; // first list queued behind the other slot probes
     unsigned char ForceRefresh;
     // Set the first time this slot's massN: root answers Dopen, INDEPENDENTLY of whether the
     // identity ioctl has answered yet. bdmPrefix cannot serve this purpose: it is only written once
@@ -232,5 +231,6 @@ int bdmReadDriverName(int dir, char *driverName, int driverNameLength);
  * private bdm_device_data_t, which a background rescan rewrites.
  */
 int bdmModeIsSIO2(int mode);
+void bdmScanStatus(char *out, int size);
 const char *bdmModeMountedRoot(int mode); // "massN:" of a mounted, identified BDM slot, else NULL
 #endif

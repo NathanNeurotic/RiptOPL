@@ -178,6 +178,7 @@ typedef struct
 
 static volatile int *gTexAbortFlag;
 static int gTexAbortThreadId = -1;
+static bool gTexSio2;
 
 static texture_t internalDefault[TEXTURES_COUNT] = {
     {LOAD0_ICON, "load0", &load0_png},
@@ -420,8 +421,9 @@ static int texLoadAbortRequested(void)
     return gTexAbortFlag != NULL && gTexAbortThreadId == GetThreadId() && *gTexAbortFlag != 0;
 }
 
-void texSetLoadAbortFlag(volatile int *abortRequested)
+void texSetLoadAbortFlag(volatile int *abortRequested, bool sio2)
 {
+    gTexSio2 = sio2;
     gTexAbortFlag = abortRequested;
     gTexAbortThreadId = abortRequested != NULL ? GetThreadId() : -1;
 }
@@ -1219,10 +1221,10 @@ void texPrepareArtForDisplay(GSTEXTURE *texture, int background)
 
 // One PNG art name without extension. Use the device's actual case when indexed;
 // otherwise issue exactly one .png lookup (UDPFS/SMB deliberately skip the index).
-static int texFindArt(GSTEXTURE *texture, const char *stem)
+static int texFindArt(GSTEXTURE *texture, const char *stem, bool direct)
 {
     char filePath[256];
-    int found = artIndexFindPicture(stem, filePath, sizeof(filePath));
+    int found = direct ? -1 : artIndexFindPicture(stem, filePath, sizeof(filePath));
     if (found == 0)
         return ERR_BAD_FILE;
     if (found == 1)
@@ -1230,7 +1232,7 @@ static int texFindArt(GSTEXTURE *texture, const char *stem)
 
     if (snprintf(filePath, sizeof(filePath), "%s.png", stem) >= (int)sizeof(filePath))
         return ERR_BAD_FILE;
-    if (!artIndexMayExist(filePath))
+    if (!direct && !artIndexMayExist(filePath))
         return ERR_BAD_FILE;
     return texLoad(texture, filePath);
 }
@@ -1268,6 +1270,10 @@ int texArtAlias(const char *stem, char *out, int outSize)
 // this; theme images stay on texDiscoverLoad's single .png probe.
 int texDiscoverArt(GSTEXTURE *texture, const char *path)
 {
+    // Use the bus captured at enqueue. Never reclassify a live slot on the
+    // worker. MX4SIO can open a PNG on FAT without listing the entire ART
+    // directory over the pad bus. MMCE and other mass devices stay indexed.
+    const bool direct = gTexSio2 && gTexAbortThreadId == GetThreadId() && !strncmp(path, "mass", 4);
     char filePath[256];
     int result;
 
@@ -1282,14 +1288,14 @@ int texDiscoverArt(GSTEXTURE *texture, const char *path)
         if (snprintf(filePath, sizeof(filePath), "%.*s%c" ART_PSBBN_SUFFIX "%c%.*s", dirLen, path, *base, *base, (int)(len - tail - dirLen - 1), base + 1) >=
             (int)sizeof(filePath))
             return ERR_BAD_FILE;
-        result = texFindArt(texture, filePath);
+        result = texFindArt(texture, filePath, direct);
         return (result >= 0) ? 0 : result;
     }
-    result = texFindArt(texture, path);
+    result = texFindArt(texture, path, direct);
     if (result != ERR_BAD_FILE || texLoadAbortRequested())
         return (result >= 0) ? 0 : result;
     if (texArtAlias(path, filePath, sizeof(filePath)))
-        result = texFindArt(texture, filePath);
+        result = texFindArt(texture, filePath, direct);
     return (result >= 0) ? 0 : result;
 }
 

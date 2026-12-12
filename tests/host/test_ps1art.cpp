@@ -67,7 +67,7 @@ u32 tarRead(TarKind, const TarEntryBase *, void *, u32) { return 0; }
 int texLoadFromMemory(GSTEXTURE *, const void *, u32) { return -1; }
 void texPrepareArtForDisplay(GSTEXTURE *, int) {}
 int texArtAlias(const char *, char *, int) { return 0; }
-void texSetLoadAbortFlag(volatile int *) {}
+void texSetLoadAbortFlag(volatile int *, bool) {}
 void texFree(GSTEXTURE *texture)
 {
     free(texture->Mem);
@@ -400,6 +400,29 @@ int main()
         free(uids);
     }
 
+    // A missed ID on one drive must not park the same ID on another, nor can
+    // that second drive's successful read supply art for the original miss.
+    {
+        resetRows();
+        FakeSource other;
+        other.mode = source.mode + 1;
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 5);
+        int slot = -1, uid = 0;
+        char id[] = "SLUS_000.01";
+        FakeSource::gIdArt = 0;
+        CHECK(!cacheGetTexture(cache, &source, &slot, &uid, id));
+        drainWorker();
+        CHECK(!cacheGetTexture(cache, &source, &slot, &uid, id));
+        int second = -1, secondUid = 0;
+        FakeSource::gIdArt = 1;
+        CHECK(!cacheGetTexture(cache, &other, &second, &secondUid, id));
+        drainWorker();
+        CHECK(cacheGetTexture(cache, &other, &second, &secondUid, id));
+        slot = -1;
+        CHECK(!cacheGetTexture(cache, &source, &slot, &uid, id));
+        cacheDestroyCache(cache);
+    }
+
     // Cover Art PSBBN: a game's ART/PSBBN picture is read first and marked as one (Cover Shape crops it without a
     // logo trim); a game with none there gets its Normal cover, not marked. Normal never asks for a PSBBN picture.
     {
@@ -433,13 +456,13 @@ int main()
         cacheNewGeneration();
         image_cache_t *next = cacheInitCache(0, "ART", 1, "COV", 5);
         cacheDestroyCache(cache);
-        CHECK(next->residentByValue(id) != NULL && cacheIsPsbbnArt(next->residentByValue(id))); // the mark moves too
-        CHECK(next->residentByValue(name) != NULL);
+        CHECK(next->residentByValue(source.mode, id) != NULL && cacheIsPsbbnArt(next->residentByValue(source.mode, id))); // the mark moves too
+        CHECK(next->residentByValue(source.mode, name) != NULL);
         cacheDropCoversOnNextLoad();
         cacheNewGeneration();
         image_cache_t *after = cacheInitCache(0, "ART", 1, "COV", 5);
         cacheDestroyCache(next);
-        CHECK(after->residentByValue(id) == NULL && after->residentByValue(name) == NULL);
+        CHECK(after->residentByValue(source.mode, id) == NULL && after->residentByValue(source.mode, name) == NULL);
         cacheDestroyCache(after);
 
         // A read fault on the PSBBN picture is not its absence: the cover is not parked missing (nor drawn from the

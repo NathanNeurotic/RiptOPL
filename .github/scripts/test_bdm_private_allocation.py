@@ -60,8 +60,8 @@ typedef struct {
     menu_item_t menuItem;
 } opl_io_module_t;
 typedef struct {
-    int bdmULSizePrev, bdmModifiedCDPrev, bdmModifiedDVDPrev;
-    int bdmGameCount, bdmPs1GameCount, FoldersCreated, bdmDeviceType;
+    int bdmULSizePrev;
+    int bdmGameCount, bdmPs1GameCount, FoldersCreated, connectScanPending, bdmDeviceType;
     int ps1Scanned, ps1ScanFailed, ps1ScanRetries, ps1RetryPass;
     int bdmHddIsLBA48, ataHighestUDMAMode, bdmDeviceTick;
     void *bdmGames, *bdmPs1Games;
