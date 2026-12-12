@@ -25,7 +25,7 @@ static int testOpen(const char *path, int flags, ...)
     va_start(ap, flags);
     int mode = (flags & O_CREAT) ? va_arg(ap, int) : 0;
     va_end(ap);
-    if (g_openEio) {
+    if (g_openEio == 1 || (g_openEio == 2 && !(flags & O_CREAT))) {
         errno = EIO;
         return -1;
     }
@@ -105,6 +105,17 @@ int main()
         mcfFinish(&b, 0);
         CHECK(slurp(p) == "keep me");
     }
+
+    // Backup reads fail but O_TRUNC would succeed. Neither replacement nor rollback may touch the file.
+    g_openEio = 2;
+    CHECK(mcfReplaceFile(p, "new", 3) == -3);
+    g_openEio = 0;
+    CHECK(slurp(p) == "keep me");
+
+    const std::string large(kMcfBackupMax + 1, 'x');
+    CHECK(mcfReplaceFile(p, large.data(), (int)large.size()) == 0);
+    CHECK(mcfReplaceFile(p, "new", 3) == -3);
+    CHECK(slurp(p) == large);
 
     // zero-length writes are never issued, and an empty file is fine
     CHECK(mcfWriteAll(-1, "x", 1) == 0);

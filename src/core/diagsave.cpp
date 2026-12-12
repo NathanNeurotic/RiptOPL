@@ -45,8 +45,13 @@ int diagSaveReport(const char *dir, char *path, int pathSize, int (*writeSummary
     // On a memory card: both path spellings, whole writes, and the previous DIAG.TXT back if this one fails (#749).
     mcf_backup_t backup;
     const int card = mcfIsCardPath(path);
-    if (card)
+    if (card) {
         mcfBackup(&backup, path);
+        if (!backup.usable) {
+            diagLog("Save Diagnostics: cannot back up %s", path);
+            return 0;
+        }
+    }
     if ((fd = mcfOpenWrite(path, O_WRONLY | O_CREAT | O_TRUNC, NULL, 0)) < 0) {
         diagLog("Save Diagnostics: cannot open %s (errno %d)", path, errno);
         if (card)
