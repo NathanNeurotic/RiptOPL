@@ -66,7 +66,7 @@ and a message says why. The info pages keep the theme's own background, and per-
 scene over the built-in PSBBN backdrop and per-game background art, and over the Start menu, settings
 and dialog plasma. Foreground elements stay above the effect. Launching a game or app adds a 0.7-second
 convergence before the fade. **Off** keeps the static backdrops and original fade. On by default and
-saved as `ambient_effects=1`. Scene geometry adapted from Launchstation's Crystal theme.
+saved as `ambient_effects=1`.
 *Not yet tested on hardware.*
 
 In the flow views, Left/Right browse covers. Coverflow shows devices in a left vertical list and

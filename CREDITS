@@ -236,7 +236,6 @@ Contributor:
     screen to RiptOPL's renderer. Thank you for sharing your work with us.
 
   - Launchstation, by NathanNeurotic and contributors
-    https://github.com/NathanNeurotic/Launchstation
     The ambient background's orb, crystal-cap and star geometry is adapted from
     Launchstation's Crystal theme (`src/dash_bg.c`, BSD Zero Clause License). The
     seamless timing and launch convergence are implemented for RiptOPL's renderer.
@@ -317,7 +316,6 @@ Davood TiTaN, Volventura, Windows10User2 and Rmarinho01
 
 Windows10User2 - extensive real-hardware testing, regression reports and follow-up
 verification of network loaders, language updates, settings and device discovery.
-https://github.com/NathanNeurotic/Launchstation/issues/467
 
 Code credit:
   - GDX-X - artwork lookahead and Info screen artwork loading (PR #703).

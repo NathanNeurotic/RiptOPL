@@ -11,8 +11,8 @@ boot better under Neutrino, or for users who prefer Neutrino's loader and its la
 The Start menu's **Launch Disc** continues to launch with the native PS2 route.
 Choose **Launch Disc with Neutrino** to select **Neutrino** for original PS2 CDs
 and DVDs or **Neutrino (ESR)** for an ESR-patched DVD. The selection applies to
-that launch only. The separate RetroAchievements disc entry and Launchstation's
-existing disc arguments continue to use the native disc path.
+that launch only. The separate RetroAchievements disc entry and disc launches
+requested through launch arguments continue to use the native disc path.
 
 Neutrino uses the existing installation search and its own optical drive:
 `-bsd=no -dvd=no -elf=auto` for originals, or `-bsd=no -dvd=esr -elf=auto`

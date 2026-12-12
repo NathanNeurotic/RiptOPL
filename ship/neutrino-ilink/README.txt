@@ -4,7 +4,7 @@ RiptOPL's former Neutrino i.LINK pair (no longer shipped)
 Kits built before 2026-12-05 replaced neutrino/modules/iLinkman.irx and IEEE1394_bd_mini.irx
 with these two files, RiptOPL's modified pair (modules/ilink/). With them FifthFox's
 i.LINK drive was not found after a game's IOP reset, while the stock PS2SDK pair (the
-one the menu and Ember load) finds it. Every kit (and Launchstation's) now keeps
+one the menu and Ember load) finds it. Every kit now keeps
 Neutrino's own two files, unchanged.
 
 These files stay only so a Neutrino launch can recognise a folder that still holds
