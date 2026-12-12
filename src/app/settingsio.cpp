@@ -1464,6 +1464,15 @@ void resolveBootDirToMass(void)
                         if (fd < 0)
                             continue;
                         close(fd);
+                        if (slot == 0) {
+                            probe[4] = '1';
+                            fd = open(probe, O_RDONLY);
+                            if (fd >= 0) {
+                                close(fd);
+                                diagLog("settings: ambiguous MMCE boot ELF on both slots");
+                                return;
+                            }
+                        }
                     } else {
                         DIR *dir = opendir(root);
                         if (dir == NULL)

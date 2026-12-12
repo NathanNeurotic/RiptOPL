@@ -169,6 +169,18 @@ int fileXioMount(const char *, const char *partition, int) {
     return 0;
 }
 int fileXioUmount(const char *) { return 0; }
+static int opens, sleeps, reads, closes;
+static void DelayThread(int) { sleeps++; }
+static int fileXioOpen(const char *p, int flags, int) {
+    assert(flags == 1 && (!strncmp(p, "mmce1:", 6) || !strncmp(p, "mass0:", 6)));
+    return ++opens <= 3 ? -1 : 5;
+}
+static int fileXioRead(int, void *buf, int n) {
+    ++reads;
+    memset(buf, 0, n);
+    return n > 64 ? 64 : n;
+}
+static void fileXioClose(int) { closes++; }
 static int unidentified;
 static void diagLog(const char *, ...) { unidentified++; }
 @APA_BOOT_PARSER@
@@ -202,6 +214,17 @@ int main() {
     setBootDir("mmce1:/APPS/APP_RIPTOPL/RIPTOPL.ELF");
     SuTarget mmce;
     assert(suResolveTarget(mmce, false) && !mmce.apa && !strcmp(mmce.path, "mmce1:/APPS/APP_RIPTOPL/RIPTOPL.ELF"));
+    const char *removable[] = {"mmce1:/APPS/APP_RIPTOPL/RIPTOPL.ELF", "mass0:/APPS/RIPTOPL.ELF"};
+    for (const char *path : removable) {
+        setBootDir(path);
+        assert(suResolveTarget(mmce, false) && !strcmp(mmce.path, path));
+        opens = sleeps = reads = closes = 0;
+        assert(suReadBootFormat(mmce) == SU_ELF_UNKNOWN); // never accept a bad header
+        assert(opens == 4 && sleeps == 3 && reads == 8 && closes == 1);
+    }
+    opens = -100;
+    sleeps = 0;
+    assert(suReadBootFormat(mmce) == SU_ELF_UNKNOWN && sleeps == 20);
     puts("APA update target survives settings-home transitions and reuses a same-partition pfs0 mount");
     return 0;
 }
@@ -751,7 +774,7 @@ def main():
         opl = (ROOT / "src/app/opl.cpp").read_text(encoding="utf-8")
         set_boot = opl[opl.index("static void setBootDir("):]
         set_boot = set_boot[:set_boot.index("\n}\n") + 2]
-        target = updater[updater.index("static int suIsMc("):updater.index("static int suReadBootFormat(")]
+        target = updater[updater.index("static int suIsMc("):updater.index("static bool suSelectAsset(")]
         target_driver = TARGET_DRIVER.replace("@APA_BOOT_PARSER@", parser).replace("@SET_BOOT_DIR@", set_boot).replace("@TARGET_RESOLVER@", target)
         (tmp / "target-driver.cpp").write_text(target_driver)
         target_exe = tmp / ("target-driver.exe" if os.name == "nt" else "target-driver")
