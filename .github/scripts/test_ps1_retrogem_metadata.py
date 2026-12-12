@@ -34,7 +34,7 @@ def function(source, signature):
 
 klass = re.search(r'class VcdSupport\n\{.*?\n\};', vcd_h, re.S).group()
 row_enum = re.search(r'enum\s*\{\s*PS1_ROW_VCD.*?\};', vcd_h, re.S).group()
-memo = vcd[vcd.index('constexpr int VCD_ID_PROBE_BUDGET'):vcd.index('int ps1RowIdCached(')]
+memo = vcd[vcd.index('constexpr int VCD_ID_MEMO_MAX'):vcd.index('int ps1RowIdCached(')]
 memo += function(vcd, 'int ps1RowIdCached(')
 memo += '\n' + function(vcd, 'bool ps1RowIdResolve(')
 extract = function(vcd, 'int vcdExtractGameId(')
@@ -104,7 +104,11 @@ static int fileXioUmount(const char *slot) {
 @CLASS@
 VcdSupport gVcdSupport;
 void ps1RowIdRequest(const char *, int, const char *, bool foreground = false);
+static unsigned comparisons;
+static int compareNames(const char *a, const char *b) { ++comparisons; return strcmp(a,b); }
+#define strcmp compareNames
 @MEMO@
+#undef strcmp
 static void run(void) { void (*fn)(void) = queued; queued = NULL; assert(fn != NULL); fn(); }
 static const char *cached(const char *name, int kind) { static char id[VCD_ID_MAX]; return ps1RowIdCached(name, kind, id, sizeof(id), NULL) ? id : NULL; }
 static const char *cachedOn(const char *name, int kind, const char *root) { static char id[VCD_ID_MAX]; return ps1RowIdCached(name, kind, id, sizeof(id), root) ? id : NULL; }
@@ -306,11 +310,14 @@ int main(void)
 
     // Saturate the scan memo. Ordinary scans and speculative requests cannot evict it.
     vcdInvalidateGameIds();
+    comparisons = 0; /* count actual string comparisons during registration */
     for (int i = 0; i < VCD_ID_MEMO_MAX; ++i) {
         char name[32];
         snprintf(name, sizeof(name), "Library %d", i);
         gVcdSupport.noteScanDir(name, "mass0:/POPS");
     }
+    printf("PS1 index: %u comparisons registering %d rows\n", comparisons, VCD_ID_MEMO_MAX);
+    assert(comparisons < 16 * VCD_ID_MEMO_MAX);
     gVcdSupport.noteScanDir("Overflow", "mmce1:/POPS9");
     assert(gVcdSupport.rowIdCached("Overflow", PS1_ROW_VCD, id, sizeof(id), "mmce1:", true) == -2);
     calls = ioCalls;

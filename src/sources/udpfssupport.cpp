@@ -655,7 +655,10 @@ int UdpfsSource::needsUpdate(item_list_t *itemList)
         struct stat st;
         char path[256];
 
-        snprintf(path, sizeof(path), "%sCD", udpfsPrefix);
+        // Match sbReadList: changing a nested folder does not touch its parent.
+        const char *sub = folderGetSub(itemList->mode);
+        const char *sep = sub[0] ? "/" : "";
+        snprintf(path, sizeof(path), "%sCD%s%s", udpfsPrefix, sep, sub);
         if (stat(path, &st) != 0)
             st.st_mtime = 0;
         if (gUdpfsSupport.modifiedCDPrev_ != st.st_mtime) {
@@ -663,7 +666,7 @@ int UdpfsSource::needsUpdate(item_list_t *itemList)
             result = 1;
         }
 
-        snprintf(path, sizeof(path), "%sDVD", udpfsPrefix);
+        snprintf(path, sizeof(path), "%sDVD%s%s", udpfsPrefix, sep, sub);
         if (stat(path, &st) != 0)
             st.st_mtime = 0;
         if (gUdpfsSupport.modifiedDVDPrev_ != st.st_mtime) {

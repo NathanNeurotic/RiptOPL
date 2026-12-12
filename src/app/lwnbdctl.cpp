@@ -113,29 +113,6 @@ static int loadLwnbdSvr(int *teardownStarted)
     config.readonly = !gEnableWrite;
 
     /*
-     * Prove that the NIC can establish link and configuration while the live menu
-     * is still intact. In particular, an unplugged cable must not send the failure
-     * path through audioEnd(), unloadPads(), or the IOP reset used to restore a
-     * successfully-started server -- that is the reported freeze at the
-     * "NBD Server unloading..." screen (#307).
-     */
-    ethWasLoadedBeforePreflight = ethGetModulesLoaded();
-    ret = ethLoadInitModules();
-    if (ret != 0) {
-        if (!ethWasLoadedBeforePreflight)
-            shutdownLwnbdNetwork();
-        return ret;
-    }
-
-    /*
-     * If preflight brought up the stack solely for this check, return DEV9 to its
-     * prior ownership state. The normal post-teardown load below then starts from
-     * the same clean state as every other NBD launch.
-     */
-    if (!ethWasLoadedBeforePreflight)
-        shutdownLwnbdNetwork();
-
-    /*
      * Support cleanup invalidates device-owned lists used by art requests.
      * If the bounded drain cannot make that ownership safe, keep the live menu
      * intact and let the user retry.
@@ -162,6 +139,18 @@ static int loadLwnbdSvr(int *teardownStarted)
         return -1;
     }
 
+    // Check link before dismantling the menu (#307), after all cancellable drains.
+    // Keep this DEV9 reference until server shutdown. Releasing the last reference
+    // powers off the adapter, but a second load would reuse the resident drivers.
+    ethWasLoadedBeforePreflight = ethGetModulesLoaded();
+    ret = ethLoadInitModules();
+    if (ret != 0) {
+        if (!ethWasLoadedBeforePreflight)
+            shutdownLwnbdNetwork();
+        ioBlockOps(0);
+        return ret;
+    }
+
     *teardownStarted = 1;
 
     // deinit audio lib while nbd server is running
@@ -169,24 +158,17 @@ static int loadLwnbdSvr(int *teardownStarted)
 
     guiExecDeferredOps();
 
-    // Deinitialize all support without shutting down the HDD unit.
-    // NOTE(rebuild): the fork passes a 3rd "spare a second mode" argument here; this tree's
-    // deinitAllSupport is still the 2-arg form, so the call is adapted rather than copied.
-    deinitAllSupport(NO_EXCEPTION, IO_MODE_SELECTED_ALL);
+    deinitAllSupport(KEEP_NET_EXCEPTION, IO_MODE_SELECTED_ALL);
     clearErrorMessage(); /* At this point, an error might have been displayed (since background tasks were completed).
                             Clear it, otherwise it will get displayed after the server is closed. */
 
     unloadPads();
 
-    ret = ethLoadInitModules();
-    if (ret == 0) {
-        ret = sysLoadModuleBuffer(&ps2atad_irx, size_ps2atad_irx, 0, NULL); /* gHDDStartMode ? */
-        if (ret >= 0) {
-            ret = sysLoadModuleBuffer(&lwnbdsvr_irx, size_lwnbdsvr_irx, sizeof(config), (char *)&config);
-            if (ret >= 0)
-                ret = 0;
-        }
-    }
+    ret = sysLoadModuleBuffer(&ps2atad_irx, size_ps2atad_irx, 0, NULL);
+    if (ret >= 0)
+        ret = sysLoadModuleBuffer(&lwnbdsvr_irx, size_lwnbdsvr_irx, sizeof(config), (char *)&config);
+    if (ret >= 0)
+        ret = 0;
 
     if (ret != 0)
         shutdownLwnbdNetwork();
@@ -260,7 +242,11 @@ void handleLwnbdSrv()
     // prepare for lwnbd, display screen with info
     guiRenderTextScreen(_l(_STR_STARTINGNBD));
     if (loadLwnbdSvr(&teardownStarted) == 0) {
-        snprintf(temp, sizeof(temp), "%s", _l(_STR_RUNNINGNBD));
+        u8 ip[4], mask[4], gateway[4];
+        if (ethGetNetConfig(ip, mask, gateway) >= 0 && (ip[0] | ip[1] | ip[2] | ip[3]))
+            snprintf(temp, sizeof(temp), "%u.%u.%u.%u:10809\n%s", ip[0], ip[1], ip[2], ip[3], _l(_STR_RUNNINGNBD));
+        else
+            snprintf(temp, sizeof(temp), "%s", _l(_STR_RUNNINGNBD));
         guiMsgBox(temp, 0, NULL);
     } else
         guiMsgBox(_l(_STR_STARTFAILNBD), 0, NULL);

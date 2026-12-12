@@ -123,6 +123,8 @@ static unsigned int BdmGeneration = 1;
 /* ---- the world the two functions see ---- */
 static int view = LIB_VIEW_ISO;
 static const char *browseSub = "";
+static const char *mountedRoot;
+static const char *bdmModeMountedRoot(int mode) { (void)mode; return mountedRoot; }
 static int dirty;              /* SELECT / L3 pending */
 static int reusePending;
 static int deviceResults[64];  /* what bdmUpdateDeviceData returns, pass by pass (0 after the list) */
@@ -150,6 +152,11 @@ static int bdmUpdateDeviceData(item_list_t *itemList)
     (void)itemList;
     int r = deviceCalls < deviceResultCount ? deviceResults[deviceCalls] : 0;
     deviceCalls++;
+    if (r == 1) {
+        mountedRoot = "mass0:";
+        snprintf(((bdm_device_data_t *)itemList->priv)->bdmPrefix, 64, "%s", mountedRoot);
+        ((opl_io_module_t *)itemList->owner)->menuItem.visible = 1;
+    }
     return r;
 }
 static void sfxPlay(int id) { (void)id; }
@@ -203,6 +210,7 @@ static void reset(void)
     dev.bdmDeviceType = BDM_TYPE_USB;
     dev.bdmDeviceTick = (unsigned int)-1;
     owner.menuItem.visible = 0;
+    mountedRoot = NULL;
     view = LIB_VIEW_ISO;
     browseSub = "";
     dirty = 0;
@@ -279,6 +287,30 @@ static void selectStillRetries(void)
     CHECK(scans == 3 && messages == 2, "successful retry: %d scans / %d messages, want 3 / 2", scans, messages);
 }
 
+static void manualStartWithPendingView(void)
+{
+    for (int visible = 0; visible <= 1; ++visible) {
+        reset();
+        owner.menuItem.visible = visible;
+        view = LIB_VIEW_MIXED;
+        scanFails = 0;
+        dirty = 1;
+        deviceResults[0] = 0; /* identity not available on the first poll */
+        deviceResults[1] = 1;
+        deviceResultCount = 2;
+        pass();
+        CHECK(deviceCalls == 1 && !scans && !ps1Scans, "slot %d built a list without a device", visible);
+        pass();
+        CHECK(deviceCalls == 2 && scans == 1 && ps1Scans == 1 && !dirty,
+              "slot %d did not identify and build both lists on connect", visible);
+        pass();
+        CHECK(scans == 1 && ps1Scans == 1, "slot %d repeated the connect scan", visible);
+        dirty = 1;
+        pass();
+        CHECK(deviceCalls == 2 && scans == 2, "visible device must refresh without another identity probe");
+    }
+}
+
 static void identityWaitStillPolls(void)
 {
     reset();
@@ -317,6 +349,10 @@ static void subfolderAndPs1AreQuiet(void)
     connectDevice();
     for (int i = 0; i < 10; i++)
         pass();
+    CHECK(deviceCalls == 1, "a published PS1 page probed its slot %d times, want 1", deviceCalls);
+    BdmGeneration++;
+    pass();
+    CHECK(deviceCalls == 2, "PS1 must still check the slot on hotplug");
     CHECK(scans == 0 && messages == 0, "PS1 view: %d PS2 scans / %d messages, want 0 / 0", scans, messages);
 }
 
@@ -412,6 +448,7 @@ int main(void)
     failedScanRunsOnce();
     failedScanSaysWhere();
     selectStillRetries();
+    manualStartWithPendingView();
     identityWaitStillPolls();
     successIsQuiet();
     subfolderAndPs1AreQuiet();

@@ -267,14 +267,8 @@ static int vcdEntryCmp(const void *a, const void *b)
 // directory is the one that was actually opened and the filename is the one readdir just returned,
 // so the path is correct for both layouts by construction rather than by argument.
 //
-// The disc read is fenced three ways, because this runs on every list build:
-//   1. only reached when the free filename parse fails;
-//   2. every answer MEMOIZED for the session, hit AND miss, so a game is read at most once no matter
-//      how often a background rescan rebuilds the list;
-//   3. a per-scan budget caps how many discs one build may open, so a large badly-named library
-//      avoids opening a large library while populating the list. Selected rows outside the
-//      bounded memo can recover their exact directory and replace an old memo on demand.
-constexpr int VCD_ID_PROBE_BUDGET = 8; // discs opened per scan
+// Register paths without reading discs. Selected rows outside the bounded memo can recover
+// their exact directory and replace an old entry on demand.
 constexpr int VCD_ID_MEMO_MAX = 512;   // ids remembered for the session
 constexpr int VCD_ID_MAX_RETRIES = 3;  // transient read attempts before marking absent
 
@@ -288,7 +282,8 @@ typedef enum {
 
 struct vcd_id_memo
 {
-    vcd_id_memo *next;
+    vcd_id_memo *next; // insertion order for selected-row eviction
+    vcd_id_memo *bucketNext;
     char id[VCD_ID_MAX];     // resolved disc id; empty once absent
     char *dir;               // exact scan directory (or recorded APA partition for selected recovery)
     unsigned char kind;      // PS1_ROW_VCD (POPS dir) or PS1_ROW_CUE (device root)
@@ -330,10 +325,20 @@ static int vcdSameSourceRoot(const char *dirPath, const char *sourceRoot)
            dirPath[3] >= '0' && dirPath[3] <= '9' && sourceRoot[3] >= '0' && sourceRoot[3] <= '9';
 }
 
+// Index names only. Equal names across sources must still share a bucket so a
+// rootless lookup can reject ambiguous matches. The caller holds VcdMemoGuard.
+unsigned int VcdSupport::memoBucket(const char *name)
+{
+    unsigned int hash = 2166136261u;
+    while (*name)
+        hash = (hash ^ (unsigned char)*name++) * 16777619u;
+    return hash % MemoBuckets;
+}
+
 vcd_id_memo_t *VcdSupport::idMemoFind(const char *name, int kind, const char *sourceRoot)
 {
     vcd_id_memo_t *match = NULL;
-    for (vcd_id_memo_t *m = memoHead_; m != NULL; m = m->next) {
+    for (vcd_id_memo_t *m = memoBuckets_[memoBucket(name)]; m != NULL; m = m->bucketNext) {
         if (m->kind != kind || strcmp(m->name, name))
             continue;
         if (sourceRoot != NULL) {
@@ -407,9 +412,16 @@ void VcdSupport::noteScanDir(const char *name, const char *dirPath, int kind, bo
             if (replace != NULL) {
                 victim = *replace;
                 *replace = victim->next;
+                vcd_id_memo_t **link = &memoBuckets_[memoBucket(victim->name)];
+                while (*link != victim)
+                    link = &(*link)->bucketNext;
+                *link = victim->bucketNext;
                 memoCount_--;
             }
             if (replace != NULL || (existing == NULL && memoCount_ < VCD_ID_MEMO_MAX)) {
+                const unsigned int bucket = memoBucket(name);
+                m->bucketNext = memoBuckets_[bucket];
+                memoBuckets_[bucket] = m;
                 m->next = memoHead_;
                 memoHead_ = m;
                 memoCount_++;
@@ -432,6 +444,7 @@ void VcdSupport::invalidateGameIds()
     DIntr();
     vcd_id_memo_t *m = memoHead_;
     memoHead_ = NULL;
+    memset(memoBuckets_, 0, sizeof(memoBuckets_));
     memoCount_ = 0;
     memoEpoch_++;
     idReqPending_ = 0;
@@ -1671,26 +1684,31 @@ int vcdSafeWriteFile(const char *dstPath, const void *buf, int len)
     char *backup = NULL;
     int backupLen = 0;
     if (isMc) {
+        errno = 0;
         int rfd = open(dstPath, O_RDONLY);
-        if (rfd < 0 && altPath[0] != '\0')
+        bool absent = rfd < 0 && errno == ENOENT;
+        if (rfd < 0 && altPath[0] != '\0') {
+            errno = 0;
             rfd = open(altPath, O_RDONLY);
+            absent = absent && errno == ENOENT;
+        }
+        // Never truncate a card file unless we can restore it or confirmed it is absent.
+        if (rfd < 0 && !absent)
+            return -3;
         if (rfd >= 0) {
             int sz = lseek(rfd, 0, SEEK_END);
-            if (sz > 0 && sz <= 4096 && lseek(rfd, 0, SEEK_SET) == 0) {
-                backup = (char *)malloc(sz);
+            if (sz >= 0 && sz <= 4096 && lseek(rfd, 0, SEEK_SET) == 0) {
+                backup = (char *)malloc(sz ? sz : 1);
                 if (backup != NULL) {
-                    int got = 0, rd = 0;
-                    while (got < sz && (rd = read(rfd, backup + got, sz - got)) > 0)
-                        got += rd;
-                    if (got == sz)
-                        backupLen = sz;
-                    else {
-                        free(backup);
-                        backup = NULL;
-                    }
+                    int rd;
+                    while (backupLen < sz && (rd = read(rfd, backup + backupLen, sz - backupLen)) > 0)
+                        backupLen += rd;
                 }
             }
-            close(rfd);
+            if (close(rfd) < 0 || backup == NULL || backupLen != sz) {
+                free(backup);
+                return -3;
+            }
         }
     }
 
@@ -2752,14 +2770,18 @@ static int vcdPopsUdpfsConfigPath(const char *name, char *path, int pathSize)
     return -3;
 }
 
-static int vcdWritePopsUdpfsFile(const char *path, const void *data, int size)
+static int vcdWritePopsUdpfsFile(const char *path, const void *data, int size, bool installing = false)
 {
     char verify[256];
     int result = vcdSafeWriteFile(path, data, size);
     if (result != 0)
         return result;
-    if (vcdReadNetFile(path, verify, sizeof(verify)) != size || memcmp(verify, data, size) != 0)
+    if (vcdReadNetFile(path, verify, sizeof(verify)) != size || memcmp(verify, data, size) != 0) {
+        // Only discard a new file we actually wrote. A refused write may hide an existing DAT.
+        if (installing)
+            unlink(path);
         return -3;
+    }
     return 0;
 }
 
@@ -2802,9 +2824,9 @@ int vcdInstallPopsUdpfsNet(const char *popsDir)
                 return -3;
             closedir(retryDir);
         }
-        int result = vcdWritePopsUdpfsFile(dst, data, size);
+        int result = vcdWritePopsUdpfsFile(dst, data, size, true);
         if (result != 0) {
-            unlink(dst); // only this call's newly created file
+            LOG("[POPSTARTER] could not install %s (%d)\n", dst, result);
             return result;
         }
         LOG("[POPSTARTER] installed %s from %s\n", dst, src);

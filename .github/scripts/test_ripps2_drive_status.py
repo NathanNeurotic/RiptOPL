@@ -70,6 +70,24 @@ static ssize_t checkedWrite(int fd, const void *buf, size_t n)
     return write(fd, buf, n);
 }
 #define write checkedWrite
+#include <errno.h>
+#include <fcntl.h>
+#include <string.h>
+static int denyBackup, cardWrites;
+static int cardOpen(const char *p, int flags, ...)
+{
+    if (!strncmp(p, "mc0:", 4)) {
+        if (flags & O_TRUNC)
+            ++cardWrites;
+        else if (denyBackup) {
+            errno = p[4] == '/' ? EIO : ENOENT;
+            return -1;
+        }
+        p = "./OPL/DIAG.TXT";
+    }
+    return open(p, flags, 0666);
+}
+#define open cardOpen
 typedef unsigned int u32;
 #define OPL_VERSION "test"
 ''' + "\n".join(re.findall(r"^#define MMCE_GAMEID_\w+.*$", read("include/mmcesupport.h"), re.M)) + "\n" + function(read("include/mmcesupport.h"), "static inline const char *mmceGameIdModeLabel(") + r'''
@@ -179,6 +197,18 @@ int main(void)
         assert(strstr(file, expected) && strstr(file, "POPSTARTER fallback: game device, then memory card\r\n"));
     }
     remove(path);
+
+    /* A failed backup must prevent a destructive open, even when the alias reports ENOENT. */
+    denyBackup = 1;
+    assert(!diagSave("mc0:/OPL", path, sizeof(path)) && !cardWrites);
+    denyBackup = 0;
+    assert(diagSave("mc0:/OPL", path, sizeof(path)) && cardWrites == 1);
+    assert(diagSave("mc0:/OPL", path, sizeof(path)) && cardWrites == 2);
+    FILE *large = fopen("./OPL/DIAG.TXT", "wb");
+    assert(large && fwrite(file, 1, sizeof(file), large) == sizeof(file));
+    fclose(large);
+    assert(!diagSave("mc0:/OPL", path, sizeof(path)) && cardWrites == 2);
+    remove("./OPL/DIAG.TXT");
 
     /* an unwritable folder: 0, and the path still says where */
     assert(diagSave("./no/such/dir/", path, sizeof(path)) == 0 && !strcmp(path, "./no/such/dir/DIAG.TXT"));

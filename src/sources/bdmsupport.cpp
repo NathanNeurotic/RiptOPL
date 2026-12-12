@@ -1876,7 +1876,9 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     // mmceNeedsUpdate checks it first). Otherwise a device already scanned this BdmGeneration -- which
     // every USB stick is, the moment its ISO list loads -- short-circuits at the gate and never
     // rescans, leaving the VCD (PS1/POPSTARTER) list permanently empty on USB/BDM while MMCE worked.
-    if (host::library().consumeDirty(itemList->mode)) {
+    // Manual start can inherit a pending view before the slot has an identity (#775).
+    // Only an already published device can rebuild without a presence check.
+    if (pOwner && pOwner->menuItem.visible && bdmModeMountedRoot(itemList->mode) && host::library().consumeDirty(itemList->mode)) {
         if (!host::library().viewCanReusePending(itemList->mode))
             pDeviceData->ps1Scanned = 0;
         pDeviceData->ps1ScanRetries = 0;
@@ -1912,7 +1914,12 @@ int BdmSource::needsUpdate(item_list_t *itemList)
         pDeviceData->ps1RetryPass = 1 + host::library().listViewActive(itemList); // the view it was meant for
         return 1;
     }
-    if (pDeviceData->bdmDeviceTick >= 0 && (unsigned int)pDeviceData->bdmDeviceTick == BdmGeneration && pDeviceData->bdmULSizePrev != -2) {
+    // A PS1-first boot never scans CD/DVD, so its PS2 size sentinel stays at -2.
+    // Only spare a published complete page. Hidden slots and disconnect retries still probe.
+    const bool ps1Ready = pOwner && pOwner->menuItem.visible && pDeviceData->ps1Scanned && !pDeviceData->ps1ScanFailed &&
+                          host::library().listViewActive(itemList) == LIB_VIEW_PS1;
+    if (pDeviceData->bdmDeviceTick >= 0 && (unsigned int)pDeviceData->bdmDeviceTick == BdmGeneration &&
+        (pDeviceData->bdmULSizePrev != -2 || ps1Ready)) {
         if (pOwner != NULL && pOwner->menuItem.visible == 0)
             return 0;
         // While a network page is inside its disconnect grace window (bdmMissCount > 0, set by the
@@ -1963,8 +1970,10 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     if (result == -1) {
         sfxPlay(SFX_BD_DISCONNECT);
         return result;
-    } else if (result == 1)
+    } else if (result == 1) {
         sfxPlay(SFX_BD_CONNECT);
+        host::library().consumeDirty(itemList->mode); // the connect scan includes the pending view
+    }
 
     // Belt-and-suspenders: never create the library tree at an empty prefix (= the CWD/boot folder).
     // A read-only server would acknowledge the folders and drop them.
