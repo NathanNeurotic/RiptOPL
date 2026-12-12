@@ -52,6 +52,9 @@ int vcdPopsPartitionTitleOffset(const char *label);
 // The PS1 id cache file (include/ps1idcache.h): <device>ps1games.bin for POPS rows, and
 // <device>EMBER/ps1games.bin for Ember rows.
 #define PS1_ID_CACHE_FILE "ps1games.bin"
+// How often a scan that keeps reading new discs writes the ids it has read so far (ps1CacheSave), as the PS2 scan
+// does with games.bin. Uses clock(): include <time.h>.
+#define PS1_SCAN_SAVE_INTERVAL (5 * CLOCKS_PER_SEC)
 
 // Which PS1 core a memo row belongs to (original #1049). The two libraries can hold the same display
 // name (one game kept for both cores is the expected case), so the memo keys on name AND kind.
@@ -336,7 +339,6 @@ public:
 
     // What settleRowId did with a row.
     enum {
-        PS1_SETTLE_DEFERRED = 0,  // the row needs a disc read and none was allowed
         PS1_SETTLE_KNOWN = 1,     // answered without a read (the name carries the id, or the cache knew it)
         PS1_SETTLE_READ_NONE = 2, // the disc was read and gave no id (yet)
         PS1_SETTLE_READ_ID = 3,   // the disc was read and gave its id
@@ -363,10 +365,9 @@ public:
     int resolveRowId(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL);
     // Scan-time half of the PS1 id cache: answer the row from the cache file when it is there (no device
     // IO), else read its disc once and record the answer. A row whose name carries an id needs neither.
-    // I/O thread only (the list scan and the idle slices, ps1settle.cpp). image is the Ember folder probe's
-    // CUE_IMAGE_* (0 for a VCD). With mayRead 0 a row that needs its disc is left alone: PS1_SETTLE_DEFERRED,
-    // and the caller hands it to ps1SettleDefer. Returns PS1_SETTLE_*.
-    int settleRowId(struct ps1_id_cache *cache, const char *key, const char *name, int kind, const char *sourceRoot, int image, int mayRead = 1);
+    // I/O thread only (the list scan). image is the Ember folder probe's CUE_IMAGE_* (0 for a VCD). Returns
+    // PS1_SETTLE_*.
+    int settleRowId(struct ps1_id_cache *cache, const char *key, const char *name, int kind, const char *sourceRoot, int image);
     // Seed a row's memo entry from a cached answer (id "" = the disc has none).
     void seedRowId(const char *name, int kind, const char *sourceRoot, const char *id);
 

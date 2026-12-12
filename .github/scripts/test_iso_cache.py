@@ -38,6 +38,7 @@ def function_text(source, signature):
 functions = ''.join(function_text(support, sig) for sig in (
     'static int isoCacheEntryMatches(',
     'static int queryISOGameListCache(',
+    'static int writeISOGameListCache(',
     'static int updateISOGameList(',
 ))
 

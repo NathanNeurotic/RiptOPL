@@ -184,7 +184,6 @@ void IoQueue::workerLoop()
         head_ = head_->next;
         free(req);
     }
-    queued_ = queuedBackground_ = 0;
 
     // delete the semaphores
     DeleteSema(procSema_);
@@ -226,7 +225,6 @@ void IoQueue::start()
     head_ = NULL;
     tail_ = NULL;
     current_ = NULL;
-    queued_ = queuedBackground_ = 0;
 
     threadId_ = 0;
 
@@ -277,7 +275,7 @@ void IoQueue::start()
 
 // Link a request at the queue tail. Caller holds endSema_ (and has checked blocked_ and the
 // handler); the caller also wakes the worker once the semaphore is released.
-int IoQueue::appendLocked(int type, void *data, const char *name, bool background)
+int IoQueue::appendLocked(int type, void *data, const char *name)
 {
     // We don't have to lock the tip of the queue...
     // If it exists, it won't be touched, if it does not exist, it is not being processed
@@ -298,15 +296,11 @@ int IoQueue::appendLocked(int type, void *data, const char *name, bool backgroun
     req->type = type;
     req->data = data;
     req->name = name;
-    req->background = background;
 
     if (type > 0 && type < IO_REQ_TYPE_COUNT) {
         pendingByType_[type]++;
         totalByType_[type]++;
     }
-    queued_++;
-    if (background)
-        queuedBackground_++;
     return IO_OK;
 }
 
@@ -314,13 +308,9 @@ void IoQueue::unlinkedLocked(const Request *req)
 {
     if (req->type > 0 && req->type < IO_REQ_TYPE_COUNT && pendingByType_[req->type] > 0)
         pendingByType_[req->type]--;
-    if (queued_ > 0)
-        queued_--;
-    if (req->background && queuedBackground_ > 0)
-        queuedBackground_--;
 }
 
-int IoQueue::put(int type, void *data, const char *name, bool background)
+int IoQueue::put(int type, void *data, const char *name)
 {
     int result;
 
@@ -332,7 +322,7 @@ int IoQueue::put(int type, void *data, const char *name, bool background)
         return IO_ERR_INVALID_HANDLER;
 
     WaitSema(endSema_);
-    result = appendLocked(type, data, name, background);
+    result = appendLocked(type, data, name);
     SignalSema(endSema_);
 
     // Worker thread cannot wake itself up (WakeupThread will return an error), but it will find the new request before sleeping.
@@ -381,7 +371,6 @@ int IoQueue::putFront(int type, void *data)
     req->type = type;
     req->data = data;
     req->name = NULL;
-    req->background = false;
     WaitSema(endSema_);
     if (head_ == NULL) {
         req->next = NULL;
@@ -396,7 +385,6 @@ int IoQueue::putFront(int type, void *data)
         pendingByType_[type]++;
         totalByType_[type]++;
     }
-    queued_++;
     SignalSema(endSema_);
     WakeupThread(threadId_);
     return IO_OK;
@@ -577,16 +565,6 @@ int ioPutRequestUnlessWaiting(int type, void *data)
 int ioPutRequestNamed(int type, void *data, const char *name)
 {
     return gQueue.put(type, data, name);
-}
-
-int ioPutRequestBackground(int type, void *data, const char *name)
-{
-    return gQueue.put(type, data, name, true);
-}
-
-int ioHasForegroundRequests(void)
-{
-    return gQueue.hasForeground() ? 1 : 0;
 }
 
 int ioPutRequestFront(int type, void *data)

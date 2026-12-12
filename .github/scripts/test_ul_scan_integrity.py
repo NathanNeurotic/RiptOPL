@@ -41,6 +41,7 @@ static int sbReadListErrno, fileSize, offset, maxRead, failAt, zeroAt, reads, cl
 static int isoCount, folderCount;
 static bool gEnableFolderNav = true, failClose, failAllocation;
 static int sbListCacheTrust; // Cache Game List off: every scan reads the folders
+static int ioAbortRequested() { return 0; } // no launch is stopping the worker
 static std::vector<unsigned char> contents;
 static void sbSetBrowseSub(const char*) {}
 static int scanForISO(const char*, int type, game_list_t **head, game_list_t **folders) {

@@ -274,7 +274,44 @@ int main(void)
         ps1CacheDiscard(c);
         unlink(path);
     }
-    puts("PASS: PS1 id memo -- kinds, disc-first, discs.txt disc 1, dedup, deferral, absence, re-point");
+
+    /* A long first scan keeps what it reads: it saves as it goes (ps1CacheSave), and a scan stopped part way keeps
+       every record, the ones it did not reach included (ps1CacheCloseKeep). No disc is read twice. */
+    {
+        char path[128];
+        snprintf(path, sizeof(path), "/tmp/ps1save-%d.bin", (int)getpid());
+        unlink(path);
+        vcdInvalidateGameIds();
+        snprintf(vcdDisc, sizeof(vcdDisc), "%s", "SLES-00500");
+        int reads = discReads;
+        ps1_id_cache_t *c = ps1CacheOpen(path);
+        gVcdSupport.noteScanDir("Alpha", "mass0:/POPS");
+        gVcdSupport.settleRowId(c, "0:Alpha", "Alpha", PS1_ROW_VCD, "mass0:/POPS", 0);
+        gVcdSupport.noteScanDir("Beta", "mass0:/POPS");
+        gVcdSupport.settleRowId(c, "0:Beta", "Beta", PS1_ROW_VCD, "mass0:/POPS", 0);
+        assert(discReads == reads + 2);
+        assert(ps1CacheSave(c) == 0 && ps1CacheSave(c) == 0);
+        ps1CacheDiscard(c); /* a power-off: nothing after the save is written */
+        /* The next scan knows both, and is stopped before it reaches Beta: Beta's record stays. */
+        vcdInvalidateGameIds();
+        c = ps1CacheOpen(path);
+        gVcdSupport.noteScanDir("Alpha", "mass0:/POPS");
+        gVcdSupport.settleRowId(c, "0:Alpha", "Alpha", PS1_ROW_VCD, "mass0:/POPS", 0);
+        assert(discReads == reads + 2);
+        assert(ps1CacheCloseKeep(c) == 0);
+        vcdInvalidateGameIds();
+        c = ps1CacheOpen(path);
+        gVcdSupport.noteScanDir("Beta", "mass0:/POPS");
+        gVcdSupport.settleRowId(c, "0:Beta", "Beta", PS1_ROW_VCD, "mass0:/POPS", 0);
+        assert(discReads == reads + 2 && !strcmp(cached("Beta", PS1_ROW_VCD), "SLES_005.00"));
+        /* A scan that finished drops the row that is gone (Alpha was not seen this time). */
+        assert(ps1CacheClose(c) == 0);
+        c = ps1CacheOpen(path);
+        assert(!ps1CacheLookup(c, "0:Alpha", NULL, NULL, NULL, 0) && ps1CacheLookup(c, "0:Beta", NULL, NULL, NULL, 0));
+        ps1CacheDiscard(c);
+        unlink(path);
+    }
+    puts("PASS: PS1 id memo -- kinds, disc-first, discs.txt disc 1, dedup, deferral, absence, re-point, saved progress");
     return 0;
 }
 '''

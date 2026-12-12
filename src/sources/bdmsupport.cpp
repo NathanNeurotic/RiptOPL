@@ -2054,7 +2054,8 @@ int BdmSource::update(item_list_t *itemList)
         pDeviceData->ps1ScanFailed = r < 0 || (pDeviceData->bdmDeviceType != BDM_TYPE_UDPBD && ps1GameListNeedsRetry());
         if (!pDeviceData->ps1ScanFailed)
             pDeviceData->ps1ScanRetries = 0;
-        pDeviceData->ps1ListGen = pDeviceData->ps1ScanFailed ? 0 : gen;
+        // A pass a launch stopped part way (ioAbortRequested) is no list to reuse.
+        pDeviceData->ps1ListGen = (pDeviceData->ps1ScanFailed || ioAbortRequested()) ? 0 : gen;
         result += pDeviceData->bdmPs1GameCount;
     }
     // A PS1 retry pass re-reads only the PS1 folders. Nothing told us the PS2 folders changed, and
@@ -2068,13 +2069,16 @@ int BdmSource::update(item_list_t *itemList)
         sbListCacheReadOnly = (itemList->flags & MODE_FLAG_READ_ONLY) != 0;
         sbReadList(&pDeviceData->bdmGames, pDeviceData->bdmPrefix, sub, &pDeviceData->bdmULSizePrev, &pDeviceData->bdmGameCount);
         sbListCacheReadOnly = 0;
+        // A scan a launch stopped part way kept the list it had: it proves nothing about the folders, so it neither
+        // reports them unreadable nor offers its list for reuse.
+        const int stopped = ioAbortRequested();
         // Still -2 after a root scan = neither CD nor DVD would open and there is no ul.cfg. Say where
         // it looked rather than leave a silently empty page. Only a connect, SELECT, L3 or
         // delete/rename pass scans, so this cannot repeat on its own.
-        if (pDeviceData->bdmULSizePrev == -2 && sub[0] == '\0' && pDeviceData->bdmPrefix[0] != '\0')
+        if (!stopped && pDeviceData->bdmULSizePrev == -2 && sub[0] == '\0' && pDeviceData->bdmPrefix[0] != '\0')
             host::app().setErrorPath(_STR_BDM_PS2_FOLDERS_UNREADABLE, pDeviceData->bdmPrefix, sbGetReadListError());
         // Only a whole root listing can be reused by a later L3 flip.
-        pDeviceData->isoListGen = (sub[0] == '\0' && pDeviceData->bdmULSizePrev != -2) ? gen : 0;
+        pDeviceData->isoListGen = (!stopped && sub[0] == '\0' && pDeviceData->bdmULSizePrev != -2) ? gen : 0;
         result += pDeviceData->bdmGameCount;
     } else if (view == LIB_VIEW_MIXED) {
         result += pDeviceData->bdmGameCount; // retry pass: the PS2 rows already held still count

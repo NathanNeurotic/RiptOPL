@@ -78,6 +78,7 @@ functions = ''.join(function_text(cue, 'src/sources/cuesupport.cpp', sig) for si
 ))
 # The id cache is closed outside cueFillGameListUnsorted, so every folder is probed here.
 functions += 'static int cueCachedImage(const char *) { return 0; }\n'
+functions += 'static void *cueScanCache; /* closed: no stop check, no image memo */\nstatic int ioAbortRequested(void) { return 0; }\nstatic void cueRememberImage(const char *name, int image) { (void)name; (void)image; }\n'
 functions += function_text(cue, 'src/sources/cuesupport.cpp', 'int cueScanDir(')
 
 # cueNameIsDiscImage matches against the same extension table the scan uses -- extract it verbatim

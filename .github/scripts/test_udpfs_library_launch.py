@@ -104,6 +104,7 @@ struct game_list_t { base_game_info_t gameinfo; game_list_t *next; };
 static int sbReadListErrno, cdResult, dvdResult, probes, ulPresent;
 static bool gEnableFolderNav;
 static int sbListCacheTrust; // Cache Game List off: every scan reads the folders
+static int ioAbortRequested() { return 0; } // no launch is stopping the worker
 static void sbSetBrowseSub(const char*) {}
 static int scanForISO(const char*, int type, game_list_t **head, game_list_t**) {
     int count = type == SCECdPS2CD ? cdResult : dvdResult;

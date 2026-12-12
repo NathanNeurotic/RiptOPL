@@ -238,10 +238,52 @@ void sbListCacheFirstRead(int mode, int bit)
     glcUsedModes |= m;
 }
 
-static int updateISOGameList(const char *path, const struct game_cache_list *cache, const struct game_list_t *head, int count)
+// Writes games.bin: count entries of list. A write that fails part way removes the file (it is only a cache).
+static int writeISOGameListCache(const char *path, const base_game_info_t *list, int count)
 {
     char filename[256];
-    FILE *file;
+    snprintf(filename, sizeof(filename), "%s/games.bin", path);
+    FILE *file = fopen(filename, "wb");
+    if (file == NULL)
+        return EIO;
+    int result = fwrite(list, sizeof(base_game_info_t), count, file) == (size_t)count ? 0 : EIO;
+    fclose(file);
+    if (result != 0)
+        remove(filename);
+    return result;
+}
+
+// What a scan that has not finished has read so far goes to games.bin at once: the rows it read (the first count
+// on head) and every saved row it has not reached yet, so the next scan reads only the discs no scan has read. A
+// scan stopped by a launch or an exit, or cut off by a power-off, loses at most the last few reads. games.bin used
+// to be written only by a scan that finished, so a big folder on a slow card (MX4SIO, 75 s) that a launch always
+// cut short read every disc again at each boot.
+static void saveISOScanProgress(const char *path, const struct game_cache_list *cache, const struct game_list_t *head, int count)
+{
+    if (sbListCacheReadOnly || count <= 0)
+        return;
+    const int saved = cache != NULL ? (int)cache->count : 0;
+    base_game_info_t *list = static_cast<base_game_info_t *>(memalign(64, sizeof(base_game_info_t) * (count + saved)));
+    if (list == NULL)
+        return;
+    int n = 0;
+    for (const struct game_list_t *game = head; n < count && game != NULL; game = game->next)
+        memcpy(&list[n++], &game->gameinfo, sizeof(base_game_info_t));
+    const int read = n;
+    for (int i = 0; i < saved; i++) {
+        int reached = 0;
+        for (int j = 0; j < read && !reached; j++)
+            reached = strncmp(list[j].name, cache->games[i].name, ISO_GAME_NAME_MAX + 1) == 0 &&
+                      strncmp(list[j].extension, cache->games[i].extension, ISO_GAME_EXTENSION_MAX + 1) == 0;
+        if (!reached)
+            memcpy(&list[n++], &cache->games[i], sizeof(base_game_info_t));
+    }
+    writeISOGameListCache(path, list, n);
+    free(list);
+}
+
+static int updateISOGameList(const char *path, const struct game_cache_list *cache, const struct game_list_t *head, int count)
+{
     const struct game_list_t *game;
     int result, i, modified;
     base_game_info_t *list;
@@ -280,7 +322,6 @@ static int updateISOGameList(const char *path, const struct game_cache_list *cac
     LOG("updateISOGameList: caching new game list.\n");
 
     result = 0;
-    sprintf(filename, "%s/games.bin", path);
     if ((head != NULL) && (count > 0)) {
         list = (base_game_info_t *)memalign(64, sizeof(base_game_info_t) * count);
 
@@ -291,23 +332,14 @@ static int updateISOGameList(const char *path, const struct game_cache_list *cac
                 // copy one game, advance
                 memcpy(&list[i], &game->gameinfo, sizeof(base_game_info_t));
             }
-
-            file = fopen(filename, "wb");
-            if (file != NULL) {
-                result = fwrite(list, sizeof(base_game_info_t), count, file) == count ? 0 : EIO;
-
-                fclose(file);
-
-                if (result != 0)
-                    remove(filename);
-            } else
-                result = EIO;
-
+            result = writeISOGameListCache(path, list, i);
             free(list);
         } else
             result = ENOMEM;
     } else {
         // Last game deleted.
+        char filename[256];
+        snprintf(filename, sizeof(filename), "%s/games.bin", path);
         remove(filename);
     }
 
@@ -369,6 +401,9 @@ int sbGetReadListError(void)
     return sbReadListErrno;
 }
 
+// How often a scan that keeps reading new discs saves what it has read (saveISOScanProgress).
+#define ISO_SCAN_SAVE_INTERVAL (5 * CLOCKS_PER_SEC)
+
 // folderlist (folder-browse only, else NULL) collects subdirectory rows in a list SEPARATE from
 // glist so they never reach the games.bin cache (updateISOGameList would otherwise cache them as
 // phantom entries and poison its change-detection). Folder rows are not counted in the return value.
@@ -406,6 +441,11 @@ static int scanForISO(char *path, char type, struct game_list_t **glist, struct 
     // The rows this call adds go on the front of *glist: a scan stopped part way takes back exactly those.
     struct game_list_t *const entryHead = *glist;
     int stopped = 0;
+    // Discs read (mounted) since games.bin last had them, and when that was: a long first scan keeps its progress
+    // every few seconds (saveISOScanProgress), not only at its end.
+    int unsaved = 0;
+    clock_t savedAt = clock();
+    int listFailed = 0; // the listing ended on a read error, not at the folder's end
 
     errno = 0; // so the failure branch reads THIS opendir's errno
     if ((dir = opendir(path)) != NULL) {
@@ -417,7 +457,12 @@ static int scanForISO(char *path, char type, struct game_list_t **glist, struct 
         size_t base_path_len = (size_t)pathLen;
         fullpath[base_path_len] = '/';
 
-        while ((dirent = readdir(dir)) != NULL) {
+        for (;;) {
+            errno = 0;
+            if ((dirent = readdir(dir)) == NULL) {
+                listFailed = errno != 0;
+                break;
+            }
             // A launch or exit is stopping the worker: no more disc probes for a menu about to go.
             if (ioAbortRequested()) {
                 stopped = 1;
@@ -503,6 +548,7 @@ static int scanForISO(char *path, char type, struct game_list_t **glist, struct 
                 game->extension[sizeof(game->extension) - 1] = '\0';
 
                 fileXioUmount("iso:");
+                unsaved++;
             }
 
             game->parts = 1;
@@ -511,6 +557,12 @@ static int scanForISO(char *path, char type, struct game_list_t **glist, struct 
             game->sizeMB = 0;
 
             count++;
+
+            if (unsaved > 0 && clock() - savedAt >= ISO_SCAN_SAVE_INTERVAL) {
+                saveISOScanProgress(path, cacheLoaded ? &cache : NULL, *glist, count);
+                unsaved = 0;
+                savedAt = clock();
+            }
         }
         closedir(dir);
     } else {
@@ -526,9 +578,12 @@ static int scanForISO(char *path, char type, struct game_list_t **glist, struct 
         return -1;
     }
 
-    // Stopped part way: a partial list must not become this folder's games.bin, so it is not written, and the
-    // scan reports a failed read (the caller keeps the list it had).
+    // Stopped part way: the rows read so far are not the folder's list, so the scan reports a failed read (the caller
+    // keeps the list it had). The discs it read are kept all the same (saveISOScanProgress), with the saved rows it
+    // did not reach, so the next scan goes on from here instead of starting over.
     if (stopped) {
+        if (unsaved > 0)
+            saveISOScanProgress(path, cacheLoaded ? &cache : NULL, *glist, count);
         while (*glist != entryHead) {
             struct game_list_t *next = (*glist)->next;
             free(*glist);
@@ -538,6 +593,17 @@ static int scanForISO(char *path, char type, struct game_list_t **glist, struct 
             freeISOGameListCache(&cache);
         sbReadListErrno = EINTR;
         return -1;
+    }
+
+    // A listing cut short by a read error (MX4SIO shares SIO2 with the memory cards) is not the folder: its rows are
+    // listed, but games.bin keeps the saved rows it did not reach. Taken for the whole folder, it cut games.bin down
+    // to the rows read, or deleted it when that was none, and the next scans read those discs again.
+    if (listFailed) {
+        if (unsaved > 0)
+            saveISOScanProgress(path, cacheLoaded ? &cache : NULL, *glist, count);
+        if (cacheLoaded)
+            freeISOGameListCache(&cache);
+        return count;
     }
 
     if (cacheLoaded) {
@@ -634,6 +700,24 @@ int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int
         snprintf(path, sizeof(path), "%sDVD/%s", prefix, sub);
     dvdRet = scanForISO(path, SCECdPS2DVD, &dlist_head, folderlist);
     sbListCacheTrust = 0; // one list only; see sbListCacheFirstRead
+
+    // Stopped part way by a launch: what was read is not the folder's contents, so the page keeps the list it had, as
+    // for a device that would not answer. Replacing it would free the rows the launch is reading its game from.
+    if (ioAbortRequested()) {
+        while (dlist_head != NULL) {
+            struct game_list_t *cur = dlist_head;
+            dlist_head = dlist_head->next;
+            free(cur);
+        }
+        while (folder_head != NULL) {
+            struct game_list_t *cur = folder_head;
+            folder_head = folder_head->next;
+            free(cur);
+        }
+        sbReadListErrno = EINTR;
+        return fsize == NULL ? -1 : *gamecount;
+    }
+
     if (dvdRet >= 0) {
         count = count < 0 ? dvdRet : count + dvdRet;
     }

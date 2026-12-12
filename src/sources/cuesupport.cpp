@@ -21,7 +21,6 @@
 #include <sys/stat.h>
 
 #include "include/ps1idcache.h"
-#include "include/ps1settle.h" // the scan's disc-read budget; the rest is read while the menu is idle
 #include "include/diaglog.h"
 #include <time.h>
 #include "include/opl.h"        // pulls <dirent.h> (opendir/readdir/DIR) + strcasecmp, like vcdsupport.c
@@ -446,6 +445,19 @@ static int cueCachedImage(const char *name)
     return image >= CUE_IMAGE_CUE && image <= CUE_IMAGE_BIN ? image : 0;
 }
 
+// A folder the probe just found to be a game is remembered at once, with its image kind and any id its record already
+// had. The record used to be written only when the folder's disc id was read, so a scan stopped part way (a launch)
+// probed every new folder again on the next scan (one opendir and a walk of its files apiece).
+static void cueRememberImage(const char *name, int image)
+{
+    char id[VCD_ID_MAX] = "";
+    int flags = 0, cached = 0;
+    if (cueScanCache == NULL)
+        return;
+    const int hit = ps1CacheLookup(cueScanCache, name, &flags, &cached, id, sizeof(id));
+    ps1CachePut(cueScanCache, name, hit ? flags : 0, image, hit ? id : "");
+}
+
 int cueScanDir(const char *devPrefix, cue_entry_t **outList)
 {
     char gamesDir[288];
@@ -530,9 +542,16 @@ int cueScanDir(const char *devPrefix, cue_entry_t **outList)
             LOG("[CUE] skip (name > %d chars): %s\n", ISO_GAME_NAME_MAX, de->d_name);
             continue;
         }
+        // A launch stopping the worker ends the probes; what was probed is kept (cueRememberImage,
+        // cueFillGameListUnsorted).
+        if (cueScanCache != NULL && ioAbortRequested())
+            goto scan_failed;
         int isGame = cueCachedImage(de->d_name);
-        if (!isGame)
+        if (!isGame) {
             isGame = cueEntryIsGame(devPrefix, gamesDir, de);
+            if (isGame > 0)
+                cueRememberImage(de->d_name, isGame);
+        }
         if (isGame < 0)
             goto scan_failed;
         if (!isGame)
@@ -1105,9 +1124,10 @@ static int cueFillGameListUnsorted(const char *devPrefix, base_game_info_t **out
         cueScanCache = ps1CacheOpen(cachePath);
     n = cueScanDir(devPrefix, &entries);
     if (n < 0) {
-        ps1CacheDiscard(cueScanCache); // a partial scan must not drop the rows it never reached
+        // A partial scan must not drop the rows it never reached; the folders it did probe are kept.
+        ps1CacheCloseKeep(cueScanCache);
         cueScanCache = NULL;
-        return -1; // could not read the device -> caller preserves its list
+        return -1; // could not read the device, or a launch stopped it -> caller preserves its list
     }
     if (n == 0) {
         ps1CacheDiscard(cueScanCache); // nothing to keep; no EMBER folder is created for an empty file
@@ -1127,11 +1147,11 @@ static int cueFillGameListUnsorted(const char *devPrefix, base_game_info_t **out
     }
     memset(games, 0, n * sizeof(base_game_info_t));
 
-    // Discs are read for PS1_SETTLE_SCAN_MS at most; the rest are listed now and read while the menu is idle.
+    // A disc the cache does not know is read now, once, as the PS2 scan reads a new ISO for games.bin. A long first
+    // scan writes what it has read every few seconds, and a stopped one keeps it, so no disc is read twice.
     const clock_t settleStart = clock();
-    int known = 0, read = 0, deferred = 0;
-    if (cueScanCache != NULL)
-        ps1SettleScanBegin(cachePath);
+    clock_t savedAt = settleStart;
+    int known = 0, read = 0;
     for (i = 0; i < n; i++) {
         // IDENTITY is the folder name, and it stays the folder name: it is Ember's launch argument,
         // and art / per-game CFG / favourites all key off it. Exactly the discipline the VCD rows
@@ -1146,30 +1166,29 @@ static int cueFillGameListUnsorted(const char *devPrefix, base_game_info_t **out
         // RetroGEM art/CFG id for this row resolves lazily from here, never on the scan path.
         gVcdSupport.noteScanDir(entries[i].name, devPrefix, PS1_ROW_CUE);
         // Settle the id now, from the cache or one disc read (VcdSupport::settleRowId), so browsing
-        // never reads a disc. The record also keeps the image kind for the next scan's listing. Past the
-        // scan's read budget the row is listed now and its disc read while the menu is idle (ps1settle.cpp).
-        // A launch stopping the worker ends the settling: nothing more is read, and the cache is not written.
+        // never reads a disc. The record also keeps the image kind for the next scan's listing.
+        // A launch stopping the worker ends the settling: nothing more is read, and what was read is kept.
         if (cueScanCache != NULL && ioAbortRequested()) {
-            ps1CacheDiscard(cueScanCache);
+            ps1CacheCloseKeep(cueScanCache); // what was read so far stays read; no row is dropped
             cueScanCache = NULL;
         }
         if (cueScanCache != NULL) {
-            const int r = gVcdSupport.settleRowId(cueScanCache, entries[i].name, entries[i].name, PS1_ROW_CUE, devPrefix,
-                                                  entries[i].image, ps1SettleScanMayRead());
-            if (r == VcdSupport::PS1_SETTLE_DEFERRED) {
-                ps1SettleDefer(cachePath, entries[i].name, entries[i].name, PS1_ROW_CUE, devPrefix, entries[i].image);
-                deferred++;
-            } else if (r == VcdSupport::PS1_SETTLE_KNOWN)
+            if (gVcdSupport.settleRowId(cueScanCache, entries[i].name, entries[i].name, PS1_ROW_CUE, devPrefix,
+                                        entries[i].image) == VcdSupport::PS1_SETTLE_KNOWN)
                 known++;
             else
                 read++;
+            if (read > 0 && clock() - savedAt >= PS1_SCAN_SAVE_INTERVAL) {
+                ps1CacheSave(cueScanCache);
+                savedAt = clock();
+            }
         }
     }
     if (cueScanCache != NULL && ps1CacheClose(cueScanCache) != 0)
         LOG("[CUE] could not write the Ember id cache (errno %d); ids are read again next session\n", errno);
     cueScanCache = NULL;
-    if (read > 0 || deferred > 0)
-        diagLog("list: PS1 ids %s: %d known, %d read, %d left for idle (%d ms)", cachePath, known, read, deferred,
+    if (read > 0)
+        diagLog("list: PS1 ids %s: %d known, %d read (%d ms)", cachePath, known, read,
                 (int)((clock() - settleStart) / (CLOCKS_PER_SEC / 1000)));
 
     free(entries);

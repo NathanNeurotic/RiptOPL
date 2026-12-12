@@ -11,7 +11,12 @@ scripted device and checks:
 - each page (mode) gets one cached list, even when two pages share a device bit;
 - folder browsing (a non-NULL sub with folder browsing on) always reads the folders;
 - a CD folder with no games.bin is read, while DVD still comes from its games.bin;
-- a folder read as empty deletes its games.bin, so an emptied folder never comes back from it.
+- a folder read as empty deletes its games.bin, so an emptied folder never comes back from it;
+- a scan a launch stopped part way keeps the discs it read in games.bin, with the saved rows it did not reach, so the next scan reads only the discs no scan has read (a big MX4SIO folder that was always stopped
+  used to read every disc again at each boot);
+- a long scan saves what it has read every few seconds, not only at its end;
+- a listing cut short by a read error neither cuts games.bin down to the rows it read nor deletes it, and still
+  keeps the new discs it read.
 """
 from pathlib import Path
 import re
@@ -24,13 +29,14 @@ support = (root / 'src/sources/supportbase.cpp').read_text(encoding='utf-8').rep
 failures = []
 
 start = support.find('// Cache Game List: set by sbListCacheFirstRead')
-update_start = support.find('static int updateISOGameList(')
+update_start = support.find('// Writes games.bin: count entries of list.')
 end_match = re.search(r'^int sbReadList\([^;{]*\)\s*\{', support, re.M)
 if start < 0 or update_start < 0 or end_match is None:
     print('FAIL: supportbase.cpp spans not found')
     sys.exit(1)
 first_read = support[start:support.index('\n}', start) + 3]
-update_fn = support[update_start:support.index('\n}', update_start) + 3]
+update_end = support.find('static int updateISOGameList(', update_start)
+update_fn = support[update_start:support.index('\n}', update_end) + 3]
 span_start = support.find('static int sbReadListErrno;')
 scan_span = support[span_start:support.index('\n}', end_match.start())] + '\n}\n'
 
@@ -43,6 +49,7 @@ HARNESS = r'''
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <time.h>
 
 #define LOG(...) ((void)0)
 #define O_RDONLY 0
@@ -93,7 +100,16 @@ struct game_cache_list
 static int gGameListCache;
 static int gEnableFolderNav;
 static int sbListCacheReadOnly;
-static int ioAbortRequested(void) { return 0; } /* no launch is stopping the worker here */
+/* A launch or urgent work asks the scan to step aside once it has mounted this many discs (-1: never). */
+static int stopAfterMounts = -1, mounts;
+static int ioAbortRequested(void) { return stopAfterMounts >= 0 && mounts >= stopAfterMounts; }
+/* The folder listing fails with EIO at this entry (-1: never), as a card sharing SIO2 with a busy memory card can. */
+static int readFailsAt = -1;
+/* The scan's clock: still unless a case moves it, a few seconds per disc read. */
+static clock_t fakeNow;
+static int secondsPerMount;
+static clock_t fakeClock(void) { return fakeNow; }
+#define clock fakeClock
 
 /* Scripted device: two folders of ISO names, and the games.bin each folder holds (written by the
    real updateISOGameList through the FILE stubs below). */
@@ -121,6 +137,10 @@ static DIR *stub_opendir(const char *path)
 static struct dirent *stub_readdir(DIR *d)
 {
     (void)d;
+    if (dirPos == readFailsAt) {
+        errno = EIO;
+        return NULL;
+    }
     if (dirPos >= dirCount)
         return NULL;
     snprintf(fakeEnt.d_name, sizeof(fakeEnt.d_name), "%s", dirNames[dirPos++]);
@@ -165,9 +185,11 @@ static int queryISOGameListCache(const struct game_cache_list *c, base_game_info
 /* The real updateISOGameList writes through these: capture what lands in each games.bin. */
 static int curDvd;
 static FILE *fake_fopen(const char *p, const char *m) { (void)m; curDvd = strstr(p, "DVD") != NULL; return (FILE *)&curDvd; }
+static int dvdWrites;
 static size_t fake_fwrite(const void *b, size_t sz, size_t n, FILE *f)
 {
     (void)f;
+    dvdWrites += curDvd;
     memcpy(curDvd ? binDvd : binCd, b, sz * n);
     *(curDvd ? &binDvdCount : &binCdCount) = (int)n;
     return n;
@@ -187,7 +209,13 @@ static int isValidIsoName(char *name, int *len)
     *len = (int)(dot - name);
     return GAME_FORMAT_ISO;
 }
-static int fileXioMount(const char *m, const char *p, int f) { (void)m; (void)p; (void)f; return 0; }
+static int fileXioMount(const char *m, const char *p, int f)
+{
+    (void)m; (void)p; (void)f;
+    mounts++;
+    fakeNow += (clock_t)secondsPerMount * CLOCKS_PER_SEC;
+    return 0;
+}
 static int fileXioUmount(const char *m) { (void)m; return 0; }
 static int GetStartupExecName(const char *p, char *o, int n) { (void)p; snprintf(o, n, "SLUS_000.01"); return 0; }
 static int openFile(const char *p, int f) { (void)p; (void)f; return -1; } /* no ul.cfg */
@@ -301,10 +329,76 @@ int main(void)
     sbReadList(&list, "mass6:", "", &fsize, &count);
     check(removes == 1 && binCdCount == -1 && count == 4, "an emptied CD folder deletes its games.bin");
 
+    /* A first scan of six unread discs, stopped after three (a launch): the page keeps its list, and games.bin
+       keeps the three discs read. The next scan reads only the other three. */
+    static const char *six[] = {"A.iso", "B.iso", "C.iso", "D.iso", "E.iso", "F.iso"};
+    cdCount = 0;
+    memcpy(dvdNames, six, sizeof(six));
+    dvdCount = 6;
+    binCdCount = binDvdCount = -1;
+    gGameListCache = 0;
+    free(list);
+    list = NULL;
+    count = 0;
+    fsize = -1;
+    mounts = 0;
+    stopAfterMounts = 3;
+    sbListCacheFirstRead(8, 0);
+    sbReadList(&list, "mass8:", "", &fsize, &count);
+    check(count == 0 && list == NULL, "a stopped scan keeps the list the page had");
+    check(binDvdCount == 3, "a stopped scan keeps the three discs it read in games.bin");
+    stopAfterMounts = -1;
+    mounts = 0;
+    sbReadList(&list, "mass8:", "", &fsize, &count);
+    check(mounts == 3 && count == 6 && binDvdCount == 6, "the next scan reads only the three discs not read yet");
+
+    /* Two new discs ahead of the six saved ones, stopped after one: games.bin keeps the new one read and all six
+       saved rows the scan did not reach, and the next scan reads only the other new disc. */
+    static const char *eight[] = {"G.iso", "H.iso", "A.iso", "B.iso", "C.iso", "D.iso", "E.iso", "F.iso"};
+    memcpy(dvdNames, eight, sizeof(eight));
+    dvdCount = 8;
+    mounts = 0;
+    stopAfterMounts = 1;
+    sbReadList(&list, "mass8:", "", &fsize, &count);
+    check(count == 6 && binDvdCount == 7, "a stop keeps the saved rows it did not reach as well as the disc it read");
+    stopAfterMounts = -1;
+    mounts = 0;
+    sbReadList(&list, "mass8:", "", &fsize, &count);
+    check(mounts == 1 && count == 8 && binDvdCount == 8, "after that stop only the one unread disc is read");
+
+    /* A long first scan (two seconds a disc) saves what it read every few seconds, before it ends. */
+    memcpy(dvdNames, six, sizeof(six));
+    dvdCount = 6;
+    binDvdCount = -1;
+    dvdWrites = 0;
+    secondsPerMount = 2;
+    sbReadList(&list, "mass8:", "", &fsize, &count);
+    secondsPerMount = 0;
+    check(count == 6 && binDvdCount == 6 && dvdWrites == 3, "a long scan saves its progress on the way (two saves, then the list)");
+
+    /* The listing fails after two of the six saved discs: the two are listed, and games.bin keeps all six (it used
+       to be cut down to two, or deleted when the very first read failed, and the next scans read those discs again). */
+    dvdWrites = removes = 0;
+    readFailsAt = 2;
+    sbReadList(&list, "mass8:", "", &fsize, &count);
+    check(count == 2 && binDvdCount == 6 && dvdWrites == 0 && removes == 0, "a failed listing leaves games.bin alone");
+    readFailsAt = 0;
+    sbReadList(&list, "mass8:", "", &fsize, &count);
+    check(binDvdCount == 6 && dvdWrites == 0 && removes == 0, "a listing that fails at once does not delete games.bin");
+
+    /* A new disc read before the failure is kept, with the saved rows the listing did not reach. */
+    memcpy(dvdNames, eight, sizeof(eight));
+    dvdCount = 8;
+    mounts = 0;
+    readFailsAt = 1;
+    sbReadList(&list, "mass8:", "", &fsize, &count);
+    check(mounts == 1 && count == 1 && binDvdCount == 7, "a failed listing keeps the disc it read and the saved rows");
+    readFailsAt = -1;
+
     free(list);
     free(scanned);
     if (!failed)
-        printf("game list cache: cached first list matches the scan; later lists, folder browsing and empty folders read the device\n");
+        printf("game list cache: cached first list matches the scan; later lists, folder browsing and empty folders read the device; a stopped or long scan keeps the discs it read\n");
     return failed;
 }
 '''

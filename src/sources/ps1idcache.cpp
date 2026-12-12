@@ -212,52 +212,65 @@ static int ps1cWriteAll(int fd, const unsigned char *p, size_t n)
     return 0;
 }
 
+// Writes the file: the records seen this scan, or every record with keepUnseen. 0 when it worked, -1 when it failed.
+static int ps1cWrite(ps1_id_cache_t *c, int keepUnseen)
+{
+    size_t size = 5;
+    for (int b = 0; b < kBuckets; b++)
+        for (ps1c_rec *r = c->bucket[b]; r != NULL; r = r->next)
+            if (keepUnseen || r->seen)
+                size += 4 + strlen(r->name) + r->idLen;
+    unsigned char *buf = (unsigned char *)malloc(size);
+    if (buf == NULL)
+        return -1;
+    memcpy(buf, kMagic, 4);
+    buf[4] = kVersion;
+    size_t p = 5;
+    for (int b = 0; b < kBuckets; b++)
+        for (ps1c_rec *r = c->bucket[b]; r != NULL; r = r->next) {
+            if (!keepUnseen && !r->seen)
+                continue;
+            size_t len = strlen(r->name);
+            buf[p++] = (unsigned char)len;
+            memcpy(buf + p, r->name, len);
+            p += len;
+            buf[p++] = r->flags;
+            buf[p++] = r->image;
+            buf[p++] = r->idLen;
+            memcpy(buf + p, r->id, r->idLen);
+            p += r->idLen;
+        }
+    // One whole write of a small file. A cut-short file loads as far as it is whole.
+    int rc = 0;
+    int fd = open(c->path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd < 0 || ps1cWriteAll(fd, buf, p) != 0)
+        rc = -1;
+    if (fd >= 0 && close(fd) != 0)
+        rc = -1;
+    free(buf);
+    return rc;
+}
+
 int ps1CacheClose(ps1_id_cache_t *c)
 {
     if (c == NULL)
         return 0;
     int write = c->dirty;
-    size_t size = 5;
-    for (int b = 0; b < kBuckets; b++)
-        for (ps1c_rec *r = c->bucket[b]; r != NULL; r = r->next) {
-            if (!r->seen)
-                write = 1; // a row that is gone from the folder: drop it
-            else
-                size += 4 + strlen(r->name) + r->idLen;
-        }
-    int rc = 0;
-    if (write) {
-        unsigned char *buf = (unsigned char *)malloc(size);
-        if (buf == NULL) {
-            ps1cFree(c);
-            return -1;
-        }
-        memcpy(buf, kMagic, 4);
-        buf[4] = kVersion;
-        size_t p = 5;
-        for (int b = 0; b < kBuckets; b++)
-            for (ps1c_rec *r = c->bucket[b]; r != NULL; r = r->next) {
-                if (!r->seen)
-                    continue;
-                size_t len = strlen(r->name);
-                buf[p++] = (unsigned char)len;
-                memcpy(buf + p, r->name, len);
-                p += len;
-                buf[p++] = r->flags;
-                buf[p++] = r->image;
-                buf[p++] = r->idLen;
-                memcpy(buf + p, r->id, r->idLen);
-                p += r->idLen;
-            }
-        // One whole write of a small file. A cut-short file loads as far as it is whole.
-        int fd = open(c->path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-        if (fd < 0 || ps1cWriteAll(fd, buf, p) != 0)
-            rc = -1;
-        if (fd >= 0 && close(fd) != 0)
-            rc = -1;
-        free(buf);
-    }
+    for (int b = 0; b < kBuckets && !write; b++)
+        for (ps1c_rec *r = c->bucket[b]; r != NULL && !write; r = r->next)
+            write = !r->seen; // a row that is gone from the folder: drop it
+    const int rc = write ? ps1cWrite(c, 0) : 0;
     ps1cFree(c);
+    return rc;
+}
+
+int ps1CacheSave(ps1_id_cache_t *c)
+{
+    if (c == NULL || !c->dirty)
+        return 0;
+    const int rc = ps1cWrite(c, 1);
+    if (rc == 0)
+        c->dirty = 0;
     return rc;
 }
 
