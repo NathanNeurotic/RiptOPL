@@ -572,11 +572,12 @@ static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &rel
         reliable = config != NULL && configGetStr(config, CONFIG_ITEM_PS1_CFG_ID, &serial);
         return config;
     };
+    // The list pass never opens a disc image here: on MX4SIO or a slow stick one read per row
+    // held the whole page back. A serial the art path or a selection resolves later is picked up
+    // by the next rebuild; only UDPFS queues its unknown serials for idle reads (below).
     if ((support->flags & MODE_FLAG_READ_ONLY) || prefix == NULL || prefix[0] == '\0' ||
-        root == NULL || strcmp(root, prefix) != 0) {
-        (void)ps1RowIdResolve(game->name, kind, idRoot);
+        root == NULL || strcmp(root, prefix) != 0)
         return fullConfig();
-    }
 
     const char *sep = support->mode == ETH_MODE ? "\\" : "/";
     char path[256], idKey[VCD_ID_MAX];
@@ -603,24 +604,25 @@ static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &rel
 
     // Unknown serials can require disc I/O. Let foreground requests run first.
     if (!ps1RowIdCached(game->name, kind, idKey, sizeof(idKey), idRoot)) {
-        if (defer && index != NULL) {
+        if (index == NULL) {
+            reliable = false; // unresolved is not a negative title memo
+            return config;
+        }
+        if (defer) {
             index->rows[index->queued++] = id;
             reliable = false; // unresolved is not a negative title memo
             return config;
         }
+        // UDPFS idle pass: a hotplug can clear the shared memo without replacing this list.
         char discDir[256];
         const char *scanDir = NULL;
-        if (index != NULL) {
-            // A hotplug can clear the shared memo without replacing this UDPFS list.
-            if (ember)
-                scanDir = root;
-            else if (vcdBuildPopsDir(root, game->vcdFolder, discDir, sizeof(discDir)))
-                scanDir = discDir;
-        }
+        if (ember)
+            scanDir = root;
+        else if (vcdBuildPopsDir(root, game->vcdFolder, discDir, sizeof(discDir)))
+            scanDir = discDir;
         const bool retryId = ps1RowIdResolve(game->name, kind, idRoot, scanDir);
         if (!ps1RowIdCached(game->name, kind, idKey, sizeof(idKey), idRoot)) {
-            if (index != NULL)
-                reliable = false;
+            reliable = false;
             if (retry != NULL)
                 *retry = retryId;
             return config;
@@ -666,14 +668,15 @@ char *CfgTitles::readTitle(Slot *slot, int id, UdpfsTitleIndex *index, bool defe
     return kept;
 }
 
-void CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
+bool CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
 {
     Slot *slot;
     char **fresh = NULL;
     int i, freshCount = 0;
+    bool titled = false;
 
     if (support == NULL || (slot = claimSlot(support)) == NULL)
-        return;
+        return false;
     if (support->mode == UDPFS_MODE)
         cancelUdpfs();
 
@@ -715,6 +718,8 @@ void CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
                 }
                 fresh[i] = readTitle(slot, i, index, true);
             }
+            for (i = 0; i < count && !titled; i++)
+                titled = fresh[i] != NULL;
             if (index != NULL && index->queued)
                 pendingUdpfs_ = index;
             else
@@ -723,6 +728,7 @@ void CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
     }
 
     swapTable(slot, fresh, freshCount);
+    return titled;
 }
 
 bool CfgTitles::udpfsReady(unsigned int frame) const
@@ -813,7 +819,7 @@ const char *CfgTitles::sortName(item_list_t *support, int id, const char *text)
 // Forwarding API follows the existing RaBadge cache boundary.
 int cfgTitleClean(const char *in, char *out, int size) { return CfgTitles::clean(in, out, size); }
 int cfgTitlePrefill(item_list_t *support, int count, bool retainOtherViews, unsigned int generation) { return gCfgTitles.prefill(support, count, retainOtherViews, generation); }
-void cfgTitleRefresh(item_list_t *support, int count, bool reusePositive) { gCfgTitles.refresh(support, count, reusePositive); }
+bool cfgTitleRefresh(item_list_t *support, int count, bool reusePositive) { return gCfgTitles.refresh(support, count, reusePositive); }
 void cfgTitleForget(item_list_t *support) { gCfgTitles.forget(support); }
 const char *cfgTitleForRow(item_list_t *support, int id) { return gCfgTitles.forRow(support, id); }
 const char *cfgTitleDisplayName(item_list_t *support, int id, const char *text) { return gCfgTitles.displayName(support, id, text); }

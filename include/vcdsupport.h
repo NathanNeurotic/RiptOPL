@@ -80,6 +80,9 @@ void vcdRequestDisplayId(const char *name, int kind, const char *sourceRoot = NU
 // Forget every remembered id and scan directory, so swapped media is not described by the previous
 // disc. Cheap: ids re-resolve lazily as rows are settled on.
 void vcdInvalidateGameIds(void);
+// The same, only for rows whose scan directory starts with rootPrefix (a BDM hotplug: "mass").
+// Every other source keeps its ids and scan directories; their queued reads are dropped and re-asked.
+void vcdInvalidateGameIdsUnder(const char *rootPrefix);
 
 // Resolve only the final memory-card POPSTARTER.ELF tier. This performs no custom-path or
 // game-device probing, so callers that already attempted those tiers can fall back without
@@ -340,7 +343,7 @@ public:
     void noteScanDir(const char *name, const char *dirPath, int kind = PS1_ROW_VCD, bool recoverSelected = false, unsigned int recoveryEpoch = 0);
     // Forget every remembered id and scan directory, so swapped media is not described by the
     // previous disc. Cheap: ids re-resolve lazily as rows are settled on.
-    void invalidateGameIds();
+    void invalidateGameIds(const char *rootPrefix = NULL);
     // Render-thread half: returns the ALREADY-resolved id from the memo, 0 if not yet resolved.
     // Never touches the device, never queues -- safe to call every frame.
     // Ask for a row's id to be resolved off-thread (one queued resolve per row per session,

@@ -723,6 +723,17 @@ int oplPath2Mode(const char *path)
 // ----------------------------------------------------------
 // ----------------------- Updaters -------------------------
 // ----------------------------------------------------------
+static void queueListSort(opl_io_module_t *mdl, bool preserveSelection)
+{
+    struct gui_update_t *gup = guiOpCreate(GUI_OP_SORT);
+    if (gup) { // OOM: an unsorted list beats dereferencing NULL, same as the append loop below
+        gup->menu.menu = &mdl->menuItem;
+        gup->menu.subMenu = &mdl->subMenu;
+        gup->menu.preserveSelection = preserveSelection;
+        guiDeferUpdate(gup);
+    }
+}
+
 static void updateMenuFromGameList(opl_io_module_t *mdl)
 {
     int viewTransition;
@@ -816,17 +827,13 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     raBadgeRefresh(mdl->support, count);
 #endif
 
-    // Publish the PS1 rows with any remembered titles. Cold CFG and serial
-    // reads can run after the rows are visible.
-    const int listView = libListViewActive(mdl->support);
-    const bool deferTitles = listView == LIB_VIEW_PS1 ||
-                             (mdl->support->mode == UDPFS_MODE && listView == LIB_VIEW_MIXED);
+    // Publish the rows with any remembered titles. The CFG title pass runs after the rows and
+    // their sort are queued (below): it opens one CFG per row, which on MX4SIO, a slow stick or
+    // UDPFS takes long enough that a page used to stay empty until every CFG had been read.
     const unsigned int cfgGeneration = bdmGetGeneration();
     const bool reuseCfgTitles = cfgScanGeneration == cfgGeneration && viewTransition &&
                                 mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode);
-    const bool titlesPending = cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgGeneration) > 0;
-    if (titlesPending && !deferTitles)
-        cfgTitleRefresh(mdl->support, count, reuseCfgTitles);
+    cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgGeneration);
 
     // Folder browsing: while inside a subfolder, show the breadcrumb ("Device: RPGs/SNES") as the page
     // title. folderGetSub() points at persistent static state, so the char* stays valid. At the device
@@ -949,21 +956,17 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     const bool reuseLateCfgTitles = reuseCfgTitles && !generationChanged && libViewCanReusePending(mdl->support->mode);
     if (viewTransition)
         libViewFinishPending(mdl->support->mode);
-    if (generationChanged)
-        cfgTitlePrefill(mdl->support, count, false, lateCfgGeneration);
-    if (deferTitles || !titlesPending || generationChanged || (reuseCfgTitles && !reuseLateCfgTitles))
-        cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles);
 
     // The Favourites Recent stop is already in play order; sorting it would undo the point.
-    if (gAutosort && !(mdl->support->mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT)) {
-        gup = guiOpCreate(GUI_OP_SORT);
-        if (gup) { // OOM: an unsorted list beats dereferencing NULL, same as the append loop above
-            gup->menu.menu = &mdl->menuItem;
-            gup->menu.subMenu = &mdl->subMenu;
-            gup->menu.preserveSelection = deferTitles && titlesPending;
-            guiDeferUpdate(gup);
-        }
-    }
+    const bool sortList = gAutosort && !(mdl->support->mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT);
+    if (sortList)
+        queueListSort(mdl, false);
+
+    if (generationChanged)
+        cfgTitlePrefill(mdl->support, count, false, lateCfgGeneration);
+    // Titles can change the order. Sort again, keeping the row the user may have moved to meanwhile.
+    if (cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles) && sortList)
+        queueListSort(mdl, true);
 }
 
 void menuDeferredUpdate(void *data)
@@ -1072,7 +1075,10 @@ void menuUpdateHook()
     udpfsShowPendingNotice();
 
     // Keep background refresh work out of the shared IO queue while the user is actively navigating.
-    if (guiInactiveFrames < MENU_MIN_INACTIVE_FRAMES)
+    // A device change is not background work: upstream OPL takes it on its next tick whatever the
+    // pad is doing. Flipping through the BDM tabs right after Start Device kept the input gate shut,
+    // so new pages stayed empty for as long as the user kept pressing L1/R1.
+    if (guiInactiveFrames < MENU_MIN_INACTIVE_FRAMES && bdmGetGeneration() == lastSeenBdmGeneration)
         return;
 
     // Let the current queue drain before adding background refresh work.
@@ -1127,12 +1133,20 @@ void menuUpdateHook()
             cacheInvalidateFailMemo();
             artIndexInvalidate();   // the listing is only as current as the device it was read from
             bgmInvalidateDefault();
-            vcdInvalidateGameIds(); // ...and neither is a PS1 disc id read off the old media
-            // Their lists are reusable only while the global lazy-ID memo remains valid.
-            for (int mode = 0; mode < MODE_COUNT; mode++) {
-                if (isMmceMode(mode) || mode == ETH_MODE || mode == UDPFS_MODE)
-                    libViewMarkDirty(mode);
-            }
+            // ...and neither is a PS1 disc id read off the old media. A hotplug changes only BDM
+            // (massN:) media: forget only those ids, so MMCE, SMB and UDPFS keep theirs and their
+            // lists stay valid. Wiping every id made each attach during Start Device rebuild those
+            // pages from scratch (MMCE on the bus MX4SIO shares, UDPFS with its whole CFG pass).
+            // A settings apply can change any source, so it still forgets every id.
+            if ((int)(bdmGetForcedGeneration() - lastSeenBdmGeneration) > 0) {
+                vcdInvalidateGameIds();
+                // Their lists are reusable only while the global lazy-ID memo remains valid.
+                for (int mode = 0; mode < MODE_COUNT; mode++) {
+                    if (isMmceMode(mode) || mode == ETH_MODE || mode == UDPFS_MODE)
+                        libViewMarkDirty(mode);
+                }
+            } else
+                vcdInvalidateGameIdsUnder("mass");
         }
         // Consume the generation bump only if every hotplug-driven enqueue is ACCEPTED:
         // ioPutRequest can fail (queue blocked during teardown, allocation failure), and

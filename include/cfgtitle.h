@@ -18,7 +18,7 @@ public:
     // Returns how many rows still need a title lookup.
     int prefill(item_list_t *support, int count, bool retainOtherViews = true, unsigned int generation = 0);
     // reusePositive is valid only after prefill of the same rows on a pure view switch.
-    void refresh(item_list_t *support, int count, bool reusePositive = false);
+    bool refresh(item_list_t *support, int count, bool reusePositive = false); // true when any row has a title
     // The GUI tests only for work. The I/O worker owns the index and row IDs.
     bool hasPendingUdpfs() const { return pendingUdpfs_ != nullptr; }
     bool udpfsReady(unsigned int frame) const;
@@ -63,7 +63,7 @@ private:
 extern CfgTitles gCfgTitles;
 int cfgTitleClean(const char *in, char *out, int size);
 int cfgTitlePrefill(item_list_t *support, int count, bool retainOtherViews = true, unsigned int generation = 0);
-void cfgTitleRefresh(item_list_t *support, int count, bool reusePositive = false);
+bool cfgTitleRefresh(item_list_t *support, int count, bool reusePositive = false);
 void cfgTitleForget(item_list_t *support);
 const char *cfgTitleForRow(item_list_t *support, int id);
 const char *cfgTitleDisplayName(item_list_t *support, int id, const char *text);

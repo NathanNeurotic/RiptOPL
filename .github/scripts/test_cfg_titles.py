@@ -331,9 +331,9 @@ int main(void)
     cfgTitleRefresh(&bdm, 2);
 #endif
 
-    /* ps1_id_first_build: a PS1 row's disc id is resolved before its CFG is read, so CFG/<id>.cfg
-       supplies the title on the first build, not only after a refresh (CosmicScale). PS2 rows never
-       ask; the row view gates the call, as a PS2 HDD row is not a base_game_info_t. */
+    /* ps1_no_disc_reads: the list pass never opens a disc image off UDPFS (one read per row held
+       MX4SIO and USB pages back). CFG/<id>.cfg supplies the title once the id is known: from the
+       name, the art path or a selection. PS2 rows never ask; the row view gates the call. */
     gCfgTitlesInLists = 1;
     snprintf(games[0].name, sizeof(games[0].name), "Metal Gear Solid Integral");
     ps1Row[0] = 1;
@@ -355,12 +355,13 @@ int main(void)
     nameTitle = NULL; resolvesToId = true;
     titleReads = nameReads = serialReads = 0;
     cfgTitleRefresh(&bdm, 1);
-    assert(resolves == 1 && !strcmp(resolvedName, "Metal Gear Solid Integral") && resolvedKind == PS1_ROW_CUE);
-    assert(nameReads == 1 && serialReads == 1 && !strcmp(cfgTitleForRow(&bdm, 0), "Disc title"));
+    assert(resolves == 0 && nameReads == 1 && serialReads == 0 && cfgTitleForRow(&bdm, 0) == NULL);
+    assert(cfgTitlePrefill(&bdm, 1) == 1); /* unknown id: not remembered as "no title" */
 
+    idKnown = true; /* the art path has read the id since */
     titleReads = nameReads = serialReads = 0;
     cfgTitleRefresh(&bdm, 1);
-    assert(resolves == 1 && nameReads == 1 && serialReads == 1); /* cached ID, no disc read */
+    assert(resolves == 0 && nameReads == 1 && serialReads == 1 && !strcmp(cfgTitleForRow(&bdm, 0), "Disc title"));
     idValue = "SCES_987.65";
     serialTitle = "Verified disc title";
     assert(cfgTitlePrefill(&bdm, 1) == 1);
@@ -369,25 +370,20 @@ int main(void)
     idValue = "SLUS_012.34";
     serialTitle = "Disc title";
 
-    ps1Ember[0] = 0; idKnown = false;
-    cfgTitleRefresh(&bdm, 1);
-    assert(resolves == 2 && resolvedKind == PS1_ROW_VCD);
-    idKnown = false; resolvesToId = false;
+    ps1Ember[0] = 0; idKnown = false; resolvesToId = false;
     titleReads = nameReads = serialReads = 0;
     cfgTitleRefresh(&bdm, 1);
-    assert(resolves == 3 && nameReads == 1 && serialReads == 0 && cfgTitleForRow(&bdm, 0) == NULL);
+    assert(resolves == 0 && nameReads == 1 && serialReads == 0 && cfgTitleForRow(&bdm, 0) == NULL);
 
     bdm.flags = MODE_FLAG_READ_ONLY;
-    resolvesBeforeRefresh = resolves;
     titleReads = 0;
     cfgTitleRefresh(&bdm, 1);
-    assert(resolves == 4 && titleReads == 0); /* retain the full source-specific read-only path */
-    resolvesBeforeRefresh = -1;
+    assert(resolves == 0 && titleReads == 0); /* the full source-specific read-only path, no disc read */
     bdm.flags = 0;
     ps1Row[0] = 0;
     gCfgTitlesInLists = 0;
     cfgTitleRefresh(&bdm, 3);
-    assert(resolves == 4); /* off: no disc reads either */
+    assert(resolves == 0); /* off: no disc reads either */
 
     // An uncertain full-loader result from a split Ember share can be shown
     // for this pass only. A reliable title becomes reusable on the next pass.
@@ -759,15 +755,13 @@ with tempfile.TemporaryDirectory() as tmp:
 opl = (ROOT / "src/app/opl.cpp").read_text(encoding="utf-8")
 update = opl[opl.index("static void updateMenuFromGameList("):]
 update = update[:update.index("\n}\n")]
-# Cached titles precede any row. Cold PS1 rows become visible before slow CFG
-# reads, and only a clean same-generation view switch can reuse known titles.
+# Cached titles precede any row. Every page's rows and their sort are queued before
+# the CFG reads, and only a clean same-generation view switch can reuse known titles.
 prefill = update.index("cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgGeneration)")
 assert update.index("cfgTitleForget(mdl->support);") < update.index("gsOf(mdl->support)->update(mdl->support)") < prefill
-early = update.index("if (titlesPending && !deferTitles)\n        cfgTitleRefresh(")
 late = update.index("cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles)")
-assert prefill < early < update.index("guiDeferUpdate(gup);") < update.index("libViewFinishPending(") < late < update.index("GUI_OP_SORT")
-assert "gup->menu.preserveSelection = deferTitles && titlesPending;" in update
-assert "mdl->support->mode == UDPFS_MODE && listView == LIB_VIEW_MIXED" in update
+assert update.count("cfgTitleRefresh(") == 1
+assert prefill < update.index("guiDeferUpdate(gup);") < update.index("libViewFinishPending(") < update.index("queueListSort(mdl, false)") < late < update.index("queueListSort(mdl, true)")
 assert "cfgScanGeneration == cfgGeneration && viewTransition" in update
 assert "reuseCfgTitles && !generationChanged && libViewCanReusePending" in update
 assert "gup->submenu.text = mdl->support->mode == FAV_MODE ? const_cast<char *>(favGetItemDisplay(i)) : gsOf(mdl->support)->name(mdl->support, i);" in update  # identity unchanged

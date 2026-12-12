@@ -35,6 +35,12 @@ constexpr int ART_THREAD_PRIORITY = 72;
 // is the PNG DECODE that follows, which is tens of ms of pure EE work on the pad's own bus.
 constexpr int ART_SIO2_LOAD_PRIORITY = 90;
 
+// Longest one cover waits for the BGM reserve before it reads anyway. The reserve can stay under its
+// resume mark for as long as the decoder cannot get ahead (a busy CPU, a slow share): the HUD then
+// sat in "bgm" for 16 s with 22 covers queued. One read per second costs the music far less than art
+// that never loads (the PS1 ID read in vcdsupport yields the same way, once).
+constexpr clock_t ART_BGM_YIELD_TICKS = CLOCKS_PER_SEC;
+
 // Matches ioman's worker stack. The identical libpng decode runs on that stack today, so this is a
 // measured size rather than a guess. .bss only; it adds nothing to the ELF.
 
@@ -885,7 +891,9 @@ static void cacheArtWorkerThread(void *arg)
             // it cannot start its read during the fade; cacheShutdownArtLoads() sets abortRequested
             // after the last menu frame and cacheLoadImage then releases it without device I/O.
             setArtStage(gArtQ.holding() ? "hold" : "bgm");
-            while (!gArtW.terminate && !req->abortRequested && (!bgmDiscretionaryIoAllowed() || gArtQ.holding())) {
+            const clock_t bgmWaitStart = clock();
+            while (!gArtW.terminate && !req->abortRequested &&
+                   (gArtQ.holding() || (!bgmDiscretionaryIoAllowed() && clock() - bgmWaitStart < ART_BGM_YIELD_TICKS))) {
                 if (req->epoch != gArtW.epoch || req->focusEpoch != gArtW.focusEpoch) {
                     req->abortRequested = 1;
                     break;

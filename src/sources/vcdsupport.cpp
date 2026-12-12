@@ -439,13 +439,36 @@ void VcdSupport::noteScanDir(const char *name, const char *dirPath, int kind, bo
     }
 }
 
-void VcdSupport::invalidateGameIds()
+void VcdSupport::invalidateGameIds(const char *rootPrefix)
 {
     DIntr();
-    vcd_id_memo_t *m = memoHead_;
-    memoHead_ = NULL;
-    memset(memoBuckets_, 0, sizeof(memoBuckets_));
-    memoCount_ = 0;
+    vcd_id_memo_t *m = NULL;
+    if (rootPrefix == NULL) {
+        m = memoHead_;
+        memoHead_ = NULL;
+        memset(memoBuckets_, 0, sizeof(memoBuckets_));
+        memoCount_ = 0;
+    } else {
+        const size_t prefixLen = strlen(rootPrefix);
+        for (vcd_id_memo_t **link = &memoHead_; *link != NULL;) {
+            vcd_id_memo_t *node = *link;
+            if (node->dir == NULL || strncmp(node->dir, rootPrefix, prefixLen) != 0) {
+                // The epoch bump below drops the one queued read; let its row ask again.
+                if (node->state == VCD_ID_QUEUED)
+                    node->state = VCD_ID_UNREQUESTED;
+                link = &node->next;
+                continue;
+            }
+            *link = node->next;
+            vcd_id_memo_t **bucket = &memoBuckets_[memoBucket(node->name)];
+            while (*bucket != node)
+                bucket = &(*bucket)->bucketNext;
+            *bucket = node->bucketNext;
+            memoCount_--;
+            node->next = m;
+            m = node;
+        }
+    }
     memoEpoch_++;
     idReqPending_ = 0;
     recoverRetryFrame_ = 0;
@@ -461,6 +484,11 @@ void VcdSupport::invalidateGameIds()
 void vcdInvalidateGameIds(void)
 {
     gVcdSupport.invalidateGameIds();
+}
+
+void vcdInvalidateGameIdsUnder(const char *rootPrefix)
+{
+    gVcdSupport.invalidateGameIds(rootPrefix);
 }
 
 // DISPLAY ONLY, and lazy. Returns 1 and writes the disc's own id, or 0 when there is none to show.
