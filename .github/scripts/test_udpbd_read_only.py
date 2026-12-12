@@ -183,7 +183,7 @@ find = function(BDM, 'int bdmFindPartition(char *target, const char *name, int w
 before(find, 'if (write && (bdmDeviceList[i].flags & MODE_FLAG_READ_ONLY))', 'fd = open(path, O_WRONLY | O_CREAT',
        'bdmFindPartition: a read-only device must be skipped before the write probe opens a file on it')
 
-if not re.search(r'if \(!\(itemList->flags & MODE_FLAG_READ_ONLY\)\)\n\s+sbCreateFolders\(pDeviceData->bdmPrefix, 1\);', BDM):
+if not re.search(r'if \(!\(itemList->flags & MODE_FLAG_READ_ONLY\)\)\n\s+sbCreateFolders\(device->bdmPrefix, 1\);', BDM):
     failures.append('BDM needsUpdate: no sbCreateFolders on a read-only device')
 if not re.search(r'sbListCacheReadOnly = \(itemList->flags & MODE_FLAG_READ_ONLY\) != 0;\n\s+sbReadList\([^\n]*\n'
                  r'\s+sbListCacheReadOnly = 0;', BDM):

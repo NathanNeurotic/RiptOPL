@@ -854,7 +854,8 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         // and All Games, of the rows with that device, kind and name, the one with the kept
         // startup, else the first of them.
         int keepRow = -1, firstRow = -1;
-        for (i = 0; keepRow < 0 && i < count; ++i) {
+        const int keepCursor = keepStartup[0] || keepText[0];
+        for (i = 0; keepCursor && keepRow < 0 && i < count; ++i) {
             if (!gShowHidden && hiddenRow(mdl->support, i))
                 continue; // not listed, so not where the cursor can go
             if (favPage) {
@@ -875,7 +876,6 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         }
         if (keepRow < 0)
             keepRow = firstRow;
-        const int keepCursor = keepStartup[0] || keepText[0];
 
         for (pass = 0; pass < passes; ++pass) {
             for (i = 0; i < count; ++i) {
@@ -950,11 +950,10 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     const bool reuseLateCfgTitles = reuseCfgTitles && !generationChanged && libViewCanReusePending(mdl->support->mode);
     if (viewTransition)
         libViewFinishPending(mdl->support->mode);
-    if (generationChanged)
+    const bool reuseRevoked = reuseCfgTitles && !reuseLateCfgTitles;
+    if (generationChanged || (bdmTitles && reuseRevoked))
         cfgTitlePrefill(mdl->support, count, false, lateCfgGeneration);
-    if (bdmTitles)
-        gCfgTitles.queueBdm(mdl->support, count, reuseLateCfgTitles);
-    else if (deferTitles || !titlesPending || generationChanged || (reuseCfgTitles && !reuseLateCfgTitles))
+    if (!bdmTitles && (deferTitles || !titlesPending || generationChanged || reuseRevoked))
         cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles);
 
     // The Favourites Recent stop is already in play order; sorting it would undo the point.

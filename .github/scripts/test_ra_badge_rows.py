@@ -44,6 +44,7 @@ typedef struct menu_item {
     int remindLast;
 } menu_item_t;
 struct gui_update_t {
+    struct gui_update_t *next;
     int type;
     struct { menu_item_t *menu; submenu_list_t **subMenu; } menu;
     struct { int icon_id, id, text_id, isFolder, lastPlayed, raBadged, favourited, selected, autoStart; char *text, *raText; } submenu;
@@ -77,9 +78,9 @@ namespace raii { struct SemaLock { explicit SemaLock(s32) { assert(depth++ == 0)
 class DeferredOpQueue {
 public:
     int enqueue(struct gui_update_t *op);
+    void drain(void (*apply)(struct gui_update_t *));
 private:
-    struct Node { struct gui_update_t *item; Node *next; };
-    Node *head_ = NULL, *tail_ = NULL;
+    gui_update_t *head_ = NULL, *tail_ = NULL;
     s32 sema_ = 1;
     int scheduled_ = 0;
 };
@@ -113,15 +114,31 @@ static struct gui_update_t *op(menu_item_t *m, submenu_list_t **head)
     p->submenu.raText = copy("Crash [RA]"), p->submenu.raBadged = 1;
     return p;
 }
+static int received;
+static void checkOrder(gui_update_t *item)
+{
+    assert(depth == 1 && item->submenu.id == received++);
+    free(item->submenu.raText);
+}
 int main(void)
 {
     menu_item_t m = {};
     submenu_list_t *head = NULL;
     DeferredOpQueue q;
-    /* The queue cannot take the op: op and snapshot are released. */
-    struct gui_update_t *p = op(&m, &head);
-    failNext = 1;
-    assert(q.enqueue(p) == -1 && depth == 0 && live == 0);
+    struct gui_update_t *p;
+    assert(q.enqueue(NULL) == -1);
+    for (int batch = 0; batch < 2; batch++) {
+        for (int i = 0; i < 512; i++) {
+            p = op(&m, &head);
+            p->submenu.id = 512 * batch + i;
+            failNext = 1;
+            assert(q.enqueue(p) == p->submenu.id && failNext && !depth);
+            failNext = 0;
+        }
+        q.drain(checkOrder);
+        assert(received == 512 * (batch + 1) && live == 0 && !depth);
+    }
+    puts("PASS: 1024 GUI operations delivered in order without queue allocations");
     /* The menu cannot take the row: the snapshot is released, navigation untouched. */
     p = op(&m, &head);
     appendFail = 1;
@@ -152,7 +169,7 @@ int main(void)
     return 0;
 }
 '''
-program = program.replace('@ENQUEUE@', function(queue, 'int DeferredOpQueue::enqueue('))
+program = program.replace('@ENQUEUE@', function(queue, 'int DeferredOpQueue::enqueue(') + '\n' + function(queue, 'void DeferredOpQueue::drain('))
 program = program.replace('@DESTROY@', function(menu, 'static void submenuDestroyItem('))
 program = program.replace('@GETTEXT@', function(menu, 'char *submenuItemGetText('))
 program = program.replace('@APPEND@', append)

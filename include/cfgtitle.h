@@ -20,7 +20,6 @@ public:
     // reusePositive is valid only after prefill of the same rows on a pure view switch.
     void refresh(item_list_t *support, int count, bool reusePositive = false);
     // The GUI tests only for work. The I/O worker owns the index and row IDs.
-    void queueBdm(item_list_t *support, int count, bool reusePositive);
     bool pending(int mode) const { return mode >= 0 && mode < MODE_COUNT && pending_[mode] != nullptr; }
     bool ready(int mode, unsigned int frame) const;
     bool resolveNext(item_list_t *support);

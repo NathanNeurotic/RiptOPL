@@ -508,6 +508,28 @@ int main(void)
         assert(!strcmp(memo.forRow(&hdd, 1), "Second Game"));
         startups[0] = startups[1] = NULL; names[1] = oldName;
     }
+    // Retain distinct keys across collisions and repeated table growth.
+    {
+        CfgTitles memo;
+        item_list_t hdd = {HDD_MODE, getName, getGame, getConfig};
+        char key[32], title[32];
+        const char *oldTitle = titles[0];
+        startups[0] = key;
+        titles[0] = title;
+        for (int i = 0; i < 512; ++i) {
+            snprintf(key, sizeof(key), "Key %d", i);
+            snprintf(title, sizeof(title), "Title %d", i);
+            memo.refresh(&hdd, 1, true);
+        }
+        for (int i = 511; i >= 0; --i) {
+            snprintf(key, sizeof(key), "Key %d", i);
+            snprintf(title, sizeof(title), "Title %d", i);
+            assert(memo.prefill(&hdd, 1, true) == 0);
+            assert(!strcmp(memo.forRow(&hdd, 0), title));
+        }
+        startups[0] = NULL;
+        titles[0] = oldTitle;
+    }
     /* Same-name rows on different APA partitions keep distinct titles. */
     {
         CfgTitles memo;
@@ -752,8 +774,10 @@ int main(void)
         files[0] = "MyISO.cfg"; files[1] = NULL;
         idKnown = false; resolvesToId = true;
         opens = resolves = titleReads = configReads = 0;
+        mallocs = 0;
         cfgTitlePrefill(&bdm, 2, false, generation);
-        gCfgTitles.queueBdm(&bdm, 2, false);
+        printf("Cold BDM title setup, two rows: %d allocations\n", mallocs);
+        assert(mallocs == 2); // one display table and one pass, no per-row keys
         assert(!opens && !resolves && !titleReads && !configReads);
         active.userdata = &udp;
         menuQueueIdleTitle(); menuReadIdleTitle();
@@ -764,18 +788,15 @@ int main(void)
         mounted = false; artBusy = false; menuQueueIdleTitle(); menuReadIdleTitle();
         assert(!opens && !resolves && !configReads);
         mounted = true; menuQueueIdleTitle(); menuReadIdleTitle();
-        assert(opens == 1 && !resolves && !titleReads && !configReads);
-        menuReadIdleTitle();
+        assert(opens == 1 && !resolves && !titleReads);
         assert(configReads == 1 && !strcmp(cfgTitleForRow(&bdm, 1), "PS2 title"));
         // An empty directory must not turn into a full config read per ISO.
         files[0] = NULL;
         cfgTitlePrefill(&bdm, 2, false, generation);
-        gCfgTitles.queueBdm(&bdm, 2, false);
-        menuReadIdleTitle(); menuReadIdleTitle();
-        assert(configReads == 1 && !cfgTitleForRow(&bdm, 1));
+        menuReadIdleTitle();
+        assert(!gCfgTitles.pending(BDM_MODE) && configReads == 1 && !cfgTitleForRow(&bdm, 1));
         files[0] = "SLUS_012.34.cfg";
         cfgTitlePrefill(&bdm, 2, false, generation);
-        gCfgTitles.queueBdm(&bdm, 2, false);
         menuReadIdleTitle();
         assert(resolves == 1 && !strcmp(cfgTitleForRow(&bdm, 0), serialTitle));
         cfgTitleForget(&bdm);
@@ -809,7 +830,7 @@ early = update.index("if (titlesPending && !deferTitles)\n        cfgTitleRefres
 late = update.index("cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles)")
 assert prefill < early < update.index("guiDeferUpdate(gup);") < update.index("libViewFinishPending(") < late < update.index("GUI_OP_SORT")
 assert "gup->menu.preserveSelection = deferTitles && titlesPending;" in update
-assert "gCfgTitles.queueBdm(" in update and "deferTitles = bdmTitles ||" in update
+assert "if (!bdmTitles &&" in update and "deferTitles = bdmTitles ||" in update
 assert "mdl->support->mode == UDPFS_MODE && listView == LIB_VIEW_MIXED" in update
 assert "cfgScanGeneration == cfgGeneration && viewTransition" in update
 assert "reuseCfgTitles && !generationChanged && libViewCanReusePending" in update

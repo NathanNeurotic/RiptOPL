@@ -1828,9 +1828,32 @@ static void bdmReportUnsupportedDrives(void)
     gBdmSupport.reportUnsupportedDrives();
 }
 
+// Keep storage setup with the library scan, after the other slots have been identified.
+static int bdmPrepareLibrary(item_list_t *itemList, bdm_device_data_t *device)
+{
+    if (!device->bdmPrefix[0])
+        return 0;
+    if (!device->FoldersCreated) {
+        if (!(itemList->flags & MODE_FLAG_READ_ONLY))
+            sbCreateFolders(device->bdmPrefix, 1);
+        device->FoldersCreated = 1;
+    }
+    if (host::library().listViewActive(itemList) != LIB_VIEW_PS1) {
+        char path[256];
+        if (!device->ThemesLoaded) {
+            snprintf(path, sizeof(path), "%sTHM", device->bdmPrefix);
+            device->ThemesLoaded = thmAddElements(path, "/", 1) > 0;
+        }
+        if (!device->LanguagesLoaded) {
+            snprintf(path, sizeof(path), "%sLNG", device->bdmPrefix);
+            device->LanguagesLoaded = lngAddLanguages(path, "/", itemList->mode) > 0;
+        }
+    }
+    return 1;
+}
+
 int BdmSource::needsUpdate(item_list_t *itemList)
 {
-    char path[256];
     int result = 0;
 
     // If we made it here then BDM device mode has been started.
@@ -1867,7 +1890,7 @@ int BdmSource::needsUpdate(item_list_t *itemList)
             }
             pDeviceData->ForceRefresh = 0;
             host::library().consumeDirty(itemList->mode);
-            return 1;
+            return bdmPrepareLibrary(itemList, pDeviceData);
         }
     }
 
@@ -1997,33 +2020,6 @@ int BdmSource::needsUpdate(item_list_t *itemList)
         host::library().consumeDirty(itemList->mode); // the connect scan includes the pending view
     }
 
-    // Belt-and-suspenders: never create the library tree at an empty prefix (= the CWD/boot folder).
-    // A read-only server would acknowledge the folders and drop them.
-    if (!pDeviceData->FoldersCreated && pDeviceData->bdmPrefix[0] != '\0') {
-        if (!(itemList->flags & MODE_FLAG_READ_ONLY))
-            sbCreateFolders(pDeviceData->bdmPrefix, 1);
-        pDeviceData->FoldersCreated = 1;
-    }
-
-    // Keep theme and language discovery on the connect pass even when the
-    // list itself is deferred. A connect already requires a full scan, so
-    // probing CD, DVD and ul.cfg here would only repeat the scan's work.
-    if (host::library().listViewActive(itemList) != LIB_VIEW_PS1) {
-        // update Themes
-        if (!pDeviceData->ThemesLoaded) {
-            snprintf(path, sizeof(path), "%sTHM", pDeviceData->bdmPrefix);
-            if (thmAddElements(path, "/", 1) > 0)
-                pDeviceData->ThemesLoaded = 1;
-        }
-
-        // update Languages
-        if (!pDeviceData->LanguagesLoaded) {
-            snprintf(path, sizeof(path), "%sLNG", pDeviceData->bdmPrefix);
-            if (lngAddLanguages(path, "/", itemList->mode) > 0)
-                pDeviceData->LanguagesLoaded = 1;
-        }
-    }
-
     // The single worker counts this request until it returns. Publish the slot
     // now and put the library walk behind the remaining probes. Never defer a
     // second time, and scan inline if the queue cannot accept the continuation.
@@ -2033,7 +2029,7 @@ int BdmSource::needsUpdate(item_list_t *itemList)
         return 0;
     }
 
-    return result;
+    return bdmPrepareLibrary(itemList, pDeviceData);
 }
 
 // Single list worker. Keep only numbers here, never a pointer into a slot
@@ -2269,7 +2265,6 @@ config_set_t *BdmSource::config(item_list_t *itemList, int id)
     }
     config = sbPopulateConfigIn(game, pDeviceData->bdmPrefix, "/", useCfgDir ? cfgDir : NULL, pDeviceData->bdmPrefix);
     ps1Size(itemList, game, config);
-    bdmLogIdentityDiagnosticLive("config-create", itemList, config);
     return config;
 }
 
