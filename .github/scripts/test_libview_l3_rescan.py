@@ -44,7 +44,7 @@ assert "libViewMarkDirty(support->mode);" in toggle
 assert toggle.index("if (!libViewStageAdvance(support->mode))") < toggle.index("libViewMarkDirty(support->mode);")
 assert toggle.index("libViewMarkDirty(support->mode);") < toggle.index("cacheDropQueuedArt();")
 # The mode-dirty escape must stay ABOVE the otherwise-skipping generation gate.
-assert needs.index("if (host::library().consumeDirty(itemList->mode))") < needs.index("pDeviceData->bdmDeviceTick == BdmGeneration")
+assert needs.index("host::library().consumeDirty(itemList->mode))") < needs.index("pDeviceData->bdmDeviceTick == BdmGeneration")
 
 HARNESS = r"""
 #include <stdio.h>

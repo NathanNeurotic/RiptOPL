@@ -13,6 +13,8 @@ and checks:
 - a failed first scan runs ONCE; 30 idle polls and a generation bump add no scans;
 - that failure raises one BDM_PS2_FOLDERS_UNREADABLE message naming the prefix and the errno;
 - SELECT/L3 (libViewConsumeDirty) still rescans, and says so again if it fails again;
+- a started slot nothing has identified yet is asked what it is before a list is built, even with the view
+  flag set (Start Device in Manual, every slot at boot), and its connect pass takes the flag;
 - a slot whose identity is not ready yet is still re-polled every pass (the -2 bypass upstream has);
 - a successful scan, a subfolder scan and the PS1 view raise no message.
 
@@ -69,6 +71,7 @@ HARNESS = r'''
 #define IO_CUSTOM_SIMPLEACTION 1
 #define SFX_BD_CONNECT 1
 #define SFX_BD_DISCONNECT 2
+#define BDM_TYPE_UNKNOWN -1
 #define BDM_TYPE_USB 1
 #define BDM_TYPE_UDPBD 5
 #define BDM_TYPE_PCCF 6
@@ -101,6 +104,8 @@ typedef struct
 {
     int ForceRefresh;
     int bdmDeviceType;
+    char bdmDeviceRoot[BDM_DEVICE_ROOT_MAX];
+    char bdmDriver[32];
     unsigned int bdmDeviceTick;
     int bdmULSizePrev;
     int bdmMissCount;
@@ -227,6 +232,8 @@ static void pass(void)
 static void connectDevice(void)
 {
     snprintf(dev.bdmPrefix, sizeof(dev.bdmPrefix), "mass0:");
+    snprintf(dev.bdmDeviceRoot, sizeof(dev.bdmDeviceRoot), "mass0:"); /* what the connect pass identifies */
+    snprintf(dev.bdmDriver, sizeof(dev.bdmDriver), "usb");
     owner.menuItem.visible = 1;
     deviceResults[0] = 1;
     deviceResultCount = 1;
@@ -295,6 +302,47 @@ static void selectStillRetries(void)
     dirty = 1;
     pass();
     CHECK(scans == 3 && messages == 2, "successful retry: %d scans / %d messages, want 3 / 2", scans, messages);
+}
+
+/* Start Device (Manual) starts every slot while the view flag is already set: a Mixed or one-type default view
+   marks every page at boot. The flag must not build a list for a slot nothing has identified (no root, driver or
+   type): that page came up as "BDM Games" from an empty prefix, and the slot looked empty to the menu hook, so
+   USB and MX4SIO were published only by the slow empty-slot probe. The presence pass goes first. */
+static void startedSlotIsAskedFirst(void)
+{
+    /* The visible Manual page and a hidden slot, each with a device that answers. */
+    for (int visible = 0; visible < 2; visible++) {
+        reset();
+        dev.bdmDeviceType = BDM_TYPE_UNKNOWN; /* bdmInit: nothing known about the slot yet */
+        owner.menuItem.visible = visible;
+        dirty = 1;
+        deviceResults[0] = 1; /* the presence pass identifies and publishes it */
+        deviceResultCount = 1;
+        pass();
+        CHECK(deviceCalls == 1, "visible %d: the device was asked %d times before the list, want 1", visible, deviceCalls);
+        CHECK(scans == 1, "visible %d: the connect pass scanned %d times, want 1", visible, scans);
+        CHECK(dirty == 0, "visible %d: the connect pass left the view flag set (a second scan would follow)", visible);
+        pass();
+        CHECK(scans == 1, "visible %d: the next poll scanned again (%d scans, want 1)", visible, scans);
+    }
+
+    /* An empty slot: asked, nothing built. */
+    reset();
+    dev.bdmDeviceType = BDM_TYPE_UNKNOWN;
+    dirty = 1;
+    pass();
+    CHECK(deviceCalls == 1, "an empty started slot was asked %d times, want 1", deviceCalls);
+    CHECK(scans == 0 && ps1Scans == 0, "an empty started slot built a list (%d PS2 / %d PS1 scans)", scans, ps1Scans);
+
+    /* An identified page still rebuilds on the flag at once, without a presence pass (L3, SELECT). */
+    reset();
+    scanFails = 0;
+    connectDevice();
+    int polls = deviceCalls;
+    dirty = 1;
+    pass();
+    CHECK(scans == 2 && deviceCalls == polls, "L3 on a shown page: %d scans / %d extra polls, want 2 / 0", scans,
+          deviceCalls - polls);
 }
 
 static void identityWaitStillPolls(void)
@@ -443,6 +491,7 @@ int main(void)
     failedScanSaysWhere();
     selectStillRetries();
     identityWaitStillPolls();
+    startedSlotIsAskedFirst();
     successIsQuiet();
     subfolderAndPs1AreQuiet();
     ps1Recovery();

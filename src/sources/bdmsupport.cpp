@@ -1874,7 +1874,17 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     // mmceNeedsUpdate checks it first). Otherwise a device already scanned this BdmGeneration -- which
     // every USB stick is, the moment its ISO list loads -- short-circuits at the gate and never
     // rescans, leaving the VCD (PS1/POPSTARTER) list permanently empty on USB/BDM while MMCE worked.
-    if (host::library().consumeDirty(itemList->mode)) {
+    //
+    // Only on a page that shows an identified device, though. The flag is usually set before a slot is
+    // started (a Mixed or one-type default view marks every page at boot, a settings save marks them
+    // again), and taken here it rebuilt a slot nothing had looked at yet: from an empty prefix, under
+    // "BDM Games", without asking the device what it is. That left the slot looking empty to the menu
+    // hook, which then probed it only on the slow empty-slot round, so after Start Device the USB and
+    // MX4SIO pages appeared many seconds late. Such a slot takes the presence pass below instead, and
+    // its connect builds the list and takes the flag with it.
+    const int identified = pOwner != NULL && pOwner->menuItem.visible && pDeviceData->bdmDeviceRoot[0] != '\0' &&
+                           pDeviceData->bdmDriver[0] != '\0' && pDeviceData->bdmDeviceType != BDM_TYPE_UNKNOWN;
+    if (identified && host::library().consumeDirty(itemList->mode)) {
         pDeviceData->ps1ScanRetries = 0;
         return 1;
     }
@@ -1962,8 +1972,10 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     if (result == -1) {
         sfxPlay(SFX_BD_DISCONNECT);
         return result;
-    } else if (result == 1)
+    } else if (result == 1) {
         sfxPlay(SFX_BD_CONNECT);
+        host::library().consumeDirty(itemList->mode); // this pass builds the list the flag asked for
+    }
 
     // Belt-and-suspenders: never create the library tree at an empty prefix (= the CWD/boot folder).
     // A read-only server would acknowledge the folders and drop them.
