@@ -66,6 +66,12 @@ typedef struct
 } crash_regs_t;
 static crash_regs_t crashRegs;
 static volatile int crashCount;
+static volatile int handoffStarted;
+
+void menuWatchHandoff(void)
+{
+    handoffStarted = 1;
+}
 static u8 crashStack[CRASH_STACK_SIZE] __attribute__((aligned(16)));
 static u8 parkStack[256] __attribute__((aligned(16))); // a second exception parks here: the report may still be on crashStack
 static int epcHandlerId = -1;
@@ -309,6 +315,10 @@ static void watchThread(void *arg)
     (void)arg;
     for (;;) {
         DelayThread(MENUWATCH_POLL_US);
+        // The last frame stays on screen intentionally. A freeze report here
+        // would overwrite launch markers and access the IOP during teardown.
+        if (handoffStarted)
+            ExitDeleteThread();
         // The menu limit counts from the first menu step, not from the last boot splash frame, and
         // each boot stage gets its own limit: a boot that moves on is not stuck.
         const int step = diagGetWatchStep();
