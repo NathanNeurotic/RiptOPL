@@ -94,6 +94,8 @@ item_list_t bdmDeviceList[MAX_BDM_DEVICES];
 int bdmDeviceListInitialized = 0;
 
 unsigned int BdmGeneration = 0;
+// The generation the last bdmForceDeviceRefresh (a settings apply) produced; hotplugs leave it.
+static unsigned int BdmForcedGeneration = 0;
 
 BdmSupport gBdmSupport;
 
@@ -1075,6 +1077,7 @@ void bdmForceDeviceRefresh(void)
     unsigned int previousGeneration = BdmGeneration;
 #endif
     BdmGeneration++;
+    BdmForcedGeneration = BdmGeneration;
 #ifdef __DEBUG
     LOG("[BDM DIAG] event=generation-change source=forced-refresh generation=%u->%u itemList=%p mode=-1\n",
         previousGeneration, BdmGeneration, NULL);
@@ -1087,6 +1090,11 @@ void bdmForceDeviceRefresh(void)
 unsigned int bdmGetGeneration(void)
 {
     return BdmGeneration;
+}
+
+unsigned int bdmGetForcedGeneration(void)
+{
+    return BdmForcedGeneration;
 }
 
 // 1 when the pass just run on this BDM page was only the PS1 retry (see BdmSource::needsUpdate):

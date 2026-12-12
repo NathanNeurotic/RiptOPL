@@ -75,8 +75,9 @@ static int openFile(char *path, int mode)
     if (!fileExists) { errno = missingErr; return -1; }
     return 3;
 }
-static int getFileSize(int fd) { (void)fd; return fileSize; }
-static int read(int fd, void *buf, int n) { (void)fd; memset(buf, 'a', n); return n; }
+static int reads, readSize;
+#define memalign(align, n) malloc(n)
+static int read(int fd, void *buf, int n) { (void)fd; reads++; readSize = n; if (n > fileSize) n = fileSize; memset(buf, 'a', n); return n; }
 static int close(int fd) { (void)fd; return 0; }
 static file_buffer_t storeSingle, storeBuffered;
 static file_buffer_t *openFileBufferBuffer(short a, const void *b, unsigned int n) { (void)a; (void)b; storeSingle.size = n; return &storeSingle; }
@@ -112,8 +113,13 @@ int main()
 
     opens = bufferedOpens = 0; fileExists = 1; fileSize = 900;
     fb = configOpenForRead(path, NULL);
-    CHECK(fb == &storeSingle, "small file not read single-shot");
+    CHECK(fb == &storeSingle && storeSingle.size == 900, "small file not read single-shot");
     CHECK(opens == 1 && bufferedOpens == 0, "small file: %d opens, %d buffered", opens, bufferedOpens);
+    CHECK(reads == 1 && readSize == 4096, "small file: %d reads of %d bytes, want one 4096-byte read", reads, readSize);
+
+    opens = bufferedOpens = 0; fileExists = 1; fileSize = 5000;
+    fb = configOpenForRead(path, NULL);
+    CHECK(fb == &storeBuffered && bufferedOpens == 1, "a file filling the 4 KB read did not fall back to the buffered reader");
 
     opens = bufferedOpens = 0; fileExists = 1; fileSize = 900; failFirstWith = EIO;
     fb = configOpenForRead(path, &confirmedMissing);

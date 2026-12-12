@@ -26,10 +26,12 @@ void udpfsShowPendingNotice() {}
 bool ioHasPendingRequests() { return busy; }
 bool cacheHasPendingArt() { return art; }
 unsigned int bdmGetGeneration() { return generation; }
+unsigned int bdmGetForcedGeneration() { return 0; }
 void cacheInvalidateFailMemo() {}
 void artIndexInvalidate() {}
 void bgmInvalidateDefault() {}
 void vcdInvalidateGameIds() {}
+void vcdInvalidateGameIdsUnder(const char *) {}
 bool isMmceMode(int) { return false; }
 void libViewMarkDirty(int) {}
 bool bdmSlotEverConnected(int mode) { return mode == 0; }
@@ -72,6 +74,15 @@ int main() {
     for (int f = 0; f < 60; ++f) menuUpdateHook();
     for (int i = 1; i <= 7; ++i) assert(queued[i] == 2);
     assert(queued[UDPFS_MODE] == 1);
+    // A device change is taken while the user is still pressing buttons; idle probes are not.
+    ++generation;
+    guiInactiveFrames = 0;
+    for (int f = 0; f < 60; ++f) menuUpdateHook();
+    for (int i = 1; i <= 7; ++i) assert(queued[i] == 3);
+    ticks += 3 * CLOCKS_PER_SEC;
+    for (int f = 0; f < 120; ++f) menuUpdateHook();
+    for (int i = 1; i <= 7; ++i) assert(queued[i] == 3);
+    for (int i = 1; i <= 7; ++i) queued[i]--;
     art = false;
     guiInactiveFrames = 100;
     ticks += 3 * CLOCKS_PER_SEC;

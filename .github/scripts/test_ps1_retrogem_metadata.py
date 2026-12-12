@@ -276,6 +276,28 @@ int main(void)
     assert(queued == NULL);
     vcdInvalidateGameIds();
     assert(cached("Junk", PS1_ROW_VCD) == NULL);
+
+    /* A BDM hotplug forgets only massN: rows: another source keeps its ids and scan directories,
+       and a read it had queued is dropped and can be asked for again. */
+    gVcdSupport.noteScanDir("Kept", "mmce1:/POPS");
+    gVcdSupport.noteScanDir("Waiting", "mmce1:/POPS");
+    gVcdSupport.noteScanDir("Gone", "mass0:/POPS");
+    strcpy(vcdDisc, "SLUS-00005");
+    ps1RowIdRequest("Kept", PS1_ROW_VCD, "mmce1:");
+    run();
+    assert(!strcmp(cachedOn("Kept", PS1_ROW_VCD, "mmce1:"), "SLUS_000.05"));
+    ps1RowIdRequest("Waiting", PS1_ROW_VCD, "mmce1:");
+    vcdInvalidateGameIdsUnder("mass");
+    assert(!strcmp(cachedOn("Kept", PS1_ROW_VCD, "mmce1:"), "SLUS_000.05"));
+    assert(gVcdSupport.rowIdCached("Gone", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == -2);
+    reads = discReads;
+    run(); /* the dropped request reads nothing */
+    assert(discReads == reads);
+    strcpy(vcdDisc, "SLUS-00006");
+    ps1RowIdRequest("Waiting", PS1_ROW_VCD, "mmce1:");
+    run();
+    assert(!strcmp(cachedOn("Waiting", PS1_ROW_VCD, "mmce1:"), "SLUS_000.06"));
+    vcdInvalidateGameIds();
     puts("PASS: PS1 id memo -- kinds, disc-first, discs.txt disc 1, dedup, deferral, absence, re-point");
     // Selected unknown ID must not starve behind unrelated art. Promote a queued caption request.
     gVcdSupport.noteScanDir("Priority", "mass0:/POPS");

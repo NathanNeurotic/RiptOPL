@@ -10,6 +10,7 @@
 #include "include/ioman.h"
 #include "include/sound.h"
 #include <string.h>
+#include <malloc.h> // memalign -- the single-shot CFG read buffer
 #include <new>     // placement new
 #include <ctype.h> // isalpha/isalnum -- libconfig identifier grammar in cfgIsLibconfigIdent
 #include <errno.h>
@@ -1369,23 +1370,20 @@ static file_buffer_t *configOpenSingleShot(const char *path, int *missing)
         return NULL;
     }
 
-    int sz = getFileSize(fd);
-    // Only single-shot when size is known, positive and fits in one 4KB buffer.
-    // Zero-byte, malformed (sz<0) and oversized (>4096) fall back to buffered.
-    if (sz <= 0 || sz > 4096) {
-        close(fd);
-        return NULL;
-    }
-
-    char *buf = (char *)malloc(sz);
+    // One aligned 4 KB read instead of size probe + read: open, read, close. Asking the size cost two
+    // lseeks, and an unaligned buffer made fileXio split the read in three, so every CFG was seven
+    // round trips (UDPFS log, 12 Dec: 150 CFGs took 75 s). A short read is the whole file; a full
+    // 4 KB (or an empty file) falls back to the buffered path below.
+    enum { kSingleShot = 4096 };
+    char *buf = (char *)memalign(64, kSingleShot);
     if (buf == NULL) {
         close(fd);
         return NULL;
     }
 
-    int rd = read(fd, buf, sz);
+    int sz = read(fd, buf, kSingleShot);
     close(fd);
-    if (rd != sz) {
+    if (sz <= 0 || sz >= kSingleShot) {
         free(buf);
         return NULL;
     }

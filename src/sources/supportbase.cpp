@@ -172,46 +172,51 @@ static void freeISOGameListCache(struct game_cache_list *cache);
 static int loadISOGameListCache(const char *path, struct game_cache_list *cache)
 {
     char filename[256];
-    FILE *file;
     base_game_info_t *games;
-    int result, size, count;
+    int result, fd;
+    long size, count;
 
     freeISOGameListCache(cache);
 
+    // Plain open/read, not stdio: fread went through a 1 KB FILE buffer, so a 26 KB games.bin was
+    // 26 round trips on UDPFS (and two extra stats). This is one aligned read of the whole file.
     sprintf(filename, "%s/games.bin", path);
-    file = fopen(filename, "rb");
-    if (file != NULL) {
-        fseek(file, 0, SEEK_END);
-        size = ftell(file);
-        rewind(file);
+    fd = open(filename, O_RDONLY);
+    if (fd < 0)
+        return ENOENT;
 
-        count = size / sizeof(base_game_info_t);
-        if (count > 0) {
-            games = static_cast<base_game_info_t *>(memalign(64, count * sizeof(base_game_info_t)));
-            if (games != NULL) {
-                if (fread(games, sizeof(base_game_info_t), count, file) == count) {
-                    LOG("loadISOGameListCache: %d games loaded.\n", count);
-                    cache->count = count;
-                    cache->games = games;
-                    result = 0;
-                } else {
-                    LOG("loadISOGameListCache: I/O error.\n");
-                    free(games);
-                    result = EIO;
-                }
+    size = lseek(fd, 0, SEEK_END);
+    count = size > 0 ? size / (long)sizeof(base_game_info_t) : 0;
+    if (count > 0 && lseek(fd, 0, SEEK_SET) == 0) {
+        const long bytes = count * (long)sizeof(base_game_info_t);
+        games = static_cast<base_game_info_t *>(memalign(64, bytes));
+        if (games != NULL) {
+            long got = 0;
+            while (got < bytes) {
+                int r = read(fd, (char *)games + got, bytes - got);
+                if (r <= 0)
+                    break;
+                got += r;
+            }
+            if (got == bytes) {
+                LOG("loadISOGameListCache: %ld games loaded.\n", count);
+                cache->count = (int)count;
+                cache->games = games;
+                result = 0;
             } else {
-                LOG("loadISOGameListCache: failed to allocate memory.\n");
-                result = ENOMEM;
+                LOG("loadISOGameListCache: I/O error.\n");
+                free(games);
+                result = EIO;
             }
         } else {
-            result = -1; // Empty file (should not happen)
+            LOG("loadISOGameListCache: failed to allocate memory.\n");
+            result = ENOMEM;
         }
-
-        fclose(file);
     } else {
-        result = ENOENT;
+        result = -1; // Empty file (should not happen)
     }
 
+    close(fd);
     return result;
 }
 
