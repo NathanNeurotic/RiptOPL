@@ -233,6 +233,74 @@ static inline void translate_pad_gip(const uint8_t *in, struct ds2report *out)
     out->PressureR2 = rt8;
 }
 
+// Wired Xbox 360 pads (and XInput clones) carry class 0xFF, subclass 0x5D, protocol 0x01 on their
+// first interface. The wireless receiver (protocol 0x81) speaks another protocol and is not matched.
+// Contributed by Fgr-35 (freergam3r): https://github.com/Fgr-35/opl-with-shanwan-x360-one-support-and-fix-for-gt4-IGR
+#define XINPUT_INTF_CLASS    0xFF
+#define XINPUT_INTF_SUBCLASS 0x5D
+#define XINPUT_INTF_PROTOCOL 0x01
+#define XINPUT_INPUT_LEN     14 // type, length, buttons (2), triggers (2), sticks (8)
+#define XINPUT_RUMBLE_LEN    8
+#define XINPUT_LED_LEN       3
+
+/**
+ * Translate a wired Xbox 360 input report into DS2 pad data. Layout, from linux xpad.c:
+ *   in[0] 0x00 (input report), in[1] 0x14 (length)
+ *   in[2]: bit0 Up, bit1 Down, bit2 Left, bit3 Right, bit4 Start, bit5 Back, bit6 L3, bit7 R3
+ *   in[3]: bit0 LB, bit1 RB, bit2 Guide, bit4 A, bit5 B, bit6 X, bit7 Y
+ *   in[4] LT, in[5] RT (0-255), in[6..13] LX, LY, RX, RY as s16 little endian (Y up is positive)
+ * Mapping as for GIP: A=Cross, B=Circle, X=Square, Y=Triangle, Back=Select, LB/RB=L1/R1, and the
+ * triggers feed L2/R2 as analog pressure and as a digital press above GIP_TRIGGER_DIGITAL.
+ */
+static inline void translate_pad_xinput(const uint8_t *in, struct ds2report *out)
+{
+    const uint8_t b2 = in[2], b3 = in[3], lt = in[4], rt = in[5];
+    const int16_t lx = (int16_t)(in[6] | (in[7] << 8)), ly = (int16_t)(in[8] | (in[9] << 8));
+    const int16_t rx = (int16_t)(in[10] | (in[11] << 8)), ry = (int16_t)(in[12] | (in[13] << 8));
+    uint8_t low, high;
+
+    low = ((b2 >> 5) & 1)                           // Select (Back)
+          | (((b2 >> 6) & 1) << 1)                  // L3
+          | (((b2 >> 7) & 1) << 2)                  // R3
+          | (((b2 >> 4) & 1) << 3)                  // Start
+          | ((b2 & 1) << 4)                         // Up
+          | (((b2 >> 3) & 1) << 5)                  // Right
+          | (((b2 >> 1) & 1) << 6)                  // Down
+          | (((b2 >> 2) & 1) << 7);                 // Left
+    high = (lt >= GIP_TRIGGER_DIGITAL ? 0x01 : 0)   // L2
+           | (rt >= GIP_TRIGGER_DIGITAL ? 0x02 : 0) // R2
+           | ((b3 & 1) << 2)                        // L1 (LB)
+           | (((b3 >> 1) & 1) << 3)                 // R1 (RB)
+           | (((b3 >> 7) & 1) << 4)                 // Triangle (Y)
+           | (((b3 >> 5) & 1) << 5)                 // Circle (B)
+           | (((b3 >> 4) & 1) << 6)                 // Cross (A)
+           | (((b3 >> 6) & 1) << 7);                // Square (X)
+
+    out->nButtonStateL = ~low;
+    out->nButtonStateH = ~high;
+
+    // PS2 sticks run 0x00 = left/up to 0xFF = right/down; the Y axis is inverted.
+    out->RightStickX = (uint8_t)(128 + (rx >> 8));
+    out->RightStickY = (uint8_t)(127 - (ry >> 8));
+    out->LeftStickX = (uint8_t)(128 + (lx >> 8));
+    out->LeftStickY = (uint8_t)(127 - (ly >> 8));
+
+    out->PressureRight = (low & 0x20) ? 255 : 0;
+    out->PressureLeft = (low & 0x80) ? 255 : 0;
+    out->PressureUp = (low & 0x10) ? 255 : 0;
+    out->PressureDown = (low & 0x40) ? 255 : 0;
+
+    out->PressureTriangle = (high & 0x10) ? 255 : 0;
+    out->PressureCircle = (high & 0x20) ? 255 : 0;
+    out->PressureCross = (high & 0x40) ? 255 : 0;
+    out->PressureSquare = (high & 0x80) ? 255 : 0;
+
+    out->PressureL1 = (high & 0x04) ? 255 : 0;
+    out->PressureR1 = (high & 0x08) ? 255 : 0;
+    out->PressureL2 = lt;
+    out->PressureR2 = rt;
+}
+
 struct ds3report
 {
     union

@@ -104,6 +104,21 @@ static int usb_is_gip(const UsbInterfaceDescriptor *interface)
            interface->bInterfaceProtocol == GIP_INTF_PROTOCOL;
 }
 
+// A wired Xbox 360 pad carries class 0xFF, subclass 0x5D, protocol 0x01 on its first interface.
+static int usb_is_xinput(const UsbInterfaceDescriptor *interface)
+{
+    return interface != NULL &&
+           interface->bInterfaceClass == XINPUT_INTF_CLASS &&
+           interface->bInterfaceSubClass == XINPUT_INTF_SUBCLASS &&
+           interface->bInterfaceProtocol == XINPUT_INTF_PROTOCOL;
+}
+
+// GIP and XInput pads share the event-driven read, rumble and init paths below (the gip_* state).
+static int usb_is_event_pad(int pad)
+{
+    return ds34pad[pad].type == GIP || ds34pad[pad].type == XINPUT;
+}
+
 // A composite device can place other descriptors before its first interface.
 static UsbInterfaceDescriptor *ds34_find_interface(UsbConfigDescriptor *config)
 {
@@ -141,8 +156,11 @@ int usb_probe(int devId)
     }
 
     gip_config = (UsbConfigDescriptor *)UsbGetDeviceStaticDescriptor(devId, device, USB_DT_CONFIG);
-    if (gip_config != NULL && usb_is_gip(ds34_find_interface(gip_config)))
-        return 1;
+    if (gip_config != NULL) {
+        UsbInterfaceDescriptor *first = ds34_find_interface(gip_config);
+        if (usb_is_gip(first) || usb_is_xinput(first))
+            return 1;
+    }
 
     if (device->idVendor == SONY_VID && (device->idProduct == GUITAR_HERO_PS3_PID || device->idProduct == ROCK_BAND_PS3_PID)) {
         return 1;
@@ -200,6 +218,10 @@ int usb_connect(int devId)
         ds34pad[pad].type = GIP;   // checked first: a GIP pad has no DS3/DS4 PID
         ds34pad[pad].outEndp = -1; // ds34usb_init() does not reset it, and the power-on packet needs it
         epCount = interface->bNumEndpoints - 1;
+    } else if (usb_is_xinput(interface)) {
+        ds34pad[pad].type = XINPUT; // checked by class, like GIP: XInput pads come from many vendors
+        ds34pad[pad].outEndp = -1;  // the LED packet needs it (see the GIP branch)
+        epCount = interface->bNumEndpoints - 1;
     } else if (device->idVendor == SHANWAN_VID && device->idProduct == SHANWAN_PS3_PID) {
         ds34pad[pad].type = SHANWAN; // checked first: its PID would otherwise fall through to DS4
         epCount = interface->bNumEndpoints - 1;
@@ -225,9 +247,10 @@ int usb_connect(int devId)
     }
 
     const char *configEnd = (const char *)config + config->wTotalLength;
-    // A GIP pad's endpoints belong to its first interface: never take one from the next interface. (The DS4
-    // keeps its endpoints past later interfaces, so the limit is GIP's alone.)
-    if (ds34pad[pad].type == GIP) {
+    // A GIP or XInput pad's endpoints belong to its first interface: never take one from the next interface
+    // (an Xbox 360 pad lists its headset and security interfaces after it). The DS4 keeps its endpoints past
+    // later interfaces, so the limit is theirs alone.
+    if (usb_is_event_pad(pad)) {
         const char *next = (const char *)UsbGetDeviceStaticDescriptor(devId, interface, USB_DT_INTERFACE);
         if (next != NULL && next < configEnd)
             configEnd = next;
@@ -261,8 +284,8 @@ int usb_connect(int devId)
     ds34pad[pad].status |= DS34USB_STATE_CONNECTED;
 
     if (UsbSetDeviceConfiguration(ds34pad[pad].controlEndp, config->bConfigurationValue,
-                                  ds34pad[pad].type == GIP ? gip_config_set : usb_config_set,
-                                  ds34pad[pad].type == GIP ? gip_callback_arg(pad) : (void *)pad) != USB_RC_OK) {
+                                  usb_is_event_pad(pad) ? gip_config_set : usb_config_set,
+                                  usb_is_event_pad(pad) ? gip_callback_arg(pad) : (void *)pad) != USB_RC_OK) {
         // Nothing will call usb_config_set, so the slot would stay occupied forever.
         SignalSema(ds34pad[pad].sema);
         usb_release(pad);
@@ -367,17 +390,19 @@ static void gip_out_cb(int resultCode, int bytes, void *arg)
     CpuSuspendIntr(&state);
     int pad = gip_callback_pad(arg);
     if (pad >= 0) {
-        gip_rumble_valid[pad] = resultCode == USB_RC_OK && bytes == 13;
+        // GIP packs the motors at bytes 8/9 of a 13-byte packet, XInput at 3/4 of an 8-byte one.
+        const int at = ds34pad[pad].type == XINPUT ? 3 : 8;
+        gip_rumble_valid[pad] = resultCode == USB_RC_OK && bytes == (ds34pad[pad].type == XINPUT ? XINPUT_RUMBLE_LEN : 13);
         if (gip_rumble_valid[pad]) {
-            gip_rumble_last[pad][0] = gip_rumble_buf[pad][8];
-            gip_rumble_last[pad][1] = gip_rumble_buf[pad][9];
+            gip_rumble_last[pad][0] = gip_rumble_buf[pad][at];
+            gip_rumble_last[pad][1] = gip_rumble_buf[pad][at + 1];
         }
         gip_rumble_inflight[pad] = 0;
         // Levels that changed while this transfer owned the buffer -- a game's last stop before it stops
         // polling for a load -- go out now, even if this transfer failed. A failed packet that already
         // carried the current levels is left to the next poll, so a dead pad cannot loop here.
-        resend = gip_rumble_valid[pad] || gip_rumble_buf[pad][8] != ds34pad[pad].lrum ||
-                 gip_rumble_buf[pad][9] != (ds34pad[pad].rrum ? 0xFF : 0);
+        resend = gip_rumble_valid[pad] || gip_rumble_buf[pad][at] != ds34pad[pad].lrum ||
+                 gip_rumble_buf[pad][at + 1] != (ds34pad[pad].rrum ? 0xFF : 0);
     }
     CpuResumeIntr(state);
     if (resend)
@@ -397,7 +422,13 @@ static void gip_in_cb(int resultCode, int bytes, void *arg)
     int pad = gip_callback_pad(arg);
     if (pad >= 0) {
         // Keep ownership of the input buffer until the whole report is copied.
-        if (resultCode == USB_RC_OK && bytes >= GIP_INPUT_LEN && gip_buf[pad][0] == GIP_CMD_INPUT) {
+        if (ds34pad[pad].type == XINPUT) {
+            // Type 0x00 is the input report; 0x01 (LED) and 0x03 (rumble) status reports are skipped.
+            if (resultCode == USB_RC_OK && bytes >= XINPUT_INPUT_LEN && gip_buf[pad][0] == 0x00 && gip_buf[pad][1] >= XINPUT_INPUT_LEN) {
+                translate_pad_xinput(gip_buf[pad], &snapshot);
+                mips_memcpy(&gip_ds2_raw[pad], &snapshot, sizeof(snapshot));
+            }
+        } else if (resultCode == USB_RC_OK && bytes >= GIP_INPUT_LEN && gip_buf[pad][0] == GIP_CMD_INPUT) {
             translate_pad_gip(gip_buf[pad], &snapshot);
             mips_memcpy(&gip_ds2_raw[pad], &snapshot, sizeof(snapshot));
         }
@@ -407,7 +438,8 @@ static void gip_in_cb(int resultCode, int bytes, void *arg)
 }
 
 // Vibration for a GIP pad: GIP_CMD_RUMBLE 0x09, nine payload bytes, motors 0x0F, strong motor at
-// payload byte 4 and weak at byte 5 (as xpad.c). Sent only when the values change.
+// payload byte 4 and weak at byte 5 (as xpad.c); for an XInput pad, the 8-byte Xbox 360 report.
+// Sent only when the values change.
 // Per-pad buffer and in-flight flag (declared near the top): a single shared buffer would be
 // overwritten by a second pad (or a rapid update) while USBD is still transmitting it.
 static void gip_send_rumble(int pad, u8 strong, u8 weak)
@@ -415,7 +447,7 @@ static void gip_send_rumble(int pad, u8 strong, u8 weak)
     int ret;
     u8 weak_amp;
 
-    if (ds34pad[pad].type != GIP || ds34pad[pad].outEndp < 0 || !(ds34pad[pad].status & DS34USB_STATE_RUNNING))
+    if (!usb_is_event_pad(pad) || ds34pad[pad].outEndp < 0 || !(ds34pad[pad].status & DS34USB_STATE_RUNNING))
         return;
     // weak is the DS2 small-motor 1-bit flag (0/1, like the DS4 branch's usb_buf[4] = rrum * 255);
     // expand it to a GIP amplitude so the pad actually buzzes instead of barely twitching.
@@ -433,6 +465,16 @@ static void gip_send_rumble(int pad, u8 strong, u8 weak)
 
     for (int i = 0; i < 16; i++)
         gip_rumble_buf[pad][i] = 0;
+    if (ds34pad[pad].type == XINPUT) {
+        // Xbox 360: 0x00, length 8, then the big (left) and small (right) motor levels (xpad.c).
+        gip_rumble_buf[pad][1] = XINPUT_RUMBLE_LEN;
+        gip_rumble_buf[pad][3] = strong;
+        gip_rumble_buf[pad][4] = weak_amp;
+        ret = UsbInterruptTransfer(ds34pad[pad].outEndp, gip_rumble_buf[pad], XINPUT_RUMBLE_LEN, gip_out_cb, gip_callback_arg(pad));
+        if (ret != USB_RC_OK)
+            gip_rumble_inflight[pad] = 0;
+        return;
+    }
     gip_rumble_buf[pad][0] = 0x09;                  /* GIP_CMD_RUMBLE */
     gip_rumble_buf[pad][2] = gip_rumble_seq[pad]++; /* sequence: firmware drops repeated numbers */
     gip_rumble_buf[pad][3] = 0x09;                  /* payload length */
@@ -506,6 +548,38 @@ static void gip_init_cb(int resultCode, int bytes, void *arg)
         usb_release(pad);
 }
 
+// XInput pads. XInput clones want a vendor control read before they report (xpad.c's "magic message");
+// the LED packet then lights the player number. A Microsoft pad needs neither, so their results do not
+// matter: the pad runs once the LED packet completes, or at once if it could not be queued.
+static u8 xinput_magic_buf[MAX_PADS][20] __attribute__((aligned(64)));
+
+static void xinput_led_cb(int resultCode, int bytes, void *arg)
+{
+    int state;
+
+    CpuSuspendIntr(&state); // as gip_init_cb: a disconnect must not leave a released slot RUNNING
+    int pad = gip_callback_pad(arg);
+    if (pad >= 0) {
+        ds34pad[pad].analog_btn = 1; // XInput has no DS analog mode button
+        ds34pad[pad].status |= DS34USB_STATE_RUNNING;
+    }
+    CpuResumeIntr(state);
+}
+
+static void xinput_start(int pad)
+{
+    u8 *out = gip_rumble_buf[pad]; // the rumble path is disabled until RUNNING
+
+    UsbControlTransfer(ds34pad[pad].controlEndp, USB_DIR_IN | USB_TYPE_VENDOR | USB_RECIP_INTERFACE, 0x01, 0x0100, 0,
+                       sizeof(xinput_magic_buf[pad]), xinput_magic_buf[pad], NULL, NULL);
+
+    out[0] = 0x01; // LED command
+    out[1] = XINPUT_LED_LEN;
+    out[2] = 0x06 + pad; // 6..9: player 1..4 lit
+    if (UsbInterruptTransfer(ds34pad[pad].outEndp, out, XINPUT_LED_LEN, xinput_led_cb, gip_callback_arg(pad)) != USB_RC_OK)
+        xinput_led_cb(USB_RC_OK, 0, gip_callback_arg(pad));
+}
+
 static void usb_config_set(int result, int count, void *arg)
 {
     int pad = (int)arg;
@@ -537,6 +611,18 @@ static void usb_config_set(int result, int count, void *arg)
         SignalSema(ds34pad[pad].sema);
         if (!gip_submit_init(pad))
             usb_release(pad);
+        return;
+    }
+
+    if (ds34pad[pad].type == XINPUT) {
+        u8 zero[XINPUT_INPUT_LEN];
+        int i;
+        for (i = 0; i < XINPUT_INPUT_LEN; i++)
+            zero[i] = 0;
+        translate_pad_xinput(zero, &ds34pad[pad].ds2); // neutral until the first report arrives
+        mips_memcpy(&gip_ds2_raw[pad], &ds34pad[pad].ds2, sizeof(gip_ds2_raw[pad])); // and for the per-poll macro source
+        SignalSema(ds34pad[pad].sema);
+        xinput_start(pad);
         return;
     }
 
@@ -770,7 +856,7 @@ int ds34usb_get_data(u8 *dst, int size, int port)
 
     WaitSema(ds34pad[port].sema);
 
-    if (ds34pad[port].type == GIP) {
+    if (usb_is_event_pad(port)) {
         // The read is queued per poll (see gip_in_cb); serve the latest state without waiting on USB.
         // Run the macro layer here, once per poll, on a fresh copy of the raw report: the pad reports
         // only when its state changes, so a per-poll macro (autofire/turbo) must advance on every poll

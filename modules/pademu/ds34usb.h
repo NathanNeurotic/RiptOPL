@@ -11,6 +11,7 @@
 #define GUITAR_RB 3
 #define SHANWAN   4 // ShanWan generic HID pad (SHANWAN_VID/SHANWAN_PS3_PID): input only
 #define GIP       5 // Xbox One / Series wired pad (Game Input Protocol), found by interface class
+#define XINPUT    6 // wired Xbox 360 pad or XInput clone, found by interface class
 
 #define MODEL_GUITAR 1
 #define MODEL_PS2    3
