@@ -29,10 +29,19 @@ reference travel with the distributed runtime. The GPL-3.0 ORBIT launcher is nei
 bundled nor linked.
 
 `tools/package_edition.py` (`stage_orbit`) checks the whole ZIP against `release.json`'s
-SHA-256 and every required entry before writing, then extracts only `neutrino/`. One file
-is replaced afterwards, exactly as in the standard kit: `modules/IEEE1394_bd_mini.irx`
-becomes RiptOPL's i.LINK driver (original #1018: the stock driver loses its login after an
-IOP reset). Standard kits keep the official upstream Neutrino; only the RA kit may contain
+SHA-256 and every required entry before writing, then extracts only `neutrino/`. The RA build replaces
+`modules/raagent.irx` with RiptOPL's AFL-3.0 adaptation. It keeps NULD's i.LINK pair.
+`ORBIT-RA.json` identifies the base archive. `ORBIT-RA.txt` links the modified source and
+`BUILD-MANIFEST.json` records the built module's SHA-256.
+
+The `raagent/` directory contains NULD v1.4's [agent source and imports](https://github.com/danielnuld/nuld/tree/2b48c6f44311a74a21c6404d75f1a39b29297d59/third_party/neutrino-igr/raagent/src)
+and the [Neutrino network headers](https://github.com/rickgaiser/neutrino/tree/7be8de2/iop)
+from the revision in NULD's build script. It uses RiptOPL's matching `ra_snap.h` layout.
+RiptOPL adds an optional `hash=` argument, periodic xeRAbora RAI1 announcements, a short
+UDP packet check and format fixes for ps2build. The v1 loader still reads only direct entries.
+If the upstream agent changes, review the local changes against it before moving the pin.
+
+Standard kits keep the official upstream Neutrino; only the RA kit may contain
 `raagent.irx`, `ORBIT-RA.*` and `RA-EDITION-NEUTRINO.txt`
 (`.github/scripts/package_release_app.py` enforces both directions).
 

@@ -2080,7 +2080,7 @@ void sbNeutrinoPrepareRA(const char *prefix, const char *startup, const char *dr
     unsigned char ip[4], mask[4], gateway[4], peer[4];
     int networkGame;
 
-    sysNeutrinoHandRA(NULL, NULL, NULL, 0, 0, NULL, NULL, NULL, 0);
+    sysNeutrinoHandRA(NULL, NULL, NULL, 0, 0, NULL, NULL, NULL, 0, NULL);
     // Both modes: Caduceus's engine receives the same wire protocol as the xeRAbora PC.
     if (!gRATelemetry || (gRAMode != RA_MODE_XERABORA && gRAMode != RA_MODE_CADUCEUS) || prefix == NULL ||
         startup == NULL || driver == NULL || neutrinoPath == NULL)
@@ -2147,7 +2147,10 @@ void sbNeutrinoPrepareRA(const char *prefix, const char *startup, const char *dr
         memcpy(file, &header, sizeof(header));
         memcpy(file + sizeof(header), GetWatchList(), size - sizeof(header));
         sysNeutrinoSetRANetDown(ethDeinitModules); // the platform layer cannot name the network stack itself
-        int result = sysNeutrinoHandRA(startup, neutrinoPath, extraArgs, networkGame, !strcmp(driver, "ata"), ip, peer, file, size);
+        // GetWatchHash returns only validated RAH1 digits. Caduceus does not use RAI1.
+        const char *hash = gRAMode == RA_MODE_XERABORA ? GetWatchHash() : NULL;
+        int result = sysNeutrinoHandRA(startup, neutrinoPath, extraArgs, networkGame, !strcmp(driver, "ata"),
+                                       ip, peer, file, size, hash);
         free(file);
         if (result == 0)
             return;
@@ -3059,7 +3062,7 @@ int sbGameRAOff(config_set_t *configSet)
 
     if (!configGetInt(configSet, CONFIG_ITEM_RA_DISABLE, &off) || !off)
         return 0;
-    sysNeutrinoHandRA(NULL, NULL, NULL, 0, 0, NULL, NULL, NULL, 0);
+    sysNeutrinoHandRA(NULL, NULL, NULL, 0, 0, NULL, NULL, NULL, 0, NULL);
     ClearWatchList();
     sbRaHuntCount = sbRaHuntBytes = sbRaHuntTotal = sbRaHuntUnlocked = 0;
     LOG("RA: off for this game, launching without achievements\n");

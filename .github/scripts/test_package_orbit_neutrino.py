@@ -53,6 +53,22 @@ class OrbitStagingTests(unittest.TestCase):
         self.assertIn("Neutrino v1.8.0", label)
         self.assertIn(f"https://github.com/{self.pin['repository']}/releases/tag/{self.pin['tag']}", label)
 
+    def test_install_built_agent(self):
+        package_edition.stage_orbit(self.archive(), self.destination, self.pin)
+        agent = b"\x7fELF RAI1"
+        manifest = {"source_commit": "abc", "raagent_sha256": hashlib.sha256(agent).hexdigest()}
+        staged = self.destination / "modules/raagent.irx"
+        (self.root / "raagent.irx").write_bytes(agent + b"stale")
+        with self.assertRaisesRegex(ValueError, "raagent"):
+            package_edition.install_raagent(self.root, self.destination, manifest)
+        self.assertEqual(staged.read_bytes(), b"payload")
+        (self.root / "raagent.irx").write_bytes(agent)
+        package_edition.install_raagent(self.root, self.destination, manifest)
+        self.assertEqual(staged.read_bytes(), agent)
+        marker = (self.destination / "ORBIT-RA.txt").read_text()
+        self.assertTrue(marker.startswith("RiptOPL ORBIT RA handoff v1\n"))
+        self.assertIn("abc/third_party/orbit-neutrino/raagent", marker)
+
     def test_ilink_pair_is_required_and_preserved(self):
         package_edition.stage_orbit(self.archive(), self.destination, self.pin)
         paths = [self.destination / "modules" / name
