@@ -259,6 +259,7 @@ int main(void)
     gip_buf[P][3] = 0x10; // A
     gip_buf[P][4] = 0xFF; // LT
     gip_buf[P][7] = 0x80; // LX full left
+    memset(&REPORT, 0x55, sizeof(REPORT)); // a sentinel: the GIP case above already left the expected values
     PENDING = 1;
     gip_in_cb(USB_RC_OK, 20, gip_callback_arg(P));
     assert(!PENDING && REPORT.nCross == 0 && REPORT.PressureL2 == 255 && REPORT.nL2 == 0 && REPORT.LeftStickX == 0);
@@ -266,8 +267,9 @@ int main(void)
     gip_buf[P][1] = 0x03;
     gip_buf[P][3] = 0x00;
     PENDING = 1;
+    memset(&REPORT, 0x55, sizeof(REPORT));
     gip_in_cb(USB_RC_OK, 3, gip_callback_arg(P));
-    assert(!PENDING && REPORT.nCross == 0);
+    assert(!PENDING && REPORT.nCross == 1 && REPORT.LeftStickX == 0x55); // left as it was
     ds34pad[P].type = GIP;
 
     refuse = 1;
