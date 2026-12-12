@@ -185,7 +185,7 @@ before(find, 'if (write && (bdmDeviceList[i].flags & MODE_FLAG_READ_ONLY))', 'fd
 
 if not re.search(r'if \(!\(itemList->flags & MODE_FLAG_READ_ONLY\)\)\n\s+sbCreateFolders\(device->bdmPrefix, 1\);', BDM):
     failures.append('BDM needsUpdate: no sbCreateFolders on a read-only device')
-if not re.search(r'sbListCacheReadOnly = \(itemList->flags & MODE_FLAG_READ_ONLY\) != 0;\n\s+sbReadList\([^\n]*\n'
+if not re.search(r'sbListCacheReadOnly = \(itemList->flags & MODE_FLAG_READ_ONLY\) != 0;\n\s+pDeviceData->ps2Scanned = sbReadList\([^\n]*\n'
                  r'\s+sbListCacheReadOnly = 0;', BDM):
     failures.append('BDM update: sbListCacheReadOnly must be set around sbReadList and cleared after it')
 update_list = function(SUPPORTBASE, 'static int updateISOGameList(', 'updateISOGameList')

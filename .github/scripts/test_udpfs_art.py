@@ -79,7 +79,9 @@ HARNESS = r"""
 #define MENU_UPD_DELAY_GENREFRESH 0
 #define UDPFS_MODE_UPDATE_DELAY 300
 typedef struct { int kind; int pos; } DIR;
-struct dirent { char d_name[128]; };
+#define POPS_FOLDER "POPS"
+enum { DT_UNKNOWN = 0, DT_DIR = 4, DT_REG = 8 };
+struct dirent { unsigned char d_type; char d_name[128]; };
 
 static char udpfsPrefix[40] = "udpfs:/";
 static int udpfsIomanModLoaded = 1, serverOnline = 1;
@@ -147,6 +149,7 @@ static struct dirent *readdir(DIR *dir)
         errno = EIO;
     if (!name)
         return NULL;
+    returnedEntry.d_type = !strcmp(name, "POPS2") ? DT_REG : !strcmp(name, "POPS9") ? DT_DIR : DT_UNKNOWN;
     snprintf(returnedEntry.d_name, sizeof(returnedEntry.d_name), "%s", name);
     return &returnedEntry;
 }
@@ -193,7 +196,9 @@ int main(void)
     reset();
     UdpfsAssetNames cold;
     rootNames[0] = "CD"; rootNames[1] = "POPS"; rootNames[2] = "art"; rootNames[3] = "LNG";
+    rootNames[4] = "POPS2"; rootNames[5] = "POPS9"; rootNames[6] = "POPS10";
     check("complete cold snapshot", udpfsReadAssetNames(&cold, 1) && rootOpens == 1 && serverChecks == 0);
+    check("reuse only POPS directories and unknown types", cold.pops == (1 | (1 << 10)));
     check("only exact standard names suppress creation", cold.standardFolders == (sbStandardFolderBit("CD") | sbStandardFolderBit("POPS") | sbStandardFolderBit("LNG")) && !sbStandardFolderBit("art"));
     unsigned int all = 0;
     for (int i = 0; basicFolders[i]; ++i) all |= sbStandardFolderBit(basicFolders[i]);

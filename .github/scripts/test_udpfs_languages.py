@@ -30,7 +30,9 @@ harness = r'''
 #include <string.h>
 #include <strings.h>
 typedef struct { int root; } DIR;
-struct dirent { char d_name[32]; };
+#define POPS_FOLDER "POPS"
+enum { DT_UNKNOWN = 0, DT_DIR = 4, DT_REG = 8 };
+struct dirent { unsigned char d_type; char d_name[32]; };
 static DIR root_dir={1}, child_dir={0};
 static struct dirent entry;
 static const char *udpfsPrefix="udpfs:/";

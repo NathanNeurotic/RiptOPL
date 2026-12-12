@@ -101,7 +101,9 @@ if discover:
 #include <errno.h>
 
 typedef struct { int unused; } DIR;
-struct dirent { char d_name[64]; };
+#define POPS_FOLDER "POPS"
+enum { DT_UNKNOWN = 0, DT_DIR = 4, DT_REG = 8 };
+struct dirent { unsigned char d_type; char d_name[64]; };
 
 static const char *udpfsPrefix = "udpfs:/";
 static int udpfsThemesScanned, udpfsIomanModLoaded = 1, udpfsWaitingForServer, setWaiting;
