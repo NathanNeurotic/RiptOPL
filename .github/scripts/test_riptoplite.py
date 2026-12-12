@@ -117,7 +117,7 @@ class ChannelTests(unittest.TestCase):
     VERSION = '#define OPL_VERSION "v1.2.0-Beta-4000-abcdef0-PS2BUILD-Korium-GCC"\n'
     SUITE = {"ps2build_version": "ps2build 1", "components": {"ps2sdk": "abc"}, "ports": {"libogg": "def"}}
 
-    def make_root(self, root, sha, tamper=None, modular=None):
+    def make_root(self, root, sha, tamper=None, modular=None, missing_kit_file=None):
         kit = {**self.SUITE, "version": self.VERSION}
         write_manifest(root / "release-ra", **kit)
         (root / "release-ra" / "LICENSE-USMB2.txt").write_text("lgpl", encoding="utf-8")
@@ -125,7 +125,12 @@ class ChannelTests(unittest.TestCase):
             z.writestr("BUILD-MANIFEST.json", json.dumps(kit))
             for name in ("neutrino/neutrino.elf", "neutrino/modules/raagent.irx", "neutrino/ORBIT-RA.txt",
                          "neutrino/ORBIT-RA.json", "neutrino/LICENSE", *publish_lite.RA_KIT_FILES):
-                z.writestr(name, name)
+                if name == missing_kit_file:
+                    continue
+                if name == "PFS2-HDD-Manager.url":
+                    z.write(ROOT / "tools/pc" / name, name)
+                else:
+                    z.writestr(name, name)
             z.writestr("APPS/APP_RIPTOPL-RA/RIPTOPL-RA.ELF", "full")
         for ra, device in publish_lite.release_builds(modular):
             edition = editions.LITE_RA if ra else editions.LITE
@@ -171,6 +176,10 @@ class ChannelTests(unittest.TestCase):
                     self.assertEqual(z.read(f"{folder}.psu"), (path / f"{folder}.psu").read_bytes())
                     self.assertIn("neutrino/modules/raagent.irx", names)  # ORBIT's runtime, RA's outside need
                     self.assertLessEqual({"README.txt", "BUILD-MANIFEST.json", *publish_lite.RA_KIT_FILES}, names)
+                    self.assertEqual(z.read("PFS2-HDD-Manager.url").decode("ascii").splitlines(), [
+                        "[InternetShortcut]", "URL=https://github.com/GDX-X/PFS2-HDD-Manager",
+                    ])
+                    self.assertIn(b"PFS2-HDD-Manager.url", z.read("README.txt"))
                     # Only the loader's own folder: never the full loader's, never a bare ELF at the top.
                     self.assertEqual({n.split("/")[1] for n in names if n.startswith("APPS/")}, {folder})
                     self.assertNotIn(ra, names)
@@ -245,6 +254,15 @@ class ChannelTests(unittest.TestCase):
                          support | updates | {f"RIPTOPLITE-RA-N-{version}.zip"})
         self.assertLess(len(compact.encode()), publish_lite.SUMS_LIMIT)
 
+    def test_a_kit_missing_the_hdd_manager_shortcut_is_refused(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            sha = "a" * 40
+            self.make_root(root, sha, missing_kit_file="PFS2-HDD-Manager.url")
+            with self.assertRaisesRegex(ValueError, r"RA install kit is missing PFS2-HDD-Manager\.url"):
+                publish_lite.assemble(root, sha)
+            self.assertFalse((root / publish_lite.CHANNEL).exists())
+
     def test_a_build_from_another_commit_is_refused(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -273,7 +291,7 @@ class ChannelTests(unittest.TestCase):
         body = publish_lite.release_notes("a" * 40, version, lambda *a: "b" * 40 + "\x00Add lite", names=names)
         self.assertTrue(body.startswith(release_table.download_buttons()))
         self.assertIn("You do not need to browse the GitHub Assets list.", body)
-        self.assertIn("RetroAchievements requires Networking.", body)
+        self.assertIn(release_table.RA_LINK + " requires Networking.", body)
         self.assertNotIn("RIPTOPLITE-CORE.ELF)", body)
         self.assertNotIn("RIPTOPLITE-USB.ELF)", body)
         self.assertIn("/releases/download/rolling-lite/SHA256SUMS-ALL.txt)", body)
@@ -286,7 +304,7 @@ class ChannelTests(unittest.TestCase):
     def test_notes_use_picker_instead_of_loader_table(self):
         body = publish_lite.release_notes("a" * 40, "v1.2.0-Beta-4000", lambda *a: "b" * 40 + "\x00Add [lite]")
         self.assertTrue(body.startswith(release_table.download_buttons() +
-                                        "> [!WARNING]\n> ## RetroAchievements and IGR Menu are Experimental, "
+                                        "> [!WARNING]\n> ## [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) and IGR Menu are Experimental, "
                                         "Regular Build Kit Recommended for Best Reliability and Compatibility."))
         self.assertLess(body.index("<details>"), body.index("## Changes"))
         self.assertLess(body.index("## Changes"), body.index("</details>"))

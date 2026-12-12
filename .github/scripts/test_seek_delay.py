@@ -122,7 +122,13 @@ if not re.search(r'#define COMPAT_MODE_9\s+0x100\b', iosupport) or not re.search
     failures.append('iosupport.h: COMPAT_MODE_9 must be 0x100 and COMPAT_MODE_COUNT at least 9, or the screen drops Mode 9')
 if '{UI_BOOL, COMPAT_MODE_BASE + 8, 1, 1, _STR_HINT_MODE9,' not in (root / 'src/ui/dialogs.cpp').read_text(encoding='utf-8'):
     failures.append('dialogs.cpp: the Compatibility screen has no Mode 9 checkbox')
-if 'diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 8, !neutrino);' not in (root / 'src/ui/guigame.cpp').read_text(encoding='utf-8'):
+def _core_mask(name):
+    import re as _re
+    hdr = read('include/iosupport.h') if 'read' in globals() else (root / 'include/iosupport.h').read_text(encoding='utf-8')
+    m = _re.search(r'#define ' + name + r'\s+\(([^\n]*)\)\n', hdr)
+    return set(_re.findall(r'COMPAT_MODE_(\d+)', m.group(1))) if m else set()
+if ('9' not in _core_mask('COMPAT_MODES_OPL') or '9' in _core_mask('COMPAT_MODES_NEUTRINO')
+        or '(COMPAT_MODES_FOR_CORE(neutrino) >> i) & 1' not in (root / 'src/ui/guigame.cpp').read_text(encoding='utf-8')):
     failures.append('guigame.cpp: Mode 9 must grey out under Neutrino (only the OPL core has the delay)')
 labels = re.findall(r'^- label: (\S+)', (root / 'lng/tmpl/_base.yml').read_text(encoding='utf-8'), re.M)
 if 'MODE9' not in labels or labels[labels.index('MODE9') + 1] != 'HINT_MODE9':

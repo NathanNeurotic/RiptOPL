@@ -17,6 +17,7 @@
 #include <libmc.h>
 #include <fileXio_rpc.h>
 
+#include "include/mcfile.h"
 #include "include/opl.h"
 #include "include/riptlite.h"
 #include "include/gui.h"
@@ -298,10 +299,16 @@ static int dsUpdateSection(int modified)
     return 0;
 }
 
+// One whole write per line: a blank line is just its CRLF, never a zero-length write (memory cards refuse those).
 static int dsWriteLine(int fd, const char *line)
 {
-    const int len = strlen(line);
-    return write(fd, line, len) == len && write(fd, "\r\n", 2) == 2;
+    char buf[512];
+    const int len = snprintf(buf, sizeof(buf), "%s\r\n", line);
+    if (len < 0)
+        return 0;
+    if (len >= (int)sizeof(buf)) // a row longer than the buffer: send it as it is, then the line end
+        return mcfWriteAll(fd, line, (int)strlen(line)) && mcfWriteAll(fd, "\r\n", 2);
+    return mcfWriteAll(fd, buf, len);
 }
 
 static int dsWriteSummary(int fd)

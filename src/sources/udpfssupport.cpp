@@ -20,6 +20,7 @@
 #include "include/artindex.h"
 #include "include/ioman.h"
 #include "include/system.h"
+#include "include/diaglog.h"
 #include "include/extern_irx.h"
 #include "include/cheatman.h"
 #include "include/pnachload.h"
@@ -802,7 +803,8 @@ void UdpfsSource::launchVcd(item_list_t *itemList, const char *vcdName, config_s
     snprintf(popsDir, sizeof(popsDir), "%s" POPS_FOLDER "/", udpfsPrefix);
     int er = vcdInstallPopsUdpfsNet(popsDir);
     if (er != 0) {
-        host::ui().msgBox(_l(er == -2 ? _STR_BDMA_ERR_SPACE : _STR_BDMA_ERR_IO), 0, NULL);
+        diagLog("UDPFS POPS net config install failed (%d, errno %d)", er, errno);
+        host::ui().msgBox(_l(er == -2 ? _STR_BDMA_ERR_SPACE : _STR_POPS_UDPFS_NET_ERR_IO), 0, NULL);
         return;
     }
     if (gBdmaApplyOnLaunch && !vcdBdmaLaunchReady(mode)) {

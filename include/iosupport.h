@@ -139,6 +139,15 @@ enum ERROR_CODE {
 
 #define COMPAT_MODE_COUNT 10 // only count modes in use
 
+// Which compatibility modes each loader core implements. One table for the per-game screen (what is greyed),
+// the title defaults (what applies) and the Neutrino arguments (what is forwarded as -gc).
+// Neutrino 1.9 declares its MODE1, MODE2 and MODE5 as no-ops, so OPL's Modes 1, 2 and 5 do not apply there;
+// Mode 3 is shared, Modes 7 and 10 are Neutrino's -gc=7 and -gc=0, and Modes 4, 6, 8 and 9 are OPL's own.
+// RiptOPL Mode 9 (the OPL seek delay) is not Neutrino's MODE9, which is also a no-op.
+#define COMPAT_MODES_OPL                (COMPAT_MODE_1 | COMPAT_MODE_2 | COMPAT_MODE_3 | COMPAT_MODE_4 | COMPAT_MODE_5 | COMPAT_MODE_6 | COMPAT_MODE_8 | COMPAT_MODE_9)
+#define COMPAT_MODES_NEUTRINO           (COMPAT_MODE_3 | COMPAT_MODE_7 | COMPAT_MODE_10)
+#define COMPAT_MODES_FOR_CORE(neutrino) ((neutrino) ? COMPAT_MODES_NEUTRINO : COMPAT_MODES_OPL)
+
 #define OPL_MOD_STORAGE 0x00097000 //(default) Address of the module storage region
 
 // minimal inactive frames for cover display, can be pretty low since it means no button is pressed :)

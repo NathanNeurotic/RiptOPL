@@ -31,7 +31,7 @@ CHANNEL = "release-lite"
 TAG = LITES[LITE]["tag"]
 assert LITES[LITE_RA]["tag"] == TAG
 # The RA kit entries an RA lite ZIP takes (everything under neutrino/, plus these).
-RA_KIT_FILES = ("xeRAbora.url", "LICENSE-MBEDTLS.txt", "LICENSE-USMB2.txt", "LICENSE", "CREDITS")
+RA_KIT_FILES = ("xeRAbora.url", "PFS2-HDD-Manager.url", "LICENSE-MBEDTLS.txt", "LICENSE-USMB2.txt", "LICENSE", "CREDITS")
 ISSUES = "https://github.com/NathanNeurotic/RiptOPL/issues"
 ALL_SUMS = "SHA256SUMS-ALL.txt"
 # suFetch in src/ui/selfupdate.cpp also enforces this limit in installed builds.
@@ -49,6 +49,7 @@ What is in this ZIP
   replaces upstream Neutrino. Copy the folder to the root of the device your games are on, where the
   RetroAchievements install kit puts it.
 - xeRAbora.url: the PC companion RetroAchievements reports to.
+- PFS2-HDD-Manager.url: the official project for managing PS2 hard drives on Windows.
 - LICENSE, CREDITS and the LICENSE-*.txt files: the licences of RiptOPL and of the code this loader
   embeds (mbedTLS, usmb2) and NULD's (formerly ORBIT) runtime (neutrino/LICENSE).
 
@@ -136,16 +137,20 @@ def assemble(root, sha, compiler="gcc", channel="rolling", modular=None):
     ra_kit_manifest = json.loads((root / "release-ra" / "BUILD-MANIFEST.json").read_text(encoding="utf-8"))
     ra_kit = root / "release-ra" / f"RIPTOPL-{EDITIONS['ra']['title']}.zip"
     path = root / CHANNEL
-    path.mkdir(parents=True, exist_ok=False)
     manifests = {}
     with zipfile.ZipFile(ra_kit) as kit:
         if kit.testzip():
             raise ValueError("RA install kit is damaged")
         if json.loads(kit.read("BUILD-MANIFEST.json")) != ra_kit_manifest:
             raise ValueError("RA install kit differs from its manifest")
-        runtime = sorted(n for n in kit.namelist() if n.startswith("neutrino/") and not n.endswith("/"))
+        files_in_kit = {entry.filename for entry in kit.infolist() if not entry.is_dir()}
+        missing = sorted(set(RA_KIT_FILES) - files_in_kit)
+        if missing:
+            raise ValueError(f"RA install kit is missing {', '.join(missing)}")
+        runtime = sorted(n for n in files_in_kit if n.startswith("neutrino/"))
         if "neutrino/ORBIT-RA.txt" not in runtime or not any(n.lower().endswith("raagent.irx") for n in runtime):
             raise ValueError("RA install kit carries no ORBIT runtime")
+        path.mkdir(parents=True, exist_ok=False)
         for ra, device in release_builds(modular):
             edition = LITE_RA if ra else LITE
             label = "RiptOPLite RA" if ra else "RiptOPLite"
@@ -290,7 +295,7 @@ def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
     support = [name for name in sorted(set(names)) if release_table.loader_part(name, version) is None
                and name not in release_table.LEGACY_UNPACKED]
     support_links = " · ".join(release_table.link(downloads, name) for name in support)
-    return (
+    return release_table.link_ra_mentions(
         release_table.notice(kit)
         + release_table.CHANGELOG_OPEN
         + f"**RiptOPLite** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"

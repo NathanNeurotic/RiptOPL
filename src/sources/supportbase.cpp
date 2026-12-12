@@ -949,7 +949,8 @@ int sbTitleCompatDefault(config_set_t *configSet, int neutrino, int devices)
             modes |= sbTitleCompatDefaults[i].compatModes;
     }
 
-    return modes;
+    // A default only applies where the core implements it (Shadow Hearts' Mode 1, Fatal Fury's Mode 6 are OPL's).
+    return modes & COMPAT_MODES_FOR_CORE(neutrino);
 }
 
 int sbGetCompatModes(config_set_t *configSet, int neutrino, int devices)

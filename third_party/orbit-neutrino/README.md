@@ -1,8 +1,10 @@
 # NULD (formerly ORBIT) Neutrino runtime for the RA edition
 
-Pinned binary distribution: [NULD v1.2.14](https://github.com/danielnuld/nuld/releases/tag/v1.2.14) (ORBIT was renamed NULD at v1.2;
+Pinned binary distribution: [NULD v1.4](https://github.com/danielnuld/nuld/releases/tag/v1.4) (ORBIT was renamed NULD at v1.2;
 the runtime keeps the ORBIT name here and in the kit's file names).
-Source: [danielnuld/nuld at 53abd1d3](https://github.com/danielnuld/nuld/tree/dd27a63006030ce07b31327b5cdeaedc09865d2b/third_party/neutrino-igr).
+Source: [danielnuld/nuld at 2b48c6f4](https://github.com/danielnuld/nuld/tree/2b48c6f44311a74a21c6404d75f1a39b29297d59/third_party/neutrino-igr).
+
+v1.4 (updated automatically by NULD Neutrino Watch on 2026-12-11, from v1.2.14): inside `neutrino/` these changed: `modules/cdvdman_emu.irx`, `neutrino.elf`. The packer's checks and the 1216-byte snapshot limit were re-checked by the watch. Hardware launch behavior is unverified.
 
 v1.2.14 (reviewed against v1.2.13): NULD adds Portuguese language support,
 optional PS2-logo handling, and launcher cover features. RiptOPL extracts

@@ -1,17 +1,13 @@
 name: Neutrino Watch
 
 # Rolling builds select the newest published Neutrino archive on each push.
-# This watcher also dispatches a rebuild when upstream changes between pushes.
-# The current version comes from the rolling release notes' "Included build:" line.
-# Run this workflow manually for an on-demand check.
+# Compare the upstream asset filename and SHA-256 with the exact archive recorded in rolling's manifest.
+# This catches a moving release that republishes different bytes under the same version and filename.
+# The watcher waits for a published archive; a merge to upstream master alone is not a package.
 
 on:
   schedule:
-    # ~Every 10 days. cron has no "every N days" operator that spans month boundaries, so pin the
-    # days explicitly: the 1st, 11th and 21st (gaps of 10, 10, then 8-11 into the next month).
-    # Deliberately NOT "*/10" for day-of-month -- that also fires on the 31st, one day after the
-    # 21st+10 tick, i.e. two runs back to back in the 7 long months.
-    # Off-hour + offset minute to dodge the top-of-hour cron backlog.
+    # ~Every 10 days. cron has no every-N-days operator that spans month boundaries.
     - cron: "41 5 1,11,21 * *"
   workflow_dispatch:
 
@@ -32,34 +28,25 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - name: Compare upstream Neutrino against the bundled build; rebuild rolling if newer
+      - name: Compare upstream archive with the bundled manifest
+        id: compare
+        shell: bash
         run: |
-          set -eu
-          UP="$(timeout 120s bash .github/scripts/neutrino_release.sh || true)"
-          ASSET="$(printf '%s' "$UP" | cut -f2)"
-          NEU="${ASSET#neutrino_}"
-          NEU="${NEU%.7z}"
-          # Currently bundled: parsed from our rolling release notes (rolling-release.yml writes
-          # "Included build: <ver> -- ...").
-          CUR="$(gh release view rolling --repo "$GITHUB_REPOSITORY" --json body \
-            --jq '.body' 2>/dev/null | sed -n 's/.*Included build: \([^ ]*\).*/\1/p' | head -n1 || true)"
-          echo "upstream Neutrino = [$NEU]"
-          echo "rolling bundles   = [$CUR]"
-
-          if [ -z "$NEU" ]; then
-            echo "Could not read the upstream Neutrino version (transient?); nothing to do."
+          set -euo pipefail
+          upstream="$(timeout 120s bash .github/scripts/neutrino_release.sh || true)"
+          if [[ -z "$upstream" ]]; then
+            echo "Could not read upstream Neutrino archive metadata; deferring this check."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # Act ONLY on a genuine version difference. If CUR is empty -- rolling has never bundled
-          # Neutrino yet, OR a prior rolling build's best-effort fetch failed and wrote no
-          # "Included build:" line -- do NOT dispatch: otherwise a persistent upstream outage would
-          # re-trigger a full (expensive) rebuild on every cron tick. That state self-heals on the
-          # next push to rebuild/main (rolling-release re-fetches Neutrino) or a manual rolling dispatch.
-          if [ -z "$CUR" ]; then
-            echo "Rolling has no recorded bundled Neutrino version; deferring to the next rebuild."
-          elif [ "$NEU" != "$CUR" ]; then
-            echo "Neutrino changed ($CUR -> $NEU): dispatching release workflow to rebundle."
-            gh workflow run rolling-release.yml --repo "$GITHUB_REPOSITORY" --ref rebuild/main -f publish=true
-          else
-            echo "Rolling already bundles the latest Neutrino ($NEU). Nothing to do."
-          fi
+          watch_dir="$RUNNER_TEMP/neutrino-watch"
+          mkdir -p "$watch_dir"
+          printf '%s\n' "$upstream" > "$watch_dir/upstream.tsv"
+          timeout 120s gh release download rolling --repo "$GITHUB_REPOSITORY" --pattern BUILD-MANIFEST.json --dir "$watch_dir" --clobber
+          python3 .github/scripts/neutrino_watch_digest.py \
+            --upstream "$watch_dir/upstream.tsv" \
+            --manifest "$watch_dir/BUILD-MANIFEST.json" \
+            --github-output "$GITHUB_OUTPUT"
+      - name: Dispatch rolling release for a changed Neutrino archive
+        if: steps.compare.outputs.changed == 'true'
+        run: gh workflow run rolling-release.yml --repo "$GITHUB_REPOSITORY" --ref rebuild/main -f publish=true

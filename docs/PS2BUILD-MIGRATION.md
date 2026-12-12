@@ -1,7 +1,7 @@
 # Migration plan: Makefile + ps2sdk -> ps2build
 
 > **Current release contract (2026-10-12):** this repository uses only ps2build.
-> Build Korium, RetroAchievements and IncebtIon with `tools/build_edition.py`;
+> Build Korium, [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) and IncebtIon with `tools/build_edition.py`;
 > see [ROLLING_RELEASE.md](../ROLLING_RELEASE.md). The planning sections below
 > describe earlier migration choices, including configurations still awaiting
 > parity. They are not the supported release build commands.

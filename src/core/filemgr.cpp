@@ -40,6 +40,7 @@
 #include "modules/vmc/genvmc/vmc_alloc.h" // BDM_DEVCTL_VOLINFO, shared with the driver
 #endif
 
+#include "include/mcfile.h"
 #include "include/filemgr.h"
 
 #define FM_PATH 320
@@ -329,9 +330,19 @@ static int fmCopyFile(const char *src, const char *dst, unsigned char *buf)
         close(in);
         return fmFail(FM_ERR_WRITE);
     }
-    // O_EXCL: never onto something that is there (the caller checked; this closes the gap)
-    for (tries = 0; tries < 4 && (out = open(d, O_WRONLY | O_CREAT | O_EXCL, 0666)) < 0 && fmIsMc(dst); tries++)
-        fmPause();
+    // Never onto something that is there. Other drives take O_EXCL; mcman does not honour it reliably (#749), so on
+    // a card the file must be confirmed absent first, and then it is created with O_TRUNC in whichever spelling opens.
+    char opened[FM_PATH];
+    snprintf(opened, sizeof(opened), "%s", d);
+    if (fmIsMc(dst)) {
+        const int there = mcfExists(dst);
+        if (there != 0) {
+            close(in);
+            return fmFail(there > 0 ? FM_ERR_EXISTS : FM_ERR_WRITE);
+        }
+        out = mcfOpenWrite(d, O_WRONLY | O_CREAT | O_TRUNC, opened, sizeof(opened));
+    } else
+        out = open(d, O_WRONLY | O_CREAT | O_EXCL, 0666);
     if (out < 0) {
         close(in);
         return fmFail(fmExists(dst) ? FM_ERR_EXISTS : FM_ERR_WRITE);
@@ -354,10 +365,13 @@ static int fmCopyFile(const char *src, const char *dst, unsigned char *buf)
         fmErr = FM_ERR_READ;
         ok = 0;
     }
-    close(out);
+    if (close(out) < 0) {
+        fmErr = FM_ERR_WRITE;
+        ok = 0;
+    }
     close(in);
-    if (ok) { // read back for its size before it counts
-        int chk = open(d, O_RDONLY);
+    if (ok) { // read back, through the spelling that was written, for its size before it counts
+        int chk = open(opened, O_RDONLY);
         long long got = chk >= 0 ? fmSeekEnd(chk) : -1;
         if (chk >= 0)
             close(chk);
@@ -367,7 +381,7 @@ static int fmCopyFile(const char *src, const char *dst, unsigned char *buf)
         }
     }
     if (!ok)
-        remove(dst);
+        remove(opened);
     return ok;
 }
 

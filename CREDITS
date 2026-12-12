@@ -210,6 +210,11 @@ Maintained companion PC & mobile tools:
     Cross-platform desktop library manager for importing discs, cover art,
     screenshots, ZSO compression, per-game settings and VMC management.
 
+  - PFS2 HDD Manager, by GDX-X
+    https://github.com/GDX-X/PFS2-HDD-Manager
+    Windows tool for installing games and managing partitions and OPL resources
+    on PFS-formatted PS2 hard drives. Kits include a PFS2-HDD-Manager.url shortcut.
+
   - OPL PS1 AIO Converter GUI, by shaan (shaanhomebrew-cloud)
     https://github.com/shaanhomebrew-cloud/OPL-PS1-AIO-Converter-GUI
     Windows all-in-one PS1/POPStarter preparation tool for converting BIN/CUE
@@ -308,13 +313,14 @@ Special and sincere thanks to:
 Testing, bug reports and real-hardware feedback:
 by eliminator1403, lucaslmgv, AndrewBento, AcidReach, bodvenomz, nuno6573, Blade1984,
 zackcage6, Vapor, V3ditata, Aislinn🏳️‍⚧️, Aerosol, FifthFox, jennyjan107-web, Ethyls,
-Davood TiTaN, Volventura and Windows10User2
+Davood TiTaN, Volventura, Windows10User2 and Rmarinho01
 
 Windows10User2 - extensive real-hardware testing, regression reports and follow-up
 verification of network loaders, language updates, settings and device discovery.
 https://github.com/NathanNeurotic/Launchstation/issues/467
 
 Code credit:
+  - GDX-X - artwork lookahead and Info screen artwork loading (PR #703).
   - zokzot - the in-game SMAP TX descriptor fix, from xeRAbora OPL (205223e2).
   - classiphil - found why the MMCE Game ID was skipped with Neutrino on the card's own
     mmceN: storage, and wrote and tested on a real PS2 the fix in issue #570 (PRs #571, #572).
@@ -399,3 +405,4 @@ row has no confirmed public profile):
   mistys13             https://github.com/mistys13
   Pentaa555            https://github.com/Pentaa555
   Windows10User2       https://github.com/Windows10User2
+  Rmarinho01           https://github.com/Rmarinho01

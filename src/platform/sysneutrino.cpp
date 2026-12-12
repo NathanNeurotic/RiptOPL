@@ -112,31 +112,25 @@ static const char *getDeviceName(const char *driver)
     return "unsupported";
 }
 
-// Re-encodes the OPL compatmask into Neutrino's -gc concatenated-digit format, into out.
-// Forwards OPL bits 1,2,3,5 plus the Neutrino-only Mode 7 (-gc=7 "fix game buffer overrun")
-// and Mode 10 (-gc=0 "fast reads"), both greyed under the OPL core. Digits, not a number:
-// Neutrino's MODE0 is a leading '0'. Returns the digit count; 0 = forward no -gc.
-// NOTE: Neutrino's -gc numbering is Neutrino's own, not OPL's bitmask semantics;
-// the OPL<->Neutrino correspondence must be hardware-verified before widening.
+// Re-encodes the compatmask into Neutrino's -gc concatenated-digit format, into out: only the modes Neutrino
+// implements (COMPAT_MODES_NEUTRINO). Mode 10 is MODE0 (fast reads) and goes first as a leading '0'; Mode 3 is
+// -gc=3 and Mode 7 is -gc=7. A stale Mode 1, 2 or 5 bit from an older CFG is dropped, not forwarded.
+// Digits, not a number. Returns the digit count; 0 = forward no -gc.
 static int convertCompatmaskToModes(int compatmask, char *result, int resultSize)
 {
+    static const struct
+    {
+        int mode;
+        char digit;
+    } gc[] = {{COMPAT_MODE_10, '0'}, {COMPAT_MODE_3, '3'}, {COMPAT_MODE_7, '7'}};
     int pos = 0;
 
     if (resultSize <= 0)
         return 0;
-    if ((compatmask & COMPAT_MODE_10) && pos < resultSize - 1)
-        result[pos++] = '0'; // Neutrino MODE0 "IOP: fast reads (sceCdRead)"; greyed under the OPL core
-    if ((compatmask & COMPAT_MODE_1) && pos < resultSize - 1)
-        result[pos++] = '1';
-    if ((compatmask & COMPAT_MODE_2) && pos < resultSize - 1)
-        result[pos++] = '2';
-    if ((compatmask & COMPAT_MODE_3) && pos < resultSize - 1)
-        result[pos++] = '3';
-    if ((compatmask & COMPAT_MODE_5) && pos < resultSize - 1)
-        result[pos++] = '5';
-    if ((compatmask & COMPAT_MODE_7) && pos < resultSize - 1)
-        result[pos++] = '7'; // Neutrino "IOP: fix game buffer overrun"; greyed under the OPL core
-
+    compatmask &= COMPAT_MODES_NEUTRINO;
+    for (unsigned int i = 0; i < sizeof(gc) / sizeof(gc[0]); i++)
+        if ((compatmask & gc[i].mode) && pos < resultSize - 1)
+            result[pos++] = gc[i].digit;
     result[pos] = '\0';
     return pos;
 }
