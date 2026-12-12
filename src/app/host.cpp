@@ -18,6 +18,7 @@
 #include "include/rapatch.h"
 #include "include/discsupport.h"
 #include "include/ranet.h"
+#include "include/rahash.h"
 #include "modules/network/common/ra_snap.h"
 #include "include/ra_features.h"
 #endif
@@ -126,6 +127,44 @@ public:
 static void *igrCheats; // OplLaunch::igrCheatsPlace's block, for fillCoreConfig
 #endif
 static const void *pnachBlob; // OplLaunch::pnachBlobPlace's block, for fillCoreConfig
+
+#ifdef RETROACHIEVEMENTS
+/* xeRAbora 2.5.0 hardcore: what besides the loader changes this game, as RA_MOD_* bits. Reported as it
+   is: any bit keeps hardcore off. Cheats count while the engine is on for the game, since the In-Game
+   Menu can switch its cheats on mid-game. */
+static int raLaunchMods(const struct EECoreConfig_t *config)
+{
+    int mods = 0;
+    if (config->raPatchCount != 0 || config->gCheatList != NULL || config->gImage != NULL || config->pnachBlob != NULL)
+        mods |= RA_MOD_PATCHES;
+    if (config->EnableGSMOp)
+        mods |= RA_MOD_GSM;
+    return mods;
+}
+
+/* Behind the image hash in raudp's host argument: ",<mods><proof>", for "RAI1 <serial> <hash> <mods> <proof>".
+   Only in a build with a key (raHashProof), and only when there is a hash for raudp to announce. The serial is
+   the one raudp sends: the GameID up to RA_ARG_ID_MAX characters or the first space. */
+static void raAppendProof(struct EECoreConfig_t *config)
+{
+    const char *hash = strchr(config->raHost, ',');
+    char serial[RA_ARG_ID_MAX + 1], proof[RA_HASH_LEN + 1];
+    size_t n = 0;
+
+    if (hash == NULL || strlen(hash + 1) != RA_HASH_LEN)
+        return;
+    while (n < RA_ARG_ID_MAX && config->GameID[n] != '\0' && config->GameID[n] != ' ') {
+        serial[n] = config->GameID[n];
+        n++;
+    }
+    serial[n] = '\0';
+    const int mods = raLaunchMods(config);
+    if (raHashProof(serial, hash + 1, mods, proof) != 0)
+        return;
+    const size_t used = strlen(config->raHost);
+    snprintf(config->raHost + used, sizeof(config->raHost) - used, ",%02x%s", mods & 0xff, proof);
+}
+#endif
 
 class OplLaunch final: public LaunchServices
 {
@@ -281,6 +320,15 @@ public:
             config->gCheatList = GetCheatsList();
             config->IgrCheats = igrCheats;
         }
+#endif
+    }
+
+    void raHardcoreProof(struct EECoreConfig_t *config) override
+    {
+#ifdef RETROACHIEVEMENTS
+        raAppendProof(config);
+#else
+        (void)config;
 #endif
     }
 

@@ -83,12 +83,14 @@ print('PASS: "RAW1 OK 0 HARDCORE" is told apart from no patches and from a malfo
 
 # The mods are reported as they are: every way RiptOPL changes game memory, and GSM.
 system = (root / 'src/platform/system.cpp').read_text(encoding='utf-8')
-mods = body(system, 'static int sysRaLaunchMods(')
+host = (root / 'src/app/host.cpp').read_text(encoding='utf-8')
+mods = body(host, 'static int raLaunchMods(')
 for cond in ('config->raPatchCount != 0', 'config->gCheatList != NULL', 'config->gImage != NULL', 'config->pnachBlob != NULL'):
     assert cond in mods, cond
 assert 'if (config->EnableGSMOp)\n        mods |= RA_MOD_GSM;' in mods
 launch = system[system.index('snprintf(config->GameID, sizeof(config->GameID), "%s", filename);'):]
-assert launch.index('config->raFlush = gRAFlush;') < launch.index('sysRaAppendProof(config);') < launch.index('config->_CompatMask')
+assert launch.index('config->raFlush = gRAFlush;') < launch.index('host::launch().raHardcoreProof(config);') < launch.index('config->_CompatMask')
+assert 'raAppendProof(config);' in body(host, 'void raHardcoreProof(struct EECoreConfig_t *config) override')
 snap = (root / 'modules/network/common/ra_snap.h').read_text(encoding='utf-8')
 assert '#define RA_MOD_PATCHES 0x01' in snap and '#define RA_MOD_GSM     0x02' in snap
 print('PASS: mods cover xeRAbora patches, cheats, PS2RD images, .pnach and GSM, after every launch field is set')
