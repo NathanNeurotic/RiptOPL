@@ -824,7 +824,18 @@ int main(void)
         assert(!opens && !resolves && !configReads);
         mounted = false; artBusy = false; menuQueueIdleTitle(); menuReadIdleTitle();
         assert(!opens && !resolves && !configReads);
-        mounted = true; menuQueueIdleTitle(); menuReadIdleTitle();
+        // Music under its resume watermark cannot prevent all title work.
+        // A long local directory yields, even when the pad stays idle.
+        mounted = true; bulkFiles = 20; bgmBusy = true;
+        guiInactiveFrames = 120; guiFrameId += 120;
+        menuQueueIdleTitle(); menuReadIdleTitle();
+        assert(opens == 1 && directory.next == 16 && !configReads);
+        guiFrameId += 119; menuReadIdleTitle();
+        assert(directory.next == 16 && !configReads);
+        ++guiFrameId; artBusy = true; menuReadIdleTitle();
+        assert(directory.next == 16 && !configReads);
+        artBusy = false; menuReadIdleTitle();
+        bgmBusy = false; bulkFiles = 0;
         assert(opens == 1 && !resolves && !titleReads);
         assert(configReads == 1 && !strcmp(cfgTitleForRow(&bdm, 1), "PS2 title"));
         // An empty directory must not turn into a full config read per ISO.

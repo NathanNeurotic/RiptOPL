@@ -35,6 +35,9 @@ constexpr int ART_THREAD_PRIORITY = 72;
 // is the PNG DECODE that follows, which is tens of ms of pure EE work on the pad's own bus.
 constexpr int ART_SIO2_LOAD_PRIORITY = 90;
 
+// A busy decoder can stay below the resume watermark for many seconds.
+constexpr unsigned int ART_BGM_YIELD_TICKS = CLOCKS_PER_SEC;
+
 // Matches ioman's worker stack. The identical libpng decode runs on that stack today, so this is a
 // measured size rather than a guess. .bss only; it adds nothing to the ELF.
 
@@ -859,15 +862,16 @@ static void cacheArtWorkerThread(void *arg)
             if (!req)
                 break; // queue empty, or its head is an SIO2 cover deferred while a direction is held
 
-            // Device-level backpressure, not another CPU-priority tweak. Finish any read already in
-            // flight, but while BGM's decoded reserve is critical do not START the next PNG open.
+            // Give the music buffer a bounded head start. A launch hold has no timeout.
             // The request remains owned by this worker and cacheLoadImage re-checks stale/abort state
             // after the wait, so scrolling can still make this work evaporate before it touches disk.
             // The launch hold (cacheHoldArtStarts) parks a request popped just before it here too, so
             // it cannot start its read during the fade; cacheShutdownArtLoads() sets abortRequested
             // after the last menu frame and cacheLoadImage then releases it without device I/O.
             setArtStage(gArtQ.holding() ? "hold" : "bgm");
-            while (!gArtW.terminate && !req->abortRequested && (!bgmDiscretionaryIoAllowed() || gArtQ.holding())) {
+            const unsigned int bgmWaitStart = (unsigned int)clock();
+            while (!gArtW.terminate && !req->abortRequested &&
+                   (gArtQ.holding() || (!bgmDiscretionaryIoAllowed() && (unsigned int)clock() - bgmWaitStart < ART_BGM_YIELD_TICKS))) {
                 if (req->epoch != gArtW.epoch || req->focusEpoch != gArtW.focusEpoch) {
                     req->abortRequested = 1;
                     break;

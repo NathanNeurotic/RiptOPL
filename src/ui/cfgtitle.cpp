@@ -363,8 +363,8 @@ public:
 
     bool hasPs1 = false;
 
-    // UDPFS pays a round trip for each directory entry, even a backup.
-    // Yield to the existing idle scheduler between those requests.
+    // Yield between UDPFS requests and between small batches on local devices.
+    // A long MX4SIO directory must not occupy the shared worker until EOF.
     bool scan(const char *prefix, bool network)
     {
         if (!attempted_) {
@@ -380,8 +380,9 @@ public:
         if (!dir_)
             return true;
         bool ended = false;
+        const int budget = network ? 1 : 16;
         for (int read = 0;; ++read) {
-            if (network && read)
+            if (read == budget)
                 return false;
             errno = 0;
             const struct dirent *entry = readdir(dir_);

@@ -67,8 +67,13 @@ int main() {
     art = true;
     for (int f = 0; f < 300; ++f) menuUpdateHook();
     assert(queued[UDPFS_MODE] == 1 && queued[1] == 1);
+    // Continuous tab changes must not hide a real event or start background work.
+    guiInactiveFrames = 0;
     ++generation;
-    guiInactiveFrames = 9;
+    busy = true;
+    for (int f = 0; f < 60; ++f) menuUpdateHook();
+    assert(lastSeenBdmGeneration != generation && queued[1] == 1);
+    busy = false;
     for (int f = 0; f < 60; ++f) menuUpdateHook();
     for (int i = 1; i <= 7; ++i) assert(queued[i] == 2);
     assert(queued[UDPFS_MODE] == 1);

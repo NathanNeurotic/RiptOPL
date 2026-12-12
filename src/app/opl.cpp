@@ -1055,9 +1055,8 @@ constexpr int MENU_GENERAL_UPDATE_DELAY = 60;
   landing inside the resulting read-miss burst is eaten.
 
   60 frames of REAL idleness is far above any tap gap, so probes never fire mid-navigation, and a
-  parked console still probes within a second of the user stopping. Hotplug stays immediate-ish:
-  the BdmGeneration bypass below keeps the SHORT gate, so a plugged device is picked up in the
-  next tap gap rather than after a full second.
+  parked console still probes within a second of the user stopping. A real BDM change can
+  run on the next general update tick once the shared queue drains.
 */
 constexpr int MENU_BG_RESCAN_MIN_INACTIVE_FRAMES = 60;
 
@@ -1071,8 +1070,8 @@ void menuUpdateHook()
     // IO scans queue warnings; rendering belongs to the GUI thread.
     udpfsShowPendingNotice();
 
-    // Keep background refresh work out of the shared IO queue while the user is actively navigating.
-    if (guiInactiveFrames < MENU_MIN_INACTIVE_FRAMES)
+    // Tab changes must not postpone an attach or removal until the pad goes idle.
+    if (guiInactiveFrames < MENU_MIN_INACTIVE_FRAMES && bdmGetGeneration() == lastSeenBdmGeneration)
         return;
 
     // Let the current queue drain before adding background refresh work.
@@ -1087,7 +1086,7 @@ void menuUpdateHook()
 
     // Steady-state probes additionally require REAL idleness (see the define): a tap gap passes the
     // short gate above, and a probe fired into it contends with the pads on SIO2 and eats the next
-    // tap (#271). Event-driven work (the genChanged hotplug bypass below) keeps the short gate.
+    // tap (#271). Only a generation change can bypass both input gates.
     int longIdle = (guiInactiveFrames >= MENU_BG_RESCAN_MIN_INACTIVE_FRAMES);
 
     // schedule updates of all the list handlers
@@ -1144,13 +1143,10 @@ void menuUpdateHook()
         for (i = 0; i < MODE_COUNT; i++) {
             if ((list_support[i].support && list_support[i].support->enabled) && (list_support[i].support->updateDelay == 0)) {
                 int mode = list_support[i].support->mode;
-                if (artBusy && (mode < BDM_MODE || mode > BDM_MODE_LAST))
+                if ((artBusy || guiInactiveFrames < MENU_MIN_INACTIVE_FRAMES) && (mode < BDM_MODE || mode > BDM_MODE_LAST))
                     continue;
                 // elapsed form is single-wrap-safe; zero-initialized timestamp allows one immediate rescan.
-                // genChanged (hotplug / Device-Settings apply) deliberately requires NEITHER longIdle:
-                // it fires precisely BECAUSE a device changed, the scan populates a page the
-                // user is waiting on, and a plugged device should be noticed in the
-                // next tap gap rather than after a second of stillness (#271).
+                // A hotplug or Device Settings apply bypasses the periodic idle gate.
                 // Slots that HAVE a device are probed every tick -- that poll is what notices a
                 // removal, and thinning it (rebuild-96) is how a disconnect went unseen and the BDM
                 // stack later vanished. Slots that have NEVER held a device are probed far less

@@ -300,7 +300,43 @@ def compile_and_run(name, program):
             failures.append('%s harness reported failures' % name)
 
 
+# Drive the real admission loop across timer wrap. A launch hold must outlast the
+# music timeout, and navigation must still cancel a request before device I/O.
+gate = worker[worker.index('const unsigned int bgmWaitStart'):worker.index('cacheLoadImage(req);', worker.index('const unsigned int bgmWaitStart'))]
+limit = re.search(r'constexpr unsigned int ART_BGM_YIELD_TICKS = [^;]+;', worker).group()
+WAIT = r"""
+#include <cassert>
+#define CLOCKS_PER_SEC 1000000
+@LIMIT@
+static unsigned elapsed, reserve, hold, cancel;
+static struct { bool terminate; int epoch, focusEpoch; } gArtW;
+static struct { bool holding() { return elapsed < hold; } } gArtQ;
+static bool bgmDiscretionaryIoAllowed() { return elapsed >= reserve; }
+static unsigned clock() { return 0xffff0000u + elapsed; }
+static void DelayThread(unsigned us) {
+    elapsed += us;
+    assert(elapsed < 3000000);
+    if (elapsed >= cancel) ++gArtW.focusEpoch;
+}
+static void check(unsigned music, unsigned launch, unsigned stale, unsigned expected) {
+    elapsed = 0; reserve = music; hold = launch; cancel = stale;
+    gArtW = {};
+    struct Request { int epoch, focusEpoch, abortRequested; } request = {}, *req = &request;
+    @GATE@
+    assert(elapsed == expected && req->abortRequested == (expected == stale));
+}
+int main() {
+    const unsigned never = ~0u;
+    check(0, 0, never, 0);
+    check(300000, 0, never, 300000);
+    check(never, 0, never, 1000000);
+    check(never, 1700000, never, 1700000);
+    check(never, 0, 50000, 50000);
+}
+"""
+
 if not failures:
+    compile_and_run('art_wait', WAIT.replace('@LIMIT@', limit).replace('@GATE@', gate))
     compile_and_run('art_queue_order', HARNESS.replace('@CLASS@', class_text).replace('@FUNCTIONS@', functions))
 
 if failures:

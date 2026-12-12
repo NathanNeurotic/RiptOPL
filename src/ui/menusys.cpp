@@ -3058,11 +3058,18 @@ static void menuFillPage(void)
 // Check again on the worker since the player can move after the frame queues it.
 // Sample selection on the GUI thread. The I/O worker must not follow menu pointers.
 static volatile int titleMode = -1;
+static volatile unsigned int lastTitleFrame;
 
 static bool menuCanReadIdleTitle(int mode)
 {
-    return gCfgTitlesInLists && gCfgTitles.ready(mode, guiFrameId) && guiInactiveFrames >= 60 &&
-           !libViewPending(mode) && !cacheHasPendingArt() && bgmDiscretionaryIoAllowed();
+    if (!gCfgTitlesInLists || !gCfgTitles.ready(mode, guiFrameId) || guiInactiveFrames < 60 ||
+        libViewPending(mode) || cacheHasPendingArt())
+        return false;
+
+    // A slow music stream can stay below its resume watermark indefinitely.
+    // Allow one idle step per 120 frames in that case, only after art drains.
+    return bgmDiscretionaryIoAllowed() ||
+           (guiInactiveFrames >= 120 && (unsigned int)guiFrameId - lastTitleFrame >= 120);
 }
 
 static void menuReadIdleTitle()
@@ -3075,6 +3082,7 @@ static void menuReadIdleTitle()
         return;
     if (mode >= BDM_MODE && mode <= BDM_MODE_LAST && !bdmModeMountedRoot(mode))
         return;
+    lastTitleFrame = guiFrameId;
     if (!gCfgTitles.resolveNext(mod->support))
         return;
     if (gAutosort && !(mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT)) {
