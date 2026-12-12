@@ -84,14 +84,20 @@ static void publishEth() {
 static int udpfsPs1Scanned;
 static int udpfsPs1ScanRetries, udpfsWaitingForServer, serverAnswers = 1;
 @UDP_LIMIT@
-static int folderConsumeDirty(int) { return 0; }
+static int folderDirty;
+static int folderConsumeDirty(int) { int value = folderDirty; folderDirty = 0; return value; }
 static int udpfsServerAnswers() { return serverAnswers; }
-struct { base_game_info_t *ps1Games_; int ps1GameCount_; } gUdpfsSupport;
+struct {
+    base_game_info_t *ps1Games_; int ps1GameCount_, isoScanned_;
+    void invalidateIsoScan() { isoScanned_ = 0; }
+    int activeGameCount(item_list_t*) { return ps1GameCount_; }
+} gUdpfsSupport;
 static const char *udpfsPrefix = "udpfs:/";
-static void publishUdp(int answeredBefore) {
+static int publishUdp(int answeredBefore) {
     const int knownPops = -1;
     item_list_t list{}, *itemList = &list;
 @UDP_PUBLISH@
+    return gUdpfsSupport.ps1GameCount_;
 }
 static int retryUdp(item_list_t *itemList) {
 @UDP_RETRY@
@@ -175,6 +181,11 @@ int main() {
     reusePending = 1; dirty = 1;
     assert(retryUdp(&list)); publishUdp(1);
     assert(scanCalls == before && gUdpfsSupport.ps1GameCount_ == 2);
+    dirty = folderDirty = gUdpfsSupport.isoScanned_ = 1;
+    assert(retryUdp(&list) && !folderDirty && !gUdpfsSupport.isoScanned_ && udpfsPs1Scanned);
+    reusePending = 0; dirty = gUdpfsSupport.isoScanned_ = 1;
+    assert(retryUdp(&list) && !gUdpfsSupport.isoScanned_);
+    publishUdp(1); assert(scanCalls == ++before);
     // Manual refresh while browsing ISO invalidates the old PS1 scan.
     view = LIB_VIEW_ISO; reusePending = 0; dirty = 1;
     assert(retryUdp(&list) && !udpfsPs1Scanned);

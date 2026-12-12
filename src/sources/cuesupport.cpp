@@ -416,7 +416,7 @@ static int cueNameIsDiscImage(const char *name, int len)
     return 0;
 }
 
-// Is this directory entry a game folder? Settled by opening it, never by d_type: d_type is not
+// Confirm candidate game folders by opening them. On local devices d_type is not
 // dependable across this project's drivers (the MMCE theme scan learned that the hard way --
 // mmceman on some clones reports a d_type that does not describe the entry), and a driver that
 // mislabels a FILE as DT_DIR would put a stray file in the PS1 list with an X button that cannot
@@ -433,6 +433,11 @@ static int cueEntryIsGame(const char *devPrefix, const char *gamesDir, const str
     struct dirent *sub;
     DIR *d;
     int found = 0;
+
+    // UDPFS DREAD carries the server's mode. Avoid a failed network open on a
+    // known regular file. Unknown entries and local drivers still need the probe.
+    if (!strncmp(devPrefix, "udpfs:", 6) && de->d_type == DT_REG)
+        return 0;
 
     // Separator comes from the DEVICE, not a hardcoded slash. cueBuildGamesDir already builds
     // gamesDir with cueSep(), so a prefix ending in a backslash would otherwise be probed as

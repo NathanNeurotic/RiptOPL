@@ -876,8 +876,10 @@ int MmceSource::needsUpdate(item_list_t *itemList)
         result = 1;
     }
     // Folder browsing: descend/ascend forces one rescan (consumed before the NOUPDATE latch below).
-    if (folderConsumeDirty(itemList->mode))
+    if (folderConsumeDirty(itemList->mode)) {
+        slot->ps2Scanned = 0;
         return 1;
+    }
     if (host::library().viewActive(itemList->mode) == LIB_VIEW_PS1 || host::library().viewActive(itemList->mode) == LIB_VIEW_MIXED) {
         if (!slot->ps1Scanned && !slot->ps1ScanFailed) {
             itemList->updateDelay = MMCE_MODE_UPDATE_DELAY;
@@ -1005,7 +1007,11 @@ int MmceSource::update(item_list_t *itemList)
     // An L3 switch back keeps the CD/DVD list this card already gave, as the PS1 list above does.
     if ((view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) && !(host::library().viewCanReusePending(itemList->mode) && slot->ps2Scanned)) {
         sbListCacheFirstRead(itemList->mode, GLC_MMCE);
-        slot->ps2Scanned = sbReadList(&slot->games, slot->prefix, folderGetSub(itemList->mode), &slot->ulSizePrev, &slot->gameCount) >= 0;
+        int size = -2; // sbReadList leaves this untouched when retaining the old list
+        sbReadList(&slot->games, slot->prefix, folderGetSub(itemList->mode), &size, &slot->gameCount);
+        slot->ps2Scanned = size != -2;
+        if (slot->ps2Scanned)
+            slot->ulSizePrev = size;
     }
     if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED)
         result += slot->gameCount;

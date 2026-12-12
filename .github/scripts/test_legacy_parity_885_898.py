@@ -97,6 +97,11 @@ int main() {
 #endif
     assert(cueEntryIsGame("mass0:/", gamesRoot, &entry));
     assert(cueEntryIsGame("smb0:\\", gamesRoot, &entry) && lastProbe == "games\\cue");
+    lastProbe.clear();
+    strcpy(entry.d_name, "loose.bin");
+    assert(!cueEntryIsGame("udpfs:/", gamesRoot, &entry) && lastProbe.empty());
+    entry.d_type = DT_UNKNOWN; strcpy(entry.d_name, "cue");
+    assert(cueEntryIsGame("udpfs:/", gamesRoot, &entry) && lastProbe == "games/cue");
     cue_entry_t *list = nullptr;
     assert(cueScanDir("mass0:/", &list) == 3);
     std::set<std::string> found; for (int i = 0; i < 3; ++i) found.insert(list[i].name);

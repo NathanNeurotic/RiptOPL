@@ -101,7 +101,8 @@ static FF_DIR *fs_find_free_dir_structure(void) {
 @SDK_DOPEN@
 @SDK_DREAD@
 
-struct host_dirent {char d_name[256];};
+#define DT_REG 8
+struct host_dirent {char d_name[256]; unsigned char d_type;};
 typedef struct {FF_DIR *dir;struct host_dirent entry;} host_DIR;
 static int injectDirectoryError;
 static const char *local(const char *path) {
