@@ -36,6 +36,7 @@ run("safe_file_io", r'''
 #include <cstdlib>
 #include <cstring>
 #include <algorithm>
+#include <cerrno>
 enum { O_RDONLY, O_WRONLY, O_CREAT = 4, O_TRUNC = 8, SEEK_END, SEEK_SET, VCD_COPY_CHUNK = 4 };
 static bool full, closeFails, readFails, writeFails, zeroWrite, removed, restoreOpenFails;
 static int sourceOffset, written, opens;
@@ -74,6 +75,9 @@ int main() {
     }
     reset(); closeFails = true;
     assert(vcdSafeWriteFile("broadcast", nullptr, 0) == -3 && removed);
+    reset(); readFails = true;
+    assert(vcdSafeWriteFile("mc0:/SYS-CONF/IPCONFIG.DAT", "abcdef", 6) == -3);
+    assert(opens == 1 && !written && !removed);
     reset(); restoreOpenFails = true;
     assert(vcdSafeWriteFile("mc0:/SYS-CONF/SMBCONFIG.DAT", "abcdef", 6) == -3);
     assert(written == 2 && opens == 3 && removed);

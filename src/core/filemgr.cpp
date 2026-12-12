@@ -321,27 +321,32 @@ static int fmRoomFor(const char *dstDir, long long size)
 static int fmMcCheckAbsent(const char *dst, const char *d)
 {
     for (int tries = 0; tries < 4; tries++) {
-        const char *p = ((tries & 1) && d != dst) ? dst : d;
-        errno = 0;
-        int fd = open(p, O_RDONLY);
-        if (fd >= 0) {
-            close(fd);
-            return 1;
+        int absent = 1;
+        // An ENOENT on one spelling cannot override a read error on the other.
+        for (int form = 0; form < (d == dst ? 1 : 2); form++) {
+            errno = 0;
+            int fd = open(form ? dst : d, O_RDONLY);
+            if (fd >= 0) {
+                close(fd);
+                return 1;
+            }
+            if (errno != ENOENT)
+                absent = 0;
         }
-        int err = errno;
         errno = 0;
         DIR *dir = opendir(dst);
         if (dir != NULL) {
             closedir(dir);
             return 1;
         }
-        int dirErr = errno;
-        if (err == ENOENT && (dirErr == ENOENT || dirErr == ENOTDIR))
+        if (absent && (errno == ENOENT || errno == ENOTDIR))
             return 0;
         fmPause();
     }
     return -1;
 }
+
+static int fmRemove(const char *path, int isDir);
 
 static int fmCopyFile(const char *src, const char *dst, unsigned char *buf)
 {
@@ -411,6 +416,11 @@ static int fmCopyFile(const char *src, const char *dst, unsigned char *buf)
     close(in);
     if (ok) { // read back for its size before it counts
         int chk = open(openedDst, O_RDONLY);
+        // mcman may briefly refuse the first read after close. Verify before discarding the copy.
+        for (tries = 1; chk < 0 && fmIsMc(dst) && tries < 4; tries++) {
+            fmPause();
+            chk = open(openedDst, O_RDONLY);
+        }
         long long got = chk >= 0 ? fmSeekEnd(chk) : -1;
         if (chk >= 0)
             close(chk);
@@ -419,8 +429,12 @@ static int fmCopyFile(const char *src, const char *dst, unsigned char *buf)
             ok = 0;
         }
     }
-    if (!ok)
-        remove(openedDst);
+    if (!ok) {
+        // Only this successful create owns the partial file. Keep the copy error across cleanup retries.
+        int err = fmErr;
+        fmRemove(openedDst, 0);
+        fmErr = err;
+    }
     return ok;
 }
 
@@ -440,6 +454,8 @@ static int fmMkdirDev(const char *path)
     return 0;
 }
 
+static int fmDeleteTree(const char *path, int isDir, int depth);
+
 static int fmCopyTree(const char *src, const char *dst, int isDir, int depth, unsigned char *buf)
 {
     char s[FM_PATH], d[FM_PATH];
@@ -454,7 +470,7 @@ static int fmCopyTree(const char *src, const char *dst, int isDir, int depth, un
         return fmFail(fmExists(dst) ? FM_ERR_EXISTS : FM_ERR_WRITE);
     kids = fmChildren(src, &n);
     if (n < 0)
-        return fmFail(n == -1 ? FM_ERR_MEMORY : FM_ERR_READ);
+        ok = fmFail(n == -1 ? FM_ERR_MEMORY : FM_ERR_READ);
     for (i = 0; i < n && ok; i++) {
         if (!fmJoin(s, sizeof(s), src, kids[i].name) || !fmJoin(d, sizeof(d), dst, kids[i].name))
             ok = fmFail(FM_ERR_NAME);
@@ -462,6 +478,13 @@ static int fmCopyTree(const char *src, const char *dst, int isDir, int depth, un
             ok = fmCopyTree(s, d, kids[i].isDir, depth + 1, buf);
     }
     free(kids);
+    // Only this successful top-level mkdir gives us a tree to roll back.
+    // A failed probe followed by a refused create can mean the target was there all along.
+    if (!ok && depth == 0) {
+        int err = fmErr;
+        fmDeleteTree(dst, 1, 0);
+        fmErr = err;
+    }
     return ok;
 }
 
@@ -501,8 +524,6 @@ static int fmCopyTo(const char *src, int isDir, const char *dst, fm_progress_t p
     return ok;
 }
 
-static int fmDeleteTree(const char *path, int isDir, int depth);
-
 int fmCopy(const char *src, int isDir, const char *dstDir, fm_progress_t progress)
 {
     char dst[FM_PATH];
@@ -510,12 +531,7 @@ int fmCopy(const char *src, int isDir, const char *dstDir, fm_progress_t progres
     fmErr = FM_OK;
     if (!fmTarget(src, isDir, dstDir, dst, sizeof(dst)))
         return 0;
-    if (!fmCopyTo(src, isDir, dst, progress)) {
-        int err = fmErr;
-        fmDeleteTree(dst, isDir, 0); // what was made of it (dst was not there before: fmTarget)
-        return fmFail(err);
-    }
-    return 1;
+    return fmCopyTo(src, isDir, dst, progress);
 }
 
 static int fmRemove(const char *path, int isDir)
@@ -616,12 +632,8 @@ static int fmRenameDev(const char *from, const char *to)
 // A move as a copy, then the source removed only once the whole copy is made; a failed copy is taken back
 static int fmCopyThenDelete(const char *src, int isDir, const char *dst, fm_progress_t progress)
 {
-    if (!fmCopyTo(src, isDir, dst, progress)) {
-        int err = fmErr;
-        if (fmExists(src)) // gone: dst may be the original, moved by a rename that answered as if it failed
-            fmDeleteTree(dst, isDir, 0);
-        return fmFail(err);
-    }
+    if (!fmCopyTo(src, isDir, dst, progress))
+        return 0;
     return fmDeleteTree(src, isDir, 0);
 }
 

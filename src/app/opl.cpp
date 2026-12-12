@@ -1144,6 +1144,7 @@ void menuUpdateHook()
         // event a hotplug gets. Leaving the generation unconsumed makes the next 1 s tick retry
         // the whole event instead.
         int genConsumed = 1;
+        bool retryEmpty = false;
         for (i = 0; i < MODE_COUNT; i++) {
             if ((list_support[i].support && list_support[i].support->enabled) && (list_support[i].support->updateDelay == 0)) {
                 int mode = list_support[i].support->mode;
@@ -1178,12 +1179,14 @@ void menuUpdateHook()
                         lastBgRescan[mode] = now;
                     else if (genChanged)
                         genConsumed = 0;
+                    else if (mode == emptyProbeSlot && !bdmSlotEverConnected(mode))
+                        retryEmpty = true;
                 }
             }
         }
         if (genConsumed)
             lastSeenBdmGeneration = gen;
-        if (longIdle && !genChanged)
+        if (longIdle && !genChanged && !retryEmpty)
             emptyProbeSlot = emptyProbeSlot == BDM_MODE_LAST ? BDM_MODE : emptyProbeSlot + 1;
     }
 }

@@ -42,6 +42,7 @@ HARNESS = r'''
 #define MAX_BDM_DEVICES 10
 #define BDM_TYPE_USB 7
 #define LOG(...) ((void)0)
+static int refuseWrite;
 static int writes, failWrite, failRestore, noSpace, corruptWrite, mc0Absent, mc1Absent, mkdirDeny, mc0RootFail;
 static const char *deny;
 static const char *mapped(const char *p) {
@@ -77,6 +78,7 @@ static int vcdFindPopstarterMc(char *out,int n) {
  return 0;
 }
 static int vcdSafeWriteFile(const char *p,const void *buf,int len) {
+ if(refuseWrite){FILE*f=fopen(mapped(p),"wb");if(!f)abort();fputs("keep",f);fclose(f);return -3;}
  if(noSpace)return -2;
  ++writes;
  FILE*f=fopen(mapped(p),"wb");if(!f)return -3;
@@ -167,6 +169,8 @@ int main(void) {
     put("udpfs:/POPS/UDPFSCONFIG.DAT",srv);
     noSpace=1;CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==-2 && !exists(srv1));noSpace=0;
     corruptWrite=1;CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")!=0 && !exists(srv1));
+ // A file appeared after lookup. A refused write must not remove it.
+ refuseWrite=1;CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==-3 && equals(srv1,"keep"));refuseWrite=0;unlink(srv1);
  // mc0-only (mc1 empty with non-ENOENT errno) and mc1-only (mc0 empty with non-ENOENT errno) both install cleanly.
  unlink(ip1);unlink(srv1);unlink(ip0);unlink(srv0);
  put(ip0,ip);mc1Absent=1;

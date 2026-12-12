@@ -1684,26 +1684,31 @@ int vcdSafeWriteFile(const char *dstPath, const void *buf, int len)
     char *backup = NULL;
     int backupLen = 0;
     if (isMc) {
+        errno = 0;
         int rfd = open(dstPath, O_RDONLY);
-        if (rfd < 0 && altPath[0] != '\0')
+        bool absent = rfd < 0 && errno == ENOENT;
+        if (rfd < 0 && altPath[0] != '\0') {
+            errno = 0;
             rfd = open(altPath, O_RDONLY);
+            absent = absent && errno == ENOENT;
+        }
+        // Never truncate a card file unless we can restore it or confirmed it is absent.
+        if (rfd < 0 && !absent)
+            return -3;
         if (rfd >= 0) {
             int sz = lseek(rfd, 0, SEEK_END);
-            if (sz > 0 && sz <= 4096 && lseek(rfd, 0, SEEK_SET) == 0) {
-                backup = (char *)malloc(sz);
+            if (sz >= 0 && sz <= 4096 && lseek(rfd, 0, SEEK_SET) == 0) {
+                backup = (char *)malloc(sz ? sz : 1);
                 if (backup != NULL) {
-                    int got = 0, rd = 0;
-                    while (got < sz && (rd = read(rfd, backup + got, sz - got)) > 0)
-                        got += rd;
-                    if (got == sz)
-                        backupLen = sz;
-                    else {
-                        free(backup);
-                        backup = NULL;
-                    }
+                    int rd;
+                    while (backupLen < sz && (rd = read(rfd, backup + backupLen, sz - backupLen)) > 0)
+                        backupLen += rd;
                 }
             }
-            close(rfd);
+            if (close(rfd) < 0 || backup == NULL || backupLen != sz) {
+                free(backup);
+                return -3;
+            }
         }
     }
 
@@ -2765,14 +2770,18 @@ static int vcdPopsUdpfsConfigPath(const char *name, char *path, int pathSize)
     return -3;
 }
 
-static int vcdWritePopsUdpfsFile(const char *path, const void *data, int size)
+static int vcdWritePopsUdpfsFile(const char *path, const void *data, int size, bool installing = false)
 {
     char verify[256];
     int result = vcdSafeWriteFile(path, data, size);
     if (result != 0)
         return result;
-    if (vcdReadNetFile(path, verify, sizeof(verify)) != size || memcmp(verify, data, size) != 0)
+    if (vcdReadNetFile(path, verify, sizeof(verify)) != size || memcmp(verify, data, size) != 0) {
+        // Only discard a new file we actually wrote. A refused write may hide an existing DAT.
+        if (installing)
+            unlink(path);
         return -3;
+    }
     return 0;
 }
 
@@ -2815,9 +2824,9 @@ int vcdInstallPopsUdpfsNet(const char *popsDir)
                 return -3;
             closedir(retryDir);
         }
-        int result = vcdWritePopsUdpfsFile(dst, data, size);
+        int result = vcdWritePopsUdpfsFile(dst, data, size, true);
         if (result != 0) {
-            unlink(dst); // only this call's newly created file
+            LOG("[POPSTARTER] could not install %s (%d)\n", dst, result);
             return result;
         }
         LOG("[POPSTARTER] installed %s from %s\n", dst, src);

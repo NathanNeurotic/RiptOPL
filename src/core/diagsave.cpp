@@ -70,24 +70,31 @@ static int diagReadBackup(const char *path, const char *alt, char **outBuf, int 
     *outLen = 0;
     if (!diagIsMcPath(path))
         return 0;
+    errno = 0;
     rfd = open(path, O_RDONLY);
-    if (rfd < 0 && alt != NULL && alt[0] != '\0')
-        rfd = open(alt, O_RDONLY);
-    if (rfd < 0)
-        return 0;
+    if (rfd < 0) {
+        int absent = errno == ENOENT;
+        if (alt != NULL && alt[0] != '\0') {
+            errno = 0;
+            rfd = open(alt, O_RDONLY);
+            absent = absent && errno == ENOENT;
+        }
+        if (rfd < 0)
+            return absent ? 0 : -1;
+    }
     buf = (char *)malloc(cap);
     if (buf == NULL) {
         close(rfd);
-        return 1;
+        return -1;
     }
     while ((r = (int)read(rfd, buf + len, cap - len)) > 0) {
         len += r;
         if (len == cap) {
             char *grown;
             if (cap >= DIAG_BACKUP_MAX) {
-                free(buf);
-                close(rfd);
-                return 1;
+                char extra;
+                r = read(rfd, &extra, 1) == 0 ? 0 : -1;
+                break;
             }
             cap *= 2;
             if (cap > DIAG_BACKUP_MAX)
@@ -96,15 +103,14 @@ static int diagReadBackup(const char *path, const char *alt, char **outBuf, int 
             if (grown == NULL) {
                 free(buf);
                 close(rfd);
-                return 1;
+                return -1;
             }
             buf = grown;
         }
     }
-    close(rfd);
-    if (r < 0) {
+    if (close(rfd) < 0 || r < 0) {
         free(buf);
-        return 1;
+        return -1;
     }
     *outBuf = buf;
     *outLen = len;
@@ -142,6 +148,10 @@ int diagSaveReport(const char *dir, char *path, int pathSize, int (*writeSummary
     (void)diagAltMcPath(path, altPath, sizeof(altPath));
     hadExisting = diagReadBackup(path, altPath, &backup, &backupLen);
 
+    if (hadExisting < 0) {
+        diagLog("diagSave: cannot back up %s", path);
+        return 0;
+    }
     for (tries = 0; tries < (diagIsMcPath(path) ? 3 : 1); tries++) {
         openPath = (tries == 1 && altPath[0] != '\0') ? altPath : path;
         fd = open(openPath, O_WRONLY | O_CREAT | O_TRUNC, 0666);
