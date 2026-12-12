@@ -727,6 +727,10 @@ bool CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
         }
     }
 
+    // A title that went away changes the order as much as a new one: the rows were sorted by the
+    // prefilled table this replaces. Only this thread writes the table, so it reads without the lock.
+    for (i = 0; i < slot->count && !titled; i++)
+        titled = slot->title != NULL && slot->title[i] != NULL;
     swapTable(slot, fresh, freshCount);
     return titled;
 }

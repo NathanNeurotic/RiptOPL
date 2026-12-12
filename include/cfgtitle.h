@@ -18,7 +18,7 @@ public:
     // Returns how many rows still need a title lookup.
     int prefill(item_list_t *support, int count, bool retainOtherViews = true, unsigned int generation = 0);
     // reusePositive is valid only after prefill of the same rows on a pure view switch.
-    bool refresh(item_list_t *support, int count, bool reusePositive = false); // true when any row has a title
+    bool refresh(item_list_t *support, int count, bool reusePositive = false); // true when any row has or had a title
     // The GUI tests only for work. The I/O worker owns the index and row IDs.
     bool hasPendingUdpfs() const { return pendingUdpfs_ != nullptr; }
     bool udpfsReady(unsigned int frame) const;
