@@ -174,3 +174,58 @@ with tempfile.TemporaryDirectory() as d:
     subprocess.run(["g++", "-std=c++17", "-Wno-write-strings", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined",
                     "-fno-sanitize-recover=all", str(src), "-o", str(out)], check=True)
     subprocess.run([str(out)], check=True, timeout=10, env={"ASAN_OPTIONS": "detect_leaks=0"})
+
+# A PS1 ID reread clears only the slot number. Hold its resident cover for the same selection.
+hold = function("static GSTEXTURE *holdLastBackground(", (root / "src/gfx/themeelems.cpp").read_text(encoding="utf-8"))
+program = r'''
+#include <cassert>
+#include <cstring>
+int pixels;
+struct GSTEXTURE { int *Mem; } cover{&pixels};
+struct image_cache_t {
+    const char *type;
+    int userId() { return 0; }
+    const char *suffix() { return type; }
+    bool isKnownAbsent(int state, int) { return state == -2; }
+};
+struct mutable_image_t { image_cache_t *cache; int lastCacheId, lastUid, lastMode, lastItemId; };
+struct item_list_t { int mode, delay; };
+struct menu_item { item_list_t *userdata; };
+struct menu_list { menu_item *item; };
+struct submenu_item { int id, cache_count, *cache_id, *cache_uid, isFolder; };
+struct theme { int gameCacheCount; } themeData{1}, *gTheme = &themeData;
+int gEnableArt = 1, gEnableBGArt = 1, guiInactiveFrames = 100, BG_HOLD_GRACE_FRAMES = 2;
+GSTEXTURE *cacheLookupTexture(image_cache_t *, int *slot, int *uid) {
+    return *slot == 2 && *uid == 7 ? &cover : nullptr;
+}
+@HOLD@
+int main() {
+    image_cache_t cache{"COV"};
+    item_list_t list{3, 0};
+    menu_item page{&list};
+    menu_list menu{&page};
+    int slot = 2, uid = 7;
+    submenu_item row{4, 1, &slot, &uid, 0};
+    mutable_image_t image{&cache, -1, -1, -1, -1};
+    auto draw = [&](GSTEXTURE *pic) { return holdLastBackground(&image, &menu, &row, pic, 1); };
+    assert(draw(&cover) == &cover);
+    slot = -1;
+    assert(draw(nullptr) == &cover);
+    row.id++;
+    assert(!draw(nullptr));
+    slot = 2;
+    draw(&cover);
+    slot = -1;
+    list.mode++;
+    assert(!draw(nullptr));
+    slot = 2;
+    draw(&cover);
+    slot = -1;
+    uid = -1;
+    assert(!draw(nullptr));
+}
+'''.replace("@HOLD@", hold)
+with tempfile.TemporaryDirectory() as d:
+    out = Path(d) / "hold"
+    subprocess.run(["g++", "-std=c++17", "-x", "c++", "-", "-o", str(out)], input=program, text=True, check=True)
+    subprocess.run([str(out)], check=True)

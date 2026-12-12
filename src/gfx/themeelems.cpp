@@ -1091,6 +1091,8 @@ mutable_image_t *initMutableImage(const char *themePath, config_set_t *themeConf
     mutableImage->currentUid = -1;
     mutableImage->lastCacheId = -1;
     mutableImage->lastUid = -1;
+    mutableImage->lastMode = -1;
+    mutableImage->lastItemId = -1;
     mutableImage->infoArtworkHoldFrame = -1;
     mutableImage->currentConfigId = 0;
     mutableImage->currentValue = NULL;
@@ -1536,17 +1538,19 @@ static GSTEXTURE *holdLastBackground(mutable_image_t *gameImage, struct menu_lis
         cache->userId() >= item->cache_count || item->cache_id == NULL || item->cache_uid == NULL)
         return texture;
 
+    const item_list_t *list = (const item_list_t *)menu->item->userdata;
     const int userId = cache->userId();
     if (texture != NULL && texture->Mem != NULL) {
         gameImage->lastCacheId = item->cache_id[userId];
         gameImage->lastUid = item->cache_uid[userId];
+        gameImage->lastMode = list ? list->mode : -1;
+        gameImage->lastItemId = item->id;
         return texture;
     }
 
     // Art switched off (or BG art off), a folder, or art known to be absent: nothing is coming, so nothing is held. The
     // default is what is on screen now, so the kept entry is dropped too: the next pending game must not bring back an
     // older game's art.
-    const item_list_t *list = (const item_list_t *)menu->item->userdata;
     const int state = item->cache_id[userId];
     // A request Coverflow is still holding back (state -1 while its selected cover settles) is coming too, however long
     // the cover takes; a confirmed absence (including a keyed miss) is not pending.
@@ -1555,8 +1559,11 @@ static GSTEXTURE *holdLastBackground(mutable_image_t *gameImage, struct menu_lis
     // A background may bridge a transition. A cover or icon identifies a specific
     // game, so never substitute the last game's picture while its replacement waits.
     const char *suffix = cache->suffix();
+    // A pending PS1 ID reread clears only the slot. The retained UID distinguishes
+    // this selection from a rebuilt list that reused the same row number.
+    const bool sameSelection = list && list->mode == gameImage->lastMode && item->id == gameImage->lastItemId;
     const bool wrongGame = suffix && (!strcmp(suffix, "COV") || !strcmp(suffix, "ICO")) &&
-                            (state != gameImage->lastCacheId || item->cache_uid[userId] != gameImage->lastUid);
+                            (!sameSelection || item->cache_uid[userId] != gameImage->lastUid || (state != -1 && state != gameImage->lastCacheId));
     if (wrongGame || !gEnableArt || item->isFolder || (cache->suffix() != NULL && strcmp(cache->suffix(), "BG") == 0 && !gEnableBGArt) ||
         !pending) {
         gameImage->lastCacheId = -1;
