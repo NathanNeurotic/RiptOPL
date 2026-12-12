@@ -1,10 +1,12 @@
 """The seek delay gamefix: Tales of the Abyss waits as long as a disc seek before a non-contiguous read (#185).
 
 From a hard drive the game's reads come back too soon and its SPU2 synthesizer module crashes the IOP
-walking onto the field from Kaitzur; 100 ms before each non-contiguous read fixed it on a real console.
-Compiles the real delay lines from cdvdman_read_sectors() against a fake DelayThread and checks which
-reads wait: reads more than 32 sectors from the previous end in either direction, and none while the
-flag is off. Then checks the flag bit, placement after the media trim and before the read loop, and
+walking onto the field from Kaitzur; waiting like a disc seek before each non-contiguous read fixed it on a
+real console. The wait is Neutrino's seek model (ps2max32/neutrino PR #262): DVD 59 ms + 2.0 ms * cbrt(d),
+CD 14.9 ms + 4.41 ms * cbrt(d), +50 ms for a change of layer, d measured within each layer (PTP).
+Compiles the real delay lines and helpers from cdvdman.c against a fake DelayThread and checks how long
+each read waits: none for a read that starts at most 31 sectors after the previous end, the model's time
+for any other (behind it, or further ahead), and none while the flag is off. Then checks the flag bit, placement after the media trim and before the read loop, and
 activation by Mode 9 or the title list.
 """
 from pathlib import Path
@@ -48,6 +50,9 @@ if delay is None:
     sys.exit('cdvdman.c: the seek delay block is not in cdvdman_read_sectors')
 if not (read_fn.index('sectors = mediaLsnCount - lsn;') < delay.start() < read_fn.index('for (ptr = buf, remaining = sectors;')):
     failures.append('cdvdman.c: the seek delay must come after the end-of-media trim and before the read loop')
+helpers = re.search(r'\n(#define SEEK_READ_AHEAD_SECTORS 32\n.*?\nstatic u32 seek_delay_usec\(u32 from, u32 to\)\n\{.*?\n\})\n', cdvdman, re.S)
+if helpers is None:
+    sys.exit('cdvdman.c: the seek model (SEEK_READ_AHEAD_SECTORS .. seek_delay_usec) not found')
 if not re.search(r'^static u32 SeekNextLsn = 0;', cdvdman, re.M):
     failures.append('cdvdman.c: SeekNextLsn must be a static u32 starting at 0')
 
@@ -55,10 +60,11 @@ HARNESS = r'''
 #include <stdio.h>
 typedef unsigned int u32;
 #define IOPCORE_COMPAT_SEEK_DELAY %(seek)s
-static struct { struct { unsigned short flags; } common; } cdvdman_settings;
+static struct { struct { unsigned char media; unsigned short flags; u32 layer1_start; } common; } cdvdman_settings;
 static u32 SeekNextLsn = 0;
 static int waited;
 static void DelayThread(int usec) { waited += usec; }
+%(helpers)s
 static void read_sectors(u32 lsn, unsigned int sectors)
 {
 %(delay)s
@@ -71,18 +77,24 @@ static void run(u32 lsn, unsigned int sectors)
 }
 int main(void)
 {
+    cdvdman_settings.common.media = 0x14; /* PS2 DVD, one layer */
     cdvdman_settings.common.flags = IOPCORE_COMPAT_SEEK_DELAY;
-    run(1000, 16);  /* first read, far from 0: seek */
+    run(1000, 16);  /* first read, 1000 from 0: seek */
     run(1016, 16);  /* follows the last one: no seek */
-    run(1064, 8);   /* 32 sectors past the end: still contiguous */
-    run(1105, 8);   /* 33 sectors past the end: seek */
-    run(1113, 0);   /* nothing to read, follows: no seek */
-    run(1081, 8);   /* 32 sectors behind the end: no seek */
-    run(1056, 8);   /* 33 sectors behind the end: seek */
-    run(0xFFFFFFF0u, 8); /* far ahead: seek */
+    run(1063, 8);   /* 31 sectors past the end: read ahead */
+    run(1103, 8);   /* 32 sectors past the end: seek */
+    run(1111, 0);   /* nothing to read, follows: no seek */
+    run(1110, 8);   /* 1 sector behind the end: seek */
+    run(2098270, 8); /* about 2M sectors ahead: a long seek */
+    run(0xFFFFFFF0u, 8); /* far ahead: the distance is capped */
     run(0xFFFFFFFAu, 1); /* 2 sectors ahead near the unsigned limit: no seek */
-    run(0xFFFFFFF8u, 1); /* 3 sectors back near the unsigned limit: no seek */
-    run(1, 1);           /* far back near the unsigned limit: seek */
+    run(1, 1);           /* far back: capped */
+    cdvdman_settings.common.layer1_start = 2000000; /* a DVD9 */
+    run(2000100, 1); /* layer 0 at 2 to layer 1 at 100: 98 within the layers, + a layer change */
+    run(5000, 1);    /* back to layer 0: 4899, + a layer change */
+    cdvdman_settings.common.media = 0x12; /* PS2 CD */
+    cdvdman_settings.common.layer1_start = 0;
+    run(5000 + 1 + 1000, 1); /* 1000 ahead on a CD */
     cdvdman_settings.common.flags = 0;
     run(5, 1);      /* flag off: never waits */
     run(900000, 1);
@@ -93,11 +105,28 @@ int main(void)
 with tempfile.TemporaryDirectory() as tmp:
     src = Path(tmp) / 'seek.c'
     exe = Path(tmp) / 'seek'
-    src.write_text(HARNESS % {'seek': hex(seek), 'delay': delay.group(1)}, encoding='utf-8')
+    src.write_text(HARNESS % {'seek': hex(seek), 'helpers': helpers.group(1), 'delay': delay.group(1)}, encoding='utf-8')
     subprocess.run(['cc', '-std=gnu99', '-Wall', '-Werror', '-o', str(exe), str(src)], check=True)
     out = subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout.split('\n')
 
-expected = ['100000', '0', '0', '100000', '0', '0', '100000', '100000', '0', '0', '100000', '0', '0']
+
+
+def model(dist, cd=False, layers=False):
+    # The model in exact integers, as cdvdman.c computes it: 4 * cbrt(dist), rounded down
+    dist = min(dist, 0x3FFFFFF)
+    c4 = 0
+    while (c4 + 1) ** 3 <= dist * 64:
+        c4 += 1
+    usec = 14900 + (4406 * c4) // 4 if cd else 59000 + (2004 * c4) // 4
+    return usec + (50000 if layers else 0)
+
+
+expected = [model(1000), 0, 0, model(32), 0, model(1), model(2098270 - 1118), model(0x3FFFFFF), 0, model(0x3FFFFFF),
+            model(98, layers=True), model(4899, layers=True), model(1000, cd=True), 0, 0]
+expected = [str(x) for x in expected]
+# Sanity: the model's DVD times the console reports were measured against
+if not (79000 < model(1024) < 80000 and 314000 < model(2097152) < 316000):
+    failures.append('seek model: %d us for 1024 sectors, %d us for 2M: not 59 ms + 2.0 ms * cbrt(d)' % (model(1024), model(2097152)))
 for i, want in enumerate(expected):
     if out[i] != want:
         failures.append('seek delay case %d: waited %s us, want %s' % (i, out[i], want))

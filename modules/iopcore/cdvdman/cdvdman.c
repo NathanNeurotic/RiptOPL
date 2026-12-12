@@ -130,6 +130,53 @@ unsigned char cdvdman_cdinited = 0;
 static unsigned int ReadPos = 0; /* Current buffer offset in 2048-byte sectors. */
 static u32 SeekNextLsn = 0;      /* Where the last read ended, for IOPCORE_COMPAT_SEEK_DELAY. */
 
+/* The drive's seek time for IOPCORE_COMPAT_SEEK_DELAY: Neutrino's model, from Rick Gaiser's measurements on
+   a SCPH-70004 (ps2max32/neutrino PR #262). DVD 59 ms + 2.0 ms * cbrt(distance), CD 14.9 ms + 4.41 ms *
+   cbrt(distance), 50 ms more for a change of layer. A read that starts at most 31 sectors after the last one
+   comes from what the drive read ahead, with no seek. */
+#define SEEK_READ_AHEAD_SECTORS 32
+
+/* Cube root, rounded down (x up to 2^32 - 1) */
+static u32 seek_icbrt(u32 x)
+{
+    u32 lo = 0, hi = 1625; /* 1625^3 < 2^32 < 1626^3 */
+
+    while (lo < hi) {
+        u32 mid = (lo + hi + 1) / 2;
+        if (mid * mid * mid <= x)
+            lo = mid;
+        else
+            hi = mid - 1;
+    }
+    return lo;
+}
+
+/* Where an lsn is on its layer: layer 1 (PTP) starts at the inside too */
+static u32 seek_layer_lsn(u32 lsn)
+{
+    u32 l1 = cdvdman_settings.common.layer1_start;
+    return (l1 != 0 && lsn >= l1) ? lsn - l1 : lsn;
+}
+
+static u32 seek_delay_usec(u32 from, u32 to)
+{
+    u32 l1 = cdvdman_settings.common.layer1_start;
+    u32 a = seek_layer_lsn(from), b = seek_layer_lsn(to);
+    u32 dist = a > b ? a - b : b - a;
+    u32 c4, usec;
+
+    if (dist > 0x3FFFFFF) /* 64 * dist must fit in 32 bits */
+        dist = 0x3FFFFFF;
+    c4 = seek_icbrt(dist * 64); /* 4 * cbrt(dist): a quarter step */
+    if (cdvdman_settings.common.media == 0x12 || cdvdman_settings.common.media == 0x13) /* PS2 CD, CDDA */
+        usec = 14900 + (4406 * c4) / 4;
+    else
+        usec = 59000 + (2004 * c4) / 4;
+    if (l1 != 0 && (from >= l1) != (to >= l1))
+        usec += 50000;
+    return usec;
+}
+
 #ifdef __USE_DEV9
 static int POFFThreadID;
 #endif
@@ -549,12 +596,11 @@ static int cdvdman_read_sectors(u32 lsn, unsigned int sectors, void *buf)
         }
     }
 
-    /* WizardDeliki's Tales of the Abyss fix (#185), enabled by the title list or Mode 9:
-       wait 100 ms if the read starts more than 32 sectors from the previous read's end. */
+    /* WizardDeliki's Tales of the Abyss fix (#185), enabled by the title list or Mode 9: wait as long as
+       the drive seeks, unless the read starts within what the drive has read ahead after the last one. */
     if (cdvdman_settings.common.flags & IOPCORE_COMPAT_SEEK_DELAY) {
-        const u32 distance = lsn >= SeekNextLsn ? lsn - SeekNextLsn : SeekNextLsn - lsn;
-        if (distance > 32)
-            DelayThread(100 * 1000);
+        if (!(lsn >= SeekNextLsn && lsn - SeekNextLsn < SEEK_READ_AHEAD_SECTORS))
+            DelayThread(seek_delay_usec(SeekNextLsn, lsn));
     }
     SeekNextLsn = lsn + sectors;
 
