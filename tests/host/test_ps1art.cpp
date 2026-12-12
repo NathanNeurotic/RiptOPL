@@ -326,6 +326,55 @@ int main()
         cacheDestroyCache(cache);
     }
 
+    // Both absent under a filename serial, then disc verification finds another serial that has art:
+    // the row asks for the new id without waiting for a fail-memo invalidation.
+    {
+        resetRows();
+        for (int r = 0; r < ROWS; r++) {
+            snprintf(rows[r].id, sizeof(rows[r].id), "SCES_%03d.00", r);
+            snprintf(rows[r].name, sizeof(rows[r].name), "NONE%d", r);
+        }
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 5);
+        int f;
+        for (f = 0; f < 10; f++)
+            frame(cache, 0, 5);
+        CHECK(rows[0].cacheId == CACHE_ID_PS1_BOTH_ABSENT);
+        int settled = gDeviceReads;
+        for (f = 0; f < 10; f++)
+            frame(cache, 0, 5);
+        CHECK(gDeviceReads == settled); // an unchanged id stays parked
+        FakeSource::gIdArt = 1;
+        snprintf(rows[0].id, sizeof(rows[0].id), "SLUS_999.00");
+        for (f = 0; f < 10; f++)
+            frame(cache, 0, 5);
+        CHECK(rows[0].cacheId >= 0 && !cache->slotKeyedOther(rows[0].cacheId, rows[0].id));
+        CHECK(rows[1].cacheId == CACHE_ID_PS1_BOTH_ABSENT);
+        FakeSource::gIdArt = 0;
+        cacheDestroyCache(cache);
+    }
+
+    // The same, with a new serial that shared the old memo's 16-bit hash (SCES_000.00 and
+    // SLUS_164.98 both hashed to 0xcb45): the memo compares the exact id, so the row still asks.
+    {
+        resetRows();
+        for (int r = 0; r < ROWS; r++) {
+            snprintf(rows[r].id, sizeof(rows[r].id), "SCES_%03d.00", r);
+            snprintf(rows[r].name, sizeof(rows[r].name), "NONE%d", r);
+        }
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 5);
+        int f;
+        for (f = 0; f < 10; f++)
+            frame(cache, 0, 5);
+        CHECK(rows[0].cacheId == CACHE_ID_PS1_BOTH_ABSENT);
+        FakeSource::gIdArt = 1;
+        snprintf(rows[0].id, sizeof(rows[0].id), "SLUS_164.98");
+        for (f = 0; f < 10; f++)
+            frame(cache, 0, 5);
+        CHECK(rows[0].cacheId >= 0 && !cache->slotKeyedOther(rows[0].cacheId, rows[0].id));
+        FakeSource::gIdArt = 0;
+        cacheDestroyCache(cache);
+    }
+
     // #211: a view switch reloads the theme without rebuilding the rows. A row made for List's caches must be
     // grown, not indexed past, when Grid brings more; and its pairs from the old load are dropped, since the
     // new caches hand out the same slots and UIDs again.

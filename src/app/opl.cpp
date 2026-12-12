@@ -283,7 +283,7 @@ int gSelStyle = SEL_STYLE_COLOR | SEL_STYLE_CURSOR | SEL_STYLE_HIGHLIGHT;
 // User Wallpaper (Berion's request): wallpaper.png from the settings folder instead of the theme's background.
 int gThemeWallpaper;
 int gCoverShape = COVER_SHAPE_MIXED;
-int gPs1ArtNaming = PS1_ART_ID;
+int gPs1ArtNaming = PS1_ART_AUTO;
 int gCoverArt = COVER_ART_NORMAL;
 int gAppsArtSource = APPS_ART_SRC_APP;
 int gEnableAmbientEffects = 1;
@@ -1488,6 +1488,7 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     }
 
     // The last frame OPL draws (both buffers): it stays on screen until the next program sets up the GS.
+    menuWatchHandoff();
     guiRenderHandoffStep(3, 2);
     if (gLaunchDiag)
         launchDiagMark(7); // per-module teardown done -- audioEnd/ioEnd run next
@@ -1594,17 +1595,22 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     deinitAllSupport(exception, modeSelected);
 
     // The last frame OPL draws (both buffers): it stays on screen until the next program sets up the GS.
+    menuWatchHandoff();
     guiRenderHandoffStep(3, 2);
     audioEnd();
+    sysLaunchMark(LAUNCH_MARK_AUDIO_END);
     ioEnd();
     guiEnd();
     menuEnd();
     lngEnd();
     fntEnd();
     thmEnd();
+    sysLaunchMark(LAUNCH_MARK_MENU_END);
     rmEnd();
+    sysLaunchMark(LAUNCH_MARK_RENDER_END);
     menuWatchStop(); // diagnostic builds: no VBlank handler or exception hooks survive the handoff
     configEnd();
+    sysLaunchMark(LAUNCH_MARK_DEINIT_END);
 }
 
 void deinit(int exception, int modeSelected)

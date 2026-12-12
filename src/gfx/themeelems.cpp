@@ -1349,7 +1349,9 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
             libListRowView(list, item->id) == LIB_VIEW_PS1) {
             const bool idOnly = gPs1ArtNaming == PS1_ART_ID;
             const bool selected = isPriority == 1;
-            const bool requestId = selected || (isPriority != ART_REQUEST_LOOKAHEAD && !cacheHasPendingArt());
+            // Both draws name art at once while the serial is unknown. Read disc IDs only for the
+            // selected game there: on UDPFS each read is many small round trips that starve art.
+            const bool requestId = selected || (idOnly && isPriority != ART_REQUEST_LOOKAHEAD && !cacheHasPendingArt());
             cacheUpdateSelectedFocus(list, startup, isPriority);
             const int state = gsOf(list)->ps1ArtId(list, item->id, startup, id, sizeof(id), requestId, idOnly, selected);
             if (state > 0) {

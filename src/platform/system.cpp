@@ -1443,6 +1443,16 @@ static char sysCoreGameMode(const char *mode)
     return eeCore::BDM_ILK_MODE;
 }
 
+// Settings > Advanced > Debug Colors: show how far a launch got after OPL's last frame. The display
+// circuits go off so the GS background colour fills the screen; ee_core's own debug colours follow.
+void sysLaunchMark(unsigned int bgr)
+{
+    if (!gEnableDebug)
+        return;
+    *(volatile u64 *)0x12000000 = 0;   // GS PMODE: both read circuits off
+    *(volatile u64 *)0x120000E0 = bgr; // GS BGCOLOR, 0xBBGGRR
+}
+
 void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdvdman_irx, void **cdvdman_irx, int size_mcemu_irx, void **mcemu_irx, int EnablePS2Logo, unsigned int compatflags, const char *discBootPath)
 {
     unsigned int modules, ModuleStorageSize;
@@ -1478,6 +1488,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
         strncpy(gExitPath, "Browser", sizeof(gExitPath));
 
     // Disable sound effects via libsd, to prevent some games with improper initialization from inadvertently using digital effect settings from other software.
+    sysLaunchMark(LAUNCH_MARK_LOADER);
     LOG("[CLEAREFFECTS]:\n");
     sysLoadModuleBuffer(&cleareffects_irx, size_cleareffects_irx, 0, NULL);
 
@@ -1776,6 +1787,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     // Scan through the ELF's program headers and copy them into RAM, then
     // zero out any non-loaded regions.
 
+    sysLaunchMark(LAUNCH_MARK_EECORE_COPY);
     FlushCache(0);
     FlushCache(2);
 
@@ -1819,11 +1831,13 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     LOG("Leaving OPL GUI, starting eecore = 0x%08X \n", (u32)eh->entry);
 
     // Let's go.
+    sysLaunchMark(LAUNCH_MARK_RPC_EXIT);
     fileXioExit();
     SifExitRpc();
 
     FlushCache(0);
     FlushCache(2);
 
+    sysLaunchMark(LAUNCH_MARK_EXEC);
     ExecPS2((void *)eh->entry, NULL, argc, argv);
 }

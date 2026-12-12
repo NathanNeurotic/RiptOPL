@@ -431,11 +431,12 @@ public:
             return;
         }
 
+        bool ended = false;
         for (;;) {
             errno = 0;
             const struct dirent *entry = readdir(dir);
             if (entry == NULL) {
-                complete_ = errno == 0;
+                ended = errno == 0;
                 break;
             }
             const char *name = entry->d_name;
@@ -445,8 +446,8 @@ public:
             if (len <= 4 || strcasecmp(name + len - 4, ".cfg"))
                 continue;
             len -= 4;
-            const unsigned int h = hash(name, len);
-            names_[bucket(h)] |= bit(h);
+            if (!add(key(name, len)))
+                break;
             char serial[VCD_ID_MAX];
             // Disc normalization also accepts shorter Lightspan suffixes.
             if (vcdExtractGameId(name, serial, sizeof(serial)) == (int)len ||
@@ -454,46 +455,79 @@ public:
                  strspn(name + 3, "0123456789") == 5 && strspn(name + 9, "0123456789") == len - 9))
                 hasSerial_ = true;
         }
-        if (closedir(dir) != 0)
-            complete_ = false;
+        if (closedir(dir) != 0 || !ended)
+            return; // partial listing: every row probes its CFG directly
+        if (nameCount_ > 1)
+            qsort(names_, nameCount_, sizeof(*names_), compareKeys);
+        complete_ = true;
     }
 
     bool mayHaveSerial() const { return !complete_ || hasSerial_; }
 
-    bool mayContain(const char *key) const
+    bool mayContain(const char *name) const
     {
         // configRead also knows alternative wOPL names for conf_*.cfg.
-        if (!complete_ || !strncmp(key, "conf_", 5))
+        if (!complete_ || !strncmp(name, "conf_", 5))
             return true;
         // Let the server decide case equivalence outside ASCII.
-        for (const char *p = key; *p; ++p)
+        for (const char *p = name; *p; ++p)
             if ((unsigned char)*p >= 0x80)
                 return true;
-        const unsigned int h = hash(key, strlen(key));
-        return (names_[bucket(h)] & bit(h)) != 0;
+        const unsigned long long k = key(name, strlen(name));
+        return nameCount_ > 0 && bsearch(&k, names_, nameCount_, sizeof(*names_), compareKeys) != NULL;
+    }
+
+    ~UdpfsTitleIndex() { free(names_); }
+    static void destroy(UdpfsTitleIndex *index)
+    {
+        if (index != nullptr) {
+            index->~UdpfsTitleIndex();
+            free(index);
+        }
     }
 
 private:
     explicit UdpfsTitleIndex(int count) : count(count) {}
 
-    // A collision only costs a normal configRead. Fold ASCII case for shares
-    // that preserve a different spelling from the one accepted by open().
-    static unsigned int hash(const char *name, size_t len)
+    // Two independent 32-bit hashes per name. The old 16 Kbit filter filled up on
+    // large CFG folders and then sent nearly every missing title to the server.
+    // Fold ASCII case for shares that preserve a different spelling from the one accepted by open().
+    static unsigned long long key(const char *name, size_t len)
     {
-        unsigned int h = 2166136261u;
+        unsigned int a = 2166136261u, b = 5381u;
         for (size_t i = 0; i < len; ++i) {
             unsigned char c = name[i];
             if (c >= 'a' && c <= 'z')
                 c -= 'a' - 'A';
-            h = (h ^ c) * 16777619u;
+            a = (a ^ c) * 16777619u;
+            b = b * 33u + c;
         }
-        return h;
+        return ((unsigned long long)a << 32) | b;
     }
 
-    static constexpr unsigned int buckets = 512;
-    static unsigned int bucket(unsigned int h) { return h % buckets; }
-    static unsigned int bit(unsigned int h) { return 1u << ((h / buckets) % 32); }
-    unsigned int names_[buckets] = {};
+    static int compareKeys(const void *l, const void *r)
+    {
+        const unsigned long long a = *static_cast<const unsigned long long *>(l);
+        const unsigned long long b = *static_cast<const unsigned long long *>(r);
+        return a < b ? -1 : a > b;
+    }
+
+    bool add(unsigned long long k)
+    {
+        if (nameCount_ == nameCapacity_) {
+            const int capacity = nameCapacity_ ? nameCapacity_ * 2 : 256;
+            void *grown = realloc(names_, (size_t)capacity * sizeof(*names_));
+            if (grown == NULL)
+                return false; // an incomplete listing falls back to direct probes
+            names_ = static_cast<unsigned long long *>(grown);
+            nameCapacity_ = capacity;
+        }
+        names_[nameCount_++] = k;
+        return true;
+    }
+
+    unsigned long long *names_ = nullptr;
+    int nameCount_ = 0, nameCapacity_ = 0;
     bool attempted_ = false;
     bool complete_ = false;
     bool hasSerial_ = false;
@@ -507,7 +541,7 @@ void CfgTitles::cancelUdpfs()
     UdpfsTitleIndex *old = pendingUdpfs_;
     pendingUdpfs_ = nullptr;
     udpfsRetryFrame_ = 0;
-    free(old);
+    UdpfsTitleIndex::destroy(old);
 }
 
 // The title pass does not need runtime attributes, settings merges or size probes.
@@ -684,7 +718,7 @@ void CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
             if (index != NULL && index->queued)
                 pendingUdpfs_ = index;
             else
-                free(index);
+                UdpfsTitleIndex::destroy(index);
         }
     }
 

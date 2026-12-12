@@ -296,6 +296,46 @@ int cacheAbsenceIsCurrent(int uid)
     return (unsigned int)uid == gArtW.failEpoch;
 }
 
+// CACHE_ID_PS1_BOTH_ABSENT packs the fail generation's low 16 bits with a slot in a small table
+// that holds the exact disc id that was asked. A stale generation needs 65536 invalidations to wrap
+// around. A slot reused by another id only costs that row one more probe: an id is never answered
+// by a different id's absence. GUI thread only, as cacheGetTextureIdOrName.
+constexpr int CACHE_BOTH_ABSENT_IDS = 256;
+constexpr int CACHE_BOTH_ABSENT_ID_MAX = 16;
+static char gBothAbsentIds[CACHE_BOTH_ABSENT_IDS][CACHE_BOTH_ABSENT_ID_MAX];
+static unsigned int gBothAbsentNext;
+
+int cacheBothAbsentUid(const char *id)
+{
+    if (id == NULL)
+        id = "";
+    int slot = -1;
+    for (int i = 0; i < CACHE_BOTH_ABSENT_IDS; ++i) {
+        if (!strncmp(gBothAbsentIds[i], id, CACHE_BOTH_ABSENT_ID_MAX - 1) && gBothAbsentIds[i][0] != '\0') {
+            slot = i;
+            break;
+        }
+    }
+    if (slot < 0) {
+        slot = (int)(gBothAbsentNext++ % CACHE_BOTH_ABSENT_IDS);
+        snprintf(gBothAbsentIds[slot], CACHE_BOTH_ABSENT_ID_MAX, "%s", id);
+    }
+    return (int)(((gArtW.failEpoch & 0xFFFFu) << 16) | (unsigned int)slot);
+}
+
+int cacheAbsenceEpochIsCurrent(int uid)
+{
+    return (((unsigned int)uid >> 16) & 0xFFFFu) == (gArtW.failEpoch & 0xFFFFu);
+}
+
+int cacheBothAbsentIsCurrent(int uid, const char *id)
+{
+    const unsigned int slot = (unsigned int)uid & 0xFFFFu;
+    // An id longer than a slot holds is never treated as answered.
+    return cacheAbsenceEpochIsCurrent(uid) && id != NULL && id[0] != '\0' && slot < CACHE_BOTH_ABSENT_IDS &&
+           strlen(id) < CACHE_BOTH_ABSENT_ID_MAX && !strcmp(gBothAbsentIds[slot], id);
+}
+
 // LOOKUP ONLY: hand back this item's texture if its slot is still live, and never claim a slot,
 // never queue a load, never touch the fail memo. For a caller that wants to keep DRAWING art it
 // already has while deliberately not asking for more -- without this, "don't request" also means

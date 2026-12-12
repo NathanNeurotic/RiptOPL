@@ -34,9 +34,13 @@
 #ifdef __OPLDIAG
 void menuWatchStart(void);
 void menuWatchStep(int step);
+void menuWatchHandoff(void);
 void menuWatchStop(void);
 #else
 static inline void menuWatchStart(void)
+{
+}
+static inline void menuWatchHandoff(void)
 {
 }
 static inline void menuWatchStop(void)

@@ -403,6 +403,26 @@ int main(void)
     run();
     assert(discReads == reads);
     assert(gVcdSupport.rowIdCached("Removed", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == -2);
+    // BGM that never refills past its resume mark delays a selected ID once, not forever.
+    vcdInvalidateGameIds();
+    gVcdSupport.noteScanDir("Starved", "mass0:/POPS");
+    ++focusEpoch;
+    bgmBusy = 1;
+    reads = discReads;
+    assert(gVcdSupport.requestRowId("Starved", PS1_ROW_VCD, 1, "mass0:", true));
+    run();
+    assert(discReads == reads);
+    guiFrameId += 91;
+    assert(gVcdSupport.requestRowId("Starved", PS1_ROW_VCD, 1, "mass0:", true));
+    run();
+    assert(discReads == reads + 1 && !strcmp(lastPath, "mass0:/POPS/Starved.VCD"));
+    // Background requests still wait for BGM.
+    gVcdSupport.noteScanDir("Lookahead", "mass0:/POPS");
+    reads = discReads;
+    assert(gVcdSupport.requestRowId("Lookahead", PS1_ROW_VCD, 1, "mass0:", false));
+    run();
+    assert(discReads == reads);
+    bgmBusy = 0;
     puts("PASS: bounded selected-row recovery, exact numbered directories, APA identity, and invalidation");
     return 0;
 }
@@ -474,6 +494,18 @@ struct image_cache_t {
     }
 };
 static int cacheAbsenceIsCurrent(int uid) { return uid == EPOCH; }
+static char gAbsentIds[256][16];
+static unsigned gAbsentNext;
+static int cacheBothAbsentUid(const char *id) {
+    for (int i = 0; i < 256; i++) if (gAbsentIds[i][0] && !strcmp(gAbsentIds[i], id)) return (EPOCH << 16) | i;
+    int slot = (int)(gAbsentNext++ % 256); snprintf(gAbsentIds[slot], sizeof(gAbsentIds[slot]), "%s", id);
+    return (EPOCH << 16) | slot;
+}
+static int cacheAbsenceEpochIsCurrent(int uid) { return ((unsigned)uid >> 16) == (unsigned)EPOCH; }
+static int cacheBothAbsentIsCurrent(int uid, const char *id) {
+    unsigned slot = (unsigned)uid & 0xFFFF;
+    return cacheAbsenceEpochIsCurrent(uid) && slot < 256 && id[0] && !strcmp(gAbsentIds[slot], id);
+}
 /* texcache.cpp's contract: fast path by (id, UID), a parked -2 honoured for this fail epoch,
    reunion by value (loading adopts, absent parks, ready returns), else claim a slot and queue. */
 static GSTEXTURE *cacheGetTextureEx(image_cache_t * , item_list_t *list, int *cacheId, int *uid, char *value, int priority, bool updateFocus = true)
@@ -609,7 +641,7 @@ assert 'selected && requestId && known == -2' in art_id
 assert 'if (requestId && (known == 0 || (!idOnly && known > 0)))' in art_id and 'vcdRequestDisplayId(' not in art_id
 consumer = function(elems, 'GSTEXTURE *getGameImageTextureEx(')
 assert 'const bool selected = isPriority == 1;' in consumer
-assert 'selected || (isPriority != ART_REQUEST_LOOKAHEAD && !cacheHasPendingArt())' in consumer
+assert 'selected || (idOnly && isPriority != ART_REQUEST_LOOKAHEAD && !cacheHasPendingArt())' in consumer
 assert 'sizeof(id), requestId, idOnly, selected)' in consumer
 assert consumer.index('ps1ArtId(') < consumer.index('cacheGetTextureIdOrName(') < consumer.rindex('cacheGetTextureEx(')
 assert consumer.index('gPs1ArtNaming != PS1_ART_NAME') < consumer.index('ps1ArtId(')

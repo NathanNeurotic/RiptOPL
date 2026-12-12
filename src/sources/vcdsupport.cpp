@@ -664,7 +664,16 @@ void VcdSupport::resolveQueuedDisplayId()
                 m->state = VCD_ID_UNREQUESTED;
             return;
         }
-        if ((!stillForeground && cacheHasPendingArt()) || !bgmDiscretionaryIoAllowed()) {
+        // BGM refilling from a slow share can stay below its resume mark indefinitely. A selected
+        // game's ID yields to it once per selection, then reads: one small read beats art that never loads.
+        bool bgmBlocks = !bgmDiscretionaryIoAllowed();
+        if (bgmBlocks && stillForeground) {
+            if (bgmDeferredFocus_ == foregroundEpoch)
+                bgmBlocks = false;
+            else
+                bgmDeferredFocus_ = foregroundEpoch;
+        }
+        if ((!stillForeground && cacheHasPendingArt()) || bgmBlocks) {
             if (m->state == VCD_ID_QUEUED) {
                 m->state = VCD_ID_DEFERRED;
                 m->retryFrame = guiFrameId + 90;

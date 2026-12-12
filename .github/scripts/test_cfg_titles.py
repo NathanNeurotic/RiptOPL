@@ -51,9 +51,16 @@ static DIR *opendir(const char *path) {
     directory.next = 0;
     return &directory;
 }
+static int bulkFiles;
 static dirent *readdir(DIR *dir) {
     static dirent e;
-    e.d_name = files[dir->next++];
+    static char bulk[32];
+    if (dir->next < bulkFiles) {
+        snprintf(bulk, sizeof(bulk), "Other Game %d.cfg", dir->next++);
+        e.d_name = bulk;
+        return &e;
+    }
+    e.d_name = files[dir->next++ - bulkFiles];
     if (!e.d_name) { errno = readError; return NULL; }
     return &e;
 }
@@ -694,7 +701,16 @@ int main(void)
             cfgTitleRefresh(&udp, rowCount);
             assert(titleReads == 4 && !strcmp(cfgTitleForRow(&udp, 1), serialTitle));
         }
-        openError = readError = closeError = 0; files[0] = "SLUS_012.34.cfg"; idKnown = false;
+        openError = readError = closeError = 0;
+
+        // A large CFG folder must still answer exactly: no probe for a name it does not list.
+        bulkFiles = 20000; files[0] = NULL; idKnown = true;
+        nameReads = 0;
+        cfgTitleRefresh(&udp, rowCount);
+        assert(nameReads == 0);
+        bulkFiles = 0;
+
+        files[0] = "SLUS_012.34.cfg"; idKnown = false;
         cfgTitleRefresh(&udp, rowCount);
         cfgTitleForget(&udp);
         menuReadUdpfsTitle();

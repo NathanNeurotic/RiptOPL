@@ -22,8 +22,14 @@
 GSGLOBAL *gsGlobal;
 s32 guiThreadID; // the thread that waits in endFrame for the VSync to wake it (see there)
 
+// EE INTC_MASK: which interrupt lines are enabled.
+#define RM_INTC_MASK (*(volatile u32 *)0x1000F010)
+
 static int hiresGsRearmId = -1;
 static int hiresVBlankGuardId = -1;
+// Whether INTC_VBLANK_S was already enabled before the guard turned it on. 1.0.7 handed off to the
+// game loader with it as the HIRES setup left it; the guard must not leave it on for ee_core.
+static bool hiresVBlankWasEnabled = true;
 static volatile u32 hiresGsIrqs = 0;
 static u32 hiresLastGsIrqs = 0;
 static u32 hiresSilentVBlanks = 0;
@@ -80,6 +86,7 @@ static void rmHiresGuardInit()
     if (hiresGsRearmId < 0)
         hiresGsRearmId = AddIntcHandler(INTC_GS, rmHiresGsRearm, -1);
     if (hiresGsRearmId >= 0 && hiresVBlankGuardId < 0) {
+        hiresVBlankWasEnabled = (RM_INTC_MASK & (1u << INTC_VBLANK_S)) != 0; // INTC_MASK
         hiresVBlankGuardId = AddIntcHandler(INTC_VBLANK_S, rmHiresVBlankGuard, 0);
         if (hiresVBlankGuardId >= 0)
             EnableIntc(INTC_VBLANK_S);
@@ -94,6 +101,9 @@ static void rmHiresGuardEnd()
     if (hiresVBlankGuardId >= 0) {
         RemoveIntcHandler(INTC_VBLANK_S, hiresVBlankGuardId);
         hiresVBlankGuardId = -1;
+        if (!hiresVBlankWasEnabled)
+            DisableIntc(INTC_VBLANK_S);
+        hiresVBlankWasEnabled = true;
     }
     if (hiresGsRearmId >= 0) {
         RemoveIntcHandler(INTC_GS, hiresGsRearmId);

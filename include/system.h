@@ -136,6 +136,18 @@ int sysInitDECI2(void);
 #endif
 
 #ifdef __cplusplus
+// Launch markers, shown only with Debug Colors on (GS background, 0xBBGGRR).
+enum {
+    LAUNCH_MARK_AUDIO_END = 0x800000,   // dark blue: audioEnd returned
+    LAUNCH_MARK_MENU_END = 0x008000,    // dark green: io/gui/menu/lang/font/theme teardown returned
+    LAUNCH_MARK_RENDER_END = 0x000080,  // dark red: rmEnd (gsKit HIRES deinit) returned
+    LAUNCH_MARK_DEINIT_END = 0x808000,  // teal: OPL teardown finished
+    LAUNCH_MARK_LOADER = 0x800080,      // purple: sysLaunchLoaderElf is placing ee_core's data
+    LAUNCH_MARK_EECORE_COPY = 0x008080, // olive: ee_core is being copied into place
+    LAUNCH_MARK_RPC_EXIT = 0x808080,    // grey: closing the IOP RPC links
+    LAUNCH_MARK_EXEC = 0xC0C0C0,        // light grey: ExecPS2 into ee_core is next
+};
+void sysLaunchMark(unsigned int bgr);
 void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdvdman_irx, void **cdvdman_irx, int size_mcemu_irx, void **mcemu_irx, int EnablePS2Logo, unsigned int compatflags, const char *discBootPath = nullptr);
 #endif
 // Write the OSD history record now instead of in sysLaunchLoaderElf (a launch path whose device reacts to the write).
