@@ -20,7 +20,7 @@
 // Plain C on purpose: the host fixtures compile this file as C as well as C++.
 enum {
     kMcfTries = 3,
-    kMcfBackupMax = 64 * 1024, // larger files are not kept in RAM; a failure then only removes the new one
+    kMcfBackupMax = 64 * 1024,
 };
 
 static void mcfPause(void)
@@ -157,7 +157,9 @@ void mcfBackup(mcf_backup_t *b, const char *path)
     const char *forms[2] = {path, mcfOtherForm(path, other, sizeof(other)) ? other : NULL};
 
     memset(b, 0, sizeof(*b));
-    snprintf(b->path, sizeof(b->path), "%s", path);
+    if (strlen(path) >= sizeof(b->path))
+        return;
+    strcpy(b->path, path);
     b->size = -1;
     b->usable = 1;
     int unsure = 0;
@@ -177,7 +179,7 @@ void mcfBackup(mcf_backup_t *b, const char *path)
             size += got;
         // Too big or unreadable: the old file cannot be put back, so a failed write leaves the card as it is.
         char extra;
-        if (data == NULL || got < 0 || (size == kMcfBackupMax && read(fd, &extra, 1) > 0)) {
+        if (data == NULL || got < 0 || (size == kMcfBackupMax && read(fd, &extra, 1) != 0)) {
             free(data);
             b->usable = 0;
         } else {
@@ -215,20 +217,19 @@ void mcfFinish(mcf_backup_t *b, int ok)
 int mcfReplaceFile(const char *path, const void *buf, int len)
 {
     mcf_backup_t backup;
-    char opened[256];
     int ok = 0;
 
     if (path == NULL || len < 0 || (buf == NULL && len > 0))
         return -3;
     mcfBackup(&backup, path);
-    int fd = mcfOpenWrite(path, O_WRONLY | O_CREAT | O_TRUNC, opened, sizeof(opened));
+    if (!backup.usable)
+        return -3;
+    int fd = mcfOpenWrite(path, O_WRONLY | O_CREAT | O_TRUNC, NULL, 0);
     if (fd >= 0) {
         ok = mcfWriteAll(fd, buf, len);
         if (close(fd) < 0)
             ok = 0;
     }
-    if (!backup.usable && !ok && fd >= 0)
-        remove(opened); // never leave a short file behind when the old one could not be kept anyway
     // No write was opened: nothing on the card changed, so there is nothing to roll back.
     mcfFinish(&backup, ok || fd < 0);
     return ok ? 0 : -3;
