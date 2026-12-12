@@ -127,6 +127,29 @@ def build(tmp, rename_fails=False, disk_fills=False, rename_lies=False):
         shim = tmp / 'norename.h'
         shim.write_text('#include <stdio.h>\n#include <errno.h>\nstatic int fakeRename(const char *a, const char *b)'
                         ' { (void)a; (void)b; errno = EXDEV; return -1; }\n#define rename fakeRename\n')
+        # Hide an existing destination from the initial probes. Exclusive create still sees it.
+        with shim.open('a') as f:
+            f.write(r"""
+#include <fcntl.h>
+#include <dirent.h>
+#include <string.h>
+static int probeOpen(const char *p, int flags, ...) {
+    if (strstr(p, "other/protected") && flags == O_RDONLY) { errno = EIO; return -1; }
+    if (!strcmp(p, "mc0:/neutrino/save.dat") && flags == O_RDONLY) { errno = EIO; return -1; }
+    static int refused;
+    if (!strcmp(p, "mc0:/neutrino/icon.png") && flags == O_RDONLY && !refused) {
+        FILE *f = fopen(p, "rb");
+        if (f) { fclose(f); refused = 1; errno = EIO; return -1; }
+    }
+    return open(p, flags, 0666);
+}
+static DIR *probeDir(const char *p) {
+    if (strstr(p, "other/protected")) { errno = EIO; return NULL; }
+    return opendir(p);
+}
+#define open probeOpen
+#define opendir probeDir
+""")
         extra = ['-include', str(shim)]
     if rename_lies:
         # a rename that moves the entry, then answers that it failed (as a card read back too soon can look)
@@ -245,6 +268,29 @@ def main():
               'tree size and file count (%d bytes, %d files)' % (size, count))
         dst = tmp / 'other'
         dst.mkdir()
+        if os.name != 'nt':  # use literal PS2 device names under the temporary directory
+            (tmp / 'mc0:/neutrino').mkdir(parents=True)
+            (tmp / 'udpfs:/ART').mkdir(parents=True)
+            icon = tmp / 'udpfs:/ART/icon.png'
+            icon.write_bytes(b'card readback')
+            out = subprocess.run([str(slow), 'copy', 'udpfs:/ART/icon.png', '0', 'mc0:/neutrino'],
+                                 cwd=tmp, check=True, capture_output=True, text=True)
+            check(result(out.stdout)[0] == 1 and (tmp / 'mc0:/neutrino/icon.png').read_bytes() == icon.read_bytes(),
+                  'UDPFS copy survives a transient memory card readback error')
+            (tmp / 'udpfs:/ART/save.dat').write_bytes(b'new')
+            out = subprocess.run([str(slow), 'copy', 'udpfs:/ART/save.dat', '0', 'mc0:/neutrino'],
+                                 cwd=tmp, check=True, capture_output=True, text=True)
+            check(result(out.stdout)[0] == 0 and not (tmp / 'mc0:/neutrino/save.dat').exists(),
+                  'a card probe error on one spelling blocks a destructive create')
+        protected = tmp / 'drive' / 'protected'
+        protected.write_bytes(b'new')
+        for operation in ('copy', 'move'):
+            target = dst / protected.name
+            target.write_bytes(b'original')
+            answer = result(run(slow, operation, protected, 0, dst))
+            check(answer[0] == 0 and target.exists() and target.read_bytes() == b'original'
+                  and protected.read_bytes() == b'new', operation + ' preserves a destination hidden by a probe error')
+            target.unlink(missing_ok=True)
         r, err, done, total, calls = result(run(exe, 'copy', src, 1, dst))
         check(r == 1 and err == 0, 'copy a nested folder')
         check(tree(dst / 'SAVE') == (want_files, want_dirs), 'every file and folder the same, byte for byte')

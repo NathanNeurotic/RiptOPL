@@ -70,7 +70,11 @@ static int cueResolveFirstDiscImage(const char *dev, const char *name, char *out
 @CACHE@
 @CLASS@
 VcdSupport gVcdSupport;
+static unsigned comparisons;
+static int compareNames(const char *a, const char *b) { ++comparisons; return strcmp(a,b); }
+#define strcmp compareNames
 @MEMO@
+#undef strcmp
 /* The verify-everything request the art path used to make; the memo still supports it (verifyParsedName=1). */
 static void ps1RowIdRequest(const char *name, int kind, const char *root) { gVcdSupport.requestRowId(name, kind, 1, root); }
 static void run(void) { void (*fn)(void) = queued; queued = NULL; assert(fn != NULL); fn(); }
@@ -80,6 +84,14 @@ int main(void)
 {
     char id[VCD_ID_MAX];
     int calls;
+    for (int i = 0; i < VCD_ID_MEMO_MAX; ++i) {
+        char name[32];
+        snprintf(name, sizeof(name), "Library %d", i);
+        gVcdSupport.noteScanDir(name, "mass0:/POPS");
+    }
+    printf("PS1 index: %u comparisons registering %d rows\n", comparisons, VCD_ID_MEMO_MAX);
+    assert(comparisons < 16 * VCD_ID_MEMO_MAX && discReads == 0);
+    vcdInvalidateGameIds();
     /* Free filename parse answers before any disc read: provisional, zero IO. */
     gVcdSupport.noteScanDir("SLUS_999.99.Crash", "mass0:/POPS");
     assert(!strcmp(cached("SLUS_999.99.Crash", PS1_ROW_VCD), "SLUS_999.99") && discReads == 0);

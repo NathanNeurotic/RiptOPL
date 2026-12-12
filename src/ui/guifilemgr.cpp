@@ -611,7 +611,10 @@ static void fmActions(int e)
             break;
         case FMA_COPY:
         case FMA_CUT:
-            fmToClipboard(e, ret == FMA_CUT);
+            // The clipboard lives only in this dialog. Explain why Paste would be
+            // disabled before the user navigates to a destination.
+            if (fmCanWrite())
+                fmToClipboard(e, ret == FMA_CUT);
             break;
         case FMA_RENAME:
             fmRenameEntry(e);

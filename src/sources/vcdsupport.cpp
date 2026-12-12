@@ -2564,18 +2564,21 @@ static int vcdUdpfsParseQuad(const char **text, int quad[4])
 // An unreadable existing file is an error, never permission to overwrite it.
 static int vcdPopsUdpfsConfigPath(const char *name, char *path, int pathSize)
 {
-    // Only a slot with a card in it is asked: an empty slot answers with an errno that is not ENOENT on some
-    // consoles, and that used to fail every UDPFS POPStarter launch on an mc0-only console (#749).
     static const char *homes[] = {"mc0:/SYS-CONF", "mc1:/SYS-CONF"};
-    const int present[2] = {mcfCardPresent(0), mcfCardPresent(1)};
+    int present[2] = {};
     for (int i = 0; i < 2; i++) {
-        if (!present[i])
-            continue;
         snprintf(path, pathSize, "%s/%s", homes[i], name);
+        // A readable DAT takes precedence even if the root listing is temporarily unavailable.
         const int there = mcfExists(path);
         if (there > 0)
             return 1;
-        if (there < 0)
+        if (there == 0) {
+            present[i] = 1; // mcfExists confirmed the card root and both missing spellings
+            continue;
+        }
+        // Empty slots can report EIO for file opens. Do not ignore a failure on a live card.
+        errno = 0;
+        if (mcfCardPresent(i) || (errno != ENODEV && errno != ENOENT))
             return -3;
     }
     char card[64];
@@ -2592,14 +2595,18 @@ static int vcdPopsUdpfsConfigPath(const char *name, char *path, int pathSize)
     return -3;
 }
 
-static int vcdWritePopsUdpfsFile(const char *path, const void *data, int size)
+static int vcdWritePopsUdpfsFile(const char *path, const void *data, int size, bool installing = false)
 {
     char verify[256];
     int result = vcdSafeWriteFile(path, data, size);
     if (result != 0)
         return result;
-    if (vcdReadNetFile(path, verify, sizeof(verify)) != size || memcmp(verify, data, size) != 0)
+    if (vcdReadNetFile(path, verify, sizeof(verify)) != size || memcmp(verify, data, size) != 0) {
+        // Only discard a new file we actually wrote. A refused write may hide an existing DAT.
+        if (installing)
+            unlink(path);
         return -3;
+    }
     return 0;
 }
 
@@ -2635,10 +2642,8 @@ int vcdInstallPopsUdpfsNet(const char *popsDir)
         *strrchr(home, '/') = '\0';
         if (!mcfEnsureDir(home)) // an existing SYS-CONF is fine whatever errno mkdir gives
             return -3;
-        int result = vcdWritePopsUdpfsFile(dst, data, size);
+        int result = vcdWritePopsUdpfsFile(dst, data, size, true);
         if (result != 0) {
-            if (mcfExists(dst) > 0)
-                unlink(dst); // only this call's newly created file (none was there before)
             LOG("[POPSTARTER] could not install %s (%d)\n", dst, result);
             return result;
         }

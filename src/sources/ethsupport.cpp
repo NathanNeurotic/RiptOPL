@@ -1826,7 +1826,7 @@ void EthSource::cleanUp(item_list_t *itemList, int exception)
     // UNMOUNT_EXCEPTION already spares the share disconnect above; it must also spare
     // NetManDeinit/ps2ip_deinit here, or the child inherits an unusable network mount.
     // Normal exits still release the network stack.
-    if ((exception & UNMOUNT_EXCEPTION) == 0)
+    if ((exception & (UNMOUNT_EXCEPTION | KEEP_NET_EXCEPTION)) == 0)
         ethDeinitModules();
 }
 
