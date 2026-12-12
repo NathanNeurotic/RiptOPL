@@ -113,30 +113,25 @@ static const char *getDeviceName(const char *driver)
 }
 
 // Re-encodes the OPL compatmask into Neutrino's -gc concatenated-digit format.
-// Forwards OPL bits 1,2,3,5 plus Mode 7 (COMPAT_MODE_7) -- a Neutrino-only flag with
-// no OPL ee-core effect (greyed under the OPL core) that emits -gc=7 "fix game buffer
-// overrun". result[] is sized off COMPAT_MODE_COUNT
-// and every append is bounds-guarded so widening the set later cannot overflow.
-// NOTE: Neutrino's -gc numbering is Neutrino's own, not OPL's bitmask semantics;
-// the OPL<->Neutrino correspondence must be hardware-verified before widening.
-static int convertCompatmaskToModes(int compatmask)
+// Neutrino 1.9: MODE1, MODE2 and MODE5 are NOP; OPL-only modes 4/6/8/9 are not forwarded.
+// Only Mode 3 is shared, plus Neutrino-only Mode 7 (-gc=7) and Mode 10 (-gc=0).
+// MODE0 must lead the digit string. Neutrino MODE9 is a NOP placeholder, not OPL Mode 9.
+// Returns the digit count; 0 means no -gc argument. Never infer Neutrino flags from OPL bit numbers.
+static int convertCompatmaskToModes(int compatmask, char *result, int resultSize)
 {
-    char result[COMPAT_MODE_COUNT + 2];
     int pos = 0;
 
-    if ((compatmask & COMPAT_MODE_1) && pos < (int)sizeof(result) - 1)
-        result[pos++] = '1';
-    if ((compatmask & COMPAT_MODE_2) && pos < (int)sizeof(result) - 1)
-        result[pos++] = '2';
-    if ((compatmask & COMPAT_MODE_3) && pos < (int)sizeof(result) - 1)
+    if (resultSize <= 0)
+        return 0;
+    if ((compatmask & COMPAT_MODE_10) && pos < resultSize - 1)
+        result[pos++] = '0'; // Neutrino MODE0 "IOP: fast reads (sceCdRead)"; greyed under the OPL core
+    if ((compatmask & COMPAT_MODE_3) && pos < resultSize - 1)
         result[pos++] = '3';
-    if ((compatmask & COMPAT_MODE_5) && pos < (int)sizeof(result) - 1)
-        result[pos++] = '5';
-    if ((compatmask & COMPAT_MODE_7) && pos < (int)sizeof(result) - 1)
+    if ((compatmask & COMPAT_MODE_7) && pos < resultSize - 1)
         result[pos++] = '7'; // Neutrino "IOP: fix game buffer overrun"; greyed under the OPL core
 
     result[pos] = '\0';
-    return atoi(result);
+    return pos;
 }
 
 // Append either Neutrino options (before --b) or ELF arguments (after --b) from one
@@ -1215,7 +1210,35 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
         return -1;
     }
 
-    const char *deviceName = getDeviceName(driver);
+    const int esrDisc = !strcmp(driver, "esr-disc");
+    const int physicalDisc = esrDisc || !strcmp(driver, "disc");
+    const char *deviceName = physicalDisc ? "no" : getDeviceName(driver);
+    if (physicalDisc) {
+        // Only optical-safe options are allowed. Upstream matches some
+        // switches by prefix (-qb, -logo, --b) and processes -cwd even in
+        // the ELF tail, so an exact blacklist is not sufficient.
+        const char *const scopes[] = {gNeutrinoArgs, extraArgs};
+        for (unsigned i = 0; i < sizeof(scopes) / sizeof(scopes[0]); ++i) {
+            const char *arg = scopes[i];
+            if (arg == NULL)
+                continue;
+            while (*arg) {
+                arg += strspn(arg, " \t");
+                const size_t len = strcspn(arg, " \t");
+                if (!len)
+                    break;
+                if (*arg != '$' &&
+                    !(len > 5 && !strncmp(arg, "-gsm=", 5)) &&
+                    !(len > 4 && !strncmp(arg, "-gc=", 4)) &&
+                    !(len == 4 && !strncmp(arg, "-dbc", 4)) &&
+                    !(!esrDisc && len == 5 && !strncmp(arg, "-logo", 5)))
+                    return -1;
+                arg += len;
+            }
+        }
+        if (esrDisc)
+            EnablePS2Logo = 0;
+    }
     if (!strcmp(deviceName, "unsupported")) {
         LOG("[NEUTRINO] unsupported device '%s', abort\n", driver);
         if (!checkOnly)
@@ -1260,7 +1283,13 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
     if (argc < argvMax)
         argv[argc++] = (char *)neutrinoPath;
 
-    if (!strcmp(deviceName, "apa")) {
+    if (physicalDisc) {
+        static char discBsd[] = "-bsd=no", discDvd[] = "-dvd=no";
+        static char discEsr[] = "-dvd=esr", discElf[] = "-elf=auto";
+        argv[argc++] = discBsd;
+        argv[argc++] = esrDisc ? discEsr : discDvd;
+        argv[argc++] = discElf;
+    } else if (!strcmp(deviceName, "apa")) {
         snprintf(bsd, sizeof(bsd), "-bsd=ata");
         if (argc < argvMax)
             argv[argc++] = bsd;
@@ -1359,9 +1388,9 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
     // Only forward -gc when at least one compat mode is set: Neutrino treats
     // -gc=0 as an explicit mode (IOP fast reads), NOT a no-op, so passing it for
     // a game with no OPL modes selected would force unwanted behavior (B1).
-    int gcModes = convertCompatmaskToModes(compatmask);
-    if (gcModes > 0) {
-        snprintf(compatModes, sizeof(compatModes), "-gc=%d", gcModes);
+    char gcModes[16]; // one digit per forwarded mode
+    if (convertCompatmaskToModes(compatmask, gcModes, sizeof(gcModes)) > 0) {
+        snprintf(compatModes, sizeof(compatModes), "-gc=%s", gcModes);
         if (argc < argvMax)
             argv[argc++] = compatModes;
     }
@@ -1544,4 +1573,103 @@ void sysLaunchNeutrino(const char *driver, const char *path, const char *startup
     diagLog("launch: Neutrino %s, %s %s (%s)", neutrinoPath != NULL ? neutrinoPath : "?", driver != NULL ? driver : "?",
             path != NULL ? path : "?", startup != NULL ? startup : "?");
     sysRunNeutrinoLaunch(driver, path, startup, compatmask, EnablePS2Logo, neutrinoPath, extraArgs, neutrinoVideo, neutrinoGsmComp, neutrinoBsdfs, bdDevNr, vmcArgs, 0);
+}
+
+
+// Verify required files are readable and not empty, not merely named on disk.
+static bool sysNeutrinoDiscFileReady(const char *path)
+{
+    const int fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return false;
+    char byte;
+    const int n = read(fd, &byte, 1);
+    close(fd);
+    return n == 1;
+}
+
+// Require the ESR config and its modules from the same runtime and layout.
+// Their presence is a necessary check, not proof of a particular binary revision.
+bool sysNeutrinoDiscRuntimeReady(const char *elf, bool esr)
+{
+    const char *slash = sysLastPathSeparator(elf);
+    if (slash == NULL)
+        return false;
+    char probe[384];
+    const int dirLen = (int)(slash - elf) + 1;
+    if (dirLen + 64 >= (int)sizeof(probe))
+        return false;
+    snprintf(probe, sizeof(probe), "%.*sconfig/system.toml", dirLen, elf);
+    const bool nested = sysNeutrinoDiscFileReady(probe);
+    if (!nested) {
+        snprintf(probe, sizeof(probe), "%.*ssystem.toml", dirLen, elf);
+        if (!sysNeutrinoDiscFileReady(probe))
+            return false;
+    }
+    snprintf(probe, sizeof(probe), "%.*s%scompat.toml", dirLen, elf, nested ? "config/" : "");
+    if (!sysNeutrinoDiscFileReady(probe))
+        return false;
+    if (!esr)
+        return true;
+
+    snprintf(probe, sizeof(probe), "%.*s%semu-dvd-esr.toml", dirLen, elf, nested ? "config/" : "");
+    FILE *file = fopen(probe, "r");
+    if (file == NULL)
+        return false;
+    const char *const modules[] = {"allowdvdv.irx", "cdvdman_esr1.irx", "cdvdman_esr2.irx"};
+    // Consume a key, separator and quoted module on one physical line. Whitespace
+    // can span any number of stdio buffers. Never parse the tail of a comment.
+    unsigned next = 0;
+    int ch = fgetc(file);
+    const auto skipSpace = [&]() {
+        while (ch == ' ' || ch == '\t')
+            ch = fgetc(file);
+    };
+    const auto consume = [&](const char *token) {
+        while (*token != '\0') {
+            if (ch != *token++)
+                return false;
+            ch = fgetc(file);
+        }
+        return true;
+    };
+    while (next < sizeof(modules) / sizeof(modules[0]) && ch != EOF) {
+        skipSpace();
+        if (consume("file")) {
+            skipSpace();
+            if (consume("=")) {
+                skipSpace();
+                const int quote = ch;
+                if (quote == '"' || quote == '\'') {
+                    ch = fgetc(file);
+                    if (consume(modules[next]) && ch == quote)
+                        ++next;
+                }
+            }
+        }
+        while (ch != '\n' && ch != EOF)
+            ch = fgetc(file);
+        if (ch == '\n')
+            ch = fgetc(file);
+    }
+    const bool complete = !ferror(file) && next == sizeof(modules) / sizeof(modules[0]);
+    fclose(file);
+    if (!complete)
+        return false;
+    for (const char *module : modules) {
+        snprintf(probe, sizeof(probe), "%.*s%s%s", dirLen, elf, nested ? "modules/" : "", module);
+        if (!sysNeutrinoDiscFileReady(probe))
+            return false;
+    }
+    return true;
+}
+
+// Run the exact physical-disc argv preflight while the caller's menu is alive.
+int sysNeutrinoDiscArgsPreflight(const char *elf, bool esr)
+{
+    const int result = sysRunNeutrinoLaunch(esr ? "esr-disc" : "disc", "", NULL, 0, esr ? 0 : gPS2Logo,
+                                           elf, "", gNeutrinoVideoDefault, gNeutrinoGsmCompDefault, 0, -1, NULL, 1);
+    if (result < 0 && result != NEUTRINO_LAUNCH_DECLINED)
+        host::ui().warningId(_STR_DISC_NEUTRINO_ARGS, 6);
+    return result < 0 ? SYS_DISC_CANCELLED : 0;
 }

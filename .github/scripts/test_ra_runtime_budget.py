@@ -40,6 +40,7 @@ typedef uint32_t u32;
 typedef uint64_t u64;
 #define RETROACHIEVEMENTS
 #include "modules/network/common/ra_snap.h"
+#include "modules/network/common/ra_patch.h"
 '''
 state = core[core.index('static u8 *ra_snap_buf'):core.index('#define RA_RAM_HIGH')]
 state += '#define RA_RAM_HIGH 0x02000000\n'
@@ -55,6 +56,9 @@ static void *uncached(uintptr_t address) {return address<sizeof(gameRam) ? gameR
 #define UNCACHED_SEG(address) uncached((uintptr_t)(address))
 #define RA_START_DELAY 600
 #define RA_PROBE 0
+#define WRITEBACK_DCACHE 0
+#define INVALIDATE_ICACHE 1
+static void iFlushCache(int) { assert(!"Unexpected patch in snapshot budget test"); }
 unsigned int ra_snap_iop=0x1000;
 typedef struct {void *src,*dest;int size,attr;} SifDmaTransfer_t;
 static int transfers, overlays, dmaBusy;
@@ -68,7 +72,8 @@ static int isceSifSetDma(SifDmaTransfer_t *dma,int count) {
 }
 static void RA_OverlayOnVblank(unsigned) {overlays++;}
 ''' + state + '\n' + '\n'.join(function(core_functions,s) for s in
-    ('int RA_SnapBytes(', 'void RA_SetupWatchList(', 'static void ra_snap_send(', 'void RA_OnVblank(')) + r'''
+    ('int RA_SnapBytes(', 'void RA_SetupWatchList(', 'static void ra_snap_send(', 'static int ra_patch_holds(',
+     'static int ra_patch_walk(', 'void RA_OnVblank(')) + r'''
 static u8 work[RA_EE_WORK_BYTES(RA_WATCH_MAX,RA_NODE_MAX)+128] __attribute__((aligned(64)));
 static u32 entries[RA_WATCH_MAX];
 static ra_node nodes[RA_NODE_MAX];
@@ -299,7 +304,7 @@ int main() {
 
 app=(root/'src/app/host.cpp').read_text(encoding='utf-8')
 first=app.index('#ifdef RETROACHIEVEMENTS\n    // Snapshot, watch words')
-last=app.index('unsigned int raWorkBytes(const void *at) override')
+last=app.index('unsigned int raWorkBytes(const void *at, unsigned int cardLimit = 0) override')
 method=app[first:app.index('\n    }',last)+6]
 overlay=app.index('        const unsigned int list = raListBytes();',app.index('void fillCoreConfig'))
 overlay=app[overlay:app.index(': NULL;',overlay)+7]
@@ -309,12 +314,19 @@ static int count,bytes,nodes,gRATelemetry=1,gRAMode,gRAExperimentalCards,notes;
 #define RA_MODE_CADUCEUS 1
 #include "include/ra_features.h"
 static void raLaunchNote(const char *,int,int) {notes++;}
+static unsigned int patchCount;
+static unsigned int raPatchLaunchCount() {return patchCount;}
+static const struct ra_patch *raPatchLaunchEntries() {return nullptr;}
 unsigned int *GetWatchList() {return entries;}
 int GetWatchCount() {return count;}
 int GetWatchBytes() {return bytes;}
 int GetNodeCount() {return nodes;}
-struct LaunchServices {virtual unsigned int raWorkBytes(const void *at)=0;};
-struct Config {void *raOverlayBuf;};
+struct LaunchServices {virtual unsigned int raWorkBytes(const void *at, unsigned int cardLimit = 0)=0;};
+struct Config {
+    void *raOverlayBuf;
+    const struct ra_patch *raPatches;
+    unsigned int raPatchCount, raPatchOffset;
+};
 class OplLaunch final:public LaunchServices {public:
 ''' + method + r'''
     void *overlayFor(void *raWorkArea, unsigned int raWorkBytes) {
@@ -351,14 +363,40 @@ int main() {
     const unsigned list=RA_EE_WORK_BYTES(3,0), cards=((list+63)&~63u)+RA_CARD_PACKET_BYTES;
     assert(list%64 && launch.raWorkBytes(low)==list && !launch.overlayFor(area,list));
     gRAMode=1;assert(launch.raWorkBytes(low)==list);
+    assert(!launch.overlayFor(area,cards));
     gRAExperimentalCards=1;assert(launch.raWorkBytes(low)==cards);
     assert(launch.overlayFor(area,cards)==area+((list+63)&~63u) && !launch.overlayFor(area,cards-1));
+    gRATelemetry=0;
+    assert(!launch.raWorkBytes(low) && !launch.overlayFor(area,cards));
+    gRATelemetry=1;
     gRAMode=0;assert(launch.raWorkBytes(low)==cards);gRAMode=1; // xeRAbora takes the same opt-in
     assert(!notes && launch.raWorkBytes((const void *)(0x00100000-cards))==cards);
     assert(launch.raWorkBytes((const void *)(0x00100000-cards+64))==list && notes==1);
     assert(launch.raWorkBytes(high)==cards && launch.raWorkBytes((const void *)(0x02000000-cards+64))==list);
     assert(!launch.raWorkBytes((const void *)0x02000040) && notes==2);
     count=0;assert(!launch.raWorkBytes(low) && !launch.overlayFor(area,0));
-    puts("PASS: card packet only for the opt-in, either client, cache-aligned, below the 1 MB/32 MB limit, else the pulse");
+    const unsigned patchBytes=2*sizeof(struct ra_patch);
+    patchCount=2;
+    assert(launch.raWorkBytes(low)==patchBytes);
+    count=bytes=3;gRAExperimentalCards=0;
+    assert(launch.raWorkBytes(low)==((list+63)&~63u)+patchBytes);
+    assert(launch.raWorkBytes((const void *)(0x00100000-((list+63)&~63u)))==list);
+    assert(launch.raWorkBytes(high)==list);
+    gRAExperimentalCards=1;
+    assert(launch.raWorkBytes(low)==cards+64);
+    // When IGROVL_BASE (0x000CC000) is passed as cardLimit, optional cards must not crowd out
+    // the in-game menu overlay: keep list/patches and fall back to the pulse when past 0xCC000.
+    patchCount=0;
+    const unsigned igrovl=0x000CC000;
+    notes=0;
+    assert(launch.raWorkBytes((const void *)(uintptr_t)(igrovl-cards),igrovl)==cards && !notes);
+    assert(launch.raWorkBytes((const void *)(uintptr_t)(igrovl-cards+64),igrovl)==list && notes==1);
+    assert(!launch.overlayFor(area,list));
+    assert(launch.raWorkBytes((const void *)(uintptr_t)(igrovl+64),igrovl)==list && notes==2);
+    assert(launch.raWorkBytes((const void *)(uintptr_t)(igrovl-cards+64),0)==cards && notes==2);
+    puts("PASS: patch storage follows the watch data and precedes optional cards");
+    puts("PASS: card packet only for the opt-in, either client, cache-aligned, below the 1 MB/32 MB limit (or IGROVL_BASE when set), else the pulse");
 }
 ''')
+system_cpp=(root/'src/platform/system.cpp').read_text(encoding='utf-8')
+assert 'raCardLimit = IGROVL_BASE;' in system_cpp and 'host::launch().raWorkBytes((u8 *)ModuleStorage + ModuleStorageSize, raCardLimit);' in system_cpp

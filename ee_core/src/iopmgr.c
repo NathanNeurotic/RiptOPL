@@ -163,14 +163,29 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
     DPRINTF("Loading extra IOP modules...\n");
 
 #ifdef RETROACHIEVEMENTS
-    // Physical discs use ROM CDVDMAN, so DEV9 and SMSUTILS must load separately.
-    if (config->GameMode == DISC_MODE && (RA_TelemetryWanted(config)
-#ifdef __LOAD_DEBUG_MODULES
-                                          || 1
+    // Re-evaluate on every IOP reset; required storage/debug networking keeps its existing path.
+    int raNetworkReady = 1;
 #endif
-                                          )) {
-        LoadOPLModule(OPL_MODULE_ID_DEV9, 0, 0, NULL);
-        LoadOPLModule(OPL_MODULE_ID_SMSUTILS, 0, 0, NULL);
+
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
+    // ROM CDVDMAN provides neither DEV9 nor SMSUTILS. Load both ahead of the
+    // network stack when needed. PADEMU also imports SMSUTILS on its own.
+    if (config->GameMode == DISC_MODE) {
+        int discNetwork = 0;
+#ifdef RETROACHIEVEMENTS
+        discNetwork = RA_TelemetryWanted(config);
+#endif
+#if defined(__LOAD_DEBUG_MODULES) && !defined(TTY_PPC)
+        discNetwork = 1;
+#endif
+        if (discNetwork)
+            LoadOPLModule(OPL_MODULE_ID_DEV9, 0, 0, NULL);
+#ifdef PADEMU
+        if (discNetwork || config->EnablePadEmuOp)
+#else
+        if (discNetwork)
+#endif
+            LoadOPLModule(OPL_MODULE_ID_SMSUTILS, 0, 0, NULL);
     }
 #endif
 
@@ -242,9 +257,17 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
     if (config->GameMode != ETH_MODE && config->GameMode != HTTP_MODE && config->GameMode != BDM_UDP_MODE &&
         config->GameMode != BDM_UFS_MODE && config->GameMode != UDPFS_FILE_MODE && RA_TelemetryWanted(config)) {
         if (RA_PROBE != 1)
-            LoadOPLModule(OPL_MODULE_ID_SMSTCPIP, 0, 0, NULL);
-        if (RA_PROBE != 1 && RA_PROBE != 2)
-            LoadOPLModule(OPL_MODULE_ID_SMAP, 0, g_ipconfig_len, g_ipconfig);
+            raNetworkReady = LoadOPLModule(OPL_MODULE_ID_SMSTCPIP, OPL_MODULE_OPTIONAL, 0, NULL) > 0;
+        if (RA_PROBE != 1 && RA_PROBE != 2 && raNetworkReady) {
+            char smapArgs[IPCONFIG_MAX_LEN + sizeof("-ra_optional")];
+            if (g_ipconfig_len <= 0 || g_ipconfig_len > IPCONFIG_MAX_LEN)
+                raNetworkReady = 0;
+            else {
+                memcpy(smapArgs, g_ipconfig, g_ipconfig_len);
+                memcpy(smapArgs + g_ipconfig_len, "-ra_optional", sizeof("-ra_optional"));
+                raNetworkReady = LoadOPLModule(OPL_MODULE_ID_SMAP, OPL_MODULE_OPTIONAL, g_ipconfig_len + sizeof("-ra_optional"), smapArgs) > 0;
+            }
+        }
     }
 #endif
 
@@ -274,7 +297,7 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
             break;
         case HDD_MODE:
             break;
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
         case DISC_MODE:
             break; // ROM CDVDMAN serves the optical drive.
 #endif
@@ -339,7 +362,7 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
        and its address handed to the module as a load argument. Sized to
        this game's snapshot, not the largest supported one. */
     ra_snap_iop = 0;
-    if (RA_TelemetryWanted(config) && RA_PROBE != 1 && RA_PROBE != 2 && RA_PROBE != 3) {
+    if (RA_TelemetryWanted(config) && raNetworkReady && RA_PROBE != 1 && RA_PROBE != 2 && RA_PROBE != 3) {
         void *snap = SifAllocIopHeap(RA_SNAP_TOTAL_FOR(RA_SnapBytes()));
 
         if (snap != NULL) {
@@ -457,6 +480,8 @@ int New_Reset_Iop(const char *arg, int arglen)
 #ifdef PADEMU
     if (iop_reboot_count >= 2 && config->EnablePadEmuOp) {
         char args_for_pademu[8];
+        // ResetIopSpecial already loaded SMSUTILS for DISC_MODE PADEMU launches (ROM CDVDMAN does
+        // not provide it); other modes get it from the OPL CDVDMAN.
         memcpy(args_for_pademu, &config->PadEmuSettings, 4);
         memcpy(args_for_pademu + 4, &config->PadMacroSettings, 4);
         LoadOPLModule(OPL_MODULE_ID_PADEMU, 0, sizeof(args_for_pademu), args_for_pademu);

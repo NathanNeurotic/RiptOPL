@@ -6,6 +6,7 @@
 #include "include/appsupport.h"
 #include "include/themes.h"
 #include "include/system.h"
+#include "include/elfldr_args.h"
 #include "include/ioman.h"
 #include "include/util.h"
 
@@ -621,13 +622,31 @@ item_list_t *appGetObject(int initOnly)
     return &(*appInstance());
 }
 
-int appGetArtMode(const char *startup)
+// The device an app's picture is read from (texcache's SIO2 test): the Apps Art Source device when one is
+// chosen (its first page while it is not up yet), else the app's own device. Never starts anything.
+#define APP_ART_SOURCE_PENDING -2 // appArtSourceMode: the chosen device is not up yet
+static int appArtSourceMode(int startIfNeeded);
+static int appArtSourceModes(int pick, int *modes);
+
+int appGetArtMode(const char *startup, int *chosen)
 {
     app_info_t *app = (*appInstance()).appLookupByStartup(startup);
 
+    if (chosen != NULL)
+        *chosen = 0;
     if (app == NULL)
         return -1;
 
+    int mode = appArtSourceMode(0);
+    if (chosen != NULL)
+        *chosen = mode != -1;
+    if (mode == APP_ART_SOURCE_PENDING) {
+        int modes[BDM_MODE_COUNT];
+        if (appArtSourceModes(gAppsArtSource, modes) > 0)
+            return modes[0];
+    }
+    if (mode >= 0)
+        return mode;
     return app->artMode;
 }
 
@@ -1058,20 +1077,25 @@ void appLaunchElfPath(const char *path)
         return; // the user backed out
     // No per-app cfg here: the global App Handoff Path decides.
     target_argv[0] = (char *)appChooseHandoffArgv0(gAppHandoffPath, normFilename, typedArgv0, sizeof(typedArgv0));
+    const int resetMode = rebootIop ? SYS_LOAD_ELF_RESET_ROM0_MC : 0;
+
     // The child-loader ExecPS2 handoff has one 256-byte kernel argument pool: the load path, the argv[0]
-    // actually chosen (a typed spelling is a few bytes longer than mass<N>:) and the reset flag. Count them
-    // exactly here, before the GUI is torn down, so an over-long path is refused with a dialog instead of
-    // by the loader after deinit.
-    argBytes = strlen(normFilename) + 1 + strlen(target_argv[0]) + 1;
+    // actually chosen (a typed spelling is a few bytes longer than mass<N>:), the loader flag and the
+    // loader's own marker. Count them exactly here, before the GUI is torn down, so an over-long path is
+    // refused with a dialog instead of by the loader after deinit.
+    argBytes = strlen(normFilename) + 1 + strlen(target_argv[0]) + 1 + sizeof(ELFLDR_OPTION_MARKER);
     if (rebootIop)
-        argBytes += sizeof("-reset-iop");
+        argBytes += sizeof("-la=RM");
     if (argBytes > 256) {
         host::ui().msgBox(_l(_STR_ERR_FILE_INVALID), 0, NULL);
         return;
     }
     mmceReset();
-    host::app().deinit(UNMOUNT_EXCEPTION | (rebootIop == 0 ? KEEPIOP_EXCEPTION : 0), IO_MODE_SELECTED_ALL_SPARE);
-    sysLoadELFApp(normFilename, "", 1, target_argv, rebootIop, 0);
+    int exception = UNMOUNT_EXCEPTION;
+    if (!rebootIop)
+        exception |= KEEPIOP_EXCEPTION | APP_PAD_END_EXCEPTION;
+    host::app().deinit(exception, IO_MODE_SELECTED_ALL_SPARE);
+    sysLoadELFApp(normFilename, "", 1, target_argv, resetMode, 0);
 }
 
 void AppSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
@@ -1234,7 +1258,7 @@ void AppSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
                 return;
             }
 
-            host::app().deinit(UNMOUNT_EXCEPTION, mode); // keep THIS device mounted: Ember cannot remount it
+            host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, mode); // keep THIS device mounted and pad RPC live: Ember cannot remount it
             sysLaunchEmber(filename, emberGame);
             return; // reached only when the handoff itself failed; OPL is already torn down
         }
@@ -1249,7 +1273,7 @@ void AppSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
             // the SDK loader did none.
             snprintf(appArgv0, sizeof(appArgv0), "%s%s", partition, filename);
             target_argv[0] = appArgv0;
-            if (strlen(filename) + 1 + strlen(appArgv0) + 1 + (target_argc > 1 ? strlen(altStartup) + 1 : 0) + sizeof("-la=RM") > 256) {
+            if (strlen(filename) + 1 + strlen(appArgv0) + 1 + (target_argc > 1 ? strlen(altStartup) + 1 : 0) + sizeof("-la=RM") + sizeof(ELFLDR_OPTION_MARKER) > 256) {
                 host::ui().msgBox(_l(_STR_ERR_FILE_INVALID), 0, NULL);
                 return;
             }
@@ -1274,15 +1298,27 @@ void AppSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
                 target_argv[0] = appArgv0;
             }
 
+            // Issue #691: restore the original SDK loader's ROM SIO2MAN/MCMAN/MCSERV
+            // bootstrap for all ordinary Apps that explicitly request an IOP reset,
+            // matching the pre-7c0494087 LoadELFFromFileWithPartition contract across
+            // every storage transport.
+            const int resetMode = rebootIop ? SYS_LOAD_ELF_RESET_ROM0_MC : 0;
+
             // The child-loader ExecPS2 handoff has one 256-byte kernel argument pool. Count the
-            // load path, target argv and the private loader flag before tearing down the GUI.
-            size_t argBytes = strlen(normFilename) + 1 + strlen(target_argv[0]) + 1;
+            // load path, target argv, the private loader flag and the loader's own marker before
+            // tearing down the GUI. An HDD App's load path travels as "pfsN:" alone: its file is
+            // already spelled out in target argv[0], and the loader joins the two (elfldr_noreset.cpp).
+            size_t argBytes = strlen(target_argv[0]) + 1 + sizeof(ELFLDR_OPTION_MARKER);
+            if (mode == HDD_MODE)
+                argBytes += strchr(normFilename, ':') - normFilename + 2;
+            else
+                argBytes += strlen(normFilename) + 1;
             if (target_argc > 1)
                 argBytes += strlen(altStartup) + 1;
             if (mode == HDD_MODE)
-                argBytes += rebootIop ? sizeof("-la=RH") : sizeof("-la=H");
+                argBytes += rebootIop ? sizeof("-la=RHM") : sizeof("-la=H");
             else if (rebootIop)
-                argBytes += sizeof("-reset-iop");
+                argBytes += sizeof("-la=RM");
             if (argBytes > 256) {
                 host::ui().msgBox(_l(_STR_ERR_FILE_INVALID), 0, NULL);
                 return;
@@ -1292,8 +1328,17 @@ void AppSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
             // child then performs wLaunchELF_R3Z's post-load PFS/HDD/DEV9 cleanup (H) before
             // entering the app, regardless of the Reboot IOP choice. This is intentionally NOT
             // used by the dedicated Ember PS1-page path, which requires its inherited live PFS.
-            host::app().deinit(UNMOUNT_EXCEPTION | (rebootIop == 0 ? KEEPIOP_EXCEPTION : 0), IO_MODE_SELECTED_ALL_SPARE);
-            sysLoadELFApp(normFilename, partition, target_argc, target_argv, rebootIop, mode == HDD_MODE);
+            // #691: keeping the IOP does not require keeping the old EE controller session.
+            // Pinned SDK freepad's padEnd() stops padman's VBlank/DMA threads and clears
+            // pad_ee_addr and padman_init, while leaving the RPC servers registered. Legacy
+            // padPortOpen() lazily initializes with NULL (64-byte DMA); modern clients
+            // initialize with their own status buffer. Never leave OPL's status-buffer address
+            // active across an ordinary ELF launch from any device.
+            int exception = UNMOUNT_EXCEPTION;
+            if (!rebootIop)
+                exception |= KEEPIOP_EXCEPTION | APP_PAD_END_EXCEPTION;
+            host::app().deinit(exception, IO_MODE_SELECTED_ALL_SPARE);
+            sysLoadELFApp(normFilename, partition, target_argc, target_argv, resetMode, mode == HDD_MODE);
         }
     } else {
 #ifdef __OPLDIAG
@@ -1366,9 +1411,135 @@ config_set_t *AppSource::config(item_list_t *itemList, int id)
     return config;
 }
 
+// Apps Art Source (#585): the device pages a choice reads from, in order. MMCE's two slots are listed
+// one by one: they are not next to each other in the mode numbers.
+static int appArtSourceModes(int pick, int *modes)
+{
+    int n = 0;
+
+    switch (pick) {
+        case APPS_ART_SRC_USB:
+            for (int mode = BDM_MODE; mode <= BDM_MODE_LAST; mode++)
+                modes[n++] = mode;
+            break;
+        case APPS_ART_SRC_HDD:
+            modes[n++] = HDD_MODE;
+            break;
+        case APPS_ART_SRC_SMB:
+            modes[n++] = ETH_MODE;
+            break;
+        case APPS_ART_SRC_UDPFS:
+            modes[n++] = UDPFS_MODE;
+            break;
+        case APPS_ART_SRC_MMCE:
+            modes[n++] = MMCE_MODE;
+            modes[n++] = MMCE_MODE1;
+            break;
+        default:
+            break;
+    }
+    return n;
+}
+
+// The choice's start mode, as initSupport reads it. Off means the device is neither read nor started.
+static int appArtSourceStartMode(int pick)
+{
+    switch (pick) {
+        case APPS_ART_SRC_USB:
+            // USB's own switches, not the shared BDM pages UDPBD or PCCF keep up.
+            return gEnableUSB ? gBDMStartMode : START_MODE_DISABLED;
+        case APPS_ART_SRC_HDD:
+            return gHDDStartMode;
+        case APPS_ART_SRC_SMB:
+            return gETHStartMode;
+        case APPS_ART_SRC_UDPFS:
+            return gNetworkProtocol == NET_PROTO_UDPFS ? gNetStartMode : START_MODE_DISABLED;
+        case APPS_ART_SRC_MMCE:
+            return gMMCEStartMode;
+        default:
+            return START_MODE_DISABLED;
+    }
+}
+
+// Starts the chosen device the way pressing X on its Manual page does, on the IO thread, where the
+// pages are started. Only a page that exists and is not started: an Off device has no page and is
+// left alone, and a started one is not touched. Its list update rebuilds the lists, which asks again
+// for the pictures that were not there. One try per choice: a device that does not come up is not
+// asked again on every picture.
+static volatile int appArtStartQueued;
+static int appArtStartTried = APPS_ART_SRC_APP;
+
+static void appArtSourceStart(void)
+{
+    int modes[BDM_MODE_COUNT], count;
+
+    appArtStartQueued = 0;
+    if (appArtSourceStartMode(gAppsArtSource) == START_MODE_DISABLED)
+        return;
+    count = appArtSourceModes(gAppsArtSource, modes);
+
+    for (int i = 0; i < count; i++) {
+        int mode = modes[i];
+        item_list_t *page = host::app().page(mode);
+        if (page == NULL || page->enabled)
+            continue;
+        LOG("APPSUPPORT Apps Art Source: starting mode %d\n", mode);
+        gsOf(page)->init(page);
+        host::app().moduleUpdateMenu(mode, 0, 0);
+        ioPutRequest(IO_MENU_UPDATE_DEFFERED, &page->mode);
+    }
+}
+
+// The started page the chosen device's pictures are read through; -1 for the app's own device (App
+// Device, or the chosen device is Off); -2 while the chosen device is not up yet. A page that exists
+// but is not started is started now. Not up yet is not "no picture": the request is asked again on
+// the row's next draw instead of being parked as missing, so the pictures appear once the device has
+// mounted, whatever device it is.
+
+static int appArtSourceMode(int startIfNeeded)
+{
+    int modes[BDM_MODE_COUNT], count, found = 0, waiting = 0;
+
+    if (appArtSourceStartMode(gAppsArtSource) == START_MODE_DISABLED)
+        return -1;
+    count = appArtSourceModes(gAppsArtSource, modes);
+
+    for (int i = 0; i < count; i++) {
+        int mode = modes[i];
+        item_list_t *page = host::app().page(mode);
+        if (page == NULL)
+            continue;
+        found = 1;
+        if (!page->enabled) {
+            waiting = 1;
+            continue;
+        }
+        if (gAppsArtSource == APPS_ART_SRC_USB && !bdmModeIsUSB(mode))
+            continue;
+        if (gsOf(page)->hasPrefix()) {
+            const char *prefix = gsOf(page)->prefix(page);
+            if (prefix == NULL || prefix[0] == '\0')
+                continue; // not mounted yet, or no share chosen
+        }
+        // Up and ready: a later teardown (an IOP reset stops every device) may start it once more.
+        appArtStartTried = APPS_ART_SRC_APP;
+        return mode;
+    }
+
+    if (startIfNeeded && waiting && !appArtStartQueued && appArtStartTried != gAppsArtSource) {
+        appArtStartQueued = 1;
+        if (ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&appArtSourceStart)) == IO_OK)
+            appArtStartTried = gAppsArtSource; // a refused request is tried again on the next picture
+        else
+            appArtStartQueued = 0;
+    }
+    return found ? APP_ART_SOURCE_PENDING : -1;
+}
+
 int AppSource::image(item_list_t *itemList, char *folder, int isRelative, char *value, char *suffix, GSTEXTURE *resultTex, short psm)
 {
     app_info_t *app;
+    int artMode;
 
     // Absolute (theme-folder) requests (#298): info-page attribute caches (Rating/Players/Vmode/Scan)
     // are created with an absolute prefix and key their request on the attribute VALUE ("4", "ntsc",
@@ -1382,13 +1553,22 @@ int AppSource::image(item_list_t *itemList, char *folder, int isRelative, char *
     }
 
     app = appLookupByStartup(value);
-    if (app == NULL || app->artMode < 0)
+    if (app == NULL)
+        return -1;
+
+    // Apps Art Source (#585): the chosen device, or the app's own device.
+    artMode = appArtSourceMode(1);
+    if (artMode == APP_ART_SOURCE_PENDING)
+        return ERR_FILE_IO; // not up yet: ask again on the next draw
+    if (artMode < 0)
+        artMode = app->artMode;
+    if (artMode < 0)
         return -1;
 
     if (!strcmp(folder, "ART"))
-        return oplGetAppImageByMode(app->artMode, folder, isRelative, app->artLookup[0] != '\0' ? app->artLookup : app->boot, suffix, resultTex, psm);
+        return oplGetAppImageByMode(artMode, folder, isRelative, app->artLookup[0] != '\0' ? app->artLookup : app->boot, suffix, resultTex, psm);
 
-    return oplGetAppImageByMode(app->artMode, folder, isRelative, value, suffix, resultTex, psm);
+    return oplGetAppImageByMode(artMode, folder, isRelative, value, suffix, resultTex, psm);
 }
 
 int AppSource::textId(item_list_t *itemList)

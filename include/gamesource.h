@@ -67,6 +67,9 @@ public:
     // The device prefix a row's files live under (its VMC folder), or NULL. Favourites answer for
     // the source the row belongs to.
     virtual char *rowPrefix(item_list_t *itemList, int id);
+    // A second device root whose ART folder holds art (and per-game music) for some of this source's rows,
+    // looked in after the source's own on a miss, or NULL (the default). ETH: the NFS Ember Export.
+    virtual char *altArtPrefix(item_list_t *itemList);
     // Info-screen #Size of a PS1 row, measured under the source's PS1 root (supportbase.h
     // sbResolvePs1Size). Defaults to the source prefix; BDM/MMCE use the device root, HDD its rows.
     virtual void ps1Size(item_list_t *itemList, base_game_info_t *game, config_set_t *config);
@@ -76,9 +79,11 @@ public:
     // RetroGEM art key for a PS1 row on a device page (original #1049): 1 and the row's disc id --
     // disc-verified, or the free filename parse until the queued background verify lands. 0 for
     // PS2 rows, Favourites and Apps. Never device IO on the calling (render) thread.
-    int ps1ArtId(item_list_t *itemList, int id, const char *startup, char *out, int outSize);
+    // Speculative artwork may use a filename ID without verifying it; unknown IDs still resolve.
+    int ps1ArtId(item_list_t *itemList, int id, const char *startup, char *out, int outSize, bool requestId, bool idOnly, bool selected);
     // 1 and *ember for the PS1 row behind id (an Ember .CUE row or a POPSTARTER .VCD row), else 0.
     int ps1RowKind(item_list_t *itemList, int id, int *ember);
+    const char *ps1IdRoot(item_list_t *itemList, int id, char *buf, int bufSize);
 
     bool hasPrefix() const { return !(caps_ & OMIT_PREFIX); }
     bool hasGame() const { return !(caps_ & OMIT_GAME); }

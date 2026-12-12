@@ -36,11 +36,16 @@ run("safe_file_io", r'''
 #include <cstdlib>
 #include <cstring>
 #include <algorithm>
+#include <cerrno>
 enum { O_RDONLY, O_WRONLY, O_CREAT = 4, O_TRUNC = 8, SEEK_END, SEEK_SET, VCD_COPY_CHUNK = 4 };
-static bool full, closeFails, readFails, writeFails, zeroWrite, removed;
+static bool full, closeFails, readFails, writeFails, zeroWrite, removed, restoreOpenFails;
 static int sourceOffset, written, opens;
 static int vcdMcHasSpace(const char*, int) { return !full; }
-static int open(const char*, int flags, ...) { ++opens; return flags == O_RDONLY ? 1 : 2; }
+static int open(const char*, int flags, ...) {
+    ++opens;
+    if (restoreOpenFails && opens == 3) return -1;
+    return flags == O_RDONLY ? 1 : 2;
+}
 static int lseek(int, int, int mode) { return mode == SEEK_END ? 6 : 0; }
 static int read(int fd, void *out, int length) {
     assert(fd == 1); if (readFails) return -1;
@@ -48,14 +53,14 @@ static int read(int fd, void *out, int length) {
     memcpy(out, "abcdef" + sourceOffset, size); sourceOffset += size; return size;
 }
 static int write(int fd, const void *buf, int length) {
-    assert(fd == 2); if (writeFails) return -1; if (zeroWrite) return 0;
+    assert(fd == 2); if (writeFails || (restoreOpenFails && written)) return -1; if (zeroWrite) return 0;
     int size = std::min(length, 2); // Successful partial writes must be retried.
     assert(!memcmp(buf, "abcdef" + written, size)); written += size; return size;
 }
 static int close(int fd) { return fd == 2 && closeFails ? -1 : 0; }
 static int unlink(const char*) { removed = true; return 0; }
 static void reset() {
-    full = closeFails = readFails = writeFails = zeroWrite = removed = false;
+    full = closeFails = readFails = writeFails = zeroWrite = removed = restoreOpenFails = false;
     sourceOffset = written = opens = 0;
 }
 ''' + function(vcd, "static int vcdSafeCopyFile(") + "\n" + function(vcd, "int vcdSafeWriteFile(") + r'''
@@ -70,6 +75,12 @@ int main() {
     }
     reset(); closeFails = true;
     assert(vcdSafeWriteFile("broadcast", nullptr, 0) == -3 && removed);
+    reset(); readFails = true;
+    assert(vcdSafeWriteFile("mc0:/SYS-CONF/IPCONFIG.DAT", "abcdef", 6) == -3);
+    assert(opens == 1 && !written && !removed);
+    reset(); restoreOpenFails = true;
+    assert(vcdSafeWriteFile("mc0:/SYS-CONF/SMBCONFIG.DAT", "abcdef", 6) == -3);
+    assert(written == 2 && opens == 3 && removed);
     reset(); readFails = true; assert(vcdSafeCopyFile("src", "dst") == -3 && removed);
     reset(); full = true; assert(vcdSafeWriteFile("dst", "abcdef", 6) == -2 && opens == 0 && !removed);
     reset(); full = true; assert(vcdSafeCopyFile("src", "dst") == -2 && opens == 1 && !removed);
@@ -151,6 +162,7 @@ static int scan(int count, base_game_info_t **out, const char *ext) {
 }
 static int vcdFillGameList(const char*, base_game_info_t **out) { return scan(popsResult, out, ".VCD"); }
 static int cueFillGameListUnsorted(const char*, base_game_info_t **out) { return scan(emberResult, out, ".CUE"); }
+int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount, const char *cuePrefix = NULL); // as cuesupport.h
 static int cueIsCueEntry(const base_game_info_t *g) { return g && strcmp(g->extension, ".CUE") == 0; }
 static void *memalign(size_t, size_t size) { return malloc(size); }
 static int ps1RowCmp(const void*, const void*) { return 0; }
@@ -176,14 +188,17 @@ int main() {
 udpfs = read("src/sources/udpfssupport.cpp")
 run("pops_launch", r'''
 #include <cassert>
+#include <cerrno>
+#include <cstdint>
 #include <cstring>
 #include <cstdio>
 #include <strings.h>
 #include <string>
 #include <vector>
 #define POPS_FOLDER "POPS"
+#define diagLog(...) ((void)0)
 enum { _STR_ERR_FILE_INVALID, _STR_POPSTARTER_NOT_FOUND, _STR_PLEASE_WAIT, _STR_BDMA_ERR_SPACE, _STR_BDMA_ERR_IO,
-       _STR_BDMA_ERR_OLD, _STR_BDMA_ERR_SRC, _STR_POPS_UDPFS_DRIVER_NOT_READY, O_RDONLY, VCD_PREFIX_MASS };
+       _STR_POPS_UDPFS_NET_ERR_IO, _STR_BDMA_ERR_OLD, _STR_BDMA_ERR_SRC, _STR_POPS_UDPFS_DRIVER_NOT_READY, O_RDONLY, VCD_PREFIX_MASS };
 constexpr int VCD_BDMA_UDPFS = 6;
 struct item_list_t { int mode; }; struct config_set_t {};
 static const char *udpfsPrefix = "udpfs:/";
@@ -192,7 +207,7 @@ static std::vector<int> events;
 static const char *_l(int id) { return reinterpret_cast<const char*>(long(id + 1)); }
 namespace host {
 struct Ui {
-    void msgBox(const char *text, int, void*) { error = int(reinterpret_cast<long>(text)) - 1; }
+    void msgBox(const char *text, int, void*) { error = int(reinterpret_cast<intptr_t>(text)) - 1; }
     void missingFile(const char *text, const char*) { msgBox(text, 0, nullptr); }
     void renderTextScreen(const char*) { events.push_back(1); }
 };
@@ -212,6 +227,12 @@ static int open(const char *path, int) {
     return missing == 3 && !strcmp(path, "udpfs:/POPS/title.CUE") ? 5 : -1;
 }
 static int close(int) { return 0; }
+static int vcdLaunchGameFolder(item_list_t*, const char*, const char*) { return 0; }
+static int vcdBuildGamePath(const char *root, const char *name, int folder, const char *ext, char *out, int size) {
+    assert(folder == 0);
+    int n = snprintf(out, size, "%sPOPS/%s%s", root, name, ext);
+    return n >= 0 && n < size;
+}
 static int vcdResolvePopstarter(const char *root, char *elf, int size) {
     assert(!strcmp(root, udpfsPrefix)); if (missing == 2) return 0;
     snprintf(elf, size, "udpfs:/POPS/POPSTARTER.ELF"); return 1;
@@ -253,7 +274,7 @@ int main() {
     equipError = -5; assert(!launch() && error == _STR_BDMA_ERR_OLD); equipError = -4;
     assert(!launch() && error == _STR_BDMA_ERR_SRC); equipError = 0;
     configError = -2; assert(!launch(VCD_BDMA_UDPFS) && error == _STR_BDMA_ERR_SPACE && !equips);
-    configError = -3; assert(!launch(VCD_BDMA_UDPFS) && error == _STR_BDMA_ERR_IO); configError = 0;
+    configError = -3; assert(!launch(VCD_BDMA_UDPFS) && error == _STR_POPS_UDPFS_NET_ERR_IO); configError = 0;
     events.clear(); ready = VCD_BDMA_UDPFS; clean = 0; source.launchVcd(&item, "title", nullptr);
     assert(!events.empty() && events.back() == 4);                     // RA module refused: no teardown
     for (missing = 1; missing <= 2; ++missing) assert(!launch(VCD_BDMA_UDPFS));

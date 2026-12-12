@@ -16,6 +16,21 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 MINIMUM_VERSION = (2026, 10, 13, 0)
+# ps2build's LLVM has an R5900 pass (MipsMMIAlign) that tests a vectorised loop's pointers for 16-byte alignment
+# and sends a misaligned one down another path. It can pick the wrong path: with llvm-toolchain v2026.11.11
+# (Beta-4412 to 4418, 1.0.3) a misaligned GCM tag in mbedtls_gcm_finish went into a vector loop with no exit, so
+# Check for Updates hung in the first TLS record it sent; 1.0.0 to 1.0.2 lost the HDD VMC check to the same pass
+# (#610). LLVM builds compile every EE file without it. One word, so a deduplicating flag list cannot split it.
+LLVM_EE_CFLAGS = ["-mllvm=-mips-mmi-align-disable"]
+
+
+def without_mmi_align(definition):
+    """Add LLVM_EE_CFLAGS to every EE program and library of a build definition (LLVM builds only)."""
+    for target in definition["targets"]:
+        if target.get("type") in ("ee", "ee_lib"):
+            flags = target.get("cflags", [])
+            target["cflags"] = [*flags, *(v for v in LLVM_EE_CFLAGS if v not in flags)]
+    return definition
 
 
 def version_tuple(version):
@@ -118,7 +133,7 @@ def main():
     if args.toolchain == "llvm":
         # LLVM -Os leaves an ee_core with the in-game menu (or IGS) under its 3 KB stack guard: -Oz, as
         # build_edition.py does. LLVM builds are CI's compiler check only; GCC builds ps2.yaml as it is.
-        definition = yaml.safe_load((ROOT / "ps2.yaml").read_text())
+        definition = without_mmi_align(yaml.safe_load((ROOT / "ps2.yaml").read_text()))
         for target in definition["targets"]:
             if target["name"] == "eecore" and {"IGS", "IGR_MENU"} & set(target.get("defines", [])):
                 target["opt"] = "-Oz"

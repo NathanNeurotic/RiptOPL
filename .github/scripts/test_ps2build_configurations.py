@@ -25,7 +25,7 @@ class ConfigurationTests(unittest.TestCase):
                 if editions.EDITIONS[edition]["ra"] and configuration == "ingamediag":
                     continue
                 targets = self.targets(edition, configuration)
-                full = "debug" in configuration
+                full = "debug" in configuration and configuration != "debugupdater"
                 name = "mx4sio_bd_full_fork" if full else "mx4sio_bd_mini_fork"
                 embedded = [v for v in targets["riptopl"]["embed_irx"] if "mx4sio" in v]
                 self.assertEqual(embedded, [name + ":mx4sio_bd"])
@@ -93,7 +93,7 @@ class ConfigurationTests(unittest.TestCase):
 
     def test_debug_loader_and_ingame_transports_agree(self):
         for configuration in editions.CONFIGURATIONS:
-            if "debug" not in configuration:
+            if "debug" not in configuration or configuration == "debugupdater":
                 continue
             targets = self.targets("ra", configuration)
             main, core = targets["riptopl"], targets["eecore"]
@@ -155,6 +155,25 @@ class ConfigurationTests(unittest.TestCase):
                     self.assertEqual(targets["eecore"]["opt"], wanted)
                     self.assertEqual(targets["eecore"]["linkfile"], "ee_core/linkfile")
 
+    def test_llvm_compiles_every_ee_file_without_the_mmi_align_pass(self):
+        # tools/build.py LLVM_EE_CFLAGS: the pass sent a misaligned GCM tag into a loop with no exit (Check for
+        # Updates hung). Every EE program and library of an LLVM build is compiled without it; GCC has no such option.
+        flag = "-mllvm=-mips-mmi-align-disable"
+        builds = [(e, c, None) for e in editions.EDITIONS for c in ("standard", "extras", "debug")]
+        builds += [(e, "standard", "mmce") for e in editions.LITES]
+        for edition, configuration, device in builds:
+            for compiler in ("gcc", "llvm"):
+                config = editions.definition(edition, configuration, compiler, device)
+                ee = [t for t in config["targets"] if t.get("type") in ("ee", "ee_lib")]
+                self.assertIn("riptopl", [t["name"] for t in ee])
+                for target in config["targets"]:
+                    wanted = compiler == "llvm" and target in ee
+                    self.assertEqual(target.get("cflags", []).count(flag), int(wanted),
+                                     (edition, configuration, compiler, target["name"]))
+        updater = {t["name"]: t for t in editions.definition("riptopl", "standard", "llvm")["targets"]}
+        self.assertIn(flag, updater["mbedtls"]["cflags"])
+        self.assertIn(flag, updater["eecore"]["cflags"])
+
     def test_packager_refuses_configuration_before_touching_release_outputs(self):
         with tempfile.TemporaryDirectory(dir=TEMP_DIR) as directory:
             root = Path(directory)
@@ -165,6 +184,58 @@ class ConfigurationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "configuration candidates"):
                     package_edition.package("riptopl", root / "unused.7z")
             self.assertFalse((root / "dist/releases").exists())
+
+
+class NeutrinoIconTests(unittest.TestCase):
+    def test_stage_icon_for_browser(self):
+        with tempfile.TemporaryDirectory(dir=TEMP_DIR) as directory:
+            dest = Path(directory)
+            package_edition.stage_neutrino_icon(dest)
+            icon = (dest / "icon.sys").read_bytes()
+            self.assertEqual(len(icon), 964)
+            self.assertEqual(icon[:4], b"PS2D")
+            self.assertEqual(icon[6:8], b"\x10\0")
+            title = icon[0xc0:0x104].rstrip(b"\0").decode("shift_jis")
+            self.assertEqual(title, "Ｎｅｕｔｒｉｎｏ")
+            self.assertEqual(icon[0x104:0x144].rstrip(b"\0").decode("ascii"), "list.icn")
+            self.assertEqual(icon[0x144:0x184].rstrip(b"\0").decode("ascii"), "list.icn")
+            self.assertEqual(icon[0x184:0x1c4].rstrip(b"\0").decode("ascii"), "del.icn")
+            for filename in ("icon.sys", "list.icn", "del.icn"):
+                self.assertEqual((dest / filename).read_bytes(),
+                                 (package_edition.NEUTRINO_COMPANIONS / filename).read_bytes())
+            self.assertFalse((dest / "neutrino.icn").exists())
+
+    def test_preserve_supplied_icon(self):
+        with tempfile.TemporaryDirectory(dir=TEMP_DIR) as directory:
+            dest = Path(directory)
+            (dest / "icon.sys").write_bytes(b"upstream")
+            package_edition.stage_neutrino_icon(dest)
+            self.assertEqual((dest / "icon.sys").read_bytes(), b"upstream")
+            for filename in ("neutrino.icn", "list.icn", "del.icn"):
+                self.assertFalse((dest / filename).exists())
+
+    def test_stage_companions_replaces_udpfs_server_and_writes_metadata(self):
+        pin = json.loads(package_edition.ORBIT_PIN.read_text(encoding="utf-8"))
+        for ra in (False, True):
+            with self.subTest(ra=ra), tempfile.TemporaryDirectory(dir=TEMP_DIR) as directory:
+                dest = Path(directory) / "neutrino"
+                (dest / "udpfs_server").mkdir(parents=True)
+                (dest / "udpfs_server/udpfs_server.py").write_text("server")
+                (dest / "version.txt").write_text("v1.8.0-61-g7be8de2\n")
+                archive = Path(directory) / (pin["asset"] if ra else "neutrino_v1.8.0.7z")
+                package_edition.stage_neutrino_companions(dest, archive, ra=ra, pin=pin if ra else None)
+                self.assertFalse((dest / "udpfs_server").exists())
+                url_text = (dest / "udpfs_server.url").read_text(encoding="utf-8")
+                expected_url = f"https://github.com/{pin['repository']}/releases/tag/{pin['tag']}" if ra else "https://github.com/ps2max32/neutrino/releases"
+                self.assertIn(f"URL={expected_url}\n", url_text)
+                pbt = (dest / "APPINFO.PBT").read_text(encoding="utf-8")
+                self.assertEqual(pbt.count(":QUERY"), 1)
+                self.assertIn('SET "ELF" ""', pbt)
+                self.assertIn('SET "SAS" "NEUTRINO"', pbt)
+                self.assertIn(pin["tag"] if ra else "v1.8.0-61-g7be8de2", pbt)
+                cfg = (dest / "title.cfg").read_text(encoding="utf-8")
+                self.assertIn("boot=neutrino.elf\n", cfg)
+                self.assertIn(f"Version={pin['tag'] if ra else 'v1.8.0-61-g7be8de2'}\n", cfg)
 
 
 class LanguagePackTests(unittest.TestCase):
@@ -208,7 +279,9 @@ class PublisherTests(unittest.TestCase):
     """Small synthetic kits exercise manifest/provenance checks, not PS2 acceptance."""
     sha = "1234567890abcdef" * 2 + "12345678"
 
-    def kit(self, root, configuration="standard", dirty=False, source=None, ra_neutrino="NULD-v1.2.14.zip"):
+    def kit(self, root, configuration="standard", dirty=False, source=None, ra_neutrino=None):
+        if ra_neutrino is None:
+            ra_neutrino = json.loads(publish_editions.ORBIT_PIN.read_text(encoding="utf-8"))["asset"]
         for edition, options in editions.EDITIONS.items():
             path = root / ("release-" + edition)
             path.mkdir()
@@ -294,7 +367,8 @@ class PublisherTests(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in (root / "release-riptopl").glob("RIPTOPL-*.ELF")),
                              sorted(["RIPTOPL-PADEMU0.ELF", "RIPTOPL-DS5.ELF", "RIPTOPL-EXTRAS.ELF", "RIPTOPL-EXTRAS-DS5.ELF",
                                      "RIPTOPL-UNPAKT.ELF", "RIPTOPL-PADEMU0-UNPAKT.ELF", "RIPTOPL-DS5-UNPAKT.ELF",
-                                     "RIPTOPL-EXTRAS-UNPAKT.ELF", "RIPTOPL-EXTRAS-DS5-UNPAKT.ELF"]))
+                                     "RIPTOPL-EXTRAS-UNPAKT.ELF", "RIPTOPL-EXTRAS-DS5-UNPAKT.ELF",
+                                     "RIPTOPL-DEBUGUPDATER.ELF"]))
             for edition in ("riptopl",):
                 with zipfile.ZipFile(root / f"release-{edition}/RIPTOPL-VARIANTS.zip") as bundle:
                     self.assertEqual(bundle.read("APP_RIPTOPL-DS5/RIPTOPL-DS5.ELF"), b"\x7fELFds5")
@@ -303,7 +377,8 @@ class PublisherTests(unittest.TestCase):
                                      unpacked_elf() + b"extras_ds5")
                     self.assertEqual(bundle.read("LICENSE-USMB2.txt"), b"synthetic-lgpl")
                 with zipfile.ZipFile(root / f"release-{edition}/RIPTOPL-DEBUG.zip") as bundle:
-                    self.assertEqual(len([n for n in bundle.namelist() if n.endswith(".ELF")]), 10)
+                    # The 10 debug and diagnostic configurations, and RIPTOPL-DEBUGUPDATER.
+                    self.assertEqual(len([n for n in bundle.namelist() if n.endswith(".ELF")]), 11)
                     # Every folder is APP_ plus its ELF name, and its title.cfg and APPINFO.PBT boot that ELF.
                     for name in bundle.namelist():
                         if name.endswith(".ELF"):

@@ -133,8 +133,12 @@ check("SuspendThread(i);" not in worker[:i_fetch],
       "the worker does not repeat suspension; reports include the handler's suspension")
 
 thread = pad[pad.index("static void IGR_Thread(void *arg)"):]
-gate = re.search(r"#ifdef INGAMEDIAG\n(?:\s*//[^\n]*\n)*\s*FreezeDiag_FetchAndShutdown\(\);\n#else\n#ifdef RETROACHIEVEMENTS\n(?:\s*//[^\n]*\n)*\s*if \(config->GameMode != DISC_MODE\)\n#endif\n\s*oplIGRShutdown\(0\);\n#endif\n", thread)
-check(gate is not None, "the flavour replaces the blocking shutdown RPC; other builds keep theirs unchanged")
+gate = re.search(
+    r"#if defined\(RETROACHIEVEMENTS\) \|\| defined\(PADEMU\)\n"
+    r"(?:\s*//[^\n]*\n)*\s*if \(config->GameMode != DISC_MODE\)\n#endif\n"
+    r"#ifdef INGAMEDIAG\n(?:\s*//[^\n]*\n)*\s*FreezeDiag_FetchAndShutdown\(\);\n"
+    r"#else\n\s*oplIGRShutdown\(0\);\n#endif\n", thread)
+check(gate is not None, "both shutdown paths skip the missing CDVDMAN RPC for discs")
 i_lmb = thread.index("sbv_patch_enable_lmb();")
 i_write = thread.index("FreezeDiag_Write();")
 i_spu = thread.index("LoadOPLModule(OPL_MODULE_ID_RESETSPU")

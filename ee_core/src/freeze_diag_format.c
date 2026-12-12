@@ -357,6 +357,17 @@ int freeze_diag_format_heap(const heap_diag_snapshot_t *h, char *out, int cap)
     put_field(&b, "lowest", iop->free_min);
     put_field(&b, "largest_block_lowest", iop->largest_min);
     put_char(&b, '\n');
+    if (iop->exc_count != 0) {
+        put_str(&b, "iop_crash code=");
+        put_dec(&b, (iop->exc_cause >> 2) & 0x1F);
+        put_str(&b, " at=");
+        put_where(&b, iop, heap_diag_crash_address(iop->exc_epc));
+        put_str(&b, " caller=");
+        put_where(&b, iop, heap_diag_crash_address(iop->exc_ra));
+        put_str(&b, " badvaddr=");
+        put_hex(&b, iop->exc_badvaddr);
+        put_char(&b, '\n');
+    }
 
     n = iop->module_count < HEAP_DIAG_MODULES ? iop->module_count : HEAP_DIAG_MODULES;
     for (i = 0; i < n; i++) {

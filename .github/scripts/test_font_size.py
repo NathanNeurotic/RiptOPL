@@ -110,8 +110,10 @@ typedef struct {
 } theme_t;
 ''' + function(elems, 'void itemsListFit(') + r'''
 static int loadedFontSize = FONT_SIZE_DEFAULT;
+static int loadedShowTemperature, gShowTemperature, reserves;
 static theme_t *gTheme;
-enum { ELEM_TYPE_ITEMS_LIST = 1 };
+enum { ELEM_TYPE_ITEMS_LIST = 1, ELEM_TYPE_TEMPERATURE_TEXT = 2 };
+static void thmTemperatureReserve(theme_element_t *elem) { assert(elem != NULL); reserves++; }
 static int rooms, resets;
 static void thmComputeTextRooms(theme_elems_t *family) { assert(family != NULL); rooms++; }
 typedef struct { void *pagestart, *current; } menu_item_t;
@@ -198,7 +200,17 @@ scale = function(gui, 'void Gui::updateScreenScale(')
 assert scale.index('lock();') < scale.index('if (thmRefreshFontSize())\n        menuResetPageStarts();') < scale.index('unlock();')
 assert 'loadedFontSize = gFontSize;' in function(theme, 'static int thmLoad(')
 assert 'itemsListFit(itemsList, elem->height);' in function(elems, 'void initItemsList(')
-assert font.count('int fontSize = fntScaleFontSize(fonts_[id].fontSize);') == 2, 'LTR and RTL baselines must match raster size'
+render_signature = 'int FontSystem::renderString('
+renderer_sources = font.split('\n' + render_signature)[1:]
+assert len(renderer_sources) == 2
+for source in renderer_sources:
+    renderer = function(render_signature + source, render_signature)
+    assert 'int fontSize = fntScaleFontSize(fonts_[id].fontSize);' in renderer, 'baseline must match raster size'
+    assert 'y += fntTopAlignedBaseline(fontSize);' in renderer
+line_bottom = function(font, 'int FontSystem::lineBottom(')
+assert 'fntScaleFontSize(fonts_[id].fontSize)' in line_bottom
+assert 'face->size->metrics.descender' in line_bottom
+assert 'fntTopAlignedBaseline(fontSize) + descent + 1' in line_bottom
 print('PASS: both config load paths, save/defaults, live preview and LTR/RTL wiring')
 
 dialog_types = re.search(r'^typedef enum\s*\{.*?\} UIItemType;', dia_header, re.M | re.S).group()
@@ -240,7 +252,7 @@ int main(void)
             }
             page[n].type = UI_OK; page[n++].visible = 1;
             page[n].type = UI_TERMINATOR;
-            int gap = diaSettingsFitGap(page, spacing, 20, 20, 440);
+            int gap = diaSettingsFitGap(page, spacing, 20, 20, 440, 0);
             assert(spacing + gap >= size); /* Raster rows never overlap, even at minimum gap. */
             assert(gap >= UI_SETTINGS_MIN_GAP && gap <= spacing);
             if (gap > UI_SETTINGS_MIN_GAP) assert(diaLayoutBottom(page, spacing, gap, 20, 20) <= 440);

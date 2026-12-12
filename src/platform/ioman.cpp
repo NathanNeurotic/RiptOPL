@@ -39,7 +39,7 @@
 */
 extern void *_gp;
 
-constexpr int THREAD_STACK_SIZE = (96 * 1024);
+constexpr int THREAD_STACK_SIZE = (128 * 1024);
 
 static u8 thread_stack[THREAD_STACK_SIZE] ALIGNED(16);
 

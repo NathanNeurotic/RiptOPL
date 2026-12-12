@@ -5,20 +5,23 @@
 #include "include/opl.h"
 #include "include/cfgtitle.h"
 #include "include/gui.h"
+#include "include/menusys.h"
 #include "include/libview.h"
 #include "include/lang.h"
 #include "include/cheatman.h"
+#include "include/pnachload.h"
 #include "include/pad.h"
 #include "include/pggsm.h"
 #include "../ee_core/include/coreconfig.h"
 #ifdef RETROACHIEVEMENTS
 #include "include/rawatch.h"
+#include "include/rapatch.h"
 #include "include/discsupport.h"
 #include "include/ranet.h"
 #include "modules/network/common/ra_snap.h"
 #include "include/ra_features.h"
-#include "include/supportbase.h" // sbGetRaHunt: the in-game menu's LEFT TO HUNT
 #endif
+#include "include/supportbase.h" // sbGetRaHunt (the in-game menu's LEFT TO HUNT), sbEnsureIgrUsbDrivers
 
 namespace
 {
@@ -53,6 +56,7 @@ public:
     void bootStatusStickyCopy(const char *label) override { guiSetBootStatusStickyCopy(label); }
     void renderTextScreen(const char *message) override { guiRenderTextScreen(message); }
     void manageCheats(config_set_t *configSet) override { guiManageCheats(configSet); }
+    void ps1IdResolved(const char *name, int kind, const char *id) override { menuPs1IdResolved(name, kind, id); }
     int showVcdUsbMode() override { return guiShowVcdUsbMode(); }
     int pickEmberDisc(const char *folder, const struct cue_disc_list *list) override { return guiShowEmberDiscList(folder, list); }
     int promptRebootIop() override { return guiPromptRebootIop(); }
@@ -67,7 +71,7 @@ public:
     }
     void drawBackgroundPlasma() override { guiDrawBGPlasma(); }
     void drawAmbientEffects() override { guiDrawAmbientEffects(); }
-    void toastId(int strId) override { guiShowToast(_l(strId)); }
+    void toastId(int strId) override { guiShowToastId(strId); }
     void lock() override { guiLock(); }
     void unlock() override { guiUnlock(); }
 };
@@ -85,6 +89,11 @@ public:
     void moduleUpdateMenu(int mode, int themeChanged, int langChanged) override { ::moduleUpdateMenu(mode, themeChanged, langChanged); }
     void bootPageArrived(int mode) override { oplBootPageArrived(mode); }
     int pathToMode(const char *path) override { return oplPath2Mode(path); }
+    item_list_t *page(int mode) override
+    {
+        opl_io_module_t *mod = oplGetModule(mode);
+        return mod != NULL ? mod->support : NULL;
+    }
 
     void setError(int strId, int error) override { setErrorMessageWithCode(strId, error); }
     void appendError(int strId, int error) override { appendErrorMessageWithCode(strId, error); }
@@ -106,6 +115,7 @@ public:
     int consumeDirty(int mode) override { return libViewConsumeDirty(mode); }
     void markDirty(int mode) override { libViewMarkDirty(mode); }
     int viewPending(int mode) override { return libViewPending(mode); }
+    int viewCanReusePending(int mode) override { return libViewCanReusePending(mode); }
     int listRowView(item_list_t *itemList, int id) override { return libListRowView(itemList, id); }
     int listSourceId(item_list_t *itemList, int id) override { return libListSourceId(itemList, id); }
     const char *listDisplayName(item_list_t *itemList, int id, const char *text) override { return cfgTitleDisplayName(itemList, id, text); }
@@ -115,6 +125,7 @@ public:
 #ifdef IGR_MENU
 static void *igrCheats; // OplLaunch::igrCheatsPlace's block, for fillCoreConfig
 #endif
+static const void *pnachBlob; // OplLaunch::pnachBlobPlace's block, for fillCoreConfig
 
 class OplLaunch final: public LaunchServices
 {
@@ -129,30 +140,45 @@ public:
         return RA_EE_WORK_BYTES(count, nodes);
     }
 
-    // Where the card packet starts, cache-line aligned behind the list.
-    static unsigned int raCardOffset(unsigned int listBytes) { return (listBytes + 63) & ~63u; }
+    static unsigned int raWorkAlign(unsigned int bytes) { return (bytes + 63) & ~63u; }
+
+    static unsigned int raPatchBytes(unsigned int start, unsigned int listBytes)
+    {
+        const unsigned int count = raPatchLaunchCount();
+        if (count == 0 || count > RA_PATCH_MAX || start >= 0x00100000)
+            return 0;
+        const unsigned int bytes = count * sizeof(struct ra_patch);
+        // Patches can write at and above 1 MB. Keep the plan below that boundary.
+        return raWorkAlign(raWorkAlign(listBytes) + bytes) <= 0x00100000 - start ? bytes : 0;
+    }
 #endif
 
-    unsigned int raWorkBytes(const void *at) override
+    unsigned int raWorkBytes(const void *at, unsigned int cardLimit = 0) override
     {
 #ifdef RETROACHIEVEMENTS
+        const unsigned int start = (unsigned int)(uintptr_t)at;
         const unsigned int list = raListBytes();
         // The kernel keeps module storage from the game. Below 1 MB it must stay below 1 MB, where
         // games load; without room the cards fall back to the pulse.
-        const unsigned int start = (unsigned int)(uintptr_t)at, limit = start < 0x00100000 ? 0x00100000 : 0x02000000;
-        const unsigned int alignedList = raCardOffset(list);
-        if (list == 0 || start > limit || alignedList > limit - start)
+        const unsigned int limit = start < 0x00100000 ? 0x00100000 : 0x02000000;
+        if (start > limit || raWorkAlign(list) > limit - start)
             return 0;
-        if (!RA_EXPERIMENTAL_CARD_DMA || gRAExperimentalCards != 1)
-            return list;
-        const unsigned int total = alignedList + RA_CARD_PACKET_BYTES;
-        if (total > limit - start) {
+        const unsigned int patches = raPatchBytes(start, list);
+        if (!patches && raPatchLaunchCount())
+            raLaunchNote("patches-no-room", raPatchLaunchCount() * sizeof(struct ra_patch), start);
+        const unsigned int work = patches ? raWorkAlign(list) + patches : list;
+        if (!list || !RA_EXPERIMENTAL_CARD_DMA || gRAExperimentalCards != 1)
+            return work;
+        const unsigned int cardTop = (cardLimit && cardLimit < limit) ? cardLimit : limit;
+        const unsigned int total = raWorkAlign(work) + RA_CARD_PACKET_BYTES;
+        if (start > cardTop || total > cardTop - start) {
             raLaunchNote("overlay-no-room", RA_CARD_PACKET_BYTES, (int)start);
-            return list;
+            return work;
         }
         return total;
 #else
         (void)at;
+        (void)cardLimit;
         return 0;
 #endif
     }
@@ -168,6 +194,7 @@ public:
         // PS2RD .img cheats (item 26). Without this the EE loads the .img into RAM and then never hands
         // the pointer to the core, so LinkImage() had nothing to link and the whole feature was dead.
         config->gImage = !discMode && GetImageEnabled() ? (u32 *)GetImage() : NULL;
+        config->pnachBlob = !discMode ? pnachBlob : NULL;
 
 #ifdef RETROACHIEVEMENTS
         // RetroAchievements: the watch list for this game, already loaded by the launch
@@ -180,9 +207,22 @@ public:
         config->raNodeCount = GetNodeCount();
         config->raWorkArea = raWorkArea;
         config->raWorkBytes = raWorkBytes;
-        // Only a reservation that grew past the list holds a card packet.
         const unsigned int list = raListBytes();
-        config->raOverlayBuf = raWorkBytes >= raCardOffset(list) + RA_CARD_PACKET_BYTES ? (u8 *)raWorkArea + raCardOffset(list) : NULL;
+        const unsigned int patchOffset = raWorkAlign(list);
+        const unsigned int patches = raPatchBytes((unsigned int)(uintptr_t)raWorkArea, list);
+        const bool patchesReserved = raWorkArea && patches && patchOffset + patches <= raWorkBytes;
+        if (patchesReserved) {
+            auto *plan = reinterpret_cast<struct ra_patch *>((u8 *)raWorkArea + patchOffset);
+            memcpy(plan, raPatchLaunchEntries(), patches);
+            config->raPatches = plan;
+            config->raPatchCount = raPatchLaunchCount();
+            config->raPatchOffset = patchOffset;
+        }
+        // Only an active card opt-in with a matching reservation exposes the packet.
+        const unsigned int cardOffset = raWorkAlign(patchesReserved ? patchOffset + patches : list);
+        const bool cardsReserved = RA_EXPERIMENTAL_CARD_DMA && gRATelemetry && gRAExperimentalCards == 1 &&
+                                   list != 0 && raWorkBytes >= cardOffset + RA_CARD_PACKET_BYTES;
+        config->raOverlayBuf = cardsReserved ? (u8 *)raWorkArea + cardOffset : NULL;
 
         // raudp's companion: the peer the menu verified, else the configured PC, else the
         // share the game streams from (where a passive listener's notices come from).
@@ -259,6 +299,18 @@ public:
 #endif
     }
 
+    unsigned int pnachBlobPlace(void *at, unsigned int room) override
+    {
+        pnachBlob = NULL;
+        size_t bytes = 0;
+        const void *src = pnachGetBlob(&bytes);
+        if (at == NULL || src == NULL || bytes == 0 || bytes > room)
+            return 0;
+        memcpy(at, src, bytes);
+        pnachBlob = at;
+        return (unsigned int)bytes;
+    }
+
     const unsigned char *igrRaHunt(const char *file, int *count, int *bytes, int *total, int *unlocked) override
     {
 #ifdef RETROACHIEVEMENTS
@@ -285,6 +337,28 @@ public:
         return ::discCheckBusy() != 0;
 #else
         return false;
+#endif
+    }
+
+    bool discPadEmuDefaults(unsigned int &pad, unsigned int &macros) override
+    {
+        int enabled = 0, savedPad = 0, savedMacros = 0;
+#ifdef PADEMU
+        config_set_t *configGame = configGetByType(CONFIG_GAME);
+        configGetInt(configGame, CONFIG_ITEM_ENABLEPADEMU, &enabled);
+        configGetInt(configGame, CONFIG_ITEM_PADEMUSETTINGS, &savedPad);
+        configGetInt(configGame, CONFIG_ITEM_PADMACROSETTINGS, &savedMacros);
+#endif
+        pad = (unsigned int)savedPad;
+        macros = (unsigned int)savedMacros;
+        return enabled != 0;
+    }
+
+    void discCorePrepare() override
+    {
+        sbEnsureIgrUsbDrivers(0);
+#ifdef RETROACHIEVEMENTS
+        ClearWatchList();
 #endif
     }
 };

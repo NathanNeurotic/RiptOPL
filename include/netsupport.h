@@ -24,7 +24,7 @@
 
 // Bring the stack up and apply the current network configuration (link mode, IP/DHCP).
 // 0 on success. Sets gNetworkStartup on failure.
-int netLoadInitModules(int protocol);
+int netLoadInitModules(int protocol, int waitSeconds = 30);
 
 // Protocol that first made the shared stack resident; independent of mutable settings.
 int netGetResidentProtocol(void);
@@ -39,13 +39,19 @@ int netEnsureModules(int protocol); // SMB or NFS: the protocol the stack is res
 // share, server or session is reachable.
 int netGetModulesLoaded(void);
 
+// A partial load still owns the NIC but must never be used for TCP/IP RPC.
+int netGetTcpipReady(void);
+
+// 1 while the stack is resident and the Ethernet link is up. A cheap check, no waiting.
+int netGetLinkUp(void);
+
 // Tear the stack down. protocolTeardown, when non-NULL, runs inside the init lock at the point
 // the SMB path has always run its own teardown -- after the HTTP RPC client is released and
 // before NetManDeinit -- so that ordering is preserved rather than reasoned about.
 void netDeinitModules(void (*protocolTeardown)(void));
 
 // Re-apply the current network configuration to a stack that is already up.
-int netApplyConfig(void);
+int netApplyConfig(int waitSeconds = 30);
 
 // Cached-if-down copy of the live address. Returns <0 when the stack is not loaded, in which case
 // the outputs hold the last values read before teardown.
@@ -70,24 +76,24 @@ public:
     NetSupport &operator=(const NetSupport &) = delete;
 
     int initSema();
-    int applyNetConfig();
+    int applyNetConfig(int waitSeconds);
     int modulesLoaded() const { return modulesLoaded_; }
+    int tcpipReady() const { return tcpipReady_; }
     int residentProtocol() const { return residentProtocol_; }
     void deinitModules(void (*protocolTeardown)(void));
-    int loadInitModules(int protocol);
+    int loadInitModules(int protocol, int waitSeconds);
     int ensureModules(int protocol);
     int getConfig(u8 *ip_address, u8 *netmask, u8 *gateway);
     int dhcpStatus();
+    int linkUp();
 
 private:
     static int netGetNetIFLinkStatus(void);
 
-    void lockInit();
-    void unlockInit();
-    int waitValidState(int (*checkingFunction)(void));
-    int waitValidLinkState();
-    int waitValidDhcpState();
-    int initApplyConfig();
+    int waitValidState(int (*checkingFunction)(void), int waitSeconds);
+    int waitValidLinkState(int waitSeconds);
+    int waitValidDhcpState(int waitSeconds);
+    int initApplyConfig(int waitSeconds);
     int loadModules(int protocol);
     int readNetConfig();
     int applyNetifConfig();
@@ -95,6 +101,8 @@ private:
     int applyIpConfig();
 
     unsigned char modulesLoaded_ = 0;
+    bool netmanReady_ = false;
+    bool tcpipReady_ = false;
     int residentProtocol_ = NET_PROTO_OFF;
     struct ip4_addr lastIP_ = {};
     struct ip4_addr lastNM_ = {};

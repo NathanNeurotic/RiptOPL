@@ -334,10 +334,19 @@ static int thmTextRoom(int sx, int ry0, int ry1, int centred, const thm_box_t *b
     return right;
 }
 
+// DateTimeText's own data: the last clock text drawn (empty until the first draw, or with the clock off).
+typedef struct
+{
+    char text[24];
+    int format;
+    int read;
+    clock_t lastRead;
+} date_time_text_t;
+
 static int thmIsTextElem(int type)
 {
     return type == ELEM_TYPE_ATTRIBUTE_TEXT || type == ELEM_TYPE_STATIC_TEXT || type == ELEM_TYPE_ITEM_TEXT ||
-           type == ELEM_TYPE_GAME_COUNT_TEXT;
+           type == ELEM_TYPE_GAME_COUNT_TEXT || type == ELEM_TYPE_DATE_TIME_TEXT || type == ELEM_TYPE_TEMPERATURE_TEXT;
 }
 
 // The row a single line of text occupies (fntRenderString's vertical placement, one MENU_ITEM_HEIGHT line).
@@ -353,9 +362,13 @@ static int thmElemBox(const theme_element_t *elem, thm_box_t *box)
 {
     int w = elem->width, h = elem->height;
 
-    if (elem->type == ELEM_TYPE_STATIC_TEXT && elem->extended != NULL) {
-        const mutable_text_t *text = (const mutable_text_t *)elem->extended;
-        int sw = (text->value != NULL && text->value[0] != '\0') ? rmUnScaleX(fntCalcDimensions(elem->font, text->value)) : 0;
+    const char *shown = NULL;
+    if (elem->type == ELEM_TYPE_STATIC_TEXT && elem->extended != NULL)
+        shown = ((const mutable_text_t *)elem->extended)->value;
+    else if ((elem->type == ELEM_TYPE_DATE_TIME_TEXT || elem->type == ELEM_TYPE_TEMPERATURE_TEXT) && elem->extended != NULL)
+        shown = ((const date_time_text_t *)elem->extended)->text;
+    if (shown != NULL) {
+        int sw = shown[0] != '\0' ? rmUnScaleX(fntCalcDimensions(elem->font, shown)) : 0;
         if (sw > 0) {
             box->x0 = (elem->aligned & ALIGN_HCENTER) ? elem->posX - sw / 2 :
                       (elem->aligned & ALIGN_RIGHT)   ? elem->posX - sw :
@@ -422,7 +435,8 @@ void thmComputeTextRooms(theme_elems_t *elems)
             ry1 = elem->posY + elem->height;
         } else if (thmIsTextElem(elem->type)) {
             // Word-wrapped text already fits its box by wrapping.
-            if (elem->type != ELEM_TYPE_ITEM_TEXT && elem->extended != NULL &&
+            if (elem->type != ELEM_TYPE_ITEM_TEXT && elem->type != ELEM_TYPE_DATE_TIME_TEXT && elem->type != ELEM_TYPE_TEMPERATURE_TEXT &&
+                elem->extended != NULL &&
                 ((const mutable_text_t *)elem->extended)->sizingMode == SIZING_WRAP)
                 continue;
             sx = elem->posX;
@@ -550,6 +564,160 @@ void initGameCountText(const char *themePath, config_set_t *themeConfig, theme_t
     elem->drawElem = &drawGameCountText;
 }
 
+// DateTimeText //////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Settings > Interface > Clock (and Console Temperature). The clock is read at most every 2 s, never per frame, and never
+// from the network: the Date and Time page's zone gives local time. Unreadable clock: nothing is drawn.
+enum { DATE_TIME_BOTH = 0,
+       DATE_TIME_TIME,
+       DATE_TIME_DATE };
+
+static void endDateTimeText(theme_element_t *elem)
+{
+    free(elem->extended);
+    free(elem);
+}
+
+static int (*sClockSource)(int t[6]);
+static int (*sTemperatureSource)(int *tenths);
+
+void thmSetClockSource(int (*source)(int t[6]))
+{
+    sClockSource = source;
+}
+
+void thmSetTemperatureSource(int (*source)(int *tenths))
+{
+    sTemperatureSource = source;
+}
+
+// One reading shared by every clock and temperature on screen (theme elements and the Start menu), so the console's
+// clock and sensor are asked at most every 2 s (1/4 s while the clock shows seconds) and 5 s.
+static struct
+{
+    int t[6], ok;
+    clock_t at;
+} sClockNow;
+static struct
+{
+    char text[12];
+    clock_t at;
+    int read;
+} sTemperatureNow;
+
+static int thmClockRead(int t[6])
+{
+    const clock_t now = clock(), every = gShowClock == SHOW_CLOCK_SECONDS ? CLOCKS_PER_SEC / 4 : 2 * CLOCKS_PER_SEC;
+    if (!gShowClock)
+        return 0;
+    if (sClockNow.at == 0 || now < sClockNow.at || now - sClockNow.at >= every) {
+        sClockNow.at = now | 1;
+        sClockNow.ok = sClockSource != NULL && sClockSource(sClockNow.t);
+    }
+    memcpy(t, sClockNow.t, sizeof(sClockNow.t));
+    return sClockNow.ok;
+}
+
+static void thmClockFormat(char *text, int size, int format)
+{
+    int t[6];
+    text[0] = '\0';
+    if (!thmClockRead(t))
+        return;
+    char time[12];
+    if (gShowClock == SHOW_CLOCK_SECONDS)
+        snprintf(time, sizeof(time), "%02d:%02d:%02d", t[3], t[4], t[5]);
+    else
+        snprintf(time, sizeof(time), "%02d:%02d", t[3], t[4]);
+    if (format == DATE_TIME_TIME)
+        snprintf(text, size, "%s", time);
+    else if (format == DATE_TIME_DATE)
+        snprintf(text, size, "%04d-%02d-%02d", t[0], t[1], t[2]);
+    else
+        snprintf(text, size, "%04d-%02d-%02d %s", t[0], t[1], t[2], time);
+}
+
+const char *thmClockText(void)
+{
+    static char text[24];
+    thmClockFormat(text, sizeof(text), DATE_TIME_TIME);
+    return text;
+}
+
+const char *thmTemperatureText(void)
+{
+    const clock_t now = clock();
+    int tenths;
+    if (!gShowTemperature)
+        return "";
+    if (!sTemperatureNow.read || now < sTemperatureNow.at || now - sTemperatureNow.at >= 5 * CLOCKS_PER_SEC) {
+        sTemperatureNow.read = 1;
+        sTemperatureNow.at = now;
+        // A failed read keeps the last good one, so the text does not blink away.
+        if (sTemperatureSource != NULL && sTemperatureSource(&tenths))
+            snprintf(sTemperatureNow.text, sizeof(sTemperatureNow.text), "%d.%dC", tenths / 10, tenths % 10);
+    }
+    return sTemperatureNow.text;
+}
+
+static void drawDateTimeText(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
+{
+    date_time_text_t *dt = (date_time_text_t *)elem->extended;
+
+    if (dt == NULL || !gShowClock)
+        return;
+    thmClockFormat(dt->text, sizeof(dt->text), dt->format);
+    if (dt->text[0] != '\0')
+        thmDrawElemText(elem, SIZING_NONE, dt->text, 0);
+}
+
+// TemperatureText: the console's temperature (Interface > Console Temperature, off by default).
+static void drawTemperatureText(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
+{
+    date_time_text_t *dt = (date_time_text_t *)elem->extended;
+    if (dt == NULL)
+        return;
+    snprintf(dt->text, sizeof(dt->text), "%s", thmTemperatureText());
+    if (dt->text[0] != '\0')
+        thmDrawElemText(elem, SIZING_NONE, dt->text, 0);
+}
+
+// While the setting is on, a wide sample until the first draw, so the text rooms worked out at load (and on
+// a change of the setting, thmRefreshFontSize) leave space for it. Off: no space.
+void thmTemperatureReserve(theme_element_t *elem)
+{
+    date_time_text_t *dt = (date_time_text_t *)elem->extended;
+    if (dt != NULL)
+        snprintf(dt->text, sizeof(dt->text), "%s", gShowTemperature ? "88.8C" : "");
+}
+
+void initTemperatureText(const char *themePath, config_set_t *themeConfig, theme_t *theme, theme_element_t *elem, const char *name)
+{
+    elem->extended = calloc(1, sizeof(date_time_text_t)); // thmElemBox reads its text
+    thmTemperatureReserve(elem);
+    elem->endElem = &endDateTimeText;
+    elem->drawElem = &drawTemperatureText;
+}
+
+
+void initDateTimeText(const char *themePath, config_set_t *themeConfig, theme_t *theme, theme_element_t *elem, const char *name)
+{
+    date_time_text_t *dt = (date_time_text_t *)calloc(1, sizeof(date_time_text_t));
+    char key[64];
+    const char *format = NULL;
+
+    snprintf(key, sizeof(key), "%s_format", name);
+    if (dt != NULL && configGetStr(themeConfig, key, &format) && format != NULL) {
+        if (!strcasecmp(format, "time"))
+            dt->format = DATE_TIME_TIME;
+        else if (!strcasecmp(format, "date"))
+            dt->format = DATE_TIME_DATE;
+    }
+    elem->extended = dt;
+    elem->endElem = &endDateTimeText;
+    elem->drawElem = &drawDateTimeText;
+}
+
 // AttributeText ////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static int thmElemIsInfo(theme_element_t *elem); // the info-page families, defined with the cover redirect below
@@ -631,6 +799,13 @@ static void drawAttributeText(struct menu_list *menu, struct submenu_list *item,
                     snprintf(result, sizeof(result), "%s%s", mutableText->alias, mutableText->currentValue);
                 thmDrawElemText(elem, mutableText->sizingMode, result, 1);
             }
+            return;
+        }
+    }
+    if (thmElemIsInfo(elem) && !strcmp(mutableText->value, "Title")) {
+        const char *title = submenuItemGetText(&item->item);
+        if (title != NULL && title[0] != '\0') {
+            thmDrawElemText(elem, mutableText->sizingMode, title, 1);
             return;
         }
     }
@@ -916,6 +1091,9 @@ mutable_image_t *initMutableImage(const char *themePath, config_set_t *themeConf
     mutableImage->currentUid = -1;
     mutableImage->lastCacheId = -1;
     mutableImage->lastUid = -1;
+    mutableImage->lastMode = -1;
+    mutableImage->lastItemId = -1;
+    mutableImage->infoArtworkHoldFrame = -1;
     mutableImage->currentConfigId = 0;
     mutableImage->currentValue = NULL;
     mutableImage->cache = NULL;
@@ -957,6 +1135,9 @@ mutable_image_t *initMutableImage(const char *themePath, config_set_t *themeConf
         // when a load actually succeeds.
         if (cachePattern != NULL && cacheCount < 2)
             cacheCount = 2;
+        // One visible capture, one arriving capture and one neighbour can overlap in Info.
+        if (cachePattern != NULL && !strncmp(cachePattern, "SCR", 3) && cacheCount < 3)
+            cacheCount = 3;
         LOG("THEMES MutableImage %s: type: %s using cache pattern: %s count: %d\n", name, elementsType[type], cachePattern, cacheCount);
     }
 
@@ -1146,13 +1327,13 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
     if (isHiddenArtworkCache(cache))
         return NULL;
 
+    if (cache->suffix() != NULL && !strcmp(cache->suffix(), "BG") && !gEnableBGArt)
+        return NULL;
+
     if (gTheme == NULL || cache->userId() >= gTheme->gameCacheCount || !thmItemArtPairsReady(item))
         return NULL;
 
     if (gEnableArt) {
-        if (cache->suffix() != NULL && strcmp(cache->suffix(), "BG") == 0 && !gEnableBGArt)
-            return NULL;
-
         item_list_t *list = (item_list_t *)support;
         if (list == NULL)
             return NULL;
@@ -1165,14 +1346,29 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
         int *cacheUid = &item->cache_uid[cache->userId()];
         char id[VCD_ID_MAX];
 
-        // PS1 rows on device pages (original #1049): the RetroGEM disc id is the PRIMARY art key --
-        // ART/<id>_COV.png, the rule a PS2 title gets from its disc id -- so PSBBN/RetroGEM packs
-        // work without renaming a library. The row name stays the fallback, so existing name art
-        // keeps showing. Favourites/Apps are excluded: favGetArtMode matches this value against fav
-        // identities. The id resolves off-thread into the memo; the request makes that happen even
-        // without an ItemText element. This only changes which file a cover is READ from.
-        if (gsOf(list)->ps1ArtId(list, item->id, startup, id, sizeof(id)))
-            return cacheGetTextureIdOrName(cache, list, cacheId, cacheUid, id, startup, isPriority);
+        // Favourites and Apps have their own name-based artwork routing.
+        if (gPs1ArtNaming != PS1_ART_NAME && list->mode != FAV_MODE && list->mode != APP_MODE &&
+            libListRowView(list, item->id) == LIB_VIEW_PS1) {
+            const bool idOnly = gPs1ArtNaming == PS1_ART_ID;
+            const bool selected = isPriority == 1;
+            // Both draws name art at once while the serial is unknown. Read disc IDs only for the
+            // selected game there: on UDPFS each read is many small round trips that starve art.
+            const bool requestId = selected || (idOnly && isPriority != ART_REQUEST_LOOKAHEAD && !cacheHasPendingArt());
+            cacheUpdateSelectedFocus(list, startup, isPriority);
+            const int state = gsOf(list)->ps1ArtId(list, item->id, startup, id, sizeof(id), requestId, idOnly, selected);
+            if (state > 0) {
+                if (idOnly)
+                    return cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority, false, true);
+                return cacheGetTextureIdOrName(cache, list, cacheId, cacheUid, id, startup, isPriority);
+            }
+            if (idOnly) {
+                if (state < 0)
+                    cacheParkAbsent(cacheId, cacheUid);
+                else
+                    *cacheId = -1;
+                return NULL;
+            }
+        }
         return cacheGetTextureEx(cache, list, cacheId, cacheUid, startup, isPriority);
     }
 
@@ -1196,6 +1392,9 @@ static GSTEXTURE *getGameImageCached(image_cache_t *cache, struct submenu_item *
         return NULL;
 
     if (isHiddenArtworkCache(cache))
+        return NULL;
+
+    if (cache->suffix() != NULL && !strcmp(cache->suffix(), "BG") && !gEnableBGArt)
         return NULL;
 
     if (gTheme == NULL || cache->userId() >= gTheme->gameCacheCount || !thmItemArtPairsReady(item))
@@ -1237,6 +1436,92 @@ static void keepLastBackground(mutable_image_t *gameImage)
     cacheLookupTexture(cache, &lastId, &lastUid);
 }
 
+static mutable_image_t *viewArtwork(theme_element_t *elem, struct menu_list *menu, struct submenu_list *row, bool info)
+{
+    if (elem->drawElem != drawGameImage)
+        return NULL;
+    theme_element_t *drawElem = thmGetElemForItem(menu, row, elem);
+    mutable_image_t *image = static_cast<mutable_image_t *>(drawElem->extended);
+    if (image == NULL || image->cache == NULL || isHiddenArtworkCache(image->cache))
+        return NULL;
+    const char *suffix = image->cache->suffix();
+    if (suffix == NULL)
+        return NULL;
+    if (info) {
+        if (!strcmp(suffix, "BG"))
+            return gEnableBGArt ? image : NULL;
+        return !strncmp(suffix, "SCR", 3) ? image : NULL;
+    }
+    return (!strcmp(suffix, "COV") || !strcmp(suffix, "ICO")) ? image : NULL;
+}
+
+bool thmPrepareInfoArtwork(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row)
+{
+    if (!gEnableArt || row == NULL || row->item.isFolder || !thmItemArtPairsReady(&row->item))
+        return false;
+    item_list_t *list = static_cast<item_list_t *>(menu->item->userdata);
+    if (list == NULL)
+        return false;
+    const char *startup = gsOf(list)->startup(list, row->item.id);
+    if (startup == NULL || startup[0] == '\0')
+        return false;
+    const bool sharesPadBus = cacheRequestIsSIO2(list, startup);
+
+    bool waiting = false;
+    for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
+        mutable_image_t *image = viewArtwork(elem, menu, row, true);
+        if (image == NULL || image->cache->userId() < 0 || image->cache->userId() >= row->item.cache_count)
+            continue;
+        keepLastBackground(image);
+        GSTEXTURE *texture = getGameImageTextureEx(image->cache, list, &row->item, 1);
+        if (texture == NULL && !image->cache->isKnownAbsent(row->item.cache_id[image->cache->userId()], row->item.cache_uid[image->cache->userId()]))
+            waiting = true;
+    }
+    if (waiting) {
+        for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
+            mutable_image_t *image = viewArtwork(elem, menu, row, true);
+            if (image != NULL)
+                image->infoArtworkHoldFrame = guiFrameId;
+        }
+    }
+    return waiting && !sharesPadBus;
+}
+
+void thmPrefetchViewArtwork(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row, bool info)
+{
+    if (!gEnableArt || row == NULL || row->item.isFolder)
+        return;
+    const bool backwards = getKeyPressed(KEY_UP) || getKeyPressed(KEY_LEFT) || getKeyPressed(KEY_L1);
+    submenu_list_t *next = backwards ? row->prev : row->next;
+    if (next == NULL)
+        next = backwards ? row->next : row->prev;
+    if (next == NULL || next == row || next->item.isFolder)
+        return;
+    item_list_t *list = static_cast<item_list_t *>(menu->item->userdata);
+    const char *startup = list != NULL ? gsOf(list)->startup(list, next->item.id) : NULL;
+    if (list == NULL || startup == NULL || startup[0] == '\0' || cacheRequestIsSIO2(list, startup))
+        return;
+    for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
+        mutable_image_t *image = viewArtwork(elem, menu, next, info);
+        if (image == NULL || image->cache->count() < 2)
+            continue;
+
+        image_cache_t *cache = image->cache;
+        if (info) {
+            // All selected layers have already been requested. A completed layer can look ahead
+            // without waiting for the other layers to display or evicting the current selection.
+            if (viewArtwork(elem, menu, row, true) != image)
+                continue;
+            const int slot = cache->userId();
+            if (slot < 0 || slot >= row->item.cache_count || row->item.cache_id == NULL || row->item.cache_uid == NULL)
+                continue;
+            if (getGameImageCached(cache, &row->item) == NULL && !cache->isKnownAbsent(row->item.cache_id[slot], row->item.cache_uid[slot]))
+                continue;
+        }
+        getGameImageTextureEx(cache, menu->item->userdata, &next->item, ART_REQUEST_LOOKAHEAD);
+    }
+}
+
 // A Background keeps the last game art it drew on screen while the selected game's art is still coming, instead of
 // dropping to the default picture on every step through the list and showing the new art only once it is read (a
 // grey flash per step with Background Art on). Once the game is known to have no art, or once nothing is coming for
@@ -1253,23 +1538,33 @@ static GSTEXTURE *holdLastBackground(mutable_image_t *gameImage, struct menu_lis
         cache->userId() >= item->cache_count || item->cache_id == NULL || item->cache_uid == NULL)
         return texture;
 
+    const item_list_t *list = (const item_list_t *)menu->item->userdata;
     const int userId = cache->userId();
     if (texture != NULL && texture->Mem != NULL) {
         gameImage->lastCacheId = item->cache_id[userId];
         gameImage->lastUid = item->cache_uid[userId];
+        gameImage->lastMode = list ? list->mode : -1;
+        gameImage->lastItemId = item->id;
         return texture;
     }
 
     // Art switched off (or BG art off), a folder, or art known to be absent: nothing is coming, so nothing is held. The
     // default is what is on screen now, so the kept entry is dropped too: the next pending game must not bring back an
     // older game's art.
-    const item_list_t *list = (const item_list_t *)menu->item->userdata;
     const int state = item->cache_id[userId];
     // A request Coverflow is still holding back (state -1 while its selected cover settles) is coming too, however long
-    // the cover takes; the known-absent states (-2, -3) are not.
-    const int pending = state >= 0 ||
-                        (state == -1 && (requestDeferred || (list != NULL && guiInactiveFrames <= list->delay + BG_HOLD_GRACE_FRAMES)));
-    if (!gEnableArt || item->isFolder || (cache->suffix() != NULL && strcmp(cache->suffix(), "BG") == 0 && !gEnableBGArt) ||
+    // the cover takes; a confirmed absence (including a keyed miss) is not pending.
+    const int pending = !cache->isKnownAbsent(state, item->cache_uid[userId]) &&
+                        (state != -1 || requestDeferred || (list != NULL && guiInactiveFrames <= list->delay + BG_HOLD_GRACE_FRAMES));
+    // A background may bridge a transition. A cover or icon identifies a specific
+    // game, so never substitute the last game's picture while its replacement waits.
+    const char *suffix = cache->suffix();
+    // A pending PS1 ID reread clears only the slot. The retained UID distinguishes
+    // this selection from a rebuilt list that reused the same row number.
+    const bool sameSelection = list && list->mode == gameImage->lastMode && item->id == gameImage->lastItemId;
+    const bool wrongGame = suffix && (!strcmp(suffix, "COV") || !strcmp(suffix, "ICO")) &&
+                            (!sameSelection || item->cache_uid[userId] != gameImage->lastUid || (state != -1 && state != gameImage->lastCacheId));
+    if (wrongGame || !gEnableArt || item->isFolder || (cache->suffix() != NULL && strcmp(cache->suffix(), "BG") == 0 && !gEnableBGArt) ||
         !pending) {
         gameImage->lastCacheId = -1;
         gameImage->lastUid = -1;
@@ -1408,15 +1703,24 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
         // cached, which keeps a background that IS loaded on screen instead of flickering to the
         // default. Nothing is lost but the order.
         int isBackground = (drawElem->type == ELEM_TYPE_BACKGROUND);
+        const char *suffix = gameImage->cache != NULL ? gameImage->cache->suffix() : NULL;
+        const bool keepArtwork = isBackground || (suffix != NULL && (!strcmp(suffix, "COV") ||
+            !strcmp(suffix, "ICO") || !strcmp(suffix, "BG") || !strncmp(suffix, "SCR", 3)));
+        const bool holdInfo = gEnableArt && !item->item.isFolder && gameImage->infoArtworkHoldFrame == guiFrameId;
         GSTEXTURE *texture;
         int coverflowCoverSettled = 1;
 
-        if (isBackground) {
+        if (keepArtwork)
             keepLastBackground(gameImage);
+        if (isBackground)
             sWallpaperShown = 0; // until the fallback below draws it instead of game art
-        }
 
-        if (isBackground) {
+        if (holdInfo) {
+            int lastId = gameImage->lastCacheId, lastUid = gameImage->lastUid;
+            texture = cacheLookupTexture(gameImage->cache, &lastId, &lastUid);
+        } else if (isBackground && suffix != NULL && !strcmp(suffix, "BG") && thmElemIsInfo(elem)) {
+            texture = getGameImageCached(gameImage->cache, &item->item);
+        } else if (isBackground) {
             // Prioritize the highlighted game's cover before the background so the small cover
             // is read and displayed first before starting the larger background read.
             if (gTheme != NULL && !item->item.isFolder) {
@@ -1445,8 +1749,8 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
                             // request for that short window. A loaded cover, disabled art, or a confirmed
                             // absent cover (-2, or -3 for a PS1 row with neither art) releases the gate immediately.
                             if (gEnableArt && coverTexture == NULL && cfImg->cache->userId() >= 0 &&
-                                cfImg->cache->userId() < item->item.cache_count && item->item.cache_id != NULL &&
-                                item->item.cache_id[cfImg->cache->userId()] >= -1)
+                                cfImg->cache->userId() < item->item.cache_count && item->item.cache_id != NULL && item->item.cache_uid != NULL &&
+                                !cfImg->cache->isKnownAbsent(item->item.cache_id[cfImg->cache->userId()], item->item.cache_uid[cfImg->cache->userId()]))
                                 coverflowCoverSettled = 0;
                         }
                     }
@@ -1467,8 +1771,8 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
             texture = getGameImageTextureEx(gameImage->cache, menu->item->userdata, &item->item, 1);
         }
 
-        if (isBackground)
-            texture = holdLastBackground(gameImage, menu, &item->item, texture, !coverflowCoverSettled);
+        if (keepArtwork && !holdInfo)
+            texture = holdLastBackground(gameImage, menu, &item->item, texture, !isBackground || !coverflowCoverSettled);
         // Cover Shape crops a game's cover art (COV), not its placeholder and not its other pictures.
         int isCover = !isBackground && texture != NULL && texture->Mem != NULL && gameImage->cache->suffix() != NULL &&
                       !strcmp(gameImage->cache->suffix(), "COV");
@@ -2780,7 +3084,9 @@ void drawItemText(struct menu_list *menu, struct submenu_list *item, config_set_
                     const char *text = vcdDisplayNameForRow(support, item->item.id, startup);
                     int ember = 0;
                     gsOf(support)->ps1RowKind(support, item->item.id, &ember);
-                    if (ps1RowIdCached(startup, ember ? PS1_ROW_CUE : PS1_ROW_VCD, vcdId, sizeof(vcdId), gsOf(support)->rowPrefix(support, item->item.id)))
+                    char partition[64];
+                    const char *root = gsOf(support)->ps1IdRoot(support, item->item.id, partition, sizeof(partition));
+                    if (root != NULL && ps1RowIdCached(startup, ember ? PS1_ROW_CUE : PS1_ROW_VCD, vcdId, sizeof(vcdId), root))
                         text = vcdId;
                     thmDrawElemText(elem, SIZING_NONE, text, 1);
                     return;

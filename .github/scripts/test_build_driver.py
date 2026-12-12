@@ -48,6 +48,18 @@ class BuildDriverTests(unittest.TestCase):
             self.assertEqual(driver.build("llvm", "build/llvm", original), 1)
         self.assertFalse(captured[0].exists())
 
+    def test_llvm_compiler_check_compiles_ee_files_without_the_mmi_align_pass(self):
+        # LLVM_EE_CFLAGS in tools/build.py says why; tools/build_edition.py does the same for every edition.
+        captured = []
+        with patch.object(driver, "build", side_effect=lambda *args: captured.append(args) or 0), \
+                patch.object(driver.sys, "argv", ["build.py", "--toolchain", "llvm"]):
+            self.assertEqual(driver.main(), 0)
+        definition = captured[0][2]
+        for target in definition["targets"]:
+            ee = target.get("type") in ("ee", "ee_lib")
+            self.assertEqual(target.get("cflags", []).count("-mllvm=-mips-mmi-align-disable"), int(ee), target["name"])
+        self.assertTrue(any(t["name"] == "riptopl" and t["type"] == "ee" for t in definition["targets"]))
+
     def test_both_compilers_use_original_configuration_without_overlay(self):
         with patch.object(driver.subprocess, "call", return_value=0) as run:
             self.assertEqual(driver.build("gcc", "build/gcc"), 0)

@@ -9,6 +9,7 @@
 #define DS4     1
 #define DS5     2 // PS5 DualSense; only reachable when built with DUALSENSE=1 (-DDS5_ENABLE)
 #define SHANWAN 3 // ShanWan generic HID pad (SHANWAN_VID/SHANWAN_PS3_PID): input only
+#define GIP     4 // Xbox One / Series wired pad (Game Input Protocol), found by interface class
 
 #define MAX_BUFFER_SIZE 64 // Size of general purpose data buffer
 
@@ -26,6 +27,8 @@ typedef struct _usb_ds34
     u8 rrum;
     u8 update_rum;
     u8 oldled[4]; // rgb for ds4 and blink
+    u16 vid;      // GIP: the Xbox One S follow-up init packet is sent only for 045e:02ea / 045e:0b00
+    u16 pid;
     union
     {
         struct ds2report ds2;

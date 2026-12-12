@@ -63,7 +63,11 @@ IMPORT_BIN2C(httpclient_irx);
 
 IMPORT_BIN2C(IEEE1394_bd_irx);
 
+IMPORT_BIN2C(IEEE1394_bd_sdk_irx);
+
 IMPORT_BIN2C(iLinkman_irx);
+
+IMPORT_BIN2C(iLinkman_sdk_irx);
 
 IMPORT_BIN2C(imgdrv_irx);
 
@@ -184,6 +188,7 @@ IMPORT_BIN2C(usbhdfsd_irx);
 IMPORT_BIN2C(usbmass_bd_irx);
 
 IMPORT_BIN2C(usb_pademu_irx);
+IMPORT_BIN2C(net_pademu_irx);
 
 IMPORT_BIN2C(xhdd_irx);
 

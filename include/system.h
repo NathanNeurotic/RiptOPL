@@ -25,7 +25,13 @@ void sysExecExit(int toMenuChoice);
 // A progress callback that returns non-zero ABANDONS the wait and yields SYS_DISC_CANCELLED, so a
 // slow or unresponsive drive can always be escaped by the user rather than only by the budget.
 #define SYS_DISC_CANCELLED (-4)
-int sysLaunchDisc(int (*progress)(void));
+#ifdef __cplusplus
+// Launchstation may pass disc,<enabled>,<pad settings>,<macro settings> for this launch.
+int sysLaunchDisc(int (*progress)(void), const char *discArg = nullptr);
+int sysProbeNeutrinoDisc(int (*progress)(void), bool esr, char *gameid, int gameidSize);
+bool sysNeutrinoDiscRuntimeReady(const char *elf, bool esr);
+int sysNeutrinoDiscArgsPreflight(const char *elf, bool esr);
+#endif
 int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void));
 
 #define NEUTRINO_PATH     "mc0:NEUTRINO/neutrino.elf"
@@ -129,7 +135,21 @@ void sysPowerOff(void);
 int sysInitDECI2(void);
 #endif
 
-void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdvdman_irx, void **cdvdman_irx, int size_mcemu_irx, void **mcemu_irx, int EnablePS2Logo, unsigned int compatflags);
+#ifdef __cplusplus
+// Launch markers, shown only with Debug Colors on (GS background, 0xBBGGRR).
+enum {
+    LAUNCH_MARK_AUDIO_END = 0x800000,   // dark blue: audioEnd returned
+    LAUNCH_MARK_MENU_END = 0x008000,    // dark green: io/gui/menu/lang/font/theme teardown returned
+    LAUNCH_MARK_RENDER_END = 0x000080,  // dark red: rmEnd (gsKit HIRES deinit) returned
+    LAUNCH_MARK_DEINIT_END = 0x808000,  // teal: OPL teardown finished
+    LAUNCH_MARK_LOADER = 0x800080,      // purple: sysLaunchLoaderElf is placing ee_core's data
+    LAUNCH_MARK_EECORE_COPY = 0x008080, // olive: ee_core is being copied into place
+    LAUNCH_MARK_RPC_EXIT = 0x808080,    // grey: closing the IOP RPC links
+    LAUNCH_MARK_EXEC = 0xC0C0C0,        // light grey: ExecPS2 into ee_core is next
+};
+void sysLaunchMark(unsigned int bgr);
+void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdvdman_irx, void **cdvdman_irx, int size_mcemu_irx, void **mcemu_irx, int EnablePS2Logo, unsigned int compatflags, const char *discBootPath = nullptr);
+#endif
 // Write the OSD history record now instead of in sysLaunchLoaderElf (a launch path whose device reacts to the write).
 int sysAddHistoryRecord(const char *filename); // 1 when a record was written
 

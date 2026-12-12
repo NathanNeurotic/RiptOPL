@@ -7,6 +7,7 @@
 
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 #include <malloc.h>
 #include <libvux.h>
 
@@ -175,6 +176,8 @@ void PlasmaBackground::init()
     tex_.Width = kWidth;
     tex_.Height = kHeight;
     tex_.Mem = static_cast<u32 *>(memalign(128, kWidth * kHeight * 4));
+    if (tex_.Mem)
+        memset(tex_.Mem, 0, kWidth * kHeight * 4);
     tex_.PSM = GS_PSM_CT32;
     tex_.Filter = GS_FILTER_LINEAR;
     tex_.Vram = 0;
@@ -254,5 +257,10 @@ void PlasmaBackground::draw(const unsigned char *tint, const unsigned char *blen
 
     row_ = ymax;
     rmInvalidateTexture(&tex_);
+    drawStill(screenWidth, screenHeight);
+}
+
+void PlasmaBackground::drawStill(int screenWidth, int screenHeight)
+{
     rmDrawPixmap(&tex_, 0, 0, ALIGN_NONE, screenWidth, screenHeight, SCALING_NONE, gDefaultCol, 0);
 }

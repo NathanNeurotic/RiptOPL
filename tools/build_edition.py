@@ -10,8 +10,8 @@ import shutil
 import subprocess
 import sys
 
-from build_configuration import CONFIGURATIONS, apply_configuration
-from lite_devices import DEVICES as LITE_DEVICES, apply_lite, elf_name
+from build_configuration import CONFIGURATIONS, DEBUG_UPDATER, apply_configuration
+from lite_devices import DEVICES as LITE_DEVICES, MODULAR_DEVICES, apply_lite, device_title, elf_name, modular_network
 from install_ports import LIBRARIES
 from stable_channel import release_channel
 
@@ -85,9 +85,11 @@ def update_channel(edition, configuration="standard", toolchain=None, device=Non
     if toolchain != options["compiler"]:
         return None
     if edition in LITES:
-        if configuration != "standard" or device not in LITE_DEVICES:
+        if configuration != "standard":
             return None
-    elif configuration not in UPDATABLE[edition]:
+        if device not in LITE_DEVICES and (device not in MODULAR_DEVICES or not modular_network(device)):
+            return None
+    elif configuration not in UPDATABLE[edition] and (edition, configuration) != ("riptopl", DEBUG_UPDATER):
         return None
     return options["tag"], update_asset(edition, configuration, device)
 
@@ -120,8 +122,8 @@ def definition(edition, configuration="standard", toolchain=None, device=None):
         core["sources"] = [v for v in core["sources"] if v not in ("ee_core/src/igrmenu.c", "ee_core/src/igrmbox.c")]
         add(core, "sources", "ee_core/src/igrovl_stub.c")
         main["embed_irx"].insert(main["embed_irx"].index("eecore") + 1, "igrovl")
-        add(main, "sources", "src/platform/md5.c", *[
-            f"src/sources/{name}.cpp" for name in ("rawatch", "rahash", "ranet", "rabadge", "discsupport", "achievements",
+        add(main, "sources", "src/platform/md5.c", "src/ui/rapatchmenu.cpp", *[
+            f"src/sources/{name}.cpp" for name in ("rawatch", "rahash", "ranet", "rapatch", "rabadge", "discsupport", "achievements",
                                                    "rahunt", "rapopslaunch")])
         # USB PS1 under POPStarter: rapops is written as POPS/MODULE_9.IRX and starts the network
         # modules the loader copies into it, then rapull, which reads the game's RAM from the IOP.
@@ -144,6 +146,13 @@ def definition(edition, configuration="standard", toolchain=None, device=None):
         add(main, "include_dirs", *tls)
         add(main, "libs", "mbedtls")
         add(main, "embed_irx", "raudp")
+        # xeRAbora 2.3.0 network gamepad: a third pad emulator build that takes its pad from raudp's
+        # export 5 instead of USB or Bluetooth. RA only: nothing else carries raudp.
+        net = copy.deepcopy(targets["bt_pademu"])
+        net.update(name="net_pademu", defines=["NET", "USE_SMSUTILS"],
+                   sources=[v for v in net["sources"] if not v.endswith("/ds34bt.c")] + ["modules/pademu/netpad.c"])
+        config["targets"].append(net)
+        main["embed_irx"].insert(main["embed_irx"].index("bt_pademu") + 1, "net_pademu")
         add(targets["SMSTCPIP"], "defines", "INGAME_UDP")
         # raudp imports the in-game SMAP driver's transmit and notice exports, and the
         # transmit mutex. Only RA carries the table: it changes the module's link layout.
@@ -197,6 +206,9 @@ def definition(edition, configuration="standard", toolchain=None, device=None):
             "linkfile": "ee_core/igrovl/linkfile", "opt": core["opt"],
             "cflags": ["-G0", "-ffunction-sections", "-fdata-sections"],
             "ldflags": ["-nostartfiles", "-nostdlib", "-Wl,--gc-sections", "-Wl,-Map,igrovl.map"]})
+    if toolchain == "llvm":
+        from build import without_mmi_align  # LLVM_EE_CFLAGS there says why
+        without_mmi_align(config)
     return config
 
 
@@ -223,10 +235,13 @@ def main():
     parser.add_argument("edition", choices=[*EDITIONS, *LITES])
     parser.add_argument("--toolchain", choices=("gcc", "llvm"), default=None)
     parser.add_argument("--configuration", choices=CONFIGURATIONS, default="standard")
-    parser.add_argument("--device", choices=LITE_DEVICES, help="the lite edition's one game device")
+    parser.add_argument("--device", choices=(*LITE_DEVICES, *MODULAR_DEVICES),
+                        help="a legacy Lite device or a modular feature code (CORE, NHXISM, etc.)")
     args = parser.parse_args()
     if (args.edition in LITES) != (args.device is not None):
         parser.error("--device goes with the lite edition, and the lite edition needs it")
+    if args.edition == LITE_RA and args.device in MODULAR_DEVICES and not modular_network(args.device):
+        parser.error("modular lite_ra requires Networking (N)")
     os.chdir(ROOT)
     source = git("rev-parse", "HEAD")
     dirty = bool(git("status", "--porcelain"))
@@ -236,7 +251,7 @@ def main():
     os.environ["RIPTOPL_RA"] = "1" if options["ra"] else "0"
     os.environ["RIPTOPL_UPDATER"] = "1" if update_channel(args.edition, args.configuration, args.toolchain, args.device) else "0"
     suffix = "" if args.configuration == "standard" else f"-{args.configuration.upper()}"
-    title = options["title"] if args.device is None else f"{options['title']}-{LITE_DEVICES[args.device]['title']}"
+    title = options["title"] if args.device is None else f"{options['title']}-{device_title(args.device)}"
     os.environ["LOCALVERSION"] = f"PS2BUILD-{title}-{args.toolchain.upper()}{suffix}"
     # Each edition regenerates blobs, so sequential local builds cannot inherit
     # a previous edition's RA mark, theme graphics, or displayed version.
@@ -322,7 +337,7 @@ def stage_lite(args, options, source, dirty, canonical, elf, output, stage):
     import yaml
 
     """One RIPTOPLITE-<DEVICE>.ELF, its manifest and resolved definition (publish_editions.py collects them)."""
-    title = LITE_DEVICES[args.device]["title"]
+    title = device_title(args.device)
     name = elf_name(args.device, options["ra"])
     shutil.copyfile(elf, stage / name)
     # The same build before compression, published beside it with its own Check for Updates asset.

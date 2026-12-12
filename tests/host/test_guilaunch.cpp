@@ -53,8 +53,9 @@ void Gui::show()
     CHECK(lockDepth == 1);
 }
 
-void Gui::endFrame()
+void Gui::endFrame(bool updaterWait)
 {
+    (void)updaterWait;
     CHECK(lockDepth == 1);
     unlock();
     frames++;

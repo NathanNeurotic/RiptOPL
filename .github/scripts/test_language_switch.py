@@ -19,14 +19,17 @@ harness = r'''
 #include <stdlib.h>
 #include <string.h>
 typedef struct { char *filePath; char *name; } language_t;
-static language_t languages[1] = {{(char *)"lang_test.lng", (char *)"test"}};
+static language_t languages[2] = {
+    {(char *)"lang_test.lng", (char *)"test"},
+    {(char *)"lang_other.lng", (char *)"other"}
+};
 /* The language switch lock (lngSwitchSema): one switch at a time, held from the old table to the id commit and
    across the theme reload (lock order: language, theme, GUI). It is not recursive. */
 static int lngSwitchSema = 5, switchDepth;
 void WaitSema(int id) { assert(id == lngSwitchSema && switchDepth == 0); switchDepth++; }
 void SignalSema(int id) { assert(id == lngSwitchSema && switchDepth == 1); switchDepth--; }
 ''' + sema_lock + r'''
-static int lngPickHeld, guiLangID, nLanguages = 1, nValidEntries, frees, themes, muted, loads, fail, guiLockDepth;
+static int lngPickHeld, guiLangID, nLanguages = 2, nValidEntries, frees, themes, muted, loads, fail, guiLockDepth;
 static char *internalEnglish[1], *foreign[1], **lang_strs = internalEnglish;
 #define LANG_STR_COUNT 1
 /* The IO worker may replace the registry's path meanwhile: it is copied under the GUI lock, and the
@@ -38,8 +41,9 @@ void bgmUnMute(void) { muted--; }
 int lngLoadFromFile(char *path, char *name)
 {
     assert(guiLockDepth == 0 && switchDepth == 1);
-    assert(path != languages[0].filePath && strcmp(path, languages[0].filePath) == 0);
-    assert(name == languages[0].name);
+    int id = name == languages[0].name ? 0 : 1;
+    assert(name == languages[id].name);
+    assert(path != languages[id].filePath && strcmp(path, languages[id].filePath) == 0);
     loads++;
     if (fail)
         return 0;
@@ -59,13 +63,21 @@ int main(void) {
     assert(lngSetGuiValue(1) == 0 && loads == 1);
     assert(lngSetGuiValue(0) == 1 && guiLangID == 0);
     assert(frees == 1 && lang_strs == internalEnglish && themes == 2);
-    assert(lngSetGuiValue(-1) == 0 && lngSetGuiValue(2) == 0);
+    assert(lngSetGuiValue(-1) == 0 && lngSetGuiValue(3) == 0);
     fail = 1;
-    assert(lngSetGuiValue(1) == 1 && guiLangID == 0 && muted == 0);
+    assert(lngSetGuiValue(1) == 0 && guiLangID == 0 && muted == 0);
+    assert(themes == 2 && frees == 1);
     fail = 0;
     /* A device publishing the saved language switches until the Language page picks; after that it is
        refused, so the picked table is never freed under an open Settings page. */
     assert(lngSetGuiValue(1, 1) == 1 && guiLangID == 1);
+    fail = 1;
+    int previousThemes = themes, previousFrees = frees;
+    assert(lngSetGuiValue(2, 1) == 0 && guiLangID == 1 && lang_strs == foreign);
+    assert(lngSetGuiValue(2) == 0 && guiLangID == 1 && lang_strs == foreign);
+    assert(themes == previousThemes && frees == previousFrees && muted == 0);
+    assert(lngSetGuiValue(-1) == 0 && guiLangID == 1);
+    fail = 0;
     lngHoldPick();
     assert(lngPickHeld == 1 && switchDepth == 0);
     assert(lngSetGuiValue(0, 1) == 0 && guiLangID == 1 && lang_strs == foreign);
@@ -80,3 +92,11 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(['c++', str(path / 'language.cpp'), '-o', str(path / 'language.exe')], check=True)
     subprocess.run([str(path / 'language.exe')], check=True)
 print('Language switch controls passed')
+
+# Keep the unavailable-name and ordinary-settings-save protections in the actual callers.
+settings = (root / 'src/app/settingsio.cpp').read_text(encoding='utf-8')
+page = (root / 'src/ui/guisettings.cpp').read_text(encoding='utf-8')
+assert 'langID == 0 && strcasecmp(temp, internalEnglish[0]) != 0' in settings
+assert 'if (!configGetStr(configOPL, CONFIG_OPL_LANGUAGE, &savedLanguage))' in settings
+assert 'if (lngGetGuiValue() == langID) {' in page
+assert 'if (strId == 0) {' in source

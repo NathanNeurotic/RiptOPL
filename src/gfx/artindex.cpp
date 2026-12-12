@@ -32,6 +32,11 @@ int artIndexMayExist(const char *fullPath)
     return gArtIndex.mayExist(fullPath);
 }
 
+int artIndexMayExistCached(const char *fullPath)
+{
+    return gArtIndex.mayExistCached(fullPath);
+}
+
 int artIndexFindPicture(const char *stemPath, char *out, int outSize)
 {
     return gArtIndex.findPicture(stemPath, out, outSize);
@@ -66,14 +71,14 @@ unsigned int ArtIndex::hashName(const char *s, size_t n)
     return h;
 }
 
-// Where a picture's extension starts (its last '.') when it is .png, .jpg or .jpeg in any letter case; -1 otherwise.
+// Where a picture's extension starts (its last '.') when it is .png in any letter case; -1 otherwise.
 int ArtIndex::pictureExt(const char *name)
 {
     const char *dot = strrchr(name, '.');
 
     if (dot == NULL || dot == name)
         return -1;
-    if (strcasecmp(dot, ".png") && strcasecmp(dot, ".jpg") && strcasecmp(dot, ".jpeg"))
+    if (strcasecmp(dot, ".png"))
         return -1;
     return (int)(dot - name);
 }
@@ -146,6 +151,7 @@ int ArtIndex::splitPath(const char *fullPath, char *dirOut, int dirMax, const ch
 // every single probe.
 ArtIndex::Dir *ArtIndex::build(const char *dir)
 {
+    const unsigned int generation = gen_;
     Dir *slot = &slots_[next_];
     next_ = (next_ + 1) % kSlots;
 
@@ -194,7 +200,7 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
         return slot;
     }
 
-    // The pictures' real names (RIPPS2 build 115), so findPicture can answer for any letter case and for .jpg.
+    // The pictures' real names (RIPPS2 build 115), so findPicture can answer for PNG in any letter case.
     // Best effort: if either buffer cannot be had, or the names outgrow kNamesMax, the slot keeps no names.
     Pic *pics = (Pic *)malloc(kMaxEntries * sizeof(Pic));
     int picCount = 0, namesUsed = 0, namesSize = 16 * 1024;
@@ -293,20 +299,30 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
             names = fitNames;
     }
 
-    // Publish order matters even on one thread: valid LAST, so the slot is never readable with a
-    // count that does not match its buffer.
+    // A hotplug or settings apply may have invalidated the index during the sweep. Publish
+    // only if the device generation still matches, and set valid after all its data is in place.
+    DIntr();
+    if (gen_ != generation) {
+        slot->dir[0] = '\0';
+        EIntr();
+        free(hashes);
+        free(pics);
+        free(names);
+        return slot;
+    }
     slot->hashes = hashes;
     slot->count = n;
     slot->pics = pics;
     slot->picCount = picCount;
     slot->names = names;
     slot->valid = 1;
+    EIntr();
 
     LOG("ARTINDEX: '%s' indexed, %d entries (%d pictures%s)\n", dir, n, picCount, pics != NULL ? "" : ", names not kept");
     return slot;
 }
 
-ArtIndex::Dir *ArtIndex::slotFor(const char *dir)
+ArtIndex::Dir *ArtIndex::cachedSlotFor(const char *dir)
 {
     int i;
 
@@ -315,7 +331,18 @@ ArtIndex::Dir *ArtIndex::slotFor(const char *dir)
             return &slots_[i];
     }
 
-    return build(dir);
+    return NULL;
+}
+
+ArtIndex::Dir *ArtIndex::slotFor(const char *dir)
+{
+    Dir *slot = cachedSlotFor(dir);
+    return slot != NULL ? slot : build(dir);
+}
+
+bool ArtIndex::contains(const Dir &slot, unsigned int hash)
+{
+    return bsearch(&hash, slot.hashes, slot.count, sizeof(hash), &hashCmp) != NULL;
 }
 
 int ArtIndex::mayExist(const char *fullPath)
@@ -352,20 +379,8 @@ int ArtIndex::mayExist(const char *fullPath)
     if (slot == NULL || !slot->valid || slot->hashes == NULL)
         return 1;
 
-    unsigned int want = hashName(base);
-    int lo = 0, hi = slot->count - 1;
-
-    while (lo <= hi) {
-        int mid = lo + ((hi - lo) >> 1);
-        unsigned int got = slot->hashes[mid];
-
-        if (got == want)
-            return 1; // a hash match is only a MAYBE -- collisions exist, so confirm on the device
-        if (got < want)
-            lo = mid + 1;
-        else
-            hi = mid - 1;
-    }
+    if (contains(*slot, hashName(base)))
+        return 1; // a hash match is only a MAYBE -- collisions exist, so confirm on the device
 
     // Someone invalidated while we were searching, so this listing may describe a device that has
     // since changed. Downgrade to "go and look" rather than report an absence we are no longer sure
@@ -375,6 +390,23 @@ int ArtIndex::mayExist(const char *fullPath)
 
     absentAnswered_++;
     return 0; // not in the listing, and the listing was complete: genuinely not there
+}
+
+int ArtIndex::mayExistCached(const char *fullPath)
+{
+    char dir[kDirMax];
+    const char *base;
+    if (fullPath == NULL || !splitPath(fullPath, dir, sizeof(dir), &base) || base[0] == '.')
+        return 1; // the directory sweep ignores dot-prefixed files
+
+    const unsigned int hash = hashName(base);
+    // The EE has one core. No syscalls or I/O in this bracket, so the art worker cannot
+    // reclaim the hash array and invalidate() cannot change the listing while we search it.
+    DIntr();
+    const Dir *slot = cachedSlotFor(dir);
+    const bool mayExist = slot == NULL || !slot->valid || contains(*slot, hash);
+    EIntr();
+    return mayExist;
 }
 
 int ArtIndex::findPicture(const char *stemPath, char *out, int outSize)
@@ -416,8 +448,8 @@ int ArtIndex::findPicture(const char *stemPath, char *out, int outSize)
         // A hash match is only a maybe: the name must be exactly base plus one picture extension.
         if (strncasecmp(name, base, baseLen) != 0 || name[baseLen] != '.' || strchr(&name[baseLen + 1], '.') != NULL)
             continue;
-        if (best == NULL || !strcasecmp(&name[baseLen], ".png")) // a PNG first, as the probes always went
-            best = name;
+        best = name; // pictureExt admitted only PNG entries
+        break;
     }
 
     if (gen_ != genBefore)
@@ -443,12 +475,14 @@ void ArtIndex::invalidate()
     // buffer right now, and releasing it underneath would be a use-after-free. Marking the slots
     // unusable is enough -- the next build on the owner thread reclaims the memory, and the bounded
     // kSlots slots cap what can be held meanwhile.
+    DIntr();
     gen_++;
 
     for (i = 0; i < kSlots; i++) {
         slots_[i].valid = 0;
         slots_[i].dir[0] = '\0';
     }
+    EIntr();
 }
 
 void ArtIndex::debug(int *dirsHeld, unsigned int *absentAnswered, unsigned int *sweepsFailed)

@@ -15,6 +15,7 @@ sysclib_IMPORTS_start
 I_memcpy
 I_memset
 I_strtol
+I_strcmp
 sysclib_IMPORTS_end
 
 intrman_IMPORTS_start

@@ -60,6 +60,7 @@ HARNESS = r'''
 #define COMPAT_MODE_5 0x10
 #define COMPAT_MODE_6 0x20
 #define COMPAT_MODE_8 0x80
+#define COMPAT_MODE_9 0x100
 #define CONFIG_GAME 2
 #define CONFIG_ITEM_OSD_SETTINGS_SOURCE "src"
 #define CONFIG_ITEM_OSD_SETTINGS_ENABLE "en"
@@ -81,6 +82,7 @@ static void *gAutoLaunchGame, *gAutoLaunchBDMGame;
 static int answer;
 static int sbGetCompatModes(config_set_t *c, int neutrino) { (void)c; (void)neutrino; return COMPAT_MODE_1; }
 static int sbNeedsIopPad(config_set_t *c) { (void)c; return 0; }
+static int sbNeedsSeekDelay(config_set_t *c) { (void)c; return 0; }
 static void configGetDiscIDBinary(config_set_t *c, void *dst) { (void)c; memcpy(dst, "SLUS2", 5); }
 static void InitGSMConfig(config_set_t *c) { (void)c; }
 static void InitCheatsConfig(config_set_t *c) { (void)c; }

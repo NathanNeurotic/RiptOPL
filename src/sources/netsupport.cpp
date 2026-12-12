@@ -11,6 +11,7 @@
 #include <lwip/ip_addr.h> // struct ip4_addr, IP4_ADDR, ip_addr_set/cmp (same reason)
 #include <delaythread.h> // DelayThread -- bounded lock acquire in netDeinitModules
 #include "include/opl.h"
+#include "include/riptlite.h"
 #include "include/netsupport.h"
 #include "include/supportbase.h" // sbCreateSemaphore
 #include "include/renderman.h"   // rmGetHsync
@@ -43,18 +44,6 @@ int netInitSema(void)
     return gNetSupport.initSema();
 }
 
-void NetSupport::lockInit()
-{
-    if (initSemaId_ >= 0)
-        WaitSema(initSemaId_);
-}
-
-void NetSupport::unlockInit()
-{
-    if (initSemaId_ >= 0)
-        SignalSema(initSemaId_);
-}
-
 static void NetStatusCheckCb(s32 alarm_id, u16 time, void *common)
 {
     iSignalSema(*(int *)common);
@@ -65,7 +54,7 @@ int NetSupport::netGetNetIFLinkStatus(void)
     return (NetManIoctl(NETMAN_NETIF_IOCTL_GET_LINK_STATUS, NULL, 0, NULL, 0) == NETMAN_NETIF_ETH_LINK_STATE_UP);
 }
 
-int NetSupport::waitValidState(int (*checkingFunction)(void))
+int NetSupport::waitValidState(int (*checkingFunction)(void), int waitSeconds)
 {
     int SemaID, retry_cycles;
     ee_sema_t SemaData;
@@ -78,36 +67,35 @@ int NetSupport::waitValidState(int (*checkingFunction)(void))
         return SemaID;
 
     for (retry_cycles = 0; checkingFunction() == 0; retry_cycles++) {
+        // Check before waiting: exactly waitSeconds cycles at most, including zero.
+        if (retry_cycles >= waitSeconds) {
+            DeleteSema(SemaID);
+            return -1;
+        }
         // If the EE alarm table is full, do not wait on an unsignaled semaphore.
         if (SetAlarm(1000 * rmGetHsync(), &NetStatusCheckCb, &SemaID) < 0) {
             DeleteSema(SemaID);
             return -1;
         }
         WaitSema(SemaID);
-
-        if (retry_cycles >= 30) // 30s = 30*1000ms
-        {
-            DeleteSema(SemaID);
-            return -1;
-        }
     }
 
     DeleteSema(SemaID);
     return 0;
 }
 
-int NetSupport::waitValidLinkState()
+int NetSupport::waitValidLinkState(int waitSeconds)
 {
-    return waitValidState(&NetSupport::netGetNetIFLinkStatus);
+    return waitValidState(&NetSupport::netGetNetIFLinkStatus, waitSeconds);
 }
 
-int NetSupport::waitValidDhcpState()
+int NetSupport::waitValidDhcpState(int waitSeconds)
 {
-    return waitValidState(&netGetDHCPStatus);
+    return waitValidState(&netGetDHCPStatus, waitSeconds);
 }
 
 // Caller must hold the init lock.
-int NetSupport::initApplyConfig()
+int NetSupport::initApplyConfig(int waitSeconds)
 {
     LOG("NETSUPPORT ApplyConfig\n");
 
@@ -115,7 +103,7 @@ int NetSupport::initApplyConfig()
     // Do not hold the network initialization semaphore indefinitely.
     const int kMaxLinkModeAttempts = 3;
     for (int attempt = 0; attempt < kMaxLinkModeAttempts; attempt++) {
-        if (waitValidLinkState() != 0) {
+        if (waitValidLinkState(waitSeconds) != 0) {
             gNetworkStartup = ERROR_ETH_LINK_FAIL;
             return ERROR_ETH_LINK_FAIL;
         }
@@ -130,7 +118,7 @@ int NetSupport::initApplyConfig()
     }
 
     // Wait for the link to re-establish after applying the NIF link-mode setting.
-    if (waitValidLinkState() != 0) {
+    if (waitValidLinkState(waitSeconds) != 0) {
         gNetworkStartup = ERROR_ETH_LINK_FAIL;
         return ERROR_ETH_LINK_FAIL;
     }
@@ -138,7 +126,7 @@ int NetSupport::initApplyConfig()
     applyIpConfig();
 
     // Wait for DHCP to initialize, if DHCP is enabled.
-    if (ps2_ip_use_dhcp && (waitValidDhcpState() != 0)) {
+    if (ps2_ip_use_dhcp && (waitValidDhcpState(waitSeconds) != 0)) {
         gNetworkStartup = ERROR_ETH_DHCP_FAIL;
         return ERROR_ETH_DHCP_FAIL;
     }
@@ -146,25 +134,41 @@ int NetSupport::initApplyConfig()
     return 0;
 }
 
-int NetSupport::applyNetConfig()
+int NetSupport::applyNetConfig(int waitSeconds)
 {
-    int ret;
-
-    lockInit();
-    ret = initApplyConfig();
-    unlockInit();
-
+    // Reconfiguration requires an existing stack and its semaphore. Do not
+    // proceed unlocked or signal a semaphore created by another caller.
+    const int sema = initSemaId_;
+    if (sema < 0 || WaitSema(sema) < 0)
+        return -1;
+    const int ret = tcpipReady_ ? initApplyConfig(waitSeconds) : -1;
+    SignalSema(sema);
     return ret;
 }
 
-int netApplyConfig(void)
+int netApplyConfig(int waitSeconds)
 {
-    return gNetSupport.applyNetConfig();
+    return gNetSupport.applyNetConfig(waitSeconds);
 }
 
 int netGetModulesLoaded(void)
 {
     return gNetSupport.modulesLoaded();
+}
+
+int netGetTcpipReady(void)
+{
+    return gNetSupport.tcpipReady();
+}
+
+int NetSupport::linkUp()
+{
+    return tcpipReady_ && netGetNetIFLinkStatus();
+}
+
+int netGetLinkUp(void)
+{
+    return gNetSupport.linkUp();
 }
 
 // Caller must hold the init lock.
@@ -198,25 +202,30 @@ int NetSupport::loadModules(int protocol)
         residentProtocol_ = protocol;
 
         LOG("[NETMAN]:\n");
-        if (sysLoadModuleBuffer(&netman_irx, size_netman_irx, 0, NULL) >= 0) {
-            NetManInit();
+        if (sysLoadModuleBuffer(&netman_irx, size_netman_irx, 0, NULL) >= 0 && NetManInit() == 0) {
+            netmanReady_ = true;
             LOG("[SMSUTILS]:\n");
-            sysLoadModuleBuffer(&smsutils_irx, size_smsutils_irx, 0, NULL);
+            const int utilsResult = sysLoadModuleBuffer(&smsutils_irx, size_smsutils_irx, 0, NULL);
             LOG("[SMAP]:\n");
-            if (sysLoadModuleBuffer(&smap_irx, size_smap_irx, 0, NULL) >= 0) {
+            if (utilsResult >= 0 && sysLoadModuleBuffer(&smap_irx, size_smap_irx, 0, NULL) >= 0) {
                 // Before the network stack is loaded, attempt to set the link settings in order to avoid needing double-initialization of the IF.
                 // But do not fail here because there is currently no way to re-start initialization.
                 applyNetifConfig();
                 LOG("[PS2IP]:\n");
                 if (sysLoadModuleBuffer(&ps2ip_irx, size_ps2ip_irx, 0, NULL) >= 0) {
                     LOG("[PS2IPS]:\n");
-                    sysLoadModuleBuffer(&ps2ips_irx, size_ps2ips_irx, 0, NULL);
+                    const int socketResult = sysLoadModuleBuffer(&ps2ips_irx, size_ps2ips_irx, 0, NULL);
+                    if (socketResult < 0 || ps2ip_init() != 0) {
+                        LOG("NETSUPPORT: PS2IPS load/bind failed (%d)\n", socketResult);
+                        gNetworkStartup = ERROR_ETH_MODULE_NETIF_FAILURE;
+                        return -1;
+                    }
+                    tcpipReady_ = true;
                     LOG("[HTTPCLIENT]:\n");
                     if (sysLoadModuleBuffer(&httpclient_irx, size_httpclient_irx, 0, NULL) >= 0) {
                         if (HttpInit() < 0)
                             LOG("NETSUPPORT: httpclient RPC bind failed; compat update unavailable\n");
                     }
-                    ps2ip_init();
                     LOG("NETSUPPORT Modules loaded\n");
                     if (protocol == NET_PROTO_HTTP && !HttpIsInitialized()) {
                         gNetworkStartup = ERROR_ETH_MODULE_NETIF_FAILURE;
@@ -234,7 +243,7 @@ int NetSupport::loadModules(int protocol)
     // Keep the residency latch: teardown does not unload IRXs, so pretending the NIC is free
     // after an HTTP bind failure would allow another driver to load on top of it. SMB can still
     // use the shared stack when only its optional compatibility HTTP client failed.
-    if (protocol == NET_PROTO_HTTP && !HttpIsInitialized()) {
+    if (!tcpipReady_ || (protocol == NET_PROTO_HTTP && !HttpIsInitialized())) {
         gNetworkStartup = ERROR_ETH_MODULE_NETIF_FAILURE;
         return -1;
     }
@@ -283,7 +292,9 @@ void NetSupport::deinitModules(void (*protocolTeardown)(void))
         // protocol hook sit at the exact position the SMB flag writes used to occupy.
         HttpDeinit();
         nbnsDeinit();
-        NetManDeinit();
+        if (netmanReady_)
+            NetManDeinit();
+        netmanReady_ = false;
         modulesLoaded_ = 0;
         residentProtocol_ = NET_PROTO_OFF;
         // The protocol's own state is cleared HERE, immediately after netModulesLoaded and before
@@ -299,8 +310,11 @@ void NetSupport::deinitModules(void (*protocolTeardown)(void))
         }
 
         // To allow the configuration to be read later on, read the latest version now.
-        readNetConfig();
-        ps2ip_deinit();
+        if (tcpipReady_) {
+            readNetConfig();
+            ps2ip_deinit();
+        }
+        tcpipReady_ = false;
     }
 }
 
@@ -309,7 +323,7 @@ void netDeinitModules(void (*protocolTeardown)(void))
     gNetSupport.deinitModules(protocolTeardown);
 }
 
-int NetSupport::loadInitModules(int protocol)
+int NetSupport::loadInitModules(int protocol, int waitSeconds)
 {
     int ret;
 
@@ -319,7 +333,7 @@ int NetSupport::loadInitModules(int protocol)
     WaitSema(initSemaId_);
 
     if ((ret = loadModules(protocol)) == 0) {
-        ret = initApplyConfig();
+        ret = initApplyConfig(waitSeconds);
     }
 
     SignalSema(initSemaId_);
@@ -327,9 +341,11 @@ int NetSupport::loadInitModules(int protocol)
     return ret;
 }
 
-int netLoadInitModules(int protocol)
+int netLoadInitModules(int protocol, int waitSeconds)
 {
-    return gNetSupport.loadInitModules(protocol);
+    if (!LITE_HAS_TCPIP)
+        return -1;
+    return gNetSupport.loadInitModules(protocol, waitSeconds);
 }
 
 int NetSupport::ensureModules(int protocol)
@@ -348,6 +364,8 @@ int NetSupport::ensureModules(int protocol)
 
 int netEnsureModules(int protocol)
 {
+    if (!LITE_HAS_TCPIP)
+        return -1;
     return gNetSupport.ensureModules(protocol);
 }
 
@@ -377,7 +395,7 @@ int NetSupport::getConfig(u8 *ip_address, u8 *netmask, u8 *gateway)
     int result;
 
     // Read a cached copy of the settings, if this is read after deinitialization.
-    result = modulesLoaded_ ? readNetConfig() : -1;
+    result = tcpipReady_ ? readNetConfig() : -1;
     ip_address[0] = ip4_addr1(&lastIP_);
     ip_address[1] = ip4_addr2(&lastIP_);
     ip_address[2] = ip4_addr3(&lastIP_);
@@ -481,6 +499,8 @@ int NetSupport::applyIpConfig(void)
 
 int NetSupport::dhcpStatus(void)
 {
+    if (!tcpipReady_)
+        return -1;
     t_ip_info ip_info;
     int result;
 

@@ -8,6 +8,7 @@
 
 #include "include/cheatconfig.h"
 #include "include/opl.h"
+#include "include/setui.h"
 #include "include/plasma.h"
 #include "include/gui.h"
 #include "include/guiint.h"
@@ -143,10 +144,7 @@ void MessageBoxScreen::draw()
     // With a `ui` the CALLER chose what sits behind this box, so keep that context visible.
     // A context-free error paints its own opaque background. Do not render the active menu behind
     // it: that can queue cover IO while a launch preflight has pfs0: remounted (original #1034).
-    rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, ui_ ? gColDarker : gColBlack);
-
-    rmDrawLine(50, 75, gGuiScreenWidth - 50, 75, gColWhite);
-    rmDrawLine(50, 410, gGuiScreenWidth - 50, 410, gColWhite);
+    setuiMessageFrame(ui_ ? SETUI_MSG_OVER : SETUI_MSG_PLASMA);
 
     guiDrawWrappedLines(wrapped_, lines_);
     guiDrawIconAndText(gSelectButton == KEY_CIRCLE ? CROSS_ICON : CIRCLE_ICON, _STR_BACK, gTheme->fonts[0], 500, 417, gTheme->textColor);
@@ -225,10 +223,7 @@ void RebootIopPrompt::draw()
 {
     guiShow();
 
-    rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, gColBlack);
-
-    rmDrawLine(50, 75, gGuiScreenWidth - 50, 75, gColWhite);
-    rmDrawLine(50, 410, gGuiScreenWidth - 50, 410, gColWhite);
+    setuiMessageFrame(SETUI_MSG_PLASMA);
 
     fntRenderString(gTheme->fonts[0], gGuiScreenWidth >> 1, gTheme->usedHeight >> 1, ALIGN_CENTER, 0, 0, "REBOOT IOP?", gTheme->textColor);
 
@@ -275,10 +270,7 @@ void guiWarning(const char *text, int count)
 
     // Same reasoning as guiRenderTextScreen: a warning is a non-interactive surface shown for a
     // fixed number of frames, so it gets an opaque backdrop rather than a ~75% wash.
-    rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, gColBlack);
-
-    rmDrawLine(50, 75, gGuiScreenWidth - 50, 75, gColWhite);
-    rmDrawLine(50, 410, gGuiScreenWidth - 50, 410, gColWhite);
+    setuiMessageFrame(SETUI_MSG_PLASMA);
 
     guiDrawMsgText(text);
 
@@ -306,10 +298,7 @@ void RemoveSettingsPrompt::draw()
     guiShow();
 
     // Opaque for the same reason as guiConfirmVideoMode: the backdrop is just guiShow().
-    rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, gColBlack);
-
-    rmDrawLine(50, 75, gGuiScreenWidth - 50, 75, gColWhite);
-    rmDrawLine(50, 410, gGuiScreenWidth - 50, 410, gColWhite);
+    setuiMessageFrame(SETUI_MSG_PLASMA);
 
     guiDrawMsgText(_l(_STR_GAME_SETTINGS_PROMPT));
 
@@ -397,9 +386,7 @@ void CheatScreen::draw()
 
     // Opaque for the same reason as guiConfirmVideoMode: the backdrop is just guiShow(), and
     // the cheat names are far easier to read on black than over the menu.
-    rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, gColBlack);
-    rmDrawLine(50, 75, gGuiScreenWidth - 50, 75, gColWhite);
-    rmDrawLine(50, 410, gGuiScreenWidth - 50, 410, gColWhite);
+    setuiMessageFrame(SETUI_MSG_PLASMA);
 
     fntRenderString(gTheme->fonts[0], gGuiScreenWidth >> 1, 60, ALIGN_CENTER, 0, 0, _l(_STR_CHEAT_SELECTION), gTheme->textColor);
 
@@ -590,9 +577,7 @@ private:
     {
         char line[160];
 
-        rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, gColBlack);
-        rmDrawLine(50, 75, gGuiScreenWidth - 50, 75, gColWhite);
-        rmDrawLine(50, 410, gGuiScreenWidth - 50, 410, gColWhite);
+        setuiMessageFrame(SETUI_MSG_PLASMA);
 
         int y = guiDrawMsgText(_l(promptId_));
         if (held_ != 0) {

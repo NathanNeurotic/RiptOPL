@@ -28,8 +28,8 @@
 #include "include/debug.h"
 #ifdef __OPLDIAG
 #include "include/fntsys.h"
-#include <delaythread.h>
 #endif
+#include <delaythread.h>
 #include "include/config.h"
 #include "include/util.h"
 #include "include/riptlite.h"
@@ -87,6 +87,8 @@ static int gBootHddCommonFallback = 0;
 
 static int checkLoadConfigMMCE(int types)
 {
+    if (!LITE_HAS_MMCE_TOOLS)
+        return 0;
     int value;
     DIR *dir = opendir("mmce0:");
     if (dir != NULL) {
@@ -714,6 +716,17 @@ static int bootHomeIsKnownMmce(void)
 {
     return !strncmp(gBootDir, "mmce", 4) &&
            (gBootDir[4] == '0' || gBootDir[4] == '1') && gBootDir[5] == ':';
+}
+
+// The updater's NIC swap discards the boot driver even if its game page is
+// Manual or Off. Restore only a known boot transport. The updater still opens
+// the original numbered path, never the first device of this type to answer.
+void restoreUpdateBootDevice(void)
+{
+    if (bootHomeIsKnownMmce())
+        mmceLoadModules();
+    else if (gBootHomeBdm && gBootDirBdmType == BDM_TYPE_USB)
+        bdmLoadCoreModules(1);
 }
 
 static int bootPathIsConcreteMass(const char *path)
@@ -1430,12 +1443,6 @@ void resolveBootDirToMass(void)
     }
 
     if (!strncmp(gBootDir, "mmce", 4)) {
-        // NOTE(rebuild): mmceLoadModules() is still the no-op stub here (MMCE is checklist items 1-3,
-        // on WAIT), so the driver never loads and the opendir poll below always times out. That lands
-        // on the "keep as config home" fallback -- which is the CORRECT feature-off behaviour, and the
-        // one that matters: it is precisely the branch that keeps mc untouched. An MMCE boot therefore
-        // reads defaults for now and its first successful save lands on mmce once item 1 makes the
-        // driver real. Cost is the ~10 x delay(1) poll on an MMCE boot only.
         mmceLoadModules();
         diagLog("settings: MMCE driver load requested for %s", gBootDir);
         char devRoot[8];
@@ -1444,14 +1451,57 @@ void resolveBootDirToMass(void)
         if (rootLen > 0 && rootLen < sizeof(devRoot)) {
             memcpy(devRoot, gBootDir, rootLen);
             devRoot[rootLen] = '\0';
+            // OSDMenu can hand over a boot path with no slot number (mmce?:/APPS/... or mmce:/APPS/..., #750). Like
+            // mc?:, settle it on the slot that holds this ELF, so the settings home and Check for Updates name one card.
+            const bool wildcard = (rootLen == 6 && devRoot[4] == '?') || rootLen == 5;
+            if (wildcard && !gBootElfName[0])
+                return; // a readable root alone cannot identify the running ELF
+            const char *rest = gBootDir + rootLen;
             for (int tries = 0; tries < 10; tries++) { // ~2 s total: the driver detects a present card in ms
-                DIR *dir = opendir(devRoot);
-                if (dir != NULL) {
-                    closedir(dir);
-                    diagLog("settings: %s readable after %d retries", devRoot, tries);
+                for (int slot = 0; slot < (wildcard ? 2 : 1); slot++) {
+                    char root[8];
+                    if (wildcard)
+                        snprintf(root, sizeof(root), "mmce%d:", slot);
+                    else
+                        snprintf(root, sizeof(root), "%s", devRoot);
+                    if (wildcard) {
+                        char probe[sizeof(gBootDir) + sizeof(gBootElfName) + 8];
+                        snprintf(probe, sizeof(probe), "%s%s/%s", root, rest, gBootElfName);
+                        int fd = open(probe, O_RDONLY);
+                        if (fd < 0)
+                            continue;
+                        close(fd);
+                        if (slot == 0) {
+                            probe[4] = '1';
+                            fd = open(probe, O_RDONLY);
+                            if (fd >= 0) {
+                                close(fd);
+                                diagLog("settings: ambiguous MMCE boot ELF on both slots");
+                                return;
+                            }
+                        }
+                    } else {
+                        DIR *dir = opendir(root);
+                        if (dir == NULL)
+                            continue;
+                        closedir(dir);
+                    }
+                    if (wildcard) {
+                        char settled[sizeof(gBootDir)];
+                        if (snprintf(settled, sizeof(settled), "%s%s", root, rest) < (int)sizeof(settled)) {
+                            diagLog("settings: boot dir %s settled on %s", gBootDir, settled);
+                            if (!strcmp(gBootLaunchDir, gBootDir))
+                                snprintf(gBootLaunchDir, sizeof(gBootLaunchDir), "%s", settled);
+                            snprintf(gBootDir, sizeof(gBootDir), "%s", settled);
+                            // configInit already built every filename with the wildcard.
+                            configEnd();
+                            configInit(gBootDir);
+                        }
+                    }
+                    diagLog("settings: %s readable after %d retries", root, tries);
                     return; // mounted -- the boot dir is readable as-is
                 }
-                delay(1);
+                DelayThread(200 * 1000);
             }
             diagLog("settings: %s not readable after 10 tries, keeping it as the settings home", devRoot);
         }
@@ -1566,10 +1616,12 @@ void configReadNetwork(config_set_t *configNet)
     httpNormalizeBasePath(gHttpBasePath, sizeof(gHttpBasePath));
 
     configGetStrCopy(configNet, CONFIG_NET_NFS_EXPORT, gNfsExport, sizeof(gNfsExport));
+    configGetStrCopy(configNet, CONFIG_NET_NFS_EMBER_EXPORT, gNfsEmberExport, sizeof(gNfsEmberExport));
     configGetInt(configNet, CONFIG_NET_NFS_WRITES, &gNfsWrites);
     gNfsWrites = gNfsWrites == 1; // anything but an explicit On stays Off
 
     configGetStrCopy(configNet, CONFIG_NET_SMB_SHARE, gPCShareName, sizeof(gPCShareName));
+    configGetStrCopy(configNet, CONFIG_NET_SMB_EMBER_SHARE, gPCEmberShareName, sizeof(gPCEmberShareName));
     configGetStrCopy(configNet, CONFIG_NET_SMB_USER, gPCUserName, sizeof(gPCUserName));
     configGetStrCopy(configNet, CONFIG_NET_SMB_PASSW, gPCPassword, sizeof(gPCPassword));
 
@@ -1591,6 +1643,7 @@ void configReadRA(config_set_t *configOPL)
 #ifdef RETROACHIEVEMENTS
     const char *temp;
     configGetInt(configOPL, CONFIG_OPL_RA_TELEMETRY, &gRATelemetry);
+    gRATelemetry = (gRATelemetry == 1); // only an explicit 1 opts into in-game telemetry
     configGetInt(configOPL, CONFIG_OPL_RA_BADGES, &gRABadges);
     configGetInt(configOPL, CONFIG_OPL_RA_BADGE_SUFFIX, &gRABadgeSuffix);
     configGetInt(configOPL, CONFIG_OPL_RA_MODE, &gRAMode);
@@ -1599,6 +1652,8 @@ void configReadRA(config_set_t *configOPL)
     if (gRAMode != RA_MODE_CADUCEUS)
         gRAMode = RA_MODE_XERABORA;
     gRAExperimentalCards = (gRAExperimentalCards == 1); // anything but an explicit 1 is Off
+    configGetInt(configOPL, CONFIG_OPL_RA_NETPAD, &gRANetPad);
+    gRANetPad = (gRANetPad == 1); // anything but an explicit 1 is Off
     int a, b, c, d;
     char extra;
     if (configGetStr(configOPL, CONFIG_OPL_RA_HOST_IP, &temp) &&
@@ -1620,6 +1675,7 @@ void _loadConfig()
     const char *temp;
     // The diagLog lines through this function time each step of the settings load in DIAG.TXT
     // (every line is timestamped), so a slow boot shows which step the seconds went to.
+    diagLog("settings: resolving boot directory");
     resolveBootDirToMass(); // usb0:/ata0:/mx4sio0:/APPS -> mass0:/APPS (boot-device massN:) before the first read
     diagLog("settings: boot dir %s", gBootDir);
     // Discover the resolved CWD (and CWD/LNG) before restoring the saved language.
@@ -1630,9 +1686,12 @@ void _loadConfig()
 
     if (lscstatus & CONFIG_OPL) {
         if (!(result & CONFIG_OPL)) {
+            diagLog("settings: probing other devices");
             result = tryAlternateDevice(lscstatus);
             diagLog("settings: other devices tried, now 0x%x from %s", result, configGetLoadDir());
         }
+        // If config lived in a directory outside CWD, scan that home (and home/LNG) before applying language.
+        lngRefreshHomeLanguages(-1);
         // RiptOPLite: the file's source settings are the full build's; keep them to write back (riptlite.cpp).
         liteRememberDeviceKeys((result & CONFIG_OPL) ? configGetByType(CONFIG_OPL) : NULL);
 
@@ -1689,8 +1748,13 @@ void _loadConfig()
             if (configGetStr(configOPL, CONFIG_OPL_THEME_VIEW, &temp))
                 gThemeViewRequest = thmViewFromName(temp);
 
-            if (configGetStr(configOPL, CONFIG_OPL_LANGUAGE, &temp))
+            if (configGetStr(configOPL, CONFIG_OPL_LANGUAGE, &temp)) {
                 langID = lngFindGuiID(temp);
+                // An unknown saved name and an explicit English choice both
+                // resolve to 0. Only the latter should replace a loaded language.
+                if (langID == 0 && strcasecmp(temp, internalEnglish[0]) != 0)
+                    langID = -1;
+            }
 
             if (configGetInt(configOPL, CONFIG_OPL_SWAP_SEL_BUTTON, &value))
                 gSelectButton = value == 0 ? KEY_CIRCLE : KEY_CROSS;
@@ -1703,6 +1767,7 @@ void _loadConfig()
             // the AUTO fallback for an APA/PFS boot that already mounted and served OPL itself.
             if (gBootHomeApa && gHDDStartMode == START_MODE_DISABLED)
                 gHDDStartMode = START_MODE_AUTO;
+#if LITE_HAS_MMCE_TOOLS
             // SIO2 pacing migration: silently upgrade the 0/0 defaults to 5/1
             {
                 int pacingMigrated = 0;
@@ -1729,6 +1794,9 @@ void _loadConfig()
             }
             if (gMMCEEnableGameID < MMCE_GAMEID_OFF || gMMCEEnableGameID > MMCE_GAMEID_BOTH)
                 gMMCEEnableGameID = MMCE_GAMEID_OFF;
+#endif
+            if (gPs1ArtNaming < PS1_ART_AUTO || gPs1ArtNaming > PS1_ART_NAME)
+                gPs1ArtNaming = PS1_ART_AUTO;
             gCfgTitlesInLists = gCfgTitlesInLists ? 1 : 0;
             if (gPs1Duplicates < PS1_DUP_BOTH || gPs1Duplicates > PS1_DUP_POPSTARTER)
                 gPs1Duplicates = PS1_DUP_BOTH;
@@ -1742,6 +1810,8 @@ void _loadConfig()
                 gDefaultGameView = GAME_VIEW_BOTH;
             if (gAppsDisplay < APPS_DISPLAY_MIXED || gAppsDisplay > APPS_DISPLAY_SPLIT)
                 gAppsDisplay = APPS_DISPLAY_MIXED;
+            if (gAppsArtSource < APPS_ART_SRC_APP || gAppsArtSource >= APPS_ART_SRC_COUNT)
+                gAppsArtSource = APPS_ART_SRC_APP;
             // Where the user left each L3 page last session. Read from the LAST set (the same
             // configReadMulti above filled it), but sequenced HERE, after the two display settings
             // above: the restore validates every remembered position against what its mode can
@@ -1805,6 +1875,9 @@ void _loadConfig()
             // An out-of-domain value falls back to 0, matching setDefaults().
             if (gArtDelay != 0 && gArtDelay != 2 && gArtDelay != 5 && gArtDelay != 8)
                 gArtDelay = 0;
+            // The same for the menu boxes' opacity: only the Colors page's 100/75/50/25.
+            if (gPanelOpacity != 75 && gPanelOpacity != 50 && gPanelOpacity != 25)
+                gPanelOpacity = 100;
             // Every settings save writes both plasma colours, so a config saved before the new defaults
             // holds the OLD pair -- official OPL's cyan over black -- even for someone who never touched
             // the Colors page. Exactly that pair means "never customised": give it the new defaults. Any
@@ -2034,6 +2107,8 @@ void _loadConfig()
 
 static int trySaveConfigMMCE(int types)
 {
+    if (!LITE_HAS_MMCE_TOOLS)
+        return -ENOENT;
     DIR *dir = opendir("mmce0:");
     if (dir != NULL) {
         closedir(dir);
@@ -2286,9 +2361,16 @@ static void _saveConfig()
             configSetStr(configOPL, CONFIG_OPL_THEME_VIEW, thmViewName(gThemeViewRequest));
         else
             configRemoveKey(configOPL, CONFIG_OPL_THEME_VIEW);
-        configSetStr(configOPL, CONFIG_OPL_LANGUAGE, lngGetValue());
+        const char *savedLanguage;
+        // The Language page explicitly commits a successful selection. A
+        // settings save must not replace an unavailable saved language with
+        // whichever translation happens to be active (including English).
+        if (!configGetStr(configOPL, CONFIG_OPL_LANGUAGE, &savedLanguage))
+            configSetStr(configOPL, CONFIG_OPL_LANGUAGE, lngGetValue());
+#if LITE_HAS_MMCE_TOOLS
         configSetInt(configOPL, CONFIG_OPL_MMCE_PACING_MIGR, 1);
         configSetInt(configOPL, CONFIG_OPL_MMCE_GAMEID_MIGR, 1);
+#endif
         emberSaveSettings(configOPL);
         configSetInt(configOPL, CONFIG_OPL_POPSTARTER_DEVICE, gPopstarterDevice);
         configSetInt(configOPL, CONFIG_OPL_POPSTARTER_RETROGEM_GAMEID, gPopstarterRetroGemGameID);
@@ -2346,8 +2428,10 @@ static void _saveConfig()
         configSetInt(configNet, CONFIG_NET_HTTP_PORT, gHttpPort);
         configSetStr(configNet, CONFIG_NET_HTTP_BASE_PATH, gHttpBasePath);
         configSetStr(configNet, CONFIG_NET_NFS_EXPORT, gNfsExport);
+        configSetStr(configNet, CONFIG_NET_NFS_EMBER_EXPORT, gNfsEmberExport);
         configSetInt(configNet, CONFIG_NET_NFS_WRITES, gNfsWrites);
         configSetStr(configNet, CONFIG_NET_SMB_SHARE, gPCShareName);
+        configSetStr(configNet, CONFIG_NET_SMB_EMBER_SHARE, gPCEmberShareName);
         configSetStr(configNet, CONFIG_NET_SMB_USER, gPCUserName);
         configSetStr(configNet, CONFIG_NET_SMB_PASSW, gPCPassword);
     }
@@ -2576,6 +2660,7 @@ void applyConfig(int themeID, int langID, int skipDeviceRefresh)
     // Check if we should refresh device support as well.
     if (skipDeviceRefresh == 0) {
         initAllSupport(0);
+        bgmInvalidateDefault(); // a device initialized during the refresh can now serve the track
 
         for (int i = 0; i < MODE_COUNT; i++) {
             if ((*oplGetModule(i)).support == NULL)

@@ -36,14 +36,20 @@ int GameSource::rowView(item_list_t *, int) { return 0; }
 int GameSource::sourceId(item_list_t *, int id) { return id; }
 int GameSource::saveCueSettings(item_list_t *, int, const char *, config_set_t *) { return 0; }
 char *GameSource::rowPrefix(item_list_t *, int) { return NULL; }
+char *GameSource::altArtPrefix(item_list_t *) { return NULL; }
 int GameSource::ps1SaveDir(item_list_t *, int, const char *, int *, char *, int, char *, int) { return 0; }
 void GameSource::ps1Size(item_list_t *, base_game_info_t *, config_set_t *) {}
-int appGetArtMode(const char *) { return -1; }
+int appGetArtMode(const char *, int *chosen)
+{
+    if (chosen != NULL)
+        *chosen = 0;
+    return -1;
+}
 int favGetArtMode(const char *) { return -1; }
 int hddGetArtArchivePath(item_list_t *, char *, int) { return 0; }
 int bdmModeIsSIO2(int) { return 0; }
 int bgmDiscretionaryIoAllowed(void) { return 1; }
-void bgmFocusGame(const char *) {}
+void bgmFocusGame(const char *, const char *) {}
 int getKeyPressed(int) { return 0; }
 void artIndexSetOwnerThread(int) {}
 void rmUnloadTexture(GSTEXTURE *) {}
@@ -55,13 +61,13 @@ void rmReleaseTexture(GSTEXTURE *texture)
     texture->Clut = NULL;
 }
 int tarLoadFile(TarKind, const char *) { return -1; }
-TarEntryBase *tarFindPrefix(TarKind, const char *) { return NULL; }
-TarEntryBase *tarFindPrefixExact(TarKind, const char *) { return NULL; }
+TarEntryBase *tarFind(TarKind, const char *) { return NULL; }
+TarEntryBase *tarFindExact(TarKind, const char *) { return NULL; }
 u32 tarRead(TarKind, const TarEntryBase *, void *, u32) { return 0; }
-int texLoadArtFromMemory(GSTEXTURE *, const void *, u32, int) { return -1; }
+int texLoadFromMemory(GSTEXTURE *, const void *, u32) { return -1; }
 void texPrepareArtForDisplay(GSTEXTURE *, int) {}
 int texArtAlias(const char *, char *, int) { return 0; }
-void texSetLoadAbortFlag(volatile int *) {}
+void texSetLoadAbortFlag(volatile int *, bool) {}
 void texFree(GSTEXTURE *texture)
 {
     free(texture->Mem);
@@ -320,6 +326,55 @@ int main()
         cacheDestroyCache(cache);
     }
 
+    // Both absent under a filename serial, then disc verification finds another serial that has art:
+    // the row asks for the new id without waiting for a fail-memo invalidation.
+    {
+        resetRows();
+        for (int r = 0; r < ROWS; r++) {
+            snprintf(rows[r].id, sizeof(rows[r].id), "SCES_%03d.00", r);
+            snprintf(rows[r].name, sizeof(rows[r].name), "NONE%d", r);
+        }
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 5);
+        int f;
+        for (f = 0; f < 10; f++)
+            frame(cache, 0, 5);
+        CHECK(rows[0].cacheId == CACHE_ID_PS1_BOTH_ABSENT);
+        int settled = gDeviceReads;
+        for (f = 0; f < 10; f++)
+            frame(cache, 0, 5);
+        CHECK(gDeviceReads == settled); // an unchanged id stays parked
+        FakeSource::gIdArt = 1;
+        snprintf(rows[0].id, sizeof(rows[0].id), "SLUS_999.00");
+        for (f = 0; f < 10; f++)
+            frame(cache, 0, 5);
+        CHECK(rows[0].cacheId >= 0 && !cache->slotKeyedOther(rows[0].cacheId, rows[0].id));
+        CHECK(rows[1].cacheId == CACHE_ID_PS1_BOTH_ABSENT);
+        FakeSource::gIdArt = 0;
+        cacheDestroyCache(cache);
+    }
+
+    // The same, with a new serial that shared the old memo's 16-bit hash (SCES_000.00 and
+    // SLUS_164.98 both hashed to 0xcb45): the memo compares the exact id, so the row still asks.
+    {
+        resetRows();
+        for (int r = 0; r < ROWS; r++) {
+            snprintf(rows[r].id, sizeof(rows[r].id), "SCES_%03d.00", r);
+            snprintf(rows[r].name, sizeof(rows[r].name), "NONE%d", r);
+        }
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 5);
+        int f;
+        for (f = 0; f < 10; f++)
+            frame(cache, 0, 5);
+        CHECK(rows[0].cacheId == CACHE_ID_PS1_BOTH_ABSENT);
+        FakeSource::gIdArt = 1;
+        snprintf(rows[0].id, sizeof(rows[0].id), "SLUS_164.98");
+        for (f = 0; f < 10; f++)
+            frame(cache, 0, 5);
+        CHECK(rows[0].cacheId >= 0 && !cache->slotKeyedOther(rows[0].cacheId, rows[0].id));
+        FakeSource::gIdArt = 0;
+        cacheDestroyCache(cache);
+    }
+
     // #211: a view switch reloads the theme without rebuilding the rows. A row made for List's caches must be
     // grown, not indexed past, when Grid brings more; and its pairs from the old load are dropped, since the
     // new caches hand out the same slots and UIDs again.
@@ -343,6 +398,29 @@ int main()
         CHECK(!cacheRowPairsReady(&ids, &uids, &capacity, &gen, 0, 4)); // a theme with no game caches
         free(ids);
         free(uids);
+    }
+
+    // A missed ID on one drive must not park the same ID on another, nor can
+    // that second drive's successful read supply art for the original miss.
+    {
+        resetRows();
+        FakeSource other;
+        other.mode = source.mode + 1;
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 5);
+        int slot = -1, uid = 0;
+        char id[] = "SLUS_000.01";
+        FakeSource::gIdArt = 0;
+        CHECK(!cacheGetTexture(cache, &source, &slot, &uid, id));
+        drainWorker();
+        CHECK(!cacheGetTexture(cache, &source, &slot, &uid, id));
+        int second = -1, secondUid = 0;
+        FakeSource::gIdArt = 1;
+        CHECK(!cacheGetTexture(cache, &other, &second, &secondUid, id));
+        drainWorker();
+        CHECK(cacheGetTexture(cache, &other, &second, &secondUid, id));
+        slot = -1;
+        CHECK(!cacheGetTexture(cache, &source, &slot, &uid, id));
+        cacheDestroyCache(cache);
     }
 
     // Cover Art PSBBN: a game's ART/PSBBN picture is read first and marked as one (Cover Shape crops it without a
@@ -378,13 +456,13 @@ int main()
         cacheNewGeneration();
         image_cache_t *next = cacheInitCache(0, "ART", 1, "COV", 5);
         cacheDestroyCache(cache);
-        CHECK(next->residentByValue(id) != NULL && cacheIsPsbbnArt(next->residentByValue(id))); // the mark moves too
-        CHECK(next->residentByValue(name) != NULL);
+        CHECK(next->residentByValue(source.mode, id) != NULL && cacheIsPsbbnArt(next->residentByValue(source.mode, id))); // the mark moves too
+        CHECK(next->residentByValue(source.mode, name) != NULL);
         cacheDropCoversOnNextLoad();
         cacheNewGeneration();
         image_cache_t *after = cacheInitCache(0, "ART", 1, "COV", 5);
         cacheDestroyCache(next);
-        CHECK(after->residentByValue(id) == NULL && after->residentByValue(name) == NULL);
+        CHECK(after->residentByValue(source.mode, id) == NULL && after->residentByValue(source.mode, name) == NULL);
         cacheDestroyCache(after);
 
         // A read fault on the PSBBN picture is not its absence: the cover is not parked missing (nor drawn from the

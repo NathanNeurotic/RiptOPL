@@ -67,7 +67,7 @@ L3-switched views, one combined list with filters, or a single locked library. T
 the same device page — with the same covers, favorites, and per-game settings — rather than extra
 device tabs.
 
-**UDPFS Files** merges uppercase `POPS/*.VCD` and `POPS/*.cue` games with Ember titles. POPSTARTER
+**UDPFS Files** merges uppercase `.VCD` and `.cue`/`.CUE` games from `POPS` and optional `POPS0` … `POPS9` folders with Ember titles. POPSTARTER
 restores network reads and writes after its IOP reset through the bundled UDPFS Assault pair;
 no USB device is involved (see [POPS UDPFS setup](#pops-udpfs-with-bdm-udpfs-assault)).
 **UDPBD and UDPFS IMG** remain Ember-only. The C++ UDPFS VCD handoff needs physical-console
@@ -80,6 +80,22 @@ over NFS; a POPSTARTER title reached there says to use Ember or SMB.
 While **NFS Writes** is Off, Ember cannot create or update `MC1.vmc`/`MC2.vmc` in the game folder: the
 PS1 row menu hides Ember Game Settings and Rename, and a warning says so before launch. Ember over NFS is
 NOT TESTED on hardware or in PCSX2, and whether Ember starts at all with NFS Writes Off is not known yet.
+
+### PS1 library listing limits
+
+- Filesystem POPSTARTER: one memory-limited list from `POPS` and optional
+  `POPS0`–`POPS9`, including supported UDPFS POPSTARTER CUE rows.
+- Filesystem Ember: a separate memory-limited list of game folders per Ember
+  installation. The combined PS1 list is limited by available memory, not 4,096 rows.
+- APA/PFS: each `__.POPS` / `__.POPS0`–`__.POPS9` and `__.EMBER` /
+  `__.EMBER0`–`__.EMBER9` container is scanned independently. Supported one-game
+  PP-POPS partitions are additional.
+- Earlier builds had 2,048-entry per-scan limits for both PS1 cores. Dynamic enumeration
+  removes these title-count ceilings, not the physical RAM constraint, duplicate
+  suppression, visibility filters, or supported folder/partition naming rules.
+
+See [Game listing limits by source](GAME-LIBRARY.md#game-listing-limits-by-source) for
+the full PS2/PS1/device comparison.
 
 ## 2. Choose Both, Mixed, PS2, or PS1
 
@@ -247,7 +263,7 @@ resolver selects. RiptOPL never chooses a build for you and never rewrites that 
 
 | Device | Location |
 | --- | --- |
-| USB / MMCE / MX4SIO / iLink / SMB | a **`POPS`** folder at the device root, holding `POPSTARTER.ELF` + your `*.VCD` files (on SMB, beside `CD`/`DVD` in the share's game folder) |
+| USB / MMCE / MX4SIO / iLink / SMB | **`POPS`** and optional **`POPS0` … `POPS9`** folders at the device root, with `POPSTARTER.ELF` in `POPS` (on SMB, beside `CD`/`DVD` in the share's game folder). Numbered folders are discovered independently; the first matching basename in `POPS`, then `POPS0` … `POPS9`, wins. Existing selector and runtime preparation are unchanged. |
 | Internal HDD (APA/PFS) | two layouts, both listed: an exact **`__.POPS`, `__.POPS0` … `__.POPS9`** store partition (many `*.VCD` on its root, named per file), and/or **`PP.<name>`** (visible) / **`__.<name>`** (hidden-label) one-game partitions. A one-game candidate is listed only when its root contains the exact file **`IMAGE0.VCD`**, which prevents similarly named HDD apps from appearing as games; it is shown as `<name>`. `POPSTARTER.ELF` is loaded from the canonical **`__common/POPS`** location unless a custom full path is configured. |
 
 > The HDD's `XX.*` (BDMA/exFAT) and `SB.*` (SMBv1) launcher partitions point at VCDs that live on

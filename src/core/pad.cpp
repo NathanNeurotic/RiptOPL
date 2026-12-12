@@ -738,6 +738,7 @@ void PadManager::rumble(int durationMs, int large)
         rumbleStartTicks_ = cpu_ticks();
         rumbleDurTicks_ = (u32)durationMs * CLOCKS_PER_MILISEC;
         rumbleLarge_ = large;
+        rumbleFresh_ = 1;
         if (strengthChanged)
             rumbleOnRepeats_ = RUMBLE_CMD_REPEATS;
         return;
@@ -746,6 +747,7 @@ void PadManager::rumble(int durationMs, int large)
     rumbleStartTicks_ = cpu_ticks();
     rumbleDurTicks_ = (u32)durationMs * CLOCKS_PER_MILISEC;
     rumbleActive_ = 1;
+    rumbleFresh_ = 1;
     rumbleLarge_ = large;
     // A new pulse cancels any stop still being repeated, or the tail would switch it back off.
     rumbleOffRepeats_ = 0;
@@ -897,11 +899,30 @@ int PadManager::read()
 
     elapsedMs_ = pollElapsedMs();
 
+    // A pulse's time runs from the first poll after it was armed, not from the arming. Only a poll drives the
+    // motors, and the press that arms a pulse is often followed by work that polls nothing for longer than the
+    // pulse lasts (a page opening, a closing animation): the pulse had then run out before it was ever sent,
+    // and that press gave no vibration. One armed too long ago to belong to its press is left to run out.
+    if (rumbleFresh_) {
+        rumbleFresh_ = 0;
+        if ((u32)(cpu_ticks() - rumbleStartTicks_) < (u32)RUMBLE_MAX_MS * CLOCKS_PER_MILISEC)
+            rumbleStartTicks_ = cpu_ticks();
+    }
+
     int rslt = 0;
 
     for (i = 0; i < padCount_; ++i) {
         rslt |= readOne(&padData_[i], &pollClean);
         lockCheck(&padData_[i]);
+    }
+
+    // A remote source presses the same buttons (padSetRemoteSource).
+    if (remoteSource_ != nullptr) {
+        unsigned int remote = remoteSource_();
+        paddata_ |= remote;
+        heldUnknown_ &= ~remote;
+        if (remote)
+            rslt = 1; // remote navigation is activity too: it keeps the idle-gated background work deferred
     }
 
     // Idle clock for the reconnect-edge self-heal gate (see PAD_SELF_HEAL_IDLE_MS). Only a clean,
@@ -1314,6 +1335,11 @@ void padFreezeEdgeBaseline(int freeze)
 void padRumble(int durationMs, int large)
 {
     gPads.rumble(durationMs, large);
+}
+
+void padSetRemoteSource(unsigned int (*source)(void))
+{
+    gPads.setRemoteSource(source);
 }
 
 void padRumbleFlush(void)

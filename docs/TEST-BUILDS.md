@@ -6,10 +6,10 @@ sign into GitHub, then download the requested ZIP from Artifacts. Expired artifa
 
 | Workflow | Artifact | What it holds |
 | --- | --- | --- |
-| Rolling Release | `release-riptopl-attempt<run>`, `release-ra-attempt<run>` | The complete install kit for the standard or RetroAchievements edition |
+| Rolling Release | `release-riptopl-attempt<run>`, `release-ra-attempt<run>` | The complete install kit for the standard or [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) edition |
 | Rolling Release | `variant-<edition>-<configuration>-attempt<run>` | One configuration build (ELF, manifest and licences); the VARIANTS, DEBUG, BUGREPORT and RA-VARIANTS release zips are made from these |
 | ps2build-configurations | `configuration-<edition>-<configuration>-<gcc or llvm>` | Configuration build with its manifest, resolved definition and licenses, for the targets in the workflow matrix |
-| Rolling Release | `lite-<device>-attempt<run>`, `lite_ra-<device>-attempt<run>` | One standard or RA RiptOPLite build for its selected game device |
+| Rolling Release | `lite-batch-<edition>-<batch>-attempt<run>` | Modular RiptOPLite build batches; choose the feature code inside |
 | ps2build | `riptopl-ps2build-gcc`, `riptopl-ps2build-llvm` | The bare packed loader from the compiler gate, with `LICENSE-USMB2.txt` and `CREDITS` |
 
 Every loader embeds [usmb2](https://github.com/sahlberg/usmb2), by
@@ -35,7 +35,7 @@ loader/device, filesystem, selected core, changed settings, VMC state, PADEMU st
 error/stage and reproduction steps. Compare the same setup against a known-good build.
 Compilation and host tests are not a console pass.
 
-The Settings index and About both show the full running build identifier; a nonstandard
+The Settings screen and About both show the full running build identifier; a nonstandard
 configuration names itself there. See [release channels and packaging](../ROLLING_RELEASE.md),
 [the release guide](https://nathanneurotic.github.io/RiptOPL/releases.html) and
 [troubleshooting](https://nathanneurotic.github.io/RiptOPL/troubleshooting.html).
@@ -78,10 +78,20 @@ page appears at all within 20 seconds of a freeze, the main CPU itself stopped, 
 reporting too. A game that closes its controller port for more than 15 seconds gets the page too:
 say so if the page appears while the game was still fine.
 
+If the I/O processor crashed (an address error, a bus error...), the page says so in orange right
+under the game: `IOP CRASH CODE 4: ADDRESS ERROR ON LOAD`, the module and offset it crashed at and
+its caller (`AT SPU2_SYN+87EC CALLER SPU2_SYN+8C10`), and for an address error the address it tried.
+CDVDMAN installs the IOP's default exception handler in this build: on a crash it writes those values
+into the same record and stops the I/O processor there. Module names use the last cached module list;
+if unavailable, the page shows the raw address. The photo is enough even though the file
+cannot be saved. `RIPTFRZ.TXT` has them as an `iop_crash` line when it can be written. This is
+[WizardDeliki](https://github.com/WizardDeliki)'s diagnostic, the one that found the Tales of the Abyss
+crash (#185).
+
 If the combo does nothing, report that and confirm Compatibility Mode 6 was off. An unresponsive
 combo alone does not establish a main-CPU freeze: IGR can be disabled or fail to detect input.
 Compatibility Mode 6 turns IGR off, so it also turns this report off. The configuration is
-otherwise a normal RiptOPL build; it is refused for RetroAchievements, which runs
+otherwise a normal RiptOPL build; it is refused for [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)), which runs
 IGR from VBLANK.
 
 ## Favorites and automatic VMC failure recovery

@@ -21,6 +21,7 @@
 #include <smem.h>
 #include <smod.h>
 #include <stdbool.h>
+#include "coreconfig.h"
 
 
 #ifdef __EESIO_DEBUG
@@ -64,24 +65,6 @@ extern u32 g_compat_mask;
 #define COMPAT_MODE_6 0x20
 #define COMPAT_MODE_7 0x40
 #define COMPAT_MODE_8 0x80
-
-enum GAME_MODE {
-    BDM_ILK_MODE,
-    BDM_M4S_MODE,
-    BDM_USB_MODE,
-    BDM_HDD_MODE,
-    ETH_MODE,
-    HDD_MODE,
-    MMCE_MODE,
-    HTTP_MODE,
-#ifdef RETROACHIEVEMENTS
-    DISC_MODE,
-#endif
-    BDM_CF_MODE = 32,
-    BDM_UDP_MODE,    // OPL-core UDPBD game: smap_udpbd after the reset
-    BDM_UFS_MODE,    // OPL-core UDPFS (block) game: udpfs_smap + udpfs_ministack + udpfs_bd after the reset
-    UDPFS_FILE_MODE, // OPL-core UDPFS Files game: udpfs_smap + udpfs_ministack + udpfs_fhi after the reset
-};
 
 extern int EnableDebug;
 extern void BlinkColour(u8 x, u32 colour, u8 forever);

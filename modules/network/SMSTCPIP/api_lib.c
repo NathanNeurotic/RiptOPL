@@ -469,21 +469,26 @@ netconn_recv(struct netconn *conn)
         buf->fromport = 0;
         buf->fromaddr = NULL;
 
-        /* Let the stack know that we have taken the data. */
+        /* Let the stack know that we have taken the data. With core locking,
+           tcpip_apimsg dispatches synchronously under the core mutex: the
+           message need not come from the shared pool for each TCP buffer. */
+#if LWIP_TCPIP_CORE_LOCKING
+        struct api_msg local_msg;
+        msg = &local_msg;
+#else
         if ((msg = memp_malloc(MEMP_API_MSG)) == NULL) {
             conn->err = ERR_MEM;
             return buf;
         }
+#endif
         msg->type = API_MSG_RECV;
         msg->msg.conn = conn;
-        if (buf != NULL) {
-            msg->msg.msg.len = buf->p->tot_len;
-        } else {
-            msg->msg.msg.len = 1;
-        }
+        msg->msg.msg.len = len;
         api_msg_post(msg);
 
+#if !LWIP_TCPIP_CORE_LOCKING
         memp_free(MEMP_API_MSG, msg);
+#endif
     } else {
         sys_mbox_fetch(conn->recvmbox, (void **)&buf);
         SYS_ARCH_DEC(conn->recv_avail, buf->p->tot_len);

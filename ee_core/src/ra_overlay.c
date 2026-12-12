@@ -371,6 +371,9 @@ void RA_OverlayOnVblank(unsigned int frames)
         RA_PulseOnVblank(frames);
         return;
     }
+    /* Plays a pulse started below for a card this display cannot take. Its own
+       event buffer gets nothing in card mode, so otherwise it does nothing. */
+    RA_PulseOnVblank(frames);
     unsigned int generation = e->seq;
     if (e->magic == RA_EVENT_MAGIC && generation != ra_ovl_seen && e->commit == generation) {
         struct ra_event notice = *e;
@@ -406,7 +409,15 @@ void RA_OverlayOnVblank(unsigned int frames)
         ra_ovl_running = 0;
         return;
     }
-    /* Unavailable display/path: retry later without changing PMODE/BGCOLOR. */
-    draw_card();
+    /* A busy GIF path returns 1 and is retried next frame. 0 means this display
+       cannot take a card at all (no tracked framebuffer, an unsupported format or
+       size): show the unlock as the gold pulse instead of nothing. The pulse
+       blends circuit 1 against BGCOLOR with circuit 2 off, so a game that shows
+       circuit 2 keeps its picture and gets no notice. */
+    if (!draw_card()) {
+        ra_ovl_running = 0;
+        if (!(GSMSourceGSRegs.pmode & 2))
+            RA_PulseStart(frames);
+    }
 }
 #endif

@@ -56,7 +56,7 @@ block driver (`329e2bb43287e16af16c4dde1c614e2662c24468`), retaining notices and
 license. Its manager corrections also apply to POPStarter's embedded
 copy. Native OPL embeds this build. Standard Neutrino packaging replaces
 **both** `iLinkman.irx` and `IEEE1394_bd_mini.irx` and verifies the copies.
-The RetroAchievements ORBIT package remains a separate runtime and is not
+The [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) ORBIT package remains a separate runtime and is not
 the standard-kit report under investigation.
 
 POPStarter's combined driver must be rebuilt in the pinned PS2DEV container,

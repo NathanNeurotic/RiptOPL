@@ -183,14 +183,18 @@ int LoadOPLModule(int id, int mode, int arg_len, const char *args)
     int result;
     void *pointer;
     unsigned int size;
+#ifdef RETROACHIEVEMENTS
+    const int optional = (mode & OPL_MODULE_OPTIONAL) != 0 && (id == OPL_MODULE_ID_SMSTCPIP || id == OPL_MODULE_ID_SMAP);
+    mode &= ~OPL_MODULE_OPTIONAL;
+#endif
 
     if ((result = GetOPLModInfo(id, &pointer, &size)) == 0) {
         if (size > 0) {
             moduleStartResult = -1;
             result = LoadMemModule(mode, pointer, size, arg_len, args);
 #ifdef RETROACHIEVEMENTS
-            // raudp declines to stay resident when it cannot run; its caller frees the snapshot then.
-            if (id == OPL_MODULE_ID_RAUDP && result > 0 && moduleStartResult != 0)
+            // Optional network modules and raudp must actually stay resident.
+            if ((optional || id == OPL_MODULE_ID_RAUDP) && result > 0 && moduleStartResult != 0)
                 result = -1;
 #endif
             if (result < 1) { // El_isra: only check for MODLOAD errors for simplicity
@@ -201,7 +205,7 @@ int LoadOPLModule(int id, int mode, int arg_len, const char *args)
                 // The freeze report writer, raudp and igrmbox are optional: they must never trap the game in the OOM loop.
                 if (result == -400
 #ifdef RETROACHIEVEMENTS
-                    && id != OPL_MODULE_ID_RAUDP
+                    && !optional && id != OPL_MODULE_ID_RAUDP
 #endif
 #ifdef INGAMEDIAG
                     && id != OPL_MODULE_ID_FREEZEDIAG

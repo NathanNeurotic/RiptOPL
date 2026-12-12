@@ -52,7 +52,7 @@ struct ra_snap
        of the frame without knowing the clock. */
     unsigned int read_cycles;
     unsigned int frame_cycles;
-    unsigned int pad[2];
+    unsigned int pad[2]; /* pad[0]: xeRAbora patch status, zero or writes plus one */
     /* followed by bytes bytes of values, then the trailer word */
 };
 

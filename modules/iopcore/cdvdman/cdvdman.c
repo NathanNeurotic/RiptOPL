@@ -128,6 +128,7 @@ static int cdvdman_debug_print_flag = 0;
 unsigned char sync_flag;
 unsigned char cdvdman_cdinited = 0;
 static unsigned int ReadPos = 0; /* Current buffer offset in 2048-byte sectors. */
+static u32 SeekNextLsn = 0;      /* Where the last read ended, for IOPCORE_COMPAT_SEEK_DELAY. */
 
 #ifdef __USE_DEV9
 static int POFFThreadID;
@@ -547,6 +548,15 @@ static int cdvdman_read_sectors(u32 lsn, unsigned int sectors, void *buf)
             return SCECdErREAD;
         }
     }
+
+    /* WizardDeliki's Tales of the Abyss fix (#185), enabled by the title list or Mode 9:
+       wait 100 ms if the read starts more than 32 sectors from the previous read's end. */
+    if (cdvdman_settings.common.flags & IOPCORE_COMPAT_SEEK_DELAY) {
+        const u32 distance = lsn >= SeekNextLsn ? lsn - SeekNextLsn : SeekNextLsn - lsn;
+        if (distance > 32)
+            DelayThread(100 * 1000);
+    }
+    SeekNextLsn = lsn + sectors;
 
     cdvdman_stat.err = SCECdErNO;
     for (ptr = buf, remaining = sectors; remaining > 0;) {

@@ -125,7 +125,8 @@ jobs:
           case "$PS2BUILD_TOOLCHAIN" in llvm) world=packages-llvm/world ;; *) world=packages/world ;; esac
           for package in ogg vorbis; do
             case "$package" in ogg) pinned=$OGG_VERSION ;; *) pinned=$VORBIS_VERSION ;; esac
-            installed=$(cat "$PS2DEV_INSTALL_DIR/$world/$package/.release" 2>/dev/null || true)
+            # .release is "version source" (tools/install_ports.py); only the version is compared.
+            installed=$(cut -d' ' -f1 "$PS2DEV_INSTALL_DIR/$world/$package/.release" 2>/dev/null || true)
             if [ -z "$pinned" ] || [ "$installed" != "$pinned" ]; then
               echo "::error::$package ${installed:-(none)} is installed, not the pinned ${pinned:-(none)} (the official host probably failed, and no ps2build-mirror release holds it yet), so the SDK is not cached. The pull request waits for the next run."
               exit 1

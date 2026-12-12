@@ -1,9 +1,9 @@
 {
   "repository": "danielnuld/nuld",
-  "tag": "v1.2.14",
-  "source_commit": "dd27a63006030ce07b31327b5cdeaedc09865d2b",
-  "asset": "NULD-v1.2.14.zip",
-  "sha256": "dd2b8b8c56340cf37991514f95ad2dd7159dd098dec2370924a21d0967bf3a03",
+  "tag": "v1.4",
+  "source_commit": "2b48c6f44311a74a21c6404d75f1a39b29297d59",
+  "asset": "NULD-v1.4.zip",
+  "sha256": "4a063f557464edf29dcdfb15644b2328cad9d5d32d5ea9011575ae67cebe68d0",
   "snapshot_bytes_max": 1216,
   "pointer_chains": false
 }

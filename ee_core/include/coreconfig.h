@@ -11,6 +11,33 @@
 #define EE_CORE_MAGIC_1 (0x4D616731)
 // #include "ee_core.h"
 
+// Shared loader-to-EE-core mode values. The launcher's source IDs have
+// different values, so keep the two enums in separate scopes there.
+#ifdef __cplusplus
+namespace eeCore
+{
+#endif
+enum GAME_MODE {
+    BDM_ILK_MODE,
+    BDM_M4S_MODE,
+    BDM_USB_MODE,
+    BDM_HDD_MODE,
+    ETH_MODE,
+    HDD_MODE,
+    MMCE_MODE,
+    HTTP_MODE,
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
+    DISC_MODE,
+#endif
+    BDM_CF_MODE = 32,
+    BDM_UDP_MODE,    // OPL-core UDPBD game: smap_udpbd after the reset
+    BDM_UFS_MODE,    // OPL-core UDPFS (block) game: udpfs_smap + udpfs_ministack + udpfs_bd after the reset
+    UDPFS_FILE_MODE, // OPL-core UDPFS Files game: udpfs_smap + udpfs_ministack + udpfs_fhi after the reset
+};
+#ifdef __cplusplus
+}
+#endif
+
 struct GsmConfig_t
 {
     s16 interlace;
@@ -138,7 +165,19 @@ struct EECoreConfig_t
        it blinks grey first, as for a menu that was not there to run (padhook.c IGR_Thread, docs/IGR.md). */
     int IgrMenuNoRoom;
 #endif
+    /* The launcher's module-storage stack, or NULL. Before the first SetupThread,
+       the EE core resolves NULL to its own fallback unless Mode 6 disables IGR. */
+    void *igrStack;
+#ifdef RETROACHIEVEMENTS
+    const struct ra_patch *raPatches;
+    u32 raPatchCount;
+    u32 raPatchOffset;
+#endif
+    /* Packed per-ELF .pnach place=0/2 patch blob copied into ModuleStorage (#454), or NULL. */
+    const void *pnachBlob;
 };
+
+#define EECORE_IGR_STACK_BYTES (4 * 1024)
 
 #define USE_LOCAL_EECORE_CONFIG struct EECoreConfig_t *config = &g_ee_core_config;
 extern struct EECoreConfig_t g_ee_core_config;

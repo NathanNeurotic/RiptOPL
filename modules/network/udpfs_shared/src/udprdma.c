@@ -687,6 +687,15 @@ int udprdma_recv(udprdma_socket_t *socket, void *buffer, uint32_t size, uint32_t
                      socket->rx_received, socket->rx_buffer_size);
             socket->rx_buffer = NULL;
             socket->rx_hdr_buffer = NULL;
+            /* The session's first request was ACKed and never answered. udpfsd keeps a session across
+             * a reconnect, and while it expects packet 1 it takes the next session's packet 0 for a
+             * repeat of this one: ACKed, dropped, never answered, on every reconnect. One more packet
+             * moves it past 1, so that packet 0 starts a new session there. Message type 0 is one no
+             * server knows: it is ACKed and not answered. */
+            if (socket->tx_seq_nr == 1 && socket->rx_seq_nr_expected == 0) {
+                static const uint32_t no_message = 0;
+                _send_data(socket, &no_message, sizeof(no_message));
+            }
             socket->state = STATE_DISCONNECTED;
             return UDPRDMA_ERR_TIMEOUT;
         }

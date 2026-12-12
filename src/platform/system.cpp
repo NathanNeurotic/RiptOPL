@@ -11,6 +11,7 @@
 #endif
 
 #include <delaythread.h> // DelayThread for the bounded disc re-detect polls in sysLaunchDisc
+#include <stdint.h>
 #include <time.h>        // clock()/CLOCKS_PER_SEC -- the disc waits are budgeted by wall clock
 
 // Disc-probe budgets (issue #465). All are TOTAL wall-clock caps, not per-poll ones.
@@ -447,6 +448,8 @@ void sysReset(int modload_mask)
 #endif
 
     fileXioInit();
+    _libcglue_timezone_update_impl();
+    _libcglue_rtc_update_impl();
     poweroffInit();
     poweroffSetCallback(&poweroffHandler, NULL);
 }
@@ -805,7 +808,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
     int i, modcount;
     unsigned int curIrxSize, size_ioprp_image, total_size;
 
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
     if (!strcmp(mode_str, "DISC_MODE")) {
         // No emulated storage driver for the physical drive.
     } else
@@ -860,7 +863,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
     irxtable = (irxtab_t *)ModuleStorage;
     irxptr_tab = (irxptr_t *)((unsigned char *)irxtable + sizeof(irxtab_t));
     size_ioprp_image = size_IOPRP_img + size_cdvdman_irx + size_cdvdfsv_irx + size_eesync_irx + 256;
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
     if (!strcmp(mode_str, "DISC_MODE"))
         size_ioprp_image = patch_IOPRP_image_disc_size();
 #endif
@@ -872,7 +875,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
         LOG("IOPRP image allocation failed (%d bytes)\n", size_ioprp_image);
         size_ioprp_image = 0;
     } else {
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
         if (!strcmp(mode_str, "DISC_MODE"))
             size_ioprp_image = patch_IOPRP_image_disc(ioprp_image);
         else
@@ -922,10 +925,10 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
         irxptr_tab[modcount++].ptr = (void *)&pccf_game_irx;
     }
     if (modules & CORE_IRX_ILINK) {
-        irxptr_tab[modcount].info = size_iLinkman_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_ILINK);
-        irxptr_tab[modcount++].ptr = (void *)&iLinkman_irx;
-        irxptr_tab[modcount].info = size_IEEE1394_bd_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_ILINKBD);
-        irxptr_tab[modcount++].ptr = (void *)&IEEE1394_bd_irx;
+        irxptr_tab[modcount].info = size_iLinkman_sdk_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_ILINK);
+        irxptr_tab[modcount++].ptr = (void *)&iLinkman_sdk_irx;
+        irxptr_tab[modcount].info = size_IEEE1394_bd_sdk_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_ILINKBD);
+        irxptr_tab[modcount++].ptr = (void *)&IEEE1394_bd_sdk_irx;
     }
     if (!(modules & CORE_IRX_MMCE) && ((modules & (CORE_IRX_MX4SIO | CORE_IRX_VMC)) PADEMU_ARG)) {
         // MMCE must hook the game's own SIO2MAN; preloading the SDK copy can strand its SIO2 lock.
@@ -961,10 +964,14 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
         irxptr_tab[modcount].info = size_udpfs_fhi_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_UDPFS_FHI);
         irxptr_tab[modcount++].ptr = (void *)&udpfs_fhi_irx;
     }
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
     if (!strcmp(mode_str, "DISC_MODE") && (modules & CORE_IRX_ETH)) {
         irxptr_tab[modcount].info = size_ps2dev9_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_DEV9);
         irxptr_tab[modcount++].ptr = (void *)&ps2dev9_irx;
+    }
+    // PADEMU is built with USE_SMSUTILS and fails to link (-200) without it. The disc path has no
+    // OPL CDVDMAN to provide it, so it is packed here whenever PADEMU or the network needs it.
+    if (!strcmp(mode_str, "DISC_MODE") && ((modules & CORE_IRX_ETH) PADEMU_ARG)) {
         irxptr_tab[modcount].info = size_smsutils_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_SMSUTILS);
         irxptr_tab[modcount++].ptr = (void *)&smsutils_irx;
     }
@@ -1008,6 +1015,14 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
 
 #ifdef PADEMU
     if (gEnablePadEmu) {
+#ifdef RETROACHIEVEMENTS
+        // The network gamepad: raudp's export 5 feeds it. ee_core still loads USBD for any pad
+        // emulator and the game's USBD stays faked, exactly as for the USB source.
+        if ((gPadEmuSettings & 0xFF) == PADEMU_SOURCE_NET) {
+            irxptr_tab[modcount].info = size_net_pademu_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_PADEMU);
+            irxptr_tab[modcount++].ptr = (void *)&net_pademu_irx;
+        } else
+#endif
         if (gPadEmuSettings & 0xFF) {
             irxptr_tab[modcount].info = size_bt_pademu_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_PADEMU);
             irxptr_tab[modcount++].ptr = (void *)&bt_pademu_irx;
@@ -1043,7 +1058,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
 #endif
 #endif
 
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
     if (strcmp(mode_str, "DISC_MODE") != 0)
 #endif
         modcount += addIopPatch(mode_str, startup, &irxptr_tab[modcount]);
@@ -1385,7 +1400,60 @@ int sysAddHistoryRecord(const char *filename)
 #endif
 }
 
-void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdvdman_irx, void **cdvdman_irx, int size_mcemu_irx, void **mcemu_irx, int EnablePS2Logo, unsigned int compatflags)
+static void *sysReserveIgrStack(void *storage, unsigned int &size, unsigned int limit, unsigned int compatflags)
+{
+    if ((compatflags & COMPAT_MODE_6) || storage != (void *)OPL_MOD_STORAGE)
+        return NULL;
+
+    const uintptr_t end = (uintptr_t)storage + size;
+    if (end > limit || limit - end < EECORE_IGR_STACK_BYTES)
+        return NULL;
+
+    size += EECORE_IGR_STACK_BYTES;
+    return (void *)end;
+}
+
+static char sysCoreGameMode(const char *mode)
+{
+    static const struct
+    {
+        const char *name;
+        eeCore::GAME_MODE value;
+    } modes[] = {
+        { "BDM_ILK_MODE", eeCore::BDM_ILK_MODE },
+        { "BDM_M4S_MODE", eeCore::BDM_M4S_MODE },
+        { "BDM_USB_MODE", eeCore::BDM_USB_MODE },
+        { "BDM_CF_MODE", eeCore::BDM_CF_MODE },
+        { "BDM_ATA_MODE", eeCore::BDM_HDD_MODE },
+        { "BDM_UDP_MODE", eeCore::BDM_UDP_MODE },
+        { "BDM_UFS_MODE", eeCore::BDM_UFS_MODE },
+        { "UDPFS_MODE", eeCore::UDPFS_FILE_MODE },
+        { "HTTP_MODE", eeCore::HTTP_MODE },
+        { "ETH_MODE", eeCore::ETH_MODE },
+        { "HDD_MODE", eeCore::HDD_MODE },
+        { "MMCE_MODE", eeCore::MMCE_MODE },
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
+        { "DISC_MODE", eeCore::DISC_MODE },
+#endif
+    };
+    for (const auto &entry : modes) {
+        if (strcmp(entry.name, mode) == 0)
+            return entry.value;
+    }
+    return eeCore::BDM_ILK_MODE;
+}
+
+// Settings > Advanced > Debug Colors: show how far a launch got after OPL's last frame. The display
+// circuits go off so the GS background colour fills the screen; ee_core's own debug colours follow.
+void sysLaunchMark(unsigned int bgr)
+{
+    if (!gEnableDebug)
+        return;
+    *(volatile u64 *)0x12000000 = 0;   // GS PMODE: both read circuits off
+    *(volatile u64 *)0x120000E0 = bgr; // GS BGCOLOR, 0xBBGGRR
+}
+
+void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdvdman_irx, void **cdvdman_irx, int size_mcemu_irx, void **mcemu_irx, int EnablePS2Logo, unsigned int compatflags, const char *discBootPath)
 {
     unsigned int modules, ModuleStorageSize;
     void *ModuleStorage, *ModuleStorageEnd;
@@ -1395,9 +1463,17 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     elf_pheader_t *eph;
     void *pdata;
     int argc, i;
-    char ElfPath[32];
+    char ElfPath[8 + 64 + 2 + 1]; // cdrom0:\ + executable + ;1, or BOOT2 verbatim
     char *argv[4];
     void *eeloadCopy, *initUserMemory;
+
+    const int pathLen = discBootPath != NULL
+                            ? snprintf(ElfPath, sizeof(ElfPath), "%s", discBootPath)
+                            : snprintf(ElfPath, sizeof(ElfPath), "cdrom0:\\%s;1", filename);
+    if (pathLen < 0 || pathLen >= (int)sizeof(ElfPath)) {
+        LOG("sysLaunchLoaderElf: boot path too long: %s\n", filename);
+        return;
+    }
 
     diagLog("launch: OPL core, %s, %s, logo %d, compat 0x%x", mode_str, filename, EnablePS2Logo, compatflags);
 
@@ -1412,6 +1488,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
         strncpy(gExitPath, "Browser", sizeof(gExitPath));
 
     // Disable sound effects via libsd, to prevent some games with improper initialization from inadvertently using digital effect settings from other software.
+    sysLaunchMark(LAUNCH_MARK_LOADER);
     LOG("[CLEAREFFECTS]:\n");
     sysLoadModuleBuffer(&cleareffects_irx, size_cleareffects_irx, 0, NULL);
 
@@ -1443,7 +1520,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 #endif
     }
 
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
     const int discMode = !strcmp(mode_str, "DISC_MODE");
 #else
     const int discMode = 0;
@@ -1467,9 +1544,16 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     /* ee_core's RetroAchievements buffers live at the end of module storage,
        not in its .bss -- see EECoreConfig_t.raWorkArea. ModuleStorageSize is
        64-byte aligned, so the area is too. Same gate as the network modules:
-       an untracked game reserves nothing. */
+       an untracked game reserves nothing. When the in-game menu overlay will
+       share the default storage block, keep optional experimental cards below
+       IGROVL_BASE so they fall back to the pulse instead of displacing the menu. */
     void *raWorkArea = NULL;
-    unsigned int raWorkBytes = sysModeHasNoRATelemetry(mode_str) ? 0 : host::launch().raWorkBytes((u8 *)ModuleStorage + ModuleStorageSize);
+    unsigned int raCardLimit = 0;
+#ifdef IGR_OVERLAY
+    if (gIgrMenu && !(compatflags & COMPAT_MODE_6) && ModuleStorage == (void *)OPL_MOD_STORAGE)
+        raCardLimit = IGROVL_BASE;
+#endif
+    unsigned int raWorkBytes = sysModeHasNoRATelemetry(mode_str) ? 0 : host::launch().raWorkBytes((u8 *)ModuleStorage + ModuleStorageSize, raCardLimit);
     if (raWorkBytes > 0) {
         raWorkArea = (u8 *)ModuleStorage + ModuleStorageSize;
         ModuleStorageSize += (raWorkBytes + 0x3F) & ~0x3F;
@@ -1479,8 +1563,8 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 #ifdef IGR_MENU
     /* The in-game menu's CHEATS page (ee_core igrmenu.c): every cheat of the game's file goes after the modules,
        for the whole game, as RIPPS2 carries its menu's data. Only at the default address and only below 0xD0000
-       (above it some games keep data, see ee_core/linkfile): a game moved lower (mod_storage_location_list) or a
-       storage too full for it gets the menu without the page, and its cheats run as ticked before the launch. */
+       (above it some games keep data, see ee_core/linkfile). With relocated or full storage the menu has no
+       CHEATS page, and cheats run as ticked before the launch. */
     if (ModuleStorage == (void *)OPL_MOD_STORAGE && !(compatflags & COMPAT_MODE_6)) {
         u8 *at = (u8 *)ModuleStorage + ModuleStorageSize;
 #ifdef IGR_OVERLAY
@@ -1496,6 +1580,27 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     } else
         host::launch().igrCheatsPlace(NULL, 0); // no page (or Mode 6): clear any block left from before
 #endif
+
+    {
+        u8 *at = (u8 *)ModuleStorage + ModuleStorageSize;
+        u32 top;
+        if (ModuleStorage == (void *)OPL_MOD_STORAGE) {
+#ifdef IGR_OVERLAY
+            top = (gIgrMenu && !(compatflags & COMPAT_MODE_6)) ? IGROVL_BASE : 0xD0000;
+#else
+            top = 0xD0000;
+#endif
+        } else {
+            top = ((u32)ModuleStorage < 0x00100000u) ? 0x00100000u : 0x02000000u;
+        }
+        unsigned int room = (u32)at < top ? top - (u32)at : 0;
+        unsigned int bytes = discMode ? 0 : host::launch().pnachBlobPlace(at, room);
+        if (discMode)
+            host::launch().pnachBlobPlace(NULL, 0);
+        ModuleStorageSize += (bytes + 0x3F) & ~0x3F;
+        if (bytes > 0)
+            LOG("PNACH blob: %u bytes at %p (room %u)\n", bytes, at, room);
+    }
 
 #ifdef IGR_OVERLAY
     /* The menu's ACHIEVEMENTS page (RIPPS2 build 94): the game's locked achievements as RA/<startup>.ach had them, in
@@ -1523,13 +1628,29 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     if (gIgrMenu && !(compatflags & COMPAT_MODE_6) && ModuleStorage == (void *)OPL_MOD_STORAGE &&
         (u32)ModuleStorage + ModuleStorageSize <= IGROVL_BASE)
         igrOvlPlaced = sysPlaceIgrOverlay();
-    if (igrOvlPlaced) {
-        ModuleStorageSize = IGROVL_BASE + IGROVL_SIZE - (u32)ModuleStorage;
+    if (igrOvlPlaced)
         LOG("IGR menu overlay at 0x%x\n", IGROVL_BASE);
-    } else if (gIgrMenu && !(compatflags & COMPAT_MODE_6))
+    else if (gIgrMenu && !(compatflags & COMPAT_MODE_6))
         LOG("IGR menu overlay not placed, module storage %p-%p\n", ModuleStorage, (u8 *)ModuleStorage + ModuleStorageSize);
 #endif
 
+    // The worker uses spare room after the existing launch data and below any
+    // placed overlay. With moved or full storage, crt0 reserves its fallback.
+    unsigned int igrStackLimit = 0xD0000;
+#ifdef IGR_OVERLAY
+    if (igrOvlPlaced)
+        igrStackLimit = IGROVL_BASE;
+#endif
+    void *igrStack = sysReserveIgrStack(ModuleStorage, ModuleStorageSize, igrStackLimit, compatflags);
+    if (igrStack != NULL)
+        LOG("IGR stack: %u bytes at %p\n", (unsigned int)EECORE_IGR_STACK_BYTES, igrStack);
+    else if (!(compatflags & COMPAT_MODE_6))
+        LOG("IGR stack: using the EE-core fallback\n");
+
+#ifdef IGR_OVERLAY
+    if (igrOvlPlaced)
+        ModuleStorageSize = IGROVL_BASE + IGROVL_SIZE - (u32)ModuleStorage;
+#endif
     ModuleStorageEnd = (void *)((u8 *)ModuleStorage + ModuleStorageSize);
 
     // NB: LOADER.ELF is embedded
@@ -1583,6 +1704,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     config->magic[1] = EE_CORE_MAGIC_1;
 
     snprintf(config->ExitPath, sizeof(config->ExitPath), "%s", gExitPath);
+    config->GameMode = sysCoreGameMode(mode_str);
     snprintf(config->GameModeDesc, sizeof(config->GameModeDesc), "%s", mode_str);
 
     config->EnableDebug = gEnableDebug;
@@ -1612,7 +1734,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 
 
 #ifdef PADEMU
-    config->EnablePadEmuOp = !discMode && gEnablePadEmu;
+    config->EnablePadEmuOp = gEnablePadEmu; // carried into DISC_MODE too, not only ISO launches
     config->PadEmuSettings = (unsigned int)(gPadEmuSettings >> 8);
     config->PadMacroSettings = (unsigned int)(gPadMacroSettings);
 #endif
@@ -1633,6 +1755,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 
     config->ModStorageStart = ModuleStorage;
     config->ModStorageEnd = ModuleStorageEnd;
+    config->igrStack = igrStack;
 
     snprintf(config->GameID, sizeof(config->GameID), "%s", filename);
 
@@ -1664,6 +1787,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     // Scan through the ELF's program headers and copy them into RAM, then
     // zero out any non-loaded regions.
 
+    sysLaunchMark(LAUNCH_MARK_EECORE_COPY);
     FlushCache(0);
     FlushCache(2);
 
@@ -1694,7 +1818,6 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
         }
     }
 
-    snprintf(ElfPath, sizeof(ElfPath), "cdrom0:\\%s;1", filename);
     argv[argc] = ElfPath;
     argc++;
 
@@ -1708,11 +1831,13 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     LOG("Leaving OPL GUI, starting eecore = 0x%08X \n", (u32)eh->entry);
 
     // Let's go.
+    sysLaunchMark(LAUNCH_MARK_RPC_EXIT);
     fileXioExit();
     SifExitRpc();
 
     FlushCache(0);
     FlushCache(2);
 
+    sysLaunchMark(LAUNCH_MARK_EXEC);
     ExecPS2((void *)eh->entry, NULL, argc, argv);
 }

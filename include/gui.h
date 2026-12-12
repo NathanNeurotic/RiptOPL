@@ -27,6 +27,7 @@ struct gui_update_t
     {
         menu_item_t *menu;
         submenu_list_t **subMenu;
+        bool preserveSelection; // late CFG title sort must keep the current row
     } menu;
 
     union
@@ -131,7 +132,7 @@ int guiCancelIcon(void);
 void guiUpdateScrollSpeed(void);
 void guiUpdateScreenScale(void);
 
-void guiDrawBGPlasma();
+void guiDrawBGPlasma(bool animate = true);
 void guiDrawAmbientEffects();
 #include "include/uidraw.h" // the hint helpers moved out of gui.cpp
 void guiDrawSubMenuHints(void);
@@ -148,6 +149,7 @@ int guiNeutrinoPathHandler(char *text, int maxLen);
 int guiPopstarterPathHandler(char *text, int maxLen);
 int guiExitPathHandler(char *text, int maxLen);
 int guiNfsExportHandler(char *text, int maxLen);
+int guiNfsEmberExportHandler(char *text, int maxLen);
 int guiShowNeutrinoArgsConfig(char *argsBuf, int bufSize); // 1 when the saved args changed
 // The usual IGR combo as PAD_* bits: L1 + L2 + R1 + R2 + Start + Select.
 #define IGR_COMBO_DEFAULT_MASK 0x0F09
@@ -165,6 +167,10 @@ int guiNeutrinoArgsAta1Handler(char *text, int maxLen);
 int guiNeutrinoArgsExtraHandler(char *text, int maxLen);
 int guiShowNetConfig(void);
 int guiShowDateTime(void); // 1 when the console clock was set
+// Local {year, month, day, hour, minute, second} from the console clock and the Date and Time zone. 0 when unreadable.
+int guiClockLocalNow(int t[6]);
+// The console's temperature in tenths of a degree Celsius, from the CD/DVD controller's sensor. 0 when unreadable.
+int guiConsoleTemperature(int *tenths);
 
 
 // 1 when a network stack is resident and the saved protocol is NOT the one running -- i.e. the
@@ -186,6 +192,8 @@ void guiCheckNotifications(int checkTheme, int checkLang);
 // GUI thread only, outside a frame bracket. Draws immediately before a synchronous action,
 // then keeps the feedback visible for three seconds, independently of courtesy notifications.
 void guiShowToast(const char *text, int iconId = -1);
+// Localize a notice on the GUI thread. Automatic notices wait for the main loop.
+void guiShowToastId(int strId);
 // Draws the current toast, if its three seconds are not up, inside a frame (dialogs call it so a toast raised from a
 // settings page stays readable).
 void guiDrawToast(void);
@@ -203,22 +211,31 @@ void guiDrawToast(void);
 // write; only a genuinely stuck device (which would otherwise freeze the GUI forever on "Saving...")
 // reaches it, after which the caller falls into its normal failure path ("Error saving settings").
 constexpr int OPL_DEFERRED_IO_TIMEOUT_MS = 30000;
-void guiHandleDeferedIO(int *ptr, const char *message, int type, void *data, int timeoutMs);
+// updateStatus supplies the text for a plain status frame. Returning false leaves the wait;
+// the worker still clears *ptr.
+// A status callback for guiHandleDeferedIO that shows message with the seconds waited so far.
+// Call guiWaitSecondsBegin(message) just before the wait.
+void guiWaitSecondsBegin(const char *message);
+bool guiWaitSecondsStatus(char *text, int size);
+enum class DeferredIoStart;
+DeferredIoStart guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs,
+                                   bool (*updateStatus)(char *, int) = nullptr, bool updaterWait = false);
 
 void guiGameHandleDeferedIO(int *ptr, struct UIItem *ui, int type, void *data);
 
 /** Renders a single frame with a specified message on the screen
  */
-void guiRenderTextScreen(const char *message);
-/* Launch/exit handoff progress: message over a bar at step of GUI_HANDOFF_STEPS, drawn frames times.
-   The last one drawn stays on screen until the next program sets up the GS. The last step is the
-   next program's own start, so deinit() never fills the bar. */
-#define GUI_HANDOFF_STEPS 4
-void guiRenderHandoffStep(const char *message, int step, int frames);
+void guiRenderTextScreen(const char *message, bool drawMenu = true, bool updaterWait = false);
+/* Launch/exit handoff: a black screen with a small spinner in the bottom-right corner, turned a quarter per
+   step (0 to 3), drawn frames times. The last one drawn stays on screen until the next program sets up the GS. */
+void guiRenderHandoffStep(int step, int frames);
 /* Main-thread-only fade before an explicit display-mode change. */
 void guiFadeCurrentScreenToBlack(void);
 /* Main-thread launch-only ambient convergence followed by the ordinary fade. */
 void guiPlayLaunchTransition(void);
+void guiMarkLaunchTransitionPlayed(int played);
+int guiConsumeLaunchTransition(void);
+void guiFadeViewContent(int fadeOut);
 
 /** Display the visual GameID barcode (CosmicScale scheme) for Pixel FX / RetroGEM / PS2Digital
  *  HDMI auto-profiles. No-op unless gApplyGameID is set. Call just before launching a game.

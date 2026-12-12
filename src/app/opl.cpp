@@ -53,6 +53,7 @@
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
 #ifdef RETROACHIEVEMENTS
 #include "include/rabadge.h" // RA: "tracked game" badge in the list
+#include "include/ranet.h"   // RA: the menu's network gamepad starts and stops with the loader
 #endif
 
 #include "include/cheatman.h"
@@ -109,10 +110,17 @@ static unsigned int frameCounter;
 // Per-mode background-rescan throttle (Fix B): the every-frame (updateDelay==0) device rescans
 // enumerate the SIO2/mass bus; space them by a minimum wall-clock interval so they don't run
 // unthrottled. A real device change bypasses the throttle via bdmGetGeneration().
-// A BDM slot that has never held a device is probed this many times less often than one that has.
-// Its probe is only a missed-event net; a present device keeps the full cadence so removal is still
-// noticed promptly.
-constexpr int BDM_EMPTY_SLOT_PROBE_RATIO = 8;
+// Spread the missed-attach checks across idle ticks. A hotplug still checks every slot.
+static unsigned int lastAutoRefresh[MODE_COUNT];
+static unsigned int lastGeneralRefresh;
+static int emptyProbeSlot;
+
+static void resetRefreshFrames()
+{
+    frameCounter = lastGeneralRefresh = 0;
+    emptyProbeSlot = BDM_MODE;
+    memset(lastAutoRefresh, 0, sizeof(lastAutoRefresh));
+}
 
 static clock_t lastBgRescan[MODE_COUNT];
 static unsigned int lastSeenBdmGeneration;
@@ -171,9 +179,11 @@ int gHttpServerIp[4];
 int gHttpPort;
 char gHttpBasePath[HTTP_BASE_PATH_MAX];
 char gNfsExport[NFS_EXPORT_MAX];
+char gNfsEmberExport[NFS_EXPORT_MAX];
 int gNfsWrites;
 char gPCShareNBAddress[17];
 char gPCShareName[32];
+char gPCEmberShareName[32];
 char gPCUserName[32];
 char gPCPassword[32];
 int gNetworkStartup;
@@ -234,6 +244,9 @@ int gEnableArtTar;                       // .tar art packs (item 45); no UI unti
 int gArtDelay;                           // inactivity frames before art loads; safe default until gate D tunes it
 int gEnableFolderNav;                    // folder browsing in game lists (item 34)
 unsigned char gDefaultPlasBlendColor[3]; // plasma gradient low end; black = historical look
+unsigned char gDefaultPanelColor[3];
+int gPanelColorSet;
+int gPanelOpacity = 100;
 volatile int gLastSaveErrno = 0;
 // Set by guiHandleDeferedIO when it abandons a bounded wait: the request never ran, so any
 // error the caller would otherwise report against the target path is meaningless.
@@ -259,13 +272,14 @@ int gRABadgeSuffix;
 int gRAMode;
 int gRAHostIp[4];
 int gRAExperimentalCards;
+int gRANetPad;
 #endif
 int gEnableArt;
 int gEnableDiscArt;
 int gEnableLogoArt;
 int gWideScreen;
 int gFontSize = FONT_SIZE_DEFAULT;
-int gGlyphSet = 0; // GLYPH_SET_THEME
+int gGlyphSet = GLYPH_SET_WHITE; // a fresh configuration; a saved glyph_set (every build writes it) wins
 // Alternate Background: the theme's alt= pictures instead of its default= ones (themeviews.h).
 int gThemeAltBackground;
 // Boot Theme Wait: seconds the intro holds for a saved disk theme whose drive is not up yet (guisplash.cpp).
@@ -276,7 +290,9 @@ int gSelStyle = SEL_STYLE_COLOR | SEL_STYLE_CURSOR | SEL_STYLE_HIGHLIGHT;
 // User Wallpaper (Berion's request): wallpaper.png from the settings folder instead of the theme's background.
 int gThemeWallpaper;
 int gCoverShape = COVER_SHAPE_MIXED;
+int gPs1ArtNaming = PS1_ART_AUTO;
 int gCoverArt = COVER_ART_NORMAL;
+int gAppsArtSource = APPS_ART_SRC_APP;
 int gEnableAmbientEffects = 1;
 int gVMode; // 0 - Auto, 1 - PAL, 2 - NTSC
 int gXOff;
@@ -311,6 +327,9 @@ char gExitPath[256];
 int gExitMenu; // EXIT_MENU_*: where the main menu's Exit goes
 int gClockZone = CLOCK_ZONE_CONSOLE;
 int gClockSummer;
+int gShowClock;
+int gShowTemperature;
+int gCrtFilter;
 char gCustomSettingsPath[64];
 int gEnableDebug;
 int gPS2Logo;
@@ -323,6 +342,7 @@ char gMMCEPrefix[32];
 int gRememberLastPlayed;
 int KeyPressedOnce;
 static int gBootAwaitsInternalDrive; // Default Menu is HDD Games and the internal exFAT/FAT32 page is not up yet
+static int gBootAwaitsUdpbd;         // Default Menu is Network Games with UDPBD/UDPFS(BD) and massN: page is not up yet
 int gAutoStartLastPlayed;
 int RemainSecs, DisableCron;
 clock_t CronStart;
@@ -562,10 +582,11 @@ void initAllSupport(int force_reinit)
     guiSetBootStatus(_l(_STR_BOOT_SCANNING_BDM));
     if (gBootInProgress)
         guiRenderGreetingScreen();
-    bdmEnumerateDevices();
+    bdmEnumerateDevices(gBootInProgress);
     if (gBootInProgress)
         diagLog("boot: BDM start stage done (enabled drivers may still be loading in the background)");
 
+#if LITE_HAS_TCPIP
     guiSetBootStatus(_l(_STR_BOOT_SCANNING_NET));
     if (gBootInProgress)
         guiRenderGreetingScreen();
@@ -578,16 +599,20 @@ void initAllSupport(int force_reinit)
     initSupport(httpGetObject(0), HTTP_MODE, force_reinit);
     if (gBootInProgress)
         diagLog("boot: network start stage done (enabled drivers may still be loading in the background)");
+#endif
 
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
     guiSetBootStatus(_l(_STR_BOOT_SCANNING_HDD));
     if (gBootInProgress)
         guiRenderGreetingScreen();
     initSupport(hddGetObject(0), HDD_MODE, force_reinit);
+#endif
     initSupport(appGetObject(0), APP_MODE, force_reinit);
     initSupport(favGetObject(0), FAV_MODE, force_reinit);
     if (gBootInProgress)
         diagLog("boot: HDD, apps and favourites start stage done (enabled drivers may still be loading in the background)");
 
+#if LITE_HAS_MMCE_TOOLS
     guiSetBootStatus(_l(_STR_BOOT_SCANNING_MC));
     if (gBootInProgress)
         guiRenderGreetingScreen();
@@ -601,10 +626,21 @@ void initAllSupport(int force_reinit)
     // of deferring it to itemLaunchMMCE.
     if (gMMCEEnableGameID && !gBootInProgress)
         mmceArmGameIDTransport();
+#endif
+
+#ifdef RETROACHIEVEMENTS
+    // deinitAllSupport stopped the menu's network gamepad (NBD server, NIC swap): bring it back.
+    // Does nothing when it is already running or the setting is off.
+    if (!gBootInProgress)
+        raNetPadMenuStart();
+#endif
 }
 
 void deinitAllSupport(int exception, int modeSelected)
 {
+#ifdef RETROACHIEVEMENTS
+    raNetPadMenuStop(); // the menu's network gamepad lets go of its socket before any teardown
+#endif
     for (int i = 0; i < MODE_COUNT; i++) {
         if (list_support[i].support != NULL)
             moduleCleanup(&list_support[i], exception, modeSelected);
@@ -733,6 +769,7 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         }
     }
 
+    const unsigned int cfgScanGeneration = bdmGetGeneration();
     cfgTitleForget(mdl->support); // publish no titles before replacing the source rows
     clearMenuGameList(mdl);
     // An L3 transition is staged while the old submenu is still live. Commit only after that submenu
@@ -764,6 +801,13 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     // read the new game list
     struct gui_update_t *gup = NULL;
     int count = gsOf(mdl->support)->update(mdl->support);
+    // #565: which list sits under which title. One line per device list build, for DIAG.TXT.
+    if (!favPage && mdl->support->mode != APP_MODE) {
+        const char *root = gsOf(mdl->support)->hasPrefix() ? gsOf(mdl->support)->prefix(mdl->support) : NULL;
+        const char *first = count > 0 ? gsOf(mdl->support)->name(mdl->support, 0) : NULL;
+        diagLog("list: page %d \"%s\" from %s, %d rows, first \"%s\"", mdl->support->mode, _l(mdl->menuItem.text_id),
+                root != NULL && root[0] ? root : "-", count, first != NULL ? first : "");
+    }
     hiddenReload(mdl->support); // the device's hidden list, read with its games
 
 #ifdef RETROACHIEVEMENTS
@@ -772,13 +816,17 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     raBadgeRefresh(mdl->support, count);
 #endif
 
-    // CFG titles (when shown) must be in place before any row is queued, or the rows arrive with their
-    // file names and switch a moment later (CosmicScale saw it on every PS1/PS2 view switch). The titles
-    // this source showed before come from memory at once; only a list with rows memory cannot answer
-    // (its first visit after boot) waits for the CFG pass here. After the badges, which titles copy.
-    int titlesPending = cfgTitlePrefill(mdl->support, count) > 0;
-    if (titlesPending)
-        cfgTitleRefresh(mdl->support, count);
+    // Publish the PS1 rows with any remembered titles. Cold CFG and serial
+    // reads can run after the rows are visible.
+    const int listView = libListViewActive(mdl->support);
+    const bool deferTitles = listView == LIB_VIEW_PS1 ||
+                             (mdl->support->mode == UDPFS_MODE && listView == LIB_VIEW_MIXED);
+    const unsigned int cfgGeneration = bdmGetGeneration();
+    const bool reuseCfgTitles = cfgScanGeneration == cfgGeneration && viewTransition &&
+                                mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode);
+    const bool titlesPending = cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgGeneration) > 0;
+    if (titlesPending && !deferTitles)
+        cfgTitleRefresh(mdl->support, count, reuseCfgTitles);
 
     // Folder browsing: while inside a subfolder, show the breadcrumb ("Device: RPGs/SNES") as the page
     // title. folderGetSub() points at persistent static state, so the char* stays valid. At the device
@@ -896,11 +944,15 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         }
     }
 
-    // Complete the view transition before the optional slow per-game CFG pass.
+    const unsigned int lateCfgGeneration = bdmGetGeneration();
+    const bool generationChanged = cfgGeneration != lateCfgGeneration;
+    const bool reuseLateCfgTitles = reuseCfgTitles && !generationChanged && libViewCanReusePending(mdl->support->mode);
     if (viewTransition)
         libViewFinishPending(mdl->support->mode);
-    if (!titlesPending)
-        cfgTitleRefresh(mdl->support, count); // the rows already show remembered titles: this catches changes
+    if (generationChanged)
+        cfgTitlePrefill(mdl->support, count, false, lateCfgGeneration);
+    if (deferTitles || !titlesPending || generationChanged || (reuseCfgTitles && !reuseLateCfgTitles))
+        cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles);
 
     // The Favourites Recent stop is already in play order; sorting it would undo the point.
     if (gAutosort && !(mdl->support->mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT)) {
@@ -908,6 +960,7 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         if (gup) { // OOM: an unsorted list beats dereferencing NULL, same as the append loop above
             gup->menu.menu = &mdl->menuItem;
             gup->menu.subMenu = &mdl->subMenu;
+            gup->menu.preserveSelection = deferTitles && titlesPending;
             guiDeferUpdate(gup);
         }
     }
@@ -1026,14 +1079,10 @@ void menuUpdateHook()
     if (ioHasPendingRequests())
         return;
 
-    // Yield to cover art still on its way. The rescans below enqueue one device probe per BDM page
-    // onto the SAME single IO worker the art loads use, so without this gate a settle puts a batch
-    // of probes AHEAD of the covers the user is looking at -- and since the gate opens again on the
-    // next idle window, every scroll-and-stop cycle adds another batch and the art falls further
-    // behind (hardware: ~15 s to fill after a few cycles). Device detection loses nothing: this
-    // only defers a periodic rescan by the length of the art queue, and a real hotplug still comes
-    // through BdmGeneration below once art is idle. Matches the fork.
-    if (cacheHasPendingArt())
+    // Art has its own worker. A slow cover must not hide a real attach or removal.
+    // Keep periodic probes off the bus until the queue drains.
+    const bool artBusy = cacheHasPendingArt();
+    if (artBusy && bdmGetGeneration() == lastSeenBdmGeneration)
         return;
 
     // Steady-state probes additionally require REAL idleness (see the define): a tap gap passes the
@@ -1044,10 +1093,15 @@ void menuUpdateHook()
     // schedule updates of all the list handlers
     // Periodic background rescans. Both steady-state rescans enqueue standard requests and are
     // rendered with the unified busy overlay.
-    if (gAutoRefresh && longIdle) {
+    if (gAutoRefresh && longIdle && !artBusy) {
         for (i = 0; i < MODE_COUNT; i++) {
-            if ((list_support[i].support && list_support[i].support->enabled) && ((list_support[i].support->updateDelay > 0) && (frameCounter % list_support[i].support->updateDelay == 0)))
-                ioPutRequest(IO_MENU_UPDATE_DEFFERED, &list_support[i].support->mode);
+            item_list_t *support = list_support[i].support;
+            // The due frame can be busy with input, art or a previous scan. Keep it
+            // due until an idle frame accepts it, without catching up missed periods.
+            if (support && support->enabled && support->updateDelay > 0 &&
+                frameCounter - lastAutoRefresh[i] >= (unsigned int)support->updateDelay &&
+                ioPutRequest(IO_MENU_UPDATE_DEFFERED, &support->mode) == IO_OK)
+                lastAutoRefresh[i] = frameCounter;
         }
     }
 
@@ -1056,7 +1110,8 @@ void menuUpdateHook()
     // firing every MENU_GENERAL_UPDATE_DELAY frames. A genuine BDM device change (hotplug/removal
     // via BdmGeneration, or a Device-Settings apply) bypasses the throttle so detection stays
     // immediate.
-    if (frameCounter % MENU_GENERAL_UPDATE_DELAY == 0) {
+    if (frameCounter - lastGeneralRefresh >= MENU_GENERAL_UPDATE_DELAY) {
+        lastGeneralRefresh = frameCounter;
         unsigned int gen = bdmGetGeneration();
         int genChanged = (gen != lastSeenBdmGeneration);
         clock_t now = clock();
@@ -1071,7 +1126,13 @@ void menuUpdateHook()
         if (genChanged) {
             cacheInvalidateFailMemo();
             artIndexInvalidate();   // the listing is only as current as the device it was read from
+            bgmInvalidateDefault();
             vcdInvalidateGameIds(); // ...and neither is a PS1 disc id read off the old media
+            // Their lists are reusable only while the global lazy-ID memo remains valid.
+            for (int mode = 0; mode < MODE_COUNT; mode++) {
+                if (isMmceMode(mode) || mode == ETH_MODE || mode == UDPFS_MODE)
+                    libViewMarkDirty(mode);
+            }
         }
         // Consume the generation bump only if every hotplug-driven enqueue is ACCEPTED:
         // ioPutRequest can fail (queue blocked during teardown, allocation failure), and
@@ -1079,9 +1140,12 @@ void menuUpdateHook()
         // event a hotplug gets. Leaving the generation unconsumed makes the next 1 s tick retry
         // the whole event instead.
         int genConsumed = 1;
+        bool retryEmpty = false;
         for (i = 0; i < MODE_COUNT; i++) {
             if ((list_support[i].support && list_support[i].support->enabled) && (list_support[i].support->updateDelay == 0)) {
                 int mode = list_support[i].support->mode;
+                if (artBusy && (mode < BDM_MODE || mode > BDM_MODE_LAST))
+                    continue;
                 // elapsed form is single-wrap-safe; zero-initialized timestamp allows one immediate rescan.
                 // genChanged (hotplug / Device-Settings apply) deliberately requires NEITHER longIdle:
                 // it fires precisely BECAUSE a device changed, the scan populates a page the
@@ -1102,7 +1166,7 @@ void menuUpdateHook()
                 // "device replugged" the user sees while simply navigating, since those probes poke
                 // the USB stack for devices that are not there.
                 if (!genChanged && mode >= BDM_MODE && mode <= BDM_MODE_LAST && !bdmSlotEverConnected(mode) &&
-                    (frameCounter % (MENU_GENERAL_UPDATE_DELAY * BDM_EMPTY_SLOT_PROBE_RATIO)) != 0)
+                    mode != emptyProbeSlot)
                     continue;
 
                 if (genChanged || (longIdle && (now - lastBgRescan[mode]) >= MENU_BG_RESCAN_MIN_INTERVAL_TICKS)) {
@@ -1113,18 +1177,22 @@ void menuUpdateHook()
                         lastBgRescan[mode] = now;
                     else if (genChanged)
                         genConsumed = 0;
+                    else if (mode == emptyProbeSlot && !bdmSlotEverConnected(mode))
+                        retryEmpty = true;
                 }
             }
         }
         if (genConsumed)
             lastSeenBdmGeneration = gen;
+        if (longIdle && !genChanged && !retryEmpty)
+            emptyProbeSlot = emptyProbeSlot == BDM_MODE_LAST ? BDM_MODE : emptyProbeSlot + 1;
     }
 }
 
 void clearErrorMessage(void)
 {
     // reset the original frame hook
-    frameCounter = 0;
+    resetRefreshFrames();
     errorMessageStringId = -1;
     appendedErrorStringId = -1;
     guiSetFrameHook(&menuUpdateHook);
@@ -1276,6 +1344,9 @@ void clearErrorMessageIf(int strId)
 
 void reset(void)
 {
+#ifdef RETROACHIEVEMENTS
+    raNetPadMenuStop(); // no socket may outlive the IOP it lives on
+#endif
     sysReset(SYS_LOAD_MC_MODULES | SYS_LOAD_USB_MODULES | SYS_LOAD_ISOFS_MODULE);
     // The IOP lost every module; the sources' own "loaded" latches must forget them too, or the
     // next initAllSupport skips loading them (NBD server stop left iLink/MX4SIO/HDD/UDPBD dead).
@@ -1364,18 +1435,21 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     // The art worker stops STARTING reads first, so the fade's frames cannot let a queued cover hit
     // the device; nothing is released until cacheShutdownArtLoads() below, after the last menu frame.
     //
-    // The status screen is a progress bar in GUI_HANDOFF_STEPS (gui.h): 1 here, 2 when the drain is
-    // done, 3 when the modules are torn down. Step 3 is drawn into both buffers and is the last frame
-    // OPL draws; it stays up through the IOP reset and the game's load (guiRenderHandoffStep). It used
-    // to fade to black here instead, which left the whole load on a black screen.
+    // The status screen is black with the theme's loading icon (guiRenderHandoffStep, gui.h), one step
+    // along: 1 here, 2 when the drain is done, 3 when the modules are torn down. Step 3 is drawn into both
+    // buffers and is the last frame OPL draws; it stays up through the IOP reset and the game's load. A
+    // plain fade to black here left the whole load on a black screen that read as a freeze.
     cacheHoldArtStarts();
-    if (policy.launchTransition)
-        guiPlayLaunchTransition();
-    else
+    const int played = guiConsumeLaunchTransition();
+    if (policy.launchTransition) {
+        if (!played)
+            guiPlayLaunchTransition();
+    } else if (!played) {
         guiFadeCurrentScreenToBlack();
-    guiRenderHandoffStep(_l(_STR_PLEASE_WAIT), 1, 1);
+    }
+    guiRenderHandoffStep(1, 1);
     if (gLaunchDiag)
-        launchDiagMark(5); // "Please Wait" is up -- the io/art drain below runs next
+        launchDiagMark(5); // the handoff screen is up -- the io/art drain below runs next
 
     // Give up on the covers still QUEUED before draining. The drain waits on the ioman LIST, and the
     // worker keeps servicing it regardless of isIOBlocked, so without this the handoff pays for every
@@ -1403,7 +1477,7 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     ioBlockOpsTimed(1, gDeinitTerminal ? EXIT_IO_DRAIN_TICKS : LAUNCH_IO_DRAIN_TICKS);
 
     // Drain is finished: one step along before the device teardown.
-    guiRenderHandoffStep(_l(_STR_PLEASE_WAIT), 2, 1);
+    guiRenderHandoffStep(2, 1);
 
     // JOIN the art worker before anything unmounts a device under it. Its RESULT IS LOAD-BEARING and
     // used to be thrown away: a 0 means a thread is still inside a device read, and the teardown
@@ -1430,7 +1504,8 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     }
 
     // The last frame OPL draws (both buffers): it stays on screen until the next program sets up the GS.
-    guiRenderHandoffStep(_l(_STR_PLEASE_WAIT), 3, 2);
+    menuWatchHandoff();
+    guiRenderHandoffStep(3, 2);
     if (gLaunchDiag)
         launchDiagMark(7); // per-module teardown done -- audioEnd/ioEnd run next
     audioEnd();
@@ -1470,18 +1545,21 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     // The art worker stops STARTING reads first, so the fade's frames cannot let a queued cover hit
     // the device; nothing is released until cacheShutdownArtLoads() below, after the last menu frame.
     //
-    // The status screen is a progress bar in GUI_HANDOFF_STEPS (gui.h): 1 here, 2 when the drain is
-    // done, 3 when the modules are torn down. Step 3 is drawn into both buffers and is the last frame
-    // OPL draws; it stays up through the IOP reset and the game's load (guiRenderHandoffStep). It used
-    // to fade to black here instead, which left the whole load on a black screen.
+    // The status screen is black with the theme's loading icon (guiRenderHandoffStep, gui.h), one step
+    // along: 1 here, 2 when the drain is done, 3 when the modules are torn down. Step 3 is drawn into both
+    // buffers and is the last frame OPL draws; it stays up through the IOP reset and the game's load. A
+    // plain fade to black here left the whole load on a black screen that read as a freeze.
     cacheHoldArtStarts();
-    if (policy.launchTransition)
-        guiPlayLaunchTransition();
-    else
+    const int played = guiConsumeLaunchTransition();
+    if (policy.launchTransition) {
+        if (!played)
+            guiPlayLaunchTransition();
+    } else if (!played) {
         guiFadeCurrentScreenToBlack();
-    guiRenderHandoffStep(_l(_STR_PLEASE_WAIT), 1, 1);
+    }
+    guiRenderHandoffStep(1, 1);
     if (gLaunchDiag)
-        launchDiagMark(5); // "Please Wait" is up -- the io/art drain below runs next
+        launchDiagMark(5); // the handoff screen is up -- the io/art drain below runs next
 
     // Give up on the covers still QUEUED before draining. The drain waits on the ioman LIST, and the
     // worker keeps servicing it regardless of isIOBlocked, so without this the handoff pays for every
@@ -1509,7 +1587,7 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     ioBlockOpsTimed(1, gDeinitTerminal ? EXIT_IO_DRAIN_TICKS : LAUNCH_IO_DRAIN_TICKS);
 
     // Drain is finished: one step along before the device teardown.
-    guiRenderHandoffStep(_l(_STR_PLEASE_WAIT), 2, 1);
+    guiRenderHandoffStep(2, 1);
 
     // JOIN the art worker before anything unmounts a device under it. Its RESULT IS LOAD-BEARING and
     // used to be thrown away: a 0 means a thread is still inside a device read, and the teardown
@@ -1523,7 +1601,9 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     ds34usb_reset();
     ds34bt_reset();
 #endif
-    if (exception & KEEPIOP_EXCEPTION)
+    // Ordinary Apps may retain mounts but end the old EE pad session. Dedicated keep-IOP
+    // game/core handoffs retain their existing controller policy.
+    if ((exception & KEEPIOP_EXCEPTION) && !(exception & APP_PAD_END_EXCEPTION))
         unloadPadsEx(1);
     else
         unloadPads();
@@ -1531,17 +1611,22 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     deinitAllSupport(exception, modeSelected);
 
     // The last frame OPL draws (both buffers): it stays on screen until the next program sets up the GS.
-    guiRenderHandoffStep(_l(_STR_PLEASE_WAIT), 3, 2);
+    menuWatchHandoff();
+    guiRenderHandoffStep(3, 2);
     audioEnd();
+    sysLaunchMark(LAUNCH_MARK_AUDIO_END);
     ioEnd();
     guiEnd();
     menuEnd();
     lngEnd();
     fntEnd();
     thmEnd();
+    sysLaunchMark(LAUNCH_MARK_MENU_END);
     rmEnd();
+    sysLaunchMark(LAUNCH_MARK_RENDER_END);
     menuWatchStop(); // diagnostic builds: no VBlank handler or exception hooks survive the handoff
     configEnd();
+    sysLaunchMark(LAUNCH_MARK_DEINIT_END);
 }
 
 void deinit(int exception, int modeSelected)
@@ -1577,6 +1662,11 @@ void setDefaultColors(void)
     gDefaultTitleColor[0] = gDefaultTextColor[0];
     gDefaultTitleColor[1] = gDefaultTextColor[1];
     gDefaultTitleColor[2] = gDefaultTextColor[2];
+
+    // The menu boxes follow the background colour again, at their usual opacity.
+    gPanelColorSet = 0;
+    memset(gDefaultPanelColor, 0, sizeof(gDefaultPanelColor));
+    gPanelOpacity = 100;
 }
 
 static void setDefaults(void)
@@ -1640,11 +1730,13 @@ static void setDefaults(void)
     gHttpPort = 1100;
     strcpy(gHttpBasePath, "/");
     strcpy(gNfsExport, "/"); // PS2-Servers' NFS card exports its folder as "/"
+    gNfsEmberExport[0] = '\0'; // none: Ember games come from the NFS Export
     gNfsWrites = 0;
     // Fork's opinionated first-boot defaults: the overwhelmingly common SMB setup is a share named
     // "games" with guest access, so a fresh install can connect after typing only the host IP.
     // A loaded config still overwrites both.
     strcpy(gPCShareName, "games");
+    gPCEmberShareName[0] = '\0'; // none: Ember games come from the Share
     strcpy(gPCUserName, "guest");
     gPCPassword[0] = '\0';
     gNetworkStartup = ERROR_ETH_NOT_STARTED;
@@ -1692,8 +1784,7 @@ static void setDefaults(void)
     gUdpfsAccessMode = 0; // UDPFS Files; never inherit UDPBD's forced IMG
     gSMBDialect = SMB_DIALECT_V2; // Windows 10/11 ship without SMBv1; a saved choice still wins
 
-    frameCounter = 0;
-
+    resetRefreshFrames();
 
     setDefaultColors();
 
@@ -1838,8 +1929,11 @@ static void init(void)
     // _loadConfig may move the settings home away from the boot folder: resolve the optional title
     // font only now, from the final settings owner.
     // START is the safe boot: it reads nothing optional from the card before the first frame.
-    if (!safeBoot)
+    if (!safeBoot) {
+        diagLog("boot: loading fallback title font");
         lngInitFallbackFont();
+        diagLog("boot: fallback title font check complete");
+    }
     guiSetBootStatus(_l(_STR_BOOT_READY));
     guiRenderGreetingScreen();
     gBootInProgress = 0;
@@ -1878,10 +1972,12 @@ static void deferredInit(void)
             bootMode = HTTP_MODE;
         else if (gNetworkProtocol == NET_PROTO_UDPBD || gNetworkProtocol == NET_PROTO_UDPFSBD) {
             // Block transports appear as a massN: page, and only once the device has attached; if it
-            // has not by now, the fallback below applies as before.
+            // has not by now, arm oplBootPageArrived() to switch onto it once it finishes attaching.
+            gBootAwaitsUdpbd = 1;
             for (int i = BDM_MODE; i <= BDM_MODE_LAST; i++) {
-                if (list_support[i].support != NULL && bdmModeIsUDPBD(i)) {
+                if (list_support[i].support != NULL && list_support[i].menuItem.visible && bdmModeIsUDPBD(i)) {
                     bootMode = i;
+                    gBootAwaitsUdpbd = 0;
                     break;
                 }
             }
@@ -1913,6 +2009,8 @@ static void deferredInit(void)
         bootMode = MMCE_MODE1;
     if (bootMode != HDD_MODE)
         gBootAwaitsInternalDrive = 0; // All Games (or a drive page already up) took the boot
+    if (bootMode != ETH_MODE)
+        gBootAwaitsUdpbd = 0;
     if (list_support[bootMode].support == NULL ||
         (isMmceMode(bootMode) && !list_support[bootMode].menuItem.visible)) {
         if (list_support[MMCE_MODE].support != NULL && list_support[MMCE_MODE].menuItem.visible != 0)
@@ -1945,9 +2043,14 @@ static void deferredInit(void)
 // has not pressed anything, so a page they already chose is never pulled away from them.
 void oplBootPageArrived(int mode)
 {
-    if (!gBootAwaitsInternalDrive || !bdmModeIsATA(mode))
+    int takeAta = gBootAwaitsInternalDrive && bdmModeIsATA(mode);
+    int takeUdpbd = gBootAwaitsUdpbd && bdmModeIsUDPBD(mode);
+    if (!takeAta && !takeUdpbd)
         return;
-    gBootAwaitsInternalDrive = 0;
+    if (takeAta)
+        gBootAwaitsInternalDrive = 0;
+    if (takeUdpbd)
+        gBootAwaitsUdpbd = 0;
     if (KeyPressedOnce || list_support[mode].support == NULL)
         return;
     struct gui_update_t *id = guiOpCreate(GUI_OP_SELECT_MENU);
@@ -2203,6 +2306,25 @@ static void setBootDir(const char *bootPath)
     snprintf(gBootLaunchDir, sizeof(gBootLaunchDir), "%s", gBootDir);
 }
 
+// libcglue's default _libcglue_init() runs before main() and calls
+// _libcglue_timezone_update() and _libcglue_rtc_update(); the second reads the
+// clock over a SIF/CDVD RPC and waits for the IOP to answer. After Ember's Exit
+// Game (which resets the IOP to ROM defaults and then calls ExecPS2()) that
+// wait can hang before sysReset() runs: a black screen. Ember's own launcher.elf
+// stubs the same two hooks. Defer both to sysReset(), after the IOP reset.
+extern "C" {
+void _libcglue_timezone_update(void);
+void _libcglue_rtc_update(void);
+void _libcglue_timezone_update(void) {}
+void _libcglue_rtc_update(void) {}
+}
+
+/* Disc launch from Launchstation: no GUI pump, the boot is not cancelled from here. */
+static int discLaunchProgress(void)
+{
+    return 0;
+}
+
 int main(int argc, char *argv[])
 {
 #ifdef __DECI2_DEBUG
@@ -2259,6 +2381,11 @@ int main(int argc, char *argv[])
     }
 
     init();
+    /* Launched by Launchstation for a disc in the drive: boot it now. Returns only when the disc cannot
+     * boot, and then the menu opens as usual. */
+    /* argv[1] is "disc" or "disc,<pad emulator 0/1>,<PadEmuSettings>,<PadMacroSettings>" (decimal). */
+    if (argc == 2 && !strncmp(argv[1], "disc", 4) && (argv[1][4] == '\0' || argv[1][4] == ','))
+        sysLaunchDisc(discLaunchProgress, argv[1]);
     menuWatchStep(MENUWATCH_BOOT_INTRO);
 
     // until this point in the code is reached, only PREINIT_LOG macro should be used
@@ -2266,6 +2393,9 @@ int main(int argc, char *argv[])
 
     // queue deffered init which shuts down the intro screen later
     ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&deferredInit));
+#ifdef RETROACHIEVEMENTS
+    raNetPadMenuStart(); // only with the experimental network gamepad on; queued behind deferredInit
+#endif
 
     guiIntroLoop();
     diagLog("boot: the menu is up; settings from %s", configGetDir());

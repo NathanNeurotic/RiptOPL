@@ -305,3 +305,168 @@ void smb2auth_hmac_final(smb2auth_hmac_t *m, u8 *digest)
     smb2auth_update(&outer, ihash, (kind == SMB2AUTH_SHA256) ? 32 : 16);
     smb2auth_final(&outer, digest);
 }
+
+//-------------------------------------------------------------------------
+// SMB 3.0 / 3.0.2 signing: AES-128-CMAC (FIPS 197, NIST SP 800-38B) with a key derived from the
+// session key (NIST SP 800-108 counter mode over HMAC-SHA256, [MS-SMB2] 3.1.4.2). Encryption only,
+// and no tables but the S-box.
+static const u8 aes_sbox[256] = {
+    0x63, 0x7c, 0x77, 0x7b, 0xf2, 0x6b, 0x6f, 0xc5, 0x30, 0x01, 0x67, 0x2b, 0xfe, 0xd7, 0xab, 0x76,
+    0xca, 0x82, 0xc9, 0x7d, 0xfa, 0x59, 0x47, 0xf0, 0xad, 0xd4, 0xa2, 0xaf, 0x9c, 0xa4, 0x72, 0xc0,
+    0xb7, 0xfd, 0x93, 0x26, 0x36, 0x3f, 0xf7, 0xcc, 0x34, 0xa5, 0xe5, 0xf1, 0x71, 0xd8, 0x31, 0x15,
+    0x04, 0xc7, 0x23, 0xc3, 0x18, 0x96, 0x05, 0x9a, 0x07, 0x12, 0x80, 0xe2, 0xeb, 0x27, 0xb2, 0x75,
+    0x09, 0x83, 0x2c, 0x1a, 0x1b, 0x6e, 0x5a, 0xa0, 0x52, 0x3b, 0xd6, 0xb3, 0x29, 0xe3, 0x2f, 0x84,
+    0x53, 0xd1, 0x00, 0xed, 0x20, 0xfc, 0xb1, 0x5b, 0x6a, 0xcb, 0xbe, 0x39, 0x4a, 0x4c, 0x58, 0xcf,
+    0xd0, 0xef, 0xaa, 0xfb, 0x43, 0x4d, 0x33, 0x85, 0x45, 0xf9, 0x02, 0x7f, 0x50, 0x3c, 0x9f, 0xa8,
+    0x51, 0xa3, 0x40, 0x8f, 0x92, 0x9d, 0x38, 0xf5, 0xbc, 0xb6, 0xda, 0x21, 0x10, 0xff, 0xf3, 0xd2,
+    0xcd, 0x0c, 0x13, 0xec, 0x5f, 0x97, 0x44, 0x17, 0xc4, 0xa7, 0x7e, 0x3d, 0x64, 0x5d, 0x19, 0x73,
+    0x60, 0x81, 0x4f, 0xdc, 0x22, 0x2a, 0x90, 0x88, 0x46, 0xee, 0xb8, 0x14, 0xde, 0x5e, 0x0b, 0xdb,
+    0xe0, 0x32, 0x3a, 0x0a, 0x49, 0x06, 0x24, 0x5c, 0xc2, 0xd3, 0xac, 0x62, 0x91, 0x95, 0xe4, 0x79,
+    0xe7, 0xc8, 0x37, 0x6d, 0x8d, 0xd5, 0x4e, 0xa9, 0x6c, 0x56, 0xf4, 0xea, 0x65, 0x7a, 0xae, 0x08,
+    0xba, 0x78, 0x25, 0x2e, 0x1c, 0xa6, 0xb4, 0xc6, 0xe8, 0xdd, 0x74, 0x1f, 0x4b, 0xbd, 0x8b, 0x8a,
+    0x70, 0x3e, 0xb5, 0x66, 0x48, 0x03, 0xf6, 0x0e, 0x61, 0x35, 0x57, 0xb9, 0x86, 0xc1, 0x1d, 0x9e,
+    0xe1, 0xf8, 0x98, 0x11, 0x69, 0xd9, 0x8e, 0x94, 0x9b, 0x1e, 0x87, 0xe9, 0xce, 0x55, 0x28, 0xdf,
+    0x8c, 0xa1, 0x89, 0x0d, 0xbf, 0xe6, 0x42, 0x68, 0x41, 0x99, 0x2d, 0x0f, 0xb0, 0x54, 0xbb, 0x16};
+
+static u8 aes_xtime(u8 x)
+{
+    return (u8)((x << 1) ^ ((x & 0x80) ? 0x1b : 0));
+}
+
+static void aes_expand(u8 *rk, const u8 *key)
+{
+    u8 rcon = 1, t[4], tmp;
+    int i, j;
+
+    memcpy(rk, key, 16);
+    for (i = 16; i < 176; i += 4) {
+        memcpy(t, rk + i - 4, 4);
+        if ((i & 15) == 0) {
+            tmp = t[0];
+            t[0] = aes_sbox[t[1]] ^ rcon;
+            t[1] = aes_sbox[t[2]];
+            t[2] = aes_sbox[t[3]];
+            t[3] = aes_sbox[tmp];
+            rcon = aes_xtime(rcon);
+        }
+        for (j = 0; j < 4; j++)
+            rk[i + j] = rk[i + j - 16] ^ t[j];
+    }
+}
+
+// One block, in place.
+static void aes_encrypt(const u8 *rk, u8 *s)
+{
+    u8 t[16], a, b, c, d, e;
+    int round, i;
+
+    for (i = 0; i < 16; i++)
+        s[i] ^= rk[i];
+    for (round = 1; round <= 10; round++) {
+        // SubBytes and ShiftRows
+        for (i = 0; i < 16; i++)
+            t[i] = aes_sbox[s[(i + (i & 3) * 4) & 15]];
+        // MixColumns, but not in the last round
+        for (i = 0; i < 16; i += 4) {
+            a = t[i];
+            b = t[i + 1];
+            c = t[i + 2];
+            d = t[i + 3];
+            if (round < 10) {
+                e = a ^ b ^ c ^ d;
+                t[i] = a ^ e ^ aes_xtime(a ^ b);
+                t[i + 1] = b ^ e ^ aes_xtime(b ^ c);
+                t[i + 2] = c ^ e ^ aes_xtime(c ^ d);
+                t[i + 3] = d ^ e ^ aes_xtime(d ^ a);
+            }
+        }
+        for (i = 0; i < 16; i++)
+            s[i] = t[i] ^ rk[round * 16 + i];
+    }
+}
+
+void smb2auth_cmac_init(smb2auth_cmac_t *c, const u8 *key)
+{
+    aes_expand(c->rk, key);
+    memset(c->x, 0, 16);
+    c->n = 0;
+}
+
+void smb2auth_cmac_update(smb2auth_cmac_t *c, const void *data, u32 len)
+{
+    const u8 *p = data;
+
+    // The last block is kept back: it is finished differently (smb2auth_cmac_final).
+    while (len--) {
+        if (c->n == 16) {
+            aes_encrypt(c->rk, c->x);
+            c->n = 0;
+        }
+        c->x[c->n++] ^= *p++;
+    }
+}
+
+void smb2auth_cmac_final(smb2auth_cmac_t *c, u8 *mac)
+{
+    u8 k[16], carry;
+    int i, pass;
+
+    // Subkey K1 for a whole last block, K2 (K1 doubled again) for a padded one.
+    memset(k, 0, 16);
+    aes_encrypt(c->rk, k);
+    for (pass = (c->n == 16) ? 1 : 2; pass > 0; pass--) {
+        carry = k[0] & 0x80;
+        for (i = 0; i < 15; i++)
+            k[i] = (u8)((k[i] << 1) | (k[i + 1] >> 7));
+        k[15] = (u8)((k[15] << 1) ^ (carry ? 0x87 : 0));
+    }
+    if (c->n < 16)
+        c->x[c->n] ^= 0x80;
+    for (i = 0; i < 16; i++)
+        c->x[i] ^= k[i];
+    aes_encrypt(c->rk, c->x);
+    memcpy(mac, c->x, 16);
+}
+
+void smb2auth_smb3_signing_key(u8 *key)
+{
+    // i = 1, Label "SMB2AESCMAC\0", a zero byte, Context "SmbSign\0", L = 128 bits
+    static const u8 fixed[29] = {0, 0, 0, 1, 'S', 'M', 'B', '2', 'A', 'E', 'S', 'C', 'M', 'A', 'C', 0,
+                                 0, 'S', 'm', 'b', 'S', 'i', 'g', 'n', 0, 0, 0, 0, 128};
+    smb2auth_hmac_t m;
+    u8 digest[32];
+
+    smb2auth_hmac_init(&m, SMB2AUTH_SHA256, key, 16);
+    smb2auth_hmac_update(&m, fixed, sizeof(fixed));
+    smb2auth_hmac_final(&m, digest);
+    memcpy(key, digest, 16);
+}
+
+void smb2auth_sign_init(smb2auth_sign_t *s, int aes, const u8 *key)
+{
+    s->aes = aes;
+    if (aes)
+        smb2auth_cmac_init(&s->cmac, key);
+    else
+        smb2auth_hmac_init(&s->hmac, SMB2AUTH_SHA256, key, 16);
+}
+
+void smb2auth_sign_update(smb2auth_sign_t *s, const void *data, u32 len)
+{
+    if (s->aes)
+        smb2auth_cmac_update(&s->cmac, data, len);
+    else
+        smb2auth_hmac_update(&s->hmac, data, len);
+}
+
+void smb2auth_sign_final(smb2auth_sign_t *s, u8 *sig)
+{
+    u8 digest[32];
+
+    if (s->aes) {
+        smb2auth_cmac_final(&s->cmac, sig);
+    } else {
+        smb2auth_hmac_final(&s->hmac, digest);
+        memcpy(sig, digest, 16);
+    }
+}

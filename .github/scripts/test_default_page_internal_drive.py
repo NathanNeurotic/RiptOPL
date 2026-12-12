@@ -44,8 +44,9 @@ struct menu_item_t { int visible; };
 struct module_t { void *support; menu_item_t menuItem; };
 struct gui_update_t { struct { menu_item_t *menu; } menu; };
 static module_t list_support[MODE_COUNT];
-static int ata_slot = -1, gEnableBdmHDD, KeyPressedOnce, gAllGames, gBootAwaitsInternalDrive;
+static int ata_slot = -1, gEnableBdmHDD, KeyPressedOnce, gAllGames, gBootAwaitsInternalDrive, gBootAwaitsUdpbd;
 static int bdmModeIsATA(int mode) { return mode == ata_slot; }
+static int bdmModeIsUDPBD(int) { return 0; }
 static gui_update_t op;
 static menu_item_t *selected;
 static int selects;
@@ -67,7 +68,7 @@ static void reset(void)
     list_support[MMCE_MODE].support = &something; list_support[MMCE_MODE].menuItem.visible = 1;
     for (int i = BDM_MODE; i <= BDM_MODE_LAST; i++) list_support[i].support = &something;
     list_support[FAV_MODE].support = &something;
-    ata_slot = -1; gEnableBdmHDD = 1; KeyPressedOnce = 0; gAllGames = 0; gBootAwaitsInternalDrive = 0;
+    ata_slot = -1; gEnableBdmHDD = 1; KeyPressedOnce = 0; gAllGames = 0; gBootAwaitsInternalDrive = 0; gBootAwaitsUdpbd = 0;
     selected = NULL; selects = 0;
 }
 static int fails;

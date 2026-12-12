@@ -31,6 +31,8 @@ def run(name, *, result=1, disabled=0, hooked=0, priority=0, current=0, compat=0
     regs.update(zero=0, sp=0x70000, gp=0x345678, ra=0x777777, a0=0x40000)
     if name == 'Hook_ExecPS2':
         regs['a0'] = entry
+    elif name == 'IGR_ExitElfEntry':
+        regs['sp'] = 0x000A0000  # retained worker stack inside the wipe range
     initial = regs.copy()
     memory = {SYMS['disable_padOpen_hook']: disabled, SYMS['padOpen_hooked']: hooked,
               SYMS['g_compat_mask']: compat, SYMS['Old_CreateThread']: 0xabc0,
@@ -84,6 +86,8 @@ def run(name, *, result=1, disabled=0, hooked=0, priority=0, current=0, compat=0
             pc+=2
         elif op=='jr':
             dest=value(line.split()[1]);plain(instructions[pc+1]);break
+        elif op=='j':
+            dest=line.split()[1];plain(instructions[pc+1]);break
         else:
             plain(line);pc+=1
     else: raise AssertionError('hook did not terminate')
@@ -101,6 +105,10 @@ def run(name, *, result=1, disabled=0, hooked=0, priority=0, current=0, compat=0
             for r in ('sp','gp','a0','a1','a2','a3','t0','t1','t2','t3'):
                 assert regs[r]==initial[r],(name,'bypass',r)
         frame=0x60
+    elif name=='IGR_ExitElfEntry':
+        assert dest=='IGR_LoadExitElf'
+        assert regs['sp']==SYMS['_end'] and regs['gp']==initial['gp']
+        frame=0
     else:
         assert dest==0xabc8
         assert [regs[r] for r in ('a0','a1','a2','a3')]==[initial[r] for r in ('a0','a1','a2','a3')]
@@ -120,6 +128,7 @@ for args in ({'disabled':1},{'hooked':1},{'priority':5},{'priority':1,'current':
 assert run('Hook_ExecPS2')==['Reset_Padhook','Install_PadOpen_Hook','InitRegsExecPS2']
 assert run('Hook_ExecPS2',compat=0x20)==[]
 assert run('Hook_ExecPS2',entry=0x80000)==[]
+assert run('IGR_ExitElfEntry')==[]
 # Prove both sides of the frame are enforced, including stores below the former cutoff.
 valid_source = source
 for offset in ('-0x200', '0x0020'):

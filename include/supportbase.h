@@ -27,6 +27,8 @@ typedef struct
     u8 parts;
     u8 media;
     u8 format;
+    u8 vcdFolder;    // filesystem PS1 VCD: 0 = POPS, 1..10 = POPS0..9; other rows ignore it
+    u8 ps1SizeKnown; // APA Info measurement completed, including zero MiB
     u32 sizeMB;
 } base_game_info_t;
 
@@ -69,9 +71,22 @@ void sbSetDiscAttributes(config_set_t *config, int isPS1, int isCD); // #System/
 
 // Compatibility modes for a game: its saved $Compatibility key, else a known title default. Every reader of
 // the modes (launch paths and the per-game screen) must use sbGetCompatModes so they agree. A title default
-// can be limited to one core, so pass neutrino=1 for a Neutrino launch and 0 for the OPL core.
-int sbTitleCompatDefault(config_set_t *configSet, int neutrino);
-int sbGetCompatModes(config_set_t *configSet, int neutrino);
+// can be limited to one core or device, so pass neutrino=1 for a Neutrino launch and devices=TITLE_DEV_MX4SIO
+// on MX4SIO launches/dialogs.
+#define TITLE_DEV_MX4SIO 0x1
+#define TITLE_DEV_OTHER  0x2
+#define TITLE_DEV_ALL    (TITLE_DEV_MX4SIO | TITLE_DEV_OTHER)
+
+struct cdvdman_settings_common;
+
+#ifdef __cplusplus
+int sbTitleCompatDefault(config_set_t *configSet, int neutrino, int devices = TITLE_DEV_OTHER);
+int sbGetCompatModes(config_set_t *configSet, int neutrino, int devices = TITLE_DEV_OTHER);
+#else
+int sbTitleCompatDefault(config_set_t *configSet, int neutrino, int devices);
+int sbGetCompatModes(config_set_t *configSet, int neutrino, int devices);
+#endif
+int sbPrepareDeviceCompat(config_set_t *configSet, struct cdvdman_settings_common *settings, int compatmask, int devices);
 
 void sbEnsureIgrUsbDrivers(int compatmask);
 // nativeLaunch is 0 only for external-Neutrino scratch preparation; no console-ID config is consumed there.
@@ -83,7 +98,7 @@ void sbRename(base_game_info_t **list, const char *prefix, const char *sep, int 
 config_set_t *sbPopulateConfig(base_game_info_t *game, const char *prefix, const char *sep);
 // As sbPopulateConfig, but the game's CFG is kept in cfgDir (ending in a separator) when cfgDir is set: the
 // game's device is read-only. With nothing saved there yet, the CFG on the device is read and saved to cfgDir.
-config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, const char *sep, const char *cfgDir);
+config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, const char *sep, const char *cfgDir, const char *ps1Root);
 // Gate for sbPopulateConfig's per-game size stat. OFF while scrolling the game list -- over SMB a
 // fresh stat() of an ISO can cost seconds, and the main page only needs the metadata-derived badges
 // (#DiscType/#Media/#Format), never #Size. The info screen flips it on via menuRequestInfoSize() so
@@ -93,7 +108,10 @@ int sbConfigStatSizeEnabled(void);
 // Info-screen #Size of a PS1 row (VCD or Ember folder) under the device's PS1 root.
 void sbResolvePs1Size(base_game_info_t *game, const char *ps1Root, config_set_t *config);
 void sbMakeDirTree(const char *path);
+// Exact-name bits from a complete root listing; zero preserves the normal creation path.
+unsigned int sbStandardFolderBit(const char *name);
 void sbCreateFolders(const char *path, int createDiscImgFolders);
+void sbCreateFoldersKnownRoot(const char *path, int createDiscImgFolders, unsigned int existing);
 
 // ISO9660 filesystem management functions.
 u32 sbGetISO9660MaxLBA(const char *path);
@@ -132,6 +150,7 @@ int sbResolveCustomLoaderPath(const char *requested, char *out, int outSize);
 // A Memory Card / HDD (APA) choice migrated from the retired picker also gets that picker's
 // case-tolerant probe until the migrated path is edited (see configReadNeutrinoGlobals).
 const char *sbResolveNeutrinoPath(const char *activePrefix);
+int sbLaunchDiscNeutrino(int (*progress)(void), bool esr);
 
 // Deinit exception mask for an external ELF that is opened AFTER OPL's teardown. Every loader path
 // keeps its mount; PFS additionally keeps the IOP-side descriptors because hddCleanUp's
@@ -184,6 +203,7 @@ void raHashLogAdd(const char *name, const char *startup, const char *hash);
 void raHashLogClose(void);
 
 int sbHashGameBusy(void);
+int sbQueueRAAction(void (*action)());
 int sbHashGameDeferred(const char *path, const char *name, const char *ext, const char *startup, int format);
 int sbHashHdlDeferred(const char *path, const char *name, const char *startup, unsigned int start_sector);
 // Auto Loading: the support check, run in place, for a game with no saved watch list yet (start_sector: HDL).
@@ -197,5 +217,7 @@ void sbTestPCLinkDeferred(void);
 
 // Neutrino has no pad emulation: tell the user when this game has it on (no-op without PADEMU).
 void sysNeutrinoWarnPadEmu(config_set_t *configSet);
+// The OSD history record for a Neutrino launch, written before the handoff (see the definition).
+void sbNeutrinoAddHistory(const char *startup, const char *neutrinoPath, const char *extraArgs);
 
 #endif

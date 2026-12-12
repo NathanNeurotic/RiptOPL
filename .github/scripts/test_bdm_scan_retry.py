@@ -67,6 +67,7 @@ HARNESS = r'''
 #define LIB_VIEW_MIXED 2
 #define IO_OK 0
 #define IO_CUSTOM_SIMPLEACTION 1
+#define IO_MENU_UPDATE_DEFFERED 2
 #define SFX_BD_CONNECT 1
 #define SFX_BD_DISCONNECT 2
 #define BDM_TYPE_USB 1
@@ -104,26 +105,29 @@ typedef struct
     unsigned int bdmDeviceTick;
     int bdmULSizePrev;
     int bdmMissCount;
-    int FoldersCreated;
+    int FoldersCreated, connectScanPending;
     char bdmPrefix[64];
-    time_t bdmModifiedCDPrev;
-    time_t bdmModifiedDVDPrev;
     int ThemesLoaded;
     int LanguagesLoaded;
     base_game_info_t *bdmGames;
     int bdmGameCount;
     base_game_info_t *bdmPs1Games;
     int bdmPs1GameCount;
-    int ps1ScanFailed, ps1ScanRetries, ps1RetryPass;
+    int ps1Scanned, ps1ScanFailed, ps1ScanRetries, ps1RetryPass;
 } bdm_device_data_t;
 
+static int scanSystem;
+static void bdmScanStage(int, int system) { scanSystem = system; }
 static int bdmDeviceModeStarted;
 static unsigned int BdmGeneration = 1;
 
 /* ---- the world the two functions see ---- */
 static int view = LIB_VIEW_ISO;
 static const char *browseSub = "";
+static const char *mountedRoot;
+static const char *bdmModeMountedRoot(int mode) { (void)mode; return mountedRoot; }
 static int dirty;              /* SELECT / L3 pending */
+static int reusePending;
 static int deviceResults[64];  /* what bdmUpdateDeviceData returns, pass by pass (0 after the list) */
 static int deviceResultCount, deviceCalls;
 static int scanFails = 1;      /* sbReadList: 1 = neither CD nor DVD opens (keeps -2), 0 = success */
@@ -138,30 +142,44 @@ static void moduleUpdateMenu(int mode, int a, int b) { (void)mode; (void)a; (voi
 static int gAllGames;
 static void loadFavourites(void) {}
 static int libViewConsumeDirty(int mode) { (void)mode; int d = dirty; dirty = 0; return d; }
+static int libViewCanReusePending(int mode) { (void)mode; return reusePending; }
 static int folderConsumeDirty(int mode) { (void)mode; return 0; }
 static int bdmShouldQueueModuleLoad(void) { return 0; }
 static void bdmLoadBlockDeviceModules(void *arg) { (void)arg; }
 static int ioPutRequest(int type, void *data) { (void)type; (void)data; return IO_OK; }
-static int ioPutRequestUnlessWaiting(int type, void *data) { (void)type; (void)data; return IO_OK; }
+static int pending, rejected, continuations;
+static int ioGetPending(int type) { return type == IO_MENU_UPDATE_DEFFERED ? pending : 0; }
+static int ioPutRequestUnlessWaiting(int type, void *data) {
+    if (type == IO_MENU_UPDATE_DEFFERED) {
+        ++continuations;
+        if (!data || rejected) return -1;
+    }
+    return IO_OK;
+}
 static int bdmUpdateDeviceData(item_list_t *itemList)
 {
     (void)itemList;
     int r = deviceCalls < deviceResultCount ? deviceResults[deviceCalls] : 0;
     deviceCalls++;
+    if (r == 1) {
+        mountedRoot = "mass0:";
+        snprintf(((bdm_device_data_t *)itemList->priv)->bdmPrefix, 64, "%s", mountedRoot);
+        ((opl_io_module_t *)itemList->owner)->menuItem.visible = 1;
+    }
     return r;
 }
 static void sfxPlay(int id) { (void)id; }
 static void sbCreateFolders(const char *path, int disc) { (void)path; (void)disc; }
 static int libListViewActive(item_list_t *itemList) { (void)itemList; return view; }
-static int stub_stat(const char *path, struct stat *st) { (void)path; memset(st, 0, sizeof(*st)); return -1; }
-#define stat(p, s) stub_stat(p, s)
-static int sbIsSameSize(const char *prefix, int prev) { (void)prefix; return prev == -1; }
 static int thmAddElements(const char *p, const char *s, int m) { (void)p; (void)s; (void)m; return 0; }
 static int lngAddLanguages(const char *p, const char *s, int m) { (void)p; (void)s; (void)m; return 0; }
 static void bdmBuildPs1Prefix(char *t, int n, int slot) { snprintf(t, n, "mass%d:/", slot); }
 static int ps1FillGameList(const char *p, base_game_info_t **g, int previousCount) { (void)p; (void)g; (void)previousCount; ps1Scans++; return ps1Result; }
 static int ps1GameListNeedsRetry(void) { return ps1Incomplete; }
 static int cueFillGameList(const char *p, base_game_info_t **g) { (void)p; (void)g; ps1Scans++; return cueResult; }
+static int ps1ReadCachedList(const char *p, base_game_info_t **g, int previousCount, int, int, int, int emberOnly) {
+    return emberOnly ? cueFillGameList(p, g) : ps1FillGameList(p, g, previousCount);
+}
 static const char *folderGetSub(int mode) { (void)mode; return browseSub; }
 static int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int *fsize, int *count)
 {
@@ -193,11 +211,13 @@ static int failed;
 
 static void reset(void)
 {
+    pending = rejected = continuations = 0;
     memset(&dev, 0, sizeof(dev));
     dev.bdmULSizePrev = -2;
     dev.bdmDeviceType = BDM_TYPE_USB;
     dev.bdmDeviceTick = (unsigned int)-1;
     owner.menuItem.visible = 0;
+    mountedRoot = NULL;
     view = LIB_VIEW_ISO;
     browseSub = "";
     dirty = 0;
@@ -274,6 +294,30 @@ static void selectStillRetries(void)
     CHECK(scans == 3 && messages == 2, "successful retry: %d scans / %d messages, want 3 / 2", scans, messages);
 }
 
+static void manualStartWithPendingView(void)
+{
+    for (int visible = 0; visible <= 1; ++visible) {
+        reset();
+        owner.menuItem.visible = visible;
+        view = LIB_VIEW_MIXED;
+        scanFails = 0;
+        dirty = 1;
+        deviceResults[0] = 0; /* identity not available on the first poll */
+        deviceResults[1] = 1;
+        deviceResultCount = 2;
+        pass();
+        CHECK(deviceCalls == 1 && !scans && !ps1Scans, "slot %d built a list without a device", visible);
+        pass();
+        CHECK(deviceCalls == 2 && scans == 1 && ps1Scans == 1 && !dirty,
+              "slot %d did not identify and build both lists on connect", visible);
+        pass();
+        CHECK(scans == 1 && ps1Scans == 1, "slot %d repeated the connect scan", visible);
+        dirty = 1;
+        pass();
+        CHECK(deviceCalls == 2 && scans == 2, "visible device must refresh without another identity probe");
+    }
+}
+
 static void identityWaitStillPolls(void)
 {
     reset();
@@ -312,6 +356,10 @@ static void subfolderAndPs1AreQuiet(void)
     connectDevice();
     for (int i = 0; i < 10; i++)
         pass();
+    CHECK(deviceCalls == 1, "a published PS1 page probed its slot %d times, want 1", deviceCalls);
+    BdmGeneration++;
+    pass();
+    CHECK(deviceCalls == 2, "PS1 must still check the slot on hotplug");
     CHECK(scans == 0 && messages == 0, "PS1 view: %d PS2 scans / %d messages, want 0 / 0", scans, messages);
 }
 
@@ -327,6 +375,25 @@ static void retryThenViewChange(void)
     view = LIB_VIEW_ISO; /* the pending L3 commits before the scan */
     bdmUpdateGameList(&list);
     CHECK(scans == ps2Before + 1 && !dev.ps1RetryPass, "a view change after the retry was chosen must scan PS2");
+}
+
+static void ps1ViewReuse(void)
+{
+    reset(); scanFails = 0; view = LIB_VIEW_PS1;
+    ps1Result = 2; ps1Incomplete = 0; connectDevice();
+    CHECK(dev.ps1Scanned, "complete scan must be reusable");
+    int before = ps1Scans;
+    reusePending = 1; dirty = 1; pass();
+    CHECK(ps1Scans == before, "pure L3 must reuse completed PS1 list");
+    reusePending = 0; dirty = 1; view = LIB_VIEW_ISO; pass();
+    CHECK(!dev.ps1Scanned, "explicit refresh in PS2 must invalidate PS1 reuse");
+    view = LIB_VIEW_PS1; reusePending = 1; dirty = 1; pass();
+    CHECK(ps1Scans == ++before, "return to PS1 after refresh must scan");
+    BdmGeneration++; dirty = 1; pass();
+    CHECK(ps1Scans == ++before, "generation change must bypass L3 reuse");
+    dev.ForceRefresh = 1; dirty = 1; pass();
+    CHECK(ps1Scans == ++before, "forced refresh must bypass L3 reuse");
+    reusePending = 0;
 }
 
 static void ps1Recovery(void)
@@ -383,15 +450,39 @@ static void ps1Recovery(void)
     printf("BDM PS1 recovery: partial/full failures, budget, refresh, generation, mixed view and UDPBD checked\n");
 }
 
+static void batchedConnect(void)
+{
+    reset(); pending = 5; view = LIB_VIEW_MIXED;
+    connectDevice();
+    CHECK(owner.menuItem.visible && continuations == 1 && !scans && !ps1Scans, "list walked ahead of other probes");
+    pass();
+    CHECK(scans == 1 && ps1Scans == 1 && continuations == 1 && deviceCalls == 1, "first list must run once");
+    reset(); pending = 2; rejected = 1;
+    connectDevice();
+    CHECK(scans == 1 && !dev.connectScanPending, "rejected continuation lost the scan");
+    reset(); pending = 2; connectDevice();
+    deviceResults[1] = -1; deviceResultCount = 2; ++BdmGeneration;
+    pass();
+    CHECK(deviceCalls == 2 && !scans && !dev.connectScanPending, "removed drive was scanned");
+    reset(); pending = 2; connectDevice(); ++BdmGeneration;
+    dev.bdmMissCount = 1; pass();
+    CHECK(!scans && dev.connectScanPending, "ignored disconnect debounce");
+    dev.bdmMissCount = 0; ++BdmGeneration; pass();
+    CHECK(deviceCalls == 3 && scans == 1, "other slot change lost the first list");
+}
+
 int main(void)
 {
+    batchedConnect();
     failedScanRunsOnce();
     failedScanSaysWhere();
     selectStillRetries();
+    manualStartWithPendingView();
     identityWaitStillPolls();
     successIsQuiet();
     subfolderAndPs1AreQuiet();
     ps1Recovery();
+    ps1ViewReuse();
     retryThenViewChange();
     if (!failed)
         printf("bdm scan retry: all cases passed\n");

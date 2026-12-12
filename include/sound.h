@@ -29,6 +29,8 @@ void sfxGetDropDiag(unsigned int *staleDrops, unsigned int *fullDrops);
 
 void bgmStart(void);
 void bgmStop(void);
+// Retry a missing fallback track after changes to its theme, settings or device.
+void bgmInvalidateDefault(void);
 // Signal the BGM threads to stop WITHOUT waiting for them. For deinit, so the decoder stops reading
 // the device before that device is torn down, without putting a blocking join at the top of the
 // exit path. See the comment on the definition -- this is rebuild-163's fix minus its freeze.
@@ -45,9 +47,11 @@ void bgmUnMute(void);
 // path, no I/O, so it is safe to call on every focus change. bgmFocusTick() runs once per GUI frame:
 // once the focus has rested for a moment (and BGM and art I/O allow it) it queues the existence check and
 // the track switch on the IO worker, which plays that game's music, or the theme music when the game has
-// none. Neither blocks the GUI thread. Both are GUI thread only.
-void bgmFocusGame(const char *path);
-void bgmFocusTick(int (*artBusy)(void)); // artBusy: &cacheHasPendingArt, passed in because bgm sits below gfx
+// none. Neither blocks the GUI thread. Both are GUI thread only. altPath, when not NULL, is played if
+// path is not there (the same file under a second device root, see GameSource::altArtPrefix).
+void bgmFocusGame(const char *path, const char *altPath = NULL);
+// Art cache queries are supplied by the caller to keep the audio player independent of gfx.
+void bgmFocusTick(int (*artBusy)(void), int (*artMayExist)(const char *));
 
 /* Nonzero while the BGM decoder may be inside a device read. BGM bypasses ioman entirely and shares
  * the one process-wide fileXio channel with art, so it is invisible to ioGetPending() -- which is

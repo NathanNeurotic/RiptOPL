@@ -108,6 +108,17 @@ class HandoffTests(unittest.TestCase):
         self.assertLess(unload.index(flush), unload.index('unloadOne(' if CPP.exists() else 'unloadPad('))
         self.assertIn('if (!keepIopRpc)\n        padEnd();', unload)
 
+    @unittest.skipUnless(CPP.exists(), 'RiptOPL C++ handoff policy')
+    def test_ordinary_app_can_end_pad_session_without_resetting_iop(self):
+        opl = (ROOT / 'src/app/opl.cpp').read_text()
+        body = function(opl, 'deinitWithTransition')
+        self.assertIn('if ((exception & KEEPIOP_EXCEPTION) && !(exception & APP_PAD_END_EXCEPTION))', body)
+        self.assertIn('unloadPadsEx(1);', body)
+        self.assertIn('else\n        unloadPads();', body)
+        # Only the ordinary single-source teardown honors the Apps override;
+        # dual-source core launch teardown keeps its original policy.
+        self.assertEqual(opl.count('APP_PAD_END_EXCEPTION'), 1)
+
     def test_handoff_limits(self):
         self.assertEqual(constant(self.text, 'PAD_HANDOFF_SETTLE_US'), 50 * 1000)
         self.assertEqual(constant(self.text, 'PAD_HANDOFF_MAX_US'), 1000 * 1000)

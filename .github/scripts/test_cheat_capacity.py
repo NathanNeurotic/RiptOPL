@@ -1,7 +1,7 @@
 """Execute the production cheat parser at capacity (YAOPL 44a003bd).
 
 Optional git ref runs the same regression against an older source, to prove failure.
-Only the master-name predicate is stubbed; scanner, code parsing and table types are real.
+Only the master-name and opt-in predicates are stubbed (mirrors of cheatconfig.cpp); scanner, code parsing and table types are real.
 """
 from pathlib import Path
 import os
@@ -35,6 +35,7 @@ typedef unsigned int u32;
 static cheat_entry_t *gCheats;
 static int gCheatMode;
 static int cheatConfigIsMasterCode(const char *name) { return !strcmp(name, "Master"); }
+static int cheatConfigIsOptIn(const char *name) { return !strncmp(name, "PCSX2: ", 7); }
 @PARSER@
 
 static void scenario(int count, int lines, int mode, const char *eol, int final_lf)
@@ -94,6 +95,15 @@ int main(void)
     assert(!strcmp(gCheats[0].name, "Good cheat"));
     assert(gCheats[0].codes[0].val == 1 && gCheats[0].codes[1].val == 2);
     assert(gCheats[1].name[0] == 0);
+    // Auto mode runs every cheat but the opt-in PCSX2 game patches; Select mode starts from the master code only.
+    for (int mode = 0; mode < 2; ++mode) {
+        memset(gCheats, 0, MAX_CODES * sizeof(*gCheats));
+        gCheatMode = mode;
+        assert(parse_buf("Master\n90100000 0C000000\nWide\n20100000 00000001\nPCSX2: Widescreen 16:9 (CRC 0A6D1A9D)\n20100004 00000002\n") == 0);
+        assert(gCheats[0].enabled == 1);
+        assert(gCheats[1].enabled == (mode == 0));
+        assert(gCheats[2].enabled == 0);
+    }
     free(gCheats);
     puts("cheat capacity: accepted names, codes and selection preserved");
     return 0;

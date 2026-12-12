@@ -6,11 +6,11 @@ unlock on real PlayStation 2 hardware.
 
 The console does two things: it works out **which** game an image or physical disc is (a hash), and once the game is
 running it streams the handful of memory addresses that game's achievements depend on. Everything
-else — talking to the RetroAchievements servers, deciding what unlocked, your login — happens on the
+else — talking to the [RetroAchievements](https://retroachievements.org/) servers, deciding what unlocked, your login — happens on the
 PC.
 
-Based on the RetroAchievements implementation by **[hacan359 (yoba)](https://github.com/hacan359/Open-PS2-Loader/pull/1)**.
-Use **[xeRAbora v2.2.0](https://github.com/hacan359/xerabora/releases/tag/v2.2.0)** with the matching RiptOPL RA build. Install both updates, then run **RA: check game support** again for the games you play. The client can compile Remember/Recall reads into RAN2 chains. The native PS2 runtime accepts up to 512 nodes, and USB POPStarter accepts up to 256. The same snapshot byte limit applies.
+Based on the [RetroAchievements](https://retroachievements.org/) implementation by **[hacan359 (yoba)](https://github.com/hacan359/Open-PS2-Loader/pull/1)**.
+Use **[xeRAbora v2.4.0](https://github.com/hacan359/xerabora/releases/tag/v2.4.0)** with the matching RiptOPL RA build. Install both updates, then run **RA: check game support** again for the games you play. The client can compile Remember/Recall reads into RAN2 chains. The native PS2 runtime accepts up to 512 nodes, and USB POPStarter accepts up to 256. The same snapshot byte limit applies.
 
 RiptOPL's real-hardware stabilization was contributed by **[oMrRexD](https://github.com/oMrRexD)** through
 PRs **#702–#705**, covering the ee_core stack squeeze, MMCE DEV9 dependency, cold-launch network
@@ -18,7 +18,7 @@ bring-up / unusable-IP fallback, and the misplaced RA settings rows.
 
 ## Mode 6 (IGR disabled)
 
-When per-game Compatibility Mode 6 disables IGR, the RA build keeps the in-game snapshot tick through a dedicated VBLANK handler, but only when telemetry successfully initialized. It installs no IGR worker or pad-open hooks. Achievements can still be recorded; controller IGR and the client's **RESET CONSOLE** are unavailable. Mode 6 does not help a game that rejects a VBLANK handler itself. This follows xeRAbora alpha.17. **NOT TESTED on hardware** in RiptOPL.
+When per-game Compatibility Mode 6 disables IGR, the RA build uses a dedicated VBLANK handler, from the game's own IOP reset, when telemetry starts or the game has a saved patch plan ready to apply. It installs no IGR worker or pad-open hooks. Achievements can still be recorded. Controller IGR and the client's **RESET CONSOLE** are unavailable. A game that rejects a VBLANK handler can still be affected. **NOT TESTED on hardware** in RiptOPL.
 
 ---
 
@@ -34,14 +34,14 @@ as finished.
 
 | Part | State |
 | --- | --- |
-| RetroAchievements edition (`ra`) | done |
+| [RetroAchievements](https://retroachievements.org/) edition (`ra`) | done |
 | In-game telemetry (`raudp`, ee_core snapshots) | **hardware-tested** from MMCE and USB, static IP (#702–#704) |
 | Watch-list loading from `<device>/RA/<serial>.wl` | done |
 | Image hashing (ISO9660 walk + MD5) | done; images on a share and on a USB stick hashed to matching values on hardware ([hacan359](https://github.com/hacan359), 2026-09-10) |
 | Menu actions: check game support, test PC link | both used on hardware: the support check's hashing by [hacan359](https://github.com/hacan359), the PC link test in #704 |
 | List badges and the cover mark | written, **not yet confirmed on hardware** |
 | Unlock overlay | **hardware-tested**: the gold overlay showed over the running game on an unlock (#704) |
-| Settings: RA telemetry, RA badges | done; on the **Network** page since #705, where switching telemetry off and on was checked on hardware. They now have a **RetroAchievements** page of their own, **not yet tried on hardware** |
+| Settings: RA telemetry, RA badges | done; on the **Network** page since #705, where switching telemetry off and on was checked on hardware. They now have a **[RetroAchievements](https://retroachievements.org/)** page of their own, **not yet tried on hardware** |
 | Disc in the tray | implemented in the RA build; **not hardware-tested** |
 
 ---
@@ -50,17 +50,17 @@ as finished.
 
 ### First tracked game
 
-1. Start **RIPTOPL-RA.ELF** from the RetroAchievements kit (`rolling-ra`). The standard RiptOPL kit runs without achievement telemetry or a companion PC.
-2. Run **xeRAbora v2.2.0** on the companion PC and sign in to your RetroAchievements
+1. Start **RIPTOPL-RA.ELF** from the [RetroAchievements](https://retroachievements.org/) kit (`rolling-ra`). The standard RiptOPL kit runs without achievement telemetry or a companion PC.
+2. Run **[xeRAbora](https://hacan359.github.io/xerabora/) v2.4.0** on the companion PC and sign in to your [RetroAchievements](https://retroachievements.org/)
    account in its Settings page. Keep it running.
-3. In **Settings → RetroAchievements**, leave **RA Mode** on **Xerabora**, turn **RetroAchievements
+3. In **Settings → [RetroAchievements](https://retroachievements.org/)**, leave **RA Mode** on **Xerabora**, turn **[RetroAchievements](https://retroachievements.org/)
    telemetry** on and save. Telemetry is Off on a fresh start. Give the PS2 working network
    settings on the same LAN as the PC, and set **RA companion IP** to the PC's IPv4 address to
    target it directly (0.0.0.0 finds it by broadcast).
 4. For a first test use a PS2 image on USB or MMCE, with **OPL** chosen as the game's core. The
    RA kit's Neutrino has its own limits (see [Neutrino in the RA edition](#neutrino-in-the-ra-edition));
    the other launch paths and their state are under [Which launch paths can work](#which-launch-paths-can-work).
-5. On the game's menu run **Test RetroAchievements PC link**, then **Check RetroAchievements
+5. On the game's menu run **Test [RetroAchievements](https://retroachievements.org/) PC link**, then **Check [RetroAchievements](https://retroachievements.org/)
    support**. The first proves the console reaches xeRAbora; the second fetches the watch list.
    Let xeRAbora through the PC firewall, including inbound UDP 18194.
 6. Launch the game after a successful check, and confirm xeRAbora's LIVE view receives snapshots.
@@ -74,13 +74,14 @@ run one achievement service per PC.
 
 ### Settings and menu actions
 
-The settings, on the **RetroAchievements** settings page (RetroAchievements builds list it in the Settings hub, right after Network):
+The settings, on the **[RetroAchievements](https://retroachievements.org/)** settings page ([RetroAchievements](https://retroachievements.org/) builds list it in the Settings hub, right after Network):
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| RetroAchievements telemetry | **Off** | The master switch. While it is off an RA build launches a game for exactly what the standard build costs — no in-game network stack, no `raudp`, no snapshots. |
-| RetroAchievements badges | On | Shows the RA mark in the game list and over the cover. Cosmetic, and it follows the master switch: badges stay dark while telemetry is off. |
+| [RetroAchievements](https://retroachievements.org/) telemetry | **Off** | The master switch. While it is off an RA build launches a game for exactly what the standard build costs — no in-game network stack, no `raudp`, no snapshots. |
+| [RetroAchievements](https://retroachievements.org/) badges | On | Shows the RA mark in the game list and over the cover. Cosmetic, and it follows the master switch: badges stay dark while telemetry is off. |
 | RA mark in game list | Prefix | Where the list mark goes: **Prefix** (`RA Name`) or **Suffix** (`Name [RA]`). Both sort by the clean game title and keep the file name for Favorites, rename and artwork. |
+| RA network gamepad (experimental) | **Off** | The xeRAbora PAD tab presses buttons in the menu and, in tracked games, on port 1. See [Network gamepad](#network-gamepad-experimental). |
 
 Two actions on a game's own menu:
 
@@ -93,7 +94,7 @@ refresh. Switch telemetry on and launch it.
 
 One per-game setting, on the game's **Modes** page:
 
-* **RetroAchievements Off** (default unticked, which follows the master switch) — launches that one
+* **[RetroAchievements](https://retroachievements.org/) Off** (default unticked, which follows the master switch) — launches that one
   game as if telemetry were off: no watch list, no in-game network stack, no Neutrino or POPStarter
   RA hand-over, and no support check on Auto Loading. Saved as `$RADisable=1` in the game's CFG.
   For a game that misbehaves with RA, or one that has no achievements set. **NOT TESTED on hardware.**
@@ -111,7 +112,7 @@ RiptOPL's main menu:
 
 1. Choose **RA: check disc support**. RiptOPL hashes the disc's boot executable and asks the PC
    client for its watch list. The check runs in the background and reports its result on screen.
-2. Enable **RetroAchievements telemetry** in **RetroAchievements** settings.
+2. Enable **[RetroAchievements](https://retroachievements.org/) telemetry** in **[RetroAchievements](https://retroachievements.org/)** settings.
 3. Choose **RA: launch disc**. This action requires a watch list for the disc currently in the tray.
 
 Disc watch lists and hash logs use `RA/` inside the active settings folder: for example,
@@ -148,7 +149,7 @@ Telemetry lives inside OPL's own loader core, which only exists for launches OPL
 | Physical PS2 disc, **RA: launch disc** | implemented; **not hardware-tested** |
 | HTTP | local watch-list loading is wired into OPL-core launch; combined HTTP/RA operation is not hardware-validated, and it shares the ETH/SMB risk below |
 | Neutrino core (`$CoreLoader`) | RA kit's NULD (formerly ORBIT) runtime only (below); **not hardware-tested** |
-| UDPFS | RA kit's NULD (formerly ORBIT) runtime (below), with the support check run from the menu over the UDPFS link; **not hardware-tested** |
+| UDPFS | Files and Image default to the RA kit's NULD (formerly ORBIT) runtime. Run the support check from the menu over UDPFS. Choosing `<OPL>` per game launches without achievements |
 | UDPBD / UDPFS (Files or IMG) on `<OPL>` | **no** telemetry: OPL's RA module needs the SMB network stack, which cannot share the adapter with the UDP driver |
 | PS1 / USB VCD (POPStarter) | yes, through its own module (below); **NOT TESTED on hardware** |
 | PS1 / Ember, MMCE, APA HDD, SMB and non-USB BDM | **no** |
@@ -159,14 +160,14 @@ VCD carries its own reader into POPStarter (see [PS1 through USB POPStarter](#ps
 
 ### Neutrino in the RA edition
 
-The RetroAchievements kit's `neutrino/` is **[ORBIT (now NULD) v1.2.14](https://github.com/danielnuld/nuld/releases/tag/v1.2.14)**'s
+The [RetroAchievements](https://retroachievements.org/) kit's `neutrino/` is **[ORBIT (now NULD) v1.4](https://github.com/danielnuld/nuld/releases/tag/v1.4)**'s
 RA-Neutrino by **Daniel / [danielnuld](https://github.com/danielnuld)**, based on [Neutrino](https://github.com/ps2max32/neutrino) by **[Maximus32](https://github.com/rickgaiser)**, with an achievement agent
 (`raagent.irx`) that speaks **[hacan359](https://github.com/hacan359) / [xeRAbora](https://github.com/hacan359/xerabora)**'s protocol. Its AFL-3.0 licence, source commit and
 archive SHA-256 ship beside it (`neutrino/ORBIT-RA.json`). Standard kits keep ordinary upstream Neutrino,
 and an ELF-only update does not install this runtime: copy the RA kit's whole `neutrino/` folder.
 `neutrino/RA-EDITION-NEUTRINO.txt` labels it. ORBIT is built on **Neutrino v1.8.0**, so every Neutrino
-launch in the RA edition lacks later upstream changes, Neutrino cheats included. RiptOPL replaces only its
-i.LINK pair, `IEEE1394_bd_mini.irx` and `iLinkman.irx`, with the same builds as the standard kit.
+launch in the RA edition lacks later upstream changes, Neutrino cheats included. RiptOPL changes none of its
+files, its own i.LINK pair (`IEEE1394_bd_mini.irx` and `iLinkman.irx`) included.
 
 For a game with a saved watch list, RiptOPL writes `ript-ra.wl` and `ript-ra.toml` next to the cheats file
 (`config/` under the effective `-cwd`, or beside `neutrino.elf` without one) and adds `-cfg=ript-ra -ra=...`;
@@ -238,7 +239,7 @@ Follows the original RiptOPL, which adapted hacan359/Open-PS2-Loader `531aad45` 
 Put a stock `POPS/POPSTARTER.ELF` and the `.VCD` games in the USB device's root `POPS/` folder.
 
 - **Support check.** **RA: check game support** on a USB VCD row (or its favourite) hashes the
-  executable `SYSTEM.CNF` names, with the `PSX.EXE` fallback, as RetroAchievements does for PS1. The
+  executable `SYSTEM.CNF` names, with the `PSX.EXE` fallback, as [xeRAbora](https://hacan359.github.io/xerabora/) does for PS1. The
   watch list is keyed by a 15-character `P` key from the normalized VCD path, since many PS1 images
   share a boot name, and saved with an `RA/<key>.md5` guard holding the image's hash. Other PS1 rows
   say that PS1 achievements need a USB VCD.
@@ -264,6 +265,34 @@ Put a stock `POPS/POPSTARTER.ELF` and the `.VCD` games in the USB device's root 
 Host tests cover the hashing, module ownership, the handoff and the reader; **none of this
 is tested on a console**, and POPS compatibility is not established by a build.
 
+## Game patches
+
+In an RA build paired with xeRAbora 2.4, open **Game patches** from the PS2
+game menu, turn on the options you want, and confirm. xeRAbora looks up the
+boot executable's serial and checksum in its PCSX2 patch catalog. The
+companion needs an available achievement watch list to deliver the patch
+data in this protocol. Once saved, the patch plan can run offline.
+
+Use a local PS2 ISO or an APA HDLoader game with the native OPL core, no
+alternate startup ELF set for the game, and a writable data home. With an
+alternate startup, or with Neutrino as the game's core, the entry shows that
+patches are unavailable and a saved plan is not applied. RiptOPL checks the
+boot executable again before applying a saved plan. Turning every option off
+deletes the plan. If the companion is offline, the same menu offers to remove
+existing patches, but only a plan saved for this exact disc revision. A plan
+left from another revision of the same game is skipped at launch; to remove it
+offline, delete `RA/<startup>.rax` (for example `RA/SLUS_123.45.rax`) in
+that device's data home.
+
+The EE core applies selected patches during play and continues sending
+achievement snapshots to xeRAbora, which reports the patch status. Patch choices are stored separately
+from the game's achievement watch list. If the launcher lacks room for both,
+it keeps achievement tracking and skips the patches. Under Compatibility
+Mode 6, patches start at the game's own IOP reset, the same point where its
+snapshot handler starts; a game that never resets the IOP runs unpatched in
+that mode. The standard editions, POPStarter and original-disc launches have
+no Game patches option. [xeRAbora 2.4 wire format](https://github.com/hacan359/xerabora/blob/v2.4.0/protocol/PROTOCOL.md)
+
 ## Networking
 
 Telemetry is UDP, sent by an IOP module that builds Ethernet frames by hand rather than going through
@@ -285,7 +314,7 @@ network driver would otherwise wait for a cable for ever and the game would neve
 
 ### RA Mode and the companion PC
 
-**Settings → RetroAchievements → RA Mode** picks the PC service: **Xerabora** (the default; configurations
+**Settings → [RetroAchievements](https://retroachievements.org/) → RA Mode** picks the PC service: **Xerabora** (the default; configurations
 without `ra_mode` keep it) or **Caduceus**. It does not switch telemetry on by itself; **RA Telemetry**
 still does. **RA companion IP** names the PC that runs the service; **0.0.0.0** keeps the fallback.
 
@@ -297,22 +326,56 @@ still does. **RA companion IP** names the PC that runs the service; **0.0.0.0** 
 
 Replies are accepted only from the host asked, and only as `RAO1 OK`. UDP **18195** is the console's
 telemetry and notice port and **18196** its menu reply port; allow them through the PC's firewall.
-RiptOPL never stores a RetroAchievements password or key. Caduceus here covers the session check,
+RiptOPL never stores a [RetroAchievements](https://retroachievements.org/) password or key. Caduceus here covers the session check,
 watch lists, telemetry, in-game notices and the achievement browser below. **Caduceus end-to-end
 console tracking is NOT TESTED on hardware.**
 
 In the game an unlock shows as a gold pulse by default, with either client. **Settings →
-RetroAchievements → Experimental achievement cards** (Off by default, saved as `ra_experimental_cards=1`; any other
+[RetroAchievements](https://retroachievements.org/) → Experimental achievement cards** (Off by default, saved as `ra_experimental_cards=1`; any other
 value reads as Off) instead draws a small card in the upper right: "ACHIEVEMENT UNLOCKED", the
 achievement's title and its points. xeRAbora (the upstream client and PS2 Servers' xeRAbora mode alike)
 sends the achievement's number and points but no title, so its card shows the points in the title's
 place; Caduceus sends the title. The row is available with telemetry on, in either RA Mode. With cards Off a launch reserves nothing extra and installs no GS tracker. With cards on,
 a tracked launch reserves about 30 KiB more in module storage, kept below 1 MB when the storage starts
-there; without room, or for a display the renderer cannot draw on, the pulse is used instead. The
+there (or below `IGROVL_BASE` at `0xCC000` when **In-Game Menu (Beta)** is active, so experimental cards
+never displace `igrovl.elf` at the top 16 KiB of module storage); without room, or for a display the renderer cannot draw on, the pulse is used instead. The
 renderer is the original's (adapted from [Rian6's caduceus-opl](https://github.com/Rian6/caduceus-opl/tree/2a98a9d7361f8e33f421244bc88c318eab3bdf2f),
 AFL-3.0): it checks the GIF and display state before it draws, which does not prove a game's graphics
 are safe. **Cards may flicker or freeze a game; if one does, turn the setting off. NOT TESTED on
 hardware.** POPStarter PS1 unlocks stay on the companion.
+
+If xeRAbora shows an unlock but the TV stays the same, record the game serial, loader core
+(OPL or Neutrino), game device and xeRAbora version. For an OPL-core game, enable TV notices in
+xeRAbora and look for `console acknowledged unlock notice` in its log. An acknowledgement
+with a positive DMA ID shows the console accepted the notice and queued it for the EE. If the
+game still shows no notice, try with Experimental achievement cards Off to isolate the gold pulse.
+xeRAbora's `--test-unlock` option can exercise the OPL-core notification path without earning
+another achievement. See [#623](https://github.com/NathanNeurotic/RiptOPL/issues/623).
+
+### Network gamepad (experimental)
+
+**Settings → [RetroAchievements](https://retroachievements.org/) → RA network gamepad (experimental)** (Off by default, saved as
+`ra_netpad=1`; any other value reads as Off) lets the PAD tab of the xeRAbora 2.3.0 account page press
+buttons on the console. It follows upstream's design ([hacan359's OPL fork](https://github.com/hacan359/Open-PS2-Loader/tree/5132cf4782acdae681d3c1f08842450556a9d308)):
+
+* **In the menu** a listener on UDP 18195 says `RAM1` to the PC every two seconds, so the PC learns
+  where the console is, and adds the buttons from `RAJ1` to the pad's own (the left stick moves like the
+  d-pad). With the setting on the loader brings the network up at start with a 5 s wait instead of
+  30 s, so a console without a cable is not held up for long. Never while UDPBD or UDPFS owns the NIC.
+* **In a game** a third pad emulator, `net_pademu`, takes its pad from `raudp`. With no pad emulator set
+  up, or one with no port ticked, the network gamepad gets port 1 by itself; the game's **Pad
+  Emulator** page also offers **Network (xeRAbora)** as a mode. While states arrive the game talks to the
+  network gamepad; three seconds after they stop it has the real pad again.
+
+What differs from upstream, because ee_core has no room to grow:
+
+* It works only in a game RA telemetry follows (telemetry on, a watch list, not from a network share):
+  `raudp` is not loaded otherwise, and the pad emulator then hands the real pad straight back.
+* The game ignores the PC's pad for the first 30 seconds, like the rest of the telemetry.
+* ee_core loads USBD for it, as for the USB pad emulator.
+* No rumble, as upstream. No multitap: the multitap setting is ignored in Network mode, so the real pads come back when the PC goes quiet. The strings are English only.
+
+**NOT TESTED on hardware or in PCSX2.**
 
 The PC can also send **RAR1**, which leaves the game for the menu exactly as the IGR combo does with
 the [In-Game Menu](IGR.md#the-in-game-menu-beta) off. With it on, RAR1 still leaves at once and does not open it.
@@ -320,7 +383,7 @@ Under Compatibility Mode 6, which has no IGR, the request is ignored.
 
 ### Achievement browser
 
-The main menu's **Caduceus achievements** or **RetroAchievements library (xeRAbora)** entry (named
+The main menu's **Caduceus achievements** or **[RetroAchievements](https://retroachievements.org/) library (xeRAbora)** entry (named
 after RA Mode) lists the account's games with progress; pick one to see its achievements, points,
 descriptions and unlock dates. **View achievements** in a game's menu hashes that ISO and opens its
 set directly; HDLoader and PS1 rows use the library instead. **L1/R1** pages, **Square** cycles All /
@@ -365,7 +428,7 @@ Updating the external client alone does not update the telemetry code in your EL
 - **Bounded telemetry cadence:** up to three snapshot packets per video frame on average. Sets needing four to six parts are sampled every second frame, seven to nine parts every third frame; smaller sets every frame.
 - **Read-cost diagnostics:** the PC receives the COP0 ticks spent reading a snapshot and the ticks per video frame.
 - **Watch-list validation and read safety:** only 1-, 2- and 4-byte entries with an exact declared byte sum are accepted. Addresses outside `0x00080000..0x02000000` (some sets, like X-Men Origins, carry `0x00000000`) are never read from the VBlank handler, where they took a TLB miss and hung the game; they are sent as 0 so the snapshot keeps its shape.
-- **Scratchpad:** entries in `0x02000000..0x02003FFF`, where RetroAchievements numbers the 16 KB scratchpad, are read at `0x70000000` (xeRAbora v2.1.0). Direct entries only: a pointer chain that starts or ends there still reports nothing. OPL-core games; **NOT TESTED on hardware**.
+- **Scratchpad:** entries in `0x02000000..0x02003FFF`, where [xeRAbora](https://hacan359.github.io/xerabora/) numbers the 16 KB scratchpad, are read at `0x70000000` (xeRAbora v2.1.0). Direct entries only: a pointer chain that starts or ends there still reports nothing. OPL-core games; **NOT TESTED on hardware**.
 - **Game announcement:** when the watch list carries the RAH1 image hash, the loader hands it to `raudp` behind the companion address (`RA_ARG_HOST`: `<ipv4>[,<32 hex digits>]`) and `raudp` sends `RAI1 <serial> <hash>` once a second (xeRAbora v2.1.0), so a client that has never seen the game loads its set. PS2 (OPL core) and PS1 (POPStarter); not sent for lists without a hash or to the Caduceus bridge. **NOT TESTED on hardware**.
 - **Set identification:** while the PC replies WAIT, the console pauses 500 ms between up to 20 rounds. A newer client's refusal reason is shown rather than a generic unknown-image message.
 - **PC-requested return:** the client's return command takes the existing IGR path, so it is unavailable in Mode 6.
@@ -402,7 +465,7 @@ switching between RA and a standard edition needs no clean step. See
 
 The `rolling-ra` channel publishes the kit as **`RIPTOPL-RetroAchievements-<version>.zip`**, built to the same
 shape as the standard kit: `POPS/`, `EMBER/`, `neutrino/` (here the
-[NULD (formerly ORBIT) Neutrino RA runtime v1.2.14](https://github.com/danielnuld/nuld/releases/tag/v1.2.14), see
+[NULD (formerly ORBIT) Neutrino RA runtime v1.4](https://github.com/danielnuld/nuld/releases/tag/v1.4), see
 [Neutrino in the RA edition](#neutrino-in-the-ra-edition)) and the PC-tool shortcuts, with
 `APPS/APP_RIPTOPL-RA/RIPTOPL-RA.ELF`, matching `ART/RIPTOPL-RA.ELF_*.png` artwork, and
 `APP_RIPTOPL-RA.psu`. The PSU contains only the direct files of `APP_RIPTOPL-RA`; import it with a
@@ -410,7 +473,7 @@ PS2 save manager for a memory-card installation, then copy the other folders sep
 
 The channel also carries `RIPTOPL-RA-VARIANTS-<version>.zip` with a `pademu0` loader (pad emulation
 compiled out) and unpacked standard and `pademu0` loaders. The kit also carries **`xeRAbora.url`** (pointing directly to the paired
-[v2.2.0 release](https://github.com/hacan359/xerabora/releases/tag/v2.2.0)),
+[v2.4.0 release](https://github.com/hacan359/xerabora/releases/tag/v2.4.0)),
 because the loader does nothing without the PC client.
 
 The standard editions are unaffected: every RA source file and call site is behind
@@ -429,7 +492,7 @@ SDK module RiptOPL replaces.
 | `modules/network/smbman-ra` (every edition) | the held-image fix above; also a write now counts only the bytes the server's WRITE_ANDX Count says it stored, where ps2sdk's smbman takes any success status as the whole write. That matters on a server that answers a full disk, or a partial write, with success and a short or zero Count, which MS-CIFS allows; Samba, Windows (per MS-CIFS) and PS2-Servers answer a full disk with an error status, which both copies already fail. A write request also carries at most 65,534 bytes, so its 16-bit ByteCount no longer wraps to 0 | `smb.c` (+57/−8: the three fixes), `smb.h` (+4) and `auth.c` (+6/−1: an unmarked password-buffer bound); every other source file byte-identical to ps2sdk master, checked 2026-10-27 by the original's #1064; only the build file is ours |
 | `modules/usb/usbd-ra` | see below | **nothing** — byte-identical to ps2sdk `iop/usb/usbd` at `314d87e7` (2024-04-01); only the Makefile is ours |
 
-**The usbd swap is not a RetroAchievements feature.** ps2sdk rewrote its USB host driver on
+**The usbd swap is not a [RetroAchievements](https://retroachievements.org/) feature.** ps2sdk rewrote its USB host driver on
 2024-09-04 (`b1f7ff96`: 28 files, +4446/−3336), and since then a CD-era game run off a USB stick
 loses its controller *and* its sound at the game's first IOP reboot — Dynasty Warriors 2 on real
 hardware, reported by [hacan359](https://github.com/hacan359) on 2026-09-10, reproducing **with official OPL as much as with this
@@ -439,7 +502,7 @@ the rewrite lands squarely on the module every RiptOPL edition embeds straight f
 
 It is therefore **not** gated: `USBD_MINI_IRX` sits outside the `RETROACHIEVEMENTS` conditional and
 every edition gets the pre-rewrite driver. It is listed here only because this is where the module
-came from; it is not a RetroAchievements feature and does not depend on the flag.
+came from; it is not a [RetroAchievements](https://retroachievements.org/) feature and does not depend on the flag.
 
 Hardware-checked by **Zack on 2026-09-10** before that promotion landed: no noticeable USB
 regressions on the promoted build. That is the check the promotion was waiting on — it is a
@@ -521,7 +584,7 @@ Hand testers a **run-pinned nightly.link build**, never a bare artifact link.
 
 ## Credits
 
-* **[hacan359 (yoba)](https://github.com/hacan359)** — the RetroAchievements design, the console implementation this port follows,
+* **[hacan359 (yoba)](https://github.com/hacan359)** — the [RetroAchievements](https://retroachievements.org/) design, the console implementation this port follows,
   and the PC client. Physical-disc integration follows the
   [upstream disc implementation](https://github.com/hacan359/Open-PS2-Loader/tree/cb713e686acb2fb63de20aa44b3fd4e8c59ca680).
 * **[oMrRexD](https://github.com/oMrRexD)** — the real-hardware RA stabilization work merged through

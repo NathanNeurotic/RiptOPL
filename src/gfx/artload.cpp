@@ -73,7 +73,7 @@ static u8 gArtStack[ART_THREAD_STACK_SIZE] __attribute__((aligned(16)));
 //       non-fatal (tarParseFile ignores the result) and happens only when the archive changes, but it
 //       is the thing to instrument first if a .tar-enabled build ever feels worse than a plain one.
 //   DEFAULT PATH: gEnableArtTar ships 0, so none of the above is reachable unless the user opts in.
-// The archive's member for a piece of art: "<value>_<suffix>." and then OPL Manager's name for the same piece
+// The archive's member for a piece of art: "<value>_<suffix>.png" and then OPL Manager's name for the same piece
 // (_BG_00, _SCR_00, _SCR_01 for _BG, _SCR, _SCR2, and the other way), as the loose-file lookup tries them.
 static TarEntryBase *artTarFindPiece(const char *value, const char *suffix, int exact)
 {
@@ -84,17 +84,17 @@ static TarEntryBase *artTarFindPiece(const char *value, const char *suffix, int 
     int hasAlias = snprintf(artPath, sizeof(artPath), "ART/%s_%s", value, suffix) < (int)sizeof(artPath) &&
                    texArtAlias(artPath, alias, sizeof(alias));
 
-    if (snprintf(prefix, sizeof(prefix), "%s_%s.", value, suffix) >= (int)sizeof(prefix))
+    if (snprintf(prefix, sizeof(prefix), "%s_%s.png", value, suffix) >= (int)sizeof(prefix))
         return NULL;
-    entry = exact ? tarFindPrefixExact(TAR_KIND_ART, prefix) : tarFindPrefix(TAR_KIND_ART, prefix);
-    if (entry == NULL && hasAlias && snprintf(prefix, sizeof(prefix), "%s.", alias + 4) < (int)sizeof(prefix))
-        entry = exact ? tarFindPrefixExact(TAR_KIND_ART, prefix) : tarFindPrefix(TAR_KIND_ART, prefix);
+    entry = exact ? tarFindExact(TAR_KIND_ART, prefix) : tarFind(TAR_KIND_ART, prefix);
+    if (entry == NULL && hasAlias && snprintf(prefix, sizeof(prefix), "%s.png", alias + 4) < (int)sizeof(prefix))
+        entry = exact ? tarFindExact(TAR_KIND_ART, prefix) : tarFind(TAR_KIND_ART, prefix);
     if (entry == NULL)
         LOG("ART TAR: '%s_%s' not in the archive index\n", value, suffix);
     return entry;
 }
 
-// The member read whole and decoded, PNG or JPG (RIPPS2 build 118 by akilluminati47: packs hold both).
+// Read and decode the selected PNG member.
 static int artTarDecode(TarEntryBase *entry, const char *value, const char *suffix, GSTEXTURE *texture)
 {
     void *buffer;
@@ -112,7 +112,7 @@ static int artTarDecode(TarEntryBase *entry, const char *value, const char *suff
         return -1;
     }
 
-    result = texLoadArtFromMemory(texture, buffer, entry->rawSize, !strncmp(suffix, "BG", 2));
+    result = texLoadFromMemory(texture, buffer, entry->rawSize);
     if (result < 0)
         LOG("ART TAR: '%s_%s' found (%u bytes) but could not be decoded (%d)\n", value, suffix, entry->rawSize, result);
     free(buffer);
@@ -169,6 +169,27 @@ unsigned int cacheDebugTransientFail(void)
 unsigned int cacheDebugKeyTooLong(void)
 {
     return gArtW.keyTooLong;
+}
+
+// A1 includes time parked before any I/O. Show the current phase and its
+// age beside the counters so the previous PNG's duration cannot mask a stall.
+static const char *volatile artStage = "-";
+static volatile clock_t artStageStart;
+
+static void setArtStage(const char *stage)
+{
+    artStageStart = clock();
+    artStage = stage;
+}
+
+const char *cacheDebugStage(unsigned int *elapsedMs)
+{
+    if (!gArtQ.active()) {
+        *elapsedMs = 0;
+        return "-";
+    }
+    *elapsedMs = (unsigned int)(clock() - artStageStart) / 1000;
+    return artStage;
 }
 
 void cacheDebugCounters(int *queued, int *active, int *refused, int *done)
@@ -232,7 +253,7 @@ void ImageCache::markFallback(int i, int uid)
         content_[i].nameFallback = 1;
 }
 
-GSTEXTURE *ImageCache::residentByValue(const char *value)
+GSTEXTURE *ImageCache::residentByValue(short mode, const char *value)
 {
     int i;
 
@@ -241,7 +262,7 @@ GSTEXTURE *ImageCache::residentByValue(const char *value)
 
     for (i = 0; i < count_; i++) {
         cache_entry_t *entry = &content_[i];
-        if (entry->qr == NULL && entry->lastUsed != 0 && entry->texture.Mem != NULL && strcmp(entry->key, value) == 0) {
+        if (entry->sourceMode == mode && entry->qr == NULL && entry->lastUsed != 0 && entry->texture.Mem != NULL && strcmp(entry->key, value) == 0) {
             entry->lastUsed = guiFrameId; // still on screen: keep it away from the eviction scan
             return &entry->texture;
         }
@@ -250,7 +271,7 @@ GSTEXTURE *ImageCache::residentByValue(const char *value)
     return NULL;
 }
 
-int ImageCache::adoptFallback(const char *name, int *cacheId, int *uid, GSTEXTURE **tex)
+int ImageCache::adoptFallback(short mode, const char *name, int *cacheId, int *uid, GSTEXTURE **tex)
 {
     int i;
 
@@ -264,7 +285,7 @@ int ImageCache::adoptFallback(const char *name, int *cacheId, int *uid, GSTEXTUR
 
     for (i = 0; i < count_; i++) {
         cache_entry_t *entry = &content_[i];
-        if (!entry->nameFallback || entry->UID == 0 || strcmp(entry->key, name) != 0)
+        if (entry->sourceMode != mode || !entry->nameFallback || entry->UID == 0 || strcmp(entry->key, name) != 0)
             continue;
 
         if (entry->qr == NULL && entry->lastUsed == 0) {
@@ -296,6 +317,46 @@ int cacheAbsenceIsCurrent(int uid)
     return (unsigned int)uid == gArtW.failEpoch;
 }
 
+// CACHE_ID_PS1_BOTH_ABSENT packs the fail generation's low 16 bits with a slot in a small table
+// that holds the exact disc id that was asked. A stale generation needs 65536 invalidations to wrap
+// around. A slot reused by another id only costs that row one more probe: an id is never answered
+// by a different id's absence. GUI thread only, as cacheGetTextureIdOrName.
+constexpr int CACHE_BOTH_ABSENT_IDS = 256;
+constexpr int CACHE_BOTH_ABSENT_ID_MAX = 16;
+static char gBothAbsentIds[CACHE_BOTH_ABSENT_IDS][CACHE_BOTH_ABSENT_ID_MAX];
+static unsigned int gBothAbsentNext;
+
+int cacheBothAbsentUid(const char *id)
+{
+    if (id == NULL)
+        id = "";
+    int slot = -1;
+    for (int i = 0; i < CACHE_BOTH_ABSENT_IDS; ++i) {
+        if (!strncmp(gBothAbsentIds[i], id, CACHE_BOTH_ABSENT_ID_MAX - 1) && gBothAbsentIds[i][0] != '\0') {
+            slot = i;
+            break;
+        }
+    }
+    if (slot < 0) {
+        slot = (int)(gBothAbsentNext++ % CACHE_BOTH_ABSENT_IDS);
+        snprintf(gBothAbsentIds[slot], CACHE_BOTH_ABSENT_ID_MAX, "%s", id);
+    }
+    return (int)(((gArtW.failEpoch & 0xFFFFu) << 16) | (unsigned int)slot);
+}
+
+int cacheAbsenceEpochIsCurrent(int uid)
+{
+    return (((unsigned int)uid >> 16) & 0xFFFFu) == (gArtW.failEpoch & 0xFFFFu);
+}
+
+int cacheBothAbsentIsCurrent(int uid, const char *id)
+{
+    const unsigned int slot = (unsigned int)uid & 0xFFFFu;
+    // An id longer than a slot holds is never treated as answered.
+    return cacheAbsenceEpochIsCurrent(uid) && id != NULL && id[0] != '\0' && slot < CACHE_BOTH_ABSENT_IDS &&
+           strlen(id) < CACHE_BOTH_ABSENT_ID_MAX && !strcmp(gBothAbsentIds[slot], id);
+}
+
 // LOOKUP ONLY: hand back this item's texture if its slot is still live, and never claim a slot,
 // never queue a load, never touch the fail memo. For a caller that wants to keep DRAWING art it
 // already has while deliberately not asking for more -- without this, "don't request" also means
@@ -320,11 +381,7 @@ GSTEXTURE *cacheLookupTexture(image_cache_t *cache, int *cacheId, int *UID)
 void cacheDropQueuedArt(void)
 {
     gArtW.epoch++;
-    // Let the worker burn the now-dead requests immediately instead of at the next enqueue. Its job
-    // narrowed once art got its own thread -- covers no longer sit FIFO in front of the list rebuild
-    // at all, that half is structural now -- but it still stops the DEVICE READS for a view that no
-    // longer exists.
-    cacheWakeArtWorker();
+    (void)cacheCancelPendingImageLoadsTimed(0);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -438,8 +495,10 @@ int cacheCancelPendingImageLoadsTimed(int waitTicks)
     if (!gArtW.running)
         return 1;
 
+    DIntr();
     if (gArtQ.current())
         gArtQ.current()->abortRequested = 1;
+    EIntr();
 
     drop = gArtQ.detachAll();
     artFreeChain(drop);
@@ -657,7 +716,8 @@ static void cacheLoadImage(load_image_request_t *req)
     if (sio2Bracket)
         ChangeThreadPriority(gArtW.threadId, ART_SIO2_LOAD_PRIORITY);
 
-    texSetLoadAbortFlag(&req->abortRequested);
+    setArtStage("png");
+    texSetLoadAbortFlag(&req->abortRequested, req->sio2);
 
     // Cover Art PSBBN: the game's square PSBBN Art Database picture first (ART/PSBBN/<id>), ahead of an archive's
     // cover; a game with none there gets its Normal cover below. The source builds "<folder>/<id>_PSBBN" and
@@ -676,7 +736,8 @@ static void cacheLoadImage(load_image_request_t *req)
     // The archive decision was made on the GUI thread at enqueue (cacheResolveArtArchive). Nothing
     // here may re-derive it: every input to that answer is support-private state a list rebuild
     // rewrites underneath this thread.
-    if (fallBack && result < 0 && gEnableArtTar) {
+    if (fallBack && result < 0 && !req->abortRequested && gEnableArtTar) {
+        setArtStage("tar");
         if (req->artArchive < 0)
             result = -1; // source has a home we cannot reach -- never fall back to another device's archive
         else if (req->artArchive > 0 && req->artArchivePath != NULL)
@@ -686,10 +747,12 @@ static void cacheLoadImage(load_image_request_t *req)
     }
 
     // Fall through to the per-file lookup whenever the archive is off, absent, or lacks this key.
-    if (fallBack && result < 0)
+    if (fallBack && result < 0 && !req->abortRequested) {
+        setArtStage("png");
         result = gsOf(handler)->image(handler, req->cache->prefix(), req->cache->isPrefixRelative(), req->value, req->cache->suffix(), &staged, GS_PSM_CT24);
+    }
 
-    texSetLoadAbortFlag(NULL);
+    texSetLoadAbortFlag(NULL, false);
 
     if (sio2Bracket)
         ChangeThreadPriority(gArtW.threadId, ART_THREAD_PRIORITY);
@@ -821,8 +884,14 @@ static void cacheArtWorkerThread(void *arg)
             // The launch hold (cacheHoldArtStarts) parks a request popped just before it here too, so
             // it cannot start its read during the fade; cacheShutdownArtLoads() sets abortRequested
             // after the last menu frame and cacheLoadImage then releases it without device I/O.
-            while (!gArtW.terminate && !req->abortRequested && (!bgmDiscretionaryIoAllowed() || gArtQ.holding()))
+            setArtStage(gArtQ.holding() ? "hold" : "bgm");
+            while (!gArtW.terminate && !req->abortRequested && (!bgmDiscretionaryIoAllowed() || gArtQ.holding())) {
+                if (req->epoch != gArtW.epoch || req->focusEpoch != gArtW.focusEpoch) {
+                    req->abortRequested = 1;
+                    break;
+                }
                 DelayThread(10 * 1000);
+            }
 
             cacheLoadImage(req);
 

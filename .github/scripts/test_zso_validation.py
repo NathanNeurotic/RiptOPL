@@ -40,12 +40,14 @@ void *ziso_alloc(u32 size) { void *p = NULL; return posix_memalign(&p, 64, size)
 static u8 image[sizeof(ZISO_header) + (BLOCKS + 1) * 4 + BLOCKS * 2048];
 static u32 imageSize;
 static int failAfter = -1; /* fail every device read after this many (-1: never) */
-static int reads, failures;
+static int reads, indexReads, failures;
 #define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s\n", msg); failures++; } } while (0)
 
 int read_raw_data(u8 *addr, u32 size, u32 offset, u32 shift)
 {
     unsigned long long at = (unsigned long long)offset << shift;
+    if (addr == (u8 *)ziso_idx_cache)
+        indexReads++;
     if (failAfter >= 0 && reads++ >= failAfter)
         return -1;
     if (at >= imageSize)
@@ -77,6 +79,7 @@ static int build(u8 align, u32 blockSize)
     imageSize = pos;
     failAfter = -1;
     reads = 0;
+    indexReads = 0;
     return ziso_init((ZISO_header *)image, index_()[0]);
 }
 
@@ -109,6 +112,18 @@ int main(void)
     CHECK(ziso_read_sector(buf, 600, 300) == 100 && matches(buf, 600, 100), "a large read past the end stops at it");
     CHECK(ziso_read_sector(buf, 5, 256) == 256 && matches(buf, 5, 256), "256 sectors");
     CHECK(ziso_read_sector(buf, 5, 257) == 257 && matches(buf, 5, 257), "257 sectors");
+
+    /* The last cached index entry is the end offset of the final covered sector.
+       A request ending exactly there needs no additional index read. */
+    build(0, 2048);
+    CHECK(ziso_read_sector(buf, 0, 1) == 1 && matches(buf, 0, 1), "prime index window");
+    CHECK(indexReads == 1, "one index fetch primes the window");
+    CHECK(ziso_read_sector(buf, 248, 8) == 8 && matches(buf, 248, 8), "read to exact cache boundary");
+    CHECK(indexReads == 1, "exact-boundary request reuses the cached index");
+    CHECK(ziso_read_sector(buf, 0, 256) == 256 && matches(buf, 0, 256), "reuse full cached window");
+    CHECK(indexReads == 1, "full window request needs no extra index fetch");
+    CHECK(ziso_read_sector(buf, 256, 1) == 1 && matches(buf, 256, 1), "read beyond cached boundary");
+    CHECK(indexReads == 2, "request beyond cached boundary fetches a new index");
 
     /* A device failure in a later slice is a read error */
     build(0, 2048);

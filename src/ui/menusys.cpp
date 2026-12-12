@@ -9,10 +9,16 @@
 #include "include/drivestatus.h" // Drive Status (RIPPS2 build 114)
 #include "include/guifilemgr.h"  // File Manager (after RIPPS2's Memory Files)
 #include "include/opl.h"
+#include "include/riptlite.h"
 #include "include/cfgtitle.h"
 #include "include/diag.h"
 #include "include/menusys.h"
+#include "include/setui.h"
+#include "include/guimodal.h"
+#include "include/uidraw.h"
+#include "include/dia.h"
 #include "include/supportbase.h" // sbSetConfigStatSize -- defer the #Size stat off the scroll path
+#include "include/cuesupport.h"
 #include "include/iosupport.h"
 #include "include/renderman.h"
 #include "include/fntsys.h"
@@ -28,10 +34,11 @@
 #include "include/discsupport.h"
 #include "include/achievements.h"
 #include "include/ranet.h"
+#include "include/rapatch.h"
 #include "include/ethsupport.h"
 #include "include/udpfssupport.h"
-#include "include/texcache.h"
 #endif
+#include "include/texcache.h"
 #include "include/ioman.h"
 #include "include/sound.h"
 #include "include/gamesource.h"
@@ -41,7 +48,7 @@
 #include "include/folderbrowse.h" // menuFolderResetLeaving -- leave a device page at its folder root
 #include "include/vcdsupport.h"   // VCD launches never use Neutrino
 #include "include/libview.h"      // libViewActive / libListViewActive -- which list this page shows
-#include "include/bdmsupport.h"   // bdmSupportIsUDPBD() / bdmNetBlockCoreLoader() -- UDPBD games default to Neutrino
+#include "include/bdmsupport.h"   // bdmModeIsPCCF() and the other BDM device checks
 #include "include/hddsupport.h"   // hdl_game_info_t -- the RA check hashes an HDLoader install
 #ifdef RIPTOPL_UPDATER
 #include "include/selfupdate.h" // selfUpdateMenu -- Check for Updates
@@ -49,6 +56,11 @@
 #include <assert.h>
 #include <delaythread.h>
 #include <time.h> // clock() -- Random Game seed
+
+// The Start menu's own motion, in frames it was drawn (menuRenderMenu).
+constexpr int MENU_START_FRAMES = 8;
+static int menuStartFrame = MENU_START_FRAMES; // 0 when it opens: the panel slides in from the left
+static int menuStartBack = MENU_START_FRAMES;  // 0 when a full screen it opened closes: it fades back in
 
 enum MENU_IDs {
     MENU_SETTINGS = 0,
@@ -71,6 +83,7 @@ enum MENU_IDs {
     MENU_FILE_MANAGER, // after RIPPS2's Memory Files browser (akilluminati47)
     MENU_UPDATE,       // Check for Updates (src/ui/selfupdate.cpp)
     MENU_DATE_TIME,
+    MENU_LAUNCH_NEUTRINO_DISC,
 };
 
 enum GAME_MENU_IDs {
@@ -95,6 +108,7 @@ enum GAME_MENU_IDs {
     GAME_RA_CHECK,
     GAME_RA_TEST,
     GAME_RA_ACHIEVEMENTS,
+    GAME_RA_PATCHES,
 #endif
 };
 
@@ -114,6 +128,7 @@ static int actionStatus;
 static int menuSaveResult; // last per-game configWrite() result, published by _menuSaveConfig
 static int itemConfigId;
 static config_set_t *itemConfig;
+static bool itemConfigBorrowed; // foreground uses this cache object outside menuSemaId
 // Owner of itemConfigId, including while an async read is in flight. IDs are only indices within a
 // list, so (id == id) across two tabs is not the same game/config. This also lets X/Triangle safely
 // reuse the browse-prefetched config instead of forcing a second device read.
@@ -121,6 +136,8 @@ static item_list_t *itemConfigList;
 // Protected by menuSemaId; generations distinguish invalidation followed by the same list/id.
 static unsigned char itemConfigWorkerPending;
 static unsigned int itemConfigGeneration;
+static unsigned int itemConfigSerialRefreshGeneration;
+static unsigned int itemConfigRetryFrame;
 // One Info/#Size worker at a time, with a latest-wins target. Repeated enter/back/enter on the
 // SAME row does not queue duplicate CFG+stat reads; moving to another row while one is active replaces
 // the requested target and the worker loops to that newest row before releasing its latch.
@@ -275,6 +292,15 @@ static void menuRowEndEdit(void)
     ioBlockOps(0);
 }
 
+// Only confirmed actions leave the menu. Canceled dialogs keep using its CFG.
+static void menuCloseItemMenu(submenu_list_t **submenu)
+{
+    if (submenu == &gameMenu)
+        menuReleaseConfig(itemConfig);
+    guiSwitchScreen(GUI_SCREEN_MAIN);
+    submenuDestroy(submenu);
+}
+
 static void menuRenameGame(submenu_list_t **submenu)
 {
     menu_row_t row;
@@ -310,8 +336,7 @@ static void menuRenameGame(submenu_list_t **submenu)
             memset(newName, 0, nameLength);
             strncpy(newName, row.text, nameLength - 1);
             if (guiShowKeyboard(newName, nameLength)) {
-                guiSwitchScreen(GUI_SCREEN_MAIN);
-                submenuDestroy(submenu);
+                menuCloseItemMenu(submenu);
 
                 // Only rename the file if the name changed; trying to rename a file with a file name that hasn't changed can cause the file
                 // to be deleted on certain file systems.
@@ -429,8 +454,7 @@ static void menuHideGame(submenu_list_t **submenu)
         if (guiMsgBox(msg, 1, NULL) != 1)
             return;
     }
-    guiSwitchScreen(GUI_SCREEN_MAIN);
-    submenuDestroy(submenu);
+    menuCloseItemMenu(submenu);
     int result = hiddenSet(source, ps1, name, !hidden);
     if (result < 0) {
         guiMsgBox(_l(_STR_HIDDEN_NO_LIST), 0, NULL);
@@ -488,8 +512,7 @@ static int menuDeleteEverything(submenu_list_t **submenu, const menu_row_t *row)
         return 1;
     }
 
-    guiSwitchScreen(GUI_SCREEN_MAIN);
-    submenuDestroy(submenu);
+    menuCloseItemMenu(submenu);
     // The list may have been rebuilt while the questions were up: the id must still be this game.
     if (!menuRowBeginEdit(row)) {
         free(plan);
@@ -549,8 +572,7 @@ static void menuDeleteGame(submenu_list_t **submenu)
                 if (support->mode != APP_MODE && menuDeleteEverything(submenu, &row))
                     return;
                 if (guiMsgBox(_l(_STR_DELETE_WARNING), 1, NULL)) {
-                    guiSwitchScreen(GUI_SCREEN_MAIN);
-                    submenuDestroy(submenu);
+                    menuCloseItemMenu(submenu);
                     if (menuRowBeginEdit(&row)) {
                         gsOf(support)->deleteGame(support, row.id);
                         menuRowEndEdit();
@@ -579,14 +601,23 @@ static void _menuLoadConfig()
     SignalSema(menuSemaId);
 }
 
-// Browse-time load (the SETTLE path: menuRenderElements -> _menuRequestConfig each frame). NOBODY
-// waits on this one -- actionStatus is already 0 on that path -- so it can afford to do the read
-// OUTSIDE menuSemaId, which is the whole point: menuRenderElements takes that sema every frame,
-// and itemGetConfig is a per-game CFG open/read on the game's device, so holding it across the read
-// froze rendering and input for the entire read every time the cursor settled on a row (visible on
-// a slow USB stick with art off; worse with art on, when the same device is also serving covers).
-// Snapshot under the sema, read outside it, re-check and publish under it again -- the same shape
-// as _menuResolveInfoSize below.
+// Caller holds menuSemaId.
+static bool menuSerialConfigRefreshPending()
+{
+    return itemConfig != NULL && !itemConfigBorrowed && !itemConfig->modified() &&
+           itemConfigSerialRefreshGeneration == itemConfigGeneration;
+}
+
+// A confirmed-missing CFG still gets the serial marker. A failed read omits it.
+static bool menuSerialConfigReadSucceeded(config_set_t *config)
+{
+    const char *id = NULL;
+    return config != NULL && configGetStr(config, CONFIG_ITEM_PS1_CFG_ID, &id) &&
+           id != NULL && id[0] != '\0';
+}
+
+// Read outside the menu semaphore so a slow device cannot stall the render loop.
+// The generation and selection must still match when publishing the result.
 static void _menuLoadConfigAsync()
 {
     for (;;) {
@@ -594,10 +625,14 @@ static void _menuLoadConfigAsync()
         config_set_t *loadedConfig = NULL;
         int configId = -1;
         unsigned int generation;
+        bool serialRefresh;
         {
             raii::SemaLock lock(menuSemaId);
-            if (itemConfig == NULL && itemConfigId >= 0 && selected_item != NULL &&
+            serialRefresh = menuSerialConfigRefreshPending() &&
+                            (unsigned int)guiFrameId >= itemConfigRetryFrame;
+            if ((itemConfig == NULL || serialRefresh) && itemConfigId >= 0 && selected_item != NULL &&
                 selected_item->item != NULL && selected_item->item->current != NULL &&
+                !selected_item->item->current->item.isFolder &&
                 selected_item->item->userdata == itemConfigList &&
                 selected_item->item->current->item.id == itemConfigId) {
                 list = itemConfigList;
@@ -609,12 +644,19 @@ static void _menuLoadConfigAsync()
             loadedConfig = gsOf(list)->config(list, configId);
             {
                 raii::SemaLock lock(menuSemaId);
-                if (loadedConfig != NULL && itemConfig == NULL && itemConfigGeneration == generation &&
+                const bool replace = serialRefresh && menuSerialConfigRefreshPending() &&
+                                     menuSerialConfigReadSucceeded(loadedConfig);
+                if (loadedConfig != NULL && (replace || (!serialRefresh && itemConfig == NULL)) &&
+                    itemConfigGeneration == generation &&
                     itemConfigId == configId && itemConfigList == list && selected_item != NULL &&
                     selected_item->item != NULL && selected_item->item->current != NULL &&
+                    !selected_item->item->current->item.isFolder &&
                     selected_item->item->userdata == list && selected_item->item->current->item.id == configId) {
+                    config_set_t *previous = itemConfig;
                     itemConfig = loadedConfig;
-                    loadedConfig = NULL;
+                    loadedConfig = previous;
+                    if (replace)
+                        generation = ++itemConfigGeneration;
                 }
             }
             if (loadedConfig != NULL)
@@ -622,6 +664,8 @@ static void _menuLoadConfigAsync()
         }
         raii::SemaLock lock(menuSemaId);
         if (itemConfigGeneration == generation) {
+            if (list != NULL && (itemConfig == NULL || menuSerialConfigRefreshPending()))
+                itemConfigRetryFrame = (unsigned int)guiFrameId + 60;
             itemConfigWorkerPending = 0;
             return;
         }
@@ -648,13 +692,101 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
     if (list == NULL || configId < 0)
         return;
 
+    // Reuse a direct PS1 row's CFG only if the serial fallback is still current.
+    // The memo lookup is string-only and runs on the existing I/O worker.
+    bool formatPending = false;
+    const auto reusablePs1Config = [&]() {
+        if (itemConfig == NULL || itemConfigList != list || itemConfigId != configId ||
+            libListRowView(list, configId) != LIB_VIEW_PS1 ||
+            !((list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST) ||
+              isMmceMode(list->mode) || list->mode == ETH_MODE ||
+              list->mode == UDPFS_MODE || list->mode == HDD_MODE))
+            return false;
+        const char *loadedId = NULL;
+        if (!configGetStr(itemConfig, CONFIG_ITEM_PS1_CFG_ID, &loadedId) || loadedId == NULL)
+            return false;
+        int ember = 0;
+        if (!gsOf(list)->ps1RowKind(list, configId, &ember))
+            return false;
+        const base_game_info_t *game = static_cast<const base_game_info_t *>(gsOf(list)->game(list, configId));
+        char partition[64];
+        const char *root = gsOf(list)->ps1IdRoot(list, configId, partition, sizeof(partition));
+        if (game == NULL || root == NULL)
+            return false;
+        formatPending = ember && game->media == CUE_IMAGE_PENDING;
+        char id[VCD_ID_MAX] = {0};
+        ps1RowIdCached(game->name, ember ? PS1_ROW_CUE : PS1_ROW_VCD, id, sizeof(id), root);
+        return strcmp(loadedId, id) == 0;
+    };
+
+    // A measured size and current metadata need no further I/O.
+    {
+        raii::SemaLock lock(menuSemaId);
+        if (itemConfigBorrowed || !menuInfoSizeStillWanted(list, configId, generation))
+            return;
+        int size = 0;
+        if (reusablePs1Config() && !formatPending && configGetInt(itemConfig, CONFIG_ITEM_SIZE, &size) && size > 0)
+            return;
+    }
+
     // #Size is cosmetic/discretionary IO. Wait for BGM reserve, but stop waiting on a target that
     // has already been superseded or a selection the user left; the next loop takes the newest.
     while (!bgmDiscretionaryIoAllowed()) {
         DelayThread(10 * 1000);
         raii::SemaLock lock(menuSemaId);
-        if (!menuInfoSizeStillWanted(list, configId, generation))
+        if (itemConfigBorrowed || !menuInfoSizeStillWanted(list, configId, generation))
             return;
+    }
+
+    // An already-loaded PS1 CFG needs only its size. Direct device sources own
+    // the row and know the appropriate POPS/Ember root. Keep proxy rows on the
+    // existing path. Publish only into the exact config generation we observed.
+    unsigned int configGeneration = 0;
+    bool sizeOnly = false;
+    bool serialRefresh;
+    {
+        raii::SemaLock lock(menuSemaId);
+        if (itemConfigBorrowed || !menuInfoSizeStillWanted(list, configId, generation))
+            return;
+        configGeneration = itemConfigGeneration;
+        serialRefresh = itemConfigList == list && itemConfigId == configId && menuSerialConfigRefreshPending();
+        if (reusablePs1Config()) {
+            int size = 0;
+            if (!formatPending && configGetInt(itemConfig, CONFIG_ITEM_SIZE, &size) && size > 0)
+                return;
+            sizeOnly = true;
+        }
+    }
+    if (sizeOnly) {
+        base_game_info_t *game = static_cast<base_game_info_t *>(gsOf(list)->game(list, configId));
+        config_set_t *sizeConfig = configAlloc(0, NULL, NULL);
+        if (game != NULL && sizeConfig != NULL) {
+            sbSetConfigStatSize(1);
+            gsOf(list)->ps1Size(list, game, sizeConfig);
+            sbSetConfigStatSize(0);
+            // The row may already have a cached size; ps1Size then does no I/O
+            // and need not populate the temporary config.
+            int size = 0;
+            if (!configGetInt(sizeConfig, CONFIG_ITEM_SIZE, &size))
+                size = game->sizeMB;
+            const char *format = NULL;
+            configGetStr(sizeConfig, CONFIG_ITEM_FORMAT, &format);
+            if (size > 0 || format != NULL) {
+                raii::SemaLock lock(menuSemaId);
+                if (!itemConfigBorrowed && menuInfoSizeStillWanted(list, configId, generation) &&
+                    itemConfig != NULL && itemConfigList == list && itemConfigId == configId &&
+                    itemConfigGeneration == configGeneration) {
+                    bool changed = size > 0 && configSetInt(itemConfig, CONFIG_ITEM_SIZE, size);
+                    if (format != NULL)
+                        changed = configSetStr(itemConfig, CONFIG_ITEM_FORMAT, format) || changed;
+                    if (changed)
+                        itemConfig->refreshUid();
+                }
+            }
+        }
+        if (sizeConfig != NULL)
+            configFree(sizeConfig);
+        return;
     }
 
     // itemGetConfig runs outside menuSemaId: it is the slow CFG+stat operation.
@@ -665,14 +797,18 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
     // Publish only if this request is STILL the newest target and the same row is selected.
     {
         raii::SemaLock lock(menuSemaId);
-        if (loadedConfig != NULL && menuInfoSizeStillWanted(list, configId, generation)) {
-            if (itemConfig != NULL)
-                configFree(itemConfig);
-            itemConfig = loadedConfig;
-            itemConfigId = configId;
-            itemConfigList = list;
-            itemConfigGeneration++;
-            loadedConfig = NULL;
+        if (!itemConfigBorrowed && menuInfoSizeStillWanted(list, configId, generation) &&
+            (!serialRefresh || (itemConfigGeneration == configGeneration && menuSerialConfigRefreshPending()))) {
+            if (loadedConfig != NULL && (!serialRefresh || menuSerialConfigReadSucceeded(loadedConfig))) {
+                config_set_t *previous = itemConfig;
+                itemConfig = loadedConfig;
+                itemConfigId = configId;
+                itemConfigList = list;
+                itemConfigGeneration++;
+                loadedConfig = previous;
+            } else if (serialRefresh) {
+                itemConfigRetryFrame = (unsigned int)guiFrameId + 60;
+            }
         }
     }
 
@@ -701,10 +837,13 @@ static void _menuResolveInfoSize()
 
         raii::SemaLock lock(menuSemaId);
         if (infoSizeRequestGeneration == generation) {
-            // Nobody replaced this target while it ran: the queue is drained.
-            infoSizeRequestList = NULL;
-            infoSizeRequestId = -1;
+            // A foreground launch may have interrupted this worker. Retain its
+            // target until release, but never block the I/O queue on a dialog.
             infoSizeWorkerPending = 0;
+            if (!itemConfigBorrowed || !menuInfoSizeStillWanted(list, configId, generation)) {
+                infoSizeRequestList = NULL;
+                infoSizeRequestId = -1;
+            }
             return;
         }
         // A newer target arrived while this one ran. Leave the worker latch set and loop directly;
@@ -714,7 +853,7 @@ static void _menuResolveInfoSize()
 
 // Queued when the info screen opens: resolve #Size without blocking the UI. Same-row repeats dedupe;
 // a different row replaces the target even when the worker is already active.
-void menuRequestInfoSize(void)
+static void menuQueueInfoSize(const char *resolvedName, int resolvedKind, const char *resolvedId)
 {
     int queueWorker = 0;
 
@@ -732,6 +871,46 @@ void menuRequestInfoSize(void)
     // only measured on demand.
     if (list == NULL || selected_item->item->current->item.isFolder ||
         (list->mode == HDD_MODE && libListRowView(list, configId) != LIB_VIEW_PS1)) {
+        SignalSema(menuSemaId);
+        return;
+    }
+
+    if (resolvedName != NULL) {
+        // A late serial is an event, not a periodic retry. Never reopen CFGs for
+        // background rows or while the game settings dialog owns the config.
+        if (libListRowView(list, configId) != LIB_VIEW_PS1 ||
+            itemConfig == NULL || itemConfigList != list || itemConfigId != configId ||
+            itemConfig->modified()) {
+            SignalSema(menuSemaId);
+            return;
+        }
+        int ember = 0;
+        const base_game_info_t *game = static_cast<const base_game_info_t *>(gsOf(list)->game(list, configId));
+        char partition[64];
+        const char *root = gsOf(list)->ps1IdRoot(list, configId, partition, sizeof(partition));
+        char currentId[VCD_ID_MAX] = {0};
+        const char *loadedId = NULL;
+        if (game == NULL || root == NULL || strcmp(game->name, resolvedName) ||
+            !gsOf(list)->ps1RowKind(list, configId, &ember) || resolvedKind != (ember ? PS1_ROW_CUE : PS1_ROW_VCD) ||
+            !ps1RowIdCached(game->name, resolvedKind, currentId, sizeof(currentId), root) ||
+            strcmp(currentId, resolvedId) ||
+            (configGetStr(itemConfig, CONFIG_ITEM_PS1_CFG_ID, &loadedId) && loadedId != NULL && !strcmp(loadedId, currentId))) {
+            SignalSema(menuSemaId);
+            return;
+        }
+        itemConfigSerialRefreshGeneration = itemConfigGeneration;
+        itemConfigRetryFrame = 0;
+        if (!guiScreenInInfo()) {
+            // Browse-time config is refreshed only if the theme requests it again.
+            SignalSema(menuSemaId);
+            return;
+        }
+    }
+
+    if (itemConfigBorrowed) {
+        infoSizeRequestList = list;
+        infoSizeRequestId = configId;
+        infoSizeRequestGeneration++;
         SignalSema(menuSemaId);
         return;
     }
@@ -757,6 +936,16 @@ void menuRequestInfoSize(void)
         infoSizeRequestId = -1;
         SignalSema(menuSemaId);
     }
+}
+
+void menuRequestInfoSize(void)
+{
+    menuQueueInfoSize(NULL, 0, NULL);
+}
+
+void menuPs1IdResolved(const char *name, int kind, const char *id)
+{
+    menuQueueInfoSize(name, kind, id);
 }
 
 static void _menuSaveConfig()
@@ -788,6 +977,7 @@ static void _menuSaveConfig()
 
     WaitSema(menuSemaId);
     result = configWrite(itemConfig);
+    itemConfigBorrowed = false;
     itemConfigId = -1; // to invalidate cache and force reload
     itemConfigGeneration++;
     menuSaveResult = result; // publish BEFORE actionStatus=0 -- that flag is the waiter's release signal
@@ -824,17 +1014,21 @@ static void _menuRequestConfig()
     if (selected_item == NULL || selected_item->item == NULL || selected_item->item->current == NULL) {
         // The list can be rebuilt out from under us between the GUI's check and this callback.
         actionStatus = 0;
+    } else if (selected_item->item->current->item.isFolder) {
+        actionStatus = 0;
     } else if (itemConfigId != selected_item->item->current->item.id ||
                itemConfigList != selected_item->item->userdata) {
         if (itemConfig) {
             configFree(itemConfig);
             itemConfig = NULL;
+            itemConfigBorrowed = false;
         }
         item_list_t *list = static_cast<item_list_t *>(selected_item->item->userdata);
         if (waiterPending || itemConfigId == -1 || guiInactiveFrames >= list->delay) {
             itemConfigId = selected_item->item->current->item.id;
             itemConfigList = list;
             itemConfigGeneration++;
+            itemConfigRetryFrame = 0;
             if (waiterPending || !itemConfigWorkerPending) {
                 if (!waiterPending)
                     itemConfigWorkerPending = 1;
@@ -842,9 +1036,13 @@ static void _menuRequestConfig()
             }
         } else
             actionStatus = 0; // still settling: nothing queued, so release the waiter now
-    } else if (itemConfig == NULL && actionStatus != 0) {
-        itemConfigGeneration++;
-        shouldQueueLoad = 1; // right row, but its config never landed -- ask again
+    } else if ((itemConfig == NULL || (!waiterPending && menuSerialConfigRefreshPending())) &&
+               (waiterPending || (!itemConfigWorkerPending && (unsigned int)guiFrameId >= itemConfigRetryFrame))) {
+        if (itemConfig == NULL)
+            itemConfigGeneration++;
+        if (!waiterPending)
+            itemConfigWorkerPending = 1;
+        shouldQueueLoad = 1;
     } else
         actionStatus = 0;
 
@@ -855,6 +1053,8 @@ static void _menuRequestConfig()
         WaitSema(menuSemaId);
         if (!waiterPending)
             itemConfigWorkerPending = 0;
+        if (menuSerialConfigRefreshPending())
+            itemConfigRetryFrame = (unsigned int)guiFrameId + 60;
         if (itemConfig == NULL) {
             itemConfigId = -1; // let the next pass retry rather than caching a row that never loaded
             itemConfigGeneration++;
@@ -875,6 +1075,20 @@ static int menuConfigSourceMode(item_list_t *list)
     return list != NULL ? list->mode : -1;
 }
 
+// Launch and settings borrow this object outside menuSemaId. Invalidate any
+// in-flight read but keep the serial refresh pending until the CFG is released.
+static config_set_t *menuBorrowItemConfig()
+{
+    if (itemConfig != NULL) {
+        itemConfigBorrowed = true;
+        if (itemConfigSerialRefreshGeneration == itemConfigGeneration) {
+            itemConfigGeneration++;
+            itemConfigSerialRefreshGeneration = itemConfigGeneration;
+        }
+    }
+    return itemConfig;
+}
+
 config_set_t *menuLoadConfig()
 {
     item_list_t *list = NULL;
@@ -891,11 +1105,12 @@ config_set_t *menuLoadConfig()
         configId = selected_item->item->current->item.id;
 
         if (itemConfig != NULL && itemConfigId == configId && itemConfigList == list) {
-            result = itemConfig; // browse-time prefetch already paid the device read
+            result = menuBorrowItemConfig();
         } else {
             if (itemConfig != NULL) {
                 configFree(itemConfig);
                 itemConfig = NULL;
+                itemConfigBorrowed = false;
             }
             itemConfigId = configId;
             itemConfigList = list;
@@ -905,6 +1120,7 @@ config_set_t *menuLoadConfig()
         if (itemConfig != NULL) {
             configFree(itemConfig);
             itemConfig = NULL;
+            itemConfigBorrowed = false;
         }
         itemConfigId = -1;
         itemConfigGeneration++;
@@ -937,13 +1153,46 @@ config_set_t *menuLoadConfig()
         loadedConfig = NULL;
     }
     if (itemConfigId == configId && itemConfigList == list)
-        result = itemConfig;
+        result = menuBorrowItemConfig();
     SignalSema(menuSemaId);
 
     if (loadedConfig != NULL)
         configFree(loadedConfig);
 
     return result;
+}
+
+// Caller holds menuSemaId. A worker that has not drained yet will loop
+// on the new generation, even if it already stopped for the borrow.
+static bool menuResumeInfoSize()
+{
+    if (infoSizeRequestList == NULL)
+        return false;
+    const bool resume = guiScreenInInfo() && itemConfigList == infoSizeRequestList && itemConfigId == infoSizeRequestId &&
+                        menuInfoSizeStillWanted(itemConfigList, itemConfigId, infoSizeRequestGeneration);
+    if (infoSizeWorkerPending) {
+        if (resume)
+            infoSizeRequestGeneration++;
+        return false;
+    }
+    infoSizeRequestList = NULL;
+    infoSizeRequestId = -1;
+    return resume;
+}
+
+void menuReleaseConfig(config_set_t *expected)
+{
+    if (menuSemaId < 0)
+        return;
+    {
+        raii::SemaLock lock(menuSemaId);
+        if (!itemConfigBorrowed || itemConfig != expected)
+            return;
+        itemConfigBorrowed = false;
+        if (!menuResumeInfoSize())
+            return;
+    }
+    menuRequestInfoSize();
 }
 
 config_set_t *menuTakeLaunchConfig(config_set_t *expected, item_list_t *list, int id)
@@ -953,6 +1202,7 @@ config_set_t *menuTakeLaunchConfig(config_set_t *expected, item_list_t *list, in
     if (itemConfig == expected && itemConfigList == list && itemConfigId == id) {
         owned = itemConfig;
         itemConfig = NULL;
+        itemConfigBorrowed = false;
         itemConfigId = -1;
         itemConfigGeneration++;
         itemConfigList = NULL;
@@ -964,6 +1214,7 @@ config_set_t *menuTakeLaunchConfig(config_set_t *expected, item_list_t *list, in
 void menuInvalidateConfig()
 {
     WaitSema(menuSemaId);
+    itemConfigBorrowed = false;
     itemConfigId = -1; // a modal launch may have persisted after an old prefetch completed
     itemConfigGeneration++;
     SignalSema(menuSemaId);
@@ -1109,13 +1360,16 @@ static GSTEXTURE *achievementIcon(int row, const char *key)
 
 void menuRenderAchievements()
 {
-    const u64 text = gTheme->textColor, accent = gTheme->selTextColor, panel = gColDarker;
+    // The Settings colours: text and selected text for writing, their fills for the lines, bars and cards.
+    const u64 text = setuiText(), accent = setuiLit(), rule = setuiInk(0x1C), fill = setuiAccent(0x80);
     const char *filters[] = {_l(_STR_CAD_FILTER_ALL), _l(_STR_CAD_EARNED), _l(_STR_CAD_LOCKED), _l(_STR_CAD_HARDCORE)};
     achievement_page_t page;
     char line[160];
 
-    guiDrawBGPlasma();
+    if (guiDrawBGSettings() == 0)
+        guiDrawBGPlasma();
     guiDrawAmbientEffects();
+    setuiDialogBox(24, 16, 592, 454);
     if (achNeedsPage && !discCheckBusy() && achievementsRequest(achKind, achPage, achFilter, achTarget)) {
         achNeedsPage = 0;
         for (int i = 0; i < ACH_PAGE_SIZE; i++)
@@ -1126,7 +1380,7 @@ void menuRenderAchievements()
         page.state = ACH_LOADING;
     menuCardText(36, 28, 380, 24, _l(_STR_CAD_HEADING), accent);
     menuCardText(436, 28, 170, 24, page.user, text);
-    rmDrawLine(36, 59, 604, 59, panel);
+    rmDrawRect(36, 59, 568, 1, rule);
     menuCardText(36, 74, 560, 42, achKind == 'G' ? _l(_STR_CAD_LIBRARY) : page.title, text);
     if (page.state == ACH_READY) {
         if (achFromCard && page.gameId > 0)
@@ -1137,9 +1391,9 @@ void menuRenderAchievements()
         if (achKind == 'A') {
             snprintf(line, sizeof(line), _l(_STR_CAD_PROGRESS), page.earned, page.maximum, filters[achFilter]);
             menuCardText(36, 132, 470, 22, line, accent);
-            rmDrawRect(36, 120, 568, 3, panel);
+            rmDrawRect(36, 120, 568, 3, rule);
             if (page.maximum)
-                rmDrawRect(36, 120, (int)(568LL * page.earned / page.maximum), 3, accent);
+                rmDrawRect(36, 120, (int)(568LL * page.earned / page.maximum), 3, fill);
         } else {
             snprintf(line, sizeof(line), _l(page.total == 1 ? _STR_CAD_ONE_GAME : _STR_CAD_GAMES), page.total);
             menuCardText(36, 132, 460, 22, line, text);
@@ -1149,16 +1403,17 @@ void menuRenderAchievements()
         for (int i = 0; i < page.count; i++) {
             achievement_entry_t *entry = &page.entries[i];
             int y = 164 + i * 65;
-            rmDrawRect(36, y, 568, 59, panel);
-            if (i == achSelected)
-                rmDrawRect(36, y, 3, 59, accent);
+            if (i == achSelected) // the selected card is the bar, as a selected row is
+                setuiBox(36, y, 568, 59, setuiAccent(0x30 + setuiPulse()), setuiAccent(0x60));
+            else
+                setuiBox(36, y, 568, 59, setuiInk(0x12), rule);
             GSTEXTURE *icon = achievementIcon(i, entry->icon);
             if (icon && icon->Mem)
                 rmDrawPixmap(icon, 45, y + 5, ALIGN_NONE, 48, 48, SCALING_RATIO, gDefaultCol, 0);
             else { // a padlock
-                rmDrawRect(58, y + 13, 20, 17, text);
-                rmDrawRect(65, y + 30, 6, 10, text);
-                rmDrawRect(58, y + 40, 20, 3, text);
+                rmDrawRect(58, y + 13, 20, 17, setuiInk(0x60));
+                rmDrawRect(65, y + 30, 6, 10, setuiInk(0x60));
+                rmDrawRect(58, y + 40, 20, 3, setuiInk(0x60));
             }
             menuCardText(108, y + 7, 480, 20, entry->title, text);
             if (achKind == 'G')
@@ -1198,7 +1453,7 @@ void menuRenderAchievements()
         menuCardText(48, 188, 535, 110, _l(message), text);
         menuCardText(48, 315, 535, 40, _l(_STR_CAD_BACK_REFRESH), text);
     }
-    rmDrawLine(36, 433, 604, 433, panel);
+    rmDrawRect(36, 433, 568, 1, rule);
     menuCardText(36, 442, 465, 22, _l(achKind == 'G' ? _STR_CAD_LIBRARY_CONTROLS : _STR_CAD_GAME_CONTROLS), text);
     GSTEXTURE *back = thmGetTexture(gSelectButton == KEY_CIRCLE ? CROSS_ICON : CIRCLE_ICON);
     if (back && back->Mem)
@@ -1270,8 +1525,10 @@ static void menuInitMainMenu(void)
     if (mainMenu)
         submenuDestroy(&mainMenu);
 
-    // initialize the menu
+    // initialize the menu: Settings first, then the ways to play
+    submenuAppendItem(&mainMenu, -1, NULL, MENU_SETTINGS, _STR_SETTINGS);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_LAUNCH_PS2_DISC, _STR_LAUNCH_PS2_DISC);
+    submenuAppendItem(&mainMenu, -1, NULL, MENU_LAUNCH_NEUTRINO_DISC, _STR_LAUNCH_NEUTRINO_DISC);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_RANDOM_GAME, _STR_RANDOM_GAME);
 #ifdef RETROACHIEVEMENTS
     // The label follows RA Mode: a mode change rebuilds this menu (guisettings).
@@ -1279,8 +1536,9 @@ static void menuInitMainMenu(void)
     submenuAppendItem(&mainMenu, -1, NULL, MENU_RA_DISC_CHECK, _STR_RA_DISC_CHECK);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_RA_DISC_LAUNCH, _STR_RA_DISC_LAUNCH);
 #endif
-    submenuAppendItem(&mainMenu, -1, NULL, MENU_SETTINGS, _STR_SETTINGS);
+#if LITE_HAS_NBD
     submenuAppendItem(&mainMenu, -1, NULL, MENU_NBD, _STR_STARTNBD);
+#endif
     submenuAppendItem(&mainMenu, -1, NULL, MENU_DRIVE_STATUS, _STR_DRIVE_STATUS);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_FILE_MANAGER, _STR_FILE_MANAGER);
 #ifdef RIPTOPL_UPDATER
@@ -1298,6 +1556,14 @@ void menuReinitMainMenu(void)
 {
     menuInitMainMenu();
 }
+
+#ifdef RETROACHIEVEMENTS
+static bool menuPatchSource(int mode)
+{
+    return mode == HDD_MODE || isMmceMode(mode) ||
+           (mode >= BDM_MODE && mode <= BDM_MODE_LAST && !bdmModeIsPCCF(mode) && !bdmModeIsUDPBD(mode));
+}
+#endif
 
 void menuInitGameMenu(item_list_t *support)
 {
@@ -1337,6 +1603,9 @@ void menuInitGameMenu(item_list_t *support)
     submenuAppendItem(&gameMenu, -1, NULL, GAME_RA_CHECK, _STR_RA_CHECK_GAME);
     submenuAppendItem(&gameMenu, -1, NULL, GAME_RA_TEST, _STR_RA_TEST_LINK);
     submenuAppendItem(&gameMenu, -1, NULL, GAME_RA_ACHIEVEMENTS, _STR_CAD_VIEW_ACHIEVEMENTS);
+    if (gRAMode == RA_MODE_XERABORA && support &&
+        (menuPatchSource(support->mode) || support->mode == FAV_MODE))
+        submenuAppendItem(&gameMenu, -1, NULL, GAME_RA_PATCHES, _STR_RA_PATCHES);
 #endif
 
     gameMenuCurrent = gameMenu;
@@ -1396,6 +1665,7 @@ void menuInit()
     itemConfigId = -1;
     itemConfigGeneration++;
     itemConfig = NULL;
+    itemConfigBorrowed = false;
     itemConfigList = NULL;
     itemConfigWorkerPending = 0;
     infoSizeWorkerPending = 0;
@@ -1454,6 +1724,7 @@ void menuEnd()
     if (itemConfig) {
         configFree(itemConfig);
         itemConfig = NULL;
+        itemConfigBorrowed = false;
     }
 
     DeleteSema(menuSemaId);
@@ -2225,31 +2496,112 @@ void menuRenderMenu()
     if (!mainMenuCurrent)
         mainMenuCurrent = mainMenu;
 
-    submenu_list_t *it = mainMenu;
+    // The rows in the panel Settings' category list will take over (setuiSideMenu). It slides in when the
+    // menu opens and fades back in after a full screen it opened.
+    if (menuStartFrame < MENU_START_FRAMES)
+        menuStartFrame++;
+    if (menuStartBack < MENU_START_FRAMES)
+        menuStartBack++;
+    const int alpha = 0x80 * menuStartBack / MENU_START_FRAMES;
+    setuiSideMenu(alpha, alpha, -16 * (MENU_START_FRAMES - menuStartFrame) / MENU_START_FRAMES, 1);
 
-    // calculate the number of items
-    int count = 0;
-    int sitem = 0;
-    for (; it; count++, it = it->next) {
-        if (it == mainMenuCurrent)
-            sitem = count;
-    }
-
-    int spacing = 25;
-    int y = (gTheme->usedHeight >> 1) - (spacing * (count >> 1));
-    int cp = 0; // current position
-    for (it = mainMenu; it; it = it->next, cp++) {
-        // render, advance
-        fntRenderString(gTheme->fonts[0], 320, y, ALIGN_CENTER, 0, 0, submenuItemGetText(&it->item), (cp == sitem) ? gTheme->selTextColor : gTheme->textColor);
-        y += spacing;
-        // Group the live service/settings actions above the informational/exit actions.
-        // Key this to the actual row ID, not enum arithmetic, so retired/reserved IDs cannot move the gap.
-        if (it->item.id == MENU_NBD)
-            y += spacing / 2;
-    }
+    // Interface > Clock and Console Temperature (both off by default): the top right corner.
+    char status[40];
+    const char *clockText = thmClockText(), *tempText = thmTemperatureText();
+    snprintf(status, sizeof(status), "%s%s%s", clockText, clockText[0] && tempText[0] ? "   " : "", tempText);
+    if (status[0] != '\0')
+        fntRenderString(gTheme->fonts[0], gGuiScreenWidth - 24 - rmUnScaleX(fntCalcDimensions(gTheme->fonts[0], status)), 20, ALIGN_NONE, 0, 0, status, setuiText());
 
     // hints
     guiDrawSubMenuHints();
+}
+
+void menuStartOpening(void)
+{
+    menuStartFrame = 0;
+}
+
+int menuStartRows(const char **names, unsigned char *group, int max, int *sel)
+{
+    int count = 0, prev = -1;
+
+    *sel = 0;
+    for (submenu_list_t *it = mainMenu; it != NULL && count < max; it = it->next, count++) {
+        const int id = it->item.id;
+        names[count] = submenuItemGetText(&it->item);
+        // Settings, then play, then the tools, then what is about RiptOPL itself, then the ways out.
+        group[count] = count > 0 && (prev == MENU_SETTINGS || id == MENU_NBD || prev == MENU_FILE_MANAGER || id == MENU_EXIT);
+        if (it == mainMenuCurrent)
+            *sel = count;
+        prev = id;
+    }
+    return count;
+}
+
+// The Start menu fading out under a full screen it opened (diaFadeNextOpen).
+static void menuStartUnder(int alpha)
+{
+    setuiSideMenu(alpha, alpha, 0, 0);
+}
+
+// Exit and Power Off ask over the menu itself: it dims and stays where it is, and the question fades in.
+// Accept fades the screen to black on the way out.
+class StartMenuQuestion: public ModalScreen
+{
+public:
+    explicit StartMenuQuestion(const char *text) { lines_ = fntWrapText(gTheme->fonts[0], text, W - 40, wrapped_, sizeof(wrapped_)); }
+
+private:
+    static constexpr int W = 340, FRAMES = 6;
+
+    bool onKeys() override
+    {
+        if (frame_ < FRAMES) // the pad waits for the box
+            return false;
+        if (getKeyOn(guiCancelKey()))
+            answer_ = 0;
+        else if (getKeyOn(guiConfirmKey()))
+            answer_ = 1;
+        return answer_ >= 0;
+    }
+
+    void draw() override
+    {
+        if (frame_ < FRAMES)
+            frame_++;
+        const int a = 0x80 * frame_ / FRAMES, h = 76 + lines_ * MENU_ITEM_HEIGHT;
+        const int x = (gGuiScreenWidth - W) / 2, y = (gTheme->usedHeight - h) / 2 + 6 * (FRAMES - frame_) / FRAMES;
+
+        menuRenderMenu();
+        rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, GS_SETREG_RGBA(0, 0, 0, a / 2));
+        rmSetFade(a, 0);
+        setuiBox(x, y, W, h, setuiPanel(0x7A), setuiInk(0x30));
+        fntRenderString(gTheme->fonts[0], x + 20, y + 20, ALIGN_NONE, W - 20, lines_ * MENU_ITEM_HEIGHT, wrapped_, setuiText());
+        guiDrawIconAndText(gSelectButton == KEY_CIRCLE ? CIRCLE_ICON : CROSS_ICON, _STR_ACCEPT, gTheme->fonts[0], x + 24, y + h - 34, gTheme->textColor);
+        guiDrawIconAndText(gSelectButton == KEY_CIRCLE ? CROSS_ICON : CIRCLE_ICON, _STR_BACK, gTheme->fonts[0], x + W / 2 + 24, y + h - 34, gTheme->textColor);
+        rmSetFade(0x80, 0);
+    }
+
+    int finish() override
+    {
+        sfxPlay(answer_ ? SFX_CONFIRM : SFX_CANCEL);
+        for (int f = 1; answer_ && f <= MENU_START_FRAMES; f++) { // to black
+            guiStartFrame();
+            menuRenderMenu();
+            rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, GS_SETREG_RGBA(0, 0, 0, 0x80 * f / MENU_START_FRAMES));
+            guiEndFrame();
+        }
+        return answer_;
+    }
+
+    int frame_ = 0, answer_ = -1, lines_ = 0;
+    char wrapped_[512];
+};
+
+static int menuStartAsk(const char *text)
+{
+    StartMenuQuestion box(text);
+    return box.run();
 }
 
 int menuSetParentalLockCheckState(int enabled)
@@ -2382,6 +2734,10 @@ void menuHandleInputMenu()
 
         sfxPlay(SFX_CONFIRM);
 
+        // These open a full screen: it fades in over the menu (the parental lock's keyboard is not a dialog).
+        if (id == MENU_DRIVE_STATUS || id == MENU_FILE_MANAGER || id == MENU_DATE_TIME || id == MENU_ABOUT)
+            diaFadeNextOpen(&menuStartUnder);
+
 #ifdef RETROACHIEVEMENTS
         if (id == MENU_RA_ACHIEVEMENTS) {
             menuOpenAchievements(NULL);
@@ -2402,6 +2758,21 @@ void menuHandleInputMenu()
             int discResult = sysLaunchDisc(&guiRenderProbeFrame); // success never returns; <0 -> stay in OPL
             if (discResult < 0 && discResult != SYS_DISC_CANCELLED)
                 guiMsgBox(_l(_STR_DISC_LAUNCH_ERR), 0, NULL);
+        } else if (id == MENU_LAUNCH_NEUTRINO_DISC) {
+            struct UIItem discMethods[] = {
+                {UI_HEADER, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_LAUNCH_NEUTRINO_DISC}}},
+                {UI_BREAK},
+                {UI_BUTTON, 1, 1, 1, -1, 0, 0, {.label = {NULL, _STR_DISC_NEUTRINO}}},
+                {UI_BREAK},
+                {UI_BUTTON, 2, 1, 1, -1, 0, 0, {.label = {NULL, _STR_DISC_NEUTRINO_ESR}}},
+                {UI_TERMINATOR},
+            };
+            const int method = diaExecuteDialog(discMethods, 1, 1, NULL);
+            if (method == 1 || method == 2) {
+                const int result = sbLaunchDiscNeutrino(&guiRenderProbeFrame, method == 2);
+                if (result < 0 && result != SYS_DISC_CANCELLED)
+                    guiMsgBox(_l(_STR_DISC_LAUNCH_ERR), 0, NULL);
+            }
         } else if (id == MENU_RANDOM_GAME) {
             refreshMenuPosition();
             guiLock(); // the IO worker replaces a device's list under this lock; the pick walks it twice
@@ -2414,9 +2785,11 @@ void menuHandleInputMenu()
         } else if (id == MENU_SETTINGS) {
             if (menuCheckParentalLock() == 0)
                 guiShowSettings();
+#if LITE_HAS_NBD
         } else if (id == MENU_NBD) {
             if (menuCheckParentalLock() == 0)
                 handleLwnbdSrv();
+#endif
         } else if (id == MENU_DRIVE_STATUS) {
             guiShowDriveStatus();
         } else if (id == MENU_FILE_MANAGER) {
@@ -2435,12 +2808,15 @@ void menuHandleInputMenu()
         } else if (id == MENU_SAVE_CHANGES) {
             menuSaveSettings();
         } else if (id == MENU_EXIT) {
-            if (guiMsgBox(_l(_STR_CONFIRMATION_EXIT_APP), 1, NULL))
+            if (menuStartAsk(_l(_STR_CONFIRMATION_EXIT_APP)))
                 sysExecExit(1);
         } else if (id == MENU_POWER_OFF) {
-            if (guiMsgBox(_l(_STR_CONFIRMATION_POFF), 1, NULL))
+            if (menuStartAsk(_l(_STR_CONFIRMATION_POFF)))
                 sysPowerOff();
         }
+        // Not left armed for some later dialog. A screen that did fade in over the menu: the menu fades back.
+        if (diaFadeNextOpen(NULL))
+            menuStartBack = 0;
 
         // so the exit press wont propagate twice
         readPads();
@@ -2486,7 +2862,19 @@ static int menuSelectedRowView(item_list_t *list)
     return list != NULL ? libListViewActive(list) : LIB_VIEW_ISO;
 }
 
-static void menuRenderElements(theme_elems_t *elems)
+static const submenu_list_t *infoArtworkRow;
+static clock_t infoArtworkWaitStart;
+static bool infoArtworkWaiting;
+
+// Caller holds menuSemaId. A folder may share the previous game's row ID.
+static config_set_t *menuConfigForRow(item_list_t *list, const submenu_list_t *row)
+{
+    if (row == NULL || row->item.isFolder || itemConfigList != list || itemConfigId != row->item.id)
+        return NULL;
+    return itemConfig;
+}
+
+static void menuRenderElements(theme_elems_t *elems, bool info = false)
 {
     // selected_item can't be NULL here as we only allow to switch to "Main" rendering when there is at least one device activated
     theme_element_t *elem = elems->first;
@@ -2511,16 +2899,39 @@ static void menuRenderElements(theme_elems_t *elems)
     if ((elems->needsItemConfig || (elems->needsSaveIconConfig && gEnableSaveIcons)) && menuCanRequestItemConfig(list))
         _menuRequestConfig();
 
+    // The selected CFG may be keyed by disc ID even when art is set to filename-only
+    // or the theme has no art. Use the same one-slot request as the highlighted cover.
+    if (elems->needsItemConfig && list != NULL && list->mode != FAV_MODE &&
+        guiInactiveFrames >= list->delay && menuSelectedRowView(list) == LIB_VIEW_PS1 &&
+        selected_item->item->current != NULL) {
+        const int id = selected_item->item->current->item.id;
+        const char *name = gsOf(list)->startup(list, id);
+        if (name != NULL && name[0] != '\0') {
+            char serial[VCD_ID_MAX];
+            cacheUpdateSelectedFocus(list, name, 1);
+            gsOf(list)->ps1ArtId(list, id, name, serial, sizeof(serial), true, true, true);
+        }
+    }
+
     // Deep VCD ID inspection is cosmetic and must be explicit-theme-demand only. ItemText is
     // the sole render element that consumes the caption id, so a family without ItemText does
     // zero .VCD opens/seeks here. The resolver itself is opportunistic and yields to art/BGM.
     if (elems->needsVcdDisplayId && list != NULL && menuSelectedRowView(list) == LIB_VIEW_PS1 &&
         selected_item->item->current != NULL) {
-        int id = selected_item->item->current->item.id, ember = 0;
-        char *vcdName = gsOf(list)->startup(list, id);
-        if (vcdName != NULL) {
-            gsOf(list)->ps1RowKind(list, id, &ember); // Ember rows ask for their own (CUE) entry
-            vcdRequestDisplayId(vcdName, ember ? PS1_ROW_CUE : PS1_ROW_VCD, gsOf(list)->rowPrefix(list, id));
+        const int id = selected_item->item->current->item.id;
+        const char *name = gsOf(list)->startup(list, id);
+        if (name != NULL) {
+            if (list->mode != FAV_MODE) {
+                char serial[VCD_ID_MAX];
+                cacheUpdateSelectedFocus(list, name, 1);
+                gsOf(list)->ps1ArtId(list, id, name, serial, sizeof(serial), true, true, true);
+            } else {
+                int ember = 0;
+                char partition[64];
+                const char *root = gsOf(list)->ps1IdRoot(list, id, partition, sizeof(partition));
+                if (root != NULL && gsOf(list)->ps1RowKind(list, id, &ember))
+                    vcdRequestDisplayId(name, ember ? PS1_ROW_CUE : PS1_ROW_VCD, root);
+            }
         }
     }
 
@@ -2531,18 +2942,32 @@ static void menuRenderElements(theme_elems_t *elems)
 
     WaitSema(menuSemaId);
 
+    submenu_list_t *row = selected_item->item->current;
+    config_set_t *rowConfig = menuConfigForRow(list, row);
+    if (info) {
+        if (infoArtworkRow != row) {
+            infoArtworkRow = row;
+            infoArtworkWaitStart = clock();
+        }
+        infoArtworkWaiting = thmPrepareInfoArtwork(elems, selected_item, row);
+    } else {
+        infoArtworkRow = NULL;
+        infoArtworkWaiting = false;
+    }
+
     while (elem) {
         if (backdrop && !thmIsBackdropElem(elems, elem)) {
             backdrop = 0;
             rmSetFade(fade, rise);
         }
         if (elem->drawElem)
-            elem->drawElem(selected_item, selected_item->item->current, itemConfig, elem);
+            elem->drawElem(selected_item, row, rowConfig, elem);
 
         elem = elem->next;
     }
     if (fade < 0x80)
         rmSetFade(0x80, 0.0f);
+    thmPrefetchViewArtwork(elems, selected_item, row, info);
     SignalSema(menuSemaId);
 }
 
@@ -2627,6 +3052,44 @@ static void menuFillPage(void)
         page->pagestart = top;
     }
     SignalSema(menuSemaId);
+}
+
+// A USB/network scan, a requested cover or a new selection always goes first.
+// Check again on the worker since the player can move after the frame queues it.
+static bool menuCanReadUdpfsTitle()
+{
+    return gCfgTitlesInLists && gCfgTitles.udpfsReady(guiFrameId) && guiInactiveFrames >= 60 &&
+           !libViewPending(UDPFS_MODE) && !cacheHasPendingArt() && bgmDiscretionaryIoAllowed();
+}
+
+static void menuReadUdpfsTitle()
+{
+    opl_io_module_t *mod = oplGetModule(UDPFS_MODE);
+    if (mod == NULL || mod->support == NULL || !mod->support->enabled || !menuCanReadUdpfsTitle())
+        return;
+    if (!gCfgTitles.resolveNextUdpfs(mod->support))
+        return;
+    if (gAutosort) {
+        gui_update_t *sort = guiOpCreate(GUI_OP_SORT);
+        if (sort == NULL)
+            return;
+        sort->menu.menu = &mod->menuItem;
+        sort->menu.subMenu = &mod->subMenu;
+        sort->menu.preserveSelection = true;
+        if (guiDeferUpdate(sort) < 0)
+            return;
+    }
+    gCfgTitles.finishUdpfsPass();
+}
+
+void menuQueueUdpfsTitle()
+{
+    // Called after the frame has requested visible art and the update hook has queued due scans.
+    if (!menuCanReadUdpfsTitle() || ioHasPendingRequests())
+        return;
+    const item_list_t *list = selected_item && selected_item->item ? static_cast<const item_list_t *>(selected_item->item->userdata) : NULL;
+    if (list != NULL && list->mode == UDPFS_MODE)
+        ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&menuReadUdpfsTitle));
 }
 
 void menuRenderMain(void)
@@ -2972,10 +3435,14 @@ static void menuCycleThemeView(void)
         return;
     const bool canFilter = support != NULL && support->enabled && selected_item->item->toggleView &&
                            libViewRingUsable(support->mode);
+    guiFadeViewContent(1);
     coverGlideStart();
-    if (!thmCycleView())
+    if (!thmCycleView()) {
+        guiFadeViewContent(0);
         return;
+    }
     menuViewSwitched = 1; // the list of the new view is resolved by the next menuRenderMain
+    guiFadeViewContent(0);
     if (canFilter)
         guiShowToast(_l(_STR_L3_TAP_FOR_FILTER), L3_ICON);
 }
@@ -3089,25 +3556,29 @@ void menuRenderInfo(void)
     coverGlideFrame(); // a layout switch's covers keep flying while Info is shown
     item_list_t *list = static_cast<item_list_t *>(selected_item->item->userdata);
     theme_elems_t *kindElems = menuGetInfoElems(list);
+    menuRenderElements(kindElems, true);
 
     if (kindElems == &gTheme->favsVcdInfoElems || kindElems == &gTheme->favsAppsInfoElems) {
         // Favourites per-kind info page: same slot-free list resolution as menuRenderMain.
         theme_element_t *slot = (kindElems == &gTheme->favsVcdInfoElems) ? (gTheme->vcdItemsList ? gTheme->vcdItemsList : gTheme->gamesItemsList) : (gTheme->favsItemsList ? gTheme->favsItemsList : gTheme->gamesItemsList);
-        menuRenderElements(kindElems);
         gTheme->itemsList = thmFamilyItemsList(kindElems, slot, selected_item->item->icon_id);
     } else if (menuSelectedRowView(list) == LIB_VIEW_PS1) {
-        menuRenderElements(menuGetInfoElems(list));
         gTheme->itemsList = thmResolveItemsList(&gTheme->vcdInfoElems, gTheme->vcdItemsList ? gTheme->vcdItemsList : gTheme->gamesItemsList, selected_item->item->icon_id);
     } else if (list->mode == FAV_MODE) {
-        menuRenderElements(menuGetInfoElems(list));
         gTheme->itemsList = thmResolveItemsList(&gTheme->favsInfoElems, gTheme->favsItemsList ? gTheme->favsItemsList : gTheme->gamesItemsList, selected_item->item->icon_id);
     } else if (list->mode == APP_MODE) {
-        menuRenderElements(menuGetInfoElems(list));
         gTheme->itemsList = thmResolveItemsList(&gTheme->appsInfoElems, gTheme->appsItemsList ? gTheme->appsItemsList : gTheme->gamesItemsList, selected_item->item->icon_id);
     } else {
-        menuRenderElements(menuGetInfoElems(list));
         gTheme->itemsList = thmResolveItemsList(&gTheme->infoElems, gTheme->gamesItemsList, selected_item->item->icon_id);
     }
+}
+
+static int getInfoNavigationKey(int key)
+{
+    if (infoArtworkWaiting && !getKeyOn(key) &&
+        (u32)clock() - (u32)infoArtworkWaitStart < CLOCKS_PER_SEC)
+        return 0;
+    return getKey(key);
 }
 
 void menuHandleInputInfo()
@@ -3117,10 +3588,10 @@ void menuHandleInputInfo()
             guiSwitchScreen(GUI_SCREEN_MAIN);
         else
             selected_item->item->execCross(selected_item->item);
-    } else if (getKey(KEY_UP)) {
+    } else if (getInfoNavigationKey(KEY_UP)) {
         menuPrevV();
         menuRequestInfoSize(); // each row reached from the info page needs its own #Size
-    } else if (getKey(KEY_DOWN)) {
+    } else if (getInfoNavigationKey(KEY_DOWN)) {
         menuNextV();
         menuRequestInfoSize(); // each row reached from the info page needs its own #Size
     } else if (getKeyOn(KEY_CIRCLE)) {
@@ -3128,10 +3599,10 @@ void menuHandleInputInfo()
             guiSwitchScreen(GUI_SCREEN_MAIN);
         else
             selected_item->item->execCircle(selected_item->item);
-    } else if (getKey(KEY_L1)) {
+    } else if (getInfoNavigationKey(KEY_L1)) {
         menuListPage(-1);
         menuRequestInfoSize(); // each row reached from the info page needs its own #Size
-    } else if (getKey(KEY_R1)) {
+    } else if (getInfoNavigationKey(KEY_R1)) {
         menuListPage(1);
         menuRequestInfoSize(); // each row reached from the info page needs its own #Size
     } else if (getKeyOn(KEY_L2)) {
@@ -3205,10 +3676,21 @@ void menuRenderGameMenu()
     char *cfgSource = gameConfigSource();
     fntRenderString(gTheme->fonts[0], 320, 40, ALIGN_CENTER, 0, 0, cfgSource, gTheme->textColor);
 
+    // The rows' panel and the selected row's bar, as the Start menu has them: where the rows below will land.
+    int selY = y, endY = y;
+    for (cp = 0; cp < count; cp++) {
+        if (cp == sitem)
+            selY = endY;
+        endY += spacing;
+        if (cp == (GAME_SAVE_CHANGES - 1) || cp == (GAME_REMOVE_CHANGES - 1))
+            endY += spacing / 2;
+    }
+    setuiMenuPanel(y - spacing / 2 - 4, endY - spacing / 2 + 4, selY);
+
     // settings list
-    for (it = gameMenu; it; it = it->next, cp++) {
+    for (it = gameMenu, cp = 0; it; it = it->next, cp++) {
         // render, advance
-        fntRenderString(gTheme->fonts[0], 320, y, ALIGN_CENTER, 0, 0, submenuItemGetText(&it->item), (cp == sitem) ? gTheme->selTextColor : gTheme->textColor);
+        fntRenderString(gTheme->fonts[0], 320, y, ALIGN_CENTER, 0, 0, submenuItemGetText(&it->item), (cp == sitem) ? setuiLit() : setuiText());
         y += spacing;
         if (cp == (GAME_SAVE_CHANGES - 1) || cp == (GAME_REMOVE_CHANGES - 1))
             y += spacing / 2;
@@ -3223,29 +3705,25 @@ void menuRenderGameMenu()
 // take effect (checklist item 22's guidance half).
 static int gameMenuCoreIsNeutrino(void)
 {
-    int coreLoader = gDefaultCoreLoader; // no per-game $CoreLoader key -> follow the global default core
+    int coreLoader = 2; // Default
+    int sourceMode = -1;
     if (itemConfig != NULL)
         configGetInt(itemConfig, CONFIG_ITEM_CORE_LOADER, &coreLoader);
-    if (coreLoader == 2)
-        coreLoader = gDefaultCoreLoader;
     // VCD (PS1) games launch ONLY via POPSTARTER -- never Neutrino -- so a keyless VCD must not
     // inherit a Neutrino global default here, or its Cheats/GSM/OSD menu entries get blocked with
     // the wrong "not available under Neutrino" message. SMB follows the global core with
     // per-game overrides, just like its launch leg (ethTryNeutrino).
-    // HTTP and CF are native-only too; UDPFS (Files and IMG) and UDPBD are Neutrino unless the game's own
-    // key says <OPL>.
+    // HTTP and CF are native-only too.
     // Favorites follow the device that owns the row.
     if (selected_item != NULL && selected_item->item != NULL) {
         item_list_t *support = (item_list_t *)selected_item->item->userdata;
         if (support != NULL) {
-            int sourceMode = menuConfigSourceMode(support);
+            sourceMode = menuConfigSourceMode(support);
             if (menuSelectedRowView(support) == LIB_VIEW_PS1 || sourceMode == HTTP_MODE || bdmModeIsPCCF(sourceMode))
                 return 0;
-            if (sourceMode == UDPFS_MODE || bdmModeIsUDPBD(sourceMode))
-                return bdmNetBlockCoreLoader(itemConfig);
         }
     }
-    return coreLoader;
+    return coreLoader == 2 ? bdmDefaultCoreForMode(sourceMode) : coreLoader;
 }
 
 #ifdef RETROACHIEVEMENTS
@@ -3339,6 +3817,49 @@ static void menuCheckSelectedGameSupport(void)
     guiUnlock();
 }
 
+static void menuPatchSelectedGame()
+{
+    char root[256] = "", startup[16] = "", image[256] = "", alternate[32];
+    unsigned int sector = 0;
+    guiLock();
+    if (selected_item && selected_item->item && selected_item->item->current &&
+        selected_item->item->userdata && gRAMode == RA_MODE_XERABORA && !gameMenuCoreIsNeutrino() &&
+        !(configGetStrCopy(itemConfig, CONFIG_ITEM_ALTSTARTUP, alternate, sizeof(alternate)) && alternate[0])) {
+        item_list_t *support = static_cast<item_list_t *>(selected_item->item->userdata), source;
+        int id = selected_item->item->current->item.id;
+        if (menuSelectedRowView(support) == LIB_VIEW_PS1)
+            support = NULL;
+        if (support && support->mode == FAV_MODE)
+            support = gFavSupport.sourceItem(id, &source, &id);
+        if (support && menuPatchSource(support->mode) && !(support->flags & MODE_FLAG_READ_ONLY) &&
+            gsOf(support)->hasGame() && gsOf(support)->hasPrefix()) {
+            const char *prefix = gsOf(support)->prefix(support);
+            if (prefix && prefix[0]) {
+                snprintf(root, sizeof(root), "%s", prefix);
+                if (support->mode == HDD_MODE) {
+                    const auto *game = hddRaHdlGame(support, id);
+                    if (game) {
+                        sector = game->start_sector;
+                        snprintf(startup, sizeof(startup), "%s", game->startup);
+                    }
+                } else {
+                    const auto *game = static_cast<const base_game_info_t *>(gsOf(support)->game(support, id));
+                    if (game && (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO) &&
+                        !strcasecmp(game->extension, ".iso")) {
+                        sbCreatePath(game, image, root, "/", 0);
+                        snprintf(startup, sizeof(startup), "%s", game->startup);
+                    }
+                }
+            }
+        }
+    }
+    guiUnlock();
+    if (root[0] && startup[0] && (sector || image[0]))
+        raPatchMenu(root, startup, image, sector);
+    else
+        guiShowRANotice(_l(_STR_RA_PATCH_UNAVAILABLE), NULL);
+}
+
 // A USB VCD's set, from the PS1 menu (or a VCD favourite). Other PS1 rows cannot be tracked.
 // Under guiLock, as menuCheckSelectedGameSupportLocked.
 static void menuOpenSelectedVcdAchievementsLocked(void)
@@ -3350,11 +3871,12 @@ static void menuOpenSelectedVcdAchievementsLocked(void)
     const char *prefix = owner != NULL && gsOf(owner)->hasPrefix() ? gsOf(owner)->prefix(owner) : NULL;
     const char *name = gsOf(support)->name(support, gid);
     const char *colon = prefix ? strchr(prefix, ':') : NULL;
-    char path[256];
+    char path[256], root[64];
 
     if (owner == NULL || !bdmModeIsUSB(owner->mode) || colon == NULL || name == NULL || !name[0] ||
         menuSelectedRowView(support) != LIB_VIEW_PS1 || (support->mode == FAV_MODE && favGetItemKind(gid) != FAV_KIND_VCD) ||
-        snprintf(path, sizeof(path), "%.*s/POPS/%s.VCD", (int)(colon - prefix) + 1, prefix, name) >= (int)sizeof(path)) {
+        snprintf(root, sizeof(root), "%.*s/", (int)(colon - prefix) + 1, prefix) >= (int)sizeof(root) ||
+        !vcdBuildGamePath(root, name, vcdLaunchGameFolder(owner, root, name), ".VCD", path, sizeof(path))) {
         guiShowRANotice(_l(_STR_CAD_HASH_UNSUPPORTED), NULL);
         return;
     }
@@ -3406,12 +3928,15 @@ void menuHandleInputGameMenu()
     if (getKeyOn(gSelectButton)) {
         // execute the item via looking at the id of it
         int menuID = gameMenuCurrent->item.id;
+        const bool usesRetroplore = guiGameUsesRetroplore();
 
         sfxPlay(SFX_CONFIRM);
 
 #ifdef RETROACHIEVEMENTS
         if (menuID == GAME_RA_CHECK) {
             menuCheckSelectedGameSupport();
+        } else if (menuID == GAME_RA_PATCHES) {
+            menuPatchSelectedGame();
         } else if (menuID == GAME_RA_ACHIEVEMENTS) {
             // A whole ISO hashes; HDLoader entries and PS1 rows have no image to read here.
             // Under guiLock with the row present, as menuCheckSelectedGameSupport.
@@ -3453,11 +3978,25 @@ void menuHandleInputGameMenu()
             if (menuID == GAME_COMPAT_SETTINGS) {
             guiGameShowCompatConfig(selected_item->item->current->item.id, static_cast<item_list_t *>(selected_item->item->userdata), itemConfig);
         } else if (menuID == GAME_CHEAT_SETTINGS) {
-            // Both cores run cheats now; only the PS2RD .img row is OPL-core-only.
-            guiGameShowCheatConfig(gameMenuCoreIsNeutrino());
+            if (usesRetroplore)
+                guiMsgBox(_l(_STR_RETROPLORE_SETTING_UNAVAILABLE), 0, NULL);
+            else
+                guiGameShowCheatConfig(gameMenuCoreIsNeutrino());
+        } else if (usesRetroplore &&
+                   (menuID == GAME_GSM_SETTINGS || menuID == GAME_VMC_SETTINGS ||
+#ifdef PADEMU
+                    menuID == GAME_PADEMU_SETTINGS || menuID == GAME_PADMACRO_SETTINGS ||
+#endif
+                    menuID == GAME_OSD_LANGUAGE_SETTINGS)) {
+            if (menuID == GAME_GSM_SETTINGS || menuID == GAME_VMC_SETTINGS)
+                guiMsgBox(_l(_STR_RETROPLORE_SETTING_ARGS), 0, NULL);
+            else
+                guiMsgBox(_l(_STR_RETROPLORE_SETTING_UNAVAILABLE), 0, NULL);
         } else if (menuID == GAME_GSM_SETTINGS) {
+            // Neutrino's video and GSM compatibility rows live in the Compatibility dialog.
+            // Keep the OPL-specific GSM page for games using the OPL core.
             if (gameMenuCoreIsNeutrino())
-                guiMsgBox(_l(_STR_NEUTRINO_SETTING_NA), 0, NULL);
+                guiGameShowCompatConfig(selected_item->item->current->item.id, static_cast<item_list_t *>(selected_item->item->userdata), itemConfig);
             else
                 guiGameShowGSConfig(0);
         } else if (menuID == GAME_VMC_SETTINGS) {
@@ -3519,6 +4058,7 @@ void menuHandleInputGameMenu()
     }
 
     if (getKeyOn(KEY_START) || getKeyOn(gSelectButton == KEY_CIRCLE ? KEY_CROSS : KEY_CIRCLE)) {
+        menuReleaseConfig(itemConfig);
         guiSwitchScreen(GUI_SCREEN_MAIN);
     }
 }
@@ -3573,9 +4113,10 @@ void menuRenderAppMenu()
         fntRenderStringFit(gTheme->fonts[0], 320, 43, ALIGN_CENTER, 600,
                            _l(_STR_PS1_SAVE_GUIDANCE), gTheme->textColor, 0);
 
+    setuiMenuPanel(y - spacing / 2 - 4, y + count * spacing - spacing / 2 + 4, y + sitem * spacing);
     for (it = appMenu; it; it = it->next, cp++) {
         // render, advance
-        fntRenderString(gTheme->fonts[0], 320, y, ALIGN_CENTER, 0, 0, submenuItemGetText(&it->item), (cp == sitem) ? gTheme->selTextColor : gTheme->textColor);
+        fntRenderString(gTheme->fonts[0], 320, y, ALIGN_CENTER, 0, 0, submenuItemGetText(&it->item), (cp == sitem) ? setuiLit() : setuiText());
         y += spacing;
     }
 
@@ -3627,6 +4168,7 @@ void menuHandleInputAppMenu()
             guiShowPsEmulationSettings();
         } else if (menuID == APP_EMBER_GAME_SETTINGS) {
             guiShowEmberGameSettings();
+            menuReleaseConfig(itemConfig);
         } else if (menuID == APP_HIDE_GAME) {
             menuHideGame(&appMenu);
 #ifdef RETROACHIEVEMENTS

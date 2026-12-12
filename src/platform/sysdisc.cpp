@@ -11,6 +11,9 @@
 #endif
 
 #include <delaythread.h> // DelayThread for the bounded disc re-detect polls in sysLaunchDisc
+#include <errno.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include <time.h>        // clock()/CLOCKS_PER_SEC -- the disc waits are budgeted by wall clock
 
 // Disc-probe budgets (issue #465). All are TOTAL wall-clock caps, not per-poll ones.
@@ -144,16 +147,9 @@ static int sysDiscSettle(int (*progress)(void), int budgetMs, int *cancelled)
     return type;
 }
 
-int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void))
+static int sysDiscMediaType(int (*progress)(void))
 {
-    u8 key[16];
-    char boot[16], cnf[1024];
-    u32 k32;
-    int type, fd, len;
-    int cancelled = 0;
-
-    if (path == NULL || pathSize < 64)
-        return -3;
+    int type, cancelled = 0;
 
     if (sceCdStatus() == SCECdErOPENS) // tray open
         return -1;
@@ -206,8 +202,15 @@ int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void))
             return SYS_DISC_CANCELLED;
     }
 
-    if (type != SCECdPS2DVD && type != SCECdPS2CD) // no disc / not a PS2 game disc
-        return -2;
+    return type;
+}
+
+static int sysReadDiscBootPath(char *path, int pathSize)
+{
+    u8 key[16];
+    char boot[16], cnf[1024];
+    u32 k32;
+    int fd, len;
 
     sceCdDiskReady(0);
 
@@ -258,11 +261,86 @@ int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void))
     return 0;
 }
 
-int sysLaunchDisc(int (*progress)(void))
+int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void))
+{
+    if (path == NULL || pathSize < 64)
+        return -3;
+    const int type = sysDiscMediaType(progress);
+    if (type < 0)
+        return type;
+    if (type != SCECdPS2DVD && type != SCECdPS2CD)
+        return -2;
+    return sysReadDiscBootPath(path, pathSize);
+}
+
+// ESR media looks like DVD-Video until Neutrino installs its ESR modules.
+// Never require SYSTEM.CNF or a disc key from that media before the handoff.
+int sysProbeNeutrinoDisc(int (*progress)(void), bool esr, char *gameid, int gameidSize)
+{
+    if (gameid == NULL || gameidSize <= 0)
+        return -3;
+    gameid[0] = '\0';
+#ifdef RETROACHIEVEMENTS
+    if (host::launch().discCheckBusy())
+        return -1;
+#endif
+    const int type = sysDiscMediaType(progress);
+    if (type < 0)
+        return type;
+    if (esr ? type != SCECdDVDV : (type != SCECdPS2DVD && type != SCECdPS2CD))
+        return -2;
+
+    // Original media can supply a GameID for MMCE, but Neutrino itself owns
+    // boot-file discovery. Failure to read the native boot path is not fatal.
+    char path[64];
+    if (!esr && gMMCEEnableGameID != MMCE_GAMEID_OFF && sysReadDiscBootPath(path, sizeof(path)) == 0) {
+        const char *start = path;
+        for (const char *q = path; *q; ++q)
+            if (*q == '\\' || *q == '/' || *q == ':')
+                start = q + 1;
+        size_t len = strcspn(start, ";");
+        if (len && len < (size_t)gameidSize) {
+            memcpy(gameid, start, len);
+            gameid[len] = '\0';
+        }
+    }
+    return 0;
+}
+
+#ifdef PADEMU
+static bool sysParseDiscPadConfig(const char *arg, bool &enabled, unsigned int &pad, unsigned int &macros)
+{
+    if (arg == NULL || strncmp(arg, "disc,", 5) != 0 ||
+        (arg[5] != '0' && arg[5] != '1') || arg[6] != ',')
+        return false;
+
+    const char *cursor = arg + 7;
+    unsigned long fields[2];
+    for (int i = 0; i < 2; i++) {
+        char *end;
+        if (*cursor < '0' || *cursor > '9')
+            return false;
+        errno = 0;
+        fields[i] = strtoul(cursor, &end, 10);
+        if (errno != 0 || fields[i] > UINT32_MAX || *end != (i == 0 ? ',' : '\0'))
+            return false;
+        cursor = end + 1;
+    }
+
+    enabled = arg[5] == '1';
+    pad = fields[0];
+    macros = fields[1];
+    return true;
+}
+#endif
+
+int sysLaunchDisc(int (*progress)(void), const char *discArg)
 {
     char path[64];
+    char gameid[32];
     char *args[1];
     int result;
+
 #ifdef RETROACHIEVEMENTS
     if (host::launch().discCheckBusy())
         return -1;
@@ -273,10 +351,7 @@ int sysLaunchDisc(int (*progress)(void))
 
     LOG("[DISC] booting %s\n", path);
 
-    // Tell the MMCE which game is about to boot (#183). EVERY other launch path already does this --
-    // only Launch Disc was missing it. Without this, physical disc launches on a console with a
-    // PSX MemCard Gen2 / MMCE never switched to the game's folder and the user simply could not save
-    // or load from their card.
+    // The disc's id for the MMCE (#183) and the EE core's compatibility checks.
     // Disc paths are "cdrom0:\SLUS_123.45;1" (see path[] above) -- strip the prefix and semicolon so
     // we pass the pure id. A naive strchr(';') would also match the ";1" if there is NO slash
     // (a leading slash the MMCE would never match) instead of a clean id. Take whichever separator
@@ -285,23 +360,63 @@ int sysLaunchDisc(int (*progress)(void))
         const char *sep = strrchr(path, '\\');
         const char *fwd = strrchr(path, '/');
         const char *colon = strrchr(path, ':');
-        if (fwd > sep)
+        if (fwd != NULL && (sep == NULL || fwd > sep))
             sep = fwd;
-        if (colon > sep)
+        if (colon != NULL && (sep == NULL || colon > sep))
             sep = colon;
         const char *idStart = (sep != NULL) ? sep + 1 : path;
-        char gameid[32];
         int i = 0;
         while (idStart[i] != '\0' && idStart[i] != ';' && i < (int)sizeof(gameid) - 1) {
             gameid[i] = idStart[i];
             i++;
         }
         gameid[i] = '\0';
-        if (gameid[0] != '\0') {
-            LOG("[DISC] sending game id '%s' to MMCE\n", gameid);
-            mmceSendGameID(gameid, NULL, 0);
-        }
     }
+
+#ifdef PADEMU
+    // An override applies to this launch only. Bare "disc", malformed settings and Launch Disc in the
+    // menu follow the user's SAVED global PADEMU settings -- never the runtime globals, which are zero on
+    // a fresh boot and hold the last game's own settings after one.
+    bool enabled;
+    unsigned int pad, macros;
+    if (!sysParseDiscPadConfig(discArg, enabled, pad, macros))
+        enabled = host::launch().discPadEmuDefaults(pad, macros);
+    // The RA network pad needs the separate Achievements disc path, which prepares telemetry.
+    const bool padEmuDisc = enabled && (pad & 0xFF) <= 1 && gameid[0] != '\0';
+    // Before the MMCE switch below: the EE core's IGR exit needs the USB drivers fetched while mc0: is still
+    // the boot card (as discLaunch does). PS2LOGO launches never return to OPL.
+    if (padEmuDisc)
+        host::launch().discCorePrepare();
+#else
+    (void)discArg;
+#endif
+
+    // Tell the MMCE which game is about to boot (#183). Without this, physical disc launches on a
+    // console with a PSX MemCard Gen2 / MMCE never switched to the game's folder.
+    if (gameid[0] != '\0') {
+        LOG("[DISC] sending game id '%s' to MMCE\n", gameid);
+        mmceSendGameID(gameid, NULL, 0);
+    }
+
+#ifdef PADEMU
+    if (padEmuDisc) {
+        const int previousEnable = gEnablePadEmu;
+        const int previousPad = gPadEmuSettings;
+        const int previousMacros = gPadMacroSettings;
+        gEnablePadEmu = 1;
+        gPadEmuSettings = (int)pad;
+        gPadMacroSettings = (int)macros;
+        // Keep the game ID for compatibility fixes and pass BOOT2 separately so
+        // directory components and ISO9660 version suffixes survive the handoff.
+        LOG("[DISC] booting %s through the EE core (DISC_MODE) with PADEMU\n", path);
+        host::app().deinit(NO_EXCEPTION, IO_MODE_SELECTED_ALL);
+        sysLaunchLoaderElf(gameid, "DISC_MODE", 0, NULL, 0, NULL, 1, 0, path);
+        gEnablePadEmu = previousEnable;
+        gPadEmuSettings = previousPad;
+        gPadMacroSettings = previousMacros;
+        return -1; // a successful handoff never returns
+    }
+#endif
 
     host::app().deinit(NO_EXCEPTION, IO_MODE_SELECTED_ALL); // tear OPL down (mirrors sysExecExit)
 

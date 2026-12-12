@@ -3,6 +3,7 @@
 #include "include/hdl_layout.h"
 #include "include/ioman.h"
 #include "include/hddsupport.h"
+#include "include/diaglog.h"
 
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h>
@@ -511,16 +512,21 @@ int hddGetFileBlockInfo(const char *name, const apa_sub_t *subs, pfs_blockinfo_t
 
             // This reads the disk, not PFS's cache: anything but a committed inode -- the magic and
             // checksum PFS itself demands before it trusts one -- is a map nobody may write through.
-            if (inode->magic != PFS_SEGD_MAGIC || inode->checksum != sum)
+            if (inode->magic != PFS_SEGD_MAGIC || inode->checksum != sum) {
+                diagLog("HDD VMC map: LBA %u (part %u + %u) magic %08X checksum %08X sum %08X", (unsigned)lba,
+                        (unsigned)stat.private_4, (unsigned)stat.private_5, (unsigned)inode->magic, (unsigned)inode->checksum, (unsigned)sum);
                 result = -EIO;
-            else if (inode->number_data < max) {
+            } else if (inode->number_data < max) {
                 memcpy(blocks, inode->data, inode->number_data * sizeof(pfs_blockinfo_t));
                 result = inode->number_data;
             } else
                 result = -ENOMEM;
-        } else
+        } else {
+            diagLog("HDD VMC map: LBA %u (part %u + %u) could not be read", (unsigned)lba, (unsigned)stat.private_4, (unsigned)stat.private_5);
             result = -EIO;
-    }
+        }
+    } else
+        diagLog("HDD VMC map: getstat %d", result);
 
     return result;
 }

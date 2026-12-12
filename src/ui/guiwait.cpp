@@ -7,6 +7,7 @@
 // Blocking waits on the I/O thread and the plain text status screen. Split out of gui.cpp.
 
 #include "include/opl.h"
+#include "include/setui.h"
 #include "include/plasma.h"
 #include "include/gui.h"
 #include "include/guiint.h"
@@ -43,11 +44,17 @@
 #include <limits.h>
 #include <stdlib.h>
 #include <time.h>
+#include <delaythread.h>
+#include "include/diaglog.h"
+#include "include/menuwatch.h"
 
 #include "include/guiwait.h"
+#include "include/selfupdate.h"
 
-void DeferredIoWait::runWithMessage()
+DeferredIoStart DeferredIoWait::runWithMessage()
 {
+    gLastDeferredTimedOut = 0;
+
     // Neither of these loops calls readPads(), so the rumble decay is frozen for the whole wait.
     // The IOP LATCHES the actuator state, so a pulse armed by the SFX_CONFIRM that started this
     // save keeps the motor spinning for the entire blocking operation -- seconds, at full level.
@@ -74,14 +81,25 @@ void DeferredIoWait::runWithMessage()
         // true hardware hang is diagnosable rather than a silent freeze on the
         // unbounded wait below (Codex audit, Medium 1).
         LOG("DeferredIoWait: art drain timed out; deferred IO may stall on stuck storage\n");
+        // An updater may safely be retried before it has touched the ELF.
+        // Do not start its RPCs while an art read still owns the channel.
+        if (updaterWait_ && !cancelOk) {
+            diagLog("Update: art I/O did not drain; updater request not submitted");
+            *flag_ = 0;
+            gLastDeferredTimedOut = 1;
+            return DeferredIoStart::ArtworkBusy;
+        }
     }
 
     // A rejected request never runs, so nothing will ever clear *flag_ -- without this the loop below
     // would spin forever on a queue-full/failed put. Clear it here so the caller falls into its
     // normal failure path instead of hanging.
-    if (ioPutRequest(type_, data_) != IO_OK) {
+    const int submitResult = ioPutRequest(type_, data_);
+    if (submitResult != IO_OK) {
+        if (updaterWait_)
+            diagLog("Update: worker request rejected (queue status %d)", submitResult);
         *flag_ = 0;
-        return;
+        return DeferredIoStart::Rejected;
     }
 
     // Bound the wait when the caller asks (timeoutMs_ > 0). A deferred IO that never completes -- a
@@ -98,8 +116,14 @@ void DeferredIoWait::runWithMessage()
     // is single-wrap-safe, unlike an absolute clock()+limit deadline.
     clock_t startTick = clock();
     clock_t limitTicks = (clock_t)timeoutMs_ * (CLOCKS_PER_SEC / 1000);
-    gLastDeferredTimedOut = 0;
+    const clock_t updaterDrawInterval = CLOCKS_PER_SEC / 10;
+    clock_t lastUpdaterDraw = startTick - updaterDrawInterval;
+    bool drewUpdaterFrame = false;
     while (*flag_) {
+#ifdef __OPLDIAG
+        if (updaterWait_)
+            menuWatchStep(MENUWATCH_UPDATE_WAIT);
+#endif
         if (timeoutMs_ > 0 && (clock() - startTick) >= limitTicks) {
             LOG("DeferredIoWait: deferred IO unfinished after %d ms; storage stuck, abandoning wait\n", timeoutMs_);
             *flag_ = 0;
@@ -108,11 +132,53 @@ void DeferredIoWait::runWithMessage()
             gLastDeferredTimedOut = 1;
             break;
         }
-        guiRenderTextScreen(message_);
+        char status[128];
+        const char *text = message_;
+        if (updateStatus_) {
+            if (!updateStatus_(status, sizeof(status)))
+                break;
+            text = status;
+        }
+        if (updaterWait_) {
+            // The worker may finish while the status callback formats its text.
+            if (!*flag_)
+                break;
+            const clock_t now = clock();
+            if (now - lastUpdaterDraw < updaterDrawInterval) {
+                DelayThread(10000);
+                continue;
+            }
+            lastUpdaterDraw = now;
+            if (!drewUpdaterFrame)
+                diagLog("Update: first progress draw attempt begin");
+        }
+        guiRenderTextScreen(text, !updateStatus_ && !updaterWait_, updaterWait_);
+        if (updaterWait_) {
+            if (!drewUpdaterFrame) {
+                diagLog("Update: first progress draw attempt returned");
+                drewUpdaterFrame = true;
+            }
+            // Yield after a draw attempt too, including HIRES, where the DMA
+            // scheduler raises the GUI thread above the I/O worker. A completed
+            // job should proceed to its result rather than sleeping again.
+            if (!*flag_)
+                break;
+#ifdef __OPLDIAG
+            menuWatchStep(MENUWATCH_UPDATE_WAIT);
+#endif
+            DelayThread(10000);
+        }
     }
+    if (updaterWait_) {
+#ifdef __OPLDIAG
+        menuWatchStep(MENUWATCH_UPDATE_RESULT);
+#endif
+        diagLog("Update: GUI wait returned (busy %d)", (int)*flag_);
+    }
+    return DeferredIoStart::Submitted;
 }
 
-void DeferredIoWait::runWithDialog()
+DeferredIoStart DeferredIoWait::runWithDialog()
 {
     // Neither of these loops calls readPads(), so the rumble decay is frozen for the whole wait.
     // The IOP LATCHES the actuator state, so a pulse armed by the SFX_CONFIRM that started this
@@ -125,7 +191,7 @@ void DeferredIoWait::runWithDialog()
     // forever. The sibling guiHandleDeferedIO already checks this; this one did not.
     if (ioPutRequest(type_, data_) != IO_OK) {
         *flag_ = 0;
-        return;
+        return DeferredIoStart::Rejected;
     }
 
     while (*flag_) {
@@ -136,20 +202,44 @@ void DeferredIoWait::runWithDialog()
             guiShow();
         guiEndFrame();
     }
+    return DeferredIoStart::Submitted;
 }
 
-void DeferredIoWait::run()
+DeferredIoStart DeferredIoWait::run()
 {
+#ifdef RIPTOPL_UPDATER
+    if (selfUpdateDownloadCancelling()) {
+        *flag_ = 0;
+        gLastDeferredTimedOut = 1;
+        return DeferredIoStart::Cancelled;
+    }
+#endif
     if (message_ != nullptr)
-        runWithMessage();
-    else
-        runWithDialog();
+        return runWithMessage();
+    return runWithDialog();
 }
 
-void guiHandleDeferedIO(int *ptr, const char *message, int type, void *data, int timeoutMs)
+/* A network wait can sit on one message for a minute; a count of seconds shows the console is alive. */
+static clock_t guiWaitSecondsStart;
+static const char *guiWaitSecondsMessage;
+
+void guiWaitSecondsBegin(const char *message)
 {
-    DeferredIoWait wait(ptr, message, type, data, timeoutMs);
-    wait.run();
+    guiWaitSecondsMessage = message;
+    guiWaitSecondsStart = clock();
+}
+
+bool guiWaitSecondsStatus(char *text, int size)
+{
+    snprintf(text, size, "%s (%d s)", guiWaitSecondsMessage, (int)((clock_t)(clock() - guiWaitSecondsStart) / CLOCKS_PER_SEC));
+    return true;
+}
+
+DeferredIoStart guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs,
+                                   bool (*updateStatus)(char *, int), bool updaterWait)
+{
+    DeferredIoWait wait(ptr, message, type, data, timeoutMs, updateStatus, updaterWait);
+    return wait.run();
 }
 
 void guiGameHandleDeferedIO(int *ptr, struct UIItem *ui, int type, void *data)
@@ -188,30 +278,42 @@ static void guiDrawWaitBar(int done, int total)
     rmDrawRect(x, y, (int)((long long)w * done / total), h, gColFocus);
 }
 
-/* One step of the launch/exit handoff: the status message over a bar at step of GUI_HANDOFF_STEPS.
- * No guiShow(): the menu and art are being torn down.
- * Fonts are memory faces, so a frame after the devices are unmounted reads nothing from them.
+/* One step of the launch/exit handoff: black, with the theme's loading icon where the theme places it (the
+ * bottom-right corner in the built-in theme). Ronaldo Marinho's idea: the cover's expand-and-fade goes straight to
+ * the game, without a "Please wait" page and its progress bar. Each step shows the icon's next frames, so a launch
+ * that stalls is still told apart from one that is moving. No guiShow(): the menu and art are being torn down;
+ * the theme and its pictures are freed only after the last step (deinitEx: thmEnd).
  *
  * Nothing between deinit() and the next program reprograms a GS display register (see the #269 note in
  * guigameid.cpp, seen on hardware: a strip left in the last frame stayed up for a whole USB load), so the
  * LAST frame drawn here stays on screen through the IOP reset, the module loads and the game's ELF load,
  * until the game (or the PS2 logo) sets up the GS itself. frames > 1 puts it in both buffers. */
-void guiRenderHandoffStep(const char *message, int step, int frames)
+void guiRenderHandoffStep(int step, int frames)
 {
     while (frames-- > 0) {
         guiStartFrame();
         rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, gColBlack);
-        guiDrawMsgText(message);
-        guiDrawWaitBar(step, GUI_HANDOFF_STEPS);
+        guiDrawLoadingIcon(step * 2, 0x80, true);
         guiEndFrame();
     }
 }
 
-void guiRenderTextScreen(const char *message)
+void guiRenderTextScreen(const char *message, bool drawMenu, bool updaterWait)
 {
-    guiStartFrame();
+    if (updaterWait) {
+#ifdef __OPLDIAG
+        menuWatchStep(MENUWATCH_UPDATE_DRAW);
+#endif
+        // Skip a contended frame so the GUI can still observe worker completion.
+        // Theme and glyph changes resume on return to the normal UI.
+        if (!guiTryStartHandoffFrame())
+            return;
+    } else {
+        guiStartFrame();
+    }
 
-    guiShow();
+    if (drawMenu)
+        guiShow();
 
     // Opaque backdrop, not gColDarker. This is a non-interactive STATUS screen ("Please wait",
     // "NBD Server unloading..."), and gColDarker is only alpha 0x60 of a 0x80 maximum -- i.e. ~75%
@@ -221,7 +323,8 @@ void guiRenderTextScreen(const char *message)
     // information, so it is hidden. Interactive dialogs keep the translucent overlay only when the
     // caller chose what sits behind them (guiMsgBox with a ui, the prompts over the settings
     // background); the video-mode, remove-settings and cheat-selection screens went opaque too.
-    rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, gColBlack);
+    // Keep the theme's existing plasma texture while the updater is moving data.
+    setuiMessageFrame(updaterWait ? SETUI_MSG_STILL_PLASMA : SETUI_MSG_PLASMA);
 
     guiDrawMsgText(message);
 
@@ -230,7 +333,8 @@ void guiRenderTextScreen(const char *message)
     if (barTotal > 0) /* a real bar: a download with a known size */
         guiDrawWaitBar(barDone, barTotal);
 
-    guiDrawOverlays();
+    if (!updaterWait)
+        guiDrawOverlays();
 
-    guiEndFrame();
+    guiEndFrame(updaterWait);
 }

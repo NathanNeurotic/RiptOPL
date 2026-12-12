@@ -38,6 +38,16 @@ bool ScreenManager::inMenu()
     return current()->inMenu != 0;
 }
 
+bool ScreenManager::inInfo() const
+{
+    return (target_ != nullptr ? target_ : current_) == &screenHandlers[GUI_SCREEN_INFO];
+}
+
+bool ScreenManager::inMain() const
+{
+    return current_ == &screenHandlers[GUI_SCREEN_MAIN] && !transitioning();
+}
+
 void ScreenManager::setCurrent(int screen)
 {
     current_ = &screenHandlers[screen];
@@ -49,6 +59,8 @@ void ScreenManager::switchTo(int screen)
     if (target_ != nullptr)
         return;
     sfxPlay(SFX_TRANSITION);
+    if (screen == GUI_SCREEN_MENU)
+        menuStartOpening();
     transIndex_ = 0;
     target_ = &screenHandlers[screen];
     // The game list and its Info page are both theme pages over the same background: only what is in front of it
@@ -128,6 +140,11 @@ void ScreenManager::dispatchInput()
 int guiScreenInMenu(void)
 {
     return gScreens.inMenu();
+}
+
+int guiScreenInInfo(void)
+{
+    return gScreens.inInfo();
 }
 
 void guiSwitchScreen(int target)

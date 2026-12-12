@@ -42,7 +42,8 @@ HARNESS = r'''
 #define MAX_BDM_DEVICES 10
 #define BDM_TYPE_USB 7
 #define LOG(...) ((void)0)
-static int writes, failWrite, failRestore, noSpace, corruptWrite;
+static int refuseWrite;
+static int writes, failWrite, failRestore, noSpace, corruptWrite, mc0Absent, mc1Absent, mkdirDeny, mc0RootFail;
 static const char *deny;
 static const char *mapped(const char *p) {
  static char b[8][512];static unsigned next;
@@ -54,10 +55,12 @@ static const char *mapped(const char *p) {
  char *out=b[(next++)%8];snprintf(out,512,"%s%s",prefix,p+(!strncmp(p,"udpfs:",6)?7:5));return out;
 }
 static int hostOpen(const char *p,int f) {
+ if((!strncmp(p,"mc0:",4)&&mc0Absent)||(!strncmp(p,"mc1:",4)&&mc1Absent)){errno=EIO;return -1;}
  if(deny && !strcmp(p,deny)){errno=EACCES;return -1;}
  return open(mapped(p),f|O_BINARY,0644);
 }
 static int hostMkdir(const char *p,int mode) {
+ if(mkdirDeny){errno=EACCES;return -1;}
 #ifdef _WIN32
  (void)mode; return mkdir(mapped(p));
 #else
@@ -65,12 +68,17 @@ static int hostMkdir(const char *p,int mode) {
 #endif
 }
 static int hostUnlink(const char *p) {return unlink(mapped(p));}
-static DIR *hostOpendir(const char *p) {return opendir(mapped(p));}
+static DIR *hostOpendir(const char *p) {
+ if((!strncmp(p,"mc0:",4)&&mc0Absent)||(!strncmp(p,"mc1:",4)&&mc1Absent)){errno=ENODEV;return NULL;}
+ if(!strcmp(p,"mc0:/")&&mc0RootFail){errno=EIO;return NULL;}
+ return opendir(mapped(p));
+}
 static int vcdFindPopstarterMc(char *out,int n) {
  for(int i=0;i<2;i++){snprintf(out,n,"mc%d:/POPSTARTER",i);DIR*d=hostOpendir(out);if(d){closedir(d);return 1;}}
  return 0;
 }
 static int vcdSafeWriteFile(const char *p,const void *buf,int len) {
+ if(refuseWrite){FILE*f=fopen(mapped(p),"wb");if(!f)abort();fputs("keep",f);fclose(f);return -3;}
  if(noSpace)return -2;
  ++writes;
  FILE*f=fopen(mapped(p),"wb");if(!f)return -3;
@@ -161,6 +169,34 @@ int main(void) {
     put("udpfs:/POPS/UDPFSCONFIG.DAT",srv);
     noSpace=1;CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==-2 && !exists(srv1));noSpace=0;
     corruptWrite=1;CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")!=0 && !exists(srv1));
+ // A file appeared after lookup. A refused write must not remove it.
+ refuseWrite=1;CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==-3 && equals(srv1,"keep"));refuseWrite=0;unlink(srv1);
+ // mc0-only (mc1 empty with non-ENOENT errno) and mc1-only (mc0 empty with non-ENOENT errno) both install cleanly.
+ unlink(ip1);unlink(srv1);unlink(ip0);unlink(srv0);
+ put(ip0,ip);mc1Absent=1;
+ CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(srv0,srv));
+ // Existing SYS-CONF skips mkdir (even if mkdir would return EACCES).
+ unlink(srv0);mkdirDeny=1;
+ CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(srv0,srv));
+ mkdirDeny=0;mc1Absent=0;
+ // mc1-only console with mc0 absent returning EIO on open.
+ unlink(ip0);unlink(srv0);mc0Absent=1;
+ CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(ip1,ip) && equals(srv1,srv));
+ mc0Absent=0;
+ // Transient root-opendir failure on mc0 must still probe mc0 DAT before treating it as absent.
+ mkdir("MC0/POPSTARTER",0777);
+ put(ip0,ip);put("udpfs:/POPS/IPCONFIG.DAT","different game config");
+ put(ip1,"192.168.1.30 255.255.255.0 0.0.0.0\n");
+ mc0RootFail=1;
+ CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(ip0,ip));
+ CHECK(vcdReadPopsUdpfsNet(&c)==0 && !c.invalid && c.ps2Ip[3]==20);
+ changed=c;changed.ps2Ip[3]=25;
+ CHECK(vcdWritePopsUdpfsNet(&changed)==0 &&
+       equals(ip0,"192.168.1.25 255.255.255.0 0.0.0.0\n") &&
+       equals(ip1,"192.168.1.30 255.255.255.0 0.0.0.0\n"));
+ deny=ip0;
+ CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")!=0);
+ deny=NULL;mc0RootFail=0;
  printf("POPS UDPFS: %d population, precedence, config and rollback checks passed\n",checks);return 0;
 }
 '''
@@ -172,7 +208,7 @@ with tempfile.TemporaryDirectory(dir=ROOT / 'build') as temp:
     subprocess.run([str(exe)], cwd=path, check=True)
 
 udpfs = (ROOT/'src/sources/udpfssupport.cpp').read_text(encoding='utf-8')
-assert 'ps1FillGameList(udpfsPrefix, &gUdpfsSupport.ps1Games_, gUdpfsSupport.ps1GameCount_)' in udpfs
+assert 'ps1ReadCachedList(udpfsPrefix, &gUdpfsSupport.ps1Games_, gUdpfsSupport.ps1GameCount_,' in udpfs
 assert 'GameSource::CAP_LAUNCH_VCD' in udpfs
 start = udpfs.index('void UdpfsSource::launchVcd(')
 launch = udpfs[start:udpfs.index('\n}', start) + 2]
@@ -204,9 +240,8 @@ assert (ROOT/'ship/POPS/usbd.irx.udpfs').stat().st_size == 61949
 scan = function('static int vcdScanOpenDir(')
 assert 'const int udpfsDir = !strncmp(dirPath, "udpfs:", 6);' in scan
 assert '(!strcmp(ext, ".cue") || !strcmp(ext, ".CUE"))' in scan and 'udpfsDir &&' in scan
-assert 'the cue row already stands for this game' in scan
 assert 'static const char *const cueExt[] = {".cue", ".CUE"};' in launch
-assert launch.index('%sPOPS/%s.VCD') < launch.index('cueExt[k]') < launch.index('vcdResolvePopstarter(')
+assert launch.index('vcdBuildGamePath(udpfsPrefix, vcdName, folder, ".VCD"') < launch.index('cueExt[k]') < launch.index('vcdResolvePopstarter(')
 assert (ROOT/'ship/POPS/usbhdfsd.irx.udpfs').stat().st_size == 34508
 
 # Behaviour of the scan itself, on a fake directory: UDPFS lists *.VCD (uppercase only) and *.cue/.CUE
@@ -221,10 +256,9 @@ SCAN = r"""
 #include <sys/stat.h>
 typedef unsigned int u32;
 #define VCD_NAME_MAX 256
-#define VCD_MAX_ITEMS 2048
 #define ISO_GAME_NAME_MAX 160
 #define LOG(...) ((void)0)
-typedef struct { char name[VCD_NAME_MAX]; u32 sizeMB; unsigned char cue; } vcd_entry_t;
+typedef struct { char name[VCD_NAME_MAX]; u32 sizeMB; unsigned char folder, cue; } vcd_entry_t;
 struct dirent { char d_name[256]; };
 typedef struct { const char **names; int at; struct dirent de; } DIR;
 static const char **gNames;
@@ -238,7 +272,6 @@ static int closedir(DIR *) { return 0; }
 static int gAutosort = 1;
 static int vcdEntryCmp(const void *a, const void *b) { return strcmp(((const vcd_entry_t *)a)->name, ((const vcd_entry_t *)b)->name); }
 static int vcdJoinDirFile(char *, int, const char *, const char *) { return -1; }
-struct { void noteScanDir(const char *, const char *) {} } gVcdSupport;
 """ + function('static int vcdScanOpenDir(') + r"""
 static int scan(const char *dir, const char **names, vcd_entry_t **list) { gNames = names; return vcdScanOpenDir(dir, list, 0); }
 int main() {

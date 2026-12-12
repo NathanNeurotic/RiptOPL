@@ -297,6 +297,7 @@ int main(void)
     static const script_ev_t ack2[] = {{EV_ACK, 2}};
     static const script_ev_t dead[] = {{EV_TIMEOUT, 0}, {EV_TIMEOUT, 0}, {EV_TIMEOUT, 0}, {EV_TIMEOUT, 0}};
     static const script_ev_t ack0[] = {{EV_ACK, 0}};
+    static const script_ev_t ack1[] = {{EV_ACK, 1}};
     static const script_ev_t timeout_then_ack0[] = {{EV_TIMEOUT, 0}, {EV_ACK, 0}};
     script_ev_t stream[40];
     uint8_t req[16] = {0}, reply[16], bulk[64];
@@ -436,6 +437,38 @@ int main(void)
     udprdma_set_rx_buffer(s, bulk, sizeof(bulk));
     run_script(n, stream);
     check("timeout coalesced with a resent copy ends the receive", udprdma_recv(s, bulk, sizeof(bulk), 1000) == UDPRDMA_ERR_TIMEOUT);
+
+    /* The first request of a session is ACKed and never answered. udpfsd would now take every later
+     * session's packet 0 for a repeat of this one, so one more packet, numbered 1, must go out before
+     * the reconnect. After a second request the server is past 1 already: nothing extra is sent. */
+    {
+        static const script_ev_t timeout[] = {{EV_TIMEOUT, 0}};
+
+        run_script(1, connect);
+        check("rediscovery before the unanswered first request connects", udprdma_discover(s, 2000) == UDPRDMA_OK);
+        run_script(1, ack0);
+        check("first request is ACKed", udprdma_send(s, req, sizeof(req)) == UDPRDMA_OK);
+        mark = sent_len = 0; /* the record of sent packets is full by now */
+        udprdma_set_rx_buffer(s, reply, sizeof(reply));
+        run_script(1, timeout);
+        check("unanswered first request times out", udprdma_recv(s, reply, sizeof(reply), 1000) == UDPRDMA_ERR_TIMEOUT);
+        check("unanswered first request disconnects", !udprdma_is_connected(s));
+        idx = first_request(mark);
+        check("one packet numbered 1 follows an unanswered first request",
+              count_requests(mark) == 1 && idx >= 0 && sent[idx].seq == 1 && sent[idx].payload == 4);
+
+        run_script(1, connect);
+        check("rediscovery after the unanswered first request connects", udprdma_discover(s, 2000) == UDPRDMA_OK);
+        run_script(1, ack0);
+        check("first request of the next session completes", udprdma_send(s, req, sizeof(req)) == UDPRDMA_OK);
+        run_script(1, ack1);
+        check("second request of the next session completes", udprdma_send(s, req, sizeof(req)) == UDPRDMA_OK);
+        mark = sent_len;
+        udprdma_set_rx_buffer(s, reply, sizeof(reply));
+        run_script(1, timeout);
+        check("unanswered second request times out", udprdma_recv(s, reply, sizeof(reply), 1000) == UDPRDMA_ERR_TIMEOUT);
+        check("nothing extra follows an unanswered second request", count_requests(mark) == 0);
+    }
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

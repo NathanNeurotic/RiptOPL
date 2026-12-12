@@ -464,7 +464,8 @@ class WorkflowTests(unittest.TestCase):
                 for package, version in (("ogg", ogg), ("vorbis", vorbis)):
                     if version:
                         (root / "sdk" / world / "world" / package).mkdir(parents=True)
-                        (root / "sdk" / world / "world" / package / ".release").write_text(version + "\n")
+                        # the real marker is "version source", as tools/install_ports.py writes it
+                        (root / "sdk" / world / "world" / package / ".release").write_text(version + " official\n")
                 env = {**os.environ, "PS2DEV_INSTALL_DIR": str(root / "sdk"), "PS2BUILD_TOOLCHAIN": toolchain}
                 return subprocess.run(["bash", "-e", "-c", script], cwd=root, env=env, capture_output=True).returncode
 

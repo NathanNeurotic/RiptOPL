@@ -55,7 +55,11 @@ static int udpfsGetModulesLoaded() { return udpfsLoaded; }
 static void raHashStep(const char *) {}
 static int raVcdWatchGuardStore(const char *, const char *, const char *) { return 0; }
 static void DelayThread(int) {}
-static int ethLoadInitModules() { ethInits++; return 0; }
+static int tcpipReady = 1, ethInitResult, ethInitMakesReady = 1;
+/* The network wait in force while the stack comes up, and whether an Auto Loading launch is running. */
+static int waitDuringInit;
+static void *gAutoLaunchGame, *gAutoLaunchBDMGame;
+static int ethLoadInitModules(int waitSeconds = 30) { ethInits++; waitDuringInit = waitSeconds; if (ethInitMakesReady) tcpipReady = 1; return ethInitResult; }
 static int ethGetNetConfig(u8 *ip, u8 *, u8 *) { for (int i = 0; i < 4; i++) ip[i] = ps2_ip[i]; return 0; }
 static int dhcpState = 1;
 static int ethGetDHCPStatus() { return dhcpState; }
@@ -63,10 +67,41 @@ static int ethGetDHCPStatus() { return dhcpState; }
 #define NETMAN_NETIF_ETH_LINK_STATE_UP 1
 static int linkState = 1;
 static int NetManIoctl(int, void *, int, void *, int) { return linkState; }
+/* The menu's network gamepad: its thread never starts here (gRANetPad is 0). */
+static int gRANetPad, netLoaded = 1;
+static int netGetModulesLoaded() { return netLoaded; }
+static int netGetTcpipReady() { return tcpipReady; }
+static int netGetLinkUp() { return 0; }
+static int netApplyConfig(int = 30) { return 0; }
+static int netGetConfig(u8 *, u8 *, u8 *) { return -1; }
+static void padSetRemoteSource(unsigned int (*)(void)) {}
+enum { IO_CUSTOM_SIMPLEACTION };
+static int ioPutRequest(int, void *) { return 0; }
+struct ee_thread_t { void *func, *stack; int stack_size; void *gp_reg; int initial_priority; };
+#define THS_RUN 0x01
+#define THS_DORMANT 0x10
+struct ee_thread_status_t { int status; };
+static void *_gp;
+static int simNextThreadId = 10, simThreadStatus = THS_DORMANT, simCreatedThreads, simDeletedThreads;
+static int CreateThread(ee_thread_t *) { simCreatedThreads++; return simNextThreadId++; }
+static int StartThread(int, void *) { simThreadStatus = THS_RUN; return 0; }
+static int DeleteThread(int) { simDeletedThreads++; return 0; }
+static int ReferThreadStatus(int, ee_thread_status_t *st) { st->status = simThreadStatus; return 0; }
+static void ExitThread() {}
+static int useFakeClock = 0;
+static u32 fakeClockMs = 1000;
+static clock_t fake_clock() { return useFakeClock ? (clock_t)fakeClockMs * (CLOCKS_PER_SEC / 1000) : clock(); }
+#define clock fake_clock
 static int GetWatchCount() { return watchCount; }
 static void ClearWatchList() { cleared++; watchCount = 0; }
 static int parsedBytes;
 static int SetWatchList(const void *, int bytes, const char *) { parsedBytes = bytes; watchCount = 1; return 1; }
+static int raPatchSaveReply(const char *, const char *, const char *, unsigned int, const void *, int) {
+    assert(!"Unexpected patch download"); return -1;
+}
+static int raPatchParseKinds(const char *, int, RaPatchKind *) {
+    assert(!"Unexpected patch lookup"); return -1;
+}
 struct Ui { void warning(const char *text, int) { warnings++; lastWarning = !strcmp(text, "cad untracked"); } };
 namespace host { static Ui ui() { return Ui(); } }
 
@@ -194,6 +229,8 @@ static void reset()
     gNetworkProtocol = NET_PROTO_SMB; udpbdLoaded = udpfsLoaded = 0; mstackVersion = -19; mstackGetIp = 4;
     sockets = closed = bindFails = ethInits = devctls = opens = written = unlinked = writeShort = 0;
     warnings = cleared = 0; lastWarning = -1; watchCount = 0; linkState = 1;
+    tcpipReady = ethInitMakesReady = 1; ethInitResult = 0;
+    waitDuringInit = 0;
     dhcpState = 1; ps2_ip_use_dhcp = 0; ps2_ip[0] = 192; ps2_ip[1] = 168; ps2_ip[2] = 1; ps2_ip[3] = 10;
 }
 static int check() { return client.askPc("0123456789abcdef0123456789abcdef", "SLUS_123.45", "mass0:", info, sizeof(info), info2, sizeof(info2)); }
@@ -254,6 +291,14 @@ int main()
     reset(); respond = waiting; waits = 21; assert(check() == -7);
     /* "RAA1 NO <reason>" shows the PC's reason. */
     reset(); respond = refusing; assert(check() == 1 && !strcmp(info, "Set too big"));
+    /* A partial network load still owns the NIC, but must never open a socket. */
+    reset(); tcpipReady = ethInitMakesReady = 0; ethInitResult = -1;
+    assert(check() == -1 && sockets == 0 && ethInits == 1 && sent.empty());
+    reset(); tcpipReady = 0;
+    assert(check() == 0 && ethInits == 1 && sockets == 1);
+    /* Config failure with a ready RPC client preserves the existing socket retry. */
+    reset(); tcpipReady = 0; ethInitResult = -1;
+    assert(check() == 0 && ethInits == 1 && sockets == 1);
     /* A failed bind is no link: replies must reach the fixed port. */
     reset(); bindFails = 1; assert(check() == -1 && closed == 1 && sent.empty());
     /* A short write is removed and reported; the PC still confirmed the game. */
@@ -261,6 +306,9 @@ int main()
     assert(check() == 0 && unlinked == 2 && !strcmp(info2, "NOT SAVED"));
 
     /* Launch: a busy NIC or a Caduceus session that is not ready drops the telemetry. */
+    reset(); watchCount = 1; tcpipReady = ethInitMakesReady = 0; ethInitResult = -1;
+    client.launchNetworkUp();
+    assert(cleared == 1 && sockets == 0 && ethInits == 1 && sent.empty());
     reset(); watchCount = 1; udpfsLoaded = 1; client.launchNetworkUp();
     assert(cleared == 1 && sent.empty());
     reset(); watchCount = 1; gRAMode = RA_MODE_CADUCEUS; respond = offline; client.launchNetworkUp();
@@ -278,6 +326,20 @@ int main()
     assert(cleared == 1 && lastWarning == 0);
     reset(); watchCount = 1; client.launchNetworkUp(); /* Xerabora sends nothing at launch */
     assert(cleared == 0 && sent.empty());
+
+    /* Auto Loading has no screen up: the bring-up gets a short wait, the menu keeps its 30 s,
+       and the next menu call still gets the default. Both bring-up points: the launch and the support check. */
+    static int autoLaunchMarker;
+    reset(); watchCount = 1; tcpipReady = 0; client.launchNetworkUp();
+    assert(ethInits == 1 && waitDuringInit == 30);
+    reset(); watchCount = 1; tcpipReady = 0; gAutoLaunchBDMGame = &autoLaunchMarker; client.launchNetworkUp();
+    assert(ethInits == 1 && waitDuringInit == RA_UNATTENDED_NET_WAIT_S);
+    gAutoLaunchBDMGame = nullptr;
+    reset(); tcpipReady = 0; gAutoLaunchGame = &autoLaunchMarker; assert(check() == 0);
+    assert(ethInits == 1 && waitDuringInit == RA_UNATTENDED_NET_WAIT_S);
+    gAutoLaunchGame = nullptr;
+    reset(); tcpipReady = 0; assert(check() == 0);
+    assert(ethInits == 1 && waitDuringInit == 30);
 
     /* Link test. */
     char one[64], two[64];
@@ -299,6 +361,52 @@ int main()
     assert(client.netTestLink(one, sizeof(one), two, sizeof(two)) == 0 && !strcmp(two, "LOAD FIRST"));
     reset(); gNetworkProtocol = NET_PROTO_UDPBD;
     assert(client.netTestLink(one, sizeof(one), two, sizeof(two)) == 0 && !strcmp(two, "busy2"));
+
+    /* Menu gamepad sequence ordering, hold expiry and timed-out thread reclamation. */
+    reset();
+    useFakeClock = 1;
+    gRANetPad = 1;
+    fakeClockMs = 1000;
+    raNetPadMenuStart();
+    assert(simCreatedThreads == 1 && gPadThread == 10 && gPadRunning == 1);
+    padMenuTake("RAJ1 0000000a 4000 80808080", 27);
+    assert(gPadSeq == 10 && gPadSeqValid == 1 && raNetPadMenuButtons() == 0x4000);
+    padMenuTake("RAJ1 0000000b 0000 80808080", 27);
+    assert(gPadSeq == 11 && raNetPadMenuButtons() == 0);
+    fakeClockMs = 1200;
+    padMenuTake("RAJ1 0000000a 4000 80808080", 27); /* older seq rejected, gPadSeen unchanged */
+    assert(gPadSeq == 11 && gPadSeen == 1000 && raNetPadMenuButtons() == 0);
+    padMenuTake("RAJ1 0000000b 4000 80808080", 27); /* duplicate seq rejected */
+    assert(gPadSeen == 1000 && raNetPadMenuButtons() == 0);
+    padMenuTake("RAJ1 7fffffff 4000 80808080", 27);
+    padMenuTake("RAJ1 80000000 4000 80808080", 27);
+    padMenuTake("RAJ1 ffffffff 4000 80808080", 27);
+    padMenuTake("RAJ1 00000000 0000 80808080", 27); /* 32-bit wrap accepted */
+    assert(gPadSeq == 0 && raNetPadMenuButtons() == 0);
+    padMenuTake("RAJ1 ffffffff 4000 80808080", 27); /* pre-wrap older rejected */
+    assert(gPadSeq == 0);
+    fakeClockMs = 1200 + RA_PAD_FRESH_MS + 1;
+    padMenuTake("RAJ1 00000001 4000 80808080", 27); /* past 500 ms freshness: remounted PAD tab accepted */
+    assert(gPadSeq == 1 && raNetPadMenuButtons() == 0x4000);
+
+    /* Timed-out stop leaves handle alive until thread finishes; next start reaps and restarts. */
+    raNetPadMenuStop();
+    assert(gPadThread == 10 && simDeletedThreads == 0);
+    /* Still running -> a start call before exit does not double-start. */
+    raNetPadMenuStart();
+    assert(simCreatedThreads == 1 && gPadThread == 10);
+    /* Thread finishes later -> start reclaims the dormant handle and creates a new thread. */
+    gPadRunning = 0;
+    simThreadStatus = THS_DORMANT;
+    raNetPadMenuStart();
+    assert(simDeletedThreads == 1 && simCreatedThreads == 2 && gPadThread == 11 && gPadRunning == 1);
+    /* Normal stop when thread exits within the 1 s window reaps immediately. */
+    gPadRunning = 0;
+    simThreadStatus = THS_DORMANT;
+    raNetPadMenuStop();
+    assert(simDeletedThreads == 2 && gPadThread == -1);
+    gRANetPad = 0;
+
     puts("PASS: RA menu link: verified peers, explicit host, Caduceus session, mstack:, NIC reservation, launch and link test");
     return 0;
 }
@@ -308,9 +416,11 @@ compiler = shlex.split(os.environ.get("CXX", "c++"))
 with tempfile.TemporaryDirectory() as directory:
     cpp, exe = Path(directory) / "link.cpp", Path(directory) / "link"
     cpp.write_text(harness + body + tests, encoding="utf-8")
-    subprocess.run([*compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function",
-                    "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-I", str(ROOT),
-                    str(cpp), "-o", str(exe)], check=True)
+    result = subprocess.run([*compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function",
+                             "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-I", str(ROOT),
+                             str(cpp), "-o", str(exe)], capture_output=True, text=True)
+    if result.returncode:
+        raise RuntimeError("Host test compile failed: " + result.stderr.replace("\n", " | ")[:6000])
     subprocess.run([str(exe)], check=True, timeout=60)
 
 # Every caller tells a UDPFS chain that is not loaded yet apart from a busy NIC, and names an offline session.

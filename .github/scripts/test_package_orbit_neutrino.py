@@ -53,6 +53,24 @@ class OrbitStagingTests(unittest.TestCase):
         self.assertIn("Neutrino v1.8.0", label)
         self.assertIn(f"https://github.com/{self.pin['repository']}/releases/tag/{self.pin['tag']}", label)
 
+    def test_ilink_pair_is_required_and_preserved(self):
+        package_edition.stage_orbit(self.archive(), self.destination, self.pin)
+        paths = [self.destination / "modules" / name
+                 for name in ("IEEE1394_bd_mini.irx", "iLinkman.irx")]
+        original = {path: path.read_bytes() for path in paths}
+        package_edition.validate_neutrino_ilink_pair(self.destination)
+        self.assertEqual({path: path.read_bytes() for path in paths}, original)
+        for path in paths:
+            for missing in (True, False):
+                with self.subTest(path=path, missing=missing):
+                    if missing:
+                        path.unlink()
+                    else:
+                        path.write_bytes(b"")
+                    with self.assertRaisesRegex(ValueError, path.name):
+                        package_edition.validate_neutrino_ilink_pair(self.destination)
+                    path.write_bytes(original[path])
+
     def test_marker_is_what_the_loader_compares(self):
         package_edition.stage_orbit(self.archive(), self.destination, self.pin)
         source = (ROOT / "src/platform/sysneutrino.cpp").read_text()

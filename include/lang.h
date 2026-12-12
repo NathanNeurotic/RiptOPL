@@ -18,6 +18,8 @@ int lngAddLanguages(char *path, const char *separator, int mode);
 void lngInit(void);
 /** Retry discovery when the boot path becomes readable after driver initialization. */
 void lngRefreshBootLanguages(int mode);
+/** Retry discovery after config resolution sets a home path outside the boot directory. */
+void lngRefreshHomeLanguages(int mode);
 /** Load the optional Unicode fallback after settings home relocation is resolved. */
 void lngInitFallbackFont(void);
 char *lngGetValue(void);
@@ -29,6 +31,13 @@ int lngSetGuiValue(int langID, int fromDevice = 0);
 // The Language page's pick stays until the menu exits: a device that comes up later does not switch back
 // to the saved language, which would also free strings an open Settings page still draws.
 void lngHoldPick(void);
+// Optional offline language cache. Existing files are never overwritten.
+enum { LNG_CACHE_FAILED = 0,
+       LNG_CACHE_OK,
+       LNG_CACHE_FONT_MISSING };
+int lngNeedsLocalCopy(int langID);
+int lngLocalCopyHasFont(int langID);
+int lngKeepLocalCopy(int langID, int copyFont);
 int lngGetGuiValue(void);
 int lngFindGuiID(const char *lang);
 char **lngGetGuiList(void);

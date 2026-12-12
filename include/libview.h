@@ -69,6 +69,8 @@ int libViewRingUsable(int mode);
 // resolved through the next view's backing array. Returns 1 when a transition was staged.
 int libViewStageAdvance(int mode);
 int libViewPending(int mode);
+// True only for an L3 transition with no coalesced explicit refresh.
+int libViewCanReusePending(int mode);
 int libViewPendingTarget(int mode);
 void libViewCommitPending(int mode);
 void libViewFinishPending(int mode);

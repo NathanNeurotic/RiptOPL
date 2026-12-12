@@ -61,8 +61,12 @@ stop = function(src, "void menuWatchStop(")
 assert "RemoveIntcHandler(INTC_VBLANK_S, epcHandlerId)" in stop and "ee_dbg_remove(1)" in stop
 opl = (root / ("src/app/opl.cpp" if CPP else "src/opl.c")).read_text(encoding="utf-8")
 for sig in ("void deinitEx(", "static void deinitWithTransition("):
+    body = function(opl, sig)
+    assert body.index("menuWatchHandoff();") < body.index("guiRenderHandoffStep(3, 2);")
     assert "menuWatchStop();" in function(opl, sig), sig + " tears the crash catcher down"
 header = (root / "include/menuwatch.h").read_text(encoding="utf-8")
+watch = function(src, "static void watchThread(")
+assert watch.index("if (handoffStarted)") < watch.index("ExitDeleteThread()") < watch.index("bootColour(lastStep)")
 assert header.count("menuWatchStop(void)") == 2, "declared, and a no-op outside diagnostic builds"
 
 # The freeze report lists the sampled PCs too, and the watchdog stands down after a crash.

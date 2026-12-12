@@ -5,19 +5,113 @@
 */
 
 #include <stdio.h>
+#include <time.h>
 #include <kernel.h>
+#include <delaythread.h>
 
 #include "include/opl.h"
 #include "include/renderman.h"
 #include "include/renderer.h"
 #include "include/ioman.h"
 #include "include/texmanager.h"
+#include "include/diaglog.h"
 
 // Allocateable space in vram, as indicated in GsKit's code
 #define __VRAM_SIZE 4194304
 
 GSGLOBAL *gsGlobal;
-s32 guiThreadID;
+s32 guiThreadID; // the thread that waits in endFrame for the VSync to wake it (see there)
+
+// EE INTC_MASK: which interrupt lines are enabled.
+#define RM_INTC_MASK (*(volatile u32 *)0x1000F010)
+
+static int hiresGsRearmId = -1;
+static int hiresVBlankGuardId = -1;
+// Whether INTC_VBLANK_S was already enabled before the guard turned it on. 1.0.7 handed off to the
+// game loader with it as the HIRES setup left it; the guard must not leave it on for ee_core.
+static bool hiresVBlankWasEnabled = true;
+static volatile u32 hiresGsIrqs = 0;
+static u32 hiresLastGsIrqs = 0;
+static u32 hiresSilentVBlanks = 0;
+
+// gsKit's HIRES hsync_callback clears GS_CSR.HSINT at entry and exits without re-arming GS_IMR.
+// Because INTC_GS is rising-edge triggered on ((GS_CSR & ~GS_IMR) != 0), an HSync arriving before
+// the handler finishes can leave GS_CSR.HSINT latched high so INTC_GS never fires again, stalling
+// both dma_to_gs_thread (__sema_hsync_id) and the GUI thread (__sema_vsync_id).
+static int rmHiresGsRearm(int cause)
+{
+    constexpr u64 hsint = 1u << 2;
+    (void)cause;
+    ++hiresGsIrqs;
+    if (*GS_CSR & hsint) {
+        const u64 imr = iGsGetIMR();
+        iGsPutIMR(imr | (1u << 10));
+        iGsPutIMR(imr);
+    }
+    ExitHandler();
+    return 0;
+}
+
+// Safety net on INTC_VBLANK_S (a separate EE interrupt line): if INTC_GS goes silent for two
+// consecutive VBlanks, re-arm HSync. Leave VSINT for gsKit to reset its scanline
+// counter and wait for a real DMA completion before releasing any textures.
+static int rmHiresVBlankGuard(int cause)
+{
+    constexpr u64 hsint = 1u << 2;
+    constexpr u64 hsmsk = 1u << 10;
+    (void)cause;
+    if (hiresGsIrqs == hiresLastGsIrqs) {
+        if (++hiresSilentVBlanks >= 2) {
+            const u64 imr = iGsGetIMR();
+            iGsPutIMR(imr | hsmsk);
+            *GS_CSR = hsint;
+            iGsPutIMR(imr & ~hsmsk);
+            iEnableIntc(INTC_GS);
+            hiresSilentVBlanks = 0;
+        }
+    } else {
+        hiresLastGsIrqs = hiresGsIrqs;
+        hiresSilentVBlanks = 0;
+    }
+    ExitHandler();
+    return 0;
+}
+
+static void rmHiresGuardInit()
+{
+    const int on = DIntr();
+    hiresGsIrqs = 0;
+    hiresLastGsIrqs = 0;
+    hiresSilentVBlanks = 0;
+    if (hiresGsRearmId < 0)
+        hiresGsRearmId = AddIntcHandler(INTC_GS, rmHiresGsRearm, -1);
+    if (hiresGsRearmId >= 0 && hiresVBlankGuardId < 0) {
+        hiresVBlankWasEnabled = (RM_INTC_MASK & (1u << INTC_VBLANK_S)) != 0; // INTC_MASK
+        hiresVBlankGuardId = AddIntcHandler(INTC_VBLANK_S, rmHiresVBlankGuard, 0);
+        if (hiresVBlankGuardId >= 0)
+            EnableIntc(INTC_VBLANK_S);
+    }
+    if (on)
+        EIntr();
+}
+
+static void rmHiresGuardEnd()
+{
+    const int on = DIntr();
+    if (hiresVBlankGuardId >= 0) {
+        RemoveIntcHandler(INTC_VBLANK_S, hiresVBlankGuardId);
+        hiresVBlankGuardId = -1;
+        if (!hiresVBlankWasEnabled)
+            DisableIntc(INTC_VBLANK_S);
+        hiresVBlankWasEnabled = true;
+    }
+    if (hiresGsRearmId >= 0) {
+        RemoveIntcHandler(INTC_GS, hiresGsRearmId);
+        hiresGsRearmId = -1;
+    }
+    if (on)
+        EIntr();
+}
 
 static Renderer gRenderer;
 
@@ -145,9 +239,27 @@ void Renderer::startFrame(void)
     order_ = 0;
 }
 
-void Renderer::endFrame(void)
+static void waitUpdaterVsync()
+{
+    // Poll the GS VBLANK flag directly, as Launchstation does during I/O.
+    // If the event is missed, a finished frame can still be displayed.
+    constexpr u64 vblank = 1u << 3;
+    constexpr clock_t timeout = CLOCKS_PER_SEC / 20;
+    *GS_CSR = vblank;
+    const clock_t start = clock();
+    while (!(*GS_CSR & vblank) && (clock_t)(clock() - start) < timeout)
+        DelayThread(250);
+    if (!(*GS_CSR & vblank))
+        diagLog("Update: VBLANK deadline expired; presenting completed frame");
+}
+
+void Renderer::endFrame(bool updaterWait)
 {
     int completed = 1;
+#ifdef __OPLDIAG
+    if (updaterWait)
+        diagSetWatchStep(MENUWATCH_UPDATE_QUEUE);
+#endif
     if (hires_) {
         gsKit_hires_sync(gsGlobal);
         if (gsKit_TexManager_starved()) {
@@ -160,20 +272,52 @@ void Renderer::endFrame(void)
         gsKit_set_finish(gsGlobal);
         gsKit_queue_exec(gsGlobal);
 
-        // Wait for draw ops to finish
-        gsKit_finish();
+        if (updaterWait) {
+#ifdef __OPLDIAG
+            diagSetWatchStep(MENUWATCH_UPDATE_FINISH);
+#endif
+            // Yield to the update worker while the GIF/GS owns this frame.
+            // Do not abandon an unfinished queue: the texture manager must not
+            // release pixels or reuse buffers still referenced by DMA.
+            const clock_t start = clock();
+            bool reported = false;
+            while (!(GS_CSR_FINISH)) {
+                if (!reported && (clock_t)(clock() - start) >= CLOCKS_PER_SEC) {
+                    diagLog("Update: GS FINISH still pending after 1 s");
+                    reported = true;
+                }
+                DelayThread(250);
+            }
+            if (reported)
+                diagLog("Update: GS FINISH recovered");
+        } else
+            gsKit_finish();
 
         if (!gsGlobal->FirstFrame) {
-            // A VSync that fired while this frame was still being drawn has already queued a wakeup,
-            // and sleeping on it would return at once and flip in the middle of the scanout. Drop it
-            // (with interrupts off, so a VSync can't land between the two steps and be lost) and wait
-            // for the next one. A slow frame then shows one field late instead of torn.
-            DIntr();
-            wakeCount_ = 0;
-            CancelWakeupThread(guiThreadID);
-            EIntr();
-            SleepThread();
-            wakeCount_ = 0;
+            if (updaterWait) {
+#ifdef __OPLDIAG
+                diagSetWatchStep(MENUWATCH_UPDATE_VSYNC);
+#endif
+                waitUpdaterVsync();
+            } else {
+                // A VSync that fired while this frame was still being drawn has already queued a wakeup,
+                // and sleeping on it would return at once and flip in the middle of the scanout. Drop it
+                // (with interrupts off, so a VSync can't land between the two steps and be lost) and wait
+                // for the next one. A slow frame then shows one field late instead of torn.
+                //
+                // The VSync handler wakes the thread that drew this frame. That is the GUI thread, except
+                // when the power button's callback draws the exit fade on libpoweroff's own thread: with the
+                // GUI thread's id fixed here, that thread slept for good on its first fade frame, still
+                // holding the GUI lock, so the menu froze and a tap of the power button never powered off.
+                const s32 self = GetThreadId();
+                DIntr();
+                wakeCount_ = 0;
+                guiThreadID = self;
+                CancelWakeupThread(self);
+                EIntr();
+                SleepThread();
+                wakeCount_ = 0;
+            }
 
             if (gsGlobal->DoubleBuffering == GS_SETTING_ON) {
                 GS_SET_DISPFB2(gsGlobal->ScreenBuffer[gsGlobal->ActiveBuffer & 1] / 8192,
@@ -218,6 +362,7 @@ static int rmOnVSync(int cause)
 
 void Renderer::init()
 {
+    renderThread_ = GetThreadId();
     short int mode = gsKit_check_rom();
 
     rm_mode_table[RM_VMODE_AUTO].mode = mode;
@@ -319,12 +464,35 @@ int Renderer::setMode(int force)
             // otherwise one visit to a 704-wide, 720p or 1080i mode left the GUI thread (31 since
             // main) at 2 until reboot, above the background-music threads (30/31) it normally yields
             // to, in every mode chosen after it.
-            // setMode can also run on the IO worker (applyConfig from _loadConfig), so the thread is
-            // recorded, not assumed to be guiThreadID.
+            // setMode can also run on the IO worker (applyConfig from _loadConfig), so the priority
+            // bump is transferred to the render/GUI thread instead of elevating the IO worker above it.
             ee_thread_status_t status;
-            hiresThread_ = GetThreadId();
-            hiresPriority_ = (ReferThreadStatus(hiresThread_, &status) >= 0) ? status.current_priority : -1;
+            const int callerThread = GetThreadId();
+            const int callerPriority = (ReferThreadStatus(callerThread, &status) >= 0) ? status.current_priority : -1;
+            const int targetThread = (renderThread_ >= 0) ? renderThread_ : callerThread;
+            hiresThread_ = targetThread;
+            if (targetThread == callerThread)
+                hiresPriority_ = callerPriority;
+            else
+                hiresPriority_ = (ReferThreadStatus(targetThread, &status) >= 0) ? status.current_priority : -1;
             gsKit_hires_init_screen(gsGlobal, rm_mode_table[vmode_].passes);
+            rmHiresGuardInit();
+            if (targetThread != callerThread) {
+                const int raisedPriority = (ReferThreadStatus(callerThread, &status) >= 0) ? status.current_priority : -1;
+                if (raisedPriority >= 0 && raisedPriority != callerPriority) {
+                    if (hiresPriority_ >= 0)
+                        ChangeThreadPriority(targetThread, raisedPriority);
+                    else {
+                        hiresThread_ = -1;
+                        hiresPriority_ = -1;
+                    }
+                    if (callerPriority >= 0)
+                        ChangeThreadPriority(callerThread, callerPriority);
+                } else {
+                    hiresThread_ = -1;
+                    hiresPriority_ = -1;
+                }
+            }
             gsGlobal->PrimAlphaEnable = GS_SETTING_ON;
         } else {
             gsKit_init_screen(gsGlobal);
@@ -393,6 +561,7 @@ void Renderer::getScreenExtents(int *w, int *h)
 void Renderer::end(void)
 {
     if (hires_) {
+        rmHiresGuardEnd();
         gsKit_hires_deinit_global(gsGlobal);
         // Undo gsKit_hires_init_screen's priority bump (see setMode). ReferThreadStatus returns the
         // status (>= 0) on the EE, so a failed lookup is the only case left at -1 and skipped.
@@ -834,6 +1003,28 @@ void Renderer::applyLineBlend(void)
     EIntr();
 }
 
+// Menu-only CRT look (Interface > CRT Filter, septo's request): darken every other band of framebuffer lines,
+// drawn last so it covers the whole menu. Games never come through this renderer, so they are untouched.
+// A band is about one line of a 240-line picture (1 line at 224/256, 2 at 448-576, 3 at 720). In an
+// interlaced FIELD mode each field shows every other framebuffer line, so a band there is at least 2
+// lines: with 1, one field would be all dark and the other all bright, a 25/30Hz flicker.
+void Renderer::drawCrtFilter(void)
+{
+    const int h = gsGlobal->Height;
+    int band = (h + 120) / 240;
+    if (rm_mode_table[vmode_].interlace == GS_INTERLACED && rm_mode_table[vmode_].field == GS_FIELD && band < 2)
+        band = 2;
+    if (band < 1)
+        band = 1;
+
+    const u64 dark = GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x30); // ~37% darker
+    gsGlobal->PrimAlphaEnable = GS_SETTING_ON;
+    for (int y = band; y < h; y += 2 * band) {
+        gsKit_prim_sprite(gsGlobal, 0.0f, (float)y, (float)gsGlobal->Width, (float)(y + band), order_, dark);
+        order_++;
+    }
+}
+
 void Renderer::setAspectRatio(enum rm_aratio dar)
 {
     dar_ = dar;
@@ -937,7 +1128,11 @@ void Renderer::setFade(u8 alpha, float rise)
 
 unsigned char Renderer::getHsync(void)
 {
-    return rm_mode_table[vmode_].hsync;
+    // External autolaunch can bring up RA networking before rmInit(), and
+    // shutdown resets vmode_ to -1. Use the standard AUTO timing until a
+    // valid renderer mode exists; never index before the mode table.
+    const int mode = (vmode_ >= 0 && vmode_ < NUM_RM_VMODES) ? vmode_ : RM_VMODE_AUTO;
+    return rm_mode_table[mode].hsync;
 }
 
 // ---- rm* API (renderman.h) -------------------------------------------------------------------
@@ -964,9 +1159,11 @@ void rmStartFrame(void)
 
 volatile unsigned int rmFramesDrawn;
 
-void rmEndFrame(void)
+void rmEndFrame(bool updaterWait)
 {
-    gRenderer.endFrame();
+    if (gCrtFilter)
+        gRenderer.drawCrtFilter();
+    gRenderer.endFrame(updaterWait);
     rmFramesDrawn++;
 }
 

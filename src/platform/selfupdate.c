@@ -9,9 +9,12 @@
 
 #include "include/selfupdate.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
+#include <zlib.h>
 
 static int isDigit(char c)
 {
@@ -177,4 +180,266 @@ int suElfFormat(const unsigned char *head, int len)
     if (offset == 52 && count == 1 && data == 96 && align == 16 && address != 0x00100000)
         return SU_ELF_PACKED;
     return SU_ELF_UNKNOWN;
+}
+
+int suFindLanguages(const char *text, int len, char *name, int name_size, unsigned char sha[32])
+{
+    static const char prefix[] = "RIPTOPL-LANGS-";
+    const char *p = text, *end = text + len;
+    int i;
+
+    while (p < end) {
+        const char *eol = memchr(p, '\n', (size_t)(end - p)), *n;
+        int nameLen;
+        if (eol == NULL)
+            eol = end;
+        if (eol - p >= 66 && p[64] == ' ' && p[65] == ' ') {
+            n = p + 66;
+            nameLen = (int)(eol - n);
+            if (nameLen > 0 && n[nameLen - 1] == '\r')
+                nameLen--;
+            if (nameLen > (int)sizeof(prefix) + 3 && nameLen < name_size && !memcmp(n, prefix, sizeof(prefix) - 1) &&
+                !memcmp(n + nameLen - 4, ".zip", 4)) {
+                for (i = 0; i < 64; i++)
+                    if (hexValue(p[i]) < 0)
+                        return -1;
+                for (i = 0; i < 32; i++)
+                    sha[i] = (unsigned char)(hexValue(p[2 * i]) << 4 | hexValue(p[2 * i + 1]));
+                memcpy(name, n, (size_t)nameLen);
+                name[nameLen] = '\0';
+                return 0;
+            }
+        }
+        p = eol + 1;
+    }
+    return -1;
+}
+
+/* The archive is read front to back: each local header (30 bytes), its name and extra field, then
+   its data; then each central directory record (46 bytes, then its name, extra field and comment).
+   The end of central directory record (22 bytes) ends the reading. */
+enum { ZIP_HEAD,
+       ZIP_NAME,
+       ZIP_SKIP,
+       ZIP_DATA,
+       ZIP_END };
+
+static uint16_t readLe16(const unsigned char *p)
+{
+    return (uint16_t)(p[0] | p[1] << 8);
+}
+
+static int zipBaseNameIs(const unsigned char *name, int len, const char *want)
+{
+    int start = len, wantLen = (int)strlen(want);
+    while (start > 0 && name[start - 1] != '/' && name[start - 1] != '\\')
+        start--;
+    if (len - start != wantLen)
+        return 0;
+    for (int i = 0; i < wantLen; i++)
+        if (tolower(name[start + i]) != tolower((unsigned char)want[i]))
+            return 0;
+    return 1;
+}
+
+static void zipDropCurrent(SuZip *zip)
+{
+    if (zip->current >= 0) {
+        free(zip->files[zip->current].data);
+        zip->files[zip->current].data = NULL;
+        zip->files[zip->current].size = 0;
+        zip->current = -1;
+    }
+}
+
+static int zipFail(SuZip *zip)
+{
+    zipDropCurrent(zip);
+    zip->state = -1;
+    return -1;
+}
+
+/* The entry's name is whole: keep it when one of the files is wanted, else skip its data. */
+static int zipStartEntry(SuZip *zip)
+{
+    int nameLen = readLe16(zip->head + 26), i;
+    zip->current = -1;
+    for (i = 0; i < zip->count && nameLen <= SU_ZIP_NAME_MAX; i++) {
+        SuZipFile *f = &zip->files[i];
+        if (f->data == NULL && zipBaseNameIs(zip->head + 30, nameLen, f->name)) {
+            if (zip->size > SU_ZIP_FILE_MAX || (f->data = (unsigned char *)malloc(zip->size ? zip->size : 1)) == NULL)
+                return zipFail(zip);
+            f->size = 0;
+            zip->current = i;
+            if (zip->method == 8) {
+                z_stream *z = (z_stream *)zip->inflater;
+                memset(z, 0, sizeof(*z));
+                if (inflateInit2(z, -MAX_WBITS) != Z_OK)
+                    return zipFail(zip);
+                zip->inflating = 1;
+            }
+            break;
+        }
+    }
+    zip->left = readLe16(zip->head + 28); /* the extra field, then the data */
+    zip->dataLeft = readLe32(zip->head + 18);
+    zip->state = ZIP_SKIP;
+    return 0;
+}
+
+static int zipEndEntry(SuZip *zip)
+{
+    if (zip->current >= 0) {
+        SuZipFile *f = &zip->files[zip->current];
+        int ended = 1;
+        if (zip->inflating) {
+            ended = ((z_stream *)zip->inflater)->avail_in == 0 && zip->streamEnd;
+            inflateEnd((z_stream *)zip->inflater);
+            zip->inflating = 0;
+        }
+        if (!ended || f->size != zip->size || crc32(0, f->data, (unsigned int)f->size) != readLe32(zip->head + 14))
+            return zipFail(zip);
+        zip->current = -1;
+    }
+    zip->have = 0;
+    zip->need = 4; /* the signature says how long the record is */
+    zip->state = ZIP_HEAD;
+    return 0;
+}
+
+static int zipData(SuZip *zip, const unsigned char *data, int len)
+{
+    SuZipFile *f = &zip->files[zip->current];
+    if (zip->method == 0) {
+        if (f->size + len > zip->size)
+            return zipFail(zip);
+        memcpy(f->data + f->size, data, (size_t)len);
+        f->size += len;
+        return 0;
+    }
+    z_stream *z = (z_stream *)zip->inflater;
+    z->next_in = (unsigned char *)data;
+    z->avail_in = (unsigned int)len;
+    while (z->avail_in > 0 && !zip->streamEnd) {
+        unsigned char spare;
+        z->next_out = f->size < zip->size ? f->data + f->size : &spare;
+        z->avail_out = f->size < zip->size ? (unsigned int)(zip->size - f->size) : 1;
+        unsigned int room = z->avail_out;
+        int rc = inflate(z, Z_NO_FLUSH);
+        if (rc == Z_STREAM_END)
+            zip->streamEnd = 1;
+        else if (rc != Z_OK)
+            return zipFail(zip);
+        if (f->size >= zip->size && room - z->avail_out > 0)
+            return zipFail(zip); /* more than the header said */
+        f->size += (int)(room - z->avail_out);
+    }
+    return 0;
+}
+
+int suZipFeed(SuZip *zip, const unsigned char *data, int len)
+{
+    if (zip->state < 0)
+        return -1;
+    while (len > 0 && zip->state != ZIP_END) {
+        if (zip->state == ZIP_HEAD || zip->state == ZIP_NAME) {
+            int take = zip->need - zip->have < len ? zip->need - zip->have : len;
+            int keep = zip->have + take <= (int)sizeof(zip->head) ? take : (int)sizeof(zip->head) - zip->have;
+            if (keep > 0)
+                memcpy(zip->head + zip->have, data, (size_t)keep);
+            zip->have += take;
+            data += take;
+            len -= take;
+            if (zip->have < zip->need)
+                break;
+            if (zip->state == ZIP_HEAD) {
+                uint32_t sig = readLe32(zip->head);
+                int whole = 0; /* the record's fixed part */
+                if (sig == 0x04034b50)
+                    whole = 30;
+                else if (sig == 0x02014b50)
+                    whole = 46;
+                else if (sig == 0x06054b50)
+                    whole = 22;
+                else
+                    return zipFail(zip);
+                if (zip->have < whole) {
+                    zip->need = whole;
+                    continue;
+                }
+                if (sig == 0x06054b50) {
+                    zip->state = ZIP_END; /* the whole archive has been read */
+                    break;
+                }
+                if (sig == 0x02014b50) { /* skip the record's name, extra field and comment */
+                    zip->current = -1;
+                    zip->left = (unsigned int)readLe16(zip->head + 28) + readLe16(zip->head + 30) + readLe16(zip->head + 32);
+                    zip->dataLeft = 0;
+                    zip->state = ZIP_SKIP;
+                    continue;
+                }
+                zip->method = readLe16(zip->head + 8);
+                /* encrypted, or sizes only after the data: not how the release packs it */
+                if ((readLe16(zip->head + 6) & 9) != 0 || (zip->method != 0 && zip->method != 8))
+                    return zipFail(zip);
+                zip->size = (int)readLe32(zip->head + 22);
+                if (readLe32(zip->head + 22) > 0x7fffffff)
+                    return zipFail(zip);
+                zip->streamEnd = 0;
+                zip->need = 30 + readLe16(zip->head + 26);
+                zip->state = ZIP_NAME;
+            } else if (zipStartEntry(zip) < 0) {
+                return -1;
+            }
+            continue;
+        }
+        if (zip->state == ZIP_SKIP) {
+            unsigned int take = zip->left < (unsigned int)len ? zip->left : (unsigned int)len;
+            zip->left -= take;
+            data += take;
+            len -= (int)take;
+            if (zip->left > 0)
+                break;
+            zip->left = zip->dataLeft;
+            zip->state = ZIP_DATA;
+        }
+        if (zip->state == ZIP_DATA) {
+            unsigned int take = zip->left < (unsigned int)len ? zip->left : (unsigned int)len;
+            if (take > 0 && zip->current >= 0 && zipData(zip, data, (int)take) < 0)
+                return -1;
+            zip->left -= take;
+            data += take;
+            len -= (int)take;
+            if (zip->left == 0 && zipEndEntry(zip) < 0)
+                return -1;
+        }
+    }
+    return 0;
+}
+
+int suZipBegin(SuZip *zip, SuZipFile *files, int count)
+{
+    memset(zip, 0, sizeof(*zip));
+    zip->files = files;
+    zip->count = count;
+    zip->current = -1;
+    zip->need = 4; /* the signature says how long the record is */
+    zip->state = ZIP_HEAD;
+    zip->inflater = malloc(sizeof(z_stream));
+    return zip->inflater != NULL ? 0 : -1;
+}
+
+int suZipDone(const SuZip *zip)
+{
+    return zip->state == ZIP_END;
+}
+
+void suZipEnd(SuZip *zip)
+{
+    if (zip->inflating)
+        inflateEnd((z_stream *)zip->inflater);
+    zip->inflating = 0;
+    zipDropCurrent(zip);
+    free(zip->inflater);
+    zip->inflater = NULL;
 }

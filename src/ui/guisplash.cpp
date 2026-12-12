@@ -94,8 +94,13 @@ void BootSplash::render(int alpha)
         rmDrawPixmap(credit, gGuiScreenWidth >> 1, creditY, ALIGN_CENTER, cw, ch, SCALING_RATIO, GS_SETREG_RGBA(0x80, 0x80, 0x80, alpha), 0);
     }
 
-    // Boot info: the RiptOPL version + a live status line, faded with the splash.
+    // Boot info: the RiptOPL version + a live status line, faded with the splash. Shown only with Debug on in
+    // Settings (and always in diagnostic builds); otherwise the splash is just the logos, and About shows the version.
     // Reuses gTheme->fonts[0] (always-loaded built-in) and the same OPL_VERSION About shows.
+#ifndef __OPLDIAG
+    if (!gEnableDebug)
+        return;
+#endif
     u64 infoColor = GS_SETREG_RGBA(0x80, 0x80, 0x80, alpha);
     char verLine[48];
     snprintf(verLine, sizeof(verLine), "RiptOPL %s", OPL_VERSION);

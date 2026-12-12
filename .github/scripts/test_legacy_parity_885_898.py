@@ -40,11 +40,12 @@ run('ember_images', r'''
 #include <dirent.h>
 #include <sys/stat.h>
 #include <cerrno>
+#include <filesystem>
 #include <set>
 #include <string>
-enum { CUE_MAX_ITEMS = 2048, ISO_GAME_NAME_MAX = 160, CUE_NAME_LAUNCH_MAX = 160 };
+enum { ISO_GAME_NAME_MAX = 160, CUE_NAME_LAUNCH_MAX = 160 };
 typedef unsigned char u8;
-enum { CUE_IMAGE_NONE, CUE_IMAGE_CUE, CUE_IMAGE_EXE, CUE_IMAGE_BIN };
+enum { CUE_IMAGE_NONE, CUE_IMAGE_CUE, CUE_IMAGE_EXE, CUE_IMAGE_BIN, CUE_IMAGE_PENDING };
 struct cue_entry_t { char name[256]; u8 image; };
 static char gamesRoot[288];
 static int opens;
@@ -77,34 +78,51 @@ static dirent *probeRead(DIR *d) {
 #undef readdir
 static void put(const char *path) { FILE *f = fopen(path, "wb"); assert(f); fputs("image", f); fclose(f); }
 int main() {
-    strcpy(gamesRoot, "games"); assert(mkdir(gamesRoot, 0700) == 0);
+    strcpy(gamesRoot, "games"); assert(std::filesystem::create_directory(gamesRoot));
     const char *names[] = {"cue", "exe", "bin", "empty", "group", "nested"};
-    for (const char *name : names) { std::string path = std::string("games/") + name; assert(mkdir(path.c_str(), 0700) == 0); }
+    for (const char *name : names) assert(std::filesystem::create_directory(std::string("games/") + name));
     put("games/cue/title.CUE"); put("games/exe/title.ExE"); put("games/bin/title.bin");
-    put("games/cue/track1.bin"); put("games/exe/track1.bin"); // the badge names what Ember boots: cue > exe > bin
+    put("games/exe/track1.bin");
     put("games/group/MC1.vmc"); put("games/group/readme.txt"); put("games/loose.bin");
-    assert(mkdir("games/nested/subdir", 0700) == 0); put("games/nested/subdir/title.bin");
-    dirent entry{}; strcpy(entry.d_name, "empty"); entry.d_type = DT_DIR;
+    assert(std::filesystem::create_directory("games/nested/subdir")); put("games/nested/subdir/title.bin");
+    dirent entry{}; strcpy(entry.d_name, "empty");
+#ifdef DT_DIR
+    entry.d_type = DT_DIR;
+#endif
     assert(!cueEntryIsGame("mass0:/", gamesRoot, &entry));
     strcpy(entry.d_name, "loose.bin"); assert(!cueEntryIsGame("mass0:/", gamesRoot, &entry));
-    strcpy(entry.d_name, "cue"); entry.d_type = DT_REG; // A lying d_type cannot hide a real game folder.
+    strcpy(entry.d_name, "cue");
+#ifdef DT_REG
+    entry.d_type = DT_REG; // A lying d_type cannot hide a real game folder.
+#endif
     assert(cueEntryIsGame("mass0:/", gamesRoot, &entry));
     assert(cueEntryIsGame("smb0:\\", gamesRoot, &entry) && lastProbe == "games\\cue");
     cue_entry_t *list = nullptr;
     assert(cueScanDir("mass0:/", &list) == 3);
     std::set<std::string> found; for (int i = 0; i < 3; ++i) found.insert(list[i].name);
-    for (int i = 0; i < 3; ++i) // the #Format badge: the image Ember will boot, whatever order readdir gives
-        assert(list[i].image == (!strcmp(list[i].name, "cue") ? CUE_IMAGE_CUE : !strcmp(list[i].name, "exe") ? CUE_IMAGE_EXE : CUE_IMAGE_BIN));
+    for (int i = 0; i < 3; ++i) {
+        if (!strcmp(list[i].name, "cue"))
+            assert(list[i].image == CUE_IMAGE_CUE);
+        else
+            assert(list[i].image == CUE_IMAGE_PENDING);
+    }
     assert((found == std::set<std::string>{"cue", "exe", "bin"})); free(list);
     // Missing core no longer hides valid games; launch diagnostics name the absent file.
     corePresent = false; list = nullptr; assert(cueScanDir("mass0:/", &list) == 3 && list); free(list);
     for (int error : {0, EPERM, ENOENT, EIO, EBUSY}) {
         directoryError = error; list = nullptr;
-        assert(cueScanDir("mass0:/", &list) == (error == EIO || error == EBUSY ? -1 : 0) && !list);
+        assert(cueScanDir("smb0:\\", &list) == (error == EIO || error == EBUSY ? -1 : 0) && !list);
         corePresent = true;
-        assert(cueScanDir("mass0:/", &list) == (error == ENOENT ? 0 : -1) && !list);
+        assert(cueScanDir("smb0:\\", &list) == (error == ENOENT ? 0 : -1) && !list);
         corePresent = false;
     }
+    // Exercise the actual mass path for raw FatFs results, independent of core presence.
+    strcpy(gamesRoot, "mass0:/games");
+    for (int error : {0, 1, 2, 4, 5}) {
+        directoryError = error; list = nullptr;
+        assert(cueScanDir("mass0:/", &list) == (error == 4 || error == 5 ? 0 : -1) && !list);
+    }
+    strcpy(gamesRoot, "games");
     directoryError = -1; corePresent = true;
     // A loose file that FatFs answers with EIO (FR_NO_PATH) is still just a file.
     fileOpenError = EIO; list = nullptr; assert(cueScanDir("mass0:/", &list) == 3 && list); free(list);
@@ -167,7 +185,7 @@ static item_list_t source;
 static item_list_t *ethInstance() { return &source; }
 static int gNetworkProtocol, gETHStartMode, gNetworkStartup, gArtDelay;
 static int semaResult, echoResult, queueResult, semas, echoes, queues, rebuilds, dirty, reconnects;
-static int favReloads, hddInvalidations, hdlRescans, sounds, view;
+static int favReloads, hddInvalidations, hdlRescans, sounds, view, emberConnects, smbEmberConnects;
 static void (*pending)();
 static void (*duringEcho)();
 static int netInitSema() { ++semas; return semaResult; }
@@ -182,6 +200,12 @@ static int fileXioDevctl(const char *base, int command, void *arg, int size, voi
 }
 static void libViewMarkDirty(int) { ++dirty; }
 namespace host { struct Library { void markDirty(int mode) { libViewMarkDirty(mode); } }; static Library &library() { static Library l; return l; } }
+static int artIndexEpoch, artFailEpoch;
+static void artIndexInvalidate() { ++artIndexEpoch; }
+static void cacheInvalidateFailMemo() { assert(artIndexEpoch == artFailEpoch + 1); ++artFailEpoch; }
+static int artDrops;
+static void cacheDropLoadedArt() { assert(artFailEpoch == artIndexEpoch); ++artDrops; }
+static void ps1CacheForceRefresh(int) {}
 static void loadFavourites() { ++favReloads; }
 static int libListViewActive(item_list_t*) { return view; }
 static void hddVcdInvalidateCache() { ++hddInvalidations; }
@@ -195,6 +219,8 @@ static void sfxPlay(int) { ++sounds; }
 #undef private
 static EthSupport gEthSupport;
 void EthSupport::reconnectSmb() { ++reconnects; reconnectQueued_ = reconnectRequested_ = 0; }
+void EthSupport::nfsConnectEmber() { ++emberConnects; }
+void EthSupport::smbConnectEmber() { ++smbEmberConnects; }
 ''' + '\n'.join(function(eth, s) for s in (
     'bool EthSupport::protocolLive(', 'static void ethReconnectSMB(', 'static void ethCheckedRefreshSMB(',
     'void EthSupport::checkedRefreshSmb(', 'void EthSupport::requestCheckedRefresh(',
@@ -203,7 +229,8 @@ void EthSupport::reconnectSmb() { ++reconnects; reconnectQueued_ = reconnectRequ
 static void reset() {
     gNetworkProtocol = NET_PROTO_SMB; gETHStartMode = 1; gNetworkStartup = 0;
     semaResult = echoResult = queueResult = semas = echoes = queues = rebuilds = dirty = reconnects = 0;
-    favReloads = hddInvalidations = hdlRescans = sounds = 0; pending = duringEcho = nullptr; source = item_list_t{};
+    favReloads = hddInvalidations = hdlRescans = sounds = emberConnects = smbEmberConnects = 0; pending = duringEcho = nullptr; source = item_list_t{};
+    artIndexEpoch = artFailEpoch = artDrops = 0;
     gEthSupport.smbModuleLoaded_ = 1; gEthSupport.reconnectQueued_ = 0; gEthSupport.setBase("smb0:");
     gEthSupport.reconnectRequested_ = 0; gEthSupport.nfs_ = 0;
 }
@@ -222,6 +249,7 @@ int main() {
     gEthSupport.requestCheckedRefresh(); gEthSupport.requestCheckedRefresh();
     assert(queues == 1); dispatch();
     assert(echoes == 1 && !reconnects && rebuilds == 1 && dirty == 1 && !gEthSupport.reconnectQueued_);
+    assert(!emberConnects && smbEmberConnects == 1); // a healthy SMB Refresh retries only the SMB Ember Share
     assert(gEthSupport.games() == &game && gEthSupport.gameCount() == 1);
     reset(); gEthSupport.requestCheckedRefresh(); gEthSupport.requestReconnect(); assert(queues == 1); dispatch();
     assert(reconnects == 1 && echoes == 0); // Settings reconnect upgrades a queued healthy-session probe.
@@ -237,7 +265,7 @@ int main() {
         if (failure == 2) gEthSupport.smbModuleLoaded_ = 0;
         if (failure == 3) gEthSupport.setBase(nullptr);
         gEthSupport.requestCheckedRefresh(); dispatch(); assert(reconnects == 1 && !gEthSupport.reconnectQueued_);
-        assert(echoes == int(failure == 0));
+        assert(echoes == int(failure == 0) && !smbEmberConnects); // the reconnect opens the Ember Share itself
     }
     for (int changed = 0; changed < 3; ++changed) {
         reset(); gEthSupport.requestCheckedRefresh();
@@ -250,18 +278,19 @@ int main() {
     reset(); gNetworkProtocol = NET_PROTO_NFS; gEthSupport.nfs_ = 1; gEthSupport.setBase("nfs:/NFS/");
     gEthSupport.requestCheckedRefresh(); assert(queues == 1); dispatch();
     assert(!echoes && !reconnects && rebuilds == 1 && dirty == 1 && !gEthSupport.reconnectQueued_);
+    assert(emberConnects == 1 && !smbEmberConnects); // a healthy NFS Refresh retries only the NFS Ember Export, not DISCONNECT_ALL
     reset(); gNetworkProtocol = NET_PROTO_NFS; gEthSupport.nfs_ = 1; gNetworkStartup = 1;
-    gEthSupport.requestCheckedRefresh(); dispatch(); assert(!echoes && reconnects == 1);
+    gEthSupport.requestCheckedRefresh(); dispatch(); assert(!echoes && reconnects == 1 && !emberConnects);
     reset(); gEthSupport.nfs_ = 1; gEthSupport.requestCheckedRefresh(); gEthSupport.requestReconnect(); assert(!queues && !semas);
     reset(); gNetworkProtocol = NET_PROTO_NFS; gEthSupport.smbModuleLoaded_ = 0; gEthSupport.requestReconnect(); assert(queues == 1);
-    reset(); menu_item menu{&source}; itemExecRefresh(&menu); assert(queues == 1 && sounds == 1); dispatch(); assert(echoes == 1);
+    reset(); menu_item menu{&source}; itemExecRefresh(&menu); assert(queues == 1 && sounds == 1 && artIndexEpoch == 1 && artFailEpoch == 1 && artDrops == 1); dispatch(); assert(echoes == 1);
     reset(); gNetworkStartup = 1; itemExecRefresh(&menu); dispatch(); assert(reconnects == 1);
     reset(); source.mode = FAV_MODE; itemExecRefresh(&menu); assert(favReloads == 1 && !queues && !rebuilds);
     reset(); source.mode = HDD_MODE; view = LIB_VIEW_PS1; itemExecRefresh(&menu); assert(hddInvalidations == 1 && rebuilds == 1 && !queues);
     assert(!hdlRescans); // a PS1 Refresh leaves the live PS2 list alone
     reset(); source.mode = HDD_MODE; view = LIB_VIEW_MIXED; itemExecRefresh(&menu); assert(hddInvalidations == 1 && hdlRescans == 1 && rebuilds == 1);
     reset(); source.mode = HDD_MODE; view = 0; itemExecRefresh(&menu); assert(!hddInvalidations && hdlRescans == 1 && rebuilds == 1);
-    reset(); source.enabled = 0; itemExecRefresh(&menu); assert(!queues && !sounds);
+    reset(); source.enabled = 0; itemExecRefresh(&menu); assert(!queues && !sounds && !artIndexEpoch && !artFailEpoch);
 }
 ''')
 print('Legacy parity: Ember top-level images, Neutrino VMC policy, healthy/stale SMB and queued protocol changes passed')

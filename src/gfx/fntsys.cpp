@@ -16,6 +16,7 @@
 #include "include/fontsystem.h"
 #include "include/textshape.h"
 
+#include <algorithm>
 #include <sys/types.h>
 #include <time.h> // clock(): fntRenderStringFit's scroll timing
 #include <ft2build.h>
@@ -726,6 +727,39 @@ void FontSystem::renderGlyph(GlyphRun &run, fnt_glyph_cache_entry_t *glyph, int 
     }
 }
 
+static int fntTopAlignedBaseline(int fontSize)
+{
+    return rmScaleY(fontSize - 2);
+}
+
+int FontSystem::lineBottom(int id)
+{
+    if (id < 0 || id >= FNT_MAX_COUNT)
+        return 0;
+
+    lock();
+    const int fontSize = fntScaleFontSize(fonts_[id].fontSize);
+    int descent = 0;
+    const int slots[] = {id, FNT_DEFAULT, fallbackFontId_};
+    for (int slot : slots) {
+        if (slot < 0 || slot >= FNT_MAX_COUNT || !fonts_[slot].isValid)
+            continue;
+        const FT_Face face = fonts_[slot].face;
+        if (face != NULL && face->size != NULL)
+            descent = std::max(descent, (int)((63 - face->size->metrics.descender) >> 6));
+    }
+    unlock();
+
+    int w, height;
+    rmGetScreenExtents(&w, &height);
+    const int nativeHeight = rmScaleY(height);
+    if (nativeHeight <= 0)
+        return 0;
+    // Round up when returning to UI units, leaving one display pixel below the glyphs.
+    const int bottom = fntTopAlignedBaseline(fontSize) + descent + 1;
+    return (bottom * height + nativeHeight - 1) / nativeHeight;
+}
+
 
 #ifndef __RTL
 int FontSystem::renderString(int id, int x, int y, short aligned, size_t width, size_t height, const char *string, u64 colour)
@@ -755,7 +789,7 @@ int FontSystem::renderString(int id, int x, int y, short aligned, size_t width, 
     if (aligned & ALIGN_VCENTER) {
         y += rmScaleY(fontSize - 4) >> 1;
     } else {
-        y += rmScaleY(fontSize - 2);
+        y += fntTopAlignedBaseline(fontSize);
     }
 
     run.quad.color = colour;
@@ -896,7 +930,7 @@ int FontSystem::renderString(int id, int x, int y, short aligned, size_t width, 
     if (aligned & ALIGN_VCENTER) {
         y += rmScaleY(fontSize - 4) >> 1;
     } else {
-        y += rmScaleY(fontSize - 2);
+        y += fntTopAlignedBaseline(fontSize);
     }
 
     run.quad.color = colour;
@@ -1339,4 +1373,9 @@ int fntRenderString(int id, int x, int y, short aligned, size_t width, size_t he
 int fntCalcDimensions(int id, const char *str)
 {
     return gFonts.calcDimensions(id, str);
+}
+
+int fntLineBottom(int id)
+{
+    return gFonts.lineBottom(id);
 }

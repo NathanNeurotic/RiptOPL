@@ -6,6 +6,9 @@
 #include "include/gui.h"
 #include "include/pad.h" // readPads/getKeyOn: START skips the Game ID card wait
 #include "include/supportbase.h"
+#ifdef RETROACHIEVEMENTS
+#include "include/rapatch.h"
+#endif
 #include "include/nativevmc.h"
 #include "include/mmcesupport.h"
 #include "include/vcdsupport.h"
@@ -21,6 +24,7 @@
 #include "include/system.h"
 #include "include/extern_irx.h"
 #include "include/cheatman.h"
+#include "include/pnachload.h"
 #include "include/favsupport.h" // loadFavourites -- a reappearing/disappearing slot updates All Games
 #include "include/gamesource.h"
 #include "include/mmceint.h" // gMmceSupport -- owns the module state (was file-scope statics)
@@ -316,8 +320,10 @@ void MmceSupport::waitSwapDone(const char *why)
         return; // no send this launch: nothing to wait for
     int start = 0;
     for (int s = 0; s < MMCE_MODE_COUNT; s++) {
-        if ((gameIdTargetMask >> s) & 1)
+        if ((gameIdTargetMask >> s) & 1) {
             waitSwapDoneOn(s == 0 ? "mmce0:/" : "mmce1:/", why, &start);
+            gameIdSwitchSeenMask |= (1 << s);
+        }
     }
 }
 
@@ -355,7 +361,6 @@ int MmceSupport::waitHistorySwitch(const char *device, const char *why)
         LOG("MMCE %s: the card already switched for the Game ID send; not waiting again\n", why);
         return 0;
     }
-    char line[256];
     int polls, silent = 0, start = 0;
     for (polls = 0; polls * MMCE_HISTORY_SWITCH_POLL_MS < MMCE_HISTORY_SWITCH_WINDOW_MS; polls++) {
         int status = fileXioDevctl(device, 0x2, NULL, 0, NULL, 0);
@@ -377,8 +382,6 @@ int MmceSupport::waitHistorySwitch(const char *device, const char *why)
             LOG("MMCE %s: START pressed after %d ms; not watching for the card's switch\n", why, polls * MMCE_HISTORY_SWITCH_POLL_MS);
             return 0;
         }
-        snprintf(line, sizeof(line), _l(_STR_MMCE_GAMEID_CARD_WAIT), polls * MMCE_HISTORY_SWITCH_POLL_MS / 1000);
-        host::ui().renderTextScreen(line);
         mmceSleepReadingStart(MMCE_HISTORY_SWITCH_POLL_MS * 1000, &start);
     }
     LOG("MMCE %s: no card switch within %d ms\n", why, MMCE_HISTORY_SWITCH_WINDOW_MS);
@@ -571,6 +574,7 @@ void MmceSlotState::probePresence(void)
         }
         if (probe >= MMCE_PRESENCE_PROBE_MAX) {
             present = 0;
+            ps1Scanned = 0; // even a peer-slot presence probe must retire reuse eligibility
             prefix[0] = '\0';
         } else {
             // Still present. Rebuild prefix from CURRENT gMMCEPrefix so prefix changes apply immediately.
@@ -862,6 +866,8 @@ int MmceSource::needsUpdate(item_list_t *itemList)
 
     // VCD view: force a rescan once on toggle, then skip the disc heuristics while showing VCDs.
     if (host::library().consumeDirty(itemList->mode)) {
+        if (!host::library().viewCanReusePending(itemList->mode))
+            slot->ps1Scanned = 0;
         slot->ps1ScanRetries = 0;
         slot->isoScanRetries = 0;
         slot->folderRetries = 0; // Refresh also retries a still-missing CFG folder.
@@ -975,10 +981,12 @@ int MmceSource::update(item_list_t *itemList)
         return 0;
     }
 
-    if (view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED || slot->ps1ScanFailed) {
+    const int reusePs1 = host::library().viewCanReusePending(itemList->mode) && slot->ps1Scanned && !slot->ps1ScanFailed;
+    const int wantsPs1 = view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED || slot->ps1ScanFailed;
+    if (wantsPs1 && !reusePs1) {
         char ps1Root[sizeof(slot->prefix)];
         slot->getDeviceRoot(ps1Root, sizeof(ps1Root));
-        int r = ps1FillGameList(ps1Root, &slot->ps1Games, slot->ps1GameCount);
+        int r = ps1ReadCachedList(ps1Root, &slot->ps1Games, slot->ps1GameCount, itemList->mode, GLC_MMCE, (itemList->flags & MODE_FLAG_READ_ONLY) != 0);
         if (r >= 0) {
             slot->ps1Scanned = 1;
             slot->ps1GameCount = r;
@@ -989,8 +997,9 @@ int MmceSource::update(item_list_t *itemList)
         }
         if (!slot->ps1ScanFailed)
             slot->ps1ScanRetries = 0;
-        result += slot->ps1GameCount;
     }
+    if (wantsPs1)
+        result += slot->ps1GameCount;
     if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) {
         sbListCacheFirstRead(itemList->mode, GLC_MMCE);
         sbReadList(&slot->games, slot->prefix, folderGetSub(itemList->mode), &slot->ulSizePrev, &slot->gameCount);
@@ -1022,7 +1031,7 @@ int mmceEnsurePs1List(item_list_t *itemList)
 
     char root[sizeof(slot->prefix)];
     slot->getDeviceRoot(root, sizeof(root));
-    int result = ps1FillGameList(root, &slot->ps1Games, slot->ps1GameCount);
+    int result = ps1ReadCachedList(root, &slot->ps1Games, slot->ps1GameCount, itemList->mode, GLC_MMCE, (itemList->flags & MODE_FLAG_READ_ONLY) != 0);
     if (result < 0) {
         itemList->updateDelay = MMCE_MODE_UPDATE_DELAY;
         ioPutRequestUnlessWaiting(IO_MENU_UPDATE_DEFFERED, &itemList->mode);
@@ -1128,7 +1137,7 @@ void MmceSource::rename(item_list_t *itemList, int id, char *newName)
             return;
         char ps1Root[sizeof(slot->prefix)];
         slot->getDeviceRoot(ps1Root, sizeof(ps1Root));
-        int renamed = cueIsCueEntry(game) ? cueRenameGame(ps1Root, game->name, newName) : vcdRenameFile(ps1Root, game->name, newName);
+        int renamed = cueIsCueEntry(game) ? cueRenameGame(ps1Root, game->name, newName) : vcdRenameFile(ps1Root, game->name, newName, game->vcdFolder);
         if (renamed == 0) {
             slot->ps1Scanned = 0;
             slot->ps1ScanFailed = 0;
@@ -1189,7 +1198,8 @@ void MmceSource::launchCue(item_list_t *itemList, const char *cueName, config_se
     cuePrepareRetroGemBarcode(ps1Root, cueName);
 
     // UNMOUNT_EXCEPTION is load-bearing: Ember cannot remount the card it reads the game from.
-    host::app().deinit(UNMOUNT_EXCEPTION, itemList->mode);
+    // KEEPIOP_EXCEPTION keeps the IOP pad RPC alive instead of calling padEnd() on a keep-IOP handoff.
+    host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, itemList->mode);
     sysLaunchEmber(emberElf, launchName);
 }
 
@@ -1235,7 +1245,8 @@ void MmceSource::launchVcd(item_list_t *itemList, const char *vcdName, config_se
     vcdEnsureBdmaForLaunch(VCD_BDMA_SRC_MMCE, VCD_BDMA_MMCE);
 
     char vcdFullPath[256];
-    snprintf(vcdFullPath, sizeof(vcdFullPath), "%sPOPS/%s.VCD", ps1Root, vcdName);
+    if (!vcdBuildGamePath(ps1Root, vcdName, vcdLaunchGameFolder(itemList, ps1Root, vcdName), ".VCD", vcdFullPath, sizeof(vcdFullPath)))
+        return;
     if (!vcdConfirmCleanLaunch(ps1Root))
         return;
     vcdPrepareRetroGemBarcode(vcdFullPath);
@@ -1395,7 +1406,11 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     int vmc_fds[2] = {-1, -1};
     mmcePrepareVmcSlots(slot->prefix, configSet, vmc_fds, &size_mcemu_irx);
 
+    const bool iso = !coreLoader && (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO);
+    if (iso)
+        sbCreatePath(game, partname, slot->prefix, "/", 0);
 #ifdef RETROACHIEVEMENTS
+    RaPatchLaunch patch(slot->prefix, game->startup, configSet, iso ? partname : NULL);
     if (!sbGameRAOff(configSet))
         sbLoadWatchList(slot->prefix, game->startup);
 #endif
@@ -1409,6 +1424,7 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
         }
     }
     sbLoadImage(slot->prefix, game->startup);
+    sbLoadPnachPatches(slot->prefix, iso ? partname : NULL, game->startup, configSet);
 
     if (configGetStrCopy(configSet, CONFIG_ITEM_ALTSTARTUP, filename, sizeof(filename)) == 0)
         strcpy(filename, game->startup);
@@ -1473,7 +1489,8 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
             layer1_offset = layer1_start;
     }
 
-    if (sbProbeISO9660(partname, game, layer1_offset, 0) != 0) {
+    u64 probeBytes = (isoSizeKnown && game->parts == 1 && game->format != GAME_FORMAT_USBLD) ? isoTotalBytes : 0;
+    if (sbProbeISO9660(partname, game, layer1_offset, probeBytes) != 0) {
         layer1_start = 0;
         LOG("DVD detected.\n");
     } else {
@@ -1657,7 +1674,8 @@ int MmceSource::ps1SaveDir(item_list_t *itemList, int id, const char *name, int 
         return 0;
     partition[0] = '\0';
     slot->getDeviceRoot(root, sizeof(root));
-    return saveIconPs1Directory(root, name, *ember, directory, directorySize);
+    return *ember ? saveIconPs1Directory(root, name, 1, directory, directorySize)
+                  : vcdBuildGamePath(root, name, mmceSlotStateOf(itemList)->activeGame(itemList, id)->vcdFolder, "", directory, directorySize);
 }
 
 int MmceSource::saveCueSettings(item_list_t *itemList, int id, const char *name, config_set_t *configSet)

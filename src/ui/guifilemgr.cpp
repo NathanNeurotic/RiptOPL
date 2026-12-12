@@ -31,6 +31,7 @@
 #include <fileXio_rpc.h>
 
 #include "include/opl.h"
+#include "include/riptlite.h"
 #include "include/gui.h"
 #include "include/dia.h"
 #include "include/lang.h"
@@ -56,6 +57,7 @@
 static char fmDir[FM_PATH_LEN];      // "" is the drive list
 static fm_entry_t *fmList_;          // the folder's entries (or the drives, by their roots)
 static char (*fmLabel)[FM_ROW_TEXT]; // a drive's words, or a card save's title ("" for none)
+#define FM_TITLE_UNREAD '\x01'      // fmLabel: a card save whose title is read when its row is shown
 static unsigned char *fmMarked;
 static int fmCount, fmPage, fmOpenFailed;
 
@@ -162,6 +164,7 @@ static int fmAddDrive(const char *root, const char *label)
     return 1;
 }
 
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA || LITE_HAS_MMCE_TOOLS || LITE_HAS_TCPIP
 static int fmDirOpens(const char *root)
 {
     DIR *d = opendir(root);
@@ -170,13 +173,13 @@ static int fmDirOpens(const char *root)
     closedir(d);
     return 1;
 }
+#endif
 
 static void fmScanDrives(void)
 {
-    char root[16], driver[32], words[FM_ROW_TEXT], a[24], b[24];
+    char root[16], driver[32], words[FM_ROW_TEXT];
     int i;
 
-    guiRenderTextScreen(_l(_STR_DRIVE_STATUS_SCANNING));
     fmCount = 0;
     for (i = 0; i < MAX_BDM_DEVICES; i++) {
         const char *label;
@@ -190,11 +193,13 @@ static void fmScanDrives(void)
         label = driver[0] ? dsDriverLabel(driver) : _l(_STR_DRIVE_STATUS_UNKNOWN);
         fmAddDrive(root, label != NULL ? label : _l(_STR_DRIVE_STATUS_EXFAT_HDD));
     }
+#if LITE_HAS_MMCE_TOOLS
     for (i = 0; i < 2; i++) {
         snprintf(root, sizeof(root), "mmce%d:/", i);
         if (fmDirOpens(root))
             fmAddDrive(root, "MMCE");
     }
+#endif
     for (i = 0; i < 2; i++) {
         int type = 0, freeClusters = -1, format = 0, result = -1;
         mcGetInfo(i, 0, &type, &freeClusters, &format);
@@ -205,9 +210,11 @@ static void fmScanDrives(void)
         snprintf(words, sizeof(words), _l(_STR_DRIVE_STATUS_MC), i + 1, freeClusters < 0 ? 0 : freeClusters);
         fmAddDrive(root, words);
     }
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
     if (hddModulesAreLoaded() && fmDirOpens("pfs0:/")) { // the OPL partition, mounted; APA itself is never listed
         u32 total = 0, freeS = 0;
         if (hddGetSpace(&total, &freeS)) {
+            char a[24], b[24];
             dsSizeText(freeS / 2, a, sizeof(a));
             dsSizeText(total / 2, b, sizeof(b));
             snprintf(words, sizeof(words), _l(_STR_DRIVE_STATUS_HDD), a, b);
@@ -215,10 +222,13 @@ static void fmScanDrives(void)
             snprintf(words, sizeof(words), "HDD");
         fmAddDrive("pfs0:/", words);
     }
+#endif
+#if LITE_HAS_TCPIP
     if (udpfsGetModulesLoaded() && fmDirOpens("udpfs:/"))
         fmAddDrive("udpfs:/", "UDPFS");
     if (ethIsSMBShareConnected() && fmDirOpens("smb0:\\"))
         fmAddDrive("smb0:\\", "SMB");
+#endif
 }
 
 // A memory card save folder's title, from its icon.sys ("" when it has none)
@@ -245,7 +255,7 @@ static void fmLoad(void)
     fmOpenFailed = 0;
     memset(fmMarked, 0, FM_MAX);
     if (!fmInFolder()) {
-        fmScanDrives();
+        dsRunScan(&fmScanDrives);
         return;
     }
     fmCount = fmList(fmDir, fmList_, FM_MAX);
@@ -253,10 +263,12 @@ static void fmLoad(void)
         fmCount = 0;
         fmOpenFailed = 1;
     }
+    // A save's title is read from its icon.sys when its row is first shown (fmFill), not for every save on the
+    // card here: a full card took seconds to open, and again on the way back out of a save.
     for (i = 0; i < fmCount; i++) {
         fmLabel[i][0] = '\0';
         if (fmList_[i].isDir && fmIsMcPath(fmDir) && strlen(fmDir) == 5) // saves live in a card's root
-            fmCardTitle(fmList_[i].name, fmLabel[i], FM_ROW_TEXT);
+            fmLabel[i][0] = FM_TITLE_UNREAD;
     }
 }
 
@@ -327,10 +339,12 @@ static void fmFill(void)
             snprintf(fmRowText[r], FM_ROW_TEXT, "%s", _l(_STR_FM_UP));
         else if (!fmInFolder())
             snprintf(fmRowText[r], FM_ROW_TEXT, "%s", fmLabel[e]);
-        else if (fmList_[e].isDir)
+        else if (fmList_[e].isDir) {
+            if (fmLabel[e][0] == FM_TITLE_UNREAD)
+                fmCardTitle(fmList_[e].name, fmLabel[e], FM_ROW_TEXT);
             snprintf(fmRowText[r], FM_ROW_TEXT, "%s%.60s/%s%s%s", fmMarked[e] ? "* " : "", fmList_[e].name,
                      fmLabel[e][0] ? "   (" : "", fmLabel[e], fmLabel[e][0] ? ")" : "");
-        else {
+        } else {
             fmSizeText(fmList_[e].size, size, sizeof(size));
             snprintf(fmRowText[r], FM_ROW_TEXT, "%s%.60s   %s", fmMarked[e] ? "* " : "", fmList_[e].name, size);
         }
@@ -597,7 +611,10 @@ static void fmActions(int e)
             break;
         case FMA_COPY:
         case FMA_CUT:
-            fmToClipboard(e, ret == FMA_CUT);
+            // The clipboard lives only in this dialog. Explain why Paste would be
+            // disabled before the user navigates to a destination.
+            if (fmCanWrite())
+                fmToClipboard(e, ret == FMA_CUT);
             break;
         case FMA_RENAME:
             fmRenameEntry(e);

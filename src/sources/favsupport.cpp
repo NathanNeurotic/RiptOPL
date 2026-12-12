@@ -20,6 +20,7 @@
 #include <new>
 #include "include/host.h"
 #include "include/opl.h"
+#include "include/riptlite.h"
 #include "include/iosupport.h"
 #include "include/menusys.h"
 #include "include/ioman.h"
@@ -617,7 +618,7 @@ static int favResolveStoredId(item_list_t *source, int id, const char *text, int
 
     // ETH keeps permanent independent PS2/PS1 backing arrays. Use its direct resolver for the PS2
     // identity so Favorites never depends on the source page's current view or visible mixed index.
-    if (source->mode == ETH_MODE && kind == FAV_KIND_ISO)
+    if (LITE_HAS_TCPIP && source->mode == ETH_MODE && kind == FAV_KIND_ISO)
         return ethResolveIsoFavourite(id, text, outId);
     if (favKindIsNameAddressed(kind) && (source->mode == MMCE_MODE || source->mode == MMCE_MODE1))
         mmceEnsurePs1List(source);
@@ -1312,14 +1313,20 @@ config_set_t *FavSource::config(item_list_t *itemList, int id)
         // A PS1 row's #Format badge is the image its scan found (Ember CUE/EXE/BIN, or a UDPFS
         // POPS cue sheet), kept in `media`. The record does not store it, so take it from the device
         // row; without it an Ember badge fell back to the theme default.
-        int sourceId;
+        int sourceId, haveRow = 0;
         if (gsOf(o)->hasGame() && gFavSupport.sourceItem(id, &ownerView, &sourceId) != NULL) {
             host::ui().lock();
             const base_game_info_t *row = (const base_game_info_t *)gsOf(o)->game(o, sourceId);
-            if (row != NULL && strcasecmp(row->extension, game.extension) == 0 && strcmp(row->name, game.name) == 0)
+            if (row != NULL && strcasecmp(row->extension, game.extension) == 0 && strcmp(row->name, game.name) == 0) {
                 game.media = row->media;
+                game.vcdFolder = row->vcdFolder;
+                haveRow = 1;
+            }
             host::ui().unlock();
         }
+        // No device row (first disc only hides later discs): find the POPS folder on the disk.
+        if (!haveRow && fav->kind == FAV_KIND_VCD)
+            game.vcdFolder = (u8)vcdLocateGameFolder(prefix, game.name);
         config_set_t *config = sbPopulateConfig(&game, prefix, sep);
         gsOf(o)->ps1Size(o, &game, config); // the owner's PS1 root; a stack copy, so per Info open
         return config;
@@ -1873,9 +1880,11 @@ int FavSource::ps1SaveDir(item_list_t *itemList, int id, const char *name, int *
     const fav_rec_t *entry = gFavSupport.entry(id);
     if (entry == NULL || (entry->kind != FAV_KIND_VCD && entry->kind != FAV_KIND_CUE))
         return 0;
-    item_list_t *owner = gFavSupport.ownerView(id, &ownerView);
+    // The stored id can be stale after a re-sort: forward the row the favourite resolves to now.
+    int sourceId;
+    item_list_t *owner = gFavSupport.sourceItem(id, &ownerView, &sourceId);
     return owner != NULL &&
-           gsOf(owner)->ps1SaveDir(owner, entry->id, name, ember, directory, directorySize, partition, partitionSize) &&
+           gsOf(owner)->ps1SaveDir(owner, sourceId, name, ember, directory, directorySize, partition, partitionSize) &&
            *ember == (entry->kind == FAV_KIND_CUE);
 }
 

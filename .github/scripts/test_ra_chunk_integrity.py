@@ -23,7 +23,7 @@ program = r'''
 #include <algorithm>
 #include <climits>
 #include "include/ranet.h"
-struct sockaddr_in {int unused;};
+struct sockaddr_in { struct {unsigned int s_addr;} sin_addr; };
 constexpr int RA_CHUNK=896, RA_WAIT_ROUNDS=20, RA_WAIT_PAUSE_MS=500, RA_LINK_BUSY=-8, RA_LINK_MSTACK=0x10000;
 enum {RA_MODE_XERABORA, RA_MODE_CADUCEUS};
 static int gRAMode = RA_MODE_XERABORA;
@@ -37,7 +37,8 @@ static std::vector<unsigned char> published;
 static int cursor, parsed, files, writes, closes, disconnected, parserResult=1, guards, shortWrite;
 static bool reserved;
 int Ranet::nicReserved() {return reserved;}
-int Ranet::openPcLink(char *address,int,unsigned char ip[4]) {address[0]=0;memset(ip,0,4);return reserved ? RA_LINK_BUSY : 7;}
+int Ranet::openPcLink(char *address,int,unsigned char ip[4]) {strcpy(address," 192.168.1.10 18195");memset(ip,0,4);return reserved ? RA_LINK_BUSY : 7;}
+void Ranet::broadcastTarget(sockaddr_in *to) {to->sin_addr.s_addr=~0u;}
 int Ranet::pcTarget(int,sockaddr_in*,const char*,char*,int) {return 0;}
 void Ranet::forgetPeer() {}
 void Ranet::rememberPeer(unsigned int) {}
@@ -51,6 +52,11 @@ void Ranet::closePcLink(int) {disconnected++;}
 static int fake_unlink(const char*) {return 0;}
 static int SetWatchList(const void *data,int len,const char*) {
     parsed++;published.assign((const unsigned char*)data,(const unsigned char*)data+len);return parserResult;
+}
+static int raPatchSaveReply(const char *, const char *, const char *, unsigned mask, const void *data, int len) {
+    assert(mask == 1);
+    published.assign((const unsigned char*)data,(const unsigned char*)data+len);
+    return 0;
 }
 static int mkdir(const char*,int) {return 0;}
 static int raVcdWatchGuardStore(const char*,const char*,const char*) {guards++;return 0;}
@@ -114,6 +120,10 @@ int main() {
     // A VCD list (15-character P key) is bound to its content hash, only once the list is on disk.
     reset();announce(1,1);chunk(0,"a");assert(transfer()==0 && !guards);
     const char *hash="0123456789abcdef0123456789abcdef";
+    const RaPatchRequest patch{1,0x12345678,1};
+    reset();announce(1,1);chunk(0,"x");
+    assert(client.askPc(hash,"SLUS_123.45","mass0:/",nullptr,0,nullptr,0,&patch)==0);
+    assert(!parsed && !files && published[0]=='x');
     reset();announce(1,1);chunk(0,"a");assert(client.askPc(hash,"P0123456789abcd","smb0:",nullptr,0,nullptr,0)==0 && guards==1);
     reset();announce(1,1);chunk(0,"a");shortWrite=1;assert(client.askPc(hash,"P0123456789abcd","smb0:",nullptr,0,nullptr,0)==0 && !guards);
     puts("PASS: actual Ranet transfer refuses gaps/counts/truncation/invalid lists and preserves binary whitespace");

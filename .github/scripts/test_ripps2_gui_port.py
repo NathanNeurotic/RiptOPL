@@ -57,7 +57,7 @@ def run(name, code, cwd):
     src = Path(cwd) / (name + '.c')
     exe = Path(cwd) / (name + '.exe')
     src.write_text(code)
-    subprocess.run(['cc', '-std=gnu99', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', str(src), '-o', str(exe)], check=True, cwd=cwd)
+    subprocess.run(['cc', '-std=gnu99', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', '-Wno-missing-field-initializers', str(src), '-o', str(exe)], check=True, cwd=cwd)
     out = subprocess.run([str(exe)], check=True, cwd=cwd, capture_output=True, text=True)
     return out.stdout
 
@@ -65,7 +65,7 @@ def run(name, code, cwd):
 ROW_TEST = r'''
 #include <stdio.h>
 enum { UI_TERMINATOR, UI_BREAK, UI_SPLITTER, UI_SPACER, UI_LABEL, UI_HEADER, UI_OK, UI_BUTTON, UI_INT, UI_STRING, UI_PASSWORD, UI_BOOL };
-struct UIItem { int type, visible, enabled; };
+struct UIItem { int type, visible, enabled, tabHidden; };
 %(funcs)s
 
 static int lines(struct UIItem *ui)
@@ -109,6 +109,7 @@ int main(void)
 
 def check_rows(dia):
     funcs = '\n'.join(function(dia, sig) for sig in (
+        'static int diaVisible(const struct UIItem *item)',
         'static int diaRowDisabled(const struct UIItem *item)',
         'static void diaRowState(struct UIItem *ui, int *rowHidden, int *rowShown)',
         'static int diaRowCollapses(struct UIItem *ui, int rowHidden, int rowShown)'))

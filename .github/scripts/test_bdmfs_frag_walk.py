@@ -70,47 +70,59 @@ static void reset(void) {
 }
 int main(void) {
     bd_fragment_t out[2];
-    reset(); CHECK(get_frag_list(&file,NULL,0)==1 && calls==3);
+    reset(); CHECK(get_frag_list(&file,NULL,0)==1 && calls==2); /* the last cluster's entry is not read */
     CHECK(get_frag_list(&file,out,sizeof(out))==1 && out[0].sector==1100 && out[0].count==24);
     reset(); fat[3]=8; fat[8]=0x0FFFFFFF;
     CHECK(get_frag_list(&file,NULL,0)==2);
     CHECK(get_frag_list(&file,out,sizeof(out[0]))==2 && out[0].count==16);
     /* Disk failure must not be accepted as EOC or a single contiguous extent. */
-    reset(); fat[2]=0xFFFFFFFF; CHECK(get_frag_list(&file,NULL,0)<0);
-    reset(); fat[4]=0xFFFFFFFF; CHECK(get_frag_list(&file,out,sizeof(out))<0);
-    reset(); fat[2]=1; CHECK(get_frag_list(&file,NULL,0)<0 && calls<=3);
-    reset(); fat[2]=0; CHECK(get_frag_list(&file,NULL,0)<0);
-    reset(); fat[2]=0x0FFFFFFF; CHECK(get_frag_list(&file,NULL,0)<0);
-    reset(); fat[4]=3; CHECK(get_frag_list(&file,NULL,0)<0 && calls<=3);
-    reset(); fat[3]=2; CHECK(get_frag_list(&file,NULL,0)<0 && calls<=3);
-    reset(); fat[4]=0x0FFFFFF7; CHECK(get_frag_list(&file,NULL,0)<0);
-    reset(); fat[4]=100; CHECK(get_frag_list(&file,NULL,0)<0);
-    reset(); file.obj.sclust=1; CHECK(get_frag_list(&file,NULL,0)<0 && calls==0);
+    reset(); fat[2]=0xFFFFFFFF; CHECK(get_frag_list(&file,NULL,0)==-EIO);
+    reset(); fat[3]=0xFFFFFFFF; CHECK(get_frag_list(&file,out,sizeof(out))==-EIO);
+    /* Only a failed read is -EIO; a table that does not describe the file has its own answers. */
+    reset(); fat[2]=1; CHECK(get_frag_list(&file,NULL,0)==-EBADMSG && calls<=3);
+    reset(); fat[2]=0; CHECK(get_frag_list(&file,NULL,0)==-EBADMSG);
+    reset(); fat[2]=0x0FFFFFFF; CHECK(get_frag_list(&file,NULL,0)==-EBADMSG);
+    /* The map ends with the file's last cluster, as FatFs reads it: whatever that cluster's entry says
+     * (more clusters a PC tool left allocated, a loop back, a bad mark) holds none of the file's data. */
+    reset(); fat[4]=3; CHECK(get_frag_list(&file,out,sizeof(out))==1 && calls==2 && out[0].count==24);
+    /* Reject repeated clusters inside the file, even when only the last cluster is a repeat. */
+    reset(); fat[3]=2; CHECK(get_frag_list(&file,NULL,0)==-EBADMSG && calls==2);
+    reset(); fat[3]=3; CHECK(get_frag_list(&file,out,sizeof(out[0]))==-EBADMSG && calls==3);
+    reset(); fat[2]=8; fat[8]=9; fat[9]=8; file.obj.objsize=4*8*512;
+    CHECK(get_frag_list(&file,NULL,0)==-EBADMSG && calls==4);
+    /* A backward jump to a new extent is ordinary fragmentation. */
+    reset(); file.obj.sclust=8; fat[8]=2;
+    CHECK(get_frag_list(&file,out,sizeof(out))==2 && calls==3 && out[0].count==8 && out[1].count==16);
+    reset(); fat[4]=0x0FFFFFF7; CHECK(get_frag_list(&file,NULL,0)==1);
+    reset(); fat[3]=0x0FFFFFF7; CHECK(get_frag_list(&file,NULL,0)==-EBADMSG); /* a bad mark inside the file */
+    reset(); fat[4]=100; CHECK(get_frag_list(&file,NULL,0)==1);
+    reset(); fat[3]=100; CHECK(get_frag_list(&file,NULL,0)==-EBADMSG);
+    reset(); file.obj.sclust=1; CHECK(get_frag_list(&file,NULL,0)==-EBADMSG && calls==0);
     reset(); device_missing=1; CHECK(get_frag_list(&file,NULL,0)<0);
     reset(); file.obj.fs=NULL; CHECK(get_frag_list(&file,NULL,0)<0);
     reset(); CHECK(get_frag_list(NULL,NULL,0)<0);
     reset(); CHECK(get_frag_list(&file,NULL,sizeof(out))<0);
     reset(); fs.csize=0; CHECK(get_frag_list(&file,NULL,0)<0);
     reset(); file.obj.objsize=0; CHECK(get_frag_list(&file,NULL,0)==0 && calls==0);
-    reset(); file.obj.objsize=UINT64_MAX; CHECK(get_frag_list(&file,NULL,0)<0 && calls==0);
+    reset(); file.obj.objsize=UINT64_MAX; CHECK(get_frag_list(&file,NULL,0)==-EBADMSG && calls==0);
     reset(); file.obj.objsize=3*8*512-1; CHECK(get_frag_list(&file,NULL,0)==1);
-    reset(); file.obj.objsize=8*512; CHECK(get_frag_list(&file,NULL,0)<0);
+    reset(); file.obj.objsize=8*512; CHECK(get_frag_list(&file,out,sizeof(out))==1 && out[0].count==8 && calls==0); /* chain longer than the file */
     reset(); fs.fs_type=FS_EXFAT; no_fat_chain=1;
     CHECK(get_frag_list(&file,out,sizeof(out))==1 && out[0].count==24);
     /* exFAT contiguous file (stat 2, no FAT chain): one fragment straight from the start cluster, no walk. */
     reset(); fs.fs_type=FS_EXFAT; file.obj.stat=2;
     CHECK(get_frag_list(&file,out,sizeof(out))==1 && calls==0 && out[0].sector==1100 && out[0].count==24);
     CHECK(get_frag_list(&file,NULL,0)==1 && calls==0);
-    reset(); fs.fs_type=FS_EXFAT; file.obj.stat=2; file.obj.sclust=62; CHECK(get_frag_list(&file,NULL,0)<0);
+    reset(); fs.fs_type=FS_EXFAT; file.obj.stat=2; file.obj.sclust=62; CHECK(get_frag_list(&file,NULL,0)==-EBADMSG);
     reset(); fs.fs_type=FS_EXFAT; file.obj.stat=2; file.obj.sclust=61; CHECK(get_frag_list(&file,NULL,0)==1);
     reset(); fs.fs_type=FS_EXFAT; file.obj.stat=2; file.obj.sclust=65; CHECK(get_frag_list(&file,NULL,0)<0); /* past the volume: no wrap */
     reset(); fs.fs_type=FS_EXFAT; file.obj.stat=2; file.obj.sclust=1; CHECK(get_frag_list(&file,NULL,0)<0);
     /* stat 3 (fragmented in the FAT) still walks the chain. */
-    reset(); fs.fs_type=FS_EXFAT; file.obj.stat=3; fat[4]=0x7FFFFFFF; CHECK(get_frag_list(&file,NULL,0)==1 && calls==3);
+    reset(); fs.fs_type=FS_EXFAT; file.obj.stat=3; fat[4]=0x7FFFFFFF; CHECK(get_frag_list(&file,NULL,0)==1 && calls==2);
     /* exFAT has one EOC marker; get_fat masks its high bit. */
     reset(); fs.fs_type=FS_EXFAT; fat[4]=0x7FFFFFFF; CHECK(get_frag_list(&file,NULL,0)==1);
-    reset(); fs.fs_type=FS_EXFAT; fat[4]=0x7FFFFFF8; CHECK(get_frag_list(&file,NULL,0)<0);
-    reset(); fs.fs_type=FS_EXFAT; fat[4]=0x7FFFFFFE; CHECK(get_frag_list(&file,NULL,0)<0);
+    reset(); fs.fs_type=FS_EXFAT; fat[3]=0x7FFFFFF8; CHECK(get_frag_list(&file,NULL,0)==-EBADMSG);
+    reset(); fs.fs_type=FS_EXFAT; fat[3]=0x7FFFFFFE; CHECK(get_frag_list(&file,NULL,0)==-EBADMSG);
     reset(); fs.fs_type=FS_FAT12; fat[4]=0xFF8; CHECK(get_frag_list(&file,NULL,0)==1);
     reset(); fs.fs_type=FS_FAT16; fat[4]=0xFFF8; CHECK(get_frag_list(&file,NULL,0)==1);
     reset(); fs.fs_type=FS_FAT32; fat[4]=0x0FFFFFF8; CHECK(get_frag_list(&file,NULL,0)==1);

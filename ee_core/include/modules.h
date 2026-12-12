@@ -50,6 +50,10 @@ enum OPL_MODULE_ID {
     OPL_MODULE_ID_RAUDP,
     OPL_MODULE_ID_DEV9,
     OPL_MODULE_ID_SMSUTILS,
+#elif defined(PADEMU)
+    // Physical discs use ROM CDVDMAN, which provides neither of these modules.
+    OPL_MODULE_ID_DEV9,
+    OPL_MODULE_ID_SMSUTILS,
 #endif
 
 #ifdef IGR_MENU

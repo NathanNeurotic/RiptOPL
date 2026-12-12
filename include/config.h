@@ -36,6 +36,7 @@ enum CONFIG_INDEX {
 #define CONFIG_ITEM_NAME             "#Name"
 #define CONFIG_ITEM_LONGNAME         "#LongName"
 #define CONFIG_ITEM_SIZE             "#Size"
+#define CONFIG_ITEM_PS1_CFG_ID       "#Ps1CfgId" // runtime: serial fallback used when this CFG was populated
 #define CONFIG_ITEM_FORMAT           "#Format"
 #define CONFIG_ITEM_MEDIA            "#Media"
 #define CONFIG_ITEM_SYSTEM           "#System"   // console axis (PS1/PS2); #Media stays the disc axis (CD/DVD) -- FR #49
@@ -48,6 +49,9 @@ enum CONFIG_INDEX {
 #define CONFIG_ITEM_COMPAT           "$Compatibility"
 #define CONFIG_ITEM_DMA              "$DMA"
 #define CONFIG_ITEM_CORE_LOADER      "$CoreLoader"
+#define CONFIG_ITEM_RETROPLORE_CORE  "$retrOPLoreCore"
+#define CONFIG_ITEM_RETROPLORE_MODES "$retrOPLoreModes"
+#define CONFIG_ITEM_RETROPLORE_ARGS  "$retrOPLoreArgs"
 #define CONFIG_ITEM_NEUTRINO_ARGS    "$NeutrinoArgs"
 #define CONFIG_ITEM_NEUTRINO_VIDEO   "$NeutrinoVideo"
 #define CONFIG_ITEM_NEUTRINO_GSMCOMP "$NeutrinoGsmComp" // -gsm ":c" field-flip half (0=off, 1-3=type); only emitted when $NeutrinoVideo is set
@@ -79,6 +83,7 @@ enum CONFIG_INDEX {
 #define CONFIG_ITEM_ENABLECHEAT  "$EnableCheat"
 #define CONFIG_ITEM_CHEATMODE    "$CheatMode"
 #define CONFIG_ITEM_ENABLEIMAGE  "$EnableImage"
+#define CONFIG_ITEM_ENABLEPNACH  "$EnablePnach"
 
 // + NNN: the remembered Select-mode cheat picks (cheatconfig.cpp)
 #define CONFIG_ITEM_CHEAT_SELECTION_PREFIX "$CheatSel"
@@ -107,6 +112,9 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_TITLECOLOR                 "title_color"
 #define CONFIG_OPL_SEL_TEXTCOLOR              "sel_text_color"
 #define CONFIG_OPL_PLAS_BLEND_COLOR           "plasma_blend_color" // plasma gradient LOW end (parity-audit #15); doubles as the theme-cfg key
+#define CONFIG_OPL_PANEL_COLOR                "panel_color"        // the boxes behind menus and lists; doubles as the theme-cfg key
+#define CONFIG_OPL_PANEL_COLOR_SET            "panel_color_set"    // 0: panel_color follows bg_color (the original look)
+#define CONFIG_OPL_PANEL_OPACITY              "panel_opacity"      // percent of the boxes' usual opacity; doubles as the theme-cfg key
 #define CONFIG_OPL_ENABLE_NOTIFICATIONS       "enable_notifications"
 #define CONFIG_OPL_ENABLE_COVERART            "enable_coverart"
 #define CONFIG_OPL_ENABLE_DISCART             "enable_discart"
@@ -117,7 +125,9 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_ENABLE_ANALOG_NAV          "enable_analog_nav"
 #define CONFIG_OPL_ART_DELAY                  "art_delay"
 #define CONFIG_OPL_COVER_SHAPE                "cover_shape" // COVER_SHAPE_*: 0 Mixed (absent), 1 PS2, 2 PS1, 3 APP
-#define CONFIG_OPL_COVER_ART                  "cover_art"   // COVER_ART_*: 0 Normal (absent), 1 PSBBN, 2 Crop
+#define CONFIG_OPL_PS1_ART_NAMING             "ps1_art_naming"
+#define CONFIG_OPL_COVER_ART                  "cover_art"       // COVER_ART_*: 0 Normal (absent), 1 PSBBN, 2 Crop
+#define CONFIG_OPL_APPS_ART_SOURCE            "apps_art_source" // APPS_ART_SRC_*: 0 the app's own device (absent)
 #define CONFIG_OPL_WIDESCREEN                 "wide_screen"
 #define CONFIG_OPL_FONT_SIZE                  "font_size" // 50-150% in steps of 5; legacy 0/1/2 migrated (fntsys.h)
 #define CONFIG_OPL_GLYPH_SET                  "glyph_set" // GLYPH_SET_* (themes.h); absent = the theme's
@@ -168,9 +178,12 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_HDD_GAME_LIST_CACHE  "hdd_game_list_cache"
 #define CONFIG_OPL_GAME_LIST_CACHE      "game_list_cache" // Cache Game List for the other devices: one bit each (GLC_*)
 #define CONFIG_OPL_EXIT_PATH            "exit_path"
-#define CONFIG_OPL_CLOCK_ZONE           "clock_zone"   // minutes east of UTC, or CLOCK_ZONE_CONSOLE (default)
-#define CONFIG_OPL_CLOCK_SUMMER         "clock_summer" // 1 adds an hour; used only with a chosen clock_zone
-#define CONFIG_OPL_EXIT_MENU            "exit_menu"    // EXIT_MENU_*; default the console's own exit
+#define CONFIG_OPL_CLOCK_ZONE           "clock_zone"       // minutes east of UTC, or CLOCK_ZONE_CONSOLE (default)
+#define CONFIG_OPL_CLOCK_SUMMER         "clock_summer"     // 1 adds an hour; used only with a chosen clock_zone
+#define CONFIG_OPL_SHOW_CLOCK           "show_clock"       // 1 draws the theme's DateTimeText (main-menu clock); default 0
+#define CONFIG_OPL_SHOW_TEMPERATURE     "show_temperature" // 1 shows the console temperature (TemperatureText, Start menu); default 0
+#define CONFIG_OPL_CRT_FILTER           "crt_filter"       // 1 draws scanlines over the menu (never games); default 0
+#define CONFIG_OPL_EXIT_MENU            "exit_menu"        // EXIT_MENU_*; default the console's own exit
 // Opt-in user override for WHERE settings are stored. Empty = the normal boot-dir/discovery home.
 // Bootstrapped by the cwd "config.path" redirect, because this key lives INSIDE the config that
 // the path points at -- see readConfigPathRedirect() in opl.c.
@@ -251,6 +264,7 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_RA_MODE               "ra_mode"
 #define CONFIG_OPL_RA_HOST_IP            "ra_host_ip"
 #define CONFIG_OPL_RA_EXPERIMENTAL_CARDS "ra_experimental_cards"
+#define CONFIG_OPL_RA_NETPAD             "ra_netpad"
 #endif
 
 // Network config keys
@@ -264,6 +278,7 @@ enum CONFIG_INDEX {
 #define CONFIG_NET_SMB_IP_ADDR        "smb_ip"
 #define CONFIG_NET_SMB_NBNS           "smb_share_use_nbns"
 #define CONFIG_NET_SMB_SHARE          "smb_share"
+#define CONFIG_NET_SMB_EMBER_SHARE    "smb_ember_share"
 #define CONFIG_NET_SMB_USER           "smb_user"
 #define CONFIG_NET_SMB_PASSW          "smb_pass"
 #define CONFIG_NET_SMB_PORT           "smb_port"
@@ -271,6 +286,7 @@ enum CONFIG_INDEX {
 #define CONFIG_NET_HTTP_PORT          "http_port"
 #define CONFIG_NET_HTTP_BASE_PATH     "http_base_path"
 #define CONFIG_NET_NFS_EXPORT         "nfs_export"
+#define CONFIG_NET_NFS_EMBER_EXPORT   "nfs_ember_export"
 #define CONFIG_NET_NFS_WRITES         "nfs_writes"
 #define CONFIG_NET_NBD_DEFAULT_EXPORT "nbd_default_export"
 

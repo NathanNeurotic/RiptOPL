@@ -129,6 +129,10 @@ extern int gPCPort;
 // Please keep these string lengths in-sync with the limits within CDVDMAN.
 extern char gPCShareNBAddress[17];
 extern char gPCShareName[32];
+// SMB Ember Share, empty by default: a second share on the same server, with the same login, that holds
+// EMBER/ (and an ART/ for those games). Connected next to the Share as smb1:; empty, Ember games come
+// from the Share.
+extern char gPCEmberShareName[32];
 extern char gPCUserName[32];
 extern char gPCPassword[32];
 
@@ -146,6 +150,10 @@ extern char gHttpBasePath[HTTP_BASE_PATH_MAX]; // leading '/', trailing '/' norm
 // Neutrino's limit (its export=, and FHI_NFS_PATH_MAX for the game's path).
 #define NFS_EXPORT_MAX 128
 extern char gNfsExport[NFS_EXPORT_MAX];
+// NFS Ember Export, empty by default: a second export that holds EMBER/ (and an ART/ for those games), as
+// "/export" on the NFS Export's server or "server:/export" (IPv4 or NetBIOS name) on another. Connected next to
+// the NFS Export, as nfs:/EMBER/; empty, Ember games come from the NFS Export.
+extern char gNfsEmberExport[NFS_EXPORT_MAX];
 // NFS Writes, Off by default: Off, the menu connects the export read-only (nfsman refuses every
 // change) and keeps per-game settings in its own home folder, as HTTP does. On, as SMB.
 extern int gNfsWrites;
@@ -247,7 +255,11 @@ extern int gExitMenu;
 #define CLOCK_ZONE_CONSOLE 0x7FFF
 extern int gClockZone;
 extern int gClockSummer;
-extern int gGameTypeLabels; // optional [PS1]/[PS2] prefixes in game lists; default off
+extern int gCrtFilter;       // Interface > CRT Filter: scanlines over the menu only (never games); default off
+#define SHOW_CLOCK_SECONDS 2 // gShowClock: 0 off, 1 on, 2 on with seconds
+extern int gShowTemperature; // Interface > Console Temperature: TemperatureText and the Start menu; default off
+extern int gShowClock;       // Interface > Clock on Main Menu: themes' DateTimeText elements draw only when on; default off
+extern int gGameTypeLabels;  // optional [PS1]/[PS2] prefixes in game lists; default off
 // Interface > List Title and Description (RIPPS2 build 126): the Title and Description from a game's CFG that a
 // theme shows on its list pages. Theme: as its list_cfg_text key says. The info page always shows them.
 enum { LIST_CFG_TEXT_THEME = 0,
@@ -336,6 +348,11 @@ extern int gEnableArtTar;    // .tar art packs (item 45); OFF until the Artwork 
 extern int gArtDelay;        // frames of inactivity before art loads (item 45); safe official-like default until gate D
 extern int gEnableFolderNav; // folder browsing in game lists (item 34)
 extern unsigned char gDefaultPlasBlendColor[3];
+// Colors page: the boxes behind menus and lists. Until the user picks one (gPanelColorSet), they follow the
+// background colour as before. gPanelOpacity is a percent of their usual opacity (100, 75, 50 or 25).
+extern unsigned char gDefaultPanelColor[3];
+extern int gPanelColorSet;
+extern int gPanelOpacity;
 extern int gEnableILK;
 extern int gEnableMX4SIO;
 // Experimental PC CARD CompactFlash on early Japanese consoles, default off.
@@ -422,6 +439,9 @@ extern int gRAMode;
 extern int gRAHostIp[4];
 // Caduceus title/points cards drawn over the game by GIF DMA. Experimental, default Off: may flicker or freeze games.
 extern int gRAExperimentalCards;
+// xeRAbora 2.3.0 network gamepad: the PC client's PAD tab presses buttons in the menu and, in
+// tracked games after the 30 s hold-off, on port 1. Experimental, default Off.
+extern int gRANetPad;
 #endif
 extern int gEnableArt;
 extern int gEnableDiscArt; // ItemIcon/ICO disc artwork; independent of cover art
@@ -487,6 +507,8 @@ extern int showNetDhcpPopup; // boot toast: UDP transport selected while IP Type
 #ifdef PADEMU
 extern int gEnablePadEmu;
 extern int gPadEmuSettings;
+// Pad emulator source, the low byte of gPadEmuSettings: 0 USB, 1 Bluetooth, 2 the RA network gamepad.
+constexpr int PADEMU_SOURCE_NET = 2;
 extern int gPadMacroSource;
 extern int gPadMacroSettings;
 #endif
@@ -586,6 +608,11 @@ BLURT output char blurttext[128];
 #define COVER_SHAPE_PS1   2
 #define COVER_SHAPE_APP   3
 extern int gCoverShape;
+// PS1 device-list artwork key selection (not a game identity or launch setting).
+#define PS1_ART_AUTO 0
+#define PS1_ART_ID   1
+#define PS1_ART_NAME 2
+extern int gPs1ArtNaming;
 // Cover Art: Normal (ART/<id>_COV), PSBBN (ART/PSBBN/<id>, the square PSBBN Art Database pictures LUNA uses, the Normal
 // cover when a game has none) or Crop (FifthFox: every Normal cover with its logo strip cut off, in one box a little
 // shorter than a PS2 case, whatever Cover Shape says).
@@ -593,5 +620,17 @@ extern int gCoverShape;
 #define COVER_ART_PSBBN  1
 #define COVER_ART_CROP   2
 extern int gCoverArt;
+// Apps Art Source (#585): where the APPS rows read their pictures. App Device (the default) is the device the app
+// is on, as before the setting existed. Any other choice reads every app's art from that device's ART folder, and
+// starts that device the first time an app picture is asked for when its page is Manual and not started yet. A
+// device whose page is Off is never started: the app's own device is used instead.
+#define APPS_ART_SRC_APP   0
+#define APPS_ART_SRC_USB   1
+#define APPS_ART_SRC_HDD   2
+#define APPS_ART_SRC_SMB   3
+#define APPS_ART_SRC_UDPFS 4
+#define APPS_ART_SRC_MMCE  5
+#define APPS_ART_SRC_COUNT 6
+extern int gAppsArtSource;
 
 #endif

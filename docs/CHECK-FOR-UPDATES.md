@@ -9,10 +9,20 @@ until you choose the entry: RiptOPL never checks or downloads on its own.
 | Build | GitHub release | Matched by |
 | --- | --- | --- |
 | RiptOPL (LLVM) | `rolling` | Standard, PadEmu Off, DS5, Extras or Extras+DS5, packed or unpacked |
-| RetroAchievements (GCC) | `rolling-ra` | Standard or PadEmu Off, packed or unpacked |
-| RiptOPLite (GCC) | `rolling-lite` | Selected device and RetroAchievements support (packed only) |
+| [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) (GCC) | `rolling-ra` | Standard or PadEmu Off, packed or unpacked |
+| RiptOPLite (GCC) | `rolling-lite` | Selected modular features including N, RA or standard, packed or unpacked |
+| RiptOPL DEBUGUPDATER (LLVM) | Same as RiptOPL (LLVM) | Itself only (`RIPTOPL-DEBUGUPDATER.ELF`) |
+| Stable editions | [Latest stable](https://github.com/NathanNeurotic/RiptOPL/releases/latest) | Same edition, configuration and packing format; never a rolling build |
 
-Debug, diagnostic and bug-report builds have no Check for Updates: install them by hand.
+Debug, diagnostic, bug-report and modular Lite builds without Networking have no Check for Updates: install them by hand.
+The one exception is `RIPTOPL-DEBUGUPDATER.ELF` (in the DEBUG bundle): it updates to itself, to catch an updater freeze.
+All retired single-device Lite installations require a one-time manual upgrade to a current modular build ([migration](RIPTOPLITE.md#migrating-legacy-single-device-installations)). Obsolete updater aliases are no longer published.
+
+On **stable 1.0.3** and **standard rolling builds 4412 through 4418**, a compiler bug
+can freeze the updater during HTTPS setup. Copy a corrected ELF over by hand once.
+The standard rolling build **4424** and stable **1.0.4** include the fix. To stay on stable,
+install the matching build from the [latest stable release](https://github.com/NathanNeurotic/RiptOPL/releases/latest)
+manually once. See [#620](https://github.com/NathanNeurotic/RiptOPL/issues/620).
 
 Korium, IncebtIon and the old independent LLVM channel are retired. To move
 from one of those channels, install a current standard RiptOPL ELF manually
@@ -32,6 +42,9 @@ Local builds using an alternate compiler have no matching asset on the rolling c
 - A network adapter with working DNS and internet access. The updater uses **Settings → Network** to
   reach GitHub over HTTPS. The SMB version only controls access to SMB shares. RiptOPL temporarily
   switches network stacks when UDPBD or UDPFS owns the adapter, then restores the chosen protocol.
+  When the PS2 is set to a fixed address that cannot reach GitHub, and no SMB or NFS share is connected
+  through it, the update asks the router for an address (DHCP) for that one check and download. The
+  saved network settings are not changed.
 - The current date and time, which secure connections need. Check for Updates reads the console
   clock. When the clock is not set, or the console does not answer the clock read, it reads the time
   from a web server for that check instead (the same source as **Set from Internet**; the console
@@ -72,7 +85,7 @@ Settings and themes stay in place.
 HTTPS verifies the certificate, host name and date against four built-in roots. GitHub uses Sectigo
 E46 and R46, and its release download host uses ISRG X1 and X2. Redirects are followed
 only to `github.com`, `release-assets.githubusercontent.com` and `objects.githubusercontent.com`, at
-most three times. The RetroAchievements build uses TLS 1.3 and 1.2, with RSA-PSS for TLS 1.3 handshakes
+most three times. The [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) build uses TLS 1.3 and 1.2, with RSA-PSS for TLS 1.3 handshakes
 when the server uses an RSA certificate. The standard LLVM build uses TLS 1.2.
 
 A time read from a web server (see Requirements) comes over plain HTTP, so it is only as trustworthy

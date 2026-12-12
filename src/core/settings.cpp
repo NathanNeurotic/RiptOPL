@@ -70,13 +70,14 @@ constexpr Setting kSettings[] = {
     intSetting(CONFIG_OPL_RA_BADGE_SUFFIX, &gRABadgeSuffix, 0),             // the shipped prefix
     intSetting(CONFIG_OPL_RA_MODE, &gRAMode, RA_MODE_XERABORA),             // old configurations keep Xerabora
     intSetting(CONFIG_OPL_RA_EXPERIMENTAL_CARDS, &gRAExperimentalCards, 0), // explicit opt-in only
+    intSetting(CONFIG_OPL_RA_NETPAD, &gRANetPad, 0),                        // experimental network gamepad, opt-in only
 #endif
     intSetting(CONFIG_OPL_ENABLE_COVERART, &gEnableArt, 1),
     intSetting(CONFIG_OPL_ENABLE_DISCART, &gEnableDiscArt, 1), // preserve existing ItemIcon/ICO behavior unless the user disables it
     intSetting(CONFIG_OPL_ENABLE_LOGOART, &gEnableLogoArt, 1), // preserve existing LGO artwork unless the user disables it
     intSetting(CONFIG_OPL_WIDESCREEN, &gWideScreen, 0), // fresh configurations use 4:3; a saved choice overrides
     intSetting(CONFIG_OPL_FONT_SIZE, &gFontSize, FONT_SIZE_DEFAULT),
-    intSetting(CONFIG_OPL_GLYPH_SET, &gGlyphSet, 0), // GLYPH_SET_THEME: the theme's own (RIPPS2 build 90)
+    intSetting(CONFIG_OPL_GLYPH_SET, &gGlyphSet, 3), // GLYPH_SET_WHITE on a fresh configuration (RIPPS2 build 90); a saved value, Theme included, wins
     // Off: the theme's default= pictures (KrahJohlito's alt= idea, themeviews.h).
     intSetting(CONFIG_OPL_THEME_ALT_BG, &gThemeAltBackground, 0),
     // Off: the menu opens without waiting, and the saved theme replaces the built-in one once its drive is up.
@@ -160,6 +161,9 @@ constexpr Setting kSettings[] = {
     intSetting(CONFIG_OPL_ART_DELAY, &gArtDelay, 0),
     intSetting(CONFIG_OPL_FOLDER_NAV, &gEnableFolderNav, 0),
     colorSetting(CONFIG_OPL_PLAS_BLEND_COLOR, gDefaultPlasBlendColor, {RIPTOPL_PLASMA_BLEND_R, RIPTOPL_PLASMA_BLEND_G, RIPTOPL_PLASMA_BLEND_B}),
+    colorSetting(CONFIG_OPL_PANEL_COLOR, gDefaultPanelColor),
+    intSetting(CONFIG_OPL_PANEL_COLOR_SET, &gPanelColorSet, 0),
+    intSetting(CONFIG_OPL_PANEL_OPACITY, &gPanelOpacity, 100),
     intSetting(CONFIG_OPL_COVERFLOW_COUNT, &gCoverflowCount),
     intSetting(CONFIG_OPL_COVERFLOW_SCALE, &gCoverflowCenterScale),
     intSetting(CONFIG_OPL_COVERFLOW_ANIM, &gCoverflowAnimSpeed),
@@ -188,9 +192,14 @@ constexpr Setting kSettings[] = {
     intSetting(CONFIG_OPL_EXIT_MENU, &gExitMenu, EXIT_MENU_CONSOLE), // as before the setting existed
     intSetting(CONFIG_OPL_CLOCK_ZONE, &gClockZone, CLOCK_ZONE_CONSOLE), // the console's own zone, as before the setting existed
     intSetting(CONFIG_OPL_CLOCK_SUMMER, &gClockSummer, 0),
+    intSetting(CONFIG_OPL_SHOW_CLOCK, &gShowClock, 0),
+    intSetting(CONFIG_OPL_CRT_FILTER, &gCrtFilter, 0),
+    intSetting(CONFIG_OPL_SHOW_TEMPERATURE, &gShowTemperature, 0), // Off // Off: the menu as before
     intSetting(CONFIG_OPL_GAME_LIST_CACHE, &gGameListCache, 0), // one bit per device (GLC_*), all off
     intSetting(CONFIG_OPL_COVER_SHAPE, &gCoverShape, COVER_SHAPE_MIXED),
+    intSetting(CONFIG_OPL_PS1_ART_NAMING, &gPs1ArtNaming, PS1_ART_AUTO),
     intSetting(CONFIG_OPL_COVER_ART, &gCoverArt, COVER_ART_NORMAL),
+    intSetting(CONFIG_OPL_APPS_ART_SOURCE, &gAppsArtSource, APPS_ART_SRC_APP), // the app's own device, as before the setting existed
 };
 
 } // namespace

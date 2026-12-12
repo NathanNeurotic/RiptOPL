@@ -146,7 +146,7 @@ void bdmInitDevicesData()
     }
 }
 
-void bdmEnumerateDevices()
+void bdmEnumerateDevices(int boot)
 {
     LOG("bdmEnumerateDevices\n");
 
@@ -161,7 +161,12 @@ void bdmEnumerateDevices()
     // Because bdmLoadModules is called before the config file is loaded bdmLoadBlockDeviceModules will not have loaded any
     // optional bdm modules. Now that the config file has been loaded try loading any optional modules that weren't previously loaded.
     // A pass still waiting reads the loaded config when it runs, so it is not queued twice.
-    ioPutRequestUnlessWaiting(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&bdmLoadBlockDeviceModules));
+    // After boot, a settings apply queues it only while BDM runs (Auto, or a page started). With Manual and
+    // nothing started it loaded the enabled drivers, with their settle waits, on the IO worker right in
+    // front of the save that Start queues next, so Saving settings sat there for seconds. Starting BDM
+    // later queues the same pass (bdmLoadModules).
+    if (boot || bdmEffectiveStartMode() == START_MODE_AUTO || bdmDeviceModeStarted)
+        ioPutRequestUnlessWaiting(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&bdmLoadBlockDeviceModules));
 
     LOG("bdmEnumerateDevices done\n");
 }
@@ -530,10 +535,11 @@ int bdmEnsureTransportLoaded(int bdmType)
                 mx4sioModLoaded = 1;
             return mx4sioModLoaded;
         case BDM_TYPE_ILINK:
+            // The PS2SDK pair, as in bdmLoadBlockDeviceModules.
             if (!iLinkModLoaded) {
-                if (!iLinkManModLoaded && bdmLoadOptionalModule("ILINKMAN", &iLinkman_irx, size_iLinkman_irx) >= 0)
+                if (!iLinkManModLoaded && bdmLoadOptionalModule("ILINKMAN", &iLinkman_sdk_irx, size_iLinkman_sdk_irx) >= 0)
                     iLinkManModLoaded = 1;
-                if (iLinkManModLoaded && !ieee1394ModLoaded && bdmLoadOptionalModule("IEEE1394_BD", &IEEE1394_bd_irx, size_IEEE1394_bd_irx) >= 0)
+                if (iLinkManModLoaded && !ieee1394ModLoaded && bdmLoadOptionalModule("IEEE1394_BD", &IEEE1394_bd_sdk_irx, size_IEEE1394_bd_sdk_irx) >= 0)
                     ieee1394ModLoaded = 1;
                 iLinkModLoaded = iLinkManModLoaded && ieee1394ModLoaded;
             }

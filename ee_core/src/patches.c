@@ -13,6 +13,7 @@
 #include "modules.h"
 #include "modmgr.h"
 #include "coreconfig.h"
+#include "pnach_core.h"
 
 #define ALL_MODE -1
 #define BDM_MODE -2
@@ -89,6 +90,7 @@ static const patchlist_t patch_list[] = {
     {"SLUS_209.77", ALL_MODE, {PATCH_VIRTUA_QUEST, 0x00000000, 0x00000000}},       // Virtua Quest
     {"SLPM_656.32", ALL_MODE, {PATCH_VIRTUA_QUEST, 0x00000000, 0x00000000}},       // Virtua Fighter Cyber Generation: Judgment Six No Yabou
     {"SLPM_654.05", HDD_MODE, {PATCH_SDF_MACROSS, 0x00200000, 0x00249b84}},        // Super Dimensional Fortress Macross JPN
+    {"SLPM_654.05", BDM_MODE, {PATCH_SDF_MACROSS, 0x00200000, 0x00249b84}},        // same: exFAT HDD, MMCE, UDPBD, MX4SIO, iLink are as fast (SMB is slow enough)
     {"SLUS_202.30", ALL_MODE, {0x00132d14, 0x10000018, 0x0c046744}},               // Max Payne NTSC U - skip IOP reset before to exec demo elfs
     {"SLES_503.25", ALL_MODE, {0x00132ce4, 0x10000018, 0x0c046744}},               // Max Payne PAL - skip IOP reset before to exec demo elfs
     {"SLUS_204.40", ALL_MODE, {0x0021bb00, 0x03e00008, 0x27bdff90}},               // Kya: Dark Lineage NTSC U - disable game debug prints
@@ -907,6 +909,71 @@ static void HarvestMoonAWLPatch(int region)
     }
 }
 
+static int pnach_path_matches(const char *path, const char *want)
+{
+    if (want[0] == '*' && want[1] == '\0')
+        return 1;
+
+    const char *s = path;
+    while (*s && *s != ':')
+        s++;
+    if (*s == ':')
+        path = s + 1;
+    while (*path == '\\' || *path == '/')
+        path++;
+
+    while (*want) {
+        char a = *path++;
+        char b = *want++;
+        if (a >= 'a' && a <= 'z')
+            a -= 'a' - 'A';
+        if (b >= 'a' && b <= 'z')
+            b -= 'a' - 'A';
+        if (a == '/')
+            a = '\\';
+        if (b == '/')
+            b = '\\';
+        if (a != b)
+            return 0;
+    }
+
+    return *path == '\0' || *path == ';';
+}
+
+static void apply_pnach_patches(const char *path)
+{
+    USE_LOCAL_EECORE_CONFIG;
+    const u32 *p = (const u32 *)config->pnachBlob;
+
+    if (!p)
+        return;
+
+    while (*p != 0) {
+        u32 hdr = *p++;
+        u32 count = hdr & 0xFFFFu;
+        const char *name = (const char *)p;
+        p += hdr >> 16;
+
+        if (pnach_path_matches(path, name)) {
+            while (count--) {
+                u32 raw = p[0];
+                u32 val = p[1];
+                u32 addr = raw & PNACH_CORE_ADDR_MASK;
+                u32 kind = raw >> PNACH_CORE_KIND_SHIFT;
+                p += 2;
+                if (kind == PNACH_CORE_KIND_BYTE)
+                    *(vu8 *)addr = (u8)val;
+                else if (kind == PNACH_CORE_KIND_SHORT)
+                    *(vu16 *)addr = (u16)val;
+                else if (kind == PNACH_CORE_KIND_WORD)
+                    *(vu32 *)addr = val;
+            }
+        } else {
+            p += count * 2;
+        }
+    }
+}
+
 void apply_patches(const char *path)
 {
     USE_LOCAL_EECORE_CONFIG;
@@ -924,7 +991,7 @@ void apply_patches(const char *path)
     // if there are patches matching game name/mode then fill the patch table
     for (p = patch_list; p->game; p++) {
         if ((!_strcmp(config->GameID, p->game)) && ((p->mode == ALL_MODE) || (mode == p->mode))) {
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
             // Disc launches retain OPL's thread/pad hooks, but not its emulated
             // storage. Keep only the fixes needed by those hooks.
             if (config->GameMode == DISC_MODE &&
@@ -999,4 +1066,6 @@ void apply_patches(const char *path)
     if (g_compat_mask & COMPAT_MODE_4)
         if (!Skip_BIK_Videos())         // First try to Skip Bink (.BIK) Videos method...
             Skip_Videos_sceMpegIsEnd(); // If - and only if the previous approach didn't work, so try to Skip Videos (sceMpegIsEnd) method.
+
+    apply_pnach_patches(path);
 }

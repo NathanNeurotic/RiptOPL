@@ -85,6 +85,9 @@ int fntRenderString(int id, int x, int y, short aligned, size_t width, size_t he
     Centred on x for ALIGN_HCENTER, like fntRenderString. Returns the end x. */
 int fntRenderStringFit(int id, int x, int y, short aligned, int room, const char *string, u64 colour, int scroll);
 
+/** Vertical offset in UI units below a top-aligned line, including descenders. */
+int fntLineBottom(int id);
+
 /** replaces spaces with newlines so that the text fits into the specified width.
  * @note A destrutive operation - modifies the given string!
  */

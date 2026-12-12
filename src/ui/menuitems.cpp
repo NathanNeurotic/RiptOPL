@@ -21,6 +21,7 @@
 #include "include/dia.h"
 #include "include/dialogs.h"
 #include "include/menusys.h"
+#include "include/raii.h"
 #include "include/system.h"
 #include "include/debug.h"
 #ifdef __OPLDIAG
@@ -130,6 +131,9 @@ static void itemExecSelect(struct menu_item *curMenu)
                 config_set_t *configSet = menuLoadConfig();
                 if (configSet == NULL)
                     return;
+                auto releaseConfig = raii::scopeExit([configSet] {
+                    menuReleaseConfig(configSet);
+                });
                 guiLock();
                 if (curMenu->current == NULL) {
                     guiUnlock();
@@ -164,6 +168,7 @@ static void itemExecSelect(struct menu_item *curMenu)
                     configSet = menuTakeLaunchConfig(configSet, support, launchId);
                     if (configSet == NULL)
                         return;
+                    releaseConfig.dismiss();
                     ownsConfig = 1;
                     if (!guiGameAutoCreateVmc(support, launchId, configSet)) {
                         configFree(configSet);
@@ -171,11 +176,7 @@ static void itemExecSelect(struct menu_item *curMenu)
                     }
                     menuInvalidateConfig();
                 }
-                // Flash the GameID barcode (Pixel FX/RetroGEM HDMI auto-profile) before handoff. Use
-                // the stack copy: the hold renders/unlocks for many frames while source lists may refresh.
-                guiShowGameID(gameIdStartup);
-                // Modal progress/GameID screens yield to source refreshes. A numeric ID alone
-                // can now name another row; refuse that handoff while still in the menu.
+                // Check row validity before playing the launch transition.
                 if (!support->enabled || curMenu->userdata != support || curMenu->current == NULL ||
                     curMenu->current->item.id != launchId) {
                     if (ownsConfig)
@@ -188,8 +189,33 @@ static void itemExecSelect(struct menu_item *curMenu)
                         configFree(configSet);
                     return;
                 }
+                // Play the cover-forward launch transition on selection so pre-handoff device work
+                // runs on a black screen rather than freezing the menu.
+                guiPlayLaunchTransition();
+                guiMarkLaunchTransitionPlayed(1);
+                // Flash the GameID barcode (Pixel FX/RetroGEM HDMI auto-profile) before handoff. Use
+                // the stack copy: the hold renders/unlocks for many frames while source lists may refresh.
+                guiShowGameID(gameIdStartup);
+                // Modal progress/GameID screens yield to source refreshes. A numeric ID alone
+                // can now name another row; refuse that handoff while still in the menu.
+                if (!support->enabled || curMenu->userdata != support || curMenu->current == NULL ||
+                    curMenu->current->item.id != launchId) {
+                    guiMarkLaunchTransitionPlayed(0);
+                    if (ownsConfig)
+                        configFree(configSet);
+                    return;
+                }
+                startup = gsOf(support)->startup(support, launchId);
+                if (startup == NULL || strcmp(startup, launchIdentity) != 0) {
+                    guiMarkLaunchTransitionPlayed(0);
+                    if (ownsConfig)
+                        configFree(configSet);
+                    return;
+                }
+                guiRenderHandoffStep(0, 2);
                 itemRecordRecent(support, &curMenu->current->item);
                 gsOf(support)->launch(support, launchId, configSet);
+                guiMarkLaunchTransitionPlayed(0);
                 if (ownsConfig)
                     configFree(configSet); // successful handoff never returns
             }
@@ -215,6 +241,14 @@ void itemExecRefresh(struct menu_item *curMenu)
     item_list_t *support = static_cast<item_list_t *>(curMenu->userdata);
 
     if (support && support->enabled) {
+        // Explicit Refresh is a request to look again at artwork too: reopen cached misses and directory
+        // listings (newly added art). Automatic list rebuilds never do this, so they keep their caches.
+        artIndexInvalidate();
+        cacheInvalidateFailMemo();
+        // ...and for artwork removed or replaced since it was loaded: drop the loaded pictures, so each is read
+        // again or shows as missing (a removed cover stayed until the console restarted).
+        cacheDropLoadedArt();
+        ps1CacheForceRefresh(support->mode);
         // FAV has no device to rescan: loadFavourites() re-reads favourites.bin and schedules its
         // own rebuild. HDD's VCD view is intentionally cached across ordinary L3 flips, so an
         // explicit user Refresh must invalidate that cache before posting the deferred update.
@@ -260,12 +294,8 @@ void itemExecToggleView(struct menu_item *curMenu)
     if (!libViewStageAdvance(support->mode))
         return;
 
-    // L3 changes the displayed library without changing the device generation or its ISO
-    // file stats. At the device root folderReset() leaves no dirty flag, so bdmNeedsUpdate()
-    // can reject this queued update as unchanged. That commits PS1 with an empty, never-scanned
-    // list. Force one scan of the selected view; the worker consumes this flag before its
-    // generation cache gate. No extra background polls or module reloads are needed.
-    libViewMarkDirty(support->mode);
+    // libViewStageAdvance already marks this page dirty, including at the device root.
+    // Do not mark it as an explicit refresh: a completed source may reuse its PS1 rows.
 
     // Every cover already queued belongs to the view being discarded, and none of them will be
     // cancelled on their own: the loader's per-row cancellation keys on a row having scrolled away,

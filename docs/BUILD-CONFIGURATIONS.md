@@ -1,7 +1,7 @@
 # ps2build configuration candidates
 
 The SDK has three release channels and one shared built-in multi-view theme.
-Standard RiptOPL is LLVM/Clang (`rolling`), RetroAchievements is GCC
+Standard RiptOPL is LLVM/Clang (`rolling`), [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) is GCC
 (`rolling-ra`) and standard/RA RiptOPLite are GCC (`rolling-lite`).
 Korium, IncebtIon and the separate RiptOPLLVM release are historical,
 not current release editions.
@@ -17,7 +17,9 @@ and `RIPTOPL-BUGREPORT-<version>.zip` for the unpacked `diag` build.
 supported PADEMU0 and unpacked loaders. All archives preserve their
 applicable manifest, licensing, source and compiler provenance.
 The standard loader and the variants have Check for Updates, each to its own
-build, packed or unpacked; the debug, diagnostic and bug-report builds have none.
+build, packed or unpacked; the debug, diagnostic and bug-report builds have none,
+except `debugupdater` (`RIPTOPL-DEBUGUPDATER.ELF`, in the DEBUG zip), which updates to
+itself and is also published on its own beside the kit.
 
 Install the SDK described in [PS2BUILD-MIGRATION.md](PS2BUILD-MIGRATION.md)
 and use the standard edition builder:
@@ -43,6 +45,7 @@ have their own object tree and output stage, separate from release kits.
 | `extras_ds5` | Combine extras and USB DualSense. |
 | `dtl` | Select the DTL-T10000 menu/core flags and matching `udnl-t300` boot module. |
 | `diag` | Enable field diagnostics without a TTY debugger. |
+| `debugupdater` | The `diag` diagnostics with Check for Updates (`RIPTOPL-DEBUGUPDATER.ELF`, updates to itself). For catching an updater freeze: the watchdog triggers after 8 s without frames in the menu, 20 s during other boot stages, or 60 s during the boot intro (counted from stage start until deferred initialization completes). It attempts to write `mc0:/RIPTOPL-FREEZE.TXT` (or `mc1:`) with every EE thread's wait state and the updater's log. Green means the report was written; orange means neither card accepted it. |
 | `debug` | Menu-side UDP TTY, IOPTRAP and PS2LINK. |
 | `debug_uart` | Menu-side PPC UART TTY and IOPTRAP. |
 | `ingame_debug` | UDP menu/in-game debug modules and CDVDMAN diagnostics; retain normal memory-card modules. |
@@ -50,7 +53,7 @@ have their own object tree and output stage, separate from release kits.
 | `eesio_debug` | EE serial logging via the installed SIOCookie package, plus the menu debug resources. |
 | `ingame_debug_uart` | PPC UART menu/in-game debug modules and CDVDMAN diagnostics. |
 | `iopcore_debug_uart` | Also enable memory-card module diagnostics. |
-| `ingamediag` | In-game freeze report: after a freeze (the IGR combo, a power-button tap, or 15 s with no controller data) the report shows on the TV, then a power-button tap writes `mc0:/RIPTFRZ.TXT`, including the game's IOP allocations and 0xFF overrun runs. Refused with RetroAchievements. |
+| `ingamediag` | In-game freeze report: after a freeze (the IGR combo, a power-button tap, or 15 s with no controller data) the report shows on the TV, then a power-button tap writes `mc0:/RIPTFRZ.TXT`, including the game's IOP allocations and 0xFF overrun runs. An IOP crash (exception code, module and offset, caller) shows on the page itself. Refused with [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)). |
 
 Menu/core transport flags agree (`TTY_PPC_UART` versus `TTY_PPC` is the existing
 interface between those components). In-game debug removes SMSTCPIP's reduced
@@ -77,7 +80,7 @@ Historical standard manifests without this new field remain verifiable.
 
 The `Rolling Release` PR and integration matrix verifies standard
 RiptOPL and its optional configurations on LLVM, standard and PADEMU0
-RetroAchievements on GCC, and eight standard plus eight RA Lite
+[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) on GCC, and modular standard and RA Lite
 device configurations on GCC. `ps2build-configurations` independently
 checks additional requested compiler/configuration combinations.
 Not every cross-product is a supported production release.

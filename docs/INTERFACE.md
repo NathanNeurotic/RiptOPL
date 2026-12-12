@@ -66,7 +66,7 @@ and a message says why. The info pages keep the theme's own background, and per-
 scene over the built-in PSBBN backdrop and per-game background art, and over the Start menu, settings
 and dialog plasma. Foreground elements stay above the effect. Launching a game or app adds a 0.7-second
 convergence before the fade. **Off** keeps the static backdrops and original fade. On by default and
-saved as `ambient_effects=1`. Scene geometry adapted from Launchstation's Crystal theme.
+saved as `ambient_effects=1`.
 *Not yet tested on hardware.*
 
 In the flow views, Left/Right browse covers. Coverflow shows devices in a left vertical list and
@@ -99,7 +99,7 @@ spacing recalculated. Explicit custom-theme point sizes stay unchanged.
 
 ## Button glyphs
 
-**Settings → Theme Settings → Button Glyphs.** Choose **Theme**, **Built-in**, **Standard** or **White**.
+**Settings → Theme Settings → Button Glyphs.** Choose **Theme**, **Built-in**, **Standard** or **White**. A fresh install starts on **White**; a choice already saved is kept.
 
 These are the button pictures in the hint bar. **Theme** uses the theme's own glyphs, or the set its
 `glyph_set` key names. Each of the other choices replaces the glyphs on every theme. **Built-in** is the
@@ -210,7 +210,7 @@ still start any game on the list. Behind the password:
 
 * **Settings**, and the per-game / per-app settings screens (Triangle on a title)
 * **Rename** and **Delete** on a game entry
-* **Network compatibility update** and **Start NBD Server**
+* **Check for Updates**, **Date and Time**, **File Manager**, and **Start NBD Server**
 
 > It is not a content filter. If your aim is to stop a particular game being played, the parental
 > lock will not do it — it stops the library being *changed*, not played.

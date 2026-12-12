@@ -26,5 +26,6 @@ extern const igrovl_api_t *igrovlApi;
 #define FlushCache(op)               igrovlApi->FlushCache(op)
 #define GsGetIMR()                   igrovlApi->GsGetIMR()
 #define GsPutIMR(imr)                igrovlApi->GsPutIMR(imr)
+#define GSMOffsets                   (igrovlApi->gsmXY)
 
 #endif

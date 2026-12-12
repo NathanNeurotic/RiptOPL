@@ -13,6 +13,11 @@
 // (case and spacing ignored).
 int cheatConfigIsMasterCode(const char *name);
 
+// 1 for an opt-in cheat: a name starting "PCSX2: " (the game patches the kits' CHT/cht.tar adds from PCSX2's
+// patch database). Auto mode leaves these off -- widescreen, 50/60 fps and NTSC-mode patches for one game can
+// conflict -- so they only run when picked in Select mode or on the in-game cheats page.
+int cheatConfigIsOptIn(const char *name);
+
 // Optional cheats off, master codes on, then every cheat this game's CFG remembers switched back on.
 void cheatConfigLoadSelections(config_set_t *configSet);
 

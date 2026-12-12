@@ -240,6 +240,7 @@ enum UI_ITEMS {
     NETCFG_RA_BADGES,
     NETCFG_RA_BADGE_SUFFIX,
     NETCFG_RA_EXPERIMENTAL_CARDS,
+    NETCFG_RA_NETPAD,
 #endif
 
     CHTCFG_CHEATSOURCE,
@@ -247,6 +248,7 @@ enum UI_ITEMS {
     CHTCFG_ENABLECHEAT,
     CHTCFG_CHEATMODE,
     CHTCFG_ENABLEIMAGE,
+    CHTCFG_ENABLEPNACH,
 
     GSMCFG_GSMSOURCE,
     GSMCFG_GSCONFIG,
@@ -281,6 +283,7 @@ enum UI_ITEMS {
     COMPAT_RETIRED_DOWNLOAD_DEFAULTS,
     COMPAT_LOADER,
     COMPAT_NEUTRINO_ARGS,
+    COMPAT_RETROPLORE_SETTINGS,
     COMPAT_NEUTRINO_VIDEO,
     COMPAT_NEUTRINO_GSMCOMP,
     COMPAT_NEUTRINO_BSDFS,
@@ -354,6 +357,8 @@ enum UI_ITEMS {
     UICFG_AMBIENT_EFFECTS,
     UICFG_COVER_SHAPE,
     UICFG_COVER_ART,
+    UICFG_PS1_ART_NAMING,
+    UICFG_APPS_ART_SOURCE,
     UICFG_SEL_COLOR, // Selection: Colored, Cursor, Highlight -- kept in SEL_STYLE_* bit order
     UICFG_SEL_CURSOR,
     UICFG_SEL_HIGHLIGHT,
@@ -427,6 +432,23 @@ enum UI_ITEMS {
     CFG_GLC_MMCE,
     CFG_GLC_ETH,
     CFG_GLC_UDPFS,
+
+    UICFG_COLOR_SCHEME, // Colors page: a colour scheme for all six colours. Appended last so no earlier id moves.
+    // Network page, NFS: the optional Ember export (gNfsEmberExport). Appended last so no earlier id moves.
+    NETCFG_LBL_NFS_EMBER_EXPORT,
+    NETCFG_NFS_EMBER_EXPORT,
+    // Network page, SMB: the optional Ember share (gPCEmberShareName). Appended last so no earlier id moves.
+    NETCFG_LBL_SMB_EMBER_SHARE,
+    NETCFG_SMB_EMBER_SHARE,
+    NETCFG_LBL_RECONNECT,
+    // Interface page. Here, past every other id, so they share none with a Network row (the
+    // settings change list keys rows by id).
+    UICFG_SHOW_CLOCK,       // Clock on Main Menu and Start menu (themes' DateTimeText)
+    UICFG_CRT_FILTER,       // CRT Filter (menu scanlines)
+    UICFG_SHOW_TEMPERATURE, // Console Temperature (TemperatureText, Start menu)
+    // Colors page: the boxes behind menus and lists. Appended last so no earlier id moves.
+    UICFG_PANELCOL,
+    UICFG_PANEL_OPACITY,
 };
 
 constexpr int COMPAT_NOEXIT = 0x70000000;

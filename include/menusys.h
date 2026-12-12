@@ -143,6 +143,7 @@ void submenuSort(submenu_list_t **submenu, int mode);
 char *submenuItemGetText(submenu_item_t *it);
 char *menuItemGetText(menu_item_t *it);
 config_set_t *menuLoadConfig();
+void menuReleaseConfig(config_set_t *expected);
 // Transfer the current cached config to a modal launch; later list refreshes cannot free it.
 config_set_t *menuTakeLaunchConfig(config_set_t *expected, item_list_t *list, int id);
 void menuInvalidateConfig();
@@ -154,12 +155,19 @@ void menuSaveSettingsAndRestart(void);
 // Queue an async re-read of the current item's config WITH the #Size stat enabled. The scroll-path
 // load skips that stat (see sbSetConfigStatSize); the info screen calls this so #Size still resolves.
 void menuRequestInfoSize(void);
+// Successful background PS1 serial resolution: refresh only the matching Info row.
+void menuPs1IdResolved(const char *name, int kind, const char *id);
 
 void menuRenderMain();
+void menuQueueUdpfsTitle();
 // The game launch animation: the selected game's cover in the middle of the screen with its name under it, `in`
 // of the way in (0..1). Draws nothing and returns 0 when its cover is not in memory; never asks for a load.
 int menuRenderLaunchCover(float in);
 void menuRenderMenu();
+// The Start menu's rows, for setuiSideMenu: their names, which ones begin a group, and the selected one.
+int menuStartRows(const char **names, unsigned char *group, int max, int *sel);
+// The Start menu is about to be shown (ScreenManager::switchTo): its panel slides in.
+void menuStartOpening(void);
 void menuRenderInfo();
 void menuRenderGameMenu();
 void menuRenderAppMenu();

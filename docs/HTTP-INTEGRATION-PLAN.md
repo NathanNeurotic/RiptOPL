@@ -33,7 +33,7 @@ This document is the brief for the implementing agent.
 **Donor audited:** `Docmine17/Open-PS2-Loader-HTTP`, `master` @
 `6fced11a6afafe20c52b8d1a090067e3e1889b99`. Feature diff `e62872f..6fced11a`, 24 files, +750/-7.
 **Shipping shape:** HTTP appended to the existing Network protocol selector, with its own game
-source and its own in-game cdvdman driver. No new build flavour — unlike RetroAchievements, this is
+source and its own in-game cdvdman driver. No new build flavour — unlike [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)), this is
 a normal feature of the default ELF.
 
 ---

@@ -23,6 +23,8 @@
 #include "include/cheatman.h"
 #include "include/system.h"
 #include "include/hddsupport.h" // hddVMCMapFits
+#include "include/retroplore.h"
+#include "include/retroplore_args.h"
 #include "include/guigame.h"
 #include "include/ds34common.h"
 #include "include/vmc_groups.h"
@@ -40,8 +42,86 @@
 
 static int configSourceID;
 static int dmaMode;
-static int compatMode;
 static int coreLoader;
+static bool retroploreAvailable;
+static int retroploreModes;
+static char retroploreArgs[256];
+
+enum { RETROPLORE_FIRST_CHOICE = 3, RETROPLORE_MODE_ROW = 20, RETROPLORE_EDIT_ARGS = 28 };
+
+static void guiGameShowRetroploreSettings(int profile, bool ata)
+{
+    static struct UIItem dialog[] = {
+        {UI_HEADER, 0, 1, 1, -1, 0, 0, {.label = {"retrOPLore settings", -1}}},
+        {UI_SPLITTER},
+        {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"1 Accurate Reads", -1}}},
+        {UI_SPACER},
+        {UI_BOOL, RETROPLORE_MODE_ROW, 1, 1, -1, 0, 0, {.intvalue = {0, 0}}},
+        {UI_BREAK},
+        {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"2 Synchronous Reads", -1}}},
+        {UI_SPACER},
+        {UI_BOOL, RETROPLORE_MODE_ROW + 1, 1, 1, -1, 0, 0, {.intvalue = {0, 0}}},
+        {UI_BREAK},
+        {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"3 Unhook Syscalls", -1}}},
+        {UI_SPACER},
+        {UI_BOOL, RETROPLORE_MODE_ROW + 2, 1, 1, -1, 0, 0, {.intvalue = {0, 0}}},
+        {UI_BREAK},
+        {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"4 Skip Videos", -1}}},
+        {UI_SPACER},
+        {UI_BOOL, RETROPLORE_MODE_ROW + 3, 1, 1, -1, 0, 0, {.intvalue = {0, 0}}},
+        {UI_BREAK},
+        {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"5 Emulate DVD-DL", -1}}},
+        {UI_SPACER},
+        {UI_BOOL, RETROPLORE_MODE_ROW + 4, 1, 1, -1, 0, 0, {.intvalue = {0, 0}}},
+        {UI_BREAK},
+        {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"6 Disable IGR", -1}}},
+        {UI_SPACER},
+        {UI_BOOL, RETROPLORE_MODE_ROW + 5, 1, 1, -1, 0, 0, {.intvalue = {0, 0}}},
+        {UI_BREAK},
+        {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"7 High Module Storage", -1}}},
+        {UI_SPACER},
+        {UI_BOOL, RETROPLORE_MODE_ROW + 6, 1, 1, -1, 0, 0, {.intvalue = {0, 0}}},
+        {UI_BREAK},
+        {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"8 Hide DEV9 (093 only)", -1}}},
+        {UI_SPACER},
+        {UI_BOOL, RETROPLORE_MODE_ROW + 7, 1, 1, -1, 0, 0, {.intvalue = {0, 0}}},
+        {UI_SPLITTER},
+        {UI_BUTTON, RETROPLORE_EDIT_ARGS, 1, 1, -1, 0, 0, {.label = {"Additional retrOPLore arguments", -1}}},
+        {UI_BREAK},
+        {UI_OK, 1, 1, 1, -1, 0, 0, {.label = {NULL, _STR_OK}}},
+        {UI_TERMINATOR},
+    };
+
+    char options[sizeof(retroploreArgs)];
+    strcpy(options, retroploreArgs);
+    for (int i = 0; i < 8; ++i)
+        diaSetInt(dialog, RETROPLORE_MODE_ROW + i, !!(retroploreModes & (1 << i)));
+    diaSetEnabled(dialog, RETROPLORE_MODE_ROW + 7, profile == RETROPLORE_093);
+
+    while (true) {
+        const int selected = diaExecuteDialog(dialog, -1, 1, NULL);
+        if (selected == RETROPLORE_EDIT_ARGS) {
+            guiShowKeyboard(options, sizeof(options));
+            continue;
+        }
+        if (!selected)
+            return;
+        RetroploreArgs check{};
+        if (const char *error = check.appendOptions(options, profile, ata)) {
+            guiMsgBox(error, 0, NULL);
+            continue;
+        }
+        retroploreModes = 0;
+        for (int i = 0; i < 8; ++i) {
+            int enabled = 0;
+            diaGetInt(dialog, RETROPLORE_MODE_ROW + i, &enabled);
+            if (enabled)
+                retroploreModes |= 1 << i;
+        }
+        strcpy(retroploreArgs, options);
+        return;
+    }
+}
 
 static int EnableGSM;
 static int GSMVMode;
@@ -56,6 +136,7 @@ static int forceGlobalGSM = 0;
 static int EnableCheat;
 static int CheatMode;
 static int EnableImage; // PS2RD prebuilt cheat-image (.img) $EnableImage toggle
+static int EnablePnach; // Per-ELF PCSX2 .pnach patches $EnablePnach toggle
 
 static int forceGlobalOSDLanguage;
 
@@ -247,8 +328,7 @@ static int guiGameVMCUpdater(int modified)
 
 int guiGameResolveEffectiveCore(config_set_t *configSet, item_list_t *support, int id)
 {
-    int key = 2; // the game's own $CoreLoader; 2 = none, follow the global
-    int core;
+    int key = 2; // the game's own $CoreLoader; 2 = use the source's default
     int sourceMode = support == NULL           ? -1 :
                      support->mode == FAV_MODE ? favGetItemSourceMode(id) :
                                                  support->mode;
@@ -259,14 +339,9 @@ int guiGameResolveEffectiveCore(config_set_t *configSet, item_list_t *support, i
         if (gameConfig != NULL)
             configGetInt(gameConfig, CONFIG_ITEM_CORE_LOADER, &key);
     }
-    core = key == 2 ? gDefaultCoreLoader : key;
-    // UDPFS (Files and IMG) and UDPBD: Neutrino unless the game's own key says <OPL>, whatever the
-    // global is (bdmNetBlockCoreLoader's rule, applied to whichever config was read above).
-    if (sourceMode == UDPFS_MODE || bdmSupportIsUDPBD(support) || bdmModeIsUDPBD(sourceMode))
-        core = key == 0 ? 0 : 1;
-    else if (support != NULL && libListRowView(support, id) == LIB_VIEW_PS1)
-        core = 0;
-    return core;
+    if (support != NULL && libListRowView(support, id) == LIB_VIEW_PS1)
+        return 0;
+    return key == 2 ? bdmDefaultCoreForMode(sourceMode) : key;
 }
 
 // <device>VMC/<name>.bin on the row's own device (a favourite's owner) -- the file the native launch
@@ -673,15 +748,11 @@ int guiGameAutoCreateVmc(item_list_t *support, int id, config_set_t *configSet)
     if (backing == NULL || !backing->enabled || !gsOf(backing)->hasCheckVmc() || backing->mode == HTTP_MODE || bdmModeIsPCCF(backing->mode) ||
         bdmModeIsReadOnly(backing->mode) || (backing->mode == ETH_MODE && ethIsReadOnly()))
         return 1;
-    int loader = gDefaultCoreLoader;
+    int loader = 2;
     configGetInt(configSet, CONFIG_ITEM_CORE_LOADER, &loader);
     if (loader == 2)
-        loader = gDefaultCoreLoader;
-    // UDPFS (Files and IMG) and UDPBD default to Neutrino and take the native core only from their own
-    // <OPL> key.
-    if (backing->mode == UDPFS_MODE || bdmSupportIsUDPBD(backing) || bdmModeIsUDPBD(backing->mode))
-        loader = bdmNetBlockCoreLoader(configSet);
-    else if (backing->mode == ETH_MODE)
+        loader = bdmDefaultCoreForMode(backing->mode);
+    if (backing->mode == ETH_MODE)
         loader = 0; // a game with a VMC stays on the OPL core on SMB, whatever its key (ethTryNeutrino)
     if (backing->mode == HDD_MODE && loader == 1)
         return 1;
@@ -1037,6 +1108,7 @@ static void guiGameSetCheatSettingsState(void)
     diaGetInt(diaCheatConfig, CHTCFG_ENABLECHEAT, &EnableCheat);
     diaGetInt(diaCheatConfig, CHTCFG_CHEATMODE, &CheatMode);
     diaGetInt(diaCheatConfig, CHTCFG_ENABLEIMAGE, &EnableImage);
+    diaGetInt(diaCheatConfig, CHTCFG_ENABLEPNACH, &EnablePnach);
     diaSetEnabled(diaCheatConfig, CHTCFG_CHEATMODE, EnableCheat);
 }
 
@@ -1060,6 +1132,7 @@ void guiGameShowCheatConfig(int neutrinoCore)
     diaSetEnabled(diaCheatConfig, CHTCFG_CHEATMODE, EnableCheat);
     // Neutrino takes .cht codes but has no PS2RD cheat image: that row only applies to the OPL core.
     diaSetEnabled(diaCheatConfig, CHTCFG_ENABLEIMAGE, !neutrinoCore);
+    diaSetEnabled(diaCheatConfig, CHTCFG_ENABLEPNACH, !neutrinoCore);
 
     diaExecuteDialog(diaCheatConfig, -1, 1, &guiGameCheatUpdater);
 }
@@ -1170,6 +1243,8 @@ static char *ver_to_str(char *str, u8 ma, u16 mi)
     return str;
 }
 
+static int oldPadEmuMode = -1;
+
 static int guiGamePadEmuUpdater(int modified)
 {
     int PadEmuMode, PadPort, PadEmuVib, PadEmuPort, PadEmuMtap, PadEmuMtapPort, PadEmuWorkaround;
@@ -1199,8 +1274,18 @@ static int guiGamePadEmuUpdater(int modified)
     diaGetInt(diaPadEmuConfig, PADCFG_PADEMU_MTAP_PORT, &PadEmuMtapPort);
     diaGetInt(diaPadEmuConfig, PADCFG_PADEMU_WORKAROUND, &PadEmuWorkaround);
 
-    diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_MTAP, EnablePadEmu);
-    diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_MTAP_PORT, PadEmuMtap);
+    int isNetPad = 0;
+#ifdef RETROACHIEVEMENTS
+    isNetPad = (PadEmuMode == PADEMU_SOURCE_NET);
+#endif
+    if (PadEmuMode != oldPadEmuMode) {
+        modified = 1;
+        oldPadEmuMode = PadEmuMode;
+    }
+    int activeMtap = PadEmuMtap && !isNetPad;
+
+    diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_MTAP, EnablePadEmu && !isNetPad);
+    diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_MTAP_PORT, EnablePadEmu && activeMtap);
 
     diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_MODE, EnablePadEmu);
 
@@ -1220,7 +1305,7 @@ static int guiGamePadEmuUpdater(int modified)
     diaSetVisible(diaPadEmuConfig, PADCFG_PADEMU_WORKAROUND_STR, (PadEmuMode == 1) & EnablePadEmu);
 
     if (modified) {
-        if (PadEmuMtap) {
+        if (activeMtap) {
             diaSetEnum(diaPadEmuConfig, PADCFG_PADPORT, PadEmuPorts_enums[PadEmuMtapPort]);
             diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_PORT, (PadPort == 0) & EnablePadEmu);
             PadEmuSettings |= 0x00000E00;
@@ -1242,8 +1327,11 @@ static int guiGamePadEmuUpdater(int modified)
         }
     }
 
-    PadEmuSettings |= PadEmuMode | (PadEmuPort << (8 + PadPort)) | (PadEmuVib << (16 + PadPort)) | (PadEmuMtap << 24) | ((PadEmuMtapPort - 1) << 25) | (PadEmuWorkaround << 26);
-    PadEmuSettings &= (~(PadEmuMode ? 0 : 1) & ~(!PadEmuPort << (8 + PadPort)) & ~(!PadEmuVib << (16 + PadPort)) & ~(!PadEmuMtap << 24) & ~(!(PadEmuMtapPort - 1) << 25) & ~(!PadEmuWorkaround << 26));
+    PadEmuSettings &= ~0xFF; // the source is a value, not bits: Bluetooth (1) then network (2) must not make 3
+    PadEmuSettings |= PadEmuMode | (PadEmuPort << (8 + PadPort)) | (PadEmuVib << (16 + PadPort)) | (activeMtap << 24) | ((PadEmuMtapPort - 1) << 25) | (PadEmuWorkaround << 26);
+    PadEmuSettings &= (~(PadEmuMode ? 0 : 1) & ~(!PadEmuPort << (8 + PadPort)) & ~(!PadEmuVib << (16 + PadPort)) & ~(!activeMtap << 24) & ~(!(PadEmuMtapPort - 1) << 25) & ~(!PadEmuWorkaround << 26));
+    if (isNetPad)
+        PadEmuSettings &= 0xFFFF03FF;
 
     if (PadEmuMode == 1) {
         if (ds34bt_get_status(0) & DS34BT_STATE_USB_CONFIGURED) {
@@ -1340,11 +1428,16 @@ static int guiGamePadEmuInfoUpdater(int modified)
 void guiGameShowPadEmuConfig(int forceGlobal)
 {
     const char *settingsSource[] = {_l(_STR_GLOBAL_SETTINGS), _l(_STR_PERGAME_SETTINGS), NULL};
+#ifdef RETROACHIEVEMENTS
+    const char *PadEmuModes[] = {_l(_STR_DS34USB_MODE), _l(_STR_DS34BT_MODE), _l(_STR_NETPAD_MODE), NULL};
+#else
     const char *PadEmuModes[] = {_l(_STR_DS34USB_MODE), _l(_STR_DS34BT_MODE), NULL};
+#endif
 
     int PadEmuMtap, PadEmuMtapPort, i;
 
     forceGlobalPadEmu = forceGlobal;
+    oldPadEmuMode = -1;
     diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_SOURCE, !forceGlobalPadEmu);
 
     if (forceGlobalPadEmu)
@@ -1355,6 +1448,10 @@ void guiGameShowPadEmuConfig(int forceGlobal)
 
     PadEmuMtap = (PadEmuSettings >> 24) & 1;
     PadEmuMtapPort = ((PadEmuSettings >> 25) & 1) + 1;
+    int isNetPad = 0;
+#ifdef RETROACHIEVEMENTS
+    isNetPad = ((PadEmuSettings & 0xFF) == PADEMU_SOURCE_NET);
+#endif
 
     diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_PORT, EnablePadEmu);
 
@@ -1370,7 +1467,7 @@ void guiGameShowPadEmuConfig(int forceGlobal)
     diaSetVisible(diaPadEmuConfig, PADCFG_PADEMU_WORKAROUND, PadEmuSettings & EnablePadEmu);
     diaSetVisible(diaPadEmuConfig, PADCFG_PADEMU_WORKAROUND_STR, PadEmuSettings & EnablePadEmu);
 
-    if (PadEmuMtap) {
+    if (PadEmuMtap && !isNetPad) {
         diaSetEnum(diaPadEmuConfig, PADCFG_PADPORT, PadEmuPorts_enums[PadEmuMtapPort]);
         PadEmuSettings |= 0x00000E00;
     } else {
@@ -1544,13 +1641,12 @@ static unsigned char gameEffectiveFlags(item_list_t *support)
     return (support->mode == FAV_MODE) ? favGetFlags(support) : support->flags;
 }
 
-// Core-aware per-game settings: grey the rows the *other* core ignores, so the
-// Compatibility screen only offers what the selected Loader Core actually honors.
-// OPL compat mode 4 (Skip Videos) and mode 6 (Disable IGR) are OPL ee-core features
-// with no Neutrino equivalent (Neutrino has no IGR and no PSS/BIK video-skip), so
-// convertCompatmaskToModes (system.c) forwards only bits 1/2/3/5 as -gc; DL-Defaults
-// pulls OPL-bitmask data that does not map to -gc. Under the OPL core, the Neutrino
-// Args field is never read. See docs/NEUTRINO.md for the full capability mapping.
+// Core-aware per-game settings: grey the rows the selected Loader Core does not honor.
+// Neutrino 1.9 marks MODE1, MODE2 and MODE5 NOP; modes 4/6/8/9 are OPL-only.
+// Only Mode 3 is shared; Neutrino-only Modes 7 and 10 map to -gc=7 and -gc=0.
+// RiptOPL Mode 9 remains its OPL-only per-game seek delay; Neutrino MODE9 is a NOP,
+// not an equivalent flag. The launch converter independently filters unsupported bits.
+// Under the OPL core, the Neutrino Args field is never read. See docs/NEUTRINO.md.
 // Device capability for the -bsdfs row: set once per dialog entry in guiGameShowCompatConfig
 // (which has the item_list_t), then AND-ed into the core-aware grey below. Needed because the
 // updater re-runs guiGameSetCoreAwareState on EVERY dialog change with no device handle -- a
@@ -1562,12 +1658,12 @@ static int ilinkIdNativeCapable = 1;
 // row greyed for a VCD game even when the global default core is Neutrino (the locked "Default" row
 // would otherwise resolve to the global and un-grey them).
 static int coreNeverNeutrino = 0;
-// UDPBD (UDPBD and UDPFS block) games: the Loader row's "Default" means Neutrino, whatever the global
-// core is (bdmNetBlockCoreLoader). Set once per dialog entry, like coreNeverNeutrino.
-static int coreDefaultNeutrino = 0;
-// The core whose title defaults filled the compatibility checkboxes in guiGameLoadConfig. Saving compares
-// against that core's defaults: the Loader row can change afterwards without refilling the checkboxes.
+static int compatDefaultCore = 0;
 static int compatShownNeutrino = 0;
+static int compatTitleDefaults[2]; // OPL, Neutrino, both for the selected source device
+static int compatDisplayedModes;
+static int compatEditedModes;
+static bool compatModesExplicit;
 
 // Appended "Default" (follow the global) enum indices for the per-game Neutrino Video / GSM-comp
 // pickers: values 0..5 / 0..3 persist 1:1 (system.c gsmVideoTokens); "Default" removes the key so
@@ -1640,21 +1736,20 @@ static void guiGameSaveGSMGlobalConfig(config_set_t *configGame)
     configSetInt(configGame, CONFIG_ITEM_GSMFIELDFIX, GSMFIELDFix);
 }
 
-// The core the compatibility dialog's Loader row selects, resolving "Default" to the global core. Sources
-// that boot one core only (see guiGameResolveEffectiveCore) answer for themselves.
-// sourceMode: the mode of the source that launches the game (a Favourite's owner, not FAV_MODE).
-static int guiGameDialogCoreIsNeutrino(int sourceMode, item_list_t *support, int neverNeutrino)
+// Resolve the Compatibility dialog's Loader row against the source's default.
+static int guiGameDialogCoreIsNeutrino(int neverNeutrino, int defaultCore)
 {
     int coreChoice = 0;
 
     if (neverNeutrino)
         return 0;
     diaGetInt(diaCompatConfig, COMPAT_LOADER, &coreChoice);
-    // UDPFS (Files and IMG) and UDPBD: "Default" means Neutrino there, whatever the global core is
-    // (bdmNetBlockCoreLoader).
-    if (sourceMode == UDPFS_MODE || bdmSupportIsUDPBD(support) || bdmModeIsUDPBD(sourceMode))
-        return coreChoice != 0;
-    return (coreChoice == 1) || (coreChoice == 2 && gDefaultCoreLoader == 1);
+    return (coreChoice == 1) || (coreChoice == 2 && defaultCore == 1);
+}
+
+bool guiGameUsesRetroplore(void)
+{
+    return retroploreAvailable && coreLoader >= RETROPLORE_FIRST_CHOICE;
 }
 
 /* Read before changing any configuration; an invalid edit must not be saved. */
@@ -1679,16 +1774,56 @@ static int guiGameReadILinkID(char normalized[17])
     return result;
 }
 
+static int guiGameReadCompatModes()
+{
+    int modes = 0;
+    for (int i = 0; i < COMPAT_MODE_COUNT; ++i) {
+        int enabled = 0;
+        diaGetInt(diaCompatConfig, COMPAT_MODE_BASE + i, &enabled);
+        if (enabled)
+            modes |= 1 << i;
+    }
+    return modes;
+}
+
+static void guiGameSetCompatModes(int modes)
+{
+    for (int i = 0; i < COMPAT_MODE_COUNT; ++i)
+        diaSetInt(diaCompatConfig, COMPAT_MODE_BASE + i, (modes & (1 << i)) != 0);
+}
+
+static void guiGameRefreshCompatDefaults(int neutrino)
+{
+    if (!compatModesExplicit) {
+        const int selected = guiGameReadCompatModes();
+        const int changed = selected ^ compatDisplayedModes;
+        // Keep deliberate edits across core switches, even if a different core has that same default.
+        compatEditedModes = (compatEditedModes & ~changed) |
+                            (changed & (selected ^ compatTitleDefaults[compatShownNeutrino]));
+        compatDisplayedModes = selected;
+        if (neutrino != compatShownNeutrino) {
+            compatDisplayedModes = (selected & compatEditedModes) |
+                                   (compatTitleDefaults[neutrino] & ~compatEditedModes);
+            guiGameSetCompatModes(compatDisplayedModes);
+        }
+    }
+    compatShownNeutrino = neutrino;
+}
+
+static bool guiGameInheritsCompatModes(int modes)
+{
+    return !compatModesExplicit && compatEditedModes == 0 && modes == compatTitleDefaults[compatShownNeutrino];
+}
+
 static void guiGameSetCoreAwareState(void)
 {
-    int coreChoice = 0, neutrino = 0, neutrinoVideo = 0;
-    diaGetInt(diaCompatConfig, COMPAT_LOADER, &coreChoice);
-    // COMPAT_LOADER: 0=<OPL>, 1=Neutrino, 2=Default(follow global). The effective core is Neutrino
-    // iff explicitly Neutrino, OR "Default" while the global gDefaultCoreLoader is Neutrino -- so the
-    // Neutrino-only rows grey correctly even when the game defers its core to the global setting.
-    neutrino = (coreChoice == 1) || (coreChoice == 2 && (gDefaultCoreLoader == 1 || coreDefaultNeutrino));
-    if (coreNeverNeutrino)
-        neutrino = 0; // VCD (POPSTARTER-only): keep all Neutrino-only rows greyed regardless of the global
+    const int neutrino = guiGameDialogCoreIsNeutrino(coreNeverNeutrino, compatDefaultCore);
+    int choice = 0;
+    diaGetInt(diaCompatConfig, COMPAT_LOADER, &choice);
+    const bool retroplore = retroploreAvailable && choice >= RETROPLORE_FIRST_CHOICE;
+    diaSetVisible(diaCompatConfig, COMPAT_RETROPLORE_SETTINGS, retroplore);
+    guiGameRefreshCompatDefaults(neutrino);
+    int neutrinoVideo = 0;
     diaGetInt(diaCompatConfig, COMPAT_NEUTRINO_VIDEO, &neutrinoVideo);
     // Resolve the "Default" row to the global it follows, so the comp-half grey below reflects the
     // EFFECTIVE video mode (a game on "Default" with a non-Off global default has a live comp row).
@@ -1704,10 +1839,21 @@ static void guiGameSetCoreAwareState(void)
     // -bsdfs override: Neutrino-only AND block-backed-device-only (mmce/udpfs have no fs layer;
     // APA is always hdl). The launch side guards independently -- this grey is just honest UI.
     diaSetEnabled(diaCompatConfig, COMPAT_NEUTRINO_BSDFS, neutrino && bsdfsDeviceCapable);
+    for (int i = 0; i < 10; ++i)
+        diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + i, 1);
+    diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 0, !neutrino); // Mode 1 Accurate Reads: Neutrino MODE1 is NOP
+    diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 1, !neutrino); // Mode 2 Synchronous Reads: Neutrino MODE2 is NOP
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 3, !neutrino); // Mode 4 Skip Videos: OPL core only
+    diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 4, !neutrino); // Mode 5 DVD-DL: Neutrino MODE5 is NOP
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 5, !neutrino); // Mode 6 Disable IGR: OPL core only
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 6, neutrino);  // Mode 7 -gc=7 fix buffer overrun: Neutrino only
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 7, !neutrino); // Mode 8 Slow Reads: OPL core only
+    diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 8, !neutrino); // Mode 9 Seek Delay: OPL core only
+    diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 9, neutrino);  // Mode 10 -gc=0 fast reads: Neutrino only
+    if (retroplore) {
+        for (int i = 0; i < 10; ++i)
+            diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + i, 0);
+    }
 }
 
 static int guiGameCompatUpdater(int modified)
@@ -1719,7 +1865,6 @@ static int guiGameCompatUpdater(int modified)
 
 void guiGameShowCompatConfig(int id, item_list_t *support, config_set_t *configSet)
 {
-    int i;
     int sourceMode = support == NULL           ? -1 :
                      support->mode == FAV_MODE ? favGetItemSourceMode(id) :
                                                  support->mode;
@@ -1737,13 +1882,12 @@ void guiGameShowCompatConfig(int id, item_list_t *support, config_set_t *configS
     else
         diaSetEnum(diaCompatConfig, COMPAT_DMA, dmaModesNone);
 
-    // Index 0/1 == the stored $CoreLoader value (0=<OPL>, 1=Neutrino); index 2 "Default" = no per-game
-    // key -> follow the global gDefaultCoreLoader. Keeping 0/1 aligned with the stored ints means the
-    // UDPFS Files lock (index 1) and the launch-side value semantics are untouched -- only "Default" is new.
-    // "Default" names the core it resolves to here, filled in once coreDefaultNeutrino is known below.
+    // Keep 0/1 aligned with the stored $CoreLoader values. "Default" (2) names the source's default.
     static char loaderDefault[48];
     const char *loaders[] = {"<OPL>", "Neutrino", loaderDefault, NULL};
-    diaSetEnum(diaCompatConfig, COMPAT_LOADER, loaders);
+    const char *retroLoaders[] = {"<OPL>", "Neutrino", loaderDefault, "retrOPLore 093", "retrOPLore 093plus", NULL};
+    retroploreAvailable = support != NULL && libListRowView(support, id) == LIB_VIEW_ISO && retroploreGameSource(sourceMode);
+    diaSetEnum(diaCompatConfig, COMPAT_LOADER, retroploreAvailable ? retroLoaders : loaders);
 
     // Indices map 1:1 onto system.c's gsmVideoTokens (fp1/fp2/1080ix1/ix2/ix3) -- old configs
     // stored 0-3, which keep their meaning; x2/x3 and now "Default" are APPENDED so persisted
@@ -1773,17 +1917,13 @@ void guiGameShowCompatConfig(int id, item_list_t *support, config_set_t *configS
     // bus. SMB follows the global core with per-game overrides (ethTryNeutrino).
     ilinkIdNativeCapable = support == NULL || (support->mode != APP_MODE && libListRowView(support, id) == LIB_VIEW_ISO);
     coreNeverNeutrino = (support != NULL && ((libListRowView(support, id) == LIB_VIEW_PS1) || sourceMode == HTTP_MODE || bdmModeIsPCCF(sourceMode)));
+    compatDefaultCore = bdmDefaultCoreForMode(sourceMode);
 
-    // UDPFS (Files: UDPFS_MODE, also for a Favourite that points back to it) and the UDP block device
-    // (UDPBD and UDPFS IMG: bdmSupportIsUDPBD for its page, bdmModeIsUDPBD for a Favourite of it) boot
-    // either core; their selector stays open and its "Default" row means Neutrino. Every other device
-    // re-enables the row too (the dialog struct is reused across games).
-    coreDefaultNeutrino = sourceMode == UDPFS_MODE || bdmSupportIsUDPBD(support) || bdmModeIsUDPBD(sourceMode);
     if (support != NULL && libListRowView(support, id) == LIB_VIEW_PS1) // POPSTARTER: neither core
         snprintf(loaderDefault, sizeof(loaderDefault), "%s", _l(_STR_DEFAULT));
     else
         snprintf(loaderDefault, sizeof(loaderDefault), "%s (%s)", _l(_STR_DEFAULT),
-                 !coreNeverNeutrino && (coreDefaultNeutrino || gDefaultCoreLoader == 1) ? "Neutrino" : "<OPL>");
+                 !coreNeverNeutrino && compatDefaultCore == 1 ? "Neutrino" : "<OPL>");
     if (support != NULL && (libListRowView(support, id) == LIB_VIEW_PS1)) {
         // VCD (PS1) games launch ONLY via POPSTARTER -- neither OPL's core nor Neutrino is used, so the
         // Loader Core choice is meaningless. Pin it to the inert "Default" row (index 2 -> no per-game
@@ -1803,6 +1943,9 @@ void guiGameShowCompatConfig(int id, item_list_t *support, config_set_t *configS
     }
 
     guiGameSetCoreAwareState(); // apply the initial grey-out before the dialog is drawn
+    const int previousRetroploreModes = retroploreModes;
+    char previousRetroploreArgs[sizeof(retroploreArgs)];
+    memcpy(previousRetroploreArgs, retroploreArgs, sizeof(previousRetroploreArgs));
     int result;
 reshow_compat:
     result = diaExecuteDialog(diaCompatConfig, -1, 1, &guiGameCompatUpdater);
@@ -1812,14 +1955,14 @@ reshow_compat:
         guiShowNeutrinoArgsConfig(neutrinoArgs, sizeof(neutrinoArgs));
         goto reshow_compat;
     }
-    if (result) {
-        compatMode = 0;
-        for (i = 0; i < COMPAT_MODE_COUNT; ++i) {
-            int mdpart;
-            diaGetInt(diaCompatConfig, COMPAT_MODE_BASE + i, &mdpart);
-            compatMode |= (mdpart ? 1 : 0) << i;
-        }
-
+    if (result == COMPAT_RETROPLORE_SETTINGS) {
+        int chosen = 0;
+        diaGetInt(diaCompatConfig, COMPAT_LOADER, &chosen);
+        guiGameShowRetroploreSettings(chosen == RETROPLORE_FIRST_CHOICE ? RETROPLORE_093 : RETROPLORE_093PLUS,
+                                     sourceMode == HDD_MODE);
+        goto reshow_compat;
+    }
+    if (result > 0) {
         if (result == COMPAT_LOADFROMDISC) {
             if (sysGetDiscID(hexDiscID) >= 0)
                 diaSetString(diaCompatConfig, COMPAT_GAMEID, hexDiscID);
@@ -1831,6 +1974,11 @@ reshow_compat:
         diaGetInt(diaCompatConfig, COMPAT_LOADER, &coreLoader);
         diaGetString(diaCompatConfig, COMPAT_GAMEID, hexid, sizeof(hexid));
         diaGetString(diaCompatConfig, COMPAT_ALTSTARTUP, altStartup, sizeof(altStartup));
+    } else {
+        diaSetInt(diaCompatConfig, COMPAT_LOADER, coreLoader);
+        retroploreModes = previousRetroploreModes;
+        memcpy(retroploreArgs, previousRetroploreArgs, sizeof(retroploreArgs));
+        guiGameSetCoreAwareState();
     }
 }
 
@@ -1849,16 +1997,9 @@ static int guiGamePrepareParentalLock(config_set_t *configSet)
 // sets variables without writing to users cfg file.. follow up with menuSaveConfig() to write
 static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
 {
-    int i;
     int result = 0;
     config_set_t *configGame = configGetByType(CONFIG_GAME);
-
-    compatMode = 0;
-    for (i = 0; i < COMPAT_MODE_COUNT; ++i) {
-        int mdpart;
-        diaGetInt(diaCompatConfig, COMPAT_MODE_BASE + i, &mdpart);
-        compatMode |= (mdpart ? 1 : 0) << i;
-    }
+    const int compatMode = guiGameReadCompatModes();
 
     if (gameEffectiveFlags(support) & MODE_FLAG_COMPAT_DMA) {
         diaGetInt(diaCompatConfig, COMPAT_DMA, &dmaMode);
@@ -1868,19 +2009,32 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
             configRemoveKey(configSet, CONFIG_ITEM_DMA);
     }
 
-    // The screen showed the title default for the core it was loaded with. Saving that unchanged keeps following the
-    // defaults (a default limited to one core must not become a saved value that applies to both); anything
-    // else is saved, including an explicit 0 ("none"), or the title default would come back.
-    if (compatMode == sbTitleCompatDefault(configSet, compatShownNeutrino))
+    // Persist edits made under either core, including a zero that disables an OPL default.
+    if (guiGameInheritsCompatModes(compatMode))
         configRemoveKey(configSet, CONFIG_ITEM_COMPAT);
     else
         result = configSetInt(configSet, CONFIG_ITEM_COMPAT, compatMode);
 
     diaGetInt(diaCompatConfig, COMPAT_LOADER, &coreLoader);
-    if (coreLoader == 2) // "Default" -> drop the per-game key so the game follows gDefaultCoreLoader
-        configRemoveKey(configSet, CONFIG_ITEM_CORE_LOADER);
-    else // 0=<OPL>, 1=Neutrino -> explicit per-game override (writes even 0 so it beats a Neutrino global)
-        result = configSetInt(configSet, CONFIG_ITEM_CORE_LOADER, coreLoader);
+    if (guiGameUsesRetroplore()) {
+        result = configSetInt(configSet, CONFIG_ITEM_RETROPLORE_CORE, coreLoader == RETROPLORE_FIRST_CHOICE ? RETROPLORE_093 : RETROPLORE_093PLUS);
+    } else {
+        configRemoveKey(configSet, CONFIG_ITEM_RETROPLORE_CORE);
+        if (coreLoader == 2)
+            configRemoveKey(configSet, CONFIG_ITEM_CORE_LOADER);
+        else
+            result = configSetInt(configSet, CONFIG_ITEM_CORE_LOADER, coreLoader);
+    }
+    if (retroploreAvailable) {
+        if (retroploreModes)
+            result = configSetInt(configSet, CONFIG_ITEM_RETROPLORE_MODES, retroploreModes);
+        else
+            configRemoveKey(configSet, CONFIG_ITEM_RETROPLORE_MODES);
+        if (*retroploreArgs)
+            result = configSetStr(configSet, CONFIG_ITEM_RETROPLORE_ARGS, retroploreArgs);
+        else
+            configRemoveKey(configSet, CONFIG_ITEM_RETROPLORE_ARGS);
+    }
 
     /// GSM ///
     diaGetInt(diaGSConfig, GSMCFG_ENABLEGSM, &EnableGSM);
@@ -1953,6 +2107,7 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
     diaGetInt(diaCheatConfig, CHTCFG_ENABLECHEAT, &EnableCheat);
     diaGetInt(diaCheatConfig, CHTCFG_CHEATMODE, &CheatMode);
     diaGetInt(diaCheatConfig, CHTCFG_ENABLEIMAGE, &EnableImage);
+    diaGetInt(diaCheatConfig, CHTCFG_ENABLEPNACH, &EnablePnach);
 
     if (gCheatSource == SETTINGS_PERGAME) {
         result = configSetInt(configSet, CONFIG_ITEM_CHEATSSOURCE, gCheatSource);
@@ -1970,10 +2125,16 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
             result = configSetInt(configSet, CONFIG_ITEM_ENABLEIMAGE, EnableImage);
         else
             configRemoveKey(configSet, CONFIG_ITEM_ENABLEIMAGE);
+
+        if (EnablePnach != 0)
+            result = configSetInt(configSet, CONFIG_ITEM_ENABLEPNACH, EnablePnach);
+        else
+            configRemoveKey(configSet, CONFIG_ITEM_ENABLEPNACH);
     } else if (gCheatSource == SETTINGS_GLOBAL) {
         configSetInt(configGame, CONFIG_ITEM_ENABLECHEAT, EnableCheat);
         configSetInt(configGame, CONFIG_ITEM_CHEATMODE, CheatMode);
         configSetInt(configGame, CONFIG_ITEM_ENABLEIMAGE, EnableImage);
+        configSetInt(configGame, CONFIG_ITEM_ENABLEPNACH, EnablePnach);
     }
 
 #ifdef PADEMU
@@ -2104,6 +2265,7 @@ void guiGameRemoveGlobalSettings(config_set_t *configGame)
         configRemoveKey(configGame, CONFIG_ITEM_ENABLECHEAT);
         configRemoveKey(configGame, CONFIG_ITEM_CHEATMODE);
         configRemoveKey(configGame, CONFIG_ITEM_ENABLEIMAGE);
+        configRemoveKey(configGame, CONFIG_ITEM_ENABLEPNACH);
 
         // GSM
         configRemoveKey(configGame, CONFIG_ITEM_ENABLEGSM);
@@ -2142,6 +2304,15 @@ void guiGameRemoveSettings(config_set_t *configSet)
         configRemoveKey(configSet, CONFIG_ITEM_PARENTAL_LOCK);
         configRemoveKey(configSet, CONFIG_ITEM_RA_DISABLE);
 
+        // Neutrino
+        configRemoveKey(configSet, CONFIG_ITEM_NEUTRINO_ARGS);
+        configRemoveKey(configSet, CONFIG_ITEM_RETROPLORE_CORE);
+        configRemoveKey(configSet, CONFIG_ITEM_RETROPLORE_MODES);
+        configRemoveKey(configSet, CONFIG_ITEM_RETROPLORE_ARGS);
+        configRemoveKey(configSet, CONFIG_ITEM_NEUTRINO_VIDEO);
+        configRemoveKey(configSet, CONFIG_ITEM_NEUTRINO_GSMCOMP);
+        configRemoveKey(configSet, CONFIG_ITEM_NEUTRINO_BSDFS);
+
         // GSM
         configRemoveKey(configSet, CONFIG_ITEM_GSMSOURCE);
         configRemoveKey(configSet, CONFIG_ITEM_ENABLEGSM);
@@ -2155,6 +2326,7 @@ void guiGameRemoveSettings(config_set_t *configSet)
         configRemoveKey(configSet, CONFIG_ITEM_ENABLECHEAT);
         configRemoveKey(configSet, CONFIG_ITEM_CHEATMODE);
         configRemoveKey(configSet, CONFIG_ITEM_ENABLEIMAGE);
+        configRemoveKey(configSet, CONFIG_ITEM_ENABLEPNACH);
 
         // OSD Language
         configRemoveKey(configSet, CONFIG_ITEM_OSD_SETTINGS_LANGID);
@@ -2177,6 +2349,14 @@ void guiGameRemoveSettings(config_set_t *configSet)
         configRemoveVMCDisable(configSet, 0);
         configRemoveVMCDisable(configSet, 1);
 
+        // An existing zero-byte stub is already clean after loading. On explicit
+        // removal, mark it dirty so configWrite can unlink it too. Never do this
+        // for an unreadable or nonempty file just because the in-memory list is empty.
+        if (configSet->emptyFileRemovalAllowed() && !configSet->modified() && !configSet->hasPersistentEntries()) {
+            iox_stat_t stat;
+            if (fileXioGetStat(configSet->filename(), &stat) == 0 && stat.size == 0)
+                configSet->markModified();
+        }
         menuSaveConfig();
     }
 }
@@ -2289,12 +2469,14 @@ static void guiGameLoadCheatsConfig(config_set_t *configSet, config_set_t *confi
     EnableCheat = 0;
     CheatMode = 0;
     EnableImage = 0;
+    EnablePnach = 0;
 
     // set global settings.
     gCheatSource = 0;
     configGetInt(configGame, CONFIG_ITEM_ENABLECHEAT, &EnableCheat);
     configGetInt(configGame, CONFIG_ITEM_CHEATMODE, &CheatMode);
     configGetInt(configGame, CONFIG_ITEM_ENABLEIMAGE, &EnableImage);
+    configGetInt(configGame, CONFIG_ITEM_ENABLEPNACH, &EnablePnach);
 
     // override global with per-game settings if available and selected.
     configGetInt(configSet, CONFIG_ITEM_CHEATSSOURCE, &gCheatSource);
@@ -2305,6 +2487,8 @@ static void guiGameLoadCheatsConfig(config_set_t *configSet, config_set_t *confi
             CheatMode = 0;
         if (!configGetInt(configSet, CONFIG_ITEM_ENABLEIMAGE, &EnableImage))
             EnableImage = 0;
+        if (!configGetInt(configSet, CONFIG_ITEM_ENABLEPNACH, &EnablePnach))
+            EnablePnach = 0;
     }
 
     // set gui settings.
@@ -2312,6 +2496,7 @@ static void guiGameLoadCheatsConfig(config_set_t *configSet, config_set_t *confi
     diaSetInt(diaCheatConfig, CHTCFG_ENABLECHEAT, EnableCheat);
     diaSetInt(diaCheatConfig, CHTCFG_CHEATMODE, CheatMode);
     diaSetInt(diaCheatConfig, CHTCFG_ENABLEIMAGE, EnableImage);
+    diaSetInt(diaCheatConfig, CHTCFG_ENABLEPNACH, EnablePnach);
 }
 
 #ifdef PADEMU
@@ -2517,7 +2702,6 @@ static void guiGameLoadOSDLanguageConfig(config_set_t *configSet, config_set_t *
 // loads defaults if no config found
 void guiGameLoadConfig(int id, item_list_t *support, config_set_t *configSet)
 {
-    int i;
     // A Favourite launches through the source it points back to, so its core follows that source.
     int sourceMode = support == NULL           ? -1 :
                      support->mode == FAV_MODE ? favGetItemSourceMode(id) :
@@ -2546,19 +2730,32 @@ void guiGameLoadConfig(int id, item_list_t *support, config_set_t *configSet)
         diaSetInt(diaCompatConfig, COMPAT_DMA, 0);
 
     // COMPAT_LOADER index == the stored $CoreLoader value when present (0=<OPL>, 1=Neutrino); a missing
-    // key maps to index 2 "Default" so the game defers its core to the global gDefaultCoreLoader.
+    // key maps to index 2 "Default" so the game uses the source's default.
     if (!configGetInt(configSet, CONFIG_ITEM_CORE_LOADER, &coreLoader))
         coreLoader = 2;
+    retroploreAvailable = support != NULL && libListRowView(support, id) == LIB_VIEW_ISO && retroploreGameSource(sourceMode);
+    const int retroCore = retroploreGameCore(configSet);
+    if (retroploreAvailable && retroCore != 0)
+        coreLoader = RETROPLORE_FIRST_CHOICE + (retroCore == RETROPLORE_093PLUS);
+    retroploreModes = 0;
+    retroploreArgs[0] = '\0';
+    configGetInt(configSet, CONFIG_ITEM_RETROPLORE_MODES, &retroploreModes);
+    configGetStrCopy(configSet, CONFIG_ITEM_RETROPLORE_ARGS, retroploreArgs, sizeof(retroploreArgs));
     diaSetInt(diaCompatConfig, COMPAT_LOADER, coreLoader);
 
     // Includes a title default for the selected core, so the screen matches what launches.
     // coreNeverNeutrino belongs to the last dialog, so work out the sources that only boot the OPL core here.
     int neverNeutrino = support != NULL && (libListRowView(support, id) == LIB_VIEW_PS1 ||
                                             sourceMode == HTTP_MODE || bdmModeIsPCCF(sourceMode));
-    compatShownNeutrino = guiGameDialogCoreIsNeutrino(sourceMode, support, neverNeutrino);
-    compatMode = sbGetCompatModes(configSet, compatShownNeutrino);
-    for (i = 0; i < COMPAT_MODE_COUNT; ++i)
-        diaSetInt(diaCompatConfig, COMPAT_MODE_BASE + i, (compatMode & (1 << i)) > 0 ? 1 : 0);
+    compatShownNeutrino = guiGameDialogCoreIsNeutrino(neverNeutrino, bdmDefaultCoreForMode(sourceMode));
+    const int device = bdmModeIsSIO2(sourceMode) ? TITLE_DEV_MX4SIO : TITLE_DEV_OTHER;
+    compatTitleDefaults[0] = sbTitleCompatDefault(configSet, 0, device);
+    compatTitleDefaults[1] = sbTitleCompatDefault(configSet, 1, device);
+    compatEditedModes = 0;
+    compatModesExplicit = configGetInt(configSet, CONFIG_ITEM_COMPAT, &compatDisplayedModes);
+    if (!compatModesExplicit)
+        compatDisplayedModes = compatTitleDefaults[compatShownNeutrino];
+    guiGameSetCompatModes(compatDisplayedModes);
 
     guiGameLoadGSMConfig(configSet, configGame);
 

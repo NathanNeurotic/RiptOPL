@@ -86,7 +86,22 @@ int main(int argc, char **argv)
     static ShareEntry_t shares[8] __attribute__((aligned(64)));
     smbGetShareList_in_t gl = {shares, 8};
     int ns = OPS->devctl(NULL, "", SMB_DEVCTL_GETSHARELIST, &gl, sizeof(gl), NULL, 0);
-    CHECK(ns == -ENOTSUP, "no share list: the share name comes from Network Settings (%d)", ns);
+    // The share list, as an empty Share name in Network Settings asks for it: the disk shares, by
+    // name, without IPC$.
+    CHECK(ns >= 1, "share list: %d shares", ns);
+    {
+        int i, found = 0, ipc = 0, u8share = 0;
+        for (i = 0; i < ns && i < 8; i++) {
+            printf("  share %d: %s (%s)\n", i, shares[i].ShareName, shares[i].ShareComment);
+            found |= strcmp(shares[i].ShareName, share) == 0;
+            u8share |= strcmp(shares[i].ShareName, "Café") == 0;
+            ipc |= strcmp(shares[i].ShareName, "IPC$") == 0;
+        }
+        CHECK(found, "share list holds %s", share);
+        CHECK(!ipc, "share list leaves IPC$ out");
+        // A share name outside ASCII is listed in UTF-8 and opens under that same name.
+        CHECK(u8share && openshare("Café") == 0, "share list holds Café, and it opens");
+    }
 
     CHECK(openshare(share) == 0, "openshare %s", share);
     int dialect = OPS->devctl(NULL, "", SMB2_DEVCTL_GETDIALECT, NULL, 0, NULL, 0);

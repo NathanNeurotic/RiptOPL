@@ -70,7 +70,7 @@ static void hex(const u8 *d, int n)
     printf("\n");
 }
 
-/* argv: mode kind key-hex data-hex. mode h = hash, m = hmac. Data is fed in 7-byte pieces. */
+/* argv: mode kind key-hex data-hex. mode h = hash, m = hmac, c = cmac, k = SMB3 signing key. Data is fed in 7-byte pieces. */
 int main(int argc, char **argv)
 {
     static u8 key[256], data[100000], d[32];
@@ -82,6 +82,17 @@ int main(int argc, char **argv)
         for (int i = 0; i < dlen; i += 7)
             smb2auth_update(&h, data + i, (dlen - i) < 7 ? (dlen - i) : 7);
         smb2auth_final(&h, d);
+    } else if (argv[1][0] == 'c') { /* AES-128-CMAC */
+        smb2auth_cmac_t c;
+        smb2auth_cmac_init(&c, key);
+        for (int i = 0; i < dlen; i += 7)
+            smb2auth_cmac_update(&c, data + i, (dlen - i) < 7 ? (dlen - i) : 7);
+        smb2auth_cmac_final(&c, d);
+        out = 16;
+    } else if (argv[1][0] == 'k') { /* the SMB 3.0 signing key from a session key */
+        smb2auth_smb3_signing_key(key);
+        memcpy(d, key, 16);
+        out = 16;
     } else {
         smb2auth_hmac_t m;
         smb2auth_hmac_init(&m, kind, key, klen);
@@ -118,6 +129,23 @@ with tempfile.TemporaryDirectory() as tmp:
 
     def M(kind, key, data):
         return run('m', kind, data, key)
+
+    # AES-128-CMAC: RFC 4493 section 4 (0, 16, 40 and 64 bytes: an empty, a whole, a padded and a
+    # several-block last block).
+    cmac_key = bytes.fromhex('2b7e151628aed2a6abf7158809cf4f3c')
+    cmac_msg = bytes.fromhex('6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e51'
+                             '30c81c46a35ce411e5fbc1191a0a52eff69f2445df4f9b17ad2b417be66c3710')
+    for n, want in [(0, 'bb1d6929e95937287fa37d129b756746'), (16, '070a16b46b4d4144f79bdd9dd04a287c'),
+                    (40, 'dfa66747de9ae63030ca32611497c827'), (64, '51f0bebf7e3b9d92fc49741779363cfe')]:
+        got = run('c', 0, cmac_msg[:n], cmac_key)
+        check(got == want, 'AES-CMAC of %d bytes = %s, want %s' % (n, got, want))
+    # The SMB 3.0 signing key: SP 800-108 counter mode, HMAC-SHA256, one block, first 16 bytes.
+    import hashlib
+    import hmac as pyhmac
+    sk = bytes(range(16))
+    want = pyhmac.new(sk, b'\x00\x00\x00\x01SMB2AESCMAC\x00\x00SmbSign\x00\x00\x00\x00\x80', hashlib.sha256).hexdigest()[:32]
+    got = run('k', 0, b'', sk)
+    check(got == want, 'SMB 3.0 signing key = %s, want %s' % (got, want))
 
     # RFC 1320 appendix A.5.
     for msg, want in [(b'', '31d6cfe0d16ae931b73c59d7e0c089c0'), (b'a', 'bde52cb31de33e46245e05fbdbd6fb24'),

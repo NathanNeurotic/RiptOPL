@@ -2,7 +2,9 @@
 #include "include/diaglog.h"
 #include "include/host.h"
 #include <limits.h>
+#include <string.h>
 #include "include/opl.h"
+#include "include/riptlite.h"
 #include "include/lang.h"
 #include "include/util.h"
 #include "include/iosupport.h"
@@ -30,10 +32,12 @@
 #include "include/ps2cnf.h"
 #include "include/gui.h"
 #include "include/bdmsupport.h"
+#include "include/bdmint.h"
 #include "include/ethsupport.h"
 #include "include/udpfssupport.h"
 #include "include/hddsupport.h"
 #include "include/mmcesupport.h"
+#include "include/mmceint.h"
 
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h>              // fileXioMount("iso:", ***), fileXioUmount("iso:")
@@ -858,7 +862,8 @@ int sbProbeISO9660(const char *path, base_game_info_t *game, u32 layer1_offset, 
 // game has no saved $Compatibility key, and every reader goes through sbGetCompatModes() -- the launch
 // paths and the per-game screen alike -- so the screen always shows what will actually launch. Keep each
 // entry evidence-backed: it changes launches for everyone who never opened that game's settings.
-// `cores` says which loader core the default applies to, for fixes known good on one core only.
+// `cores` and `devices` scope a default to the loader core and storage transport that actually need it
+// (e.g. Wigget's MX4SIO compatibility configs in issue #711).
 #define TITLE_CORE_OPL      0x1
 #define TITLE_CORE_NEUTRINO 0x2
 #define TITLE_CORE_ALL      (TITLE_CORE_OPL | TITLE_CORE_NEUTRINO)
@@ -867,27 +872,74 @@ static const struct
     const char *startup;
     int compatModes;
     int cores;
+    int devices;
 } sbTitleCompatDefaults[] = {
-    {"SLES_511.14", COMPAT_MODE_1, TITLE_CORE_ALL}, // Pro Evolution Soccer 2 (Europe): streamed audio breaks without Accurate Reads (upstream OPL #1686)
-    {"SLUS_210.41", COMPAT_MODE_1, TITLE_CORE_ALL}, // Shadow Hearts: Covenant (USA) disc 1: black screens / lock-ups on area changes and save loads (PCSX2 #7139: Mode 1 fixes it under OPL)
-    {"SLUS_210.44", COMPAT_MODE_1, TITLE_CORE_ALL}, // Shadow Hearts: Covenant (USA) disc 2: same engine and streaming as disc 1
-    {"SLUS_201.51", COMPAT_MODE_2, TITLE_CORE_OPL}, // Klonoa 2 (USA): gameplay micro-stutter on the OPL core, fixed by Synchronous reads (PSX-Place "Klonoa 2 & OPL"); smooth on Neutrino, so left alone there
-    {"SLUS_217.23", COMPAT_MODE_6, TITLE_CORE_ALL}, // Fatal Fury: Battle Archives Volume 2 (USA): black screen with IGR's VBLANK_END handler (upstream OPL #1762)
+    // Modes 1/2/5/6 have no Neutrino implementation; defaults for them must stay OPL-scoped.
+    {"SLES_511.14", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Pro Evolution Soccer 2 (Europe): streamed audio breaks without Accurate Reads (upstream OPL #1686)
+    {"SLUS_210.41", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Shadow Hearts: Covenant (USA) disc 1: black screens / lock-ups on area changes and save loads (PCSX2 #7139: Mode 1 fixes it under OPL)
+    {"SLUS_210.44", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Shadow Hearts: Covenant (USA) disc 2: same engine and streaming as disc 1
+    {"SLUS_201.51", COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Klonoa 2 (USA): gameplay micro-stutter on the OPL core, fixed by Synchronous reads (PSX-Place "Klonoa 2 & OPL"); smooth on Neutrino, so left alone there
+    {"SLUS_217.23", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Fatal Fury: Battle Archives Volume 2 (USA): black screen with IGR's VBLANK_END handler (upstream OPL #1762)
     // Jak and Daxter: The Precursor Legacy, every region (USA, Europe and its re-release, Japan and its
     // re-release): hangs on the "Sony presents" screen unless syscalls are unhooked and IGR is off
     // (upstream OPL #1171: "only modes 3 and 6"; PSX-Place OPL game bug reports, page 43: "Unhook
     // Syscalls, disable IGR"; a RiptOPL report of 2026-10-31). Neutrino unhooks the same IDs from its own
     // compat.toml, so the default is for the OPL core only.
-    {"SCUS_971.24", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL},
-    {"SCES_503.61", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL},
-    {"SCES_506.14", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL},
-    {"SCPS_150.21", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL},
-    {"SCPS_550.04", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL},
+    {"SCUS_971.24", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
+    {"SCES_503.61", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
+    {"SCES_506.14", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
+    {"SCPS_150.21", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
+    {"SCPS_550.04", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
+    // MX4SIO per-game compatibility defaults contributed by Wigget (issue #711): only auto-enabled on
+    // MX4SIO (BDM_TYPE_SDC) under the OPL core when no saved $Compatibility key overrides them.
+    {"SCES_538.51", COMPAT_MODE_1 | COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SCUS_971.12", COMPAT_MODE_1 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SCUS_971.24", COMPAT_MODE_1 | COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SCUS_971.98", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SCUS_972.65", COMPAT_MODE_1 | COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SCUS_973.30", COMPAT_MODE_1 | COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLES_526.36", COMPAT_MODE_1 | COMPAT_MODE_4, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLES_530.35", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_201.08", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_202.17", COMPAT_MODE_1 | COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_202.23", COMPAT_MODE_1 | COMPAT_MODE_2 | COMPAT_MODE_3 | COMPAT_MODE_4 | COMPAT_MODE_5 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_204.43", COMPAT_MODE_1 | COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_204.45", COMPAT_MODE_1 | COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_204.53", COMPAT_MODE_1 | COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_204.88", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_206.36", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_206.40", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_206.58", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_206.68", COMPAT_MODE_1 | COMPAT_MODE_2 | COMPAT_MODE_3, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_206.75", COMPAT_MODE_1 | COMPAT_MODE_5, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_207.09", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_207.86", COMPAT_MODE_1 | COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_208.27", COMPAT_MODE_1 | COMPAT_MODE_2 | COMPAT_MODE_3, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_208.73", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_208.82", COMPAT_MODE_1 | COMPAT_MODE_3, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_208.91", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_209.32", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_209.89", COMPAT_MODE_1 | COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_210.91", COMPAT_MODE_1 | COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_212.09", COMPAT_MODE_1 | COMPAT_MODE_2 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_212.53", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_212.62", COMPAT_MODE_5, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_213.76", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_214.26", COMPAT_MODE_2 | COMPAT_MODE_3, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_214.43", COMPAT_MODE_1 | COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_215.37", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_216.33", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_216.50", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_216.72", COMPAT_MODE_2 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_217.23", COMPAT_MODE_1 | COMPAT_MODE_2 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_217.25", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
+    {"SLUS_217.78", COMPAT_MODE_1 | COMPAT_MODE_2 | COMPAT_MODE_3 | COMPAT_MODE_5, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
 };
 
-int sbTitleCompatDefault(config_set_t *configSet, int neutrino)
+int sbTitleCompatDefault(config_set_t *configSet, int neutrino, int devices)
 {
     int core = neutrino ? TITLE_CORE_NEUTRINO : TITLE_CORE_OPL;
+    int modes = 0;
     const char *startup = NULL;
     unsigned int i;
 
@@ -895,21 +947,23 @@ int sbTitleCompatDefault(config_set_t *configSet, int neutrino)
         return 0;
 
     for (i = 0; i < sizeof(sbTitleCompatDefaults) / sizeof(sbTitleCompatDefaults[0]); i++) {
-        if (!strcmp(startup, sbTitleCompatDefaults[i].startup))
-            return (sbTitleCompatDefaults[i].cores & core) ? sbTitleCompatDefaults[i].compatModes : 0;
+        if (!strcmp(startup, sbTitleCompatDefaults[i].startup) &&
+            (sbTitleCompatDefaults[i].cores & core) &&
+            (sbTitleCompatDefaults[i].devices & devices))
+            modes |= sbTitleCompatDefaults[i].compatModes;
     }
 
-    return 0;
+    return modes;
 }
 
-int sbGetCompatModes(config_set_t *configSet, int neutrino)
+int sbGetCompatModes(config_set_t *configSet, int neutrino, int devices)
 {
     int compatModes = 0;
 
     // A saved key wins even when it is 0: the per-game screen saves an explicit 0 for a title that has a
     // default, which is the only way to turn that default off.
     if (configSet != NULL && !configGetInt(configSet, CONFIG_ITEM_COMPAT, &compatModes))
-        compatModes = sbTitleCompatDefault(configSet, neutrino);
+        compatModes = sbTitleCompatDefault(configSet, neutrino, devices);
 
     return compatModes;
 }
@@ -923,7 +977,14 @@ static const char *const sbIopPadTitles[] = {
     "SLKA_250.80", // .hack//Infection (Korea)
 };
 
-static int sbNeedsIopPad(config_set_t *configSet)
+// Titles that read their next data too soon when it comes from anything faster than a disc drive. The OPL
+// core's CDVDMAN waits as long as a disc seek before each of their non-contiguous reads
+// (IOPCORE_COMPAT_SEEK_DELAY).
+static const char *const sbSeekDelayTitles[] = {
+    "SLUS_213.86", // Tales of the Abyss (USA): IOP crash in its SPU2 synthesizer module walking onto the field from Kaitzur (#185)
+};
+
+static int sbTitleListed(config_set_t *configSet, const char *const *titles, unsigned int count)
 {
     const char *startup = NULL;
     unsigned int i;
@@ -931,12 +992,22 @@ static int sbNeedsIopPad(config_set_t *configSet)
     if (configSet == NULL || !configGetStr(configSet, CONFIG_ITEM_STARTUP, &startup) || startup == NULL)
         return 0;
 
-    for (i = 0; i < sizeof(sbIopPadTitles) / sizeof(sbIopPadTitles[0]); i++) {
-        if (!strcmp(startup, sbIopPadTitles[i]))
+    for (i = 0; i < count; i++) {
+        if (!strcmp(startup, titles[i]))
             return 1;
     }
 
     return 0;
+}
+
+static int sbNeedsIopPad(config_set_t *configSet)
+{
+    return sbTitleListed(configSet, sbIopPadTitles, sizeof(sbIopPadTitles) / sizeof(sbIopPadTitles[0]));
+}
+
+static int sbNeedsSeekDelay(config_set_t *configSet)
+{
+    return sbTitleListed(configSet, sbSeekDelayTitles, sizeof(sbSeekDelayTitles) / sizeof(sbSeekDelayTitles[0]));
 }
 
 static const struct cdvdman_settings_common cdvdman_settings_common_sample = CDVDMAN_SETTINGS_DEFAULT_COMMON;
@@ -1090,6 +1161,11 @@ int sbPrepare(base_game_info_t *game, config_set_t *configSet, int size_cdvdman,
         settings->flags |= IOPCORE_COMPAT_IOP_PAD;
     }
 
+    // Mode 9 lets any game have the seek delay; the listed titles always get it.
+    if ((compatmask & COMPAT_MODE_9) || sbNeedsSeekDelay(configSet)) {
+        settings->flags |= IOPCORE_COMPAT_SEEK_DELAY;
+    }
+
     settings->mediaLsnCount = 0; // each device leg measures it after sbPrepare; 0 = trust the PVD
     settings->fakemodule_flags = 0;
     settings->fakemodule_flags |= FAKE_MODULE_FLAG_CDVDFSV;
@@ -1121,6 +1197,23 @@ int sbPrepare(base_game_info_t *game, config_set_t *configSet, int size_cdvdman,
     } else {
         configGetInt(configGame, CONFIG_ITEM_PADMACROSETTINGS, &gPadMacroSettings);
     }
+
+#ifdef RETROACHIEVEMENTS
+    // The experimental network gamepad (xeRAbora 2.3.0): with no pad emulator configured, or one
+    // with no port ticked, it gets port 1. Network mode ignores multitap, so a mask with only
+    // multitap-slot bits would leave both ordinary pads unrouted. It works only in a game RA
+    // telemetry follows; elsewhere the emulator finds no gamepad state and hands the real pad back.
+    int netModeSelected = gEnablePadEmu && (gPadEmuSettings & 0xFF) == PADEMU_SOURCE_NET;
+    int enabledPorts = (gPadEmuSettings >> 8) & (netModeSelected ? 0x03 : 0xFF);
+    if (gRANetPad && gRATelemetry && (!gEnablePadEmu || enabledPorts == 0)) {
+        gEnablePadEmu = 1;
+        gPadEmuSettings = PADEMU_SOURCE_NET | (1 << 8);
+    } else if (netModeSelected) {
+        gPadEmuSettings &= ~((1 << 24) | 0xFC00);
+        if (((gPadEmuSettings >> 8) & 0x03) == 0)
+            gPadEmuSettings |= (1 << 8);
+    }
+#endif
 
     if (gEnablePadEmu) {
         settings->fakemodule_flags |= FAKE_MODULE_FLAG_USBD;
@@ -1165,6 +1258,30 @@ int sbPrepare(base_game_info_t *game, config_set_t *configSet, int size_cdvdman,
 void sbUnprepare(void *pCommon)
 {
     memcpy(pCommon, &cdvdman_settings_common_sample, sizeof(struct cdvdman_settings_common));
+}
+
+int sbPrepareDeviceCompat(config_set_t *configSet, struct cdvdman_settings_common *settings, int compatmask, int devices)
+{
+    int effective = sbGetCompatModes(configSet, 0, devices);
+    if (effective == compatmask)
+        return compatmask;
+
+    if (effective & COMPAT_MODE_1)
+        settings->flags |= IOPCORE_COMPAT_ACCU_READS;
+    if (effective & COMPAT_MODE_8)
+        settings->flags |= IOPCORE_COMPAT_ACCU_READS | IOPCORE_COMPAT_SLOW_READS;
+    if (effective & COMPAT_MODE_2)
+        settings->flags |= IOPCORE_COMPAT_ALT_READ;
+    if (effective & COMPAT_MODE_4)
+        settings->flags |= IOPCORE_COMPAT_0_SKIP_VIDEOS;
+    if (effective & COMPAT_MODE_5)
+        settings->flags |= IOPCORE_COMPAT_EMU_DVDDL;
+    if (effective & COMPAT_MODE_6)
+        settings->flags |= IOPCORE_ENABLE_POFF;
+    if (effective & COMPAT_MODE_9)
+        settings->flags |= IOPCORE_COMPAT_SEEK_DELAY;
+
+    return effective;
 }
 
 // Writes the USBLD games of list, except excludeID, to path. 0 only when every entry was written and the
@@ -1379,17 +1496,23 @@ void sbResolvePs1Size(base_game_info_t *game, const char *ps1Root, config_set_t 
 {
     char gamepath[256];
 
-    if (!gSupportBase.configStatSizeEnabled() || game == NULL || ps1Root == NULL || config == NULL || game->sizeMB != 0)
+    if (!gSupportBase.configStatSizeEnabled() || game == NULL || ps1Root == NULL || config == NULL)
+        return;
+    if (game->sizeMB != 0 && (!cueIsCueEntry(game) || game->media != CUE_IMAGE_PENDING))
         return;
 
     if (!strcasecmp(game->extension, ".VCD")) {
-        int len = (int)strlen(ps1Root);
-        snprintf(gamepath, sizeof(gamepath), "%s%s%c%s%s", ps1Root, POPS_FOLDER,
-                 (len > 0 && ps1Root[len - 1] == '\\') ? '\\' : '/', game->name, game->extension);
-        game->sizeMB = sbFileSizeMB(gamepath);
-    } else if (cueIsCueEntry(game))
-        game->sizeMB = cueGameSizeMB(ps1Root, game->name);
-    else
+        if (vcdBuildGamePath(ps1Root, game->name, game->vcdFolder, game->extension, gamepath, sizeof(gamepath)))
+            game->sizeMB = sbFileSizeMB(gamepath);
+    } else if (cueIsCueEntry(game)) {
+        bool measured;
+        const unsigned int sizeMB = cueGameSizeMB(ps1Root, game->name, game->media, measured);
+        if (measured)
+            game->sizeMB = sizeMB;
+        const char *format = cueImageFormat(game);
+        if (format != NULL)
+            configSetStr(config, CONFIG_ITEM_FORMAT, format);
+    } else
         return;
 
     configSetInt(config, CONFIG_ITEM_SIZE, game->sizeMB);
@@ -1397,10 +1520,10 @@ void sbResolvePs1Size(base_game_info_t *game, const char *ps1Root, config_set_t 
 
 config_set_t *sbPopulateConfig(base_game_info_t *game, const char *prefix, const char *sep)
 {
-    return sbPopulateConfigIn(game, prefix, sep, NULL);
+    return sbPopulateConfigIn(game, prefix, sep, NULL, prefix);
 }
 
-config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, const char *sep, const char *cfgDir)
+config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, const char *sep, const char *cfgDir, const char *ps1Root)
 {
     char path[256];
     struct stat st;
@@ -1430,7 +1553,14 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
     config_set_t *config = configAlloc(0, NULL, path);
     if (config == NULL)
         return NULL;
-    int configLoaded = configRead(config); // Does not matter if the config file could be loaded or not.
+    int configLoaded = configRead(config);
+    bool nameReliable = configLoaded || config->readMissing();
+    if (cfgDir == NULL && !isPs1) {
+        if (configLoaded)
+            config->allowEmptyFileRemoval();
+        else
+            config->allowEmptyFileRemovalAfterWrite();
+    }
     if (!configLoaded && cfgDir != NULL) {
         // Nothing saved in cfgDir yet: a CFG that a PC manager put on the device still applies, and the next
         // save goes to cfgDir. The device is never written to.
@@ -1439,8 +1569,10 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
         snprintf(devicePath, sizeof(devicePath), "%sCFG%s%s.cfg", prefix, sep, cfgKey);
         if (config->rename(devicePath)) {
             configLoaded = configRead(config);
+            nameReliable = nameReliable && (configLoaded || config->readMissing());
             config->rename(path);
-        }
+        } else
+            nameReliable = false;
     }
 
     // PS1 rows (both cores): CFG/<title id>.cfg, keyed by the same id the cover art uses (original
@@ -1453,16 +1585,20 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
     // Zero disc IO: the memo answers from the free filename parse or an id the art path already
     // verified in the background, which keeps the CFG Titles all-rows pass from opening disc images.
     if (isPs1) {
-        char idKey[VCD_ID_MAX];
-        if (ps1RowIdCached(game->name, isVcd ? PS1_ROW_VCD : PS1_ROW_CUE, idKey, sizeof(idKey), prefix) && strcmp(idKey, cfgKey) != 0) {
+        char idKey[VCD_ID_MAX] = {0};
+        bool serialReliable = true;
+        if (ps1RowIdCached(game->name, isVcd ? PS1_ROW_VCD : PS1_ROW_CUE, idKey, sizeof(idKey), ps1Root) && strcmp(idKey, cfgKey) != 0) {
             snprintf(path, sizeof(path), "%sCFG%s%s.cfg", prefix, sep, idKey);
             config_set_t *byId = configAlloc(0, NULL, path);
+            serialReliable = false;
             if (byId != NULL) {
-                if (configRead(byId)) {
+                const int loaded = configRead(byId);
+                serialReliable = loaded || byId->readMissing();
+                if (loaded) {
                     bool wasModified = config->modified();
                     for (const config_value_t *v = byId->entries(); v != NULL; v = v->next) {
                         const char *have = NULL;
-                        if (v->key[0] == '#' || (configLoaded && v->key[0] == '$') ||
+                        if (v->key[0] == '#' || ((configLoaded || !nameReliable) && v->key[0] == '$') ||
                             (configGetStr(config, v->key, &have) && have != NULL && have[0] != '\0'))
                             continue;
                         configSetStr(config, v->key, v->val);
@@ -1473,6 +1609,12 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
                 configFree(byId);
             }
         }
+        // The Info worker may reuse this CFG only while its effective serial
+        // remains the same. This is runtime state, never written to disk.
+        if (nameReliable && serialReliable)
+            configSetStr(config, CONFIG_ITEM_PS1_CFG_ID, idKey);
+        else
+            configRemoveKey(config, CONFIG_ITEM_PS1_CFG_ID);
     }
 
     // Get game size if not already set (deferred off the scroll path; see sbConfigStatSizeEnabled). A .VCD (PS1) has
@@ -1567,7 +1709,26 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
     return config;
 }
 
-static void sbCreateFoldersFromList(const char *path, const char **folders)
+// RA watch lists belong at the library root just like CFG and CHT.
+static const char *const basicFolders[] = {"CFG", "THM", "LNG", "ART", "VMC", "CHT", "APPS", "POPS",
+#ifdef RETROACHIEVEMENTS
+                                           "RA",
+#endif
+                                           NULL};
+static const char *const discImgFolders[] = {"CD", "DVD", NULL};
+
+unsigned int sbStandardFolderBit(const char *name)
+{
+    for (int i = 0; basicFolders[i] != NULL; i++)
+        if (!strcmp(name, basicFolders[i]))
+            return 1u << i;
+    for (int i = 0; discImgFolders[i] != NULL; i++)
+        if (!strcmp(name, discImgFolders[i]))
+            return 1u << (16 + i);
+    return 0;
+}
+
+static void sbCreateFoldersFromList(const char *path, const char *const *folders, unsigned int existing)
 {
     int i;
     char fullpath[256];
@@ -1581,6 +1742,8 @@ static void sbCreateFoldersFromList(const char *path, const char **folders)
     }
 
     for (i = 0; folders[i] != NULL; i++) {
+        if (existing & sbStandardFolderBit(folders[i]))
+            continue;
         if (sep != '\0')
             snprintf(fullpath, sizeof(fullpath), "%s%c%s", path, sep, folders[i]);
         else
@@ -1618,24 +1781,18 @@ void sbMakeDirTree(const char *path)
     mkdir(temp, 0777);
 }
 
-void sbCreateFolders(const char *path, int createDiscImgFolders)
+void sbCreateFoldersKnownRoot(const char *path, int createDiscImgFolders, unsigned int existing)
 {
-    const char *basicFolders[] = {"CFG", "THM", "LNG", "ART", "VMC", "CHT", "APPS", "POPS",
-#ifdef RETROACHIEVEMENTS
-                                  // RA watch lists, one <startup>.wl per tracked game. Sits at the
-                                  // root of each activated device exactly like CHT/, per the
-                                  // folders-vs-settings rule: library folders go to the device
-                                  // root, never to the memory card and never to the CWD.
-                                  "RA",
-#endif
-                                  NULL};
-    const char *discImgFolders[] = {"CD", "DVD", NULL};
-
-    sbMakeDirTree(path);
-    sbCreateFoldersFromList(path, basicFolders);
+    sbCreateFoldersFromList(path, basicFolders, existing);
 
     if (createDiscImgFolders)
-        sbCreateFoldersFromList(path, discImgFolders);
+        sbCreateFoldersFromList(path, discImgFolders, existing);
+}
+
+void sbCreateFolders(const char *path, int createDiscImgFolders)
+{
+    sbMakeDirTree(path);
+    sbCreateFoldersKnownRoot(path, createDiscImgFolders, 0);
 }
 
 /*
@@ -1787,10 +1944,47 @@ int sbLoadCheats(const char *path, const char *file, config_set_t *configSet)
     cheatSearchLog[0] = 0;
 
     if (GetCheatsEnabled()) {
-        // CHT/cht.tar -- a flat ustar of <startup>.cht members at a device root -- is probed FIRST,
-        // cross-device (the tar engine's own device order). The CHT kind's tables have shipped inert
-        // in src/tar.c since the art port; this is what finally uses them. The loose
-        // CHT/<startup>.cht below stays the untouched fallback for any tar miss or failure.
+        /*
+          Try lowercase then UPPERCASE (#265). PFS (HDD) is case-sensitive and the BDM FAT drivers do
+          not fold case on lookup either, so a file saved as "<ID>.CHT" -- which is what several
+          published cheat packs ship -- was simply invisible. Both spellings go into the search log so
+          the user is told exactly what was looked for.
+        */
+        static const char *chtExt[] = {"cht", "CHT"};
+        unsigned int ext;
+
+        cheatMode = -1;
+
+        for (ext = 0; ext < sizeof(chtExt) / sizeof(chtExt[0]); ext++) {
+            snprintf(cheatfile, sizeof(cheatfile), "%sCHT/%s.%s", path, file, chtExt[ext]);
+            LOG("Loading Cheat File %s\n", cheatfile);
+            sbCheatLogAppend(cheatfile);
+
+            if ((cheatMode = load_cheats(cheatfile)) >= 0) {
+                LOG("Cheats found\n");
+                sbCheatsSelect(cheatMode, configSet);
+                return cheatMode;
+            }
+
+            // Distinguish absent from unreadable PER CANDIDATE. Probing only the last spelling tried
+            // called an existing-but-broken "<ID>.cht" absent whenever "<ID>.CHT" was missing.
+            errno = 0;
+            int probe = open(cheatfile, O_RDONLY);
+            if (probe >= 0) {
+                close(probe);
+                foundBroken = 1;
+            } else if (errno == EACCES || errno == EBUSY) {
+                // The driver found the file and refused it (SMB: access denied, or held by a dead
+                // session). NOT EIO: SMB answers a MISSING file with -EIO (smbman-ra smb.c, the
+                // default arm after STATUS_OBJECT_NAME_NOT_FOUND), so counting EIO would prompt on
+                // every cheats-for-all-games launch from a share.
+                foundBroken = 1;
+            }
+        }
+
+        // CHT/cht.tar -- a flat ustar of <startup>.cht members at a device root -- comes AFTER the
+        // game's own loose CHT/<startup>.cht, cross-device (the tar engine's own device order). The
+        // kits ship a cht.tar, so a user's own .cht must win over the shipped pack, never be shadowed.
         char member[64];
         if (snprintf(member, sizeof(member), "%s.cht", file) < (int)sizeof(member)) {
             const TarEntryBase *entry = tarFind(TAR_KIND_CHT, member);
@@ -1803,7 +1997,7 @@ int sbLoadCheats(const char *path, const char *file, config_set_t *configSet)
             if (entry == NULL && snprintf(member, sizeof(member), "%s.CHT", file) < (int)sizeof(member))
                 entry = tarFind(TAR_KIND_CHT, member);
             // A member that is there but empty or over the cap is a source that will not load, not "no
-            // cheats". It still falls through, so it never shadows a valid loose CHT/<id>.cht below.
+            // cheats".
             if (entry != NULL) {
                 if (entry->rawSize > 0 && entry->rawSize <= CHT_TAR_MEMBER_MAX) {
                     // rawSize+1: tar members carry no NUL and the parser needs a terminator.
@@ -1822,58 +2016,18 @@ int sbLoadCheats(const char *path, const char *file, config_set_t *configSet)
                         }
                     }
                 }
-                LOG("Error: cht.tar member is empty, too large or failed to load; trying the loose file\n");
+                LOG("Error: cht.tar member is empty, too large or failed to load\n");
                 foundBroken = 1;
             }
         }
 
-        /*
-          Try lowercase then UPPERCASE (#265). PFS (HDD) is case-sensitive and the BDM FAT drivers do
-          not fold case on lookup either, so a file saved as "<ID>.CHT" -- which is what several
-          published cheat packs ship -- was simply invisible. Both spellings go into the search log so
-          the user is told exactly what was looked for.
-        */
-        static const char *chtExt[] = {"cht", "CHT"};
-        unsigned int ext;
-
-        cheatMode = -1;
-
-        for (ext = 0; ext < sizeof(chtExt) / sizeof(chtExt[0]); ext++) {
-            snprintf(cheatfile, sizeof(cheatfile), "%sCHT/%s.%s", path, file, chtExt[ext]);
-            LOG("Loading Cheat File %s\n", cheatfile);
-            sbCheatLogAppend(cheatfile);
-
-            if ((cheatMode = load_cheats(cheatfile)) >= 0)
-                break;
-
-            // Distinguish absent from unreadable PER CANDIDATE. Probing only the last spelling tried
-            // called an existing-but-broken "<ID>.cht" absent whenever "<ID>.CHT" was missing.
-            errno = 0;
-            int probe = open(cheatfile, O_RDONLY);
-            if (probe >= 0) {
-                close(probe);
-                foundBroken = 1;
-            } else if (errno == EACCES || errno == EBUSY) {
-                // The driver found the file and refused it (SMB: access denied, or held by a dead
-                // session). NOT EIO: SMB answers a MISSING file with -EIO (smbman-ra smb.c, the
-                // default arm after STATUS_OBJECT_NAME_NOT_FOUND), so counting EIO would prompt on
-                // every cheats-for-all-games launch from a share.
-                foundBroken = 1;
-            }
-        }
-
-        if (cheatMode < 0) {
-            // Absent everywhere -> "No cheats found" (which cheats-on-for-all-games skips); anything
-            // that existed and failed -> the "failed to load cheats" message, never -ENOENT.
-            if (!foundBroken)
-                cheatMode = -ENOENT;
-            else if (cheatMode == -ENOENT)
-                cheatMode = -EIO;
-            LOG("Error: failed to load cheats\n");
-        } else {
-            LOG("Cheats found\n");
-            sbCheatsSelect(cheatMode, configSet);
-        }
+        // Absent everywhere -> "No cheats found" (which cheats-on-for-all-games skips); anything
+        // that existed and failed -> the "failed to load cheats" message, never -ENOENT.
+        if (!foundBroken)
+            cheatMode = -ENOENT;
+        else if (cheatMode == -ENOENT)
+            cheatMode = -EIO;
+        LOG("Error: failed to load cheats\n");
     }
 
     return cheatMode;
@@ -2357,7 +2511,7 @@ int sbResolveCustomLoaderPath(const char *requested, char *out, int outSize)
     }
 
     // SMB is a real filesystem only after the configured share is open.
-    if (sbTokenStemIs(token, "smb")) {
+    if (LITE_HAS_TCPIP && sbTokenStemIs(token, "smb")) {
         char smbTail[320];
 
         // smb: and smb0: name the one configured share. Do not alias an explicit smb1:/etc.
@@ -2382,7 +2536,7 @@ int sbResolveCustomLoaderPath(const char *requested, char *out, int outSize)
 
     // UDPFS directory mode is likewise an ioman filesystem; explicit use may arm it even when its
     // game page is disabled, provided another network stack has not already claimed SMAP.
-    if (!strcmp(token, "udpfs")) {
+    if (LITE_HAS_TCPIP && !strcmp(token, "udpfs")) {
         if (udpfsEnsureReady(3000) &&
             sbJoinDeviceTail(out, outSize, "udpfs:", tail) && sbFileExists(out))
             return 1;
@@ -2392,7 +2546,7 @@ int sbResolveCustomLoaderPath(const char *requested, char *out, int outSize)
 
     // UDPBD and UDPFS disk-image modes are BDM transports. Their user-facing aliases are converted
     // to the mounted massN: filesystem before the ELF is opened.
-    if (!strcmp(token, "udpbd") || !strcmp(token, "udpfsbd") || !strcmp(token, "udpfsd")) {
+    if (LITE_HAS_TCPIP && (!strcmp(token, "udpbd") || !strcmp(token, "udpfsbd") || !strcmp(token, "udpfsd"))) {
         int protocol = !strcmp(token, "udpbd") ? NET_BOOT_UDPBD : NET_BOOT_UDPFS;
         char root[BDM_DEVICE_ROOT_MAX];
         if (bdmEnsureNetworkSourceModules(protocol, 3000) &&
@@ -3060,7 +3214,7 @@ static void sbHashGame(const char *path, const char *name, const char *ext, cons
             memcpy(root, path, n);
             root[n++] = '/';
             root[n] = '\0';
-            if (snprintf(iso, sizeof(iso), "%sPOPS/%s%s", root, name, ext) < (int)sizeof(iso))
+            if (vcdBuildGamePath(root, name, vcdLocateGameFolder(root, name), ext, iso, sizeof(iso)))
                 ret = raHashVcd(iso, boot, sizeof(boot), hash);
             if (ret == 0)
                 ret = raVcdWatchKey(iso, watchKey, sizeof(watchKey));
@@ -3167,6 +3321,26 @@ int sbHashGameBusy(void)
     return ra_hash_busy;
 }
 
+static void (*ra_menu_action)();
+
+static void sbRaActionWorker()
+{
+    ra_menu_action();
+    ra_hash_busy = 0;
+}
+
+int sbQueueRAAction(void (*action)())
+{
+    if (ra_hash_busy)
+        return 0;
+    ra_hash_busy = 1;
+    ra_menu_action = action;
+    if (ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&sbRaActionWorker)) == IO_OK)
+        return 1;
+    ra_hash_busy = 0;
+    return 0;
+}
+
 int sbHashGameDeferred(const char *path, const char *name, const char *ext, const char *startup, int format)
 {
     if (ra_hash_busy)
@@ -3270,6 +3444,30 @@ void sbAutoLaunchCheckRA(const char *path, const char *name, const char *ext, co
 }
 #endif
 
+// The OPL core writes the OSD history record on every launch (sysLaunchLoaderElf), and a memory card that
+// follows the history (SD2PSX's history tracker) switches to the game's card on that write. Neutrino writes none,
+// so a Neutrino launch left the card where it was whenever the Game ID send did not reach it (the setting off,
+// or an autolaunch, which never loads mmceman). Write the same record here, before the handoff.
+// Not when neutrino.elf or its working directory (a -cwd= in the args) is on a memory card or an MMCE card:
+// the card could switch while Neutrino loads from it.
+static int sbPathOnCard(const char *path)
+{
+    return !strncmp(path, "mc", 2) || !strncmp(path, "mmce", 4);
+}
+
+void sbNeutrinoAddHistory(const char *startup, const char *neutrinoPath, const char *extraArgs)
+{
+    if (startup == NULL || startup[0] == '\0' || neutrinoPath == NULL)
+        return;
+    char workDir[256];
+    if (sbPathOnCard(neutrinoPath) ||
+        (sysNeutrinoWorkDir(neutrinoPath, extraArgs, workDir, sizeof(workDir)) == 0 && sbPathOnCard(workDir))) {
+        LOG("[NEUTRINO] history record not written: Neutrino loads from a card (%s)\n", neutrinoPath);
+        return;
+    }
+    sysAddHistoryRecord(startup);
+}
+
 void sysNeutrinoWarnPadEmu(config_set_t *configSet)
 {
 #ifdef PADEMU
@@ -3289,4 +3487,74 @@ void sysNeutrinoWarnPadEmu(config_set_t *configSet)
 #else
     (void)configSet;
 #endif
+}
+
+// Optical launches belong here with the other external-loader orchestration.
+static int sbNeutrinoRuntimeUsesMx4sio(const char *elf)
+{
+    char root[32], driver[32];
+    int deviceIndex;
+    const char *colon = strchr(elf, ':');
+    if (colon == NULL || (size_t)(colon - elf) + 2 > sizeof(root))
+        return 0;
+
+    size_t rootLength = (size_t)(colon - elf) + 1;
+    memcpy(root, elf, rootLength);
+    root[rootLength++] = '/';
+    root[rootLength] = '\0';
+    return bdmReadDeviceIdentity(root, driver, sizeof(driver), &deviceIndex) >= 0 && bdmDriverIsMx4sio(driver);
+}
+
+int sbLaunchDiscNeutrino(int (*progress)(void), bool esr)
+{
+    char gameid[32];
+    const int probe = sysProbeNeutrinoDisc(progress, esr, gameid, sizeof(gameid));
+    if (probe < 0)
+        return probe;
+    const char *resolved = sbResolveNeutrinoPath(NULL);
+    char elf[320];
+    if (resolved == NULL || strlen(resolved) >= sizeof(elf)) {
+        host::ui().warningId(_STR_DISC_NEUTRINO_MISSING, 6);
+        return SYS_DISC_CANCELLED; // already explained; do not show a second generic error
+    }
+    snprintf(elf, sizeof(elf), "%s", resolved);
+    if (!sysNeutrinoDiscRuntimeReady(elf, esr)) {
+        if (esr)
+            host::ui().warningId(_STR_DISC_ESR_RUNTIME, 6);
+        else
+            host::ui().warningId(_STR_DISC_NEUTRINO_MISSING, 6);
+        return SYS_DISC_CANCELLED;
+    }
+
+    const char *driver = esr ? "esr-disc" : "disc";
+    // Neutrino owns boot discovery. Preflight before MMCE and one-way teardown.
+    if (sysNeutrinoDiscArgsPreflight(elf, esr) < 0)
+        return SYS_DISC_CANCELLED;
+
+    const int mode = host::app().pathToMode(elf);
+    if (!esr && gameid[0] != '\0') {
+        // Identify the runtime before sending GameID: the MMCE switch may use the same SIO2 bus.
+        const int mx4sioRuntime = mode >= BDM_MODE && mode <= BDM_MODE_LAST && sbNeutrinoRuntimeUsesMx4sio(elf);
+        if (mmceSendGameID(gameid, elf, 0) < 0) {
+            // MX4SIO shares SIO2 with MMCE, regardless of the mass slot.
+            if (mx4sioRuntime) {
+                if (mmceGameIdSettle(5000) < 0)
+                    host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
+            } else if (mode == MMCE_MODE || mode == MMCE_MODE1) {
+                // The send watches its target card, but a deferred switch can begin after
+                // that window. Reuse the MMCE-hosted launch's final bounded readiness check.
+                const char *root = mode == MMCE_MODE1 ? "mmce1:/" : "mmce0:/";
+                if (gMmceSupport.waitBeforeHandoff(root))
+                    gMmceSupport.settleAfterSwitch(root);
+            }
+        }
+    }
+    // Keep the loader's mount, not a fictitious ISO/game device. For MC/host
+    // paths with no registered source mode use the Apps-style spare policy.
+    host::app().deinitEx(sbNeutrinoDeinitException(elf), mode >= 0 ? mode : IO_MODE_SELECTED_ALL_SPARE, mode);
+    sysLaunchNeutrino(driver, "", NULL, 0, esr ? 0 : gPS2Logo,
+                      elf, "", gNeutrinoVideoDefault, gNeutrinoGsmCompDefault, 0, -1, NULL);
+    // A failed external handoff cannot return to the already-deinitialized menu.
+    LoadExecPS2("rom0:OSDSYS", 0, NULL);
+    return 0;
 }

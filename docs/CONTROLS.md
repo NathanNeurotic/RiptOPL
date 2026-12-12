@@ -73,11 +73,7 @@ itself, R3 removes the selected entry. See [the Favorites docs](https://nathanne
 On the All Games page R3 stars or unstars the row in place, and on a Recent row it adds the game to
 Favourites; see [Game library](GAME-LIBRARY.md).
 
-**Start** opens the main menu, which also holds **Random Game** (moves the cursor to a random game
-on this page; Cross launches it) and **Drive Status** (free space on every started drive, and
-**Save Diagnostics**; see [Launch diagnostics](LAUNCH-DIAGNOSTICS.md#drive-status-and-diagtxt)) and the
-**File Manager** (Square marks, Triangle shows the actions, L1/R1 turn pages, Circle goes up a folder; see
-[File Manager](FILE_MANAGER.md)).
+**Start** opens the main menu, which holds **Settings**, **Launch PS2 Disc**, **Random Game** (moves the cursor to a random game on this page; Cross launches it), [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) browser and disc actions (in [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) builds), **Start NBD Server** (in builds with NBD), **Drive Status** (free space on every started drive, and **Save Diagnostics**; see [Launch diagnostics](LAUNCH-DIAGNOSTICS.md#drive-status-and-diagtxt)), the **File Manager** (Square marks, Triangle shows the actions, L1/R1 turn pages, Circle goes up a folder; see [File Manager](FILE_MANAGER.md)), **Check for Updates** (in updater builds), **Date and Time**, **About and Credits**, **Exit**, and **Power Off**.
 
 **Select / Refresh** is also the retry for a device page that failed to populate — a network share
 that was not up when RiptOPL started, for example. A USB, MX4SIO, iLink, UDPBD or BDM HDD page whose
@@ -105,11 +101,11 @@ Menus have two states, and the same buttons do different things in each.
 
 | Button | Action |
 |---|---|
-| **Up / Down** | Cycle the value of a list or number |
+| **Left / Right** | Cycle the value of a list or number |
 | **Triangle** | Open the on-screen keyboard on a text field |
 | **Cross** | Accept and stop editing |
 
-This is why Up/Down sometimes moves the cursor and sometimes changes a setting: it depends on whether
+This is why Left/Right sometimes moves the cursor and sometimes changes a setting: it depends on whether
 a control is currently being edited.
 
 A row that cannot be changed right now is drawn at half strength, label included, and a row whose
@@ -126,12 +122,14 @@ reboot-IOP prompt follow that choice too.
 
 | Button | Action |
 |---|---|
-| **L1 / R1** | Move to the previous / next settings screen, keeping what you changed |
-| **Configured confirm button** | OK |
-| **Configured cancel/back button** | Back to the Settings index, keeping what you changed |
+| **Up / Down** | On the category list: previous / next category. In the rows: previous / next row |
+| **L1 / R1** | Previous / next tab of the category, keeping what you changed |
+| **Configured confirm button**, or **Right** on the category list | Into the category's rows; on a row, change it |
+| **Configured cancel/back button** | From the rows back to the category list, keeping what you changed; on the category list, leave Settings |
+| **START** | Save Changes |
 
 Every way off a settings screen keeps your changes, so flipping pages and backing out behave the same.
-Nothing is written until you leave Settings: RiptOPL then asks whether to **Save**, **Exit without
+Nothing is written until you press **START** (Save Changes) or leave Settings: on leaving with unsaved changes RiptOPL asks whether to **Save**, **Exit without
 saving** (the changes last until you restart, but are not saved), or **Continue editing**. A box opened from a settings screen (for example the VCD list options)
 is not a screen of its own — Circle still cancels that box.
 
@@ -150,8 +148,10 @@ Opened with Triangle from any text field.
 | **Start** | Accept and close |
 | **Cancel button** | Discard and close |
 
-Numeric fields use a separate number pad rather than this keyboard. It works the same way, except
-that **Triangle clears the field** there instead of inserting a space.
+Numeric fields use a separate number pad rather than this keyboard. **L1 / R1** move its caret too, and
+Square or the on-screen backspace key delete to its left. The first digit normally replaces the old
+value; move the caret first to edit the existing number instead. Triangle clears the field, and the
+minus key toggles the leading sign when negative values are allowed.
 
 ---
 

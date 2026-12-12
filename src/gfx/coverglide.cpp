@@ -10,8 +10,8 @@
 #include <stdint.h>
 
 #define GLIDE_COVERS   48    // more than any layout shows at once (Grid 7x2 is 14, plus the page that slides out)
-#define GLIDE_RATE     0.16f // NULD's rate while switching
-#define GLIDE_WAVE     2     // frames per step away from the selected game before a cover moves
+#define GLIDE_RATE     0.22f // glide step rate while switching
+#define GLIDE_WAVE     1     // frames per step away from the selected game before a cover moves
 #define GLIDE_WAVE_MAX 10    // steps; so no cover waits more than 20 frames
 #define GLIDE_FRAMES   120   // a glide never runs longer than this, whatever a theme does
 

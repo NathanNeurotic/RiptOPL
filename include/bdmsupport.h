@@ -40,8 +40,6 @@ typedef struct
     char bdmDeviceRoot[BDM_DEVICE_ROOT_MAX]; // Device root used for filesystem access, currently the massN: compatibility root.
     char bdmPrefix[BDM_PREFIX_MAX];          // Full path to the folder where all the games are.
     int bdmULSizePrev;
-    time_t bdmModifiedCDPrev;
-    time_t bdmModifiedDVDPrev;
     int bdmGameCount;
     base_game_info_t *bdmGames;
     // #120: the PS2 (ISO) and PS1 (VCD) views must NOT share one backing store -- BDM was the last
@@ -54,6 +52,7 @@ typedef struct
     // so it can never resurrect the other view's contents. Mirrors mmceGames/mmceVcdGames.
     int bdmPs1GameCount;
     base_game_info_t *bdmPs1Games;
+    int ps1Scanned; // complete PS1 list in this device generation, including an empty list
     int ps1ScanFailed;
     int ps1ScanRetries;
     int ps1RetryPass; // 1 + the view, when this pass is only the PS1 retry for that view; else 0
@@ -66,6 +65,7 @@ typedef struct
     unsigned char ThemesLoaded;
     unsigned char LanguagesLoaded;
     unsigned char FoldersCreated;
+    unsigned char connectScanPending; // first list queued behind the other slot probes
     unsigned char ForceRefresh;
     // Set the first time this slot's massN: root answers Dopen, INDEPENDENTLY of whether the
     // identity ioctl has answered yet. bdmPrefix cannot serve this purpose: it is only written once
@@ -74,12 +74,14 @@ typedef struct
     unsigned char bdmSeenMounted;
 } bdm_device_data_t;
 
+void bdmLoadCoreModules(int forceUsb); // core and USB only, without scheduling optional devices
 void bdmLoadModules(void);
 void bdmLaunchGame(item_list_t *itemList, int id, config_set_t *configSet);
 
 void bdmInitSemaphore();
 void bdmSetAutoLaunch(int enabled);
-void bdmEnumerateDevices();
+// boot: initAllSupport's boot pass, which always queues the driver pass (bdmdevices.cpp says why).
+void bdmEnumerateDevices(int boot);
 
 void bdmResolveLBA_UDMA(bdm_device_data_t *pDeviceData);
 int bdmHDDIsPresent(u32 timeoutMs);
@@ -140,9 +142,10 @@ int bdmModeIsATA(int mode);                        // 1 if this BDM mode slot is
 int bdmModeIsUDPBD(int mode);                      // 1 if this BDM mode slot is the UDPBD block device
 int bdmModeIsReadOnly(int mode);                   // 1 if this BDM mode slot does not keep what is written (MODE_FLAG_READ_ONLY)
 int bdmIsReadOnlyPath(const char *path);           // 1 if a "massN:..." path is on such a device
-// Core of a UDPBD / UDPFS game (block device, or UDPFS Files): 1 = Neutrino (its default), 0 = the OPL
-// core (only its own <OPL> key).
-int bdmNetBlockCoreLoader(config_set_t *configSet);
+// RA editions require a per-game <OPL> choice for UDPFS (Files and Image).
+bool bdmNetRequiresExplicitOpl(int protocol);
+int bdmNetBlockCoreLoader(config_set_t *configSet, int protocol);
+int bdmDefaultCoreForMode(int mode);
 // Native-core verdict (NATIVE_VMC_*) on an open VMC: one extent covering the card, below sector `limit`.
 int bdmCheckNativeVmcLayout(int iop_fd, int size_mb, u64 limit, u64 *start_lba, int *fragments);
 
@@ -228,5 +231,6 @@ int bdmReadDriverName(int dir, char *driverName, int driverNameLength);
  * private bdm_device_data_t, which a background rescan rewrites.
  */
 int bdmModeIsSIO2(int mode);
+void bdmScanStatus(char *out, int size);
 const char *bdmModeMountedRoot(int mode); // "massN:" of a mounted, identified BDM slot, else NULL
 #endif

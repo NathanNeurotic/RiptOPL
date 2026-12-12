@@ -23,6 +23,11 @@ jobs:
           persist-credentials: false
       - name: Install release-definition dependency
         run: python3 -m pip install -r requirements.txt
+      - name: Check Neutrino compatibility modes and moving-archive detection
+        run: |
+          python3 .github/scripts/test_neutrino_compat_modes.py
+          python3 .github/scripts/test_accurate_read_rate.py
+          python3 .github/scripts/test_neutrino_watch_digest.py
       - name: Check reset argument bounds and failure lifecycle
         run: |
           python3 .github/scripts/test_reset_arg_bounds.py
@@ -37,11 +42,18 @@ jobs:
           python3 .github/scripts/test_pad_hook_cache.py
           python3 .github/scripts/test_pad_pattern_bounds.py
           python3 .github/scripts/test_foreground_settings_config.py
+          python3 .github/scripts/test_settings_tab_rumble.py
           python3 .github/scripts/test_config_prefetch_generation.py
           python3 .github/scripts/test_release_publication.py
           python3 .github/scripts/test_riptoplite.py
           python3 .github/scripts/test_game_size_fallback.py
           python3 .github/scripts/test_ps1_duplicates.py
+          python3 .github/scripts/test_info_size_ps1.py
+          python3 .github/scripts/test_mmce_boot_wildcard.py
+          python3 .github/scripts/test_ps1_retrogem_metadata.py
+          python3 .github/scripts/test_retrogem_ember.py
+          python3 .github/scripts/test_ember_disc_selection.py
+          python3 .github/scripts/test_ember_scan_missing_core.py
           python3 .github/scripts/test_list_cfg_text.py
           python3 .github/scripts/test_menu_crash_catcher.py
           python3 .github/scripts/test_config_save_integrity.py
@@ -68,8 +80,11 @@ jobs:
           done
       - name: Check C++ Coverflow page navigation
         run: python3 .github/scripts/test_page_animation.py
-      - name: Check RA-only Mode 6 snapshot handler and registration retries
-        run: python3 .github/scripts/test_ra_mode6.py
+      - name: Check IGR stack placement and achievement snapshot fallback
+        run: |
+          python3 .github/scripts/test_igr_stack_placement.py
+          python3 .github/scripts/test_ra_mode6.py
+          python3 .github/scripts/test_igr_no_stack.py
       - name: Check UDP NIC reservation, DEV9 failure/retry and queued IP conflict notice
         run: python3 .github/scripts/test_network_parity_922.py
       - name: Check the USB storage driver with two drives at once, an offline drive and a read cut short
@@ -85,7 +100,9 @@ jobs:
       - name: Check POPS UDPFS configuration and multi-volume rollback failures
         run: |
           python3 .github/scripts/test_pops_udpfs.py
+          python3 .github/scripts/test_pops_numbered_folders.py
           python3 .github/scripts/test_pops_pathmap.py
+          python3 .github/scripts/test_lwnbd_start.py
           python3 .github/scripts/test_udpfs_library_launch.py
           python3 .github/scripts/test_ul_scan_integrity.py
       - name: Check VMC preservation and BDM allocation recovery
@@ -130,7 +147,9 @@ jobs:
       - name: Check HDD mini autolaunch resolves a proven HDL row before handoff
         run: python3 .github/scripts/test_hdd_mini_autolaunch.py
       - name: Check Automatic Refresh never suppresses a source's first list population
-        run: python3 .github/scripts/test_autorefresh_initial_population.py
+        run: |
+          python3 .github/scripts/test_autorefresh_initial_population.py
+          python3 .github/scripts/test_idle_refresh.py
       - name: Check that background music never holds audsrv across an open-ended wait
         run: python3 .github/scripts/test_audio_threads.py
       - name: Check that background music survives a card that loses the file's descriptor
@@ -203,6 +222,8 @@ jobs:
         run: python3 .github/scripts/test_smb2_negotiate_retry.py
       - name: Check the in-game SMB2 logon sends the menu's user, domain and NTLMv2 AV pairs, the server's target name included, and computes its proof from the same credentials (fake server)
         run: python3 .github/scripts/test_smb2_logon_parity.py
+      - name: Check the SMB share list from a real server's 9-share reply, and that the menu's share array is DMA-aligned
+        run: python3 .github/scripts/test_smb_share_list.py
       - name: Check the in-game SMB2 reader's UTF-8 to UTF-16 conversion (tests/smb2-live/utf16.c)
         run: |
           cc -fsanitize=address,undefined -fno-sanitize-recover=undefined -g -O1 -Wall -Wno-unused-parameter \
@@ -219,6 +240,7 @@ jobs:
           python3 .github/scripts/test_zso_read_errors.py
           python3 .github/scripts/test_searchfile_init_bounds.py
           python3 .github/scripts/test_smb1_reply_resync.py
+          python3 .github/scripts/test_smb1_reconnect_des.py
       - name: Check the in-game NFS reader against PS2-Servers' NFS server, writes allowed and refused, and NFS launches through device-smb.c (tests/nfs-live)
         run: |
           # PS2-Servers v0.9.3 (its NFS server, PR 303), outside the workspace so no tree scan sees it.
@@ -246,6 +268,8 @@ jobs:
         run: python3 .github/scripts/test_theme_text_room.py
       - name: Check the GameCountText follows the list count, not only the selected game
         run: python3 .github/scripts/test_game_count_refresh.py
+      - name: Check the main-menu clock stays opt-in and off the frame loop
+        run: python3 .github/scripts/test_date_time_text.py
       - name: Check native console i.LINK ID parsing and launch isolation
         run: python3 .github/scripts/test_console_ilink_id.py
       - name: Check native launch patch-zone restore and consecutive console IDs
@@ -268,6 +292,8 @@ jobs:
         run: python3 .github/scripts/test_game_parental_lock.py
       - name: Check Neutrino VMC fragment budget recovery and Beat Down title compat defaults
         run: python3 .github/scripts/test_issues_830_831.py
+      - name: Check OPL core launch separates fragment-map failure, empty file and fragmentation
+        run: python3 .github/scripts/test_native_frag_diagnostics.py
       - name: Check opt-in CJK glyph fallback and home directory resolution
         run: python3 .github/scripts/test_cjk_font_fallback.py
       - name: Check opt-in [PS1]/[PS2] game-type list labels and app item preservation
@@ -299,12 +325,21 @@ jobs:
           python3 .github/scripts/test_cnf_missing_equals.py
       - name: Check RA snapshot scheduling and transmission retries
         run: python3 .github/scripts/test_ra_sender.py
+      - name: Check RA opt-in settings and card gating
+        run: python3 .github/scripts/test_ra_cards_setting.py
       - name: Check xeRAbora 2.1 watch-list parsing, EE budgets and Neutrino RA handoff
         run: |
           python3 .github/scripts/test_ra_runtime_budget.py
           python3 .github/scripts/test_neutrino_ra.py
       - name: Check per-game RetroAchievements off and the launch-time first contact
         run: python3 .github/scripts/test_ra_game_off.py
+      - name: Check RA launch resources, optional network startup, SMAP PHY and transmit bounds
+        run: |
+          for t in launch_resources module_startup smap_phy smap_tx_wait receive_frame chunk_integrity \
+                   ingame_events identify client_mode menu_link support_check badge_rows badge_smb_fallback ps1 \
+                   language_isolation upstream_client xerabora_browser; do
+            python3 ".github/scripts/test_ra_$t.py"
+          done
 
   bdm-host-tests:
     runs-on: ubuntu-24.04
@@ -326,6 +361,10 @@ jobs:
           python3 .github/scripts/test_vmc_past_2tb_ata.py
       - name: Check the exFAT free-space scan steps over full bitmap bytes and sectors with the same result
         run: python3 .github/scripts/test_exfat_bitmap_scan.py
+      - name: Check FAT32 and exFAT names list as UTF-8 and reach POPSTARTER in its driver's code page
+        run: |
+          python3 .github/scripts/test_ember_fatfs_images.py
+          python3 .github/scripts/test_fat_oem_name.py
       - name: Check Default Menu HDD Games opens an exFAT or FAT32 internal drive's page
         run: python3 .github/scripts/test_default_page_internal_drive.py
       - name: Check the IOP module address check reports a pair that points outside its module
@@ -336,6 +375,8 @@ jobs:
         run: python3 .github/scripts/test_fatfs_free_run_wrap.py
       - name: Check a seek in a one-piece exFAT file lands on the right bytes
         run: python3 .github/scripts/test_fatfs_contiguous_seek.py
+      - name: Check the per-game seek delay waits only on reads more than 32 sectors away
+        run: python3 .github/scripts/test_seek_delay.py
       - name: Check the game-list sort keeps the old order in O(n log n)
         run: python3 .github/scripts/test_menu_sort.py
       - name: Check a failed first PS2 scan runs once and names the folder

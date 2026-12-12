@@ -73,6 +73,9 @@ void Gui::init()
     frameHook_ = nullptr;
     terminate_ = false;
     initComplete_ = false;
+    mainLoopStarted_ = false;
+    guiThreadId_ = GetThreadId();
+    pendingToastId_ = -1;
     queueSema_.init_count = 1;
     queueSema_.max_count = 1;
     queueSema_.option = 0;
@@ -89,6 +92,7 @@ void Gui::init()
 
 void Gui::shutdown()
 {
+    mainLoopStarted_ = false;
     ambient_.shutdown();
     plasma_.shutdown();
 
@@ -122,9 +126,19 @@ void Gui::startFrame()
     guiFrameId++;
 }
 
-void Gui::endFrame()
+bool Gui::tryStartHandoffFrame()
 {
-    rmEndFrame();
+    // A missed progress frame must not prevent the next worker completion check.
+    if (!lockReady_ || PollSema(lockSema_) < 0)
+        return false;
+    rmStartFrame();
+    guiFrameId++;
+    return true;
+}
+
+void Gui::endFrame(bool updaterWait)
+{
+    rmEndFrame(updaterWait);
     gFrames.endFrame();
 
     unlock();
@@ -144,9 +158,12 @@ void Gui::reloadScreenExtents()
     rmGetScreenExtents(&gGuiScreenWidth, &gGuiScreenHeight);
 }
 
-void Gui::drawBackground()
+void Gui::drawBackground(bool animate)
 {
-    plasma_.draw(gTheme->bgColor, gTheme->plasBlendColor, gGuiScreenWidth, gGuiScreenHeight);
+    if (animate)
+        plasma_.draw(gTheme->bgColor, gTheme->plasBlendColor, gGuiScreenWidth, gGuiScreenHeight);
+    else
+        plasma_.drawStill(gGuiScreenWidth, gGuiScreenHeight);
 }
 
 void Gui::drawAmbientEffects()
@@ -282,7 +299,7 @@ void Gui::handleOp(struct gui_update_t *item)
                 item->menu.menu->last = tail;
             }
 
-            if (!item->menu.menu->remindLast)
+            if ((!item->menu.preserveSelection && !item->menu.menu->remindLast) || item->menu.menu->current == NULL)
                 item->menu.menu->current = item->menu.menu->submenu;
 
             item->menu.menu->pagestart = item->menu.menu->current;
@@ -331,11 +348,12 @@ void Gui::pollPads()
     cacheTickArt();
 
     // Per-game background music: switches track once the highlight has settled on a game.
-    bgmFocusTick(&cacheHasPendingArt);
+    bgmFocusTick(&cacheHasPendingArt, &artIndexMayExistCached);
 }
 
 void Gui::mainLoop()
 {
+    mainLoopStarted_ = true;
     gNotifications.reset();
     gNotifications.check(true, true);
 
@@ -372,6 +390,7 @@ void Gui::mainLoop()
         // something the user just asked for), independent of gEnableNotifications.
         gNotifications.drawRA();
 #endif
+        showPendingToast();
         gNotifications.drawToast();
 
         // handle deferred operations
@@ -389,6 +408,8 @@ void Gui::mainLoop()
         menuWatchStep(MENUWATCH_FRAME_HOOK);
         if (frameHook_)
             frameHook_();
+        if (gScreens.inMain())
+            menuQueueUdpfsTitle();
     }
 }
 
@@ -478,6 +499,9 @@ void Gui::updateScreenScale()
 
 void Gui::showToast(const char *text, int iconId)
 {
+    if (GetThreadId() != guiThreadId_ || !initComplete_ || !mainLoopStarted_)
+        return;
+
     gNotifications.setToast(text, iconId);
     startFrame();
     show();
@@ -486,19 +510,52 @@ void Gui::showToast(const char *text, int iconId)
     endFrame();
 }
 
+void Gui::showToastId(int strId)
+{
+    if (GetThreadId() == guiThreadId_ && initComplete_ && mainLoopStarted_) {
+        // Settings draws its own frames, including the toast, after the action returns.
+        gNotifications.setToast(_l(strId), -1);
+    } else {
+        // A boot/theme worker must leave both localization and drawing to the GUI.
+        pendingToastId_ = strId;
+    }
+}
+
+void Gui::showPendingToast()
+{
+    if (!initComplete_ || pendingToastId_ < 0)
+        return;
+
+    DIntr();
+    const int strId = pendingToastId_;
+    pendingToastId_ = -1;
+    EIntr();
+    if (gEnableNotifications)
+        gNotifications.setToast(_l(strId), -1);
+}
+
 // The C-style entry points other files use.
-void guiInit(void) { gGui.init(); }
+void guiInit(void)
+{
+    // DateTimeText (gfx) draws the Date and Time page's local time; the zone logic lives up here in the UI.
+    thmSetClockSource(&guiClockLocalNow);
+    thmSetTemperatureSource(&guiConsoleTemperature);
+    gGui.init();
+}
 void guiEnd() { gGui.shutdown(); }
 void guiLock(void) { gGui.lock(); }
 void guiUnlock(void) { gGui.unlock(); }
 void guiStartFrame(void) { gGui.startFrame(); }
-void guiEndFrame(void) { gGui.endFrame(); }
+bool guiTryStartHandoffFrame() { return gGui.tryStartHandoffFrame(); }
+void guiEndFrame(bool updaterWait) { gGui.endFrame(updaterWait); }
 void guiShow() { gGui.show(); }
 void guiShowToast(const char *text, int iconId) { gGui.showToast(text, iconId); }
+void guiShowToastId(int strId) { gGui.showToastId(strId); }
 void guiDrawToast(void) { gNotifications.drawToast(); }
-void guiDrawBGPlasma() { gGui.drawBackground(); }
+void guiDrawBGPlasma(bool animate) { gGui.drawBackground(animate); }
 void guiDrawAmbientEffects() { gGui.drawAmbientEffects(); }
 void guiPlayLaunchTransition() { gGui.playLaunchTransition(); }
+void guiFadeViewContent(int fadeOut) { gGui.fadeViewContent(fadeOut != 0); }
 void guiReloadScreenExtents() { gGui.reloadScreenExtents(); }
 void guiMainLoop(void) { gGui.mainLoop(); }
 void guiSetFrameHook(gui_callback_t cback) { gGui.setFrameHook(cback); }

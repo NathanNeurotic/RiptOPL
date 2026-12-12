@@ -14,6 +14,7 @@ import zipfile
 
 from build_edition import EDITIONS, ROOT, edition_display_name, git, kit_archive_name, update_channel
 from install_ports import download
+import cheat_pack
 
 spec = importlib.util.spec_from_file_location("app_packager", ROOT / ".github/scripts/package_release_app.py")
 app = importlib.util.module_from_spec(spec)
@@ -21,9 +22,97 @@ spec.loader.exec_module(app)
 
 
 ORBIT_PIN = ROOT / "third_party/orbit-neutrino/release.json"
+NEUTRINO_COMPANIONS = ROOT / "ship/neutrino"
 # Every RiptOPL ELF embeds the smb2man driver over usmb2 (MIT), so its licence text travels
 # with every kit, bundle and standalone loader download, the way the RA kit carries mbedTLS's.
 USMB2_LICENCE = ROOT / "modules/network/smb2man/usmb2/LICENSE"
+
+
+def validate_neutrino_ilink_pair(destination):
+    """Require both upstream modules without modifying the companion's bytes."""
+    for module in ("IEEE1394_bd_mini.irx", "iLinkman.irx"):
+        path = destination / "modules" / module
+        if not path.is_file() or path.stat().st_size == 0:
+            raise ValueError(f"neutrino/modules/{module} is missing or empty")
+
+
+def stage_neutrino_icon(destination):
+    """Give the companion folder its supplied PS2 Browser icon set if none came from upstream."""
+    icon_sys = destination / "icon.sys"
+    if icon_sys.exists():
+        return
+    for filename in ("icon.sys", "list.icn", "del.icn"):
+        shutil.copyfile(NEUTRINO_COMPANIONS / filename, destination / filename)
+
+
+def _neutrino_version(destination, neutrino_archive, ra=False, pin=None):
+    if ra and pin:
+        return pin["tag"]
+    version_file = destination / "version.txt"
+    if version_file.is_file():
+        for line in version_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+            line = line.strip()
+            if line:
+                return line
+    stem = neutrino_archive.name
+    for suffix in (".7z", ".zip"):
+        if stem.endswith(suffix):
+            stem = stem[:-len(suffix)]
+            break
+    return stem.removeprefix("neutrino_")
+
+
+def stage_neutrino_companions(destination, neutrino_archive, ra=False, pin=None):
+    """Replace the bundled udpfs_server folder with a .url shortcut and stage SAS/OPL metadata."""
+    shutil.rmtree(destination / "udpfs_server", ignore_errors=True)
+    version = _neutrino_version(destination, neutrino_archive, ra=ra, pin=pin)
+    if ra:
+        url = f"https://github.com/{pin['repository']}/releases/tag/{pin['tag']}"
+        title = "[RTE] NEUTRINO RA"
+        full_title = f"Neutrino RA {version}"
+        release = "RetroAchievements"
+        developer = "github.com/danielnuld"
+        source = f"github.com/{pin['repository']}"
+        description = (
+            "NULD (formerly ORBIT) Neutrino RA runtime based on Neutrino by Maximus32 "
+            "and xeRAbora by hacan359."
+        )
+        notes = "RetroAchievements Neutrino runtime launched by RiptOPL-RA; not standalone."
+    else:
+        url = "https://github.com/ps2max32/neutrino/releases"
+        title = "[RTE] NEUTRINO"
+        full_title = f"Neutrino {version}"
+        release = "Official"
+        developer = "github.com/ps2max32"
+        source = "github.com/ps2max32/neutrino"
+        description = (
+            "A neutrino is a particle with almost zero mass, and that's what this device emulator's "
+            "primary goal is. To have almost 0 mass when emulating devices to maximize compatibility."
+        )
+        notes = "Device emulator runtime launched by a front-end such as RiptOPL; not standalone."
+    (destination / "udpfs_server.url").write_text(f"[InternetShortcut]\nURL={url}\n", encoding="utf-8")
+    pbt = app.replace_pbt_fields((NEUTRINO_COMPANIONS / "APPINFO.PBT").read_text(encoding="utf-8"), {
+        "TITLE": title,
+        "VERSION": version,
+        "AUTHOR": developer,
+        "DESC": description,
+        "ELF": "",
+        "SAS": "NEUTRINO",
+    })
+    (destination / "APPINFO.PBT").write_text(pbt, encoding="utf-8")
+    if not (destination / "title.cfg").exists():
+        cfg = app.replace_cfg_fields((NEUTRINO_COMPANIONS / "title.cfg").read_text(encoding="utf-8"), {
+            "title": title,
+            "boot": "neutrino.elf",
+            "Title": full_title,
+            "Version": version,
+            "Release": release,
+            "Developer": developer,
+            "Description": description,
+            "Notes": notes,
+            "Source": source,
+        })
+        (destination / "title.cfg").write_text(cfg, encoding="utf-8")
 
 
 def stage_orbit(archive, destination, pin):
@@ -59,13 +148,12 @@ def stage_orbit(archive, destination, pin):
         "NULD (formerly ORBIT) Neutrino RA runtime by Daniel (danielnuld), based on Neutrino by Maximus32\n"
         "and xeRAbora's protocol by hacan359. AFL-3.0; see LICENSE.\n"
         f"Source: https://github.com/{pin['repository']}/tree/{pin['source_commit']}/third_party/neutrino-igr\n"
-        "Pinned release and archive SHA-256: see ORBIT-RA.json.\n", encoding="utf-8")
+        "Pinned release and archive SHA-256: see ORBIT-RA.json.\n", encoding="utf-8", newline="\n")
     (destination / "RA-EDITION-NEUTRINO.txt").write_text(
         "THIS neutrino/ FOLDER BELONGS TO THE RIPTOPL RETROACHIEVEMENTS EDITION.\n"
         "\n"
         f"It is NULD's (formerly ORBIT) RA-Neutrino {pin['tag']}: Neutrino v1.8.0 with the achievement agent\n"
-        "(raagent.irx). Only modules/iLinkman.irx and modules/IEEE1394_bd_mini.irx are replaced,\n"
-        "by RiptOPL's i.LINK pair, as in the standard kit. It is NOT the standard RiptOPL Neutrino:\n"
+        "(raagent.irx), unchanged, including its own i.LINK pair. It is NOT the standard RiptOPL Neutrino:\n"
         "keep this folder with the RA loader (APPS/APP_RIPTOPL-RA) and the standard one with the standard loader.\n"
         "\n"
         "Every Neutrino launch in the RA edition uses this runtime, so upstream changes made\n"
@@ -158,6 +246,7 @@ def package(edition, neutrino_archive, orbit_archive=None, compiler=None):
             stage_orbit(orbit_archive, kit / "neutrino", pin)
             neutrino_archive = orbit_archive
         else:
+            pin = None
             extractor = shutil.which("7z") or shutil.which("7za")
             if not extractor:
                 raise ValueError("7z is required for the upstream Neutrino archive")
@@ -171,24 +260,28 @@ def package(edition, neutrino_archive, orbit_archive=None, compiler=None):
                 if line.startswith(("Symbolic Link = ", "Hard Link = ")):
                     raise ValueError("Neutrino archive contains a link")
             subprocess.run([extractor, "x", "-y", "-o" + str(kit / "neutrino"), str(neutrino_archive)], check=True, stdout=subprocess.DEVNULL)
+        stage_neutrino_icon(kit / "neutrino")
+        stage_neutrino_companions(kit / "neutrino", neutrino_archive, ra=options["ra"], pin=pin)
         shutil.copyfile(ROOT / "ship/neutrino/bsd-udpfsbd.toml", kit / "neutrino/config/bsd-udpfsbd.toml")
-        # i.LINK: Neutrino's own IEEE1394_bd_mini.irx loses its login after an IOP reset (original
-        # #1018). Replace it AND its manager with RiptOPL's builds -- the pair the ELF embeds; the
-        # manager carries the TX cancellation, alarm and receive-FIFO fixes, so the driver alone leaves
-        # them out (original 00bc8e5). Refuse to package if upstream stopped shipping the files
-        # bsd-ilink.toml loads.
-        for module, key in (("IEEE1394_bd_mini.irx", "ilink_bd_sha256"), ("iLinkman.irx", "ilink_manager_sha256")):
-            ilink = kit / "neutrino/modules" / module
-            ours = built / module
-            if not ilink.is_file() or not ours.is_file() or hashlib.sha256(ours.read_bytes()).hexdigest() != manifest[key]:
-                raise ValueError(f"cannot replace neutrino/modules/{module} (upstream file or RiptOPL build missing)")
-            shutil.copyfile(ours, ilink)
-        shortcuts = {name: name for name in ("PS2-Servers.url", "OrbitPS2-Manager.url", "OPL-PS1-AIO-Converter-GUI.url", "PS2RD-CHT-Manager.url")}
+        # i.LINK: the kit keeps Neutrino's own iLinkman.irx and IEEE1394_bd_mini.irx (stock PS2SDK builds,
+        # like the pair the menu and Ember load). RiptOPL's modified pair used to replace them, and with it
+        # a drive the stock pair finds was not found (FifthFox, i.LINK). Refuse to package if upstream
+        # stopped shipping the files bsd-ilink.toml loads.
+        validate_neutrino_ilink_pair(kit / "neutrino")
+        shortcuts = {name: name for name in (
+            "PS2-Servers.url", "OrbitPS2-Manager.url", "OPL-PS1-AIO-Converter-GUI.url",
+            "PS2RD-CHT-Manager.url", "PFS2-HDD-Manager.url",
+        )}
         shortcuts["android-udpfs-server.url"] = "udpfs-server.url"
+        if options["ra"]:
+            shortcuts["xeRAbora.url"] = "xeRAbora.url"
         for target, source in shortcuts.items():
             shutil.copyfile(ROOT / "tools/pc" / source, kit / target)
-        if options["ra"]:
-            (kit / "xeRAbora.url").write_text("[InternetShortcut]\nURL=https://github.com/hacan359/xerabora/releases/tag/v2.2.0\n", encoding="utf-8")
+        # Standard kits: the cheat pack (OPL-Widescreen-Cheats plus PCSX2's game patches as opt-in cheats,
+        # tools/cheat_pack.py) in the device's CHT/ folder. The RA editions apply those patches themselves.
+        if not options["ra"]:
+            pins = json.loads(cheat_pack.PINS.read_text(encoding="utf-8"))
+            manifest["cheat_pack"] = cheat_pack.build(kit / "CHT", *cheat_pack.fetch(pins), pins, cheat_pack.fetch_masters(pins))
         display = edition_display_name(options)
         args = SimpleNamespace(package=str(kit), source_elf=str(elf), app_name=app_name, elf_name=elf_name,
             title=display, pbt_title=display,

@@ -87,7 +87,9 @@ const char *const elementsType[ELEM_TYPE_COUNT] = {
     "Coverflow",
     "PSBBNFlow",
     "SaveIcon",
-    "Grid"};
+    "Grid",
+    "DateTimeText",
+    "TemperatureText"};
 
 static void validateBackgroundElems(const char *themePath, config_set_t *themeConfig, theme_t *theme, theme_elems_t *mainElems, theme_elems_t *infoElems)
 {
@@ -184,6 +186,7 @@ static int thmIsFavKindFamily(theme_t *theme, theme_elems_t *elems)
 }
 
 static int loadedFontSize = FONT_SIZE_DEFAULT; // the size gTheme's list geometry was computed for
+static int loadedShowTemperature;              // the Console Temperature setting gTheme's text rooms were computed for
 
 static int isFilteredDecoratorCoverImage(theme_t *theme, mutable_image_t *gameImage)
 {
@@ -637,7 +640,7 @@ static void thmAutoFitElem(config_set_t *themeConfig, theme_element_t *elem, con
 {
     static const int selfPlaced[] = {ELEM_TYPE_BACKGROUND, ELEM_TYPE_COVERFLOW, ELEM_TYPE_PSBBN_FLOW, ELEM_TYPE_GRID};
     // The renderer narrows these elements' glyphs, not their boxes: narrow the box to match.
-    static const int textBoxes[] = {ELEM_TYPE_ATTRIBUTE_TEXT, ELEM_TYPE_STATIC_TEXT, ELEM_TYPE_GAME_COUNT_TEXT, ELEM_TYPE_MENU_TEXT, ELEM_TYPE_ITEMS_LIST, ELEM_TYPE_ITEM_TEXT};
+    static const int textBoxes[] = {ELEM_TYPE_ATTRIBUTE_TEXT, ELEM_TYPE_STATIC_TEXT, ELEM_TYPE_GAME_COUNT_TEXT, ELEM_TYPE_DATE_TIME_TEXT, ELEM_TYPE_TEMPERATURE_TEXT, ELEM_TYPE_MENU_TEXT, ELEM_TYPE_ITEMS_LIST, ELEM_TYPE_ITEM_TEXT};
     char key[64];
     const char *value;
 
@@ -692,6 +695,12 @@ static int addGUIElem(const char *themePath, config_set_t *themeConfig, theme_t 
                 elems->needsItemConfig = 1;
                 elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_STATIC_TEXT, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, theme->textColor, theme->fonts[0]);
                 initGameCountText(themePath, themeConfig, theme, elem, name);
+            } else if (!strcmp(elementsType[ELEM_TYPE_DATE_TIME_TEXT], type)) {
+                elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_DATE_TIME_TEXT, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, theme->textColor, theme->fonts[0]);
+                initDateTimeText(themePath, themeConfig, theme, elem, name);
+            } else if (!strcmp(elementsType[ELEM_TYPE_TEMPERATURE_TEXT], type)) {
+                elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_TEMPERATURE_TEXT, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, theme->textColor, theme->fonts[0]);
+                initTemperatureText(themePath, themeConfig, theme, elem, name);
             } else if (!strcmp(elementsType[ELEM_TYPE_ATTRIBUTE_IMAGE], type)) {
                 elems->needsItemConfig = 1;
                 elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_ATTRIBUTE_IMAGE, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, gDefaultCol, theme->fonts[0]);
@@ -1111,6 +1120,8 @@ static void thmSetColors(theme_t *theme)
 
     memcpy(theme->bgColor, gDefaultBgColor, 3);
     memcpy(theme->plasBlendColor, gDefaultPlasBlendColor, 3);
+    memcpy(theme->panelColor, gDefaultPanelColor, 3);
+    theme->panelColorSet = gPanelColorSet;
     theme->textColor = GS_SETREG_RGBA(gDefaultTextColor[0], gDefaultTextColor[1], gDefaultTextColor[2], 0x80);
     theme->uiTextColor = GS_SETREG_RGBA(gDefaultUITextColor[0], gDefaultUITextColor[1], gDefaultUITextColor[2], 0x80);
     theme->titleColor = GS_SETREG_RGBA(gDefaultTitleColor[0], gDefaultTitleColor[1], gDefaultTitleColor[2], 0x80);
@@ -1389,6 +1400,7 @@ static int thmLoad(const char *themePath)
 
     newT->useDefault = 1;
     newT->usedHeight = 480;
+    newT->panelOpacity = 100;
     thmSetColors(newT);
     newT->mainElems.first = NULL;
     newT->mainElems.last = NULL;
@@ -1557,6 +1569,12 @@ static int thmLoad(const char *themePath)
     thmViewGetColor(themeConfig, viewPrefix, "bg_color", newT->bgColor);
     // absent key leaves the thmSetColors default (settings picker value; black out of the box)
     thmViewGetColor(themeConfig, viewPrefix, CONFIG_OPL_PLAS_BLEND_COLOR, newT->plasBlendColor);
+    // The boxes behind menus and lists: a colour of the theme's own, and how solid they are. The user's
+    // Menu Box Opacity applies on top of the theme's.
+    if (thmViewGetColor(themeConfig, viewPrefix, CONFIG_OPL_PANEL_COLOR, newT->panelColor))
+        newT->panelColorSet = 1;
+    if (thmViewGetInt(themeConfig, viewPrefix, CONFIG_OPL_PANEL_OPACITY, &intValue))
+        newT->panelOpacity = intValue < 0 ? 0 : (intValue > 100 ? 100 : intValue);
 
     unsigned char color[3];
     if (thmViewGetColor(themeConfig, viewPrefix, "text_color", color))
@@ -1711,20 +1729,41 @@ static int thmLoad(const char *themePath)
             break;
     }
 
-    // First start with busy icon
-    const char *themePath_temp = themePath;
-    int customBusy = 0;
-    for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
-        if (thmLoadResource(&newT->textures[i], i, themePath_temp, GS_PSM_CT32, newT->useDefault) >= 0)
-            customBusy = 1;
-        else {
-            if (customBusy)
+    // Keep the theme's busy icon when it has a drawable animation.
+    newT->loadingIconCount = 0;
+    if (newT->loadingIcon) {
+        const char *themePath_temp = themePath;
+        int customBusy = 0;
+        for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
+            if (thmLoadResource(&newT->textures[i], i, themePath_temp, GS_PSM_CT32, newT->useDefault) >= 0)
+                customBusy = 1;
+            else {
+                if (customBusy)
+                    break;
+                else
+                    themePath_temp = NULL;
+            }
+        }
+        // Count only the contiguous drawable frames, not failed texture loads.
+        for (int id = LOAD0_ICON; id < i && newT->textures[id].Mem != NULL; id++)
+            newT->loadingIconCount++;
+    }
+
+    // Handoff must remain visible even if the theme omits LoadingIcon or disables default pictures.
+    // Load the embedded frames now, not while tearing down devices. The theme owns these slots as usual.
+    if (newT->loadingIconCount == 0) {
+        newT->loadingIconHandoffOnly = true;
+        for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
+            if (newT->textures[i].Mem != NULL)
+                rmReleaseTexture(&newT->textures[i]);
+            memset(&newT->textures[i], 0, sizeof(newT->textures[i]));
+        }
+        for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
+            if (texLoadInternal(&newT->textures[i], i) < 0 || newT->textures[i].Mem == NULL)
                 break;
-            else
-                themePath_temp = NULL;
+            newT->loadingIconCount++;
         }
     }
-    newT->loadingIconCount = i;
 
     // Customizable icons
     int customIndex = 0, customIndexCount = 0;
@@ -1857,6 +1896,7 @@ static int thmLoad(const char *themePath)
         gridReleaseGlyphs();
     gTheme = newT;
     loadedFontSize = gFontSize;
+    loadedShowTemperature = gShowTemperature;
     gGridSidebarOpen = 0;
     gGridSidebarCursor = NULL;
     psbbnFlowReset();
@@ -1868,7 +1908,7 @@ static int thmLoad(const char *themePath)
 
 int thmRefreshFontSize(void)
 {
-    if (gTheme == NULL || loadedFontSize == gFontSize)
+    if (gTheme == NULL || (loadedFontSize == gFontSize && loadedShowTemperature == gShowTemperature))
         return 0;
 
     // Font changes only alter geometry. Keep artwork and disk-theme resources in place.
@@ -1880,10 +1920,13 @@ int thmRefreshFontSize(void)
         for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
             if (elem->type == ELEM_TYPE_ITEMS_LIST && elem->extended != NULL)
                 itemsListFit((items_list_t *)elem->extended, elem->height);
+            else if (elem->type == ELEM_TYPE_TEMPERATURE_TEXT)
+                thmTemperatureReserve(elem);
         }
         thmComputeTextRooms(family);
     }
     loadedFontSize = gFontSize;
+    loadedShowTemperature = gShowTemperature;
     return 1;
 }
 
@@ -2023,8 +2066,10 @@ void ThemeCatalog::reinit(const char *path)
         // The displayed theme's files just went away with its device: drop to the built-in default.
         // Honor thmLoad's abandon-and-retry (#120): commit the default id only if the swap happened,
         // else keep the old id so the still-displayed theme and the saved config stay consistent.
-        if (thmLoad(NULL) == 0)
+        if (thmLoad(NULL) == 0) {
             themeId_ = 0;
+            bgmInvalidateDefault();
+        }
     } else if (themeId_ != 0) {
         // Active theme untouched (a theme on another device): keep it. gTheme
         // needs no reload -- its loaded resources are unaffected by the removed entries.
@@ -2059,7 +2104,10 @@ int ThemeCatalog::setGuiValueLocked(int themeID, int reload)
             if (loadResult != 0)
                 return 0;
 
-            themeId_ = themeID;
+            if (themeId_ != themeID) {
+                themeId_ = themeID;
+                bgmInvalidateDefault();
+            }
             return 1;
         } else if (themeId_ == 0) {
             /* Re-apply the edited gDefault*Color values to the LIVE theme when the theme itself is

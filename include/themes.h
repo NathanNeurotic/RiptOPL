@@ -56,6 +56,9 @@ typedef struct
     // Background: the cache entry of the last game art it drew, kept on screen while the next game's art loads
     int lastCacheId;
     int lastUid;
+    int lastMode;
+    int lastItemId;
+    int infoArtworkHoldFrame;
 
     // Background of a main page with User Wallpaper on: the theme's picture, drawn instead of defaultTexture (and
     // of the plasma). Owned by the theme (theme_t::wallpaper), never freed here.
@@ -204,6 +207,9 @@ typedef struct theme
 
     unsigned char bgColor[3];
     unsigned char plasBlendColor[3]; // plasma gradient LOW end (theme key plasma_blend_color); default black = historical look
+    unsigned char panelColor[3];     // the boxes behind menus and lists, when panelColorSet (theme key panel_color)
+    int panelColorSet;               // 0: the boxes are the background colour as dark glass (the original look)
+    int panelOpacity;                // percent of the boxes' usual opacity (theme key panel_opacity, 0-100)
     u64 textColor;
     u64 uiTextColor;
     u64 selTextColor;
@@ -296,8 +302,9 @@ typedef struct theme
     theme_element_t *itemsList;
     theme_element_t *loadingIcon;
     int loadingIconCount;
-    int bdmIndexFixed;  // has its own five-dot BdmIndex pictures (Index_0) but none for fewer devices
-    int logoFrameCount; // count of contiguous animated boot-logo frames (0 = use single LOGO_PICTURE)
+    bool loadingIconHandoffOnly; // built-in fallback, not part of the theme's menu overlay
+    int bdmIndexFixed;           // has its own five-dot BdmIndex pictures (Index_0) but none for fewer devices
+    int logoFrameCount;          // count of contiguous animated boot-logo frames (0 = use single LOGO_PICTURE)
 
     GSTEXTURE textures[TEXTURES_COUNT];
     int fonts[THM_MAX_FONTS]; //!< Storage of font handles for removal once not needed
@@ -337,6 +344,14 @@ enum {
 int thmGlyphSetParse(const char *name); // glyph_set=theme|builtin|standard|white; anything else is THEME
 int thmGlyphSetFor(int themeSet);       // the set drawn: the user's pick, else the theme's
 void thmGlyphSetRefresh(void);
+// DateTimeText reads local {year, month, day, hour, minute, second} through this (the UI's Date and Time zone); 0 = unreadable.
+void thmSetClockSource(int (*source)(int t[6]));
+// TemperatureText reads the console's temperature in tenths of a degree Celsius through this; 0 = unreadable.
+void thmSetTemperatureSource(int (*source)(int *tenths));
+// The clock (Interface > Clock) and temperature (Interface > Console Temperature) texts as the theme elements show
+// them, read at most every 2 s (the clock every 1/4 s with seconds) and every 5 s. "" when off or unreadable. GUI thread.
+const char *thmClockText(void);
+const char *thmTemperatureText(void);
 int thmHintToken(int iconId);                          // THM_HINT_* of a hint, by its button
 int thmHintParse(const char *list, int *out, int max); // "run,info menu" -> tokens, each once; returns the count
 int thmHintRank(const theme_t *theme, int token);      // its place in hints_order; every unnamed hint shares the last          // GUI thread, under guiLock: swap the glyphs when the pick changed
@@ -390,6 +405,8 @@ int thmCanCycleView(void);
 // app or PS1 row on a mixed page looks in its own kind's cover cache. Never asks for a load: the game launch
 // animation draws it while the art worker is held.
 GSTEXTURE *thmResidentCover(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row);
+bool thmPrepareInfoArtwork(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row);
+void thmPrefetchViewArtwork(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row, bool info);
 /* Cover Shape: crops a row's cover art (art, not a placeholder) to the box it is drawn in, aspect its width / height
    (thmCoverAspect of the element drawing it), until thmCoverCropEnd. Under Mixed it crops only PSBBN art (square). */
 float thmCoverAspect(const theme_element_t *coverElem);

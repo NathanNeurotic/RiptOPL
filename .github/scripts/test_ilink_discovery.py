@@ -52,6 +52,9 @@ HARNESS = r"""
 #include <string.h>
 #include <setjmp.h>
 #include "sbp2_disk.h"
+#ifdef SBP2_DIAG_TAG0
+struct SBP2Diag sbp2Diag; /* the menu driver's bring-up readout */
+#endif
 #define MAX_DEVICES 5
 #define WEF_AND 1
 #define WEF_CLEAR 2

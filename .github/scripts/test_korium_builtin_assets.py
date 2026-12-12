@@ -60,7 +60,11 @@ assert '!strcmp(cfgPattern, "SCRn")' in elems
 # The single unified built-in cfg carries all four views, uses the PSBBN fonts and info page, and keeps Colors editable.
 cfg = read("misc/conf_theme_OPL.cfg")
 assert "font1=builtin:roboto" in cfg and "font13=builtin:ripflow" in cfg, "misc/conf_theme_OPL.cfg"
-assert "value=RiptOPL" in cfg and "attribute=#Name" in cfg and "pattern=SCRn" in cfg, "misc/conf_theme_OPL.cfg"
+assert "attribute=#Name" in cfg and "pattern=SCRn" in cfg, "misc/conf_theme_OPL.cfg"
+# No RiptOPL name text drawn on the theme itself (#585): the corner blocks stay, switched off, so the slots do not move.
+assert "value=RiptOPL" not in cfg, "misc/conf_theme_OPL.cfg must not draw the RiptOPL name"
+for block in ("main4", "info4", "coverflow.main5", "psbbn.main3", "grid.main5"):
+    assert re.search(r"^%s:\n\tenabled=0\n" % re.escape(block), cfg, re.M), block + " must stay present and switched off"
 assert "coverflow.main4:" in cfg and "psbbn.main2:" in cfg and "grid.main4:" in cfg, "misc/conf_theme_OPL.cfg must declare all views"
 assert not re.search(r"^(?:(?:list|coverflow|psbbn|grid)\.)?(?:bg|text|ui|sel|title)_color=", cfg, re.M), "misc/conf_theme_OPL.cfg must keep Colors picker editable"
 

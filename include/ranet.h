@@ -6,7 +6,21 @@ struct sockaddr_in;
 #include "modules/network/udpfs_ministack/include/mstack_xchg.h" /* the mstack: link */
 
 // Ceiling for the watch list one ask can bring in (src/sources/ranet.cpp).
-constexpr int RA_MAX_BYTES = (24 * 1024); // 4,096 direct entries, 512 PS2 nodes, headers and hash
+constexpr int RA_MAX_BYTES = (24 * 1024);       // 4,096 direct entries, 512 PS2 nodes, headers and hash
+constexpr int RA_PATCH_REPLY_MAX = (33 * 1024); // Includes up to 1,024 patch entries.
+
+struct RaPatchKind
+{
+    unsigned int bit;
+    char name[48];
+};
+
+struct RaPatchRequest
+{
+    unsigned int host;
+    unsigned int checksum;
+    unsigned int kinds;
+};
 
 // The menu-side PC client exchange (src/sources/ranet.cpp): discovery, the
 // hash -> watch-list ask, the telemetry network bring-up and the link test.
@@ -28,7 +42,8 @@ public:
        Older PC clients report only the total, so info2 is then just
        "76 achievements". */
     int askPc(const char *hash, const char *serial, const char *savepath,
-              char *info, int infosz, char *info2, int info2sz);
+              char *info, int infosz, char *info2, int info2sz, const RaPatchRequest *patch = NULL);
+    int patchKinds(const char *serial, unsigned int checksum, unsigned int *host, RaPatchKind *out);
 
     /* Brings the menu network up for a telemetry launch. */
     void launchNetworkUp();
@@ -68,6 +83,9 @@ public:
        wait RA_TRY rounds (3 s) waits RA_TRY_LAUNCH (1.5 s). A PC on the LAN answers in well under
        that, so only an absent PC client costs less. Off again with 0. */
     void quickFirstContact(int on) { quickTries_ = on ? RA_TRY_LAUNCH : 0; }
+    /* The network gamepad's hello: the broadcast, then the configured host when one is set,
+       both on port. Returns how many it filled (1 or 2). */
+    static int helloTargets(struct sockaddr_in to[2], int port);
 
 private:
     static constexpr int RA_TRY = 12;
@@ -94,7 +112,7 @@ private:
 
     /* Alignment is mandatory: DMA delivery rule 1 in ranet.cpp. */
     char rx_[2048] __attribute__((aligned(64)));
-    unsigned char wl_[RA_MAX_BYTES];
+    unsigned char wl_[RA_PATCH_REPLY_MAX];
     mstack_xchg_req_t xreq_ __attribute__((aligned(64)));
     mstack_xchg_reply_t xreply_ __attribute__((aligned(64)));
     unsigned int replyIP_ = 0; // last responder, network order; not yet verified
@@ -122,5 +140,12 @@ int raCaduceusPage(const char *request, unsigned int serial, char *out, int size
 int raNetXeraboraIdentify(const char *hash, const char *serial, unsigned int *host, char *title, int titlesz, int *count);
 int raNetHttpGet(unsigned int host, int port, const char *path, char *buf, int max, int *length);
 int raNetTcpRecv(int sock, void *aligned, int max);
+
+/* The network gamepad in the menu (xeRAbora 2.3.0, experimental): a listener that starts with the
+   loader when the setting is on and stops before a game, an IOP reset or a network teardown, and
+   the buttons it last heard in libpad order (0 once the PC has been quiet for half a second). */
+void raNetPadMenuStart(void);
+void raNetPadMenuStop(void);
+unsigned int raNetPadMenuButtons(void);
 
 #endif

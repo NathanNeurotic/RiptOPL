@@ -21,7 +21,7 @@ def function(source: Path, start: str, next_decl: str) -> str:
 
 
 smb2man_source = ROOT / "modules/network/smb2man/smb2man.c"
-socket_calls = function(smb2man_source, "static int smb2man_wait_ms", "// SMB 2.x signing")
+socket_calls = function(smb2man_source, "static int smb2man_wait_ms", "// Signing, with the in-game reader's hashing")
 assert "#include \"usmb2/usmb2.c\"" in smb2man_source.read_text(encoding="utf-8")
 assert "#define read(a, b, c)  smb2man_sock_read(a, b, c)" in smb2man_source.read_text(encoding="utf-8")
 
@@ -93,17 +93,18 @@ int main(void)
 net_wait = function(
     ROOT / "src/sources/netsupport.cpp",
     "int NetSupport::waitValidState(",
-    "int NetSupport::waitValidLinkState()",
+    "int NetSupport::waitValidLinkState(int waitSeconds)",
 )
 net = function(
     ROOT / "src/sources/netsupport.cpp",
-    "int NetSupport::initApplyConfig()",
-    "int NetSupport::applyNetConfig()",
+    "int NetSupport::initApplyConfig(int waitSeconds)",
+    "int NetSupport::applyNetConfig(int waitSeconds)",
 )
 
 net_harness = r'''
 #include <cassert>
 #include <cstdio>
+#include <initializer_list>
 #define LOG(...) ((void)0)
 #define ERROR_ETH_LINK_FAIL 501
 #define ERROR_ETH_DHCP_FAIL 502
@@ -127,16 +128,16 @@ static int WaitSema(int) { wait_calls++; return 0; }
 static int link_always_down() { return 0; }
 
 struct NetSupport {
-    int waitValidState(int (*checkingFunction)(void));
-    int initApplyConfig();
-    int waitValidLinkState() { return 0; }
+    int waitValidState(int (*checkingFunction)(void), int waitSeconds);
+    int initApplyConfig(int waitSeconds);
+    int waitValidLinkState(int waitSeconds) { assert(waitSeconds == 10 || waitSeconds == 30); return 0; }
     int applyNetifConfig() {
         attempts++;
         if (failures_left-- > 0) return -7;
         return 0;
     }
     int applyIpConfig() { return 0; }
-    int waitValidDhcpState() { return 0; }
+    int waitValidDhcpState(int waitSeconds) { assert(waitSeconds == 10 || waitSeconds == 30); return 0; }
 };
 '''
 
@@ -147,21 +148,28 @@ int main()
     /* If SetAlarm fails, the real waitValidState must not enter WaitSema. */
     alarm_fail = 1;
     alarm_registrations = wait_calls = deleted_semas = 0;
-    assert(support.waitValidState(&link_always_down) == -1);
+    assert(support.waitValidState(&link_always_down, 10) == -1);
     assert(alarm_registrations == 1 && wait_calls == 0 && deleted_semas == 1);
+    alarm_fail = 0;
+    // Different calls must carry independent budgets, with no extra cycle.
+    for (int seconds : {0, 5, 10, 30, 10}) {
+        alarm_registrations = wait_calls = deleted_semas = 0;
+        assert(support.waitValidState(&link_always_down, seconds) == -1);
+        assert(alarm_registrations == seconds && wait_calls == seconds && deleted_semas == 1);
+    }
     gNetworkStartup = attempts = 0;
     failures_left = 100;
-    assert(support.initApplyConfig() == ERROR_ETH_LINK_FAIL);
+    assert(support.initApplyConfig(10) == ERROR_ETH_LINK_FAIL);
     assert(gNetworkStartup == ERROR_ETH_LINK_FAIL && attempts == 3);
 
     gNetworkStartup = attempts = 0;
     failures_left = 2;
-    assert(support.initApplyConfig() == 0);
+    assert(support.initApplyConfig(10) == 0);
     assert(attempts == 3);
 
     gNetworkStartup = attempts = 0;
     failures_left = 0;
-    assert(support.initApplyConfig() == 0);
+    assert(support.initApplyConfig(10) == 0);
     assert(attempts == 1);
     std::puts("network link-mode retries: PASS");
     return 0;
@@ -188,4 +196,32 @@ def run(compiler: str, suffix: str, source: str) -> None:
 
 run(os.environ.get("CC", "cc"), "c", sock_harness + socket_calls + sock_main)
 run(os.environ.get("CXX", "c++"), "cpp", net_harness + net_wait + net + net_main)
+# RA's first-contact check may start networking before rmInit() during PSBBN
+# autolaunch. Compile the actual renderer accessor against a minimal mode table.
+renderer = (ROOT / "src/gfx/renderman.cpp").read_text(encoding="utf-8")
+start = renderer.index("unsigned char Renderer::getHsync(void)")
+end = renderer.index("\n}", start) + 2
+renderer_hsync = renderer[start:end]
+run(os.environ.get("CXX", "c++"), "cpp", r'''
+#include <cassert>
+enum { RM_VMODE_AUTO, NUM_RM_VMODES = 3 };
+struct Mode { unsigned char hsync; };
+static const Mode rm_mode_table[NUM_RM_VMODES] = {{16}, {16}, {31}};
+struct Renderer {
+    short vmode_ = -1;
+    unsigned char getHsync(void);
+};
+''' + renderer_hsync + r'''
+int main() {
+    Renderer renderer;
+    assert(renderer.getHsync() == 16);
+    renderer.vmode_ = 2;
+    assert(renderer.getHsync() == 31);
+    renderer.vmode_ = -1;
+    assert(renderer.getHsync() == 16);
+    renderer.vmode_ = NUM_RM_VMODES;
+    assert(renderer.getHsync() == 16);
+    return 0;
+}
+''')
 print("smb2 menu wait bounds: all passed")

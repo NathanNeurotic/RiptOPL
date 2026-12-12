@@ -276,7 +276,7 @@ Findings the tests surfaced (1 and 2 fixed afterwards, with regression tests; 3 
 
 ## 13. Phase 4b/4c status
 - **4b `LaunchServices`** (`host::launch()`): `system.cpp` no longer includes cheatman/rawatch/gsm/discsupport; the feature-derived ee_core
-  fields (cheat list, PS2RD image, RetroAchievements watch list + work area, GSM) are filled by `fillCoreConfig()` in `src/app/host.cpp`.
+  fields (cheat list, PS2RD image, [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) watch list + work area, GSM) are filled by `fillCoreConfig()` in `src/app/host.cpp`.
   `warningId()` lets `system` raise translated toasts without touching the language tables.
 - **4c theme/UI split:** the hint-row helpers (`guiDrawIconAndText`, `guiDrawIconAndLiteralText`, `guiAlignMenuHints`,
   `guiAlignSubMenuHints`) moved from `gui.cpp` to `src/gfx/uidraw.cpp` (graphics layer; they only need textures, fonts, the renderer and the
@@ -490,7 +490,7 @@ as `AppSource` keep the phase-5 lazy placement-new `xxxInstance()` idiom):
 - BDM glue: `BdmBoot` (bdmboot.h), `BdmLauncher` + `NeutrinoLauncher` (bdmlauncher.h / neutrinolauncher.h -- the 17h
   "not done" launcher split), `BdmSupport` (bdmsupportcore.h). bdmdevices.cpp was already stateless (its state lives in
   bdmsupport.cpp/bdmint.h) and needed no class.
-- RetroAchievements: `RaWatch`, `Ranet`, `RaBadge`, `RetroGEM` in their existing headers; `RaHash` stays file-local in
+- [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)): `RaWatch`, `Ranet`, `RaBadge`, `RetroGEM` in their existing headers; `RaHash` stays file-local in
   rahash.cpp because test_ra_disc.py strips includes and compiles the whole file.
 What stayed free, throughout: every test-pinned body (the python scrapers extract by exact `name(` signature and compile it
 against host stubs), ioPutRequest/alarm function-pointer thunks, pure helpers with no state, and the shared bdmint.h globals.

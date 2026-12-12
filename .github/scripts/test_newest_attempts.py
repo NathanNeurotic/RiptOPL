@@ -34,7 +34,7 @@ class NewestAttemptsTests(unittest.TestCase):
         for name in ("rolling-release.yml",):
             text = (WORKFLOWS / name).read_text()
             for artifact in ("name: variant-${{ matrix.target.edition }}-${{ matrix.target.configuration }}",
-                             "name: ${{ matrix.target.edition }}-${{ matrix.target.device }}",
+                             "name: lite-batch-${{ matrix.target.batch }}",
                              "name: release-${{ matrix.target.edition }}"):
                 self.assertIn(artifact + "-attempt${{ github.run_attempt }}\n", text, name)
             self.assertNotIn("path: dist/downloaded\n", text, name)

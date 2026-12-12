@@ -119,5 +119,13 @@ and the manager recovery corrections. No physical-console acceptance yet.
    retry. A readable non-SBP-2 device and the local node are ignored. Both the native/bundled
    Neutrino pair and the POPStarter pair are covered by test_ilink_discovery.py.
 
+9. Bring-up readout (struct SBP2Diag in src/include/sbp2_disk.h, sbp2Diag in src/sbp2_driver.c): the
+   bus-reset thread notes how far its last pass got (nodes on the bus, SBP-2 units, the step the
+   last unit reached and its result, the last LOGIN pointer write's result and the LOGIN status
+   quadlet). Nothing in the driver reads it and no decision depends on it. The diagnostic build's
+   menu finds the block by its two tag words and prints it on the boot screen's iLink line, so one
+   photo says where a drive that is not found stops. Menu/in-game driver only; the POPSTARTER copy
+   does not carry it. test_ilink_diag_readout.py covers the reader.
+
 RE-VENDOR: fetch the files above from the new pin, clang-format 12, then re-apply LOCAL CHANGES and
 update the pin. Keep test_ilink_bd_reset.py passing.

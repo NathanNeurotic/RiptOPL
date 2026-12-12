@@ -28,12 +28,16 @@ Settings row, the page it is on and the key it is saved under, see
 | Network Connectivity | Off (no network adapter or network games until you choose Manual or Auto) | Settings → Game Sources |
 | SMB Version | SMB2/3 (a settings file from before this row counts as SMBv1) | Settings → Network |
 | NFS Export, NFS Writes | `/`, and Off (read only) | Settings → Network, while Protocol is NFS |
+| Ember Export | Empty (Ember games come from the NFS Export) | Settings → Network, while Protocol is NFS |
+| Ember Share | Empty (Ember games come from the Share) | Settings → Network, while Protocol is SMB |
 | Automatic VMC creation | Off | Settings → Game Launching |
 | All Games List | Off | Settings → Game Sources |
-| Show Hidden Games | Off | Settings → Game Sources |
+| Show Hidden Games | Off | Settings → Library → Lists |
 | Sort Games | A to Z (an out-of-range saved value also reads as A to Z) | Settings → Interface |
-| Button Glyphs | Theme (the theme's own glyphs, or its `glyph_set` key) | Settings → Theme Settings → Button Glyphs |
+| Button Glyphs | White on a fresh install, so every screen's button pictures match. A saved choice, Theme included (the theme's own glyphs, or its `glyph_set` key), is kept | Settings → Theme Settings → Button Glyphs |
 | List Title and Description | Theme (as the theme shows them, or its `list_cfg_text` key) | Settings → Theme Settings → List Title and Description |
+| Clock | Off | Settings → Theme Settings → Clock |
+| Console Temperature | Off | Settings → Theme Settings → Console Temperature |
 | GameID barcode | PS1 half On, PS2 half Off (shown as *On (POPSTARTER only)*) | Settings → Interface |
 
 Background music still needs a playable configured/default track. An enabled

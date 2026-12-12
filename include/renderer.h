@@ -16,7 +16,7 @@ public:
     void invalidateTexture(GSTEXTURE *txt);
     void unloadTexture(GSTEXTURE *txt);
     void startFrame(void);
-    void endFrame(void);
+    void endFrame(bool updaterWait);
     void discardFrame(void);
     void init();
     int setMode(int force);
@@ -36,6 +36,8 @@ public:
     // Fade everything drawn after this call to alpha/0x80 and draw it `rise` virtual pixels lower (0x80, 0 = off).
     void setFade(u8 alpha, float rise);
     void setDisplayOffset(int x, int y);
+    // Interface > CRT Filter: scanlines over the finished menu frame, just before endFrame.
+    void drawCrtFilter(void);
     void setAspectRatio(enum rm_aratio dar);
     int wideScale(int x);
     int wideDisplay() const;
@@ -83,6 +85,7 @@ private:
     u8 hires_ = 0;
     u8 wakeCount_ = 0;
     int vsyncId_ = -1;
+    int renderThread_ = -1; // GUI thread, even when the I/O worker applies a saved video mode
     // The thread gsKit_hires_init_screen raised to priority 2, and the priority it had before (-1: none).
     int hiresThread_ = -1;
     int hiresPriority_ = -1;

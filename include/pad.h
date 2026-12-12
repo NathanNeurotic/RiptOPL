@@ -67,4 +67,9 @@ void padGetRightStick(int *x, int *y); // -128..127 each way; 0, 0 in the dead z
 /** Debug HUD: reports detected actuators and alignment status for pad 0 and pad 1. */
 void padGetActuatorDiag(int *act0, int *aligned0, int *act1, int *aligned1);
 
+/** A second source of buttons (libpad order, a set bit pressed) OR'd into every poll, such as the
+ * RetroAchievements network gamepad; NULL removes it. Registered from above, so the pad layer
+ * knows nothing of the network. */
+void padSetRemoteSource(unsigned int (*source)(void));
+
 #endif
