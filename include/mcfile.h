@@ -34,14 +34,14 @@ int mcfWriteAll(int fd, const void *buf, int len);
 int mcfEnsureDir(const char *path);
 
 // Replace a small file, keeping the old one if the new write fails:
-//   mcf_backup_t b; mcfBackup(&b, path); ...write path...; mcfFinish(&b, ok);
+//   mcf_backup_t b; mcfBackup(&b, path); if (!b.usable) return error; ...write path...; mcfFinish(&b, ok);
 // mcfFinish(.., 0) puts the old bytes back (or removes the new file when there was none).
 typedef struct
 {
     char path[256];
     void *data;
     int size;   // -1: there was no old file
-    int usable; // 0: the old file could not be kept, so a failure only removes the new one
+    int usable; // 0: do not open for writing, the old file could not be backed up
 } mcf_backup_t;
 void mcfBackup(mcf_backup_t *b, const char *path);
 void mcfFinish(mcf_backup_t *b, int ok);
