@@ -108,6 +108,8 @@ static int removes;
 static struct dirent fakeEnt;
 static DIR *stub_opendir(const char *path)
 {
+    if (strstr(path, "/GAMES.BIN") || strstr(path, "/icon.sys"))
+        abort(); /* an unreliable directory probe must never see these files */
     if (strchr(path, '/') != NULL)
         return NULL; /* a folder-browsing probe of a file: not a folder, and not counted */
     opens++;
@@ -281,7 +283,11 @@ int main(void)
     gEnableFolderNav = 1;
     sbListCacheFirstRead(4, 0);
     opens = 0;
+    dvdNames[dvdCount++] = "GAMES.BIN";
+    dvdNames[dvdCount++] = "icon.sys";
     sbReadList(&list, "mass4:", "", &fsize, &count);
+    dvdCount -= 2;
+    check(count == 6, "cache and card metadata must never appear as folders");
     check(opens == 2, "folder browsing on: the folders are read");
     gEnableFolderNav = 0;
 

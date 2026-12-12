@@ -67,7 +67,7 @@ u32 tarRead(TarKind, const TarEntryBase *, void *, u32) { return 0; }
 int texLoadFromMemory(GSTEXTURE *, const void *, u32) { return -1; }
 void texPrepareArtForDisplay(GSTEXTURE *, int) {}
 int texArtAlias(const char *, char *, int) { return 0; }
-void texSetLoadAbortFlag(volatile int *, bool) {}
+void texSetLoadAbortFlag(volatile int *) {}
 void texFree(GSTEXTURE *texture)
 {
     free(texture->Mem);

@@ -178,7 +178,6 @@ typedef struct
 
 static volatile int *gTexAbortFlag;
 static int gTexAbortThreadId = -1;
-static bool gTexSio2;
 
 static texture_t internalDefault[TEXTURES_COUNT] = {
     {LOAD0_ICON, "load0", &load0_png},
@@ -421,9 +420,8 @@ static int texLoadAbortRequested(void)
     return gTexAbortFlag != NULL && gTexAbortThreadId == GetThreadId() && *gTexAbortFlag != 0;
 }
 
-void texSetLoadAbortFlag(volatile int *abortRequested, bool sio2)
+void texSetLoadAbortFlag(volatile int *abortRequested)
 {
-    gTexSio2 = sio2;
     gTexAbortFlag = abortRequested;
     gTexAbortThreadId = abortRequested != NULL ? GetThreadId() : -1;
 }
@@ -1270,10 +1268,10 @@ int texArtAlias(const char *stem, char *out, int outSize)
 // this; theme images stay on texDiscoverLoad's single .png probe.
 int texDiscoverArt(GSTEXTURE *texture, const char *path)
 {
-    // Use the bus captured at enqueue. Never reclassify a live slot on the
-    // worker. MX4SIO can open a PNG on FAT without listing the entire ART
-    // directory over the pad bus. MMCE and other mass devices stay indexed.
-    const bool direct = gTexSio2 && gTexAbortThreadId == GetThreadId() && !strncmp(path, "mass", 4);
+    // All massN: devices use FAT/exFAT. Its case-insensitive lookup can open
+    // the requested PNG directly, without making every tab wait for a cold
+    // ART directory walk on a USB stick, MX4SIO or internal drive.
+    const bool direct = !strncmp(path, "mass", 4);
     char filePath[256];
     int result;
 

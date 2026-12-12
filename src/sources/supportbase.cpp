@@ -431,7 +431,10 @@ static int scanForISO(char *path, char type, struct game_list_t **glist, struct 
                 // passes card-mode bits verbatim), so confirm it is a directory with an opendir probe
                 // rather than trusting the dirent flag. Leading-dot entries ("."/".."/hidden) are
                 // skipped. Folders go on the separate folderlist so the cache never sees them.
-                if (folderlist != NULL && dirent->d_name[0] != '.') {
+                // Some MMCE firmware even accepts dopen on a file. Never
+                // offer the loader's cache or the card icon as a game folder.
+                if (folderlist != NULL && dirent->d_name[0] != '.' &&
+                    strcasecmp(dirent->d_name, "games.bin") && strcasecmp(dirent->d_name, "icon.sys")) {
                     size_t dnlen = strlen(dirent->d_name);
                     if (dnlen <= ISO_GAME_NAME_MAX && base_path_len + 1 + dnlen < sizeof(fullpath)) {
                         strcpy(fullpath + base_path_len + 1, dirent->d_name);
