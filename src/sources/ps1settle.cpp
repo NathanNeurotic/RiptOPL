@@ -50,6 +50,7 @@ unsigned int gScanGeneration;
 
 volatile int gPending = 0;
 volatile int gSliceQueued = 0;
+int gIdleAtQueue = 0;
 
 // Totals of one background run (from the first deferred row to the last one read), for DIAG.TXT.
 int gRunRead = 0, gRunIds = 0, gRunSlices = 0;
@@ -128,7 +129,7 @@ void dropRows(const char *cachePath)
     }
 }
 
-bool changed(const SettleRoot *root)
+bool settleDeviceChanged(const SettleRoot *root)
 {
     return !strncmp(root->cachePath, "mass", 4) && root->generation != bdmGetGeneration();
 }
@@ -137,7 +138,7 @@ void finishBatch(ps1_id_cache_t *cache, const SettleRoot *root)
 {
     if (cache == NULL)
         return;
-    if (changed(root))
+    if (settleDeviceChanged(root))
         ps1CacheDiscard(cache);
     else if (ps1CacheCloseKeep(cache) != 0)
         LOG("[PS1] could not write %s\n", root->cachePath);
@@ -152,20 +153,26 @@ void settleSlice(void)
     int ids = 0;
     // A press resets the GUI's idle count. Stop at the next row then: the menu wants the device (MMCE and MX4SIO
     // share SIO2 with the pads, and a cover read waits for the device), and the next idle stretch carries on.
+    // Input may already have arrived while the request was waiting to run.
     const int idleAtStart = guiInactiveFrames;
+    if (idleAtStart < gIdleAtQueue) {
+        gSliceQueued = 0;
+        return;
+    }
 
     gRunSlices++;
     while (gHead != NULL && !ioAbortRequested() && guiInactiveFrames >= idleAtStart && clock() - start < limit) {
         if (ioHasForegroundRequests() || cacheHasPendingArt() || !bgmDiscretionaryIoAllowed())
             break;
-        if (changed(gHead->root)) {
+        if (settleDeviceChanged(gHead->root)) {
             finishBatch(cache, cacheRoot);
             cache = NULL;
             cacheRoot = NULL;
-            // Copy before dropRows releases the root owning the path.
-            char path[320];
-            snprintf(path, sizeof(path), "%s", gHead->root->cachePath);
-            dropRows(path);
+            SettleRow *stale = gHead;
+            gHead = stale->next;
+            if (!gHead)
+                gTail = NULL;
+            freeRow(stale);
             continue;
         }
         SettleRow *row = gHead;
@@ -265,6 +272,7 @@ void ps1SettleSchedule(void)
 {
     if (gPending <= 0 || gSliceQueued || !bgmDiscretionaryIoAllowed())
         return;
+    gIdleAtQueue = guiInactiveFrames;
     gSliceQueued = 1;
     if (ioPutRequestBackground(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&settleSlice), "PS1 IDs") != IO_OK)
         gSliceQueued = 0;

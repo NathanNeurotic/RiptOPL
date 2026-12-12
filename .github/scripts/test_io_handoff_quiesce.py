@@ -534,6 +534,13 @@ int main(void)
     assert(reads == 0 && ps1SettlePending() == 2 && openNow == 0);
     abortNow = 0;
 
+    /* Input between enqueue and worker dispatch must not start a disc read. */
+    ps1SettleSchedule();
+    guiInactiveFrames = 0;
+    slice();
+    assert(reads == 0 && ps1SettlePending() == 2 && !openNow);
+    guiInactiveFrames = 100;
+
     /* A key press: the slice stops at the next row, and the next idle stretch carries on. */
     pressAfter = 1;
     ps1SettleSchedule();
