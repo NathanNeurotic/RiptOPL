@@ -136,6 +136,7 @@ def build(tmp, rename_fails=False, disk_fills=False, rename_lies=False):
 static int probeOpen(const char *p, int flags, ...) {
     if (strstr(p, "other/protected") && flags == O_RDONLY) { errno = EIO; return -1; }
     if (!strcmp(p, "mc0:/neutrino/save.dat") && flags == O_RDONLY) { errno = EIO; return -1; }
+    if (!strcmp(p, "mc0:neutrino/existing.dat") && flags == O_RDONLY) { errno = EIO; return -1; }
     static int refused;
     if (!strcmp(p, "mc0:/neutrino/icon.png") && flags == O_RDONLY && !refused) {
         FILE *f = fopen(p, "rb");
@@ -283,6 +284,17 @@ def main():
                                  cwd=tmp, check=True, capture_output=True, text=True)
             check(result(out.stdout)[0] == 0 and not (tmp / 'mc0:/neutrino/save.dat').exists(),
                   'a card probe error on one spelling blocks a destructive create')
+            canonical = tmp / 'mc0:neutrino/existing.dat'
+            canonical.parent.mkdir()
+            canonical.write_bytes(b'original')
+            incoming = tmp / 'udpfs:/ART/existing.dat'
+            incoming.write_bytes(b'new')
+            out = subprocess.run([str(slow), 'copy', 'udpfs:/ART/existing.dat', '0', 'mc0:/neutrino'],
+                                 cwd=tmp, check=True, capture_output=True, text=True)
+            r, err, *_ = result(out.stdout)
+            check(r == 0 and err == ERR['WRITE'] and canonical.read_bytes() == b'original'
+                  and incoming.read_bytes() == b'new' and not (tmp / 'mc0:/neutrino/existing.dat').exists(),
+                  'a canonical card probe error preserves the existing save and the source')
         protected = tmp / 'drive' / 'protected'
         protected.write_bytes(b'new')
         for operation in ('copy', 'move'):
