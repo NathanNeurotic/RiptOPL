@@ -2967,7 +2967,6 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
     }
     if (fade < 0x80)
         rmSetFade(0x80, 0.0f);
-    thmPrefetchViewArtwork(elems, selected_item, row, info);
     SignalSema(menuSemaId);
 }
 
@@ -3434,9 +3433,10 @@ static void menuL3Tap(int viewPending)
 {
     if (viewPending)
         return;
-    if (selected_item->item->toggleView)
+    const auto *support = static_cast<const item_list_t *>(selected_item->item->userdata);
+    if (support && selected_item->item->toggleView && libViewRingUsable(support->mode))
         selected_item->item->toggleView(selected_item->item);
-    if (thmCanCycleView())
+    else if (thmCanCycleView())
         guiShowToast(_l(_STR_L3_HOLD_FOR_THEME), L3_ICON);
 }
 

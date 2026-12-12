@@ -390,12 +390,14 @@ typedef struct {
     char names[24][4];
     int count;
     unsigned int standardFolders;
+    int pops; // POPS and POPS0..9 found by the same walk, in vcdFillGameList's knownPops bits
 } UdpfsAssetNames;
 
 static int udpfsReadAssetNames(UdpfsAssetNames *names, int serverAnswered)
 {
     names->count = 0;
     names->standardFolders = 0;
+    names->pops = 0;
     if (!udpfsIomanModLoaded)
         return 0;
     if (!serverAnswered && !udpfsServerAnswers()) {
@@ -414,6 +416,14 @@ static int udpfsReadAssetNames(UdpfsAssetNames *names, int serverAnswered)
             break;
         }
         names->standardFolders |= sbStandardFolderBit(entry->d_name);
+        // The PS1 scan needs the same root listing; keep its answer instead of walking it twice.
+        const char *pops = entry->d_name;
+        if (!strncmp(pops, POPS_FOLDER, 4) && (entry->d_type == DT_DIR || entry->d_type == DT_UNKNOWN)) {
+            if (pops[4] == '\0')
+                names->pops |= 1;
+            else if (pops[4] >= '0' && pops[4] <= '9' && pops[5] == '\0')
+                names->pops |= 1 << (pops[4] - '0' + 1);
+        }
         if (strlen(entry->d_name) != 3 ||
             (strcasecmp(entry->d_name, "ART") && strcasecmp(entry->d_name, "THM") && strcasecmp(entry->d_name, "LNG")))
             continue;
@@ -690,6 +700,7 @@ int UdpfsSource::update(item_list_t *itemList)
     // even when it "succeeds" -- the Ember scan reports an unreachable server as "no titles" -- so
     // such a pass always keeps polling, and the next poll rescans once the server answers.
     answeredBefore = udpfsServerAnswers();
+    int knownPops = -1; // a complete root walk in this pass also answers the PS1 scan's POPS lookup
 
     // Use one complete cold root walk for case discovery and folder creation.
     // Existing exact names need no redundant MKDIR RPC; a partial read cannot
@@ -698,6 +709,7 @@ int UdpfsSource::update(item_list_t *itemList)
         if (!gUdpfsSupport.foldersCreated_) {
             UdpfsAssetNames names;
             if (udpfsReadAssetNames(&names, 1)) {
+                knownPops = names.pops;
                 udpfsApplyAssetNames(&names);
                 sbCreateFoldersKnownRoot(udpfsPrefix, 1, names.standardFolders);
             } else {
@@ -715,7 +727,7 @@ int UdpfsSource::update(item_list_t *itemList)
         // Ember inherits this mount; POPSTARTER restores networking through the UDPFS BDMA pair.
         int r = ps1ReadCachedList(udpfsPrefix, &gUdpfsSupport.ps1Games_, gUdpfsSupport.ps1GameCount_,
                                   itemList->mode, answeredBefore ? GLC_UDPFS : -1,
-                                  (itemList->flags & MODE_FLAG_READ_ONLY) != 0);
+                                  (itemList->flags & MODE_FLAG_READ_ONLY) != 0, 0, NULL, knownPops);
         // Clear an earlier success too: an explicit refresh can discover a new partial failure.
         udpfsPs1Scanned = answeredBefore && r >= 0 && !ps1GameListNeedsRetry();
         if (udpfsPs1Scanned)
@@ -725,7 +737,12 @@ int UdpfsSource::update(item_list_t *itemList)
         if (r >= 0) // r < 0: transient scan failure -> preserve the last-good list
             gUdpfsSupport.ps1GameCount_ = r;
     }
-    if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) {
+    // An L3 switch back keeps the CD/DVD list this server already gave, as the PS1 list above does.
+    const int reuseIso = host::library().viewCanReusePending(itemList->mode) && gUdpfsSupport.isoScanned_ &&
+                         answeredBefore && !udpfsWaitingForServer;
+    if (reuseIso && (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED)) {
+        reached = 1;
+    } else if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) {
         // Neutrino cannot launch USBExtreme parts. A failed scan keeps the last-good library.
         sbListCacheFirstRead(itemList->mode, GLC_UDPFS);
         if (sbReadList(&gUdpfsSupport.games_, udpfsPrefix, folderGetSub(itemList->mode), NULL, &gUdpfsSupport.gameCount_) < 0) {

@@ -406,7 +406,6 @@ int thmCanCycleView(void);
 // animation draws it while the art worker is held.
 GSTEXTURE *thmResidentCover(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row);
 bool thmPrepareInfoArtwork(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row);
-void thmPrefetchViewArtwork(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row, bool info);
 /* Cover Shape: crops a row's cover art (art, not a placeholder) to the box it is drawn in, aspect its width / height
    (thmCoverAspect of the element drawing it), until thmCoverCropEnd. Under Mixed it crops only PSBBN art (square). */
 float thmCoverAspect(const theme_element_t *coverElem);

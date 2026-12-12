@@ -62,7 +62,7 @@ typedef struct {
 typedef struct {
     int bdmULSizePrev;
     int bdmGameCount, bdmPs1GameCount, FoldersCreated, connectScanPending, bdmDeviceType;
-    int ps1Scanned, ps1ScanFailed, ps1ScanRetries, ps1RetryPass;
+    int ps1Scanned, ps2Scanned, ps1ScanFailed, ps1ScanRetries, ps1RetryPass;
     int bdmHddIsLBA48, ataHighestUDMAMode, bdmDeviceTick;
     void *bdmGames, *bdmPs1Games;
     char bdmDeviceRoot[32], bdmDriver[32], bdmPrefix[64];

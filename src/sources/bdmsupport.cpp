@@ -1773,7 +1773,7 @@ void BdmSource::init(item_list_t *itemList)
     pDeviceData->bdmGames = NULL;
     pDeviceData->bdmPs1GameCount = 0; // #120: separate VCD store (see bdm_device_data_t)
     pDeviceData->bdmPs1Games = NULL;
-    pDeviceData->ps1Scanned = 0;
+    pDeviceData->ps1Scanned = pDeviceData->ps2Scanned = 0;
     pDeviceData->ps1ScanFailed = 0;
     pDeviceData->ps1ScanRetries = 0;
     pDeviceData->FoldersCreated = 0;
@@ -1882,7 +1882,7 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
     pDeviceData->ps1RetryPass = 0;
     if (pDeviceData->bdmDeviceTick < 0 || (unsigned int)pDeviceData->bdmDeviceTick != BdmGeneration || pDeviceData->bdmMissCount)
-        pDeviceData->ps1Scanned = 0;
+        pDeviceData->ps1Scanned = pDeviceData->ps2Scanned = 0;
 
     // A published slot can still be waiting for its first list. If storage
     // changed in between, check presence before touching any game folders.
@@ -1911,7 +1911,7 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     // Check for forced refresh from deleting or renaming a game.
     if (pDeviceData->ForceRefresh != 0) {
         pDeviceData->ForceRefresh = 0;
-        pDeviceData->ps1Scanned = 0;
+        pDeviceData->ps1Scanned = pDeviceData->ps2Scanned = 0;
         pDeviceData->ps1ScanRetries = 0;
         return 1;
     }
@@ -1939,7 +1939,7 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     // Only an already published device can rebuild without a presence check.
     if (pOwner && pOwner->menuItem.visible && bdmModeMountedRoot(itemList->mode) && host::library().consumeDirty(itemList->mode)) {
         if (!host::library().viewCanReusePending(itemList->mode))
-            pDeviceData->ps1Scanned = 0;
+            pDeviceData->ps1Scanned = pDeviceData->ps2Scanned = 0;
         pDeviceData->ps1ScanRetries = 0;
         return 1;
     }
@@ -2021,7 +2021,7 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     // for a page whose first scan failed (see the -2 note above).
     result = bdmUpdateDeviceData(itemList);
     if (result != 0 || pDeviceData->bdmMissCount)
-        pDeviceData->ps1Scanned = 0;
+        pDeviceData->ps1Scanned = pDeviceData->ps2Scanned = 0;
     if (result == 0)
         return 0;
 
@@ -2111,12 +2111,18 @@ int BdmSource::update(item_list_t *itemList)
     // A PS1 retry pass re-reads only the PS1 folders. Nothing told us the PS2 folders changed, and
     // rescanning them on every retry (up to BDM_PS1_SCAN_RETRY_MAX, one every ~2 s of idle) kept the
     // I/O worker busy long enough to stall covers, music and the settings save.
-    if ((view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) && !pDeviceData->ps1RetryPass) {
+    // An L3 switch back to PS2 or Mixed keeps the CD/DVD list read in this device generation,
+    // as the PS1 list above does. Official OPL never rereads a list just to change what is shown.
+    const int reusePs2 = host::library().viewCanReusePending(itemList->mode) && pDeviceData->ps2Scanned &&
+                         !pDeviceData->bdmMissCount && (unsigned int)pDeviceData->bdmDeviceTick == BdmGeneration;
+    if ((view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) && !pDeviceData->ps1RetryPass && reusePs2) {
+        result += pDeviceData->bdmGameCount;
+    } else if ((view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) && !pDeviceData->ps1RetryPass) {
         const char *sub = folderGetSub(itemList->mode);
         sbListCacheFirstRead(itemList->mode, pDeviceData->bdmDeviceType);
         bdmScanStage(itemList->mode, 2);
         sbListCacheReadOnly = (itemList->flags & MODE_FLAG_READ_ONLY) != 0;
-        sbReadList(&pDeviceData->bdmGames, pDeviceData->bdmPrefix, sub, &pDeviceData->bdmULSizePrev, &pDeviceData->bdmGameCount);
+        pDeviceData->ps2Scanned = sbReadList(&pDeviceData->bdmGames, pDeviceData->bdmPrefix, sub, &pDeviceData->bdmULSizePrev, &pDeviceData->bdmGameCount) >= 0;
         sbListCacheReadOnly = 0;
         scanSystem = 0;
         // Still -2 after a root scan = neither CD nor DVD would open and there is no ul.cfg. Say where

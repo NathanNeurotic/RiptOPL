@@ -120,7 +120,8 @@ const char *vcdDisplayNameForRow(item_list_t *itemList, int id, const char *text
 
 // Fill a base_game_info_t list (memalign'd like sbReadList; frees *outGames first) from
 // <devPrefix>POPS and POPS0..9. Returns the count. name/startup = VCD basename without extension.
-int vcdFillGameList(const char *devPrefix, base_game_info_t **outGames);
+// knownPops is a complete same-pass root listing (bit 0 POPS, bits 1..10 POPS0..9), or -1 to discover.
+int vcdFillGameList(const char *devPrefix, base_game_info_t **outGames, int knownPops = -1);
 // Rename one VCD in a device's POPS/ directory. The old entry is matched with the exact filename
 // spelling returned by the scan, so case-sensitive PFS/SMB filesystems retain their extension case.
 // Returns 0 on success; no list ownership is changed here.

@@ -1063,7 +1063,7 @@ int vcdBuildPopsDir(const char *root, int folder, char *out, int outSize)
     return n >= 0 && n < outSize;
 }
 
-static int vcdScanDir(const char *devPrefix, vcd_entry_t **outList)
+static int vcdScanDir(const char *devPrefix, vcd_entry_t **outList, int knownPops = -1, bool sortRows = true)
 {
     if (outList == NULL)
         return 0;
@@ -1073,32 +1073,34 @@ static int vcdScanDir(const char *devPrefix, vcd_entry_t **outList)
 
     // Discover optional directories in one root walk. This avoids ten failed dopen calls on
     // every refresh (some drivers report missing paths as generic errors rather than ENOENT).
-    DIR *root = opendir(devPrefix);
-    if (root == NULL)
-        return -1;
-    unsigned present = 0;
     const int caseSensitive = !strncmp(devPrefix, "udpfs:", 6);
-    for (;;) {
-        errno = 0;
-        struct dirent *de = readdir(root);
-        if (de == NULL) {
-            int failed = errno != 0;
-            closedir(root);
-            if (failed)
-                return -1;
-            break;
+    unsigned present = knownPops < 0 ? 0u : (unsigned)knownPops;
+    if (knownPops < 0) {
+        DIR *root = opendir(devPrefix);
+        if (root == NULL)
+            return -1;
+        for (;;) {
+            errno = 0;
+            struct dirent *de = readdir(root);
+            if (de == NULL) {
+                int failed = errno != 0;
+                closedir(root);
+                if (failed)
+                    return -1;
+                break;
+            }
+            const char *name = de->d_name;
+            if ((caseSensitive ? strncmp(name, POPS_FOLDER, 4) : strncasecmp(name, POPS_FOLDER, 4)) != 0)
+                continue;
+            // A plain file named like a POPS folder is not one. Some drivers report DT_UNKNOWN
+            // (themes.cpp #152), so only a type that is known and not a directory is skipped.
+            if (de->d_type != DT_DIR && de->d_type != DT_UNKNOWN)
+                continue;
+            if (name[4] == '\0')
+                present |= 1u;
+            else if (name[4] >= '0' && name[4] <= '9' && name[5] == '\0')
+                present |= 1u << (name[4] - '0' + 1);
         }
-        const char *name = de->d_name;
-        if ((caseSensitive ? strncmp(name, POPS_FOLDER, 4) : strncasecmp(name, POPS_FOLDER, 4)) != 0)
-            continue;
-        // A plain file named like a POPS folder is not one. Some drivers report DT_UNKNOWN
-        // (themes.cpp #152), so only a type that is known and not a directory is skipped.
-        if (de->d_type != DT_DIR && de->d_type != DT_UNKNOWN)
-            continue;
-        if (name[4] == '\0')
-            present |= 1u;
-        else if (name[4] >= '0' && name[4] <= '9' && name[5] == '\0')
-            present |= 1u << (name[4] - '0' + 1);
     }
 
     vcd_entry_t *merged = NULL;
@@ -1187,7 +1189,7 @@ static int vcdScanDir(const char *devPrefix, vcd_entry_t **outList)
             merged[count++].folder = (unsigned char)folder;
         }
     }
-    if (gAutosort && count > 1)
+    if (sortRows && gAutosort && count > 1)
         qsort(merged, count, sizeof(vcd_entry_t), &vcdEntryCmp);
     for (int i = 0; i < count; i++) {
         if (vcdBuildPopsDir(devPrefix, merged[i].folder, dirPath, sizeof(dirPath)))
@@ -1507,13 +1509,13 @@ int vcdIsHiddenDisc(const char *name)
 // sbReadList / scanForISO (the ISO path): build into a LOCAL list and do NOT free the old one up
 // front, so a contended-bus opendir failure can no longer blank the list (#120: the VCD & ISO views
 // of a device share one backing store; the old free-up-front + return-0-on-fail zeroed BOTH).
-int vcdFillGameList(const char *devPrefix, base_game_info_t **outGames)
+int vcdFillGameList(const char *devPrefix, base_game_info_t **outGames, int knownPops)
 {
     if (outGames == NULL)
         return 0;
 
     vcd_entry_t *vcds = NULL;
-    int n = vcdScanDir(devPrefix, &vcds); // NOTE: does NOT touch *outGames
+    int n = vcdScanDir(devPrefix, &vcds, knownPops, false); // the union sorts once after filtering
     if (n < 0) {
         return -1; // could not read the device -> preserve the caller's current list
     }

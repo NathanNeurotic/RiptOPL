@@ -1487,41 +1487,6 @@ bool thmPrepareInfoArtwork(const theme_elems_t *family, struct menu_list *menu, 
     return waiting && !sharesPadBus;
 }
 
-void thmPrefetchViewArtwork(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row, bool info)
-{
-    if (!gEnableArt || row == NULL || row->item.isFolder)
-        return;
-    const bool backwards = getKeyPressed(KEY_UP) || getKeyPressed(KEY_LEFT) || getKeyPressed(KEY_L1);
-    submenu_list_t *next = backwards ? row->prev : row->next;
-    if (next == NULL)
-        next = backwards ? row->next : row->prev;
-    if (next == NULL || next == row || next->item.isFolder)
-        return;
-    item_list_t *list = static_cast<item_list_t *>(menu->item->userdata);
-    const char *startup = list != NULL ? gsOf(list)->startup(list, next->item.id) : NULL;
-    if (list == NULL || startup == NULL || startup[0] == '\0' || cacheRequestIsSIO2(list, startup))
-        return;
-    for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
-        mutable_image_t *image = viewArtwork(elem, menu, next, info);
-        if (image == NULL || image->cache->count() < 2)
-            continue;
-
-        image_cache_t *cache = image->cache;
-        if (info) {
-            // All selected layers have already been requested. A completed layer can look ahead
-            // without waiting for the other layers to display or evicting the current selection.
-            if (viewArtwork(elem, menu, row, true) != image)
-                continue;
-            const int slot = cache->userId();
-            if (slot < 0 || slot >= row->item.cache_count || row->item.cache_id == NULL || row->item.cache_uid == NULL)
-                continue;
-            if (getGameImageCached(cache, &row->item) == NULL && !cache->isKnownAbsent(row->item.cache_id[slot], row->item.cache_uid[slot]))
-                continue;
-        }
-        getGameImageTextureEx(cache, menu->item->userdata, &next->item, ART_REQUEST_LOOKAHEAD);
-    }
-}
-
 // A Background keeps the last game art it drew on screen while the selected game's art is still coming, instead of
 // dropping to the default picture on every step through the list and showing the new art only once it is read (a
 // grey flash per step with Background Art on). Once the game is known to have no art, or once nothing is coming for
@@ -2773,66 +2738,16 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
             posY -= elem->height >> 1;
         }
 
-        // List admission mirrors Coverflow: selected first, then center-out warming sized by
-        // the actual resolved cover cache. Merely being visible is not enough to start a read; the
-        // warm radius is bounded by cache capacity, so the selected cover keeps a reserved slot and
-        // loose PNG users regain the deep lookahead older fast builds provided. Games, APPS,
-        // Favourites and VCD all pass through this one scheduler.
-        image_cache_t *selectedCache = NULL;
+        // Like official OPL, ask only for the selected row's cover. Neighbour warming queued a
+        // cache's worth of speculative reads per selection on the one device channel the list,
+        // music and the selected game's own art share.
         if (itemsList->decoratorImage != NULL && !item->item.isFolder &&
             !isHiddenArtworkCache(itemsList->decoratorImage->cache)) {
-            selectedCache = itemsList->decoratorImage->cache;
-            getGameImageTextureEx(selectedCache, menu->item->userdata, &item->item, 1);
+            getGameImageTextureEx(itemsList->decoratorImage->cache, menu->item->userdata, &item->item, 1);
         } else if (itemsList->coverElem != NULL && !item->item.isFolder) {
             mutable_image_t *selImg = (mutable_image_t *)thmGetElemForItem(menu, item, itemsList->coverElem)->extended;
-            if (selImg != NULL && selImg->cache != NULL) {
-                selectedCache = selImg->cache;
-                getGameImageTextureEx(selectedCache, menu->item->userdata, &item->item, 1);
-            }
-        }
-
-        int warmRadius = (selectedCache != NULL && selectedCache->count() > 1) ? selectedCache->count() - 1 : 0;
-        struct
-        {
-            image_cache_t *cache;
-            int left;
-        } listWarm[2] = {{NULL, 0}, {NULL, 0}};
-        submenu_list_t *walkSide[2] = {item, item}; // [0] next, [1] previous
-        for (int step = 0; step < warmRadius; step++) {
-            for (int side = 0; side < 2; side++) {
-                submenu_list_t *walk = walkSide[side];
-                submenu_list_t *next = side ? walk->prev : walk->next;
-                if (next == NULL || next == walk)
-                    continue;
-                walkSide[side] = next;
-                if (next->item.isFolder)
-                    continue;
-
-                image_cache_t *warmCache = NULL;
-                if (itemsList->decoratorImage != NULL) {
-                    warmCache = itemsList->decoratorImage->cache;
-                } else if (itemsList->coverElem != NULL) {
-                    mutable_image_t *warmImg = (mutable_image_t *)thmGetElemForItem(menu, next, itemsList->coverElem)->extended;
-                    if (warmImg != NULL)
-                        warmCache = warmImg->cache;
-                }
-                if (warmCache == NULL || warmCache->count() < 2)
-                    continue;
-
-                int b;
-                for (b = 0; b < 2 && listWarm[b].cache != NULL && listWarm[b].cache != warmCache; b++)
-                    ;
-                if (b == 2)
-                    continue;
-                if (listWarm[b].cache == NULL) {
-                    listWarm[b].cache = warmCache;
-                    listWarm[b].left = warmCache->count() - 1; // selected's slot remains reserved
-                }
-                if (listWarm[b].left > 0) {
-                    listWarm[b].left--;
-                    getGameImageTexture(warmCache, list, &next->item);
-                }
-            }
+            if (selImg != NULL && selImg->cache != NULL)
+                getGameImageTextureEx(selImg->cache, menu->item->userdata, &item->item, 1);
         }
 
         // PSBBN shows the title only once the covers come to rest.

@@ -114,7 +114,7 @@ typedef struct
     int bdmGameCount;
     base_game_info_t *bdmPs1Games;
     int bdmPs1GameCount;
-    int ps1Scanned, ps1ScanFailed, ps1ScanRetries, ps1RetryPass;
+    int ps1Scanned, ps2Scanned, ps1ScanFailed, ps1ScanRetries, ps1RetryPass;
 } bdm_device_data_t;
 
 static int scanSystem;

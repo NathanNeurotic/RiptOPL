@@ -22,7 +22,7 @@ for state in ('ps1Scanned', 'ps1ScanFailed', 'ps1ScanRetries'):
 
 # Exercise the caller as well as the merge: a positive count can still need recovery.
 start = mmce.index('    const int reusePs1 =')
-publish = mmce[start:mmce.index('\n    if (view == LIB_VIEW_ISO', start)]
+publish = mmce[start:mmce.index('\n    // An L3 switch back keeps the CD/DVD list', start)]
 start = mmce.index('        if (!slot->ps1Scanned')
 retry = mmce[start:mmce.index('        if (host::library().viewActive', start)]
 retry_max = re.search(r'^constexpr int MMCE_VCD_SCAN_RETRY_MAX = (\d+);', mmce, re.M).group(1)
@@ -47,9 +47,9 @@ static int half(int count,base_game_info_t **out,int tag,const char *ext) {
     for (int i=0;i<count;i++) { (*out)[i].tag=tag; snprintf((*out)[i].name,sizeof((*out)[i].name),"game %d",tag); snprintf((*out)[i].extension,sizeof((*out)[i].extension),"%s",ext); }
     return count;
 }
-static int vcdFillGameList(const char *p,base_game_info_t **out) { (void)p;return half(vc,out,11,".VCD"); }
+static int vcdFillGameList(const char *p,base_game_info_t **out, int) { (void)p;return half(vc,out,11,".VCD"); }
 static int cueFillGameListUnsorted(const char *p,base_game_info_t **out) { (void)p;return half(cc,out,22,".CUE"); }
-int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount, const char *cuePrefix = NULL); // as cuesupport.h
+int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount, const char *cuePrefix = NULL, int knownPops = -1); // as cuesupport.h
 ''' + cue[cue.index('int cueIsCueEntry('):cue.index('\n}', cue.index('int cueIsCueEntry(')) + 2] + '\n' + cue[cue.index('static int ps1ScanIncomplete;'):cue.index('// Filesystem counterpart')] + '''
 static int scanCalls, reusePending;
 static int ps1ReadCachedList(const char *root, base_game_info_t **rows, int count, int, int, int) { scanCalls++; return ps1FillGameList(root, rows, count); }
