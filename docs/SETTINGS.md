@@ -339,9 +339,9 @@ get a `*_cache.bin` index beside them.
 
 `IPCONFIG.DAT` and `SYS-CONF`:
 
-* `IPCONFIG.DAT` is read only for a first start: RiptOPL looks for it in its own settings home,
-  not in `SYS-CONF`. Once RiptOPL saves `conf_network.cfg`, a later edit to `IPCONFIG.DAT` no
-  longer reaches RiptOPL's network settings.
+* `IPCONFIG.DAT` is read only while there is no `conf_network.cfg` to load: RiptOPL looks for it
+  in its own settings home, not in `SYS-CONF`. Once RiptOPL saves `conf_network.cfg` and can read
+  it, a later edit to `IPCONFIG.DAT` no longer reaches RiptOPL's network settings.
 * Deleting `conf_network.cfg` makes RiptOPL read `IPCONFIG.DAT` again on the next start. Keep a
   copy first: every other key in it (server, share, user, protocol, port) goes back to its default.
 * The POPSTARTER rows on PS Emulation Settings write POPSTARTER's own `SYS-CONF` files (see the
