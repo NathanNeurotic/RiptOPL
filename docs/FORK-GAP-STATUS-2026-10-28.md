@@ -179,7 +179,7 @@ Everything above. The open console checks, in priority order:
 On 2026-10-28 at 06:28 UTC every repository ref from the October 25 sweep, 134 in all, was
 checked again with `git ls-remote`: 10 changed, 124 unchanged, none unavailable. The ref list is
 [`audit/2026-10-28/repository-heads.json`](https://nathanneurotic.github.io/RiptOPL/audit/2026-10-28/repository-heads.json) on the site.
-Three of the changed repositories are ours (Open-PS2-Loader, Launchstation, PS2-Servers). The
+Three of the changed repositories are ours, including Open-PS2-Loader and PS2-Servers. The
 others:
 
 | Project | Head | What changed |
