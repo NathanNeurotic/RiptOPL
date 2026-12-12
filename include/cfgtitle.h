@@ -13,6 +13,7 @@ class CfgTitles
 {
 public:
     ~CfgTitles();
+    static bool idleMode(int mode) { return mode == FAV_MODE || mode == UDPFS_MODE || (mode >= BDM_MODE && mode <= BDM_MODE_LAST); }
     static int clean(const char *in, char *out, int size);
     // Fast, before the rows are listed: titles this source showed in an earlier pass (any view), from memory.
     // Returns how many rows still need a title lookup.
@@ -51,7 +52,7 @@ private:
         unsigned int generation;
     };
     Slot slots_[MODE_COUNT] = {};
-    static char *readTitle(Slot *slot, int id, CfgTitleIndex *index, bool defer, bool *retry = nullptr);
+    static char *readTitle(Slot *slot, int id, CfgTitleIndex *index, bool *retry = nullptr);
     Slot *findSlot(item_list_t *support);
     Slot *claimSlot(item_list_t *support);
     static void swapTable(Slot *slot, char **fresh, int count);

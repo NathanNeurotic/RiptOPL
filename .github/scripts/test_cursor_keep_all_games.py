@@ -22,7 +22,7 @@ opl = (root / 'src/app/opl.cpp').read_text(encoding='utf-8').replace('\r\n', '\n
 failures = []
 
 start = opl.find('        // The one row the cursor goes back to')
-end = opl.find('        const int keepCursor', start)
+end = opl.find('        for (pass = 0; pass < passes;', start)
 if start < 0 or end < 0:
     print('FAIL: the cursor row pick is missing from updateMenuFromGameList')
     sys.exit(1)

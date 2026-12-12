@@ -3077,7 +3077,7 @@ static void menuReadIdleTitle()
         return;
     if (!gCfgTitles.resolveNext(mod->support))
         return;
-    if (gAutosort) {
+    if (gAutosort && !(mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT)) {
         gui_update_t *sort = guiOpCreate(GUI_OP_SORT);
         if (sort == NULL)
             return;

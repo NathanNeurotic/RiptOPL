@@ -361,25 +361,30 @@ public:
     int queued = 0, next = 0, retries = 0;
     bool changed = false;
 
-    void scan(const char *prefix)
-    {
-        if (attempted_)
-            return;
-        attempted_ = true;
-        char path[256];
-        if (snprintf(path, sizeof(path), "%sCFG", prefix) >= (int)sizeof(path))
-            return;
-        errno = 0;
-        DIR *dir = opendir(path);
-        if (dir == NULL) {
-            complete_ = errno == ENOENT;
-            return;
-        }
+    bool hasPs1 = false;
 
-        bool ended = false;
-        for (;;) {
+    // UDPFS pays a round trip for each directory entry, even a backup.
+    // Yield to the existing idle scheduler between those requests.
+    bool scan(const char *prefix, bool network)
+    {
+        if (!attempted_) {
+            attempted_ = true;
+            char path[256];
+            if (snprintf(path, sizeof(path), "%sCFG", prefix) >= (int)sizeof(path))
+                return true;
             errno = 0;
-            const struct dirent *entry = readdir(dir);
+            dir_ = opendir(path);
+            if (!dir_)
+                complete_ = errno == ENOENT;
+        }
+        if (!dir_)
+            return true;
+        bool ended = false;
+        for (int read = 0;; ++read) {
+            if (network && read)
+                return false;
+            errno = 0;
+            const struct dirent *entry = readdir(dir_);
             if (entry == NULL) {
                 ended = errno == 0;
                 break;
@@ -400,11 +405,14 @@ public:
                  strspn(name + 3, "0123456789") == 5 && strspn(name + 9, "0123456789") == len - 9))
                 hasSerial_ = true;
         }
-        if (closedir(dir) != 0 || !ended)
-            return; // partial listing: every row probes its CFG directly
+        int result = closedir(dir_);
+        dir_ = nullptr;
+        if (result != 0 || !ended)
+            return true; // partial listing: every row probes its CFG directly
         if (nameCount_ > 1)
             qsort(names_, nameCount_, sizeof(*names_), compareKeys);
         complete_ = true;
+        return true;
     }
 
     bool mayHaveSerial() const { return !complete_ || hasSerial_; }
@@ -422,7 +430,12 @@ public:
         return nameCount_ > 0 && bsearch(&k, names_, nameCount_, sizeof(*names_), compareKeys) != NULL;
     }
 
-    ~CfgTitleIndex() { free(names_); }
+    ~CfgTitleIndex()
+    {
+        if (dir_)
+            closedir(dir_);
+        free(names_);
+    }
     static void destroy(CfgTitleIndex *index)
     {
         if (index != nullptr) {
@@ -473,6 +486,7 @@ private:
 
     unsigned long long *names_ = nullptr;
     int nameCount_ = 0, nameCapacity_ = 0;
+    DIR *dir_ = nullptr;
     bool attempted_ = false;
     bool complete_ = false;
     bool hasSerial_ = false;
@@ -515,10 +529,9 @@ int CfgTitles::prefill(item_list_t *support, int count, bool retainOtherViews, u
         return count;
     }
     memset(fresh, 0, (size_t)count * sizeof(char *));
-    // Collect optional BDM work while publishing the view. A cold library has
+    // Collect optional title work while publishing the view. A cold library has
     // no memo entries, so it needs no per-game key allocations or ID lookups.
-    const bool bdm = support->mode >= BDM_MODE && support->mode <= BDM_MODE_LAST;
-    CfgTitleIndex *index = bdm ? CfgTitleIndex::create(count) : nullptr;
+    CfgTitleIndex *index = idleMode(support->mode) ? CfgTitleIndex::create(count) : nullptr;
     for (i = 0; i < count; i++) {
         if (untitledRow(support, i))
             continue;
@@ -532,8 +545,11 @@ int CfgTitles::prefill(item_list_t *support, int count, bool retainOtherViews, u
         }
         if (!memo || !memo->key || (memo->title && !(fresh[i] = keptCopy(memo->title))))
             misses++;
-        if (index && !(retainOtherViews && fresh[i]))
+        if (index && !(retainOtherViews && fresh[i])) {
             index->rows[index->queued++] = i;
+            if (support->mode == UDPFS_MODE && !index->hasPs1)
+                index->hasPs1 = libListRowView(support, i) == LIB_VIEW_PS1;
+        }
     }
     if (index && index->queued)
         pending_[support->mode] = index;
@@ -561,7 +577,7 @@ void CfgTitles::cancel(int mode)
 // The title pass does not need runtime attributes, settings merges or size probes.
 // Use the same configRead parser and name-first precedence as sbPopulateConfigIn.
 // Read-only sources and split-root network layouts retain their source-specific loader.
-static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &reliable, CfgTitleIndex *index, bool defer, bool *retry)
+static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &reliable, CfgTitleIndex *index, bool *retry)
 {
     reliable = true;
     int ember = 0;
@@ -597,8 +613,6 @@ static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &rel
     if (snprintf(path, sizeof(path), "%sCFG%s%s.cfg", prefix, sep, game->name) >= (int)sizeof(path))
         return fullConfig();
 
-    if (index != NULL)
-        index->scan(prefix);
     config_set_t *config = configAlloc(0, NULL, path);
     if (config == NULL)
         return NULL;
@@ -617,11 +631,6 @@ static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &rel
 
     // Unknown serials can require disc I/O. Let foreground requests run first.
     if (!ps1RowIdCached(game->name, kind, idKey, sizeof(idKey), idRoot)) {
-        if (defer && index != NULL) {
-            index->rows[index->queued++] = id;
-            reliable = false; // unresolved is not a negative title memo
-            return config;
-        }
         char discDir[256];
         const char *scanDir = NULL;
         if (index != NULL) {
@@ -659,10 +668,10 @@ static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &rel
     return NULL;
 }
 
-char *CfgTitles::readTitle(Slot *slot, int id, CfgTitleIndex *index, bool defer, bool *retry)
+char *CfgTitles::readTitle(Slot *slot, int id, CfgTitleIndex *index, bool *retry)
 {
     bool reliable;
-    config_set_t *config = readListTitleConfig(slot->support, id, reliable, index, defer, retry);
+    config_set_t *config = readListTitleConfig(slot->support, id, reliable, index, retry);
     if (config == NULL)
         return NULL;
     const char *title = NULL;
@@ -698,9 +707,6 @@ void CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
     if (gCfgTitlesInLists && support->mode != APP_MODE && count > 0) {
         fresh = (char **)malloc((size_t)count * sizeof(char *));
         if (fresh != NULL) {
-            CfgTitleIndex *index = nullptr;
-            bool needIndex = support->mode == UDPFS_MODE;
-
             memset(fresh, 0, (size_t)count * sizeof(char *));
             freshCount = count;
             for (i = 0; i < count; i++) {
@@ -722,16 +728,8 @@ void CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
                             continue;
                     }
                 }
-                if (needIndex && libListRowView(support, i) == LIB_VIEW_PS1) {
-                    index = CfgTitleIndex::create(count);
-                    needIndex = false; // allocation failure falls back to direct lookups
-                }
-                fresh[i] = readTitle(slot, i, index, true);
+                fresh[i] = readTitle(slot, i, nullptr);
             }
-            if (index != NULL && index->queued)
-                pending_[support->mode] = index;
-            else
-                CfgTitleIndex::destroy(index);
         }
     }
 
@@ -764,21 +762,23 @@ bool CfgTitles::resolveNext(item_list_t *support)
         return false;
     }
 
-    // A writable BDM page has one CFG directory. Skip proven misses in
-    // memory, then yield after one real lookup. Read-only roots can redirect.
-    const bool local = mode >= BDM_MODE && mode <= BDM_MODE_LAST && !(support->flags & MODE_FLAG_READ_ONLY);
-    const char *prefix = local ? gsOf(support)->prefix(support) : nullptr;
+    // Read-only roots can redirect. An ISO-only UDPFS page already has
+    // exact keys, so avoid listing the network directory for those rows.
+    const bool network = mode == UDPFS_MODE;
+    const bool listCfg = mode != FAV_MODE && !(support->flags & MODE_FLAG_READ_ONLY) && (!network || index->hasPs1);
+    const char *prefix = listCfg ? gsOf(support)->prefix(support) : nullptr;
+    if (prefix && *prefix && !index->scan(prefix, network))
+        return false;
     while (index->next < index->queued) {
         const int id = index->rows[index->next++];
         bool absent = false;
         if (prefix && *prefix) {
-            index->scan(prefix);
             const char *key = gsOf(support)->startup(support, id);
             absent = key && *key && !index->mayContain(key) &&
                      (!index->mayHaveSerial() || libListRowView(support, id) != LIB_VIEW_PS1);
         }
         bool retry = false;
-        char *kept = absent ? nullptr : readTitle(slot, id, index, false, &retry);
+        char *kept = absent ? nullptr : readTitle(slot, id, index, &retry);
         if (kept != NULL || (slot->title[id] != NULL && !retry)) {
             guiLock();
             char *old = slot->title[id];

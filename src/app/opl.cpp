@@ -818,10 +818,8 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
 
     // Publish the PS1 rows with any remembered titles. Cold CFG and serial
     // reads can run after the rows are visible.
-    const int listView = libListViewActive(mdl->support);
-    const bool bdmTitles = mdl->support->mode >= BDM_MODE && mdl->support->mode <= BDM_MODE_LAST;
-    const bool deferTitles = bdmTitles || listView == LIB_VIEW_PS1 ||
-                             (mdl->support->mode == UDPFS_MODE && listView == LIB_VIEW_MIXED);
+    const bool idleTitles = CfgTitles::idleMode(mdl->support->mode);
+    const bool deferTitles = idleTitles || libListViewActive(mdl->support) == LIB_VIEW_PS1;
     const unsigned int cfgGeneration = bdmGetGeneration();
     const bool reuseCfgTitles = cfgScanGeneration == cfgGeneration && viewTransition &&
                                 mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode);
@@ -951,9 +949,9 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     if (viewTransition)
         libViewFinishPending(mdl->support->mode);
     const bool reuseRevoked = reuseCfgTitles && !reuseLateCfgTitles;
-    if (generationChanged || (bdmTitles && reuseRevoked))
+    if (generationChanged || (idleTitles && reuseRevoked))
         cfgTitlePrefill(mdl->support, count, false, lateCfgGeneration);
-    if (!bdmTitles && (deferTitles || !titlesPending || generationChanged || reuseRevoked))
+    if (!idleTitles && (deferTitles || !titlesPending || generationChanged || reuseRevoked))
         cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles);
 
     // The Favourites Recent stop is already in play order; sorting it would undo the point.
