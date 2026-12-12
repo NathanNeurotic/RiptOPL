@@ -1432,12 +1432,6 @@ void resolveBootDirToMass(void)
     }
 
     if (!strncmp(gBootDir, "mmce", 4)) {
-        // NOTE(rebuild): mmceLoadModules() is still the no-op stub here (MMCE is checklist items 1-3,
-        // on WAIT), so the driver never loads and the opendir poll below always times out. That lands
-        // on the "keep as config home" fallback -- which is the CORRECT feature-off behaviour, and the
-        // one that matters: it is precisely the branch that keeps mc untouched. An MMCE boot therefore
-        // reads defaults for now and its first successful save lands on mmce once item 1 makes the
-        // driver real. Cost is the ~10 x delay(1) poll on an MMCE boot only.
         mmceLoadModules();
         diagLog("settings: MMCE driver load requested for %s", gBootDir);
         char devRoot[8];
@@ -1486,6 +1480,9 @@ void resolveBootDirToMass(void)
                             if (!strcmp(gBootLaunchDir, gBootDir))
                                 snprintf(gBootLaunchDir, sizeof(gBootLaunchDir), "%s", settled);
                             snprintf(gBootDir, sizeof(gBootDir), "%s", settled);
+                            // configInit already built every filename with the wildcard.
+                            configEnd();
+                            configInit(gBootDir);
                         }
                     }
                     diagLog("settings: %s readable after %d retries", root, tries);

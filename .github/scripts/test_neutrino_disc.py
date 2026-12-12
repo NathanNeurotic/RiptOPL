@@ -55,6 +55,7 @@ def main():
     assert "sysLaunchDisc(&guiRenderProbeFrame)" in plain and "Neutrino" not in plain, "Launch Disc must stay native"
     base = (ROOT / "src/sources/supportbase.cpp").read_text(encoding="utf-8")
     launch = base[base.index("int sbLaunchDiscNeutrino("):]
+    assert launch.index("host::launch().discCheckBusy()") < launch.index("sysProbeNeutrinoDisc(")
     assert launch.index("sysNeutrinoDiscLaunch(path, esr, gPS2Logo, 1)") < launch.index("deinitEx("), \
         "the preview and budget check come before the teardown"
     with tempfile.TemporaryDirectory() as tmp:

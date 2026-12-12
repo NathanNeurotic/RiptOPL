@@ -17,7 +17,10 @@ struct DIR { int x; };
 static DIR aDir;
 static char gBootDir[256], gBootLaunchDir[256], gBootElfName[64];
 static const char *present; // the one file or root that exists
-static int delays;
+static int delays, resets;
+static char configRoot[256];
+static void configEnd() { resets++; }
+static void configInit(char *dir) { snprintf(configRoot, sizeof(configRoot), "%s", dir); }
 static void mmceLoadModules() {}
 static void diagLog(const char *, ...) {}
 #define LOG(...) ((void)0)
@@ -35,8 +38,11 @@ static void run(const char *dir, const char *elf, const char *exists, const char
     snprintf(gBootLaunchDir, sizeof(gBootLaunchDir), "%s", dir);
     snprintf(gBootElfName, sizeof(gBootElfName), "%s", elf);
     present = exists;
-    delays = 0;
+    configInit(gBootDir);
+    resets = delays = 0;
     resolve();
+    assert(!strcmp(configRoot, want));
+    assert(resets == (strcmp(dir, want) != 0));
     if (strcmp(gBootDir, want) || strcmp(gBootLaunchDir, want)) {
         fprintf(stderr, "%s -> %s / %s, wanted %s\n", dir, gBootDir, gBootLaunchDir, want);
         assert(0);
