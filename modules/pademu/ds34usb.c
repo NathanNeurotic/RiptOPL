@@ -619,7 +619,7 @@ static void usb_config_set(int result, int count, void *arg)
         int i;
         for (i = 0; i < XINPUT_INPUT_LEN; i++)
             zero[i] = 0;
-        translate_pad_xinput(zero, &ds34pad[pad].ds2); // neutral until the first report arrives
+        translate_pad_xinput(zero, &ds34pad[pad].ds2);                               // neutral until the first report arrives
         mips_memcpy(&gip_ds2_raw[pad], &ds34pad[pad].ds2, sizeof(gip_ds2_raw[pad])); // and for the per-poll macro source
         SignalSema(ds34pad[pad].sema);
         xinput_start(pad);
