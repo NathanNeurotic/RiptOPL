@@ -166,9 +166,10 @@ static u32 seek_delay_usec(u32 from, u32 to)
     u32 dist = a > b ? a - b : b - a;
     u32 c4, usec;
 
-    if (dist > 0x3FFFFFF) /* 64 * dist must fit in 32 bits */
+    /* 64 * dist must fit in 32 bits; cbrt(64 * dist) = 4 * cbrt(dist), a quarter step */
+    if (dist > 0x3FFFFFF)
         dist = 0x3FFFFFF;
-    c4 = seek_icbrt(dist * 64); /* 4 * cbrt(dist): a quarter step */
+    c4 = seek_icbrt(dist * 64);
     if (cdvdman_settings.common.media == 0x12 || cdvdman_settings.common.media == 0x13) /* PS2 CD, CDDA */
         usec = 14900 + (4406 * c4) / 4;
     else
