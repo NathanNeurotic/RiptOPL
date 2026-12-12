@@ -816,17 +816,11 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     raBadgeRefresh(mdl->support, count);
 #endif
 
-    // Publish the PS1 rows with any remembered titles. Cold CFG and serial
-    // reads can run after the rows are visible.
-    const int listView = libListViewActive(mdl->support);
-    const bool deferTitles = listView == LIB_VIEW_PS1 ||
-                             (mdl->support->mode == UDPFS_MODE && listView == LIB_VIEW_MIXED);
+    // Publish every page from memory. Only the selected idle page reads title files.
     const unsigned int cfgGeneration = bdmGetGeneration();
     const bool reuseCfgTitles = cfgScanGeneration == cfgGeneration && viewTransition &&
                                 mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode);
     const bool titlesPending = cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgGeneration) > 0;
-    if (titlesPending && !deferTitles)
-        cfgTitleRefresh(mdl->support, count, reuseCfgTitles);
 
     // Folder browsing: while inside a subfolder, show the breadcrumb ("Device: RPGs/SNES") as the page
     // title. folderGetSub() points at persistent static state, so the char* stays valid. At the device
@@ -853,7 +847,8 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         // and All Games, of the rows with that device, kind and name, the one with the kept
         // startup, else the first of them.
         int keepRow = -1, firstRow = -1;
-        for (i = 0; keepRow < 0 && i < count; ++i) {
+        const int keepCursor = keepStartup[0] || keepText[0];
+        for (i = 0; keepCursor && keepRow < 0 && i < count; ++i) {
             if (!gShowHidden && hiddenRow(mdl->support, i))
                 continue; // not listed, so not where the cursor can go
             if (favPage) {
@@ -874,7 +869,6 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         }
         if (keepRow < 0)
             keepRow = firstRow;
-        const int keepCursor = keepStartup[0] || keepText[0];
 
         for (pass = 0; pass < passes; ++pass) {
             for (i = 0; i < count; ++i) {
@@ -946,13 +940,11 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
 
     const unsigned int lateCfgGeneration = bdmGetGeneration();
     const bool generationChanged = cfgGeneration != lateCfgGeneration;
-    const bool reuseLateCfgTitles = reuseCfgTitles && !generationChanged && libViewCanReusePending(mdl->support->mode);
+    const bool reuseRevoked = reuseCfgTitles && !libViewCanReusePending(mdl->support->mode);
     if (viewTransition)
         libViewFinishPending(mdl->support->mode);
-    if (generationChanged)
+    if (generationChanged || reuseRevoked)
         cfgTitlePrefill(mdl->support, count, false, lateCfgGeneration);
-    if (deferTitles || !titlesPending || generationChanged || (reuseCfgTitles && !reuseLateCfgTitles))
-        cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles);
 
     // The Favourites Recent stop is already in play order; sorting it would undo the point.
     if (gAutosort && !(mdl->support->mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT)) {
@@ -960,7 +952,7 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         if (gup) { // OOM: an unsorted list beats dereferencing NULL, same as the append loop above
             gup->menu.menu = &mdl->menuItem;
             gup->menu.subMenu = &mdl->subMenu;
-            gup->menu.preserveSelection = deferTitles && titlesPending;
+            gup->menu.preserveSelection = titlesPending;
             guiDeferUpdate(gup);
         }
     }
@@ -1055,9 +1047,8 @@ constexpr int MENU_GENERAL_UPDATE_DELAY = 60;
   landing inside the resulting read-miss burst is eaten.
 
   60 frames of REAL idleness is far above any tap gap, so probes never fire mid-navigation, and a
-  parked console still probes within a second of the user stopping. Hotplug stays immediate-ish:
-  the BdmGeneration bypass below keeps the SHORT gate, so a plugged device is picked up in the
-  next tap gap rather than after a full second.
+  parked console still probes within a second of the user stopping. A real BDM change can
+  run on the next general update tick once the shared queue drains.
 */
 constexpr int MENU_BG_RESCAN_MIN_INACTIVE_FRAMES = 60;
 
@@ -1071,8 +1062,8 @@ void menuUpdateHook()
     // IO scans queue warnings; rendering belongs to the GUI thread.
     udpfsShowPendingNotice();
 
-    // Keep background refresh work out of the shared IO queue while the user is actively navigating.
-    if (guiInactiveFrames < MENU_MIN_INACTIVE_FRAMES)
+    // Tab changes must not postpone an attach or removal until the pad goes idle.
+    if (guiInactiveFrames < MENU_MIN_INACTIVE_FRAMES && bdmGetGeneration() == lastSeenBdmGeneration)
         return;
 
     // Let the current queue drain before adding background refresh work.
@@ -1087,7 +1078,7 @@ void menuUpdateHook()
 
     // Steady-state probes additionally require REAL idleness (see the define): a tap gap passes the
     // short gate above, and a probe fired into it contends with the pads on SIO2 and eats the next
-    // tap (#271). Event-driven work (the genChanged hotplug bypass below) keeps the short gate.
+    // tap (#271). Only a generation change can bypass both input gates.
     int longIdle = (guiInactiveFrames >= MENU_BG_RESCAN_MIN_INACTIVE_FRAMES);
 
     // schedule updates of all the list handlers
@@ -1123,15 +1114,24 @@ void menuUpdateHook()
         // was re-probed over and over forever. That is the expensive direction: a lookup for a file
         // that is not there has to walk the whole directory before it can say so, and this build
         // measured art loads spanning 82 ms to 2922 ms with the decoded size held constant.
-        if (genChanged) {
+        // A rejected enqueue retries this generation without discarding IDs twice.
+        static unsigned int invalidatedGeneration;
+        if (genChanged && gen != invalidatedGeneration) {
+            const bool forced = (int)(bdmGetForcedGeneration() - invalidatedGeneration) > 0;
+            invalidatedGeneration = gen;
             cacheInvalidateFailMemo();
             artIndexInvalidate();   // the listing is only as current as the device it was read from
             bgmInvalidateDefault();
-            vcdInvalidateGameIds(); // ...and neither is a PS1 disc id read off the old media
-            // Their lists are reusable only while the global lazy-ID memo remains valid.
-            for (int mode = 0; mode < MODE_COUNT; mode++) {
-                if (isMmceMode(mode) || mode == ETH_MODE || mode == UDPFS_MODE)
-                    libViewMarkDirty(mode);
+            if (forced) {
+                vcdInvalidateGameIds();
+                for (int mode = 0; mode < MODE_COUNT; mode++) {
+                    if (isMmceMode(mode) || mode == ETH_MODE || mode == UDPFS_MODE)
+                        libViewMarkDirty(mode);
+                }
+            } else {
+                // Hardware events describe massN: only. Independent MMCE,
+                // SMB and UDPFS lists and pending disc reads remain usable.
+                vcdInvalidateBdmGameIds();
             }
         }
         // Consume the generation bump only if every hotplug-driven enqueue is ACCEPTED:
@@ -1144,13 +1144,10 @@ void menuUpdateHook()
         for (i = 0; i < MODE_COUNT; i++) {
             if ((list_support[i].support && list_support[i].support->enabled) && (list_support[i].support->updateDelay == 0)) {
                 int mode = list_support[i].support->mode;
-                if (artBusy && (mode < BDM_MODE || mode > BDM_MODE_LAST))
+                if ((artBusy || guiInactiveFrames < MENU_MIN_INACTIVE_FRAMES) && (mode < BDM_MODE || mode > BDM_MODE_LAST))
                     continue;
                 // elapsed form is single-wrap-safe; zero-initialized timestamp allows one immediate rescan.
-                // genChanged (hotplug / Device-Settings apply) deliberately requires NEITHER longIdle:
-                // it fires precisely BECAUSE a device changed, the scan populates a page the
-                // user is waiting on, and a plugged device should be noticed in the
-                // next tap gap rather than after a second of stillness (#271).
+                // A hotplug or Device Settings apply bypasses the periodic idle gate.
                 // Slots that HAVE a device are probed every tick -- that poll is what notices a
                 // removal, and thinning it (rebuild-96) is how a disconnect went unseen and the BDM
                 // stack later vanished. Slots that have NEVER held a device are probed far less

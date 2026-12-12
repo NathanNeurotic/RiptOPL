@@ -717,7 +717,7 @@ static void cacheLoadImage(load_image_request_t *req)
         ChangeThreadPriority(gArtW.threadId, ART_SIO2_LOAD_PRIORITY);
 
     setArtStage("png");
-    texSetLoadAbortFlag(&req->abortRequested, req->sio2);
+    texSetLoadAbortFlag(&req->abortRequested);
 
     // Cover Art PSBBN: the game's square PSBBN Art Database picture first (ART/PSBBN/<id>), ahead of an archive's
     // cover; a game with none there gets its Normal cover below. The source builds "<folder>/<id>_PSBBN" and
@@ -752,7 +752,7 @@ static void cacheLoadImage(load_image_request_t *req)
         result = gsOf(handler)->image(handler, req->cache->prefix(), req->cache->isPrefixRelative(), req->value, req->cache->suffix(), &staged, GS_PSM_CT24);
     }
 
-    texSetLoadAbortFlag(NULL, false);
+    texSetLoadAbortFlag(NULL);
 
     if (sio2Bracket)
         ChangeThreadPriority(gArtW.threadId, ART_THREAD_PRIORITY);
@@ -795,10 +795,6 @@ static void cacheLoadImage(load_image_request_t *req)
     // that one. Single-core EE, so a context switch is a full sync and ordering the stores is all
     // that is required -- there is no barrier to add.
     //
-    // uOPL/rebuild-66 shape on failure: park the row (lastUsed = 0 -> cacheGetTexture moves it to
-    // the -2 "asked and answered" state) and do not ask again until a list rebuild. No memo, no
-    // retry budget -- both existed to soften a mis-detected absence, and absence is detected
-    // correctly now (rebuild-108). Retrying was also how the IO worker got pinned (rebuild-103/105).
     if (result >= 0) {
         req->entry->texture = staged;
         req->entry->psbbn = req->psbbn;
@@ -816,23 +812,9 @@ static void cacheLoadImage(load_image_request_t *req)
             return;
         }
 
-        // TRANSIENT vs ABSENT, and this distinction is the whole of issue #388's art half.
-        //
-        // Every failure used to park the row as "this file does not exist". textures.c already
-        // separates the two -- ERR_BAD_FILE for a real ENOENT, ERR_FILE_IO for a contended bus or a
-        // share mid-reconnect -- and this function threw that away by testing only `result < 0`.
-        // master does not: it parks only on ERR_BAD_FILE and gives anything else a retry.
-        //
-        // L10N37 on SMB: art worked on connect, then "dropping artwork altogether for a bunch of
-        // games", reconnecting did not fix it, two reboots ended with none at all. A network blip
-        // marked those covers missing and rebuild-155 made that verdict outlive the list rebuild
-        // that used to wipe it. Nathan: SMB art is instant on the fork -- correct, because the fork
-        // retries.
-        //
-        // A transient failure clears the slot instead of parking it, so the row asks again on its
-        // next draw. It cannot spin hot: the request still has to pass the settle gate and the
-        // serial worker, and a device that is genuinely gone fails its list scan too.
-        if (result != ERR_BAD_FILE) {
+        // A rejected PNG size or depth cannot improve on the next draw.
+        // Retry read, allocation and ambiguous decoder errors (#388).
+        if (result != ERR_BAD_FILE && result != ERR_BAD_DEPTH && result != ERR_BAD_DIMENSION) {
             gArtW.transientFail++;
             cacheClearItem(req->entry, 0);
             artReleaseRequest(req, 0);
@@ -877,15 +859,12 @@ static void cacheArtWorkerThread(void *arg)
             if (!req)
                 break; // queue empty, or its head is an SIO2 cover deferred while a direction is held
 
-            // Device-level backpressure, not another CPU-priority tweak. Finish any read already in
-            // flight, but while BGM's decoded reserve is critical do not START the next PNG open.
-            // The request remains owned by this worker and cacheLoadImage re-checks stale/abort state
-            // after the wait, so scrolling can still make this work evaporate before it touches disk.
-            // The launch hold (cacheHoldArtStarts) parks a request popped just before it here too, so
-            // it cannot start its read during the fade; cacheShutdownArtLoads() sets abortRequested
-            // after the last menu frame and cacheLoadImage then releases it without device I/O.
-            setArtStage(gArtQ.holding() ? "hold" : "bgm");
-            while (!gArtW.terminate && !req->abortRequested && (!bgmDiscretionaryIoAllowed() || gArtQ.holding())) {
+            // A launch hold parks a request popped just before it, so it cannot start its read during
+            // the fade; cacheShutdownArtLoads() then aborts it and cacheLoadImage releases it without
+            // device I/O. Music gets no head start: with only selected art requested, as in official
+            // OPL, the read is short and the music ring absorbs it.
+            setArtStage("hold");
+            while (!gArtW.terminate && !req->abortRequested && gArtQ.holding()) {
                 if (req->epoch != gArtW.epoch || req->focusEpoch != gArtW.focusEpoch) {
                     req->abortRequested = 1;
                     break;

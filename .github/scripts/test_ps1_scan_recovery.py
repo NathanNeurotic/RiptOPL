@@ -24,7 +24,7 @@ needs = function(eth, 'int EthSource::needsUpdate(').replace('EthSource::needsUp
 start = eth.index('            const int nfs = gEthSupport.nfs();')
 publish = eth[start:eth.index('            // NULL sub', start)]
 start = udp.index('    const int reusePs1 =')
-udp_publish = udp[start:udp.index('\n    if (view == LIB_VIEW_ISO', start)]
+udp_publish = udp[start:udp.index('\n    const int reuseIso =', start)]
 start = udp.index('    if (host::library().consumeDirty(itemList->mode))', udp.index('int UdpfsSource::needsUpdate('))
 udp_retry = udp[start:udp.index('\n    if (!gUdpfsSupport.isoScanned_)', start)]
 # Use the real session declaration, including its default initialization and accessors.
@@ -64,7 +64,7 @@ static int ps1FillGameList(const char*, base_game_info_t **rows, int previousCou
 static int ps1GameListNeedsRetry() { return incomplete; }
 // NFS lists Ember only (cueFillGameList); the SMB session under test takes the union scanner.
 static int cueFillGameList(const char*, base_game_info_t **) { assert(!"NFS scan on an SMB session"); return -1; }
-static int ps1ReadCachedList(const char *root, base_game_info_t **rows, int count, int, int, int, int emberOnly = 0, const char *cuePrefix = nullptr) {
+static int ps1ReadCachedList(const char *root, base_game_info_t **rows, int count, int, int, int, int emberOnly = 0, const char *cuePrefix = nullptr, int = -1) {
     return emberOnly ? cueFillGameList(root, rows) : ps1FillGameList(root, rows, count, cuePrefix);
 }
 struct Library {
@@ -89,6 +89,7 @@ static int udpfsServerAnswers() { return serverAnswers; }
 struct { base_game_info_t *ps1Games_; int ps1GameCount_; } gUdpfsSupport;
 static const char *udpfsPrefix = "udpfs:/";
 static void publishUdp(int answeredBefore) {
+    const int knownPops = -1;
     item_list_t list{}, *itemList = &list;
 @UDP_PUBLISH@
 }

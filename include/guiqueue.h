@@ -12,22 +12,13 @@ public:
     void init();
     void shutdown();
 
-    // Takes ownership of `op`: it is freed after being applied, or here when the queue cannot allocate
-    // (-1). Returns the serial id of the operation otherwise.
+    // The operation is its own queue link. Enqueue takes ownership and returns its serial.
     int enqueue(struct gui_update_t *op);
-    // Apply every queued op with `apply`, freeing each (op and queue node). The lock is held for the
-    // whole drain, including the tail reset, so an enqueue cannot interleave with it.
     void drain(void (*apply)(struct gui_update_t *));
 
 private:
-    struct Node
-    {
-        struct gui_update_t *item;
-        Node *next;
-    };
-
-    Node *head_ = NULL;
-    Node *tail_ = NULL;
+    struct gui_update_t *head_ = NULL;
+    struct gui_update_t *tail_ = NULL;
     s32 sema_ = -1;
     int scheduled_ = 0;
 };

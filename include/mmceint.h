@@ -20,6 +20,7 @@ struct MmceSlotState
     // VCD-scan self-heal (HW batch S6): bounded retry (~15 passes at the ~2s cadence), re-armed by
     // a fresh L3 toggle, self-quiescing on success/expiry.
     unsigned char ps1Scanned = 0;
+    unsigned char ps2Scanned = 0; // CD/DVD list still current, so an L3 switch back can reuse it
     unsigned char ps1ScanFailed = 0;
     unsigned char ps1ScanRetries = 0;
     time_t modifiedCDPrev = 0;

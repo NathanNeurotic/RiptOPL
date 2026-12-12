@@ -35,6 +35,8 @@ def function_text(source, signature):
 
 
 toggle = function_text(opl, "void itemExecToggleView(")
+tap = function_text((ROOT / "src/ui/menusys.cpp").read_text(encoding="utf-8"), "static void menuL3Tap(")
+assert "else if (thmCanCycleView())" in tap, "hold tip must not replace the filter toast"
 reset = function_text(folder, "void FolderBrowse::resetToRoot(")
 needs = function_text(bdm, "int BdmSource::needsUpdate(")
 
@@ -80,13 +82,14 @@ static int gAllGames;
 typedef struct { short mode; } item_list_t;
 struct menu_item { void *userdata; };
 static int queueReject, stageReject, folderDepth;
-static int dirty, queues, scans, cacheDrops, warnings, multipleStyles;
+static int dirty, queues, scans, cacheDrops, warnings;
 static int staged, pending;
 static char sequence[64];
 static void record(char c) { size_t n = strlen(sequence); sequence[n] = c; sequence[n + 1] = 0; }
 static int libViewRingUsable(int mode) { (void)mode; return 1; }
 static int libViewPending(int mode) { (void)mode; return pending; }
-static int thmCanCycleView(void) { return multipleStyles; }
+#define L3_ICON 42
+static int target = LIB_VIEW_PS1, caption;
 static int ioPutRequest(int type, void *data) {
     (void)data; if (type != IO_MENU_UPDATE_DEFFERED) return -1;
     record('Q'); queues++; return queueReject ? -1 : IO_OK;
@@ -102,16 +105,16 @@ static int libViewStageAdvance(int mode) {
 }
 static void cacheDropQueuedArt(void) { record('C'); cacheDrops++; }
 static void sfxPlay(int sound) { (void)sound; }
-static int libViewPendingTarget(int mode) { (void)mode; return LIB_VIEW_PS1; }
-static const char *_l(int id) { (void)id; return "PS1"; }
-static void guiWarning(const char *s, int duration) {
-    (void)s; (void)duration; warnings++;
+static int libViewPendingTarget(int mode) { (void)mode; return target; }
+static const char *_l(int id) { caption = id; return "caption"; }
+static void guiShowToast(const char *s, int icon) {
+    (void)s; if (icon == L3_ICON) warnings++;
 }
 @TOGGLE@
 
 static void reset_case(void) {
     queueReject = stageReject = folderDepth = 0;
-    dirty = queues = scans = cacheDrops = warnings = staged = pending = multipleStyles = 0;
+    dirty = queues = scans = cacheDrops = warnings = staged = pending = 0;
     sequence[0] = 0;
 }
 static void consume_bdm_scan(void) {
@@ -125,7 +128,7 @@ int main(void) {
     itemExecToggleView(&menu);
     consume_bdm_scan();
     if (!staged || queues != 1 || scans != 1 || cacheDrops != 1 ||
-        warnings != 1 || strcmp(sequence, "QFSDC"))
+        warnings != 1 || caption != _STR_VCD_ON || strcmp(sequence, "QFSDC"))
         { printf("FAIL root L3: %s scans=%d\n", sequence, scans); return 1; }
 
     reset_case();
@@ -142,14 +145,14 @@ int main(void) {
     if (staged || scans || cacheDrops || dirty || strcmp(sequence, "QFS"))
         { printf("FAIL rejected stage: %s\n", sequence); return 1; }
 
-    reset_case();
-    multipleStyles = 1;
-    itemExecToggleView(&menu);
-    consume_bdm_scan();
-    if (!staged || scans != 1 || warnings != 0 || strcmp(sequence, "QFSDC"))
-        { printf("FAIL L3 filter with a theme that cycles styles: %s\n", sequence); return 1; }
-
-    puts("L3: root switch scans once; rejected transitions do not scan; theme tip can replace the destination notice");
+    if (warnings) return 1;
+    target = LIB_VIEW_MIXED; reset_case(); itemExecToggleView(&menu);
+    if (caption != _STR_VIEW_MIXED || warnings != 1) return 1;
+    target = LIB_VIEW_ISO; reset_case(); itemExecToggleView(&menu);
+    if (caption != _STR_VCD_OFF || warnings != 1) return 1;
+    list.mode = APP_MODE; reset_case(); itemExecToggleView(&menu);
+    if (caption != _STR_VIEW_APPS || warnings != 1) return 1;
+    puts("L3: root switch scans once, rejected transitions do not scan, toast names destination");
     return 0;
 }
 """.replace("@TOGGLE@", toggle)

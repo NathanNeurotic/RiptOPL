@@ -2967,7 +2967,6 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
     }
     if (fade < 0x80)
         rmSetFade(0x80, 0.0f);
-    thmPrefetchViewArtwork(elems, selected_item, row, info);
     SignalSema(menuSemaId);
 }
 
@@ -3056,20 +3055,36 @@ static void menuFillPage(void)
 
 // A USB/network scan, a requested cover or a new selection always goes first.
 // Check again on the worker since the player can move after the frame queues it.
-static bool menuCanReadUdpfsTitle()
+// Sample selection on the GUI thread. The I/O worker must not follow menu pointers.
+static volatile int titleMode = -1;
+static volatile unsigned int lastTitleFrame;
+
+static bool menuCanReadIdleTitle(int mode)
 {
-    return gCfgTitlesInLists && gCfgTitles.udpfsReady(guiFrameId) && guiInactiveFrames >= 60 &&
-           !libViewPending(UDPFS_MODE) && !cacheHasPendingArt() && bgmDiscretionaryIoAllowed();
+    if (!gCfgTitlesInLists || !gCfgTitles.ready(mode, guiFrameId) || guiInactiveFrames < 60 ||
+        libViewPending(mode) || cacheHasPendingArt())
+        return false;
+
+    // A slow music stream can stay below its resume watermark indefinitely.
+    // Allow one idle step per 120 frames in that case, only after art drains.
+    return bgmDiscretionaryIoAllowed() ||
+           (guiInactiveFrames >= 120 && (unsigned int)guiFrameId - lastTitleFrame >= 120);
 }
 
-static void menuReadUdpfsTitle()
+static void menuReadIdleTitle()
 {
-    opl_io_module_t *mod = oplGetModule(UDPFS_MODE);
-    if (mod == NULL || mod->support == NULL || !mod->support->enabled || !menuCanReadUdpfsTitle())
+    const int mode = titleMode;
+    if (!menuCanReadIdleTitle(mode))
         return;
-    if (!gCfgTitles.resolveNextUdpfs(mod->support))
+    opl_io_module_t *mod = oplGetModule(mode);
+    if (mod == NULL || mod->support == NULL || !mod->support->enabled || mod->support->mode != mode)
         return;
-    if (gAutosort) {
+    if (mode >= BDM_MODE && mode <= BDM_MODE_LAST && !bdmModeMountedRoot(mode))
+        return;
+    lastTitleFrame = guiFrameId;
+    if (!gCfgTitles.resolveNext(mod->support))
+        return;
+    if (gAutosort && !(mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT)) {
         gui_update_t *sort = guiOpCreate(GUI_OP_SORT);
         if (sort == NULL)
             return;
@@ -3079,17 +3094,16 @@ static void menuReadUdpfsTitle()
         if (guiDeferUpdate(sort) < 0)
             return;
     }
-    gCfgTitles.finishUdpfsPass();
+    gCfgTitles.finishPass(mode);
 }
 
-void menuQueueUdpfsTitle()
+void menuQueueIdleTitle()
 {
     // Called after the frame has requested visible art and the update hook has queued due scans.
-    if (!menuCanReadUdpfsTitle() || ioHasPendingRequests())
-        return;
     const item_list_t *list = selected_item && selected_item->item ? static_cast<const item_list_t *>(selected_item->item->userdata) : NULL;
-    if (list != NULL && list->mode == UDPFS_MODE)
-        ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&menuReadUdpfsTitle));
+    titleMode = list ? list->mode : -1;
+    if (menuCanReadIdleTitle(titleMode) && !ioHasPendingRequests())
+        ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&menuReadIdleTitle));
 }
 
 void menuRenderMain(void)
@@ -3419,9 +3433,10 @@ static void menuL3Tap(int viewPending)
 {
     if (viewPending)
         return;
-    if (selected_item->item->toggleView)
+    const auto *support = static_cast<const item_list_t *>(selected_item->item->userdata);
+    if (support && selected_item->item->toggleView && libViewRingUsable(support->mode))
         selected_item->item->toggleView(selected_item->item);
-    if (thmCanCycleView())
+    else if (thmCanCycleView())
         guiShowToast(_l(_STR_L3_HOLD_FOR_THEME), L3_ICON);
 }
 

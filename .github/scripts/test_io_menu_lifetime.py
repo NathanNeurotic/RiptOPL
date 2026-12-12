@@ -123,7 +123,7 @@ with tempfile.TemporaryDirectory() as directory:
                         *defines, str(src), "-o", str(exe)], check=True)
         subprocess.run([str(exe)], check=True, timeout=10)
 
-# A queue that cannot take the op frees it, and with it the row's badge snapshot.
+# No second allocation can fail between creating a row update and dispatching it.
 queue_cpp = (ROOT / "src/ui/guiqueue.cpp").read_text(encoding="utf-8")
-oom = function(queue_cpp, "int DeferredOpQueue::enqueue(")
-assert oom.index("free(op->submenu.raText);") < oom.index("free(op);")
+enqueue = function(queue_cpp, "int DeferredOpQueue::enqueue(")
+assert "malloc(" not in enqueue and "free(" not in enqueue

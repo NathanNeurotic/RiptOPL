@@ -1288,7 +1288,7 @@ int ps1GameListNeedsRetry(void)
     return ps1ScanIncomplete;
 }
 
-int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount, const char *cuePrefix)
+int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount, const char *cuePrefix, int knownPops)
 {
     base_game_info_t *vcdGames = NULL, *cueGames = NULL, *merged = NULL;
     int vcdCount, cueCount, retainedVcd = 0, retainedCue = 0, total, i;
@@ -1297,7 +1297,7 @@ int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int prev
     if (outGames == NULL)
         return 0;
 
-    vcdCount = vcdFillGameList(devPrefix, &vcdGames);
+    vcdCount = vcdFillGameList(devPrefix, &vcdGames, knownPops);
     cueCount = cueFillGameListUnsorted(cuePrefix != NULL ? cuePrefix : devPrefix, &cueGames);
     ps1ScanIncomplete = vcdCount < 0 || cueCount < 0;
     if (vcdCount < 0 && cueCount < 0) {
@@ -1360,6 +1360,18 @@ int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int prev
         free(vcdGames);
         free(cueGames);
         return 0;
+    }
+
+    // Each half already owns a suitably aligned row array. With a single contributing
+    // core and no retained rows there are no cross-core duplicates or copies to make.
+    if (!retainedVcd && !retainedCue && (!vcdCount || !cueCount)) {
+        merged = vcdCount ? vcdGames : cueGames;
+        free(vcdCount ? cueGames : vcdGames);
+        if (gAutosort && total > 1)
+            qsort(merged, total, sizeof(base_game_info_t), &ps1RowCmp);
+        free(*outGames);
+        *outGames = merged;
+        return total;
     }
 
     // Allocate the replacement before releasing any published rows. If allocation fails, keep
@@ -1566,7 +1578,7 @@ static void ps1SaveCache(const char *path, const base_game_info_t *rows, int cou
 }
 
 int ps1ReadCachedList(const char *root, base_game_info_t **outGames, int previousCount,
-                      int mode, int bit, int readOnly, int emberOnly, const char *cuePrefix)
+                      int mode, int bit, int readOnly, int emberOnly, const char *cuePrefix, int knownPops)
 {
     // Separate from the PS2 first-read latch: either view may be opened first.
     static u32 usedModes;
@@ -1579,12 +1591,12 @@ int ps1ReadCachedList(const char *root, base_game_info_t **outGames, int previou
     // A split SMB Ember share cannot be identified by its mount alias alone.
     if (outGames == NULL || bit < 0 || bit >= 32 || !(gGameListCache & (1u << bit)) ||
         root == NULL || root[0] == '\0' || (cuePrefix != NULL && strcmp(root, cuePrefix) != 0))
-        return emberOnly ? cueFillGameList(root, outGames) : ps1FillGameList(root, outGames, previousCount, cuePrefix);
+        return emberOnly ? cueFillGameList(root, outGames) : ps1FillGameList(root, outGames, previousCount, cuePrefix, knownPops);
 
     char path[256];
     const int n = snprintf(path, sizeof(path), "%sps1games.bin", root);
     if (n < 0 || n >= (int)sizeof(path))
-        return emberOnly ? cueFillGameList(root, outGames) : ps1FillGameList(root, outGames, previousCount, cuePrefix);
+        return emberOnly ? cueFillGameList(root, outGames) : ps1FillGameList(root, outGames, previousCount, cuePrefix, knownPops);
     const u32 filterGeneration = ps1CacheFilterGeneration;
     const u32 filters = ps1CacheFilters(emberOnly);
     int repair = 0;
@@ -1597,7 +1609,7 @@ int ps1ReadCachedList(const char *root, base_game_info_t **outGames, int previou
         repair = 1; // even a same-length corrupt file must be replaced after a successful scan
     }
     int count = emberOnly ? cueFillGameList(root, outGames) :
-                            ps1FillGameList(root, outGames, previousCount, cuePrefix);
+                            ps1FillGameList(root, outGames, previousCount, cuePrefix, knownPops);
     if (!readOnly && count >= 0 && !ps1ScanIncomplete &&
         filters == ps1CacheFilters(emberOnly) && filterGeneration == ps1CacheFilterGeneration)
         ps1SaveCache(path, *outGames, count, filters, repair);

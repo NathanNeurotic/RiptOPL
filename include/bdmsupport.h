@@ -53,6 +53,7 @@ typedef struct
     int bdmPs1GameCount;
     base_game_info_t *bdmPs1Games;
     int ps1Scanned; // complete PS1 list in this device generation, including an empty list
+    int ps2Scanned; // the same for the CD/DVD list, so an L3 switch back can reuse it
     int ps1ScanFailed;
     int ps1ScanRetries;
     int ps1RetryPass; // 1 + the view, when this pass is only the PS1 retry for that view; else 0
@@ -160,6 +161,8 @@ int bdmEffectiveStartMode(void);
 // Current BDM device-change generation (bumped on hotplug / Device-Settings apply). The menu hook
 // reads this to bypass its background SIO2 rescan throttle when a real device change occurs.
 unsigned int bdmGetGeneration(void);
+// The generation the last forced refresh (a settings apply, not a hotplug) produced.
+unsigned int bdmGetForcedGeneration(void);
 int bdmLastPassWasPs1Retry(const item_list_t *itemList);
 
 // Diagnostic-only hooks used by the generic game-settings save worker. They are no-ops for

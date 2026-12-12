@@ -548,6 +548,7 @@ void MmceSlotState::resetState(int slot)
     }
     ps1GameCount = 0;
     ps1Scanned = 0;
+    ps2Scanned = 0;
     ps1ScanFailed = 0;
     ps1ScanRetries = 0;
     foldersCreatedFor[0] = '\0';
@@ -575,6 +576,7 @@ void MmceSlotState::probePresence(void)
         if (probe >= MMCE_PRESENCE_PROBE_MAX) {
             present = 0;
             ps1Scanned = 0; // even a peer-slot presence probe must retire reuse eligibility
+            ps2Scanned = 0;
             prefix[0] = '\0';
         } else {
             // Still present. Rebuild prefix from CURRENT gMMCEPrefix so prefix changes apply immediately.
@@ -841,7 +843,7 @@ int MmceSource::needsUpdate(item_list_t *itemList)
         itemList->updateDelay = MMCE_MODE_UPDATE_DELAY;
         slot->foldersCreatedFor[0] = '\0'; // card gone: recreate folders on the next (possibly different) card
         slot->folderRetries = 0;
-        slot->ps1Scanned = 0;
+        slot->ps1Scanned = slot->ps2Scanned = 0;
         slot->ps1ScanFailed = 0;
         slot->ps1ScanRetries = 0;
         slot->isoScanRetries = 0;
@@ -867,7 +869,7 @@ int MmceSource::needsUpdate(item_list_t *itemList)
     // VCD view: force a rescan once on toggle, then skip the disc heuristics while showing VCDs.
     if (host::library().consumeDirty(itemList->mode)) {
         if (!host::library().viewCanReusePending(itemList->mode))
-            slot->ps1Scanned = 0;
+            slot->ps1Scanned = slot->ps2Scanned = 0;
         slot->ps1ScanRetries = 0;
         slot->isoScanRetries = 0;
         slot->folderRetries = 0; // Refresh also retries a still-missing CFG folder.
@@ -975,7 +977,7 @@ int MmceSource::update(item_list_t *itemList)
         slot->gameCount = 0;
         slot->ps1GameCount = 0;
         slot->ulSizePrev = -2; // force a fresh scan when a card returns
-        slot->ps1Scanned = 0;
+        slot->ps1Scanned = slot->ps2Scanned = 0;
         slot->ps1ScanFailed = 0;
         slot->ps1ScanRetries = 0;
         return 0;
@@ -1000,11 +1002,13 @@ int MmceSource::update(item_list_t *itemList)
     }
     if (wantsPs1)
         result += slot->ps1GameCount;
-    if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) {
+    // An L3 switch back keeps the CD/DVD list this card already gave, as the PS1 list above does.
+    if ((view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) && !(host::library().viewCanReusePending(itemList->mode) && slot->ps2Scanned)) {
         sbListCacheFirstRead(itemList->mode, GLC_MMCE);
-        sbReadList(&slot->games, slot->prefix, folderGetSub(itemList->mode), &slot->ulSizePrev, &slot->gameCount);
-        result += slot->gameCount;
+        slot->ps2Scanned = sbReadList(&slot->games, slot->prefix, folderGetSub(itemList->mode), &slot->ulSizePrev, &slot->gameCount) >= 0;
     }
+    if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED)
+        result += slot->gameCount;
     return result;
 }
 
@@ -1035,7 +1039,7 @@ int mmceEnsurePs1List(item_list_t *itemList)
     if (result < 0) {
         itemList->updateDelay = MMCE_MODE_UPDATE_DELAY;
         ioPutRequestUnlessWaiting(IO_MENU_UPDATE_DEFFERED, &itemList->mode);
-        slot->ps1Scanned = 0;
+        slot->ps1Scanned = slot->ps2Scanned = 0;
         slot->ps1ScanFailed = 1;
         slot->ps1ScanRetries++;
         return 0;
@@ -1139,7 +1143,7 @@ void MmceSource::rename(item_list_t *itemList, int id, char *newName)
         slot->getDeviceRoot(ps1Root, sizeof(ps1Root));
         int renamed = cueIsCueEntry(game) ? cueRenameGame(ps1Root, game->name, newName) : vcdRenameFile(ps1Root, game->name, newName, game->vcdFolder);
         if (renamed == 0) {
-            slot->ps1Scanned = 0;
+            slot->ps1Scanned = slot->ps2Scanned = 0;
             slot->ps1ScanFailed = 0;
             slot->ps1ScanRetries = 0;
             itemList->updateDelay = MMCE_MODE_UPDATE_DELAY;

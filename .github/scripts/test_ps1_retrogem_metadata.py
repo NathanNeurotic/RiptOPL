@@ -308,6 +308,17 @@ int main(void)
     run();
     assert(discReads == beforePriority + 1 && !strcmp(lastPath, "mass0:/POPS/Old.VCD"));
 
+    // A scroll can leave no art queued by the time the worker gets the old selection.
+    gVcdSupport.noteScanDir("Left", "mass0:/POPS");
+    ps1RowIdRequest("Left", PS1_ROW_VCD, "mass0:", true);
+    ++focusEpoch;
+    beforePriority = discReads;
+    run();
+    assert(discReads == beforePriority);
+    ps1RowIdRequest("Left", PS1_ROW_VCD, "mass0:", true);
+    run();
+    assert(discReads == beforePriority + 1);
+
     // Saturate the scan memo. Ordinary scans and speculative requests cannot evict it.
     vcdInvalidateGameIds();
     comparisons = 0; /* count actual string comparisons during registration */
@@ -403,10 +414,41 @@ int main(void)
     assert(mountCalls == 4 && unmountCalls == 3);
     strcpy(vcdDisc, "SLUS-01234");
     gHDDPrefix = NULL;
+    // Equal names on different sources are ambiguous until one source is removed.
+    vcdInvalidateGameIds();
+    gVcdSupport.noteScanDir("Shared", "mass3:/POPS");
+    gVcdSupport.noteScanDir("Shared", "mmce0:/POPS");
+    gVcdSupport.noteScanDir("Network", "udpfs:/POPS");
+    assert(gVcdSupport.resolveRowId("Shared", PS1_ROW_VCD, id, sizeof(id), "mass3:"));
+    assert(gVcdSupport.resolveRowId("Shared", PS1_ROW_VCD, id, sizeof(id), "mmce0:"));
+    assert(!cached("Shared", PS1_ROW_VCD));
+    assert(gVcdSupport.requestRowId("Network", PS1_ROW_VCD, 1, "udpfs:", true));
+    reads = discReads;
+    vcdInvalidateBdmGameIds();
+    assert(!cachedOn("Shared", PS1_ROW_VCD, "mass3:"));
+    assert(cachedOn("Shared", PS1_ROW_VCD, "mmce0:"));
+    assert(cached("Shared", PS1_ROW_VCD));
+    run();
+    assert(discReads == reads + 1 && cachedOn("Network", PS1_ROW_VCD, "udpfs:"));
+    vcdInvalidateGameIds();
+    assert(!cached("Shared", PS1_ROW_VCD) && !cached("Network", PS1_ROW_VCD));
+    // No independent 512-row allowance for a second source family.
+    for (int i = 0; i < VCD_ID_MEMO_MAX; ++i) {
+        char key[32];
+        snprintf(key, sizeof(key), "Network%d", i);
+        gVcdSupport.noteScanDir(key, "udpfs:/POPS");
+    }
+    gVcdSupport.noteScanDir("Extra", "mass0:/POPS");
+    assert(gVcdSupport.rowIdCached("Extra", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == -2);
+    assert(gVcdSupport.requestRowId("Extra", PS1_ROW_VCD, 1, "mass0:", true, "mass0:/POPS"));
+    run();
+    assert(cachedOn("Extra", PS1_ROW_VCD, "mass0:"));
+    vcdInvalidateBdmGameIds();
+    assert(!cachedOn("Extra", PS1_ROW_VCD, "mass0:"));
     // Pending recovery cannot resurrect an old-media path after invalidation.
     assert(gVcdSupport.requestRowId("Removed", PS1_ROW_VCD, 1, "mass0:", true, "mass0:/POPS"));
     reads = discReads;
-    vcdInvalidateGameIds();
+    vcdInvalidateBdmGameIds();
     run();
     assert(discReads == reads);
     assert(gVcdSupport.rowIdCached("Removed", PS1_ROW_VCD, id, sizeof(id), "mass0:", true) == -2);

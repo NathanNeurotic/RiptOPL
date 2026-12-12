@@ -10,6 +10,7 @@
 #include "include/ioman.h"
 #include "include/sound.h"
 #include <string.h>
+#include <malloc.h> // memalign -- the single-shot CFG read buffer
 #include <new>     // placement new
 #include <ctype.h> // isalpha/isalnum -- libconfig identifier grammar in cfgIsLibconfigIdent
 #include <errno.h>
@@ -1369,23 +1370,20 @@ static file_buffer_t *configOpenSingleShot(const char *path, int *missing)
         return NULL;
     }
 
-    int sz = getFileSize(fd);
-    // Only single-shot when size is known, positive and fits in one 4KB buffer.
-    // Zero-byte, malformed (sz<0) and oversized (>4096) fall back to buffered.
-    if (sz <= 0 || sz > 4096) {
-        close(fd);
-        return NULL;
-    }
-
-    char *buf = (char *)malloc(sz);
+    // Read into an aligned buffer first, then verify its length with one seek.
+    // A short read can be a partial transfer. This descriptor is closed below,
+    // so no rewind is needed even when we retry with the buffered reader.
+    enum { kSingleShot = 4096 };
+    char *buf = (char *)memalign(64, kSingleShot);
     if (buf == NULL) {
         close(fd);
         return NULL;
     }
 
-    int rd = read(fd, buf, sz);
+    int sz = read(fd, buf, kSingleShot);
+    const int complete = sz > 0 && sz < kSingleShot && lseek(fd, 0, SEEK_END) == sz;
     close(fd);
-    if (rd != sz) {
+    if (!complete) {
         free(buf);
         return NULL;
     }

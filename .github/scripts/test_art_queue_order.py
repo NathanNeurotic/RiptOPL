@@ -74,7 +74,23 @@ functions = ''.join(function_text(artqueue, 'src/gfx/artqueue.cpp', sig) for sig
 _hdr = read('include/artqueue.h')
 class_text = '#define private public\n' + _hdr[_hdr.index('class ArtQueue'):_hdr.index('#endif')] + '#undef private\n'
 
+# Exercise the worker's actual failure path without a console decoder.
+worker = read('src/gfx/artload.cpp')
+errors = read('include/textures.h')
+functions += errors[errors.index('constexpr int ERR_BAD_FILE'):errors.index('int texLookupInternalTexId')]
+functions += '''
+struct FailedSlot { int lastUsed, failEpoch; };
+struct FailedRequest { FailedSlot *entry; int abortRequested, failEpoch; };
+static struct { int transientFail; } gArtW;
+static void cacheClearItem(FailedSlot *slot, int) { slot->lastUsed = -1; }
+static void artReleaseRequest(FailedRequest *, int) {}
+static void publishFailure(FailedRequest *req, int result) {
+''' + worker.split('texFree(&staged); // our own pixels', 1)[1].split('\n', 1)[1].split('\n    }\n    req->entry->qr', 1)[0] + '''
+}
+'''
+
 HARNESS = r'''
+#include <initializer_list>
 #include <stdio.h>
 #include <string.h>
 
@@ -143,6 +159,18 @@ static void drain(void)
 
 int main(void)
 {
+    for (int result : {ERR_BAD_FILE, ERR_BAD_DEPTH, ERR_BAD_DIMENSION, ERR_FILE_IO, ERR_SET_JMP}) {
+        FailedSlot slot = {1, 0};
+        FailedRequest req = {&slot, 0, 42};
+        publishFailure(&req, result);
+        bool retry = result == ERR_FILE_IO || result == ERR_SET_JMP;
+        if (slot.lastUsed != (retry ? -1 : 0) || slot.failEpoch != (retry ? 0 : 42))
+            return 1;
+        req.abortRequested = 1;
+        publishFailure(&req, result);
+        if (slot.lastUsed != -1)
+            return 1;
+    }
     // 1. Scrolling Coverflow A -> B -> C -> D. Each newly selected cover is a priority request. The
     //    ones already passed stay queued (they are still on screen as neighbours). The cover the user
     //    is LOOKING AT must be read first -- under #770's FIFO tier it was read last.
@@ -272,7 +300,39 @@ def compile_and_run(name, program):
             failures.append('%s harness reported failures' % name)
 
 
+# Drive the real admission loop. Only a launch hold delays a popped request (official
+# OPL has no music wait), and navigation must still cancel a request before device I/O.
+gate = worker[worker.index('setArtStage("hold");'):worker.index('cacheLoadImage(req);', worker.index('setArtStage("hold");'))]
+if 'bgm' in gate.lower():
+    failures.append('art worker must not wait on the music buffer before a load')
+WAIT = r"""
+#include <cassert>
+static unsigned elapsed, hold, cancel;
+static struct { bool terminate; int epoch, focusEpoch; } gArtW;
+static struct { bool holding() { return elapsed < hold; } } gArtQ;
+static void setArtStage(const char *) {}
+static void DelayThread(unsigned us) {
+    elapsed += us;
+    assert(elapsed < 3000000);
+    if (elapsed >= cancel) ++gArtW.focusEpoch;
+}
+static void check(unsigned launch, unsigned stale, unsigned expected) {
+    elapsed = 0; hold = launch; cancel = stale;
+    gArtW = {};
+    struct Request { int epoch, focusEpoch, abortRequested; } request = {}, *req = &request;
+    @GATE@
+    assert(elapsed == expected && req->abortRequested == (expected == stale));
+}
+int main() {
+    const unsigned never = ~0u;
+    check(0, never, 0);
+    check(1700000, never, 1700000);
+    check(1700000, 50000, 50000);
+}
+"""
+
 if not failures:
+    compile_and_run('art_wait', WAIT.replace('@GATE@', gate))
     compile_and_run('art_queue_order', HARNESS.replace('@CLASS@', class_text).replace('@FUNCTIONS@', functions))
 
 if failures:

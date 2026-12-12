@@ -22,7 +22,7 @@ static int bdmGetDeviceRootByType(int type, char *root, unsigned int size) {
     return 1;
 }
 static void DelayThread(int usec) { assert(usec == 250000); delays++; }
-static void bdmForceDeviceRefresh(void) { refreshes++; }
+static void bdmReprobeDevices(void) { refreshes++; }
 static void run_probe(void) {
 ''' + probe + r'''
 }

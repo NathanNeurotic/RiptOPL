@@ -227,14 +227,14 @@ int ps1GameListNeedsRetry(void);
 // previousCount belongs to *outGames on this exact device; needed to retain the failed core's
 // already-visible rows without introducing a second, permanent per-core cache.
 // cuePrefix, when not NULL, is where the Ember half is read instead (ETH's SMB Ember Share, smb1:).
-int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount, const char *cuePrefix = NULL);
+int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount, const char *cuePrefix = NULL, int knownPops = -1);
 // First-read cache for filesystem sources; subsequent reads always enumerate.
 // Explicit refresh retires the first-read opportunity even while a source is offline.
 void ps1CacheForceRefresh(int mode);
 // A UI filter change retires the cache-write eligibility of an in-flight scan.
 void ps1CacheFiltersChanged(void);
 int ps1ReadCachedList(const char *root, base_game_info_t **outGames, int previousCount,
-                      int mode, int bit, int readOnly, int emberOnly = 0, const char *cuePrefix = NULL);
+                      int mode, int bit, int readOnly, int emberOnly = 0, const char *cuePrefix = NULL, int knownPops = -1);
 /* Interface > PS1 Duplicates over rows = vcdCount VCD rows then cueCount Ember rows (PS1_DUP_*).
    Returns the rows kept, packed in order; `parallel` (stride bytes per row, or NULL) follows them.
    Returns -1 on allocation failure, leaving both arrays intact for display and retry. */

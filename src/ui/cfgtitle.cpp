@@ -12,7 +12,7 @@
   (vcdDisplayNameForRow).
 
   The I/O thread checks for titles using the same CFG parser as the info page.
-  Each source remembers results across views. PS1 rows can appear with their
+  Each source remembers results across views. Rows can appear with their
   remembered titles while a refresh checks for changes. The GUI frame lock
   protects the swap so a frame never sees a half-built or freed table.
 */
@@ -202,30 +202,6 @@ void CfgTitles::swapTable(Slot *slot, char **fresh, int freshCount)
     }
 }
 
-/* The size keepTitle gave a kept title: the shown title, then (RA builds) the clean copy after it. */
-static size_t keptSize(const char *kept)
-{
-    size_t size = strlen(kept) + 1;
-#ifdef RETROACHIEVEMENTS
-    size += strlen(kept + size) + 1;
-#endif
-    return size;
-}
-
-static char *keptCopy(const char *kept)
-{
-    size_t size;
-    char *copy;
-
-    if (kept == NULL)
-        return NULL;
-    size = keptSize(kept);
-    copy = (char *)malloc(size);
-    if (copy != NULL)
-        memcpy(copy, kept, size);
-    return copy;
-}
-
 /* Match the CFG identity and the PS1 serial available to the fallback.
    The length-prefixed root keeps same-name rows on separate APA partitions apart. */
 static char *memoKey(item_list_t *support, int id, unsigned int *hash)
@@ -264,49 +240,52 @@ static char *memoKey(item_list_t *support, int id, unsigned int *hash)
 
 CfgTitles::Memo *CfgTitles::memoFind(Slot *slot, unsigned int hash, const char *key)
 {
-    int i;
-    for (i = 0; i < slot->memoCount; i++)
-        if (slot->memo[i].hash == hash && !strcmp(slot->memo[i].key, key))
-            return &slot->memo[i];
-    return NULL;
+    // No individual deletions. The first empty bucket ends the search.
+    if (!slot->memoSize)
+        return nullptr;
+    unsigned int mask = slot->memoSize - 1;
+    unsigned int i = hash & mask;
+    while (slot->memo[i].key && (slot->memo[i].hash != hash || strcmp(slot->memo[i].key, key)))
+        i = (i + 1) & mask;
+    return &slot->memo[i];
 }
 
-/* Remember what the pass found for a row, a missing title included, so the next rebuild knows it. Takes key. */
 void CfgTitles::memoKeep(Slot *slot, char *key, unsigned int hash, const char *title)
 {
-    Memo *memo = memoFind(slot, hash, key);
-    char *copy = keptCopy(title);
-
-    if (title != NULL && copy == NULL) {
-        free(key); /* out of memory: forget nothing, learn nothing */
-        return;
-    }
-    if (memo != NULL) {
+    char *copy = title ? strdup(title) : nullptr;
+    if (title && !copy) {
         free(key);
-        free(memo->title);
-        memo->title = copy;
         return;
     }
-    if (slot->memoCount == slot->memoSize) {
+    Memo *memo = memoFind(slot, hash, key);
+    if ((!memo || !memo->key) && slot->memoCount * 4 >= slot->memoSize * 3) {
         int size = slot->memoSize ? slot->memoSize * 2 : 64;
-        Memo *grown = (Memo *)realloc(slot->memo, (size_t)size * sizeof(Memo));
-        if (grown == NULL) {
+        Memo *grown = (Memo *)calloc(size, sizeof(Memo));
+        if (!grown) {
             free(key);
             free(copy);
             return;
         }
+        Memo *old = slot->memo;
+        int oldSize = slot->memoSize;
         slot->memo = grown;
         slot->memoSize = size;
+        for (int i = 0; i < oldSize; ++i)
+            if (old[i].key)
+                *memoFind(slot, old[i].hash, old[i].key) = old[i];
+        free(old);
+        memo = memoFind(slot, hash, key);
     }
-    slot->memo[slot->memoCount].hash = hash;
-    slot->memo[slot->memoCount].key = key;
-    slot->memo[slot->memoCount].title = copy;
-    slot->memoCount++;
+    if (!memo->key)
+        ++slot->memoCount;
+    free(memo->key);
+    free(memo->title);
+    *memo = {hash, key, copy};
 }
 
 void CfgTitles::clearMemo(Slot *slot)
 {
-    for (int j = 0; j < slot->memoCount; j++) {
+    for (int j = 0; j < slot->memoSize; j++) {
         free(slot->memo[j].key);
         free(slot->memo[j].title);
     }
@@ -317,9 +296,9 @@ void CfgTitles::clearMemo(Slot *slot)
 
 CfgTitles::~CfgTitles()
 {
-    cancelUdpfs();
     int i, j;
     for (i = 0; i < MODE_COUNT; i++) {
+        cancel(i);
         Slot *slot = &slots_[i];
         for (j = 0; j < slot->count; j++)
             free(slot->title[j]);
@@ -328,113 +307,61 @@ CfgTitles::~CfgTitles()
     }
 }
 
-int CfgTitles::prefill(item_list_t *support, int count, bool retainOtherViews, unsigned int generation)
-{
-    Slot *slot;
-    char **fresh;
-    int i, misses = 0;
-
-    if (support != NULL && support->mode == UDPFS_MODE)
-        cancelUdpfs();
-    if (!gCfgTitlesInLists || support == NULL || support->mode == APP_MODE) {
-        slot = findSlot(support);
-        if (slot != NULL)
-            clearMemo(slot);
-        return 0;
-    }
-    if ((slot = claimSlot(support)) == NULL)
-        return 0;
-    // A hotplug or Game Sources apply may replace a device under the same mode.
-    // Discard all old answers before they can be published on the new device.
-    if (slot->generation != generation) {
-        clearMemo(slot);
-        slot->generation = generation;
-    }
-    if (count <= 0) {
-        if (!retainOtherViews)
-            clearMemo(slot);
-        return 0; // an empty pure L3 view does not invalidate the other view
-    }
-    fresh = (char **)malloc((size_t)count * sizeof(char *));
-    if (fresh == NULL) {
-        if (!retainOtherViews)
-            clearMemo(slot);
-        return count;
-    }
-    memset(fresh, 0, (size_t)count * sizeof(char *));
-    for (i = 0; i < count; i++) {
-        unsigned int hash;
-        char *key;
-        Memo *memo;
-
-        if (untitledRow(support, i))
-            continue;
-        key = memoKey(support, i, &hash);
-        memo = key != NULL ? memoFind(slot, hash, key) : NULL;
-        free(key);
-        if (memo == NULL)
-            misses++;
-        else if (memo->title != NULL && (fresh[i] = keptCopy(memo->title)) == NULL)
-            misses++;
-    }
-    swapTable(slot, fresh, count);
-    // On a real refresh, retain the prefilled display table but retire all memo
-    // answers. The following CFG pass repopulates only the rows it actually reads.
-    // This prevents a later L3 switch from trusting an unrefreshed other view.
-    if (!retainOtherViews)
-        clearMemo(slot);
-    return misses;
-}
-
 void CfgTitles::forget(item_list_t *support)
 {
     Slot *slot = findSlot(support);
 
-    if (support != NULL && support->mode == UDPFS_MODE)
-        cancelUdpfs();
+    if (support != NULL)
+        cancel(support->mode);
     if (slot != NULL && slot->title != NULL)
         swapTable(slot, NULL, 0);
 }
 
-// One UDPFS directory listing per title pass. A missing CFG must not make every
+// One CFG directory listing per title pass. A missing CFG must not make every
 // ID-less row open a disc just to try a second missing CFG. Keep this local to
 // the pass so new configs are visible at the next refresh without invalidation.
-class UdpfsTitleIndex
+class CfgTitleIndex
 {
 public:
     // Keep row numbers, never pointers into a replaceable list. A single
     // allocation covers the index and at most one deferred lookup per row.
-    static UdpfsTitleIndex *create(int count)
+    static CfgTitleIndex *create(int count)
     {
-        if ((size_t)count > ((size_t)-1 - sizeof(UdpfsTitleIndex)) / sizeof(int))
+        if ((size_t)count > ((size_t)-1 - sizeof(CfgTitleIndex)) / sizeof(int))
             return nullptr;
-        void *block = malloc(sizeof(UdpfsTitleIndex) + (size_t)count * sizeof(int));
-        return block != NULL ? new (block) UdpfsTitleIndex(count) : nullptr;
+        void *block = malloc(sizeof(CfgTitleIndex) + (size_t)count * sizeof(int));
+        return block != NULL ? new (block) CfgTitleIndex(count) : nullptr;
     }
 
     const int count;
     int queued = 0, next = 0, retries = 0;
     bool changed = false;
 
-    void scan(const char *prefix)
-    {
-        if (attempted_)
-            return;
-        attempted_ = true;
-        char path[256];
-        if (snprintf(path, sizeof(path), "%sCFG", prefix) >= (int)sizeof(path))
-            return;
-        errno = 0;
-        DIR *dir = opendir(path);
-        if (dir == NULL) {
-            complete_ = errno == ENOENT;
-            return;
-        }
+    bool hasPs1 = false;
 
-        bool ended = false;
-        for (;;) {
+    // Yield between UDPFS requests and between small batches on local devices.
+    // A long MX4SIO directory must not occupy the shared worker until EOF.
+    bool scan(const char *prefix, bool network)
+    {
+        if (!attempted_) {
+            attempted_ = true;
+            char path[256];
+            if (snprintf(path, sizeof(path), "%sCFG", prefix) >= (int)sizeof(path))
+                return true;
             errno = 0;
-            const struct dirent *entry = readdir(dir);
+            dir_ = opendir(path);
+            if (!dir_)
+                complete_ = errno == ENOENT;
+        }
+        if (!dir_)
+            return true;
+        bool ended = false;
+        const int budget = network ? 1 : 16;
+        for (int read = 0;; ++read) {
+            if (read == budget)
+                return false;
+            errno = 0;
+            const struct dirent *entry = readdir(dir_);
             if (entry == NULL) {
                 ended = errno == 0;
                 break;
@@ -455,11 +382,14 @@ public:
                  strspn(name + 3, "0123456789") == 5 && strspn(name + 9, "0123456789") == len - 9))
                 hasSerial_ = true;
         }
-        if (closedir(dir) != 0 || !ended)
-            return; // partial listing: every row probes its CFG directly
+        int result = closedir(dir_);
+        dir_ = nullptr;
+        if (result != 0 || !ended)
+            return true; // partial listing: every row probes its CFG directly
         if (nameCount_ > 1)
             qsort(names_, nameCount_, sizeof(*names_), compareKeys);
         complete_ = true;
+        return true;
     }
 
     bool mayHaveSerial() const { return !complete_ || hasSerial_; }
@@ -477,17 +407,22 @@ public:
         return nameCount_ > 0 && bsearch(&k, names_, nameCount_, sizeof(*names_), compareKeys) != NULL;
     }
 
-    ~UdpfsTitleIndex() { free(names_); }
-    static void destroy(UdpfsTitleIndex *index)
+    ~CfgTitleIndex()
+    {
+        if (dir_)
+            closedir(dir_);
+        free(names_);
+    }
+    static void destroy(CfgTitleIndex *index)
     {
         if (index != nullptr) {
-            index->~UdpfsTitleIndex();
+            index->~CfgTitleIndex();
             free(index);
         }
     }
 
 private:
-    explicit UdpfsTitleIndex(int count) : count(count) {}
+    explicit CfgTitleIndex(int count) : count(count) {}
 
     // Two independent 32-bit hashes per name. The old 16 Kbit filter filled up on
     // large CFG folders and then sent nearly every missing title to the server.
@@ -528,6 +463,7 @@ private:
 
     unsigned long long *names_ = nullptr;
     int nameCount_ = 0, nameCapacity_ = 0;
+    DIR *dir_ = nullptr;
     bool attempted_ = false;
     bool complete_ = false;
     bool hasSerial_ = false;
@@ -536,18 +472,91 @@ public:
     int rows[];
 };
 
-void CfgTitles::cancelUdpfs()
+int CfgTitles::prefill(item_list_t *support, int count, bool retainOtherViews, unsigned int generation)
 {
-    UdpfsTitleIndex *old = pendingUdpfs_;
-    pendingUdpfs_ = nullptr;
-    udpfsRetryFrame_ = 0;
-    UdpfsTitleIndex::destroy(old);
+    Slot *slot;
+    char **fresh;
+    int i, misses = 0;
+
+    if (support != NULL)
+        cancel(support->mode);
+    if (!gCfgTitlesInLists || support == NULL || support->mode == APP_MODE) {
+        slot = findSlot(support);
+        if (slot != NULL)
+            clearMemo(slot);
+        return 0;
+    }
+    if ((slot = claimSlot(support)) == NULL)
+        return 0;
+    // A hotplug or Game Sources apply may replace a device under the same mode.
+    // Discard all old answers before they can be published on the new device.
+    if (slot->generation != generation) {
+        clearMemo(slot);
+        slot->generation = generation;
+    }
+    if (count <= 0) {
+        if (!retainOtherViews)
+            clearMemo(slot);
+        return 0; // an empty pure L3 view does not invalidate the other view
+    }
+    fresh = (char **)malloc((size_t)count * sizeof(char *));
+    if (fresh == NULL) {
+        if (!retainOtherViews)
+            clearMemo(slot);
+        return count;
+    }
+    memset(fresh, 0, (size_t)count * sizeof(char *));
+    // Collect optional title work while publishing the view. A cold library has
+    // no memo entries, so it needs no per-game key allocations or ID lookups.
+    CfgTitleIndex *index = CfgTitleIndex::create(count);
+    for (i = 0; i < count; i++) {
+        if (untitledRow(support, i))
+            continue;
+        Memo *memo = nullptr;
+        if (slot->memoCount) {
+            unsigned int hash;
+            char *key = memoKey(support, i, &hash);
+            if (key)
+                memo = memoFind(slot, hash, key);
+            free(key);
+        }
+        if (memo && memo->title)
+            fresh[i] = keepTitle(support, i, memo->title);
+        if (!memo || !memo->key || (memo->title && !fresh[i]))
+            misses++;
+        if (index && !(retainOtherViews && fresh[i])) {
+            index->rows[index->queued++] = i;
+            if (support->mode == UDPFS_MODE && !index->hasPs1)
+                index->hasPs1 = libListRowView(support, i) == LIB_VIEW_PS1;
+        }
+    }
+    if (index && index->queued)
+        pending_[support->mode] = index;
+    else
+        CfgTitleIndex::destroy(index);
+    swapTable(slot, fresh, count);
+    // On a real refresh, retain the prefilled display table but retire all memo
+    // answers. The following CFG pass repopulates only the rows it actually reads.
+    // This prevents a later L3 switch from trusting an unrefreshed other view.
+    if (!retainOtherViews)
+        clearMemo(slot);
+    return misses;
+}
+
+void CfgTitles::cancel(int mode)
+{
+    if (mode < 0 || mode >= MODE_COUNT)
+        return;
+    CfgTitleIndex *old = pending_[mode];
+    pending_[mode] = nullptr;
+    retryFrame_[mode] = 0;
+    CfgTitleIndex::destroy(old);
 }
 
 // The title pass does not need runtime attributes, settings merges or size probes.
 // Use the same configRead parser and name-first precedence as sbPopulateConfigIn.
 // Read-only sources and split-root network layouts retain their source-specific loader.
-static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &reliable, UdpfsTitleIndex *index, bool defer, bool *retry)
+static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &reliable, CfgTitleIndex *index, bool *retry)
 {
     reliable = true;
     int ember = 0;
@@ -583,8 +592,6 @@ static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &rel
     if (snprintf(path, sizeof(path), "%sCFG%s%s.cfg", prefix, sep, game->name) >= (int)sizeof(path))
         return fullConfig();
 
-    if (index != NULL)
-        index->scan(prefix);
     config_set_t *config = configAlloc(0, NULL, path);
     if (config == NULL)
         return NULL;
@@ -603,11 +610,6 @@ static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &rel
 
     // Unknown serials can require disc I/O. Let foreground requests run first.
     if (!ps1RowIdCached(game->name, kind, idKey, sizeof(idKey), idRoot)) {
-        if (defer && index != NULL) {
-            index->rows[index->queued++] = id;
-            reliable = false; // unresolved is not a negative title memo
-            return config;
-        }
         char discDir[256];
         const char *scanDir = NULL;
         if (index != NULL) {
@@ -645,10 +647,10 @@ static config_set_t *readListTitleConfig(item_list_t *support, int id, bool &rel
     return NULL;
 }
 
-char *CfgTitles::readTitle(Slot *slot, int id, UdpfsTitleIndex *index, bool defer, bool *retry)
+char *CfgTitles::readTitle(Slot *slot, int id, CfgTitleIndex *index, bool *retry)
 {
     bool reliable;
-    config_set_t *config = readListTitleConfig(slot->support, id, reliable, index, defer, retry);
+    config_set_t *config = readListTitleConfig(slot->support, id, reliable, index, retry);
     if (config == NULL)
         return NULL;
     const char *title = NULL;
@@ -660,126 +662,88 @@ char *CfgTitles::readTitle(Slot *slot, int id, UdpfsTitleIndex *index, bool defe
         unsigned int hash;
         char *key = memoKey(slot->support, id, &hash);
         if (key != NULL)
-            memoKeep(slot, key, hash, kept);
+            memoKeep(slot, key, hash, valid ? clean : nullptr);
     }
     configFree(config);
     return kept;
 }
 
-void CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
+bool CfgTitles::ready(int mode, unsigned int frame) const
 {
-    Slot *slot;
-    char **fresh = NULL;
-    int i, freshCount = 0;
-
-    if (support == NULL || (slot = claimSlot(support)) == NULL)
-        return;
-    if (support->mode == UDPFS_MODE)
-        cancelUdpfs();
-
-    // Reuse can be revoked after prefill by a device change or queued refresh.
-    // Retire every old view before a non-reusing pass repopulates the current one.
-    if (!reusePositive)
-        clearMemo(slot);
-
-    if (gCfgTitlesInLists && support->mode != APP_MODE && count > 0) {
-        fresh = (char **)malloc((size_t)count * sizeof(char *));
-        if (fresh != NULL) {
-            UdpfsTitleIndex *index = nullptr;
-            bool needIndex = support->mode == UDPFS_MODE;
-
-            memset(fresh, 0, (size_t)count * sizeof(char *));
-            freshCount = count;
-            for (i = 0; i < count; i++) {
-                if (untitledRow(support, i))
-                    continue;
-                // Revalidate the row's effective serial before trusting a positive title.
-                if (reusePositive) {
-                    unsigned int hash;
-                    char *key = memoKey(support, i, &hash);
-                    Memo *memo = key != NULL ? memoFind(slot, hash, key) : NULL;
-                    free(key);
-                    if (memo != NULL && memo->title != NULL) {
-                        const char *cached = memo->title;
-#ifdef RETROACHIEVEMENTS
-                        cached += strlen(cached) + 1; // clean title: rebuild the current RA badge
-#endif
-                        fresh[i] = keepTitle(support, i, cached);
-                        if (fresh[i] != NULL)
-                            continue;
-                    }
-                }
-                if (needIndex && libListRowView(support, i) == LIB_VIEW_PS1) {
-                    index = UdpfsTitleIndex::create(count);
-                    needIndex = false; // allocation failure falls back to direct lookups
-                }
-                fresh[i] = readTitle(slot, i, index, true);
-            }
-            if (index != NULL && index->queued)
-                pendingUdpfs_ = index;
-            else
-                UdpfsTitleIndex::destroy(index);
-        }
-    }
-
-    swapTable(slot, fresh, freshCount);
-}
-
-bool CfgTitles::udpfsReady(unsigned int frame) const
-{
-    const unsigned int retryFrame = udpfsRetryFrame_;
-    return hasPendingUdpfs() && (retryFrame == 0 || (int)(frame - retryFrame) >= 0);
+    if (!pending(mode))
+        return false;
+    const unsigned int retryFrame = retryFrame_[mode];
+    return retryFrame == 0 || (int)(frame - retryFrame) >= 0;
 }
 
 // Idle I/O action. Read at most one disc. Compact retryable rows at the front
 // of the same allocation and request a sort once per pass.
-bool CfgTitles::resolveNextUdpfs(item_list_t *support)
+bool CfgTitles::resolveNext(item_list_t *support)
 {
-    if (!udpfsReady(guiFrameId))
+    const int mode = support->mode;
+    if (!ready(mode, guiFrameId))
         return false;
-    UdpfsTitleIndex *index = pendingUdpfs_;
+    CfgTitleIndex *index = pending_[mode];
     Slot *slot = findSlot(support);
-    // Prefill, refresh and forget cancel work for an actual UDPFS list replacement.
-    // A global BDM generation change alone does not replace UDPFS rows.
-    if (!gCfgTitlesInLists || slot == NULL || support->mode != UDPFS_MODE ||
+    // Prefill and forget cancel work for a list replacement.
+    // The global BDM generation alone does not replace UDPFS rows.
+    if (!gCfgTitlesInLists || slot == NULL ||
         slot->count != index->count ||
         gsOf(support)->count(support) != index->count) {
-        cancelUdpfs();
+        cancel(mode);
         return false;
     }
 
-    if (index->next < index->queued) {
+    // Read-only roots can redirect. An ISO-only UDPFS page already has
+    // exact keys, so avoid listing the network directory for those rows.
+    const bool network = mode == UDPFS_MODE;
+    const bool bdm = mode >= BDM_MODE && mode <= BDM_MODE_LAST;
+    const bool listCfg = (bdm || (network && index->hasPs1)) && !(support->flags & MODE_FLAG_READ_ONLY);
+    const char *prefix = listCfg ? gsOf(support)->prefix(support) : nullptr;
+    if (prefix && *prefix && !index->scan(prefix, network))
+        return false;
+    while (index->next < index->queued) {
         const int id = index->rows[index->next++];
+        bool absent = false;
+        if (prefix && *prefix) {
+            const char *key = gsOf(support)->startup(support, id);
+            absent = key && *key && !index->mayContain(key) &&
+                     (!index->mayHaveSerial() || libListRowView(support, id) != LIB_VIEW_PS1);
+        }
         bool retry = false;
-        char *kept = readTitle(slot, id, index, false, &retry);
-        if (kept != NULL) {
+        char *kept = absent ? nullptr : readTitle(slot, id, bdm || network ? index : nullptr, &retry);
+        if (kept != NULL || (slot->title[id] != NULL && !retry)) {
             guiLock();
-            slot->title[id] = kept; // only rows without a title were deferred
+            char *old = slot->title[id];
+            slot->title[id] = kept;
             guiUnlock();
+            free(old);
             index->changed = true;
         }
         if (retry)
             index->rows[index->retries++] = id;
+        if (!absent)
+            break;
     }
     if (index->next < index->queued)
         return false;
     if (index->changed)
         return true; // keep the completed pass until the GUI can accept its sort
-    finishUdpfsPass();
+    finishPass(mode);
     return false;
 }
 
-void CfgTitles::finishUdpfsPass()
+void CfgTitles::finishPass(int mode)
 {
-    UdpfsTitleIndex *index = pendingUdpfs_;
+    CfgTitleIndex *index = pending_[mode];
     if (index->retries == 0) {
-        cancelUdpfs();
+        cancel(mode);
         return;
     }
     index->queued = index->retries;
     index->next = index->retries = 0;
     index->changed = false;
-    udpfsRetryFrame_ = (unsigned int)guiFrameId + 120;
+    retryFrame_[mode] = (unsigned int)guiFrameId + 120;
 }
 
 const char *CfgTitles::forRow(item_list_t *support, int id)
@@ -813,7 +777,6 @@ const char *CfgTitles::sortName(item_list_t *support, int id, const char *text)
 // Forwarding API follows the existing RaBadge cache boundary.
 int cfgTitleClean(const char *in, char *out, int size) { return CfgTitles::clean(in, out, size); }
 int cfgTitlePrefill(item_list_t *support, int count, bool retainOtherViews, unsigned int generation) { return gCfgTitles.prefill(support, count, retainOtherViews, generation); }
-void cfgTitleRefresh(item_list_t *support, int count, bool reusePositive) { gCfgTitles.refresh(support, count, reusePositive); }
 void cfgTitleForget(item_list_t *support) { gCfgTitles.forget(support); }
 const char *cfgTitleForRow(item_list_t *support, int id) { return gCfgTitles.forRow(support, id); }
 const char *cfgTitleDisplayName(item_list_t *support, int id, const char *text) { return gCfgTitles.displayName(support, id, text); }

@@ -246,7 +246,7 @@ static int queued;
 struct MmceSlotState {
     char prefix[16];
     void *ps1Games;
-    int gameCount, ps1GameCount, ps1Scanned, ps1ScanFailed, ps1ScanRetries;
+    int gameCount, ps1GameCount, ps1Scanned, ps2Scanned, ps1ScanFailed, ps1ScanRetries;
     void getDeviceRoot(char *out, int size) { snprintf(out, size, "mmce1:/"); }
 };
 static MmceSlotState slot;
