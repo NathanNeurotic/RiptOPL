@@ -10,7 +10,7 @@ else — talking to the [RetroAchievements](https://retroachievements.org/) serv
 PC.
 
 Based on the [RetroAchievements](https://retroachievements.org/) implementation by **[hacan359 (yoba)](https://github.com/hacan359/Open-PS2-Loader/pull/1)**.
-Use **[xeRAbora v2.4.0](https://github.com/hacan359/xerabora/releases/tag/v2.4.0)** with the matching RiptOPL RA build. Install both updates, then run **RA: check game support** again for the games you play. The client can compile Remember/Recall reads into RAN2 chains. The native PS2 runtime accepts up to 512 nodes, and USB POPStarter accepts up to 256. The same snapshot byte limit applies.
+Use **[xeRAbora v2.5.0](https://github.com/hacan359/xerabora/releases/tag/v2.5.0)** (v2.4.0 also works) with the matching RiptOPL RA build. Install both updates, then run **RA: check game support** again for the games you play. The client can compile Remember/Recall reads into RAN2 chains. The native PS2 runtime accepts up to 512 nodes, and USB POPStarter accepts up to 256. The same snapshot byte limit applies.
 
 RiptOPL's real-hardware stabilization was contributed by **[oMrRexD](https://github.com/oMrRexD)** through
 PRs **#702–#705**, covering the ee_core stack squeeze, MMCE DEV9 dependency, cold-launch network
@@ -51,7 +51,7 @@ as finished.
 ### First tracked game
 
 1. Start **RIPTOPL-RA.ELF** from the [RetroAchievements](https://retroachievements.org/) kit (`rolling-ra`). The standard RiptOPL kit runs without achievement telemetry or a companion PC.
-2. Run **[xeRAbora](https://hacan359.github.io/xerabora/) v2.4.0** on the companion PC and sign in to your [RetroAchievements](https://retroachievements.org/)
+2. Run **[xeRAbora](https://hacan359.github.io/xerabora/) v2.5.0** on the companion PC and sign in to your [RetroAchievements](https://retroachievements.org/)
    account in its Settings page. Keep it running.
 3. In **Settings → [RetroAchievements](https://retroachievements.org/)**, leave **RA Mode** on **Xerabora**, turn **[RetroAchievements](https://retroachievements.org/)
    telemetry** on and save. Telemetry is Off on a fresh start. Give the PS2 working network
@@ -82,6 +82,7 @@ The settings, on the **[RetroAchievements](https://retroachievements.org/)** set
 | [RetroAchievements](https://retroachievements.org/) badges | On | Shows the RA mark in the game list and over the cover. Cosmetic, and it follows the master switch: badges stay dark while telemetry is off. |
 | RA mark in game list | Prefix | Where the list mark goes: **Prefix** (`RA Name`) or **Suffix** (`Name [RA]`). Both sort by the clean game title and keep the file name for Favorites, rename and artwork. |
 | RA network gamepad (experimental) | **Off** | The xeRAbora PAD tab presses buttons in the menu and, in tracked games, on port 1. See [Network gamepad](#network-gamepad-experimental). |
+| RA exact memory read | **Off** | Writes the EE data cache back to RAM before every snapshot, so a value the game has just written is read at once instead of up to a moment later. Can cost speed. The same switch as xeRAbora 2.5.0's own loader (`ra_flush`). Games with patches already get it every frame. |
 
 Two actions on a game's own menu:
 
@@ -291,7 +292,33 @@ it keeps achievement tracking and skips the patches. Under Compatibility
 Mode 6, patches start at the game's own IOP reset, the same point where its
 snapshot handler starts; a game that never resets the IOP runs unpatched in
 that mode. The standard editions, POPStarter and original-disc launches have
-no Game patches option. [xeRAbora 2.4 wire format](https://github.com/hacan359/xerabora/blob/v2.4.0/protocol/PROTOCOL.md)
+no Game patches option. [xeRAbora wire format](https://github.com/hacan359/xerabora/blob/v2.5.0/protocol/PROTOCOL.md)
+
+With **HARDCORE** switched on in xeRAbora 2.5.0, the client sends no patches and Game patches says
+so ("Patches are off in hardcore mode"). A plan already saved can still be removed from the same menu.
+
+## Hardcore
+
+xeRAbora 2.5.0 can run [RetroAchievements](https://retroachievements.org/) hardcore mode
+([its rules](https://github.com/hacan359/xerabora/blob/v2.5.0/docs/HARDCORE.md)). RiptOPL's RA build
+does everything the loader side asks:
+
+* **What changes the game is reported as it is.** Once a second the game's `RAI1` report carries the
+  mods: `01` for memory patches (xeRAbora Game patches, cheats with the cheat engine on, PS2RD
+  `.img` cheats, `.pnach` patches) and `02` for GSM. Cheats count whenever the engine is on for the
+  game, because the In-Game Menu can switch them on mid-game. Any bit keeps hardcore off for that game.
+* **The proof.** With a key, the report also carries the md5 of
+  `<name>:<secret>:<serial>:<hash>:<mods>`, the same check the client makes.
+* **The key stays out of the tree.** xeRAbora's author issues each loader its own key, privately, and
+  RetroAchievements has to approve the loader. CI reads it from the repository secret
+  `XERABORA_BUILD_KEY` (pushes and dispatches only, never pull requests) and `tools/assets.py` writes it
+  into the ignored `asm/ra_build_key.h`, for the RA editions only. A build without it sends no proof.
+* **Switching HARDCORE** on the client sends the running game back to RiptOPL (the PC's reset).
+
+Today RiptOPL has no key, so the client shows hardcore as unavailable for the console (`why: console`)
+and every unlock counts as softcore. Nothing else changes: softcore works as before. Upstream's own
+loader is in the same place until RetroAchievements approves it. When xeRAbora adds the agent's version
+to the report, as its docs announce, the proof changes with it.
 
 ## Networking
 
@@ -473,7 +500,7 @@ PS2 save manager for a memory-card installation, then copy the other folders sep
 
 The channel also carries `RIPTOPL-RA-VARIANTS-<version>.zip` with a `pademu0` loader (pad emulation
 compiled out) and unpacked standard and `pademu0` loaders. The kit also carries **`xeRAbora.url`** (pointing directly to the paired
-[v2.4.0 release](https://github.com/hacan359/xerabora/releases/tag/v2.4.0)),
+[v2.5.0 release](https://github.com/hacan359/xerabora/releases/tag/v2.5.0)),
 because the loader does nothing without the PC client.
 
 The standard editions are unaffected: every RA source file and call site is behind

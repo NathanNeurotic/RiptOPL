@@ -54,6 +54,7 @@ constexpr int SYS_DISC_NODISC_MS = 2000;
 #include "include/xparam.h"
 #ifdef RETROACHIEVEMENTS
 #include "include/rawatch.h"
+#include "include/rahash.h"
 #include "modules/network/common/ra_snap.h"
 #endif
 
@@ -731,6 +732,42 @@ static int sysModeIsNetBlock(const char *mode_str)
 static int sysModeHasNoRATelemetry(const char *mode_str)
 {
     return !strcmp(mode_str, "BDM_CF_MODE") || sysModeIsNetBlock(mode_str);
+}
+
+/* xeRAbora 2.5.0 hardcore: what besides the loader changes this game, as RA_MOD_* bits. Reported as it
+   is: any bit keeps hardcore off. Cheats count while the engine is on for the game, since the In-Game
+   Menu can switch its cheats on mid-game. */
+static int sysRaLaunchMods(const struct EECoreConfig_t *config)
+{
+    int mods = 0;
+    if (config->raPatchCount != 0 || config->gCheatList != NULL || config->gImage != NULL || config->pnachBlob != NULL)
+        mods |= RA_MOD_PATCHES;
+    if (config->EnableGSMOp)
+        mods |= RA_MOD_GSM;
+    return mods;
+}
+
+/* Behind the image hash in raudp's host argument: ",<mods><proof>", for "RAI1 <serial> <hash> <mods> <proof>".
+   Only in a build with a key (raHashProof), and only when there is a hash for raudp to announce. The serial is
+   the one raudp sends: the GameID up to RA_ARG_ID_MAX characters or the first space. */
+static void sysRaAppendProof(struct EECoreConfig_t *config)
+{
+    const char *hash = strchr(config->raHost, ',');
+    char serial[RA_ARG_ID_MAX + 1], proof[RA_HASH_LEN + 1];
+    size_t n = 0;
+
+    if (hash == NULL || strlen(hash + 1) != RA_HASH_LEN)
+        return;
+    while (n < RA_ARG_ID_MAX && config->GameID[n] != '\0' && config->GameID[n] != ' ') {
+        serial[n] = config->GameID[n];
+        n++;
+    }
+    serial[n] = '\0';
+    const int mods = sysRaLaunchMods(config);
+    if (raHashProof(serial, hash + 1, mods, proof) != 0)
+        return;
+    const size_t used = strlen(config->raHost);
+    snprintf(config->raHost + used, sizeof(config->raHost) - used, ",%02x%s", mods & 0xff, proof);
 }
 #endif
 
@@ -1758,6 +1795,10 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     config->igrStack = igrStack;
 
     snprintf(config->GameID, sizeof(config->GameID), "%s", filename);
+#ifdef RETROACHIEVEMENTS
+    config->raFlush = gRAFlush;
+    sysRaAppendProof(config);
+#endif
 
     config->_CompatMask = compatflags;
 #ifdef IGR_MENU

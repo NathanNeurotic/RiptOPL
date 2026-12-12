@@ -77,7 +77,10 @@ void raPatchMenu(const char *root, const char *startup, const char *image, unsig
             menu.request.kinds = 0;
             queueGamePatchAction(applyGamePatches);
         } else if (!menu.current)
-            guiShowRANotice(_l(menu.count == 0 ? _STR_RA_PATCH_NONE : _STR_RA_PATCH_LOOKUP_FAILED), NULL);
+            guiShowRANotice(_l(menu.count == 0                 ? _STR_RA_PATCH_NONE :
+                               menu.count == RA_PATCH_HARDCORE ? _STR_RA_PATCH_HARDCORE :
+                                                                 _STR_RA_PATCH_LOOKUP_FAILED),
+                            NULL);
         return;
     }
 

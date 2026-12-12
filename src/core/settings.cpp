@@ -71,6 +71,7 @@ constexpr Setting kSettings[] = {
     intSetting(CONFIG_OPL_RA_MODE, &gRAMode, RA_MODE_XERABORA),             // old configurations keep Xerabora
     intSetting(CONFIG_OPL_RA_EXPERIMENTAL_CARDS, &gRAExperimentalCards, 0), // explicit opt-in only
     intSetting(CONFIG_OPL_RA_NETPAD, &gRANetPad, 0),                        // experimental network gamepad, opt-in only
+    intSetting(CONFIG_OPL_RA_FLUSH, &gRAFlush, 0),                          // RA exact memory read, opt-in only
 #endif
     intSetting(CONFIG_OPL_ENABLE_COVERART, &gEnableArt, 1),
     intSetting(CONFIG_OPL_ENABLE_DISCART, &gEnableDiscArt, 1), // preserve existing ItemIcon/ICO behavior unless the user disables it
