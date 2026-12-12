@@ -75,7 +75,7 @@ if 'usbSecondProbeDone' not in module_pass or 'bdmProbeMassSlots("after-usb-sett
 if 'modsNow != modsWere && !wasFirstPass' not in module_pass:
     failures.append('bdmLoadBlockDeviceModules: the late-load refresh (enabling a transport from Game Sources) is gone')
 worker = function_text(ioman, 'src/platform/ioman.cpp', 'void IoQueue::workerLoop(')
-if not re.search(r'current_ = req;\s*\n\s*process\(req\);', worker) or 'current_ = NULL;' not in worker:
+if not re.search(r'current_ = req;\s*SignalSema\(endSema_\);\s*process\(req\);', worker) or 'current_ = NULL;' not in worker:
     failures.append('IoQueue::workerLoop: must mark the request it runs (current_) around process')
 
 # The real class declaration, minus its includes; private members are opened up so the harness can seed state.

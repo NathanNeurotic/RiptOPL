@@ -21,6 +21,7 @@
 #include <sys/stat.h>
 
 #include "include/ps1idcache.h"
+#include "include/ps1settle.h"
 #include "include/diaglog.h"
 #include <time.h>
 #include "include/opl.h"        // pulls <dirent.h> (opendir/readdir/DIR) + strcasecmp, like vcdsupport.c
@@ -1147,11 +1148,11 @@ static int cueFillGameListUnsorted(const char *devPrefix, base_game_info_t **out
     }
     memset(games, 0, n * sizeof(base_game_info_t));
 
-    // A disc the cache does not know is read now, once, as the PS2 scan reads a new ISO for games.bin. A long first
-    // scan writes what it has read every few seconds, and a stopped one keeps it, so no disc is read twice.
+    // Only cached and filename IDs are needed to publish the list. Read unknown discs when idle.
     const clock_t settleStart = clock();
-    clock_t savedAt = settleStart;
-    int known = 0, read = 0;
+    int known = 0, deferred = 0;
+    if (cueScanCache != NULL)
+        ps1SettleScanBegin(cachePath);
     for (i = 0; i < n; i++) {
         // IDENTITY is the folder name, and it stays the folder name: it is Ember's launch argument,
         // and art / per-game CFG / favourites all key off it. Exactly the discipline the VCD rows
@@ -1165,30 +1166,27 @@ static int cueFillGameListUnsorted(const char *devPrefix, base_game_info_t **out
         // Share the PS1-row id memo the VCD rows use: name + device root, string work only -- the
         // RetroGEM art/CFG id for this row resolves lazily from here, never on the scan path.
         gVcdSupport.noteScanDir(entries[i].name, devPrefix, PS1_ROW_CUE);
-        // Settle the id now, from the cache or one disc read (VcdSupport::settleRowId), so browsing
-        // never reads a disc. The record also keeps the image kind for the next scan's listing.
-        // A launch stopping the worker ends the settling: nothing more is read, and what was read is kept.
+        // The folder image kind is already recorded even when its disc ID is deferred.
+        // A launch stopping the worker ends the settling: nothing more is read, and unseen rows are preserved.
         if (cueScanCache != NULL && ioAbortRequested()) {
-            ps1CacheCloseKeep(cueScanCache); // what was read so far stays read; no row is dropped
+            ps1CacheCloseKeep(cueScanCache);
             cueScanCache = NULL;
         }
         if (cueScanCache != NULL) {
-            if (gVcdSupport.settleRowId(cueScanCache, entries[i].name, entries[i].name, PS1_ROW_CUE, devPrefix,
-                                        entries[i].image) == VcdSupport::PS1_SETTLE_KNOWN)
+            const int r = gVcdSupport.settleRowId(cueScanCache, entries[i].name, entries[i].name, PS1_ROW_CUE, devPrefix,
+                                                  entries[i].image, 0);
+            if (r == VcdSupport::PS1_SETTLE_DEFERRED) {
+                ps1SettleDefer(cachePath, entries[i].name, entries[i].name, PS1_ROW_CUE, devPrefix, entries[i].image);
+                deferred++;
+            } else
                 known++;
-            else
-                read++;
-            if (read > 0 && clock() - savedAt >= PS1_SCAN_SAVE_INTERVAL) {
-                ps1CacheSave(cueScanCache);
-                savedAt = clock();
-            }
         }
     }
     if (cueScanCache != NULL && ps1CacheClose(cueScanCache) != 0)
         LOG("[CUE] could not write the Ember id cache (errno %d); ids are read again next session\n", errno);
     cueScanCache = NULL;
-    if (read > 0)
-        diagLog("list: PS1 ids %s: %d known, %d read (%d ms)", cachePath, known, read,
+    if (deferred > 0)
+        diagLog("list: PS1 ids %s: %d known, %d left for idle (%d ms)", cachePath, known, deferred,
                 (int)((clock() - settleStart) / (CLOCKS_PER_SEC / 1000)));
 
     free(entries);

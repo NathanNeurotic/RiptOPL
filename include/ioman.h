@@ -38,8 +38,14 @@ int ioPutRequestUnlessWaiting(int type, void *data);
 /** as ioPutRequest, with a short name (a string literal) that the debug HUD and DIAG.TXT show while it runs */
 int ioPutRequestNamed(int type, void *data, const char *name);
 
-/** as ioPutRequest, but right behind the request at the head of the queue (which may be running), ahead of
- * every other queued one: for work the user is waiting on, such as a settings save. */
+/** as ioPutRequestNamed, for work nobody is waiting on (the PS1 disc ids read while the menu is idle). It runs like
+ * any other request, but leaves the busy overlay and Auto Start alone (ioHasForegroundRequests). */
+int ioPutRequestBackground(int type, void *data, const char *name);
+
+/** nonzero while a request that is not background work is queued or running: what the busy overlay shows */
+int ioHasForegroundRequests(void);
+
+/** as ioPutRequest, but ahead of every request that has not started: for work the user is waiting on, such as a settings save. */
 int ioPutRequestFront(int type, void *data);
 
 /** Launch and exit handoff. Refuses new requests, drops every queued request that has not started (they are
@@ -49,8 +55,8 @@ int ioPutRequestFront(int type, void *data);
  * Returns 1 when the worker is idle, 0 when it is still busy at the timeout. ioBlockOps(0) undoes it. */
 int ioQuiesce(int timeoutMs, void (*waitFrame)(const char *status));
 
-/** Nonzero once a launch or exit has asked the running request to stop (ioQuiesce). Long loops on the worker test
- * it between items and leave early, keeping what they have read (games.bin, ps1games.bin) but publishing no list. */
+/** Nonzero once a launch or exit has asked background work to stop (ioQuiesce). Long loops on the worker test it
+ * between items and leave early, without writing their caches. */
 int ioAbortRequested(void);
 
 /** What the worker is running now ("USB 2 list", "BDM drivers"), into out ("" when idle). Returns how long it

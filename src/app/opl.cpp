@@ -49,6 +49,7 @@
 #include "include/mmcesupport.h"  // mmceLoadModules() -- MMCE boot branch of resolveBootDirToMass
 #include "include/tar.h"          // tarInvalidate -- re-arm the .tar probe on a settings apply
 #include "include/vcdsupport.h"
+#include "include/ps1settle.h"  // PS1 disc ids a scan left for idle time
 #include "include/cuesupport.h" // cueIsCueEntry -- a PS1 row names its own core   // VCD display naming + POPSTARTER launch helpers
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
 #ifdef RETROACHIEVEMENTS
@@ -1181,6 +1182,12 @@ void menuUpdateHook()
         if (genConsumed)
             lastSeenBdmGeneration = gen;
     }
+
+    // PS1 disc ids a scan listed without reading (first sight of a big library): read a slice of them now that
+    // nothing else wants the worker. Last, so a rescan queued above goes first; and only on REAL idleness, like the
+    // periodic probes above, since a slice on MMCE or MX4SIO shares SIO2 with the pads.
+    if (longIdle && !ioHasPendingRequests())
+        ps1SettleSchedule();
 }
 
 void clearErrorMessage(void)

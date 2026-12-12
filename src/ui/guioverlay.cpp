@@ -19,6 +19,7 @@
 #include "include/sound.h" // sfxGetPlayDiag/sfxGetDropDiag -- SFX RPC cost + silent-drop counters for the debug HUD
 #include "include/texcache.h"
 #include "include/artindex.h"
+#include "include/ps1settle.h" // ps1SettlePending -- the HUD's I/O worker line
 #include "include/util.h"
 
 #include <stdio.h>
@@ -32,8 +33,10 @@ Overlays gOverlays;
 
 void Overlays::draw()
 {
-    // are there any pending operations?
-    int pending = ioHasPendingRequests();
+    // Is anything the user is waiting on still queued? Background work (the PS1 disc ids read while the menu is
+    // idle) runs for as long as a big library takes, and a spinner that never stops reads as a hang; it also held
+    // back Auto Start for all that time.
+    int pending = ioHasForegroundRequests();
 
     if (!pending) {
         // Fade out
@@ -210,14 +213,16 @@ void Overlays::drawArtHud()
              ioGetPending(IO_CUSTOM_SIMPLEACTION), ioGetPending(IO_MENU_UPDATE_DEFFERED));
     fntRenderString(gTheme->fonts[0], 8, gGuiScreenHeight - 24, ALIGN_NONE, 0, 0, artdbg, GS_SETREG_RGBA(255, 255, 0, 128));
 
-    // The I/O worker in words: what it runs now and for how long. A list that does not show, a save that waits, a
-    // launch that pauses: this line names the request holding the one worker, where IO above only counts them.
+    // The I/O worker in words: what it runs now and for how long, and the PS1 disc ids still to read while the menu is
+    // idle. A list that does not show, a save that waits, a launch that pauses: this line names the request holding
+    // the one worker, where IO above only counts them.
     char ioWhat[64], ioLine[128];
     const int ioMs = ioDescribeCurrent(ioWhat, sizeof(ioWhat));
     if (ioMs >= 0)
-        snprintf(ioLine, sizeof(ioLine), "IO: %s %d.%d s", ioWhat, ioMs / 1000, (ioMs / 100) % 10);
+        snprintf(ioLine, sizeof(ioLine), "IO: %s %d.%d s, PS1 ids left %d", ioWhat, ioMs / 1000, (ioMs / 100) % 10,
+                 ps1SettlePending());
     else
-        snprintf(ioLine, sizeof(ioLine), "IO: idle");
+        snprintf(ioLine, sizeof(ioLine), "IO: idle, PS1 ids left %d", ps1SettlePending());
     fntRenderString(gTheme->fonts[0], 8, gGuiScreenHeight - 44, ALIGN_NONE, 0, 0, ioLine, GS_SETREG_RGBA(255, 255, 0, 128));
 }
 

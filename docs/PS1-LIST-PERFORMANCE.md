@@ -11,8 +11,8 @@ read its game ID from `SYSTEM.CNF`, and the ID is kept in `games.bin`. Browsing 
 
 - **`ps1games.bin`.** Each device keeps `ps1games.bin` at its root for POPS rows, and
   `EMBER/ps1games.bin` for Ember rows. Each record holds the row name, the disc ID (or "none"), and for
-  Ember the image kind (CUE, EXE or BIN). The scan answers every row it knows from this file and reads
-  the disc only for a row it has never seen. The file is written only when something changed, and a row
+  Ember the image kind (CUE, EXE or BIN). The scan uses cached IDs and publishes the rows before
+  reading unknown discs. The file is written only when something changed, and a row
   that is gone from the folder is dropped. A missing or damaged file is simply rebuilt. A failed write
   costs nothing but a re-read next session.
 - **Names that carry an ID are trusted**, as PS2 file names are: `SLUS_005.94.Crash.VCD` never reads
@@ -21,7 +21,7 @@ read its game ID from `SYSTEM.CNF`, and the ID is kept in `games.bin`. Browsing 
   recorded as having none.
 - **Ember folders are listed from the games folder listing.** A folder already in `EMBER/ps1games.bin`
   is not opened again to check that it holds an image.
-- **Browsing reads no disc.** Art (with PS1 Art Naming = GameID, the default), the caption and the CFG
+- **Artwork uses the ID cache.** Art (with PS1 Art Naming = GameID, the default), the caption and the CFG
   Titles pass use the IDs the scan settled. The selected row still asks for its ID once if the scan
   could not read it.
 - **CFG Titles** lists the `CFG` folder once per pass and skips the rows that have no CFG file, instead
@@ -30,8 +30,10 @@ read its game ID from `SYSTEM.CNF`, and the ID is kept in `games.bin`. Browsing 
   hiding POPS/Ember duplicates each take one sort instead of a pairwise search.
 - **Device folders** (`CFG`, `ART`, `THM`...) are created after one root listing, only where missing.
 
-The first scan of a large library with badly named images pays one disc read per game, once, as the
-PS2 list does for new ISOs. The APA HDD keeps its partition-based IDs and has no cache file.
+A new Ember folder still needs a directory probe to identify its image. Unknown IDs are queued
+for idle time, up to 4096 at once. The worker checks for input, artwork, foreground work and
+launches between reads. Each batch aims for 400 ms, though an individual read or cache write
+can take longer. IDs and artwork can appear after the list. The APA HDD keeps its partition-based IDs and has no cache file.
 
 ## PS1 Art Naming
 

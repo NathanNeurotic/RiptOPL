@@ -133,17 +133,20 @@ void IoQueue::workerLoop()
 
         // do we have a request in the queue?
         WaitSema(procSema_);
-        while (head_) {
-            // if term requested exit immediately from the loop
-            if (terminate_)
+        for (;;) {
+            // Claim the head under the same lock used by quiesce and putFront.
+            WaitSema(endSema_);
+            if (terminate_ || !head_ || abort_) {
+                SignalSema(endSema_);
                 break;
-
+            }
             Request *req = head_;
             currentType_ = req->type;
             currentData_ = req->data;
             currentName_ = req->name;
             currentSince_ = clock();
             current_ = req;
+            SignalSema(endSema_);
             process(req);
 
             // DIAG.TXT: every request that held the worker long enough to hold up a list, a save or a launch,
@@ -184,6 +187,7 @@ void IoQueue::workerLoop()
         head_ = head_->next;
         free(req);
     }
+    queued_ = queuedBackground_ = 0;
 
     // delete the semaphores
     DeleteSema(procSema_);
@@ -225,6 +229,7 @@ void IoQueue::start()
     head_ = NULL;
     tail_ = NULL;
     current_ = NULL;
+    queued_ = queuedBackground_ = 0;
 
     threadId_ = 0;
 
@@ -275,8 +280,10 @@ void IoQueue::start()
 
 // Link a request at the queue tail. Caller holds endSema_ (and has checked blocked_ and the
 // handler); the caller also wakes the worker once the semaphore is released.
-int IoQueue::appendLocked(int type, void *data, const char *name)
+int IoQueue::appendLocked(int type, void *data, const char *name, bool background)
 {
+    if (blocked_)
+        return IO_ERR_IO_BLOCKED;
     // We don't have to lock the tip of the queue...
     // If it exists, it won't be touched, if it does not exist, it is not being processed
     // Allocate FIRST and bail cleanly on OOM (fork parity): the old shape malloc'd straight into
@@ -296,11 +303,15 @@ int IoQueue::appendLocked(int type, void *data, const char *name)
     req->type = type;
     req->data = data;
     req->name = name;
+    req->background = background;
 
     if (type > 0 && type < IO_REQ_TYPE_COUNT) {
         pendingByType_[type]++;
         totalByType_[type]++;
     }
+    queued_++;
+    if (background)
+        queuedBackground_++;
     return IO_OK;
 }
 
@@ -308,9 +319,13 @@ void IoQueue::unlinkedLocked(const Request *req)
 {
     if (req->type > 0 && req->type < IO_REQ_TYPE_COUNT && pendingByType_[req->type] > 0)
         pendingByType_[req->type]--;
+    if (queued_ > 0)
+        queued_--;
+    if (req->background && queuedBackground_ > 0)
+        queuedBackground_--;
 }
 
-int IoQueue::put(int type, void *data, const char *name)
+int IoQueue::put(int type, void *data, const char *name, bool background)
 {
     int result;
 
@@ -322,7 +337,7 @@ int IoQueue::put(int type, void *data, const char *name)
         return IO_ERR_INVALID_HANDLER;
 
     WaitSema(endSema_);
-    result = appendLocked(type, data, name);
+    result = appendLocked(type, data, name, background);
     SignalSema(endSema_);
 
     // Worker thread cannot wake itself up (WakeupThread will return an error), but it will find the new request before sleeping.
@@ -363,18 +378,24 @@ int IoQueue::putFront(int type, void *data)
     if (!findHandler(type))
         return IO_ERR_INVALID_HANDLER;
 
-    // Never in front of the head: the worker reads head_ before it marks it running, so a node linked ahead of it
-    // could be skipped and lost. Right behind it is the earliest place that is always safe.
     Request *req = static_cast<Request *>(malloc(sizeof(Request)));
     if (req == NULL)
         return IO_ERR_TOO_MANY_REQUESTS;
     req->type = type;
     req->data = data;
     req->name = NULL;
+    req->background = false;
     WaitSema(endSema_);
-    if (head_ == NULL) {
-        req->next = NULL;
-        head_ = tail_ = req;
+    if (blocked_) {
+        SignalSema(endSema_);
+        free(req);
+        return IO_ERR_IO_BLOCKED;
+    }
+    if (current_ == NULL) {
+        req->next = head_;
+        head_ = req;
+        if (!tail_)
+            tail_ = req;
     } else {
         req->next = head_->next;
         head_->next = req;
@@ -385,6 +406,7 @@ int IoQueue::putFront(int type, void *data)
         pendingByType_[type]++;
         totalByType_[type]++;
     }
+    queued_++;
     SignalSema(endSema_);
     WakeupThread(threadId_);
     return IO_OK;
@@ -419,13 +441,13 @@ int IoQueue::quiesce(int timeoutMs, void (*waitFrame)(const char *status))
     // No new work from here on, and the queued work is for a menu about to be torn down: drop it instead of
     // running it. The old drain RAN every queued request first -- a list rebuild for each device still waiting,
     // each a whole device scan -- and a launch with a few of those queued used up its whole budget and then tore
-    // the devices down under the one still running. Only the head stays: the worker may already hold it.
+    // the devices down under the one still running. Only a claimed head stays.
     blocked_ = 1;
     abort_ = 1;
     int dropped = 0;
     WaitSema(endSema_);
     if (head_ != NULL) {
-        Request *req = head_->next;
+        Request *req = current_ ? head_->next : head_;
         while (req != NULL) {
             Request *next = req->next;
             unlinkedLocked(req);
@@ -433,8 +455,9 @@ int IoQueue::quiesce(int timeoutMs, void (*waitFrame)(const char *status))
             dropped++;
             req = next;
         }
-        head_->next = NULL;
-        tail_ = head_;
+        head_ = tail_ = current_;
+        if (head_)
+            head_->next = NULL;
     }
     SignalSema(endSema_);
 
@@ -565,6 +588,16 @@ int ioPutRequestUnlessWaiting(int type, void *data)
 int ioPutRequestNamed(int type, void *data, const char *name)
 {
     return gQueue.put(type, data, name);
+}
+
+int ioPutRequestBackground(int type, void *data, const char *name)
+{
+    return gQueue.put(type, data, name, true);
+}
+
+int ioHasForegroundRequests(void)
+{
+    return gQueue.hasForeground() ? 1 : 0;
 }
 
 int ioPutRequestFront(int type, void *data)

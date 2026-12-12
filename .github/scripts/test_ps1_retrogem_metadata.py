@@ -286,6 +286,8 @@ int main(void)
         int reads = discReads;
         ps1_id_cache_t *c = ps1CacheOpen(path);
         gVcdSupport.noteScanDir("Alpha", "mass0:/POPS");
+        assert(gVcdSupport.settleRowId(c, "0:Alpha", "Alpha", PS1_ROW_VCD, "mass0:/POPS", 0, 0) == VcdSupport::PS1_SETTLE_DEFERRED);
+        assert(discReads == reads);
         gVcdSupport.settleRowId(c, "0:Alpha", "Alpha", PS1_ROW_VCD, "mass0:/POPS", 0);
         gVcdSupport.noteScanDir("Beta", "mass0:/POPS");
         gVcdSupport.settleRowId(c, "0:Beta", "Beta", PS1_ROW_VCD, "mass0:/POPS", 0);
