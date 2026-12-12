@@ -47,6 +47,11 @@ void artIndexSetOwnerThread(int threadId);
  */
 int artIndexMayExist(const char *fullPath);
 
+/* SMB/UDPFS are never listed, so remember the device's own "no such file" for an exact path instead: the next
+ * artIndexMayExist of it answers 0 without a round trip, until artIndexInvalidate. Owner thread only; call it only
+ * on a genuine ENOENT, never on a transient failure. */
+void artIndexNoteAbsent(const char *fullPath);
+
 // Same answer, using a completed listing only. Safe on the I/O worker and never starts a sweep.
 int artIndexMayExistCached(const char *fullPath);
 

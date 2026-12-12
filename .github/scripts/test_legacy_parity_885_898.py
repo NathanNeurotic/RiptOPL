@@ -72,7 +72,7 @@ static dirent *probeRead(DIR *d) {
 #define readdir probeRead
 ''' + exts + '\n' + '\n'.join(function(cue, s) for s in (
     'int cueNameLaunchable(', 'static int cueNameIsDiscImage(',
-    'static int cueEntryIsGame(', 'int cueScanDir(')) + r'''
+    'static int cueEntryIsGame(')) + '\nstatic int cueCachedImage(const char *) { return 0; }\n' + function(cue, 'int cueScanDir(') + r'''
 #undef opendir
 #undef readdir
 static void put(const char *path) { FILE *f = fopen(path, "wb"); assert(f); fputs("image", f); fclose(f); }

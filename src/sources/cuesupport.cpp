@@ -20,6 +20,7 @@
 #include <malloc.h> // memalign -- the published list matches sbReadList's alignment
 #include <sys/stat.h>
 
+#include "include/ps1idcache.h"
 #include "include/opl.h"        // pulls <dirent.h> (opendir/readdir/DIR) + strcasecmp, like vcdsupport.c
 #include "include/ioman.h"      // LOG
 #include "include/textures.h"   // texDiscoverLoad + ERR_BAD_FILE (folder cover fallback)
@@ -428,6 +429,20 @@ static int cueEntryIsGame(const char *devPrefix, const char *gamesDir, const str
     return found;
 }
 
+// The Ember half of the PS1 id cache, open for the length of one cueFillGameListUnsorted scan. A folder
+// the cache already knows is a game is listed from the directory listing alone, as the PS2 list lists
+// an ISO: the per-folder probe (one opendir and a walk of its files) runs only for folders it has not
+// seen. NULL outside that scan, so other cueScanDir callers probe every folder as before.
+static ps1_id_cache_t *cueScanCache;
+
+static int cueCachedImage(const char *name)
+{
+    int image = 0;
+    if (cueScanCache == NULL || !ps1CacheLookup(cueScanCache, name, NULL, &image, NULL, 0))
+        return 0;
+    return image >= CUE_IMAGE_CUE && image <= CUE_IMAGE_BIN ? image : 0;
+}
+
 int cueScanDir(const char *devPrefix, cue_entry_t **outList)
 {
     char gamesDir[288];
@@ -512,7 +527,9 @@ int cueScanDir(const char *devPrefix, cue_entry_t **outList)
             LOG("[CUE] skip (name > %d chars): %s\n", ISO_GAME_NAME_MAX, de->d_name);
             continue;
         }
-        int isGame = cueEntryIsGame(devPrefix, gamesDir, de);
+        int isGame = cueCachedImage(de->d_name);
+        if (!isGame)
+            isGame = cueEntryIsGame(devPrefix, gamesDir, de);
         if (isGame < 0)
             goto scan_failed;
         if (!isGame)
@@ -1078,10 +1095,20 @@ static int cueFillGameListUnsorted(const char *devPrefix, base_game_info_t **out
     if (outGames == NULL)
         return 0;
 
+    char cachePath[320];
+    cueScanCache = NULL;
+    if (devPrefix != NULL && strncmp(devPrefix, "pfs", 3) != 0 &&
+        snprintf(cachePath, sizeof(cachePath), "%s%s%c%s", devPrefix, cueEmberFolder(), cueSep(devPrefix), PS1_ID_CACHE_FILE) < (int)sizeof(cachePath))
+        cueScanCache = ps1CacheOpen(cachePath);
     n = cueScanDir(devPrefix, &entries);
-    if (n < 0)
+    if (n < 0) {
+        ps1CacheDiscard(cueScanCache); // a partial scan must not drop the rows it never reached
+        cueScanCache = NULL;
         return -1; // could not read the device -> caller preserves its list
+    }
     if (n == 0) {
+        ps1CacheDiscard(cueScanCache); // nothing to keep; no EMBER folder is created for an empty file
+        cueScanCache = NULL;
         free(entries);
         free(*outGames);
         *outGames = NULL;
@@ -1090,6 +1117,8 @@ static int cueFillGameListUnsorted(const char *devPrefix, base_game_info_t **out
 
     games = (base_game_info_t *)memalign(64, n * sizeof(base_game_info_t));
     if (games == NULL) {
+        ps1CacheDiscard(cueScanCache);
+        cueScanCache = NULL;
         free(entries);
         return -1;
     }
@@ -1108,7 +1137,14 @@ static int cueFillGameListUnsorted(const char *devPrefix, base_game_info_t **out
         // Share the PS1-row id memo the VCD rows use: name + device root, string work only -- the
         // RetroGEM art/CFG id for this row resolves lazily from here, never on the scan path.
         gVcdSupport.noteScanDir(entries[i].name, devPrefix, PS1_ROW_CUE);
+        // Settle the id now, from the cache or one disc read (VcdSupport::settleRowId), so browsing
+        // never reads a disc. The record also keeps the image kind for the next scan's listing.
+        if (cueScanCache != NULL)
+            gVcdSupport.settleRowId(cueScanCache, entries[i].name, entries[i].name, PS1_ROW_CUE, devPrefix, entries[i].image);
     }
+    if (cueScanCache != NULL && ps1CacheClose(cueScanCache) != 0)
+        LOG("[CUE] could not write the Ember id cache (errno %d); ids are read again next session\n", errno);
+    cueScanCache = NULL;
 
     free(entries);
     // The replacement is complete: only now release the published last-good list. On allocation or
@@ -1164,26 +1200,56 @@ static const char *ps1TwinKey(const char *name)
 // Out of memory keeps every row (the setting is cosmetic, the list is not).
 int ps1DropTwins(base_game_info_t *rows, void *parallel, size_t stride, int vcdCount, int cueCount, int prefer)
 {
-    int i, j, out = 0, total = vcdCount + cueCount;
+    typedef struct
+    {
+        const char *key; // ps1TwinKey of the row's name
+        int row;
+    } ps1_twin_t;
+    struct Twin
+    {
+        static int cmp(const void *a, const void *b)
+        {
+            const ps1_twin_t *ta = (const ps1_twin_t *)a, *tb = (const ps1_twin_t *)b;
+            int r = strcasecmp(ta->key, tb->key);
+            return r != 0 ? r : ta->row - tb->row;
+        }
+    };
+    int i, out = 0, total = vcdCount + cueCount;
     unsigned char *drop;
+    ps1_twin_t *order;
 
     if (prefer == PS1_DUP_BOTH || vcdCount <= 0 || cueCount <= 0)
         return total;
     drop = (unsigned char *)calloc(total, 1);
-    if (drop == NULL)
+    order = (ps1_twin_t *)malloc((size_t)total * sizeof(ps1_twin_t));
+    if (drop == NULL || order == NULL) {
+        free(drop);
+        free(order);
         return total;
-    for (i = 0; i < vcdCount; i++) {
-        const char *key = ps1TwinKey(rows[i].name);
-        for (j = vcdCount; j < total; j++) {
-            if (!drop[j] && !strcasecmp(key, ps1TwinKey(rows[j].name))) {
-                if (prefer == PS1_DUP_EMBER) {
-                    drop[i] = 1; // one Ember twin is enough to hide this VCD
-                    break;
-                }
-                drop[j] = 1; // POPSTARTER: hide every Ember copy of it
-            }
-        }
     }
+    // Group rows by twin key in O(n log n) (the pairwise search was O(VCD x Ember)). In a group that holds
+    // both cores, Ember preference hides its VCDs; POPSTARTER preference hides its Ember copies.
+    for (i = 0; i < total; i++) {
+        order[i].key = ps1TwinKey(rows[i].name);
+        order[i].row = i;
+    }
+    qsort(order, total, sizeof(ps1_twin_t), Twin::cmp);
+    for (i = 0; i < total;) {
+        int end = i + 1, vcds = order[i].row < vcdCount, cues = order[i].row >= vcdCount;
+        while (end < total && !strcasecmp(order[i].key, order[end].key)) {
+            if (order[end].row < vcdCount)
+                vcds++;
+            else
+                cues++;
+            end++;
+        }
+        if (vcds && cues)
+            for (int k = i; k < end; k++)
+                if ((prefer == PS1_DUP_EMBER) == (order[k].row < vcdCount))
+                    drop[order[k].row] = 1;
+        i = end;
+    }
+    free(order);
     for (i = 0; i < total; i++) {
         if (!drop[i]) {
             if (out != i) {

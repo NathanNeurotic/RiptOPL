@@ -1512,6 +1512,118 @@ config_set_t *sbPopulateConfig(base_game_info_t *game, const char *prefix, const
     return sbPopulateConfigIn(game, prefix, sep, NULL);
 }
 
+// CFG folder index for a whole-list pass (CFG Titles). That pass asks every row for its config, and most rows
+// have no CFG file: each one used to cost a failed open (two for a PS1 row with an id), which over UDPFS is a
+// network round trip per row. While armed, the first config read lists <prefix>CFG once, and every later read
+// skips a file the listing does not hold. The match ignores letter case, so a hit on a case-sensitive server
+// only costs the open it always did. A listing that fails part way is not trusted: reads go ahead as before.
+// Owned by the arming thread; any other thread (the Info screen, a save) reads files directly.
+static struct
+{
+    int armed;
+    int owner;
+    int builds;      // listings this pass: a list that mixes devices (Favourites) would re-list per row
+    int valid;       // dir was listed completely
+    char dir[256];   // "<prefix>CFG<sep>"
+    char **names;    // sorted, case-insensitively
+    int count;
+} sbCfgIndex;
+
+static void sbCfgIndexDrop(void)
+{
+    for (int i = 0; i < sbCfgIndex.count; i++)
+        free(sbCfgIndex.names[i]);
+    free(sbCfgIndex.names);
+    sbCfgIndex.names = NULL;
+    sbCfgIndex.count = 0;
+    sbCfgIndex.valid = 0;
+    sbCfgIndex.dir[0] = '\0';
+}
+
+void sbCfgIndexArm(int on)
+{
+    sbCfgIndexDrop();
+    sbCfgIndex.armed = on;
+    sbCfgIndex.builds = 0;
+    sbCfgIndex.owner = on ? GetThreadId() : -1;
+}
+
+static int sbCfgNameCmp(const void *a, const void *b)
+{
+    return strcasecmp(*(char *const *)a, *(char *const *)b);
+}
+
+static void sbCfgIndexBuild(const char *dir)
+{
+    sbCfgIndexDrop();
+    snprintf(sbCfgIndex.dir, sizeof(sbCfgIndex.dir), "%s", dir);
+    // opendir wants the folder without its trailing separator on some drivers.
+    char folder[256];
+    snprintf(folder, sizeof(folder), "%s", dir);
+    size_t n = strlen(folder);
+    if (n > 0 && (folder[n - 1] == '/' || folder[n - 1] == '\\'))
+        folder[n - 1] = '\0';
+    errno = 0;
+    DIR *d = opendir(folder);
+    if (d == NULL) {
+        sbCfgIndex.valid = errno == ENOENT || errno == ENOTDIR; // no CFG folder: no CFG files
+        return;
+    }
+    int cap = 0;
+    for (;;) {
+        errno = 0;
+        struct dirent *de = readdir(d);
+        if (de == NULL) {
+            sbCfgIndex.valid = errno == 0;
+            break;
+        }
+        size_t len = strlen(de->d_name);
+        if (len < 5 || strcasecmp(de->d_name + len - 4, ".cfg") != 0)
+            continue;
+        if (sbCfgIndex.count == cap) {
+            int grown = cap ? cap * 2 : 64;
+            char **next = (char **)realloc(sbCfgIndex.names, (size_t)grown * sizeof(char *));
+            if (next == NULL)
+                break; // valid stays 0: read files directly
+            sbCfgIndex.names = next;
+            cap = grown;
+        }
+        if ((sbCfgIndex.names[sbCfgIndex.count] = strdup(de->d_name)) == NULL)
+            break;
+        sbCfgIndex.count++;
+    }
+    closedir(d);
+    if (sbCfgIndex.valid && sbCfgIndex.count > 1)
+        qsort(sbCfgIndex.names, sbCfgIndex.count, sizeof(char *), sbCfgNameCmp);
+}
+
+// 1 when path ("<dir><name>.cfg") is known not to exist; 0 when it may exist or nothing is known.
+static int sbCfgIndexMissing(const char *path)
+{
+    if (!sbCfgIndex.armed || sbCfgIndex.owner != GetThreadId() || path == NULL)
+        return 0;
+    const char *slash = strrchr(path, '/'), *back = strrchr(path, '\\');
+    const char *file = (back != NULL && (slash == NULL || back > slash)) ? back + 1 : (slash != NULL ? slash + 1 : NULL);
+    if (file == NULL || (size_t)(file - path) >= sizeof(sbCfgIndex.dir))
+        return 0;
+    if (strncmp(sbCfgIndex.dir, path, (size_t)(file - path)) != 0 || sbCfgIndex.dir[file - path] != '\0') {
+        if (++sbCfgIndex.builds > 4) {
+            sbCfgIndexDrop(); // rows from several devices: plain reads are cheaper than re-listing
+            sbCfgIndex.armed = 0;
+            return 0;
+        }
+        char dir[256];
+        memcpy(dir, path, (size_t)(file - path));
+        dir[file - path] = '\0';
+        sbCfgIndexBuild(dir);
+    }
+    if (!sbCfgIndex.valid)
+        return 0;
+    if (sbCfgIndex.count == 0)
+        return 1;
+    return bsearch(&file, sbCfgIndex.names, sbCfgIndex.count, sizeof(char *), sbCfgNameCmp) == NULL;
+}
+
 config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, const char *sep, const char *cfgDir)
 {
     char path[256];
@@ -1542,7 +1654,9 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
     config_set_t *config = configAlloc(0, NULL, path);
     if (config == NULL)
         return NULL;
-    int configLoaded = configRead(config); // Does not matter if the config file could be loaded or not.
+    // A row with no key (a folder row, a Favourites proxy) has no CFG of its own: CFG/.cfg was opened, and missed,
+    // for each one on every pass (UDPFS log, 11 Dec).
+    int configLoaded = cfgKey[0] != '\0' && !sbCfgIndexMissing(path) && configRead(config); // Does not matter if the config file could be loaded or not.
     if (cfgDir == NULL && !isPs1) {
         if (configLoaded)
             config->allowEmptyFileRemoval();
@@ -1569,12 +1683,12 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
     // did); beside one it fills only the display metadata the name cfg lacks (plain keys: Title,
     // Description, Genre, ...), so a settings key never crosses into a cfg the user already saved.
     // Zero disc IO: the memo answers from the free filename parse or an id the art path already
-    // verified in the background, which keeps the CFG Titles all-rows pass from opening disc images.
+    // settled at scan time (PS1 games.bin), which keeps the CFG Titles all-rows pass from opening disc images.
     if (isPs1) {
         char idKey[VCD_ID_MAX];
         if (ps1RowIdCached(game->name, isVcd ? PS1_ROW_VCD : PS1_ROW_CUE, idKey, sizeof(idKey), prefix) && strcmp(idKey, cfgKey) != 0) {
             snprintf(path, sizeof(path), "%sCFG%s%s.cfg", prefix, sep, idKey);
-            config_set_t *byId = configAlloc(0, NULL, path);
+            config_set_t *byId = sbCfgIndexMissing(path) ? NULL : configAlloc(0, NULL, path);
             if (byId != NULL) {
                 if (configRead(byId)) {
                     bool wasModified = config->modified();
@@ -1685,7 +1799,48 @@ config_set_t *sbPopulateConfigIn(base_game_info_t *game, const char *prefix, con
     return config;
 }
 
-static void sbCreateFoldersFromList(const char *path, const char **folders)
+// Names already at the device root, read with one listing, so only missing folders are created: each
+// mkdir is a network round trip on UDPFS/SMB, and on a case-sensitive server a fixed "THM" beside the
+// user's "thm" would be a second, empty folder. NULL when the root cannot be listed: then every folder
+// is created as before, each mkdir failing harmlessly where one exists.
+static char *sbListRootNames(const char *path)
+{
+    DIR *d = path != NULL ? opendir(path) : NULL;
+    if (d == NULL)
+        return NULL;
+    size_t used = 0, cap = 256;
+    char *names = (char *)malloc(cap);
+    struct dirent *de;
+    while (names != NULL && (de = readdir(d)) != NULL) {
+        size_t len = strlen(de->d_name) + 1;
+        if (used + len + 1 > cap) {
+            char *grown = (char *)realloc(names, cap * 2 + len);
+            if (grown == NULL) {
+                free(names);
+                names = NULL;
+                break;
+            }
+            names = grown;
+            cap = cap * 2 + len;
+        }
+        memcpy(names + used, de->d_name, len);
+        used += len;
+    }
+    closedir(d);
+    if (names != NULL)
+        names[used] = '\0'; // list ends with an empty name
+    return names;
+}
+
+static int sbRootHas(const char *names, const char *folder)
+{
+    for (const char *n = names; n != NULL && *n != '\0'; n += strlen(n) + 1)
+        if (strcasecmp(n, folder) == 0)
+            return 1;
+    return 0;
+}
+
+static void sbCreateFoldersFromList(const char *path, const char **folders, const char *existing)
 {
     int i;
     char fullpath[256];
@@ -1699,6 +1854,8 @@ static void sbCreateFoldersFromList(const char *path, const char **folders)
     }
 
     for (i = 0; folders[i] != NULL; i++) {
+        if (sbRootHas(existing, folders[i]))
+            continue;
         if (sep != '\0')
             snprintf(fullpath, sizeof(fullpath), "%s%c%s", path, sep, folders[i]);
         else
@@ -1750,10 +1907,12 @@ void sbCreateFolders(const char *path, int createDiscImgFolders)
     const char *discImgFolders[] = {"CD", "DVD", NULL};
 
     sbMakeDirTree(path);
-    sbCreateFoldersFromList(path, basicFolders);
+    char *existing = sbListRootNames(path);
+    sbCreateFoldersFromList(path, basicFolders, existing);
 
     if (createDiscImgFolders)
-        sbCreateFoldersFromList(path, discImgFolders);
+        sbCreateFoldersFromList(path, discImgFolders, existing);
+    free(existing);
 }
 
 /*

@@ -63,7 +63,7 @@ int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, cha
         kind = PS1_ROW_CUE;
     else if (strcasecmp(row->extension, ".VCD") != 0)
         return 0;
-    const char *root = gsOf(itemList)->prefix(itemList);
-    ps1RowIdRequest(startup, kind, root); // verify provisional filename ids too
-    return ps1RowIdCached(startup, kind, out, outSize, root);
+    // Only what the scan already knows (PS1 games.bin, a name that carries the ID): browsing never reads a disc.
+    // The selected row's missing ID is asked for once by menusys (vcdRequestDisplayId).
+    return ps1RowIdCached(startup, kind, out, outSize, gsOf(itemList)->prefix(itemList));
 }

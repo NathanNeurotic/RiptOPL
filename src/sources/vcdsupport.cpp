@@ -36,6 +36,7 @@
 #include "include/libview.h"    // which list a page is showing (the L3 ring)
 #include "include/retrogem.h"
 #include "include/gamesource.h"
+#include "include/ps1idcache.h" // the scan-time PS1 id cache (games.bin model)
 #include "include/mcfile.h"  // card writes: both path spellings, short writes, keep-old-on-failure
 
 VcdSupport gVcdSupport;
@@ -275,7 +276,7 @@ static int vcdEntryCmp(const void *a, const void *b)
 //      degrades to "some ids resolve, the rest show their filename" instead of stalling the list.
 //      The remainder resolve on later builds, a few at a time.
 constexpr int VCD_ID_PROBE_BUDGET = 8; // discs opened per scan
-constexpr int VCD_ID_MEMO_MAX = 512;   // ids remembered for the session
+constexpr int VCD_ID_MEMO_MAX = 4096;  // ids remembered for the session (hashed: lookups stay short)
 constexpr int VCD_ID_MAX_RETRIES = 3;  // transient read attempts before marking absent
 
 typedef enum {
@@ -316,10 +317,20 @@ static int vcdSameSourceRoot(const char *dirPath, const char *sourceRoot)
            dirPath[3] >= '0' && dirPath[3] <= '9' && sourceRoot[3] >= '0' && sourceRoot[3] <= '9';
 }
 
+static unsigned vcdMemoBucket(const char *name)
+{
+    unsigned h = 2166136261u;
+    while (*name)
+        h = (h ^ (unsigned char)*name++) * 16777619u;
+    return h % VcdSupport::kMemoBuckets;
+}
+
 vcd_id_memo_t *VcdSupport::idMemoFind(const char *name, int kind, const char *sourceRoot)
 {
     vcd_id_memo_t *match = NULL;
-    for (vcd_id_memo_t *m = memoHead_; m != NULL; m = m->next) {
+    if (name == NULL)
+        return NULL;
+    for (vcd_id_memo_t *m = memo_[vcdMemoBucket(name)]; m != NULL; m = m->next) {
         if (m->kind != kind || strcmp(m->name, name))
             continue;
         if (sourceRoot != NULL) {
@@ -372,21 +383,24 @@ void VcdSupport::noteScanDir(const char *name, const char *dirPath, int kind)
     m->retries = 0;
     m->retryFrame = 0;
     m->dir = strdup(dirPath);
-    m->next = memoHead_;
-    memoHead_ = m;
+    unsigned b = vcdMemoBucket(m->name);
+    m->next = memo_[b];
+    memo_[b] = m;
     memoCount_++;
 }
 
 void VcdSupport::invalidateGameIds()
 {
-    vcd_id_memo_t *m = memoHead_;
-    memoHead_ = NULL;
     memoCount_ = 0;
-    while (m != NULL) {
-        vcd_id_memo_t *next = m->next;
-        free(m->dir);
-        free(m);
-        m = next;
+    for (int b = 0; b < kMemoBuckets; b++) {
+        vcd_id_memo_t *m = memo_[b];
+        memo_[b] = NULL;
+        while (m != NULL) {
+            vcd_id_memo_t *next = m->next;
+            free(m->dir);
+            free(m);
+            m = next;
+        }
     }
 }
 
@@ -520,6 +534,67 @@ int VcdSupport::resolveRowId(const char *name, int kind, char *idOut, int idSize
     return 0;
 }
 
+// ---- PS1 id cache: the scan resolves each row once, like the PS2 list's games.bin -----------------
+//
+// The PS2 list never reads a disc while you browse: scanForISO reads each new image's id once and keeps
+// it in games.bin. PS1 rows used to do the opposite -- resolve lazily, per visible row, while browsing,
+// and forget it all at power-off -- which is why the PS1 page felt slow and art popped in late. Now the
+// scan settles every row: the cache file answers the rows it knows, the disc is read once for a row it
+// has never seen, and browsing only ever reads the memo (ps1RowIdCached).
+void VcdSupport::seedRowId(const char *name, int kind, const char *sourceRoot, const char *id)
+{
+    vcd_id_memo_t *m = idMemoFind(name, kind, sourceRoot);
+    if (m == NULL || m->state == VCD_ID_RESOLVED || m->state == VCD_ID_ABSENT)
+        return;
+    if (id != NULL && id[0] != '\0') {
+        snprintf(m->id, sizeof(m->id), "%s", id);
+        m->state = VCD_ID_RESOLVED;
+    } else {
+        m->id[0] = '\0';
+        m->state = VCD_ID_ABSENT;
+    }
+    m->retries = 0;
+}
+
+void VcdSupport::settleRowId(ps1_id_cache_t *cache, const char *key, const char *name, int kind, const char *sourceRoot, int image)
+{
+    char id[VCD_ID_MAX] = "";
+    int flags = 0, cachedImage = 0;
+
+    if (name == NULL || key == NULL)
+        return;
+    int hit = ps1CacheLookup(cache, key, &flags, &cachedImage, id, sizeof(id));
+    // The name carries the id, as PS2 file names do: trust it, read nothing. An Ember row still keeps
+    // its record, for the folder probe the next scan skips.
+    char parsed[VCD_ID_MAX];
+    if (vcdExtractGameId(name, parsed, sizeof(parsed))) {
+        if (kind == PS1_ROW_CUE)
+            ps1CachePut(cache, key, hit ? flags : 0, image, hit ? id : "");
+        return;
+    }
+    if (hit && (flags & PS1C_ID_KNOWN)) {
+        seedRowId(name, kind, sourceRoot, id);
+        if (cachedImage != image)
+            ps1CachePut(cache, key, flags, image, id);
+        return;
+    }
+    resolveRowId(name, kind, id, sizeof(id), sourceRoot);
+    vcd_id_memo_t *m = idMemoFind(name, kind, sourceRoot);
+    if (m != NULL && m->state == VCD_ID_RESOLVED)
+        ps1CachePut(cache, key, PS1C_ID_KNOWN, image, m->id);
+    else if (m != NULL && m->state == VCD_ID_ABSENT)
+        ps1CachePut(cache, key, PS1C_ID_KNOWN, image, "");
+    else {
+        // Nothing yet: a busy device or a disc with no id look the same from here. Try again on the next
+        // scans, and after PS1C_TRIES_MAX of them take it as a disc with no id, so it is not read forever.
+        int tries = (hit ? (flags & PS1C_TRIES_MASK) >> PS1C_TRIES_SHIFT : 0) + 1;
+        if (tries >= PS1C_TRIES_MAX)
+            ps1CachePut(cache, key, PS1C_ID_KNOWN, image, "");
+        else
+            ps1CachePut(cache, key, tries << PS1C_TRIES_SHIFT, image, "");
+    }
+}
+
 // ---- Async display-id resolution for the caption (issue #380, step-170) -------------------------
 //
 // drawItemText (themes.c) renders the selected game's caption from itemGetStartup -- for a VCD
@@ -633,11 +708,6 @@ void vcdRequestDisplayId(const char *name, int kind, const char *sourceRoot)
     gVcdSupport.requestRowId(name, kind, 0, sourceRoot);
 }
 
-void ps1RowIdRequest(const char *name, int kind, const char *sourceRoot)
-{
-    gVcdSupport.requestRowId(name, kind, 1, sourceRoot);
-}
-
 int VcdSupport::rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot)
 {
     char parsed[VCD_ID_MAX];
@@ -666,19 +736,68 @@ int ps1RowIdCached(const char *name, int kind, char *idOut, int idSize, const ch
     return gVcdSupport.rowIdCached(name, kind, idOut, idSize, sourceRoot);
 }
 
-void ps1RowIdResolve(const char *name, int kind, const char *sourceRoot)
-{
-    char id[VCD_ID_MAX];
-
-    if (name == NULL || vcdExtractGameId(name, id, sizeof(id)))
-        return; // the name already carries the id: no device IO
-    gVcdSupport.resolveRowId(name, kind, id, sizeof(id), sourceRoot);
-}
-
 // dirPath is the directory that was just opened; fileName is what readdir returned (with ".VCD");
 // baseName is that name with the extension stripped. Writes the id, or an empty string when none.
 
 static int vcdJoinDirFile(char *out, int outSize, const char *dirPath, const char *fileName);
+
+// Drop every row whose name repeats an earlier row's, keeping the rest in their order. -1 = out of memory.
+// Sorting (name, position) pairs finds every repeat in O(n log n); a pairwise search was O(n^2).
+static int vcdDropRepeatedNames(vcd_entry_t *rows, int *count, int caseSensitive, int mergeCue)
+{
+    typedef struct
+    {
+        const char *name;
+        int row;
+    } vcd_name_pos_t;
+    struct Cmp
+    {
+        static int exact(const void *a, const void *b)
+        {
+            const vcd_name_pos_t *x = (const vcd_name_pos_t *)a, *y = (const vcd_name_pos_t *)b;
+            int r = strcmp(x->name, y->name);
+            return r != 0 ? r : x->row - y->row;
+        }
+        static int folded(const void *a, const void *b)
+        {
+            const vcd_name_pos_t *x = (const vcd_name_pos_t *)a, *y = (const vcd_name_pos_t *)b;
+            int r = strcasecmp(x->name, y->name);
+            return r != 0 ? r : x->row - y->row;
+        }
+    };
+    int n = *count;
+    vcd_name_pos_t *order = (vcd_name_pos_t *)malloc((size_t)n * sizeof(vcd_name_pos_t));
+    unsigned char *drop = (unsigned char *)calloc((size_t)n, 1);
+    if (order == NULL || drop == NULL) {
+        free(order);
+        free(drop);
+        return -1;
+    }
+    for (int i = 0; i < n; i++) {
+        order[i].name = rows[i].name;
+        order[i].row = i;
+    }
+    qsort(order, n, sizeof(vcd_name_pos_t), caseSensitive ? Cmp::exact : Cmp::folded);
+    for (int i = 1, first = 0; i < n; i++) {
+        if ((caseSensitive ? strcmp(order[first].name, order[i].name) : strcasecmp(order[first].name, order[i].name)) != 0) {
+            first = i;
+            continue;
+        }
+        drop[order[i].row] = 1; // a later position than the first of its name
+        // mergeCue (one UDPFS POPS folder): a .VCD and a .cue of one name are one game, and the row is
+        // a cue row only when no real .VCD stands beside it.
+        if (mergeCue && !rows[order[i].row].cue)
+            rows[order[first].row].cue = 0;
+    }
+    int out = 0;
+    for (int i = 0; i < n; i++)
+        if (!drop[i])
+            rows[out++] = rows[i];
+    *count = out;
+    free(order);
+    free(drop);
+    return 0;
+}
 
 static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSize)
 {
@@ -762,22 +881,10 @@ static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSi
         memcpy(entry.name, de->d_name, baseLen);
         entry.name[baseLen] = '\0';
         if (isCue) {
-            // One row per game: a real .VCD wins in the driver, and a .cue/.CUE pair is one game.
-            int dup = 0;
-            for (int k = 0; k < count && !dup; k++)
-                dup = !strcmp(list[k].name, entry.name);
-            if (dup)
-                continue;
+            // One row per game: a real .VCD wins in the driver, and a .cue/.CUE pair is one game. The
+            // repeats are merged after the listing, in one sort (vcdDropRepeatedNames).
             entry.cue = 1;
             cueCount++;
-        } else if (cueCount > 0) {
-            int k = 0;
-            while (k < count && strcmp(list[k].name, entry.name) != 0)
-                k++;
-            if (k < count) {
-                list[k].cue = 0; // the cue row already stands for this game, and launches the .VCD
-                continue;
-            }
         }
         if (count == capacity) {
             if (capacity == maxEntries) {
@@ -806,6 +913,10 @@ static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSi
         list[count++] = entry;
     }
     closedir(dir);
+    if (cueCount > 0 && count > 1 && vcdDropRepeatedNames(list, &count, 1, 1) < 0) {
+        free(list);
+        return -1; // out of memory: keep the last-good list
+    }
     LOG("[VCD] scanned '%s': found %d entries\n", dirPath, count);
 
     if (count == 0) {
@@ -820,7 +931,9 @@ static int vcdScanOpenDir(const char *dirPath, vcd_entry_t **outList, int statSi
     // per-id partition-label array), and it holds no matter which publish path builds the rows.
     // Gated on the same Automatic Sorting switch the game lists honour: Autosort off = raw dir order,
     // as for every other list. Launch/favourites are unaffected either way -- VCDs resolve BY NAME.
-    if (gAutosort && count > 1)
+    // A POPS folder scan (statSize 0) is merged and sorted once by vcdScanDir; sorting each folder here too
+    // only repeated the work.
+    if (statSize && gAutosort && count > 1)
         qsort(list, count, sizeof(vcd_entry_t), &vcdEntryCmp);
 
     if (statSize) {
@@ -908,8 +1021,6 @@ static int vcdScanDir(const char *devPrefix, vcd_entry_t **outList)
                 merged[i].folder = (unsigned char)folder;
             continue;
         }
-        // At most eleven folders. Reserve the worst-case additional rows once per folder;
-        // do not lose the old allocation if realloc fails.
         if (n > maxEntries - count) {
             free(entries);
             free(merged);
@@ -923,16 +1034,16 @@ static int vcdScanDir(const char *devPrefix, vcd_entry_t **outList)
         }
         merged = grown;
         for (int i = 0; i < n; i++) {
-            int j = 0;
-            while (j < count && (caseSensitive ? strcmp(merged[j].name, entries[i].name)
-                                               : strcasecmp(merged[j].name, entries[i].name)) != 0)
-                j++;
-            if (j < count)
-                continue;
             merged[count] = entries[i];
             merged[count++].folder = (unsigned char)folder;
         }
         free(entries);
+    }
+    // One name, one row: POPS wins over POPS0, then POPS1... (the earlier folder). Sorting an index by
+    // (name, position) finds every repeat in O(n log n); the old pairwise search was O(n^2) on large libraries.
+    if (count > 1 && vcdDropRepeatedNames(merged, &count, caseSensitive, 0) < 0) {
+        free(merged);
+        return -1;
     }
     if (gAutosort && count > 1)
         qsort(merged, count, sizeof(vcd_entry_t), &vcdEntryCmp);
@@ -1254,6 +1365,30 @@ int vcdIsHiddenDisc(const char *name)
 // sbReadList / scanForISO (the ISO path): build into a LOCAL list and do NOT free the old one up
 // front, so a contended-bus opendir failure can no longer blank the list (#120: the VCD & ISO views
 // of a device share one backing store; the old free-up-front + return-0-on-fail zeroed BOTH).
+// The scan settles every kept row's id against <device>ps1games.bin (see VcdSupport::settleRowId).
+// Only a whole scan gets here, so a row missing from it really is gone and its record is dropped.
+static void vcdSettleScanIds(const char *devPrefix, const base_game_info_t *games, int count)
+{
+    char path[288], dirPath[256], key[ISO_GAME_NAME_MAX + 8];
+
+    if (devPrefix == NULL || count <= 0 || !strncmp(devPrefix, "pfs", 3))
+        return; // the APA HDD names its partitions by id; nothing to cache there
+    if (snprintf(path, sizeof(path), "%s%s", devPrefix, PS1_ID_CACHE_FILE) >= (int)sizeof(path))
+        return;
+    ps1_id_cache_t *cache = ps1CacheOpen(path);
+    if (cache == NULL)
+        return;
+    for (int i = 0; i < count; i++) {
+        if (!vcdBuildPopsDir(devPrefix, games[i].vcdFolder, dirPath, sizeof(dirPath)))
+            continue;
+        // POPS and POPS0 can hold same-named files that are different games: the folder is in the key.
+        snprintf(key, sizeof(key), "%u:%s", (unsigned)games[i].vcdFolder, games[i].name);
+        gVcdSupport.settleRowId(cache, key, games[i].name, PS1_ROW_VCD, dirPath, 0);
+    }
+    if (ps1CacheClose(cache) != 0)
+        LOG("[VCD] could not write %s (errno %d); ids are read again next session\n", path, errno);
+}
+
 int vcdFillGameList(const char *devPrefix, base_game_info_t **outGames)
 {
     if (outGames == NULL)
@@ -1294,6 +1429,7 @@ int vcdFillGameList(const char *devPrefix, base_game_info_t **outGames)
             games[kept].media = vcds[i].cue ? CUE_IMAGE_CUE : 0;
             kept++;
         }
+        vcdSettleScanIds(devPrefix, games, kept);
     }
     free(vcds);
 

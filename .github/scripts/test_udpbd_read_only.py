@@ -198,7 +198,7 @@ if 'return sbPopulateConfigIn(game, prefix, sep, NULL);' not in SUPPORTBASE:
 # C moves the set with configMove(set, name), C++ with set->rename(name).
 move_device, move_back = (('config->rename(devicePath)', 'config->rename(path);') if CPP else
                           ('configMove(config, devicePath);', 'configMove(config, path);'))
-for step in ('snprintf(path, sizeof(path), "%s%s.cfg", cfgDir, cfgKey);', 'int configLoaded = configRead(config);',
+for step in ('snprintf(path, sizeof(path), "%s%s.cfg", cfgDir, cfgKey);', "int configLoaded = cfgKey[0] != '\\0' && !sbCfgIndexMissing(path) && configRead(config);",
              'if (!configLoaded && cfgDir != NULL) {', move_device, 'configLoaded = configRead(config);', move_back):
     if step not in populate:
         failures.append('sbPopulateConfigIn: missing step ' + step)

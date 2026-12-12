@@ -58,7 +58,7 @@ static void *testRealloc(void *p, size_t bytes) {
 #define opendir testOpen
 ''' + "\n".join(function(s) for s in ("static char vcdDirSep(",)) + "\n" \
     + function("static int vcdJoinDirFile(", source.index("static char vcdDirSep(")) + "\n" \
-    + "\n".join(function(s) for s in ("static int vcdScanOpenDir(", "static int vcdBuildPopsDir(",
+    + "\n".join(function(s) for s in ("static int vcdDropRepeatedNames(", "static int vcdScanOpenDir(", "static int vcdBuildPopsDir(",
                                       "static int vcdScanDir(", "int vcdBuildGamePath(")) + r'''
 int main(int argc, char **argv) {
     assert(argc == 2);

@@ -29,6 +29,7 @@ def function(source, signature):
     return source[start:source.index('\n}', start) + 2]
 
 
+cache_src = (ROOT / 'src/sources/ps1idcache.cpp').read_text().replace('#include "include/ps1idcache.h"', (ROOT / 'include/ps1idcache.h').read_text())
 klass = re.search(r'class VcdSupport\n\{.*?\n\};', vcd_h, re.S).group()
 row_enum = re.search(r'enum\s*\{\s*PS1_ROW_VCD.*?\};', vcd_h, re.S).group()
 memo = vcd[vcd.index('constexpr int VCD_ID_PROBE_BUDGET'):vcd.index('int ps1RowIdCached(')]
@@ -66,9 +67,12 @@ static int cueResolveFirstDiscImage(const char *dev, const char *name, char *out
 @ROWS@
 @SKIP@
 @EXTRACT@
+@CACHE@
 @CLASS@
 VcdSupport gVcdSupport;
 @MEMO@
+/* The verify-everything request the art path used to make; the memo still supports it (verifyParsedName=1). */
+static void ps1RowIdRequest(const char *name, int kind, const char *root) { gVcdSupport.requestRowId(name, kind, 1, root); }
 static void run(void) { void (*fn)(void) = queued; queued = NULL; assert(fn != NULL); fn(); }
 static const char *cached(const char *name, int kind) { static char id[VCD_ID_MAX]; return ps1RowIdCached(name, kind, id, sizeof(id), NULL) ? id : NULL; }
 static const char *cachedOn(const char *name, int kind, const char *root) { static char id[VCD_ID_MAX]; return ps1RowIdCached(name, kind, id, sizeof(id), root) ? id : NULL; }
@@ -217,6 +221,59 @@ int main(void)
     assert(queued == NULL);
     vcdInvalidateGameIds();
     assert(cached("Junk", PS1_ROW_VCD) == NULL);
+
+    /* The scan settles ids against the cache file (PS1 games.bin): the disc is read once, ever. */
+    {
+        char path[128];
+        snprintf(path, sizeof(path), "/tmp/ps1games-%d.bin", (int)getpid());
+        unlink(path);
+        snprintf(vcdDisc, sizeof(vcdDisc), "%s", "SLES-00500");
+        int reads = discReads;
+        ps1_id_cache_t *c = ps1CacheOpen(path);
+        gVcdSupport.noteScanDir("Ridge Racer", "mass0:/POPS");
+        gVcdSupport.noteScanDir("SLUS_000.07.Named", "mass0:/POPS");
+        gVcdSupport.settleRowId(c, "0:Ridge Racer", "Ridge Racer", PS1_ROW_VCD, "mass0:/POPS", 0);
+        gVcdSupport.settleRowId(c, "0:SLUS_000.07.Named", "SLUS_000.07.Named", PS1_ROW_VCD, "mass0:/POPS", 0);
+        assert(discReads == reads + 1); /* the named row reads nothing, as a PS2 file name */
+        assert(!strcmp(cached("Ridge Racer", PS1_ROW_VCD), "SLES_005.00"));
+        assert(ps1CacheClose(c) == 0);
+        /* Next session: the memo is empty, the file answers, no disc read. */
+        vcdInvalidateGameIds();
+        snprintf(vcdDisc, sizeof(vcdDisc), "%s", "WRONG-99999");
+        c = ps1CacheOpen(path);
+        gVcdSupport.noteScanDir("Ridge Racer", "mass0:/POPS");
+        gVcdSupport.settleRowId(c, "0:Ridge Racer", "Ridge Racer", PS1_ROW_VCD, "mass0:/POPS", 0);
+        assert(discReads == reads + 1);
+        assert(!strcmp(cached("Ridge Racer", PS1_ROW_VCD), "SLES_005.00"));
+        /* A disc with no id is read on three scans (a busy device looks the same), then never again. */
+        vcdDisc[0] = '\0';
+        for (int scan = 0; scan < 3; scan++) {
+            if (scan) {
+                assert(ps1CacheClose(c) == 0);
+                vcdInvalidateGameIds();
+                c = ps1CacheOpen(path);
+            }
+            int before = discReads;
+            gVcdSupport.noteScanDir("Demo", "mass0:/POPS");
+            gVcdSupport.settleRowId(c, "0:Demo", "Demo", PS1_ROW_VCD, "mass0:/POPS", 0);
+            assert(discReads == before + 1);
+        }
+        assert(ps1CacheClose(c) == 0);
+        int afterDemo = discReads;
+        vcdInvalidateGameIds();
+        c = ps1CacheOpen(path);
+        gVcdSupport.noteScanDir("Demo", "mass0:/POPS");
+        gVcdSupport.settleRowId(c, "0:Demo", "Demo", PS1_ROW_VCD, "mass0:/POPS", 0);
+        assert(discReads == afterDemo && cached("Demo", PS1_ROW_VCD) == NULL);
+        /* An Ember row keeps its image kind even when its name carries the id. */
+        gVcdSupport.noteScanDir("SCES_000.02.Name", "mass0:/", PS1_ROW_CUE);
+        gVcdSupport.settleRowId(c, "SCES_000.02.Name", "SCES_000.02.Name", PS1_ROW_CUE, "mass0:/", 3);
+        int image = 0;
+        assert(ps1CacheLookup(c, "SCES_000.02.Name", NULL, &image, NULL, 0) && image == 3);
+        assert(discReads == afterDemo);
+        ps1CacheDiscard(c);
+        unlink(path);
+    }
     puts("PASS: PS1 id memo -- kinds, disc-first, discs.txt disc 1, dedup, deferral, absence, re-point");
     return 0;
 }
@@ -380,7 +437,7 @@ with tempfile.TemporaryDirectory() as directory:
     folder = Path(directory)
     for label, source in (
         ('memo', MEMO_HARNESS.replace('@ROWS@', row_enum).replace('@SKIP@', skip).replace('@EXTRACT@', extract)
-                 .replace('@CLASS@', klass).replace('@MEMO@', memo)),
+                 .replace('@CACHE@', '#include <unistd.h>\n' + cache_src).replace('@CLASS@', klass).replace('@MEMO@', memo)),
         ('art', ART_HARNESS.replace('@ART@', function(texcache, 'GSTEXTURE *cacheGetTextureIdOrName('))),
     ):
         cfile = folder / (label + '.cpp')
@@ -394,7 +451,7 @@ assert 'strcmp(content_[i].key, value) != 0' in function(artload, 'int ImageCach
 # Only PS1 rows on device pages take the id path; favourites/apps match art against fav identities.
 art_id = function(gamesource, 'int GameSource::ps1ArtId(')
 assert 'FAV_MODE' in art_id and 'APP_MODE' in art_id and 'cueIsCueEntry(row)' in art_id and '".VCD"' in art_id
-assert art_id.index('ps1RowIdRequest(') < art_id.index('ps1RowIdCached(')
+assert 'ps1RowIdRequest(' not in art_id and 'ps1RowIdCached(' in art_id  # browsing reads the memo only
 consumer = function(elems, 'GSTEXTURE *getGameImageTextureEx(')
 assert consumer.index('ps1ArtId(') < consumer.index('cacheGetTextureIdOrName(') < consumer.rindex('cacheGetTextureEx(')
 # Ember rows are noted with their device root; the scan stays string-only.
@@ -443,6 +500,7 @@ struct config_set_t {
 static config_set_t sets[4];
 static int used;
 static config_set_t *configAlloc(int, void *, const char *f) { config_set_t *c = &sets[used++]; *c = config_set_t(); c->file = f; return c; }
+static int sbCfgIndexMissing(const char *) { return 0; } /* the CFG folder index is off outside a list pass */
 static int configRead(config_set_t *c) { auto it = disk.find(c->file); if (it == disk.end()) return 0; c->kv = it->second; return 1; }
 static void configFree(config_set_t *) {}
 static int configGetStr(config_set_t *c, const char *k, const char **v) { auto it = c->kv.find(k); if (it == c->kv.end()) return 0; *v = it->second.c_str(); return 1; }

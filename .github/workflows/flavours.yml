@@ -279,6 +279,10 @@ jobs:
         run: python3 .github/scripts/test_favorites_storage_io.py
       - name: Check opt-in CFG title cache, source identity and refresh ordering
         run: python3 .github/scripts/test_cfg_titles.py
+      - name: Check the CFG folder index (one listing per CFG Titles pass)
+        run: python3 .github/scripts/test_cfg_dir_index.py
+      - name: Check PS1 RetroGEM ids, the scan-time PS1 id cache and id-keyed art/CFG
+        run: python3 .github/scripts/test_ps1_retrogem_metadata.py
       - name: Check logo artwork toggle and cache isolation
         run: python3 .github/scripts/test_logo_art_toggle.py
       - name: Check VMC and PADEMU SIO2MAN version and alias isolation

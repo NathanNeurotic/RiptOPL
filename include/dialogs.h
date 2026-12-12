@@ -356,6 +356,7 @@ enum UI_ITEMS {
     UICFG_AMBIENT_EFFECTS,
     UICFG_COVER_SHAPE,
     UICFG_COVER_ART,
+    UICFG_PS1_ART_NAMING,
     UICFG_APPS_ART_SOURCE,
     UICFG_SEL_COLOR, // Selection: Colored, Cursor, Highlight -- kept in SEL_STYLE_* bit order
     UICFG_SEL_CURSOR,

@@ -115,6 +115,7 @@ typedef struct
     base_game_info_t *bdmPs1Games;
     int bdmPs1GameCount;
     int ps1ScanFailed, ps1ScanRetries, ps1RetryPass;
+    unsigned int ps1ListGen, isoListGen;
 } bdm_device_data_t;
 
 static int bdmDeviceModeStarted;
@@ -138,6 +139,8 @@ static void moduleUpdateMenu(int mode, int a, int b) { (void)mode; (void)a; (voi
 static int gAllGames;
 static void loadFavourites(void) {}
 static int libViewConsumeDirty(int mode) { (void)mode; int d = dirty; dirty = 0; return d; }
+static int flipPending;        /* an L3 flip is being committed (libViewPending) */
+static int libViewPending(int mode) { (void)mode; return flipPending; }
 static int folderConsumeDirty(int mode) { (void)mode; return 0; }
 static int bdmShouldQueueModuleLoad(void) { return 0; }
 static void bdmLoadBlockDeviceModules(void *arg) { (void)arg; }
@@ -201,6 +204,7 @@ static void reset(void)
     view = LIB_VIEW_ISO;
     browseSub = "";
     dirty = 0;
+    flipPending = 0;
     deviceResultCount = deviceCalls = 0;
     scanFails = 1;
     scans = messages = lastMessageError = 0;
@@ -329,6 +333,33 @@ static void retryThenViewChange(void)
     CHECK(scans == ps2Before + 1 && !dev.ps1RetryPass, "a view change after the retry was chosen must scan PS2");
 }
 
+/* Plan D4: an L3 flip back to a view read whole in this generation publishes the list it holds; a
+   Refresh or a new generation reads the folders again. */
+static void flipReusesLists(void)
+{
+    reset(); scanFails = 0;
+    ps1Result = 2;
+    connectDevice(); /* PS2 view read */
+    CHECK(scans == 1, "connect reads PS2 once (%d)", scans);
+    view = LIB_VIEW_PS1; dirty = 1; flipPending = 1; pass(); flipPending = 0;
+    CHECK(ps1Scans == 1, "the first flip to PS1 reads it (%d)", ps1Scans);
+    view = LIB_VIEW_ISO; dirty = 1; flipPending = 1; pass(); flipPending = 0;
+    CHECK(scans == 1, "a flip back to PS2 reuses its list (%d scans)", scans);
+    view = LIB_VIEW_PS1; dirty = 1; flipPending = 1; pass(); flipPending = 0;
+    CHECK(ps1Scans == 1 && dev.bdmPs1GameCount == 2, "a flip back to PS1 reuses its list (%d scans)", ps1Scans);
+    dirty = 1; pass(); /* SELECT */
+    CHECK(ps1Scans == 2, "Refresh reads PS1 again (%d)", ps1Scans);
+    BdmGeneration++;
+    view = LIB_VIEW_ISO; dirty = 1; flipPending = 1; pass(); flipPending = 0;
+    CHECK(scans == 2, "a flip after a device event reads PS2 again (%d)", scans);
+    ps1Incomplete = 1;
+    view = LIB_VIEW_PS1; dirty = 1; flipPending = 1; pass(); flipPending = 0;
+    view = LIB_VIEW_ISO; dirty = 1; flipPending = 1; pass(); flipPending = 0;
+    int before = ps1Scans;
+    view = LIB_VIEW_PS1; dirty = 1; flipPending = 1; pass(); flipPending = 0;
+    CHECK(ps1Scans == before + 1, "an incomplete PS1 list is never reused");
+}
+
 static void ps1Recovery(void)
 {
     for (int mixed = 0; mixed < 2; mixed++) {
@@ -393,6 +424,7 @@ int main(void)
     subfolderAndPs1AreQuiet();
     ps1Recovery();
     retryThenViewChange();
+    flipReusesLists();
     if (!failed)
         printf("bdm scan retry: all cases passed\n");
     return failed;

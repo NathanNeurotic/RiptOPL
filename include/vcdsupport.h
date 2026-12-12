@@ -49,6 +49,10 @@ int vcdPopsPartitionTitleOffset(const char *label);
 
 
 
+// The PS1 id cache file (include/ps1idcache.h): <device>ps1games.bin for POPS rows, and
+// <device>EMBER/ps1games.bin for Ember rows.
+#define PS1_ID_CACHE_FILE "ps1games.bin"
+
 // Which PS1 core a memo row belongs to (original #1049). The two libraries can hold the same display
 // name (one game kept for both cores is the expected case), so the memo keys on name AND kind.
 enum {
@@ -58,16 +62,10 @@ enum {
 
 // METADATA key for art and CFG Title, for BOTH cores. Row identity does NOT change: launch, rename,
 // Favourites and settings keys stay the row name.
-//   ps1RowIdCached -- best id WITHOUT device IO: the disc-verified id when resolved, else the strict
-//     filename parse (a PSBBN/BatchKit-style name supplies the id for free). 0 = unknown.
-//   ps1RowIdRequest -- queue a background disc verify (the caption's one-slot worker). Call on the
-//     render path; the answer lands in the memo and the next lookup upgrades. Never opens the image
-//     synchronously, and verifies a parsed name too, so art matches the id the barcode reports.
+//   ps1RowIdCached -- best id WITHOUT device IO: the disc id the scan settled (PS1 games.bin, see
+//     VcdSupport::settleRowId), else the strict filename parse (a PSBBN/BatchKit-style name supplies
+//     the id for free, as a PS2 file name does). 0 = unknown. Safe on the render path.
 int ps1RowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL);
-void ps1RowIdRequest(const char *name, int kind, const char *sourceRoot = NULL);
-//   ps1RowIdResolve -- read the disc id NOW for a row whose name carries none (memoised, hit and miss).
-//     I/O thread only: the opt-in CFG Titles pass, so a CFG/<id>.cfg title shows from the first build.
-void ps1RowIdResolve(const char *name, int kind, const char *sourceRoot = NULL);
 
 // Ask for a settled PS1 row's id (kind: PS1_ROW_*) to be resolved off-thread for the caption (one
 // queued resolve per row per session, memo-deduped, only under explicit ItemText demand; a name that
@@ -324,11 +322,14 @@ int vcdConfirmPopsFiles(const char *root);
 // the remembered tier-1 custom POPSTARTER.ELF resolution. Everything else here is stateless
 // scanning/parsing/equip work and stays behind the free functions above, reaching the state
 // through gVcdSupport.
-struct vcd_id_memo; // memo entry node, defined in vcdsupport.cpp (flexible-array name)
+struct ps1_id_cache; // include/ps1idcache.h
+struct vcd_id_memo;  // memo entry node, defined in vcdsupport.cpp (flexible-array name)
 
 class VcdSupport
 {
 public:
+    static constexpr int kMemoBuckets = 256; // memo rows hashed by name: a lookup walks one short chain
+
     // ---- disc-id memo + async resolve slot (#380) ----
     // Scan-side hook: remember which directory a scanned PS1 row lives in (STRING WORK ONLY -- the
     // scan path must never touch the device). A .VCD row passes its directory, a .CUE row the device
@@ -346,8 +347,14 @@ public:
     // ps1RowIdCached's body: memo hit or free filename parse, never device IO.
     int rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL);
     // The device IO behind the memo: resolves one row's disc id, memoizing hit AND miss. I/O thread
-    // only (the queued resolve, and ps1RowIdResolve for the CFG Titles pass).
+    // only (the queued caption resolve and the scan's settleRowId).
     int resolveRowId(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL);
+    // Scan-time half of the PS1 id cache: answer the row from the cache file when it is there (no device
+    // IO), else read its disc once and record the answer. A row whose name carries an id needs neither.
+    // I/O thread only (the list scan). image is the Ember folder probe's CUE_IMAGE_* (0 for a VCD).
+    void settleRowId(struct ps1_id_cache *cache, const char *key, const char *name, int kind, const char *sourceRoot, int image);
+    // Seed a row's memo entry from a cached answer (id "" = the disc has none).
+    void seedRowId(const char *name, int kind, const char *sourceRoot, const char *id);
 
     // ---- tier-1 custom POPSTARTER.ELF cache ----
     // Resolve gPopstarterPath to a file, remembering the value last resolved and the file it
@@ -365,7 +372,7 @@ private:
     void resolveQueuedDisplayId();
     struct vcd_id_memo *idMemoFind(const char *name, int kind, const char *sourceRoot = NULL);
 
-    struct vcd_id_memo *memoHead_ = NULL;
+    struct vcd_id_memo *memo_[kMemoBuckets] = {};
     int memoCount_ = 0;
     char idReqName_[256] = {};                         // one-slot request: the GUI writes it, the io worker reads + clears
     char idReqRoot_[256] = {};                         // the queued row's source root: same names on two cards stay apart

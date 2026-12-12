@@ -31,6 +31,7 @@
 #include "include/libview.h" /* libListRowView: only a PS1 row has a base_game_info_t PS1 name */
 #include "include/folderbrowse.h"
 #include "include/gamesource.h"
+#include "include/supportbase.h" /* sbCfgIndexArm */
 #include "include/favsupport.h" /* favGetItemSourceMode: Favorites from the Apps tab are apps */
 #ifdef RETROACHIEVEMENTS
 #include "include/rabadge.h"
@@ -367,21 +368,15 @@ void CfgTitles::refresh(item_list_t *support, int count)
 
             memset(fresh, 0, (size_t)count * sizeof(char *));
             freshCount = count;
+            sbCfgIndexArm(1); /* one CFG folder listing for the pass, not a failed open per row */
             for (i = 0; i < count; i++) {
                 config_set_t *config;
                 const char *title = NULL;
 
                 if (untitledRow(support, i))
                     continue;
-                {
-                    /* A PS1 row named without its id finds CFG/<id>.cfg only once the disc id is
-                       known. The art and caption paths learn it later, so ask the disc here, on the
-                       I/O thread, or the first build shows file names until a refresh (CosmicScale). */
-                    int ember = 0;
-                    if (libListRowView(support, i) == LIB_VIEW_PS1 && gsOf(support)->ps1RowKind(support, i, &ember))
-                        ps1RowIdResolve(((base_game_info_t *)gsOf(support)->game(support, i))->name,
-                                        ember ? PS1_ROW_CUE : PS1_ROW_VCD, gsOf(support)->rowPrefix(support, i));
-                }
+                /* A PS1 row's disc id, which finds CFG/<id>.cfg, comes from the scan (PS1 games.bin), as a PS2
+                   row's does: this pass never reads a disc. */
                 config = gsOf(support)->config(support, i);
                 if (config == NULL)
                     continue; /* not a result: out of memory or a stale row (a game with no CFG still gets a config) */
@@ -393,6 +388,7 @@ void CfgTitles::refresh(item_list_t *support, int count)
                     read[i] = title == NULL || fresh[i] != NULL; /* an out-of-memory title is not a result */
                 configFree(config);
             }
+            sbCfgIndexArm(0);
             /* Remember every row's result, so the next rebuild of this list (or a view switch back to
                it) can show the titles before it reads them again. A row whose CFG could not be read
                is not remembered, so it is read before its rows the next time too. */

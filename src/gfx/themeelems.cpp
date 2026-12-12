@@ -1350,8 +1350,14 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
         // keeps showing. Favourites/Apps are excluded: favGetArtMode matches this value against fav
         // identities. The id resolves off-thread into the memo; the request makes that happen even
         // without an ItemText element. This only changes which file a cover is READ from.
-        if (gsOf(list)->ps1ArtId(list, item->id, startup, id, sizeof(id)))
+        // PS1 Art Naming: GameID (default) reads ART/<id>_* like a PS2 title, and the name only for a game whose ID is
+        // not known; File/Folder Name reads the name only; Both tries the ID and then the name. The ID comes from the
+        // scan (PS1 games.bin, vcdsupport.cpp), so asking for it here never reads a disc.
+        if (gPs1ArtNaming != PS1_ART_NAME && gsOf(list)->ps1ArtId(list, item->id, startup, id, sizeof(id))) {
+            if (gPs1ArtNaming == PS1_ART_ID)
+                return cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority);
             return cacheGetTextureIdOrName(cache, list, cacheId, cacheUid, id, startup, isPriority);
+        }
         return cacheGetTextureEx(cache, list, cacheId, cacheUid, startup, isPriority);
     }
 

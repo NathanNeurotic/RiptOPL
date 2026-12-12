@@ -220,7 +220,7 @@ assert (ROOT/'ship/POPS/usbd.irx.udpfs').stat().st_size == 61949
 scan = function('static int vcdScanOpenDir(')
 assert 'const int udpfsDir = !strncmp(dirPath, "udpfs:", 6);' in scan
 assert '(!strcmp(ext, ".cue") || !strcmp(ext, ".CUE"))' in scan and 'udpfsDir &&' in scan
-assert 'the cue row already stands for this game' in scan
+assert 'vcdDropRepeatedNames(list, &count, 1, 1)' in scan  # .VCD and .cue of one name: one row, merged in one sort
 assert 'static const char *const cueExt[] = {".cue", ".CUE"};' in launch
 assert launch.index('vcdBuildGamePath(udpfsPrefix, vcdName, folder, ".VCD"') < launch.index('cueExt[k]') < launch.index('vcdResolvePopstarter(')
 assert (ROOT/'ship/POPS/usbhdfsd.irx.udpfs').stat().st_size == 34508
@@ -254,7 +254,7 @@ static int gAutosort = 1;
 static int vcdEntryCmp(const void *a, const void *b) { return strcmp(((const vcd_entry_t *)a)->name, ((const vcd_entry_t *)b)->name); }
 static int vcdJoinDirFile(char *, int, const char *, const char *) { return -1; }
 struct { void noteScanDir(const char *, const char *) {} } gVcdSupport;
-""" + function('static int vcdScanOpenDir(') + r"""
+""" + function('static int vcdDropRepeatedNames(') + function('static int vcdScanOpenDir(') + r"""
 static int scan(const char *dir, const char **names, vcd_entry_t **list) { gNames = names; return vcdScanOpenDir(dir, list, 0); }
 int main() {
     vcd_entry_t *l = NULL;

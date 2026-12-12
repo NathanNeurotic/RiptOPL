@@ -593,7 +593,10 @@ static int texShouldUseMemoryReader(const char *filePath)
     // covers decode at chunk granularity. One staged read per cover is uOPL's single biggest USB
     // win. HDD (pfs:) and ETH (smb:) keep the streaming reader: different perf profiles, no
     // evidence staging helps there.
-    return filePath != NULL && (!strncmp(filePath, "mmce0:", 6) || !strncmp(filePath, "mmce1:", 6) || !strncmp(filePath, "mass", 4));
+    // UDPFS too: the streaming reader asked the server for 4 KB per round trip (a 191 KB background was 47 of
+    // them, hardware log 11 Dec); staged, a cover is one read the driver sends as large as it can.
+    return filePath != NULL && (!strncmp(filePath, "mmce0:", 6) || !strncmp(filePath, "mmce1:", 6) || !strncmp(filePath, "mass", 4) ||
+                                !strncmp(filePath, "udpfs", 5));
 }
 
 static int texStageExternalFileIntoMemory(int fd, void **buffer, u32 *stagedSize, int shortReadIsEof)
@@ -933,7 +936,10 @@ static int texLoadAll(GSTEXTURE *texture, const char *filePath, int texId, const
                 // re-probe -- never a permanent failure. The generic loose-file
                 // branch below keeps its unconditional ERR_BAD_FILE (HDD/ETH semantics unchanged).
                 LOG("texLoadAll: staged art open failed: %s (errno %d)\n", filePath, errno);
-                return texStagedOpenIsAbsence(filePath, errno) ? ERR_BAD_FILE : ERR_FILE_IO;
+                if (!texStagedOpenIsAbsence(filePath, errno))
+                    return ERR_FILE_IO;
+                artIndexNoteAbsent(filePath); // SMB/UDPFS: the next probe of this path is answered from RAM
+                return ERR_BAD_FILE;
             }
 
             // mmceman's short-read==EOF guarantee (see the staging function) is MMCE-only; BDM
@@ -971,7 +977,10 @@ static int texLoadAll(GSTEXTURE *texture, const char *filePath, int texId, const
                 // what let one network blip brand a cover permanently absent -- survivable until
                 // rebuild-155 made that verdict outlive a list rebuild, after which it never came
                 // back. Only a real ENOENT is absence; anything else is transient and re-probes.
-                return texStagedOpenIsAbsence(filePath, errno) ? ERR_BAD_FILE : ERR_FILE_IO;
+                if (!texStagedOpenIsAbsence(filePath, errno))
+                    return ERR_FILE_IO;
+                artIndexNoteAbsent(filePath); // SMB/UDPFS: the next probe of this path is answered from RAM
+                return ERR_BAD_FILE;
             }
 
             memset(&fileReader, 0, sizeof(fileReader));
