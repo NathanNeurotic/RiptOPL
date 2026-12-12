@@ -49,6 +49,7 @@
 #include "include/mmcesupport.h"  // mmceLoadModules() -- MMCE boot branch of resolveBootDirToMass
 #include "include/tar.h"          // tarInvalidate -- re-arm the .tar probe on a settings apply
 #include "include/vcdsupport.h"
+#include "include/ps1settle.h"  // PS1 disc ids a scan left for idle time
 #include "include/cuesupport.h" // cueIsCueEntry -- a PS1 row names its own core   // VCD display naming + POPSTARTER launch helpers
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
 #ifdef RETROACHIEVEMENTS
@@ -110,10 +111,17 @@ static unsigned int frameCounter;
 // Per-mode background-rescan throttle (Fix B): the every-frame (updateDelay==0) device rescans
 // enumerate the SIO2/mass bus; space them by a minimum wall-clock interval so they don't run
 // unthrottled. A real device change bypasses the throttle via bdmGetGeneration().
-// A BDM slot that has never held a device is probed this many times less often than one that has.
-// Its probe is only a missed-event net; a present device keeps the full cadence so removal is still
-// noticed promptly.
-constexpr int BDM_EMPTY_SLOT_PROBE_RATIO = 8;
+// Spread the missed-attach checks across idle ticks. A hotplug still checks every slot.
+static unsigned int lastAutoRefresh[MODE_COUNT];
+static unsigned int lastGeneralRefresh;
+static int emptyProbeSlot;
+
+static void resetRefreshFrames()
+{
+    frameCounter = lastGeneralRefresh = 0;
+    emptyProbeSlot = BDM_MODE;
+    memset(lastAutoRefresh, 0, sizeof(lastAutoRefresh));
+}
 
 static clock_t lastBgRescan[MODE_COUNT];
 static unsigned int lastSeenBdmGeneration;
@@ -792,13 +800,18 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
 
     // read the new game list
     struct gui_update_t *gup = NULL;
+    const clock_t listStart = clock();
     int count = gsOf(mdl->support)->update(mdl->support);
+    // A launch or exit is stopping the worker: the rows are for a menu about to be torn down.
+    if (ioAbortRequested())
+        return;
+    const int listMs = (int)((clock() - listStart) / (CLOCKS_PER_SEC / 1000));
     // #565: which list sits under which title. One line per device list build, for DIAG.TXT.
     if (!favPage && mdl->support->mode != APP_MODE) {
         const char *root = gsOf(mdl->support)->hasPrefix() ? gsOf(mdl->support)->prefix(mdl->support) : NULL;
         const char *first = count > 0 ? gsOf(mdl->support)->name(mdl->support, 0) : NULL;
-        diagLog("list: page %d \"%s\" from %s, %d rows, first \"%s\"", mdl->support->mode, _l(mdl->menuItem.text_id),
-                root != NULL && root[0] ? root : "-", count, first != NULL ? first : "");
+        diagLog("list: page %d \"%s\" from %s, %d rows in %d ms, first \"%s\"", mdl->support->mode, _l(mdl->menuItem.text_id),
+                root != NULL && root[0] ? root : "-", count, listMs, first != NULL ? first : "");
     }
     hiddenReload(mdl->support); // the device's hidden list, read with its games
 
@@ -1021,6 +1034,26 @@ void menuDeferredUpdate(void *data)
     }
 }
 
+void bdmLoadBlockDeviceModules(void); // bdmint.h: the queued BDM driver pass, named below
+
+// What a queued request is, in a few words, for DIAG.TXT, the HUD and the launch's waiting screen: a list rebuild by
+// its page ("USB Games"). Requests queued with a name (ioPutRequestNamed) never get here. 0 when it has no name.
+static int describeIoRequest(int type, void *data, char *out, int size)
+{
+    if (type == IO_CUSTOM_SIMPLEACTION && data == reinterpret_cast<void *>(&bdmLoadBlockDeviceModules)) {
+        snprintf(out, size, "BDM drivers");
+        return 1;
+    }
+    if (type != IO_MENU_UPDATE_DEFFERED || data == NULL)
+        return 0;
+    const short int mode = *static_cast<short int *>(data);
+    if (mode < 0 || mode >= MODE_COUNT || list_support[mode].support == NULL)
+        return 0;
+    item_list_t *support = list_support[mode].support;
+    snprintf(out, size, "%s", _l(gsOf(support)->textId(support)));
+    return 1;
+}
+
 constexpr int MENU_GENERAL_UPDATE_DELAY = 60;
 // Minimum wall-clock gap between background rescans of the SAME updateDelay==0 device (Fix B). At
 // ~2 s this drops the steady SIO2/mass enumeration rate well below the old every-60-frames cadence,
@@ -1082,8 +1115,13 @@ void menuUpdateHook()
     // rendered with the unified busy overlay.
     if (gAutoRefresh && longIdle) {
         for (i = 0; i < MODE_COUNT; i++) {
-            if ((list_support[i].support && list_support[i].support->enabled) && ((list_support[i].support->updateDelay > 0) && (frameCounter % list_support[i].support->updateDelay == 0)))
-                ioPutRequest(IO_MENU_UPDATE_DEFFERED, &list_support[i].support->mode);
+            item_list_t *support = list_support[i].support;
+            // The due frame can be busy with input, art or a previous scan. Keep it
+            // due until an idle frame accepts it, without catching up missed periods.
+            if (support && support->enabled && support->updateDelay > 0 &&
+                frameCounter - lastAutoRefresh[i] >= (unsigned int)support->updateDelay &&
+                ioPutRequest(IO_MENU_UPDATE_DEFFERED, &support->mode) == IO_OK)
+                lastAutoRefresh[i] = frameCounter;
         }
     }
 
@@ -1092,7 +1130,8 @@ void menuUpdateHook()
     // firing every MENU_GENERAL_UPDATE_DELAY frames. A genuine BDM device change (hotplug/removal
     // via BdmGeneration, or a Device-Settings apply) bypasses the throttle so detection stays
     // immediate.
-    if (frameCounter % MENU_GENERAL_UPDATE_DELAY == 0) {
+    if (frameCounter - lastGeneralRefresh >= MENU_GENERAL_UPDATE_DELAY) {
+        lastGeneralRefresh = frameCounter;
         unsigned int gen = bdmGetGeneration();
         int genChanged = (gen != lastSeenBdmGeneration);
         clock_t now = clock();
@@ -1106,9 +1145,9 @@ void menuUpdateHook()
         // measured art loads spanning 82 ms to 2922 ms with the decoded size held constant.
         if (genChanged) {
             cacheInvalidateFailMemo();
-            artIndexInvalidate();   // the listing is only as current as the device it was read from
+            artIndexInvalidate(); // the listing is only as current as the device it was read from
             bgmInvalidateDefault();
-            vcdInvalidateGameIds(); // ...and neither is a PS1 disc id read off the old media
+            vcdInvalidateGameIdsUnder("mass"); // ...nor a PS1 disc id read off the old media (BDM rows only)
         }
         // Consume the generation bump only if every hotplug-driven enqueue is ACCEPTED:
         // ioPutRequest can fail (queue blocked during teardown, allocation failure), and
@@ -1116,6 +1155,7 @@ void menuUpdateHook()
         // event a hotplug gets. Leaving the generation unconsumed makes the next 1 s tick retry
         // the whole event instead.
         int genConsumed = 1;
+        bool retryEmpty = false;
         for (i = 0; i < MODE_COUNT; i++) {
             if ((list_support[i].support && list_support[i].support->enabled) && (list_support[i].support->updateDelay == 0)) {
                 int mode = list_support[i].support->mode;
@@ -1139,7 +1179,7 @@ void menuUpdateHook()
                 // "device replugged" the user sees while simply navigating, since those probes poke
                 // the USB stack for devices that are not there.
                 if (!genChanged && mode >= BDM_MODE && mode <= BDM_MODE_LAST && !bdmSlotEverConnected(mode) &&
-                    (frameCounter % (MENU_GENERAL_UPDATE_DELAY * BDM_EMPTY_SLOT_PROBE_RATIO)) != 0)
+                    mode != emptyProbeSlot)
                     continue;
 
                 if (genChanged || (longIdle && (now - lastBgRescan[mode]) >= MENU_BG_RESCAN_MIN_INTERVAL_TICKS)) {
@@ -1150,18 +1190,28 @@ void menuUpdateHook()
                         lastBgRescan[mode] = now;
                     else if (genChanged)
                         genConsumed = 0;
+                    else if (mode == emptyProbeSlot && !bdmSlotEverConnected(mode))
+                        retryEmpty = true;
                 }
             }
         }
         if (genConsumed)
             lastSeenBdmGeneration = gen;
+        if (longIdle && !genChanged && !retryEmpty)
+            emptyProbeSlot = emptyProbeSlot == BDM_MODE_LAST ? BDM_MODE : emptyProbeSlot + 1;
     }
+
+    // PS1 disc ids a scan listed without reading (first sight of a big library): read a slice of them now that
+    // nothing else wants the worker. Last, so a rescan queued above goes first; and only on REAL idleness, like the
+    // periodic probes above, since a slice on MMCE or MX4SIO shares SIO2 with the pads.
+    if (longIdle && !ioHasPendingRequests())
+        ps1SettleSchedule();
 }
 
 void clearErrorMessage(void)
 {
     // reset the original frame hook
-    frameCounter = 0;
+    resetRefreshFrames();
     errorMessageStringId = -1;
     appendedErrorStringId = -1;
     guiSetFrameHook(&menuUpdateHook);
@@ -1349,45 +1399,41 @@ static void moduleCleanup(opl_io_module_t *mod, int exception, int modeSelected)
 // ee_core/POPSTARTER reset the IOP themselves, so skipping the power-off on launches leaks nothing).
 int gDeinitTerminal = 0;
 
-// Set by deinit/deinitEx when cacheEnd() gave up waiting for the art worker, i.e. a thread is still
-// inside a device read while the teardown proceeds. hddCleanUp reads it and skips the two operations
+// Set by deinit/deinitEx when cacheEnd() gave up waiting for the art worker, or ioQuiesce() for the I/O
+// worker. BDM keeps the active device and game buffers alive. HDD cleanup skips the two operations
 // that would pull the ground out from under that thread -- unmounting pfs and PDIOC_CLOSEALL, which
 // closes EVERY pfs descriptor including the one the BGM decoder is streaming from. Leaving them is
 // free: every caller of deinit hands off to an ELF that resets the IOP anyway.
 int gArtAbandoned = 0;
 
+// How long a launch or an exit waits for the I/O worker to finish the ONE request it is running before the teardown
+// goes ahead anyway. Everything still queued behind it is dropped, not run (ioQuiesce, ioman.h): it was work for the
+// menu about to be destroyed. The old drain RAN the queue instead, for up to ~10 s of NOP spinning, and a launch
+// pressed while a few device lists were still queued spent that whole budget on them and then tore the devices down
+// beneath the one still running -- the #765 USB launch that never started. List scans now stop at their next row, so
+// the wait is normally one device read; it only gets long under a module load or a network bring-up, and then the
+// screen says which after the first second. EXIT can give up sooner: the console is going away.
+constexpr int EXIT_IO_QUIESCE_MS = 3000;
+constexpr int LAUNCH_IO_QUIESCE_MS = 20000;
+
+// The handoff screen while the worker finishes: step 1's frame with what it waits for ("Please wait. USB Games (3 s)").
+static void deinitIoWaitFrame(const char *status)
+{
+    char line[160];
+    snprintf(line, sizeof(line), "%s %s", _l(_STR_PLEASE_WAIT), status);
+    guiRenderHandoffStatus(1, line);
+}
+
 // deinitEx: deinit for the Neutrino keep-IOP handoff -- spares TWO modes' mounts (the game
 // device AND the device holding neutrino.elf), since Neutrino reads its -cwd config/modules
 // and the ISO through OPL's live mounts before performing its own IOP reset.
-// Bound for the teardown drains below. ioBlockOps() waits UNBOUNDED, which is correct only if the
-// queue is guaranteed to finish -- and it is not: cover art is queued one request per visible row on
-// the same single-threaded FIFO, so on a slow device (a network share especially) "Exit to Browser"
-// or a game launch sat waiting for hundreds of art reads with nothing on screen to explain it. The
-// NBD preflight already passes a bound for exactly this reason; the exit and launch paths never got
-// one. Abandoning a pending art read here is safe: every one of these callers is on its way to an
-// IOP reset, and the art request only ever writes into its own cache entry.
-// Two budgets, keyed off gDeinitTerminal (fork parity). EXIT can afford to abandon quickly -- the
-// console is going away. A LAUNCH gets ~10 s: a healthy slow device drains well under that, but a
-// wedged art read must not freeze the loading screen forever, and a straggler request cannot
-// survive the handoff target's own IOP reset anyway (ee_core / Neutrino / POPSTARTER all reset it).
-//
-// ⚠ THE UNITS ARE NOT MILLISECONDS. ioBlockOpsTimed spends one delay(1) per tick, and delay() is a
-// NOP spin of 0x01000000 iterations x 4 nops (util.c) -- about a QUARTER SECOND on a 294 MHz EE, not
-// a millisecond. The old values were written as if they were ms, so the "~10 s" launch budget above
-// was really on the order of forty MINUTES and the "1 s" exit budget several minutes. Neither was a
-// bound in any sense that mattered; a launch pressed with covers queued simply waited for all of
-// them. Values below are the ORIGINAL INTENT expressed in real ticks. If delay() is ever given a
-// real time base, convert these with it -- do not just scale the numbers again.
-constexpr int EXIT_IO_DRAIN_TICKS = 4;    // ~1 s
-constexpr int LAUNCH_IO_DRAIN_TICKS = 40; // ~10 s, as the paragraph above always meant
-
 void deinitEx(int exception, int modeSelected, int modeSelected2)
 {
     const opl_deinit_policy_t policy = oplDeinitPolicy(modeSelected, 0);
     gDeinitTerminal = policy.terminalCleanup;
 
-    // Say something BEFORE the blocking teardown below, because it can hold this thread for the
-    // whole of LAUNCH_IO_DRAIN_TICKS (~10 s) and nothing repaints while it does. Measured on
+    // Say something BEFORE the blocking teardown below, because it can hold this thread for
+    // seconds (LAUNCH_IO_QUIESCE_MS bounds the I/O part) and little repaints while it does. Measured on
     // hardware: roughly seven seconds of black screen between pressing X and the game's first
     // output, with a loading spinner visible for only the first instant. A user cannot tell that
     // from a freeze, and reasonably concludes the console has hung.
@@ -1442,19 +1488,26 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     // wait was not.
     bgmQuiesce();
 
-    // block all io ops, wait for the ones still running to finish (BOUNDED -- see the note above)
-    ioBlockOpsTimed(1, gDeinitTerminal ? EXIT_IO_DRAIN_TICKS : LAUNCH_IO_DRAIN_TICKS);
+    // Stop the I/O worker: no new requests, the queued ones dropped, a running list scan stopped at its next
+    // row; then wait (sleeping, BOUNDED -- see the note above) for the request it is in to return.
+    const int ioIdle = ioQuiesce(gDeinitTerminal ? EXIT_IO_QUIESCE_MS : LAUNCH_IO_QUIESCE_MS, deinitIoWaitFrame);
 
-    // Drain is finished: one step along before the device teardown.
+    // The worker is stopped: one step along before the device teardown.
     guiRenderHandoffStep(2, 1);
 
     // JOIN the art worker before anything unmounts a device under it. Its RESULT IS LOAD-BEARING and
     // used to be thrown away: a 0 means a thread is still inside a device read, and the teardown
-    // below is about to unmount that device and close its descriptors.
-    gArtAbandoned = !cacheEnd(gDeinitTerminal);
+    // below is about to unmount that device and close its descriptors. An I/O worker that did not come
+    // back in time is the same hazard, from the other thread.
+    gArtAbandoned = !cacheEnd(gDeinitTerminal) || !ioIdle;
     guiExecDeferredOps();
     if (gLaunchDiag)
         launchDiagMark(6); // io + art drain done -- the per-module teardown below runs next
+    // Debug on: the log so far, the worker's stop included, goes to DIAG.TXT now, while the devices are still mounted
+    // and nothing else reads them, so a launch that hangs after this still leaves its last steps behind. Not over a
+    // device a stuck reader still holds; never to a memory card (diagSaveBeforeLaunch).
+    if (!gDeinitTerminal && !gArtAbandoned)
+        diagSaveBeforeLaunch();
 
 #ifdef PADEMU
     ds34usb_reset();
@@ -1473,6 +1526,7 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     }
 
     // The last frame OPL draws (both buffers): it stays on screen until the next program sets up the GS.
+    menuWatchHandoff();
     guiRenderHandoffStep(3, 2);
     if (gLaunchDiag)
         launchDiagMark(7); // per-module teardown done -- audioEnd/ioEnd run next
@@ -1495,8 +1549,8 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     const opl_deinit_policy_t policy = oplDeinitPolicy(modeSelected, terminal);
     gDeinitTerminal = policy.terminalCleanup;
 
-    // Say something BEFORE the blocking teardown below, because it can hold this thread for the
-    // whole of LAUNCH_IO_DRAIN_TICKS (~10 s) and nothing repaints while it does. Measured on
+    // Say something BEFORE the blocking teardown below, because it can hold this thread for
+    // seconds (LAUNCH_IO_QUIESCE_MS bounds the I/O part) and little repaints while it does. Measured on
     // hardware: roughly seven seconds of black screen between pressing X and the game's first
     // output, with a loading spinner visible for only the first instant. A user cannot tell that
     // from a freeze, and reasonably concludes the console has hung.
@@ -1551,19 +1605,26 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     // wait was not.
     bgmQuiesce();
 
-    // block all io ops, wait for the ones still running to finish (BOUNDED -- see the note above)
-    ioBlockOpsTimed(1, gDeinitTerminal ? EXIT_IO_DRAIN_TICKS : LAUNCH_IO_DRAIN_TICKS);
+    // Stop the I/O worker: no new requests, the queued ones dropped, a running list scan stopped at its next
+    // row; then wait (sleeping, BOUNDED -- see the note above) for the request it is in to return.
+    const int ioIdle = ioQuiesce(gDeinitTerminal ? EXIT_IO_QUIESCE_MS : LAUNCH_IO_QUIESCE_MS, deinitIoWaitFrame);
 
-    // Drain is finished: one step along before the device teardown.
+    // The worker is stopped: one step along before the device teardown.
     guiRenderHandoffStep(2, 1);
 
     // JOIN the art worker before anything unmounts a device under it. Its RESULT IS LOAD-BEARING and
     // used to be thrown away: a 0 means a thread is still inside a device read, and the teardown
-    // below is about to unmount that device and close its descriptors.
-    gArtAbandoned = !cacheEnd(gDeinitTerminal);
+    // below is about to unmount that device and close its descriptors. An I/O worker that did not come
+    // back in time is the same hazard, from the other thread.
+    gArtAbandoned = !cacheEnd(gDeinitTerminal) || !ioIdle;
     guiExecDeferredOps();
     if (gLaunchDiag)
         launchDiagMark(6); // io + art drain done -- the per-module teardown below runs next
+    // Debug on: the log so far, the worker's stop included, goes to DIAG.TXT now, while the devices are still mounted
+    // and nothing else reads them, so a launch that hangs after this still leaves its last steps behind. Not over a
+    // device a stuck reader still holds; never to a memory card (diagSaveBeforeLaunch).
+    if (!gDeinitTerminal && !gArtAbandoned)
+        diagSaveBeforeLaunch();
 
 #ifdef PADEMU
     ds34usb_reset();
@@ -1579,6 +1640,7 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     deinitAllSupport(exception, modeSelected);
 
     // The last frame OPL draws (both buffers): it stays on screen until the next program sets up the GS.
+    menuWatchHandoff();
     guiRenderHandoffStep(3, 2);
     audioEnd();
     ioEnd();
@@ -1747,8 +1809,7 @@ static void setDefaults(void)
     gUdpfsAccessMode = 0; // UDPFS Files; never inherit UDPBD's forced IMG
     gSMBDialect = SMB_DIALECT_V2; // Windows 10/11 ship without SMBv1; a saved choice still wins
 
-    frameCounter = 0;
-
+    resetRefreshFrames();
 
     setDefaultColors();
 
@@ -1845,6 +1906,7 @@ static void init(void)
 
     // handler for deffered menu updates
     ioRegisterHandler(IO_MENU_UPDATE_DEFFERED, &menuDeferredUpdate);
+    ioSetDescriber(&describeIoRequest);
     cacheInit();
 
     gSelectButton = (InitConsoleRegionData() == CONSOLE_REGION_JAPAN) ? KEY_CIRCLE : KEY_CROSS;
@@ -1904,7 +1966,7 @@ static void init(void)
 
 
     // queue deffered init of sound effects, which will take place after the preceding initialization steps within the queue are complete.
-    ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&deferredAudioInit));
+    ioPutRequestNamed(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&deferredAudioInit), "sounds");
 }
 
 static void deferredInit(void)
@@ -1918,7 +1980,7 @@ static void deferredInit(void)
         guiDeferUpdate(id);
 
     if (gMMCEEnableGameID)
-        ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&mmceArmGameIDTransport));
+        ioPutRequestNamed(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&mmceArmGameIDTransport), "MMCE Game ID");
 
     // Boot onto the configured Default Menu -- but if that mode has no registered support (its
     // device never initialised, or the config named a mode this build defers), fall through to a
@@ -2175,8 +2237,8 @@ void miniInit(int mode, int ataOnly)
 
 void miniDeinit(config_set_t *configSet)
 {
-    // Autolaunch teardown is always a LAUNCH: the game is about to take over.
-    ioBlockOpsTimed(1, LAUNCH_IO_DRAIN_TICKS);
+    // Autolaunch teardown is always a LAUNCH: the game is about to take over. Nothing is drawn here.
+    ioQuiesce(LAUNCH_IO_QUIESCE_MS, NULL);
 #ifdef PADEMU
     ds34usb_reset();
     ds34bt_reset();
@@ -2356,7 +2418,7 @@ int main(int argc, char *argv[])
     LOG_ENABLE();
 
     // queue deffered init which shuts down the intro screen later
-    ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&deferredInit));
+    ioPutRequestNamed(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&deferredInit), "start-up");
 #ifdef RETROACHIEVEMENTS
     raNetPadMenuStart(); // only with the experimental network gamepad on; queued behind deferredInit
 #endif

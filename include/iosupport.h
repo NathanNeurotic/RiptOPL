@@ -119,6 +119,8 @@ enum ERROR_CODE {
 // Ordinary homebrew Apps can keep the IOP/mounts without inheriting OPL's active EE pad DMA session.
 // The SDK freepad RPC servers remain registered after padEnd(); the new ELF can initialize them.
 #define APP_PAD_END_EXCEPTION     0x20
+// NBD takes over the live TCP/IP stack. Shares still disconnect before the server starts.
+#define KEEP_NET_EXCEPTION        0x40
 
 #define MODE_FLAG_NO_COMPAT  0x01 // no compat support
 #define MODE_FLAG_COMPAT_DMA 0x02 // Supports DMA compat flags

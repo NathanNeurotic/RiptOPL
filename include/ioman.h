@@ -35,6 +35,37 @@ int ioPutRequest(int type, void *data);
 int ioPutRequestUnlessWaiting(int type, void *data);
 
 
+/** as ioPutRequest, with a short name (a string literal) that the debug HUD and DIAG.TXT show while it runs */
+int ioPutRequestNamed(int type, void *data, const char *name);
+
+/** as ioPutRequestNamed, for work nobody is waiting on (the PS1 disc ids read while the menu is idle). It runs like
+ * any other request, but leaves the busy overlay and Auto Start alone (ioHasForegroundRequests). */
+int ioPutRequestBackground(int type, void *data, const char *name);
+
+/** nonzero while a request that is not background work is queued or running: what the busy overlay shows */
+int ioHasForegroundRequests(void);
+
+/** as ioPutRequest, but ahead of every request that has not started: for work the user is waiting on, such as a settings save. */
+int ioPutRequestFront(int type, void *data);
+
+/** Launch and exit handoff. Refuses new requests, drops every queued request that has not started (they are
+ * for the menu about to be torn down), asks the running one to stop at its next safe point (ioAbortRequested)
+ * and waits up to timeoutMs (< 0 = no limit) for the worker to be idle, sleeping between looks. waitFrame, when
+ * not NULL, is called about four times a second after the first second with what the worker is still running.
+ * Returns 1 when the worker is idle, 0 when it is still busy at the timeout. ioBlockOps(0) undoes it. */
+int ioQuiesce(int timeoutMs, void (*waitFrame)(const char *status));
+
+/** Nonzero once a launch or exit has asked background work to stop (ioQuiesce). Long loops on the worker test it
+ * between items and leave early, without writing their caches. */
+int ioAbortRequested(void);
+
+/** What the worker is running now ("USB 2 list", "BDM drivers"), into out ("" when idle). Returns how long it
+ * has run in ms, or -1 when the worker is idle. For the debug HUD and the handoff screen. */
+int ioDescribeCurrent(char *out, int size);
+
+/** Lets the app name requests (a list rebuild by its page). describer returns 1 when it wrote a name. */
+void ioSetDescriber(int (*describer)(int type, void *data, char *out, int size));
+
 /** removes all requests of a given type from the queue
  * @param type the type of the requests to remove
  * @return the count of the requests removed */

@@ -21,6 +21,9 @@
 #include <sys/stat.h>
 
 #include "include/ps1idcache.h"
+#include "include/ps1settle.h"
+#include "include/diaglog.h"
+#include <time.h>
 #include "include/opl.h"        // pulls <dirent.h> (opendir/readdir/DIR) + strcasecmp, like vcdsupport.c
 #include "include/ioman.h"      // LOG
 #include "include/textures.h"   // texDiscoverLoad + ERR_BAD_FILE (folder cover fallback)
@@ -443,6 +446,19 @@ static int cueCachedImage(const char *name)
     return image >= CUE_IMAGE_CUE && image <= CUE_IMAGE_BIN ? image : 0;
 }
 
+// A folder the probe just found to be a game is remembered at once, with its image kind and any id its record already
+// had. The record used to be written only when the folder's disc id was read, so a scan stopped part way (a launch)
+// probed every new folder again on the next scan (one opendir and a walk of its files apiece).
+static void cueRememberImage(const char *name, int image)
+{
+    char id[VCD_ID_MAX] = "";
+    int flags = 0, cached = 0;
+    if (cueScanCache == NULL)
+        return;
+    const int hit = ps1CacheLookup(cueScanCache, name, &flags, &cached, id, sizeof(id));
+    ps1CachePut(cueScanCache, name, hit ? flags : 0, image, hit ? id : "");
+}
+
 int cueScanDir(const char *devPrefix, cue_entry_t **outList)
 {
     char gamesDir[288];
@@ -527,9 +543,16 @@ int cueScanDir(const char *devPrefix, cue_entry_t **outList)
             LOG("[CUE] skip (name > %d chars): %s\n", ISO_GAME_NAME_MAX, de->d_name);
             continue;
         }
+        // A launch stopping the worker ends the probes; what was probed is kept (cueRememberImage,
+        // cueFillGameListUnsorted).
+        if (cueScanCache != NULL && ioAbortRequested())
+            goto scan_failed;
         int isGame = cueCachedImage(de->d_name);
-        if (!isGame)
+        if (!isGame) {
             isGame = cueEntryIsGame(devPrefix, gamesDir, de);
+            if (isGame > 0)
+                cueRememberImage(de->d_name, isGame);
+        }
         if (isGame < 0)
             goto scan_failed;
         if (!isGame)
@@ -1102,9 +1125,10 @@ static int cueFillGameListUnsorted(const char *devPrefix, base_game_info_t **out
         cueScanCache = ps1CacheOpen(cachePath);
     n = cueScanDir(devPrefix, &entries);
     if (n < 0) {
-        ps1CacheDiscard(cueScanCache); // a partial scan must not drop the rows it never reached
+        // A partial scan must not drop the rows it never reached; the folders it did probe are kept.
+        ps1CacheCloseKeep(cueScanCache);
         cueScanCache = NULL;
-        return -1; // could not read the device -> caller preserves its list
+        return -1; // could not read the device, or a launch stopped it -> caller preserves its list
     }
     if (n == 0) {
         ps1CacheDiscard(cueScanCache); // nothing to keep; no EMBER folder is created for an empty file
@@ -1124,6 +1148,11 @@ static int cueFillGameListUnsorted(const char *devPrefix, base_game_info_t **out
     }
     memset(games, 0, n * sizeof(base_game_info_t));
 
+    // Only cached and filename IDs are needed to publish the list. Read unknown discs when idle.
+    const clock_t settleStart = clock();
+    int known = 0, deferred = 0;
+    if (cueScanCache != NULL)
+        ps1SettleScanBegin(cachePath);
     for (i = 0; i < n; i++) {
         // IDENTITY is the folder name, and it stays the folder name: it is Ember's launch argument,
         // and art / per-game CFG / favourites all key off it. Exactly the discipline the VCD rows
@@ -1137,14 +1166,28 @@ static int cueFillGameListUnsorted(const char *devPrefix, base_game_info_t **out
         // Share the PS1-row id memo the VCD rows use: name + device root, string work only -- the
         // RetroGEM art/CFG id for this row resolves lazily from here, never on the scan path.
         gVcdSupport.noteScanDir(entries[i].name, devPrefix, PS1_ROW_CUE);
-        // Settle the id now, from the cache or one disc read (VcdSupport::settleRowId), so browsing
-        // never reads a disc. The record also keeps the image kind for the next scan's listing.
-        if (cueScanCache != NULL)
-            gVcdSupport.settleRowId(cueScanCache, entries[i].name, entries[i].name, PS1_ROW_CUE, devPrefix, entries[i].image);
+        // The folder image kind is already recorded even when its disc ID is deferred.
+        // A launch stopping the worker ends the settling: nothing more is read, and unseen rows are preserved.
+        if (cueScanCache != NULL && ioAbortRequested()) {
+            ps1CacheCloseKeep(cueScanCache);
+            cueScanCache = NULL;
+        }
+        if (cueScanCache != NULL) {
+            const int r = gVcdSupport.settleRowId(cueScanCache, entries[i].name, entries[i].name, PS1_ROW_CUE, devPrefix,
+                                                  entries[i].image, 0);
+            if (r == VcdSupport::PS1_SETTLE_DEFERRED) {
+                ps1SettleDefer(cachePath, entries[i].name, entries[i].name, PS1_ROW_CUE, devPrefix, entries[i].image);
+                deferred++;
+            } else
+                known++;
+        }
     }
     if (cueScanCache != NULL && ps1CacheClose(cueScanCache) != 0)
         LOG("[CUE] could not write the Ember id cache (errno %d); ids are read again next session\n", errno);
     cueScanCache = NULL;
+    if (deferred > 0)
+        diagLog("list: PS1 ids %s: %d known, %d left for idle (%d ms)", cachePath, known, deferred,
+                (int)((clock() - settleStart) / (CLOCKS_PER_SEC / 1000)));
 
     free(entries);
     // The replacement is complete: only now release the published last-good list. On allocation or

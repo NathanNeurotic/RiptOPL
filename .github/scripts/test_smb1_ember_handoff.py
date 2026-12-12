@@ -51,7 +51,7 @@ assert "smb_FindClose2(UID, tid, fh->smb_fid);" in function(fio, "int smb_close(
 clean = function(eth, "void EthSource::cleanUp(")
 launch = function(eth, "void EthSource::launchCue(")
 assert "if ((exception & UNMOUNT_EXCEPTION) == 0)\n            gEthSupport.smbDisconnect();" in clean
-assert "if ((exception & UNMOUNT_EXCEPTION) == 0)\n        ethDeinitModules();" in clean
+assert "if ((exception & (UNMOUNT_EXCEPTION | KEEP_NET_EXCEPTION)) == 0)\n        ethDeinitModules();" in clean
 assert "NetManDeinit();" in function(net, "void NetSupport::deinitModules(")
 assert "ps2ip_deinit();" in function(net, "void NetSupport::deinitModules(")
 assert "host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, itemList->mode);" in launch

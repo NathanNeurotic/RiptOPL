@@ -111,7 +111,7 @@ static int addFavouriteItem(int, int id, int, int, const char*, int) {
 }
 static void sfxPlay(int) { ++sounds; }
 static void loadFavourites() {}
-static void ioPutRequest(int, void*) { ++reloads; }
+static void ioPutRequestNamed(int, void*, const char*) { ++reloads; }
 enum { LIB_VIEW_ALL = 3, LIB_VIEW_RECENT = 6 };
 static int favView = LIB_VIEW_ALL;
 static int libViewActive(int) { return favView; }

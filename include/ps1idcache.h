@@ -35,6 +35,12 @@ void ps1CachePut(ps1_id_cache_t *c, const char *name, int flags, int image, cons
 // Write the file when a record changed or one was not seen this scan (a game removed), then free.
 // Returns 0 when nothing needed writing or the write worked, -1 when the write failed.
 int ps1CacheClose(ps1_id_cache_t *c);
+// As ps1CacheClose, but every record is kept, seen or not: for a scan stopped part way, where a row it did not
+// reach is not a row that is gone.
+int ps1CacheCloseKeep(ps1_id_cache_t *c);
+// Write what a long scan has read so far, every record kept, and leave the cache open: a scan stopped by a
+// power-off loses only what it read since. 0 when nothing needed writing or the write worked, -1 when it failed.
+int ps1CacheSave(ps1_id_cache_t *c);
 // Free without writing (a scan that failed part way must not prune rows it never saw).
 void ps1CacheDiscard(ps1_id_cache_t *c);
 

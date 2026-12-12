@@ -2689,7 +2689,9 @@ int saveConfig(int types, int showUI)
     gLastSaveWasStagedOplHome = 0;
     gHddSettingsFallbackNotice = 0;
 
-    guiHandleDeferedIO(&lscstatus, _l(_STR_SAVING_SETTINGS), IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&_saveConfig), OPL_DEFERRED_IO_TIMEOUT_MS);
+    // Right behind whatever the worker is running, never behind the queued list rebuilds: a game launch waits on
+    // this save (the last played game), and so does the user on a settings page.
+    guiHandleDeferedSave(&lscstatus, _l(_STR_SAVING_SETTINGS), reinterpret_cast<void *>(&_saveConfig), OPL_DEFERRED_IO_TIMEOUT_MS);
 
     if (showUI) {
         if (lscret) {

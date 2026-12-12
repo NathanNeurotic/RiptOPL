@@ -146,6 +146,8 @@ static int bdmShouldQueueModuleLoad(void) { return 0; }
 static void bdmLoadBlockDeviceModules(void *arg) { (void)arg; }
 static int ioPutRequest(int type, void *data) { (void)type; (void)data; return IO_OK; }
 static int ioPutRequestUnlessWaiting(int type, void *data) { (void)type; (void)data; return IO_OK; }
+static int stopRequested; /* a launch asked the running pass to stop */
+static int ioAbortRequested(void) { return stopRequested; }
 static int bdmUpdateDeviceData(item_list_t *itemList)
 {
     (void)itemList;
@@ -210,6 +212,7 @@ static void reset(void)
     scans = messages = lastMessageError = 0;
     ps1Result = ps1Incomplete = ps1Scans = cueResult = 0;
     lastMessagePath[0] = '\0';
+    stopRequested = 0;
 }
 
 /* One deferred update: needsUpdate, and the rebuild (itemUpdate) when it says so. */
@@ -251,6 +254,22 @@ static void failedScanRunsOnce(void)
     BdmGeneration++; /* another device's hotplug */
     pass();
     CHECK(scans == 1, "a generation bump rescanned a failed page: %d scans, want 1", scans);
+}
+
+/* A pass a launch stops part way kept the list it had: it proves nothing about the folders, so it neither says they
+   are unreadable nor offers its list to an L3 flip. A whole pass afterwards does both. */
+static void stoppedPassSaysNothing(void)
+{
+    reset();
+    view = LIB_VIEW_MIXED;
+    stopRequested = 1;
+    connectDevice();
+    CHECK(messages == 0, "a stopped first scan said the folders are unreadable (%d messages)", messages);
+    CHECK(dev.isoListGen == 0 && dev.ps1ListGen == 0, "a stopped pass offered its lists for reuse (iso %u, ps1 %u)",
+          dev.isoListGen, dev.ps1ListGen);
+    stopRequested = 0;
+    bdmUpdateGameList(&list); /* a whole pass (needsUpdate's answer was used up by the stopped one) */
+    CHECK(messages == 1, "a whole pass over folders that do not open must say so once (%d messages)", messages);
 }
 
 static void failedScanSaysWhere(void)
@@ -316,6 +335,10 @@ static void subfolderAndPs1AreQuiet(void)
     connectDevice();
     for (int i = 0; i < 10; i++)
         pass();
+    CHECK(deviceCalls == 1, "a published PS1 page probed its slot %d times, want 1", deviceCalls);
+    BdmGeneration++;
+    pass();
+    CHECK(deviceCalls == 2, "PS1 must still check the slot on hotplug");
     CHECK(scans == 0 && messages == 0, "PS1 view: %d PS2 scans / %d messages, want 0 / 0", scans, messages);
 }
 
@@ -425,6 +448,7 @@ int main(void)
     ps1Recovery();
     retryThenViewChange();
     flipReusesLists();
+    stoppedPassSaysNothing();
     if (!failed)
         printf("bdm scan retry: all cases passed\n");
     return failed;
@@ -451,6 +475,7 @@ SCAN_HARNESS = r'''
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <time.h>
 
 #define LOG(...) ((void)0)
 #define O_RDONLY 0
@@ -499,7 +524,9 @@ struct game_cache_list
 };
 
 static int gEnableFolderNav;
+static int sbListCacheReadOnly;
 static int sbListCacheTrust; /* Cache Game List: off in this harness, so every scan reads the folders */
+static int ioAbortRequested(void) { return 0; } /* no launch is stopping the worker here */
 
 /* Scripted device: which folder names refuse opendir, and with what errno. Opened folders are empty. */
 static const char *failPath1, *failPath2;
@@ -520,10 +547,11 @@ static int stub_closedir(DIR *d) { (void)d; return 0; }
 #define readdir stub_readdir
 #define closedir stub_closedir
 
-static int loadISOGameListCache(const char *path, struct game_cache_list *c) { (void)path; (void)c; errno = 99; return -1; }
+static int loadISOGameListCache(const char *path, struct game_cache_list *c, bool) { (void)path; (void)c; errno = 99; return -1; }
 static void freeISOGameListCache(struct game_cache_list *c) { (void)c; }
 static int queryISOGameListCache(const struct game_cache_list *c, base_game_info_t *g, const char *n, int *h) { (void)c; (void)g; (void)n; (void)h; return ENOENT; }
 static int updateISOGameList(const char *p, const struct game_cache_list *c, const struct game_list_t *h, int n) { (void)p; (void)c; (void)h; (void)n; return 0; }
+static int saveISOScanProgress(const char *p, const struct game_cache_list *c, const struct game_list_t *h, int n) { (void)p; (void)c; (void)h; (void)n; return 0; }
 static int isValidIsoName(char *name, int *len) { (void)name; *len = 0; return 0; }
 static int fileXioMount(const char *m, const char *p, int f) { (void)m; (void)p; (void)f; return -1; }
 static int fileXioUmount(const char *m) { (void)m; return 0; }

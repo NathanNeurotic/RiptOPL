@@ -1908,7 +1908,12 @@ int BdmSource::needsUpdate(item_list_t *itemList)
         pDeviceData->ps1RetryPass = 1 + host::library().listViewActive(itemList); // the view it was meant for
         return 1;
     }
-    if (pDeviceData->bdmDeviceTick >= 0 && (unsigned int)pDeviceData->bdmDeviceTick == BdmGeneration && pDeviceData->bdmULSizePrev != -2) {
+    // A PS1-first boot never scans CD/DVD, so its PS2 size sentinel stays at -2.
+    // Only spare a published complete page. Hidden slots and disconnect retries still probe.
+    const bool ps1Ready = pOwner && pOwner->menuItem.visible && pDeviceData->ps1ListGen == 1u + BdmGeneration &&
+                          host::library().listViewActive(itemList) == LIB_VIEW_PS1;
+    if (pDeviceData->bdmDeviceTick >= 0 && (unsigned int)pDeviceData->bdmDeviceTick == BdmGeneration &&
+        (pDeviceData->bdmULSizePrev != -2 || ps1Ready)) {
         if (pOwner != NULL && pOwner->menuItem.visible == 0)
             return 0;
         // While a network page is inside its disconnect grace window (bdmMissCount > 0, set by the
@@ -2054,7 +2059,8 @@ int BdmSource::update(item_list_t *itemList)
         pDeviceData->ps1ScanFailed = r < 0 || (pDeviceData->bdmDeviceType != BDM_TYPE_UDPBD && ps1GameListNeedsRetry());
         if (!pDeviceData->ps1ScanFailed)
             pDeviceData->ps1ScanRetries = 0;
-        pDeviceData->ps1ListGen = pDeviceData->ps1ScanFailed ? 0 : gen;
+        // A pass a launch stopped part way (ioAbortRequested) is no list to reuse.
+        pDeviceData->ps1ListGen = (pDeviceData->ps1ScanFailed || ioAbortRequested()) ? 0 : gen;
         result += pDeviceData->bdmPs1GameCount;
     }
     // A PS1 retry pass re-reads only the PS1 folders. Nothing told us the PS2 folders changed, and
@@ -2068,13 +2074,16 @@ int BdmSource::update(item_list_t *itemList)
         sbListCacheReadOnly = (itemList->flags & MODE_FLAG_READ_ONLY) != 0;
         sbReadList(&pDeviceData->bdmGames, pDeviceData->bdmPrefix, sub, &pDeviceData->bdmULSizePrev, &pDeviceData->bdmGameCount);
         sbListCacheReadOnly = 0;
+        // A scan a launch stopped part way kept the list it had: it proves nothing about the folders, so it neither
+        // reports them unreadable nor offers its list for reuse.
+        const int stopped = ioAbortRequested();
         // Still -2 after a root scan = neither CD nor DVD would open and there is no ul.cfg. Say where
         // it looked rather than leave a silently empty page. Only a connect, SELECT, L3 or
         // delete/rename pass scans, so this cannot repeat on its own.
-        if (pDeviceData->bdmULSizePrev == -2 && sub[0] == '\0' && pDeviceData->bdmPrefix[0] != '\0')
+        if (!stopped && pDeviceData->bdmULSizePrev == -2 && sub[0] == '\0' && pDeviceData->bdmPrefix[0] != '\0')
             host::app().setErrorPath(_STR_BDM_PS2_FOLDERS_UNREADABLE, pDeviceData->bdmPrefix, sbGetReadListError());
         // Only a whole root listing can be reused by a later L3 flip.
-        pDeviceData->isoListGen = (sub[0] == '\0' && pDeviceData->bdmULSizePrev != -2) ? gen : 0;
+        pDeviceData->isoListGen = (!stopped && sub[0] == '\0' && pDeviceData->bdmULSizePrev != -2) ? gen : 0;
         result += pDeviceData->bdmGameCount;
     } else if (view == LIB_VIEW_MIXED) {
         result += pDeviceData->bdmGameCount; // retry pass: the PS2 rows already held still count
@@ -2264,6 +2273,8 @@ int BdmSource::textId(item_list_t *itemList)
     int mode = _STR_BDM_GAMES;
 
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
+    if (pDeviceData == NULL) // a slot torn down or never allocated; the HUD and DIAG.TXT name pages too
+        return mode;
 
     if (bdmDriverIsUSB(pDeviceData->bdmDriver))
         mode = _STR_USB_GAMES;
@@ -2304,6 +2315,9 @@ int BdmSource::iconId(item_list_t *itemList)
 // This may be called, even if bdmInit() was not.
 void BdmSource::cleanUp(item_list_t *itemList, int exception)
 {
+    // A timed-out worker can still publish scan results through priv until the handoff resets the IOP.
+    if (gArtAbandoned)
+        return;
     if (itemList->enabled) {
         LOG("BDMSUPPORT CleanUp\n");
 
@@ -2323,6 +2337,9 @@ void BdmSource::cleanUp(item_list_t *itemList, int exception)
 // This may be called, even if bdmInit() was not.
 void BdmSource::shutdown(item_list_t *itemList)
 {
+    // Avoid both a competing STOP request and freeing the active scan's buffers.
+    if (gArtAbandoned)
+        return;
     char path[BDM_DEVICE_ROOT_MAX];
     LOG("BDMSUPPORT Shutdown\n");
 

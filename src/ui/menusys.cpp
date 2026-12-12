@@ -996,7 +996,7 @@ int menuSaveConfig()
 {
     actionStatus = 1;
     menuSaveResult = 0;
-    guiHandleDeferedIO(&actionStatus, _l(_STR_SAVING_SETTINGS), IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&_menuSaveConfig), OPL_DEFERRED_IO_TIMEOUT_MS);
+    guiHandleDeferedSave(&actionStatus, _l(_STR_SAVING_SETTINGS), reinterpret_cast<void *>(&_menuSaveConfig), OPL_DEFERRED_IO_TIMEOUT_MS);
     return menuSaveResult;
 }
 

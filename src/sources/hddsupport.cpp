@@ -1467,7 +1467,7 @@ void HddSource::init(item_list_t *itemList)
     gHddSupport.hdlListBuilt = 0;
     gHddSupport.vcdForceScan = 0; // ... for the PS1 list (vcdgames.bin) as well
     (*hddInstance()).delay = gArtDelay;
-    ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&HddSupport::initModulesEntry));
+    ioPutRequestNamed(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&HddSupport::initModulesEntry), "HDD drivers");
     (*hddInstance()).enabled = 1;
 }
 
@@ -1997,7 +1997,7 @@ int HddSource::update(item_list_t *itemList)
     // consumed, so without this the stack would strand permanently.
     if (gHddSupport.modulesLoadCount == 0) {
         if (!gHddSupport.retryQueued) {
-            if (ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&HddSupport::initModulesEntry)) == IO_OK)
+            if (ioPutRequestNamed(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&HddSupport::initModulesEntry), "HDD drivers") == IO_OK)
                 gHddSupport.retryQueued = 1;
         }
         return 0;

@@ -37,7 +37,10 @@
 #include "include/retrogem.h"
 #include "include/gamesource.h"
 #include "include/ps1idcache.h" // the scan-time PS1 id cache (games.bin model)
-#include "include/mcfile.h"  // card writes: both path spellings, short writes, keep-old-on-failure
+#include "include/ps1settle.h"  // defer unknown disc IDs until idle
+#include "include/diaglog.h"    // per-scan PS1 id counts for DIAG.TXT
+#include <time.h>
+#include "include/mcfile.h" // card writes: both path spellings, short writes, keep-old-on-failure
 
 VcdSupport gVcdSupport;
 
@@ -389,17 +392,22 @@ void VcdSupport::noteScanDir(const char *name, const char *dirPath, int kind)
     memoCount_++;
 }
 
-void VcdSupport::invalidateGameIds()
+void VcdSupport::invalidateGameIds(const char *rootPrefix)
 {
-    memoCount_ = 0;
+    const size_t prefixLen = rootPrefix != NULL ? strlen(rootPrefix) : 0;
     for (int b = 0; b < kMemoBuckets; b++) {
-        vcd_id_memo_t *m = memo_[b];
-        memo_[b] = NULL;
-        while (m != NULL) {
-            vcd_id_memo_t *next = m->next;
+        vcd_id_memo_t **at = &memo_[b];
+        while (*at != NULL) {
+            vcd_id_memo_t *m = *at;
+            if (prefixLen != 0 && (m->dir == NULL || strncmp(m->dir, rootPrefix, prefixLen) != 0)) {
+                at = &m->next;
+                continue;
+            }
+            *at = m->next;
             free(m->dir);
             free(m);
-            m = next;
+            if (memoCount_ > 0)
+                memoCount_--;
         }
     }
 }
@@ -407,6 +415,11 @@ void VcdSupport::invalidateGameIds()
 void vcdInvalidateGameIds(void)
 {
     gVcdSupport.invalidateGameIds();
+}
+
+void vcdInvalidateGameIdsUnder(const char *rootPrefix)
+{
+    gVcdSupport.invalidateGameIds(rootPrefix);
 }
 
 // DISPLAY ONLY, and lazy. Returns 1 and writes the disc's own id, or 0 when there is none to show.
@@ -556,13 +569,13 @@ void VcdSupport::seedRowId(const char *name, int kind, const char *sourceRoot, c
     m->retries = 0;
 }
 
-void VcdSupport::settleRowId(ps1_id_cache_t *cache, const char *key, const char *name, int kind, const char *sourceRoot, int image)
+int VcdSupport::settleRowId(ps1_id_cache_t *cache, const char *key, const char *name, int kind, const char *sourceRoot, int image, int mayRead)
 {
     char id[VCD_ID_MAX] = "";
     int flags = 0, cachedImage = 0;
 
     if (name == NULL || key == NULL)
-        return;
+        return PS1_SETTLE_KNOWN;
     int hit = ps1CacheLookup(cache, key, &flags, &cachedImage, id, sizeof(id));
     // The name carries the id, as PS2 file names do: trust it, read nothing. An Ember row still keeps
     // its record, for the folder probe the next scan skips.
@@ -570,19 +583,25 @@ void VcdSupport::settleRowId(ps1_id_cache_t *cache, const char *key, const char 
     if (vcdExtractGameId(name, parsed, sizeof(parsed))) {
         if (kind == PS1_ROW_CUE)
             ps1CachePut(cache, key, hit ? flags : 0, image, hit ? id : "");
-        return;
+        return PS1_SETTLE_KNOWN;
     }
     if (hit && (flags & PS1C_ID_KNOWN)) {
         seedRowId(name, kind, sourceRoot, id);
         if (cachedImage != image)
             ps1CachePut(cache, key, flags, image, id);
-        return;
+        return PS1_SETTLE_KNOWN;
     }
+    // The disc is needed. A scan lists the row now and leaves the read to the idle slices
+    // (ps1settle.cpp); its record, if any, was marked seen by the lookup above, so the scan keeps it.
+    if (!mayRead)
+        return PS1_SETTLE_DEFERRED;
     resolveRowId(name, kind, id, sizeof(id), sourceRoot);
     vcd_id_memo_t *m = idMemoFind(name, kind, sourceRoot);
-    if (m != NULL && m->state == VCD_ID_RESOLVED)
+    if (m != NULL && m->state == VCD_ID_RESOLVED) {
         ps1CachePut(cache, key, PS1C_ID_KNOWN, image, m->id);
-    else if (m != NULL && m->state == VCD_ID_ABSENT)
+        return PS1_SETTLE_READ_ID;
+    }
+    if (m != NULL && m->state == VCD_ID_ABSENT)
         ps1CachePut(cache, key, PS1C_ID_KNOWN, image, "");
     else {
         // Nothing yet: a busy device or a disc with no id look the same from here. Try again on the next
@@ -593,6 +612,7 @@ void VcdSupport::settleRowId(ps1_id_cache_t *cache, const char *key, const char 
         else
             ps1CachePut(cache, key, tries << PS1C_TRIES_SHIFT, image, "");
     }
+    return PS1_SETTLE_READ_NONE;
 }
 
 // ---- Async display-id resolution for the caption (issue #380, step-170) -------------------------
@@ -1365,7 +1385,7 @@ int vcdIsHiddenDisc(const char *name)
 // sbReadList / scanForISO (the ISO path): build into a LOCAL list and do NOT free the old one up
 // front, so a contended-bus opendir failure can no longer blank the list (#120: the VCD & ISO views
 // of a device share one backing store; the old free-up-front + return-0-on-fail zeroed BOTH).
-// The scan settles every kept row's id against <device>ps1games.bin (see VcdSupport::settleRowId).
+// The scan settles every kept row's id against <device>ps1ids.bin (see VcdSupport::settleRowId).
 // Only a whole scan gets here, so a row missing from it really is gone and its record is dropped.
 static void vcdSettleScanIds(const char *devPrefix, const base_game_info_t *games, int count)
 {
@@ -1378,15 +1398,31 @@ static void vcdSettleScanIds(const char *devPrefix, const base_game_info_t *game
     ps1_id_cache_t *cache = ps1CacheOpen(path);
     if (cache == NULL)
         return;
+    // Only cached and filename IDs are needed to publish the list. Read unknown discs when idle.
+    const clock_t start = clock();
+    int known = 0, deferred = 0;
+    ps1SettleScanBegin(path);
     for (int i = 0; i < count; i++) {
+        if (ioAbortRequested()) {
+            ps1CacheCloseKeep(cache);
+            return;
+        }
         if (!vcdBuildPopsDir(devPrefix, games[i].vcdFolder, dirPath, sizeof(dirPath)))
             continue;
         // POPS and POPS0 can hold same-named files that are different games: the folder is in the key.
         snprintf(key, sizeof(key), "%u:%s", (unsigned)games[i].vcdFolder, games[i].name);
-        gVcdSupport.settleRowId(cache, key, games[i].name, PS1_ROW_VCD, dirPath, 0);
+        const int r = gVcdSupport.settleRowId(cache, key, games[i].name, PS1_ROW_VCD, dirPath, 0, 0);
+        if (r == VcdSupport::PS1_SETTLE_DEFERRED) {
+            ps1SettleDefer(path, key, games[i].name, PS1_ROW_VCD, dirPath, 0);
+            deferred++;
+        } else
+            known++;
     }
     if (ps1CacheClose(cache) != 0)
         LOG("[VCD] could not write %s (errno %d); ids are read again next session\n", path, errno);
+    if (deferred > 0)
+        diagLog("list: PS1 ids %s: %d known, %d left for idle (%d ms)", path, known, deferred,
+                (int)((clock() - start) / (CLOCKS_PER_SEC / 1000)));
 }
 
 int vcdFillGameList(const char *devPrefix, base_game_info_t **outGames)
@@ -2528,18 +2564,21 @@ static int vcdUdpfsParseQuad(const char **text, int quad[4])
 // An unreadable existing file is an error, never permission to overwrite it.
 static int vcdPopsUdpfsConfigPath(const char *name, char *path, int pathSize)
 {
-    // Only a slot with a card in it is asked: an empty slot answers with an errno that is not ENOENT on some
-    // consoles, and that used to fail every UDPFS POPStarter launch on an mc0-only console (#749).
     static const char *homes[] = {"mc0:/SYS-CONF", "mc1:/SYS-CONF"};
-    const int present[2] = {mcfCardPresent(0), mcfCardPresent(1)};
+    int present[2] = {};
     for (int i = 0; i < 2; i++) {
-        if (!present[i])
-            continue;
         snprintf(path, pathSize, "%s/%s", homes[i], name);
+        // A readable DAT takes precedence even if the root listing is temporarily unavailable.
         const int there = mcfExists(path);
         if (there > 0)
             return 1;
-        if (there < 0)
+        if (there == 0) {
+            present[i] = 1; // mcfExists confirmed the card root and both missing spellings
+            continue;
+        }
+        // Empty slots can report EIO for file opens. Do not ignore a failure on a live card.
+        errno = 0;
+        if (mcfCardPresent(i) || (errno != ENODEV && errno != ENOENT))
             return -3;
     }
     char card[64];
@@ -2556,14 +2595,18 @@ static int vcdPopsUdpfsConfigPath(const char *name, char *path, int pathSize)
     return -3;
 }
 
-static int vcdWritePopsUdpfsFile(const char *path, const void *data, int size)
+static int vcdWritePopsUdpfsFile(const char *path, const void *data, int size, bool installing = false)
 {
     char verify[256];
     int result = vcdSafeWriteFile(path, data, size);
     if (result != 0)
         return result;
-    if (vcdReadNetFile(path, verify, sizeof(verify)) != size || memcmp(verify, data, size) != 0)
+    if (vcdReadNetFile(path, verify, sizeof(verify)) != size || memcmp(verify, data, size) != 0) {
+        // Only discard a new file we actually wrote. A refused write may hide an existing DAT.
+        if (installing)
+            unlink(path);
         return -3;
+    }
     return 0;
 }
 
@@ -2599,10 +2642,8 @@ int vcdInstallPopsUdpfsNet(const char *popsDir)
         *strrchr(home, '/') = '\0';
         if (!mcfEnsureDir(home)) // an existing SYS-CONF is fine whatever errno mkdir gives
             return -3;
-        int result = vcdWritePopsUdpfsFile(dst, data, size);
+        int result = vcdWritePopsUdpfsFile(dst, data, size, true);
         if (result != 0) {
-            if (mcfExists(dst) > 0)
-                unlink(dst); // only this call's newly created file (none was there before)
             LOG("[POPSTARTER] could not install %s (%d)\n", dst, result);
             return result;
         }

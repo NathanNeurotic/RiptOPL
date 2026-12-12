@@ -42,7 +42,8 @@ HARNESS = r'''
 #define MAX_BDM_DEVICES 10
 #define BDM_TYPE_USB 7
 #define LOG(...) ((void)0)
-static int writes, failWrite, failRestore, noSpace, corruptWrite, noMc1;
+static int refuseWrite;
+static int writes, failWrite, failRestore, noSpace, corruptWrite, noMc1, mc0RootFail;
 static const char *deny;
 static const char *mapped(const char *p) {
  static char b[8][512];static unsigned next;
@@ -66,10 +67,14 @@ static int hostMkdir(const char *p,int mode) {
 #endif
 }
 static int hostUnlink(const char *p) {return unlink(mapped(p));}
-static DIR *hostOpendir(const char *p) {if(noMc1 && !strncmp(p,"mc1:",4))return NULL;return opendir(mapped(p));}
+static DIR *hostOpendir(const char *p) {
+ if(noMc1 && !strncmp(p,"mc1:",4)){errno=ENODEV;return NULL;}
+ if(mc0RootFail&&!strcmp(p,"mc0:/")){errno=EIO;return NULL;}
+ return opendir(mapped(p));
+}
 // include/mcfile.h, over the mapped host folders
 static int mcfCardPresent(int port){DIR*d=hostOpendir(port?"mc1:/":"mc0:/");if(!d)return 0;closedir(d);return 1;}
-static int mcfExists(const char *p){int fd=hostOpen(p,O_RDONLY);if(fd>=0){close(fd);return 1;}return errno==ENOENT?0:-1;}
+static int mcfExists(const char *p){int fd=hostOpen(p,O_RDONLY);if(fd>=0){close(fd);return 1;}return errno==ENOENT && mcfCardPresent(p[2]-'0')?0:-1;}
 static int mcfEnsureDir(const char *p){DIR*d=hostOpendir(p);if(d){closedir(d);return 1;}
 #ifdef _WIN32
  return mkdir(mapped(p))==0;
@@ -82,6 +87,7 @@ static int vcdFindPopstarterMc(char *out,int n) {
  return 0;
 }
 static int vcdSafeWriteFile(const char *p,const void *buf,int len) {
+ if(refuseWrite){FILE*f=fopen(mapped(p),"wb");if(!f)abort();fputs("keep",f);fclose(f);return -3;}
  if(noSpace)return -2;
  ++writes;
  FILE*f=fopen(mapped(p),"wb");if(!f)return -3;
@@ -172,11 +178,28 @@ int main(void) {
     put("udpfs:/POPS/UDPFSCONFIG.DAT",srv);
     noSpace=1;CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==-2 && !exists(srv1));noSpace=0;
     corruptWrite=1;CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")!=0 && !exists(srv1));
+ // A file appeared after lookup. A refused write must not remove it.
+ refuseWrite=1;CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==-3 && equals(srv1,"keep"));refuseWrite=0;unlink(srv1);
  // An mc0-only console with SYS-CONF already there: the empty slot is skipped and the DATs land on mc0 (#749).
  unlink(ip1);unlink(srv1);unlink(ip0);unlink(srv0);rmdir("MC1/POPSTARTER");noMc1=1;
  put("udpfs:/POPS/IPCONFIG.DAT",ip);put("udpfs:/POPS/UDPFSCONFIG.DAT",srv);
  CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(ip0,ip) && equals(srv0,srv));
  noMc1=0;
+ // Transient root-opendir failure on mc0 must still probe mc0 DAT before treating it as absent.
+ mkdir("MC0/POPSTARTER",0777);
+ put(ip0,ip);put("udpfs:/POPS/IPCONFIG.DAT","different game config");
+ put(ip1,"192.168.1.30 255.255.255.0 0.0.0.0\n");
+ mc0RootFail=1;
+ CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(ip0,ip));
+ CHECK(vcdReadPopsUdpfsNet(&c)==0 && !c.invalid && c.ps2Ip[3]==20);
+ changed=c;changed.ps2Ip[3]=25;
+ CHECK(vcdWritePopsUdpfsNet(&changed)==0 &&
+       equals(ip0,"192.168.1.25 255.255.255.0 0.0.0.0\n") &&
+       equals(ip1,"192.168.1.30 255.255.255.0 0.0.0.0\n"));
+ deny=ip0;
+ CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")!=0);
+ deny=NULL;mc0RootFail=0;
+
  printf("POPS UDPFS: %d population, precedence, config and rollback checks passed\n",checks);return 0;
 }
 '''
