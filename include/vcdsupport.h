@@ -371,6 +371,9 @@ private:
     void resolveQueuedDisplayId();
     struct vcd_id_memo *idMemoFind(const char *name, int kind, const char *sourceRoot = NULL);
 
+    static constexpr unsigned int MemoBuckets = 128;
+    static unsigned int memoBucket(const char *name);
+    struct vcd_id_memo *memoBuckets_[MemoBuckets] = {};
     struct vcd_id_memo *memoHead_ = NULL;
     int memoCount_ = 0;
     unsigned int memoEpoch_ = 0;                       // invalidate queued recovery on media changes
