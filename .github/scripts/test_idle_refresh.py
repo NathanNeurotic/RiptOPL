@@ -64,10 +64,15 @@ int main() {
     for (int f = 0; f < 3; ++f) menuUpdateHook();
     for (int i = 1; i <= 7; ++i) assert(queued[i] == 1);
     assert(!queued[ETH_MODE] && queued[UDPFS_MODE] == 1);
+    art = true;
+    for (int f = 0; f < 300; ++f) menuUpdateHook();
+    assert(queued[UDPFS_MODE] == 1 && queued[1] == 1);
     ++generation;
     guiInactiveFrames = 9;
     for (int f = 0; f < 60; ++f) menuUpdateHook();
     for (int i = 1; i <= 7; ++i) assert(queued[i] == 2);
+    assert(queued[UDPFS_MODE] == 1);
+    art = false;
     guiInactiveFrames = 100;
     ticks += 3 * CLOCKS_PER_SEC;
     emptyProbeSlot = reject = 3;

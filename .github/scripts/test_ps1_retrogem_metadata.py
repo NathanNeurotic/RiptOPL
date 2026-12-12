@@ -441,7 +441,7 @@ ART_HARNESS = r'''
 #include <string.h>
 typedef struct { int unused; } GSTEXTURE;
 typedef struct item_list item_list_t;
-struct item_list { int unused; };
+struct item_list { short mode = 0; };
 enum { FREE, LOADING, READY, ABSENT };
 constexpr int SLOTS = 4, EPOCH = 5;
 constexpr int CACHE_ID_PS1_BOTH_ABSENT = -3;
@@ -471,14 +471,14 @@ struct image_cache_t {
         if (i >= 0 && i < SLOTS && slots[i].uid == uid)
             slots[i].nameFallback = 1;
     }
-    GSTEXTURE *residentByValue(const char *value)
+    GSTEXTURE *residentByValue(short, const char *value)
     {
         for (int i = 0; i < SLOTS; i++)
             if (slots[i].state == READY && !strcmp(slots[i].key, value))
                 return &tex[i];
         return NULL;
     }
-    int adoptFallback(const char *name, int *cacheId, int *uid, GSTEXTURE **t)
+    int adoptFallback(short, const char *name, int *cacheId, int *uid, GSTEXTURE **t)
     {
         *t = NULL;
         if (*cacheId >= 0 && *cacheId < SLOTS && slots[*cacheId].uid == *uid)

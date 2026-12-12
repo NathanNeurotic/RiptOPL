@@ -1552,7 +1552,12 @@ static GSTEXTURE *holdLastBackground(mutable_image_t *gameImage, struct menu_lis
     // the cover takes; a confirmed absence (including a keyed miss) is not pending.
     const int pending = !cache->isKnownAbsent(state, item->cache_uid[userId]) &&
                         (state != -1 || requestDeferred || (list != NULL && guiInactiveFrames <= list->delay + BG_HOLD_GRACE_FRAMES));
-    if (!gEnableArt || item->isFolder || (cache->suffix() != NULL && strcmp(cache->suffix(), "BG") == 0 && !gEnableBGArt) ||
+    // A background may bridge a transition. A cover or icon identifies a specific
+    // game, so never substitute the last game's picture while its replacement waits.
+    const char *suffix = cache->suffix();
+    const bool wrongGame = suffix && (!strcmp(suffix, "COV") || !strcmp(suffix, "ICO")) &&
+                            (state != gameImage->lastCacheId || item->cache_uid[userId] != gameImage->lastUid);
+    if (wrongGame || !gEnableArt || item->isFolder || (cache->suffix() != NULL && strcmp(cache->suffix(), "BG") == 0 && !gEnableBGArt) ||
         !pending) {
         gameImage->lastCacheId = -1;
         gameImage->lastUid = -1;

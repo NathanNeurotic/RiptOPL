@@ -215,7 +215,7 @@ int texDiscoverLoad(GSTEXTURE *texture, const char *path, int texId);
 // "<folder>/PSBBN/<id>", the PSBBN Art Database picture (LUNA's ART/PSBBN/<TITLE_ID>.png).
 #define ART_PSBBN_SUFFIX "PSBBN"
 // Game art for itemGetImage: <path> as PNG in any letter case, then OPL Manager's name for it.
-int texDiscoverArt(GSTEXTURE *texture, const char *path);
+int texDiscoverArt(GSTEXTURE *texture, const char *path, bool direct = false);
 // Worker-side HIRES background preparation: smooth bounded resize and CT24/CT32 to CT16S on 16-bit displays; indexed T4/T8 stay native.
 void texPrepareArtForDisplay(GSTEXTURE *texture, int background);
 // OPL Manager's other name for a piece of art in an ART folder (_BG <-> _BG_00, _SCR <-> _SCR_00,

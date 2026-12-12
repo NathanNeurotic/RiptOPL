@@ -178,7 +178,7 @@ void cacheRehomeLoaded(image_cache_t *from)
             int j;
             for (j = 0; j < to->count_; j++) {
                 cache_entry_t *t = &to->content_[j];
-                if (t->key[0] != '\0' && strcmp(t->key, e->key) == 0)
+                if (t->sourceMode == e->sourceMode && t->key[0] != '\0' && strcmp(t->key, e->key) == 0)
                     break; // it has this one already
                 if (room == NULL && t->qr == NULL && t->texture.Mem == NULL && t->lastUsed < 0)
                     room = t;
@@ -411,7 +411,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         // whose UID happened not to match often enough to be noticed.
         if (*cacheId >= 0 && *cacheId < cache->count_) {
             cache_entry_t *entry = &cache->content_[*cacheId];
-            if (entry->UID == *UID) {
+            if (entry->sourceMode == list->mode && entry->UID == *UID) {
                 if (entry->qr) {
                     // Still loading -- but mark it as still WANTED. This stamp is the only evidence
                     // the worker has that anyone is still looking at this row (see cacheLoadImage).
@@ -466,7 +466,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
             for (i = 0; i < cache->count_; i++) {
                 cache_entry_t *entry = &cache->content_[i];
 
-                if (entry->key[0] == '\0' || strcmp(entry->key, value) != 0)
+                if (entry->sourceMode != list->mode || entry->key[0] == '\0' || strcmp(entry->key, value) != 0)
                     continue;
 
                 if (entry->qr) { // already being loaded FOR US -- adopt it, do not queue a duplicate
@@ -626,6 +626,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         req->psbbn = 0;
 
         cacheClearItem(oldestEntry, 1);
+        oldestEntry->sourceMode = list->mode;
         oldestEntry->qr = req;
         oldestEntry->UID = cache->nextUID_;
 
@@ -736,7 +737,7 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     // that claim evicted a visible cover, after every rebuild.
     {
         GSTEXTURE *adopted;
-        if (cache->adoptFallback(name, cacheId, cacheUid, &adopted)) {
+        if (cache->adoptFallback(list->mode, name, cacheId, cacheUid, &adopted)) {
             if (*cacheId == CACHE_ID_PS1_BOTH_ABSENT) {
                 // A parked name absence speaks for the id asked with it, not for a new id.
                 if (idChanged)
@@ -764,7 +765,7 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     if (*cacheId != -2) {
         // The id art is still loading (a re-probe after the name slot was evicted, say). Keep drawing the name
         // art the cache still holds instead of flashing the placeholder; NULL when there is none.
-        return cache->residentByValue(name);
+        return cache->residentByValue(list->mode, name);
     }
 
     // The id art is parked absent for this fail generation. That memo belongs to the id value: set

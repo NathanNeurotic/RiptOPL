@@ -8,7 +8,7 @@ source = (root / "src/gfx/texcache.cpp").read_text(encoding="utf-8")
 header = (root / "include/texcache.h").read_text(encoding="utf-8")
 
 
-def function(signature):
+def function(signature, source=source):
     start = source.index(signature)
     brace = source.index("{", start)
     depth, end = 0, brace
@@ -32,6 +32,10 @@ functions = "\n".join(function(s) for s in (
     "void cacheRehomeLoaded(image_cache_t *from)",
 ))
 
+worker = (root / "src/gfx/artload.cpp").read_text(encoding="utf-8")
+functions += "\n" + function("GSTEXTURE *ImageCache::residentByValue(", worker)
+functions += "\n" + function("int ImageCache::adoptFallback(", worker)
+
 # The destroy path calls the hand-over once no art request references the cache, and before it frees the slots.
 destroy = function("void cacheDestroyCache(image_cache_t *cache)")
 assert destroy.index("cache->activeRequests_ > 0") < destroy.index("cacheRehomeLoaded(cache);") < destroy.index("cacheClearItem(&cache->content_[i], 1);")
@@ -50,7 +54,9 @@ program = r'''
 #define GS_CLUT_STORAGE_CSM1 0
 typedef struct { void *Mem, *Clut; int Vram, VramClut, ClutStorageMode; } GSTEXTURE;
 typedef struct {} item_list_t;
-static int unloaded, released;
+static int unloaded, released, guiFrameId = 70;
+static struct { unsigned int failEpoch; } gArtW = {5};
+constexpr int CACHE_ID_PS1_BOTH_ABSENT = -3;
 static void rmUnloadTexture(GSTEXTURE *t) { unloaded++; t->Vram = 0; }
 static void rmReleaseTexture(GSTEXTURE *t) { released++; free(t->Mem); t->Mem = NULL; }
 @ENTRY@
@@ -140,6 +146,23 @@ int main(void)
     cacheRehomeLoaded(oldIco);
     cacheRehomeLoaded(attr);
     assert(loaded(oldIco) == 1 && loaded(attr) == 1 && unloaded == 4 && released == 0);
+    // Same filename on two drives. Never adopt another device's fallback,
+    // including its parked absence, after rebuilding a row.
+    auto *slot = find(newCov, "SLUS_000.02");
+    slot->sourceMode = 1;
+    slot->nameFallback = 1;
+    int id = -1, uid = -1;
+    GSTEXTURE *picture = nullptr;
+    assert(!newCov->residentByValue(2, slot->key));
+    assert(newCov->residentByValue(1, slot->key) == &slot->texture);
+    assert(!newCov->adoptFallback(2, slot->key, &id, &uid, &picture));
+    assert(newCov->adoptFallback(1, slot->key, &id, &uid, &picture) && picture == &slot->texture);
+    id = uid = -1;
+    slot->lastUsed = 0;
+    slot->failEpoch = 5;
+    assert(!newCov->adoptFallback(2, slot->key, &id, &uid, &picture) && id == -1);
+    assert(newCov->adoptFallback(1, slot->key, &id, &uid, &picture) && id == CACHE_ID_PS1_BOTH_ABSENT);
+    puts("PASS: loaded art and parked misses stay with the source page");
     puts("PASS: a destroyed cover cache hands its loaded pictures to the next theme load");
     return 0;
 }

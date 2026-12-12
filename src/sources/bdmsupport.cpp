@@ -43,6 +43,7 @@
 #include <smod.h>
 #endif
 #include <delaythread.h>
+#include <time.h>
 #include <sys/stat.h> // mkdir() -- create the config folder before a BDM save probe
 
 int iUSBModLoaded = 0;
@@ -1754,8 +1755,6 @@ void BdmSource::init(item_list_t *itemList)
         return;
     }
     pDeviceData->bdmULSizePrev = -2;
-    pDeviceData->bdmModifiedCDPrev = 0;
-    pDeviceData->bdmModifiedDVDPrev = 0;
     pDeviceData->bdmGameCount = 0;
     pDeviceData->bdmGames = NULL;
     pDeviceData->bdmPs1GameCount = 0; // #120: separate VCD store (see bdm_device_data_t)
@@ -1764,6 +1763,7 @@ void BdmSource::init(item_list_t *itemList)
     pDeviceData->ps1ScanFailed = 0;
     pDeviceData->ps1ScanRetries = 0;
     pDeviceData->FoldersCreated = 0;
+    pDeviceData->connectScanPending = 0;
     pDeviceData->bdmDeviceType = BDM_TYPE_UNKNOWN;
     pDeviceData->bdmHddIsLBA48 = -1;
     pDeviceData->ataHighestUDMAMode = -1;
@@ -1832,7 +1832,6 @@ int BdmSource::needsUpdate(item_list_t *itemList)
 {
     char path[256];
     int result = 0;
-    struct stat st;
 
     // If we made it here then BDM device mode has been started.
     bdmDeviceModeStarted = 1;
@@ -1848,6 +1847,30 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     if (pDeviceData->bdmDeviceTick < 0 || (unsigned int)pDeviceData->bdmDeviceTick != BdmGeneration || pDeviceData->bdmMissCount)
         pDeviceData->ps1Scanned = 0;
 
+    // A published slot can still be waiting for its first list. If storage
+    // changed in between, check presence before touching any game folders.
+    opl_io_module_t *pOwner = (opl_io_module_t *)itemList->owner;
+    if (pDeviceData->connectScanPending) {
+        pDeviceData->connectScanPending = 0;
+        if (pOwner && pOwner->menuItem.visible && bdmTransportEnabled(pDeviceData->bdmDeviceType) && bdmModeMountedRoot(itemList->mode)) {
+            if ((unsigned int)pDeviceData->bdmDeviceTick != BdmGeneration || pDeviceData->bdmMissCount) {
+                pDeviceData->bdmDeviceTick = BdmGeneration;
+                result = bdmUpdateDeviceData(itemList);
+                if (result < 0) {
+                    sfxPlay(SFX_BD_DISCONNECT);
+                    return result;
+                }
+                if (pDeviceData->bdmMissCount) {
+                    pDeviceData->connectScanPending = 1;
+                    return 0;
+                }
+            }
+            pDeviceData->ForceRefresh = 0;
+            host::library().consumeDirty(itemList->mode);
+            return 1;
+        }
+    }
+
     // Check for forced refresh from deleting or renaming a game.
     if (pDeviceData->ForceRefresh != 0) {
         pDeviceData->ForceRefresh = 0;
@@ -1858,7 +1881,6 @@ int BdmSource::needsUpdate(item_list_t *itemList)
 
     // If the device menu is visible double check the device type and if support for this device type is enabled. If the user switches device support
     // to off for a bdm device we want to hide the menu even though the drivers are still loaded and the device is being detected by bdm.
-    opl_io_module_t *pOwner = (opl_io_module_t *)itemList->owner;
     if (pOwner != NULL && pOwner->menuItem.visible == 1) {
         // If the device page is visible but the device support is not enabled, hide the device page.
         if (bdmTransportEnabled(pDeviceData->bdmDeviceType) == 0) {
@@ -1983,49 +2005,56 @@ int BdmSource::needsUpdate(item_list_t *itemList)
         pDeviceData->FoldersCreated = 1;
     }
 
-    // VCD view: while this device shows its VCD list, skip the disc-folder heuristics (it refreshes on
-    // L3 toggle / manual refresh only). The toggle's forced rescan is consumed ABOVE the device-tick
-    // gate (see libViewConsumeDirty near the top) so the per-generation cache can't swallow it.
-    // Return `result`, not 0: on the connect pass it is 1, and that pass is what builds a newly
-    // attached device's first list. Returning 0 left a page whose remembered view was PS1 blank until
-    // L3 or a view change forced a rescan (found while investigating FifthFox's empty BDM pages).
-    if (host::library().listViewActive(itemList) == LIB_VIEW_PS1)
-        return result;
+    // Keep theme and language discovery on the connect pass even when the
+    // list itself is deferred. A connect already requires a full scan, so
+    // probing CD, DVD and ul.cfg here would only repeat the scan's work.
+    if (host::library().listViewActive(itemList) != LIB_VIEW_PS1) {
+        // update Themes
+        if (!pDeviceData->ThemesLoaded) {
+            snprintf(path, sizeof(path), "%sTHM", pDeviceData->bdmPrefix);
+            if (thmAddElements(path, "/", 1) > 0)
+                pDeviceData->ThemesLoaded = 1;
+        }
 
-    snprintf(path, sizeof(path), "%sCD", pDeviceData->bdmPrefix);
-    if (stat(path, &st) != 0)
-        st.st_mtime = 0;
-    if (pDeviceData->bdmModifiedCDPrev != st.st_mtime) {
-        pDeviceData->bdmModifiedCDPrev = st.st_mtime;
-        result = 1;
+        // update Languages
+        if (!pDeviceData->LanguagesLoaded) {
+            snprintf(path, sizeof(path), "%sLNG", pDeviceData->bdmPrefix);
+            if (lngAddLanguages(path, "/", itemList->mode) > 0)
+                pDeviceData->LanguagesLoaded = 1;
+        }
     }
 
-    snprintf(path, sizeof(path), "%sDVD", pDeviceData->bdmPrefix);
-    if (stat(path, &st) != 0)
-        st.st_mtime = 0;
-    if (pDeviceData->bdmModifiedDVDPrev != st.st_mtime) {
-        pDeviceData->bdmModifiedDVDPrev = st.st_mtime;
-        result = 1;
-    }
-
-    if (!sbIsSameSize(pDeviceData->bdmPrefix, pDeviceData->bdmULSizePrev))
-        result = 1;
-
-    // update Themes
-    if (!pDeviceData->ThemesLoaded) {
-        snprintf(path, sizeof(path), "%sTHM", pDeviceData->bdmPrefix);
-        if (thmAddElements(path, "/", 1) > 0)
-            pDeviceData->ThemesLoaded = 1;
-    }
-
-    // update Languages
-    if (!pDeviceData->LanguagesLoaded) {
-        snprintf(path, sizeof(path), "%sLNG", pDeviceData->bdmPrefix);
-        if (lngAddLanguages(path, "/", itemList->mode) > 0)
-            pDeviceData->LanguagesLoaded = 1;
+    // The single worker counts this request until it returns. Publish the slot
+    // now and put the library walk behind the remaining probes. Never defer a
+    // second time, and scan inline if the queue cannot accept the continuation.
+    if (result == 1 && bdmModeMountedRoot(itemList->mode) && ioGetPending(IO_MENU_UPDATE_DEFFERED) > 1 &&
+        ioPutRequestUnlessWaiting(IO_MENU_UPDATE_DEFFERED, &itemList->mode) == IO_OK) {
+        pDeviceData->connectScanPending = 1;
+        return 0;
     }
 
     return result;
+}
+
+// Single list worker. Keep only numbers here, never a pointer into a slot
+// that may have gone away by the time the debug HUD paints the next frame.
+static volatile int scanSlot, scanSystem;
+static volatile clock_t scanStart;
+
+static void bdmScanStage(int mode, int system)
+{
+    scanSlot = mode - BDM_MODE;
+    scanStart = clock();
+    scanSystem = system;
+}
+
+void bdmScanStatus(char *out, int size)
+{
+    const int system = scanSystem;
+    if (system)
+        snprintf(out, size, "m%d/PS%d %ums ", scanSlot, system, (unsigned int)(clock() - scanStart) / 1000);
+    else
+        out[0] = 0;
 }
 
 int BdmSource::update(item_list_t *itemList)
@@ -2053,10 +2082,12 @@ int BdmSource::update(item_list_t *itemList)
         // Ordinary BDM devices merge both cores. UDPBD deliberately publishes Ember ONLY:
         // POPSTARTER resets the IOP and cannot restore that network block device, while Ember keeps
         // the live mount. A listed row must never be a title this transport cannot launch.
+        bdmScanStage(itemList->mode, 1);
         int r = ps1ReadCachedList(ps1Prefix, &pDeviceData->bdmPs1Games, pDeviceData->bdmPs1GameCount,
                                   itemList->mode, pDeviceData->bdmDeviceType,
                                   (itemList->flags & MODE_FLAG_READ_ONLY) != 0,
                                   pDeviceData->bdmDeviceType == BDM_TYPE_UDPBD);
+        scanSystem = 0;
         if (r >= 0) // r < 0: transient scan failure -> keep THIS view's last-good (empty if never scanned)
             pDeviceData->bdmPs1GameCount = r;
         // UDPBD scans Ember alone; ignore the union scanner's previous-device retry flag.
@@ -2074,7 +2105,9 @@ int BdmSource::update(item_list_t *itemList)
         const char *sub = folderGetSub(itemList->mode);
         sbListCacheFirstRead(itemList->mode, pDeviceData->bdmDeviceType);
         sbListCacheReadOnly = (itemList->flags & MODE_FLAG_READ_ONLY) != 0;
+        bdmScanStage(itemList->mode, 2);
         sbReadList(&pDeviceData->bdmGames, pDeviceData->bdmPrefix, sub, &pDeviceData->bdmULSizePrev, &pDeviceData->bdmGameCount);
+        scanSystem = 0;
         sbListCacheReadOnly = 0;
         // Still -2 after a root scan = neither CD nor DVD would open and there is no ul.cfg. Say where
         // it looked rather than leave a silently empty page. Only a connect, SELECT, L3 or
@@ -2257,7 +2290,10 @@ int BdmSource::image(item_list_t *itemList, char *folder, int isRelative, char *
         snprintf(path, sizeof(path), "%s%s/%s_%s", pDeviceData->bdmPrefix, folder, value, suffix);
     else
         snprintf(path, sizeof(path), "%s%s_%s", folder, value, suffix);
-    int r = texDiscoverArt(resultTex, path);
+    // On MX4SIO the first indexed lookup walks the whole ART directory on the
+    // pad bus. FAT resolves the PNG directly, including mixed-case filenames.
+    const bool direct = isRelative && pDeviceData->bdmDeviceType == BDM_TYPE_SDC;
+    int r = texDiscoverArt(resultTex, path, direct);
     // ART LIVES IN THE ART FOLDER, and nowhere else. A PS1 cover is
     // ART/<name>_COV.png -- the same rule as a PS2 title -- which the texDiscoverLoad
     // above already tried. A miss is simply "no cover": there is no second directory to

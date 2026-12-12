@@ -853,7 +853,7 @@ int CheckPS2Logo(int fd, u32 lba)
                 strcat(text, "don't match!");
             }
             LOG("CheckPS2Logo: %s\n", text);
-            if (gEnableDebug)
+            if (gEnableDebug && !ValidPS2Logo)
                 host::ui().warning(text, 12);
         } else {
             LOG("CheckPS2Logo: invalid first byte 0 (fd=%d, lba=%u)\n", fd, (unsigned int)lba);
