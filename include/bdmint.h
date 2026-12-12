@@ -7,7 +7,6 @@
 
 int bdmDetermineDeviceType(const char *driverName);
 int bdmEnsureTransportLoaded(int bdmType);
-void bdmLoadCoreModules(int forceUsb);
 extern s32 bdmLoadModuleLock;
 int bdmParseBootStem(const char *bootPath, char *stem, size_t stemSize, int *unit);
 int bdmReadDeviceIdentity(const char *path, char *driverName, int driverNameLength, int *deviceIndex);

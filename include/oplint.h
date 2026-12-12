@@ -20,6 +20,7 @@ void clearErrorMessage(void);
 // settingsio.cpp (settings persistence)
 void _loadConfig();
 void resolveBootDirToMass(void);
+void restoreUpdateBootDevice(void);
 int tryAlternateDevice(int types);
 void configReadNeutrinoGlobals(config_set_t *configOPL);
 void configReadRA(config_set_t *configOPL);      // RA settings, shared with Auto Loading

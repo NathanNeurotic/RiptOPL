@@ -28,8 +28,8 @@
 #include "include/debug.h"
 #ifdef __OPLDIAG
 #include "include/fntsys.h"
-#include <delaythread.h>
 #endif
+#include <delaythread.h>
 #include "include/config.h"
 #include "include/util.h"
 #include "include/riptlite.h"
@@ -716,6 +716,17 @@ static int bootHomeIsKnownMmce(void)
 {
     return !strncmp(gBootDir, "mmce", 4) &&
            (gBootDir[4] == '0' || gBootDir[4] == '1') && gBootDir[5] == ':';
+}
+
+// The updater's NIC swap discards the boot driver even if its game page is
+// Manual or Off. Restore only a known boot transport. The updater still opens
+// the original numbered path, never the first device of this type to answer.
+void restoreUpdateBootDevice(void)
+{
+    if (bootHomeIsKnownMmce())
+        mmceLoadModules();
+    else if (gBootHomeBdm && gBootDirBdmType == BDM_TYPE_USB)
+        bdmLoadCoreModules(1);
 }
 
 static int bootPathIsConcreteMass(const char *path)
@@ -1432,12 +1443,6 @@ void resolveBootDirToMass(void)
     }
 
     if (!strncmp(gBootDir, "mmce", 4)) {
-        // NOTE(rebuild): mmceLoadModules() is still the no-op stub here (MMCE is checklist items 1-3,
-        // on WAIT), so the driver never loads and the opendir poll below always times out. That lands
-        // on the "keep as config home" fallback -- which is the CORRECT feature-off behaviour, and the
-        // one that matters: it is precisely the branch that keeps mc untouched. An MMCE boot therefore
-        // reads defaults for now and its first successful save lands on mmce once item 1 makes the
-        // driver real. Cost is the ~10 x delay(1) poll on an MMCE boot only.
         mmceLoadModules();
         diagLog("settings: MMCE driver load requested for %s", gBootDir);
         char devRoot[8];
@@ -1446,14 +1451,57 @@ void resolveBootDirToMass(void)
         if (rootLen > 0 && rootLen < sizeof(devRoot)) {
             memcpy(devRoot, gBootDir, rootLen);
             devRoot[rootLen] = '\0';
+            // OSDMenu can hand over a boot path with no slot number (mmce?:/APPS/... or mmce:/APPS/..., #750). Like
+            // mc?:, settle it on the slot that holds this ELF, so the settings home and Check for Updates name one card.
+            const bool wildcard = (rootLen == 6 && devRoot[4] == '?') || rootLen == 5;
+            if (wildcard && !gBootElfName[0])
+                return; // a readable root alone cannot identify the running ELF
+            const char *rest = gBootDir + rootLen;
             for (int tries = 0; tries < 10; tries++) { // ~2 s total: the driver detects a present card in ms
-                DIR *dir = opendir(devRoot);
-                if (dir != NULL) {
-                    closedir(dir);
-                    diagLog("settings: %s readable after %d retries", devRoot, tries);
+                for (int slot = 0; slot < (wildcard ? 2 : 1); slot++) {
+                    char root[8];
+                    if (wildcard)
+                        snprintf(root, sizeof(root), "mmce%d:", slot);
+                    else
+                        snprintf(root, sizeof(root), "%s", devRoot);
+                    if (wildcard) {
+                        char probe[sizeof(gBootDir) + sizeof(gBootElfName) + 8];
+                        snprintf(probe, sizeof(probe), "%s%s/%s", root, rest, gBootElfName);
+                        int fd = open(probe, O_RDONLY);
+                        if (fd < 0)
+                            continue;
+                        close(fd);
+                        if (slot == 0) {
+                            probe[4] = '1';
+                            fd = open(probe, O_RDONLY);
+                            if (fd >= 0) {
+                                close(fd);
+                                diagLog("settings: ambiguous MMCE boot ELF on both slots");
+                                return;
+                            }
+                        }
+                    } else {
+                        DIR *dir = opendir(root);
+                        if (dir == NULL)
+                            continue;
+                        closedir(dir);
+                    }
+                    if (wildcard) {
+                        char settled[sizeof(gBootDir)];
+                        if (snprintf(settled, sizeof(settled), "%s%s", root, rest) < (int)sizeof(settled)) {
+                            diagLog("settings: boot dir %s settled on %s", gBootDir, settled);
+                            if (!strcmp(gBootLaunchDir, gBootDir))
+                                snprintf(gBootLaunchDir, sizeof(gBootLaunchDir), "%s", settled);
+                            snprintf(gBootDir, sizeof(gBootDir), "%s", settled);
+                            // configInit already built every filename with the wildcard.
+                            configEnd();
+                            configInit(gBootDir);
+                        }
+                    }
+                    diagLog("settings: %s readable after %d retries", root, tries);
                     return; // mounted -- the boot dir is readable as-is
                 }
-                delay(1);
+                DelayThread(200 * 1000);
             }
             diagLog("settings: %s not readable after 10 tries, keeping it as the settings home", devRoot);
         }
