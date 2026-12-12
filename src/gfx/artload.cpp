@@ -717,7 +717,7 @@ static void cacheLoadImage(load_image_request_t *req)
         ChangeThreadPriority(gArtW.threadId, ART_SIO2_LOAD_PRIORITY);
 
     setArtStage("png");
-    texSetLoadAbortFlag(&req->abortRequested);
+    texSetLoadAbortFlag(&req->abortRequested, req->sio2);
 
     // Cover Art PSBBN: the game's square PSBBN Art Database picture first (ART/PSBBN/<id>), ahead of an archive's
     // cover; a game with none there gets its Normal cover below. The source builds "<folder>/<id>_PSBBN" and
@@ -752,7 +752,7 @@ static void cacheLoadImage(load_image_request_t *req)
         result = gsOf(handler)->image(handler, req->cache->prefix(), req->cache->isPrefixRelative(), req->value, req->cache->suffix(), &staged, GS_PSM_CT24);
     }
 
-    texSetLoadAbortFlag(NULL);
+    texSetLoadAbortFlag(NULL, false);
 
     if (sio2Bracket)
         ChangeThreadPriority(gArtW.threadId, ART_THREAD_PRIORITY);

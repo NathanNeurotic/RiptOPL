@@ -178,6 +178,7 @@ typedef struct
 
 static volatile int *gTexAbortFlag;
 static int gTexAbortThreadId = -1;
+static bool gTexSio2;
 
 static texture_t internalDefault[TEXTURES_COUNT] = {
     {LOAD0_ICON, "load0", &load0_png},
@@ -420,8 +421,9 @@ static int texLoadAbortRequested(void)
     return gTexAbortFlag != NULL && gTexAbortThreadId == GetThreadId() && *gTexAbortFlag != 0;
 }
 
-void texSetLoadAbortFlag(volatile int *abortRequested)
+void texSetLoadAbortFlag(volatile int *abortRequested, bool sio2)
 {
+    gTexSio2 = sio2;
     gTexAbortFlag = abortRequested;
     gTexAbortThreadId = abortRequested != NULL ? GetThreadId() : -1;
 }
@@ -1266,8 +1268,12 @@ int texArtAlias(const char *stem, char *out, int outSize)
 // Game art (RIPPS2 build 115): the name asked for, as PNG in any letter case, then OPL Manager's name for the
 // same piece. A picture found, an abort or a transient failure ends the search. Only the itemGetImage callers use
 // this; theme images stay on texDiscoverLoad's single .png probe.
-int texDiscoverArt(GSTEXTURE *texture, const char *path, bool direct)
+int texDiscoverArt(GSTEXTURE *texture, const char *path)
 {
+    // Use the bus captured at enqueue. Never reclassify a live slot on the
+    // worker. MX4SIO can open a PNG on FAT without listing the entire ART
+    // directory over the pad bus. MMCE and other mass devices stay indexed.
+    const bool direct = gTexSio2 && gTexAbortThreadId == GetThreadId() && !strncmp(path, "mass", 4);
     char filePath[256];
     int result;
 

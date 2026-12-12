@@ -2290,10 +2290,7 @@ int BdmSource::image(item_list_t *itemList, char *folder, int isRelative, char *
         snprintf(path, sizeof(path), "%s%s/%s_%s", pDeviceData->bdmPrefix, folder, value, suffix);
     else
         snprintf(path, sizeof(path), "%s%s_%s", folder, value, suffix);
-    // On MX4SIO the first indexed lookup walks the whole ART directory on the
-    // pad bus. FAT resolves the PNG directly, including mixed-case filenames.
-    const bool direct = isRelative && pDeviceData->bdmDeviceType == BDM_TYPE_SDC;
-    int r = texDiscoverArt(resultTex, path, direct);
+    int r = texDiscoverArt(resultTex, path);
     // ART LIVES IN THE ART FOLDER, and nowhere else. A PS1 cover is
     // ART/<name>_COV.png -- the same rule as a PS2 title -- which the texDiscoverLoad
     // above already tried. A miss is simply "no cover": there is no second directory to

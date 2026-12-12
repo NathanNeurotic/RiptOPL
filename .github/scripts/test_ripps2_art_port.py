@@ -113,6 +113,9 @@ with tempfile.TemporaryDirectory(prefix='ripps2-alias-') as temp:
 #define LOG(...) ((void)0)
 struct GSTEXTURE {};
 static int queries, opens;
+static bool gTexSio2 = true;
+static int gTexAbortThreadId = 10;
+static int GetThreadId() { return 10; }
 static char last[256];
 static int artIndexFindPicture(const char *, char *, int) { ++queries; return -1; }
 static int artIndexMayExist(const char *) { ++queries; return 1; }
@@ -125,14 +128,17 @@ static int texLoad(GSTEXTURE *, const char *path) {
 ''' + alias + function(tex, 'static int texFindArt(') + function(tex, 'int texDiscoverArt(') + r'''
 static const char *a(const char *stem) { static char out[256]; return texArtAlias(stem, out, sizeof(out)) ? out : ""; }
 int main(void) {
-    assert(!texDiscoverArt(nullptr, "mass1:ART/ID_COV", true));
+    assert(!texDiscoverArt(nullptr, "mass1:ART/ID_COV"));
     assert(opens == 1 && !strcmp(last, "mass1:ART/ID_COV.png"));
-    assert(!texDiscoverArt(nullptr, "mass1:ART/ID_BG", true));
+    assert(!texDiscoverArt(nullptr, "mass1:ART/ID_BG"));
     assert(opens == 3 && !strcmp(last, "mass1:ART/ID_BG_00.png"));
-    assert(!texDiscoverArt(nullptr, "mass1:ART/ID_PSBBN", true));
+    assert(!texDiscoverArt(nullptr, "mass1:ART/ID_PSBBN"));
     assert(opens == 4 && !strcmp(last, "mass1:ART/PSBBN/ID.png") && queries == 0);
-    assert(!texDiscoverArt(nullptr, "mass0:ART/ID_COV", false));
+    assert(!texDiscoverArt(nullptr, "mmce0:ART/ID_COV"));
     assert(queries == 2 && opens == 5);
+    gTexSio2 = false;
+    assert(!texDiscoverArt(nullptr, "mass0:ART/ID_COV"));
+    assert(queries == 4 && opens == 6);
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG"), "mass0:ART/SLUS_123.45_BG_00"));
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG_00"), "mass0:ART/SLUS_123.45_BG"));
     assert(!strcmp(a("pfs0:ART/SLUS_123.45_SCR"), "pfs0:ART/SLUS_123.45_SCR_00"));
@@ -162,8 +168,7 @@ theme_load = function(tex, 'int texDiscoverLoad(')
 assert 'texFindArt(' not in theme_load and '"%s.%s", path, "png"' in theme_load, 'theme images must keep the single .png probe'
 for f in ('hddsupport', 'udpfssupport', 'bdmsupport', 'ethsupport', 'mmcesupport', 'appsupport', 'httpsupport'):
     body = (root / 'src/sources' / (f + '.cpp')).read_text()
-    call = 'texDiscoverArt(resultTex, path, direct)' if f == 'bdmsupport' else 'texDiscoverArt(resultTex, path)'
-    assert call in body and 'texDiscoverLoad(resultTex, path, -1)' not in body, f + ' must load game art through texDiscoverArt'
+    assert 'texDiscoverArt(resultTex, path)' in body and 'texDiscoverLoad(resultTex, path, -1)' not in body, f + ' must load game art through texDiscoverArt'
 artload = (root / 'src/gfx/artload.cpp').read_text()
 piece = function(artload, 'static TarEntryBase *artTarFindPiece(')
 assert 'texArtAlias(' in piece and '"%s_%s.png"' in piece and '"%s.png"' in piece
