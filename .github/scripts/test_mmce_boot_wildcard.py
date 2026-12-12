@@ -22,7 +22,7 @@ static void mmceLoadModules() {}
 static void diagLog(const char *, ...) {}
 #define LOG(...) ((void)0)
 #define O_RDONLY 0
-static int open(const char *path, int) { return present && !strcmp(path, present) ? 3 : -1; }
+static int open(const char *path, int) { return present && (!strcmp(path, present) || !strcmp(present, "both")) ? 3 : -1; }
 static void close(int) {}
 static DIR *opendir(const char *path) { return present && !strncmp(present, path, strlen(path)) ? &aDir : nullptr; }
 static void closedir(DIR *) {}
@@ -48,6 +48,7 @@ int main() {
     run("mmce:/APPS/APP_RIPTOPL", "RIPTOPL.ELF", "mmce1:/APPS/APP_RIPTOPL/RIPTOPL.ELF", "mmce1:/APPS/APP_RIPTOPL");
     run("mmce0:/APPS/APP_RIPTOPL", "RIPTOPL.ELF", "mmce0:", "mmce0:/APPS/APP_RIPTOPL");
     assert(delays == 0);
+    run("mmce?:/APPS", "RIPTOPL.ELF", "both", "mmce?:/APPS");
     // Nothing found: the path is kept as given after the bounded wait.
     run("mmce?:/APPS/APP_RIPTOPL", "RIPTOPL.ELF", nullptr, "mmce?:/APPS/APP_RIPTOPL");
     assert(delays == 10);

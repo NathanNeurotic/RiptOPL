@@ -210,7 +210,14 @@ static bool suResolveTargetIn(SuTarget &target, bool writing)
 
 static int suReadBootFormat(SuTarget &target)
 {
+    // A saved UDPFS/UDPBD setup resets the IOP before checking. Give the
+    // original mount up to two seconds to return. Never search other slots.
+    const bool removable = suNumberedDevice(target.path, "mass") || suNumberedDevice(target.path, "mmce");
     int fd = fileXioOpen(target.path, 0x0001, 0); // iomanX read-only
+    for (int i = 0; fd < 0 && removable && i < 20; ++i) {
+        DelayThread(100 * 1000);
+        fd = fileXioOpen(target.path, 0x0001, 0);
+    }
     if (fd < 0 && !target.apa) {
         // Keep the spelling that actually opened the original for the subsequent write.
         char *sep = strchr(target.path, ':');
@@ -222,12 +229,26 @@ static int suReadBootFormat(SuTarget &target)
         }
         fd = fileXioOpen(target.path, 0x0001, 0);
     }
-    if (fd < 0)
+    if (fd < 0) {
+        diagLog("Update: cannot open boot ELF %s (%d)", target.path, fd);
         return SU_ELF_UNKNOWN;
-    unsigned char head[SU_ELF_HEADER_MAX];
-    int bytes = fileXioRead(fd, head, sizeof(head));
+    }
+    unsigned char head[SU_ELF_HEADER_MAX] __attribute__((aligned(64)));
+    int bytes = 0;
+    while (bytes < (int)sizeof(head)) {
+        int n = fileXioRead(fd, head + bytes, sizeof(head) - bytes);
+        if (n <= 0) {
+            if (n < 0)
+                bytes = n;
+            break;
+        }
+        bytes += n;
+    }
     fileXioClose(fd);
-    return suElfFormat(head, bytes);
+    int format = suElfFormat(head, bytes);
+    if (format == SU_ELF_UNKNOWN)
+        diagLog("Update: invalid boot ELF header %s (read %d)", target.path, bytes);
+    return format;
 }
 
 static bool suSelectAsset(void)
