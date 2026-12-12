@@ -3723,6 +3723,10 @@ void sysNeutrinoWarnPadEmu(config_set_t *configSet)
 // -1 when the reason is already on screen, -2 no usable disc.
 int sbLaunchDiscNeutrino(int (*progress)(void), int esr)
 {
+#ifdef RETROACHIEVEMENTS
+    if (host::launch().discCheckBusy())
+        return -1;
+#endif
     const char *neutrinoPath = sbResolveNeutrinoPath(NULL);
     if (neutrinoPath == NULL) {
         host::ui().warningId(_STR_DISC_NEUTRINO_NOT_FOUND, 6);
