@@ -29,7 +29,7 @@
     { name: "Midnight Garage", id: "SLES_020.03", dev: "Apex Arcade", genre: "Racing", rel: "2000", system: "PS1", media: "CD", format: "VCD", disc: "PS1CD", size: "610", hue: 350 }
   ];
   var APPS = [
-    { name: "Launchstation", id: "LAUNCHSTATION.ELF", format: "ELF", media: "APP", hue: 220 },
+    { name: "Simple Media System", id: "SMS.ELF", format: "ELF", media: "APP", hue: 220 },
     { name: "POPSLoader", id: "POPSLOADER.ELF", format: "ELF", media: "APP", hue: 10 },
     { name: "wLaunchELF", id: "BOOT.ELF", format: "ELF", media: "APP", hue: 100 },
     { name: "PS2 Media Player", id: "PS2MP.ELF", format: "ELF", media: "APP", hue: 300 },
