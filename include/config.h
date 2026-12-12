@@ -49,6 +49,9 @@ enum CONFIG_INDEX {
 #define CONFIG_ITEM_COMPAT           "$Compatibility"
 #define CONFIG_ITEM_DMA              "$DMA"
 #define CONFIG_ITEM_CORE_LOADER      "$CoreLoader"
+#define CONFIG_ITEM_RETROPLORE_CORE  "$retrOPLoreCore"
+#define CONFIG_ITEM_RETROPLORE_MODES "$retrOPLoreModes"
+#define CONFIG_ITEM_RETROPLORE_ARGS  "$retrOPLoreArgs"
 #define CONFIG_ITEM_NEUTRINO_ARGS    "$NeutrinoArgs"
 #define CONFIG_ITEM_NEUTRINO_VIDEO   "$NeutrinoVideo"
 #define CONFIG_ITEM_NEUTRINO_GSMCOMP "$NeutrinoGsmComp" // -gsm ":c" field-flip half (0=off, 1-3=type); only emitted when $NeutrinoVideo is set

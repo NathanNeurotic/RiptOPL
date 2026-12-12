@@ -32,6 +32,7 @@
 #include "modules/iopcore/common/cdvd_config.h"
 #include "include/bdmlauncher.h"
 #include "include/neutrinolauncher.h"
+#include "include/retroplore.h"
 #include "include/rapopslaunch.h"
 #include "include/fatoemname.h" // the name POPSTARTER's own FAT driver opens
 
@@ -735,6 +736,23 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
             launchCue(itemList, game->name, configSet);
         else
             launchVcd(itemList, game->name, configSet);
+        return;
+    }
+
+    if (const int profile = retroploreGameCore(configSet)) {
+        if (!bdmDriverIsUSB(pDeviceData->bdmDriver) ||
+            (strncmp(pDeviceData->bdmPrefix, "mass0:", 6) && strncmp(pDeviceData->bdmPrefix, "mass:", 5))) {
+            host::ui().warning("retrOPLore USB games must be on the first USB volume (mass0:).", 8);
+            return;
+        }
+        if (!strcasecmp(game->extension, ".zso")) {
+            host::ui().warning("retrOPLore needs an uncompressed ISO or USBExtreme parts.", 8);
+            return;
+        }
+        sbCreatePath(game, partname, pDeviceData->bdmPrefix, "/", 0);
+        retroploreLaunch(configSet, profile, pDeviceData->bdmPrefix, itemList != NULL ? itemList->mode : BDM_MODE,
+                         "-bsd=usb", partname, game->format == GAME_FORMAT_USBLD, game->startup, nullptr,
+                         gAutoLaunchBDMGame != NULL);
         return;
     }
 

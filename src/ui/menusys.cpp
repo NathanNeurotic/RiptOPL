@@ -3928,6 +3928,7 @@ void menuHandleInputGameMenu()
     if (getKeyOn(gSelectButton)) {
         // execute the item via looking at the id of it
         int menuID = gameMenuCurrent->item.id;
+        const bool usesRetroplore = guiGameUsesRetroplore();
 
         sfxPlay(SFX_CONFIRM);
 
@@ -3977,8 +3978,20 @@ void menuHandleInputGameMenu()
             if (menuID == GAME_COMPAT_SETTINGS) {
             guiGameShowCompatConfig(selected_item->item->current->item.id, static_cast<item_list_t *>(selected_item->item->userdata), itemConfig);
         } else if (menuID == GAME_CHEAT_SETTINGS) {
-            // Both cores run cheats now; only the PS2RD .img row is OPL-core-only.
-            guiGameShowCheatConfig(gameMenuCoreIsNeutrino());
+            if (usesRetroplore)
+                guiMsgBox(_l(_STR_RETROPLORE_SETTING_UNAVAILABLE), 0, NULL);
+            else
+                guiGameShowCheatConfig(gameMenuCoreIsNeutrino());
+        } else if (usesRetroplore &&
+                   (menuID == GAME_GSM_SETTINGS || menuID == GAME_VMC_SETTINGS ||
+#ifdef PADEMU
+                    menuID == GAME_PADEMU_SETTINGS || menuID == GAME_PADMACRO_SETTINGS ||
+#endif
+                    menuID == GAME_OSD_LANGUAGE_SETTINGS)) {
+            if (menuID == GAME_GSM_SETTINGS || menuID == GAME_VMC_SETTINGS)
+                guiMsgBox(_l(_STR_RETROPLORE_SETTING_ARGS), 0, NULL);
+            else
+                guiMsgBox(_l(_STR_RETROPLORE_SETTING_UNAVAILABLE), 0, NULL);
         } else if (menuID == GAME_GSM_SETTINGS) {
             // Neutrino's video and GSM compatibility rows live in the Compatibility dialog.
             // Keep the OPL-specific GSM page for games using the OPL core.

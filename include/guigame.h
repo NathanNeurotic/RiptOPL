@@ -23,6 +23,7 @@ void guiGameShowVMCMenu(int id, item_list_t *support, config_set_t *configSet = 
 int guiGameVMCSavesErrorText(void);
 int guiGameAutoCreateVmc(item_list_t *support, int id, config_set_t *configSet);
 void guiGameShowCompatConfig(int id, item_list_t *support, config_set_t *configSet);
+bool guiGameUsesRetroplore(void);
 // Returns the child dialog result so Settings peer pages can preserve their shared Save Changes
 // contract after editing the global defaults.
 int guiGameShowGSConfig(int forceGlobal);

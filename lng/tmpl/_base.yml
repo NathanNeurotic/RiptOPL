@@ -3150,3 +3150,11 @@ gui_strings:
   string: "GameID (default) uses disc IDs for artwork. File/Folder Name uses the filename or folder. Both looks for either."
 - label: PS1_ART_BOTH_CONFIRM
   string: "Both artwork naming methods can add extra lookups. Enable Both?"
+- label: RETROPLORE_SETTINGS
+  string: retrOPLore settings
+- label: HINT_RETROPLORE_SETTINGS
+  string: Set the legacy compatibility modes and extra arguments for this game.
+- label: RETROPLORE_SETTING_ARGS
+  string: Set -gsm= or -mc0=/-mc1= in Additional retrOPLore arguments.
+- label: RETROPLORE_SETTING_UNAVAILABLE
+  string: This setting is available for the OPL and Neutrino cores.
