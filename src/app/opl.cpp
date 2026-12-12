@@ -959,11 +959,12 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
 
     // The Favourites Recent stop is already in play order; sorting it would undo the point.
     const bool sortList = gAutosort && !(mdl->support->mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT);
+    // A BDM change since the first prefill drops the old titles; do that before sorting by them.
+    if (generationChanged)
+        cfgTitlePrefill(mdl->support, count, false, lateCfgGeneration);
     if (sortList)
         queueListSort(mdl, false);
 
-    if (generationChanged)
-        cfgTitlePrefill(mdl->support, count, false, lateCfgGeneration);
     // Titles can change the order. Sort again, keeping the row the user may have moved to meanwhile.
     if (cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles) && sortList)
         queueListSort(mdl, true);
