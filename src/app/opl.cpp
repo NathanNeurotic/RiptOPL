@@ -111,10 +111,17 @@ static unsigned int frameCounter;
 // Per-mode background-rescan throttle (Fix B): the every-frame (updateDelay==0) device rescans
 // enumerate the SIO2/mass bus; space them by a minimum wall-clock interval so they don't run
 // unthrottled. A real device change bypasses the throttle via bdmGetGeneration().
-// A BDM slot that has never held a device is probed this many times less often than one that has.
-// Its probe is only a missed-event net; a present device keeps the full cadence so removal is still
-// noticed promptly.
-constexpr int BDM_EMPTY_SLOT_PROBE_RATIO = 8;
+// Spread the missed-attach checks across idle ticks. A hotplug still checks every slot.
+static unsigned int lastAutoRefresh[MODE_COUNT];
+static unsigned int lastGeneralRefresh;
+static int emptyProbeSlot;
+
+static void resetRefreshFrames()
+{
+    frameCounter = lastGeneralRefresh = 0;
+    emptyProbeSlot = BDM_MODE;
+    memset(lastAutoRefresh, 0, sizeof(lastAutoRefresh));
+}
 
 static clock_t lastBgRescan[MODE_COUNT];
 static unsigned int lastSeenBdmGeneration;
@@ -1108,8 +1115,13 @@ void menuUpdateHook()
     // rendered with the unified busy overlay.
     if (gAutoRefresh && longIdle) {
         for (i = 0; i < MODE_COUNT; i++) {
-            if ((list_support[i].support && list_support[i].support->enabled) && ((list_support[i].support->updateDelay > 0) && (frameCounter % list_support[i].support->updateDelay == 0)))
-                ioPutRequest(IO_MENU_UPDATE_DEFFERED, &list_support[i].support->mode);
+            item_list_t *support = list_support[i].support;
+            // The due frame can be busy with input, art or a previous scan. Keep it
+            // due until an idle frame accepts it, without catching up missed periods.
+            if (support && support->enabled && support->updateDelay > 0 &&
+                frameCounter - lastAutoRefresh[i] >= (unsigned int)support->updateDelay &&
+                ioPutRequest(IO_MENU_UPDATE_DEFFERED, &support->mode) == IO_OK)
+                lastAutoRefresh[i] = frameCounter;
         }
     }
 
@@ -1118,7 +1130,8 @@ void menuUpdateHook()
     // firing every MENU_GENERAL_UPDATE_DELAY frames. A genuine BDM device change (hotplug/removal
     // via BdmGeneration, or a Device-Settings apply) bypasses the throttle so detection stays
     // immediate.
-    if (frameCounter % MENU_GENERAL_UPDATE_DELAY == 0) {
+    if (frameCounter - lastGeneralRefresh >= MENU_GENERAL_UPDATE_DELAY) {
+        lastGeneralRefresh = frameCounter;
         unsigned int gen = bdmGetGeneration();
         int genChanged = (gen != lastSeenBdmGeneration);
         clock_t now = clock();
@@ -1165,7 +1178,7 @@ void menuUpdateHook()
                 // "device replugged" the user sees while simply navigating, since those probes poke
                 // the USB stack for devices that are not there.
                 if (!genChanged && mode >= BDM_MODE && mode <= BDM_MODE_LAST && !bdmSlotEverConnected(mode) &&
-                    (frameCounter % (MENU_GENERAL_UPDATE_DELAY * BDM_EMPTY_SLOT_PROBE_RATIO)) != 0)
+                    mode != emptyProbeSlot)
                     continue;
 
                 if (genChanged || (longIdle && (now - lastBgRescan[mode]) >= MENU_BG_RESCAN_MIN_INTERVAL_TICKS)) {
@@ -1181,6 +1194,8 @@ void menuUpdateHook()
         }
         if (genConsumed)
             lastSeenBdmGeneration = gen;
+        if (longIdle && !genChanged)
+            emptyProbeSlot = emptyProbeSlot == BDM_MODE_LAST ? BDM_MODE : emptyProbeSlot + 1;
     }
 
     // PS1 disc ids a scan listed without reading (first sight of a big library): read a slice of them now that
@@ -1193,7 +1208,7 @@ void menuUpdateHook()
 void clearErrorMessage(void)
 {
     // reset the original frame hook
-    frameCounter = 0;
+    resetRefreshFrames();
     errorMessageStringId = -1;
     appendedErrorStringId = -1;
     guiSetFrameHook(&menuUpdateHook);
@@ -1789,8 +1804,7 @@ static void setDefaults(void)
     gUdpfsAccessMode = 0; // UDPFS Files; never inherit UDPBD's forced IMG
     gSMBDialect = SMB_DIALECT_V2; // Windows 10/11 ship without SMBv1; a saved choice still wins
 
-    frameCounter = 0;
-
+    resetRefreshFrames();
 
     setDefaultColors();
 

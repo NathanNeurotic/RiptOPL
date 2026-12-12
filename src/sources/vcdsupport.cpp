@@ -1385,7 +1385,7 @@ int vcdIsHiddenDisc(const char *name)
 // sbReadList / scanForISO (the ISO path): build into a LOCAL list and do NOT free the old one up
 // front, so a contended-bus opendir failure can no longer blank the list (#120: the VCD & ISO views
 // of a device share one backing store; the old free-up-front + return-0-on-fail zeroed BOTH).
-// The scan settles every kept row's id against <device>ps1games.bin (see VcdSupport::settleRowId).
+// The scan settles every kept row's id against <device>ps1ids.bin (see VcdSupport::settleRowId).
 // Only a whole scan gets here, so a row missing from it really is gone and its record is dropped.
 static void vcdSettleScanIds(const char *devPrefix, const base_game_info_t *games, int count)
 {

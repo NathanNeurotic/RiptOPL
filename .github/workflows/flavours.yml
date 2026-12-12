@@ -144,7 +144,9 @@ jobs:
       - name: Check HDD mini autolaunch resolves a proven HDL row before handoff
         run: python3 .github/scripts/test_hdd_mini_autolaunch.py
       - name: Check Automatic Refresh never suppresses a source's first list population
-        run: python3 .github/scripts/test_autorefresh_initial_population.py
+        run: |
+          python3 .github/scripts/test_autorefresh_initial_population.py
+          python3 .github/scripts/test_idle_refresh.py
       - name: Check that background music never holds audsrv across an open-ended wait
         run: python3 .github/scripts/test_audio_threads.py
       - name: Check that background music survives a card that loses the file's descriptor

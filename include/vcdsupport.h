@@ -49,9 +49,9 @@ int vcdPopsPartitionTitleOffset(const char *label);
 
 
 
-// The PS1 id cache file (include/ps1idcache.h): <device>ps1games.bin for POPS rows, and
-// <device>EMBER/ps1games.bin for Ember rows.
-#define PS1_ID_CACHE_FILE "ps1games.bin"
+// The PS1 id cache file (include/ps1idcache.h): <device>ps1ids.bin for POPS rows, and
+// <device>EMBER/ps1ids.bin for Ember rows.
+#define PS1_ID_CACHE_FILE "ps1ids.bin"
 
 // Which PS1 core a memo row belongs to (original #1049). The two libraries can hold the same display
 // name (one game kept for both cores is the expected case), so the memo keys on name AND kind.

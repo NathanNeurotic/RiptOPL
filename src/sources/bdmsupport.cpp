@@ -1908,7 +1908,12 @@ int BdmSource::needsUpdate(item_list_t *itemList)
         pDeviceData->ps1RetryPass = 1 + host::library().listViewActive(itemList); // the view it was meant for
         return 1;
     }
-    if (pDeviceData->bdmDeviceTick >= 0 && (unsigned int)pDeviceData->bdmDeviceTick == BdmGeneration && pDeviceData->bdmULSizePrev != -2) {
+    // A PS1-first boot never scans CD/DVD, so its PS2 size sentinel stays at -2.
+    // Only spare a published complete page. Hidden slots and disconnect retries still probe.
+    const bool ps1Ready = pOwner && pOwner->menuItem.visible && pDeviceData->ps1ListGen == 1u + BdmGeneration &&
+                          host::library().listViewActive(itemList) == LIB_VIEW_PS1;
+    if (pDeviceData->bdmDeviceTick >= 0 && (unsigned int)pDeviceData->bdmDeviceTick == BdmGeneration &&
+        (pDeviceData->bdmULSizePrev != -2 || ps1Ready)) {
         if (pOwner != NULL && pOwner->menuItem.visible == 0)
             return 0;
         // While a network page is inside its disconnect grace window (bdmMissCount > 0, set by the

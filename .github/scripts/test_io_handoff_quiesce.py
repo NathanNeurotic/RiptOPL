@@ -3,7 +3,7 @@
 #765 on hardware: device lists took minutes, and a USB launch hung after the handoff screen. Both came from the one
 serial I/O worker:
 
-1. A list scan read the disc of every PS1 row its ps1games.bin did not know yet, before the list could show: a
+1. A list scan read the disc of every PS1 row its ps1ids.bin did not know yet, before the list could show: a
    library seen for the first time cost one disc read per game, with every other device's list queued behind it.
    Now a scan lists rows without opening unknown discs (ps1SettleDefer); the idle
    slices (ps1settle.cpp) read them later, a few hundred ms at a time, only while the menu is idle, and stop at a
@@ -483,13 +483,13 @@ static void slice(void)
 int main(void)
 {
     /* Two folders' first scans, both past their read budget: their rows are listed and left for idle time. */
-    ps1SettleScanBegin("mass0:/ps1games.bin");
-    ps1SettleDefer("mass0:/ps1games.bin", "0:A1", "A1", PS1_ROW_VCD, "mass0:/POPS", 0);
-    ps1SettleDefer("mass0:/ps1games.bin", "0:A2", "A2", PS1_ROW_VCD, "mass0:/POPS", 0);
-    ps1SettleDefer("mass0:/ps1games.bin", "0:A3*", "A3*", PS1_ROW_VCD, "mass0:/POPS", 0);
-    ps1SettleScanBegin("udpfs:/EMBER/ps1games.bin");
-    ps1SettleDefer("udpfs:/EMBER/ps1games.bin", "B1", "B1", PS1_ROW_CUE, "udpfs:/", 2);
-    ps1SettleDefer("udpfs:/EMBER/ps1games.bin", "B2", "B2", PS1_ROW_CUE, "udpfs:/", 2);
+    ps1SettleScanBegin("mass0:/ps1ids.bin");
+    ps1SettleDefer("mass0:/ps1ids.bin", "0:A1", "A1", PS1_ROW_VCD, "mass0:/POPS", 0);
+    ps1SettleDefer("mass0:/ps1ids.bin", "0:A2", "A2", PS1_ROW_VCD, "mass0:/POPS", 0);
+    ps1SettleDefer("mass0:/ps1ids.bin", "0:A3*", "A3*", PS1_ROW_VCD, "mass0:/POPS", 0);
+    ps1SettleScanBegin("udpfs:/EMBER/ps1ids.bin");
+    ps1SettleDefer("udpfs:/EMBER/ps1ids.bin", "B1", "B1", PS1_ROW_CUE, "udpfs:/", 2);
+    ps1SettleDefer("udpfs:/EMBER/ps1ids.bin", "B2", "B2", PS1_ROW_CUE, "udpfs:/", 2);
     assert(ps1SettlePending() == 5);
 
     /* One slice is queued at a time, as background work. */
@@ -515,14 +515,14 @@ int main(void)
     assert(queuedCount == 2); /* nothing left: nothing queued */
 
     /* A rescan of a folder takes its rows back: it lists them again and defers what it still cannot read. */
-    ps1SettleScanBegin("mass1:/ps1games.bin");
-    ps1SettleDefer("mass1:/ps1games.bin", "0:C1", "C1", PS1_ROW_VCD, "mass1:/POPS", 0);
-    ps1SettleDefer("mass1:/ps1games.bin", "0:C2", "C2", PS1_ROW_VCD, "mass1:/POPS", 0);
-    ps1SettleScanBegin("mass2:/ps1games.bin");
-    ps1SettleDefer("mass2:/ps1games.bin", "0:D1", "D1", PS1_ROW_VCD, "mass2:/POPS", 0);
-    ps1SettleScanBegin("mass1:/ps1games.bin");
+    ps1SettleScanBegin("mass1:/ps1ids.bin");
+    ps1SettleDefer("mass1:/ps1ids.bin", "0:C1", "C1", PS1_ROW_VCD, "mass1:/POPS", 0);
+    ps1SettleDefer("mass1:/ps1ids.bin", "0:C2", "C2", PS1_ROW_VCD, "mass1:/POPS", 0);
+    ps1SettleScanBegin("mass2:/ps1ids.bin");
+    ps1SettleDefer("mass2:/ps1ids.bin", "0:D1", "D1", PS1_ROW_VCD, "mass2:/POPS", 0);
+    ps1SettleScanBegin("mass1:/ps1ids.bin");
     assert(ps1SettlePending() == 1);
-    ps1SettleDefer("mass1:/ps1games.bin", "0:C2", "C2", PS1_ROW_VCD, "mass1:/POPS", 0);
+    ps1SettleDefer("mass1:/ps1ids.bin", "0:C2", "C2", PS1_ROW_VCD, "mass1:/POPS", 0);
     assert(ps1SettlePending() == 2);
 
     /* A launch stopping the worker: the slice reads nothing. */
@@ -554,14 +554,14 @@ int main(void)
 
     /* A run that found no id leaves the art alone. */
     int kicks = artKicks;
-    ps1SettleScanBegin("mass3:/ps1games.bin");
-    ps1SettleDefer("mass3:/ps1games.bin", "0:E*", "E*", PS1_ROW_VCD, "mass3:/POPS", 0);
+    ps1SettleScanBegin("mass3:/ps1ids.bin");
+    ps1SettleDefer("mass3:/ps1ids.bin", "0:E*", "E*", PS1_ROW_VCD, "mass3:/POPS", 0);
     ps1SettleSchedule();
     slice();
     assert(artKicks == kicks && ps1SettlePending() == 0);
 
-    ps1SettleScanBegin("mass3:/ps1games.bin");
-    ps1SettleDefer("mass3:/ps1games.bin", "0:stale", "stale", PS1_ROW_VCD, "mass3:/POPS", 0);
+    ps1SettleScanBegin("mass3:/ps1ids.bin");
+    ps1SettleDefer("mass3:/ps1ids.bin", "0:stale", "stale", PS1_ROW_VCD, "mass3:/POPS", 0);
     ++generation;
     int before = reads;
     ps1SettleSchedule();

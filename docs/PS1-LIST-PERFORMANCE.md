@@ -9,17 +9,18 @@ read its game ID from `SYSTEM.CNF`, and the ID is kept in `games.bin`. Browsing 
 
 ## What the PS1 list does now
 
-- **`ps1games.bin`.** Each device keeps `ps1games.bin` at its root for POPS rows, and
-  `EMBER/ps1games.bin` for Ember rows. Each record holds the row name, the disc ID (or "none"), and for
+- **`ps1ids.bin`.** Each device keeps `ps1ids.bin` at its root for POPS rows, and
+  `EMBER/ps1ids.bin` for Ember rows. Each record holds the row name, the disc ID (or "none"), and for
   Ember the image kind (CUE, EXE or BIN). The scan uses cached IDs and publishes the rows before
   reading unknown discs. The file is written only when something changed, and a row
   that is gone from the folder is dropped. A missing or damaged file is simply rebuilt. A failed write
-  costs nothing but a re-read next session.
+  costs nothing but a re-read next session. The separate filename preserves the rolling
+  game list snapshot in `ps1games.bin` when switching between builds.
 - **Names that carry an ID are trusted**, as PS2 file names are: `SLUS_005.94.Crash.VCD` never reads
   its disc.
 - **A disc with no ID** (homebrew, demos) is read on three scans, in case the device was busy, and then
   recorded as having none.
-- **Ember folders are listed from the games folder listing.** A folder already in `EMBER/ps1games.bin`
+- **Ember folders are listed from the games folder listing.** A folder already in `EMBER/ps1ids.bin`
   is not opened again to check that it holds an image.
 - **Artwork uses the ID cache.** Art (with PS1 Art Naming = GameID, the default), the caption and the CFG
   Titles pass use the IDs the scan settled. The selected row still asks for its ID once if the scan
