@@ -1,5 +1,8 @@
 # YAOPL → RiptOPL parity and compatibility-hardening plan (C++ / ps2build)
 
+> **FACT — OUT OF DATE as of 2026-11-29.** This historical snapshot last changed in `9eeed4bed01a1188a19a876f637e3f9356d4cf5c` (2026-10-31T01:53:08-07:00). Its original text is retained unchanged below and does not describe current code. Use the [current RiptOPL register](FORK-GAPS.md) at `e4d4fd3010300a03dd714c3cb76b48cc374da8d5`; every row there is **NOT PS2 tested** unless it cites an exact current-pin console result.
+
+
 > **Status:** reviewable implementation checklist for another coding agent; no runtime fix is implemented by this planning PR.
 > **Audit baseline:** 2026-10-28. Re-compare current default branches before editing: they are moving. A checked box means **implemented AND tested**, not merely coded.
 > **Credit:** [belomaxorka](https://github.com/belomaxorka) — [YAOPL](https://github.com/yaopl/yaopl). Preserve original provenance and reference originating YAOPL commits in implementation PRs.
