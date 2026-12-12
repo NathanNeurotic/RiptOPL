@@ -2168,6 +2168,7 @@ static int guiShowRAConfig(void)
     diaSetInt(diaRAConfig, NETCFG_RA_EXPERIMENTAL_CARDS, gRAExperimentalCards);
     diaSetEnabled(diaRAConfig, NETCFG_RA_EXPERIMENTAL_CARDS, gRATelemetry);
     diaSetInt(diaRAConfig, NETCFG_RA_NETPAD, gRANetPad);
+    diaSetInt(diaRAConfig, NETCFG_RA_FLUSH, gRAFlush);
 
     gSettingsShell.beginDialog(diaRAConfig);
     int result = diaExecuteDialog(diaRAConfig, -1, 1, guiRAUpdater);
@@ -2184,6 +2185,7 @@ static int guiShowRAConfig(void)
         diaGetInt(diaRAConfig, NETCFG_RA_BADGE_SUFFIX, &gRABadgeSuffix);
         diaGetInt(diaRAConfig, NETCFG_RA_EXPERIMENTAL_CARDS, &gRAExperimentalCards);
         diaGetInt(diaRAConfig, NETCFG_RA_NETPAD, &gRANetPad);
+        diaGetInt(diaRAConfig, NETCFG_RA_FLUSH, &gRAFlush);
         gRABadgeSuffix = (gRABadgeSuffix == 1);
         // Badges are resolved on the I/O thread when rows are built: rebuild every list (HTTP and
         // Favorites too) when visibility or placement changes, not on the next unrelated rescan.

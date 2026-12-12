@@ -6,6 +6,10 @@
 
 struct RaPatchKind;
 
+// xeRAbora 2.5.0: "RAW1 OK 0 HARDCORE", the PC client sends no patches while its HARDCORE switch is on.
+constexpr int RA_PATCH_HARDCORE = -20;
+
+// The patch kinds in a RAW1 reply: their count, RA_PATCH_HARDCORE, or -1 for a malformed reply.
 int raPatchParseKinds(const char *reply, int size, RaPatchKind *out);
 int raPatchSaveReply(const char *root, const char *startup, const char *hash,
                      unsigned int mask, const void *reply, int size);

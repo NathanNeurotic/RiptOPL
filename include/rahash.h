@@ -21,6 +21,10 @@ int raHashDisc(const char *bootPath, const char *startup, char *out33);
 int raHashHdl(unsigned int start_sector, const char *startup, char *out33);
 int raHashPatchHdl(unsigned int start_sector, const char *startup, char *out33, unsigned int *checksum);
 
+/* xeRAbora 2.5.0 hardcore: the build's proof that it runs this image (serial, hash) with these
+   RA_MOD_* bits, 32 lowercase hex digits into out33. -1 and "" in a build without a key. */
+int raHashProof(const char *serial, const char *hash, int mods, char *out33);
+
 int raVcdBootName(const char *vcdpath, char *boot, int boot_max);
 int raHashVcd(const char *vcdpath, char *boot, int boot_max, char *out33);
 
