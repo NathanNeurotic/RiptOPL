@@ -131,7 +131,7 @@ class GipTransferTests(unittest.TestCase):
                 text = strip_comments(path.read_text())
                 state = re.findall(r"^static (?:const |volatile )?(?:u8|unsigned int|struct ds2report) gip_[^\n]+;$", text, re.M)
                 logic = "".join(function(text, name) for name in (
-                    "gip_callback_arg", "gip_callback_pad", "gip_out_cb", "gip_in_cb",
+                    "usb_is_event_pad", "gip_callback_arg", "gip_callback_pad", "gip_out_cb", "gip_in_cb",
                     "gip_send_rumble", "gip_submit_init", "gip_init_cb"))
                 self.run_transfer_harness(path == MENU, "\n".join(state) + logic, text)
 
@@ -143,7 +143,7 @@ class GipTransferTests(unittest.TestCase):
 #include "include/ds34common.h"
 
 typedef uint8_t u8;
-enum { MAX_BUFFER_SIZE = 64, MAX_PADS = PAD_COUNT, GIP = 5, USB_RC_OK = 0, DS34USB_STATE_RUNNING = 8 };
+enum { MAX_BUFFER_SIZE = 64, MAX_PADS = PAD_COUNT, GIP = 5, XINPUT = 6, USB_RC_OK = 0, DS34USB_STATE_RUNNING = 8 };
 static struct {
     int type, status, outEndp, vid, pid, analog_btn;
     u8 data_pending, lrum, rrum;
@@ -242,6 +242,35 @@ int main(void)
     assert(!PENDING && REPORT.nCross == 0 && REPORT.PressureL2 == 255 && REPORT.LeftStickX == 0);
     for (int other = 0; other < MAX_PADS; other++)
         assert(other == P || (!ds34pad[other].status && !gip_rumble_inflight[other]));
+
+    // XInput (wired Xbox 360) pads share these paths with the Xbox 360 packets (Fgr-35, xpad.c).
+    ds34pad[P].type = XINPUT;
+    gip_rumble_inflight[P] = 0;
+    gip_rumble_valid[P] = 0;
+    sent = attempts;
+    RUMBLE(0x80, WEAK);
+    assert(attempts == sent + 1 && wire_size == XINPUT_RUMBLE_LEN && wire[0] == 0 && wire[1] == 8 && wire[3] == 0x80 && wire[4] == 0xFF);
+    complete(USB_RC_OK, XINPUT_RUMBLE_LEN, argument);
+    assert(!gip_rumble_inflight[P]);
+    RUMBLE(0x80, WEAK);
+    assert(attempts == sent + 1); // unchanged levels: nothing is sent
+    memset(gip_buf[P], 0, sizeof(gip_buf[P]));
+    gip_buf[P][1] = 0x14;
+    gip_buf[P][3] = 0x10; // A
+    gip_buf[P][4] = 0xFF; // LT
+    gip_buf[P][7] = 0x80; // LX full left
+    memset(&REPORT, 0x55, sizeof(REPORT)); // a sentinel: the GIP case above already left the expected values
+    PENDING = 1;
+    gip_in_cb(USB_RC_OK, 20, gip_callback_arg(P));
+    assert(!PENDING && REPORT.nCross == 0 && REPORT.PressureL2 == 255 && REPORT.nL2 == 0 && REPORT.LeftStickX == 0);
+    gip_buf[P][0] = 0x01; // an LED status report is not input
+    gip_buf[P][1] = 0x03;
+    gip_buf[P][3] = 0x00;
+    PENDING = 1;
+    memset(&REPORT, 0x55, sizeof(REPORT));
+    gip_in_cb(USB_RC_OK, 3, gip_callback_arg(P));
+    assert(!PENDING && REPORT.nCross == 1 && REPORT.LeftStickX == 0x55); // left as it was
+    ds34pad[P].type = GIP;
 
     refuse = 1;
     gip_init_attempts[P] = 0;
