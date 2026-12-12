@@ -6,6 +6,22 @@ boot better under Neutrino, or for users who prefer Neutrino's loader and its la
 
 > The core selector and the launch-args fields described here are specific to this fork.
 
+## Physical discs
+
+**Launch PS2 Disc** in the Start menu keeps the console's own disc boot. **Launch Disc with Neutrino**
+runs the disc in the drive through Neutrino instead. Pick **Neutrino (original disc)** for a PS2 CD or
+DVD, or **Neutrino (ESR-patched disc)** for an ESR disc, which the drive reports as DVD-Video.
+
+Neutrino is found the same way as for a game: the path in Settings, then the memory cards, the mounted
+drives and MMCE. It gets only `-bsd=no`, `-dvd=no` or `-dvd=esr`, `-cwd=` (its own folder), `-logo` on
+an original disc when the PS2 logo is on, and `-dbc` with Debug Colors. It reads the boot ELF from the
+disc itself. The global and per-game Neutrino arguments are not passed, because they name images, VMCs
+and devices that would replace the disc. With **Show Launch Arguments** on, the preview comes up
+before anything is torn down. An original disc's ID goes to an MMCE, as with Launch Disc.
+
+ESR needs a Neutrino build that has ESR support and its ESR modules in the install. Physical-console
+results are still to come.
+
 ## Credit and licence
 
 **[Neutrino](https://github.com/ps2max32/neutrino) is created by [rickgaiser](https://github.com/rickgaiser)** — a *"Small, Fast and Modular

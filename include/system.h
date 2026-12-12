@@ -101,6 +101,11 @@ int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char 
 /* The menu network shutdown an RA launch runs right before the Neutrino handoff (NULD parity). */
 void sysNeutrinoSetRANetDown(void (*netDown)(void));
 #endif
+// Launch Disc with Neutrino. sysProbeNeutrinoDisc waits for the drive like Launch Disc: an original needs a PS2
+// CD/DVD (its ID goes to gameid), ESR a disc the drive reports as DVD-Video. 0 ready, <0 as sysGetDiscBootPath.
+int sysProbeNeutrinoDisc(int (*progress)(void), int esr, char *gameid, int gameidSize);
+// checkOnly: 0 go, -2 declined on the argument preview, -1 refused. Otherwise the keep-IOP handoff.
+int sysNeutrinoDiscLaunch(const char *neutrinoPath, int esr, int enableLogo, int checkOnly);
 int sysNeutrinoArgsPreflight(const char *driver, const char *path, const char *startup, int compatmask, int EnablePS2Logo, const char *neutrinoPath, const char *extraArgs, int neutrinoVideo, int neutrinoGsmComp, int neutrinoBsdfs, int bdDevNr, const neutrino_vmc_args_t *vmcArgs);
 
 // Launch an external POPSTARTER.ELF for a PS1 VCD. selector = the target's argv[0]

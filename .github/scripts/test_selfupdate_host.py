@@ -169,6 +169,20 @@ int fileXioMount(const char *, const char *partition, int) {
     return 0;
 }
 int fileXioUmount(const char *) { return 0; }
+static int opens, sleeps, reads, closes;
+static void DelayThread(int) { sleeps++; }
+static int fileXioOpen(const char *p, int flags, int) {
+    assert(flags == 1 && (!strncmp(p, "mmce1:", 6) || !strncmp(p, "mass0:", 6)));
+    return ++opens <= 3 ? -1 : 5;
+}
+static int fileXioRead(int, void *buf, int n) {
+    ++reads;
+    memset(buf, 0, n);
+    return n > 64 ? 64 : n;
+}
+static void fileXioClose(int) { closes++; }
+static int unidentified;
+static void diagLog(const char *, ...) { unidentified++; }
 @APA_BOOT_PARSER@
 @SET_BOOT_DIR@
 @TARGET_RESOLVER@
@@ -193,6 +207,24 @@ int main() {
     assert(!strcmp(samePartition.path, "pfs0:/launcher/RIPTOPL.ELF"));
     assert(!strcmp(gBootLaunchDir, "hdd0:__system:pfs:/launcher"));
     assert(!strcmp(gBootElfName, "RIPTOPL.ELF"));
+    // A settled MMCE slot is a target; the unsettled OSDMenu wildcard is not, and leaves its paths in the log (#750).
+    setBootDir("mmce?:/APPS/APP_RIPTOPL/RIPTOPL.ELF");
+    SuTarget wildcard;
+    assert(!suResolveTarget(wildcard, false) && unidentified == 1);
+    setBootDir("mmce1:/APPS/APP_RIPTOPL/RIPTOPL.ELF");
+    SuTarget mmce;
+    assert(suResolveTarget(mmce, false) && !mmce.apa && !strcmp(mmce.path, "mmce1:/APPS/APP_RIPTOPL/RIPTOPL.ELF"));
+    const char *removable[] = {"mmce1:/APPS/APP_RIPTOPL/RIPTOPL.ELF", "mass0:/APPS/RIPTOPL.ELF"};
+    for (const char *path : removable) {
+        setBootDir(path);
+        assert(suResolveTarget(mmce, false) && !strcmp(mmce.path, path));
+        opens = sleeps = reads = closes = 0;
+        assert(suReadBootFormat(mmce) == SU_ELF_UNKNOWN); // never accept a bad header
+        assert(opens == 4 && sleeps == 3 && reads == 8 && closes == 1);
+    }
+    opens = -100;
+    sleeps = 0;
+    assert(suReadBootFormat(mmce) == SU_ELF_UNKNOWN && sleeps == 20);
     puts("APA update target survives settings-home transitions and reuses a same-partition pfs0 mount");
     return 0;
 }
@@ -368,6 +400,10 @@ def source_checks():
           re.search(r"case SU_ERR_ART_BUSY:\s*snprintf.*_STR_UPDATE_ERR_ART_BUSY", src) is not None and
           re.search(r"case SU_ERR_IO_QUEUE:\s*snprintf.*_STR_UPDATE_ERR_IO_QUEUE", src) is not None,
           "artwork and queue failures must have their own dialogs")
+    check("updater_frame_never_waits_for_lock",
+          re.search(r"if \(updaterWait\) \{\s*if \(!guiTryStartFrame\(\)\)\s*return;", wait) is not None and
+          wait.count("if (!*flag_)\n                break;") >= 2,
+          "an updater progress frame is skipped, not waited for, and the wait leaves as soon as the worker is done")
     check("normal_menu_rendering_preserved",
           re.search(r"if \(!updaterWait\)\s*guiDrawOverlays\(\);", wait) is not None and
           "updaterWait ? SETUI_MSG_STILL_PLASMA : SETUI_MSG_PLASMA" in wait,
@@ -452,7 +488,7 @@ DEFERRED_PROGRESS_DRIVER = r"""
 @DEFERRED_START@
 
 static volatile int busy;
-static int gLastDeferredTimedOut, artDrained, submitStatus, submissions, frames, yields;
+static int gLastDeferredTimedOut, artDrained, submitStatus, submissions, frames, yields, finishOnFrame;
 static const char *expectedText;
 static bool expectedMenu;
 static clock_t ticks, previousFrame;
@@ -471,7 +507,7 @@ static void guiRenderTextScreen(const char *text, bool drawMenu, bool updater) {
     if (updater && frames > 0) assert(ticks - previousFrame >= CLOCKS_PER_SEC / 10);
     previousFrame = ticks;
     frames++;
-    if (!updater) busy = 0;
+    if (!updater || frames == finishOnFrame) busy = 0;
 }
 static void DelayThread(int us) {
     assert(us == 10000 && ++yields <= 40);
@@ -494,7 +530,7 @@ static void prepare(int drained, int queued) {
     busy = gLastDeferredTimedOut = 1;
     artDrained = drained;
     submitStatus = queued;
-    ticks = previousFrame = submissions = frames = yields = 0;
+    ticks = previousFrame = submissions = frames = yields = finishOnFrame = 0;
     expectedText = "Progress";
     expectedMenu = false;
 }
@@ -510,6 +546,11 @@ int main() {
     prepare(1, IO_OK);
     assert(wait.runWithMessage() == DeferredIoStart::Submitted);
     assert(!busy && !gLastDeferredTimedOut && submissions == 1 && frames == 4 && yields == 35);
+    // A worker that finishes during a progress frame goes straight to its result: no yield after that frame.
+    prepare(1, IO_OK);
+    finishOnFrame = 2;
+    assert(wait.runWithMessage() == DeferredIoStart::Submitted);
+    assert(!busy && frames == 2 && yields == 10);
     prepare(1, IO_OK);
     wait.updateStatus_ = nullptr;
     expectedText = "Working";
@@ -724,7 +765,7 @@ def main():
         opl = (ROOT / "src/app/opl.cpp").read_text(encoding="utf-8")
         set_boot = opl[opl.index("static void setBootDir("):]
         set_boot = set_boot[:set_boot.index("\n}\n") + 2]
-        target = updater[updater.index("static int suIsMc("):updater.index("static int suReadBootFormat(")]
+        target = updater[updater.index("static int suIsMc("):updater.index("static bool suSelectAsset(")]
         target_driver = TARGET_DRIVER.replace("@APA_BOOT_PARSER@", parser).replace("@SET_BOOT_DIR@", set_boot).replace("@TARGET_RESOLVER@", target)
         (tmp / "target-driver.cpp").write_text(target_driver)
         target_exe = tmp / ("target-driver.exe" if os.name == "nt" else "target-driver")

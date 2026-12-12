@@ -319,6 +319,11 @@ int oplSwapNicForUpdate(int take, bool restoreSettingsOnly)
         gEnableUDPBD = 0;
     }
 
+    // The NIC swap discarded the boot driver too. A disabled or manual MMCE
+    // games page need not reload it before the updater reads the running ELF.
+    if (!strncmp(gBootDir, "mmce", 4))
+        mmceLoadModules();
+
     padInit(0);
     for (int tries = 0; !startPads() && tries < 100; tries++) // bounded, as unloadLwnbdSvr (#307)
         DelayThread(50 * 1000);                               // 50 ms; delay() is a long busy loop

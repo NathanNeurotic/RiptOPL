@@ -82,6 +82,7 @@ enum MENU_IDs {
     MENU_FILE_MANAGER, // after RIPPS2's Memory Files browser (akilluminati47)
     MENU_UPDATE,       // Check for Updates (src/ui/selfupdate.cpp)
     MENU_DATE_TIME,
+    MENU_LAUNCH_NEUTRINO_DISC, // the disc through Neutrino (original or ESR); Launch Disc stays native
 };
 
 enum GAME_MENU_IDs {
@@ -1289,6 +1290,7 @@ static void menuInitMainMenu(void)
     // initialize the menu: Settings first, then the ways to play
     submenuAppendItem(&mainMenu, -1, NULL, MENU_SETTINGS, _STR_SETTINGS);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_LAUNCH_PS2_DISC, _STR_LAUNCH_PS2_DISC);
+    submenuAppendItem(&mainMenu, -1, NULL, MENU_LAUNCH_NEUTRINO_DISC, _STR_LAUNCH_NEUTRINO_DISC);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_RANDOM_GAME, _STR_RANDOM_GAME);
 #ifdef RETROACHIEVEMENTS
     // The label follows RA Mode: a mode change rebuilds this menu (guisettings).
@@ -2516,6 +2518,21 @@ void menuHandleInputMenu()
             int discResult = sysLaunchDisc(&guiRenderProbeFrame); // success never returns; <0 -> stay in OPL
             if (discResult < 0 && discResult != SYS_DISC_CANCELLED)
                 guiMsgBox(_l(_STR_DISC_LAUNCH_ERR), 0, NULL);
+        } else if (id == MENU_LAUNCH_NEUTRINO_DISC) {
+            // Which kind of disc: Neutrino needs to be told, and an ESR disc cannot be recognised as one.
+            struct UIItem discKinds[] = {
+                {UI_HEADER, 10, 1, 1, -1, 0, 0, {.label = {NULL, _STR_LAUNCH_NEUTRINO_DISC}}},
+                {UI_SPLITTER},
+                {UI_BUTTON, 1, 1, 1, -1, 0, 0, {.label = {NULL, _STR_DISC_NEUTRINO}}},
+                {UI_BREAK},
+                {UI_BUTTON, 2, 1, 1, -1, 0, 0, {.label = {NULL, _STR_DISC_NEUTRINO_ESR}}},
+                {UI_TERMINATOR}};
+            const int kind = diaExecuteDialog(discKinds, 1, 1, NULL);
+            if (kind == 1 || kind == 2) {
+                const int result = sbLaunchDiscNeutrino(&guiRenderProbeFrame, kind == 2);
+                if (result == -2)
+                    guiMsgBox(_l(_STR_DISC_NEUTRINO_NO_DISC), 0, NULL);
+            }
         } else if (id == MENU_RANDOM_GAME) {
             refreshMenuPosition();
             guiLock(); // the IO worker replaces a device's list under this lock; the pick walks it twice

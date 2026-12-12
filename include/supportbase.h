@@ -149,6 +149,8 @@ int sbResolveCustomLoaderPath(const char *requested, char *out, int outSize);
 // A Memory Card / HDD (APA) choice migrated from the retired picker also gets that picker's
 // case-tolerant probe until the migrated path is edited (see configReadNeutrinoGlobals).
 const char *sbResolveNeutrinoPath(const char *activePrefix);
+// Start menu: boot the disc in the drive through Neutrino (esr: an ESR-patched disc). Returns only when nothing launched.
+int sbLaunchDiscNeutrino(int (*progress)(void), int esr);
 
 // Deinit exception mask for an external ELF that is opened AFTER OPL's teardown. Every loader path
 // keeps its mount; PFS additionally keeps the IOP-side descriptors because hddCleanUp's
