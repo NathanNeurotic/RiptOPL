@@ -2104,11 +2104,11 @@ int BdmSource::update(item_list_t *itemList)
     if ((view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) && !pDeviceData->ps1RetryPass) {
         const char *sub = folderGetSub(itemList->mode);
         sbListCacheFirstRead(itemList->mode, pDeviceData->bdmDeviceType);
-        sbListCacheReadOnly = (itemList->flags & MODE_FLAG_READ_ONLY) != 0;
         bdmScanStage(itemList->mode, 2);
+        sbListCacheReadOnly = (itemList->flags & MODE_FLAG_READ_ONLY) != 0;
         sbReadList(&pDeviceData->bdmGames, pDeviceData->bdmPrefix, sub, &pDeviceData->bdmULSizePrev, &pDeviceData->bdmGameCount);
-        scanSystem = 0;
         sbListCacheReadOnly = 0;
+        scanSystem = 0;
         // Still -2 after a root scan = neither CD nor DVD would open and there is no ul.cfg. Say where
         // it looked rather than leave a silently empty page. Only a connect, SELECT, L3 or
         // delete/rename pass scans, so this cannot repeat on its own.
