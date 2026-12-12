@@ -305,6 +305,8 @@ int oplSwapNicForUpdate(int take, bool restoreSettingsOnly)
         gEnableUDPBD = 0;
     }
 
+    restoreUpdateBootDevice();
+
     padInit(0);
     for (int tries = 0; !startPads() && tries < 100; tries++) // bounded, as unloadLwnbdSvr (#307)
         DelayThread(50 * 1000);                               // 50 ms; delay() is a long busy loop

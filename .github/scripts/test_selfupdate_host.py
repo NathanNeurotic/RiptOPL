@@ -169,6 +169,22 @@ int fileXioMount(const char *, const char *partition, int) {
     return 0;
 }
 int fileXioUmount(const char *) { return 0; }
+static int opens, sleeps, reads, closes;
+static unsigned char header[SU_ELF_HEADER_MAX];
+static void DelayThread(int) { sleeps++; }
+static int fileXioOpen(const char *p, int flags, int) {
+    assert(flags == 1 && (!strncmp(p, "mmce1:", 6) || !strncmp(p, "mass0:", 6)));
+    return ++opens <= 3 ? -1 : 5;
+}
+static int fileXioRead(int, void *buf, int n) {
+    int len = n > 64 ? 64 : n;
+    memcpy(buf, header + sizeof(header) - n, len);
+    ++reads;
+    return len;
+}
+static void fileXioClose(int) { closes++; }
+static int unidentified;
+static void diagLog(const char *, ...) { unidentified++; }
 @APA_BOOT_PARSER@
 @SET_BOOT_DIR@
 @TARGET_RESOLVER@
@@ -193,6 +209,36 @@ int main() {
     assert(!strcmp(samePartition.path, "pfs0:/launcher/RIPTOPL.ELF"));
     assert(!strcmp(gBootLaunchDir, "hdd0:__system:pfs:/launcher"));
     assert(!strcmp(gBootElfName, "RIPTOPL.ELF"));
+    // A settled MMCE slot is a target; the unsettled OSDMenu wildcard is not, and leaves its paths in the log (#750).
+    setBootDir("mmce?:/APPS/APP_RIPTOPL/RIPTOPL.ELF");
+    SuTarget wildcard;
+    assert(!suResolveTarget(wildcard, false) && unidentified == 1);
+    setBootDir("mmce1:/APPS/APP_RIPTOPL/RIPTOPL.ELF");
+    SuTarget mmce;
+    assert(suResolveTarget(mmce, false) && !mmce.apa && !strcmp(mmce.path, "mmce1:/APPS/APP_RIPTOPL/RIPTOPL.ELF"));
+    const char *removable[] = {"mmce1:/APPS/APP_RIPTOPL/RIPTOPL.ELF", "mass0:/APPS/RIPTOPL.ELF"};
+    for (const char *path : removable) {
+        setBootDir(path);
+        assert(suResolveTarget(mmce, false) && !strcmp(mmce.path, path));
+        opens = sleeps = reads = closes = 0;
+        assert(suReadBootFormat(mmce) == SU_ELF_UNKNOWN); // never accept a bad header
+        assert(opens == 4 && sleeps == 3 && reads == 8 && closes == 1);
+        // A raw ELF whose load segment straddles two short transfers.
+        memcpy(header, "\x7f" "ELF\1\1", 6);
+        header[16] = 2;
+        header[18] = 8;
+        header[26] = header[62] = 16; // entry and virtual address 0x00100000
+        header[28] = 52;
+        header[42] = 32;
+        header[44] = header[52] = 1;
+        header[56] = header[80] = 128;
+        header[68] = 64;
+        assert(suReadBootFormat(mmce) == SU_ELF_UNPACKED);
+        memset(header, 0, sizeof(header));
+    }
+    opens = -100;
+    sleeps = 0;
+    assert(suReadBootFormat(mmce) == SU_ELF_UNKNOWN && sleeps == 20);
     puts("APA update target survives settings-home transitions and reuses a same-partition pfs0 mount");
     return 0;
 }
@@ -766,7 +812,7 @@ def main():
         opl = (ROOT / "src/app/opl.cpp").read_text(encoding="utf-8")
         set_boot = opl[opl.index("static void setBootDir("):]
         set_boot = set_boot[:set_boot.index("\n}\n") + 2]
-        target = updater[updater.index("static int suIsMc("):updater.index("static int suReadBootFormat(")]
+        target = updater[updater.index("static int suIsMc("):updater.index("static bool suSelectAsset(")]
         target_driver = TARGET_DRIVER.replace("@APA_BOOT_PARSER@", parser).replace("@SET_BOOT_DIR@", set_boot).replace("@TARGET_RESOLVER@", target)
         (tmp / "target-driver.cpp").write_text(target_driver)
         target_exe = tmp / ("target-driver.exe" if os.name == "nt" else "target-driver")

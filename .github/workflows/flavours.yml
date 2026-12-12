@@ -49,6 +49,7 @@ jobs:
           python3 .github/scripts/test_game_size_fallback.py
           python3 .github/scripts/test_ps1_duplicates.py
           python3 .github/scripts/test_info_size_ps1.py
+          python3 .github/scripts/test_mmce_boot_wildcard.py
           python3 .github/scripts/test_ps1_retrogem_metadata.py
           python3 .github/scripts/test_retrogem_ember.py
           python3 .github/scripts/test_ember_disc_selection.py

@@ -75,6 +75,7 @@ typedef struct
     unsigned char bdmSeenMounted;
 } bdm_device_data_t;
 
+void bdmLoadCoreModules(int forceUsb); // core and USB only, without scheduling optional devices
 void bdmLoadModules(void);
 void bdmLaunchGame(item_list_t *itemList, int id, config_set_t *configSet);
 
