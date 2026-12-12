@@ -18,6 +18,7 @@
 #include "include/ioman.h"
 #include "include/diaglog.h" // SMB2 initialization breadcrumbs in diagnostic freeze reports
 #include "include/system.h"
+#include "include/retroplore.h"
 #include "include/extern_irx.h"
 #include "include/cheatman.h"
 #include "include/pnachload.h"
@@ -1489,6 +1490,65 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
 
 static int ethMcemuSlots[2] = {-2, -2};
 
+static void ethLaunchRetroplore(item_list_t *itemList, const base_game_info_t *game, config_set_t *config, int profile)
+{
+    if (gEthSupport.nfs() || ethGetLoadedSmbDialect() != SMB_DIALECT_V1 || !strcasecmp(game->extension, ".zso")) {
+        host::ui().warning("retrOPLore requires an SMBv1 share and an uncompressed game image.", 8);
+        return;
+    }
+    if (strlen(gPCShareName) > 31 || strlen(gPCUserName) > 31 || strlen(gPCPassword) > 31 || strlen(gETHPrefix) > 31) {
+        host::ui().warning("retrOPLore limits SMB share, login and prefix fields to 31 bytes.", 8);
+        return;
+    }
+
+    u8 server[4], ip[4], mask[4], gateway[4];
+    if (gPCShareAddressIsNetBIOS) {
+        if (nbnsFindName(gPCShareNBAddress, server) != 0) {
+            host::ui().warning("Could not resolve the retrOPLore SMB server address.", 8);
+            return;
+        }
+    } else {
+        for (int i = 0; i < 4; ++i)
+            server[i] = pc_ip[i];
+    }
+    if (ethGetNetConfig(ip, mask, gateway) < 0 || !(ip[0] | ip[1] | ip[2] | ip[3])) {
+        host::ui().warning("Could not read the PS2 network address for retrOPLore.", 8);
+        return;
+    }
+
+    char path[256], fields[9][44];
+    const char *args[10] = {fields[0], fields[1], fields[2], fields[3], fields[4]};
+    int n = 5;
+    sbCreatePath(game, path, "/", "/", 0);
+    const u8 *addresses[] = {server, ip, mask, gateway};
+    const char *addressKeys[] = {"-smb-ip", "-ip", "-nm", "-gw"};
+    for (int i = 0; i < 4; ++i) {
+        const u8 *a = addresses[i];
+        snprintf(fields[i], sizeof(fields[i]), "%s=%u.%u.%u.%u", addressKeys[i],
+                 (unsigned)a[0], (unsigned)a[1], (unsigned)a[2], (unsigned)a[3]);
+    }
+    snprintf(fields[4], sizeof(fields[4]), "-smb-share=%s", gPCShareName);
+    if (*gPCUserName) {
+        snprintf(fields[5], sizeof(fields[5]), "-smb-user=%s", gPCUserName);
+        args[n++] = fields[5];
+    }
+    if (*gPCPassword) {
+        snprintf(fields[6], sizeof(fields[6]), "-smb-pass=%s", gPCPassword);
+        args[n++] = fields[6];
+    }
+    if (*gETHPrefix) {
+        snprintf(fields[7], sizeof(fields[7]), "-smb-prefix=%s", gETHPrefix);
+        args[n++] = fields[7];
+    }
+    if (gPCPort != 445) {
+        snprintf(fields[8], sizeof(fields[8]), "-smb-port=%u", (unsigned)gPCPort);
+        args[n++] = fields[8];
+    }
+    args[n] = nullptr;
+
+    retroploreLaunch(config, profile, nullptr, itemList->mode, "-bsd=smb", path, game->format == GAME_FORMAT_USBLD, game->startup, args);
+}
+
 void EthSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
 {
     int i, compatmask;
@@ -1524,6 +1584,11 @@ void EthSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
         ioPutRequest(IO_MENU_UPDATE_DEFFERED, &(*ethInstance()).mode); // clear the share list
         ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&ethInitSMB));
         ioPutRequest(IO_MENU_UPDATE_DEFFERED, &(*ethInstance()).mode); // reload the game list
+        return;
+    }
+
+    if (const int profile = retroploreGameCore(configSet)) {
+        ethLaunchRetroplore(itemList, game, configSet, profile);
         return;
     }
 

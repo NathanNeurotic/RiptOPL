@@ -337,12 +337,11 @@ above: a memory card or a USB drive. Back that folder up with the rest.
 `ART/art.tar`, `CFG/cfg.tar`, `CHT/cht.tar` and `PATCHES/patches.tar`
 get a `*_cache.bin` index beside them.
 
-What is and is not shared with Launchstation:
+`IPCONFIG.DAT` and `SYS-CONF`:
 
-* Only `IPCONFIG.DAT` is a shared format, and only for a first start: RiptOPL looks for it in its
-  own settings home, not in `SYS-CONF`. Launchstation reads it beside its own ELF, then
-  `mc0:/SYS-CONF` and `mc1:/SYS-CONF`. Once RiptOPL saves `conf_network.cfg` the two are
-  independent: a later edit to one app's network settings does not reach the other.
+* `IPCONFIG.DAT` is read only while there is no `conf_network.cfg` to load: RiptOPL looks for it
+  in its own settings home, not in `SYS-CONF`. Once RiptOPL saves `conf_network.cfg` and can read
+  it, a later edit to `IPCONFIG.DAT` no longer reaches RiptOPL's network settings.
 * Deleting `conf_network.cfg` makes RiptOPL read `IPCONFIG.DAT` again on the next start. Keep a
   copy first: every other key in it (server, share, user, protocol, port) goes back to its default.
 * The POPSTARTER rows on PS Emulation Settings write POPSTARTER's own `SYS-CONF` files (see the
