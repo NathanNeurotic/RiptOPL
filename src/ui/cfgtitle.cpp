@@ -12,7 +12,7 @@
   (vcdDisplayNameForRow).
 
   The I/O thread checks for titles using the same CFG parser as the info page.
-  Each source remembers results across views. PS1 rows can appear with their
+  Each source remembers results across views. Rows can appear with their
   remembered titles while a refresh checks for changes. The GUI frame lock
   protects the swap so a frame never sees a half-built or freed table.
 */
@@ -202,30 +202,6 @@ void CfgTitles::swapTable(Slot *slot, char **fresh, int freshCount)
     }
 }
 
-/* The size keepTitle gave a kept title: the shown title, then (RA builds) the clean copy after it. */
-static size_t keptSize(const char *kept)
-{
-    size_t size = strlen(kept) + 1;
-#ifdef RETROACHIEVEMENTS
-    size += strlen(kept + size) + 1;
-#endif
-    return size;
-}
-
-static char *keptCopy(const char *kept)
-{
-    size_t size;
-    char *copy;
-
-    if (kept == NULL)
-        return NULL;
-    size = keptSize(kept);
-    copy = (char *)malloc(size);
-    if (copy != NULL)
-        memcpy(copy, kept, size);
-    return copy;
-}
-
 /* Match the CFG identity and the PS1 serial available to the fallback.
    The length-prefixed root keeps same-name rows on separate APA partitions apart. */
 static char *memoKey(item_list_t *support, int id, unsigned int *hash)
@@ -276,7 +252,7 @@ CfgTitles::Memo *CfgTitles::memoFind(Slot *slot, unsigned int hash, const char *
 
 void CfgTitles::memoKeep(Slot *slot, char *key, unsigned int hash, const char *title)
 {
-    char *copy = keptCopy(title);
+    char *copy = title ? strdup(title) : nullptr;
     if (title && !copy) {
         free(key);
         return;
@@ -532,7 +508,7 @@ int CfgTitles::prefill(item_list_t *support, int count, bool retainOtherViews, u
     memset(fresh, 0, (size_t)count * sizeof(char *));
     // Collect optional title work while publishing the view. A cold library has
     // no memo entries, so it needs no per-game key allocations or ID lookups.
-    CfgTitleIndex *index = idleMode(support->mode) ? CfgTitleIndex::create(count) : nullptr;
+    CfgTitleIndex *index = CfgTitleIndex::create(count);
     for (i = 0; i < count; i++) {
         if (untitledRow(support, i))
             continue;
@@ -544,7 +520,9 @@ int CfgTitles::prefill(item_list_t *support, int count, bool retainOtherViews, u
                 memo = memoFind(slot, hash, key);
             free(key);
         }
-        if (!memo || !memo->key || (memo->title && !(fresh[i] = keptCopy(memo->title))))
+        if (memo && memo->title)
+            fresh[i] = keepTitle(support, i, memo->title);
+        if (!memo || !memo->key || (memo->title && !fresh[i]))
             misses++;
         if (index && !(retainOtherViews && fresh[i])) {
             index->rows[index->queued++] = i;
@@ -684,57 +662,10 @@ char *CfgTitles::readTitle(Slot *slot, int id, CfgTitleIndex *index, bool *retry
         unsigned int hash;
         char *key = memoKey(slot->support, id, &hash);
         if (key != NULL)
-            memoKeep(slot, key, hash, kept);
+            memoKeep(slot, key, hash, valid ? clean : nullptr);
     }
     configFree(config);
     return kept;
-}
-
-void CfgTitles::refresh(item_list_t *support, int count, bool reusePositive)
-{
-    Slot *slot;
-    char **fresh = NULL;
-    int i, freshCount = 0;
-
-    if (support == NULL || (slot = claimSlot(support)) == NULL)
-        return;
-    cancel(support->mode);
-
-    // Reuse can be revoked after prefill by a device change or queued refresh.
-    // Retire every old view before a non-reusing pass repopulates the current one.
-    if (!reusePositive)
-        clearMemo(slot);
-
-    if (gCfgTitlesInLists && support->mode != APP_MODE && count > 0) {
-        fresh = (char **)malloc((size_t)count * sizeof(char *));
-        if (fresh != NULL) {
-            memset(fresh, 0, (size_t)count * sizeof(char *));
-            freshCount = count;
-            for (i = 0; i < count; i++) {
-                if (untitledRow(support, i))
-                    continue;
-                // Revalidate the row's effective serial before trusting a positive title.
-                if (reusePositive) {
-                    unsigned int hash;
-                    char *key = memoKey(support, i, &hash);
-                    Memo *memo = key != NULL ? memoFind(slot, hash, key) : NULL;
-                    free(key);
-                    if (memo != NULL && memo->title != NULL) {
-                        const char *cached = memo->title;
-#ifdef RETROACHIEVEMENTS
-                        cached += strlen(cached) + 1; // clean title: rebuild the current RA badge
-#endif
-                        fresh[i] = keepTitle(support, i, cached);
-                        if (fresh[i] != NULL)
-                            continue;
-                    }
-                }
-                fresh[i] = readTitle(slot, i, nullptr);
-            }
-        }
-    }
-
-    swapTable(slot, fresh, freshCount);
 }
 
 bool CfgTitles::ready(int mode, unsigned int frame) const
@@ -754,7 +685,7 @@ bool CfgTitles::resolveNext(item_list_t *support)
         return false;
     CfgTitleIndex *index = pending_[mode];
     Slot *slot = findSlot(support);
-    // Prefill, refresh and forget cancel work for a list replacement.
+    // Prefill and forget cancel work for a list replacement.
     // The global BDM generation alone does not replace UDPFS rows.
     if (!gCfgTitlesInLists || slot == NULL ||
         slot->count != index->count ||
@@ -766,7 +697,8 @@ bool CfgTitles::resolveNext(item_list_t *support)
     // Read-only roots can redirect. An ISO-only UDPFS page already has
     // exact keys, so avoid listing the network directory for those rows.
     const bool network = mode == UDPFS_MODE;
-    const bool listCfg = mode != FAV_MODE && !(support->flags & MODE_FLAG_READ_ONLY) && (!network || index->hasPs1);
+    const bool bdm = mode >= BDM_MODE && mode <= BDM_MODE_LAST;
+    const bool listCfg = (bdm || (network && index->hasPs1)) && !(support->flags & MODE_FLAG_READ_ONLY);
     const char *prefix = listCfg ? gsOf(support)->prefix(support) : nullptr;
     if (prefix && *prefix && !index->scan(prefix, network))
         return false;
@@ -779,7 +711,7 @@ bool CfgTitles::resolveNext(item_list_t *support)
                      (!index->mayHaveSerial() || libListRowView(support, id) != LIB_VIEW_PS1);
         }
         bool retry = false;
-        char *kept = absent ? nullptr : readTitle(slot, id, index, &retry);
+        char *kept = absent ? nullptr : readTitle(slot, id, bdm || network ? index : nullptr, &retry);
         if (kept != NULL || (slot->title[id] != NULL && !retry)) {
             guiLock();
             char *old = slot->title[id];
@@ -845,7 +777,6 @@ const char *CfgTitles::sortName(item_list_t *support, int id, const char *text)
 // Forwarding API follows the existing RaBadge cache boundary.
 int cfgTitleClean(const char *in, char *out, int size) { return CfgTitles::clean(in, out, size); }
 int cfgTitlePrefill(item_list_t *support, int count, bool retainOtherViews, unsigned int generation) { return gCfgTitles.prefill(support, count, retainOtherViews, generation); }
-void cfgTitleRefresh(item_list_t *support, int count, bool reusePositive) { gCfgTitles.refresh(support, count, reusePositive); }
 void cfgTitleForget(item_list_t *support) { gCfgTitles.forget(support); }
 const char *cfgTitleForRow(item_list_t *support, int id) { return gCfgTitles.forRow(support, id); }
 const char *cfgTitleDisplayName(item_list_t *support, int id, const char *text) { return gCfgTitles.displayName(support, id, text); }

@@ -22,8 +22,7 @@ harness = r'''
 #include <string>
 #include <errno.h>
 #include <new>
-#define MODE_COUNT 8
-enum { BDM_MODE, BDM_MODE_LAST, ETH_MODE, HDD_MODE, APP_MODE, FAV_MODE, UDPFS_MODE };
+enum { BDM_MODE, BDM_MODE_LAST, ETH_MODE, HDD_MODE, APP_MODE, FAV_MODE, UDPFS_MODE, MMCE_MODE, MMCE_MODE1, HTTP_MODE, MODE_COUNT };
 #define GAME_FORMAT_FOLDER 9
 
 struct config_set_t { const char *title; int present; bool missing; bool readMissing() const { return missing; } };
@@ -205,11 +204,11 @@ static constexpr int LIB_VIEW_RECENT = 42;
 static int libViewActive(int mode) { assert(mode == FAV_MODE); return LIB_VIEW_RECENT; }
 static const char *bdmModeMountedRoot(int mode) { assert(mode == BDM_MODE); return mounted ? "mass0:" : NULL; }
 static bool cacheHasPendingArt() { return artBusy; }
-static bool libViewPending(int mode) { assert(CfgTitles::idleMode(mode)); return viewPending; }
+static bool libViewPending(int mode) { assert(mode >= 0 && mode < MODE_COUNT); return viewPending; }
 static bool bgmDiscretionaryIoAllowed() { return !bgmBusy; }
 static bool ioHasPendingRequests() { return ioBusy; }
 static int ioPutRequest(int type, void *action) { assert(type == IO_CUSTOM_SIMPLEACTION && action); return ++titleActions; }
-static opl_io_module_t *oplGetModule(int mode) { assert(CfgTitles::idleMode(mode)); return &udpModule; }
+static opl_io_module_t *oplGetModule(int mode) { assert(mode >= 0 && mode < MODE_COUNT); return &udpModule; }
 static gui_update_t *guiOpCreate(int op) { assert(op == GUI_OP_SORT); return sortAllocateFails ? NULL : &sort; }
 static int guiDeferUpdate(gui_update_t *op) {
     assert(op->menu.preserveSelection && op->menu.menu == &udpModule.menuItem);
@@ -217,15 +216,31 @@ static int guiDeferUpdate(gui_update_t *op) {
 }
 ''' + menusys[menusys.index('static volatile int titleMode'):menusys.index('void menuRenderMain(void)')]
 tests = r'''
+static void drain(CfgTitles &cache, item_list_t *list, int count) {
+    rowCount = count;
+    int remaining = count + 2;
+    while (cache.pending(list->mode)) {
+        assert(--remaining > 0);
+        if (cache.resolveNext(list)) cache.finishPass(list->mode);
+    }
+}
+static void runTitles(CfgTitles &cache, item_list_t *list, int count, bool reuse = false) {
+    const int reads = configReads + titleReads + resolves + opens;
+    cache.forget(list);
+    cache.prefill(list, count, reuse);
+    assert(reads == configReads + titleReads + resolves + opens);
+    drain(cache, list, count);
+}
 int main(void)
 {
     item_list_t bdm = {BDM_MODE, getName, getGame, getConfig};
     item_list_t app = {APP_MODE, getName, getGame, getConfig};
     char clean[CFG_TITLE_MAX];
+    openError = EIO; // Direct probes on an unavailable BDM directory.
 
     /* off_reads_nothing: the default costs no CFG reads and shows names unchanged. */
     titles[0] = "ãƒ‰ãƒ©ã‚´ãƒ³ã‚¯ã‚¨ã‚¹ãƒˆVIII";
-    cfgTitleRefresh(&bdm, 3);
+    runTitles(gCfgTitles, &bdm, 3);
     assert(configReads == 0 && cfgTitleForRow(&bdm, 0) == NULL);
     assert(!strcmp(cfgTitleDisplayName(&bdm, 0, names[0]), "Dragon Quest VIII"));
 
@@ -235,7 +250,7 @@ int main(void)
     titles[2] = "";
     games[3].format = GAME_FORMAT_FOLDER;
     titles[3] = "Never read";
-    cfgTitleRefresh(&bdm, 4);
+    runTitles(gCfgTitles, &bdm, 4);
     assert(configReads == 3 && configFrees == 3); /* the folder row is skipped */
     assert(!strcmp(cfgTitleDisplayName(&bdm, 0, names[0]), "ãƒ‰ãƒ©ã‚´ãƒ³ã‚¯ã‚¨ã‚¹ãƒˆVIII"));
     assert(!strcmp(cfgTitleDisplayName(&bdm, 1, names[1]), "Kingdom Hearts")); /* trimmed */
@@ -247,7 +262,7 @@ int main(void)
 
     /* apps_skipped: Apps are executables, not library games. */
     configReads = 0;
-    cfgTitleRefresh(&app, 3);
+    runTitles(gCfgTitles, &app, 3);
     assert(configReads == 0 && cfgTitleForRow(&app, 0) == NULL);
 
     /* clean: invalid UTF-8 and control characters fall back; long titles cut on a character. */
@@ -280,7 +295,7 @@ int main(void)
 
     /* turned_off_clears: switching off drops the titles on the next rebuild. */
     gCfgTitlesInLists = 0;
-    cfgTitleRefresh(&bdm, 4);
+    runTitles(gCfgTitles, &bdm, 4);
     assert(cfgTitleForRow(&bdm, 0) == NULL);
 
     /* fav_apps_skipped: a Favorite whose source is the Apps tab is an app, never titled. */
@@ -290,10 +305,10 @@ int main(void)
         favSource[0] = APP_MODE;
         favSource[1] = BDM_MODE;
         configReads = 0;
-        cfgTitleRefresh(&fav, 2);
+        runTitles(gCfgTitles, &fav, 2);
         assert(configReads == 1 && cfgTitleForRow(&fav, 0) == NULL && cfgTitleForRow(&fav, 1) != NULL);
         gCfgTitlesInLists = 0;
-        cfgTitleRefresh(&fav, 2);
+        runTitles(gCfgTitles, &fav, 2);
     }
 
 #ifdef RETROACHIEVEMENTS
@@ -302,14 +317,19 @@ int main(void)
     badges[0] = "RA Dragon Quest VIII";
     badges[1] = "RA something else";
     titles[1] = "Kingdom Hearts";
-    cfgTitleRefresh(&bdm, 2);
+    runTitles(gCfgTitles, &bdm, 2);
     assert(!strcmp(cfgTitleForRow(&bdm, 0), "RA ãƒ‰ãƒ©ã‚´ãƒ³ã‚¯ã‚¨ã‚¹ãƒˆVIII"));
     assert(!strcmp(cfgTitleForRow(&bdm, 1), "Kingdom Hearts")); /* badge does not end with the name */
     assert(!strcmp(cfgTitleSortName(&bdm, 0, names[0]), titles[0])); /* sorts without the mark */
+    badges[0] = "Dragon Quest VIII [RA]";
+    int beforeReuse = configReads;
+    runTitles(gCfgTitles, &bdm, 2, true);
+    assert(configReads == beforeReuse && !strcmp(cfgTitleSortName(&bdm, 0, names[0]), titles[0]));
+    assert(strstr(cfgTitleForRow(&bdm, 0), " [RA]") != NULL);
     /* ra_badge_suffix: the mark stays after the title, and sorting stays clean. */
     badges[0] = "Dragon Quest VIII [RA]";
     badges[1] = "SLPM_655.55 [RA]";
-    cfgTitleRefresh(&bdm, 2);
+    runTitles(gCfgTitles, &bdm, 2);
     assert(!strcmp(cfgTitleForRow(&bdm, 0), (std::string(titles[0]) + " [RA]").c_str()));
     assert(!strcmp(cfgTitleForRow(&bdm, 1), "Kingdom Hearts [RA]"));
     assert(!strcmp(cfgTitleSortName(&bdm, 1, names[1]), "Kingdom Hearts"));
@@ -317,22 +337,22 @@ int main(void)
     const char *savedName = names[0];
     names[0] = "[RA]";
     badges[0] = "[RA] [RA]";
-    cfgTitleRefresh(&bdm, 1);
+    runTitles(gCfgTitles, &bdm, 1);
     assert(!strcmp(cfgTitleForRow(&bdm, 0), (std::string(titles[0]) + " [RA]").c_str()));
     /* PS1 rows match the badge against the display name (game id hidden). */
     names[0] = "SLUS_012.15.Dragon Quest VIII";
     hideVcdPrefix = 1;
     badges[0] = "RA Dragon Quest VIII";
-    cfgTitleRefresh(&bdm, 1);
+    runTitles(gCfgTitles, &bdm, 1);
     assert(!strncmp(cfgTitleForRow(&bdm, 0), "RA ", 3));
     badges[0] = "Dragon Quest VIII [RA]";
-    cfgTitleRefresh(&bdm, 1);
+    runTitles(gCfgTitles, &bdm, 1);
     assert(strstr(cfgTitleForRow(&bdm, 0), " [RA]") != NULL);
     hideVcdPrefix = 0;
     names[0] = savedName;
     badges[0] = badges[1] = NULL;
     gCfgTitlesInLists = 0;
-    cfgTitleRefresh(&bdm, 2);
+    runTitles(gCfgTitles, &bdm, 2);
 #endif
 
     /* ps1_id_first_build: a PS1 row's disc id is resolved before its CFG is read, so CFG/<id>.cfg
@@ -345,52 +365,52 @@ int main(void)
     resolves = 0;
     nameTitle = "Name wins"; serialTitle = "Disc title";
     titleReads = nameReads = serialReads = 0;
-    cfgTitleRefresh(&bdm, 1);
+    runTitles(gCfgTitles, &bdm, 1);
     assert(resolves == 0 && nameReads == 1 && serialReads == 0);
     assert(!strcmp(cfgTitleForRow(&bdm, 0), "Name wins"));
 
     nameTitle = NULL;
     failNameRead = idKnown = true;
     serialReads = 0;
-    cfgTitleRefresh(&bdm, 1);
+    runTitles(gCfgTitles, &bdm, 1);
     assert(serialReads == 0 && cfgTitleForRow(&bdm, 0) == NULL);
     failNameRead = idKnown = false;
 
     nameTitle = NULL; resolvesToId = true;
     titleReads = nameReads = serialReads = 0;
-    cfgTitleRefresh(&bdm, 1);
+    runTitles(gCfgTitles, &bdm, 1);
     assert(resolves == 1 && !strcmp(resolvedName, "Metal Gear Solid Integral") && resolvedKind == PS1_ROW_CUE);
     assert(nameReads == 1 && serialReads == 1 && !strcmp(cfgTitleForRow(&bdm, 0), "Disc title"));
 
     titleReads = nameReads = serialReads = 0;
-    cfgTitleRefresh(&bdm, 1);
+    runTitles(gCfgTitles, &bdm, 1);
     assert(resolves == 1 && nameReads == 1 && serialReads == 1); /* cached ID, no disc read */
     idValue = "SCES_987.65";
     serialTitle = "Verified disc title";
     assert(cfgTitlePrefill(&bdm, 1) == 1);
-    cfgTitleRefresh(&bdm, 1, true);
+    runTitles(gCfgTitles, &bdm, 1, true);
     assert(!strcmp(cfgTitleForRow(&bdm, 0), "Verified disc title"));
     idValue = "SLUS_012.34";
     serialTitle = "Disc title";
 
     ps1Ember[0] = 0; idKnown = false;
-    cfgTitleRefresh(&bdm, 1);
+    runTitles(gCfgTitles, &bdm, 1);
     assert(resolves == 2 && resolvedKind == PS1_ROW_VCD);
     idKnown = false; resolvesToId = false;
     titleReads = nameReads = serialReads = 0;
-    cfgTitleRefresh(&bdm, 1);
+    runTitles(gCfgTitles, &bdm, 1);
     assert(resolves == 3 && nameReads == 1 && serialReads == 0 && cfgTitleForRow(&bdm, 0) == NULL);
 
     bdm.flags = MODE_FLAG_READ_ONLY;
     resolvesBeforeRefresh = resolves;
     titleReads = 0;
-    cfgTitleRefresh(&bdm, 1);
+    runTitles(gCfgTitles, &bdm, 1);
     assert(resolves == 4 && titleReads == 0); /* retain the full source-specific read-only path */
     resolvesBeforeRefresh = -1;
     bdm.flags = 0;
     ps1Row[0] = 0;
     gCfgTitlesInLists = 0;
-    cfgTitleRefresh(&bdm, 3);
+    runTitles(gCfgTitles, &bdm, 3);
     assert(resolves == 4); /* off: no disc reads either */
 
     // An uncertain full-loader result from a split Ember share can be shown
@@ -401,23 +421,23 @@ int main(void)
         gCfgTitlesInLists = ps1Row[0] = ps1Ember[0] = 1;
         splitRoot = unreliableFullRead = true;
         titles[0] = "Serial fallback";
-        cfgTitleRefresh(&smb, 1);
+        runTitles(gCfgTitles, &smb, 1);
         assert(!strcmp(cfgTitleForRow(&smb, 0), "Serial fallback"));
         assert(cfgTitlePrefill(&smb, 1) == 1);
         unreliableFullRead = false;
         titles[0] = "Preferred name";
-        cfgTitleRefresh(&smb, 1, true);
+        runTitles(gCfgTitles, &smb, 1, true);
         assert(!strcmp(cfgTitleForRow(&smb, 0), "Preferred name"));
         assert(cfgTitlePrefill(&smb, 1) == 0);
         splitRoot = false; ps1Row[0] = ps1Ember[0] = 0; titles[0] = saved;
-        gCfgTitlesInLists = 0; cfgTitleRefresh(&smb, 1);
+        gCfgTitlesInLists = 0; runTitles(gCfgTitles, &smb, 1);
     }
 
     /* alloc_failure: no table means names, never a crash. */
     gCfgTitlesInLists = 1;
     mallocs = 0;
     mallocFailAt = 0;
-    cfgTitleRefresh(&bdm, 4);
+    runTitles(gCfgTitles, &bdm, 4);
     assert(cfgTitleForRow(&bdm, 0) == NULL);
     assert(!strcmp(cfgTitleDisplayName(&bdm, 0, names[0]), "Dragon Quest VIII"));
     mallocFailAt = -1;
@@ -425,13 +445,13 @@ int main(void)
     // Each C++ cache owns its own table; displayName must not reach the global cache.
     gCfgTitlesInLists = 1;
     CfgTitles isolated;
-    isolated.refresh(&bdm, 1);
+    runTitles(isolated, &bdm, 1);
     assert(isolated.forRow(&bdm, 0) != NULL && cfgTitleForRow(&bdm, 0) == NULL);
     assert(!strcmp(isolated.displayName(&bdm, 0, names[0]), isolated.forRow(&bdm, 0)));
     isolated.forget(&bdm);
     assert(isolated.forRow(&bdm, 0) == NULL);
-    mallocs = 0; mallocFailAt = 1;
-    cfgTitleRefresh(&bdm, 2);
+    mallocs = 0; mallocFailAt = 2; // first title after the display table and pending rows
+    runTitles(gCfgTitles, &bdm, 2);
     assert(cfgTitleForRow(&bdm, 0) == NULL && cfgTitleForRow(&bdm, 1) != NULL);
     mallocFailAt = -1;
     cfgTitleForget(&bdm);
@@ -439,7 +459,7 @@ int main(void)
     char rawA[] = "A filename", rawZ[] = "Z filename";
     submenu_list_t a{{0,0,rawA,-1}}, b{{0,1,rawZ,-1}};
     titles[0] = "Zulu Override"; titles[1] = "Alpha Override";
-    cfgTitleRefresh(&bdm, 2);
+    runTitles(gCfgTitles, &bdm, 2);
     assert(submenuSortCompare(&a, &b, &bdm) > 0);
     assert(!strcmp(rawA,"A filename") && !strcmp(rawZ,"Z filename"));
     a.item.isFolder = 1;
@@ -456,10 +476,10 @@ int main(void)
         for (i = 0; i < 8; i++) { titles[i] = NULL; ps1Row[i] = 0; games[i].format = 0; }
         gCfgTitlesInLists = 1;
         titles[0] = "Title Zero"; /* rows 1 and 2 have no title, row 3 has no CFG at all */
-        assert(memo.prefill(&hdd, 4) == 4); /* nothing known: the caller reads before listing */
+        assert(memo.prefill(&hdd, 4) == 4); /* nothing known at publication */
         assert(memo.forRow(&hdd, 0) == NULL);
         configReads = 0;
-        memo.refresh(&hdd, 4);
+        runTitles(memo, &hdd, 4);
         assert(configReads == 4 && !strcmp(memo.forRow(&hdd, 0), "Title Zero"));
         memo.forget(&hdd);
         configReads = 0;
@@ -469,17 +489,17 @@ int main(void)
            unreadable, but retries negative memos so newly available titles appear. */
         titles[0] = NULL;
         titles[1] = "Recovered Title";
-        memo.refresh(&hdd, 4, true);
+        runTitles(memo, &hdd, 4, true);
         assert(configReads == 3);
         assert(!strcmp(memo.forRow(&hdd, 0), "Title Zero"));
         assert(!strcmp(memo.forRow(&hdd, 1), "Recovered Title"));
         /* A real refresh still reads all rows, including a formerly positive title. */
         configReads = 0;
-        memo.refresh(&hdd, 4);
+        runTitles(memo, &hdd, 4);
         assert(configReads == 4 && memo.forRow(&hdd, 0) == NULL);
         /* a changed title arrives with the pass after the rows */
         titles[0] = "Title Changed";
-        memo.refresh(&hdd, 4);
+        runTitles(memo, &hdd, 4);
         memo.forget(&hdd);
         assert(memo.prefill(&hdd, 4) == 0 && !strcmp(memo.forRow(&hdd, 0), "Title Changed"));
         /* the other view is keyed apart: a PS1 row of the same name is not answered by the PS2 one */
@@ -500,11 +520,11 @@ int main(void)
         startups[0] = "SLUS_210.41"; startups[1] = "SLUS_210.44";
         titles[0] = "First Game"; titles[1] = "Second Game";
         gCfgTitlesInLists = 1;
-        memo.refresh(&hdd, 2);
+        runTitles(memo, &hdd, 2);
         memo.forget(&hdd);
         configReads = 0;
         assert(memo.prefill(&hdd, 2) == 0);
-        memo.refresh(&hdd, 2, true);
+        runTitles(memo, &hdd, 2, true);
         assert(configReads == 0);
         assert(!strcmp(memo.forRow(&hdd, 0), "First Game"));
         assert(!strcmp(memo.forRow(&hdd, 1), "Second Game"));
@@ -521,7 +541,7 @@ int main(void)
         for (int i = 0; i < 512; ++i) {
             snprintf(key, sizeof(key), "Key %d", i);
             snprintf(title, sizeof(title), "Title %d", i);
-            memo.refresh(&hdd, 1, true);
+            runTitles(memo, &hdd, 1, true);
         }
         for (int i = 511; i >= 0; --i) {
             snprintf(key, sizeof(key), "Key %d", i);
@@ -544,10 +564,10 @@ int main(void)
         partitionRoots[0] = "hdd0:__.POPS1";
         partitionRoots[1] = "hdd0:__.POPS2";
         titles[0] = "First APA title"; titles[1] = "Second APA title";
-        memo.refresh(&hdd, 2);
+        runTitles(memo, &hdd, 2);
         memo.forget(&hdd);
         assert(memo.prefill(&hdd, 2) == 0);
-        memo.refresh(&hdd, 2, true);
+        runTitles(memo, &hdd, 2, true);
         assert(!strcmp(memo.forRow(&hdd, 0), "First APA title"));
         assert(!strcmp(memo.forRow(&hdd, 1), "Second APA title"));
         names[1] = oldName;
@@ -564,11 +584,11 @@ int main(void)
         ps1Row[0] = ps1Row[1] = 1;
         ps1Ember[0] = 0; ps1Ember[1] = 1;
         titles[0] = "VCD Title"; titles[1] = "Ember Title";
-        memo.refresh(&hdd, 2);
+        runTitles(memo, &hdd, 2);
         memo.forget(&hdd);
         configReads = 0;
         assert(memo.prefill(&hdd, 2) == 0);
-        memo.refresh(&hdd, 2, true);
+        runTitles(memo, &hdd, 2, true);
         assert(configReads == 0);
         assert(!strcmp(memo.forRow(&hdd, 0), "VCD Title"));
         assert(!strcmp(memo.forRow(&hdd, 1), "Ember Title"));
@@ -584,21 +604,21 @@ int main(void)
         ps1Row[0] = 1;
         titles[0] = "Old PS1";
         assert(memo.prefill(&hdd, 1, true, 7) == 1);
-        memo.refresh(&hdd, 1, true);
+        drain(memo, &hdd, 1);
         memo.forget(&hdd);
         ps1Row[0] = 0;
         assert(memo.prefill(&hdd, 0, true, 7) == 0);
-        memo.refresh(&hdd, 0, true);
+        drain(memo, &hdd, 0);
         ps1Row[0] = 1;
         configReads = 0;
         assert(memo.prefill(&hdd, 1, true, 7) == 0);
-        memo.refresh(&hdd, 1, true);
+        drain(memo, &hdd, 1);
         assert(configReads == 0 && !strcmp(memo.forRow(&hdd, 0), "Old PS1"));
         memo.forget(&hdd);
         ps1Row[0] = 0;
         titles[0] = "PS2";
         assert(memo.prefill(&hdd, 1, true, 7) == 1);
-        memo.refresh(&hdd, 1, true);
+        drain(memo, &hdd, 1);
         memo.forget(&hdd);
         ps1Row[0] = 1;
         assert(memo.prefill(&hdd, 1, true, 7) == 0);
@@ -606,48 +626,50 @@ int main(void)
         memo.forget(&hdd);
         ps1Row[0] = 0;
         assert(memo.prefill(&hdd, 1, false, 7) == 0);
-        memo.refresh(&hdd, 1);
+        drain(memo, &hdd, 1);
         memo.forget(&hdd);
         ps1Row[0] = 1;
         titles[0] = "New PS1";
         assert(memo.prefill(&hdd, 1, true, 7) == 1 && memo.forRow(&hdd, 0) == NULL);
-        memo.refresh(&hdd, 1, true);
+        drain(memo, &hdd, 1);
         assert(!strcmp(memo.forRow(&hdd, 0), "New PS1"));
         memo.forget(&hdd);
         titles[0] = "Replacement PS1";
         assert(memo.prefill(&hdd, 1, true, 8) == 1 && memo.forRow(&hdd, 0) == NULL);
-        memo.refresh(&hdd, 1, true);
+        drain(memo, &hdd, 1);
         assert(!strcmp(memo.forRow(&hdd, 0), "Replacement PS1"));
         memo.forget(&hdd);
         ps1Row[0] = 0;
         // An empty view still invalidates other views on a generation change.
         assert(memo.prefill(&hdd, 0, true, 9) == 0);
-        memo.refresh(&hdd, 0, true);
+        drain(memo, &hdd, 0);
         ps1Row[0] = 1;
         assert(memo.prefill(&hdd, 1, true, 9) == 1);
-        memo.refresh(&hdd, 1, true);
+        drain(memo, &hdd, 1);
         memo.forget(&hdd);
         ps1Row[0] = 0;
         assert(memo.prefill(&hdd, 0, false, 9) == 0);
-        memo.refresh(&hdd, 0, false);
+        drain(memo, &hdd, 0);
         ps1Row[0] = 1;
         assert(memo.prefill(&hdd, 1, true, 9) == 1);
-        memo.refresh(&hdd, 1, true);
+        drain(memo, &hdd, 1);
         memo.forget(&hdd);
         ps1Row[0] = 0;
         // Reuse revoked after the early refresh: a full refresh must clear unseen memos.
         titles[0] = "Early PS2";
         assert(memo.prefill(&hdd, 1, true, 9) == 1);
-        memo.refresh(&hdd, 1, true);
+        drain(memo, &hdd, 1);
         titles[0] = "Revalidated PS2";
+        memo.prefill(&hdd, 1, false, 9);
         configReads = 0;
-        memo.refresh(&hdd, 1, false);
+        drain(memo, &hdd, 1);
         assert(configReads == 1 && !strcmp(memo.forRow(&hdd, 0), "Revalidated PS2"));
         memo.forget(&hdd);
         ps1Row[0] = 1;
         assert(memo.prefill(&hdd, 1, true, 9) == 1);
         ps1Row[0] = 0;
     }
+    opens = closes = openError = 0;
     // UDPFS title scans must leave the shared channel free for selected and visible artwork.
     {
         item_list_t udp = {UDPFS_MODE, getName, getGame, getConfig};
@@ -860,6 +882,26 @@ int main(void)
         assert(configReads == 2 && !gCfgTitles.pending(FAV_MODE) && sorts == previousSorts);
         assert(!strcmp(cfgTitleForRow(&fav, 1), "PS2 title"));
         cfgTitleForget(&fav);
+        // Other sources keep their own per-row config paths, never a BDM directory.
+        ps1Row[0] = 0;
+        titles[0] = "First";
+        for (int mode : {HDD_MODE, MMCE_MODE, MMCE_MODE1, ETH_MODE, HTTP_MODE}) {
+            item_list_t page = {mode, getName, getGame, getConfig};
+            active.userdata = udpModule.support = &page;
+            int reads = configReads, dirs = opens;
+            cfgTitlePrefill(&page, 2, false, generation);
+            assert(configReads == reads && gCfgTitles.pending(mode));
+            menuQueueIdleTitle(); menuReadIdleTitle();
+            assert(configReads == reads + 1 && opens == dirs && gCfgTitles.pending(mode));
+            active.userdata = &fav;
+            menuQueueIdleTitle(); menuReadIdleTitle();
+            assert(configReads == reads + 1);
+            active.userdata = &page;
+            menuQueueIdleTitle(); menuReadIdleTitle();
+            assert(configReads == reads + 2 && !gCfgTitles.pending(mode));
+            assert(!strcmp(cfgTitleForRow(&page, 1), "PS2 title"));
+            cfgTitleForget(&page);
+        }
         selected_item = NULL;
     }
     assert(locks == unlocks);
@@ -884,14 +926,11 @@ update = update[:update.index("\n}\n")]
 # reads, and only a clean same-generation view switch can reuse known titles.
 prefill = update.index("cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgGeneration)")
 assert update.index("cfgTitleForget(mdl->support);") < update.index("gsOf(mdl->support)->update(mdl->support)") < prefill
-early = update.index("if (titlesPending && !deferTitles)\n        cfgTitleRefresh(")
-late = update.index("cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles)")
-assert prefill < early < update.index("guiDeferUpdate(gup);") < update.index("libViewFinishPending(") < late < update.index("GUI_OP_SORT")
-assert "gup->menu.preserveSelection = deferTitles && titlesPending;" in update
-assert "if (!idleTitles &&" in update and "deferTitles = idleTitles ||" in update
-assert "idleTitles = CfgTitles::idleMode(mdl->support->mode)" in update
+late = update.index("cfgTitlePrefill(mdl->support, count, false, lateCfgGeneration)")
+assert prefill < update.index("guiDeferUpdate(gup);") < update.index("libViewFinishPending(") < late < update.index("GUI_OP_SORT")
+assert "cfgTitleRefresh(" not in update and "gup->menu.preserveSelection = titlesPending;" in update
 assert "cfgScanGeneration == cfgGeneration && viewTransition" in update
-assert "reuseCfgTitles && !generationChanged && libViewCanReusePending" in update
+assert "reuseCfgTitles && !libViewCanReusePending" in update
 assert "gup->submenu.text = mdl->support->mode == FAV_MODE ? const_cast<char *>(favGetItemDisplay(i)) : gsOf(mdl->support)->name(mdl->support, i);" in update  # identity unchanged
 menusys = (ROOT / "src/ui/menusys.cpp").read_text(encoding="utf-8")
 sort = menusys[menusys.index("static int submenuSortCompare("):]
@@ -923,7 +962,7 @@ assert loop.index("show();") < loop.index("frameHook_();") < loop.index("menuQue
 queue = menusys[menusys.index("void menuQueueIdleTitle()"):menusys.index("void menuRenderMain(void)")]
 assert queue.index("ioHasPendingRequests()") < queue.index("&menuReadIdleTitle")
 assert "titleMode = list ? list->mode : -1;" in queue
-print("PASS: CFG titles preserve game identity and defer BDM title reads and unknown UDPFS IDs behind artwork")
+print("PASS: CFG titles preserve game identity and defer all sources behind artwork")
 
 # Execute the settings refresh helper: dirty flags alone do not enqueue HDD or
 # HTTP, and Favorites must resolve after every enabled source has been queued.

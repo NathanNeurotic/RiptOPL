@@ -816,16 +816,11 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     raBadgeRefresh(mdl->support, count);
 #endif
 
-    // Publish the PS1 rows with any remembered titles. Cold CFG and serial
-    // reads can run after the rows are visible.
-    const bool idleTitles = CfgTitles::idleMode(mdl->support->mode);
-    const bool deferTitles = idleTitles || libListViewActive(mdl->support) == LIB_VIEW_PS1;
+    // Publish every page from memory. Only the selected idle page reads title files.
     const unsigned int cfgGeneration = bdmGetGeneration();
     const bool reuseCfgTitles = cfgScanGeneration == cfgGeneration && viewTransition &&
                                 mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode);
     const bool titlesPending = cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgGeneration) > 0;
-    if (titlesPending && !deferTitles)
-        cfgTitleRefresh(mdl->support, count, reuseCfgTitles);
 
     // Folder browsing: while inside a subfolder, show the breadcrumb ("Device: RPGs/SNES") as the page
     // title. folderGetSub() points at persistent static state, so the char* stays valid. At the device
@@ -945,14 +940,11 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
 
     const unsigned int lateCfgGeneration = bdmGetGeneration();
     const bool generationChanged = cfgGeneration != lateCfgGeneration;
-    const bool reuseLateCfgTitles = reuseCfgTitles && !generationChanged && libViewCanReusePending(mdl->support->mode);
+    const bool reuseRevoked = reuseCfgTitles && !libViewCanReusePending(mdl->support->mode);
     if (viewTransition)
         libViewFinishPending(mdl->support->mode);
-    const bool reuseRevoked = reuseCfgTitles && !reuseLateCfgTitles;
-    if (generationChanged || (idleTitles && reuseRevoked))
+    if (generationChanged || reuseRevoked)
         cfgTitlePrefill(mdl->support, count, false, lateCfgGeneration);
-    if (!idleTitles && (deferTitles || !titlesPending || generationChanged || reuseRevoked))
-        cfgTitleRefresh(mdl->support, count, reuseLateCfgTitles);
 
     // The Favourites Recent stop is already in play order; sorting it would undo the point.
     if (gAutosort && !(mdl->support->mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT)) {
@@ -960,7 +952,7 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
         if (gup) { // OOM: an unsorted list beats dereferencing NULL, same as the append loop above
             gup->menu.menu = &mdl->menuItem;
             gup->menu.subMenu = &mdl->subMenu;
-            gup->menu.preserveSelection = deferTitles && titlesPending;
+            gup->menu.preserveSelection = titlesPending;
             guiDeferUpdate(gup);
         }
     }
