@@ -3101,7 +3101,7 @@ void menuQueueIdleTitle()
     const item_list_t *list = selected_item && selected_item->item ? static_cast<const item_list_t *>(selected_item->item->userdata) : NULL;
     titleMode = list ? list->mode : -1;
     if (menuCanReadIdleTitle(titleMode) && !ioHasPendingRequests())
-        ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&menuReadIdleTitle));
+        ioPutRequest(IO_IDLE_TITLE, reinterpret_cast<void *>(&menuReadIdleTitle));
 }
 
 void menuRenderMain(void)

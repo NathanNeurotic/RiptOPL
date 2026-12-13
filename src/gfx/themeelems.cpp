@@ -1458,7 +1458,7 @@ static mutable_image_t *viewArtwork(theme_element_t *elem, struct menu_list *men
 
 static bool thmCoverPending(const mutable_image_t *img, const struct submenu_item *item, GSTEXTURE *coverTexture)
 {
-    if (!gEnableArt || coverTexture != NULL || img == NULL || img->cache == NULL || item == NULL)
+    if (!gEnableArt || coverTexture != NULL || img == NULL || img->cache == NULL || item == NULL || isHiddenArtworkCache(img->cache))
         return false;
     const int uid = img->cache->userId();
     if (uid < 0 || uid >= item->cache_count || item->cache_id == NULL || item->cache_uid == NULL)

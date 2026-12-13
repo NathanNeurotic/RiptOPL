@@ -122,7 +122,8 @@ with tempfile.TemporaryDirectory(prefix='ripps2-alias-') as temp:
 #define ERR_BAD_FILE -1
 #define LOG(...) ((void)0)
 struct GSTEXTURE {};
-static int findQueries, mayExistQueries, opens;
+static int findQueries, mayExistQueries, cachedQueries, opens;
+static int artIndexMayExistCached(const char *) { ++cachedQueries; return 1; }
 static char last[256];
 static int artIndexFindPicture(const char *, char *, int) { ++findQueries; return -1; }
 static int artIndexMayExist(const char *) { ++mayExistQueries; return 1; }
@@ -140,14 +141,14 @@ int main(void) {
     assert(!texDiscoverArt(nullptr, "mass1:ART/ID_BG"));
     assert(opens == 3 && !strcmp(last, "mass1:ART/ID_BG_00.png"));
     assert(!texDiscoverArt(nullptr, "mass1:ART/ID_PSBBN"));
-    assert(opens == 4 && !strcmp(last, "mass1:ART/PSBBN/ID.png") && findQueries == 0 && mayExistQueries == 4);
+    assert(opens == 4 && !strcmp(last, "mass1:ART/PSBBN/ID.png") && findQueries == 0 && mayExistQueries == 3 && cachedQueries == 1);
     assert(!texDiscoverArt(nullptr, "mmce0:ART/ID_COV"));
-    assert(findQueries == 1 && mayExistQueries == 5 && opens == 5);
+    assert(findQueries == 1 && mayExistQueries == 4 && opens == 5);
     assert(!texDiscoverArt(nullptr, "mass0:ART/ID_COV"));
     assert(!texDiscoverArt(nullptr, "mass3:/OPL/ART/ID_COV"));
-    assert(findQueries == 1 && mayExistQueries == 7 && opens == 7); // USB/exFAT skip name lookup but still query hash index
+    assert(findQueries == 1 && mayExistQueries == 4 && cachedQueries == 3 && opens == 7); // USB/exFAT skip name lookup but still query hash index
     assert(!texDiscoverArt(nullptr, "pfs0:/ART/ID_COV"));
-    assert(findQueries == 2 && mayExistQueries == 8 && opens == 8);
+    assert(findQueries == 2 && mayExistQueries == 5 && opens == 8);
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG"), "mass0:ART/SLUS_123.45_BG_00"));
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG_00"), "mass0:ART/SLUS_123.45_BG"));
     assert(!strcmp(a("pfs0:ART/SLUS_123.45_SCR"), "pfs0:ART/SLUS_123.45_SCR_00"));

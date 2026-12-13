@@ -1230,7 +1230,11 @@ static int texFindArt(GSTEXTURE *texture, const char *stem, bool caseInsensitive
 
     if (snprintf(filePath, sizeof(filePath), "%s.png", stem) >= (int)sizeof(filePath))
         return ERR_BAD_FILE;
-    if (!artIndexMayExist(filePath))
+    // Cold covers must not pay for a full ART walk. Secondary images can
+    // build the hash table, and later covers can use it without blocking.
+    const size_t len = strlen(stem);
+    const bool cover = caseInsensitive && len >= 4 && !strcasecmp(stem + len - 4, "_COV");
+    if (!(cover ? artIndexMayExistCached(filePath) : artIndexMayExist(filePath)))
         return ERR_BAD_FILE;
     return texLoad(texture, filePath);
 }

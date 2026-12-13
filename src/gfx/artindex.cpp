@@ -194,7 +194,9 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
         return slot;
     }
 
-    unsigned int *hashes = (unsigned int *)malloc(kMaxEntries * sizeof(unsigned int));
+    const bool hashOnly = !strncmp(dir, "mass", 4);
+    const int capacity = hashOnly ? kMaxHashes : kMaxEntries;
+    unsigned int *hashes = (unsigned int *)malloc(capacity * sizeof(unsigned int));
     if (hashes == NULL) {
         closedir(d);
         return slot;
@@ -203,7 +205,6 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
     // The pictures' real names (RIPPS2 build 115), so findPicture can answer for PNG in any letter case
     // on case-sensitive mounts. FAT/exFAT ("mass*") is case-insensitive and uses hash-only indexing.
     // Best effort: if either buffer cannot be had, or the names outgrow kNamesMax, the slot keeps no names.
-    const bool hashOnly = !strncmp(dir, "mass", 4);
     Pic *pics = hashOnly ? NULL : (Pic *)malloc(kMaxEntries * sizeof(Pic));
     int picCount = 0, namesUsed = 0, namesSize = 16 * 1024;
     char *names = pics != NULL ? (char *)malloc(namesSize) : NULL;
@@ -225,7 +226,7 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
         if (e->d_name[0] == '\0' || e->d_name[0] == '.')
             continue;
 
-        if (n >= kMaxEntries) {
+        if (n >= capacity) {
             overflowed = 1;
             break;
         }
@@ -253,7 +254,8 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
         }
     }
 
-    closedir(d);
+    if (closedir(d) < 0 && !readError)
+        readError = errno ? errno : EIO;
 
     if (names == NULL) {
         free(pics);
@@ -273,7 +275,7 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
     if (overflowed) {
         // A partial listing is the one thing that could make this answer "absent" about a file that
         // exists. Throw it away rather than hold a truthful-looking half-index.
-        LOG("ARTINDEX: '%s' has more than %d entries -- not indexing\n", dir, kMaxEntries);
+        LOG("ARTINDEX: '%s' has more than %d entries -- not indexing\n", dir, capacity);
         free(hashes);
         free(pics);
         free(names);
@@ -284,7 +286,7 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
     if (pics != NULL)
         qsort(pics, picCount, sizeof(Pic), &picCmp);
 
-    // Give back what the folder did not use: the buffers above are sized for kMaxEntries, so an
+    // Give back what the folder did not use: the buffers above are sized for the directory limit, so an
     // untrimmed slot holds ~64 KiB whatever the folder size. Trimmed, a slot costs what its folder
     // holds, which is what lets kSlots cover every device at once. An empty list keeps one element:
     // pics must stay non-NULL (NULL means "names not kept, probe the device"), and a POPS folder
