@@ -141,12 +141,9 @@ static int maxSize = 720 * 512 * 4;
 // COMPLETE mmceman FS RPC
 // over the shared SIO2 channel (command handshake + bulk DMA + trailer + a card-side seek/read-ahead
 // prime), and mmceman has NO read-size cap (its length field is a full 32 bits), so a big chunk is
-// served in ONE RPC. At 4 KB a ~100 KB cover cost ~25 RPCs; 32 KB serves it in ~4 -- an ~8x cut in
-// that fixed per-RPC overhead (the actual cause of slow MMCE art), moving the same bytes and keeping
-// the card's sequential read-ahead saturated. This is the same "few large reads" the in-game mmcedrv
-// block driver uses. Keep chunks at 32 KB so an abort reaches a checkpoint comfortably inside the
-// MMCE launch/theme drain budgets. A one-shot getStat+single-read is rejected for the same reason.
-constexpr int TEX_MMCE_STAGE_READ_SIZE = 32768;
+// served in fewer RPCs. Use 64 KB to halve per-RPC overhead on large 640x480 backgrounds while keeping
+// abort checkpoints comfortably inside MMCE launch/theme drain budgets.
+constexpr int TEX_MMCE_STAGE_READ_SIZE = 65536;
 
 // Hard cap on the staged payload. Legitimate art is <= a few MB even at 1080p; anything bigger is
 // corrupt or misplaced content, and letting the doubling buffer chase it would eat the 32 MB EE
@@ -178,6 +175,11 @@ typedef struct
 
 static volatile int *gTexAbortFlag;
 static int gTexAbortThreadId = -1;
+static bool gTexSio2;
+static bool gTexBackground;
+static int gTexBgThreadId = -1;
+
+constexpr int TEX_BG_MAX_W = 720, TEX_BG_MAX_H = 512;
 
 static texture_t internalDefault[TEXTURES_COUNT] = {
     {LOAD0_ICON, "load0", &load0_png},
@@ -420,10 +422,27 @@ static int texLoadAbortRequested(void)
     return gTexAbortFlag != NULL && gTexAbortThreadId == GetThreadId() && *gTexAbortFlag != 0;
 }
 
-void texSetLoadAbortFlag(volatile int *abortRequested)
+static bool texLoadIsSio2(void)
 {
+    return gTexSio2 && gTexAbortThreadId == GetThreadId();
+}
+
+static bool texLoadIsBackground(void)
+{
+    return gTexBackground && gTexBgThreadId == GetThreadId();
+}
+
+void texSetLoadAbortFlag(volatile int *abortRequested, bool sio2)
+{
+    gTexSio2 = abortRequested != NULL && sio2;
     gTexAbortFlag = abortRequested;
     gTexAbortThreadId = abortRequested != NULL ? GetThreadId() : -1;
+}
+
+void texSetLoadBackground(bool background)
+{
+    gTexBackground = background;
+    gTexBgThreadId = background ? GetThreadId() : -1;
 }
 
 static void texReadMemFunction(png_structp pngPtr, png_bytep data, png_size_t length)
@@ -768,27 +787,70 @@ static void texReadPixels8Row(GSTEXTURE *texture, png_bytep rowData, int row)
 
 static void texReadPixels24Row(GSTEXTURE *texture, png_bytep rowData, int row)
 {
-    struct pixel3
-    {
-        unsigned char r, g, b;
-    };
-    struct pixel3 *pixels = (struct pixel3 *)texture->Mem + (row * texture->Width);
+    const size_t stride = (size_t)texture->Width * 3;
+    memcpy(reinterpret_cast<u8 *>(texture->Mem) + (size_t)row * stride, rowData, stride);
+}
 
-    for (int i = 0; i < texture->Width; i++)
-        memcpy(&pixels[i], &rowData[4 * i], 3);
+static void texDitherRowTo16(GSTEXTURE *texture, png_bytep rowData, int row, bool ct24)
+{
+    static const s8 ditherMatrix[2][16] = {
+        {-4, 2, -3, 3, -2, 1, -1, -3, 3, -4, 2, 1, -1, 2, -2, 3},
+        {-4, 2, -3, 3, 0, -2, 1, -1, -3, 3, -4, 2, 1, -1, 0, -2},
+    };
+    const int width = (int)texture->Width;
+    const int channels = ct24 ? 3 : 4;
+    const s8 *ditherRow = &ditherMatrix[ct24 ? 1 : 0][(row & 3) * 4];
+    const u8 *src = rowData;
+    u16 *dst = reinterpret_cast<u16 *>(texture->Mem) + (size_t)row * width;
+
+    for (int x = 0; x < width; x++) {
+        const s8 dither = ditherRow[x & 3];
+        auto to5 = [dither](int value) -> u16 {
+            value += dither;
+            if (value > 255)
+                return 31;
+            if (value < 0)
+                return 0;
+            return static_cast<u16>(value >> 3);
+        };
+        const u16 alpha = (ct24 || src[3] >= 0x40) ? 0x8000 : 0;
+        dst[x] = alpha | (to5(src[2]) << 10) | (to5(src[1]) << 5) | to5(src[0]);
+        src += channels;
+    }
+}
+
+static void texReadPixels24To16Row(GSTEXTURE *texture, png_bytep rowData, int row)
+{
+    texDitherRowTo16(texture, rowData, row, true);
+}
+
+static void texReadPixels32To16Row(GSTEXTURE *texture, png_bytep rowData, int row)
+{
+    texDitherRowTo16(texture, rowData, row, false);
 }
 
 static void texReadPixels32Row(GSTEXTURE *texture, png_bytep rowData, int row)
 {
-    struct pixel
-    {
-        unsigned char r, g, b, a;
-    };
-    struct pixel *pixels = (struct pixel *)texture->Mem + (row * texture->Width);
+    const int width = (int)texture->Width;
+    if ((((uintptr_t)rowData) & 3) == 0) {
+        u32 *dst = reinterpret_cast<u32 *>(texture->Mem) + (size_t)row * width;
+        const u32 *src = reinterpret_cast<const u32 *>(rowData);
+        for (int i = 0; i < width; i++) {
+            const u32 px = src[i];
+            dst[i] = (px & 0x00FFFFFFu) | (((px >> 25) & 0x7Fu) << 24);
+        }
+        return;
+    }
 
-    for (int i = 0; i < texture->Width; i++) {
-        memcpy(&pixels[i], &rowData[4 * i], 3);
-        pixels[i].a = rowData[4 * i + 3] >> 1;
+    u8 *dst = reinterpret_cast<u8 *>(texture->Mem) + (size_t)row * width * 4;
+    const u8 *src = rowData;
+    for (int i = 0; i < width; i++) {
+        dst[0] = src[0];
+        dst[1] = src[1];
+        dst[2] = src[2];
+        dst[3] = src[3] >> 1;
+        dst += 4;
+        src += 4;
     }
 }
 
@@ -838,6 +900,22 @@ static int texReadData(GSTEXTURE *texture, png_structp pngPtr, png_infop infoPtr
             texPngReadRow(texture, raw + (size_t)row * rowBytes, row);
         *bufSlot = NULL;
         free(raw);
+        png_read_end(pngPtr, NULL);
+        return 0;
+    }
+
+    const size_t directStride = (texPngReadRow == &texReadPixels24Row) ? (size_t)texture->Width * 3 :
+                                (texPngReadRow == &texReadPixels8Row)  ? (size_t)texture->Width :
+                                                                         0;
+    if (directStride != 0 && (size_t)rowBytes == directStride) {
+        u8 *dst = reinterpret_cast<u8 *>(texture->Mem);
+        for (int row = 0; row < texture->Height; row++) {
+            if (texLoadAbortRequested()) {
+                texFree(texture);
+                return ERR_LOAD_ABORTED;
+            }
+            png_read_row(pngPtr, dst + (size_t)row * directStride, NULL);
+        }
         png_read_end(pngPtr, NULL);
         return 0;
     }
@@ -1059,17 +1137,28 @@ static int texLoadAll(GSTEXTURE *texture, const char *filePath, int texId, const
     // png_read_image, introduced with the streamed row decode.
     int pngPasses = png_set_interlace_handling(pngPtr);
 
-    png_set_filler(pngPtr, 0xff, PNG_FILLER_AFTER);
     png_read_update_info(pngPtr, infoPtr);
 
+    const bool directBg16 = texLoadIsBackground() && rmUse16BitArt() &&
+                            texture->Width <= TEX_BG_MAX_W && texture->Height <= TEX_BG_MAX_H;
     switch (png_get_color_type(pngPtr, infoPtr)) {
         case PNG_COLOR_TYPE_RGB_ALPHA:
-            texture->PSM = GS_PSM_CT32;
-            texPngReadRow = &texReadPixels32Row;
+            if (directBg16) {
+                texture->PSM = GS_PSM_CT16S;
+                texPngReadRow = &texReadPixels32To16Row;
+            } else {
+                texture->PSM = GS_PSM_CT32;
+                texPngReadRow = &texReadPixels32Row;
+            }
             break;
         case PNG_COLOR_TYPE_RGB:
-            texture->PSM = GS_PSM_CT24;
-            texPngReadRow = &texReadPixels24Row;
+            if (directBg16) {
+                texture->PSM = GS_PSM_CT16S;
+                texPngReadRow = &texReadPixels24To16Row;
+            } else {
+                texture->PSM = GS_PSM_CT24;
+                texPngReadRow = &texReadPixels24Row;
+            }
             break;
         case PNG_COLOR_TYPE_PALETTE:
             png_get_PLTE(pngPtr, infoPtr, &pngTexture.palette, &pngTexture.numPalette);
@@ -1134,8 +1223,6 @@ int texLoadFromMemory(GSTEXTURE *texture, const void *buf, u32 size)
     return texLoadAll(texture, NULL, -1, buf, size);
 }
 
-constexpr int TEX_BG_MAX_W = 720, TEX_BG_MAX_H = 512;
-
 void texPrepareArtForDisplay(GSTEXTURE *texture, int background)
 {
     if (!background || !rmUse16BitArt() || (texture->PSM != GS_PSM_CT24 && texture->PSM != GS_PSM_CT32))
@@ -1164,22 +1251,29 @@ void texPrepareArtForDisplay(GSTEXTURE *texture, int background)
         const u8 *src = reinterpret_cast<const u8 *>(texture->Mem);
         u8 *dst = reinterpret_cast<u8 *>(pixels);
         for (int y = 0; y < outH; y++) {
-            float sy = (y + 0.5f) * srcH / outH - 0.5f;
-            if (sy < 0.0f)
-                sy = 0.0f;
-            int y0 = static_cast<int>(floorf(sy)), y1 = y0 + 1 < srcH ? y0 + 1 : srcH - 1;
-            float fy = sy - y0;
+            long long sy = ((long long)y * 2 + 1) * srcH * 32768LL / outH - 32768LL;
+            if (sy < 0)
+                sy = 0;
+            int y0 = static_cast<int>(sy >> 16);
+            int y1 = y0 + 1 < srcH ? y0 + 1 : srcH - 1;
+            unsigned int fy = static_cast<unsigned int>(sy & 0xFFFF);
             for (int x = 0; x < outW; x++) {
-                float sx = (x + 0.5f) * srcW / outW - 0.5f;
-                if (sx < 0.0f)
-                    sx = 0.0f;
-                int x0 = static_cast<int>(floorf(sx)), x1 = x0 + 1 < srcW ? x0 + 1 : srcW - 1;
-                float fx = sx - x0;
+                long long sx = ((long long)x * 2 + 1) * srcW * 32768LL / outW - 32768LL;
+                if (sx < 0)
+                    sx = 0;
+                int x0 = static_cast<int>(sx >> 16);
+                int x1 = x0 + 1 < srcW ? x0 + 1 : srcW - 1;
+                unsigned int fx = static_cast<unsigned int>(sx & 0xFFFF);
+                const u8 *r00 = &src[(y0 * srcW + x0) * channels];
+                const u8 *r01 = &src[(y0 * srcW + x1) * channels];
+                const u8 *r10 = &src[(y1 * srcW + x0) * channels];
+                const u8 *r11 = &src[(y1 * srcW + x1) * channels];
+                u8 *outPx = &dst[(y * outW + x) * channels];
                 for (int c = 0; c < channels; c++) {
-                    float top = src[(y0 * srcW + x0) * channels + c] * (1.0f - fx) + src[(y0 * srcW + x1) * channels + c] * fx;
-                    float bottom = src[(y1 * srcW + x0) * channels + c] * (1.0f - fx) + src[(y1 * srcW + x1) * channels + c] * fx;
-                    int value = static_cast<int>((top * (1.0f - fy) + bottom * fy) + 0.5f);
-                    dst[(y * outW + x) * channels + c] = static_cast<u8>(value);
+                    unsigned int top = r00[c] * (65536u - fx) + r01[c] * fx;
+                    unsigned int bottom = r10[c] * (65536u - fx) + r11[c] * fx;
+                    unsigned long long value = (unsigned long long)top * (65536u - fy) + (unsigned long long)bottom * fy + (1ULL << 31);
+                    outPx[c] = static_cast<u8>(value >> 32);
                 }
             }
         }
@@ -1222,23 +1316,30 @@ void texPrepareArtForDisplay(GSTEXTURE *texture, int background)
 
 // One PNG art name without extension. Use the device's actual case when indexed and
 // case-sensitive; otherwise check the RAM directory index before issuing one .png lookup.
-static int texFindArt(GSTEXTURE *texture, const char *stem, bool caseInsensitive)
+// SIO2 mass devices (MX4SIO) skip directory indexing to avoid blocking the pad bus.
+static int texFindArt(GSTEXTURE *texture, const char *stem, bool caseInsensitive, bool skipIndex)
 {
     char filePath[256];
-    int found = caseInsensitive ? -1 : artIndexFindPicture(stem, filePath, sizeof(filePath));
-    if (found == 0)
-        return ERR_BAD_FILE;
-    if (found == 1)
-        return texLoad(texture, filePath);
+    if (!skipIndex) {
+        int found = caseInsensitive ? -1 : artIndexFindPicture(stem, filePath, sizeof(filePath));
+        if (found == 0)
+            return ERR_BAD_FILE;
+        if (found == 1)
+            return texLoadAbortRequested() ? ERR_LOAD_ABORTED : texLoad(texture, filePath);
+    }
 
     if (snprintf(filePath, sizeof(filePath), "%s.png", stem) >= (int)sizeof(filePath))
         return ERR_BAD_FILE;
-    // Cold covers must not pay for a full ART walk. Secondary images can
-    // build the hash table, and later covers can use it without blocking.
-    const size_t len = strlen(stem);
-    const bool cover = caseInsensitive && len >= 4 && !strcasecmp(stem + len - 4, "_COV");
-    if (!(cover ? artIndexMayExistCached(filePath) : artIndexMayExist(filePath)))
-        return ERR_BAD_FILE;
+    if (!skipIndex) {
+        // Cold covers must not pay for a full ART walk. Secondary images can
+        // build the hash table, and later covers can use it without blocking.
+        const size_t len = strlen(stem);
+        const bool cover = caseInsensitive && len >= 4 && !strcasecmp(stem + len - 4, "_COV");
+        if (!(cover ? artIndexMayExistCached(filePath) : artIndexMayExist(filePath)))
+            return ERR_BAD_FILE;
+        if (texLoadAbortRequested())
+            return ERR_LOAD_ABORTED;
+    }
     return texLoad(texture, filePath);
 }
 
@@ -1275,9 +1376,11 @@ int texArtAlias(const char *stem, char *out, int outSize)
 // this; theme images stay on texDiscoverLoad's single .png probe.
 int texDiscoverArt(GSTEXTURE *texture, const char *path)
 {
-    // All massN: devices use FAT/exFAT (case-insensitive), so hash-only ArtIndex answers
-    // misses in RAM without keeping picture name strings; open() runs only for files that may exist.
-    const bool caseInsensitive = !strncmp(path, "mass", 4);
+    // Both massN: and mmceN: use FAT/exFAT (case-insensitive), so hash-only ArtIndex answers
+    // misses in RAM without keeping picture name strings. All SIO2 devices (MX4SIO and MMCE)
+    // skip directory indexing completely so a large ART folder never stalls the pad bus.
+    const bool caseInsensitive = !strncmp(path, "mass", 4) || !strncmp(path, "mmce", 4);
+    const bool skipIndex = texLoadIsSio2();
     char filePath[256];
     int result;
 
@@ -1292,14 +1395,14 @@ int texDiscoverArt(GSTEXTURE *texture, const char *path)
         if (snprintf(filePath, sizeof(filePath), "%.*s%c" ART_PSBBN_SUFFIX "%c%.*s", dirLen, path, *base, *base, (int)(len - tail - dirLen - 1), base + 1) >=
             (int)sizeof(filePath))
             return ERR_BAD_FILE;
-        result = texFindArt(texture, filePath, caseInsensitive);
+        result = texFindArt(texture, filePath, caseInsensitive, skipIndex);
         return (result >= 0) ? 0 : result;
     }
-    result = texFindArt(texture, path, caseInsensitive);
+    result = texFindArt(texture, path, caseInsensitive, skipIndex);
     if (result != ERR_BAD_FILE || texLoadAbortRequested())
         return (result >= 0) ? 0 : result;
-    if (texArtAlias(path, filePath, sizeof(filePath)))
-        result = texFindArt(texture, filePath, caseInsensitive);
+    if (!skipIndex && texArtAlias(path, filePath, sizeof(filePath)))
+        result = texFindArt(texture, filePath, caseInsensitive, skipIndex);
     return (result >= 0) ? 0 : result;
 }
 
@@ -1322,8 +1425,9 @@ int texDiscoverLoad(GSTEXTURE *texture, const char *path, int texId)
     // then the POPS folder), which is why that page was the slowest of all.
     //
     // Only ever skips work: artIndexMayExist returns 1 for anything it is not certain about, so the
-    // worst case is exactly the behaviour that was here before.
-    if (!artIndexMayExist(filePath)) {
+    // worst case is exactly the behaviour that was here before. SIO2 devices (MX4SIO and MMCE) skip
+    // directory indexing so a slow directory walk cannot stall the pad bus.
+    if (!texLoadIsSio2() && !artIndexMayExist(filePath)) {
         LOG("texDiscoverLoad: '%s' absent per directory index (no device access)\n", filePath);
         return ERR_BAD_FILE;
     }

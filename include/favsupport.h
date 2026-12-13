@@ -76,9 +76,10 @@ public:
         return pending;
     }
 
-    // In-memory array lifecycle. clear() NULLs array_/count_ before the rebuild's first blocking
-    // point, so a GUI-thread scan started around a rebuild hits the live()==false guard.
+    // In-memory array lifecycle. publish() atomically swaps array_/count_ under host::ui().lock()
+    // before freeing the old rows, so GUI-thread scans never observe a cleared/torn store mid-rebuild.
     void clear();
+    void publish(fav_rec_t *rows, int n);
     // Single append pass over freshly-read raw records: resolve each against its source, filter
     // by the FAV page's L3 shelf, and append the survivors. Returns the new count. Never clears
     // or appends the submenu -- the caller's deferred driver does that from the count.

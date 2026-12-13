@@ -424,8 +424,8 @@ int bdmUpdateDeviceData(item_list_t *itemList)
         // Make the menu item visible.
         if (itemList->owner != NULL) {
             LOG("bdmUpdateDeviceData: setting device %d visible\n", itemList->mode);
-            ((opl_io_module_t *)itemList->owner)->menuItem.visible = 1;
             host::app().moduleUpdateMenu(itemList->mode, 0, 0);
+            ((opl_io_module_t *)itemList->owner)->menuItem.visible = 1;
             host::app().bootPageArrived(itemList->mode);
         }
 

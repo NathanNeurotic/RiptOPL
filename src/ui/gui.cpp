@@ -259,6 +259,7 @@ void Gui::handleOp(struct gui_update_t *item)
             if (item->submenu.selected) { // restore cursor or select the remembered last-played game
                 item->menu.menu->current = result;
                 item->menu.menu->pagestart = result;
+                item->menu.menu->page_gen = 0;
                 item->menu.menu->remindLast = 1;
 
                 // Last Played Auto Start
@@ -301,6 +302,7 @@ void Gui::handleOp(struct gui_update_t *item)
                 item->menu.menu->current = item->menu.menu->submenu;
 
             item->menu.menu->pagestart = item->menu.menu->current;
+            item->menu.menu->page_gen = 0;
             break;
 
         case GUI_OP_ADD_HINT:

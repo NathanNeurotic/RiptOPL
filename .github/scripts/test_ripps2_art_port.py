@@ -34,25 +34,38 @@ with tempfile.TemporaryDirectory(prefix='ripps2-art-') as temp:
     (t / 'include/ioman.h').write_text('#define LOG(...) ((void)0)\n')
     (t / 'kernel.h').write_text(r'''
 #include <dirent.h>
+#include <time.h>
 static inline int GetThreadId(void) { return 7; }
 static inline void DIntr(void) {}
 static inline void EIntr(void) {}
-extern int sweeps;
-extern bool invalidateDuringSweep;
+extern int sweeps, readsCount, abortAfterReads, clockCalls;
+extern volatile int abortFlag;
+extern bool invalidateDuringSweep, slowSweep;
 void artIndexInvalidate();
+static inline clock_t artTestClock(void) {
+    if (!slowSweep)
+        return (clock_t)0;
+    return (++clockCalls == 1) ? (clock_t)0 : (clock_t)(2000ULL * CLOCKS_PER_SEC / 1000ULL);
+}
 static inline DIR *artTestOpen(const char *path) {
     ++sweeps;
+    readsCount = 0;
     if (!strncmp(path, "mass0:", 6))
         path += 6;
     return opendir(path);
 }
 static inline dirent *artTestRead(DIR *dir) {
+    ++readsCount;
     if (invalidateDuringSweep) {
         invalidateDuringSweep = false;
         artIndexInvalidate();
     }
+    if (abortAfterReads > 0 && readsCount >= abortAfterReads) {
+        abortFlag = 1;
+    }
     return readdir(dir);
 }
+#define clock artTestClock
 #define opendir artTestOpen
 #define readdir artTestRead
 ''')
@@ -61,13 +74,18 @@ static inline dirent *artTestRead(DIR *dir) {
     for name in ('Slus_123.45_cov.PNG', 'SLUS_111.11_COV.jpg', 'SLUS_999.99_COV.jpg', 'SLUS_999.99_COV.png', 'SLES_500.00_BG_00.jpeg',
                  'SCUS_111.11_COV.txt', 'SCUS_222.22_COV.png.bak', 'readme.txt', 'Slus_123.45_Bgm.OGG'):
         (art / name).write_text('x')
+    slow = t / 'SLOW'
+    slow.mkdir()
+    for idx in range(70):
+        (slow / f'GAME_{idx:03d}_COV.png').write_text('x')
     (t / 'main.cpp').write_text(r'''
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 #include "include/artindex.h"
-int sweeps;
-bool invalidateDuringSweep;
+int sweeps, readsCount, abortAfterReads, clockCalls;
+volatile int abortFlag;
+bool invalidateDuringSweep, slowSweep;
 int main(void) {
     char out[256];
     const char *absentBgm = "ART/SLUS_000.00_BGM.ogg";
@@ -112,6 +130,30 @@ int main(void) {
     const int afterScoped = sweeps;
     assert(artIndexMayExist("mass0:ART/SLUS_000.00_COV.png") == 0 && sweeps == afterScoped + 1);
     assert(artIndexMayExist(absentBgm) == 0 && sweeps == afterScoped + 1);
+
+    /* Abort flag stops a sweep early without counting a failure or keeping an unusable slot. */
+    unsigned int failedBefore = 0;
+    artIndexDebug(nullptr, nullptr, &failedBefore);
+    artIndexSetAbortFlag(&abortFlag);
+    abortAfterReads = 2;
+    const int abortSweeps = sweeps;
+    assert(artIndexMayExist("SLOW/MISSING.png") == 1 && sweeps == abortSweeps + 1 && readsCount == 2);
+    unsigned int failedAfterAbort = 0;
+    artIndexDebug(nullptr, nullptr, &failedAfterAbort);
+    assert(failedAfterAbort == failedBefore);
+    abortAfterReads = 0;
+    abortFlag = 0;
+    artIndexSetAbortFlag(nullptr);
+
+    /* Wall-clock timeout stops a slow sweep and pins the invalid slot so it does not re-sweep. */
+    slowSweep = true;
+    const int slowSweeps = sweeps;
+    assert(artIndexMayExist("SLOW/MISSING.png") == 1 && sweeps == slowSweeps + 1);
+    unsigned int failedAfterTimeout = 0;
+    artIndexDebug(nullptr, nullptr, &failedAfterTimeout);
+    assert(failedAfterTimeout == failedBefore + 1);
+    assert(artIndexMayExist("SLOW/MISSING.png") == 1 && sweeps == slowSweeps + 1);
+    slowSweep = false;
     return 0;
 }
 ''')
@@ -131,14 +173,17 @@ with tempfile.TemporaryDirectory(prefix='ripps2-alias-') as temp:
 #include <strings.h>
 #define ART_PSBBN_SUFFIX "PSBBN"
 #define ERR_BAD_FILE -1
+#define ERR_LOAD_ABORTED -8
 #define LOG(...) ((void)0)
 struct GSTEXTURE {};
 static int findQueries, mayExistQueries, cachedQueries, opens;
+static bool sio2Load;
 static int artIndexMayExistCached(const char *) { ++cachedQueries; return 1; }
 static char last[256];
 static int artIndexFindPicture(const char *, char *, int) { ++findQueries; return -1; }
 static int artIndexMayExist(const char *) { ++mayExistQueries; return 1; }
 static bool texLoadAbortRequested() { return false; }
+static bool texLoadIsSio2() { return sio2Load; }
 static int texLoad(GSTEXTURE *, const char *path) {
     ++opens;
     strcpy(last, path);
@@ -154,12 +199,19 @@ int main(void) {
     assert(!texDiscoverArt(nullptr, "mass1:ART/ID_PSBBN"));
     assert(opens == 4 && !strcmp(last, "mass1:ART/PSBBN/ID.png") && findQueries == 0 && mayExistQueries == 3 && cachedQueries == 1);
     assert(!texDiscoverArt(nullptr, "mmce0:ART/ID_COV"));
-    assert(findQueries == 1 && mayExistQueries == 4 && opens == 5);
+    assert(findQueries == 0 && mayExistQueries == 3 && cachedQueries == 2 && opens == 5);
     assert(!texDiscoverArt(nullptr, "mass0:ART/ID_COV"));
     assert(!texDiscoverArt(nullptr, "mass3:/OPL/ART/ID_COV"));
-    assert(findQueries == 1 && mayExistQueries == 4 && cachedQueries == 3 && opens == 7); // USB/exFAT skip name lookup but still query hash index
+    assert(findQueries == 0 && mayExistQueries == 3 && cachedQueries == 4 && opens == 7); // FAT/exFAT skip name lookup but still query hash index
     assert(!texDiscoverArt(nullptr, "pfs0:/ART/ID_COV"));
-    assert(findQueries == 2 && mayExistQueries == 5 && opens == 8);
+    assert(findQueries == 1 && mayExistQueries == 4 && opens == 8);
+    /* SIO2 devices (MX4SIO and MMCE) skip ArtIndex and OPLM alias double-probes so misses cost one open. */
+    sio2Load = true;
+    assert(texDiscoverArt(nullptr, "mass1:ART/ID_BG") == ERR_BAD_FILE);
+    assert(opens == 9 && findQueries == 1 && mayExistQueries == 4 && cachedQueries == 4);
+    assert(!texDiscoverArt(nullptr, "mmce0:ART/ID_COV"));
+    assert(opens == 10 && findQueries == 1 && mayExistQueries == 4 && cachedQueries == 4);
+    sio2Load = false;
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG"), "mass0:ART/SLUS_123.45_BG_00"));
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG_00"), "mass0:ART/SLUS_123.45_BG"));
     assert(!strcmp(a("pfs0:ART/SLUS_123.45_SCR"), "pfs0:ART/SLUS_123.45_SCR_00"));
@@ -179,7 +231,7 @@ int main(void) {
 print('ok   OPL Manager names: _BG <-> _BG_00, _SCR <-> _SCR_00, _SCR2 <-> _SCR_01, ART folders only')
 
 discover = function(tex, 'int texDiscoverArt(')
-assert discover.index('texFindArt(texture, path, caseInsensitive)') < discover.index('texArtAlias(path'), 'alias must come after the asked-for name'
+assert discover.index('texFindArt(texture, path, caseInsensitive') < discover.index('texArtAlias(path'), 'alias must come after the asked-for name'
 find = function(tex, 'static int texFindArt(')
 assert 'artIndexFindPicture(' in find and '"%s.png"' in find and '.jpg' not in find and '.jpeg' not in find
 assert 'alignas(64) unsigned char buffer[4096]' in tex

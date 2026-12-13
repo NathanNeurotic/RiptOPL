@@ -26,14 +26,10 @@
 extern void *_gp;
 
 // Art thread priority. LOWER NUMBER WINS on the EE. BGM playback/decode are 30/31 (sound.c), the
-// GUI/pad thread is 31 (opl.c), and the shared io worker is 32 (ioman.c). 72 (0x48) puts art below
-// every one of them: it can never take the CPU from input, config work, list rebuilds, or audio.
-constexpr int ART_THREAD_PRIORITY = 72;
-
-// ...and lower still while reading anything on SIO2. EE priority does not speed up or slow down a
-// thread blocked in an IOP RPC, so this buys nothing on the device read itself -- what it protects
-// is the PNG DECODE that follows, which is tens of ms of pure EE work on the pad's own bus.
-constexpr int ART_SIO2_LOAD_PRIORITY = 90;
+// GUI/pad thread is 31 (opl.c) or 2 in HIRES, and the shared io worker is 32 (ioman.c). 34 puts
+// art just below them so it never preempts input, audio, or foreground I/O, while keeping decodes
+// responsive on normal CPUs.
+constexpr int ART_THREAD_PRIORITY = 34;
 
 // Matches ioman's worker stack. The identical libpng decode runs on that stack today, so this is a
 // measured size rather than a guess. .bss only; it adds nothing to the ELF.
@@ -759,24 +755,19 @@ static void cacheLoadImage(load_image_request_t *req)
     // inside a single read on that device and the queue was never the story.
     clock_t loadStart = clock();
 
-    // SIO2 PRIORITY BRACKET, around the load ONLY and restored before the publish. A thread still at
-    // 90 when it touches anything the GUI also touches is the inversion this design exists to avoid.
-    // EE priority neither speeds nor slows a thread blocked in an IOP RPC, so this buys nothing on
-    // the device read -- what it protects is the PNG DECODE, tens of ms of pure EE work happening
-    // while the pad is being polled over the very same bus.
-    int sio2Bracket = req->sio2;
-    if (sio2Bracket)
-        ChangeThreadPriority(gArtW.threadId, ART_SIO2_LOAD_PRIORITY);
+    const char *artSuffix = req->cache->suffix();
+    const bool isBg = artSuffix != NULL && strcmp(artSuffix, "BG") == 0;
 
     setArtStage("png");
-    texSetLoadAbortFlag(&req->abortRequested);
+    texSetLoadAbortFlag(&req->abortRequested, req->sio2 != 0);
+    texSetLoadBackground(isBg);
+    artIndexSetAbortFlag(&req->abortRequested);
 
     // Cover Art PSBBN: the game's square PSBBN Art Database picture first (ART/PSBBN/<id>), ahead of an archive's
     // cover; a game with none there gets its Normal cover below. The source builds "<folder>/<id>_PSBBN" and
     // texDiscoverArt reads it as "<folder>/PSBBN/<id>". Only a picture that is NOT THERE (ERR_BAD_FILE) falls back:
     // a read fault or an abort ends the load with that result, so the cover is asked for again as any failed read is,
     // instead of the Normal lookup's absence parking it as missing.
-    const char *artSuffix = req->cache->suffix();
     int fallBack = 1;
     if (gCoverArt == COVER_ART_PSBBN && req->cache->isPrefixRelative() && artSuffix != NULL && !strcmp(artSuffix, "COV")) {
         static char psbbnSuffix[] = ART_PSBBN_SUFFIX;
@@ -804,10 +795,9 @@ static void cacheLoadImage(load_image_request_t *req)
         result = gsOf(handler)->image(handler, req->cache->prefix(), req->cache->isPrefixRelative(), req->value, req->cache->suffix(), &staged, GS_PSM_CT24);
     }
 
+    artIndexSetAbortFlag(NULL);
+    texSetLoadBackground(false);
     texSetLoadAbortFlag(NULL);
-
-    if (sio2Bracket)
-        ChangeThreadPriority(gArtW.threadId, ART_THREAD_PRIORITY);
 
     // ABANDONED WHILE WE WERE IN THE READ. cacheEnd() gave up waiting for this thread and deinit has
     // carried on without us -- devices are being unmounted, supports torn down, the theme freed.
@@ -830,9 +820,8 @@ static void cacheLoadImage(load_image_request_t *req)
     }
 
     if (result >= 0) {
-        const char *suffix = req->cache->suffix();
         setArtStage("cvt");
-        texPrepareArtForDisplay(&staged, suffix != NULL && strcmp(suffix, "BG") == 0);
+        texPrepareArtForDisplay(&staged, isBg);
     }
 
     // clock() is microseconds here; the elapsed form is single-wrap safe.

@@ -109,6 +109,27 @@ int main(void)
     snprintf(prefixBuf, sizeof(prefixBuf), "dev/");
     assert(hiddenSet(&dev, 0, "Alpha", 1) == 1);
 
+    /* 1b. Batch manager API (hiddenHasPrefix, hiddenCopyEntries, hiddenApplyChanges, non-ENOENT preserve) */
+    assert(hiddenHasPrefix(&dev) && !hiddenHasPrefix(&net) && !hiddenHasPrefix(&fav) && !hiddenHasPrefix(&app));
+    hidden_entry_t snapshot[8];
+    assert(hiddenCopyEntries(&dev, snapshot, 8) == 1 && !strcmp(snapshot[0].name, "Alpha") && snapshot[0].ps1 == 0 && snapshot[0].hidden == 1);
+    /* Re-applying failure (missing prefix) rolls back in-memory list and keeps existing entries intact. */
+    snprintf(prefixBuf, sizeof(prefixBuf), "missing/");
+    hidden_entry_t batch[2] = {};
+    strcpy(batch[0].name, "Alpha"); batch[0].ps1 = 0; batch[0].hidden = 0;
+    strcpy(batch[1].name, "Beta"); batch[1].ps1 = 1; batch[1].hidden = 1;
+    assert(hiddenApplyChanges(&dev, batch, 2) == 0);
+    snprintf(prefixBuf, sizeof(prefixBuf), "dev/");
+    assert(hiddenHas(&dev, 0, "Alpha") && !hiddenHas(&dev, 1, "Beta"));
+    /* Batch commit succeeds cleanly when writable. */
+    assert(hiddenApplyChanges(&dev, batch, 2) == 1);
+    assert(!hiddenHas(&dev, 0, "Alpha") && hiddenHas(&dev, 1, "Beta"));
+    assert(!strcmp(slurp("dev/hidden.txt"), "1\tBeta\n"));
+    /* Restore Alpha hidden, Beta visible for section 2 row tests. */
+    batch[0].hidden = 1; batch[1].hidden = 0;
+    assert(hiddenApplyChanges(&dev, batch, 2) == 1);
+    assert(hiddenHas(&dev, 0, "Alpha") && !hiddenHas(&dev, 1, "Beta"));
+
     /* 2. rows */
     item_list_t *src;
     int ps1;

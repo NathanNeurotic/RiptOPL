@@ -12,6 +12,8 @@ constexpr int HIDDEN_NAME_MAX = 256;
 extern int gShowHidden; // Settings: list hidden games anyway, so they can be shown again
 
 void hiddenInit(void);
+// 1 when the source's mode and mount can keep a hidden.txt list.
+int hiddenHasPrefix(item_list_t *source);
 // The source's list was read again (I/O thread): read its hidden list again too. source is the
 // real list (a module's support), never a proxy copy.
 void hiddenReload(item_list_t *source);
@@ -20,6 +22,19 @@ int hiddenHas(item_list_t *source, int ps1, const char *name);
 // Adds (hide = 1) or removes a game. 1 saved, 0 the list could not be written, -1 the source keeps
 // no list. The caller rebuilds the pages (menusys.cpp hiddenRefresh).
 int hiddenSet(item_list_t *source, int ps1, const char *name, int hide);
+
+typedef struct
+{
+    char name[HIDDEN_NAME_MAX];
+    unsigned char ps1;
+    unsigned char hidden;
+} hidden_entry_t;
+
+// Copy the source's hidden entries (loading if needed). Returns copied count (>= 0), or -1 if no list.
+int hiddenCopyEntries(item_list_t *source, hidden_entry_t *out, int maxCount);
+// Reload hidden.txt, apply all hide/unhide changes in memory, and write once with rollback on failure.
+// Returns 1 saved, 0 read/write error, -1 if the source keeps no list.
+int hiddenApplyChanges(item_list_t *source, const hidden_entry_t *changes, int count);
 
 // Row helpers, defined in src/ui/menusys.cpp beside the menus that use them.
 // 1 when this row of a page (device page or Favourites/All Games) is a hidden game.

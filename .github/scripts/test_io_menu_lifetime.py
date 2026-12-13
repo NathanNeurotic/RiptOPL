@@ -48,7 +48,7 @@ static int SignalSema(int id) {
 enum { GUI_OP_APPEND_MENU = 1 };
 struct Row { int isFolder, lastPlayed, raBadged, favourited; char *raText; };
 struct Entry { Row item; };
-struct Menu { Entry *last, *submenu, *current, *pagestart; int remindLast; };
+struct Menu { Entry *last, *submenu, *current, *pagestart; int remindLast; unsigned int page_gen; };
 struct Update {
     struct { Menu *menu; Entry **subMenu; } menu;
     struct { int icon_id; char *text; int id, text_id, isFolder, lastPlayed, raBadged, favourited, selected, autoStart; char *raText; } submenu;
@@ -77,7 +77,7 @@ int main() {
     assert(q.pendingCount() == 2 && !locked);
     mutate = false; assert(q.pendingCount() == 2 && !locked);
     q.head_ = nullptr; assert(q.pendingCount() == 0 && !locked);
-    Menu menu{&oldEntry, &oldEntry, &oldEntry, &oldEntry, 0};
+    Menu menu{&oldEntry, &oldEntry, &oldEntry, &oldEntry, 0, 5};
     Entry *rows = &oldEntry;
     Update item{{&menu, &rows}, {0, nullptr, 7, 0, 1, 0, 1, 0, 1, 1, nullptr}};
     item.submenu.raText = strdup("RA Game");
@@ -90,9 +90,9 @@ int main() {
 #endif
     item.submenu.raText = nullptr;
     assert(menu.last == &oldEntry && menu.submenu == &oldEntry);
-    assert(menu.current == &oldEntry && menu.pagestart == &oldEntry);
+    assert(menu.current == &oldEntry && menu.pagestart == &oldEntry && menu.page_gen == 5);
     assert(!menu.remindLast && DisableCron == 1);
-    menu = {nullptr, nullptr, nullptr, nullptr, 0}; rows = nullptr;
+    menu = {nullptr, nullptr, nullptr, nullptr, 0, 5}; rows = nullptr;
     appendRow(&item);
     assert(appendFrom == &rows); // an empty list is started through its head
     assert(!menu.last && !menu.submenu && !menu.current && !menu.pagestart);
@@ -102,7 +102,7 @@ int main() {
     fail = false; appendRow(&item);
     assert(appendFrom == &rows);
     assert(menu.last == &newEntry && menu.submenu == &newEntry);
-    assert(menu.current == &newEntry && menu.pagestart == &newEntry);
+    assert(menu.current == &newEntry && menu.pagestart == &newEntry && menu.page_gen == 0);
     assert(menu.remindLast && DisableCron == 0 && newEntry.item.isFolder);
 #ifdef RETROACHIEVEMENTS
     assert(newEntry.item.raBadged && newEntry.item.raText == snapshot && frees == 1); // ownership moves to the row
@@ -127,3 +127,14 @@ with tempfile.TemporaryDirectory() as directory:
 queue_cpp = (ROOT / "src/ui/guiqueue.cpp").read_text(encoding="utf-8")
 enqueue = function(queue_cpp, "int DeferredOpQueue::enqueue(")
 assert "malloc(" not in enqueue and "free(" not in enqueue
+
+# Tab icon/title updates on moduleUpdateMenuInternal (before scan finishes) and page_gen reset on GUI_OP_SORT.
+opl_cpp = (ROOT / "src/app/opl.cpp").read_text(encoding="utf-8")
+mod_upd = function(opl_cpp, "void moduleUpdateMenuInternal(opl_io_module_t *mod, int themeChanged, int langChanged)\n{")
+assert "gsOf(mod->support)->iconId(mod->support)" in mod_upd
+assert "gsOf(mod->support)->textId(mod->support)" in mod_upd
+sort_case = gui[gui.index("case GUI_OP_SORT:"):gui.index("case GUI_OP_ADD_HINT:")]
+assert "item->menu.menu->page_gen = 0;" in sort_case
+bdm_dev = (ROOT / "src/sources/bdmdevices.cpp").read_text(encoding="utf-8")
+bdm_publish = bdm_dev[bdm_dev.index("// Make the menu item visible."):]
+assert bdm_publish.index("host::app().moduleUpdateMenu(itemList->mode, 0, 0);") < bdm_publish.index("((opl_io_module_t *)itemList->owner)->menuItem.visible = 1;")

@@ -117,6 +117,14 @@ public:
     int removeByIdAndText(int, int, const char *, int) { removes++; return saveOk; }
     bool validIndex(int id) const { return array_ != NULL && id >= 0 && id < count_; }
     int gatherPass(fav_rec_t *out, int cap, int shelf);
+    void publish(fav_rec_t *rows, int n) {
+        if (array_ != NULL) {
+            for (int i = 0; i < count_; i++) { free(array_[i].text); free(array_[i].display); }
+            free(array_);
+        }
+        array_ = rows;
+        count_ = n;
+    }
     fav_rec_t *array_ = NULL;
     int count_ = 0;
 };

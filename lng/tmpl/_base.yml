@@ -2085,6 +2085,27 @@ gui_strings:
   string: "Show Hidden Games"
 - label: HINT_SHOW_HIDDEN_GAMES
   string: "Lists the games hidden with Hide Game, so one can be shown again from its menu. Each device keeps its own hidden.txt."
+- comment: Start menu item that opens the checklist of hidden games.
+  label: MANAGE_HIDDEN_GAMES
+  string: "Manage Hidden Games"
+- comment: Shown when the selected device has no games available to manage.
+  label: HIDDEN_MANAGER_EMPTY
+  string: "No games available to hide on this source."
+- comment: Toast after saving changes in Manage Hidden Games. %d is the number of hidden games.
+  label: HIDDEN_MANAGER_SAVED
+  string: "Hidden games updated (%d hidden)"
+- comment: Asked when leaving Manage Hidden Games with unsaved toggles.
+  label: HIDDEN_MANAGER_SAVE_PROMPT
+  string: "Save changes to hidden games?"
+- comment: Button hint for toggling a row in Manage Hidden Games.
+  label: HIDDEN_MANAGER_TOGGLE
+  string: "Toggle"
+- comment: Button hint for saving in Manage Hidden Games.
+  label: HIDDEN_MANAGER_SAVE
+  string: "Save"
+- comment: Subtitle counter in Manage Hidden Games (%d hidden of %d total).
+  label: HIDDEN_MANAGER_COUNT
+  string: "%d / %d hidden"
 - comment: First of the two questions before a game is deleted. %s is the game's name, then the numbers of files that go.
   label: DELETE_GAME_PLAN
   string: "Delete %s? Goes: %d game file(s), %d settings file(s), %d art image(s) and %d cheat file(s). Kept: its VMC saves."

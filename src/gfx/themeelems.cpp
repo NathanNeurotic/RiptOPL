@@ -1474,8 +1474,8 @@ bool thmPrepareInfoArtwork(const theme_elems_t *family, struct menu_list *menu, 
     if (startup == NULL || startup[0] == '\0')
         return false;
 
-    // Request screenshots first with priority; start the full-screen Info BG only after they settle.
-    bool scrPending = false;
+    // Request screenshots first with priority (pushFront), then queue Info BG (push back)
+    // right away so it begins after screenshots without stalling behind missing-screenshot gaps.
     for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
         mutable_image_t *image = viewArtwork(elem, menu, row, true);
         if (image == NULL || image->cache->userId() < 0 || image->cache->userId() >= row->item.cache_count)
@@ -1483,20 +1483,16 @@ bool thmPrepareInfoArtwork(const theme_elems_t *family, struct menu_list *menu, 
         const char *suffix = image->cache->suffix();
         if (suffix == NULL || strncmp(suffix, "SCR", 3) != 0)
             continue;
-        GSTEXTURE *texture = getGameImageTextureEx(image->cache, list, &row->item, 1);
-        if (texture == NULL && !image->cache->isKnownAbsent(row->item.cache_id[image->cache->userId()], row->item.cache_uid[image->cache->userId()]))
-            scrPending = true;
+        getGameImageTextureEx(image->cache, list, &row->item, 1);
     }
-    if (!scrPending) {
-        for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
-            mutable_image_t *image = viewArtwork(elem, menu, row, true);
-            if (image == NULL || image->cache->userId() < 0 || image->cache->userId() >= row->item.cache_count)
-                continue;
-            const char *suffix = image->cache->suffix();
-            if (suffix != NULL && strcmp(suffix, "BG") == 0) {
-                keepLastBackground(image);
-                getGameImageTextureEx(image->cache, list, &row->item, 0);
-            }
+    for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
+        mutable_image_t *image = viewArtwork(elem, menu, row, true);
+        if (image == NULL || image->cache->userId() < 0 || image->cache->userId() >= row->item.cache_count)
+            continue;
+        const char *suffix = image->cache->suffix();
+        if (suffix != NULL && strcmp(suffix, "BG") == 0) {
+            keepLastBackground(image);
+            getGameImageTextureEx(image->cache, list, &row->item, 0);
         }
     }
     return false;

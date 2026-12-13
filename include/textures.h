@@ -240,7 +240,8 @@ void texDebugWorstOpen(int *ms, int *pending, int *wasMiss, int *menu, int *bgm)
  * file is copied off the device, "dec" while the PNG decodes. A string literal; ignored on any other
  * thread (theme loads decode PNGs on the GUI thread). Defined in artload.cpp. */
 void cacheDebugArtPhase(const char *phase);
-void texSetLoadAbortFlag(volatile int *abortRequested);
+void texSetLoadAbortFlag(volatile int *abortRequested, bool sio2 = false);
+void texSetLoadBackground(bool background);
 void texFree(GSTEXTURE *texture);
 
 #endif

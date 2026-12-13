@@ -352,12 +352,19 @@ int main() {
     assert(fullReads == 1 && !strcmp(itemConfig->serial, currentId));
     reset(&ata, 0);
     queueCalls = 0;
-    bgmAllowed = false; borrowOnDelay = true;
+    bgmAllowed = false;
     menuRequestInfoSize();
     _menuResolveInfoSize();
-    assert(sleeps == 1 && sizeReads == 0 && !infoSizeWorkerPending && itemConfigBorrowed);
-    menuReleaseConfig(itemConfig);
-    assert(queueCalls == 2 && infoSizeWorkerPending);
+    assert(sleeps == 0 && sizeReads == 1 && itemConfig->size == 123 && !infoSizeWorkerPending);
+    reset(&ata, 0);
+    queueCalls = 0;
+    WaitSema(menuSemaId);
+    borrowed = menuBorrowItemConfig();
+    SignalSema(menuSemaId);
+    menuRequestInfoSize();
+    assert(queueCalls == 0 && !infoSizeWorkerPending && sizeReads == 0);
+    menuReleaseConfig(borrowed);
+    assert(queueCalls == 1 && infoSizeWorkerPending);
     _menuResolveInfoSize();
     assert(sizeReads == 1 && itemConfig->size == 123 && !infoSizeWorkerPending);
     // If release wins the race with a queued worker, reuse its queue slot.

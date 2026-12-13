@@ -81,6 +81,7 @@ enum MENU_IDs {
     MENU_RA_DISC_LAUNCH,
 #endif
     MENU_FILE_MANAGER, // after RIPPS2's Memory Files browser (akilluminati47)
+    MENU_HIDE_GAMES,   // Manage Hidden Games checklist
     MENU_UPDATE,       // Check for Updates (src/ui/selfupdate.cpp)
     MENU_DATE_TIME,
     MENU_LAUNCH_NEUTRINO_DISC,
@@ -417,15 +418,38 @@ static void hiddenRefresh(item_list_t *source)
         loadFavourites();
 }
 
+static int hiddenSourceWritable(item_list_t *source)
+{
+    return source != NULL && !(source->flags & MODE_FLAG_READ_ONLY) && hiddenHasPrefix(source);
+}
+
+static int hiddenDrainIoForWrite(item_list_t *source)
+{
+    if (source != NULL && (isMmceMode(source->mode) || bdmModeIsSIO2(source->mode)))
+        (void)cacheAbortMmceImageLoadsTimed(500);
+    ioBlockOpsTimed(1, 0);
+    while (ioHasPendingRequests()) {
+        if (guiRenderProbeFrame()) {
+            ioBlockOps(0);
+            return 0;
+        }
+    }
+    return 1;
+}
+
 // The selected row's game, its source and whether it is hidden now. 0 when the row has no source
 // that keeps a hidden list.
 static int menuHiddenState(item_list_t **source, int *ps1, const char **name, int *hidden)
 {
-    item_list_t *support = selected_item != NULL ? static_cast<item_list_t *>(selected_item->item->userdata) : NULL;
+    guiLock();
+    item_list_t *support = (selected_item != NULL && selected_item->item != NULL) ? static_cast<item_list_t *>(selected_item->item->userdata) : NULL;
     if (!gEnableWrite || support == NULL || selected_item->item->current == NULL || selected_item->item->current->item.isFolder ||
-        !hiddenRowSource(support, selected_item->item->current->item.id, source, ps1, name))
+        !hiddenRowSource(support, selected_item->item->current->item.id, source, ps1, name) || !hiddenSourceWritable(*source)) {
+        guiUnlock();
         return 0;
+    }
     *hidden = hiddenHas(*source, *ps1, *name);
+    guiUnlock();
     return 1;
 }
 
@@ -445,7 +469,7 @@ static void menuHideGame(submenu_list_t **submenu)
     if (found)
         snprintf(name, sizeof(name), "%s", rowName); // the row goes when its page is rebuilt
     menuRowEndEdit();
-    if (!found)
+    if (!found || !hiddenSourceWritable(source))
         return;
     // From here the game is its name, so the dialog below cannot point this at another one.
     hidden = hiddenHas(source, ps1, name);
@@ -455,7 +479,10 @@ static void menuHideGame(submenu_list_t **submenu)
             return;
     }
     menuCloseItemMenu(submenu);
+    if (!hiddenDrainIoForWrite(source))
+        return;
     int result = hiddenSet(source, ps1, name, !hidden);
+    ioBlockOps(0);
     if (result < 0) {
         guiMsgBox(_l(_STR_HIDDEN_NO_LIST), 0, NULL);
     } else if (result == 0) {
@@ -725,17 +752,13 @@ static void menuResolveInfoSizeRequest(item_list_t *list, int configId, unsigned
         if (itemConfigBorrowed || !menuInfoSizeStillWanted(list, configId, generation))
             return;
         int size = 0;
-        if (reusablePs1Config() && !formatPending && configGetInt(itemConfig, CONFIG_ITEM_SIZE, &size) && size > 0)
+        if (libListRowView(list, configId) != LIB_VIEW_PS1) {
+            if (itemConfig != NULL && itemConfigList == list && itemConfigId == configId &&
+                configGetInt(itemConfig, CONFIG_ITEM_SIZE, &size) && size > 0)
+                return;
+        } else if (reusablePs1Config() && !formatPending && configGetInt(itemConfig, CONFIG_ITEM_SIZE, &size) && size > 0) {
             return;
-    }
-
-    // #Size is cosmetic/discretionary IO. Wait for BGM reserve, but stop waiting on a target that
-    // has already been superseded or a selection the user left; the next loop takes the newest.
-    while (!bgmDiscretionaryIoAllowed()) {
-        DelayThread(10 * 1000);
-        raii::SemaLock lock(menuSemaId);
-        if (itemConfigBorrowed || !menuInfoSizeStillWanted(list, configId, generation))
-            return;
+        }
     }
 
     // An already-loaded PS1 CFG needs only its size. Direct device sources own
@@ -1550,6 +1573,17 @@ static void menuInitMainMenu(void)
     submenuAppendItem(&mainMenu, -1, NULL, MENU_NBD, _STR_STARTNBD);
 #endif
     submenuAppendItem(&mainMenu, -1, NULL, MENU_DRIVE_STATUS, _STR_DRIVE_STATUS);
+    bool hasWritableGames = false;
+    if (gEnableWrite) {
+        for (int m = 0; m < MODE_COUNT && !hasWritableGames; m++) {
+            opl_io_module_t *mod = oplGetModule(m);
+            if (mod != NULL && mod->support != NULL && mod->support->enabled &&
+                hiddenSourceWritable(mod->support) && gsOf(mod->support)->count(mod->support) > 0)
+                hasWritableGames = true;
+        }
+    }
+    if (hasWritableGames)
+        submenuAppendItem(&mainMenu, -1, NULL, MENU_HIDE_GAMES, _STR_MANAGE_HIDDEN_GAMES);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_FILE_MANAGER, _STR_FILE_MANAGER);
 #ifdef RIPTOPL_UPDATER
     submenuAppendItem(&mainMenu, -1, NULL, MENU_UPDATE, _STR_UPDATE_CHECK);
@@ -2713,6 +2747,339 @@ int menuCheckGameParentalLock(config_set_t *configSet)
     return menuPromptParentalLockPassword(parentalLockPassword);
 }
 
+typedef struct
+{
+    item_list_t *source;
+    unsigned char ps1;
+    unsigned char hidden;
+    unsigned char initialHidden;
+    char dev[24];
+    char name[HIDDEN_NAME_MAX];
+    char display[HIDDEN_NAME_MAX + 32];
+} hidden_manager_row_t;
+
+static int hiddenManagerRowCmp(const void *a, const void *b)
+{
+    const hidden_manager_row_t *ra = static_cast<const hidden_manager_row_t *>(a);
+    const hidden_manager_row_t *rb = static_cast<const hidden_manager_row_t *>(b);
+    int d = strcasecmp(ra->display, rb->display);
+    if (d != 0)
+        return d;
+    d = strcasecmp(ra->dev, rb->dev);
+    if (d != 0)
+        return d;
+    return (int)ra->ps1 - (int)rb->ps1;
+}
+
+class HiddenGamesScreen: public ModalScreen
+{
+public:
+    HiddenGamesScreen(hidden_manager_row_t *rows, int count)
+        : rows_(rows)
+        , count_(count)
+    {
+        for (int i = 0; i < count_; i++)
+            if (rows_[i].hidden)
+                hiddenCount_++;
+    }
+
+    int hiddenCount() const { return hiddenCount_; }
+
+    bool hasDirty() const
+    {
+        for (int i = 0; i < count_; i++)
+            if (rows_[i].hidden != rows_[i].initialHidden)
+                return true;
+        return false;
+    }
+
+private:
+    static constexpr int VISIBLE = 11;
+
+    bool onKeys() override
+    {
+        if (getKey(KEY_UP) && count_ > 0) {
+            sfxPlay(SFX_CURSOR);
+            selected_ = (selected_ > 0) ? (selected_ - 1) : (count_ - 1);
+        } else if (getKey(KEY_DOWN) && count_ > 0) {
+            sfxPlay(SFX_CURSOR);
+            selected_ = (selected_ + 1 < count_) ? (selected_ + 1) : 0;
+        } else if (getKey(KEY_L1) && count_ > 0) {
+            sfxPlay(SFX_CURSOR);
+            selected_ -= VISIBLE;
+            if (selected_ < 0)
+                selected_ = 0;
+        } else if (getKey(KEY_R1) && count_ > 0) {
+            sfxPlay(SFX_CURSOR);
+            selected_ += VISIBLE;
+            if (selected_ >= count_)
+                selected_ = count_ - 1;
+        } else if (getKeyOn(guiConfirmKey()) && selected_ >= 0 && selected_ < count_) {
+            rows_[selected_].hidden = !rows_[selected_].hidden;
+            hiddenCount_ += rows_[selected_].hidden ? 1 : -1;
+            sfxPlay(SFX_CURSOR);
+        } else if (getKeyOn(KEY_START)) {
+            action_ = 1;
+            return true;
+        } else if (getKeyOn(guiCancelKey())) {
+            action_ = 2;
+            return true;
+        }
+
+        if (selected_ < offset_)
+            offset_ = selected_;
+        else if (selected_ >= offset_ + VISIBLE)
+            offset_ = selected_ - VISIBLE + 1;
+        return false;
+    }
+
+    void draw() override
+    {
+        guiShow();
+        setuiMessageFrame(SETUI_MSG_PLASMA);
+
+        fntRenderString(gTheme->fonts[0], gGuiScreenWidth >> 1, 44, ALIGN_HCENTER, 0, 0,
+                        _l(_STR_MANAGE_HIDDEN_GAMES), setuiText());
+
+        char subtitle[64];
+        snprintf(subtitle, sizeof(subtitle), _l(_STR_HIDDEN_MANAGER_COUNT), hiddenCount_, count_);
+        fntRenderString(gTheme->fonts[0], gGuiScreenWidth >> 1, 68, ALIGN_HCENTER, 0, 0, subtitle, setuiDim());
+
+        const int rowStep = 26;
+        const int startY = 98;
+        const int boxX = 44;
+        const int boxW = rmWideScale(18);
+        const int boxH = 16;
+        const int textX = boxX + boxW + 12;
+
+        for (int n = 0; n < VISIBLE && (offset_ + n) < count_; n++) {
+            const int idx = offset_ + n;
+            const hidden_manager_row_t &row = rows_[idx];
+            const bool sel = (idx == selected_);
+            const int y = startY + n * rowStep;
+
+            if (sel)
+                rmDrawRect(boxX - 10, y - 2, gGuiScreenWidth - 2 * (boxX - 10), rowStep - 2, setuiInk(0x28));
+
+            rmDrawFramedRect(boxX, y + 1, boxW, boxH, 2, sel ? setuiLit() : setuiText(),
+                             row.hidden ? setuiLit() : GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x00));
+
+            char label[HIDDEN_NAME_MAX + 64];
+            snprintf(label, sizeof(label), "[%s] %s", row.dev, row.display);
+            fntRenderStringFit(gTheme->fonts[0], textX, y, ALIGN_NONE, gGuiScreenWidth - 44 - textX,
+                               label, sel ? setuiLit() : setuiText(), sel);
+        }
+
+        const int confIcon = (gSelectButton == KEY_CIRCLE) ? CIRCLE_ICON : CROSS_ICON;
+        const int backIcon = (gSelectButton == KEY_CIRCLE) ? CROSS_ICON : CIRCLE_ICON;
+        guiDrawIconAndText(confIcon, _STR_HIDDEN_MANAGER_TOGGLE, gTheme->fonts[0], 56, 417, gTheme->textColor);
+        guiDrawIconAndText(START_ICON, _STR_HIDDEN_MANAGER_SAVE, gTheme->fonts[0], 270, 417, gTheme->textColor);
+        guiDrawIconAndText(backIcon, _STR_BACK, gTheme->fonts[0], 484, 417, gTheme->textColor);
+    }
+
+    int finish() override
+    {
+        sfxPlay(action_ == 1 ? SFX_CONFIRM : SFX_CANCEL);
+        return action_;
+    }
+
+    hidden_manager_row_t *rows_;
+    int count_;
+    int hiddenCount_ = 0;
+    int selected_ = 0;
+    int offset_ = 0;
+    int action_ = 2;
+};
+
+static void menuShowHiddenGamesManager(void)
+{
+    if (!gEnableWrite)
+        return;
+
+    ioBlockOpsTimed(1, 0);
+    while (ioHasPendingRequests()) {
+        if (guiRenderProbeFrame()) {
+            ioBlockOps(0);
+            return;
+        }
+    }
+
+    int capacity = 64;
+    int count = 0;
+    hidden_manager_row_t *rows = static_cast<hidden_manager_row_t *>(malloc((size_t)capacity * sizeof(hidden_manager_row_t)));
+    if (rows == NULL) {
+        ioBlockOps(0);
+        return;
+    }
+
+    auto appendRow = [&](item_list_t *src, int ps1, const char *rawName, const char *dispName, const char *devLabel, int isHidden) {
+        if (src == NULL || rawName == NULL || rawName[0] == '\0')
+            return;
+        for (int k = 0; k < count; k++) {
+            if (rows[k].source == src && rows[k].ps1 == (ps1 ? 1 : 0) && !strcmp(rows[k].name, rawName))
+                return;
+        }
+        if (count >= capacity) {
+            int nextCap = capacity * 2;
+            hidden_manager_row_t *grown = static_cast<hidden_manager_row_t *>(realloc(rows, (size_t)nextCap * sizeof(hidden_manager_row_t)));
+            if (grown == NULL)
+                return;
+            rows = grown;
+            capacity = nextCap;
+        }
+        hidden_manager_row_t *r = &rows[count++];
+        memset(r, 0, sizeof(*r));
+        r->source = src;
+        r->ps1 = ps1 ? 1 : 0;
+        r->hidden = isHidden ? 1 : 0;
+        r->initialHidden = r->hidden;
+        snprintf(r->dev, sizeof(r->dev), "%s", devLabel != NULL ? devLabel : "");
+        snprintf(r->name, sizeof(r->name), "%s", rawName);
+        if (r->ps1)
+            snprintf(r->display, sizeof(r->display), "[PS1] %s", dispName != NULL ? dispName : rawName);
+        else
+            snprintf(r->display, sizeof(r->display), "%s", dispName != NULL ? dispName : rawName);
+    };
+
+    hidden_entry_t *saved = static_cast<hidden_entry_t *>(malloc((size_t)HIDDEN_MAX * sizeof(hidden_entry_t)));
+
+    for (int m = 0; m < MODE_COUNT; m++) {
+        opl_io_module_t *mod = oplGetModule(m);
+        if (mod == NULL || mod->support == NULL || !mod->support->enabled || !hiddenSourceWritable(mod->support))
+            continue;
+
+        item_list_t *support = mod->support;
+        GameSource *gs = gsOf(support);
+        const char *devLabel = menuItemGetText(&mod->menuItem);
+        const int srcCount = gs->count(support);
+
+        for (int id = 0; id < srcCount; id++) {
+            if (folderModeSupported(m) && gs->hasGame()) {
+                base_game_info_t *g = static_cast<base_game_info_t *>(gs->game(support, id));
+                if (g == NULL || g->format == GAME_FORMAT_FOLDER)
+                    continue;
+            }
+            const int view = gs->hasRowView() ? gs->rowView(support, id) : libViewActive(m);
+            if (view == LIB_VIEW_ELF || view == LIB_VIEW_PS1_ELF)
+                continue;
+            const int ps1 = (view == LIB_VIEW_PS1) ? 1 : 0;
+            const char *name = gs->name(support, id);
+            if (name == NULL || name[0] == '\0')
+                continue;
+            const char *disp = ps1 ? vcdDisplayNameForRow(support, id, name) : name;
+            appendRow(support, ps1, name, disp, devLabel, hiddenHas(support, ps1, name));
+        }
+
+        if (saved != NULL) {
+            const int nSaved = hiddenCopyEntries(support, saved, HIDDEN_MAX);
+            for (int k = 0; k < nSaved; k++) {
+                const char *disp = saved[k].ps1 ? vcdDisplayName(m, saved[k].name) : saved[k].name;
+                appendRow(support, saved[k].ps1, saved[k].name, disp, devLabel, 1);
+            }
+        }
+    }
+
+    free(saved);
+    ioBlockOps(0);
+
+    if (count == 0) {
+        free(rows);
+        guiShowToast(_l(_STR_HIDDEN_MANAGER_EMPTY));
+        return;
+    }
+
+    qsort(rows, count, sizeof(hidden_manager_row_t), &hiddenManagerRowCmp);
+
+    HiddenGamesScreen screen(rows, count);
+    const int action = screen.run();
+    const bool dirty = screen.hasDirty();
+    if (!dirty) {
+        if (action == 1) {
+            char msg[128];
+            snprintf(msg, sizeof(msg), _l(_STR_HIDDEN_MANAGER_SAVED), screen.hiddenCount());
+            guiShowToast(msg);
+        }
+        free(rows);
+        return;
+    }
+
+    if (action == 2 && guiMsgBox(_l(_STR_HIDDEN_MANAGER_SAVE_PROMPT), 1, NULL) != 1) {
+        free(rows);
+        return;
+    }
+
+    hidden_entry_t *changes = static_cast<hidden_entry_t *>(malloc((size_t)count * sizeof(hidden_entry_t)));
+    if (changes == NULL) {
+        free(rows);
+        guiMsgBox(_l(_STR_HIDDEN_SAVE_FAILED), 0, NULL);
+        return;
+    }
+
+    int finalHidden = 0;
+    bool savedAny = false;
+    bool saveError = false;
+    for (int m = 0; m < MODE_COUNT; m++) {
+        opl_io_module_t *mod = oplGetModule(m);
+        if (mod == NULL || mod->support == NULL)
+            continue;
+        item_list_t *src = mod->support;
+        int srcTotal = 0;
+        bool srcDirty = false;
+        int srcHidden = 0;
+        for (int i = 0; i < count; i++) {
+            if (rows[i].source != src)
+                continue;
+            if (rows[i].hidden)
+                srcHidden++;
+            if (rows[i].hidden != rows[i].initialHidden)
+                srcDirty = true;
+            changes[srcTotal].ps1 = rows[i].ps1;
+            changes[srcTotal].hidden = rows[i].hidden;
+            snprintf(changes[srcTotal].name, sizeof(changes[srcTotal].name), "%s", rows[i].name);
+            srcTotal++;
+        }
+        if (!srcDirty) {
+            finalHidden += srcHidden;
+            continue;
+        }
+        if (!hiddenDrainIoForWrite(src)) {
+            for (int i = 0; i < count; i++)
+                if (rows[i].source == src && rows[i].initialHidden)
+                    finalHidden++;
+            saveError = true;
+            continue;
+        }
+        const int res = hiddenApplyChanges(src, changes, srcTotal);
+        ioBlockOps(0);
+        if (res > 0) {
+            savedAny = true;
+            finalHidden += srcHidden;
+            libViewMarkDirty(src->mode);
+            if (mod->support->enabled)
+                ioPutRequest(IO_MENU_UPDATE_DEFFERED, &mod->support->mode);
+        } else {
+            for (int i = 0; i < count; i++)
+                if (rows[i].source == src && rows[i].initialHidden)
+                    finalHidden++;
+            saveError = true;
+            guiMsgBox(_l(res < 0 ? _STR_HIDDEN_NO_LIST : _STR_HIDDEN_SAVE_FAILED), 0, NULL);
+        }
+    }
+
+    free(changes);
+    free(rows);
+
+    if (savedAny) {
+        if (gFAVStartMode || gAllGames)
+            loadFavourites();
+        if (!saveError) {
+            char msg[128];
+            snprintf(msg, sizeof(msg), _l(_STR_HIDDEN_MANAGER_SAVED), finalHidden);
+            guiShowToast(msg);
+        }
+    }
+}
+
 void menuHandleInputMenu()
 {
     if (!mainMenu)
@@ -2805,6 +3172,9 @@ void menuHandleInputMenu()
         } else if (id == MENU_FILE_MANAGER) {
             if (menuCheckParentalLock() == 0) // it can delete and run anything
                 guiShowFileManager();
+        } else if (id == MENU_HIDE_GAMES) {
+            if (menuCheckParentalLock() == 0)
+                menuShowHiddenGamesManager();
 #ifdef RIPTOPL_UPDATER
         } else if (id == MENU_UPDATE) {
             if (menuCheckParentalLock() == 0) // it replaces the ELF
@@ -2902,7 +3272,12 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
     // three draw functions that consume the config argument. It is per-FAMILY, so the info screen
     // still loads what it needs the moment it is shown.
     // SaveIcon reads the row's VMC names from that config too -- but only while 3D Save Icons is on.
-    if ((elems->needsItemConfig || (elems->needsSaveIconConfig && gEnableSaveIcons)) && menuCanRequestItemConfig(list))
+    const bool saveIconOnlyCfg = !elems->needsItemConfig && elems->needsSaveIconConfig && gEnableSaveIcons;
+    const bool infoWorkerCoversRow = info && infoSizeWorkerPending && list != NULL &&
+        selected_item != NULL && selected_item->item != NULL && selected_item->item->current != NULL &&
+        infoSizeRequestList == list && infoSizeRequestId == selected_item->item->current->item.id;
+    if ((elems->needsItemConfig || (elems->needsSaveIconConfig && gEnableSaveIcons)) && menuCanRequestItemConfig(list) &&
+        !infoWorkerCoversRow && (!saveIconOnlyCfg || (guiInactiveFrames >= 30 && !cacheHasPendingArt())))
         _menuRequestConfig();
 
     // The selected CFG may be keyed by disc ID even when art is set to filename-only
@@ -3059,14 +3434,18 @@ static volatile unsigned int lastTitleFrame;
 
 static bool menuCanReadIdleTitle(int mode)
 {
-    if (!gCfgTitlesInLists || !gCfgTitles.ready(mode, guiFrameId) || guiInactiveFrames < 60 ||
+    if (!gCfgTitlesInLists || !gCfgTitles.ready(mode, guiFrameId) || guiInactiveFrames < 180 ||
         libViewPending(mode) || cacheHasPendingArt())
         return false;
 
+    if (bgmDiscretionaryIoAllowed())
+        return true;
+    if (isMmceMode(mode) || bdmModeIsSIO2(mode))
+        return false;
+
     // A slow music stream can stay below its resume watermark indefinitely.
-    // Allow one idle step per 120 frames in that case, only after art drains.
-    return bgmDiscretionaryIoAllowed() ||
-           (guiInactiveFrames >= 120 && (unsigned int)guiFrameId - lastTitleFrame >= 120);
+    // Allow one idle step per 240 frames on non-SIO2 devices, only after art drains.
+    return guiInactiveFrames >= 240 && (unsigned int)guiFrameId - lastTitleFrame >= 240;
 }
 
 static void menuReadIdleTitle()

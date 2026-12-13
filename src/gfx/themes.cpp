@@ -683,7 +683,8 @@ static int addGUIElem(const char *themePath, config_set_t *themeConfig, theme_t 
                 const char *attr = NULL;
                 snprintf(elemProp, sizeof(elemProp), "%s_attribute", name);
                 int isName = configGetStr(themeConfig, elemProp, &attr) && attr != NULL && !strcmp(attr, CONFIG_ITEM_NAME);
-                elems->needsItemConfig = 1;
+                if (!isName)
+                    elems->needsItemConfig = 1;
                 elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_ATTRIBUTE_TEXT, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, isName ? theme->titleColor : theme->textColor, theme->fonts[0]);
                 initAttributeText(themePath, themeConfig, theme, elem, name);
                 if (isName && elem->drawElem != NULL)
@@ -692,7 +693,6 @@ static int addGUIElem(const char *themePath, config_set_t *themeConfig, theme_t 
                 elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_STATIC_TEXT, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, theme->textColor, theme->fonts[0]);
                 initStaticText(themePath, themeConfig, theme, elem, name);
             } else if (!strcmp(elementsType[ELEM_TYPE_GAME_COUNT_TEXT], type)) {
-                elems->needsItemConfig = 1;
                 elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_STATIC_TEXT, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, theme->textColor, theme->fonts[0]);
                 initGameCountText(themePath, themeConfig, theme, elem, name);
             } else if (!strcmp(elementsType[ELEM_TYPE_DATE_TIME_TEXT], type)) {

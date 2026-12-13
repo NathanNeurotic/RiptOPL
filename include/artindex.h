@@ -35,6 +35,7 @@
  * lock: texDiscoverLoad has callers on two threads, and a semaphore between the art path and the
  * render thread is a shape this codebase has already been burned by. */
 void artIndexSetOwnerThread(int threadId);
+void artIndexSetAbortFlag(volatile int *abortRequested);
 
 /* 1 = this file may exist, probe it normally. 0 = it is definitely NOT there, skip the open.
  *

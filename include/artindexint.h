@@ -12,6 +12,7 @@ public:
     // Register the ONE thread allowed to touch the index (the art worker). Every other caller of
     // mayExist gets 1 = "go and look", which is the pre-index behaviour.
     void setOwnerThread(int threadId) { ownerThread_ = threadId; }
+    void setAbortFlag(volatile int *abortRequested) { abortFlag_ = abortRequested; }
     // 1 = this file may exist, probe it normally; 0 = definitely NOT there, skip the open.
     int mayExist(const char *fullPath);
     int mayExistCached(const char *fullPath);
@@ -43,6 +44,8 @@ private:
     // Bytes of picture names kept per directory (RIPPS2 build 115). Past it the slot keeps no names and
     // findPicture answers "don't know"; the hash index is unaffected.
     static constexpr int kNamesMax = 128 * 1024;
+    // Wall-clock cap for a single directory sweep so a huge/slow mount cannot stall the art worker.
+    static constexpr unsigned int kMaxSweepMs = 1500;
 
     struct Pic
     {
@@ -102,6 +105,7 @@ private:
     // to "go and look", never leave a stale "absent" behind (the direction that would hide art
     // that exists).
     volatile unsigned int gen_ = 0;
+    volatile int *abortFlag_ = nullptr;
 };
 
 extern ArtIndex gArtIndex;

@@ -261,10 +261,15 @@ static int guiGameAutoCreateVmc(item_list_t*,int,config_set_t *cfg) {
     if(mutation==4)menu.current=nullptr;
     return autoResult;
 }
-static int held, played;
+static int held, played, transitions, warnings, sio2, abortOk = 1;
+static const int _STR_ERR_FILE_INVALID = 99;
+static const char *_l(int) { return "err"; }
+static void guiWarning(const char *, int) { warnings++; }
+static int cacheRequestIsSIO2(item_list_t *, const char *) { return sio2; }
+static int cacheAbortMmceImageLoadsTimed(int) { return abortOk; }
 static void cacheHoldArtStarts() {assert(!held);held=1;}
 static void cacheResumeArtStarts() {assert(held);held=0;}
-static void guiPlayLaunchTransition(void) {assert(held);}
+static void guiPlayLaunchTransition(void) {assert(held);transitions++;}
 static void guiMarkLaunchTransitionPlayed(int value) {played=value;}
 static void guiShowGameID(const char*) {gameIds++;if(mutation==5)selected.item.id=8;}
 // Recents are recorded only after every identity check, right before the handoff.
@@ -278,7 +283,7 @@ static void reset() {
     config={};replacement={};support={};selected={};menu={&support,&selected};
     itemConfig=&config;itemConfigId=4;itemConfigList=&support;
     itemConfigBorrowed=false;
-    gAutoCreateVmc=1;name="SLUS_123.45";launches=autoCalls=gameIds=mutation=0;autoResult=1;
+    gAutoCreateVmc=1;name="SLUS_123.45";launches=autoCalls=gameIds=mutation=transitions=warnings=sio2=0;autoResult=1;abortOk=1;
 }
 int main() {
     recents=0;reset();itemExecSelect(&menu);assert(launches==1 && recents==1 && config.freed==1 && !replacement.freed);
@@ -294,6 +299,9 @@ int main() {
     reset();itemConfigId=8;itemExecSelect(&menu);assert(!autoCalls && !launches && !config.freed && !itemConfigBorrowed);
     char longPath[256];memset(longPath,'x',255);longPath[255]='\0';
     reset();name=longPath;itemExecSelect(&menu);assert(launches==1 && config.freed==1);
+    /* SIO2 art drain failure refuses launch BEFORE transition or GameID barcode. */
+    recents=0;reset();sio2=1;abortOk=0;itemExecSelect(&menu);
+    assert(warnings==1 && transitions==0 && gameIds==0 && recents==0 && launches==0 && !held && !played && config.freed==1);
 }
 ''')
 print('Automatic VMC: effective loader, verified card, slow jobs/cancel, owned config and changed-row refusal pass')

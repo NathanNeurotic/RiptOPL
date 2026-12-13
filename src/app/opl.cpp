@@ -384,6 +384,10 @@ void moduleUpdateMenuInternal(opl_io_module_t *mod, int themeChanged, int langCh
     if (!mod->support)
         return;
 
+    mod->menuItem.icon_id = gsOf(mod->support)->iconId(mod->support);
+    if (mod->menuItem.text == NULL || mod->menuItem.text_id >= 0)
+        mod->menuItem.text_id = gsOf(mod->support)->textId(mod->support);
+
     if (langChanged) {
         guiUpdateScreenScale();
         guiCheckNotifications(0, langChanged);

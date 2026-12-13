@@ -19,6 +19,7 @@
 #include <string.h>
 #include <strings.h>
 #include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
 
@@ -88,10 +89,13 @@ static int hiddenAppend(hidden_list_t *list, int ps1, const char *name)
 }
 
 // (with the lock held)
-static hidden_list_t *hiddenLoad(item_list_t *source, int force)
+static hidden_list_t *hiddenLoad(item_list_t *source, int force, int *ioError = NULL)
 {
     char prefix[160], path[200], line[HIDDEN_NAME_MAX + 8];
     hidden_list_t *list = &hiddenLists[source->mode];
+
+    if (ioError != NULL)
+        *ioError = 0;
 
     if (hiddenPrefix(source, prefix, sizeof(prefix)) == NULL) {
         hiddenClear(list);
@@ -100,13 +104,26 @@ static hidden_list_t *hiddenLoad(item_list_t *source, int force)
     }
     if (list->loaded && !force && !strcmp(list->prefix, prefix))
         return list;
+
+    snprintf(path, sizeof(path), "%s%s", prefix, HIDDEN_FILE);
+    errno = 0;
+    FILE *f = fopen(path, "r");
+    if (f == NULL) {
+        const bool absent = (errno == ENOENT) || (!strncmp(prefix, "mass", 4) && (errno == 4 || errno == 5 || errno == 6));
+        if (!absent) {
+            if (ioError != NULL)
+                *ioError = 1;
+            return NULL;
+        }
+        hiddenClear(list);
+        snprintf(list->prefix, sizeof(list->prefix), "%s", prefix);
+        list->loaded = 1;
+        return list;
+    }
+
     hiddenClear(list);
     snprintf(list->prefix, sizeof(list->prefix), "%s", prefix);
     list->loaded = 1;
-    snprintf(path, sizeof(path), "%s%s", prefix, HIDDEN_FILE);
-    FILE *f = fopen(path, "r");
-    if (f == NULL)
-        return list;
     while (fgets(line, sizeof(line), f) != NULL) {
         char *end = line + strlen(line);
         while (end > line && (end[-1] == '\n' || end[-1] == '\r'))
@@ -134,6 +151,12 @@ static int hiddenFind(const hidden_list_t *list, int ps1, const char *name)
 static bool hiddenValid(const item_list_t *source)
 {
     return source != NULL && source->mode >= 0 && source->mode < MODE_COUNT;
+}
+
+int hiddenHasPrefix(item_list_t *source)
+{
+    char prefix[160];
+    return hiddenValid(source) && hiddenPrefix(source, prefix, sizeof(prefix)) != NULL;
 }
 
 void hiddenReload(item_list_t *source)
@@ -173,6 +196,110 @@ static int hiddenSave(const hidden_list_t *list)
     return (fclose(f) == 0) && ok;
 }
 
+int hiddenCopyEntries(item_list_t *source, hidden_entry_t *out, int maxCount)
+{
+    if (!hiddenValid(source))
+        return -1;
+    raii::SemaLock lock(hiddenSema);
+    int ioError = 0;
+    hidden_list_t *list = hiddenLoad(source, 0, &ioError);
+    if (list == NULL)
+        return ioError ? 0 : -1;
+    int n = list->count;
+    if (out == NULL || maxCount <= 0)
+        return n;
+    if (n > maxCount)
+        n = maxCount;
+    for (int i = 0; i < n; i++) {
+        out[i].ps1 = list->ps1[i];
+        out[i].hidden = 1;
+        snprintf(out[i].name, sizeof(out[i].name), "%s", list->names[i]);
+    }
+    return n;
+}
+
+int hiddenApplyChanges(item_list_t *source, const hidden_entry_t *changes, int count)
+{
+    if (!hiddenValid(source))
+        return -1;
+    if (changes == NULL || count <= 0)
+        return 1;
+
+    raii::SemaLock lock(hiddenSema);
+    int ioError = 0;
+    hidden_list_t *list = hiddenLoad(source, 1, &ioError);
+    if (list == NULL)
+        return ioError ? 0 : -1;
+
+    const int origCount = list->count;
+    char **origNames = origCount > 0 ? static_cast<char **>(malloc((size_t)origCount * sizeof(char *))) : NULL;
+    unsigned char *origPs1 = origCount > 0 ? static_cast<unsigned char *>(malloc((size_t)origCount)) : NULL;
+    if (origCount > 0 && (origNames == NULL || origPs1 == NULL)) {
+        free(origNames);
+        free(origPs1);
+        return 0;
+    }
+    for (int i = 0; i < origCount; i++) {
+        origNames[i] = list->names[i];
+        origPs1[i] = list->ps1[i];
+    }
+
+    auto pointerInOrig = [origNames, origCount](const char *ptr) -> bool {
+        for (int k = 0; k < origCount; k++)
+            if (origNames[k] == ptr)
+                return true;
+        return false;
+    };
+
+    int ok = 1;
+    for (int i = 0; i < count && ok; i++) {
+        if (changes[i].name[0] == '\0')
+            continue;
+        int at = hiddenFind(list, changes[i].ps1, changes[i].name);
+        if (changes[i].hidden) {
+            if (at < 0 && !hiddenAppend(list, changes[i].ps1, changes[i].name))
+                ok = 0;
+        } else if (at >= 0) {
+            for (int j = at; j + 1 < list->count; j++) {
+                list->names[j] = list->names[j + 1];
+                list->ps1[j] = list->ps1[j + 1];
+            }
+            list->count--;
+        }
+    }
+
+    if (ok)
+        ok = hiddenSave(list);
+
+    if (ok) {
+        for (int i = 0; i < origCount; i++) {
+            bool kept = false;
+            for (int j = 0; j < list->count; j++) {
+                if (list->names[j] == origNames[i]) {
+                    kept = true;
+                    break;
+                }
+            }
+            if (!kept)
+                free(origNames[i]);
+        }
+    } else {
+        for (int j = 0; j < list->count; j++) {
+            if (!pointerInOrig(list->names[j]))
+                free(list->names[j]);
+        }
+        for (int i = 0; i < origCount; i++) {
+            list->names[i] = origNames[i];
+            list->ps1[i] = origPs1[i];
+        }
+        list->count = origCount;
+    }
+
+    free(origNames);
+    free(origPs1);
+    return ok ? 1 : 0;
+}
+
 int hiddenSet(item_list_t *source, int ps1, const char *name, int hide)
 {
     char copy[HIDDEN_NAME_MAX];
@@ -182,9 +309,10 @@ int hiddenSet(item_list_t *source, int ps1, const char *name, int hide)
         return -1;
     snprintf(copy, sizeof(copy), "%s", name); // name may be a row of the page the refresh rebuilds
     raii::SemaLock lock(hiddenSema);
-    hidden_list_t *list = hiddenLoad(source, 1);
+    int ioError = 0;
+    hidden_list_t *list = hiddenLoad(source, 1, &ioError);
     if (list == NULL) {
-        result = -1;
+        result = ioError ? 0 : -1;
     } else {
         int at = hiddenFind(list, ps1, copy);
         if (hide ? at >= 0 : at < 0) {

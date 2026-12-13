@@ -122,16 +122,24 @@ int main()
     CHECK(opens == 1 && bufferedOpens == 0, "small file: %d opens, %d buffered", opens, bufferedOpens);
     CHECK(reads == 1 && readSize == 4096, "small file: %d reads of %d bytes, want one 4096-byte read", reads, readSize);
 
-    opens = bufferedOpens = 0; fileSize = 900; readLimit = 128;
-    fb = configOpenForRead(path, &confirmedMissing);
-    CHECK(fb == &storeBuffered && fb->size == 900 && !confirmedMissing,
-          "short read returned %d of 900 bytes without a complete retry", fb ? fb->size : 0);
-    readLimit = 0;
+    {
+        char massReadPath[] = "mass0:OPL/conf_opl.cfg";
+        opens = bufferedOpens = 0; fileSize = 900; readLimit = 128;
+        fb = configOpenForRead(massReadPath, &confirmedMissing);
+        CHECK(fb == &storeBuffered && fb->size == 900 && !confirmedMissing,
+              "short read returned %d of 900 bytes without a complete retry", fb ? fb->size : 0);
+        readLimit = 0;
 
-    opens = bufferedOpens = 0; failSize = 1;
-    fb = configOpenForRead(path, NULL);
-    CHECK(fb == &storeBuffered, "unverified length accepted as complete");
-    failSize = 0;
+        opens = bufferedOpens = 0; failSize = 1;
+        fb = configOpenForRead(massReadPath, NULL);
+        CHECK(fb == &storeBuffered, "unverified length accepted as complete");
+
+        opens = bufferedOpens = reads = 0;
+        fb = configOpenForRead(path, NULL);
+        CHECK(fb == &storeSingle && storeSingle.size == 900, "mmce short read did not use single-shot without SEEK_END");
+        CHECK(opens == 1 && reads == 1 && bufferedOpens == 0, "mmce single-shot: %d opens, %d reads, %d buffered", opens, reads, bufferedOpens);
+        failSize = 0;
+    }
 
     opens = bufferedOpens = 0; fileSize = 4096;
     fb = configOpenForRead(path, NULL);

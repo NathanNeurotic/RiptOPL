@@ -52,6 +52,7 @@ int bgmDiscretionaryIoAllowed(void) { return 1; }
 void bgmFocusGame(const char *, const char *) {}
 int getKeyPressed(int) { return 0; }
 void artIndexSetOwnerThread(int) {}
+void artIndexSetAbortFlag(volatile int *) {}
 void rmUnloadTexture(GSTEXTURE *) {}
 void rmReleaseTexture(GSTEXTURE *texture)
 {
@@ -67,7 +68,8 @@ u32 tarRead(TarKind, const TarEntryBase *, void *, u32) { return 0; }
 int texLoadFromMemory(GSTEXTURE *, const void *, u32) { return -1; }
 void texPrepareArtForDisplay(GSTEXTURE *, int) {}
 int texArtAlias(const char *, char *, int) { return 0; }
-void texSetLoadAbortFlag(volatile int *) {}
+void texSetLoadAbortFlag(volatile int *, bool) {}
+void texSetLoadBackground(bool) {}
 void texFree(GSTEXTURE *texture)
 {
     free(texture->Mem);

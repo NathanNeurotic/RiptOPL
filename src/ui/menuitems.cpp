@@ -196,6 +196,12 @@ static void itemExecSelect(struct menu_item *curMenu)
                     guiMarkLaunchTransitionPlayed(0);
                     cacheResumeArtStarts();
                 });
+                if (cacheRequestIsSIO2(support, gameIdStartup) && !cacheAbortMmceImageLoadsTimed(500)) {
+                    guiWarning(_l(_STR_ERR_FILE_INVALID), 8);
+                    if (ownsConfig)
+                        configFree(configSet);
+                    return;
+                }
                 guiPlayLaunchTransition();
                 // Flash the GameID barcode (Pixel FX/RetroGEM HDMI auto-profile) before handoff. Use
                 // the stack copy: the hold renders/unlocks for many frames while source lists may refresh.
@@ -530,10 +536,17 @@ void itemExecTriangle(struct menu_item *curMenu)
         // affect a POPSTARTER handoff. libListViewActive also covers a forced-VCD Favourites proxy.
         if (itemSelectedView(curMenu, support) == LIB_VIEW_PS1) {
             if (menuCheckParentalLock() == 0) {
+                guiLock();
+                guiExecDeferredOps();
+                if (curMenu->current == NULL || curMenu->current->item.isFolder) {
+                    guiUnlock();
+                    return;
+                }
                 // The row names its core: a favourite by its stored kind, a device row by its extension.
                 int kind = (support->mode == FAV_MODE) ? favGetItemKind(curMenu->current->item.id) :
                                                          itemFavKind(support, curMenu->current->item.id, curMenu->current->item.text);
                 int sourceMode = (support->mode == FAV_MODE) ? favGetItemSourceMode(curMenu->current->item.id) : support->mode;
+                guiUnlock();
                 menuInitVcdMenu(kind == FAV_KIND_CUE, bdmModeIsReadOnly(sourceMode) || (sourceMode == ETH_MODE && ethIsReadOnly()));
                 guiSwitchScreen(GUI_SCREEN_APP_MENU);
             }
@@ -548,9 +561,18 @@ void itemExecTriangle(struct menu_item *curMenu)
                 config_set_t *configSet = gameMenuLoadConfig(NULL);
                 if (configSet == NULL)
                     return;
+                guiLock();
+                guiExecDeferredOps();
+                if (curMenu->current == NULL || curMenu->current->item.isFolder) {
+                    guiUnlock();
+                    menuReleaseConfig(configSet);
+                    return;
+                }
+                int id = curMenu->current->item.id;
+                guiUnlock();
                 menuInitGameMenu(support);
                 guiSwitchScreen(GUI_SCREEN_GAME_MENU);
-                guiGameLoadConfig(curMenu->current->item.id, support, configSet);
+                guiGameLoadConfig(id, support, configSet);
             }
         } else {
             // The app menu has only Rename and Delete, which a read-only server would drop
