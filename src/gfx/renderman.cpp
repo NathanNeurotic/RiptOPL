@@ -1283,6 +1283,19 @@ int rmScaleX(int x)
     return gRenderer.scaleXi(x);
 }
 
+bool Renderer::unfilteredFields() const
+{
+    if (vmode_ < 0 || vmode_ >= NUM_RM_VMODES)
+        return false;
+    const auto &mode = rm_mode_table[vmode_];
+    return mode.interlace == GS_INTERLACED && mode.field == GS_FIELD && !mode.lineBlend;
+}
+
+bool rmUnfilteredFields(void)
+{
+    return gRenderer.unfilteredFields();
+}
+
 int rmScaleY(int y)
 {
     return gRenderer.scaleYi(y);

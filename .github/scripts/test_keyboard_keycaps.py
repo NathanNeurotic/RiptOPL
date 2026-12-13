@@ -6,7 +6,8 @@ zackcage6 (2026-11-09): the rename / IGR-path keyboard's letters and specials co
 blue under the darkened background) with a selection box only as wide as the glyph.
 
 This checks the source, not a console: every key of the grid goes through diaDrawKeyCap, the key
-glyphs use the theme's text colour drawn bold, and the cap geometry the source declares keeps caps inside the
+glyphs and typed text use one pass except for adjacent lines on unfiltered interlaced displays,
+and the cap geometry the source declares keeps caps inside the
 grid (no overlap between neighbours or rows, the last column clear of the command icons at x=436).
 """
 import re
@@ -97,9 +98,50 @@ int main() {
                 fail(editor + " missing " + token)
 
 
+def check_text_passes(text):
+    renderer = (ROOT / "src/gfx/renderman.cpp").read_text(encoding="utf-8")
+    gate = re.search(r"bool Renderer::unfilteredFields\(\) const\n(\{.*?\n})", renderer, re.S).group(1)
+    draw = re.search(r"static void diaDrawEntryText\(.*?\n}\n", text, re.S).group(0)
+    program = r"""
+#include <cassert>
+#include <cstdlib>
+using u64 = unsigned long long;
+struct Theme { int fonts[1]; } theme, *gTheme = &theme;
+enum { GS_INTERLACED = 1, GS_FIELD = 0, NUM_RM_VMODES = 4 };
+struct Mode { int interlace, field, lineBlend; };
+Mode rm_mode_table[] = {{0,1,0}, {1,1,0}, {1,0,1}, {1,0,0}};
+int vmode_, rows, count, first;
+int rmScaleY(int y) { return y * rows / 480; }
+void fntRenderString(int, int x, int y, short, int, int, const char *, u64) {
+    assert(x == 50);
+    if (count++) assert(abs(rmScaleY(y) - first) == 1);
+    else first = rmScaleY(y);
+}
+bool rmUnfilteredFields()
+""" + gate + draw + r"""
+int main() {
+    for (vmode_ = -1; vmode_ <= NUM_RM_VMODES; ++vmode_)
+        for (rows = 240; rows <= 1080; ++rows)
+            for (int y = 1; y < 480; ++y) {
+                count = 0;
+                diaDrawEntryText(50, y, 0, 340, 20, "A", 0);
+                assert(first == rmScaleY(y));
+                if (vmode_ != 3) assert(count == 1);
+                else if (rows <= 576) assert(count == 2);
+            }
+}
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        src, exe = Path(tmp) / "passes.cpp", Path(tmp) / "passes"
+        src.write_text(program, encoding="utf-8")
+        subprocess.run(["c++", "-std=c++17", "-Wall", "-Werror", str(src), "-o", str(exe)], check=True)
+        subprocess.run([str(exe)], check=True)
+
+
 def main():
     text = SRC.read_text(encoding="utf-8")
     check_caret_edits(text)
+    check_text_passes(text)
 
     helper = re.search(r"static void diaDrawKeyCap\(.*?\n}\n", text, re.S)
     if not helper:
@@ -107,44 +149,12 @@ def main():
     body = helper.group(0)
     if "uiTextColor" in body:
         fail("key glyphs must not use uiTextColor")
-    if "diaDrawBoldText(" not in body or "label, colour)" not in body:
-        fail("key glyph is not drawn bold in the colour it is given")
-
-    # Bold for a CRT (zackcage6, 2026-11-10): two copies, the second one display pixel right and one display line down, the
-    # step worked out from the display extents so that it is one line whether the frame is 224 or 448 lines tall.
-    bold = re.search(r"static int diaDrawBoldText\(.*?\n}\n", text, re.S)
-    if not bold:
-        fail("diaDrawBoldText missing")
-    b = bold.group(0)
-    if b.count("fntRenderString(gTheme->fonts[0], ") != 2 or "x + dx, y + dy" not in b or "(gTheme->fonts[0], x, y," not in b:
-        fail("diaDrawBoldText does not draw the text twice, in place and offset right and down")
-    if "diaBoldStep(x, rmScaleX)" not in b or "diaBoldStep(y, rmScaleY)" not in b:
-        fail("the bold offsets are not found at the position drawn, through rmScaleX/rmScaleY")
-    step = re.search(r"static int diaBoldStep\(int at, int \(\*scale\)\(int\)\)\n\{(.*?)\n\}\n", text, re.S)
-    if not step or "while (step < 8 && scale(at + step) == scale(at))" not in step.group(1):
-        fail("diaBoldStep does not search for the smallest step that moves the position")
-
-    # The renderer places text with a floor, v * display / virtual (renderman scaleX/scaleY). With the search, the
-    # bold copy is one display pixel or line away (one unit where a unit is larger) at every position, every display size and every
-    # overscan; a fixed step in 640x480 units gave none at some rows (zero offset, no thickening).
-    def bold_offset(at, display, virtual):
-        scale = lambda v: v * display // virtual
-        st = 1
-        while st < 8 and scale(at + st) == scale(at):
-            st += 1
-        return scale(at + st) - scale(at)
-    for virtual, displays in ((480, range(200, 1081)), (640, range(500, 1921))):
-        for display in displays:
-            for at in range(0, virtual):
-                off = bold_offset(at, display, virtual)
-                # one pixel or line where a unit is at most one; where a unit is bigger, the one unit it takes
-                want_max = 1 if display <= virtual else -(-display // virtual)
-                if not 1 <= off <= want_max:
-                    fail(f"bold offset at {at} of {virtual} on {display} display pixels is {off}, not 1..{want_max}")
+    if body.count("diaDrawEntryText(") != 1 or "label, colour)" not in body or "fntRenderString(" in body:
+        fail("key glyph must use the shared entry text renderer in the colour it is given")
 
     keyb = re.search(r"int diaShowKeyb\(.*?\n}\n", text, re.S).group(0)
-    if "diaDrawBoldText(50, 120, ALIGN_NONE, KEYB_TEXT_W, 20, shown + view, gTheme->textColor);" not in keyb:
-        fail("the text being typed is not drawn bold")
+    if "diaDrawEntryText(50, 120, ALIGN_NONE, KEYB_TEXT_W, 20, shown + view, gTheme->textColor);" not in keyb:
+        fail("typed text must use the entry text renderer in the theme text colour")
     grid = re.search(r"for \(j = 0; j < KEYB_HEIGHT; j\+\+\) \{(.*?)\n        \}\n", keyb, re.S)
     if not grid:
         fail("keyboard grid loop not found")
@@ -182,6 +192,8 @@ def main():
     pad = re.search(r"int diaShowNumPad\(.*?\n}\n", text, re.S).group(0)
     if "diaDrawKeyCap(" not in pad or "u64 col = gTheme->textColor;" not in pad:
         fail("the number pad does not draw keycaps in the text colour")
+    if "diaDrawEntryText(50, 120, ALIGN_NONE, 340, 20, text, gTheme->textColor);" not in pad:
+        fail("number pad entry must use the entry text renderer in the theme text colour")
 
     print(f"PASS: keyboard and number pad keys are keycaps in the text colour, commands too; grid x {x0}..{right}, y {top}..{bottom}")
 

@@ -184,6 +184,9 @@ int rmScaleX(int x);
 /** Scale y from 480 to native resolution */
 int rmScaleY(int y);
 
+// True when adjacent scanlines are displayed in alternating fields without blending.
+bool rmUnfilteredFields(void);
+
 /** Scale x from native to 640 resolution */
 int rmUnScaleX(int x);
 
