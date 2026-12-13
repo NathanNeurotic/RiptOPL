@@ -955,6 +955,7 @@ static int texLoadAll(GSTEXTURE *texture, const char *filePath, int texId, const
             // mmceman's short-read==EOF guarantee (see the staging function) is MMCE-only; BDM
             // mass must stage until a real result==0 EOF.
             u32 stagedSize = 0;
+            cacheDebugArtPhase("read");
             result = texStageExternalFileIntoMemory(fd, &pFileBuffer, &stagedSize, !strncmp(filePath, "mmce", 4));
 
             close(fd);
@@ -1003,6 +1004,8 @@ static int texLoadAll(GSTEXTURE *texture, const char *filePath, int texId, const
         readFunction = &texReadMemFunction;
     }
 
+    if (filePath != NULL)
+        cacheDebugArtPhase("dec"); // a streamed file (HDD, SMB) reads while it decodes
     pngPtr = png_create_read_struct(PNG_LIBPNG_VER_STRING, (png_voidp)NULL, NULL, NULL);
     if (!pngPtr)
         return texEnd(pngPtr, infoPtr, pFileBuffer, fd, ERR_READ_STRUCT);

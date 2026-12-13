@@ -182,6 +182,19 @@ static void setArtStage(const char *stage)
     artStage = stage;
 }
 
+// The stage age restarts at each phase, so a slow load shows WHICH phase is slow while it runs: "png" is
+// the lookup and open() (an index sweep shows here too), "read" the staged copy off the device, "dec" the
+// PNG decode and "cvt" the background's 16-bit conversion. The whole load's time is still the "ms" field.
+// Compared against the id the worker reports about itself (see cacheArtWorkerThread: on hardware that is
+// not the value CreateThread returned).
+static volatile int sArtSelfThreadId = -1;
+
+void cacheDebugArtPhase(const char *phase)
+{
+    if (sArtSelfThreadId >= 0 && GetThreadId() == sArtSelfThreadId)
+        setArtStage(phase);
+}
+
 const char *cacheDebugStage(unsigned int *elapsedMs)
 {
     if (!gArtQ.active()) {
@@ -818,6 +831,7 @@ static void cacheLoadImage(load_image_request_t *req)
 
     if (result >= 0) {
         const char *suffix = req->cache->suffix();
+        setArtStage("cvt");
         texPrepareArtForDisplay(&staged, suffix != NULL && strcmp(suffix, "BG") == 0);
     }
 
@@ -885,6 +899,7 @@ static void cacheArtWorkerThread(void *arg)
     // thread reports about ITSELF cannot disagree with the id it reports later, so the whole question
     // of whether those two id spaces are the same stops mattering.
     artIndexSetOwnerThread(GetThreadId());
+    sArtSelfThreadId = GetThreadId();
 
     while (!gArtW.terminate) {
         SleepThread();
