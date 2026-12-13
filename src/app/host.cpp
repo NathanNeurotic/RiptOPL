@@ -130,12 +130,14 @@ static const void *pnachBlob; // OplLaunch::pnachBlobPlace's block, for fillCore
 
 #ifdef RETROACHIEVEMENTS
 /* xeRAbora 2.5.0 hardcore: what besides the loader changes this game, as RA_MOD_* bits. Reported as it
-   is: any bit keeps hardcore off. Cheats count while the engine is on for the game, since the In-Game
-   Menu can switch its cheats on mid-game. */
+   is: any bit keeps hardcore off. Empty static buffers have no effect. Match SetupCheats and
+   LinkImage's terminators and count any cheats available to the in-game menu. */
 static int raLaunchMods(const struct EECoreConfig_t *config)
 {
     int mods = 0;
-    if (config->raPatchCount != 0 || config->gCheatList != NULL || config->gImage != NULL || config->pnachBlob != NULL)
+    const bool cheats = config->gCheatList != NULL && (config->gCheatList[0] != 0 || config->gCheatList[1] != 0);
+    const bool image = config->gImage != NULL && config->gImage[0] != 0;
+    if (config->raPatchCount != 0 || cheats || config->IgrCheats != NULL || image || config->pnachBlob != NULL)
         mods |= RA_MOD_PATCHES;
     if (config->EnableGSMOp)
         mods |= RA_MOD_GSM;

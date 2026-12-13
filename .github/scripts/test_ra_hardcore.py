@@ -87,7 +87,36 @@ host = (root / 'src/app/host.cpp').read_text(encoding='utf-8')
 mods = body(host, 'static int raLaunchMods(')
 for cond in ('config->raPatchCount != 0', 'config->gCheatList != NULL', 'config->gImage != NULL', 'config->pnachBlob != NULL'):
     assert cond in mods, cond
-assert 'if (config->EnableGSMOp)\n        mods |= RA_MOD_GSM;' in mods
+fixture = r'''
+#include <cassert>
+#include <cstddef>
+enum { RA_MOD_PATCHES = 1, RA_MOD_GSM = 2 };
+struct EECoreConfig_t {
+    unsigned raPatchCount, EnableGSMOp;
+    const unsigned *gCheatList, *gImage;
+    void *IgrCheats, *pnachBlob;
+};
+''' + mods + r'''
+int main() {
+    EECoreConfig_t c = {};
+    unsigned codes[2] = {}, image[2] = {};
+    assert(raLaunchMods(&c) == 0);
+    c.gCheatList = codes; c.gImage = image;
+    assert(raLaunchMods(&c) == 0);
+    codes[1] = 1; assert(raLaunchMods(&c) == 1); codes[1] = 0;
+    codes[0] = 1; assert(raLaunchMods(&c) == 1); codes[0] = 0;
+    image[0] = 1; assert(raLaunchMods(&c) == 1); image[0] = 0;
+    c.IgrCheats = codes; assert(raLaunchMods(&c) == 1); c.IgrCheats = nullptr;
+    c.EnableGSMOp = 1; assert(raLaunchMods(&c) == 2);
+    c.pnachBlob = codes; assert(raLaunchMods(&c) == 3); c.pnachBlob = nullptr;
+    c.raPatchCount = 1; assert(raLaunchMods(&c) == 3);
+}
+'''
+with tempfile.TemporaryDirectory() as td:
+    exe = Path(td) / 'mods'
+    subprocess.run(['c++', '-std=c++11', '-Wall', '-Werror', '-x', 'c++', '-', '-o', str(exe)],
+                   input=fixture, text=True, check=True)
+    subprocess.run([str(exe)], check=True)
 launch = system[system.index('snprintf(config->GameID, sizeof(config->GameID), "%s", filename);'):]
 assert launch.index('config->raFlush = gRAFlush;') < launch.index('host::launch().raHardcoreProof(config);') < launch.index('config->_CompatMask')
 assert 'raAppendProof(config);' in body(host, 'void raHardcoreProof(struct EECoreConfig_t *config) override')

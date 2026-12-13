@@ -65,7 +65,10 @@ int main(void) {
 
     static const char *bad[] = {
         "192.168.1.5,", "192.168.1.5,0123456789abcdef0123456789ABCDE", "192.168.1.5," HASH "0",
-        "192.168.1.5,0123456789abcdeg0123456789ABCDEF", "192.168.1.5," HASH ",1", "1234567890123456," HASH,
+        "192.168.1.5,0123456789abcdeg0123456789ABCDEF", "1234567890123456," HASH,
+    };
+    static const char *bad_proof[] = {
+        "192.168.1.5," HASH ",1",
         "192.168.1.5," HASH ",", "192.168.1.5," HASH "," MODS PROOF "0", "192.168.1.5," HASH ",0" PROOF,
         "192.168.1.5," HASH "," MODS "fedcba9876543210fedcba987654321g", "192.168.1.5," HASH "," MODS PROOF ",",
     };
@@ -73,7 +76,11 @@ int main(void) {
         parse(bad[i]); assert(!ra_game_hash[0] && !ra_game_proof[0]);
         sends = 0; ra_identify(); assert(!sends);
     }
-    puts("PASS: an empty, short, long, non-hex or misplaced hash or proof is dropped whole");
+    for (unsigned i = 0; i < sizeof(bad_proof) / sizeof(bad_proof[0]); i++) {
+        parse(bad_proof[i]); assert(!strcmp(ra_game_hash, HASH) && !ra_game_proof[0]);
+        sends = 0; ra_identify(); assert(sends == 1 && !strcmp(sent, "RAI1 SLUS_210.65XXXX " HASH));
+    }
+    puts("PASS: reject invalid hashes and preserve softcore identification on malformed proofs");
 
     strcpy(ra_game_id, "SLUS_210.65");
     parse("192.168.1.5," HASH "," MODS PROOF);

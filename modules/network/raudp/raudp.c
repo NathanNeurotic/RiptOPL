@@ -1420,8 +1420,8 @@ static int ra_hex_run(const char *s, int max)
 /* The RA_ARG_HOST field: the companion's address and, behind a ',', the
    image hash of the watch list, then behind another ',' the hardcore mods
    and proof. Each counts only whole: exactly RA_HASH_LEN hex digits, then
-   exactly RA_ARG_PROOF_LEN, up to the end of the argument. Anything else
-   after the address drops both. */
+   exactly RA_ARG_PROOF_LEN, up to the end of the argument. A bad proof
+   leaves the hash available for softcore identification. */
 static void ra_parse_host(const char *tail)
 {
     char host[RA_ARG_HOST_MAX + 1];
@@ -1440,12 +1440,12 @@ static void ra_parse_host(const char *tail)
     k = ra_hex_run(tail, RA_HASH_LEN);
     if (k == RA_HASH_LEN && tail[k] == ',')
         p = ra_hex_run(&tail[k + 1], RA_ARG_PROOF_LEN);
-    if (k != RA_HASH_LEN || (tail[k] != '\0' && (tail[k] != ',' || p != RA_ARG_PROOF_LEN || tail[k + 1 + p] != '\0')))
+    if (k != RA_HASH_LEN || (tail[k] != '\0' && tail[k] != ','))
         return;
     for (i = 0; i < RA_HASH_LEN; i++)
         ra_game_hash[i] = tail[i];
     ra_game_hash[RA_HASH_LEN] = '\0';
-    if (p == RA_ARG_PROOF_LEN) {
+    if (p == RA_ARG_PROOF_LEN && tail[k + 1 + p] == '\0') {
         for (i = 0; i < RA_ARG_PROOF_LEN; i++)
             ra_game_proof[i] = tail[k + 1 + i];
         ra_game_proof[RA_ARG_PROOF_LEN] = '\0';

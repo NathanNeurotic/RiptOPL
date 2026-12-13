@@ -305,14 +305,16 @@ does everything the loader side asks:
 
 * **What changes the game is reported as it is.** Once a second the game's `RAI1` report carries the
   mods: `01` for memory patches (xeRAbora Game patches, cheats with the cheat engine on, PS2RD
-  `.img` cheats, `.pnach` patches) and `02` for GSM. Cheats count whenever the engine is on for the
-  game, because the In-Game Menu can switch them on mid-game. Any bit keeps hardcore off for that game.
+  `.img` cheats, `.pnach` patches) and `02` for GSM. Empty cheat lists and empty image buffers do not count.
+  Codes available through the In-Game Menu still count even when initially disabled. Any bit keeps hardcore off for that game.
 * **The proof.** With a key, the report also carries the md5 of
   `<name>:<secret>:<serial>:<hash>:<mods>`, the same check the client makes.
 * **The key stays out of the tree.** xeRAbora's author issues each loader its own key, privately, and
   RetroAchievements has to approve the loader. CI reads it from the repository secret
   `XERABORA_BUILD_KEY` (pushes and dispatches only, never pull requests) and `tools/assets.py` writes it
   into the ignored `asm/ra_build_key.h`, for the RA editions only. A build without it sends no proof.
+  The key can be recovered from a distributed RA executable, even when packed. Treat it as a
+  loader identifier whose use depends on the client's verification policy.
 * **Switching HARDCORE** on the client sends the running game back to RiptOPL (the PC's reset).
 
 Today RiptOPL has no key, so the client shows hardcore as unavailable for the console (`why: console`)
