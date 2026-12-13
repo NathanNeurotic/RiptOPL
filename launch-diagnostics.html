@@ -212,14 +212,17 @@ loader build and transport: that makes a useful before/after comparison difficul
 First reproduce with a known complete card and record firmware/device state. A read-only launch
 comparison is more useful than repeatedly recreating cards. For POPStarter and Ember, follow
 <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/VCD.md">PS1 core and device restrictions</a> rather than applying PS2-core options.</p>
-<h3 id="mmce-game-id-waiting-for-the-card">MMCE Game ID: waiting for the card</h3>
-<p>With Game ID on, sd2psXtd starts the card switch a moment after it is asked, so a launch could
-read "not busy" before the switch began and start the game mid-switch (reported as a Burnout 3
-hung). The launch now waits up to 2 seconds to see the card go busy, then shows
-<em>The MMCE is getting this game's memory card ready (N s)</em> until it is done, up to 180 seconds.
-<strong>START</strong> launches at once. A failed busy query never counts as ready; three in a row end the wait
-unconfirmed, and the launch goes ahead. Credit: <a href="https://gitlab.com/akilluminati247">akilluminati47</a>. NOT TESTED on
-hardware: it needs an SD2PSX with sd2psXtd firmware.</p>
+<h3 id="when-riptopl-waits-for-the-card">When RiptOPL waits for the card</h3>
+<p>A game and Neutrino both on the internal exFAT drive can start immediately after
+the GameID command. If Neutrino loads from the targeted card's own filesystem
+(<code>mmce0:</code> or <code>mmce1:</code>), RiptOPL watches for the switch for up to 3.5 seconds.
+It can then wait up to 180 seconds for a busy card and check that the filesystem
+is accessible again. An MX4SIO game has a separate settle check of about five
+seconds because it shares the bus with the card. <strong>START</strong> can shorten the
+interactive card wait. Direct game launches run without a controller prompt.</p>
+<p><a href="https://gitlab.com/akilluminati247">akilluminati47</a> added the busy wait after a
+Burnout 3 hang. The timing still needs verification on an SD2PSX with sd2psXtd.
+Confirm the active card on the device before saving.</p>
 <h2 id="bug-report-build">Bug-report build</h2>
 <p>The standard RiptOPL channel carries <code>RIPTOPL-BUGREPORT-&lt;version&gt;.zip</code>. It holds
 <code>RIPTOPL-BUGREPORT.ELF</code>, the release's <code>diag</code> build, a README on what to send, and the licences
@@ -254,7 +257,18 @@ free space, size, format and cluster size;</li>
 switch and its wait, each launch, the boot, and failed settings saves. <strong>Save Diagnostics</strong> on the
 Drive Status page writes it to <code>DIAG.TXT</code> in the settings folder. Attach that file to a bug report
 with the steps above. With <strong>Debug</strong> on, an MMCE launch saves <code>DIAG.TXT</code> before the game starts
-and again after the Game ID wait, never to a memory card or an MMCE card.</p>
+and again after the Game ID wait. An internal exFAT HDD game launched from the
+RiptOPL menu with Neutrino and <strong>Debug</strong> on also saves the log after the GameID
+attempt. Look for the history path and result (0 means success), the MMCE target
+and any driver, ping, VMC or send messages. A sent command does not confirm a
+card change. These automatic saves skip memory card and MMCE destinations.</p>
+<p>The header keeps the launcher's <code>argv[0]</code>, initial directory, HDD hybrid probe result,
+boot home selection reason, resolved settings home, folder that supplied the master
+settings and boot-time MMCE Game ID. The current Game ID can differ after editing.
+For example, settings carried over from <code>pfs0:/OPL/</code> can have a save home on <code>mass0:/</code>.
+A missing master means defaults were used. "Hybrid not detected" can also mean
+the probe failed. These lines survive log rollover and require no extra disk probe.
+Check paths for personal information before sharing a log.</p>
 <p>Drive Status and the log are credited to <a href="https://gitlab.com/akilluminati247">akilluminati47</a>. NOT TESTED
 on hardware.</p>
 <h2 id="a-useful-controlled-comparison">A useful controlled comparison</h2>
