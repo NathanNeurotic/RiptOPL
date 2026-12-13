@@ -100,7 +100,7 @@ int sysNeutrinoWorkDir(const char *neutrinoPath, const char *extraArgs, char *di
    -cfg=ript-ra -ra=... for startup's launch: 0 = armed, -1 = could not; NULL startup only disarms. */
 int sysNeutrinoRARuntime(const char *neutrinoPath, const char *extraArgs);
 int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char *extraArgs, int networkGame, int hddGame,
-                      const unsigned char *ip, const unsigned char *peer, const void *watch, int size);
+                      const unsigned char *ip, const unsigned char *peer, const void *watch, int size, const char *imageHash);
 /* The menu network shutdown an RA launch runs right before the Neutrino handoff (NULD parity). */
 void sysNeutrinoSetRANetDown(void (*netDown)(void));
 #endif

@@ -172,6 +172,8 @@ def update(release, pin, old_archive, new_archive, agent_source, commit, root=RO
         raise SystemExit("NULD's agent at " + commit[:12] + " sends " + str(limit) + " bytes per snapshot, RiptOPL "
                          "expects " + str(pin["snapshot_bytes_max"]) + " (RA_ORBIT_SNAPSHOT_MAX); needs a code change.")
     changed = sorted(name for name in set(before) | set(after) if before.get(name) != after.get(name))
+    if "modules/raagent.irx" in changed:
+        raise SystemExit("NULD changed raagent.irx. Review the bundled RAI1 adaptation before updating the pin.")
     (root / "third_party/orbit-neutrino/release.json").write_text(json.dumps(candidate, indent=2) + "\n",
                                                                   encoding="utf-8")
     touched = ["third_party/orbit-neutrino/release.json"]

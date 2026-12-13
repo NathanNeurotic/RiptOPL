@@ -74,11 +74,13 @@ class OrbitUpdateTests(unittest.TestCase):
         self.old = self.archive("old.zip")
         self.pin = dict(json.loads(watch.PIN.read_text()), sha256=hashlib.sha256(self.old.read_bytes()).hexdigest())
 
-    def archive(self, name, elf=b"ELF -ra=<file>", launcher=b"launcher"):
+    def archive(self, name, elf=b"ELF -ra=<file>", launcher=b"launcher", agent=None):
         path = self.dir / name
         files = {n: b"payload " + n.encode() for n in (
             "modules/ee_core.elf", "modules/raagent.irx", "modules/IEEE1394_bd_mini.irx", "modules/iLinkman.irx",
             "config/system.toml", "config/bsd-udpfs.toml", "LICENSE")}
+        if agent is not None:
+            files["modules/raagent.irx"] = agent
         files["neutrino.elf"] = elf
         with zipfile.ZipFile(path, "w") as z:
             for member, data in files.items():
@@ -97,6 +99,12 @@ class OrbitUpdateTests(unittest.TestCase):
 
     def snapshot(self):
         return {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+
+    def test_changed_agent_requires_review(self):
+        before = self.snapshot()
+        with self.assertRaisesRegex(SystemExit, "RAI1"):
+            self.update(self.archive("new.zip", agent=b"new agent"))
+        self.assertEqual(self.snapshot(), before)
 
     def test_launcher_only_release_changes_nothing(self):
         before = self.snapshot()
