@@ -83,6 +83,9 @@ int main(void) {
     assert(artIndexMayExist("ART/slus_999.99_cov.JPG") == 1);                   /* the hash index still answers */
     assert(artIndexFindPicture("smb0:ART/SLUS_123.45_COV", out, sizeof(out)) == -1);
     assert(artIndexFindPicture("udpfs:ART/SLUS_123.45_COV", out, sizeof(out)) == -1);
+    const int mmceBefore = sweeps;  /* MMCE: never listed over SIO2, every probe opens the file */
+    assert(artIndexFindPicture("mmce0:ART/SLUS_123.45_COV", out, sizeof(out)) == -1);
+    assert(artIndexMayExist("mmce1:/ART/SLUS_000.00_COV.png") == 1 && sweeps == mmceBefore);
     assert(artIndexFindPicture("NOPE/SLUS_123.45_COV", out, sizeof(out)) == -1); /* cannot list: don't know */
     artIndexSetOwnerThread(8);
     assert(artIndexFindPicture("ART/SLUS_123.45_COV", out, sizeof(out)) == -1); /* wrong thread */
@@ -101,6 +104,14 @@ int main(void) {
     assert(artIndexMayExist("mass0:ART/SLUS_000.00_COV.png") == 0 && sweeps == massBefore + 1);
     assert(artIndexMayExistCached("mass0:ART/SLUS_000.00_BGM.ogg") == 0 && sweeps == massBefore + 1);
     assert(artIndexFindPicture("mass0:ART/SLUS_123.45_COV", out, sizeof(out)) == -1);
+    /* A BDM hotplug drops the BDM listings and keeps every other device's. */
+    assert(artIndexMayExistCached(absentBgm) == 0);
+    artIndexInvalidateDevice("mass");
+    assert(artIndexMayExistCached("mass0:ART/SLUS_000.00_BGM.ogg") == 1);
+    assert(artIndexMayExistCached(absentBgm) == 0);
+    const int afterScoped = sweeps;
+    assert(artIndexMayExist("mass0:ART/SLUS_000.00_COV.png") == 0 && sweeps == afterScoped + 1);
+    assert(artIndexMayExist(absentBgm) == 0 && sweeps == afterScoped + 1);
     return 0;
 }
 ''')

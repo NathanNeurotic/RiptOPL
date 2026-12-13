@@ -1121,7 +1121,13 @@ void menuUpdateHook()
             const bool forced = (int)(bdmGetForcedGeneration() - invalidatedGeneration) > 0;
             invalidatedGeneration = gen;
             cacheInvalidateFailMemo();
-            artIndexInvalidate();   // the listing is only as current as the device it was read from
+            // The listing is only as current as the device it was read from. A hardware event describes
+            // massN: only (see below), so it drops only the BDM listings: the HDD's ART folder is still
+            // what it was, and listing it again costs a whole directory sweep on the art worker.
+            if (forced)
+                artIndexInvalidate();
+            else
+                artIndexInvalidateDevice("mass");
             bgmInvalidateDefault();
             if (forced) {
                 vcdInvalidateGameIds();

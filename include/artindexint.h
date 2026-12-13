@@ -20,6 +20,9 @@ public:
     int findPicture(const char *stemPath, char *out, int outSize);
     // Drop every cached listing; safe from any thread (marks the slots unusable, frees nothing).
     void invalidate();
+    // Drop only the listings whose directory starts with prefix ("mass" = every BDM device); safe from
+    // any thread. NULL or "" drops everything, as invalidate().
+    void invalidateDevice(const char *prefix);
     // Debug HUD: directories currently held, probes answered "absent", sweeps that failed.
     void debug(int *dirsHeld, unsigned int *absentAnswered, unsigned int *sweepsFailed);
 
@@ -58,6 +61,8 @@ private:
         int valid;   // 0 = this slot answers "don't know" for everything
     };
 
+    // Devices whose folders are never listed (SMB, UDPFS, MMCE): every probe is a direct open.
+    static bool notIndexed(const char *path);
     // FNV-1a over the UPPERCASED name (case folding is not cosmetic -- see the .cpp).
     static unsigned int hashName(const char *s, size_t n = (size_t)-1);
     static int pictureExt(const char *name);

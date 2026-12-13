@@ -103,7 +103,7 @@ static int udpfsArtCaseChecked;
 
 static int udpfsServerAnswers(void) { serverChecks++; return serverOnline; }
 static void cacheInvalidateFailMemo(void) { invalidations++; }
-static void artIndexInvalidate(void) { indexInvalidations++; }
+static void __attribute__((unused)) artIndexInvalidate(void) { indexInvalidations++; }
 @WAITER@
 static int thmAddElements(char *path, const char *sep, int force)
 { (void)path; (void)sep; (void)force; themesAdded++; return 0; }
@@ -217,7 +217,7 @@ int main(void)
     rootNames[0] = "ART";
     udpfsDiscoverAssets(0);
     check("canonical case", udpfsArtCaseChecked && udpfsArtCaseIndex == 0 &&
-          invalidations == 1 && indexInvalidations == 1 && folderOpens == 0 && rootOpens == 1);
+          invalidations == 1 && indexInvalidations == 0 && folderOpens == 0 && rootOpens == 1);
 
     reset();
     rootNames[0] = "art";

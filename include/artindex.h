@@ -53,13 +53,18 @@ int artIndexMayExistCached(const char *fullPath);
 /* RIPPS2 build 115 (akilluminati47): a picture by its path WITHOUT extension ("mass0:ART/SLUS_123.45_COV"),
  * in any letter case and as .png. 1 = found, and out holds the name the device
  * lists, which is what PFS needs since it minds letter case; 0 = definitely none (the listing was complete);
- * -1 = don't know (no listing, names not kept, wrong thread, SMB/UDPFS): probe the device as before. */
+ * -1 = don't know (no listing, names not kept, wrong thread, SMB/UDPFS/MMCE): probe the device as before. */
 int artIndexFindPicture(const char *stemPath, char *out, int outSize);
 
 /* Drop every cached listing. Call wherever the "art may have appeared" epoch is bumped -- a device
  * generation change or a deliberate settings apply -- so a stick with new art on it is picked up.
  * Cheap, and safe from any thread. */
 void artIndexInvalidate(void);
+
+/* The same for one device family only: every listing whose directory starts with prefix ("mass" for
+ * BDM). A USB hotplug says nothing about the HDD's or another device's ART folder, and re-listing
+ * those costs a whole directory sweep each. */
+void artIndexInvalidateDevice(const char *prefix);
 
 /* Debug HUD: directories currently held, and how many probes this has answered as "absent" without
  * touching the device. Either argument may be NULL. */

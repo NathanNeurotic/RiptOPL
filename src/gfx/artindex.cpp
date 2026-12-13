@@ -47,6 +47,11 @@ void artIndexInvalidate(void)
     gArtIndex.invalidate();
 }
 
+void artIndexInvalidateDevice(const char *prefix)
+{
+    gArtIndex.invalidateDevice(prefix);
+}
+
 void artIndexDebug(int *dirsHeld, unsigned int *absentAnswered, unsigned int *sweepsFailed)
 {
     gArtIndex.debug(dirsHeld, absentAnswered, sweepsFailed);
@@ -349,6 +354,29 @@ bool ArtIndex::contains(const Dir &slot, unsigned int hash)
     return bsearch(&hash, slot.hashes, slot.count, sizeof(hash), &hashCmp) != NULL;
 }
 
+// Paths this index must never list, so every probe for them is a direct open.
+//
+// SMB / backslash paths: splitPath expects '/' directory separators.
+//
+// UDPFS (original #1070): listing a folder costs one network round trip per entry, and an ART folder
+// holds several files per game, so the sweep held the art worker for seconds before the first cover --
+// and again after ART discovery invalidated it. A missing cover there is one fast open. The listing is
+// also only as complete as the server says: PS2-Servers ends a listing early when it cannot stat one
+// entry, which this index would take as "every later cover is absent".
+//
+// MMCE ("mmce0:", "mmce1:") for the same reason, only worse: mmceman serves each readdir entry as its own
+// SIO2 transaction with a 1 s timeout, on the bus the pad and the music also use. Hardware (build
+// 123b39e, MMCE Games page): the art worker sat in one cover for ~35 s with no file opened, the HUD's
+// failed-sweep count then went 0 -> 1, and the covers loaded at once from direct opens (7-61 ms). A big
+// ART folder cannot be listed in any time a user will wait for, and a listing that ends in a timeout
+// answers nothing. A missing cover on MMCE is one open (1.2-1.5 s on that card, same recording), paid
+// once per cover: the art cache remembers the miss. The card's art lives on a FAT/exFAT SD card, whose name lookup
+// ignores letter case, so a direct open of "SLUS_123.45_COV.png" also finds "Slus_123.45_cov.PNG".
+bool ArtIndex::notIndexed(const char *path)
+{
+    return strchr(path, '\\') != NULL || !strncmp(path, "smb", 3) || !strncmp(path, "udpfs", 5) || !strncmp(path, "mmce", 4);
+}
+
 int ArtIndex::mayExist(const char *fullPath)
 {
     char dir[kDirMax];
@@ -357,15 +385,9 @@ int ArtIndex::mayExist(const char *fullPath)
     if (fullPath == NULL || fullPath[0] == '\0')
         return 1;
 
-    // Reject SMB / backslash paths: splitPath expects '/' directory separators.
-    // Returning 1 ("uncertain; perform real open") guarantees SMB art is never falsely declared absent.
-    //
-    // UDPFS is skipped too (original #1070). Listing a folder costs one network round trip per entry, and
-    // an ART folder holds several files per game, so the sweep held the art worker for seconds before the
-    // first cover -- and again after ART discovery invalidated it. A missing cover there is one fast open.
-    // The listing is also only as complete as the server says: PS2-Servers ends a listing early when it
-    // cannot stat one entry, which this index would take as "every later cover is absent".
-    if (strchr(fullPath, '\\') != NULL || !strncmp(fullPath, "smb", 3) || !strncmp(fullPath, "udpfs", 5))
+    // Devices this index never lists (see notIndexed): "uncertain; perform the real open", which can
+    // never declare existing art absent.
+    if (notIndexed(fullPath))
         return 1;
 
     // Not the owner thread: never touch the slots at all. See ownerThread_.
@@ -423,7 +445,7 @@ int ArtIndex::findPicture(const char *stemPath, char *out, int outSize)
     if (stemPath == NULL || stemPath[0] == '\0' || out == NULL || outSize <= 0)
         return -1;
     // The same "go and look" cases as mayExist.
-    if (strchr(stemPath, '\\') != NULL || !strncmp(stemPath, "smb", 3) || !strncmp(stemPath, "udpfs", 5))
+    if (notIndexed(stemPath))
         return -1;
     if (ownerThread_ < 0 || GetThreadId() != ownerThread_)
         return -1;
@@ -487,6 +509,31 @@ void ArtIndex::invalidate()
     for (i = 0; i < kSlots; i++) {
         slots_[i].valid = 0;
         slots_[i].dir[0] = '\0';
+    }
+    EIntr();
+}
+
+void ArtIndex::invalidateDevice(const char *prefix)
+{
+    if (prefix == NULL || prefix[0] == '\0') {
+        invalidate();
+        return;
+    }
+
+    const size_t n = strlen(prefix);
+    int i;
+
+    // As invalidate(), but only the listings read from one device family. gen_ still moves, so a sweep
+    // in flight for ANY directory publishes nothing and a search in flight answers "go and look": the
+    // only cost of that is one re-listing, and it keeps the one guarantee that matters (no stale "absent").
+    DIntr();
+    gen_++;
+
+    for (i = 0; i < kSlots; i++) {
+        if (strncmp(slots_[i].dir, prefix, n) == 0) {
+            slots_[i].valid = 0;
+            slots_[i].dir[0] = '\0';
+        }
     }
     EIntr();
 }
