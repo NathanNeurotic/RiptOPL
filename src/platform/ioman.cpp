@@ -225,6 +225,7 @@ void IoQueue::start()
 
     // default custom simple action handler
     registerHandler(IO_CUSTOM_SIMPLEACTION, &ioSimpleActionHandler);
+    registerHandler(IO_IDLE_TITLE, &ioSimpleActionHandler);
 
     gIOThread.attr = 0;
     gIOThread.stack_size = THREAD_STACK_SIZE;

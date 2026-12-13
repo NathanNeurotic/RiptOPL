@@ -32,9 +32,10 @@ private:
     static constexpr int kSlots = 8;
     // Refuse to hold a directory larger than this. Not a memory limit so much as a sanity limit:
     // a sweep that big is itself slow enough to be the wrong trade, and a caller is better served
-    // by the ordinary probe path. 4096 entries is far past any real ART folder (a 400-game
-    // library with five art types per game is 2000).
-    static constexpr int kMaxEntries = 4096;
+    // by the ordinary probe path. 16384 entries (~64 KiB temporary, trimmed to actual count)
+    // covers multi-thousand-game libraries with multiple art types per title.
+    static constexpr int kMaxHashes = 16384;
+    static constexpr int kMaxEntries = 4096; // name-bearing indexes also allocate Pic records
     static constexpr int kDirMax = 192;
     // Bytes of picture names kept per directory (RIPPS2 build 115). Past it the slot keeps no names and
     // findPicture answers "don't know"; the hash index is unaffected.

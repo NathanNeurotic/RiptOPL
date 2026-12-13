@@ -33,10 +33,12 @@ Overlays gOverlays;
 
 void Overlays::draw()
 {
-    // are there any pending operations?
-    int pending = ioHasPendingRequests();
+    // Idle CFG reads run one title at a time for the whole library. Keep
+    // counting them for launch and shutdown, but show busy for user work.
+    const int pending = ioHasPendingRequests();
+    const bool foreground = ioGetPending(IO_CUSTOM_SIMPLEACTION) || ioGetPending(IO_MENU_UPDATE_DEFFERED);
 
-    if (!pending) {
+    if (!foreground) {
         // Fade out
         if (busyAlpha_ > 0x00)
             busyAlpha_ -= 0x02;
@@ -207,13 +209,13 @@ void Overlays::drawArtHud()
     bdmScanStatus(scan, sizeof(scan));
     unsigned int stageMs;
     const char *stage = cacheDebugStage(&stageMs);
-    snprintf(artdbg, sizeof(artdbg), "%sQ%d A%d D%d X%d %s%u %dms(ok %dms %dx%d) O:%d/%d W%d@%d/%d/%d%c OE%u IX%d/%u/%u KL%u TF%u SX%u/%u SP%u/%u F%u/%u %s NR%u MT%u IO%d/%d",
-             scan, q, a, d, cacheDebugDropped(), stage, stageMs, lastMs, okMs, w, h,
+    snprintf(artdbg, sizeof(artdbg), "%sIO%d/%d T%d Q%d A%d D%d X%d %s%u %dms(ok %dms %dx%d) O:%d/%d W%d@%d/%d/%d%c OE%u IX%d/%u/%u KL%u TF%u SX%u/%u SP%u/%u F%u/%u %s NR%u MT%u",
+             scan, ioGetPending(IO_CUSTOM_SIMPLEACTION), ioGetPending(IO_MENU_UPDATE_DEFFERED), ioGetPending(IO_IDLE_TITLE),
+             q, a, d, cacheDebugDropped(), stage, stageMs, lastMs, okMs, w, h,
              gTexLastOpenMs, gTexLastMissOpenMs, wOpen, wPend, wMenu, wBgm, wMiss ? 'm' : 'h', gTexStagedOpenNonEnoent, ixDirs, ixAbsent, ixFailed, cacheDebugKeyTooLong(), cacheDebugTransientFail(), sxStale, sxFull, spLastMs, spMaxMs,
              (unsigned)(fLast / 1000), (unsigned)(fWorst / 1000),
-             actBuf, (unsigned)padNR, (unsigned)padEmpty,
-             ioGetPending(IO_CUSTOM_SIMPLEACTION), ioGetPending(IO_MENU_UPDATE_DEFFERED));
-    fntRenderString(gTheme->fonts[0], 8, gGuiScreenHeight - 24, ALIGN_NONE, 0, 0, artdbg, GS_SETREG_RGBA(255, 255, 0, 128));
+             actBuf, (unsigned)padNR, (unsigned)padEmpty);
+    fntRenderString(gTheme->fonts[0], 8, gGuiScreenHeight - 48, ALIGN_NONE, 0, 0, artdbg, GS_SETREG_RGBA(255, 255, 0, 128));
 }
 
 // The C-style entry points other files use.

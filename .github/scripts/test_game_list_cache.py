@@ -105,13 +105,17 @@ static base_game_info_t binCd[64], binDvd[64];
 static int binCdCount = -1, binDvdCount = -1; /* -1: no games.bin */
 static int removes;
 
+static int probes;
 static struct dirent fakeEnt;
 static DIR *stub_opendir(const char *path)
 {
     if (strstr(path, "/GAMES.BIN") || strstr(path, "/icon.sys"))
         abort(); /* an unreliable directory probe must never see these files */
-    if (strchr(path, '/') != NULL)
-        return NULL; /* a folder-browsing probe of a file: not a folder, and not counted */
+    const char *start = !strncmp(path, "udpfs:/", 7) ? path + 7 : path;
+    if (strchr(start, '/') != NULL) {
+        probes++;
+        return NULL;
+    }
     opens++;
     if (strstr(path, "DVD")) { dirNames = dvdNames; dirCount = dvdCount; }
     else if (strstr(path, "CD")) { dirNames = cdNames; dirCount = cdCount; }
@@ -289,6 +293,18 @@ int main(void)
     dvdCount -= 2;
     check(count == 6, "cache and card metadata must never appear as folders");
     check(opens == 2, "folder browsing on: the folders are read");
+    dvdNames[dvdCount++] = "notes.txt";
+    fakeEnt.d_type = DT_REG;
+    probes = 0;
+    sbReadList(&list, "udpfs:/", "", NULL, &count);
+    check(!probes && count == 6, "UDPFS skips regular files without a directory RPC");
+    fakeEnt.d_type = DT_UNKNOWN;
+    sbReadList(&list, "udpfs:/", "", NULL, &count);
+    check(probes > 0, "UDPFS still checks an unknown type");
+    fakeEnt.d_type = DT_REG; probes = 0;
+    sbReadList(&list, "mass4:", "", &fsize, &count);
+    check(probes > 0, "local device modes still need confirmation");
+    --dvdCount;
     gEnableFolderNav = 0;
 
     /* No CD games.bin: CD is read, DVD still comes from its games.bin. */

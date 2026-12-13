@@ -1,8 +1,11 @@
 // GameSource: the base class of the game sources; defaults for the optional methods. See gamesource.h.
 
 #include "include/opl.h"
+#include "include/config.h"
+#include "include/favsupport.h"
 #include "include/gamesource.h"
-#include "include/cuesupport.h"  // cueIsCueEntry
+#include "include/libview.h"
+#include "include/cuesupport.h" // cueIsCueEntry, cueImageFormat
 #include "include/supportbase.h" // sbResolvePs1Size
 #include "include/hddsupport.h"
 #include "include/vcdsupport.h"  // PS1_ROW_* + the PS1-row id memo
@@ -115,4 +118,72 @@ int GameSource::ps1ArtId(item_list_t *itemList, int id, const char *startup, cha
             return -1;
     }
     return known < 0 ? -1 : known;
+}
+
+const char *GameSource::fallbackAttribute(item_list_t *itemList, int id, int rowView, const char *attr)
+{
+    if (itemList == NULL || attr == NULL)
+        return NULL;
+    const bool wantMedia = !strcmp(attr, CONFIG_ITEM_MEDIA);
+    const bool wantFormat = !strcmp(attr, CONFIG_ITEM_FORMAT);
+    if (!wantMedia && !wantFormat)
+        return NULL;
+
+    bool isPs1 = (rowView == LIB_VIEW_PS1);
+    item_list_t ownerView;
+    if (itemList->mode == FAV_MODE) {
+        const int srcMode = favGetItemSourceMode(id);
+        const int kind = favGetItemKind(id);
+        if (srcMode == APP_MODE || kind == FAV_KIND_ELF)
+            return wantMedia ? "APP" : "ELF";
+        if ((srcMode == MMCE_MODE || srcMode == MMCE_MODE1) && (kind == FAV_KIND_VCD || kind == FAV_KIND_CUE))
+            return wantMedia ? "CD" : (kind == FAV_KIND_VCD ? "VCD" : NULL);
+        item_list_t *owner = gFavSupport.sourceItem(id, &ownerView, &id);
+        if (owner == NULL)
+            return NULL;
+        itemList = owner;
+        isPs1 = (kind == FAV_KIND_VCD || kind == FAV_KIND_CUE);
+    }
+
+    if (itemList->mode == APP_MODE)
+        return wantMedia ? "APP" : "ELF";
+
+    if (isPs1) {
+        if (wantMedia)
+            return "CD";
+        int ember = 0;
+        const base_game_info_t *row = hasGame() ? static_cast<const base_game_info_t *>(game(itemList, id)) : NULL;
+        if (!ps1RowKind(itemList, id, &ember))
+            return NULL;
+        if (!ember)
+            return (row != NULL && row->media == CUE_IMAGE_CUE) ? "CUE" : "VCD";
+        return row != NULL ? cueImageFormat(row) : NULL;
+    }
+
+    if (!hasGame())
+        return NULL;
+    if (itemList->mode == HDD_MODE) {
+        const hdl_game_info_t *hdl = static_cast<const hdl_game_info_t *>(game(itemList, id));
+        if (hdl == NULL)
+            return NULL;
+        return wantMedia ? (hdl->disctype == SCECdPS2CD ? "CD" : "DVD") : NULL;
+    }
+
+    const base_game_info_t *row = static_cast<const base_game_info_t *>(game(itemList, id));
+    if (row == NULL || row->format == GAME_FORMAT_FOLDER)
+        return NULL;
+    if (wantMedia) {
+        if (row->media == SCECdPS2CD)
+            return "CD";
+        if (row->media != 0)
+            return "DVD";
+        return NULL;
+    }
+    if (row->format == GAME_FORMAT_USBLD)
+        return "UL";
+    if (!strcasecmp(row->extension, ".zso"))
+        return "ZSO";
+    if (!strcasecmp(row->extension, ".iso"))
+        return "ISO";
+    return NULL;
 }

@@ -2872,10 +2872,6 @@ static int menuSelectedRowView(item_list_t *list)
     return list != NULL ? libListViewActive(list) : LIB_VIEW_ISO;
 }
 
-static const submenu_list_t *infoArtworkRow;
-static clock_t infoArtworkWaitStart;
-static bool infoArtworkWaiting;
-
 // Caller holds menuSemaId. A folder may share the previous game's row ID.
 static config_set_t *menuConfigForRow(item_list_t *list, const submenu_list_t *row)
 {
@@ -2954,16 +2950,8 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
 
     submenu_list_t *row = selected_item->item->current;
     config_set_t *rowConfig = menuConfigForRow(list, row);
-    if (info) {
-        if (infoArtworkRow != row) {
-            infoArtworkRow = row;
-            infoArtworkWaitStart = clock();
-        }
-        infoArtworkWaiting = thmPrepareInfoArtwork(elems, selected_item, row);
-    } else {
-        infoArtworkRow = NULL;
-        infoArtworkWaiting = false;
-    }
+    if (info)
+        (void)thmPrepareInfoArtwork(elems, selected_item, row);
 
     while (elem) {
         if (backdrop && !thmIsBackdropElem(elems, elem)) {
@@ -3113,7 +3101,7 @@ void menuQueueIdleTitle()
     const item_list_t *list = selected_item && selected_item->item ? static_cast<const item_list_t *>(selected_item->item->userdata) : NULL;
     titleMode = list ? list->mode : -1;
     if (menuCanReadIdleTitle(titleMode) && !ioHasPendingRequests())
-        ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&menuReadIdleTitle));
+        ioPutRequest(IO_IDLE_TITLE, reinterpret_cast<void *>(&menuReadIdleTitle));
 }
 
 void menuRenderMain(void)
@@ -3600,9 +3588,6 @@ void menuRenderInfo(void)
 
 static int getInfoNavigationKey(int key)
 {
-    if (infoArtworkWaiting && !getKeyOn(key) &&
-        (u32)clock() - (u32)infoArtworkWaitStart < CLOCKS_PER_SEC)
-        return 0;
     return getKey(key);
 }
 

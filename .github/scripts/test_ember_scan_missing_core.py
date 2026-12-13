@@ -146,7 +146,8 @@ static int fake_errno;
 @CONSTANTS@
 @ENTRY@
 
-struct dirent { char d_name[256]; };
+#define DT_REG 8
+struct dirent { char d_name[256]; unsigned char d_type; };
 typedef struct { int isGames; int hasImage; int isTomba; int isMultiTrack; int pos; } DIR;
 
 static const char *coreFile;           /* the one path open() accepts; NULL = ember.elf missing */

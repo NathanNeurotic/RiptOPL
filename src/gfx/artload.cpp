@@ -572,6 +572,45 @@ int cacheAbortMmceImageLoadsTimed(int waitTicks)
     return !(gArtQ.current() && gArtQ.current()->sio2);
 }
 
+void cachePruneStaleFocusArt(unsigned int keepFocusEpoch)
+{
+    load_image_request_t *chain, *keepHead = NULL, *keepTail = NULL;
+
+    if (!gArtW.running)
+        return;
+
+    DIntr();
+    load_image_request_t *cur = gArtQ.current();
+    if (cur != NULL && cur->focusEpoch != keepFocusEpoch && cur->cache != NULL) {
+        const char *suffix = cur->cache->suffix();
+        if (suffix == NULL || strcmp(suffix, "COV") != 0)
+            cur->abortRequested = 1;
+    }
+    EIntr();
+
+    chain = gArtQ.detachAll();
+    while (chain) {
+        load_image_request_t *next = chain->next;
+
+        chain->next = NULL;
+        if (chain->focusEpoch == keepFocusEpoch) {
+            if (keepTail)
+                keepTail->next = chain;
+            else
+                keepHead = chain;
+            keepTail = chain;
+        } else {
+            artFreeChain(chain);
+        }
+        chain = next;
+    }
+    while (keepHead) {
+        load_image_request_t *next = keepHead->next;
+        gArtQ.push(keepHead);
+        keepHead = next;
+    }
+}
+
 // Runs on the ART THREAD, never on the GUI thread and no longer on the ioman worker. The request
 // arrives already unlinked and already counted ACTIVE by artPop, so every exit below goes through
 // artReleaseRequest exactly once.

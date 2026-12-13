@@ -1117,6 +1117,16 @@ void bgmFocusTick(int (*artBusy)(void), int (*artMayExist)(const char *))
         return;
     }
 
+    // Skip queuing an ioman request when theme music (or confirmed missing theme music)
+    // is already active and the RAM directory index confirms no per-game BGM exists.
+    if (sGamePath[0] == '\0' && (isBgmPlaying() || sMissingDefaultGeneration == sDefaultGeneration) &&
+        artMayExist != NULL &&
+        (sWantPath[0] == '\0' || !artMayExist(sWantPath)) &&
+        (sWantAlt[0] == '\0' || !artMayExist(sWantAlt))) {
+        sWantDirty = 0;
+        return;
+    }
+
     // Stay off the shared fileXio channel while the music is refilling or art is loading, the same gate
     // vcdsupport.cpp uses; the request stays pending and is tried again on a later frame.
     if (!bgmDiscretionaryIoAllowed() || (artBusy != NULL && artBusy()))

@@ -156,6 +156,13 @@ if 'configSetInt(configOPL, CONFIG_OPL_UDPFS_ACCESS, gUdpfsAccessMode);' not in 
     failures.append('src/app/opl.c: UDPFS-specific Access must be saved')
 if 'CONFIG_OPL_UDPFS_ACCESS, &gUdpfsAccessMode' not in opl:
     failures.append('src/app/opl.c: UDPFS-specific Access must be loaded')
+# Auto-discovery hides address rows. Server must still expose the same protocol
+# and Files/IMG controls, with the NFS export and HTTP endpoint still reachable.
+nav = (root / 'src/ui/settingsnav.cpp').read_text(encoding='utf-8')
+server = nav.split('static const short navNetServer[] = {', 1)[1].split('};', 1)[0]
+for row in ('CFG_NETPROTOCOL', 'CFG_UDPFSMODE', 'NETCFG_NFS_EXPORT', 'NETCFG_SHARE_PORT', 'NETCFG_HTTP_PORT'):
+    if row not in server:
+        failures.append('missing Network Server control: ' + row)
 if 'int access = gUdpfsAccessMode;' not in gui:
     failures.append('src/ui/gui.c: Game Sources must use UDPFS Access, not UDPBD Access')
 if 'diaSetInt(diaNetConfig, CFG_UDPFSMODE, netConfigUdpfsAccess);' not in gui:

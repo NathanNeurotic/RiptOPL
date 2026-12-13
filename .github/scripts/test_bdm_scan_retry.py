@@ -144,7 +144,8 @@ static int gAllGames;
 static void loadFavourites(void) {}
 static int libViewConsumeDirty(int mode) { (void)mode; int d = dirty; dirty = 0; return d; }
 static int libViewCanReusePending(int mode) { (void)mode; return reusePending; }
-static int folderConsumeDirty(int mode) { (void)mode; return 0; }
+static int folderDirty;
+static int folderConsumeDirty(int mode) { (void)mode; int value = folderDirty; folderDirty = 0; return value; }
 static int bdmShouldQueueModuleLoad(void) { return 0; }
 static void bdmLoadBlockDeviceModules(void *arg) { (void)arg; }
 static int ioPutRequest(int type, void *data) { (void)type; (void)data; return IO_OK; }
@@ -388,6 +389,16 @@ static void ps1ViewReuse(void)
     int before = ps1Scans;
     reusePending = 1; dirty = 1; pass();
     CHECK(ps1Scans == before, "pure L3 must reuse completed PS1 list");
+    view = LIB_VIEW_MIXED; dirty = 1; pass();
+    int iso = scans;
+    dirty = 1; pass();
+    CHECK(scans == iso && dev.ps2Scanned, "empty but complete PS2 root should be reusable");
+    view = LIB_VIEW_PS1; dirty = folderDirty = 1; pass();
+    CHECK(!dev.ps2Scanned && !folderDirty, "L3 leaving a folder must retire those PS2 rows");
+    view = LIB_VIEW_MIXED; dirty = scanFails = 1; pass();
+    CHECK(scans == ++iso && !dev.ps2Scanned, "last-good count cannot prove a successful rescan");
+    scanFails = 0; dirty = 1; pass();
+    CHECK(scans == ++iso && dev.ps2Scanned && ps1Scans == before, "retry only PS2");
     reusePending = 0; dirty = 1; view = LIB_VIEW_ISO; pass();
     CHECK(!dev.ps1Scanned, "explicit refresh in PS2 must invalidate PS1 reuse");
     view = LIB_VIEW_PS1; reusePending = 1; dirty = 1; pass();

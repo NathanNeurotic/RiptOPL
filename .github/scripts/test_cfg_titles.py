@@ -198,7 +198,7 @@ struct MenuSelection { MenuItem *item; };
 static MenuSelection *selected_item;
 static unsigned generation;
 static constexpr int GUI_OP_SORT = 1;
-static constexpr int IO_CUSTOM_SIMPLEACTION = 2;
+static constexpr int IO_IDLE_TITLE = 3;
 static bool mounted = true;
 static constexpr int LIB_VIEW_RECENT = 42;
 static int libViewActive(int mode) { assert(mode == FAV_MODE); return LIB_VIEW_RECENT; }
@@ -207,7 +207,7 @@ static bool cacheHasPendingArt() { return artBusy; }
 static bool libViewPending(int mode) { assert(mode >= 0 && mode < MODE_COUNT); return viewPending; }
 static bool bgmDiscretionaryIoAllowed() { return !bgmBusy; }
 static bool ioHasPendingRequests() { return ioBusy; }
-static int ioPutRequest(int type, void *action) { assert(type == IO_CUSTOM_SIMPLEACTION && action); return ++titleActions; }
+static int ioPutRequest(int type, void *action) { assert(type == IO_IDLE_TITLE && action); return ++titleActions; }
 static opl_io_module_t *oplGetModule(int mode) { assert(mode >= 0 && mode < MODE_COUNT); return &udpModule; }
 static gui_update_t *guiOpCreate(int op) { assert(op == GUI_OP_SORT); return sortAllocateFails ? NULL : &sort; }
 static int guiDeferUpdate(gui_update_t *op) {

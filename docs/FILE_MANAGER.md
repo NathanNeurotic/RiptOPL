@@ -27,7 +27,7 @@ page (or set it to Auto in Settings) and it appears here.
 | --- | --- |
 | Cross | opens a folder or drive; on a file, shows what can be done with it |
 | Square | marks or unmarks the entry (marked rows start with `*`) |
-| Triangle | shows what can be done with the entry |
+| Triangle | opens the actions menu. On `..` with a clipboard, it highlights **Paste here**. Press Confirm to paste. |
 | L1 / R1 | the previous / next page (12 entries a page) |
 | Circle | up one folder; from the drive list, closes the File Manager |
 
@@ -44,6 +44,7 @@ The actions menu (Triangle, or Cross on a file) offers what fits the entry:
   page, which knows its partition.
 - **Mark** / **Unmark**.
 - **Copy** and **Cut** put the marked entries, or this one if none are marked, on the clipboard.
+- **Paste here** appears when the clipboard has entries and writes are enabled. It pastes into the current folder. Open the destination first.
 - **Rename**, typed on the keyboard.
 - **Delete** the marked entries, or this one, folders with everything in them. You are asked first.
 - **Unpack PSU here** (a `.psu` file) unpacks the save into its folder here. On a memory card it goes in
