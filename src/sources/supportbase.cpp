@@ -3550,7 +3550,7 @@ int sbLaunchDiscNeutrino(int (*progress)(void), bool esr)
     if (!esr && gameid[0] != '\0') {
         // Identify the runtime before sending GameID: the MMCE switch may use the same SIO2 bus.
         const int mx4sioRuntime = mode >= BDM_MODE && mode <= BDM_MODE_LAST && sbNeutrinoRuntimeUsesMx4sio(elf);
-        if (mmceSendGameID(gameid, elf, 0) < 0) {
+        if (mmceSendGameID(gameid, elf, 0, "") < 0) {
             // MX4SIO shares SIO2 with MMCE, regardless of the mass slot.
             if (mx4sioRuntime) {
                 if (mmceGameIdSettle(5000) < 0)

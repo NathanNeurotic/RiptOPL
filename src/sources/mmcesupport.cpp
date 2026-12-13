@@ -199,6 +199,8 @@ int MmceSupport::sendGameID(const char *startup, const char *protectMcPath, int 
 
         if (!strncmp(cwdDevice, slot == 0 ? "mc0:" : "mc1:", 4)) {
             diagLog("gameid %s: protecting -cwd on slot %d", startup, slot + 1);
+            if (!gAutoLaunchGame && !gAutoLaunchBDMGame)
+                host::ui().warning(_l(_STR_MMCE_GAMEID_NEUTRINO_SKIP), 6);
             continue;
         }
 

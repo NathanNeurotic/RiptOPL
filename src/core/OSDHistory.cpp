@@ -81,7 +81,9 @@ static int LoadHistoryFile(const char *path, struct HistoryEntry *HistoryEntries
     if ((fd = open(fullpath, O_RDONLY)) < 0)
         return errno == ENOENT ? -ENOENT : -EIO;
 
-    result = read(fd, HistoryEntries, MAX_HISTORY_ENTRIES * sizeof(struct HistoryEntry)) == (MAX_HISTORY_ENTRIES * sizeof(struct HistoryEntry)) ? 0 : -EIO;
+    const int want = (int)(MAX_HISTORY_ENTRIES * sizeof(struct HistoryEntry));
+    const int got = read(fd, HistoryEntries, want);
+    result = got == want ? 0 : (got >= 0 ? -EINVAL : -EIO);
     if (close(fd) < 0)
         result = -EIO;
     return result;
@@ -153,8 +155,9 @@ static int AddHistoryRecord(const char *name)
     diagLog("history %s: %s", name, path);
     result = LoadHistoryFile(path, HistoryEntries);
     if (result != 0) {
-        // A short read or transient error must never turn into a blank replacement history.
-        if (result != -ENOENT)
+        // A read or close error must never turn into a blank replacement history,
+        // but a clean short read means the file on disk is already truncated and must be rebuilt.
+        if (result != -ENOENT && result != -EINVAL)
             return result;
         SystemRegionLetter = GetSystemFolderLetter();
         if (SystemRegionLetter == 'R') { // @El_isra: R is the default prefix on OPL and FreeMcBoot code, however, no known ps2 uses this prefix for system folders. So skip creating a folder named like that

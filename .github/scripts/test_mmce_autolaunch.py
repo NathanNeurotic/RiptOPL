@@ -36,6 +36,8 @@ for key in ("CFG_MMCEGAMEID", "CFG_MMCEIGRSLOT"):
     assert f"diaSetEnum(ui, {key}, deviceIGRSlots);" in ui
 bdm = function(read("src/sources/bdmlaunch.cpp"), "int NeutrinoLauncher::tryLaunch(")
 assert bdm.index("mmceSendGameID(") < bdm.index("if (gEnableDebug && !gAutoLaunchBDMGame && bdmDriverIsATA(") < bdm.index("diagSaveBeforeLaunch();")
+disc = function(read("src/sources/supportbase.cpp"), "int sbLaunchDiscNeutrino(")
+assert 'mmceSendGameID(gameid, elf, 0, "")' in disc
 defines = "\n".join(re.findall(r"^#define (?:MMCE_GAMEID_|CONFIG_OPL_MMCE)[^\n]+",
                                read("include/mmcesupport.h") + read("include/config.h"), re.M))
 
@@ -104,7 +106,7 @@ void check(config_set_t cfg, int target, int igr, int expected, int vmc = 0,
 
 using u8 = unsigned char;
 enum { sceMcTypePS2 = 2, MC_FORMATTED = 1, MC_WAIT = 0 };
-int submit[2], syncRc[2], cardRc[2], syncs, slot, writes, folders, openError, shortRead, closeError;
+int submit[2], syncRc[2], cardRc[2], syncs, slot, writes, folders, openError, readError, shortRead, closeError;
 int mcGetInfo(int i, int, int *type, void *, int *format) {
     slot = i;
     *type = sceMcTypePS2; *format = MC_FORMATTED; // even stale outputs look good
@@ -117,7 +119,11 @@ int fakeOpen(const char *path, int flags) {
     if (openError) { errno = openError; return -1; }
     return 1;
 }
-int fakeRead(int, void *buf, int len) { memset(buf, 0, len); return len - shortRead; }
+int fakeRead(int, void *buf, int len) {
+    if (readError) return -1;
+    memset(buf, 0, len);
+    return len - shortRead;
+}
 int fakeClose(int fd) { return fd == closeError ? -1 : 0; }
 int fakeWrite(int, const void *, int len) { return len; }
 #define open fakeOpen
@@ -163,16 +169,20 @@ int main() {
     assert(AddHistoryRecord(id) < 0 && writes == 2);
     syncRc[0] = 1; cardRc[0] = -3;
     assert(AddHistoryRecord(id) < 0 && writes == 2);
-    cardRc[0] = 0; shortRead = 1;
+    cardRc[0] = 0; readError = 1;
     assert(AddHistoryRecord(id) == -EIO && writes == 2);
-    shortRead = 0; openError = EIO;
-    assert(AddHistoryRecord(id) == -EIO && writes == 2 && !folders);
-    openError = ENOENT;
+    readError = 0; shortRead = 1; closeError = 1;
+    assert(AddHistoryRecord(id) == -EIO && writes == 2);
+    closeError = 0;
     assert(AddHistoryRecord(id) == 0 && writes == 3 && folders == 1);
+    shortRead = 0; openError = EIO;
+    assert(AddHistoryRecord(id) == -EIO && writes == 3 && folders == 1);
+    openError = ENOENT;
+    assert(AddHistoryRecord(id) == 0 && writes == 4 && folders == 2);
     openError = 0; closeError = 1;
-    assert(AddHistoryRecord(id) == -EIO && writes == 3);
-    closeError = 2;
     assert(AddHistoryRecord(id) == -EIO && writes == 4);
+    closeError = 2;
+    assert(AddHistoryRecord(id) == -EIO && writes == 5);
 }
 """
 with tempfile.TemporaryDirectory() as tmp:
