@@ -321,7 +321,7 @@ translations:
   WIDE_SCREEN: Schermo panoramico
   BACKSPACE: Cancella
   HINT_NEUTRINO_AUTO_ELF: Passa l'ELF di avvio del gioco a Neutrino per cercare la configurazione per titolo. Attivo per impostazione predefinita; un'opzione Boot ELF impostata a mano ha la precedenza.
-  HINT_POPSTARTER_PATH: Dove si trova POPSTARTER.ELF. Se lasciato vuoto, RIPPS2 ne inserisce uno trovato su un'unità; scrivici sopra per usarne un altro, come usb:/POPS/POPSTARTER.ELF
+  HINT_POPSTARTER_PATH: Dove si trova POPSTARTER.ELF. Se lasciato vuoto, RiptOPL ne inserisce uno trovato su un'unità; scrivici sopra per usarne un altro, come usb:/POPS/POPSTARTER.ELF
   NEUTRINO_ARGS_TOO_LONG: Gli argomenti di Neutrino superano la lunghezza salvabile. Accorcia un campo prima di salvare.
   NEUTRINO_LAUNCH_ARGS_OVERFLOW: Gli argomenti di avvio di Neutrino superano il limite sicuro. Accorcia gli argomenti globali o quelli del gioco.
   NEUTRINO_AUTO_ELF: Boot ELF automatico (-elf)
@@ -607,16 +607,16 @@ translations:
   HINT_COVERFLOW_COUNT: Quante copertine RIPFLOW mostra su ogni lato di quella scelta.
   HINT_COVERFLOW_SCALE: Quanto è grande in RIPFLOW la copertina scelta rispetto alle altre.
   HINT_COVERFLOW_ANIM: Quanto velocemente scorrono le copertine quando ti muovi nel flusso.
-  HINT_NARGS_QB: 'Quick Boot: salta la schermata di avvio di Neutrino. Attivo qui, viene inviato per ogni gioco; disattivo, RIPPS2 lo invia comunque da sé per i giochi USB, iLink e di rete, dove serve.'
+  HINT_NARGS_QB: 'Quick Boot: salta la schermata di avvio di Neutrino. Attivo qui, viene inviato per ogni gioco; disattivo, RiptOPL lo invia comunque da sé per i giochi USB, iLink e di rete, dove serve.'
   HINT_NARGS_DBC: 'Colori di debug: Neutrino riempie lo schermo di un colore a ogni passo del caricamento, così una foto mostra dove si ferma un gioco.'
-  HINT_NARGS_LOGO: Mostra il logo PS2 prima del gioco (un secondo riavvio dell'IOP, che serve ad alcune unità iLink). Disattivo qui, RIPPS2 segue Avvio dei giochi > Logo PS2, e non lo invia mai per i giochi MMCE o di rete.
+  HINT_NARGS_LOGO: Mostra il logo PS2 prima del gioco (un secondo riavvio dell'IOP, che serve ad alcune unità iLink). Disattivo qui, RiptOPL segue Avvio dei giochi > Logo PS2, e non lo invia mai per i giochi MMCE o di rete.
   HINT_NARGS_CWD: 'La cartella che il gioco vede come propria. Vuoto: quella predefinita di Neutrino.'
   HINT_NARGS_CFG: 'Un tuo file di configurazione di Neutrino (-cfg). Vuoto: quello di Neutrino.'
   HINT_NARGS_ELF: 'Avvia questo ELF invece del file di avvio indicato dal disco. Vuoto: quello del gioco.'
   HINT_NARGS_ATA0: Un'immagine di hard disk che Neutrino monta come hard disk interno della console, per i giochi che usano l'hard disk (-ata0).
   HINT_NARGS_ATA0ID: Il file di identificazione che accompagna quell'immagine di hard disk (-ata0id).
   HINT_NARGS_ATA1: Una seconda immagine di hard disk (-ata1).
-  HINT_NARGS_EXTRA: Altre opzioni di Neutrino, separate da spazi, inviate dopo tutto quanto sopra. RIPPS2 aggiunge sempre -bsd e -dvd per l'unità e l'ISO del gioco, -mc0 e -mc1 per le sue VMC, -gsm per la sua modalità video e le modalità di compatibilità proprie del gioco. Un'opzione con una riga propria qui sopra (come -logo) passa in quella riga al salvataggio, e viene comunque inviata.
+  HINT_NARGS_EXTRA: Altre opzioni di Neutrino, separate da spazi, inviate dopo tutto quanto sopra. RiptOPL aggiunge sempre -bsd e -dvd per l'unità e l'ISO del gioco, -mc0 e -mc1 per le sue VMC, -gsm per la sua modalità video e le modalità di compatibilità proprie del gioco. Un'opzione con una riga propria qui sopra (come -logo) passa in quella riga al salvataggio, e viene comunque inviata.
   NETBOOT_RESTART_NOW: Il protocollo di rete cambia dopo un riavvio. Salvare le impostazioni e riavviare OPL ora?
   HINT_GSM_DEFAULTS_BUTTON: Le correzioni della modalità video che ogni gioco riceve, a meno che non abbia impostazioni GSM proprie.
   HINT_MMCE_SETTINGS_BUTTON: Slot, bootcard IGR, GameID e opzioni di temporizzazione per MMCE.
@@ -634,7 +634,7 @@ translations:
   HINT_OSD_TVASPECT: Formato del televisore passato al gioco.
   HINT_OSD_VMODE: Modalità video passata al gioco.
   DNAS_ID: ID DNAS
-  # Filled from RIPPS2 (Akilluminati47) where Open PS2 Loader had no translation yet
+  # Additional translations credited to Akilluminati47 where Open PS2 Loader had no translation yet
   'ON': Attivo
   'OFF': Disattivo
   'NO': 'No'

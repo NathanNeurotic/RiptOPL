@@ -51,14 +51,14 @@ Press **Triangle** on a PS2 game for per-game options.
 ## Build and sample library
 
 - **Loader:** standard RiptOPL, LLVM/Clang. The library, information and per-game images use [`e74731d8`](https://github.com/NathanNeurotic/RiptOPL/commit/e74731d8030065ee2949445c329dc26b6f155e68). The Settings images use [`6745b338`](https://github.com/NathanNeurotic/RiptOPL/commit/6745b3382d5c18aacd8f859d70332947a0a61b3f).
-- **Emulator:** [RIPPCSX2](https://gitlab.com/akilluminati247/RIPPCSX2). The library and per-game captures are widescreen. The general Settings screens use 4:3.
+- **Emulator:** PCSX2. The library and per-game captures are widescreen. The general Settings screens use 4:3.
 - **Library:** twelve non-bootable placeholder disc files on an isolated USB disk image. The titles and serials are used to demonstrate artwork and metadata matching. These captures verify menu rendering and navigation in the emulator. Launch compatibility is checked separately on real hardware.
 - **Artwork:** covers from [xlenore/ps2-covers](https://github.com/xlenore/ps2-covers), matched against the PCSX2 GameIndex. Info artwork from [Luden's OPL artwork archive](https://github.com/Luden02/psx-ps2-opl-art-database). Artwork belongs to its respective owners. See the [capture manifest](assets/ui/capture-manifest.json) for build and image hashes, and [the earlier artwork manifest](https://github.com/NathanNeurotic/RiptOPL/blob/1d4b642eab3a9e54f86197120b7fc637e05fc11f/docs/assets/ui/capture-manifest.json) for the sample artwork sources.
 
 ## Refreshing the captures
 
-1. Set up a portable RIPPCSX2 instance with its own settings and a USB image containing placeholder `DVD/` entries and matching `ART/` and `CFG/` files. Use a local BIOS from your own console. Keep BIOS, card images and sample disk images outside the repository.
+1. Set up a portable PCSX2 instance with its own settings and a USB image containing placeholder `DVD/` entries and matching `ART/` and `CFG/` files. Use a local BIOS from your own console. Keep BIOS, card images and sample disk images outside the repository.
 2. Use the standard RiptOPL ELF and record its build manifest. Enable USB in the capture configuration, choose List and set Auto menu video and widescreen for the library. Hold L3 between captures and allow the artwork to settle. Use 4:3 when capturing the general Settings menus.
-3. Use the emulator's screenshot hotkey. For repeatable pad sequences, adapt the [RIPPS2 background capture driver](https://gitlab.com/akilluminati247/RIPPS2/-/blob/f4679198071ebc6d57461111f5a70ba3e268c2e0/tools/dev/ps2bg.ps1) by [akilluminati47](https://gitlab.com/akilluminati247) to your lab. Check each frame at full size. Keep screenshots and their hashes in `docs/assets/ui/` and copy the same PNGs to `assets/ui/` on the Pages branch. Run the site and wiki generators after updating the captions.
+3. Use the emulator's screenshot hotkey. Check each frame at full size. Keep screenshots and their hashes in `docs/assets/ui/` and copy the same PNGs to `assets/ui/` on the Pages branch. Run the site and wiki generators after updating the captions.
 
 Earlier views and recordings are available in the [archived captures guide](https://github.com/NathanNeurotic/RiptOPL/blob/1d4b642eab3a9e54f86197120b7fc637e05fc11f/docs/UI-CAPTURES.md).

@@ -58,7 +58,7 @@ See the [project CREDITS](../CREDITS) and [Credits & Sources](https://nathanneur
 [ps2build migration](PS2BUILD-MIGRATION.md), the [C++ conversion plan](CPP-CONVERSION-PLAN.md) and the
 [parity ledger](UPSTREAM-PARITY-2026-10-12.md) record how RiptOPL tracks Open-PS2-Loader.
 [RiptOPL fork-gap register](FORK-GAPS.md) is the current comparison against `rebuild/main@17957e31fa126fc1b6bb7c9c8468ca30d24499cf` (see [2026-12-12 findings](FORK-GAPS-FINDINGS-2026-12-12.md) for the delta record); earlier snapshots ([November 1 status](FORK-GAP-STATUS-2026-11-01.md) and the
-[October 28 status](FORK-GAP-STATUS-2026-10-28.md) with its [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2) audit) remain as dated history.
+[October 28 status](FORK-GAP-STATUS-2026-10-28.md)) remain as dated history.
 [Learning across PS2 loader projects](FORK-COLLABORATION.md) says what evidence a candidate from
 another fork needs before it is ported, and [Maintaining documentation](MAINTAINING-DOCS.md) says
 where each page of the website, wiki and these references is edited and how the wiki is rebuilt.

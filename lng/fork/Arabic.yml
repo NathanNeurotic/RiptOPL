@@ -372,7 +372,7 @@ translations:
   INFO_TITLE: العنوان
   INFO_DEVELOPER: المطوّر
   HINT_NEUTRINO_AUTO_ELF: يمرّر ملف ELF الخاص بإقلاع اللعبة إلى Neutrino للبحث عن إعدادات كل عنوان. مفعّل افتراضياً؛ وخيار ELF الإقلاع المضبوط يدوياً له الأولوية.
-  HINT_POPSTARTER_PATH: مكان POPSTARTER.ELF. إذا تُرك فارغاً، يملؤه RIPPS2 بواحد يجده على محرك؛ اكتب فوقه لاستخدام غيره، مثل usb:/POPS/POPSTARTER.ELF
+  HINT_POPSTARTER_PATH: مكان POPSTARTER.ELF. إذا تُرك فارغاً، يملؤه RiptOPL بواحد يجده على محرك؛ اكتب فوقه لاستخدام غيره، مثل usb:/POPS/POPSTARTER.ELF
   NEUTRINO_ARGS_TOO_LONG: وسائط Neutrino تتجاوز الطول المحفوظ. اختصر أحد الحقول قبل الحفظ.
   NEUTRINO_LAUNCH_ARGS_OVERFLOW: وسائط تشغيل Neutrino تتجاوز الحد الآمن. اختصر الوسائط العامة أو وسائط اللعبة.
   NEUTRINO_AUTO_ELF: ELF إقلاع تلقائي (-elf)
@@ -660,16 +660,16 @@ translations:
   HINT_COVERFLOW_COUNT: عدد الأغلفة التي يعرضها RIPFLOW على كل جانب من الغلاف المختار.
   HINT_COVERFLOW_SCALE: حجم الغلاف المختار الذي يرسمه RIPFLOW مقارنة بالأغلفة الأخرى.
   HINT_COVERFLOW_ANIM: سرعة انزلاق الأغلفة أثناء تحركك على طول التدفق.
-  HINT_NARGS_QB: 'الإقلاع السريع: يتخطى شاشة بدء Neutrino. إذا فُعّل هنا يُرسل لكل لعبة؛ وإذا عُطّل يظل RIPPS2 يرسله من تلقاء نفسه لألعاب USB وiLink والشبكة، حيث يلزم.'
+  HINT_NARGS_QB: 'الإقلاع السريع: يتخطى شاشة بدء Neutrino. إذا فُعّل هنا يُرسل لكل لعبة؛ وإذا عُطّل يظل RiptOPL يرسله من تلقاء نفسه لألعاب USB وiLink والشبكة، حيث يلزم.'
   HINT_NARGS_DBC: 'ألوان التصحيح: يملأ Neutrino الشاشة بلون عند كل خطوة تحميل، فتُظهر صورة فوتوغرافية أين تتوقف اللعبة.'
-  HINT_NARGS_LOGO: يعرض شعار PS2 قبل اللعبة (إعادة تشغيل ثانية لـ IOP، تحتاجها بعض محركات iLink). إذا عُطّل هنا يتبع RIPPS2 خيار تشغيل الألعاب > شعار PS2، ولا يرسله أبداً لألعاب MMCE أو الشبكة.
+  HINT_NARGS_LOGO: يعرض شعار PS2 قبل اللعبة (إعادة تشغيل ثانية لـ IOP، تحتاجها بعض محركات iLink). إذا عُطّل هنا يتبع RiptOPL خيار تشغيل الألعاب > شعار PS2، ولا يرسله أبداً لألعاب MMCE أو الشبكة.
   HINT_NARGS_CWD: 'المجلد الذي تراه اللعبة مجلدها. فارغ: الافتراضي لـ Neutrino.'
   HINT_NARGS_CFG: 'ملف إعدادات Neutrino خاص بك (-cfg). فارغ: ملف Neutrino.'
   HINT_NARGS_ELF: 'يشغّل ملف ELF هذا بدلاً من ملف الإقلاع الذي يحدده القرص. فارغ: ملف اللعبة نفسها.'
   HINT_NARGS_ATA0: صورة قرص صلب يركّبها Neutrino كقرص الجهاز الصلب الداخلي، للألعاب التي تستخدم القرص الصلب (-ata0).
   HINT_NARGS_ATA0ID: ملف المعرّف المرافق لصورة القرص الصلب تلك (-ata0id).
   HINT_NARGS_ATA1: صورة قرص صلب ثانية (-ata1).
-  HINT_NARGS_EXTRA: أعلام Neutrino أخرى، مفصولة بمسافات، تُرسل بعد كل ما سبق. يضيف RIPPS2 دائماً -bsd و-dvd لمحرك اللعبة وملف ISO، و-mc0 و-mc1 لبطاقات VMC الخاصة بها، و-gsm لوضع الفيديو، وأوضاع التوافق الخاصة باللعبة. العلم الذي له صف خاص أعلاه (مثل -logo) ينتقل إلى ذلك الصف عند الحفظ، ولا يزال يُرسل.
+  HINT_NARGS_EXTRA: أعلام Neutrino أخرى، مفصولة بمسافات، تُرسل بعد كل ما سبق. يضيف RiptOPL دائماً -bsd و-dvd لمحرك اللعبة وملف ISO، و-mc0 و-mc1 لبطاقات VMC الخاصة بها، و-gsm لوضع الفيديو، وأوضاع التوافق الخاصة باللعبة. العلم الذي له صف خاص أعلاه (مثل -logo) ينتقل إلى ذلك الصف عند الحفظ، ولا يزال يُرسل.
   NETBOOT_RESTART_NOW: يتغير بروتوكول الشبكة بعد إعادة التشغيل. حفظ الإعدادات وإعادة تشغيل OPL الآن؟
   HINT_GSM_DEFAULTS_BUTTON: إصلاحات وضع الفيديو التي تحصل عليها كل لعبة ما لم تكن لها إعدادات GSM خاصة.
   HINT_MMCE_SETTINGS_BUTTON: خيارات المنفذ وبطاقة إقلاع IGR وGameID والتوقيت لـ MMCE.
@@ -687,7 +687,7 @@ translations:
   HINT_OSD_TVASPECT: شكل التلفاز الذي يُمرَّر إلى اللعبة.
   HINT_OSD_VMODE: وضع الفيديو الذي يُمرَّر إلى اللعبة.
   DNAS_ID: معرّف DNAS
-  # Filled from RIPPS2 (Akilluminati47) where Open PS2 Loader had no translation yet
+  # Additional translations credited to Akilluminati47 where Open PS2 Loader had no translation yet
   'YES': نعم
   'NO': لا
   THEME_VIEW: "عرض السمة"

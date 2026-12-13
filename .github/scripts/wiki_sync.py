@@ -473,7 +473,7 @@ and translation maintenance are covered under {link('Languages', 'Languages')}.
 | --- | --- |
 | ![RiptOPL PSBBN Flow]({media}/psbbn-flow.png) | ![RiptOPL Grid with seven columns]({media}/grid-7x2.png) |
 
-The built-in PSBBN theme uses the same library across all six views. Captured in [RIPPCSX2](https://gitlab.com/akilluminati247/RIPPCSX2).
+The built-in PSBBN theme uses the same library across all six views. Captured in PCSX2.
 {link('More screenshots and capture notes', 'UI-Captures')}.
 
 ## Choose a starting point
