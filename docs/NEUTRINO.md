@@ -605,8 +605,10 @@ When a game's core is **Neutrino**:
 
   This mapping matches Neutrino's [published 1.9.0-beta3 compat.toml](https://github.com/ps2max32/neutrino/blob/v1.9.0-beta3/ee/loader/config/compat.toml) and [current upstream compat.toml](https://github.com/ps2max32/neutrino/blob/master/ee/loader/config/compat.toml).
 
-  **Seek timing is not a compatibility mode.** RiptOPL Mode 9 is an OPL-only per-game delay:
-  100 ms when a read starts more than 32 sectors from the previous read's end. The Tales of the Abyss
+  **Seek timing is not a compatibility mode.** RiptOPL Mode 9 is an OPL-only per-game delay that
+  uses the same measured seek model as Neutrino PR #262 (DVD 59 ms + 2.0 ms * cbrt(distance), CD
+  14.9 ms + 4.41 ms * cbrt(distance), +50 ms for a change of layer, no wait within the drive's
+  32-sector read-ahead); it only times seeks, not the transfer rate. The Tales of the Abyss
   default uses that OPL path. Upstream [Neutrino PR #262](https://github.com/ps2max32/neutrino/pull/262)
   instead adds a measured, global CDVDMAN drive-timing and read-ahead model; it does not add or use
   `-gc=9`. It applies automatically in a Neutrino archive containing that change. Do not assume the
