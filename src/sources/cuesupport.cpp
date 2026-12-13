@@ -991,10 +991,10 @@ unsigned int cueGameSizeMB(const char *devPrefix, const char *name, u8 &image, b
     cueBuildGamesDir(devPrefix, gamesDir, sizeof(gamesDir));
     if (gamesDir[0] == '\0' || snprintf(gameDir, sizeof(gameDir), "%s%c%s", gamesDir, cueSep(devPrefix), name) >= (int)sizeof(gameDir))
         return 0;
-    // UDPFS DREAD already returns file mode and the complete 64-bit size. Do not issue
+    // UDPFS and BDM DREAD already return file mode and the complete 64-bit size. Do not issue
     // a GETSTAT RPC for every track. Keep a separate raw directory handle (never mix
     // it with a POSIX DIR), and reject a failed listing rather than caching a partial size.
-    if (!strncmp(devPrefix, "udpfs:", 6)) {
+    if (!strncmp(devPrefix, "udpfs:", 6) || !strncmp(devPrefix, "mass", 4)) {
         int fd = fileXioDopen(gameDir);
         if (fd < 0)
             return 0;

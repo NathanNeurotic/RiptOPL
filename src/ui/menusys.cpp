@@ -929,6 +929,16 @@ static void menuQueueInfoSize(const char *resolvedName, int resolvedKind, const 
     }
     SignalSema(menuSemaId);
 
+    if (queueWorker && resolvedName == NULL && list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST &&
+        libListRowView(list, configId) == LIB_VIEW_PS1) {
+        const char *name = gsOf(list)->startup(list, configId);
+        if (name != NULL && name[0] != '\0') {
+            char serial[VCD_ID_MAX];
+            cacheUpdateSelectedFocus(list, name, 1);
+            gsOf(list)->ps1ArtId(list, configId, name, serial, sizeof(serial), true, true, true);
+        }
+    }
+
     if (queueWorker && ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&_menuResolveInfoSize)) != IO_OK) {
         WaitSema(menuSemaId);
         infoSizeWorkerPending = 0;
