@@ -16,6 +16,9 @@
 #include <errno.h>    // errno/ENOENT in the vcdScanOpenDir absent-vs-contended split (#154)
 #include <sys/stat.h> // mkdir (POSIX, used like util.c / OSDHistory.c)
 #include <kernel.h>   // DIntr/EIntr -- the one-slot display-id resolve request (#380)
+#ifdef _EE
+#include <delaythread.h>
+#endif
 
 #include "include/host.h"
 #include "include/opl.h"        // pulls <dirent.h> (opendir/readdir/DIR) + strcasecmp, like supportbase.c
@@ -1732,13 +1735,30 @@ int vcdSafeWriteFile(const char *dstPath, const void *buf, int len)
     char *backup = NULL;
     int backupLen = 0;
     if (isMc) {
-        errno = 0;
-        int rfd = open(dstPath, O_RDONLY);
-        bool absent = rfd < 0 && errno == ENOENT;
-        if (rfd < 0 && altPath[0] != '\0') {
+        int rfd = -1;
+        bool absent = false;
+        for (int tries = 0; tries < 4; tries++) {
+            absent = true;
             errno = 0;
-            rfd = open(altPath, O_RDONLY);
-            absent = absent && errno == ENOENT;
+            rfd = open(dstPath, O_RDONLY);
+            if (rfd >= 0)
+                break;
+            if (errno != ENOENT)
+                absent = false;
+            if (altPath[0] != '\0') {
+                errno = 0;
+                rfd = open(altPath, O_RDONLY);
+                if (rfd >= 0)
+                    break;
+                if (errno != ENOENT)
+                    absent = false;
+            }
+            if (absent)
+                break;
+#ifdef _EE
+            if (tries + 1 < 4)
+                DelayThread(50 * 1000);
+#endif
         }
         // Never truncate a card file unless we can restore it or confirmed it is absent.
         if (rfd < 0 && !absent)
@@ -1760,14 +1780,17 @@ int vcdSafeWriteFile(const char *dstPath, const void *buf, int len)
         }
     }
 
-    int dfd = open(writePath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (dfd < 0 && isMc && altPath[0] != '\0') {
-        writePath = altPath;
+    int dfd = -1;
+    const int openTries = isMc ? 4 : 1;
+    for (int tries = 0; tries < openTries; tries++) {
+        writePath = ((tries & 1) && isMc && altPath[0] != '\0') ? altPath : dstPath;
         dfd = open(writePath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-        if (dfd < 0) {
-            writePath = dstPath;
-            dfd = open(writePath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-        }
+        if (dfd >= 0)
+            break;
+#ifdef _EE
+        if (isMc && tries + 1 < openTries)
+            DelayThread(50 * 1000);
+#endif
     }
     if (dfd < 0) {
         free(backup);
@@ -2788,22 +2811,33 @@ static int vcdPopsUdpfsConfigPath(const char *name, char *path, int pathSize)
     for (int i = 0; i < 2; i++) {
         // A root listing can fail even when the effective DAT is readable.
         snprintf(path, pathSize, "%s/%s", homes[i], name);
-        int fd = open(path, O_RDONLY);
-        if (fd >= 0) {
-            close(fd);
-            return 1;
+        int fileError = 0, rootError = 0;
+        for (int tries = 0; tries < 3; tries++) {
+            errno = 0;
+            int fd = open(path, O_RDONLY);
+            if (fd >= 0) {
+                close(fd);
+                return 1;
+            }
+            fileError = errno;
+            errno = 0;
+            DIR *root = opendir(roots[i]);
+            rootError = root == NULL ? errno : 0;
+            if (root != NULL) {
+                closedir(root);
+                if (firstPresent < 0)
+                    firstPresent = i;
+            }
+            if ((fileError != ENXIO && fileError != EIO) || root == NULL)
+                break;
+#ifdef _EE
+            if (tries + 1 < 3)
+                DelayThread(50 * 1000);
+#endif
         }
-        const int fileError = errno;
-        DIR *root = opendir(roots[i]);
-        const int rootError = root == NULL ? errno : 0;
-        if (root != NULL) {
-            closedir(root);
-            if (firstPresent < 0)
-                firstPresent = i;
-        }
-        // The driver can report EIO opening a file on an empty slot.
+        // An empty slot in PS2SDK mcman reports ENXIO (or ENODEV/EIO); a real card read error does not.
         if (fileError != ENOENT && fileError != ENODEV &&
-            !(fileError == EIO && rootError == ENODEV))
+            !((fileError == ENXIO || fileError == EIO) && (rootError == ENODEV || rootError == ENXIO)))
             return -3;
     }
     char card[64];
@@ -2985,15 +3019,33 @@ static const char *const vcdPathmapKeys[VCD_PATHMAP_KEYS] = {"GAMEID_DIR", "DISC
 // 1 = the file the driver reads, 0 = where a new one goes (an existing POPSTARTER folder), -3 error.
 static int vcdPathmapPath(char *path, int pathSize)
 {
+    static const char *roots[2] = {"mc0:/", "mc1:/"};
     static const char *files[2] = {"mc0:/POPSTARTER/PATHMAP.INI", "mc1:/POPSTARTER/PATHMAP.INI"};
     for (int i = 0; i < 2; i++) {
         snprintf(path, pathSize, "%s", files[i]);
-        int fd = open(path, O_RDONLY);
-        if (fd >= 0) {
-            close(fd);
-            return 1;
+        int fileError = 0, rootError = 0;
+        for (int tries = 0; tries < 3; tries++) {
+            errno = 0;
+            int fd = open(path, O_RDONLY);
+            if (fd >= 0) {
+                close(fd);
+                return 1;
+            }
+            fileError = errno;
+            errno = 0;
+            DIR *root = opendir(roots[i]);
+            rootError = root == NULL ? errno : 0;
+            if (root != NULL)
+                closedir(root);
+            if ((fileError != ENXIO && fileError != EIO) || root == NULL)
+                break;
+#ifdef _EE
+            if (tries + 1 < 3)
+                DelayThread(50 * 1000);
+#endif
         }
-        if (errno != ENOENT && errno != ENODEV)
+        if (fileError != ENOENT && fileError != ENODEV &&
+            !((fileError == ENXIO || fileError == EIO) && (rootError == ENODEV || rootError == ENXIO)))
             return -3;
     }
     char dir[64];

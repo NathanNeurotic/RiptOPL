@@ -43,7 +43,7 @@ HARNESS = r'''
 #define BDM_TYPE_USB 7
 #define LOG(...) ((void)0)
 static int refuseWrite;
-static int writes, failWrite, failRestore, noSpace, corruptWrite, mc0Absent, mc1Absent, mkdirDeny, mc0RootFail;
+static int writes, failWrite, failRestore, noSpace, corruptWrite, mc0Absent, mc1Absent, mc1EnxioAbsent, mkdirDeny, mc0RootFail, transientMc0Enxio, mc0ProbeTries;
 static const char *deny;
 static const char *mapped(const char *p) {
  static char b[8][512];static unsigned next;
@@ -56,6 +56,8 @@ static const char *mapped(const char *p) {
 }
 static int hostOpen(const char *p,int f) {
  if((!strncmp(p,"mc0:",4)&&mc0Absent)||(!strncmp(p,"mc1:",4)&&mc1Absent)){errno=EIO;return -1;}
+ if(!strncmp(p,"mc1:",4)&&mc1EnxioAbsent){errno=ENXIO;return -1;}
+ if(transientMc0Enxio&&!strcmp(p,"mc0:/SYS-CONF/UDPFSCONFIG.DAT")&&++mc0ProbeTries==1){errno=ENXIO;return -1;}
  if(deny && !strcmp(p,deny)){errno=EACCES;return -1;}
  return open(mapped(p),f|O_BINARY,0644);
 }
@@ -70,6 +72,7 @@ static int hostMkdir(const char *p,int mode) {
 static int hostUnlink(const char *p) {return unlink(mapped(p));}
 static DIR *hostOpendir(const char *p) {
  if((!strncmp(p,"mc0:",4)&&mc0Absent)||(!strncmp(p,"mc1:",4)&&mc1Absent)){errno=ENODEV;return NULL;}
+ if(!strncmp(p,"mc1:",4)&&mc1EnxioAbsent){errno=ENXIO;return NULL;}
  if(!strcmp(p,"mc0:/")&&mc0RootFail){errno=EIO;return NULL;}
  return opendir(mapped(p));
 }
@@ -197,6 +200,15 @@ int main(void) {
  deny=ip0;
  CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")!=0);
  deny=NULL;mc0RootFail=0;
+ // mc0-only console where PS2SDK mcman reports ENXIO for an empty mc1 slot.
+ unlink(ip0);unlink(srv0);unlink(ip1);unlink(srv1);
+ put("udpfs:/POPS/IPCONFIG.DAT",ip);
+ mc1EnxioAbsent=1;
+ CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(ip0,ip) && equals(srv0,srv));
+ // Present mc0 reporting transient ENXIO on first probe still resolves on retry.
+ unlink(srv0);transientMc0Enxio=1;mc0ProbeTries=0;
+ CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(srv0,srv));
+ transientMc0Enxio=0;mc1EnxioAbsent=0;
  printf("POPS UDPFS: %d population, precedence, config and rollback checks passed\n",checks);return 0;
 }
 '''

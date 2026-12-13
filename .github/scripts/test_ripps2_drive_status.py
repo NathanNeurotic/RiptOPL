@@ -49,7 +49,8 @@ ds = read('src/ui/drivestatus.cpp')
 summary = ds[ds.index('#define DS_LINE_SIZE'):ds.index('// "12.3 GB" from KB')]
 summary = '#define DSTAT_LINES 16\n' + summary.replace('static int dsSection;\n', '')
 summary += '\n' + '\n'.join(function(ds, s) for s in (
-    'static void dsSet(', 'static const char *dsRow(', 'static int dsWriteLine(', 'static int dsWriteSummary('
+    'static void dsSet(', 'static const char *dsRow(', 'static int dsWriteBuf(',
+    'static int dsAppendLine(', 'static int dsWriteSummary('
 ))
 log_mocks = r'''
 #include <stdio.h>
@@ -73,15 +74,22 @@ static ssize_t checkedWrite(int fd, const void *buf, size_t n)
 #include <errno.h>
 #include <fcntl.h>
 #include <string.h>
-static int denyBackup, cardWrites;
+static int denyBackup, cardWrites, transientEnxio, openChecks;
 static int cardOpen(const char *p, int flags, ...)
 {
     if (!strncmp(p, "mc0:", 4)) {
         if (flags & O_TRUNC)
             ++cardWrites;
-        else if (denyBackup) {
-            errno = p[4] == '/' ? EIO : ENOENT;
-            return -1;
+        else {
+            ++openChecks;
+            if (transientEnxio) {
+                errno = (openChecks <= 2 && p[4] == '/') ? ENXIO : ENOENT;
+                return -1;
+            }
+            if (denyBackup) {
+                errno = p[4] == '/' ? EIO : ENOENT;
+                return -1;
+            }
         }
         p = "./OPL/DIAG.TXT";
     }
@@ -103,6 +111,7 @@ static int gMMCEEnableGameID = 1, gEnableDebug = 0;
 void diagLog(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 int diagCopy(char *out, int size, int *wrapped);
 int diagSave(const char *dir, char *path, int pathSize);
+int diagLastSaveError(const char **stage);
 void diagSaveBeforeLaunch(void);
 '''
 popstarter_rows = '\n'.join(re.findall(r'^    dsSet\(DS_EMBER, [56], "POPSTARTER .*$', ds, re.M))
@@ -200,7 +209,11 @@ int main(void)
 
     /* A failed backup must prevent a destructive open, even when the alias reports ENOENT. */
     denyBackup = 1;
-    assert(!diagSave("mc0:/OPL", path, sizeof(path)) && !cardWrites);
+    {
+        const char *stage = NULL;
+        assert(!diagSave("mc0:/OPL", path, sizeof(path)) && !cardWrites);
+        assert(diagLastSaveError(&stage) == EIO && stage != NULL && !strcmp(stage, "backup"));
+    }
     denyBackup = 0;
     assert(diagSave("mc0:/OPL", path, sizeof(path)) && cardWrites == 1);
     assert(diagSave("mc0:/OPL", path, sizeof(path)) && cardWrites == 2);
@@ -208,6 +221,16 @@ int main(void)
     assert(large && fwrite(file, 1, sizeof(file), large) == sizeof(file));
     fclose(large);
     assert(!diagSave("mc0:/OPL", path, sizeof(path)) && cardWrites == 2);
+    remove("./OPL/DIAG.TXT");
+    /* A transient ENXIO (sceMcResChangedCard) on the first probe recovers on retry. */
+    transientEnxio = 1;
+    openChecks = 0;
+    {
+        const char *stage = "stale";
+        assert(diagSave("mc0:/OPL", path, sizeof(path)) && cardWrites == 3);
+        assert(diagLastSaveError(&stage) == 0 && stage == NULL);
+    }
+    transientEnxio = 0;
     remove("./OPL/DIAG.TXT");
 
     /* an unwritable folder: 0, and the path still says where */

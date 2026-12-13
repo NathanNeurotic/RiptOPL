@@ -298,13 +298,11 @@ static int dsUpdateSection(int modified)
     return 0;
 }
 
-static int dsWriteLine(int fd, const char *line)
+static int dsWriteBuf(int fd, const char *buf, int len)
 {
-    char buf[DS_SUMMARY_LINE_SIZE + 4];
-    int len = snprintf(buf, sizeof(buf), "%s\r\n", line);
-    if (len <= 0 || len >= (int)sizeof(buf))
-        return 0;
     int off = 0;
+    if (len <= 0)
+        return 1;
     while (off < len) {
         int w = write(fd, buf + off, len - off);
         if (w <= 0)
@@ -314,20 +312,39 @@ static int dsWriteLine(int fd, const char *line)
     return 1;
 }
 
+static int dsAppendLine(int fd, char *out, int outSize, int *used, const char *line)
+{
+    char buf[DS_SUMMARY_LINE_SIZE + 4];
+    int len = snprintf(buf, sizeof(buf), "%s\r\n", line);
+    if (len <= 0 || len >= (int)sizeof(buf) || len > outSize)
+        return 0;
+    if (*used + len > outSize) {
+        if (!dsWriteBuf(fd, out, *used))
+            return 0;
+        *used = 0;
+    }
+    memcpy(out + *used, buf, len);
+    *used += len;
+    return 1;
+}
+
 static int dsWriteSummary(int fd)
 {
+    char out[4096];
+    int used = 0;
+
     for (int section = 0; section < DS_SECTION_COUNT; section++) {
-        if (!dsWriteLine(fd, dsReportTitles[section]))
+        if (!dsAppendLine(fd, out, sizeof(out), &used, dsReportTitles[section]))
             return 0;
         for (int i = 0; i < DSTAT_LINES; i++) {
             const char *row = dsRow(section, i);
-            if (row[0] && !dsWriteLine(fd, row))
+            if (row[0] && !dsAppendLine(fd, out, sizeof(out), &used, row))
                 return 0;
         }
-        if (!dsWriteLine(fd, ""))
+        if (!dsAppendLine(fd, out, sizeof(out), &used, ""))
             return 0;
     }
-    return dsWriteLine(fd, "Recent log");
+    return dsAppendLine(fd, out, sizeof(out), &used, "Recent log") && dsWriteBuf(fd, out, used);
 }
 
 void guiShowDriveStatus(void)
@@ -356,6 +373,14 @@ void guiShowDriveStatus(void)
         char where[300], msg[400];
         int ok = diagSaveReport(NULL, where, sizeof(where), dsWriteSummary);
         snprintf(msg, sizeof(msg), _l(ok ? _STR_DIAG_SAVED : _STR_DIAG_SAVE_FAILED), where);
+        if (!ok) {
+            const char *stage = NULL;
+            int err = diagLastSaveError(&stage);
+            if (stage != NULL && err != 0) {
+                size_t used = strlen(msg);
+                snprintf(msg + used, sizeof(msg) - used, " (%s: errno %d)", stage, err);
+            }
+        }
         guiMsgBox(msg, 0, NULL);
     }
     diaSetEnum(diaDriveStatus, DSTAT_SECTION, NULL);

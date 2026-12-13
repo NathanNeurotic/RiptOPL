@@ -22,6 +22,10 @@ int diagSave(const char *dir, char *path, int pathSize);
 // The manual report also writes a snapshot ahead of the log. The writer returns 1 on success.
 int diagSaveReport(const char *dir, char *path, int pathSize, int (*writeSummary)(int fd));
 
+// Returns the errno captured by the last failed diagSaveReport() (0 on success) and sets *stage
+// when non-NULL to "backup", "open", "write", or "close" (NULL on success).
+int diagLastSaveError(const char **stage);
+
 // Just before a launch, and only with Debug on: DIAG.TXT in the settings folder, so a launch that hangs still
 // leaves its steps behind. Never to a memory card or an MMCE card, where a write could hold up the launch.
 void diagSaveBeforeLaunch(void);

@@ -10,6 +10,9 @@
 #include <time.h>
 #include <fcntl.h>
 #include <unistd.h>
+#ifdef _EE
+#include <delaythread.h>
+#endif
 
 #include "include/opl.h"
 #include "include/config.h"
@@ -48,6 +51,23 @@ static int diagAltMcPath(const char *path, char *alt, int altSize)
     return 0;
 }
 
+static int diagSaveErr = 0;
+static const char *diagSaveStage = NULL;
+
+int diagLastSaveError(const char **stage)
+{
+    if (stage != NULL)
+        *stage = diagSaveStage;
+    return diagSaveErr;
+}
+
+static void diagMcPause(void)
+{
+#ifdef _EE
+    DelayThread(50 * 1000);
+#endif
+}
+
 static int diagWriteAll(int fd, const char *buf, int len)
 {
     int off = 0;
@@ -62,38 +82,68 @@ static int diagWriteAll(int fd, const char *buf, int len)
     return 1;
 }
 
-static int diagReadBackup(const char *path, const char *alt, char **outBuf, int *outLen)
+static int diagReadBackup(const char *path, const char *alt, char **outBuf, int *outLen, int *outErr)
 {
-    int rfd, cap = 4096, len = 0, r = 0;
+    int rfd = -1, cap = 4096, len = 0, r = 0, tries;
+    int lastErr = 0;
+    const int isMc = diagIsMcPath(path);
     char *buf;
     *outBuf = NULL;
     *outLen = 0;
-    if (!diagIsMcPath(path))
+    if (outErr != NULL)
+        *outErr = 0;
+    if (!isMc)
         return 0;
-    errno = 0;
-    rfd = open(path, O_RDONLY);
-    if (rfd < 0) {
-        int absent = errno == ENOENT;
+    for (tries = 0; tries < 4; tries++) {
+        int absent = 1;
+        lastErr = 0;
+        errno = 0;
+        rfd = open(path, O_RDONLY);
+        if (rfd >= 0)
+            break;
+        if (errno != ENOENT) {
+            absent = 0;
+            lastErr = errno;
+        }
         if (alt != NULL && alt[0] != '\0') {
             errno = 0;
             rfd = open(alt, O_RDONLY);
-            absent = absent && errno == ENOENT;
+            if (rfd >= 0)
+                break;
+            if (errno != ENOENT) {
+                absent = 0;
+                if (lastErr == 0)
+                    lastErr = errno;
+            }
         }
-        if (rfd < 0)
-            return absent ? 0 : -1;
+        if (absent)
+            return 0;
+        if (tries + 1 < 4)
+            diagMcPause();
+    }
+    if (rfd < 0) {
+        if (outErr != NULL)
+            *outErr = lastErr != 0 ? lastErr : EIO;
+        return -1;
     }
     buf = (char *)malloc(cap);
     if (buf == NULL) {
+        if (outErr != NULL)
+            *outErr = ENOMEM;
         close(rfd);
         return -1;
     }
+    errno = 0;
     while ((r = (int)read(rfd, buf + len, cap - len)) > 0) {
         len += r;
         if (len == cap) {
             char *grown;
             if (cap >= DIAG_BACKUP_MAX) {
                 char extra;
+                errno = 0;
                 r = read(rfd, &extra, 1) == 0 ? 0 : -1;
+                if (r < 0 && errno == 0)
+                    errno = EFBIG;
                 break;
             }
             cap *= 2;
@@ -101,6 +151,8 @@ static int diagReadBackup(const char *path, const char *alt, char **outBuf, int 
                 cap = DIAG_BACKUP_MAX;
             grown = (char *)realloc(buf, cap);
             if (grown == NULL) {
+                if (outErr != NULL)
+                    *outErr = ENOMEM;
                 free(buf);
                 close(rfd);
                 return -1;
@@ -108,7 +160,19 @@ static int diagReadBackup(const char *path, const char *alt, char **outBuf, int 
             buf = grown;
         }
     }
-    if (close(rfd) < 0 || r < 0) {
+    if (r < 0) {
+        int err = errno;
+        if (outErr != NULL)
+            *outErr = err != 0 ? err : EIO;
+        close(rfd);
+        free(buf);
+        return -1;
+    }
+    errno = 0;
+    if (close(rfd) < 0) {
+        int err = errno;
+        if (outErr != NULL)
+            *outErr = err != 0 ? err : EIO;
         free(buf);
         return -1;
     }
@@ -123,18 +187,24 @@ int diagSaveReport(const char *dir, char *path, int pathSize, int (*writeSummary
     char head[400], altPath[300];
     const char *openPath = path;
     char *backup = NULL;
-    int backupLen = 0, hadExisting = 0;
+    int backupLen = 0, hadExisting = 0, backupErr = 0;
     u32 notReady = 0, empty = 0;
     int len, fd = -1, ok, wrapped = 0, headLen, tries;
+    int isMc, openTries;
 
     size_t dirLen;
 
+    diagSaveErr = 0;
+    diagSaveStage = NULL;
     if (dir == NULL)
         dir = configGetHomePath(); // the settings folder; configGetDir() is only its device
     dirLen = strlen(dir);
     len = snprintf(path, pathSize, "%s%sDIAG.TXT", dir, dirLen == 0 || dir[dirLen - 1] == '/' || dir[dirLen - 1] == ':' ? "" : "/");
-    if (len < 0 || len >= pathSize)
+    if (len < 0 || len >= pathSize) {
+        diagSaveStage = "open";
+        diagSaveErr = ENAMETOOLONG;
         return 0;
+    }
     len = diagCopy(copy, sizeof(copy), &wrapped);
     padGetFaultCounters(&notReady, &empty);
     snprintf(head, sizeof(head),
@@ -144,35 +214,55 @@ int diagSaveReport(const char *dir, char *path, int pathSize, int (*writeSummary
              OPL_VERSION, (int)(clock() / CLOCKS_PER_SEC), (unsigned)notReady, (unsigned)empty, mmceGameIdModeLabel(gMMCEEnableGameID),
              wrapped ? "(the oldest lines have rolled out of the log)" : "");
 
+    isMc = diagIsMcPath(path);
+    openTries = isMc ? 4 : 1;
     altPath[0] = '\0';
     (void)diagAltMcPath(path, altPath, sizeof(altPath));
-    hadExisting = diagReadBackup(path, altPath, &backup, &backupLen);
+    hadExisting = diagReadBackup(path, altPath, &backup, &backupLen, &backupErr);
 
     if (hadExisting < 0) {
-        diagLog("diagSave: cannot back up %s", path);
+        diagSaveStage = "backup";
+        diagSaveErr = backupErr != 0 ? backupErr : EIO;
+        diagLog("diagSave: cannot back up %s (errno %d)", path, diagSaveErr);
         return 0;
     }
-    for (tries = 0; tries < (diagIsMcPath(path) ? 3 : 1); tries++) {
-        openPath = (tries == 1 && altPath[0] != '\0') ? altPath : path;
+    for (tries = 0; tries < openTries; tries++) {
+        openPath = ((tries & 1) && altPath[0] != '\0') ? altPath : path;
+        errno = 0;
         fd = open(openPath, O_WRONLY | O_CREAT | O_TRUNC, 0666);
         if (fd >= 0)
             break;
+        if (isMc && tries + 1 < openTries)
+            diagMcPause();
     }
     if (fd < 0) {
         int err = errno;
+        diagSaveStage = "open";
+        diagSaveErr = err != 0 ? err : EIO;
         free(backup);
-        diagLog("diagSave: open %s failed (errno %d)", path, err);
+        diagLog("diagSave: open %s failed (errno %d)", openPath, diagSaveErr);
         return 0;
     }
 
     headLen = (int)strlen(head);
+    errno = 0;
     ok = diagWriteAll(fd, head, headLen) &&
          (writeSummary == NULL || writeSummary(fd)) &&
          diagWriteAll(fd, copy, len);
-    if (close(fd) != 0)
-        ok = 0;
     if (!ok) {
-        int err = errno;
+        diagSaveStage = "write";
+        diagSaveErr = errno != 0 ? errno : EIO;
+    }
+    errno = 0;
+    if (close(fd) != 0) {
+        if (ok) {
+            diagSaveStage = "close";
+            diagSaveErr = errno != 0 ? errno : EIO;
+        }
+        ok = 0;
+    }
+    if (!ok) {
+        int err = diagSaveErr;
         if (backup != NULL) {
             int rfd = open(openPath, O_WRONLY | O_CREAT | O_TRUNC, 0666);
             if (rfd >= 0) {
@@ -183,7 +273,7 @@ int diagSaveReport(const char *dir, char *path, int pathSize, int (*writeSummary
         } else if (!hadExisting) {
             unlink(openPath);
         }
-        diagLog("diagSave: write/close %s failed (errno %d)", openPath, err);
+        diagLog("diagSave: write/close %s failed (%s, errno %d)", openPath, diagSaveStage != NULL ? diagSaveStage : "write", err);
     }
     free(backup);
     return ok;
