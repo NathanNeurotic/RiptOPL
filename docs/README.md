@@ -1,13 +1,13 @@
 # RiptOPL documentation
 
-Current comparison: [Fork-gap status - November 1, 2026](FORK-GAP-STATUS-2026-11-01.md) (310 records on November 1; 311 records on November 2 under seven statuses; every October 29 record re-read against the November 1 source baselines; November 9 adds a focused implementation checkpoint, not a full re-audit). The [October 29 full refresh](FORK-GAP-FULL-REFRESH-2026-10-29.md) (301 provenance records; 152 stable families) is its dated evidence base. Source/branch/release evidence and console acceptance are recorded separately.
+Current comparison: [RiptOPL fork-gap register](FORK-GAPS.md) (373 rows pinned to `rebuild/main@17957e31fa126fc1b6bb7c9c8468ca30d24499cf` with the 2026-12-12 re-audit and 2026-12-13 FGOPL coverage pass; 0 `UNKNOWN/UNVERIFIED`). The [2026-12-12 findings record](FORK-GAPS-FINDINGS-2026-12-12.md) tracks every change from the November snapshots. Source/branch/release evidence and console acceptance are recorded separately.
 
 Start with [installation and first boot](https://nathanneurotic.github.io/RiptOPL/install.html)
 and [your first game](https://nathanneurotic.github.io/RiptOPL/getting-started.html).
 The [website](https://nathanneurotic.github.io/RiptOPL/) provides searchable task guides.
 Use the references below for implementation details, exact limits and contributor workflows.
 
-- [October 29 ecosystem fork-gap reconciliation](FORK-GAP-ECOSYSTEM-AUDIT-2026-10-29.md) — current refs/releases, merged and pending work, and every stable record.
+- Dated history: [November 1 status](FORK-GAP-STATUS-2026-11-01.md), [October 29 ecosystem audit](FORK-GAP-ECOSYSTEM-AUDIT-2026-10-29.md) and [October 29 full refresh](FORK-GAP-FULL-REFRESH-2026-10-29.md).
 
 ## Installation and troubleshooting
 
@@ -57,9 +57,8 @@ See the [project CREDITS](../CREDITS) and [Credits & Sources](https://nathanneur
 
 [ps2build migration](PS2BUILD-MIGRATION.md), the [C++ conversion plan](CPP-CONVERSION-PLAN.md) and the
 [parity ledger](UPSTREAM-PARITY-2026-10-12.md) record how RiptOPL tracks Open-PS2-Loader.
-[Fork-gap status: 2026-11-01](FORK-GAP-STATUS-2026-11-01.md) is the current summary: every tracked
-fork record against the November 1 source baselines (with a focused November 9 implementation checkpoint), what merged since October 29, and the open hardware checks; the
-[October 28 status](FORK-GAP-STATUS-2026-10-28.md) keeps the [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2) audit and port plan as dated history.
+[RiptOPL fork-gap register](FORK-GAPS.md) is the current comparison against `rebuild/main@17957e31fa126fc1b6bb7c9c8468ca30d24499cf` (see [2026-12-12 findings](FORK-GAPS-FINDINGS-2026-12-12.md) for the delta record); earlier snapshots ([November 1 status](FORK-GAP-STATUS-2026-11-01.md) and the
+[October 28 status](FORK-GAP-STATUS-2026-10-28.md) with its [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2) audit) remain as dated history.
 [Learning across PS2 loader projects](FORK-COLLABORATION.md) says what evidence a candidate from
 another fork needs before it is ported, and [Maintaining documentation](MAINTAINING-DOCS.md) says
 where each page of the website, wiki and these references is edited and how the wiki is rebuilt.

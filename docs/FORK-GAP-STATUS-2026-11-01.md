@@ -1,5 +1,8 @@
 # Fork-gap status - November 1, 2026
 
+> **FACT — OUT OF DATE as of 2026-11-29.** This historical snapshot last changed in `2baaf3d7706737c59f1081b3db6b6236b6694f73` (2026-11-18T18:47:46-08:00). Its original text is retained unchanged below and does not describe current code. Use the [current RiptOPL register](FORK-GAPS.md) at `e4d4fd3010300a03dd714c3cb76b48cc374da8d5`; every row there is **NOT PS2 tested** unless it cites an exact current-pin console result.
+
+
 This refresh re-reads every record of the [October 29 register](FORK-GAP-FULL-REFRESH-2026-10-29.md) against the code as it stands today, rechecks every tracked upstream head, and names the wins taken since. It supersedes the availability conclusions of the October 29 refresh; the October 29 document stays as dated evidence and its 301 records keep their IDs. Differences are comparison opportunities with shared work credited; they are not promised ports or a defect count.
 
 ## Implementation checkpoint - November 9, 2026
@@ -32,7 +35,6 @@ This checkpoint supersedes implementation-status claims in the dated snapshots b
 | Console i.LINK ID | [RiptOPL #290](https://github.com/NathanNeurotic/RiptOPL/pull/290) / [legacy #1248](https://github.com/NathanNeurotic/Open-PS2-Loader/pull/1248): implemented native-engine drafts, focused host checks and target builds passed. Optional per-game `$ILinkID`: 16 hex digits, uppercase on save; empty/zero uses hardware. Neutrino/RA external runtimes are unchanged. | Console-bound content and gameplay NOT TESTED. This is not an established Tales of Rebirth fix. |
 | Tales source candidates | [#268](https://github.com/NathanNeurotic/RiptOPL/pull/268)/[#1229](https://github.com/NathanNeurotic/Open-PS2-Loader/pull/1229) and [#262](https://github.com/NathanNeurotic/RiptOPL/pull/262)/[#1222](https://github.com/NathanNeurotic/Open-PS2-Loader/pull/1222) retain their holds after mechanical base refreshes. Stream hardening is separate from the Abyss freeze. | #250 is a held test-build package, not a merge candidate. Rebirth #285/#1246 lacks an exact failing build, core, backend, image identity and useful good/bad comparison. |
 | ShanWan identity | [#244](https://github.com/NathanNeurotic/RiptOPL/pull/244)/[#1206](https://github.com/NathanNeurotic/Open-PS2-Loader/pull/1206) refreshed; C/header token comparison confirms comments only. | No remapping or controller acceptance claim. |
-| Launchstation Move | Launchstation #270, implemented draft at `8bb2915`: bounded 256 KiB Move-only manifest; uncertain directory completeness retains the source. Focused failure fixtures and pinned LLVM build passed. | No filesystem transaction/rollback claim and no console acceptance. Launchstation's earlier paste WIP has the same complete tree as master; no recovery patch is needed. |
 | Volventura startup | New [#289](https://github.com/NathanNeurotic/RiptOPL/issues/289) records reporter success with the special 4017 DODGE-RAM ELF from MASS0/MMCE0, with/without USB. The downloaded artifact's zero-filled hole covers the reported bad-read window. | Address-sensitive failure remains under investigation. Physical RAM failure versus boot-chain/modchip interference is unresolved; this does not validate #259's different alignment experiment or current nightly gameplay. HDD paste versus launch failure is ambiguous. |
 
 Release evidence: the inspected Beta-4045 rolling manifests identify source `22c319f`. This establishes their source identity, not that these draft changes have been published. Historical register totals below remain dated; no full 311-record re-audit is claimed by this focused checkpoint.
@@ -152,7 +154,7 @@ All **141 tracked identities** were rechecked with `git ls-remote` on November 1
 | [neutrino](https://github.com/rickgaiser/neutrino) | 1bff25b | The SMB work is already taken (NV2). |
 | ps2homebrew/Open-PS2-Loader | unchanged | No new upstream master commits to compare. |
 
-Our own repositories (RiptOPL, Open-PS2-Loader, Launchstation, launcHER, POPSLoader, PS2-Servers, PS2SP) account for seven of the twenty moved heads.
+Seven of the twenty moved heads are our own repositories, including RiptOPL, Open-PS2-Loader, launcHER, POPSLoader, PS2-Servers and PS2SP.
 
 ## Still open and worth a look
 

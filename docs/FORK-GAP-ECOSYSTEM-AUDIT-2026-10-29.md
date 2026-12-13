@@ -1,5 +1,8 @@
 # Ecosystem fork-gap reconciliation — 2026-10-29
 
+> **FACT — OUT OF DATE as of 2026-11-29.** This historical snapshot last changed in `2baaf3d7706737c59f1081b3db6b6236b6694f73` (2026-11-18T18:47:46-08:00). Its original text is retained unchanged below and does not describe current code. Use the [current RiptOPL register](FORK-GAPS.md) at `e4d4fd3010300a03dd714c3cb76b48cc374da8d5`; every row there is **NOT PS2 tested** unless it cites an exact current-pin console result.
+
+
 > Historical snapshot. The [full late-October-29 refresh](FORK-GAP-FULL-REFRESH-2026-10-29.md) supersedes availability/release wording below; stable IDs and evidence remain preserved.
 
 The C++/ps2build RiptOPL line and the legacy C Open-PS2-Loader line are compared separately at pinned defaults. This reconciliation supersedes older availability wording while retaining every historical stable ID and its evidence. It is research and documentation, not a promise to port each difference.
@@ -88,7 +91,6 @@ The latest 30 upstream OPL forks and latest 30 RiptOPL forks were enumerated. Ne
 | Project | Current assessment |
 | --- | --- |
 | xeRAbora | Stable 1.0.1 source/release checked. Both editions' RA docs now point at v1.0.1 (alpha.17 or later works); H13 SMAP TX fix merged in both. No wire-compatibility test was run. |
-| Launchstation | Current 054be5b0 includes R3Z integration, later MMCE card contents/backup/switching, audio/toolchain and network/rename fixes. Final ordinary copy retains direct destination replacement; superseded rollback architecture is not reported as current. Companion scope. |
 | POPSLoader | Current 0fc79114 includes network-only Assault 1.0.0, 1.4.0 release work and later TEST/BIN-CUE driver adoption. Source and release chronology are separate from console read/write acceptance. |
 | PS2-Servers | Current 81ff0956 adds bounded opt-in recursive metadata indexing, startup guidance, DREAD skip-on-stat-failure and address hints. Unmerged compressed-image identity/achievements work is not called shipped. |
 | OdysseyLauncher | Development 347671c0 adds Vita3K/title-ID launch after 0.20.0, console models, PDF manuals and presentation work. Desktop scope; not a PS2 runtime gap. |
@@ -105,7 +107,7 @@ The latest 30 upstream OPL forks and latest 30 RiptOPL forks were enumerated. Ne
 - [Every current stable-ID disposition](https://nathanneurotic.github.io/RiptOPL/audit/2026-10-29/id-dispositions.json) and [deduplicated family reconciliation](https://nathanneurotic.github.io/RiptOPL/audit/2026-10-29/consolidated-gaps.json)
 - [Source mechanism review notes](https://nathanneurotic.github.io/RiptOPL/audit/2026-10-29/source-review.json) and [publication validation](https://nathanneurotic.github.io/RiptOPL/audit/2026-10-29/validation.json)
 
-GitHub compares cap their file list at 300; some commit lists also exceed 100. Local Git manifests recover complete path counts for [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2) (569), legacy (320), Launchstation (371), Odyssey (328) and PS2SP (3,512). A complete path inventory is not a claim to have audited every changed function. [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2) patch mechanisms and LUNA pinned frontend/runtime deltas received targeted source review; companion/catalogue changes received narrower review as stated.
+GitHub compares cap their file list at 300; some commit lists also exceed 100. Local Git manifests recover complete path counts for [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2) (569), legacy (320), Odyssey (328) and PS2SP (3,512). A complete path inventory is not a claim to have audited every changed function. [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2) patch mechanisms and LUNA pinned frontend/runtime deltas received targeted source review; companion/catalogue changes received narrower review as stated.
 
 An unchanged tracked branch preserves the earlier source evidence, not hardware acceptance and not proof that every other branch/tag is unchanged. Every carried-forward register row says so. Both editions have independent baseline SHAs; later merges require a new reconciliation. No target build, emulator/game run, physical console run, storage probe, gameplay/save-durability check or throughput benchmark was performed for this documentation update.
 

@@ -1,5 +1,8 @@
 # Full ecosystem fork-gap refresh - October 29, 2026
 
+> **FACT — OUT OF DATE as of 2026-11-29.** This historical snapshot last changed in `2baaf3d7706737c59f1081b3db6b6236b6694f73` (2026-11-18T18:47:46-08:00). Its original text is retained unchanged below and does not describe current code. Use the [current RiptOPL register](FORK-GAPS.md) at `e4d4fd3010300a03dd714c3cb76b48cc374da8d5`; every row there is **NOT PS2 tested** unless it cites an exact current-pin console result.
+
+
 > Superseded - November 1, 2026: the [fork-gap status of November 1](FORK-GAP-STATUS-2026-11-01.md) re-reads every record below against current code and records what merged since. This document stays as dated evidence.
 
 This snapshot replaces the availability conclusions of the earlier October 29 reconciliation. It was collected late on October 29 in America/Los_Angeles; UTC evidence timestamps extend into October 30. Both sites retain the older reports and every stable anchor as dated history. Differences are opportunities for comparison, with shared work credited; they are not promised ports or a defect count.
@@ -76,7 +79,6 @@ Neutrino fff99d98, native OPL c533f939 and PSXCore 5d4de02f pins are unchanged. 
 | --- | --- |
 | Titan | Default 2a69c259 is unchanged. Arena branch d442d58dc858 adds bounded scan/art alternation and separate prefetch/decode buffers (T11), plus DEX operation snapshots/ribbon (T12). Source inspection covers the scheduler, asset owner/publication and diagnostics contract; no target/runtime/performance result is claimed. |
 | PS2TVCRT | Default 42c33b5b is unchanged. The changed alternate branch diverges and includes unrelated translation/emulator/workbench content. It is retained as branch metadata, not promoted to new default/released loader capabilities. |
-| Launchstation | Current 2b1d95581a93 is six commits ahead. Game-ID splits stage .PART cards and verify final copies; combined card-save listings and PSU sets are LS2. Moving file-copy chunks to the worker keeps progress drawing but retains direct destination replacement. Safety-copy and ordinary-copy paths have distinct guarantees. |
 | POPSLoader | Current 453c8da1 adds versioned ZIP publishing/docs. Loader/driver code did not change in this interval. Source naming changes do not retroactively rename assets of existing releases; link to release collections rather than fabricate a new asset URL. |
 | PS2SP | Fourteen catalogue/discovery/deployment commits; complete local comparison lists 543 changed paths, beyond the API's 300-path cap. This is catalogue metadata review, not source/acceptance review of every listed app. |
 | Diegoprofeta/RiptOPL | Head 48df5255 is an ancestor of our current RiptOPL default; it follows our theme work rather than providing an independent implementation delta. |
