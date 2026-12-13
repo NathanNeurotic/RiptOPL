@@ -2,9 +2,44 @@
 set -euo pipefail
 
 repo=ps2max32/neutrino
+tmp_json=$(mktemp)
+trap 'rm -f "$tmp_json"' EXIT
+
+fetch_releases() {
+  local attempt delay
+  for attempt in 1 2 3; do
+    if gh api --paginate "repos/$repo/releases?per_page=100" >"$tmp_json"; then
+      return 0
+    fi
+    if (( attempt == 3 )); then
+      return 1
+    fi
+    delay=$((attempt * 10))
+    echo "gh api releases query failed (attempt $attempt/3); retrying in ${delay}s" >&2
+    sleep "$delay"
+  done
+}
+
+download_release() {
+  local dir=$1 tag=$2 asset=$3
+  local attempt delay
+  for attempt in 1 2 3; do
+    if gh release download "$tag" --repo "$repo" --dir "$dir" --pattern "$asset" --clobber >&2; then
+      return 0
+    fi
+    if (( attempt == 3 )); then
+      return 1
+    fi
+    delay=$((attempt * 10))
+    echo "gh release download failed (attempt $attempt/3); retrying in ${delay}s" >&2
+    sleep "$delay"
+  done
+}
+
 # The development build uses a moving `latest` tag. Tagged betas and stable
 # releases can be published independently, and moving tags can replace their asset in place.
-release=$(gh api --paginate "repos/$repo/releases?per_page=100" | jq -ser '
+fetch_releases
+release=$(jq -ser '
   add
   | map(select(.draft == false and .published_at != null))
   | [ .[] | .tag_name as $tag | .published_at as $published
@@ -15,7 +50,7 @@ release=$(gh api --paginate "repos/$repo/releases?per_page=100" | jq -ser '
       | [([$published, .updated_at] | max), $tag, .name, (.digest // "")] ]
   | max_by(.[0]) // error("no published Neutrino archive")
   | .[1:]
-  | @tsv')
+  | @tsv' "$tmp_json")
 IFS=$'\t' read -r tag asset digest <<< "$release"
 if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
   echo "GitHub did not provide a SHA-256 for $asset" >&2
@@ -26,7 +61,7 @@ if [[ $# == 0 ]]; then
   printf '%s\t%s\t%s\n' "$tag" "$asset" "${digest#sha256:}"
 else
   mkdir -p "$1"
-  gh release download "$tag" --repo "$repo" --dir "$1" --pattern "$asset" --clobber >&2
+  download_release "$1" "$tag" "$asset"
   printf '%s  %s\n' "${digest#sha256:}" "$1/$asset" | sha256sum --check >&2
   printf '%s\n' "$1/$asset"
 fi

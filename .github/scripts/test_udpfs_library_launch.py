@@ -39,11 +39,17 @@ run("safe_file_io", r'''
 #include <cerrno>
 enum { O_RDONLY, O_WRONLY, O_CREAT = 4, O_TRUNC = 8, SEEK_END, SEEK_SET, VCD_COPY_CHUNK = 4 };
 static bool full, closeFails, readFails, writeFails, zeroWrite, removed, restoreOpenFails;
-static int sourceOffset, written, opens;
+static int sourceOffset, written, opens, backupTries, backupFailErrno;
 static int vcdMcHasSpace(const char*, int) { return !full; }
 static int open(const char*, int flags, ...) {
     ++opens;
     if (restoreOpenFails && opens == 3) return -1;
+    if (flags == O_RDONLY && backupFailErrno != 0) {
+        ++backupTries;
+        if (backupFailErrno == EIO) { errno = EIO; return -1; }
+        errno = backupTries <= 2 ? backupFailErrno : ENOENT;
+        return -1;
+    }
     return flags == O_RDONLY ? 1 : 2;
 }
 static int lseek(int, int, int mode) { return mode == SEEK_END ? 6 : 0; }
@@ -61,7 +67,7 @@ static int close(int fd) { return fd == 2 && closeFails ? -1 : 0; }
 static int unlink(const char*) { removed = true; return 0; }
 static void reset() {
     full = closeFails = readFails = writeFails = zeroWrite = removed = restoreOpenFails = false;
-    sourceOffset = written = opens = 0;
+    sourceOffset = written = opens = backupTries = backupFailErrno = 0;
 }
 ''' + function(vcd, "static int vcdSafeCopyFile(") + "\n" + function(vcd, "int vcdSafeWriteFile(") + r'''
 int main() {
@@ -84,6 +90,10 @@ int main() {
     reset(); readFails = true; assert(vcdSafeCopyFile("src", "dst") == -3 && removed);
     reset(); full = true; assert(vcdSafeWriteFile("dst", "abcdef", 6) == -2 && opens == 0 && !removed);
     reset(); full = true; assert(vcdSafeCopyFile("src", "dst") == -2 && opens == 1 && !removed);
+    reset(); backupFailErrno = ENXIO;
+    assert(vcdSafeWriteFile("mc0:/SYS-CONF/IPCONFIG.DAT", "abcdef", 6) == 0 && written == 6 && !removed);
+    reset(); backupFailErrno = EIO;
+    assert(vcdSafeWriteFile("mc0:/SYS-CONF/IPCONFIG.DAT", "abcdef", 6) == -3 && written == 0 && !removed);
 }
 ''')
 
