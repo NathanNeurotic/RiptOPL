@@ -148,7 +148,6 @@ void diaSetPaneLook(int alpha, int rise);
 // of its own fade, 0x80 down to 0) draws what it opened from. NULL calls it off, and returns whether a dialog
 // did open that way. Not for the Settings layout.
 int diaFadeNextOpen(void (*under)(int alpha));
-int diaPaneRows(void);
 // Marks ordinary child editors opened from a Settings page so they keep Settings' controller
 // semantics and footer wording without opting into peer-screen L1/R1 navigation.
 void diaSetSettingsContext(int enabled);

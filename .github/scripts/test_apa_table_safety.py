@@ -211,17 +211,17 @@ def check_driver_policy():
     apa_c = text(apa / 'src/apa.c')
     blkio = text(apa / 'src/hdd_blkio.h')
     fence_c = text(apa / 'src/table_fence.c')
-    makefile = text(apa / 'Makefile')
-    top_makefile = text(root / 'Makefile')
+    ps2yaml = text(root / 'ps2.yaml')
 
-    check('table_fence.o' in makefile, 'modules/hdd/apa/Makefile no longer builds table_fence.o')
+    check('modules/hdd/apa/src/table_fence.c' in ps2yaml,
+          'ps2.yaml: ps2hdd_osd no longer builds table_fence.c')
     check(re.search(r'static inline int blkIoDmaTransfer\([^)]*\)\s*\{\s*return apaFencedDmaTransfer\(', blkio),
           'hdd_blkio.h: blkIoDmaTransfer no longer routes through the fence')
     check('apaFenceWriteAllowed' in fence_c and 'sceAtaDmaTransfer' in fence_c,
           'table_fence.c: fenced transfer is missing its check or its transfer')
-    check(re.search(r'modules/hdd/apa/ps2hdd-osd\.irx', top_makefile) and
-          not re.search(r'ps2hdd\.c:\s*\$\(PS2SDK\)', top_makefile),
-          'top-level Makefile embeds the SDK prebuilt ps2hdd-osd.irx instead of the fenced build')
+    embed_tokens = [tok.strip() for tok in ps2yaml.split('embed_irx: [', 1)[1].split(']', 1)[0].split(',')]
+    check('ps2hdd_osd:ps2hdd' in embed_tokens and 'ps2hdd' not in embed_tokens,
+          'ps2.yaml embeds the SDK prebuilt ps2hdd instead of ps2hdd_osd:ps2hdd')
 
     save_error = function_body(apa_c, 'void apaSaveError(')
     check(save_error is not None and 'blkIoDmaTransfer' not in save_error and 'blkIoFlushCache' not in save_error,

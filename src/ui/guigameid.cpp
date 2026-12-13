@@ -48,7 +48,6 @@
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
 #include "include/pggsm.h"
 #include "include/cheatman.h"
-#include "include/sound.h"
 #include "include/guigame.h"
 #include "include/texcache.h"
 #include "include/appsupport.h" // appGetObject() -- push a live Art Delay change onto the APPS list

@@ -398,7 +398,7 @@ def source_checks():
           "settings changed on the Network page must be tried as saved before the router is asked for an address again")
     wait_run = wait[wait.index("DeferredIoStart DeferredIoWait::run()"):wait.index("DeferredIoStart guiHandleDeferedIO(")]
     check("cancelled_worker_blocks_deferred_waits", wait_run.index("selfUpdateDownloadCancelling()") <
-          wait_run.index("runWithMessage();") and wait_run.index("return DeferredIoStart::Cancelled;") < wait_run.index("runWithDialog();"),
+          wait_run.index("runWithMessage();") and wait_run.index("return DeferredIoStart::Cancelled;") < wait_run.index("runWithMessage();"),
           "a pending cancellation must refuse another synchronous wait on the same worker")
     # Update-only scheduling must never change the normal cover-art/menu path.
     su_wait = src[src.index("static void suWait("):src.index("static void suReport(")]

@@ -222,7 +222,6 @@ enum class DeferredIoStart;
 DeferredIoStart guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs,
                                    bool (*updateStatus)(char *, int) = nullptr, bool updaterWait = false);
 
-void guiGameHandleDeferedIO(int *ptr, struct UIItem *ui, int type, void *data);
 
 /** Renders a single frame with a specified message on the screen
  */

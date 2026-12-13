@@ -8,27 +8,13 @@ DATE=$(date +'%d %B %Y')
 CURRENT_DIR=$(pwd)
 BUILD_DIR="$(pwd)/tmp/OPL_LANG"
 LANG_LIST="$(pwd)/tmp/OPL_LANG_LIST"
-make oplversion 2>/dev/null
-MAKE_OPLVERSION_STATUS=$?
 if [ -n "${LNG_PACK_VERSION:-}" ]
 then
 	# The release workflow passes the download-file version (no commit hash) so the pack's name and
 	# its folders match the other release archives.
 	export OPL_VERSION="${LNG_PACK_VERSION}"
-elif [ $MAKE_OPLVERSION_STATUS == "0" ]
-then
-	export OPL_VERSION=$(make oplversion)
 else
-	echo "Falling back to old OPL Lang Pack"
-	VERSION=$(grep "VERSION =" < "${CURRENT_DIR}/Makefile" | head -1 | cut -d " " -f 3)
-	SUBVERSION=$(grep "SUBVERSION =" < "${CURRENT_DIR}/Makefile" | head -1 | cut -d " " -f 3)
-	PATCHLEVEL=$(grep "PATCHLEVEL =" < "${CURRENT_DIR}/Makefile" | head -1 | cut -d " " -f 3)
-	REVISION=$(($(grep "rev" < "${CURRENT_DIR}/DETAILED_CHANGELOG" | head -1 | cut -d " " -f 1 | cut -c 4-) + 1))
-	EXTRAVERSION=$(grep "EXTRAVERSION =" < "${CURRENT_DIR}/Makefile" | head -1 | cut -d " " -f 3)
-	if [ "${EXTRAVERSION}" != "" ]; then EXTRAVERSION=-${EXTRAVERSION}; fi
-	GIT_HASH=$(git -C "${CURRENT_DIR}/" rev-parse --short=7 HEAD 2>/dev/null)
-	if [ "${GIT_HASH}" != "" ]; then GIT_HASH=-${GIT_HASH}; fi
-	export OPL_VERSION=${VERSION}.${SUBVERSION}.${PATCHLEVEL}.${REVISION}${EXTRAVERSION}${GIT_HASH}
+	export OPL_VERSION=$(python3 "${CURRENT_DIR}/tools/assets.py" version-string)
 fi
 
 # Print a list

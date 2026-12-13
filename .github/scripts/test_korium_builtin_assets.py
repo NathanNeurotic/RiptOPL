@@ -17,9 +17,6 @@ for required in ("Players_1", "Players_2", "Players_3", "Players_4", "bezel_top"
 assert not (root / "gfx/incebtion.png").exists() and not (root / "gfx/ip.png").exists()
 for retired in ("misc/korium_list_desc.cfg", "misc/theme_grid_korium.cfg", "third_party/korium/assets.zip"):
     assert not (root / retired).exists(), f"retired theme asset still shipped: {retired}"
-legacy_assets = read("Makefile").split("PNG_ASSETS = ", 1)[1].split("\n\n", 1)[0]
-for retired in ("incebtion", "ip", "case_overlay"):
-    assert not re.search(rf"\b{retired}\b", legacy_assets), f"legacy Makefile still embeds {retired}"
 assert 'bin2c("third_party/fonts/ripps2_roboto.ttf", "ripps2roboto", "ripps2roboto_raw")' in assets
 assert (root / "third_party/fonts/ripps2_roboto.ttf").is_file()
 assert (root / "third_party/fonts/ROBOTO-OFL.txt").is_file()

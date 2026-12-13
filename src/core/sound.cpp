@@ -13,7 +13,6 @@
 #include "include/soundint.h"
 #include "include/opl.h"
 #include "include/ioman.h"
-#include "include/themes.h"
 #include "include/pad.h"
 
 /*--    Theme Sound Effects    ----------------------------------------------------------------------------------------------
