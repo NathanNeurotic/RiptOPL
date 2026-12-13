@@ -12,18 +12,6 @@
 
 #include <delaythread.h> // DelayThread for the bounded disc re-detect polls in sysLaunchDisc
 #include <stdint.h>
-#include <time.h>        // clock()/CLOCKS_PER_SEC -- the disc waits are budgeted by wall clock
-
-// Disc-probe budgets (issue #465). All are TOTAL wall-clock caps, not per-poll ones.
-constexpr int SYS_DISC_DETECT_MS = 1000;   // first "still identifying" settle
-constexpr int SYS_DISC_REDETECT_MS = 4000; // spin-up + re-detect after a NODISC report
-// Empty-tray shortcut inside the re-detect budget above. A drive that is actually working on a
-// disc reports SCECdDETCT ("identifying") while it spins up; a drive with nothing in it only ever
-// answers NODISC. So NODISC that has never once been punctuated by DETCT means an empty tray, and
-// waiting out the rest of the re-detect budget only makes the user stare at a frozen-looking menu.
-// Generous on purpose: this is a floor for a cold drive to reach DETCT, not a tuned timeout. Once
-// DETCT is seen the FULL budget applies again, so a slow-but-working drive is unaffected.
-constexpr int SYS_DISC_NODISC_MS = 2000;
 #include "include/host.h"
 #include "include/diaglog.h" // the hardware log, DIAG.TXT (RIPPS2 build 115)
 #include "include/opl.h"
@@ -66,15 +54,6 @@ constexpr int SYS_DISC_NODISC_MS = 2000;
 #include <fileXio_rpc.h>              // fileXioInit, fileXioExit, fileXioDevctl
 #include <usbhdfsd-common.h>          // USBMASS_IOCTL_GET_LBA / _CHECK_CHAIN -- VMC contiguity probe
 #include "include/ps2sdkapi_compat.h" // ps2sdk_get_iop_fd -- the ioctls above take the IOP-side fd
-
-typedef struct
-{
-    char VMC_filename[1024];
-    int VMC_size_mb;
-    int VMC_blocksize;
-    int VMC_thread_priority;
-    int VMC_card_slot;
-} createVMCparam_t;
 
 extern unsigned char eecore_irx[];
 extern unsigned int size_eecore_irx;
@@ -129,11 +108,6 @@ typedef struct
     u32 flags;
     u32 align;
 } elf_pheader_t;
-
-void guiEnd();
-void menuEnd();
-void thmEnd();
-void rmEnd();
 
 static void poweroffHandler(void *arg);
 
@@ -465,7 +439,8 @@ void sysPowerOff(void)
     poweroffShutdown();
 }
 
-static unsigned int crctab[0x400];
+static u32 crctab[256];
+static int crctabInit = 0;
 
 unsigned int USBA_crc32(const char *string)
 {
@@ -474,18 +449,23 @@ unsigned int USBA_crc32(const char *string)
     unsigned char byte; // MUST be unsigned: a signed char sign-extends bytes >= 0x80 and the XOR
                         // below then produces a negative crctab index (OOB read)
 
-    for (table = 0; table < 256; table++) {
-        crc = (u32)table << 24;
+    if (!crctabInit) {
+        for (table = 0; table < 256; table++) {
+            crc = (u32)table << 24;
 
-        for (count = 8; count > 0; count--) {
-            if (crc & 0x80000000)
-                crc = crc << 1;
-            else
-                crc = (crc << 1) ^ 0x04C11DB7;
+            for (count = 8; count > 0; count--) {
+                if (crc & 0x80000000)
+                    crc = crc << 1;
+                else
+                    crc = (crc << 1) ^ 0x04C11DB7;
+            }
+            crctab[255 - table] = crc;
         }
-        crctab[255 - table] = crc;
+        crctabInit = 1;
     }
 
+    crc = crctab[0];
+    count = 0;
     do {
         byte = string[count++];
         crc = crctab[byte ^ ((crc >> 24) & 0xFF)] ^ ((crc << 8) & 0xFFFFFF00);

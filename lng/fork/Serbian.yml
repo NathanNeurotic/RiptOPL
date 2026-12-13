@@ -52,7 +52,7 @@ translations:
   HINT_NEUTRINO_GSM_COMP: Popravka zamene poluslika za igre koje se tresu ili cepaju pod nametnutim Neutrino video režimom. Potreban je postavljen Neutrino video režim.
   HINT_NEUTRINO_VIDEO: Nameće Neutrinov GS izlazni video režim (-gsm). Isključeno zadržava podrazumevani režim igre.
   HINT_POPSTARTER_DEVICE: Uređaj na kojem je POPS/POPSTARTER.ELF za pokretanje PS1 VCD-a. Podrazumevano = uređaj za pokretanje (cwd), pa uređaj samog VCD-a. Uređaj igre = samo uređaj VCD-a. Prilagođeno otvara polje za slobodan unos putanje.
-  HINT_POPSTARTER_PATH: Gde je POPSTARTER.ELF. Ako ostane prazno, RIPPS2 upisuje onaj koji pronađe na disku; prekucajte ga da biste koristili drugi, npr. usb:/POPS/POPSTARTER.ELF
+  HINT_POPSTARTER_PATH: Gde je POPSTARTER.ELF. Ako ostane prazno, RiptOPL upisuje onaj koji pronađe na disku; prekucajte ga da biste koristili drugi, npr. usb:/POPS/POPSTARTER.ELF
   HINT_POPS_IMPORT: Čita POPSTARTER datoteke IPCONFIG.DAT i SMBCONFIG.DAT iz fascikle POPS povezanog SMB deljenja. Ništa se ne upisuje dok ne potvrdite sa OK.
   HINT_POPS_PORT: SMB port na serveru; 445 je podrazumevani. Ostavite 0 (ili 445) za obično deljenje; koristite 139 za starije SMB1 servere.
   HINT_RUMBLE: Kratka vibracija pri pomeranju kursora, potvrdi ili povratku; potreban je DualShock u analognom režimu
@@ -73,7 +73,7 @@ translations:
   NARGS_ATA0: ATA0 slika (-ata0)
   NARGS_ATA0ID: ATA0 ID (-ata0id)
   NARGS_ATA1: ATA1 slika (-ata1)
-  NARGS_AUTO_NOTE: 'RIPPS2 sam dodaje uređaj, ISO, VMC-ove i video režim: pogledajte opis svakog reda'
+  NARGS_AUTO_NOTE: 'RiptOPL sam dodaje uređaj, ISO, VMC-ove i video režim: pogledajte opis svakog reda'
   NARGS_CFG: Konfiguracija (-cfg)
   NARGS_CWD: Radna fascikla (-cwd)
   NARGS_DBC: Boje za otklanjanje grešaka (-dbc)
@@ -517,16 +517,16 @@ translations:
   HINT_COVERFLOW_COUNT: Koliko omota RIPFLOW prikazuje sa svake strane izabranog.
   HINT_COVERFLOW_SCALE: Koliko veliko RIPFLOW crta izabrani omot u odnosu na ostale.
   HINT_COVERFLOW_ANIM: Koliko brzo omoti klize dok se krećete kroz tok.
-  HINT_NARGS_QB: 'Brzo pokretanje: preskače Neutrinov početni ekran. Ako je uključeno ovde, šalje se za svaku igru; ako je isključeno, RIPPS2 ga i dalje sam šalje za USB, iLink i mrežne igre, gde je potrebno.'
+  HINT_NARGS_QB: 'Brzo pokretanje: preskače Neutrinov početni ekran. Ako je uključeno ovde, šalje se za svaku igru; ako je isključeno, RiptOPL ga i dalje sam šalje za USB, iLink i mrežne igre, gde je potrebno.'
   HINT_NARGS_DBC: 'Boje za otklanjanje grešaka: Neutrino puni ekran bojom na svakom koraku učitavanja, pa fotografija pokazuje gde igra staje.'
-  HINT_NARGS_LOGO: Prikazuje PS2 logo pre igre (drugo ponovno pokretanje IOP-a, koje trebaju neki iLink uređaji). Ako je isključeno ovde, RIPPS2 prati Pokretanje igara > PS2 logo i nikad ga ne šalje za MMCE ili mrežne igre.
+  HINT_NARGS_LOGO: Prikazuje PS2 logo pre igre (drugo ponovno pokretanje IOP-a, koje trebaju neki iLink uređaji). Ako je isključeno ovde, RiptOPL prati Pokretanje igara > PS2 logo i nikad ga ne šalje za MMCE ili mrežne igre.
   HINT_NARGS_CWD: 'Fascikla koju igra vidi kao svoju. Prazno: Neutrinova podrazumevana.'
   HINT_NARGS_CFG: 'Vaša sopstvena Neutrino konfiguraciona datoteka (-cfg). Prazno: Neutrinova.'
   HINT_NARGS_ELF: 'Pokreće ovaj ELF umesto datoteke za pokretanje koju disk navodi. Prazno: ona same igre.'
   HINT_NARGS_ATA0: HDD slika koju Neutrino montira kao unutrašnji HDD konzole, za igre koje koriste HDD (-ata0).
   HINT_NARGS_ATA0ID: ID datoteka koja ide uz tu HDD sliku (-ata0id).
   HINT_NARGS_ATA1: Druga HDD slika (-ata1).
-  HINT_NARGS_EXTRA: Druge Neutrino zastavice, odvojene razmacima, šalju se posle svega iznad. RIPPS2 uvek dodaje -bsd i -dvd za uređaj i ISO igre, -mc0 i -mc1 za njene VMC-ove, -gsm za njen video režim i sopstvene režime kompatibilnosti igre. Zastavica koja ima sopstveni red iznad (kao -logo) prelazi u taj red pri čuvanju i i dalje se šalje.
+  HINT_NARGS_EXTRA: Druge Neutrino zastavice, odvojene razmacima, šalju se posle svega iznad. RiptOPL uvek dodaje -bsd i -dvd za uređaj i ISO igre, -mc0 i -mc1 za njene VMC-ove, -gsm za njen video režim i sopstvene režime kompatibilnosti igre. Zastavica koja ima sopstveni red iznad (kao -logo) prelazi u taj red pri čuvanju i i dalje se šalje.
   NETBOOT_RESTART_NOW: Mrežni protokol se menja posle ponovnog pokretanja. Sačuvati podešavanja i ponovo pokrenuti OPL sada?
   HINT_GSM_DEFAULTS_BUTTON: Popravke video režima koje dobija svaka igra osim ako ima sopstvena GSM podešavanja.
   HINT_MMCE_SETTINGS_BUTTON: Opcije za slot, IGR karticu za pokretanje, GameID i tajming za MMCE.

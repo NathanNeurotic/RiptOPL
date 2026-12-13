@@ -3,7 +3,6 @@
 #include "include/themes.h"
 #include "include/themeint.h"
 #include "include/themecatalog.h"
-#include "include/themeint.h"
 #include "include/util.h"
 #include "include/gui.h"
 #include "include/renderman.h"

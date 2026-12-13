@@ -1,8 +1,6 @@
 #ifndef __GUIWAIT_H
 #define __GUIWAIT_H
 
-struct UIItem;
-
 // Whether the worker accepted the request. Completion is tracked separately by the caller.
 enum class DeferredIoStart { Submitted,
                              ArtworkBusy,
@@ -23,7 +21,6 @@ public:
                    bool (*updateStatus)(char *, int), bool updaterWait)
         : flag_(flag)
         , message_(message)
-        , ui_(nullptr)
         , type_(type)
         , data_(data)
         , timeoutMs_(timeoutMs)
@@ -31,25 +28,13 @@ public:
         , updaterWait_(updaterWait)
     {
     }
-    // Wait behind a dialog (or the current screen when `ui` is NULL); unbounded.
-    DeferredIoWait(int *flag, struct UIItem *ui, int type, void *data)
-        : flag_(flag)
-        , message_(nullptr)
-        , ui_(ui)
-        , type_(type)
-        , data_(data)
-        , timeoutMs_(0)
-    {
-    }
     DeferredIoStart run();
 
 private:
     DeferredIoStart runWithMessage();
-    DeferredIoStart runWithDialog();
 
     volatile int *flag_;
     const char *message_;
-    struct UIItem *ui_;
     int type_;
     void *data_;
     int timeoutMs_;

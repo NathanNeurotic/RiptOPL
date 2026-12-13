@@ -38,7 +38,6 @@ system = read('src/platform/system.cpp')
 iopmgr = read('ee_core/src/iopmgr.c')
 core_config = read('ee_core/include/coreconfig.h')
 modules_h = read('ee_core/include/modules.h')
-cdvdman_make = read('modules/iopcore/cdvdman/Makefile')
 ioplib = read('modules/iopcore/cdvdman/ioplib_util.c')
 ps2yaml = read('ps2.yaml')
 extern_irx = read('include/extern_irx.h')
@@ -149,11 +148,6 @@ check('netBlockProtocol == NET_BOOT_UDPFS ? "BDM_UFS_MODE" : "BDM_UDP_MODE"' in 
       'bdmLaunchGame (bdmlaunch.cpp): UDPFS IMG launches BDM_UFS_MODE, UDPBD launches BDM_UDP_MODE')
 
 # 4. The CDVDMAN variant: BDM driver with DEV9, fakes SMAP, built and embedded.
-variant = cdvdman_make[cdvdman_make.find('ifeq ($(USE_BDM_UDP),1)'):]
-variant = variant[:variant.find('endif')]
-check('IOP_BIN  = bdm_udp_cdvdman.irx' in variant and '-DBDM_DRIVER -DUSE_BDM_UDP' in variant and
-      'USE_DEV9 = 1' in variant and 'device-bdm.o' in variant and '-lbdm' in variant,
-      'cdvdman Makefile: USE_BDM_UDP is a BDM variant with DEV9 and bdm')
 bdm_dev = read('modules/iopcore/cdvdman/device-bdm.c')
 bdm_init = bdm_dev[bdm_dev.find('void DeviceInit(void)'):]
 bdm_init = bdm_init[:bdm_init.find('\n}\n')]

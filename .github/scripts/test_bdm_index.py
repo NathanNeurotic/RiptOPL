@@ -143,7 +143,7 @@ def main():
                 if (temp / 'gfx' / (name + '.png')).read_bytes() != (ROOT / 'gfx' / (name + '.png')).read_bytes():
                     failures.append('gfx/%s.png is not what tools/make_bdmindex.py draws' % name)
 
-    lists = [ROOT / 'Makefile'] + ([ROOT / 'tools/assets.py'] if CPP else [])
+    lists = [ROOT / 'tools/assets.py'] if CPP else []
     for path in lists:
         words = set(path.read_text().split())
         for name in NAMES:

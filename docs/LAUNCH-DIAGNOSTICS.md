@@ -55,8 +55,8 @@ is accessible again. An MX4SIO game has a separate settle check of about five
 seconds because it shares the bus with the card. **START** can shorten the
 interactive card wait. Direct game launches run without a controller prompt.
 
-The wait for a busy card was ported from [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2)
-by [akilluminati47](https://gitlab.com/akilluminati247) following a Burnout 3 hang.
+[akilluminati47](https://gitlab.com/akilluminati247) added the busy wait after a
+Burnout 3 hang. The timing still needs verification on an SD2PSX with sd2psXtd.
 Confirm the active card on the device before saving.
 
 ## Bug-report build
@@ -110,7 +110,7 @@ A missing master means defaults were used. "Hybrid not detected" can also mean
 the probe failed. These lines survive log rollover and require no extra disk probe.
 Check paths for personal information before sharing a log.
 
-Drive Status and the log are ported from [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2) builds 114 and 115 by [akilluminati47](https://gitlab.com/akilluminati247). NOT TESTED
+Drive Status and the log are credited to [akilluminati47](https://gitlab.com/akilluminati247). NOT TESTED
 on hardware.
 
 ## A useful controlled comparison
@@ -131,8 +131,8 @@ confirms the affected setup, unless the maintainer explicitly decides otherwise.
 
 The [fork-gap report](https://nathanneurotic.github.io/RiptOPL/fork-gaps.html)
 tracks source mechanisms, release descriptions, development work and design alternatives.
-[RIPPS2](https://gitlab.com/akilluminati247/RIPPS2)'s Recent Games, artwork aliases, MMCE Game ID wait, Drive Status and DIAG.TXT were ported
+Recent Games, artwork aliases, MMCE Game ID wait, Drive Status and DIAG.TXT were merged
 on 2026-10-28 (RiptOPL #99, Open-PS2-Loader #1084) with credit to [akilluminati47](https://gitlab.com/akilluminati247); see
-[Game library](GAME-LIBRARY.md) and the sections above. [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2)'s Trust Cache was not ported.
+[Game library](GAME-LIBRARY.md) and the sections above.
 See the [collaboration review practice](FORK-COLLABORATION.md)
 for how candidates become small, credited changes with appropriate checks.

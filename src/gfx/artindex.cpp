@@ -376,6 +376,8 @@ int ArtIndex::mayExist(const char *fullPath)
 
     if (!splitPath(fullPath, dir, sizeof(dir), &base))
         return 1; // cannot even name the directory: go and look
+    if (base[0] == '.')
+        return 1; // the directory sweep ignores dot-prefixed files (an app's BOOT=.demo.elf art), as mayExistCached
 
     unsigned int genBefore = gen_;
 
@@ -425,8 +427,8 @@ int ArtIndex::findPicture(const char *stemPath, char *out, int outSize)
         return -1;
     if (ownerThread_ < 0 || GetThreadId() != ownerThread_)
         return -1;
-    if (!splitPath(stemPath, dir, sizeof(dir), &base))
-        return -1;
+    if (!splitPath(stemPath, dir, sizeof(dir), &base) || base[0] == '.')
+        return -1; // the sweep ignores dot-prefixed files: let the caller open it
 
     unsigned int genBefore = gen_;
 

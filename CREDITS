@@ -240,22 +240,6 @@ Contributor:
     Launchstation's Crystal theme (`src/dash_bg.c`, BSD Zero Clause License). The
     seamless timing and launch convergence are implemented for RiptOPL's renderer.
 
-Affiliation:
-
-  RiptOPL is affiliated with the RIPPS2 Project by Akilluminati47.
-
-  - RIPPS2, by Akilluminati47
-    https://gitlab.com/akilluminati247/RIPPS2
-    PS2-inspired front end that now offers a downloadable PS2 ELF; see its own
-    releases and compatibility notes for current builds.
-    The project is still alpha.
-    RiptOPL carries fixes and features ported from RIPPS2 (each commit names the RIPPS2 build):
-    the IOP-reset module latches, the MMCE Game ID card wait, the POPS files check, the
-    FreeType module trim, JPG game art with OPL Manager art names in any letter case, the
-    recently played list, Sort Games: Last played, Random Game, the All Games list, Hide Game,
-    Delete everything, Arabic and Persian letter joining with right-to-left lines, CJK, Thai and
-    Lao line breaks, and the Drive Status page with DIAG.TXT.
-
 ps2build C++ edition:
 
   - This repository, built on ps2build in collaboration with techwritescode.

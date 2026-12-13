@@ -36,7 +36,6 @@
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
 #include "include/pggsm.h"
 #include "include/cheatman.h"
-#include "include/sound.h"
 #include "include/guigame.h"
 #include "include/texcache.h"
 #include "include/appsupport.h" // appGetObject() -- push a live Art Delay change onto the APPS list
@@ -178,33 +177,6 @@ DeferredIoStart DeferredIoWait::runWithMessage()
     return DeferredIoStart::Submitted;
 }
 
-DeferredIoStart DeferredIoWait::runWithDialog()
-{
-    // Neither of these loops calls readPads(), so the rumble decay is frozen for the whole wait.
-    // The IOP LATCHES the actuator state, so a pulse armed by the SFX_CONFIRM that started this
-    // save keeps the motor spinning for the entire blocking operation -- seconds, at full level.
-    // GUI thread only: every libpad call in pad.c is, and applyConfig() is NOT a safe home for
-    // this because _loadConfig() reaches it from the IO worker.
-    padRumbleFlush();
-
-    // A rejected request never runs, so nothing will ever clear *flag_ and the loop below spins
-    // forever. The sibling guiHandleDeferedIO already checks this; this one did not.
-    if (ioPutRequest(type_, data_) != IO_OK) {
-        *flag_ = 0;
-        return DeferredIoStart::Rejected;
-    }
-
-    while (*flag_) {
-        guiStartFrame();
-        if (ui_)
-            diaRenderUI(ui_, guiScreenInMenu(), NULL, 0);
-        else
-            guiShow();
-        guiEndFrame();
-    }
-    return DeferredIoStart::Submitted;
-}
-
 DeferredIoStart DeferredIoWait::run()
 {
 #ifdef RIPTOPL_UPDATER
@@ -214,9 +186,7 @@ DeferredIoStart DeferredIoWait::run()
         return DeferredIoStart::Cancelled;
     }
 #endif
-    if (message_ != nullptr)
-        return runWithMessage();
-    return runWithDialog();
+    return runWithMessage();
 }
 
 /* A network wait can sit on one message for a minute; a count of seconds shows the console is alive. */
@@ -240,12 +210,6 @@ DeferredIoStart guiHandleDeferedIO(volatile int *ptr, const char *message, int t
 {
     DeferredIoWait wait(ptr, message, type, data, timeoutMs, updateStatus, updaterWait);
     return wait.run();
-}
-
-void guiGameHandleDeferedIO(int *ptr, struct UIItem *ui, int type, void *data)
-{
-    DeferredIoWait wait(ptr, ui, type, data);
-    wait.run();
 }
 
 

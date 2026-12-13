@@ -147,7 +147,9 @@ def definition(edition, configuration="standard", toolchain=None, device=None):
         # own TLS sources name the configuration themselves (include/ratls.h).
         tls = ["third_party/mbedtls/include", "third_party/mbedtls"]
         config["targets"].append({"name": "mbedtls", "type": "ee_lib", "sources": ["third_party/mbedtls/library/*.c"],
-                                  "include_dirs": tls, "defines": [r'MBEDTLS_CONFIG_FILE=\"riptopl_mbedtls_config.h\"']})
+                                  "include_dirs": tls, "opt": "-Os",
+                                  "cflags": ["-ffunction-sections", "-fdata-sections"],
+                                  "defines": [r'MBEDTLS_CONFIG_FILE=\"riptopl_mbedtls_config.h\"']})
         add(main, "sources", "src/platform/ratls.c", "src/sources/ratls_ps2.cpp")
         add(main, "include_dirs", *tls)
         add(main, "libs", "mbedtls")
@@ -177,7 +179,9 @@ def definition(edition, configuration="standard", toolchain=None, device=None):
             # the slim TLS 1.2 configuration (third_party/mbedtls/riptopl_mbedtls_slim_config.h).
             slim = r'MBEDTLS_CONFIG_FILE=\"riptopl_mbedtls_slim_config.h\"'
             config["targets"].append({"name": "mbedtls", "type": "ee_lib", "sources": ["third_party/mbedtls/library/*.c"],
-                                      "include_dirs": tls, "defines": [slim]})
+                                      "include_dirs": tls, "opt": "-Os",
+                                      "cflags": ["-ffunction-sections", "-fdata-sections"],
+                                      "defines": [slim]})
             add(main, "sources", "src/platform/ratls.c", "src/sources/ratls_ps2.cpp")
             add(main, "include_dirs", *tls)
             add(main, "libs", "mbedtls")
@@ -280,17 +284,12 @@ def main():
     shutil.copyfile(elf, stage / "RIPTOPL.ELF")
     if options["ra"]:
         shutil.copyfile(output / "bin/raagent.irx", stage / "raagent.irx")
-    # The i.LINK pair the ELF embeds also replaces the Neutrino bundle's copies (package_edition.py).
-    shutil.copyfile(output / "bin/IEEE1394_bd_mini_fork.irx", stage / "IEEE1394_bd_mini.irx")
-    shutil.copyfile(output / "bin/iLinkman_fork.irx", stage / "iLinkman.irx")
     manifest = {
         "repository": "NathanNeurotic/RiptOPL", "source_commit": source, "dirty": dirty,
         "edition": args.edition, **options, "sdk": "ps2build", "compiler": args.toolchain,
         "configuration": args.configuration, **sdk_suite(args.toolchain),
         "definition_sha256": hashlib.sha256(canonical.encode()).hexdigest(),
         "elf_sha256": hashlib.sha256(elf.read_bytes()).hexdigest(),
-        "ilink_bd_sha256": hashlib.sha256((stage / "IEEE1394_bd_mini.irx").read_bytes()).hexdigest(),
-        "ilink_manager_sha256": hashlib.sha256((stage / "iLinkman.irx").read_bytes()).hexdigest(),
         "version": (ROOT / "asm/opl_version.h").read_text().strip(),
         "release_channel": release_channel(),
         "run_url": os.environ.get("GITHUB_SERVER_URL", "https://github.com") + "/" +

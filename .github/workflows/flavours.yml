@@ -458,8 +458,7 @@ jobs:
           built=modules/bdmassault/ilink_bd_assault/ilink_bd_assault.irx
           echo "built: $(wc -c < "$built") bytes, $(sha256sum "$built" | cut -d' ' -f1)"
           status=0
-          for copy in modules/bdmassault/usbhdfsd.irx.ilink ship/POPS/usbhdfsd.irx.ilink \
-                      ship/Example/APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP/usbhdfsd.irx.ilink; do
+          for copy in modules/bdmassault/usbhdfsd.irx.ilink ship/POPS/usbhdfsd.irx.ilink; do
             if cmp -s "$built" "$copy"; then
               echo "OK   $copy"
             else

@@ -103,8 +103,7 @@ spacing recalculated. Explicit custom-theme point sizes stay unchanged.
 
 These are the button pictures in the hint bar. **Theme** uses the theme's own glyphs, or the set its
 `glyph_set` key names. Each of the other choices replaces the glyphs on every theme. **Built-in** is the
-built-in set. **Standard** and **White** come from [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2) ([akilluminati47](https://gitlab.com/akilluminati247)), drawn from its Adapt and Grunge
-themes. The change shows on the next frame and is saved with your settings. Theme authors can find the
+built-in set. **Standard** and **White** are additional built-in glyph sets (credit: [akilluminati47](https://gitlab.com/akilluminati247)). The change shows on the next frame and is saved with your settings. Theme authors can find the
 `glyph_set` key and the hint bar keys in the [Theme Engine reference](THEME_ENGINE.md#button-hints-and-glyphs).
 
 *Not yet tested on hardware.*
@@ -131,8 +130,7 @@ them either way. The names in the list itself follow [Show CFG Titles in Game Li
 instead. The change shows on the next frame and is saved with your settings (`list_cfg_text` in
 `settings_riptopl.cfg`). Use **On** to show CFG text on layouts that support it.
 
-This comes from [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2) build 126, by
-[akilluminati47](https://gitlab.com/akilluminati247). Theme authors can find the `list_cfg_text` key in the
+Credit: [akilluminati47](https://gitlab.com/akilluminati247). Theme authors can find the `list_cfg_text` key in the
 [Theme Engine reference](THEME_ENGINE.md#other-global-keys).
 
 *Not yet tested on hardware.*

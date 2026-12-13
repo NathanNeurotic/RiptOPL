@@ -10,7 +10,7 @@
 "guisettings->opl": 1,
 "guisettings->settingsio": 1,
 "lang->fntsys": 3,
-"lang->themes": 2,
+"lang->themes": 1,
 "menuitems->opl": 2,
 "menusys->lwnbdctl": 1,
 "menusys->opl": 2,
@@ -21,11 +21,7 @@
 "sysneutrino->bdmsupport": 1,
 "system->OSDHistory": 1,
 "system->ethsupport": 1,
-"system->gui": 1,
-"system->menusys": 1,
-"system->renderman": 1,
 "system->supportbase": 1,
-"system->themes": 1,
 "system->xparam": 1,
 "texcache->appsupport": 1,
 "texcache->bdmsupport": 1,
@@ -34,5 +30,5 @@
 "themeelems->favsupport": 1,
 "themeelems->libview": 1,
 "themeelems->menusys": 4,
-"themeelems->vcdsupport": 3
+"themeelems->vcdsupport": 2
 }

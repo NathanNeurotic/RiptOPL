@@ -3166,3 +3166,6 @@ gui_strings:
 - comment: Game patches, when the xeRAbora PC client has HARDCORE switched on and sends no patches.
   label: RA_PATCH_HARDCORE
   string: Patches are off in hardcore mode. Turn hardcore off in the PC client.
+- comment: 'Settings: the empty Server tab of the UDPBD-only build while its network source is Off.'
+  label: NET_UDPBD_OFF_HINT
+  string: Network block device off -- set Network Connectivity to Auto or Manual under Devices > Start modes first.

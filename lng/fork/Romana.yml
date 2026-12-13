@@ -373,7 +373,7 @@ translations:
   INFO_TITLE: Titlu
   INFO_DEVELOPER: Dezvoltator
   HINT_NEUTRINO_AUTO_ELF: Trimite ELF-ul de pornire al jocului către Neutrino pentru căutarea configurației per titlu. Pornit implicit; opțiunea Boot ELF setată manual are prioritate.
-  HINT_POPSTARTER_PATH: Unde este POPSTARTER.ELF. Lăsat gol, RIPPS2 completează unul găsit pe o unitate; scrie peste el ca să folosești altul, de exemplu usb:/POPS/POPSTARTER.ELF
+  HINT_POPSTARTER_PATH: Unde este POPSTARTER.ELF. Lăsat gol, RiptOPL completează unul găsit pe o unitate; scrie peste el ca să folosești altul, de exemplu usb:/POPS/POPSTARTER.ELF
   NEUTRINO_ARGS_TOO_LONG: Argumentele Neutrino depășesc lungimea care poate fi salvată. Scurtează un câmp înainte de salvare.
   NEUTRINO_LAUNCH_ARGS_OVERFLOW: Argumentele de lansare Neutrino depășesc limita sigură. Scurtează argumentele globale sau ale jocului.
   NEUTRINO_AUTO_ELF: Boot ELF automat (-elf)
@@ -661,16 +661,16 @@ translations:
   HINT_COVERFLOW_COUNT: Câte coperți arată RIPFLOW de fiecare parte a celei alese.
   HINT_COVERFLOW_SCALE: Cât de mare desenează RIPFLOW coperta aleasă față de celelalte.
   HINT_COVERFLOW_ANIM: Cât de repede alunecă coperțile când te miști prin flux.
-  HINT_NARGS_QB: 'Quick Boot: sare peste ecranul de pornire al Neutrino. Pornit aici, este trimis pentru fiecare joc; oprit, RIPPS2 îl trimite oricum singur pentru jocurile de pe USB, iLink și din rețea, unde e nevoie de el.'
+  HINT_NARGS_QB: 'Quick Boot: sare peste ecranul de pornire al Neutrino. Pornit aici, este trimis pentru fiecare joc; oprit, RiptOPL îl trimite oricum singur pentru jocurile de pe USB, iLink și din rețea, unde e nevoie de el.'
   HINT_NARGS_DBC: 'Culori de depanare: Neutrino umple ecranul cu o culoare la fiecare pas de încărcare, așa că o fotografie arată unde se oprește un joc.'
-  HINT_NARGS_LOGO: Arată sigla PS2 înaintea jocului (o a doua repornire IOP, de care au nevoie unele unități iLink). Oprit aici, RIPPS2 urmează Lansare jocuri > Sigla PS2 și nu îl trimite niciodată pentru jocuri MMCE sau din rețea.
+  HINT_NARGS_LOGO: Arată sigla PS2 înaintea jocului (o a doua repornire IOP, de care au nevoie unele unități iLink). Oprit aici, RiptOPL urmează Lansare jocuri > Sigla PS2 și nu îl trimite niciodată pentru jocuri MMCE sau din rețea.
   HINT_NARGS_CWD: 'Folderul pe care jocul îl consideră al lui. Gol: valoarea implicită Neutrino.'
   HINT_NARGS_CFG: 'Un fișier de configurație Neutrino propriu (-cfg). Gol: cel al Neutrino.'
   HINT_NARGS_ELF: 'Pornește acest ELF în locul fișierului de pornire numit de disc. Gol: cel al jocului.'
   HINT_NARGS_ATA0: O imagine HDD pe care Neutrino o montează ca HDD intern al consolei, pentru jocurile care folosesc HDD-ul (-ata0).
   HINT_NARGS_ATA0ID: Fișierul ID care merge cu acea imagine HDD (-ata0id).
   HINT_NARGS_ATA1: O a doua imagine HDD (-ata1).
-  HINT_NARGS_EXTRA: Alte opțiuni Neutrino, separate prin spații, trimise după tot ce e mai sus. RIPPS2 adaugă mereu -bsd și -dvd pentru unitatea și ISO-ul jocului, -mc0 și -mc1 pentru VMC-urile lui, -gsm pentru modul video și modurile proprii de compatibilitate ale jocului. O opțiune cu propriul rând mai sus (cum ar fi -logo) se mută în acel rând la salvare și este trimisă în continuare.
+  HINT_NARGS_EXTRA: Alte opțiuni Neutrino, separate prin spații, trimise după tot ce e mai sus. RiptOPL adaugă mereu -bsd și -dvd pentru unitatea și ISO-ul jocului, -mc0 și -mc1 pentru VMC-urile lui, -gsm pentru modul video și modurile proprii de compatibilitate ale jocului. O opțiune cu propriul rând mai sus (cum ar fi -logo) se mută în acel rând la salvare și este trimisă în continuare.
   NETBOOT_RESTART_NOW: Protocolul de rețea se schimbă după repornire. Salvezi setările și repornești OPL acum?
   HINT_GSM_DEFAULTS_BUTTON: Remedieri de mod video pe care le primește fiecare joc, dacă nu are propriile setări GSM.
   HINT_MMCE_SETTINGS_BUTTON: Slot, IGR bootcard, GameID și opțiuni de sincronizare pentru MMCE.
@@ -688,7 +688,7 @@ translations:
   HINT_OSD_TVASPECT: Forma televizorului dată jocului.
   HINT_OSD_VMODE: Modul video dat jocului.
   DNAS_ID: ID DNAS
-  # Filled from RIPPS2 (Akilluminati47) where Open PS2 Loader had no translation yet
+  # Additional translations credited to Akilluminati47 where Open PS2 Loader had no translation yet
   'YES': Da
   'NO': Nu
   THEME_VIEW: "Vizualizare temă"

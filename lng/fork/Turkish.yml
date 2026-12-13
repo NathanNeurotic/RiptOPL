@@ -325,7 +325,7 @@ translations:
   PS2LOGO: PS2 Logosu
   DS34BT_MODE: DualShock3/4 BT
   HINT_NEUTRINO_AUTO_ELF: Oyunun önyükleme ELF'ini oyuna özel yapılandırmayı araması için Neutrino'ya iletir. Varsayılan olarak açık; elle ayarlanan Boot ELF seçeneği önceliklidir.
-  HINT_POPSTARTER_PATH: POPSTARTER.ELF'in yeri. Boş bırakılırsa RIPPS2 bir sürücüde bulduğunu yazar; başkasını kullanmak için üzerine yazın, örneğin usb:/POPS/POPSTARTER.ELF
+  HINT_POPSTARTER_PATH: POPSTARTER.ELF'in yeri. Boş bırakılırsa RiptOPL bir sürücüde bulduğunu yazar; başkasını kullanmak için üzerine yazın, örneğin usb:/POPS/POPSTARTER.ELF
   NEUTRINO_ARGS_TOO_LONG: Neutrino argümanları kaydedilebilecek uzunluğu aşıyor. Kaydetmeden önce bir alanı kısaltın.
   NEUTRINO_LAUNCH_ARGS_OVERFLOW: Neutrino başlatma argümanları güvenli sınırı aşıyor. Genel veya oyuna özel argümanları kısaltın.
   NEUTRINO_AUTO_ELF: Otomatik Boot ELF (-elf)
@@ -611,16 +611,16 @@ translations:
   HINT_COVERFLOW_COUNT: RIPFLOW'un seçili kapağın her iki yanında kaç kapak gösterdiği.
   HINT_COVERFLOW_SCALE: RIPFLOW'un seçili kapağı diğerlerine göre ne kadar büyük çizdiği.
   HINT_COVERFLOW_ANIM: Akış boyunca ilerlerken kapakların ne kadar hızlı kaydığı.
-  HINT_NARGS_QB: 'Quick Boot: Neutrino''nun kendi açılış ekranını atlar. Burada açıkken her oyun için gönderilir; kapalıyken RIPPS2 gerektiği yerlerde, yani USB, iLink ve ağ oyunları için onu yine kendisi gönderir.'
+  HINT_NARGS_QB: 'Quick Boot: Neutrino''nun kendi açılış ekranını atlar. Burada açıkken her oyun için gönderilir; kapalıyken RiptOPL gerektiği yerlerde, yani USB, iLink ve ağ oyunları için onu yine kendisi gönderir.'
   HINT_NARGS_DBC: 'Hata Ayıklama Renkleri: Neutrino her yükleme adımında ekranı bir renkle doldurur, böylece bir fotoğraf oyunun nerede durduğunu gösterir.'
-  HINT_NARGS_LOGO: Oyundan önce PS2 logosunu gösterir (bazı iLink sürücülerinin ihtiyaç duyduğu ikinci bir IOP yeniden başlatması). Burada kapalıyken RIPPS2 Oyun Başlatma > PS2 Logosu ayarını izler ve MMCE ya da ağ oyunları için onu asla göndermez.
+  HINT_NARGS_LOGO: Oyundan önce PS2 logosunu gösterir (bazı iLink sürücülerinin ihtiyaç duyduğu ikinci bir IOP yeniden başlatması). Burada kapalıyken RiptOPL Oyun Başlatma > PS2 Logosu ayarını izler ve MMCE ya da ağ oyunları için onu asla göndermez.
   HINT_NARGS_CWD: 'Oyunun kendi klasörü saydığı klasör. Boş: Neutrino''nun varsayılanı.'
   HINT_NARGS_CFG: 'Size ait bir Neutrino yapılandırma dosyası (-cfg). Boş: Neutrino''nunki.'
   HINT_NARGS_ELF: 'Diskin adlandırdığı önyükleme dosyası yerine bu ELF''i başlatır. Boş: oyunun kendisininki.'
   HINT_NARGS_ATA0: Neutrino'nun konsolun dahili HDD'si olarak bağladığı bir HDD görüntüsü, HDD kullanan oyunlar için (-ata0).
   HINT_NARGS_ATA0ID: O HDD görüntüsüyle birlikte giden kimlik dosyası (-ata0id).
   HINT_NARGS_ATA1: İkinci bir HDD görüntüsü (-ata1).
-  HINT_NARGS_EXTRA: Diğer Neutrino bayrakları, boşluklarla ayrılmış, yukarıdaki her şeyden sonra gönderilir. RIPPS2 her zaman oyunun sürücüsü ve ISO'su için -bsd ve -dvd, VMC'leri için -mc0 ve -mc1, video modu için -gsm ve oyunun kendi uyumluluk modlarını ekler. Yukarıda kendi satırı olan bir bayrak (-logo gibi) kaydedildiğinde o satıra taşınır ve yine gönderilir.
+  HINT_NARGS_EXTRA: Diğer Neutrino bayrakları, boşluklarla ayrılmış, yukarıdaki her şeyden sonra gönderilir. RiptOPL her zaman oyunun sürücüsü ve ISO'su için -bsd ve -dvd, VMC'leri için -mc0 ve -mc1, video modu için -gsm ve oyunun kendi uyumluluk modlarını ekler. Yukarıda kendi satırı olan bir bayrak (-logo gibi) kaydedildiğinde o satıra taşınır ve yine gönderilir.
   NETBOOT_RESTART_NOW: Ağ protokolü yeniden başlatmadan sonra değişir. Ayarlar kaydedilip OPL şimdi yeniden başlatılsın mı?
   HINT_GSM_DEFAULTS_BUTTON: Kendi GSM ayarları olmadıkça her oyunun aldığı video modu düzeltmeleri.
   HINT_MMCE_SETTINGS_BUTTON: MMCE için yuva, IGR bootcard, GameID ve zamanlama seçenekleri.

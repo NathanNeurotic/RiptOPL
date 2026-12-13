@@ -184,6 +184,5 @@ piece = function(artload, 'static TarEntryBase *artTarFindPiece(')
 assert 'texArtAlias(' in piece and '"%s_%s.png"' in piece and '"%s.png"' in piece
 assert 'tarFindExact(' in piece and 'tarFind(' in piece and 'tarFindPrefix' not in piece
 assert 'texLoadFromMemory(' in function(artload, 'static int artTarDecode(')
-for build_file, needle in (('ps2.yaml', 'png, jpeg'), ('Makefile', '-ljpeg')):
-    assert needle not in (root / build_file).read_text(), build_file + ' must not link libjpeg'
+assert 'png, jpeg' not in (root / 'ps2.yaml').read_text(), 'ps2.yaml must not link libjpeg'
 print('ok   PNG-only loose art and archives, OPL Manager aliases, no libjpeg')

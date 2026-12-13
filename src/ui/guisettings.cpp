@@ -49,7 +49,6 @@
 #include "include/pggsm.h"
 #include "include/supportbase.h"
 #include "include/cheatman.h"
-#include "include/sound.h"
 #include "include/guigame.h"
 #include "include/texcache.h"
 #include "include/appsupport.h"

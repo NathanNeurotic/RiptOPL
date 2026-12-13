@@ -130,14 +130,10 @@ jobs:
             exit 1
           fi
 
-          KIT="ship/Example/APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP/EMBER"
-          for DIR in ship/EMBER "$KIT"; do
-            [ -d "$DIR" ] || continue
-            cp -f "$NEW" "$DIR/ember.elf"
-            cp -f "$LIC" "$DIR/LICENSE.txt"
-            # The retired Beta licence must not sit beside a build it does not govern.
-            if [ -e "$DIR/LICENSE-BETA.txt" ]; then git rm -q -- "$DIR/LICENSE-BETA.txt"; fi
-          done
+          cp -f "$NEW" "ship/EMBER/ember.elf"
+          cp -f "$LIC" "ship/EMBER/LICENSE.txt"
+          # The retired Beta licence must not sit beside a build it does not govern.
+          if [ -e "ship/EMBER/LICENSE-BETA.txt" ]; then git rm -q -- "ship/EMBER/LICENSE-BETA.txt"; fi
           git status --short
 
       - name: Commit to rebuild/main
@@ -156,15 +152,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # The example kit's folder name ends in .ZIP, which the *.ZIP ignore rule matches, so a plain
-          # "git add" of it is refused (run 175). Its files are tracked: stage their changes with -u, and
-          # force-add only the one file the update can create there.
-          KIT="ship/Example/APP_RIPTOPL-OFFICIALROLLING-VERSION.ZIP/EMBER"
           git add -A ship/EMBER
-          if [ -d "$KIT" ]; then
-            git add -u -- "$KIT"
-            git add -f -- "$KIT/LICENSE.txt"
-          fi
           git commit -q -F - <<EOF
           bundle: update Ember to the official $TAG build ($UPDATED)
 

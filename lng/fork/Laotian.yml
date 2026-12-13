@@ -388,7 +388,7 @@ translations:
   INFO_TITLE: ຫົວຂໍ້
   INFO_DEVELOPER: ຜູ້ພັດທະນາ
   HINT_NEUTRINO_AUTO_ELF: ສົ່ງ ELF ບູດຂອງເກມ ໃຫ້ Neutrino ເພື່ອຊອກການຕັ້ງຄ່າ ຂອງແຕ່ລະເກມ. ເປີດເປັນຄ່າເລີ່ມຕົ້ນ; ຕົວເລືອກ ELF ບູດ ທີ່ຕັ້ງເອງ ມີສິດກ່ອນ.
-  HINT_POPSTARTER_PATH: ບ່ອນທີ່ POPSTARTER.ELF ຢູ່. ຖ້າປ່ອຍວ່າງ, RIPPS2 ຈະໃສ່ອັນທີ່ມັນພົບ ເທິງໄດຣຟ໌; ພິມທັບ ເພື່ອໃຊ້ອັນອື່ນ, ເຊັ່ນ usb:/POPS/POPSTARTER.ELF
+  HINT_POPSTARTER_PATH: ບ່ອນທີ່ POPSTARTER.ELF ຢູ່. ຖ້າປ່ອຍວ່າງ, RiptOPL ຈະໃສ່ອັນທີ່ມັນພົບ ເທິງໄດຣຟ໌; ພິມທັບ ເພື່ອໃຊ້ອັນອື່ນ, ເຊັ່ນ usb:/POPS/POPSTARTER.ELF
   NEUTRINO_ARGS_TOO_LONG: ອາກິວເມັນ Neutrino ຍາວເກີນ ທີ່ບັນທຶກໄດ້. ເຮັດໃຫ້ຊ່ອງໜຶ່ງ ສັ້ນລົງ ກ່ອນບັນທຶກ.
   NEUTRINO_LAUNCH_ARGS_OVERFLOW: ອາກິວເມັນ ເລີ່ມ Neutrino ເກີນຂີດຈຳກັດ ທີ່ປອດໄພ. ເຮັດໃຫ້ ອາກິວເມັນ ລວມ ຫຼື ຂອງເກມ ສັ້ນລົງ.
   NEUTRINO_AUTO_ELF: ELF ບູດ ອັດຕະໂນມັດ (-elf)
@@ -676,16 +676,16 @@ translations:
   HINT_COVERFLOW_COUNT: RIPFLOW ສະແດງໜ້າປົກ ຈັກອັນ ໃນແຕ່ລະຂ້າງ ຂອງອັນທີ່ເລືອກ.
   HINT_COVERFLOW_SCALE: RIPFLOW ແຕ້ມໜ້າປົກທີ່ເລືອກ ໃຫຍ່ປານໃດ ທຽບກັບອັນອື່ນ.
   HINT_COVERFLOW_ANIM: ໜ້າປົກ ເລື່ອນໄວປານໃດ ເມື່ອທ່ານເລື່ອນໄປຕາມ flow.
-  HINT_NARGS_QB: 'ບູດໄວ: ຂ້າມໜ້າເລີ່ມຕົ້ນ ຂອງ Neutrino. ເປີດຢູ່ນີ້, ມັນຖືກສົ່ງ ສຳລັບທຸກເກມ; ປິດ, RIPPS2 ຍັງສົ່ງມັນເອງ ສຳລັບເກມ USB, iLink ແລະ ເຄືອຂ່າຍ, ບ່ອນທີ່ຕ້ອງການ.'
+  HINT_NARGS_QB: 'ບູດໄວ: ຂ້າມໜ້າເລີ່ມຕົ້ນ ຂອງ Neutrino. ເປີດຢູ່ນີ້, ມັນຖືກສົ່ງ ສຳລັບທຸກເກມ; ປິດ, RiptOPL ຍັງສົ່ງມັນເອງ ສຳລັບເກມ USB, iLink ແລະ ເຄືອຂ່າຍ, ບ່ອນທີ່ຕ້ອງການ.'
   HINT_NARGS_DBC: 'ສີດີບັກ: Neutrino ເຕັມຈໍ ດ້ວຍສີ ໃນແຕ່ລະຂັ້ນການໂຫຼດ, ດັ່ງນັ້ນ ຮູບຖ່າຍ ສະແດງວ່າ ເກມຢຸດຢູ່ໃສ.'
-  HINT_NARGS_LOGO: ສະແດງໂລໂກ້ PS2 ກ່ອນເກມ (ການເລີ່ມ IOP ໃໝ່ ເທື່ອທີສອງ, ເຊິ່ງບາງໄດຣຟ໌ iLink ຕ້ອງການ). ປິດຢູ່ນີ້, RIPPS2 ເຮັດຕາມ ການເປີດເກມ > ໂລໂກ້ PS2, ແລະ ບໍ່ເຄີຍສົ່ງມັນ ສຳລັບເກມ MMCE ຫຼື ເຄືອຂ່າຍ.
+  HINT_NARGS_LOGO: ສະແດງໂລໂກ້ PS2 ກ່ອນເກມ (ການເລີ່ມ IOP ໃໝ່ ເທື່ອທີສອງ, ເຊິ່ງບາງໄດຣຟ໌ iLink ຕ້ອງການ). ປິດຢູ່ນີ້, RiptOPL ເຮັດຕາມ ການເປີດເກມ > ໂລໂກ້ PS2, ແລະ ບໍ່ເຄີຍສົ່ງມັນ ສຳລັບເກມ MMCE ຫຼື ເຄືອຂ່າຍ.
   HINT_NARGS_CWD: 'ໂຟນເດີ ທີ່ເກມເຫັນເປັນຂອງມັນເອງ. ວ່າງ: ຄ່າເລີ່ມຕົ້ນ ຂອງ Neutrino.'
   HINT_NARGS_CFG: 'ໄຟລ໌ການຕັ້ງຄ່າ Neutrino ຂອງທ່ານເອງ (-cfg). ວ່າງ: ຂອງ Neutrino.'
   HINT_NARGS_ELF: 'ເລີ່ມ ELF ນີ້ ແທນໄຟລ໌ບູດ ທີ່ແຜ່ນລະບຸ. ວ່າງ: ຂອງເກມເອງ.'
   HINT_NARGS_ATA0: ຮູບ HDD ທີ່ Neutrino ເມົາເປັນ HDD ພາຍໃນ ຂອງເຄື່ອງ, ສຳລັບເກມທີ່ໃຊ້ HDD (-ata0).
   HINT_NARGS_ATA0ID: ໄຟລ໌ ID ທີ່ຄູ່ກັບຮູບ HDD ນັ້ນ (-ata0id).
   HINT_NARGS_ATA1: ຮູບ HDD ທີສອງ (-ata1).
-  HINT_NARGS_EXTRA: ແຟລັກ Neutrino ອື່ນ, ແຍກດ້ວຍຍະຫວ່າງ, ສົ່ງຫຼັງທຸກຢ່າງ ຂ້າງເທິງ. RIPPS2 ເພີ່ມສະເໝີ -bsd ແລະ -dvd ສຳລັບໄດຣຟ໌ ແລະ ISO ຂອງເກມ, -mc0 ແລະ -mc1 ສຳລັບ VMC ຂອງມັນ, -gsm ສຳລັບໂໝດວິດີໂອ ຂອງມັນ, ແລະ ໂໝດຄວາມເຂົ້າກັນໄດ້ ຂອງເກມເອງ. ແຟລັກທີ່ມີແຖວ ຂອງມັນເອງ ຂ້າງເທິງ (ເຊັ່ນ -logo) ຍ້າຍໄປແຖວນັ້ນ ຕອນບັນທຶກ, ແລະ ຍັງຖືກສົ່ງ.
+  HINT_NARGS_EXTRA: ແຟລັກ Neutrino ອື່ນ, ແຍກດ້ວຍຍະຫວ່າງ, ສົ່ງຫຼັງທຸກຢ່າງ ຂ້າງເທິງ. RiptOPL ເພີ່ມສະເໝີ -bsd ແລະ -dvd ສຳລັບໄດຣຟ໌ ແລະ ISO ຂອງເກມ, -mc0 ແລະ -mc1 ສຳລັບ VMC ຂອງມັນ, -gsm ສຳລັບໂໝດວິດີໂອ ຂອງມັນ, ແລະ ໂໝດຄວາມເຂົ້າກັນໄດ້ ຂອງເກມເອງ. ແຟລັກທີ່ມີແຖວ ຂອງມັນເອງ ຂ້າງເທິງ (ເຊັ່ນ -logo) ຍ້າຍໄປແຖວນັ້ນ ຕອນບັນທຶກ, ແລະ ຍັງຖືກສົ່ງ.
   NETBOOT_RESTART_NOW: ໂປໂຕຄອນເຄືອຂ່າຍ ປ່ຽນ ຫຼັງເລີ່ມໃໝ່. ບັນທຶກການຕັ້ງຄ່າ ແລະ ເລີ່ມ OPL ໃໝ່ ດຽວນີ້ ບໍ?
   HINT_GSM_DEFAULTS_BUTTON: ການແກ້ໂໝດວິດີໂອ ທີ່ທຸກເກມໄດ້ ເວັ້ນແຕ່ມັນມີ ການຕັ້ງຄ່າ GSM ຂອງມັນເອງ.
   HINT_MMCE_SETTINGS_BUTTON: ຕົວເລືອກ ຊ່ອງ, ກາດບູດ IGR, GameID ແລະ ຈັງຫວະ ສຳລັບ MMCE.
@@ -703,7 +703,7 @@ translations:
   HINT_OSD_TVASPECT: ຮູບຊົງທີວີ ທີ່ສົ່ງໃຫ້ເກມ.
   HINT_OSD_VMODE: ໂໝດວິດີໂອ ທີ່ສົ່ງໃຫ້ເກມ.
   DNAS_ID: ID DNAS
-  # Filled from RIPPS2 (Akilluminati47) where Open PS2 Loader had no translation yet
+  # Additional translations credited to Akilluminati47 where Open PS2 Loader had no translation yet
   'YES': ແມ່ນ
   'NO': ບໍ່
   THEME_VIEW: "ມຸມມອງທີມ"

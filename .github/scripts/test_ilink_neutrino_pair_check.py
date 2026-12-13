@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 src = (ROOT / 'src/sources/bdmlaunch.cpp').read_text(encoding='utf-8')
 yaml = (ROOT / 'ps2.yaml').read_text(encoding='utf-8')
 
-# The embedded symbols the check compares with are the fork builds, the pair old kits shipped.
-assert 'iLinkman_fork:iLinkman' in yaml and 'IEEE1394_bd_mini_fork:IEEE1394_bd' in yaml
+# The dead fork pair must no longer be embedded into the ELF.
+assert 'iLinkman_fork' not in yaml and 'IEEE1394_bd_mini_fork' not in yaml
 
 helper = re.search(r'static int neutrinoIlinkModuleIsOurs\(.*?\n}\n', src, re.S).group(0)
 # Where Neutrino loads its modules from: the real argument reader and folder resolver, compiled below.
@@ -30,8 +30,8 @@ assert launch.index('bdmDriverIsIlink(pDeviceData->bdmDriver)') < launch.index('
 assert launch.index('CONFIG_ITEM_NEUTRINO_ARGS') < launch.index('sysNeutrinoWorkDir(')
 assert '(neutrinoIlinkModuleIsOurs(workDir, "iLinkman.irx"' in launch
 assert '!neutrinoIlinkModuleIsOurs(' not in launch  # warn on the old pair, never on another one
-assert re.search(r'"iLinkman.irx", \(const unsigned char \*\)iLinkman_irx, size_iLinkman_irx,\s*KIT_ILINKMAN_SIZE, KIT_ILINKMAN_CRC\)', launch)
-assert re.search(r'"IEEE1394_bd_mini.irx", \(const unsigned char \*\)IEEE1394_bd_irx, size_IEEE1394_bd_irx,\s*KIT_IEEE1394_BD_SIZE, KIT_IEEE1394_BD_CRC\)', launch)
+assert re.search(r'"iLinkman.irx",\s*KIT_ILINKMAN_SIZE,\s*KIT_ILINKMAN_CRC\)', launch)
+assert re.search(r'"IEEE1394_bd_mini.irx",\s*KIT_IEEE1394_BD_SIZE,\s*KIT_IEEE1394_BD_CRC\)', launch)
 
 # The old kits' pinned pair (ship/neutrino-ilink/): the size and CRC-32 the ELF recognises must describe
 # those exact files, and the packager no longer writes them into any kit.
@@ -61,17 +61,16 @@ int main(void)
 {
     static unsigned char ours[1500];
     for (int i = 0; i < 1500; i++) ours[i] = (unsigned char)(i * 7);
+    unsigned long oursCrc = crc32(0L, ours, 1500);
     put("n/modules/same.irx", ours, 1500, 0);
     put("n/modules/short.irx", ours, 1499, 0);
     put("n/modules/long.irx", ours, 1500, 1);
-    int ok = neutrinoIlinkModuleIsOurs("n/", "same.irx", ours, 1500, 0, 0) == 1
-          && neutrinoIlinkModuleIsOurs("n/", "short.irx", ours, 1500, 0, 0) == 0
-          && neutrinoIlinkModuleIsOurs("n/", "long.irx", ours, 1500, 0, 0) == 0
-          && neutrinoIlinkModuleIsOurs("n/", "missing.irx", ours, 1500, 0, 0) == 0;
-    ours[700] ^= 1;
-    ok = ok && neutrinoIlinkModuleIsOurs("n/", "same.irx", ours, 1500, 0, 0) == 0;
-    ours[700] ^= 1;
-    ok = ok && neutrinoIlinkModuleIsOurs("", "same.irx", ours, 1500, 0, 0) == 0;   // no folder: no note
+    int ok = neutrinoIlinkModuleIsOurs("n/", "same.irx", 1500, oursCrc) == 1
+          && neutrinoIlinkModuleIsOurs("n/", "short.irx", 1500, oursCrc) == 0
+          && neutrinoIlinkModuleIsOurs("n/", "long.irx", 1500, oursCrc) == 0
+          && neutrinoIlinkModuleIsOurs("n/", "missing.irx", 1500, oursCrc) == 0
+          && neutrinoIlinkModuleIsOurs("n/", "same.irx", 1500, oursCrc ^ 1) == 0
+          && neutrinoIlinkModuleIsOurs("", "same.irx", 1500, oursCrc) == 0;   // no folder: no note
 
     // Folder A holds the matching file, folder B an altered one: the answer follows the -cwd Neutrino gets.
     put("A/modules/pair.irx", ours, 1500, 0);
@@ -81,31 +80,29 @@ int main(void)
     put("B/modules/pair.irx", other, 1500, 0);
     char dir[64];
     ok = ok && sysNeutrinoWorkDir("A/neutrino.elf", "", dir, sizeof(dir)) == 0
-            && neutrinoIlinkModuleIsOurs(dir, "pair.irx", ours, 1500, 0, 0) == 1;
+            && neutrinoIlinkModuleIsOurs(dir, "pair.irx", 1500, oursCrc) == 1;
     ok = ok && sysNeutrinoWorkDir("A/neutrino.elf", "-cwd=B/", dir, sizeof(dir)) == 0
-            && neutrinoIlinkModuleIsOurs(dir, "pair.irx", ours, 1500, 0, 0) == 0;
+            && neutrinoIlinkModuleIsOurs(dir, "pair.irx", 1500, oursCrc) == 0;
     strcpy(gNeutrinoArgs, "-cwd=B");        // the global override applies, with no trailing separator
     ok = ok && sysNeutrinoWorkDir("A/neutrino.elf", "", dir, sizeof(dir)) == 0
-            && neutrinoIlinkModuleIsOurs(dir, "pair.irx", ours, 1500, 0, 0) == 0;
+            && neutrinoIlinkModuleIsOurs(dir, "pair.irx", 1500, oursCrc) == 0;
     ok = ok && sysNeutrinoWorkDir("A/neutrino.elf", "-cwd=A/", dir, sizeof(dir)) == 0   // per-game is read last
-            && neutrinoIlinkModuleIsOurs(dir, "pair.irx", ours, 1500, 0, 0) == 1;
+            && neutrinoIlinkModuleIsOurs(dir, "pair.irx", 1500, oursCrc) == 1;
     ok = ok && sysNeutrinoWorkDir("A/neutrino.elf", "$-cwd=B/ --b -cwd=B/", dir, sizeof(dir)) == 0
-            && neutrinoIlinkModuleIsOurs(dir, "pair.irx", ours, 1500, 0, 0) == 0;      // the global B still holds
+            && neutrinoIlinkModuleIsOurs(dir, "pair.irx", 1500, oursCrc) == 0;      // the global B still holds
     strcpy(gNeutrinoArgs, "");
     ok = ok && sysNeutrinoWorkDir("A/neutrino.elf", "$-cwd=B/", dir, sizeof(dir)) == 0
-            && neutrinoIlinkModuleIsOurs(dir, "pair.irx", ours, 1500, 0, 0) == 1;      // a $-prefixed flag is switched off
+            && neutrinoIlinkModuleIsOurs(dir, "pair.irx", 1500, oursCrc) == 1;      // a $-prefixed flag is switched off
 
-    // The kit's pinned file is accepted by size and CRC-32 even where this ELF embeds other bytes
-    // (a GCC edition), and only when both match.
+    // The kit's pinned file is accepted only when both size and CRC-32 match.
     static unsigned char kit[900];
     for (int i = 0; i < 900; i++) kit[i] = (unsigned char)(i * 13 + 5);
     put("n/modules/kit.irx", kit, 900, 0);
     unsigned long kitCrc = crc32(0L, kit, 900);
-    ok = ok && neutrinoIlinkModuleIsOurs("n/", "kit.irx", ours, 1500, 900, kitCrc) == 1
-            && neutrinoIlinkModuleIsOurs("n/", "kit.irx", ours, 1500, 900, kitCrc ^ 1) == 0
-            && neutrinoIlinkModuleIsOurs("n/", "kit.irx", ours, 1500, 899, kitCrc) == 0
-            && neutrinoIlinkModuleIsOurs("n/", "same.irx", ours, 1500, 900, kitCrc) == 1   // its own build still passes
-            && neutrinoIlinkModuleIsOurs("n/", "missing.irx", ours, 1500, 900, kitCrc) == 0;
+    ok = ok && neutrinoIlinkModuleIsOurs("n/", "kit.irx", 900, kitCrc) == 1
+            && neutrinoIlinkModuleIsOurs("n/", "kit.irx", 900, kitCrc ^ 1) == 0
+            && neutrinoIlinkModuleIsOurs("n/", "kit.irx", 899, kitCrc) == 0
+            && neutrinoIlinkModuleIsOurs("n/", "missing.irx", 900, kitCrc) == 0;
     return ok ? 0 : 1;
 }
 '''

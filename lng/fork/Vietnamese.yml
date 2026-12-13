@@ -363,7 +363,7 @@ translations:
   INFO_TITLE: Tiêu đề
   INFO_DEVELOPER: Nhà phát triển
   HINT_NEUTRINO_AUTO_ELF: Truyền ELF khởi động của trò chơi cho Neutrino để tìm cấu hình riêng cho từng trò chơi. Mặc định bật; tùy chọn Boot ELF đặt thủ công được ưu tiên.
-  HINT_POPSTARTER_PATH: Vị trí của POPSTARTER.ELF. Để trống thì RIPPS2 điền tệp nó tìm thấy trên ổ; ghi đè để dùng tệp khác, ví dụ usb:/POPS/POPSTARTER.ELF
+  HINT_POPSTARTER_PATH: Vị trí của POPSTARTER.ELF. Để trống thì RiptOPL điền tệp nó tìm thấy trên ổ; ghi đè để dùng tệp khác, ví dụ usb:/POPS/POPSTARTER.ELF
   NEUTRINO_ARGS_TOO_LONG: Tham số Neutrino dài hơn mức có thể lưu. Hãy rút ngắn một ô trước khi lưu.
   NEUTRINO_LAUNCH_ARGS_OVERFLOW: Tham số chạy Neutrino vượt giới hạn an toàn. Hãy rút ngắn tham số chung hoặc tham số trò chơi.
   NEUTRINO_AUTO_ELF: Boot ELF tự động (-elf)
@@ -651,16 +651,16 @@ translations:
   HINT_COVERFLOW_COUNT: RIPFLOW hiện bao nhiêu ảnh bìa ở mỗi bên ảnh bìa đang chọn.
   HINT_COVERFLOW_SCALE: RIPFLOW vẽ ảnh bìa đang chọn to cỡ nào so với các ảnh khác.
   HINT_COVERFLOW_ANIM: Ảnh bìa trượt nhanh cỡ nào khi bạn di chuyển dọc dòng chảy.
-  HINT_NARGS_QB: 'Quick Boot: bỏ qua màn hình khởi động riêng của Neutrino. Bật ở đây thì nó được gửi cho mọi trò chơi; tắt thì RIPPS2 vẫn tự gửi cho trò chơi USB, iLink và mạng, nơi nó cần thiết.'
+  HINT_NARGS_QB: 'Quick Boot: bỏ qua màn hình khởi động riêng của Neutrino. Bật ở đây thì nó được gửi cho mọi trò chơi; tắt thì RiptOPL vẫn tự gửi cho trò chơi USB, iLink và mạng, nơi nó cần thiết.'
   HINT_NARGS_DBC: 'Màu gỡ lỗi: Neutrino tô màn hình một màu ở mỗi bước nạp, nên một tấm ảnh chụp cho biết trò chơi dừng ở đâu.'
-  HINT_NARGS_LOGO: Hiện logo PS2 trước trò chơi (một lần khởi động lại IOP thứ hai, một số ổ iLink cần). Tắt ở đây thì RIPPS2 theo Chạy trò chơi > Logo PS2, và không bao giờ gửi nó cho trò chơi MMCE hay mạng.
+  HINT_NARGS_LOGO: Hiện logo PS2 trước trò chơi (một lần khởi động lại IOP thứ hai, một số ổ iLink cần). Tắt ở đây thì RiptOPL theo Chạy trò chơi > Logo PS2, và không bao giờ gửi nó cho trò chơi MMCE hay mạng.
   HINT_NARGS_CWD: 'Thư mục mà trò chơi coi là của nó. Để trống: mặc định của Neutrino.'
   HINT_NARGS_CFG: 'Tệp cấu hình Neutrino của riêng bạn (-cfg). Để trống: của Neutrino.'
   HINT_NARGS_ELF: 'Chạy ELF này thay cho tệp khởi động mà đĩa chỉ định. Để trống: của chính trò chơi.'
   HINT_NARGS_ATA0: Ảnh HDD mà Neutrino gắn làm HDD trong của máy, cho trò chơi dùng HDD (-ata0).
   HINT_NARGS_ATA0ID: Tệp ID đi kèm ảnh HDD đó (-ata0id).
   HINT_NARGS_ATA1: Ảnh HDD thứ hai (-ata1).
-  HINT_NARGS_EXTRA: Các cờ Neutrino khác, cách nhau bằng dấu cách, gửi sau mọi thứ ở trên. RIPPS2 luôn thêm -bsd và -dvd cho ổ và ISO của trò chơi, -mc0 và -mc1 cho VMC, -gsm cho chế độ video, và các chế độ tương thích riêng của trò chơi. Cờ có dòng riêng ở trên (như -logo) sẽ chuyển vào dòng đó khi lưu, và vẫn được gửi.
+  HINT_NARGS_EXTRA: Các cờ Neutrino khác, cách nhau bằng dấu cách, gửi sau mọi thứ ở trên. RiptOPL luôn thêm -bsd và -dvd cho ổ và ISO của trò chơi, -mc0 và -mc1 cho VMC, -gsm cho chế độ video, và các chế độ tương thích riêng của trò chơi. Cờ có dòng riêng ở trên (như -logo) sẽ chuyển vào dòng đó khi lưu, và vẫn được gửi.
   NETBOOT_RESTART_NOW: Giao thức mạng sẽ đổi sau khi khởi động lại. Lưu cài đặt và khởi động lại OPL ngay?
   HINT_GSM_DEFAULTS_BUTTON: Các bản sửa chế độ video mọi trò chơi đều nhận, trừ khi nó có cài đặt GSM riêng.
   HINT_MMCE_SETTINGS_BUTTON: Khe, IGR bootcard, GameID và tùy chọn định thời cho MMCE.
@@ -678,7 +678,7 @@ translations:
   HINT_OSD_TVASPECT: Dạng TV truyền cho trò chơi.
   HINT_OSD_VMODE: Chế độ video truyền cho trò chơi.
   DNAS_ID: ID DNAS
-  # Filled from RIPPS2 (Akilluminati47) where Open PS2 Loader had no translation yet
+  # Additional translations credited to Akilluminati47 where Open PS2 Loader had no translation yet
   'YES': Có
   'NO': Không
   THEME_VIEW: "Chế độ xem chủ đề"
