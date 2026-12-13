@@ -181,9 +181,32 @@ static int diagReadBackup(const char *path, const char *alt, char **outBuf, int 
     return 1;
 }
 
+// Keep a boot snapshot at the front of the existing report buffer. Only the space it
+// actually uses comes out of the recent log. The live ring stays at its full size.
+static char report[DIAG_SIZE];
+static int launchLen, bootLen;
+
+void diagBootLaunch(const char *argv0, const char *directory)
+{
+    snprintf(report, sizeof(report), "Boot argv[0]: %.255s\r\nLaunch directory: %.255s\r\n",
+             argv0 && *argv0 ? argv0 : "(missing)", *directory ? directory : "(unknown)");
+    bootLen = launchLen = (int)strlen(report);
+}
+
+void diagBootSettings(int hybrid, const char *why, int loaded)
+{
+    const char *source = loaded ? configGetLoadHome() : NULL;
+    snprintf(report + launchLen, sizeof(report) - launchLen,
+             "HDD layout: %s\r\nBoot home reason: %s\r\nSettings home at boot: %s\r\n"
+             "Master settings loaded from: %s\r\nMMCE Game ID at boot: %s\r\n\r\n",
+             hybrid < 0 ? "not probed" : hybrid ? "APA + MBR hybrid" : "hybrid not detected",
+             why, configGetHomePath(), source && *source ? source : "(none, using defaults)",
+             mmceGameIdModeLabel(gMMCEEnableGameID));
+    bootLen = (int)strlen(report);
+}
+
 int diagSaveReport(const char *dir, char *path, int pathSize, int (*writeSummary)(int fd))
 {
-    static char copy[DIAG_SIZE];
     char head[400], altPath[300];
     const char *openPath = path;
     char *backup = NULL;
@@ -205,7 +228,7 @@ int diagSaveReport(const char *dir, char *path, int pathSize, int (*writeSummary
         diagSaveErr = ENAMETOOLONG;
         return 0;
     }
-    len = diagCopy(copy, sizeof(copy), &wrapped);
+    len = diagCopy(report + bootLen, sizeof(report) - bootLen, &wrapped);
     padGetFaultCounters(&notReady, &empty);
     snprintf(head, sizeof(head),
              "RiptOPL %s diagnostics, %d s after boot\r\n"
@@ -247,8 +270,9 @@ int diagSaveReport(const char *dir, char *path, int pathSize, int (*writeSummary
     headLen = (int)strlen(head);
     errno = 0;
     ok = diagWriteAll(fd, head, headLen) &&
+         diagWriteAll(fd, report, bootLen) &&
          (writeSummary == NULL || writeSummary(fd)) &&
-         diagWriteAll(fd, copy, len);
+         diagWriteAll(fd, report + bootLen, len);
     if (!ok) {
         diagSaveStage = "write";
         diagSaveErr = errno != 0 ? errno : EIO;

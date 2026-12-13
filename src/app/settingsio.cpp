@@ -1273,6 +1273,7 @@ static int bootHomeHasRiptoplSettings(const char *home)
 // Why resolveBootDirToMass picked the home it did. Diagnostic builds show it (#545): testers can
 // photograph one line instead of reverse-engineering which home a boot chose.
 const char *gBootHomeWhy = "not an APA launch";
+static int bootHybridProbe = -1; // -1 when the APA header was never checked
 
 // The exFAT volume of an APA+exFAT hybrid as "massN:/". The typed resolver loads only the BDM core and the
 // ATA transport and waits no longer than the bootstrap budget. No ELF name on purpose: the launcher ELF
@@ -1312,6 +1313,7 @@ static int resolveApaBootHome(void)
     char exfatHome[BDM_DEVICE_ROOT_MAX];
     int hybrid = hddIsApaMbrHybrid();
     int haveExfatHome = 0;
+    bootHybridProbe = hybrid;
 
     snprintf(before, sizeof(before), "%s", gBootDir);
 
@@ -1398,6 +1400,7 @@ void resolveBootDirToMass(void)
     gBootDirBdmType = BDM_TYPE_UNKNOWN;
     gBootHomeDeferred = 0;
     gBootHomeHybridExfat = 0;
+    bootHybridProbe = -1;
     gBootHomeWhy = "not an APA launch";
     configSetCarryOverDir(NULL);
     if (gBootDir[0] == '\0')
@@ -2101,6 +2104,7 @@ void _loadConfig()
 
     diagLog("settings: applying (theme, language, device start-up)");
     applyConfig(themeID, langID, 0);
+    diagBootSettings(bootHybridProbe, gBootHomeWhy, result & CONFIG_OPL);
     diagLog("settings: applied");
     // applyConfig reloads only a CHANGED theme; the default <OPL> theme loaded at boot still shows its
     // default view. This reloads it once when the saved view differs.

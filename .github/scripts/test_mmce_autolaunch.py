@@ -31,7 +31,7 @@ mmce = read("src/sources/mmcesupport.cpp")
 neutrino = read("src/platform/sysneutrino.cpp")
 history = read("src/core/OSDHistory.cpp")
 ui = read("src/ui/guisettings.cpp")
-assert 'deviceIGRSlots[] = {NULL, "Slot 1", "Slot 2", NULL, NULL}' in ui
+assert 'deviceIGRSlots[] = {NULL, "1", "2", NULL, NULL}' in ui
 for key in ("CFG_MMCEGAMEID", "CFG_MMCEIGRSLOT"):
     assert f"diaSetEnum(ui, {key}, deviceIGRSlots);" in ui
 bdm = function(read("src/sources/bdmlaunch.cpp"), "int NeutrinoLauncher::tryLaunch(")
@@ -122,10 +122,20 @@ int fakeOpen(const char *path, int flags) {
 int fakeRead(int, void *buf, int len) {
     if (readError) return -1;
     memset(buf, 0, len);
+    if (shortRead) memcpy(buf, "TEST_ID", 8);
     return len - shortRead;
 }
+int diskShort, preserved;
+int fakeSeek(int, int, int whence) {
+    assert(whence == SEEK_END);
+    return diskShort < 0 ? -1 : MAX_HISTORY_ENTRIES * sizeof(HistoryEntry) - diskShort;
+}
+#define lseek fakeSeek
 int fakeClose(int fd) { return fd == closeError ? -1 : 0; }
-int fakeWrite(int, const void *, int len) { return len; }
+int fakeWrite(int, const void *buf, int len) {
+    if (shortRead) preserved = !memcmp(buf, "TEST_ID", 8);
+    return len;
+}
 #define open fakeOpen
 #define read fakeRead
 #define close fakeClose
@@ -159,6 +169,11 @@ int main() {
     check({3, 1, 1}, 3, 1, 0, 1, elf, 0, "-mc1=mass0:/b.bin");
     check({3, 1, 1}, 3, 1, 0, 0, "mc1:/neutrino.elf", 0, "-cwd=mc0:/");
     check({1, 1, 1}, 1, 1, 1, 0, elf, 0, "-cwd=mmce0:/files", 1);
+    check({3, 1, 1}, 3, 1, 1, 0, elf, 0, "-mc1=mmce0:/VMC/file.bin", 1);
+    check({3, 1, 1}, 3, 1, 2, 0, elf, 0, "-mc0=mmce1:/VMC/file.bin", 1);
+    check({3, 1, 1}, 3, 1, 0, 0, elf, 0, "-mc0=mc1:/VMC/file.bin");
+    gNeutrinoArgs = "-mc1=mmce0:/VMC/file.bin";
+    check({3, 1, 1}, 3, 1, 1, 0, elf, 0, "-mc1=mass0:/VMC/file.bin");
     const char *id = "SLUS_203.12";
     syncRc[0] = syncRc[1] = 1;
     cardRc[0] = -1;
@@ -174,11 +189,15 @@ int main() {
     readError = 0; shortRead = 1; closeError = 1;
     assert(AddHistoryRecord(id) == -EIO && writes == 2);
     closeError = 0;
-    assert(AddHistoryRecord(id) == 0 && writes == 3 && folders == 1);
+    assert(AddHistoryRecord(id) == -EIO && writes == 2); // full size, short transfer
+    diskShort = -1;
+    assert(AddHistoryRecord(id) == -EIO && writes == 2); // size unknown
+    diskShort = 1;
+    assert(AddHistoryRecord(id) == 0 && writes == 3 && folders == 0 && preserved);
     shortRead = 0; openError = EIO;
-    assert(AddHistoryRecord(id) == -EIO && writes == 3 && folders == 1);
+    assert(AddHistoryRecord(id) == -EIO && writes == 3 && folders == 0);
     openError = ENOENT;
-    assert(AddHistoryRecord(id) == 0 && writes == 4 && folders == 2);
+    assert(AddHistoryRecord(id) == 0 && writes == 4 && folders == 1);
     openError = 0; closeError = 1;
     assert(AddHistoryRecord(id) == -EIO && writes == 4);
     closeError = 2;

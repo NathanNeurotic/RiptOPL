@@ -82,7 +82,7 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
 **MMCE Settings** covers IGR Bootcard Slot(s) (`mmceigr_slot`), Send GameID on Launch
 (`mmce_gameid`), ACK wait cycles (`mmce_wait_cycles`), use alarms (`mmce_use_alarms`)
 and MMCE Prefix Path (`mmce_prefix`). Each detected MMCE has its own library page.
-Choose **Slot 1** (`mmce0:`), **Slot 2** (`mmce1:`), **Both** or **Off** for each action.
+Choose **1** for Slot 1 (`mmce0:`), **2** for Slot 2 (`mmce1:`), **Both** or **Off** for each action.
 **Send GameID on Launch** selects the physical cards to notify when starting a game,
 including direct game launches from PSBBN. **IGR Bootcard Slot(s)** selects the cards
 to return to their boot card on an OPL-core reset. A Neutrino software VMC reserves

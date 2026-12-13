@@ -568,6 +568,7 @@ void ConfigSet::removeVMCDisable(int slot)
 
 static char cfgDevice[8];
 static char cfgLoadDevice[8];
+static char cfgLoadHome[256];
 // The directory configInit()/configSetMove() homed the settings on, kept whole rather than
 // truncated to the device the way cfgDevice is. HTTP needs it: it has no filesystem of its own, so
 // its per-game CFG and art have to live wherever the settings already do (see
@@ -603,6 +604,11 @@ char *configGetLoadDir(void)
         cfgLoadDevice[2] = getmcID();
 
     return cfgLoadDevice[0] != '\0' ? cfgLoadDevice : cfgDevice;
+}
+
+const char *configGetLoadHome(void)
+{
+    return cfgLoadHome;
 }
 
 void configPrepareNotifications(const char *prefix)
@@ -1755,6 +1761,9 @@ int configReadMulti(int types)
 {
     int result = 0, index;
 
+    if (types & CONFIG_OPL)
+        cfgLoadHome[0] = '\0';
+
     for (index = 0; index < CONFIG_INDEX_COUNT; index++) {
         config_set_t *configSet = &configFiles[index];
 
@@ -1765,8 +1774,10 @@ int configReadMulti(int types)
                 // Record the file source BEFORE higher-level recovery re-homes the live config sets
                 // for a future save. Load notifications must describe evidence, not ownership policy --
                 // including settings carried over from the previous home, which live THERE, not here.
-                if (configSet->type() == CONFIG_OPL)
+                if (configSet->type() == CONFIG_OPL) {
                     configPrepareLoadNotification(configOplCarryOver ? configCarryOverDir : configSet->filename());
+                    snprintf(cfgLoadHome, sizeof(cfgLoadHome), "%s", configOplCarryOver ? configCarryOverDir : configGetHomePath());
+                }
             }
         }
     }

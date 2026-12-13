@@ -165,9 +165,9 @@ int MmceSupport::sendGameID(const char *startup, const char *protectMcPath, int 
         return 0;
     }
 
-    char cwdDevice[7] = {}; // "mmceN:" and terminator
+    int mcMask = 0, mmceMask = 0;
     if (extraArgs != NULL)
-        vmcSlotMask |= sysNeutrinoCardArgs(extraArgs, cwdDevice, sizeof(cwdDevice));
+        vmcSlotMask |= sysNeutrinoCardArgs(extraArgs, &mcMask, &mmceMask);
 
     for (int slot = 0; slot < MMCE_MODE_COUNT; slot++) {
         if (!((allowedMask >> slot) & 1))
@@ -184,21 +184,10 @@ int MmceSupport::sendGameID(const char *startup, const char *protectMcPath, int 
             continue;
         }
 
-        // NHDDL-parity guard (#51): never switch the per-game card on a slot whose EMULATED memory
-        // card (mcN:) holds the neutrino.elf we are about to load. Skip only this slot so the other
-        // slot can still receive its GameID when Both is selected.
-        if (protectMcPath != NULL && protectMcPath[0] != '\0') {
-            const char *mc = (slot == 0) ? "mc0:" : "mc1:";
-            if (!strncmp(protectMcPath, mc, strlen(mc))) {
-                diagLog("gameid %s: protecting %s", startup, mc);
-                if (!gAutoLaunchGame && !gAutoLaunchBDMGame)
-                    host::ui().warning(_l(_STR_MMCE_GAMEID_NEUTRINO_SKIP), 6);
-                continue;
-            }
-        }
-
-        if (!strncmp(cwdDevice, slot == 0 ? "mc0:" : "mc1:", 4)) {
-            diagLog("gameid %s: protecting -cwd on slot %d", startup, slot + 1);
+        // Switching mcN: removes the ELF, working directory or VMC file from under Neutrino.
+        const char *mc = slot == 0 ? "mc0:" : "mc1:";
+        if ((mcMask & (1 << slot)) || (protectMcPath && !strncmp(protectMcPath, mc, 4))) {
+            diagLog("gameid %s: protecting Neutrino files on %s", startup, mc);
             if (!gAutoLaunchGame && !gAutoLaunchBDMGame)
                 host::ui().warning(_l(_STR_MMCE_GAMEID_NEUTRINO_SKIP), 6);
             continue;
@@ -216,7 +205,7 @@ int MmceSupport::sendGameID(const char *startup, const char *protectMcPath, int 
         // Neutrino loads from this card's own file system (mmceN:) next: wait the switch out so neutrino.elf and
         // its modules are not read while the card swaps. Bounded (the switch window, then the card-ready wait).
         // START ends this wait only: the caller's own look (waitSwapDone) still waits if the card is silent or busy.
-        if (((protectMcPath != NULL && !strncmp(protectMcPath, mmceDevice, 5)) || !strncmp(cwdDevice, mmceDevice, 6)) &&
+        if (((protectMcPath != NULL && !strncmp(protectMcPath, mmceDevice, 5)) || (mmceMask & (1 << slot))) &&
             waitHistorySwitch(mmceDevice, "Game ID, Neutrino on this card")) {
             gameIdSwitchSeenMask |= (1 << slot);
             settleDeviceFs(mmceDevice);

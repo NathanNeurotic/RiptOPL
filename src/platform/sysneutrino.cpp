@@ -900,17 +900,25 @@ static int neutrinoArgActiveValue(const char *extraArgs, const char *flag, char 
     return found;
 }
 
-// Reuse the argv parser's precedence, disabled tokens and --b boundary. Only the
-// device prefix of -cwd and the presence of a nonempty -mcN value matter here.
-int sysNeutrinoCardArgs(const char *extraArgs, char *cwd, int size)
+// The port emulated by -mcN and the physical slot holding the VMC file can differ.
+// Look at the final active value in each scope, just as for the working directory.
+int sysNeutrinoCardArgs(const char *extraArgs, int *mcMask, int *mmceMask)
 {
-    char value[2];
-    if (!neutrinoArgActiveValue(extraArgs, "-cwd=", cwd, size))
-        cwd[0] = '\0';
-    int mask = neutrinoArgActiveValue(extraArgs, "-mc0=", value, sizeof(value));
-    if (neutrinoArgActiveValue(extraArgs, "-mc1=", value, sizeof(value)))
-        mask |= 2;
-    return mask;
+    static const char *const keys[] = {"-mc0=", "-mc1=", "-cwd="};
+    int virtualMask = 0;
+    *mcMask = *mmceMask = 0;
+    for (int i = 0; i < 3; ++i) {
+        char device[7]; // "mmceN:" and terminator
+        if (!neutrinoArgActiveValue(extraArgs, keys[i], device, sizeof(device)))
+            continue;
+        if (i < 2)
+            virtualMask |= 1 << i;
+        if (!strncmp(device, "mc0:", 4) || !strncmp(device, "mc1:", 4))
+            *mcMask |= 1 << (device[2] - '0');
+        if (!strcmp(device, "mmce0:") || !strcmp(device, "mmce1:"))
+            *mmceMask |= 1 << (device[4] - '0');
+    }
+    return virtualMask;
 }
 
 // Where Neutrino will look for -cfg=NEUTRINO_CHEAT_CFG: config/ under its working directory -- the -cwd=

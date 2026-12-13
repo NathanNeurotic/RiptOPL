@@ -83,7 +83,14 @@ static int LoadHistoryFile(const char *path, struct HistoryEntry *HistoryEntries
 
     const int want = (int)(MAX_HISTORY_ENTRIES * sizeof(struct HistoryEntry));
     const int got = read(fd, HistoryEntries, want);
-    result = got == want ? 0 : (got >= 0 ? -EINVAL : -EIO);
+    result = got == want ? 0 : -EIO;
+    // A short transfer alone is not proof of a truncated file. Only repair at a
+    // confirmed EOF, keeping every complete record before the interrupted write.
+    if (got >= 0 && got < want && lseek(fd, 0, SEEK_END) == got) {
+        const int complete = got / sizeof(*HistoryEntries);
+        memset(HistoryEntries + complete, 0, want - complete * sizeof(*HistoryEntries));
+        result = 0;
+    }
     if (close(fd) < 0)
         result = -EIO;
     return result;
@@ -155,9 +162,8 @@ static int AddHistoryRecord(const char *name)
     diagLog("history %s: %s", name, path);
     result = LoadHistoryFile(path, HistoryEntries);
     if (result != 0) {
-        // A read or close error must never turn into a blank replacement history,
-        // but a clean short read means the file on disk is already truncated and must be rebuilt.
-        if (result != -ENOENT && result != -EINVAL)
+        // Only a genuinely missing file needs a new folder and history.
+        if (result != -ENOENT)
             return result;
         SystemRegionLetter = GetSystemFolderLetter();
         if (SystemRegionLetter == 'R') { // @El_isra: R is the default prefix on OPL and FreeMcBoot code, however, no known ps2 uses this prefix for system folders. So skip creating a folder named like that

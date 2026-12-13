@@ -102,6 +102,14 @@ attempt. Look for the history path and result (0 means success), the MMCE target
 and any driver, ping, VMC or send messages. A sent command does not confirm a
 card change. These automatic saves skip memory card and MMCE destinations.
 
+The header keeps the launcher's `argv[0]`, initial directory, HDD hybrid probe result,
+boot home selection reason, resolved settings home, folder that supplied the master
+settings and boot-time MMCE Game ID. The current Game ID can differ after editing.
+For example, settings carried over from `pfs0:/OPL/` can have a save home on `mass0:/`.
+A missing master means defaults were used. "Hybrid not detected" can also mean
+the probe failed. These lines survive log rollover and require no extra disk probe.
+Check paths for personal information before sharing a log.
+
 Drive Status and the log are ported from [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2) builds 114 and 115 by [akilluminati47](https://gitlab.com/akilluminati247). NOT TESTED
 on hardware.
 
