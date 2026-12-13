@@ -84,6 +84,7 @@ public:
     // 1 and *ember for the PS1 row behind id (an Ember .CUE row or a POPSTARTER .VCD row), else 0.
     int ps1RowKind(item_list_t *itemList, int id, int *ember);
     const char *ps1IdRoot(item_list_t *itemList, int id, char *buf, int bufSize);
+    const char *fallbackAttribute(item_list_t *itemList, int id, int rowView, const char *attr);
 
     bool hasPrefix() const { return !(caps_ & OMIT_PREFIX); }
     bool hasGame() const { return !(caps_ & OMIT_GAME); }
