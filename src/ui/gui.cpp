@@ -137,8 +137,7 @@ bool Gui::tryStartHandoffFrame()
 
 void Gui::endFrame(bool updaterWait)
 {
-    rmEndFrame(updaterWait);
-    gFrames.endFrame();
+    rmEndFrame(updaterWait); // also ticks the HUD frame clock (gFrames)
 
     unlock();
 
