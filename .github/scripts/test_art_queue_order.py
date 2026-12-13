@@ -62,6 +62,19 @@ if 'coverflowCoverSettled' not in themes or \
 if re.search(r'texture = getGameImageTextureEx\(gameImage->cache, menu->item->userdata, &item->item, 1\);\s*\n\s*\} else \{',
              themes):
     failures.append('themes.c: the per-game background is requested as a PRIORITY image again (#772)')
+if 'const int isPriority = (suffix != NULL && (!strcmp(suffix, "COV") || !strncmp(suffix, "SCR", 3))) ? 1 : 0;' not in themes:
+    failures.append('themeelems.cpp: drawGameImage must request only COV and SCR* with priority 1 (not ICO/LGO)')
+if 'thmCoverPending(' not in themes:
+    failures.append('themeelems.cpp: List mode must hold BG behind pending COV via thmCoverPending')
+theme_cfg = read('misc/conf_theme_OPL.cfg')
+if re.search(r'^info1[12]:\s*\n(?:[^\n]*\n){0,8}\s*default=(?:APP|ELF)\b', theme_cfg, re.M):
+    failures.append('conf_theme_OPL.cfg: #Media/#Format must default to missing instead of APP/ELF')
+bgm_src = read('src/core/bgm.cpp')
+if 'artMayExist' not in bgm_src[bgm_src.index('void bgmFocusTick('):bgm_src.index('ioPutRequest(IO_CUSTOM_SIMPLEACTION')]:
+    failures.append('bgm.cpp: bgmFocusTick must gate on artMayExist before queuing I/O when theme BGM is already playing')
+artworker_src = read('src/gfx/artworker.cpp')
+if 'cachePruneStaleFocusArt(focusEpoch)' not in artworker_src[artworker_src.index('void ArtWorker::updateFocus('):]:
+    failures.append('artworker.cpp: ArtWorker::updateFocus must call cachePruneStaleFocusArt(focusEpoch)')
 
 artqueue = read('src/gfx/artqueue.cpp')
 functions = ''.join(function_text(artqueue, 'src/gfx/artqueue.cpp', sig) for sig in (

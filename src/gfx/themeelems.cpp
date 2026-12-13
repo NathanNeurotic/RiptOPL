@@ -20,6 +20,8 @@
 #include "include/grid.h"
 #include "include/vcdsupport.h" // vcdDisplayName -- display-only VCD game-ID prefix hide
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
+#include "include/cuesupport.h" // cueImageFormat -- in-RAM PS1 image format fallback
+#include "include/hddsupport.h" // hdl_game_info_t -- in-RAM APA PS2 media fallback
 #include "include/saveicon.h"   // SaveIcon: the selected game's 3D save icon
 #ifdef RETROACHIEVEMENTS
 #include "include/rabadge.h" // RA: mark over the cover
@@ -1093,7 +1095,6 @@ mutable_image_t *initMutableImage(const char *themePath, config_set_t *themeConf
     mutableImage->lastUid = -1;
     mutableImage->lastMode = -1;
     mutableImage->lastItemId = -1;
-    mutableImage->infoArtworkHoldFrame = -1;
     mutableImage->currentConfigId = 0;
     mutableImage->currentValue = NULL;
     mutableImage->cache = NULL;
@@ -1455,6 +1456,16 @@ static mutable_image_t *viewArtwork(theme_element_t *elem, struct menu_list *men
     return (!strcmp(suffix, "COV") || !strcmp(suffix, "ICO")) ? image : NULL;
 }
 
+static bool thmCoverPending(const mutable_image_t *img, const struct submenu_item *item, GSTEXTURE *coverTexture)
+{
+    if (!gEnableArt || coverTexture != NULL || img == NULL || img->cache == NULL || item == NULL)
+        return false;
+    const int uid = img->cache->userId();
+    if (uid < 0 || uid >= item->cache_count || item->cache_id == NULL || item->cache_uid == NULL)
+        return false;
+    return !img->cache->isKnownAbsent(item->cache_id[uid], item->cache_uid[uid]);
+}
+
 bool thmPrepareInfoArtwork(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row)
 {
     if (!gEnableArt || row == NULL || row->item.isFolder || !thmItemArtPairsReady(&row->item))
@@ -1465,26 +1476,33 @@ bool thmPrepareInfoArtwork(const theme_elems_t *family, struct menu_list *menu, 
     const char *startup = gsOf(list)->startup(list, row->item.id);
     if (startup == NULL || startup[0] == '\0')
         return false;
-    const bool sharesPadBus = cacheRequestIsSIO2(list, startup);
 
-    bool waiting = false;
+    // Request screenshots first with priority; start the full-screen Info BG only after they settle.
+    bool scrPending = false;
     for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
         mutable_image_t *image = viewArtwork(elem, menu, row, true);
         if (image == NULL || image->cache->userId() < 0 || image->cache->userId() >= row->item.cache_count)
             continue;
-        keepLastBackground(image);
+        const char *suffix = image->cache->suffix();
+        if (suffix == NULL || strncmp(suffix, "SCR", 3) != 0)
+            continue;
         GSTEXTURE *texture = getGameImageTextureEx(image->cache, list, &row->item, 1);
         if (texture == NULL && !image->cache->isKnownAbsent(row->item.cache_id[image->cache->userId()], row->item.cache_uid[image->cache->userId()]))
-            waiting = true;
+            scrPending = true;
     }
-    if (waiting) {
+    if (!scrPending) {
         for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
             mutable_image_t *image = viewArtwork(elem, menu, row, true);
-            if (image != NULL)
-                image->infoArtworkHoldFrame = guiFrameId;
+            if (image == NULL || image->cache->userId() < 0 || image->cache->userId() >= row->item.cache_count)
+                continue;
+            const char *suffix = image->cache->suffix();
+            if (suffix != NULL && strcmp(suffix, "BG") == 0) {
+                keepLastBackground(image);
+                getGameImageTextureEx(image->cache, list, &row->item, 0);
+            }
         }
     }
-    return waiting && !sharesPadBus;
+    return false;
 }
 
 // A Background keeps the last game art it drew on screen while the selected game's art is still coming, instead of
@@ -1521,14 +1539,14 @@ static GSTEXTURE *holdLastBackground(mutable_image_t *gameImage, struct menu_lis
     // the cover takes; a confirmed absence (including a keyed miss) is not pending.
     const int pending = !cache->isKnownAbsent(state, item->cache_uid[userId]) &&
                         (state != -1 || requestDeferred || (list != NULL && guiInactiveFrames <= list->delay + BG_HOLD_GRACE_FRAMES));
-    // A background may bridge a transition. A cover or icon identifies a specific
-    // game, so never substitute the last game's picture while its replacement waits.
+    // A background may bridge a transition. Covers, icons and screenshots identify a
+    // specific game, so never substitute the last game's picture while its replacement waits.
     const char *suffix = cache->suffix();
     // A pending PS1 ID reread clears only the slot. The retained UID distinguishes
     // this selection from a rebuilt list that reused the same row number.
     const bool sameSelection = list && list->mode == gameImage->lastMode && item->id == gameImage->lastItemId;
-    const bool wrongGame = suffix && (!strcmp(suffix, "COV") || !strcmp(suffix, "ICO")) &&
-                            (!sameSelection || item->cache_uid[userId] != gameImage->lastUid || (state != -1 && state != gameImage->lastCacheId));
+    const bool wrongGame = suffix && (!strcmp(suffix, "COV") || !strcmp(suffix, "ICO") || !strncmp(suffix, "SCR", 3)) &&
+                           (!sameSelection || item->cache_uid[userId] != gameImage->lastUid || (state != -1 && state != gameImage->lastCacheId));
     if (wrongGame || !gEnableArt || item->isFolder || (cache->suffix() != NULL && strcmp(cache->suffix(), "BG") == 0 && !gEnableBGArt) ||
         !pending) {
         gameImage->lastCacheId = -1;
@@ -1671,7 +1689,6 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
         const char *suffix = gameImage->cache != NULL ? gameImage->cache->suffix() : NULL;
         const bool keepArtwork = isBackground || (suffix != NULL && (!strcmp(suffix, "COV") ||
             !strcmp(suffix, "ICO") || !strcmp(suffix, "BG") || !strncmp(suffix, "SCR", 3)));
-        const bool holdInfo = gEnableArt && !item->item.isFolder && gameImage->infoArtworkHoldFrame == guiFrameId;
         GSTEXTURE *texture;
         int coverflowCoverSettled = 1;
 
@@ -1680,10 +1697,12 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
         if (isBackground)
             sWallpaperShown = 0; // until the fallback below draws it instead of game art
 
-        if (holdInfo) {
-            int lastId = gameImage->lastCacheId, lastUid = gameImage->lastUid;
-            texture = cacheLookupTexture(gameImage->cache, &lastId, &lastUid);
-        } else if (isBackground && suffix != NULL && !strcmp(suffix, "BG") && thmElemIsInfo(elem)) {
+        if (isBackground && suffix != NULL && !strcmp(suffix, "BG") && thmElemIsInfo(elem)) {
+            const item_list_t *infoList = (const item_list_t *)menu->item->userdata;
+            if (infoList == NULL || infoList->mode != gameImage->lastMode || item->item.id != gameImage->lastItemId) {
+                gameImage->lastCacheId = -1;
+                gameImage->lastUid = -1;
+            }
             texture = getGameImageCached(gameImage->cache, &item->item);
         } else if (isBackground) {
             // Prioritize the highlighted game's cover before the background so the small cover
@@ -1695,11 +1714,16 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
                         struct theme_element *covElem = thmGetElemForItem(menu, item, itemsList->coverElem);
                         if (covElem != NULL && covElem->extended != NULL) {
                             mutable_image_t *selImg = (mutable_image_t *)covElem->extended;
-                            if (selImg != NULL && selImg->cache != NULL)
-                                getGameImageTextureEx(selImg->cache, menu->item->userdata, &item->item, 1);
+                            if (selImg != NULL && selImg->cache != NULL) {
+                                GSTEXTURE *coverTexture = getGameImageTextureEx(selImg->cache, menu->item->userdata, &item->item, 1);
+                                if (thmCoverPending(selImg, &item->item, coverTexture))
+                                    coverflowCoverSettled = 0;
+                            }
                         }
                     } else if (itemsList->decoratorImage != NULL && itemsList->decoratorImage->cache != NULL) {
-                        getGameImageTextureEx(itemsList->decoratorImage->cache, menu->item->userdata, &item->item, 1);
+                        GSTEXTURE *coverTexture = getGameImageTextureEx(itemsList->decoratorImage->cache, menu->item->userdata, &item->item, 1);
+                        if (thmCoverPending(itemsList->decoratorImage, &item->item, coverTexture))
+                            coverflowCoverSettled = 0;
                     }
                 } else if (gTheme->coverflow != NULL) {
                     struct theme_element *cfElem = thmGetElemForItem(menu, item, gTheme->coverflow);
@@ -1713,30 +1737,27 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
                             // the carousel gets to enqueue its visible neighbours. Hold only this background
                             // request for that short window. A loaded cover, disabled art, or a confirmed
                             // absent cover (-2, or -3 for a PS1 row with neither art) releases the gate immediately.
-                            if (gEnableArt && coverTexture == NULL && cfImg->cache->userId() >= 0 &&
-                                cfImg->cache->userId() < item->item.cache_count && item->item.cache_id != NULL && item->item.cache_uid != NULL &&
-                                !cfImg->cache->isKnownAbsent(item->item.cache_id[cfImg->cache->userId()], item->item.cache_uid[cfImg->cache->userId()]))
+                            if (thmCoverPending(cfImg, &item->item, coverTexture))
                                 coverflowCoverSettled = 0;
                         }
                     }
                 }
             }
 
-            // List mode keeps master's immediate background request. Coverflow is different: its
-            // Background element is painted before the carousel, so on a cold selection the large BG read
-            // could start before the side covers even reach the queue. Draw an already-cached background
-            // while the selected cover settles; the same frame's Coverflow draw then gets first claim on
-            // visible-neighbour reads. This is admission ordering, not an artificial frame delay.
+            // Draw an already-cached background while the selected cover settles; the cover and
+            // Coverflow's visible neighbours get first claim before a large BG read starts.
             if (coverflowCoverSettled)
                 texture = getGameImageTexture(gameImage->cache, menu->item->userdata, &item->item);
             else
                 texture = getGameImageCached(gameImage->cache, &item->item);
         } else {
-            // PRIORITY: the highlighted game's own cover, the one image the user is looking for.
-            texture = getGameImageTextureEx(gameImage->cache, menu->item->userdata, &item->item, 1);
+            // Only the highlighted game's cover and Info screenshots preempt the queue;
+            // smaller decorators (ICO, LGO) must not jump ahead of the cover.
+            const int isPriority = (suffix != NULL && (!strcmp(suffix, "COV") || !strncmp(suffix, "SCR", 3))) ? 1 : 0;
+            texture = getGameImageTextureEx(gameImage->cache, menu->item->userdata, &item->item, isPriority);
         }
 
-        if (keepArtwork && !holdInfo)
+        if (keepArtwork)
             texture = holdLastBackground(gameImage, menu, &item->item, texture, !isBackground || !coverflowCoverSettled);
         // Cover Shape crops a game's cover art (COV), not its placeholder and not its other pictures.
         int isCover = !isBackground && texture != NULL && texture->Mem != NULL && gameImage->cache->suffix() != NULL &&
@@ -2125,6 +2146,76 @@ static int thmAttributeTexId(mutable_image_t *attributeImage)
     return texLookupInternalTexId(imgName);
 }
 
+static const char *fallbackDiscAttribute(item_list_t *list, const submenu_list_t *item, const char *attr)
+{
+    if (list == NULL || item == NULL || item->item.isFolder || attr == NULL)
+        return NULL;
+    const bool wantMedia = !strcmp(attr, CONFIG_ITEM_MEDIA);
+    const bool wantFormat = !strcmp(attr, CONFIG_ITEM_FORMAT);
+    if (!wantMedia && !wantFormat)
+        return NULL;
+
+    int id = item->item.id;
+    item_list_t ownerView;
+    if (list->mode == FAV_MODE) {
+        const int srcMode = favGetItemSourceMode(id);
+        if (srcMode == APP_MODE)
+            return wantMedia ? "APP" : "ELF";
+        const int kind = favGetItemKind(id);
+        if ((srcMode == MMCE_MODE || srcMode == MMCE_MODE1) && (kind == FAV_KIND_VCD || kind == FAV_KIND_CUE)) {
+            if (wantMedia)
+                return "CD";
+            return kind == FAV_KIND_VCD ? "VCD" : NULL;
+        }
+        item_list_t *owner = gFavSupport.sourceItem(id, &ownerView, &id);
+        if (owner == NULL)
+            return NULL;
+        list = owner;
+    }
+
+    if (list->mode == APP_MODE)
+        return wantMedia ? "APP" : "ELF";
+
+    if (libListRowView(list, id) == LIB_VIEW_PS1) {
+        if (wantMedia)
+            return "CD";
+        int ember = 0;
+        const base_game_info_t *game = gsOf(list)->hasGame() ? static_cast<const base_game_info_t *>(gsOf(list)->game(list, id)) : NULL;
+        if (!gsOf(list)->ps1RowKind(list, id, &ember))
+            return NULL;
+        if (!ember)
+            return (game != NULL && game->media == CUE_IMAGE_CUE) ? "CUE" : "VCD";
+        return game != NULL ? cueImageFormat(game) : NULL;
+    }
+
+    if (!gsOf(list)->hasGame())
+        return NULL;
+    if (list->mode == HDD_MODE) {
+        const hdl_game_info_t *hdl = static_cast<const hdl_game_info_t *>(gsOf(list)->game(list, id));
+        if (hdl == NULL)
+            return NULL;
+        return wantMedia ? (hdl->disctype == SCECdPS2CD ? "CD" : "DVD") : NULL;
+    }
+
+    const base_game_info_t *game = static_cast<const base_game_info_t *>(gsOf(list)->game(list, id));
+    if (game == NULL || game->format == GAME_FORMAT_FOLDER)
+        return NULL;
+    if (wantMedia) {
+        if (game->media == SCECdPS2CD)
+            return "CD";
+        if (game->media != 0)
+            return "DVD";
+        return NULL;
+    }
+    if (game->format == GAME_FORMAT_USBLD)
+        return "UL";
+    if (!strcasecmp(game->extension, ".zso"))
+        return "ZSO";
+    if (!strcasecmp(game->extension, ".iso"))
+        return "ISO";
+    return NULL;
+}
+
 void drawAttributeImage(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
 {
     // No current item (empty list): clear, don't redraw the stale cached image -- same guard as
@@ -2132,6 +2223,7 @@ void drawAttributeImage(struct menu_list *menu, struct submenu_list *item, confi
     if (item == NULL)
         return;
     mutable_image_t *attributeImage = (mutable_image_t *)elem->extended;
+    item_list_t *list = (menu != NULL && menu->item != NULL) ? static_cast<item_list_t *>(menu->item->userdata) : NULL;
     if (config) {
         if (attributeImage->currentConfigId != config->uid()) {
             // A -2 cache id is a genuine-absence memo for the old value. Clear
@@ -2142,49 +2234,59 @@ void drawAttributeImage(struct menu_list *menu, struct submenu_list *item, confi
             attributeImage->currentValue = NULL;
             configGetStr(config, attributeImage->cache->suffix(), (const char **)&attributeImage->currentValue);
         }
-        if (attributeImage->currentValue) {
-            int isBuiltin = (thmGetFilePath(thmGetGuiValue()) == NULL);
-            if (isBuiltin || (gTheme != NULL && gTheme->badgeSet)) { // built-in theme or badge_set=ripps2
-                int badgeId = thmAttributeTexId(attributeImage);
-                if (gTheme != NULL && gTheme->badgeSet && badgeId >= 0 && badgeId < TEXTURES_COUNT && gTheme->textures[badgeId].Mem == NULL)
-                    texLoadInternal(&gTheme->textures[badgeId], badgeId);
-                GSTEXTURE *texture = thmGetTexture(badgeId);
-                if (texture && texture->Mem) {
-                    rmDrawPixmap(texture, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
-                    return;
-                }
-                if (isBuiltin)
-                    return;
-            }
-            // Keep the cache identity persistent so a missing optional glyph
-            // is memoized instead of being reopened every frame.
-            GSTEXTURE *texture = cacheGetTexture(attributeImage->cache, static_cast<item_list_t *>(menu->item->userdata), &attributeImage->currentCacheId, &attributeImage->currentUid, attributeImage->currentValue);
+        if (attributeImage->currentValue == NULL)
+            attributeImage->currentValue = const_cast<char *>(fallbackDiscAttribute(list, item, attributeImage->cache->suffix()));
+    } else {
+        const char *fallback = fallbackDiscAttribute(list, item, attributeImage->cache->suffix());
+        if (attributeImage->currentConfigId != -1 || attributeImage->currentValue != fallback) {
+            attributeImage->currentCacheId = -1;
+            attributeImage->currentUid = -1;
+            attributeImage->currentConfigId = -1;
+            attributeImage->currentValue = const_cast<char *>(fallback);
+        }
+    }
+    if (attributeImage->currentValue) {
+        int isBuiltin = (thmGetFilePath(thmGetGuiValue()) == NULL);
+        if (isBuiltin || (gTheme != NULL && gTheme->badgeSet)) { // built-in theme or badge_set=ripps2
+            int badgeId = thmAttributeTexId(attributeImage);
+            if (gTheme != NULL && gTheme->badgeSet && badgeId >= 0 && badgeId < TEXTURES_COUNT && gTheme->textures[badgeId].Mem == NULL)
+                texLoadInternal(&gTheme->textures[badgeId], badgeId);
+            GSTEXTURE *texture = thmGetTexture(badgeId);
             if (texture && texture->Mem) {
-                if (attributeImage->overlayTexture) {
-                    rmDrawOverlayPixmap(&attributeImage->overlayTexture->source, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol,
-                                        texture, attributeImage->overlayTexture->upperLeft_x, attributeImage->overlayTexture->upperLeft_y, attributeImage->overlayTexture->upperRight_x, attributeImage->overlayTexture->upperRight_y,
-                                        attributeImage->overlayTexture->lowerLeft_x, attributeImage->overlayTexture->lowerLeft_y, attributeImage->overlayTexture->lowerRight_x, attributeImage->overlayTexture->lowerRight_y, 0);
-                    if (attributeImage->overlayTexture2)
-                        rmDrawPixmap(&attributeImage->overlayTexture2->source, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
-                } else
-                    rmDrawPixmap(texture, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
-
+                rmDrawPixmap(texture, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
                 return;
             }
-            // Embedded-glyph fallback: BUILT-IN theme only (#213). Attribute caches carry
-            // prefix = themePath, so a NULL prefix is exactly the built-in path -- there the
-            // baked glyph fills NULL frames while nothing else can. On a DISK theme this
-            // fallback made our baked art FLASH before the theme's own glyph finished its async
-            // load (and stand in permanently when the theme ships none) -- violating the rule
-            // that a custom theme uses its OWN assets entirely. Disk themes now fall through to
-            // the element's own _default (or draw nothing). thmLoad also no longer decodes the
-            // baked set for disk themes, so this gate is double-covered.
-            if (attributeImage->cache->prefix() == NULL) {
-                texture = thmGetTexture(thmAttributeTexId(attributeImage));
-                if (texture && texture->Mem) {
-                    rmDrawPixmap(texture, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
-                    return;
-                }
+            if (isBuiltin)
+                return;
+        }
+        // Keep the cache identity persistent so a missing optional glyph
+        // is memoized instead of being reopened every frame.
+        GSTEXTURE *texture = list != NULL ? cacheGetTexture(attributeImage->cache, list, &attributeImage->currentCacheId, &attributeImage->currentUid, attributeImage->currentValue) : NULL;
+        if (texture && texture->Mem) {
+            if (attributeImage->overlayTexture) {
+                rmDrawOverlayPixmap(&attributeImage->overlayTexture->source, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol,
+                                    texture, attributeImage->overlayTexture->upperLeft_x, attributeImage->overlayTexture->upperLeft_y, attributeImage->overlayTexture->upperRight_x, attributeImage->overlayTexture->upperRight_y,
+                                    attributeImage->overlayTexture->lowerLeft_x, attributeImage->overlayTexture->lowerLeft_y, attributeImage->overlayTexture->lowerRight_x, attributeImage->overlayTexture->lowerRight_y, 0);
+                if (attributeImage->overlayTexture2)
+                    rmDrawPixmap(&attributeImage->overlayTexture2->source, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
+            } else
+                rmDrawPixmap(texture, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
+
+            return;
+        }
+        // Embedded-glyph fallback: BUILT-IN theme only (#213). Attribute caches carry
+        // prefix = themePath, so a NULL prefix is exactly the built-in path -- there the
+        // baked glyph fills NULL frames while nothing else can. On a DISK theme this
+        // fallback made our baked art FLASH before the theme's own glyph finished its async
+        // load (and stand in permanently when the theme ships none) -- violating the rule
+        // that a custom theme uses its OWN assets entirely. Disk themes now fall through to
+        // the element's own _default (or draw nothing). thmLoad also no longer decodes the
+        // baked set for disk themes, so this gate is double-covered.
+        if (attributeImage->cache->prefix() == NULL) {
+            texture = thmGetTexture(thmAttributeTexId(attributeImage));
+            if (texture && texture->Mem) {
+                rmDrawPixmap(texture, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
+                return;
             }
         }
     }

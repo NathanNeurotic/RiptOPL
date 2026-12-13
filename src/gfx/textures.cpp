@@ -1217,12 +1217,12 @@ void texPrepareArtForDisplay(GSTEXTURE *texture, int background)
     texture->PSM = GS_PSM_CT16S;
 }
 
-// One PNG art name without extension. Use the device's actual case when indexed;
-// otherwise issue exactly one .png lookup (UDPFS/SMB deliberately skip the index).
-static int texFindArt(GSTEXTURE *texture, const char *stem, bool direct)
+// One PNG art name without extension. Use the device's actual case when indexed and
+// case-sensitive; otherwise check the RAM directory index before issuing one .png lookup.
+static int texFindArt(GSTEXTURE *texture, const char *stem, bool caseInsensitive)
 {
     char filePath[256];
-    int found = direct ? -1 : artIndexFindPicture(stem, filePath, sizeof(filePath));
+    int found = caseInsensitive ? -1 : artIndexFindPicture(stem, filePath, sizeof(filePath));
     if (found == 0)
         return ERR_BAD_FILE;
     if (found == 1)
@@ -1230,7 +1230,7 @@ static int texFindArt(GSTEXTURE *texture, const char *stem, bool direct)
 
     if (snprintf(filePath, sizeof(filePath), "%s.png", stem) >= (int)sizeof(filePath))
         return ERR_BAD_FILE;
-    if (!direct && !artIndexMayExist(filePath))
+    if (!artIndexMayExist(filePath))
         return ERR_BAD_FILE;
     return texLoad(texture, filePath);
 }
@@ -1268,10 +1268,9 @@ int texArtAlias(const char *stem, char *out, int outSize)
 // this; theme images stay on texDiscoverLoad's single .png probe.
 int texDiscoverArt(GSTEXTURE *texture, const char *path)
 {
-    // All massN: devices use FAT/exFAT. Its case-insensitive lookup can open
-    // the requested PNG directly, without making every tab wait for a cold
-    // ART directory walk on a USB stick, MX4SIO or internal drive.
-    const bool direct = !strncmp(path, "mass", 4);
+    // All massN: devices use FAT/exFAT (case-insensitive), so hash-only ArtIndex answers
+    // misses in RAM without keeping picture name strings; open() runs only for files that may exist.
+    const bool caseInsensitive = !strncmp(path, "mass", 4);
     char filePath[256];
     int result;
 
@@ -1286,14 +1285,14 @@ int texDiscoverArt(GSTEXTURE *texture, const char *path)
         if (snprintf(filePath, sizeof(filePath), "%.*s%c" ART_PSBBN_SUFFIX "%c%.*s", dirLen, path, *base, *base, (int)(len - tail - dirLen - 1), base + 1) >=
             (int)sizeof(filePath))
             return ERR_BAD_FILE;
-        result = texFindArt(texture, filePath, direct);
+        result = texFindArt(texture, filePath, caseInsensitive);
         return (result >= 0) ? 0 : result;
     }
-    result = texFindArt(texture, path, direct);
+    result = texFindArt(texture, path, caseInsensitive);
     if (result != ERR_BAD_FILE || texLoadAbortRequested())
         return (result >= 0) ? 0 : result;
     if (texArtAlias(path, filePath, sizeof(filePath)))
-        result = texFindArt(texture, filePath, direct);
+        result = texFindArt(texture, filePath, caseInsensitive);
     return (result >= 0) ? 0 : result;
 }
 
