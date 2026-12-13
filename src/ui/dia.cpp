@@ -730,11 +730,6 @@ void diaSetPaneRows(int rows)
     diaPaneRowsFocus = rows;
 }
 
-int diaPaneRows(void)
-{
-    return diaPaneRowsFocus;
-}
-
 void diaSetSettingsContext(int enabled)
 {
     diaSettingsContext = enabled;

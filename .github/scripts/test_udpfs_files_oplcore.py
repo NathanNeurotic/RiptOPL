@@ -46,18 +46,15 @@ ps2yaml = read('ps2.yaml')
 extern_irx = read('include/extern_irx.h')
 cdvd_config = read('modules/iopcore/common/cdvd_config.h')
 internal_h = read('modules/iopcore/cdvdman/internal.h')
-cdvdman_make = read('modules/iopcore/cdvdman/Makefile')
 ioplib = read('modules/iopcore/cdvdman/ioplib_util.c')
 device = read('modules/iopcore/cdvdman/device-udpfs.c')
 fhi = read('modules/network/udpfs_fhi/src/udpfs_fhi.c')
 fhi_exports = read('modules/network/udpfs_fhi/src/exports.tab')
 fhi_main = read('modules/network/udpfs_fhi/src/main.c')
-root_make = read('Makefile')
 cdvd_exports = read('modules/iopcore/cdvdman/exports.tab')
 mcemu_h = read('modules/mcemu/mcemu.h')
 mcemu_utils = read('modules/mcemu/mcemu_utils.h')
 mcemu_imports = read('modules/mcemu/imports.lst')
-mcemu_make = read('modules/mcemu/Makefile')
 mcemu_dev = read('modules/mcemu/device-mmce.c')
 udpfs_h = read('include/udpfssupport.h')
 
@@ -157,10 +154,6 @@ check('OPL_MODULE_ID_UDPFS_FHI' in function(modmgr, 'static int IsRequiredTransp
 check(re.search(r'struct cdvdman_settings_udpfs\n\{\n\s*struct cdvdman_settings_common common;\n\s*int iso_handle;\n\} __attribute__\(\(packed\)\);', cdvd_config) is not None,
       'cdvd_config.h: cdvdman_settings_udpfs is the common block plus the ISO handle')
 check('#elif UDPFS_DRIVER\n#define CDVDMAN_SETTINGS_TYPE cdvdman_settings_udpfs' in internal_h, 'internal.h: UDPFS_DRIVER selects its settings')
-variant = cdvdman_make[cdvdman_make.find('ifeq ($(USE_UDPFS),1)'):]
-variant = variant[:variant.find('endif')]
-check('IOP_BIN  = udpfs_cdvdman.irx' in variant and '-DUDPFS_DRIVER' in variant and 'device-udpfs.o' in variant and 'USE_DEV9 = 1' in variant,
-      'cdvdman Makefile: USE_UDPFS builds device-udpfs with DEV9')
 check('#if defined(SMB_DRIVER) || defined(HTTP_DRIVER) || defined(USE_BDM_UDP) || defined(UDPFS_DRIVER)\n    {"SMAP.IRX"' in ioplib,
       'ioplib_util.c: udpfs_cdvdman fakes the game\'s SMAP')
 target = ps2yaml[ps2yaml.find('  - name: udpfs_cdvdman\n'):]
@@ -173,8 +166,6 @@ check('defines: [FEATURE_UDPFS_FHI, UDPRDMA_MAX_SOCKETS=1]' in target and 'modul
       'ps2.yaml: udpfs_fhi is the FHI build of the shared transport')
 check('udpfs_ioman, udpfs_fhi,' in ps2yaml and 'bdm_udp_cdvdman, udpfs_cdvdman,' in ps2yaml, 'ps2.yaml: both IRX are embedded')
 check('IMPORT_BIN2C(udpfs_cdvdman_irx);' in extern_irx and 'IMPORT_BIN2C(udpfs_fhi_irx);' in extern_irx, 'extern_irx.h: both IRX are declared')
-check('udpfs_fhi.o' in root_make and 'udpfs_cdvdman.o' in root_make and 'USE_UDPFS=1 -C $< all' in root_make,
-      'Makefile: the legacy build makes and embeds both')
 
 # The export indices device-udpfs.c reads are the ones the module declares.
 exports = re.findall(r'DECLARE_EXPORT\((\w+)\)', fhi_exports)
@@ -204,8 +195,8 @@ check(re.search(r'typedef struct\n\{\n\s*int active;[^\n]*\n\s*int fd;[^\n]*\n\s
       'udpfssupport.h: udpfs_vmc_infos_t matches McImageSpec with UDPFS_DRIVER (active, fd, flags, spec)')
 check('mmce_write_offset(vmc_fd, offset, vmcSpec[mc_num].cspec.PageSize, buf)' in mcemu_dev and
       'mmce_read_offset(vmc_fd, offset, vmcSpec[mc_num].cspec.PageSize, buf)' in mcemu_dev, 'mcemu device-mmce.c: pages go through oplutils [6]/[7]')
-check('USE_UDPFS' not in mcemu_make and not (root / 'modules/mcemu/device-udpfs.c').exists() and
-      '  - name: udpfs_mcemu\n' not in ps2yaml and 'udpfs_mcemu' not in extern_irx and 'udpfs_mcemu' not in root_make,
+check(not (root / 'modules/mcemu/device-udpfs.c').exists() and
+      '  - name: udpfs_mcemu\n' not in ps2yaml and 'udpfs_mcemu' not in extern_irx,
       'mcemu: no separate UDPFS build; mmce_mcemu serves UDPFS')
 check(fhi_main.find('udpfs_fhi_init() < 0') < fhi_main.find('RegisterLibraryEntries(&_exp_udpfsfhi)') < fhi_main.find('udpfs_fhi_start();'),
       'udpfs_fhi main.c: create, register, then connect')

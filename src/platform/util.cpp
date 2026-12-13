@@ -729,8 +729,6 @@ int fromHex(char digit)
         return -1;
 }
 
-static const char htab[] = "0123456789ABCDEF";
-
 static short int ConsoleRegion = CONSOLE_REGION_INVALID;
 static char SystemDataFolderPath[] = "BRDATA-SYSTEM";
 static char SystemFolderLetter = 'R';

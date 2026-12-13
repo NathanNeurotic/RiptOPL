@@ -92,34 +92,16 @@ for name, src, line in (("in-game smb.c", ingame, "SSR->VCNumber = 0;"),
     if line not in src:
         failures.append(name + ": session setup must send VC number 0")
 
-make = read("Makefile")
-assignments = []
-depth = 0
-for lineno, line in enumerate(make.splitlines(), 1):
-    line = line.lstrip()
-    if not line or line.startswith("#"):
-        continue
-    if re.match(r"^(?:ifeq|ifneq|ifdef|ifndef)\b", line):
-        depth += 1
-    elif re.match(r"^endif\b", line):
-        depth -= 1
-    else:
-        # Reject *any* competing assignment, including :=, ?=, += and conditional variants.
-        match = re.match(r"^(?:(?:override|export|private)\s+)*SMBMAN_IRX\s*(?:::?=|\?=|\+=|!=|=)\s*(\S+)", line)
-        if match:
-            assignments.append((lineno, depth, match.group(1)))
-        elif re.match(r"^(?:(?:override|export|private)\s+)*define\s+SMBMAN_IRX\b", line):
-            assignments.append((lineno, depth, "<define>"))
-
-# One unconditional assignment means the same fork-built module is used by every flavour.
-if len(assignments) != 1 or assignments[0][1:] != (0, "modules/network/smbman-ra/smbman.irx"):
-    failures.append("Makefile: SMBMAN_IRX must be set unconditionally, exactly once, to smbman-ra; found %r" % assignments)
-
-# Switching the module in Makefile must refresh an already-generated asm/smbman.c
-# during incremental builds (the old stock module could otherwise stay embedded).
-rule = re.search(r"^\$\(EE_ASM_DIR\)smbman\.c:\s*(.*?)\|\s*\$\(EE_ASM_DIR\)\s*$", make, re.M)
-if not rule or rule.group(1).split() != ["$(SMBMAN_IRX)", "Makefile"]:
-    failures.append("Makefile: asm/smbman.c must depend on SMBMAN_IRX and Makefile")
+ps2yaml = read("ps2.yaml")
+if "  - name: smbman_ra\n" not in ps2yaml:
+    failures.append("ps2.yaml: smbman_ra target missing")
+embed_match = re.search(r"^\s*embed_irx:\s*\[([^\]]+)\]", ps2yaml, re.M)
+if not embed_match:
+    failures.append("ps2.yaml: riptopl embed_irx list missing")
+else:
+    irx_tokens = [tok.strip() for tok in embed_match.group(1).split(",")]
+    if "smbman_ra:smbman" not in irx_tokens or "smbman" in irx_tokens:
+        failures.append("ps2.yaml: riptopl embed_irx must embed smbman_ra:smbman (not stock smbman)")
 
 if failures:
     print("\n".join(failures))

@@ -12,18 +12,6 @@
 
 #include <delaythread.h> // DelayThread for the bounded disc re-detect polls in sysLaunchDisc
 #include <stdint.h>
-#include <time.h>        // clock()/CLOCKS_PER_SEC -- the disc waits are budgeted by wall clock
-
-// Disc-probe budgets (issue #465). All are TOTAL wall-clock caps, not per-poll ones.
-constexpr int SYS_DISC_DETECT_MS = 1000;   // first "still identifying" settle
-constexpr int SYS_DISC_REDETECT_MS = 4000; // spin-up + re-detect after a NODISC report
-// Empty-tray shortcut inside the re-detect budget above. A drive that is actually working on a
-// disc reports SCECdDETCT ("identifying") while it spins up; a drive with nothing in it only ever
-// answers NODISC. So NODISC that has never once been punctuated by DETCT means an empty tray, and
-// waiting out the rest of the re-detect budget only makes the user stare at a frozen-looking menu.
-// Generous on purpose: this is a floor for a cold drive to reach DETCT, not a tuned timeout. Once
-// DETCT is seen the FULL budget applies again, so a slow-but-working drive is unaffected.
-constexpr int SYS_DISC_NODISC_MS = 2000;
 #include "include/host.h"
 #include "include/diaglog.h" // the hardware log, DIAG.TXT (RIPPS2 build 115)
 #include "include/opl.h"
@@ -66,15 +54,6 @@ constexpr int SYS_DISC_NODISC_MS = 2000;
 #include <fileXio_rpc.h>              // fileXioInit, fileXioExit, fileXioDevctl
 #include <usbhdfsd-common.h>          // USBMASS_IOCTL_GET_LBA / _CHECK_CHAIN -- VMC contiguity probe
 #include "include/ps2sdkapi_compat.h" // ps2sdk_get_iop_fd -- the ioctls above take the IOP-side fd
-
-typedef struct
-{
-    char VMC_filename[1024];
-    int VMC_size_mb;
-    int VMC_blocksize;
-    int VMC_thread_priority;
-    int VMC_card_slot;
-} createVMCparam_t;
 
 extern unsigned char eecore_irx[];
 extern unsigned int size_eecore_irx;
@@ -129,11 +108,6 @@ typedef struct
     u32 flags;
     u32 align;
 } elf_pheader_t;
-
-void guiEnd();
-void menuEnd();
-void thmEnd();
-void rmEnd();
 
 static void poweroffHandler(void *arg);
 
