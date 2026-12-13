@@ -208,7 +208,11 @@ int main(void)
     assert(discReads == reads + 1);
     strcpy(vcdDisc, "SCUS_944.26");
     guiFrameId += 120;
+    const int beforeResolve = refreshEvents;
     assert(!ps1RowIdResolve("Remote", PS1_ROW_VCD, "udpfs:/share/", "udpfs:/share/POPS3"));
+    assert(refreshEvents == beforeResolve + 1);
+    assert(!ps1RowIdResolve("Remote", PS1_ROW_VCD, "udpfs:/share/", "udpfs:/share/POPS3"));
+    assert(refreshEvents == beforeResolve + 1);
     assert(discReads == reads + 2);
     assert(!strcmp(cachedOn("Remote", PS1_ROW_VCD, "udpfs:/share/"), "SCUS_944.26"));
 

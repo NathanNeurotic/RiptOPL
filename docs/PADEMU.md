@@ -4,6 +4,10 @@
 PS2 pad; PADEMU translates for it. Connect over USB or Bluetooth, on either pad port, with optional
 vibration and multitap emulation.
 
+Over USB it also takes wired Xbox One / Series pads and wired Xbox 360 pads (and XInput clones): the
+buttons map by position (A = Cross, B = Circle, X = Square, Y = Triangle) and the triggers are analog
+L2/R2. The Xbox 360 wireless receiver is not supported.
+
 PADEMU is the work of **[belek666](https://github.com/belek666)**.
 
 ---

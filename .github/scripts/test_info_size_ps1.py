@@ -53,6 +53,7 @@ struct iox_dirent_t {
 static int udpfsPos, udpfsClose, udpfsError;
 static bool udpfsUnknownMode, failCueStat, failBinStat;
 static int testStat(const char *path, struct stat *st) {
+    assert(strncmp(path, "mass0:", 6) != 0);
     if ((failBinStat && strstr(path, "Track 1")) || (failCueStat && strstr(path, "Spyro.cue")) || (udpfsUnknownMode && !strncmp(path, "udpfs:", 6))) {
         errno = EIO;
         return -1;
@@ -61,7 +62,7 @@ static int testStat(const char *path, struct stat *st) {
 }
 #define stat(...) testStat(__VA_ARGS__)
 static int fileXioDopen(const char *path) {
-    assert(!strcmp(path, "udpfs:/EMBER/games/Spyro")); udpfsPos = 0; return 7;
+    assert(!strcmp(path, "udpfs:/EMBER/games/Spyro") || !strcmp(path, "mass0:/EMBER/games/Spyro")); udpfsPos = 0; return 7;
 }
 static int fileXioDread(int fd, iox_dirent_t *entry) {
     assert(fd == 7);
@@ -122,7 +123,10 @@ int main(int argc, char **argv) {
     assert(cueGameSizeMB("udpfs:/", "Spyro", image, measured) == 0 && !measured && udpfsClose == 2 && image == CUE_IMAGE_PENDING);
     udpfsError = 0; udpfsUnknownMode = true;
     assert(cueGameSizeMB("udpfs:/", "Spyro", image, measured) == 4101 && measured && udpfsClose == 3 && image == CUE_IMAGE_PENDING);
-    udpfsUnknownMode = false; failBinStat = true;
+    udpfsUnknownMode = false;
+    assert(cueGameSizeMB("mass0:/", "Spyro", image, measured) == 4101 && measured && udpfsClose == 4 && image == CUE_IMAGE_CUE);
+    image = CUE_IMAGE_PENDING;
+    failBinStat = true;
     assert(cueGameSizeMB("udpfs:/", "Spyro", image, measured) == 0 && !measured && image == CUE_IMAGE_CUE);
     image = CUE_IMAGE_PENDING;
     assert(cueGameSizeMB(rootDir, "Spyro", image, measured) == 0 && !measured && image == CUE_IMAGE_CUE);
@@ -262,7 +266,15 @@ static int ps1RowIdCached(const char *, int, char *out, int size, const char *) 
 static config_set_t *configAlloc(int, void *, void *) { return new config_set_t{0, 0}; }
 static void configFree(config_set_t *c) { delete c; }
 static void sbSetConfigStatSize(int enabled) { statEnabled = enabled; }
+static int focusRequests, serialRequests;
+static void cacheUpdateSelectedFocus(item_list_t *, const char *, int) { ++focusRequests; }
 struct Source {
+    const char *startup(item_list_t *, int) { return row.name; }
+    int ps1ArtId(item_list_t *, int, const char *, char *, int, bool request, bool idOnly, bool selected) {
+        assert(request && idOnly && selected && focusRequests == serialRequests + 1);
+        ++serialRequests;
+        return 0;
+    }
     void *game(item_list_t *, int) { return &row; }
     int ps1RowKind(item_list_t *, int, int *ember) { *ember = row.media != 0; return 1; }
     const char *rowPrefix(item_list_t *, int) { return "mass0:/"; }
@@ -297,7 +309,8 @@ static void SignalSema(int) { assert(--lockDepth == 0); }
 static void _menuLoadConfig() {}
 static void _menuLoadConfigAsync() {}
 enum { IO_CUSTOM_SIMPLEACTION, IO_OK = 0 };
-static int ioPutRequest(int, void *) { assert(lockDepth == 0); ++queueCalls; return queueFailure; }
+static int serialRequestsAtQueue;
+static int ioPutRequest(int, void *) { assert(lockDepth == 0); serialRequestsAtQueue = serialRequests; ++queueCalls; return queueFailure; }
 ''' + function(read("src/ui/menusys.cpp"), "static bool menuSerialConfigRefreshPending(") + "\n" \
     + function(read("src/ui/menusys.cpp"), "static bool menuSerialConfigReadSucceeded(") + "\n" \
     + function(read("src/ui/menusys.cpp"), "static void menuResolveInfoSizeRequest(") + "\n" \
@@ -333,6 +346,7 @@ int main() {
     menuResolveInfoSizeRequest(&ata, 7, 1);
     assert(fullReads == 0 && itemConfig == borrowed && borrowed->savedSetting == 42);
     menuReleaseConfig(borrowed);
+    assert(serialRequests == 1 && serialRequestsAtQueue == 1);
     assert(menuSerialConfigRefreshPending() && infoSizeWorkerPending && queueCalls == 1);
     _menuResolveInfoSize();
     assert(fullReads == 1 && !strcmp(itemConfig->serial, currentId));
