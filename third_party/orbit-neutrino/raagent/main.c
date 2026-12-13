@@ -100,7 +100,7 @@ static void send_text(const char *t)
     udp_packet_send(sock, (udp_packet_t *)&pkt, n);
 }
 
-static void send_snapshot(const volatile struct ra_snap *s, uint32_t nb)
+static void send_snapshot(const struct ra_snap *s, uint32_t nb)
 {
     static uint32_t seq;
     char id[16];
@@ -142,7 +142,7 @@ static void mbox_write(void)
 
 // The snapshot supplies the same serial as RA15, without its wire padding.
 // Keep the identity after the first coherent frame, even while the game is paused.
-static void identify(const volatile struct ra_snap *s, uint32_t tick)
+static void identify(const struct ra_snap *s, uint32_t tick)
 {
     static char message[64];
     static uint32_t last;
@@ -192,11 +192,16 @@ static void agent_thread(void *arg)
             // sequence in its buffer, the buffer's magic, the EE mailbox (0 = the loader placed no watch block)
             sprintf(t, "RAH1 %u %u %06u %08x %x", (unsigned)rx, (unsigned)note_n, (unsigned)(s->seq % 1000000), (unsigned)s->magic,
                     (unsigned)mbox), send_text(t);
-        if (s->magic != RA_SNAP_MAGIC || s->seq == last) {
-            identify(NULL, tick);
+        identify(NULL, tick); // periodic resend also covers torn and oversize frames
+        if (s->magic != RA_SNAP_MAGIC || s->seq == last)
             continue;
-        }
-        uint32_t sq = s->seq, nb = s->bytes;
+        // Freeze both halves before validation. A send can wait for SMAP while
+        // the EE replaces the live snapshot, including its sequence and serial.
+        const uint32_t sq = s->seq;
+        const struct ra_snap header = *s;
+        if (header.magic != RA_SNAP_MAGIC || header.seq != sq || sq == last)
+            continue;
+        uint32_t nb = header.bytes;
         if (nb > AGENT_BYTES)
             continue;
         memcpy(stage, snap + RA_SNAP_HDR, nb);
@@ -204,8 +209,8 @@ static void agent_thread(void *arg)
             torn++;
             continue;
         }
-        identify(s, tick);
-        send_snapshot(s, nb);
+        identify(&header, tick);
+        send_snapshot(&header, nb);
         last = sq;
     }
 }

@@ -293,29 +293,42 @@ static void send_text(const char *t) {
     if (!strncmp(t,"RAP1 ",5)) { answered=1; return; }
     assert(!strcmp(t,"RAI1 SLUS_123.45 " HASH));
     assert(polls==2+250*announcements);
-    announcements++;
+    if (++announcements == 1) {
+        /* Simulate EE DMA replacing the live frame during the first blocking send. */
+        struct ra_snap *live=(struct ra_snap *)snap;
+        live->seq=2; live->bytes=AGENT_BYTES+1;
+        strcpy(live->game_id,"SLES_567.89");
+        snap[RA_SNAP_HDR]=99;
+    }
 }
-static void send_snapshot(const volatile struct ra_snap *s, uint32_t nb) {
+static void send_snapshot(const struct ra_snap *s, uint32_t nb) {
     assert(s->seq==1 && nb==1 && announcements==1);
+    assert(!strcmp(s->game_id,"SLUS_123.45") && s->bytes==1 && stage[0]==42);
     snapshots++;
 }
 static void DelayThread(int us) {
     assert(us==4000);
     if (++polls==2) *(uint32_t *)(snap+RA_SNAP_TRAILER_OFF(1))=1;
-    if (polls==503) longjmp(done,1);
+    /* The second announcement falls on an oversize frame, the third on
+       a torn frame and the fourth on an unchanged, paused frame. */
+    struct ra_snap *live=(struct ra_snap *)snap;
+    if (polls==502) live->bytes=1;
+    if (polls==503) live->seq=1;
+    if (polls==753) longjmp(done,1);
 }
 @FUNCTIONS@
 int main(void) {
     struct ra_snap *s=(struct ra_snap *)snap;
     s->magic=RA_SNAP_MAGIC; s->seq=1; s->bytes=1;
     strcpy(s->game_id,"SLUS_123.45");
+    snap[RA_SNAP_HDR]=42;
     identify(s,0);
     set_hash(HASH "0"); assert(!image_hash[0]);
     set_hash("bad"); assert(!image_hash[0]);
     set_hash("x123456789abcdef0123456789ABCDEF"); assert(!image_hash[0]);
     set_hash(HASH);
     if (!setjmp(done)) agent_thread(NULL);
-    assert(torn==1 && snapshots==1 && announcements==3);
+    assert(torn==2 && snapshots==1 && announcements==4);
 }
 '''
 with tempfile.TemporaryDirectory() as tmp:
@@ -325,4 +338,4 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(["cc", "-std=c11", "-Wall", "-Werror", "-I", str(root), "-x", "c", "-", "-o", str(exe)],
                    input=program.replace("@FUNCTIONS@", body), text=True, check=True)
     subprocess.run([str(exe)], check=True, timeout=5)
-print("PASS: Neutrino announces after a coherent snapshot and repeats while paused")
+print("PASS: Neutrino snapshots survive concurrent DMA and identity repeats across oversize, torn and paused frames")
