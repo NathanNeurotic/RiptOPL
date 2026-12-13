@@ -376,6 +376,8 @@ int ArtIndex::mayExist(const char *fullPath)
 
     if (!splitPath(fullPath, dir, sizeof(dir), &base))
         return 1; // cannot even name the directory: go and look
+    if (base[0] == '.')
+        return 1; // the directory sweep ignores dot-prefixed files (an app's BOOT=.demo.elf art), as mayExistCached
 
     unsigned int genBefore = gen_;
 
