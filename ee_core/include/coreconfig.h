@@ -133,8 +133,9 @@ struct EECoreConfig_t
     int raClientMode; /* RA_MODE_*: 1 selects the Caduceus bridge */
     int raHostPinned; /* a companion IP was configured: discovery asks only it */
     /* raudp's host argument, copied as it is: the companion's IPv4, dotted (its passive and
-       pinned target), then ',' and the watch list's 32-digit image hash when it carries one. */
-    char raHost[16 + 1 + 32];
+       pinned target), then ',' and the watch list's 32-digit image hash when it carries one, then
+       ',' and the hardcore mods (2 hex digits) and proof (32) in a build with a key. */
+    char raHost[16 + 1 + 32 + 1 + 2 + 32];
     void *raOverlayBuf; /* RA_CARD_PACKET_BYTES in the work area for Caduceus cards, or NULL */
 #endif
     /* The in-game menu (igrmenu.c; RIPPS2's, by akilluminati47). APPENDED, like the above.
@@ -172,6 +173,8 @@ struct EECoreConfig_t
     const struct ra_patch *raPatches;
     u32 raPatchCount;
     u32 raPatchOffset;
+    /* RA exact memory read (xeRAbora 2.5.0's ra_flush): write the data cache back before each snapshot. */
+    int raFlush;
 #endif
     /* Packed per-ELF .pnach place=0/2 patch blob copied into ModuleStorage (#454), or NULL. */
     const void *pnachBlob;

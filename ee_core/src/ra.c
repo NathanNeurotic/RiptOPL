@@ -264,7 +264,11 @@ static void ra_snap_send(void)
        cache, so a reading can lag by the time it takes that line to be
        written back, usually well under a frame in a running game.
        Cached reads would see it at once but would pull up to a thousand
-       cache lines per frame through the game's 8 KB data cache. */
+       cache lines per frame through the game's 8 KB data cache.
+       RA exact memory read writes the cache back first, as xeRAbora
+       2.5.0's loader does; with patches RA_OnVblank already has. */
+    if (config->raFlush && !ra_patch_count)
+        iFlushCache(WRITEBACK_DCACHE);
     /* RA_PROBE 6: the transfer without the reads, to tell the cost of
        the reads from the cost of the DMA. */
     for (i = 0; i < ra_watch_count && off < ra_watch_bytes && RA_PROBE != 6; i++) {

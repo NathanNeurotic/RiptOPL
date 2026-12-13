@@ -732,6 +732,7 @@ static int sysModeHasNoRATelemetry(const char *mode_str)
 {
     return !strcmp(mode_str, "BDM_CF_MODE") || sysModeIsNetBlock(mode_str);
 }
+
 #endif
 
 typedef struct
@@ -1758,6 +1759,10 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     config->igrStack = igrStack;
 
     snprintf(config->GameID, sizeof(config->GameID), "%s", filename);
+#ifdef RETROACHIEVEMENTS
+    config->raFlush = gRAFlush;
+    host::launch().raHardcoreProof(config); // needs the GameID and every launch field above
+#endif
 
     config->_CompatMask = compatflags;
 #ifdef IGR_MENU
