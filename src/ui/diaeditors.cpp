@@ -54,13 +54,31 @@ constexpr int KEYB_CAP_H = 22;
 // The selected glyph's colour: black on a light selection colour, white on a dark one, so the glyph never
 // sinks into the selected cap whatever the theme's text and selection colours are (a #484848 text colour on a
 // white selection read as grey on grey). A key drawn dimmed (any colour but the text colour: the number pad's
-// '-' where negatives are not allowed) stays dimmed when selected at half alpha (0x40 out of GS opaque 0x80).
+// '-' where negatives are not allowed) stays dimmed. Two overlapping half-alpha passes give 75% coverage.
 static u64 diaKeyCapSelGlyph(u64 colour)
 {
     u64 sel = gTheme->selTextColor;
     int luma = ((int)(sel & 0xFF) * 299 + (int)((sel >> 8) & 0xFF) * 587 + (int)((sel >> 16) & 0xFF) * 114) / 1000;
-    int alpha = colour == gTheme->textColor ? 0x80 : 0x40;
+    int alpha = colour == gTheme->textColor ? 0x80 : (rmUnfilteredFields() ? 0x40 : 0x60);
     return luma >= 0x80 ? GS_SETREG_RGBA(0, 0, 0, alpha) : GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, alpha);
+}
+
+// Keep zackcage6's CRT legibility fix only where thin strokes would disappear on alternate fields.
+// One design unit can span zero or two scanlines after scaling. Never shift a glyph horizontally.
+static void diaDrawEntryText(int x, int y, short aligned, int width, int height, const char *text, u64 colour)
+{
+    fntRenderString(gTheme->fonts[0], x, y, aligned, width, height, text, colour);
+    if (!rmUnfilteredFields())
+        return;
+
+    const int line = rmScaleY(y);
+    int other = y + 1;
+    if (rmScaleY(other) == line)
+        ++other;
+    if (rmScaleY(other) != line + 1)
+        other = y - 1;
+    if (abs(rmScaleY(other) - line) == 1)
+        fntRenderString(gTheme->fonts[0], x, other, aligned, width, height, text, colour);
 }
 
 static void diaDrawKeyCap(int x, int y, const char *label, int selected, u64 colour)
@@ -72,7 +90,7 @@ static void diaDrawKeyCap(int x, int y, const char *label, int selected, u64 col
     } else
         rmDrawRect(x, y, KEYB_CAP_W, KEYB_CAP_H, GS_SETREG_RGBA(0xFF, 0xFF, 0xFF, 0x16));
 
-    fntRenderString(gTheme->fonts[0], x + KEYB_CAP_W / 2, y + 1, ALIGN_HCENTER, 0, 0, label, colour);
+    diaDrawEntryText(x + KEYB_CAP_W / 2, y + 1, ALIGN_HCENTER, 0, 0, label, colour);
 }
 
 // Rendered width of text[from..to), in the same 640-wide units the caret has always been placed in.
@@ -243,7 +261,7 @@ int diaShowKeyb(char *text, int maxLen, int hide_text, int titleId)
                     break;
                 view = prev;
             }
-            fntRenderString(gTheme->fonts[0], 50, 120, ALIGN_NONE, KEYB_TEXT_W, 20, shown + view, gTheme->textColor);
+            diaDrawEntryText(50, 120, ALIGN_NONE, KEYB_TEXT_W, 20, shown + view, gTheme->textColor);
 
             // Caret. Measured from the substring to its LEFT rather than assuming a character width,
             // because the theme font is proportional. Full row height -- UI_SPACING_H is HALF a row,
@@ -466,7 +484,7 @@ int diaShowNumPad(char *text, int maxLen, int minv, int maxv)
 
         // The entry so far, with the accepted range beside it. An octet and a port look identical
         // on screen otherwise, and guessing which one you are in is how you end up with 255 ports.
-        fntRenderString(gTheme->fonts[0], 50, 120, ALIGN_NONE, 340, 20, text, gTheme->textColor);
+        diaDrawEntryText(50, 120, ALIGN_NONE, 340, 20, text, gTheme->textColor);
         char pre[maxLen];
         if ((caretFrame >> 4) & 1)
             rmDrawRect(50 + diaKeybTextWidth(text, 0, caret, pre), 120, 2, 20, gColWhite);
