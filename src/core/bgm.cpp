@@ -71,9 +71,7 @@ static void bgmIoThreadEntry(void *arg)
 
 static_assert(BGM_RING_BUFFER_SIZE == 4096, "BgmPlayer::roomTarget_ starts at the chunk size");
 
-// Shared between the BGM playback thread and the main thread; volatile so updates
-// are observed across threads rather than cached in a register.
-static char bgmBuffer[BGM_RING_BUFFER_COUNT][BGM_RING_BUFFER_SIZE]; // file-static: inside the object it would drag 768 KB into .data
+// Lazy-allocated in start() and freed in teardown() so menus without BGM save 768 KiB.
 volatile unsigned char bgmThreadRunning, bgmIoThreadRunning;
 
 // Nonzero while bgmIoThread may be inside a device read. Read by the art worst-open latch.
@@ -202,7 +200,7 @@ void BgmPlayer::threadMain(void *arg)
             break;
 
         adjustBufferedChunks(-1);
-        if (!queueChunk(bgmBuffer[rdPtr_]))
+        if (!queueChunk(bgmBuffer_[rdPtr_]))
             break;
         rdPtr_ = (rdPtr_ + 1) % BGM_RING_BUFFER_COUNT;
 
@@ -243,7 +241,7 @@ void BgmPlayer::ioThreadMain(void *arg)
         int bufferPtr = 0;
         gBgmInRead = 1;
         do {
-            int ret = ov_read(vorbisFile_, bgmBuffer[wrPtr_] + bufferPtr, decodeTotal, 0, 2, 1, &bitStream);
+            int ret = ov_read(vorbisFile_, bgmBuffer_[wrPtr_] + bufferPtr, decodeTotal, 0, 2, 1, &bitStream);
             if (ret > 0) {
                 bufferPtr += ret;
                 decodeTotal -= ret;
@@ -755,6 +753,10 @@ void BgmPlayer::teardown(void)
         free(vorbisFile_);
         vorbisFile_ = NULL;
     }
+    if (bgmBuffer_ != NULL) {
+        free(bgmBuffer_);
+        bgmBuffer_ = NULL;
+    }
 }
 
 static void bgmShutdownDelayCallback(s32 alarm_id, u16 time, void *common)
@@ -817,6 +819,13 @@ void BgmPlayer::start(void)
             roomTarget_ = BGM_RING_BUFFER_SIZE;
         LOG("BGM: %ld Hz, %d ch, audsrv ring %d bytes, queue up to %d at a time\n", vi->rate, vi->channels, ring, roomTarget_);
         audsrv_set_volume(gBGMVolume);
+
+        bgmBuffer_ = static_cast<char (*)[BGM_RING_BUFFER_SIZE]>(malloc(BGM_RING_BUFFER_COUNT * BGM_RING_BUFFER_SIZE));
+        if (bgmBuffer_ == NULL) {
+            LOG("BGM: out of memory allocating ring buffer\n");
+            teardown();
+            return;
+        }
 
         playing_ = 1;
 

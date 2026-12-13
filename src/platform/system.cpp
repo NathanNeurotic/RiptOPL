@@ -439,7 +439,8 @@ void sysPowerOff(void)
     poweroffShutdown();
 }
 
-static unsigned int crctab[0x400];
+static u32 crctab[256];
+static int crctabInit = 0;
 
 unsigned int USBA_crc32(const char *string)
 {
@@ -448,18 +449,23 @@ unsigned int USBA_crc32(const char *string)
     unsigned char byte; // MUST be unsigned: a signed char sign-extends bytes >= 0x80 and the XOR
                         // below then produces a negative crctab index (OOB read)
 
-    for (table = 0; table < 256; table++) {
-        crc = (u32)table << 24;
+    if (!crctabInit) {
+        for (table = 0; table < 256; table++) {
+            crc = (u32)table << 24;
 
-        for (count = 8; count > 0; count--) {
-            if (crc & 0x80000000)
-                crc = crc << 1;
-            else
-                crc = (crc << 1) ^ 0x04C11DB7;
+            for (count = 8; count > 0; count--) {
+                if (crc & 0x80000000)
+                    crc = crc << 1;
+                else
+                    crc = (crc << 1) ^ 0x04C11DB7;
+            }
+            crctab[255 - table] = crc;
         }
-        crctab[255 - table] = crc;
+        crctabInit = 1;
     }
 
+    crc = crctab[0];
+    count = 0;
     do {
         byte = string[count++];
         crc = crctab[byte ^ ((crc >> 24) & 0xFF)] ^ ((crc << 8) & 0xFFFFFF00);
