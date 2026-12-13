@@ -33,6 +33,11 @@ NOT_SHOWN = {
     "SETTINGS_LAUNCH": ("LAUNCH_NEUTRINO_DEFAULTS_BUTTON",),
     "SETTINGS_POPSTARTER": ("VCD_BDMA_BUTTON",),
 }
+# Controls shown on more than one tab of the same page on purpose.
+SHARED_TABS = {
+    # UDPFS and UDPBD auto-discover and hide endpoint rows; keep protocol and access on both Connection and Server.
+    "SETTINGS_NETWORK": ("CFG_NETPROTOCOL", "CFG_UDPFSMODE"),
+}
 # Rows the user cannot stand on, or that the layout replaces.
 PASSIVE = {"UI_LABEL", "UI_SPACER", "UI_BREAK", "UI_SPLITTER", "UI_HEADER", "UI_TERMINATOR", "UI_OK", "UI_STATIC"}
 
@@ -80,7 +85,8 @@ def main():
         for name in mine:
             assert name in lists, "tab list %s not found" % name
             listed += lists[name]
-        for ident in sorted(set(i for i in listed if listed.count(i) > 1)):
+        shared = set(SHARED_TABS.get(page, ()))
+        for ident in sorted(set(i for i in listed if listed.count(i) > 1 and i not in shared)):
             print("FAIL %s: %s is in more than one tab" % (page, ident))
             failed += 1
         have = set()

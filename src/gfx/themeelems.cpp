@@ -20,8 +20,6 @@
 #include "include/grid.h"
 #include "include/vcdsupport.h" // vcdDisplayName -- display-only VCD game-ID prefix hide
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
-#include "include/cuesupport.h" // cueImageFormat -- in-RAM PS1 image format fallback
-#include "include/hddsupport.h" // hdl_game_info_t -- in-RAM APA PS2 media fallback
 #include "include/saveicon.h"   // SaveIcon: the selected game's 3D save icon
 #ifdef RETROACHIEVEMENTS
 #include "include/rabadge.h" // RA: mark over the cover
@@ -2150,70 +2148,7 @@ static const char *fallbackDiscAttribute(item_list_t *list, const submenu_list_t
 {
     if (list == NULL || item == NULL || item->item.isFolder || attr == NULL)
         return NULL;
-    const bool wantMedia = !strcmp(attr, CONFIG_ITEM_MEDIA);
-    const bool wantFormat = !strcmp(attr, CONFIG_ITEM_FORMAT);
-    if (!wantMedia && !wantFormat)
-        return NULL;
-
-    int id = item->item.id;
-    item_list_t ownerView;
-    if (list->mode == FAV_MODE) {
-        const int srcMode = favGetItemSourceMode(id);
-        if (srcMode == APP_MODE)
-            return wantMedia ? "APP" : "ELF";
-        const int kind = favGetItemKind(id);
-        if ((srcMode == MMCE_MODE || srcMode == MMCE_MODE1) && (kind == FAV_KIND_VCD || kind == FAV_KIND_CUE)) {
-            if (wantMedia)
-                return "CD";
-            return kind == FAV_KIND_VCD ? "VCD" : NULL;
-        }
-        item_list_t *owner = gFavSupport.sourceItem(id, &ownerView, &id);
-        if (owner == NULL)
-            return NULL;
-        list = owner;
-    }
-
-    if (list->mode == APP_MODE)
-        return wantMedia ? "APP" : "ELF";
-
-    if (libListRowView(list, id) == LIB_VIEW_PS1) {
-        if (wantMedia)
-            return "CD";
-        int ember = 0;
-        const base_game_info_t *game = gsOf(list)->hasGame() ? static_cast<const base_game_info_t *>(gsOf(list)->game(list, id)) : NULL;
-        if (!gsOf(list)->ps1RowKind(list, id, &ember))
-            return NULL;
-        if (!ember)
-            return (game != NULL && game->media == CUE_IMAGE_CUE) ? "CUE" : "VCD";
-        return game != NULL ? cueImageFormat(game) : NULL;
-    }
-
-    if (!gsOf(list)->hasGame())
-        return NULL;
-    if (list->mode == HDD_MODE) {
-        const hdl_game_info_t *hdl = static_cast<const hdl_game_info_t *>(gsOf(list)->game(list, id));
-        if (hdl == NULL)
-            return NULL;
-        return wantMedia ? (hdl->disctype == SCECdPS2CD ? "CD" : "DVD") : NULL;
-    }
-
-    const base_game_info_t *game = static_cast<const base_game_info_t *>(gsOf(list)->game(list, id));
-    if (game == NULL || game->format == GAME_FORMAT_FOLDER)
-        return NULL;
-    if (wantMedia) {
-        if (game->media == SCECdPS2CD)
-            return "CD";
-        if (game->media != 0)
-            return "DVD";
-        return NULL;
-    }
-    if (game->format == GAME_FORMAT_USBLD)
-        return "UL";
-    if (!strcasecmp(game->extension, ".zso"))
-        return "ZSO";
-    if (!strcasecmp(game->extension, ".iso"))
-        return "ISO";
-    return NULL;
+    return gsOf(list)->fallbackAttribute(list, item->item.id, libListRowView(list, item->item.id), attr);
 }
 
 void drawAttributeImage(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
@@ -2238,10 +2173,10 @@ void drawAttributeImage(struct menu_list *menu, struct submenu_list *item, confi
             attributeImage->currentValue = const_cast<char *>(fallbackDiscAttribute(list, item, attributeImage->cache->suffix()));
     } else {
         const char *fallback = fallbackDiscAttribute(list, item, attributeImage->cache->suffix());
-        if (attributeImage->currentConfigId != -1 || attributeImage->currentValue != fallback) {
+        if (attributeImage->currentConfigId != (u32)-1 || attributeImage->currentValue != fallback) {
             attributeImage->currentCacheId = -1;
             attributeImage->currentUid = -1;
-            attributeImage->currentConfigId = -1;
+            attributeImage->currentConfigId = (u32)-1;
             attributeImage->currentValue = const_cast<char *>(fallback);
         }
     }
