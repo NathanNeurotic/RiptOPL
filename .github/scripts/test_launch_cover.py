@@ -20,12 +20,18 @@ def body(path, signature):
 
 launch = body("src/ui/guilaunch.cpp", "void Gui::playLaunchCover()")
 # A fixed number of frames, with no wait on a clock, a device or a thread.
-assert re.search(r"for \(int frame = 1; frame <= LAUNCH_IN \+ LAUNCH_HOLD \+ LAUNCH_OUT; \+\+frame\)", launch)
+assert re.search(r"for \(int frame = 1; frame <= LAUNCH_IN \+ 1; \+\+frame\)", launch)
 for waits in ("while", "clock(", "DelayThread", "WaitSema", "ioPutRequest", "cacheGetTexture"):
     assert waits not in launch, waits
-assert launch.count("startFrame();") == 1 and launch.count("endFrame();") == 2
-# No cover in memory: the plain fade it replaced, decided on the first frame.
-assert "if (!drawn && frame == 1)" in launch and "guiFadeCurrentScreenToBlack();" in launch
+assert launch.count("startFrame();") == 1 and launch.count("endFrame();") == 1
+assert launch.index("if (frame < LAUNCH_IN)") < launch.index("show();") < launch.index("rmDrawRect(") < launch.index("menuRenderLaunchCover(in)")
+assert "guiFadeCurrentScreenToBlack" not in launch
+barcode = body("src/ui/guigameid.cpp", "void GameIdBarcode::show()")
+assert "GAMEID_HOLD_FRAMES + 2" in barcode and "if (frame < GAMEID_HOLD_FRAMES)" in barcode
+assert barcode.index("menuRenderLaunchCover(1.0f)") < barcode.index("draw();")
+for sig in ("void guiRenderHandoffStep(", "void guiRenderTextScreen("):
+    wait = body("src/ui/guiwait.cpp", sig)
+    assert wait.index("guiLaunchFrameHeld()") < wait.index("guiStartFrame();")
 # The held fade never outlives the frame that set it.
 assert launch.index("holdContentFade((u8)") < launch.index("show();") < launch.index("holdContentFade(0x80);")
 

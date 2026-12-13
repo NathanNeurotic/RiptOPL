@@ -261,9 +261,11 @@ static int guiGameAutoCreateVmc(item_list_t*,int,config_set_t *cfg) {
     if(mutation==4)menu.current=nullptr;
     return autoResult;
 }
-static void guiPlayLaunchTransition(void) {}
-static void guiMarkLaunchTransitionPlayed(int) {}
-static void guiRenderHandoffStep(int, int) {}
+static int held, played;
+static void cacheHoldArtStarts() {assert(!held);held=1;}
+static void cacheResumeArtStarts() {assert(held);held=0;}
+static void guiPlayLaunchTransition(void) {assert(held);}
+static void guiMarkLaunchTransitionPlayed(int value) {played=value;}
 static void guiShowGameID(const char*) {gameIds++;if(mutation==5)selected.item.id=8;}
 // Recents are recorded only after every identity check, right before the handoff.
 static int recents;
@@ -281,8 +283,10 @@ static void reset() {
 int main() {
     recents=0;reset();itemExecSelect(&menu);assert(launches==1 && recents==1 && config.freed==1 && !replacement.freed);
     for(int value=1;value<=5;value++) {
+        assert(!held && !played);
         recents=0;reset();mutation=value;itemExecSelect(&menu);assert(!launches && !recents && config.freed==1 && !replacement.freed);
     }
+    assert(!held && !played);
     reset();autoResult=0;itemExecSelect(&menu);assert(!launches && !gameIds && config.freed==1);
     reset();itemConfig=&replacement;itemExecSelect(&menu);assert(!autoCalls && !launches && !config.freed && !replacement.freed);
     reset();gAutoCreateVmc=0;itemExecSelect(&menu);assert(launches==1 && !autoCalls && !config.freed && !itemConfigBorrowed);

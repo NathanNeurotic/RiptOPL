@@ -3149,6 +3149,9 @@ int menuRenderLaunchCover(float in)
         submenu_item_t *item = &selected_item->item->current->item;
         GSTEXTURE *cover = thmResidentCover(menuGetMainElems(static_cast<item_list_t *>(selected_item->item->userdata)), selected_item,
                                             selected_item->item->current);
+        const int x = gGuiScreenWidth / 2;
+        int titleY = gGuiScreenHeight / 2;
+        rmSetFade((u8)(in * 0x80), 0.0f);
         if (cover != NULL && cover->Height > 0) {
             // 45% of the screen's height when in, growing from nine tenths of that.
             int h = (int)(gGuiScreenHeight * 0.45f * (0.9f + 0.1f * in)), w = h * (int)cover->Width / (int)cover->Height;
@@ -3162,16 +3165,20 @@ int menuRenderLaunchCover(float in)
                 h = h * (gGuiScreenWidth - 80) / w;
                 w = gGuiScreenWidth - 80;
             }
-            int x = gGuiScreenWidth / 2, y = gGuiScreenHeight * 42 / 100;
-            rmSetFade((u8)(in * 0x80), 0.0f);
+            // Leave black space around the optional GameID scan lines.
+            const int y = gGuiScreenHeight * (gApplyGameID ? 35 : 42) / 100;
             rmDrawPixmap(cover, x, y, ALIGN_CENTER, w, h, SCALING_RATIO, gDefaultCol, 0);
             thmCoverCropEnd();
-            const char *title = submenuItemGetText(item);
-            if (title != NULL)
-                fntRenderStringFit(gTheme->fonts[0], x, y + h / 2 + 12, ALIGN_HCENTER, gGuiScreenWidth - 80, title, gTheme->textColor, 0);
-            rmSetFade(0x80, 0.0f);
+            titleY = y + h / 2 + 8;
             drawn = 1;
         }
+        // The title stands alone when artwork is off or still loading.
+        const char *title = submenuItemGetText(item);
+        if (title != NULL && title[0]) {
+            fntRenderStringFit(gTheme->fonts[0], x, titleY, ALIGN_HCENTER, gGuiScreenWidth - 80, title, gColWhite, 0);
+            drawn = 1;
+        }
+        rmSetFade(0x80, 0.0f);
     }
     SignalSema(menuSemaId);
     return drawn;

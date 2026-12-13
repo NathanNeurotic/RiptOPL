@@ -59,7 +59,7 @@
 
 #include "include/guigameid.h"
 
-constexpr int GAMEID_HOLD_FRAMES = 45;  // ~0.75s @ 60fps -- enough stable frames for a scaler to sample
+constexpr int GAMEID_HOLD_FRAMES = 45; // ~0.75s @ 60fps -- enough stable frames for a scaler to sample
 
 // Normalise a startup id into the serial the GameID device expects: drop a POPS "XX."/"SB." prefix and
 // a trailing ".elf"/".ELF", cap at 11 chars (e.g. "SLUS_200.02"). Copied VERBATIM (no case fold) to
@@ -148,56 +148,14 @@ void GameIdBarcode::draw() const
 
 void GameIdBarcode::show() const
 {
-    int frame;
-
-    // Hold the barcode on a clean black field for a few frames so an HDMI scaler can latch it.
-    // The loader rides these already-pumped frames (#299): this hold is the one place on the
-    // synchronous launch path that still renders, so drawing the busy animation here makes it
-    // genuinely cycle during launch prep. Bars drawn LAST so the barcode strip stays on top.
-    for (frame = 0; frame < GAMEID_HOLD_FRAMES; frame++) {
+    // Preserve the scaler's original position and dwell. Keep the game in
+    // place above the strip, then clear the barcode in BOTH buffers (#269).
+    for (int frame = 0; frame < GAMEID_HOLD_FRAMES + 2; frame++) {
         guiStartFrame();
-        rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x80));
-        guiDrawBusy(0x80);
-        draw();
-        guiEndFrame();
-    }
-
-    /*
-      Leave a CLEAN black frame behind (#269) -- clean of the BARCODE, that is; the loader is drawn
-      on these frames on purpose (#299, below).
-
-      This is the last thing the GameID path renders: itemExecSelect() calls us and then goes
-      straight into itemLaunch() -> deinit() -> ExecPS2(), and on a default config nothing in
-      between draws anything (gRememberLastPlayed is off, so there is no save toast; no cheats, no
-      VMC, no MX4SIO warning). Neither deinit() nor sysLaunchLoaderElf() reprograms a GS display
-      register, so whatever buffer rmEndFrame last pointed DISPFB2 at keeps being scanned out until
-      the GAME programs the GS -- which on USB is minutes away.
-
-      Without this, that buffer is "black field + barcode strip", and the strip is drawn at
-      1-virtual-pixel pitch (magenta column immediately followed by cyan/yellow). That is below the
-      chroma bandwidth of composite output, so the columns average to near-white and the user sees
-      a solid ~288x2 white bar, ~71% down an otherwise black screen, for the entire load. Exactly
-      the report: every game, unrelated to Debug Colors, lasting as long as the media takes.
-
-      Two frames because rendering is double-buffered -- one alone leaves the barcode in the OTHER
-      buffer, which is the one a scaler may resync to across the video-mode change.
-
-      #299: the busy animation is drawn onto both clean frames, so nothing but "black field +
-      loader" is left in EITHER buffer -- the loading indicator issue #299 asks for. The themed
-      load*.png pixmaps are ordinary composite-safe art, nothing like the 1-pixel-pitch barcode
-      strip above, so the #269 premise is untouched.
-
-      NOTE(rebuild): the fork's comment here also credited itemExecSelect with hand-pumping a
-      guiRenderBusyFrame() around this call, which is what used to cover the GameID-OFF config.
-      That helper was removed again by fork commit 79865cde ("Restore loading icon piping to
-      official OPL baseline") and does not exist on fork master or here -- so with the barcode
-      off, launch prep still renders nothing. Re-adding the hand-pumped launch-prep loader is
-      checklist item 48's business, not this step's.
-    */
-    for (frame = 0; frame < 2; frame++) {
-        guiStartFrame();
-        rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x80));
-        guiDrawBusy(0x80);
+        rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, GS_SETREG_RGBA(0, 0, 0, 0x80));
+        menuRenderLaunchCover(1.0f);
+        if (frame < GAMEID_HOLD_FRAMES)
+            draw();
         guiEndFrame();
     }
 }

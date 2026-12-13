@@ -46,46 +46,45 @@ void Gui::playLaunchTransition()
     playLaunchCover();
 }
 
-// The game's cover steps forward: the page's content fades out over its background while the selected game's cover
-// and name come up in the middle of the screen, hold, and the screen fades to black for the hand-off. A counted
-// loop of frames that waits on nothing; it draws only a cover already in memory (the art worker is held by now)
-// and is the plain fade to black when there is none.
-static const int LAUNCH_IN = 10, LAUNCH_HOLD = 10, LAUNCH_OUT = 8;
+// Fade the page behind the selected game. Leave the final composition in both
+// buffers so storage preparation and teardown need no more menu or artwork access.
+static const int LAUNCH_IN = 12;
 
 void Gui::playLaunchCover()
 {
-    for (int frame = 1; frame <= LAUNCH_IN + LAUNCH_HOLD + LAUNCH_OUT; ++frame) {
-        // Frame 1 draws the page undimmed: with no cover in memory it is the first frame of the plain fade.
-        const float in = frame == 1 ? 0.0f : frame < LAUNCH_IN ? plasma_.ease((float)frame / LAUNCH_IN) : 1.0f;
+    for (int frame = 1; frame <= LAUNCH_IN + 1; ++frame) {
+        const float in = frame >= LAUNCH_IN ? 1.0f : plasma_.ease((float)(frame - 1) / (LAUNCH_IN - 1));
         startFrame();
-        gScreens.holdContentFade((u8)((1.0f - in) * 0x80));
-        show();
-        gScreens.holdContentFade(0x80);
-        const int drawn = menuRenderLaunchCover(in);
-        if (!drawn && frame == 1) { // no cover in memory: today's fade, nothing else
-            endFrame();
-            guiFadeCurrentScreenToBlack();
-            return;
+        if (frame < LAUNCH_IN) {
+            gScreens.holdContentFade((u8)((1.0f - in) * 0x80));
+            show();
+            gScreens.holdContentFade(0x80);
         }
-        const int out = frame - LAUNCH_IN - LAUNCH_HOLD;
-        if (out > 0)
-            rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, GS_SETREG_RGBA(0, 0, 0, (out * 0x80) / LAUNCH_OUT));
+        rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, GS_SETREG_RGBA(0, 0, 0, (int)(in * 0x80)));
+        menuRenderLaunchCover(in);
         endFrame();
     }
 }
 
-static int gLaunchTransitionPlayed = 0;
+static bool launchPlayed;
+static int launchFrame;
 
 void guiMarkLaunchTransitionPlayed(int played)
 {
-    gLaunchTransitionPlayed = played ? 1 : 0;
+    launchPlayed = played != 0;
+    launchFrame = guiFrameId;
 }
 
-int guiConsumeLaunchTransition(void)
+bool guiLaunchTransitionPlayed()
 {
-    int played = gLaunchTransitionPlayed;
-    gLaunchTransitionPlayed = 0;
-    return played;
+    return launchPlayed;
+}
+
+bool guiLaunchFrameHeld()
+{
+    // A real prompt (e.g. a VMC error) takes precedence. Never leave that
+    // prompt on the display through teardown if the user chose to continue.
+    return launchPlayed && launchFrame == guiFrameId;
 }
 
 void Gui::fadeViewContent(bool fadeOut)

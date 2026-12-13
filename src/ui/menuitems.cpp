@@ -189,10 +189,14 @@ static void itemExecSelect(struct menu_item *curMenu)
                         configFree(configSet);
                     return;
                 }
-                // Play the cover-forward launch transition on selection so pre-handoff device work
-                // runs on a black screen rather than freezing the menu.
+                // Keep queued covers off the device during preparation. A cancelled
+                // launch or a changed row must immediately let the menu load art again.
+                cacheHoldArtStarts();
+                auto restoreLaunch = raii::scopeExit([] {
+                    guiMarkLaunchTransitionPlayed(0);
+                    cacheResumeArtStarts();
+                });
                 guiPlayLaunchTransition();
-                guiMarkLaunchTransitionPlayed(1);
                 // Flash the GameID barcode (Pixel FX/RetroGEM HDMI auto-profile) before handoff. Use
                 // the stack copy: the hold renders/unlocks for many frames while source lists may refresh.
                 guiShowGameID(gameIdStartup);
@@ -200,22 +204,19 @@ static void itemExecSelect(struct menu_item *curMenu)
                 // can now name another row; refuse that handoff while still in the menu.
                 if (!support->enabled || curMenu->userdata != support || curMenu->current == NULL ||
                     curMenu->current->item.id != launchId) {
-                    guiMarkLaunchTransitionPlayed(0);
                     if (ownsConfig)
                         configFree(configSet);
                     return;
                 }
                 startup = gsOf(support)->startup(support, launchId);
                 if (startup == NULL || strcmp(startup, launchIdentity) != 0) {
-                    guiMarkLaunchTransitionPlayed(0);
                     if (ownsConfig)
                         configFree(configSet);
                     return;
                 }
-                guiRenderHandoffStep(0, 2);
+                guiMarkLaunchTransitionPlayed(1);
                 itemRecordRecent(support, &curMenu->current->item);
                 gsOf(support)->launch(support, launchId, configSet);
-                guiMarkLaunchTransitionPlayed(0);
                 if (ownsConfig)
                     configFree(configSet); // successful handoff never returns
             }
