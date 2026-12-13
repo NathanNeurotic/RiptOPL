@@ -62,8 +62,8 @@ static int configGetInt(config_set_t *s, const char *key, int *value)
 }
 static int handCleared, listCleared;
 static int sysNeutrinoHandRA(const char *startup, const char *a, const char *b, int c, int hdd, const unsigned char *d,
-                             const unsigned char *e, const void *f, int g)
-{ assert(!startup && !a && !b && !c && !hdd && !d && !e && !f && !g); handCleared++; return 0; }
+                             const unsigned char *e, const void *f, int g, const char *hash)
+{ assert(!startup && !a && !b && !c && !hdd && !d && !e && !f && !g && !hash); handCleared++; return 0; }
 static void ClearWatchList(void) { listCleared++; }
 static int sbRaHuntCount, sbRaHuntBytes, sbRaHuntTotal, sbRaHuntUnlocked;
 @BODY@

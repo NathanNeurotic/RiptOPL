@@ -1117,7 +1117,7 @@ static int sysNeutrinoRAWrite(const char *path, const void *data, int size)
 }
 
 int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char *extraArgs, int networkGame, int hddGame,
-                      const unsigned char *ip, const unsigned char *peer, const void *watch, int size)
+                      const unsigned char *ip, const unsigned char *peer, const void *watch, int size, const char *imageHash)
 {
     char dir[256], config[320], path[340], userCfg[64], text[1024];
     int len;
@@ -1175,9 +1175,14 @@ int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char 
                         "[[module]]\nfile = \"smap.irx\"\nenv = [\"EE\"]\n"
                         "[[module]]\nfile = \"ministack.irx\"\nargs = [\"ip=%u.%u.%u.%u\"]\nenv = [\"EE\"]\n",
                         ip[0], ip[1], ip[2], ip[3]);
+    // Keep the v1 direct-entry file unchanged. Older agents ignore unknown module arguments.
+    const bool identify = imageHash && imageHash[0];
     len += snprintf(text + len, sizeof(text) - len,
-                    "[[module]]\nfile = \"raagent.irx\"\nargs = [\"srv=%u.%u.%u.%u\", \"me=%u.%u.%u.%u\"]\nenv = [\"EE\"]\nload_order = 30\n",
-                    peer[0], peer[1], peer[2], peer[3], ip[0], ip[1], ip[2], ip[3]);
+                    "[[module]]\nfile = \"raagent.irx\"\nargs = [\"srv=%u.%u.%u.%u\", \"me=%u.%u.%u.%u\"%s%s%s]\nenv = [\"EE\"]\nload_order = 30\n",
+                    peer[0], peer[1], peer[2], peer[3], ip[0], ip[1], ip[2], ip[3],
+                    identify ? ", \"hash=" : "", identify ? imageHash : "", identify ? "\"" : "");
+    if (len < 0 || len >= (int)sizeof(text))
+        return -1;
     if (snprintf(path, sizeof(path), "%sript-ra.toml", config) >= (int)sizeof(path) || sysNeutrinoRAWrite(path, text, len) < 0)
         return -1;
     snprintf(sysNeutrinoRAArg, sizeof(sysNeutrinoRAArg), "-ra=%sript-ra.wl", config);

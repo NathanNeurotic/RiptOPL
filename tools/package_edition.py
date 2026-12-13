@@ -115,6 +115,17 @@ def stage_neutrino_companions(destination, neutrino_archive, ra=False, pin=None)
         (destination / "title.cfg").write_text(cfg, encoding="utf-8")
 
 
+def install_raagent(built, destination, manifest):
+    """Replace only the agent after validating and extracting the entire pinned runtime."""
+    agent = (built / "raagent.irx").read_bytes()
+    if not agent.startswith(b"\x7fELF") or hashlib.sha256(agent).hexdigest() != manifest["raagent_sha256"]:
+        raise ValueError("raagent.irx does not match the RA build")
+    (destination / "modules/raagent.irx").write_bytes(agent)
+    with (destination / "ORBIT-RA.txt").open("a", encoding="utf-8", newline="\n") as marker:
+        marker.write("RiptOPL replaces raagent.irx with its AFL-3.0 adaptation for periodic RAI1.\n"
+                     f"Source: https://github.com/NathanNeurotic/RiptOPL/tree/{manifest['source_commit']}/third_party/orbit-neutrino/raagent\n")
+
+
 def stage_orbit(archive, destination, pin):
     """The RA kit's neutrino/: ORBIT's pinned runtime (raagent.irx), checked in full before any write."""
     if hashlib.sha256(archive.read_bytes()).hexdigest() != pin["sha256"]:
@@ -153,7 +164,7 @@ def stage_orbit(archive, destination, pin):
         "THIS neutrino/ FOLDER BELONGS TO THE RIPTOPL RETROACHIEVEMENTS EDITION.\n"
         "\n"
         f"It is NULD's (formerly ORBIT) RA-Neutrino {pin['tag']}: Neutrino v1.8.0 with the achievement agent\n"
-        "(raagent.irx), unchanged, including its own i.LINK pair. It is NOT the standard RiptOPL Neutrino:\n"
+        "(raagent.irx) adapted by RiptOPL for RAI1 and the original NULD i.LINK pair. It is NOT the standard RiptOPL Neutrino:\n"
         "keep this folder with the RA loader (APPS/APP_RIPTOPL-RA) and the standard one with the standard loader.\n"
         "\n"
         "Every Neutrino launch in the RA edition uses this runtime, so upstream changes made\n"
@@ -244,6 +255,7 @@ def package(edition, neutrino_archive, orbit_archive=None, compiler=None):
                 url = f"https://github.com/{pin['repository']}/releases/download/{pin['tag']}/{pin['asset']}"
                 orbit_archive.write_bytes(download(url))  # retries 5xx/timeouts; the pin checks the bytes
             stage_orbit(orbit_archive, kit / "neutrino", pin)
+            install_raagent(built, kit / "neutrino", manifest)
             neutrino_archive = orbit_archive
         else:
             pin = None

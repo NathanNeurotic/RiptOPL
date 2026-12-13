@@ -128,6 +128,12 @@ def definition(edition, configuration="standard", toolchain=None, device=None):
         # USB PS1 under POPStarter: rapops is written as POPS/MODULE_9.IRX and starts the network
         # modules the loader copies into it, then rapull, which reads the game's RAM from the IOP.
         headers = targets["raudp"]["headers"]
+        if edition == "ra":
+            # Standalone module for the Neutrino kit, never embedded into the loader.
+            agent = "third_party/orbit-neutrino/raagent"
+            config["targets"].append({"name": "raagent", "type": "iop", "sources": [f"{agent}/main.c"],
+                                      "include_dirs": [agent, "modules/network/common"],
+                                      "headers": headers, "imports_lst": f"{agent}/imports.lst"})
         for name in ("rapull", "rapops"):
             config["targets"].append({"name": name, "type": "iop", "sources": [f"modules/network/{name}/{name}.c"],
                                       "include_dirs": [f"modules/network/{name}/", "modules/network/common",
@@ -272,6 +278,8 @@ def main():
     if args.device is not None:
         return stage_lite(args, options, source, dirty, canonical, elf, output, stage)
     shutil.copyfile(elf, stage / "RIPTOPL.ELF")
+    if options["ra"]:
+        shutil.copyfile(output / "bin/raagent.irx", stage / "raagent.irx")
     # The i.LINK pair the ELF embeds also replaces the Neutrino bundle's copies (package_edition.py).
     shutil.copyfile(output / "bin/IEEE1394_bd_mini_fork.irx", stage / "IEEE1394_bd_mini.irx")
     shutil.copyfile(output / "bin/iLinkman_fork.irx", stage / "iLinkman.irx")
@@ -288,6 +296,8 @@ def main():
         "run_url": os.environ.get("GITHUB_SERVER_URL", "https://github.com") + "/" +
             os.environ.get("GITHUB_REPOSITORY", "NathanNeurotic/RiptOPL") + "/actions/runs/" + os.environ.get("GITHUB_RUN_ID", "local"),
     }
+    if options["ra"]:
+        manifest["raagent_sha256"] = hashlib.sha256((stage / "raagent.irx").read_bytes()).hexdigest()
     if publishes_unpacked(args.edition, args.configuration):
         # The bug-report build (publish_editions.py) ships diag before compression: the unpacked ELF
         # started from a launch path where every packed build showed a black screen. RIPTOPL-RA-VARIANTS
