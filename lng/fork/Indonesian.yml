@@ -345,7 +345,7 @@ translations:
   PARTITION_NOTIFICATION: Partisi %s terpasang.
   PERGAME_SETTINGS: Per Game
   HINT_NEUTRINO_AUTO_ELF: Mengirim ELF boot game ke Neutrino untuk mencari konfigurasi per judul. Nyala secara bawaan; opsi Boot ELF yang diatur manual lebih diutamakan.
-  HINT_POPSTARTER_PATH: Letak POPSTARTER.ELF. Jika dibiarkan kosong, RIPPS2 mengisi yang ditemukannya di drive; timpa untuk memakai yang lain, seperti usb:/POPS/POPSTARTER.ELF
+  HINT_POPSTARTER_PATH: Letak POPSTARTER.ELF. Jika dibiarkan kosong, RiptOPL mengisi yang ditemukannya di drive; timpa untuk memakai yang lain, seperti usb:/POPS/POPSTARTER.ELF
   NEUTRINO_ARGS_TOO_LONG: Argumen Neutrino melebihi panjang yang bisa disimpan. Pendekkan satu kolom sebelum menyimpan.
   NEUTRINO_LAUNCH_ARGS_OVERFLOW: Argumen peluncuran Neutrino melebihi batas aman. Pendekkan argumen global atau argumen game.
   NEUTRINO_AUTO_ELF: Boot ELF Otomatis (-elf)
@@ -631,16 +631,16 @@ translations:
   HINT_COVERFLOW_COUNT: Berapa sampul yang ditampilkan RIPFLOW di setiap sisi sampul yang dipilih.
   HINT_COVERFLOW_SCALE: Seberapa besar RIPFLOW menggambar sampul yang dipilih dibanding yang lain.
   HINT_COVERFLOW_ANIM: Seberapa cepat sampul meluncur saat kamu bergerak di sepanjang aliran.
-  HINT_NARGS_QB: 'Quick Boot: melewati layar awal Neutrino sendiri. Nyala di sini, dikirim untuk setiap game; mati, RIPPS2 tetap mengirimnya sendiri untuk game USB, iLink, dan jaringan, tempat ia dibutuhkan.'
+  HINT_NARGS_QB: 'Quick Boot: melewati layar awal Neutrino sendiri. Nyala di sini, dikirim untuk setiap game; mati, RiptOPL tetap mengirimnya sendiri untuk game USB, iLink, dan jaringan, tempat ia dibutuhkan.'
   HINT_NARGS_DBC: 'Warna Debug: Neutrino mengisi layar dengan satu warna di setiap langkah pemuatan, sehingga foto menunjukkan di mana game berhenti.'
-  HINT_NARGS_LOGO: Menampilkan logo PS2 sebelum game (boot ulang IOP kedua, yang dibutuhkan beberapa drive iLink). Mati di sini, RIPPS2 mengikuti Peluncuran Game > Logo PS2, dan tidak pernah mengirimnya untuk game MMCE atau jaringan.
+  HINT_NARGS_LOGO: Menampilkan logo PS2 sebelum game (boot ulang IOP kedua, yang dibutuhkan beberapa drive iLink). Mati di sini, RiptOPL mengikuti Peluncuran Game > Logo PS2, dan tidak pernah mengirimnya untuk game MMCE atau jaringan.
   HINT_NARGS_CWD: 'Folder yang dianggap game sebagai miliknya. Kosong: bawaan Neutrino.'
   HINT_NARGS_CFG: 'File konfigurasi Neutrino milikmu sendiri (-cfg). Kosong: milik Neutrino.'
   HINT_NARGS_ELF: 'Menjalankan ELF ini alih-alih file boot yang ditunjuk disk. Kosong: milik game sendiri.'
   HINT_NARGS_ATA0: Image HDD yang dipasang Neutrino sebagai HDD internal konsol, untuk game yang memakai HDD (-ata0).
   HINT_NARGS_ATA0ID: File ID yang menyertai image HDD itu (-ata0id).
   HINT_NARGS_ATA1: Image HDD kedua (-ata1).
-  HINT_NARGS_EXTRA: Flag Neutrino lainnya, dipisahkan spasi, dikirim setelah semua yang di atas. RIPPS2 selalu menambahkan -bsd dan -dvd untuk drive dan ISO game, -mc0 dan -mc1 untuk VMC-nya, -gsm untuk mode videonya, dan mode kompatibilitas milik game. Flag yang punya baris sendiri di atas (seperti -logo) dipindah ke baris itu saat disimpan, dan tetap dikirim.
+  HINT_NARGS_EXTRA: Flag Neutrino lainnya, dipisahkan spasi, dikirim setelah semua yang di atas. RiptOPL selalu menambahkan -bsd dan -dvd untuk drive dan ISO game, -mc0 dan -mc1 untuk VMC-nya, -gsm untuk mode videonya, dan mode kompatibilitas milik game. Flag yang punya baris sendiri di atas (seperti -logo) dipindah ke baris itu saat disimpan, dan tetap dikirim.
   NETBOOT_RESTART_NOW: Protokol jaringan berubah setelah mulai ulang. Simpan pengaturan dan mulai ulang OPL sekarang?
   HINT_GSM_DEFAULTS_BUTTON: Perbaikan mode video yang didapat setiap game kecuali punya pengaturan GSM sendiri.
   HINT_MMCE_SETTINGS_BUTTON: Slot, IGR bootcard, GameID, dan opsi timing untuk MMCE.

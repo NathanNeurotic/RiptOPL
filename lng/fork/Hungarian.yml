@@ -328,7 +328,7 @@ translations:
   LNG_NOTIFICATION: 'Nyelv betöltve innen: %s'
   PARTITION_NOTIFICATION: A(z) %s partíció csatolva.
   HINT_NEUTRINO_AUTO_ELF: Átadja a játék rendszerindító ELF-jét a Neutrinónak a játékonkénti beállítás kikereséséhez. Alapból be van kapcsolva; a kézzel beállított Boot ELF opció elsőbbséget élvez.
-  HINT_POPSTARTER_PATH: Hol van a POPSTARTER.ELF. Ha üresen marad, a RIPPS2 beírja azt, amelyet egy meghajtón talál; írd felül, ha mást akarsz, például usb:/POPS/POPSTARTER.ELF
+  HINT_POPSTARTER_PATH: Hol van a POPSTARTER.ELF. Ha üresen marad, a RiptOPL beírja azt, amelyet egy meghajtón talál; írd felül, ha mást akarsz, például usb:/POPS/POPSTARTER.ELF
   NEUTRINO_ARGS_TOO_LONG: A Neutrino argumentumai hosszabbak, mint ami menthető. Mentés előtt rövidíts meg egy mezőt.
   NEUTRINO_LAUNCH_ARGS_OVERFLOW: A Neutrino indítási argumentumai túllépik a biztonságos határt. Rövidítsd a globális vagy a játék argumentumait.
   NEUTRINO_AUTO_ELF: Automatikus Boot ELF (-elf)
@@ -616,16 +616,16 @@ translations:
   HINT_COVERFLOW_COUNT: Hány borítót mutat a RIPFLOW a kiválasztott mindkét oldalán.
   HINT_COVERFLOW_SCALE: Mekkorának rajzolja a RIPFLOW a kiválasztott borítót a többihez képest.
   HINT_COVERFLOW_ANIM: Milyen gyorsan siklanak a borítók, amikor a folyamban mozogsz.
-  HINT_NARGS_QB: 'Quick Boot: átugorja a Neutrino saját kezdőképernyőjét. Itt bekapcsolva minden játékhoz elküldi; kikapcsolva a RIPPS2 akkor is magától elküldi az USB-s, iLinkes és hálózati játékoknál, ahol szükség van rá.'
+  HINT_NARGS_QB: 'Quick Boot: átugorja a Neutrino saját kezdőképernyőjét. Itt bekapcsolva minden játékhoz elküldi; kikapcsolva a RiptOPL akkor is magától elküldi az USB-s, iLinkes és hálózati játékoknál, ahol szükség van rá.'
   HINT_NARGS_DBC: 'Hibakereső színek: a Neutrino minden betöltési lépésnél egy színnel tölti ki a képernyőt, így egy fénykép megmutatja, hol akad el a játék.'
-  HINT_NARGS_LOGO: A játék előtt megmutatja a PS2 logót (egy második IOP-újraindítás, amelyre néhány iLink meghajtónak szüksége van). Itt kikapcsolva a RIPPS2 a Játékindítás > PS2 logó beállítást követi, és MMCE-s vagy hálózati játékoknál sosem küldi el.
+  HINT_NARGS_LOGO: A játék előtt megmutatja a PS2 logót (egy második IOP-újraindítás, amelyre néhány iLink meghajtónak szüksége van). Itt kikapcsolva a RiptOPL a Játékindítás > PS2 logó beállítást követi, és MMCE-s vagy hálózati játékoknál sosem küldi el.
   HINT_NARGS_CWD: 'A mappa, amelyet a játék a sajátjának tekint. Üres: a Neutrino alapértéke.'
   HINT_NARGS_CFG: 'Saját Neutrino beállításfájl (-cfg). Üres: a Neutrinóé.'
   HINT_NARGS_ELF: 'Ezt az ELF-et indítja a lemez által megnevezett rendszerindító fájl helyett. Üres: a játék sajátja.'
   HINT_NARGS_ATA0: Egy HDD-kép, amelyet a Neutrino a konzol belső HDD-jeként csatol, a HDD-t használó játékokhoz (-ata0).
   HINT_NARGS_ATA0ID: Az ahhoz a HDD-képhez tartozó azonosítófájl (-ata0id).
   HINT_NARGS_ATA1: Egy második HDD-kép (-ata1).
-  HINT_NARGS_EXTRA: További Neutrino kapcsolók szóközzel elválasztva, a fentiek után elküldve. A RIPPS2 mindig hozzáadja a -bsd és -dvd kapcsolót a játék meghajtójához és ISO-jához, a -mc0 és -mc1 kapcsolót a VMC-ihez, a -gsm-et a videómódjához, valamint a játék saját kompatibilitási módjait. A fenti saját sorral rendelkező kapcsoló (például -logo) mentéskor abba a sorba kerül, és továbbra is elküldésre kerül.
+  HINT_NARGS_EXTRA: További Neutrino kapcsolók szóközzel elválasztva, a fentiek után elküldve. A RiptOPL mindig hozzáadja a -bsd és -dvd kapcsolót a játék meghajtójához és ISO-jához, a -mc0 és -mc1 kapcsolót a VMC-ihez, a -gsm-et a videómódjához, valamint a játék saját kompatibilitási módjait. A fenti saját sorral rendelkező kapcsoló (például -logo) mentéskor abba a sorba kerül, és továbbra is elküldésre kerül.
   NETBOOT_RESTART_NOW: A hálózati protokoll újraindítás után változik. Mented a beállításokat, és most újraindítod az OPL-t?
   HINT_GSM_DEFAULTS_BUTTON: Videómód-javítások, amelyeket minden játék megkap, hacsak nincs saját GSM beállítása.
   HINT_MMCE_SETTINGS_BUTTON: Foglalat, IGR bootcard, GameID és időzítési beállítások az MMCE-hez.

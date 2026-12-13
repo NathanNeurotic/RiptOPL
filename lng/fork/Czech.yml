@@ -319,7 +319,7 @@ translations:
   LOGOART: "Loga her"
   HINT_LOGOART: "Zobrazí logo hry (<ID>_LGO), pokud jej téma používá. Vypnutí skryje i výchozí obrázek; obaly, obrázky disků a pozadí zůstanou beze změny."
   HINT_NEUTRINO_AUTO_ELF: Předá zaváděcí ELF hry Neutrinu, aby vyhledalo nastavení pro daný titul. Ve výchozím stavu zapnuto; ručně nastavená volba Boot ELF má přednost.
-  HINT_POPSTARTER_PATH: Kde je POPSTARTER.ELF. Když zůstane prázdné, RIPPS2 doplní ten, který najde na disku; přepište, chcete-li jiný, např. usb:/POPS/POPSTARTER.ELF
+  HINT_POPSTARTER_PATH: Kde je POPSTARTER.ELF. Když zůstane prázdné, RiptOPL doplní ten, který najde na disku; přepište, chcete-li jiný, např. usb:/POPS/POPSTARTER.ELF
   NEUTRINO_ARGS_TOO_LONG: Argumenty Neutrina přesahují délku, kterou lze uložit. Před uložením některé pole zkraťte.
   NEUTRINO_LAUNCH_ARGS_OVERFLOW: Spouštěcí argumenty Neutrina přesahují bezpečný limit. Zkraťte globální nebo herní argumenty.
   NEUTRINO_AUTO_ELF: Automatický Boot ELF (-elf)
@@ -605,16 +605,16 @@ translations:
   HINT_COVERFLOW_COUNT: Kolik obalů RIPFLOW ukazuje po každé straně vybraného.
   HINT_COVERFLOW_SCALE: Jak velký RIPFLOW kreslí vybraný obal oproti ostatním.
   HINT_COVERFLOW_ANIM: Jak rychle obaly kloužou, když se pohybujete proudem.
-  HINT_NARGS_QB: 'Quick Boot: přeskočí vlastní úvodní obrazovku Neutrina. Zapnuto tady se posílá pro každou hru; vypnuto ho RIPPS2 stejně posílá samo pro hry z USB, iLink a sítě, kde je potřeba.'
+  HINT_NARGS_QB: 'Quick Boot: přeskočí vlastní úvodní obrazovku Neutrina. Zapnuto tady se posílá pro každou hru; vypnuto ho RiptOPL stejně posílá samo pro hry z USB, iLink a sítě, kde je potřeba.'
   HINT_NARGS_DBC: 'Ladicí barvy: Neutrino při každém kroku načítání vyplní obrazovku barvou, takže fotka ukáže, kde se hra zastavila.'
-  HINT_NARGS_LOGO: Před hrou ukáže logo PS2 (druhý restart IOP, který některé disky iLink potřebují). Vypnuto tady se RIPPS2 řídí podle Spouštění her > Logo PS2 a pro hry z MMCE ani ze sítě ho nikdy neposílá.
+  HINT_NARGS_LOGO: Před hrou ukáže logo PS2 (druhý restart IOP, který některé disky iLink potřebují). Vypnuto tady se RiptOPL řídí podle Spouštění her > Logo PS2 a pro hry z MMCE ani ze sítě ho nikdy neposílá.
   HINT_NARGS_CWD: 'Složka, kterou hra považuje za svou. Prázdné: výchozí Neutrina.'
   HINT_NARGS_CFG: 'Váš vlastní soubor nastavení Neutrina (-cfg). Prázdné: ten od Neutrina.'
   HINT_NARGS_ELF: 'Spustí tento ELF místo zaváděcího souboru, který určuje disk. Prázdné: vlastní soubor hry.'
   HINT_NARGS_ATA0: Obraz HDD, který Neutrino připojí jako interní HDD konzole, pro hry, které HDD používají (-ata0).
   HINT_NARGS_ATA0ID: Soubor ID, který k tomuto obrazu HDD patří (-ata0id).
   HINT_NARGS_ATA1: Druhý obraz HDD (-ata1).
-  HINT_NARGS_EXTRA: Další příznaky Neutrina, oddělené mezerami, posílané po všem výše. RIPPS2 vždy přidá -bsd a -dvd pro disk a ISO hry, -mc0 a -mc1 pro její VMC, -gsm pro režim videa a vlastní režimy kompatibility hry. Příznak s vlastním řádkem výše (například -logo) se při uložení přesune do toho řádku a posílá se dál.
+  HINT_NARGS_EXTRA: Další příznaky Neutrina, oddělené mezerami, posílané po všem výše. RiptOPL vždy přidá -bsd a -dvd pro disk a ISO hry, -mc0 a -mc1 pro její VMC, -gsm pro režim videa a vlastní režimy kompatibility hry. Příznak s vlastním řádkem výše (například -logo) se při uložení přesune do toho řádku a posílá se dál.
   NETBOOT_RESTART_NOW: Síťový protokol se změní po restartu. Uložit nastavení a restartovat OPL teď?
   HINT_GSM_DEFAULTS_BUTTON: Opravy režimu videa, které dostane každá hra, pokud nemá vlastní nastavení GSM.
   HINT_MMCE_SETTINGS_BUTTON: Slot, IGR bootcard, GameID a volby časování pro MMCE.

@@ -330,7 +330,7 @@ translations:
   INFO_TITLE: 標題
   INFO_DEVELOPER: 開發商
   HINT_NEUTRINO_AUTO_ELF: 把遊戲的開機 ELF 傳給 Neutrino，用來查找該遊戲的設定。預設開啟；手動設定的 Boot ELF 選項優先。
-  HINT_POPSTARTER_PATH: POPSTARTER.ELF 的位置。留空時，RIPPS2 會填入在磁碟機上找到的那個；改寫即可使用別的，例如 usb:/POPS/POPSTARTER.ELF
+  HINT_POPSTARTER_PATH: POPSTARTER.ELF 的位置。留空時，RiptOPL 會填入在磁碟機上找到的那個；改寫即可使用別的，例如 usb:/POPS/POPSTARTER.ELF
   NEUTRINO_ARGS_TOO_LONG: Neutrino 參數超過可儲存的長度。請先縮短某個欄位再儲存。
   NEUTRINO_LAUNCH_ARGS_OVERFLOW: Neutrino 啟動參數超過安全上限。請縮短全域參數或遊戲參數。
   NEUTRINO_AUTO_ELF: 自動 Boot ELF（-elf）
@@ -616,16 +616,16 @@ translations:
   HINT_COVERFLOW_COUNT: RIPFLOW 在所選封面兩側各顯示多少個封面。
   HINT_COVERFLOW_SCALE: RIPFLOW 中所選封面相對於其他封面的大小。
   HINT_COVERFLOW_ANIM: 在封面流中移動時封面滑動的速度。
-  HINT_NARGS_QB: Quick Boot：略過 Neutrino 自己的啟動畫面。在這裡開啟時，每個遊戲都會傳送；關閉時，RIPPS2 仍會為需要它的 USB、iLink 與網路遊戲自動傳送。
+  HINT_NARGS_QB: Quick Boot：略過 Neutrino 自己的啟動畫面。在這裡開啟時，每個遊戲都會傳送；關閉時，RiptOPL 仍會為需要它的 USB、iLink 與網路遊戲自動傳送。
   HINT_NARGS_DBC: 除錯顏色：Neutrino 在每個載入步驟用一種顏色填滿螢幕，拍張照片就能看出遊戲停在哪裡。
-  HINT_NARGS_LOGO: 在遊戲前顯示 PS2 標誌（再重新啟動一次 IOP，某些 iLink 磁碟機需要）。在這裡關閉時，RIPPS2 依照 遊戲啟動 > PS2 標誌，而且從不為 MMCE 或網路遊戲傳送。
+  HINT_NARGS_LOGO: 在遊戲前顯示 PS2 標誌（再重新啟動一次 IOP，某些 iLink 磁碟機需要）。在這裡關閉時，RiptOPL 依照 遊戲啟動 > PS2 標誌，而且從不為 MMCE 或網路遊戲傳送。
   HINT_NARGS_CWD: 遊戲視為自己目錄的資料夾。留空：Neutrino 的預設值。
   HINT_NARGS_CFG: 你自己的 Neutrino 設定檔（-cfg）。留空：Neutrino 內建的。
   HINT_NARGS_ELF: 啟動這個 ELF，而不是光碟指定的開機檔。留空：遊戲自己的。
   HINT_NARGS_ATA0: Neutrino 掛載為主機內建硬碟的硬碟映像，用於會使用硬碟的遊戲（-ata0）。
   HINT_NARGS_ATA0ID: 與該硬碟映像搭配的 ID 檔案（-ata0id）。
   HINT_NARGS_ATA1: 第二個硬碟映像（-ata1）。
-  HINT_NARGS_EXTRA: 其他 Neutrino 參數，以空格分隔，在上面所有參數之後傳送。RIPPS2 一律會為遊戲的磁碟機與 ISO 加上 -bsd 與 -dvd，為其 VMC 加上 -mc0 與 -mc1，為其視訊模式加上 -gsm，以及遊戲自己的相容模式。在上面有專屬列的參數（例如 -logo）儲存時會移到那一列，並照常傳送。
+  HINT_NARGS_EXTRA: 其他 Neutrino 參數，以空格分隔，在上面所有參數之後傳送。RiptOPL 一律會為遊戲的磁碟機與 ISO 加上 -bsd 與 -dvd，為其 VMC 加上 -mc0 與 -mc1，為其視訊模式加上 -gsm，以及遊戲自己的相容模式。在上面有專屬列的參數（例如 -logo）儲存時會移到那一列，並照常傳送。
   NETBOOT_RESTART_NOW: 網路協定會在重新啟動後變更。現在儲存設定並重新啟動 OPL 嗎？
   HINT_GSM_DEFAULTS_BUTTON: 每個遊戲都會套用的視訊模式修正，除非它有自己的 GSM 設定。
   HINT_MMCE_SETTINGS_BUTTON: MMCE 的插槽、IGR bootcard、GameID 與時序選項。

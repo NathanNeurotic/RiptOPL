@@ -320,7 +320,7 @@ translations:
   HINT_LOGOART: "테마에서 사용하는 게임 로고 (<ID>_LGO)를 표시합니다. 끄면 기본 이미지도 숨겨지며 커버, 디스크 아트, 배경에는 영향을 주지 않습니다."
   IP_ADDRESS_TYPE_STATIC: 고정
   HINT_NEUTRINO_AUTO_ELF: 게임의 부트 ELF를 Neutrino에 넘겨 타이틀별 설정을 찾게 합니다. 기본으로 켜져 있으며, 직접 설정한 Boot ELF 옵션이 우선합니다.
-  HINT_POPSTARTER_PATH: 'POPSTARTER.ELF가 있는 곳. 비워 두면 RIPPS2가 드라이브에서 찾은 것을 채웁니다. 다른 것을 쓰려면 덮어쓰세요 (예: usb:/POPS/POPSTARTER.ELF)'
+  HINT_POPSTARTER_PATH: 'POPSTARTER.ELF가 있는 곳. 비워 두면 RiptOPL가 드라이브에서 찾은 것을 채웁니다. 다른 것을 쓰려면 덮어쓰세요 (예: usb:/POPS/POPSTARTER.ELF)'
   NEUTRINO_ARGS_TOO_LONG: Neutrino 인수가 저장할 수 있는 길이를 넘습니다. 저장하기 전에 칸 하나를 줄이세요.
   NEUTRINO_LAUNCH_ARGS_OVERFLOW: Neutrino 실행 인수가 안전한 한도를 넘습니다. 전역 인수나 게임 인수를 줄이세요.
   NEUTRINO_AUTO_ELF: Boot ELF 자동 (-elf)
@@ -606,16 +606,16 @@ translations:
   HINT_COVERFLOW_COUNT: RIPFLOW가 고른 표지 양쪽에 각각 몇 개의 표지를 보여 줄지.
   HINT_COVERFLOW_SCALE: RIPFLOW가 고른 표지를 다른 표지보다 얼마나 크게 그릴지.
   HINT_COVERFLOW_ANIM: 흐름을 따라 움직일 때 표지가 미끄러지는 속도.
-  HINT_NARGS_QB: 'Quick Boot: Neutrino 자체의 시작 화면을 건너뜁니다. 여기서 켜면 모든 게임에 보냅니다. 꺼도 RIPPS2는 필요한 USB, iLink, 네트워크 게임에는 알아서 보냅니다.'
+  HINT_NARGS_QB: 'Quick Boot: Neutrino 자체의 시작 화면을 건너뜁니다. 여기서 켜면 모든 게임에 보냅니다. 꺼도 RiptOPL는 필요한 USB, iLink, 네트워크 게임에는 알아서 보냅니다.'
   HINT_NARGS_DBC: '디버그 색: Neutrino가 불러오기 단계마다 화면을 한 색으로 채우므로, 사진을 찍으면 게임이 어디서 멈추는지 알 수 있습니다.'
-  HINT_NARGS_LOGO: 게임 전에 PS2 로고를 보여 줍니다 (두 번째 IOP 재부팅으로, 일부 iLink 드라이브에 필요). 여기서 끄면 RIPPS2는 게임 실행 > PS2 로고를 따르며, MMCE나 네트워크 게임에는 보내지 않습니다.
+  HINT_NARGS_LOGO: 게임 전에 PS2 로고를 보여 줍니다 (두 번째 IOP 재부팅으로, 일부 iLink 드라이브에 필요). 여기서 끄면 RiptOPL는 게임 실행 > PS2 로고를 따르며, MMCE나 네트워크 게임에는 보내지 않습니다.
   HINT_NARGS_CWD: 게임이 자기 것으로 여기는 폴더. 비워 두면 Neutrino의 기본값.
   HINT_NARGS_CFG: 내 Neutrino 설정 파일 (-cfg). 비워 두면 Neutrino의 것.
   HINT_NARGS_ELF: 디스크가 지정한 부트 파일 대신 이 ELF를 시작합니다. 비워 두면 게임 자체의 것.
   HINT_NARGS_ATA0: Neutrino가 본체의 내장 HDD로 마운트하는 HDD 이미지. HDD를 쓰는 게임용 (-ata0).
   HINT_NARGS_ATA0ID: 그 HDD 이미지와 짝을 이루는 ID 파일 (-ata0id).
   HINT_NARGS_ATA1: 두 번째 HDD 이미지 (-ata1).
-  HINT_NARGS_EXTRA: 그 밖의 Neutrino 플래그를 공백으로 구분해 적으며, 위의 모든 것 다음에 보냅니다. RIPPS2는 항상 게임의 드라이브와 ISO에 -bsd와 -dvd, VMC에 -mc0과 -mc1, 영상 모드에 -gsm, 그리고 게임 자체의 호환 모드를 붙입니다. 위에 전용 줄이 있는 플래그(-logo 등)는 저장할 때 그 줄로 옮겨지며, 보내는 것은 그대로입니다.
+  HINT_NARGS_EXTRA: 그 밖의 Neutrino 플래그를 공백으로 구분해 적으며, 위의 모든 것 다음에 보냅니다. RiptOPL는 항상 게임의 드라이브와 ISO에 -bsd와 -dvd, VMC에 -mc0과 -mc1, 영상 모드에 -gsm, 그리고 게임 자체의 호환 모드를 붙입니다. 위에 전용 줄이 있는 플래그(-logo 등)는 저장할 때 그 줄로 옮겨지며, 보내는 것은 그대로입니다.
   NETBOOT_RESTART_NOW: 네트워크 프로토콜은 재시작 후에 바뀝니다. 지금 설정을 저장하고 OPL을 재시작할까요?
   HINT_GSM_DEFAULTS_BUTTON: 자체 GSM 설정이 없는 한 모든 게임에 적용되는 영상 모드 수정.
   HINT_MMCE_SETTINGS_BUTTON: MMCE의 슬롯, IGR bootcard, GameID, 타이밍 옵션.

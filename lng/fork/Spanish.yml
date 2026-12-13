@@ -326,7 +326,7 @@ translations:
   NEUTRINO_VMC_FRAG_BUDGET_CONTINUE: Los archivos del juego y de la VMC usan %d/%d fragmentos, superando el límite compartido de Neutrino. ¿Omitir la VMC %s y usar la tarjeta de memoria física en la ranura %d?
   VMC_PFS_LIMIT_ON_CREATE: Se creó la VMC, pero el HDD la almacenó en más fragmentos de los que el núcleo nativo puede asignar; se omitirá al iniciar y se usará la tarjeta real. Libera espacio en la partición OPL y vuelve a crearla.
   HINT_NEUTRINO_AUTO_ELF: Pasa el ELF de arranque del juego a Neutrino para buscar su configuración por título. Activado por defecto; una opción Boot ELF puesta a mano tiene prioridad.
-  HINT_POPSTARTER_PATH: Dónde está POPSTARTER.ELF. Si lo dejas vacío, RIPPS2 pone uno que encuentre en una unidad; escribe encima para usar otro, como usb:/POPS/POPSTARTER.ELF
+  HINT_POPSTARTER_PATH: Dónde está POPSTARTER.ELF. Si lo dejas vacío, RiptOPL pone uno que encuentre en una unidad; escribe encima para usar otro, como usb:/POPS/POPSTARTER.ELF
   NEUTRINO_ARGS_TOO_LONG: Los argumentos de Neutrino superan la longitud que se puede guardar. Acorta un campo antes de guardar.
   NEUTRINO_LAUNCH_ARGS_OVERFLOW: Los argumentos de inicio de Neutrino superan el límite seguro. Acorta los argumentos globales o los del juego.
   NEUTRINO_AUTO_ELF: Boot ELF automático (-elf)
@@ -608,16 +608,16 @@ translations:
   HINT_COVERFLOW_COUNT: Cuántas carátulas muestra RIPFLOW a cada lado de la elegida.
   HINT_COVERFLOW_SCALE: El tamaño de la carátula elegida en RIPFLOW respecto a las demás.
   HINT_COVERFLOW_ANIM: La velocidad a la que se deslizan las carátulas al moverte por el flujo.
-  HINT_NARGS_QB: 'Quick Boot: salta la pantalla de inicio de Neutrino. Activado aquí, se envía para cada juego; desactivado, RIPPS2 lo envía igualmente por su cuenta para los juegos en USB, iLink y red, donde hace falta.'
+  HINT_NARGS_QB: 'Quick Boot: salta la pantalla de inicio de Neutrino. Activado aquí, se envía para cada juego; desactivado, RiptOPL lo envía igualmente por su cuenta para los juegos en USB, iLink y red, donde hace falta.'
   HINT_NARGS_DBC: 'Colores de depuración: Neutrino llena la pantalla de un color en cada paso de la carga, para que una foto muestre dónde se detiene un juego.'
-  HINT_NARGS_LOGO: Muestra el logotipo de PS2 antes del juego (un segundo reinicio del IOP, que algunas unidades iLink necesitan). Desactivado aquí, RIPPS2 sigue Inicio de juegos > Logotipo de PS2, y nunca lo envía para juegos en MMCE o red.
+  HINT_NARGS_LOGO: Muestra el logotipo de PS2 antes del juego (un segundo reinicio del IOP, que algunas unidades iLink necesitan). Desactivado aquí, RiptOPL sigue Inicio de juegos > Logotipo de PS2, y nunca lo envía para juegos en MMCE o red.
   HINT_NARGS_CWD: 'La carpeta que el juego ve como suya. Vacío: la predeterminada de Neutrino.'
   HINT_NARGS_CFG: 'Un archivo de configuración de Neutrino propio (-cfg). Vacío: el de Neutrino.'
   HINT_NARGS_ELF: 'Inicia este ELF en lugar del archivo de arranque que indica el disco. Vacío: el del juego.'
   HINT_NARGS_ATA0: Una imagen de disco duro que Neutrino monta como disco duro interno de la consola, para los juegos que lo usan (-ata0).
   HINT_NARGS_ATA0ID: El archivo de identificación que acompaña a esa imagen de disco duro (-ata0id).
   HINT_NARGS_ATA1: Una segunda imagen de disco duro (-ata1).
-  HINT_NARGS_EXTRA: Otras opciones de Neutrino, separadas por espacios, enviadas después de todo lo anterior. RIPPS2 siempre añade -bsd y -dvd para la unidad y la ISO del juego, -mc0 y -mc1 para sus VMC, -gsm para su modo de vídeo, y los modos de compatibilidad propios del juego. Una opción con su propia fila arriba (como -logo) pasa a esa fila al guardar, y se sigue enviando.
+  HINT_NARGS_EXTRA: Otras opciones de Neutrino, separadas por espacios, enviadas después de todo lo anterior. RiptOPL siempre añade -bsd y -dvd para la unidad y la ISO del juego, -mc0 y -mc1 para sus VMC, -gsm para su modo de vídeo, y los modos de compatibilidad propios del juego. Una opción con su propia fila arriba (como -logo) pasa a esa fila al guardar, y se sigue enviando.
   NETBOOT_RESTART_NOW: El protocolo de red cambia tras reiniciar. ¿Guardar los ajustes y reiniciar OPL ahora?
   HINT_GSM_DEFAULTS_BUTTON: Las correcciones de modo de vídeo que recibe cada juego salvo que tenga sus propios ajustes de GSM.
   HINT_MMCE_SETTINGS_BUTTON: Ranura, bootcard del IGR, GameID y opciones de temporización para MMCE.

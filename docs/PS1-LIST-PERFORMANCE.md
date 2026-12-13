@@ -6,8 +6,4 @@ UDPFS now shares a single root walk among ART, THM and LNG discovery. All case v
 
 ## References and credits
 
-- [RIPPS2 build 110 snapshot caching](https://github.com/akilluminati47/RIPPS2/blob/main/elf/patches/0110-ripps2-quicklists.patch)
-- [RIPPS2 build 153 shared UDPFS enumeration](https://github.com/akilluminati47/RIPPS2/blob/main/elf/patches/0153-ripps2-udpfs-shared-enumeration.patch)
-- [RIPPS2 UDPFS performance notes](https://github.com/akilluminati47/RIPPS2/blob/main/docs/udpfs-compatibility.md)
-
-Thanks to **akilluminati47 and RIPPS2 contributors** for the upstream performance techniques referenced here. RiptOPL implements these independently using its existing scanners and asset callbacks. The upstream emulator timings are not measurements of RiptOPL or a physical-console guarantee.
+Credit to **[akilluminati47](https://gitlab.com/akilluminati247)** for the snapshot caching and shared UDPFS enumeration ideas referenced here. RiptOPL implements these independently using its existing scanners and asset callbacks. Emulator timings are not measurements of RiptOPL or a physical-console guarantee.

@@ -341,7 +341,7 @@ translations:
   LNG_NOTIFICATION: Språk inläst från %s
   PARTITION_NOTIFICATION: Partitionen %s monterad.
   HINT_NEUTRINO_AUTO_ELF: Skickar spelets start-ELF till Neutrino för att slå upp konfiguration per titel. På som standard; ett manuellt inställt Boot ELF-alternativ går före.
-  HINT_POPSTARTER_PATH: Var POPSTARTER.ELF finns. Lämnas det tomt fyller RIPPS2 i en som den hittar på en enhet; skriv över för att använda en annan, som usb:/POPS/POPSTARTER.ELF
+  HINT_POPSTARTER_PATH: Var POPSTARTER.ELF finns. Lämnas det tomt fyller RiptOPL i en som den hittar på en enhet; skriv över för att använda en annan, som usb:/POPS/POPSTARTER.ELF
   NEUTRINO_ARGS_TOO_LONG: Neutrino-argumenten är längre än vad som kan sparas. Korta ett fält innan du sparar.
   NEUTRINO_LAUNCH_ARGS_OVERFLOW: Neutrinos startargument överskrider den säkra gränsen. Korta de globala argumenten eller spelets argument.
   NEUTRINO_AUTO_ELF: Automatisk Boot ELF (-elf)
@@ -627,16 +627,16 @@ translations:
   HINT_COVERFLOW_COUNT: Hur många omslag RIPFLOW visar på varje sida om det valda.
   HINT_COVERFLOW_SCALE: Hur stort RIPFLOW ritar det valda omslaget jämfört med de andra.
   HINT_COVERFLOW_ANIM: Hur snabbt omslagen glider när du rör dig längs flödet.
-  HINT_NARGS_QB: 'Quick Boot: hoppar över Neutrinos egen startskärm. På här skickas den för varje spel; av skickar RIPPS2 den ändå själv för USB-, iLink- och nätverksspel, där den behövs.'
+  HINT_NARGS_QB: 'Quick Boot: hoppar över Neutrinos egen startskärm. På här skickas den för varje spel; av skickar RiptOPL den ändå själv för USB-, iLink- och nätverksspel, där den behövs.'
   HINT_NARGS_DBC: 'Felsökningsfärger: Neutrino fyller skärmen med en färg vid varje laddningssteg, så ett foto visar var ett spel stannar.'
-  HINT_NARGS_LOGO: Visar PS2-loggan före spelet (en andra omstart av IOP, som vissa iLink-enheter behöver). Av här följer RIPPS2 Spelstart > PS2-logga och skickar den aldrig för MMCE- eller nätverksspel.
+  HINT_NARGS_LOGO: Visar PS2-loggan före spelet (en andra omstart av IOP, som vissa iLink-enheter behöver). Av här följer RiptOPL Spelstart > PS2-logga och skickar den aldrig för MMCE- eller nätverksspel.
   HINT_NARGS_CWD: 'Mappen som spelet ser som sin egen. Tom: Neutrinos standard.'
   HINT_NARGS_CFG: 'En egen Neutrino-konfigurationsfil (-cfg). Tom: Neutrinos.'
   HINT_NARGS_ELF: 'Startar den här ELF:en i stället för startfilen som skivan anger. Tom: spelets egen.'
   HINT_NARGS_ATA0: En HDD-avbild som Neutrino monterar som konsolens interna HDD, för spel som använder HDD:n (-ata0).
   HINT_NARGS_ATA0ID: ID-filen som hör till den HDD-avbilden (-ata0id).
   HINT_NARGS_ATA1: En andra HDD-avbild (-ata1).
-  HINT_NARGS_EXTRA: Andra Neutrino-flaggor, åtskilda med mellanslag, skickade efter allt ovan. RIPPS2 lägger alltid till -bsd och -dvd för spelets enhet och ISO, -mc0 och -mc1 för dess VMC:er, -gsm för dess videoläge och spelets egna kompatibilitetslägen. En flagga med en egen rad ovan (som -logo) flyttas till den raden när du sparar och skickas fortfarande.
+  HINT_NARGS_EXTRA: Andra Neutrino-flaggor, åtskilda med mellanslag, skickade efter allt ovan. RiptOPL lägger alltid till -bsd och -dvd för spelets enhet och ISO, -mc0 och -mc1 för dess VMC:er, -gsm för dess videoläge och spelets egna kompatibilitetslägen. En flagga med en egen rad ovan (som -logo) flyttas till den raden när du sparar och skickas fortfarande.
   NETBOOT_RESTART_NOW: Nätverksprotokollet ändras efter en omstart. Spara inställningarna och starta om OPL nu?
   HINT_GSM_DEFAULTS_BUTTON: Videolägesfixar som varje spel får, om det inte har egna GSM-inställningar.
   HINT_MMCE_SETTINGS_BUTTON: Plats, IGR bootcard, GameID och timingalternativ för MMCE.

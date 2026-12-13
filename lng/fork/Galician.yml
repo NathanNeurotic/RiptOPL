@@ -63,7 +63,7 @@ translations:
   HINT_NEUTRINO_GSM_COMP: Corrección de campos para xogos que tremen ou se rachan cun modo de vídeo de Neutrino forzado. Precisa un modo de vídeo de Neutrino definido.
   HINT_NEUTRINO_VIDEO: Forza o modo de vídeo de saída GS de Neutrino (-gsm). Desactivado mantén o predeterminado do xogo.
   HINT_POPSTARTER_DEVICE: Dispositivo que contén POPS/POPSTARTER.ELF para iniciar VCD de PS1. Predeterminado = dispositivo de arranque (cwd) e despois o propio dispositivo do VCD. Dispositivo do xogo = só o dispositivo do VCD. Personalizado mostra unha ruta de texto libre.
-  HINT_POPSTARTER_PATH: Onde está POPSTARTER.ELF. Se queda baleiro, RIPPS2 enche un que atope nunha unidade; escriba enriba para usar outro, como usb:/POPS/POPSTARTER.ELF
+  HINT_POPSTARTER_PATH: Onde está POPSTARTER.ELF. Se queda baleiro, RiptOPL enche un que atope nunha unidade; escriba enriba para usar outro, como usb:/POPS/POPSTARTER.ELF
   HINT_POPS_IMPORT: Le IPCONFIG.DAT e SMBCONFIG.DAT de POPSTARTER do cartafol POPS do recurso SMB conectado. Non se escribe nada ata que confirme con Aceptar.
   HINT_POPS_PORT: Porto SMB no servidor; 445 é o predeterminado. Déixeo en 0 (ou 445) para un recurso normal; use 139 para servidores SMB1 antigos.
   HINT_RUMBLE: Vibración curta ao mover o cursor, confirmar ou volver; precisa un DualShock en modo analóxico
@@ -84,7 +84,7 @@ translations:
   NARGS_ATA0: Imaxe ATA0 (-ata0)
   NARGS_ATA0ID: ID ATA0 (-ata0id)
   NARGS_ATA1: Imaxe ATA1 (-ata1)
-  NARGS_AUTO_NOTE: 'RIPPS2 engade el mesmo a unidade, o ISO, os VMC e o modo de vídeo: vexa a axuda de cada fila'
+  NARGS_AUTO_NOTE: 'RiptOPL engade el mesmo a unidade, o ISO, os VMC e o modo de vídeo: vexa a axuda de cada fila'
   NARGS_CFG: Configuración (-cfg)
   NARGS_CWD: Cartafol de traballo (-cwd)
   NARGS_DBC: Cores de depuración (-dbc)
@@ -528,16 +528,16 @@ translations:
   HINT_COVERFLOW_COUNT: Cantas portadas mostra RIPFLOW a cada lado da escollida.
   HINT_COVERFLOW_SCALE: Que tamaño debuxa RIPFLOW a portada escollida fronte ás outras.
   HINT_COVERFLOW_ANIM: Que rápido esvaran as portadas ao moverse polo fluxo.
-  HINT_NARGS_QB: 'Arranque rápido: salta a pantalla de inicio propia de Neutrino. Activado aquí, envíase para cada xogo; desactivado, RIPPS2 envíao igualmente pola súa conta para xogos USB, iLink e de rede, onde se precisa.'
+  HINT_NARGS_QB: 'Arranque rápido: salta a pantalla de inicio propia de Neutrino. Activado aquí, envíase para cada xogo; desactivado, RiptOPL envíao igualmente pola súa conta para xogos USB, iLink e de rede, onde se precisa.'
   HINT_NARGS_DBC: 'Cores de depuración: Neutrino enche a pantalla dunha cor en cada paso de carga, así que unha foto mostra onde se detén un xogo.'
-  HINT_NARGS_LOGO: Mostra o logo de PS2 antes do xogo (un segundo reinicio do IOP, que precisan algunhas unidades iLink). Desactivado aquí, RIPPS2 segue Inicio de xogos > Logo de PS2, e nunca o envía para xogos MMCE ou de rede.
+  HINT_NARGS_LOGO: Mostra o logo de PS2 antes do xogo (un segundo reinicio do IOP, que precisan algunhas unidades iLink). Desactivado aquí, RiptOPL segue Inicio de xogos > Logo de PS2, e nunca o envía para xogos MMCE ou de rede.
   HINT_NARGS_CWD: 'O cartafol que o xogo ve como propio. Baleiro: o predeterminado de Neutrino.'
   HINT_NARGS_CFG: 'Un ficheiro de configuración de Neutrino propio (-cfg). Baleiro: o de Neutrino.'
   HINT_NARGS_ELF: 'Inicia este ELF en vez do ficheiro de arranque que indica o disco. Baleiro: o do propio xogo.'
   HINT_NARGS_ATA0: Unha imaxe de HDD que Neutrino monta como HDD interno da consola, para xogos que usan o HDD (-ata0).
   HINT_NARGS_ATA0ID: O ficheiro de ID que acompaña esa imaxe de HDD (-ata0id).
   HINT_NARGS_ATA1: Unha segunda imaxe de HDD (-ata1).
-  HINT_NARGS_EXTRA: Outras marcas de Neutrino, separadas por espazos, enviadas despois de todo o de arriba. RIPPS2 engade sempre -bsd e -dvd para a unidade e o ISO do xogo, -mc0 e -mc1 para os seus VMC, -gsm para o seu modo de vídeo, e os modos de compatibilidade propios do xogo. Unha marca con fila propia arriba (como -logo) pasa a esa fila ao gardar, e envíase igualmente.
+  HINT_NARGS_EXTRA: Outras marcas de Neutrino, separadas por espazos, enviadas despois de todo o de arriba. RiptOPL engade sempre -bsd e -dvd para a unidade e o ISO do xogo, -mc0 e -mc1 para os seus VMC, -gsm para o seu modo de vídeo, e os modos de compatibilidade propios do xogo. Unha marca con fila propia arriba (como -logo) pasa a esa fila ao gardar, e envíase igualmente.
   NETBOOT_RESTART_NOW: O protocolo de rede cambia tras un reinicio. Gardar a configuración e reiniciar OPL agora?
   HINT_GSM_DEFAULTS_BUTTON: Correccións de modo de vídeo que recibe cada xogo salvo que teña a súa propia configuración GSM.
   HINT_MMCE_SETTINGS_BUTTON: Opcións de ranura, tarxeta de arranque IGR, GameID e sincronización para MMCE.

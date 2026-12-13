@@ -346,7 +346,7 @@ translations:
   PERGAME_SETTINGS: Matag dula
   FORUM_DETAILS: 'Mga forum sa suporta:'
   HINT_NEUTRINO_AUTO_ELF: Ipasa sa Neutrino ang boot ELF sa dula aron pangitaon ang config sa matag title. Naka-on isip default; mas una ang Boot ELF option nga gi-set nga mano-mano.
-  HINT_POPSTARTER_PATH: Kung asa ang POPSTARTER.ELF. Kung biyaan nga blangko, pun-on kini sa RIPPS2 og usa nga makit-an niini sa drive; i-type ang lain aron gamiton kana, sama sa usb:/POPS/POPSTARTER.ELF
+  HINT_POPSTARTER_PATH: Kung asa ang POPSTARTER.ELF. Kung biyaan nga blangko, pun-on kini sa RiptOPL og usa nga makit-an niini sa drive; i-type ang lain aron gamiton kana, sama sa usb:/POPS/POPSTARTER.ELF
   NEUTRINO_ARGS_TOO_LONG: Molapas ang mga Neutrino argument sa gitas-on nga ma-save. Paminusi ang usa ka field sa dili pa mag-save.
   NEUTRINO_LAUNCH_ARGS_OVERFLOW: Molapas sa luwas nga limitasyon ang mga Neutrino launch argument. Paminusi ang global o game argument.
   NEUTRINO_AUTO_ELF: Awtomatikong Boot ELF (-elf)
@@ -634,16 +634,16 @@ translations:
   HINT_COVERFLOW_COUNT: Pila ka cover ang gipakita sa RIPFLOW sa matag kilid sa gipili.
   HINT_COVERFLOW_SCALE: Unsa kadako gidrowing sa RIPFLOW ang gipiling cover kumpara sa uban.
   HINT_COVERFLOW_ANIM: Unsa kapaspas mo-slide ang mga cover samtang naglihok ka sa flow.
-  HINT_NARGS_QB: 'Quick Boot: laktawan ang kaugalingong start-up screen sa Neutrino. Kung naka-on dinhi, ipadala kini sa matag dula; kung naka-off, ipadala gihapon kini sa RIPPS2 alang sa USB, iLink ug network nga dula, diin kini kinahanglan.'
+  HINT_NARGS_QB: 'Quick Boot: laktawan ang kaugalingong start-up screen sa Neutrino. Kung naka-on dinhi, ipadala kini sa matag dula; kung naka-off, ipadala gihapon kini sa RiptOPL alang sa USB, iLink ug network nga dula, diin kini kinahanglan.'
   HINT_NARGS_DBC: 'Debug Colors: pun-on sa Neutrino ang screen og kolor sa matag lakang sa pag-load, mao nga makita sa litrato kung asa mihunong ang dula.'
-  HINT_NARGS_LOGO: Ipakita ang PS2 logo sa dili pa ang dula (ikaduhang IOP reboot, nga kinahanglan sa pipila ka iLink drive). Kung naka-off dinhi, sundan sa RIPPS2 ang Game Launching > PS2 Logo, ug dili gyud kini ipadala alang sa MMCE o network nga dula.
+  HINT_NARGS_LOGO: Ipakita ang PS2 logo sa dili pa ang dula (ikaduhang IOP reboot, nga kinahanglan sa pipila ka iLink drive). Kung naka-off dinhi, sundan sa RiptOPL ang Game Launching > PS2 Logo, ug dili gyud kini ipadala alang sa MMCE o network nga dula.
   HINT_NARGS_CWD: 'Ang folder nga makita sa dula isip iyaha. Blangko: default sa Neutrino.'
   HINT_NARGS_CFG: 'Imong kaugalingong Neutrino config file (-cfg). Blangko: ang sa Neutrino.'
   HINT_NARGS_ELF: 'Sugdan kining ELF puli sa boot file nga ginganlan sa disc. Blangko: ang sa dula mismo.'
   HINT_NARGS_ATA0: HDD image nga i-mount sa Neutrino isip internal HDD sa console, alang sa mga dula nga mogamit sa HDD (-ata0).
   HINT_NARGS_ATA0ID: Ang ID file nga kauban niadtong HDD image (-ata0id).
   HINT_NARGS_ATA1: Ikaduhang HDD image (-ata1).
-  HINT_NARGS_EXTRA: Ubang Neutrino flag, gibulag sa espasyo, nga ipadala human sa tanan sa ibabaw. Kanunay idugang sa RIPPS2 ang -bsd ug -dvd alang sa drive ug ISO sa dula, -mc0 ug -mc1 alang sa mga VMC niini, -gsm alang sa video mode niini, ug ang kaugalingong compatibility mode sa dula. Ang flag nga adunay kaugalingong row sa ibabaw (sama sa -logo) mobalhin sa maong row sa pag-save, ug ipadala gihapon.
+  HINT_NARGS_EXTRA: Ubang Neutrino flag, gibulag sa espasyo, nga ipadala human sa tanan sa ibabaw. Kanunay idugang sa RiptOPL ang -bsd ug -dvd alang sa drive ug ISO sa dula, -mc0 ug -mc1 alang sa mga VMC niini, -gsm alang sa video mode niini, ug ang kaugalingong compatibility mode sa dula. Ang flag nga adunay kaugalingong row sa ibabaw (sama sa -logo) mobalhin sa maong row sa pag-save, ug ipadala gihapon.
   NETBOOT_RESTART_NOW: Mausab ang network protocol human sa restart. I-save ang settings ug i-restart ang OPL karon?
   HINT_GSM_DEFAULTS_BUTTON: Mga ayo sa video mode nga makuha sa matag dula gawas kung adunay kaugalingong GSM settings.
   HINT_MMCE_SETTINGS_BUTTON: Mga opsyon sa slot, IGR bootcard, GameID ug timing alang sa MMCE.
