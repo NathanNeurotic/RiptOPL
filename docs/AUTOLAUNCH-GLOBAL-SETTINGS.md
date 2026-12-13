@@ -34,6 +34,14 @@ RiptOPL then loads only the internal HDD (ATA) driver and skips USB, iLink and M
 game starts sooner. Use it only when the game and the settings are on the internal exFAT drive.
 `bdm` still loads every BDM driver, as before. (Suggested by CosmicScale.)
 
+## MMCE memory cards
+
+The `ata`, `bdm` and `mini` launch modes use the same **Send GameID on Launch**
+and **IGR Bootcard Slot(s)** settings as the menu. GameID is off by default.
+Select the physical slot under **Game Sources -> MMCE Settings** and save before
+launching from an external menu. An MMCE game library is not required.
+The barcode setting for Pixel FX is independent.
+
 ## The disk layout
 
 PSBBN's installer builds an **"APA-Jail"** disk. Sector 0 is a valid, checksummed APA header

@@ -900,6 +900,19 @@ static int neutrinoArgActiveValue(const char *extraArgs, const char *flag, char 
     return found;
 }
 
+// Reuse the argv parser's precedence, disabled tokens and --b boundary. Only the
+// device prefix of -cwd and the presence of a nonempty -mcN value matter here.
+int sysNeutrinoCardArgs(const char *extraArgs, char *cwd, int size)
+{
+    char value[2];
+    if (!neutrinoArgActiveValue(extraArgs, "-cwd=", cwd, size))
+        cwd[0] = '\0';
+    int mask = neutrinoArgActiveValue(extraArgs, "-mc0=", value, sizeof(value));
+    if (neutrinoArgActiveValue(extraArgs, "-mc1=", value, sizeof(value)))
+        mask |= 2;
+    return mask;
+}
+
 // Where Neutrino will look for -cfg=NEUTRINO_CHEAT_CFG: config/ under its working directory -- the -cwd=
 // the user forwards, else the folder holding neutrino.elf, which is what sysRunNeutrinoLaunch passes --
 // or that directory itself in the flat layout, which Neutrino falls back to when config/system.toml is

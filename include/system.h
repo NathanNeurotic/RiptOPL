@@ -91,6 +91,8 @@ int sysNeutrinoSmbPreflight(const char *neutrinoPath, const neutrino_smb_args_t 
 // over nothing. 0 = launch; <0 = the user chose to stay in the menu. Callers go through
 // sbNeutrinoHandCheats, which reads the codes from the cheat engine.
 int sysNeutrinoHandCheats(const char *startup, const char *neutrinoPath, const char *extraArgs, const u32 *list, int pairs);
+// Get the VMC slot mask and working directory from active global and per-game arguments.
+int sysNeutrinoCardArgs(const char *extraArgs, char *cwd, int size);
 // The folder Neutrino runs in and loads its modules from: the effective -cwd= (global, then the per-game
 // args), else the folder holding neutrino.elf. 0 = dir is set, -1 = none.
 int sysNeutrinoWorkDir(const char *neutrinoPath, const char *extraArgs, char *dir, int size);
@@ -151,7 +153,7 @@ void sysLaunchMark(unsigned int bgr);
 void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdvdman_irx, void **cdvdman_irx, int size_mcemu_irx, void **mcemu_irx, int EnablePS2Logo, unsigned int compatflags, const char *discBootPath = nullptr);
 #endif
 // Write the OSD history record now instead of in sysLaunchLoaderElf (a launch path whose device reacts to the write).
-int sysAddHistoryRecord(const char *filename); // 1 when a record was written
+int sysAddHistoryRecord(const char *filename); // 1 when attempted, even on error (suppress a late retry)
 
 int sysLoadModuleBuffer(void *buffer, int size, int argc, char *argv);
 int sysCheckMC(void);

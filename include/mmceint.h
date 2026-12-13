@@ -61,7 +61,7 @@ public:
     void armGameIDTransport();
     // Push the selected game's disc id to eligible present card(s) for per-game folder switching.
     // 1 = settled, 0 = not sent, -1 = sent to at least one slot but unconfirmed.
-    int sendGameID(const char *startup, const char *protectMcPath, int vmcSlotMask);
+    int sendGameID(const char *startup, const char *protectMcPath, int vmcSlotMask, const char *extraArgs);
     // Bounded post-GameID settle for cross-device launches sharing SIO2 with the MMCE (MX4SIO, S7):
     // 0 = settled, -1 = expired. Never blocks the launch.
     int gameIdSettle(int timeoutMs);

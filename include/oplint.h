@@ -23,6 +23,7 @@ void resolveBootDirToMass(void);
 void restoreUpdateBootDevice(void);
 int tryAlternateDevice(int types);
 void configReadNeutrinoGlobals(config_set_t *configOPL);
+void configReadMmceSlots(config_set_t *configOPL);
 void configReadRA(config_set_t *configOPL);      // RA settings, shared with Auto Loading
 void configReadNetwork(config_set_t *configNet); // network settings, shared with Auto Loading
 void normalizeMcPath(char *path, size_t size);   // "mc1:" / "mc1:X" -> "mc1:/" / "mc1:/X"

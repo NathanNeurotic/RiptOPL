@@ -119,8 +119,8 @@ constexpr Setting kSettings[] = {
     intSetting(CONFIG_OPL_LITE_START_MODE, &gLiteStartMode, START_MODE_DISABLED), // the user turns it on
 #endif
     intSetting(CONFIG_OPL_MMCE_SLOT, &gMMCESlot, 2), // Default to first Auto slot
-    intSetting(CONFIG_OPL_MMCEIGR_SLOT, &gMMCEIGRSlot, 3),
-    intSetting(CONFIG_OPL_MMCE_GAMEID, &gMMCEEnableGameID, 0),
+    intSetting(CONFIG_OPL_MMCEIGR_SLOT, &gMMCEIGRSlot, LITE_HAS_MMCE_TOOLS ? 3 : 0, /*loadPlain=*/false),
+    intSetting(CONFIG_OPL_MMCE_GAMEID, &gMMCEEnableGameID, 0, /*loadPlain=*/false),
     intSetting(CONFIG_OPL_MMCE_WAIT_CYCLES, &gMMCEAckWaitCycles, 5),
     intSetting(CONFIG_OPL_MMCE_USE_ALARMS, &gMMCEUseAlarms, 1),
     intSetting(CONFIG_OPL_BDM_CACHE, &bdmCacheSize, 16),

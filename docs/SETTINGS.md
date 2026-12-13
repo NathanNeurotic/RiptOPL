@@ -82,9 +82,17 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
 **MMCE Settings** covers IGR Bootcard Slot(s) (`mmceigr_slot`), Send GameID on Launch
 (`mmce_gameid`), ACK wait cycles (`mmce_wait_cycles`), use alarms (`mmce_use_alarms`)
 and MMCE Prefix Path (`mmce_prefix`). Each detected MMCE has its own library page.
-Set **Send GameID on Launch** to **0** for the card in physical Slot 1, **1** for Slot 2,
-**Both** for both cards or **Off**. This setting selects the save-card targets independently
-of the game source.
+Choose **Slot 1** (`mmce0:`), **Slot 2** (`mmce1:`), **Both** or **Off** for each action.
+**Send GameID on Launch** selects the physical cards to notify when starting a game,
+including direct game launches from PSBBN. **IGR Bootcard Slot(s)** selects the cards
+to return to their boot card on an OPL-core reset. A Neutrino software VMC reserves
+its slot and suppresses the direct GameID command for that slot. This includes
+active `-mc0=` and `-mc1=` paths in Extra Args. A loader or working directory
+(`-cwd=`) on `mc0:` or `mc1:` also protects that slot.
+
+The Pixel FX GameID barcode controls display profiles. Some cards also detect games
+by watching the PS2 history file on the first formatted card. That can switch a card
+even when **Send GameID on Launch** is **Off**.
 
 ## General & System
 

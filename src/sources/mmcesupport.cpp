@@ -115,6 +115,8 @@ static int mmceLacksBusyQuery(const char *device)
 // coming back before the game's files are opened on it), and the wait's last frame left standing reads as a freeze.
 static int mmceStartPressed(int *latch)
 {
+    if (gAutoLaunchGame || gAutoLaunchBDMGame) // no pads or renderer during mini startup
+        return 0;
     if (*latch)
         return 1;
     readPads();
@@ -139,7 +141,7 @@ static void mmceSleepReadingStart(int us, int *latch)
     }
 }
 
-int MmceSupport::sendGameID(const char *startup, const char *protectMcPath, int vmcSlotMask)
+int MmceSupport::sendGameID(const char *startup, const char *protectMcPath, int vmcSlotMask, const char *extraArgs)
 {
     gameIdTargetMask = 0; // no stale targets: only sends made by THIS call may be settled against
     gameIdSwitchSeenMask = 0;
@@ -156,22 +158,31 @@ int MmceSupport::sendGameID(const char *startup, const char *protectMcPath, int 
         return 0;
 
     // Δ4 (NHDDL parity): do NOT self-arm the transport here. Arming happens at menu/settings time
-    // (mmceArmGameIDTransport). If the module is not resident by launch time, skip gracefully.
+    // (mmceArmGameIDTransport) or in miniInit. If the module is not resident by launch time, skip gracefully.
     if (!modLoaded) {
-        LOG("MMCE GameID: transport not armed -- skipping (menu-time arm failed or pending)\n");
+        LOG("MMCE GameID: transport not armed -- skipping\n");
+        diagLog("gameid %s: driver unavailable", startup);
         return 0;
     }
+
+    char cwdDevice[7] = {}; // "mmceN:" and terminator
+    if (extraArgs != NULL)
+        vmcSlotMask |= sysNeutrinoCardArgs(extraArgs, cwdDevice, sizeof(cwdDevice));
 
     for (int slot = 0; slot < MMCE_MODE_COUNT; slot++) {
         if (!((allowedMask >> slot) & 1))
             continue;
         if ((vmcSlotMask >> slot) & 1) {
             LOG("MMCE GameID: slot %d covered by a -mc%d VMC arg -- not switching that card\n", slot, slot);
+            diagLog("gameid %s: -mc%d VMC owns slot %d", startup, slot, slot + 1);
             continue;
         }
         const char *mmceDevice = (slot == 0) ? "mmce0:/" : "mmce1:/";
-        if (fileXioDevctl(mmceDevice, 0x1, NULL, 0, NULL, 0) == -1)
-            continue; // no card in this slot
+        const int ping = fileXioDevctl(mmceDevice, 0x1, NULL, 0, NULL, 0);
+        if (ping < 0) {
+            diagLog("gameid %s (%s): ping failed %d", startup, mmceDevice, ping);
+            continue;
+        }
 
         // NHDDL-parity guard (#51): never switch the per-game card on a slot whose EMULATED memory
         // card (mcN:) holds the neutrino.elf we are about to load. Skip only this slot so the other
@@ -179,13 +190,23 @@ int MmceSupport::sendGameID(const char *startup, const char *protectMcPath, int 
         if (protectMcPath != NULL && protectMcPath[0] != '\0') {
             const char *mc = (slot == 0) ? "mc0:" : "mc1:";
             if (!strncmp(protectMcPath, mc, strlen(mc))) {
-                host::ui().warning(_l(_STR_MMCE_GAMEID_NEUTRINO_SKIP), 6);
+                diagLog("gameid %s: protecting %s", startup, mc);
+                if (!gAutoLaunchGame && !gAutoLaunchBDMGame)
+                    host::ui().warning(_l(_STR_MMCE_GAMEID_NEUTRINO_SKIP), 6);
                 continue;
             }
         }
 
-        if (fileXioDevctl(mmceDevice, 0x8, (void *)startup, (strlen(startup) + 1), NULL, 0) < 0)
+        if (!strncmp(cwdDevice, slot == 0 ? "mc0:" : "mc1:", 4)) {
+            diagLog("gameid %s: protecting -cwd on slot %d", startup, slot + 1);
             continue;
+        }
+
+        const int sent = fileXioDevctl(mmceDevice, 0x8, (void *)startup, (strlen(startup) + 1), NULL, 0);
+        if (sent < 0) {
+            diagLog("gameid %s (%s): send failed %d", startup, mmceDevice, sent);
+            continue;
+        }
 
         gameIdTargetMask |= (1 << slot);
         diagLog("gameid %s (%s): sent", startup, mmceDevice);
@@ -193,7 +214,7 @@ int MmceSupport::sendGameID(const char *startup, const char *protectMcPath, int 
         // Neutrino loads from this card's own file system (mmceN:) next: wait the switch out so neutrino.elf and
         // its modules are not read while the card swaps. Bounded (the switch window, then the card-ready wait).
         // START ends this wait only: the caller's own look (waitSwapDone) still waits if the card is silent or busy.
-        if (protectMcPath != NULL && !strncmp(protectMcPath, mmceDevice, 5) &&
+        if (((protectMcPath != NULL && !strncmp(protectMcPath, mmceDevice, 5)) || !strncmp(cwdDevice, mmceDevice, 6)) &&
             waitHistorySwitch(mmceDevice, "Game ID, Neutrino on this card")) {
             gameIdSwitchSeenMask |= (1 << slot);
             settleDeviceFs(mmceDevice);
@@ -242,17 +263,19 @@ int MmceSupport::waitCardReady(const char *device, int *start)
             diagLog("mmce: the game's card still busy after %d s; launching", seconds);
             return 0;
         }
-        snprintf(line, sizeof(line), _l(_STR_MMCE_GAMEID_CARD_WAIT), seconds);
-        host::ui().renderTextScreen(line);
+        if (!gAutoLaunchGame && !gAutoLaunchBDMGame) {
+            snprintf(line, sizeof(line), _l(_STR_MMCE_GAMEID_CARD_WAIT), seconds);
+            host::ui().renderTextScreen(line);
+        }
         mmceSleepReadingStart(MMCE_CARD_READY_POLL_US, start);
     }
     diagLog("mmce: the game's card ready after %d ms", polls * MMCE_CARD_READY_POLL_US / 1000);
     return 1;
 }
 
-int mmceSendGameID(const char *startup, const char *protectMcPath, int vmcSlotMask)
+int mmceSendGameID(const char *startup, const char *protectMcPath, int vmcSlotMask, const char *extraArgs)
 {
-    return gMmceSupport.sendGameID(startup, protectMcPath, vmcSlotMask);
+    return gMmceSupport.sendGameID(startup, protectMcPath, vmcSlotMask, extraArgs);
 }
 
 // For a launch whose GAME lives on the card that was just told to switch (the native MMCE path and the
@@ -667,6 +690,7 @@ void MmceSupport::armGameIDTransport(void)
     // Post-load marker (#254): the boot arm runs right after GUI_INIT_DONE; a serial log that
     // shows the arm begin without this completion line localizes a wedge to the mmceman load.
     LOG("MMCESUPPORT GameID transport armed\n");
+    diagLog("gameid: driver %s", modLoaded ? "ready" : "load failed");
 }
 
 void mmceArmGameIDTransport(void)
@@ -1351,7 +1375,7 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
         return;
     }
     if (game != NULL) {
-        diagLog("launch: %s (%s) from MMCE slot %d, Game ID %s", game->name, game->startup, slot->slotIndex, mmceGameIdModeLabel(gMMCEEnableGameID));
+        diagLog("launch: %s (%s) from MMCE slot %d, Game ID %s", game->name, game->startup, slot->slotIndex + 1, mmceGameIdModeLabel(gMMCEEnableGameID));
         diagSaveBeforeLaunch();
     }
 
@@ -1549,7 +1573,7 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
         }
         sysNeutrinoWarnPadEmu(configSet);
         int gameIdSwitched = mmceSendGameID(game->startup, neutrinoPath,
-                                            (neutrinoVmc.arg[0][0] ? 1 : 0) | (neutrinoVmc.arg[1][0] ? 2 : 0));
+                                            (neutrinoVmc.arg[0][0] ? 1 : 0) | (neutrinoVmc.arg[1][0] ? 2 : 0), neutrinoExtraArgs);
         if (gameIdSwitched < 0)
             gMmceSupport.waitSwapDone("unconfirmed switch");
         if (gameIdSwitched)

@@ -224,6 +224,7 @@ mmce_program = r'''
 #define _STR_PLEASE_WAIT 1
 #define MMCE_MODE_COUNT 2
 ''' + defines + r'''
+static int gAutoLaunchGame, gAutoLaunchBDMGame;
 static int script[512], scriptLen, calls, startPressed, slept, rendered, acked, noBusyQuery, asked[2], lastAsked = -1;
 /* The script is the card's state over time, read by the busy query (0x2). The presence probe (0x1) reads the
    same state: a card whose next busy answer is -1 is silent for everything, so presence fails too and uses
@@ -376,6 +377,16 @@ int main(void)
     const int idleThenBusy[] = {0, 0, 1, 1, 0};
     memcpy(script, idleThenBusy, sizeof(idleThenBusy)); scriptLen = 5; calls = 0;
     waitHistorySwitch("mmce0:/", "test"); assert(calls == 5);           /* the switch began (busy): waited out */
+    /* Direct launches keep the busy wait without reading the pad or drawing a GUI. */
+    for (int hdd = 0; hdd < 2; ++hdd) {
+        gAutoLaunchBDMGame = !hdd;
+        gAutoLaunchGame = hdd;
+        calls = rendered = 0;
+        startPressed = 1;
+        assert(waitHistorySwitch("mmce0:/", "test") == 1 && calls == 5);
+        assert(!rendered && startPressed == 1);
+    }
+    startPressed = gAutoLaunchBDMGame = gAutoLaunchGame = 0;
     const int idleThenSilent[] = {0, -1, -1, -1, -1, 1, 0}; /* the presence probe reads the 4th silent slot */
     memcpy(script, idleThenSilent, sizeof(idleThenSilent)); scriptLen = 7; calls = 0;
     waitHistorySwitch("mmce0:/", "test"); assert(calls == 7);           /* the switch began (silence), then loading: waited out */

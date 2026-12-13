@@ -175,7 +175,7 @@ int main(void)
     assert(slurp(path, file, sizeof(file)) > DIAG_SIZE);
     assert(!strncmp(file, "RiptOPL test diagnostics, ", 26));
     assert(strstr(file, "longest run of missed pad reads: 7 polls; of empty reads: 3 polls\r\n"));
-    assert(strstr(file, "MMCE: Game ID slot 0\r\n") && strstr(file, "(the oldest lines have rolled out of the log)"));
+    assert(strstr(file, "MMCE: Game ID Slot 1\r\n") && strstr(file, "(the oldest lines have rolled out of the log)"));
     assert(strstr(file, "line 1999\r\n"));
     assert(!strstr(file, "Recent log\r\n"));
 

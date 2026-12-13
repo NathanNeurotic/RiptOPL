@@ -20,6 +20,7 @@
 #include <libmc-common.h>
 
 #include "include/util.h"
+#include "include/diaglog.h"
 #include "include/OSDHistory.h"
 
 /*  The OSDs have this weird bug whereby the size of the icon file is hardcoded to 1776 bytes... even though that is way too long!
@@ -40,6 +41,8 @@ static int CreateSystemDataFolder(const char *path, char FolderRegionLetter)
 
     sprintf(fullpath, "%s/icon.sys", path);
     if ((fd = open(fullpath, O_RDONLY)) < 0) {
+        if (errno != ENOENT)
+            return -EIO;
         mkdir(path, 0777);
         if ((fd = open(fullpath, O_CREAT | O_TRUNC | O_WRONLY)) >= 0) {
             switch (FolderRegionLetter) {
@@ -57,7 +60,8 @@ static int CreateSystemDataFolder(const char *path, char FolderRegionLetter)
                     break;
             }
             result = write(fd, icon, size) == size ? 0 : -EIO; // Yes, just let it write past the end of the icon. Read the comment above.
-            close(fd);
+            if (close(fd) < 0)
+                result = -EIO;
         } else
             result = fd;
     } else {
@@ -74,12 +78,12 @@ static int LoadHistoryFile(const char *path, struct HistoryEntry *HistoryEntries
     int fd, result;
 
     sprintf(fullpath, "%s/history", path);
-    if ((fd = open(fullpath, O_RDONLY)) >= 0) {
-        result = read(fd, HistoryEntries, MAX_HISTORY_ENTRIES * sizeof(struct HistoryEntry)) == (MAX_HISTORY_ENTRIES * sizeof(struct HistoryEntry)) ? 0 : -EIO;
-        close(fd);
-    } else
-        result = fd;
+    if ((fd = open(fullpath, O_RDONLY)) < 0)
+        return errno == ENOENT ? -ENOENT : -EIO;
 
+    result = read(fd, HistoryEntries, MAX_HISTORY_ENTRIES * sizeof(struct HistoryEntry)) == (MAX_HISTORY_ENTRIES * sizeof(struct HistoryEntry)) ? 0 : -EIO;
+    if (close(fd) < 0)
+        result = -EIO;
     return result;
 }
 
@@ -91,7 +95,8 @@ static int SaveHistoryFile(const char *path, const struct HistoryEntry *HistoryE
     sprintf(fullpath, "%s/history", path);
     if ((fd = open(fullpath, O_WRONLY | O_CREAT | O_TRUNC)) >= 0) {
         result = write(fd, HistoryEntries, MAX_HISTORY_ENTRIES * sizeof(struct HistoryEntry)) == (MAX_HISTORY_ENTRIES * sizeof(struct HistoryEntry)) ? 0 : -EIO;
-        close(fd);
+        if (close(fd) < 0)
+            result = -EIO;
     } else
         result = fd;
 
@@ -126,33 +131,31 @@ static u16 GetTimestamp(void)
 static int AddHistoryRecord(const char *name)
 {
     struct HistoryEntry HistoryEntries[MAX_HISTORY_ENTRIES], *NewEntry, OldHistoryEntry;
-    int i, value, LeastUsedRecord, LeastUsedRecordLaunchCount, LeastUsedRecordTimestamp, NewLaunchCount, result, mcType, format;
+    int i, value, LeastUsedRecord, LeastUsedRecordLaunchCount, LeastUsedRecordTimestamp, NewLaunchCount, result;
     u8 BlankSlotList[MAX_HISTORY_ENTRIES];
     int NumBlankSlots, NumSlotsUsed, IsNewRecord;
     char SystemRegionLetter;
     char path[32];
     DEBUG_PRINTF("OSDHistory@%s: starts\n", __func__);
 
-    for (i = 0; i < 2; i++) { // increase number of slots for mt (not sure how multi tap works haven’t looked at docs ie mc0 - mc4 ?)
-        mcGetInfo(i, 0, &mcType, NULL, &format);
-        mcSync(0, NULL, &result);
-        DEBUG_PRINTF("\tslot=%d, mctype=%d, format=%d\n", i, mcType, format);
-        if ((mcType == sceMcTypePS2) && (format == MC_FORMATTED))
+    for (i = 0; i < 2; i++) {
+        int mcType = 0, format = 0, cardResult = -EIO;
+        // A newly inserted formatted card returns -1. Ignore stale outputs on RPC failure.
+        if (mcGetInfo(i, 0, &mcType, NULL, &format) == 0 &&
+            mcSync(MC_WAIT, NULL, &cardResult) == 1 && cardResult >= -1 &&
+            mcType == sceMcTypePS2 && format == MC_FORMATTED)
             break;
     }
-
-    if ((mcType != sceMcTypePS2) || (format != MC_FORMATTED)) { // don't even waste time if there are no PS2 MC's
-        DEBUG_PRINTF("\tNo PS2 memory cards detected\n");
+    if (i == 2)
         return -1;
-    }
 
-    DEBUG_PRINTF("\tAdding history record '%s' for slot %d\n", name, i);
-
-
-    // For simplicity, create the data folder immediately if the history file does not exist (unlike the original).
     sprintf(path, "mc%d:/%s", i, GetSystemDataPath());
-    if ((result = LoadHistoryFile(path, HistoryEntries)) != 0) {
-        DEBUG_PRINTF("\tcan't load history file.\n");
+    diagLog("history %s: %s", name, path);
+    result = LoadHistoryFile(path, HistoryEntries);
+    if (result != 0) {
+        // A short read or transient error must never turn into a blank replacement history.
+        if (result != -ENOENT)
+            return result;
         SystemRegionLetter = GetSystemFolderLetter();
         if (SystemRegionLetter == 'R') { // @El_isra: R is the default prefix on OPL and FreeMcBoot code, however, no known ps2 uses this prefix for system folders. So skip creating a folder named like that
             DEBUG_PRINTF("\n\tERROR: SystemRegionLetter is R\n\n");
@@ -294,5 +297,7 @@ int AddHistoryRecordUsingFullPath(const char *path)
     char filename[17];
 
     GetBootFilename(path, filename);
-    return AddHistoryRecord(filename);
+    const int result = AddHistoryRecord(filename);
+    diagLog("history %s: result %d", filename, result);
+    return result;
 }

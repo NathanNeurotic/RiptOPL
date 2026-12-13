@@ -18,6 +18,7 @@
 #include "include/textures.h"
 #include "include/texcache.h"
 #include "include/ioman.h"
+#include "include/diaglog.h"
 #include "include/launchdiag.h" // UDPBD hang-triage stage markers (inert unless a udp launch arms them)
 #include "include/system.h"
 #include "include/nativevmc.h"
@@ -567,10 +568,14 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     // Same MX4SIO settle gate as the native leg below (CodeRabbit review of #248, vetted): a switch
     // still in flight through the IOP reboot can starve the SD enumeration on the shared SIO2.
     if (mmceSendGameID(game->startup, neutrinoPath,
-                       (neutrinoVmc.arg[0][0] ? 1 : 0) | (neutrinoVmc.arg[1][0] ? 2 : 0)) < 0 &&
+                       (neutrinoVmc.arg[0][0] ? 1 : 0) | (neutrinoVmc.arg[1][0] ? 2 : 0), neutrinoExtraArgs) < 0 &&
         bdmDriverIsMx4sio(bdmCurrentDriver)) {
-        if (mmceGameIdSettle(5000) < 0)
+        if (mmceGameIdSettle(5000) < 0 && !gAutoLaunchBDMGame)
             host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
+    }
+    if (gEnableDebug && !gAutoLaunchBDMGame && bdmDriverIsATA(bdmCurrentDriver)) {
+        diagLog("ATA Neutrino %s: %s", game->startup, neutrinoPath);
+        diagSaveBeforeLaunch();
     }
     if (gLaunchDiag)
         launchDiagMark(4);
@@ -1095,7 +1100,7 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     // up to 5 s; on expiry, warn and LAUNCH ANYWAY (the gate mitigates, never blocks -- and other
     // BDM transports don't share SIO2, so only the SDC leg pays it).
     if (mmceSendGameID(game->startup, NULL, 0) < 0 && bdmDriverIsMx4sio(bdmCurrentDriver)) {
-        if (mmceGameIdSettle(5000) < 0)
+        if (mmceGameIdSettle(5000) < 0 && !gAutoLaunchBDMGame)
             host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
     }
 

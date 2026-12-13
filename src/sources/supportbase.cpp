@@ -3461,7 +3461,7 @@ void sbAutoLaunchCheckRA(const char *path, const char *name, const char *ext, co
 // The OPL core writes the OSD history record on every launch (sysLaunchLoaderElf), and a memory card that
 // follows the history (SD2PSX's history tracker) switches to the game's card on that write. Neutrino writes none,
 // so a Neutrino launch left the card where it was whenever the Game ID send did not reach it (the setting off,
-// or an autolaunch, which never loads mmceman). Write the same record here, before the handoff.
+// or the card did not answer). Write the same record here, before the handoff.
 // Not when neutrino.elf or its working directory (a -cwd= in the args) is on a memory card or an MMCE card:
 // the card could switch while Neutrino loads from it.
 static int sbPathOnCard(const char *path)
@@ -3476,6 +3476,7 @@ void sbNeutrinoAddHistory(const char *startup, const char *neutrinoPath, const c
     char workDir[256];
     if (sbPathOnCard(neutrinoPath) ||
         (sysNeutrinoWorkDir(neutrinoPath, extraArgs, workDir, sizeof(workDir)) == 0 && sbPathOnCard(workDir))) {
+        diagLog("history %s: skipped for card-hosted Neutrino or working directory", startup);
         LOG("[NEUTRINO] history record not written: Neutrino loads from a card (%s)\n", neutrinoPath);
         return;
     }
