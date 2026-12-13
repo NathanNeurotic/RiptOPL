@@ -161,7 +161,7 @@ void menuPs1IdResolved(const char *name, int kind, const char *id);
 void menuRenderMain();
 void menuQueueIdleTitle();
 // The game launch animation: the selected game's cover in the middle of the screen with its name under it, `in`
-// of the way in (0..1). Draws nothing and returns 0 when its cover is not in memory; never asks for a load.
+// of the way in (0..1). Uses the title alone for an uncached cover and never requests a load.
 int menuRenderLaunchCover(float in);
 void menuRenderMenu();
 // The Start menu's rows, for setuiSideMenu: their names, which ones begin a group, and the selected one.

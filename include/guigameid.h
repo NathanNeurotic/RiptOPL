@@ -11,7 +11,7 @@ public:
     bool valid() const { return length_ > 0; }
     // Draw the barcode once: per data bit (MSB-first) a magenta clock column + a cyan(1)/yellow(0) column.
     void draw() const;
-    // Hold the barcode for a few frames, then leave two clean black frames behind (#269).
+    // Hold the barcode for a few frames, then leave two barcode-free frames behind (#269).
     void show() const;
 
 private:

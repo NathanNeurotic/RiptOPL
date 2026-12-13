@@ -22,19 +22,21 @@ using u32 = uint32_t;
 #define LOG(...) ((void)0)
 struct ZISO_header { u32 magic; };
 static int ConsoleRegion, gEnableDebug, probed_fd, probed_lba;
-static int reads, sectors, seekCalls;
+static int reads, sectors, seekCalls, seekFail, diagnostics;
+static void diagLog(const char*, ...) { diagnostics++; }
 static unsigned long readPos, fileSize = sizeof(unsigned char[12 * 2048]), maxChunk = sizeof(unsigned char[12 * 2048]);
 static unsigned char image[12 * 2048];
 namespace host {
 static int warnings;
 struct UI { void warning(const char *, int) { ++warnings; } };
-static UI &ui() { static UI instance; return instance; }
+inline UI &ui() { static UI instance; return instance; }
 }
 static int ziso_init(ZISO_header *, u32) { assert(false); return 0; }
 static int ziso_read_sector(void *, int, int) { assert(false); return 0; }
 static long mockSeek(int fd, long offset, int whence) {
     assert(fd >= 0 && offset == 0 && whence == SEEK_SET);
     seekCalls++;
+    if (seekFail) return -1;
     readPos = 0;
     return 0;
 }
@@ -80,9 +82,9 @@ int main() {
     assert(CheckPS2Logo(0, 100) == 1 && sectors == 48);
     ConsoleRegion = CONSOLE_REGION_EUROPE;
     host::warnings = 0;
-    assert(CheckPS2Logo(0, 0) == 0 && host::warnings == 1);
+    assert(CheckPS2Logo(0, 0) == 0 && host::warnings == 0);
     makeLogo(0x1555ab);
-    assert(CheckPS2Logo(0, 0) == 1 && host::warnings == 1);
+    assert(CheckPS2Logo(0, 0) == 1 && host::warnings == 0);
     reads = 0;
     maxChunk = 4096;
     fileSize = sizeof(image);
@@ -90,6 +92,17 @@ int main() {
     maxChunk = sizeof(image);
     fileSize = sizeof(image) - 1;
     assert(CheckPS2Logo(0, 0) == 0);
+    assert(host::warnings == 0);
+    fileSize = sizeof(image);
+    image[0] = 0;
+    diagnostics = 0;
+    assert(CheckPS2Logo(0, 0) == 0 && diagnostics && host::warnings == 0);
+    memcpy(image, "ZISO", 4);
+    fileSize = 4; // truncated header must never reach the decoder
+    assert(CheckPS2Logo(0, 0) == 0 && host::warnings == 0);
+    seekFail = 1;
+    reads = 0;
+    assert(CheckPS2Logo(0, 0) == 0 && !reads && host::warnings == 0);
     puts("native logo: fd0, normal fd, invalid fd, HDD bound, region, chunked read and truncated EOF passed");
 }
 '''

@@ -1415,30 +1415,10 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     const opl_deinit_policy_t policy = oplDeinitPolicy(modeSelected, 0);
     gDeinitTerminal = policy.terminalCleanup;
 
-    // Say something BEFORE the blocking teardown below, because it can hold this thread for the
-    // whole of LAUNCH_IO_DRAIN_TICKS (~10 s) and nothing repaints while it does. Measured on
-    // hardware: roughly seven seconds of black screen between pressing X and the game's first
-    // output, with a loading spinner visible for only the first instant. A user cannot tell that
-    // from a freeze, and reasonably concludes the console has hung.
-    //
-    // This is the one place worth doing it: every launch and the exit path all funnel through here,
-    // so a per-launch-leg banner would have to be repeated in each and would still miss some. The
-    // frame flips and then persists on its own -- nothing draws again until the handoff -- so one
-    // call covers the entire wait.
-    //
-    // A launch optionally converges the ambient field before the existing fade; terminal exits keep
-    // just the fade. Eight fade frames (issue #85) prevent a hard cut to the status screen, using the
-    // same video-mode-switch fade; guiRenderTextScreen()
-    // right below already redraws the menu here, so drawing it eight more times touches nothing new.
-    // The art worker stops STARTING reads first, so the fade's frames cannot let a queued cover hit
-    // the device; nothing is released until cacheShutdownArtLoads() below, after the last menu frame.
-    //
-    // The status screen is black with the theme's loading icon (guiRenderHandoffStep, gui.h), one step
-    // along: 1 here, 2 when the drain is done, 3 when the modules are torn down. Step 3 is drawn into both
-    // buffers and is the last frame OPL draws; it stays up through the IOP reset and the game's load. A
-    // plain fade to black here left the whole load on a black screen that read as a freeze.
+    // A menu launch already owns the displayed frame. Other entries and
+    // terminal exits use the stepped spinner during the bounded I/O drain.
     cacheHoldArtStarts();
-    const int played = guiConsumeLaunchTransition();
+    const bool played = guiLaunchTransitionPlayed();
     if (policy.launchTransition) {
         if (!played)
             guiPlayLaunchTransition();
@@ -1525,30 +1505,10 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     const opl_deinit_policy_t policy = oplDeinitPolicy(modeSelected, terminal);
     gDeinitTerminal = policy.terminalCleanup;
 
-    // Say something BEFORE the blocking teardown below, because it can hold this thread for the
-    // whole of LAUNCH_IO_DRAIN_TICKS (~10 s) and nothing repaints while it does. Measured on
-    // hardware: roughly seven seconds of black screen between pressing X and the game's first
-    // output, with a loading spinner visible for only the first instant. A user cannot tell that
-    // from a freeze, and reasonably concludes the console has hung.
-    //
-    // This is the one place worth doing it: every launch and the exit path all funnel through here,
-    // so a per-launch-leg banner would have to be repeated in each and would still miss some. The
-    // frame flips and then persists on its own -- nothing draws again until the handoff -- so one
-    // call covers the entire wait.
-    //
-    // A launch optionally converges the ambient field before the existing fade; terminal exits keep
-    // just the fade. Eight fade frames (issue #85) prevent a hard cut to the status screen, using the
-    // same video-mode-switch fade; guiRenderTextScreen()
-    // right below already redraws the menu here, so drawing it eight more times touches nothing new.
-    // The art worker stops STARTING reads first, so the fade's frames cannot let a queued cover hit
-    // the device; nothing is released until cacheShutdownArtLoads() below, after the last menu frame.
-    //
-    // The status screen is black with the theme's loading icon (guiRenderHandoffStep, gui.h), one step
-    // along: 1 here, 2 when the drain is done, 3 when the modules are torn down. Step 3 is drawn into both
-    // buffers and is the last frame OPL draws; it stays up through the IOP reset and the game's load. A
-    // plain fade to black here left the whole load on a black screen that read as a freeze.
+    // A menu launch already owns the displayed frame. Other entries and
+    // terminal exits use the stepped spinner during the bounded I/O drain.
     cacheHoldArtStarts();
-    const int played = guiConsumeLaunchTransition();
+    const bool played = guiLaunchTransitionPlayed();
     if (policy.launchTransition) {
         if (!played)
             guiPlayLaunchTransition();

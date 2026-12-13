@@ -15,7 +15,9 @@ typedef struct
 
 static int lockDepth;
 static int unlockedThemeReads;
+int guiFrameId;
 static int frames;
+static int shows;
 static int fades;
 static int launchBegins;
 static int launchEnds;
@@ -50,6 +52,7 @@ void Gui::startFrame()
 
 void Gui::show()
 {
+    shows++;
     CHECK(lockDepth == 1);
 }
 
@@ -59,6 +62,7 @@ void Gui::endFrame(bool updaterWait)
     CHECK(lockDepth == 1);
     unlock();
     frames++;
+    guiFrameId++;
 }
 
 void AmbientEffects::beginLaunch(clock_t now)
@@ -115,7 +119,7 @@ static void resetCounts()
 {
     lockDepth = 0;
     unlockedThemeReads = 0;
-    frames = 0;
+    frames = shows = 0;
     fades = 0;
     launchBegins = 0;
     launchEnds = 0;
@@ -141,7 +145,7 @@ int main()
     gui.playLaunchTransition();
     CHECK(unlockedThemeReads == 0);
     CHECK(launchBegins == 1 && launchEnds == 1);
-    CHECK(frames > 1 && fades == 1);
+    CHECK(frames > 1 && fades == 0);
     CHECK(lockDepth == 0);
 
     gEnableAmbientEffects = 0;
@@ -149,15 +153,21 @@ int main()
     gui.playLaunchTransition();
     CHECK(unlockedThemeReads == 0);
     CHECK(launchBegins == 0 && launchEnds == 0);
-    CHECK(frames == 1 && fades == 1); // one ordinary frame finds no cover in memory, then the plain fade
+    CHECK(frames == 13 && shows == 11 && fades == 0); // title only, two final frames with no menu
     CHECK(lockDepth == 0);
 
-    // The cover is in memory: a counted run of frames that draws it on each, fades to black on the last eight, and
-    // never falls back to the plain fade.
+    // Fade the background behind the cover. Leave both buffers on the game.
     coverResident = 1;
     resetCounts();
     gui.playLaunchTransition();
-    CHECK(frames == 28 && coverDraws == 28 && rects == 8 && fades == 0);
+    CHECK(frames == 13 && shows == 11 && coverDraws == 13 && rects == 13 && fades == 0);
+    CHECK(!guiLaunchFrameHeld());
+    guiMarkLaunchTransitionPlayed(1);
+    CHECK(guiLaunchFrameHeld() && guiLaunchTransitionPlayed());
+    guiFrameId++; // an intervening error prompt must not be left on screen
+    CHECK(!guiLaunchFrameHeld() && guiLaunchTransitionPlayed());
+    guiMarkLaunchTransitionPlayed(0);
+    CHECK(!guiLaunchFrameHeld() && !guiLaunchTransitionPlayed());
     CHECK(lockDepth == 0);
     float rise;
     CHECK(gScreens.contentFade(&rise) == 0x80);

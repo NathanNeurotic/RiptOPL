@@ -227,15 +227,15 @@ void guiGameHandleDeferedIO(int *ptr, struct UIItem *ui, int type, void *data);
 /** Renders a single frame with a specified message on the screen
  */
 void guiRenderTextScreen(const char *message, bool drawMenu = true, bool updaterWait = false);
-/* Launch/exit handoff: a black screen with a small spinner in the bottom-right corner, turned a quarter per
-   step (0 to 3), drawn frames times. The last one drawn stays on screen until the next program sets up the GS. */
+/* Preserve the launch frame or draw the stepped loading icon when no frame is held. */
 void guiRenderHandoffStep(int step, int frames);
 /* Main-thread-only fade before an explicit display-mode change. */
 void guiFadeCurrentScreenToBlack(void);
-/* Main-thread launch-only ambient convergence followed by the ordinary fade. */
+/* Fade the menu behind the game, then hold the rendered frame through launch. */
 void guiPlayLaunchTransition(void);
 void guiMarkLaunchTransitionPlayed(int played);
-int guiConsumeLaunchTransition(void);
+bool guiLaunchTransitionPlayed(void);
+bool guiLaunchFrameHeld(void);
 void guiFadeViewContent(int fadeOut);
 
 /** Display the visual GameID barcode (CosmicScale scheme) for Pixel FX / RetroGEM / PS2Digital
