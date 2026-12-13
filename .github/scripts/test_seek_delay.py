@@ -96,6 +96,9 @@ int main(void)
     cdvdman_settings.common.layer1_start = 2000000; /* a DVD9 */
     run(2000100, 1); /* layer 0 at 2 to layer 1 at 100: 98 within the layers, + a layer change */
     run(5000, 1);    /* back to layer 0: 4899, + a layer change */
+    run(1999990, 8); /* to the end of layer 0 */
+    run(2000005, 1); /* 7 past the end but on layer 1: no read-ahead, a seek of 1993 to its sector 5 + a layer change */
+    run(5000, 1);    /* back to layer 0 at 5000 (from layer 1 at 6): 4994, + a layer change */
     cdvdman_settings.common.media = 0x12; /* PS2 CD */
     cdvdman_settings.common.layer1_start = 0;
     run(5000 + 1 + 1000, 1); /* 1000 ahead on a CD */
@@ -132,7 +135,8 @@ def model(dist, cd=False, layers=False):
 
 
 expected = [model(1000), 0, 0, model(32), 0, model(1), model(2098270 - 1118), model(0x3FFFFFF), 0, model(0x3FFFFFF),
-            model(98, layers=True), model(4899, layers=True), model(1000, cd=True),
+            model(98, layers=True), model(4899, layers=True), model(1999990 - 5001),
+            model(1999998 - 5, layers=True), model(4994, layers=True), model(1000, cd=True),
             0, 0, model(2, cd=True), model(1, cd=True), model(998, cd=True),
             model(11, cd=True), 0, 0]
 expected = [str(x) for x in expected]

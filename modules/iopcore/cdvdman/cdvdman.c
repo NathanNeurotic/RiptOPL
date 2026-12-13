@@ -603,8 +603,11 @@ static int cdvdman_read_sectors(u32 lsn, unsigned int sectors, void *buf)
        The one sector just read, read again, is cdrom0: reading the rest of a sector, or dread its directory
        sector once per entry; SCE CDVDMAN keeps that sector, so it costs no seek and the drive stays put. */
     if (!(sectors == 1 && lsn == SeekLastLsn && SeekNextLsn == lsn + 1)) {
+        const u32 l1 = cdvdman_settings.common.layer1_start;
+        /* Read-ahead stays on its layer: crossing into layer 1 (PTP, which starts at the inside) is a seek. */
         if ((cdvdman_settings.common.flags & IOPCORE_COMPAT_SEEK_DELAY) &&
-            !(lsn >= SeekNextLsn && lsn - SeekNextLsn < SEEK_READ_AHEAD_SECTORS))
+            !(lsn >= SeekNextLsn && lsn - SeekNextLsn < SEEK_READ_AHEAD_SECTORS &&
+              (l1 == 0 || (SeekNextLsn >= l1) == (lsn >= l1))))
             DelayThread(seek_delay_usec(SeekNextLsn, lsn));
         SeekLastLsn = lsn;
         SeekNextLsn = lsn + sectors;
