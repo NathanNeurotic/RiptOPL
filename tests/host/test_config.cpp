@@ -45,6 +45,23 @@ int main()
     std::string dir = std::string(dirbuf) + "/";
     configInit((char *)dir.c_str());
 
+    // The boot report must distinguish the folder we read from the eventual save home.
+    std::string old = dir + CONFIG_OPL_FILENAME_LEGACY;
+    FILE *legacy = fopen(old.c_str(), "wb");
+    CHECK(legacy != NULL);
+    fputs("mmce_gameid=2\n", legacy);
+    CHECK(fclose(legacy) == 0);
+    CHECK(configReadMulti(CONFIG_OPL) == CONFIG_OPL);
+    std::string moved = dir + "other/";
+    configSetMove(moved.c_str());
+    CHECK(configGetLoadHome() == dir && configGetHomePath() == moved);
+    configSetCarryOverDir(dir.c_str());
+    CHECK(configReadMulti(CONFIG_OPL) == CONFIG_OPL);
+    CHECK(configGetLoadHome() == dir && configGetHomePath() == moved);
+    configSetCarryOverDir(NULL);
+    CHECK(configReadMulti(CONFIG_OPL) == 0 && !configGetLoadHome()[0]);
+    configSetMove(dir.c_str());
+
     // ---- legacy syntax -------------------------------------------------------------------------
     config_set_t *a = parse(dir + "a.cfg", "compat=3\r\nvmc_0=mc0\r\n$Foo=bar baz\r\n# comment line\r\n\r\nempty=\r\n");
     CHECK(a->format() == CFG_FMT_LEGACY);

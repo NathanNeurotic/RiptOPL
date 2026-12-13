@@ -16,6 +16,11 @@ void diagLog(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 // set when the oldest lines have rolled out.
 int diagCopy(char *out, int size, int *wrapped);
 
+// Capture the original launch and the result of interactive settings discovery once at boot.
+// Both manual and automatic reports keep these lines even when the recent log wraps.
+void diagBootLaunch(const char *argv0, const char *directory);
+void diagBootSettings(int hybrid, const char *why, int loaded);
+
 // DIAG.TXT in dir (the settings folder when NULL). 1 when written; the file's path goes into path either way.
 int diagSave(const char *dir, char *path, int pathSize);
 

@@ -1263,7 +1263,7 @@ void UdpfsSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     // MMCE cross-device game-id (#261): push the disc id to a present MMCE card before teardown frees
     // `game`. Neutrino path forwarded so a Neutrino launch protects the MMCE hand-off timing.
     mmceSendGameID(game->startup, neutrinoPath,
-                   (neutrinoVmc.arg[0][0] ? 1 : 0) | (neutrinoVmc.arg[1][0] ? 2 : 0)); // Δ3: -mc-covered slots keep their card
+                   (neutrinoVmc.arg[0][0] ? 1 : 0) | (neutrinoVmc.arg[1][0] ? 2 : 0), neutrinoExtraArgs); // Δ3: -mc-covered slots keep their card
 
     int neutrinoDevMode = host::app().pathToMode(neutrinoPath);
     char gameStartup[GAME_STARTUP_MAX + 1];

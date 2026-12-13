@@ -1879,6 +1879,7 @@ static void init(void)
 #endif
     } else {
         LOG("--- SKIPPING OPL CONFIG LOADING\n");
+        diagBootSettings(-1, "START held, settings skipped", 0);
         // START skips the settings, so the mode read early by bootDisplayPeek() goes too.
         gVMode = defaultVMode;
         gWideScreen = defaultWideScreen;
@@ -2114,6 +2115,15 @@ void miniInit(int mode, int ataOnly)
             // args as an interactive launch, or it silently boots a different/stale core without flags.
             configReadNeutrinoGlobals(configOPL);
             configReadRA(configOPL); // or an auto-launched game is never tracked
+#if LITE_HAS_MMCE_TOOLS
+            configReadMmceSlots(configOPL);
+            // Mini startup has no GUI or deferred menu worker. Load once here, before launch I/O.
+            if (gMMCEEnableGameID) {
+                diagLog("gameid: mini loading driver");
+                mmceLoadModules();
+                diagLog("gameid: mini driver %s", mmceModulesLoaded() ? "ready" : "load failed");
+            }
+#endif
             // The in-game menu is opt in: without these an argv launch always ran with it off, and its
             // confirm button on the region default instead of the saved swap (host.cpp passes both).
             configGetInt(configOPL, CONFIG_OPL_IGR_MENU, &gIgrMenu);
@@ -2317,6 +2327,7 @@ int main(int argc, char *argv[])
             snprintf(gBootDir, sizeof(gBootDir), "%s", cwd);
         }
     }
+    diagBootLaunch(argc >= 1 ? argv[0] : NULL, gBootDir);
     normalizeMcBootDir();
 
     if (argc >= 5) {

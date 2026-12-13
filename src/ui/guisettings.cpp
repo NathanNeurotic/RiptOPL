@@ -396,7 +396,7 @@ static int guiShowMmceConfig(void)
 {
     const struct UIItem *parts[] = {diaMmceConfig, diaMmceCommConfig, diaMmcePathConfig};
     const int skipIDs[] = {MMCE_COMM_BUTTON, MMCE_PATH_BUTTON};
-    static const char *deviceIGRSlots[] = {NULL, "0", "1", NULL, NULL};
+    static const char *deviceIGRSlots[] = {NULL, "1", "2", NULL, NULL};
     static const char *deviceAckWaitCycles[] = {"0", "1", "2", "3", "4", "5", NULL};
     static const char *deviceOnOff[] = {NULL, NULL, NULL};
     struct UIItem *previousActiveDialog = gSettingsShell.activeDialog();

@@ -340,6 +340,8 @@ char *configGetDir(void);
 // Full settings-home directory, not just its device. See src/config.c.
 const char *configGetHomePath(void);
 char *configGetLoadDir(void);
+// Full folder of the last master read, before recovery moves the save home. Empty on a miss.
+const char *configGetLoadHome(void);
 void configPrepareNotifications(const char *prefix);
 
 

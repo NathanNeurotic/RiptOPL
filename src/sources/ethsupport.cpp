@@ -1476,7 +1476,7 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
 
     sysNeutrinoWarnPadEmu(configSet);
     sbNeutrinoAddHistory(game->startup, neutrinoPath, neutrinoExtraArgs);
-    mmceSendGameID(game->startup, neutrinoPath, 0);
+    mmceSendGameID(game->startup, neutrinoPath, 0, neutrinoExtraArgs);
 
     int neutrinoDevMode = host::app().pathToMode(neutrinoPath);
     char gameStartup[GAME_STARTUP_MAX + 1];

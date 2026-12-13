@@ -62,7 +62,7 @@ the menu to answer it: launch a game on the OPL core from the menu once, or copy
 yourself, before relying on a USB IGR Path there.
 
 If you use MMCE cards, **IGR Bootcard Slot(s)** (*Settings → Game Sources → MMCE Settings*) additionally sends a
-"switch to bootcard" command to slot 0, slot 1, both, or neither as the reset happens, so the card is
+"switch to bootcard" command to Slot 1, Slot 2, both, or neither as the reset happens, so the card is
 already back on its boot image by the time the next thing loads.
 
 ---

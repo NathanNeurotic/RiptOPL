@@ -27,9 +27,9 @@ static inline const char *mmceGameIdModeLabel(int mode)
 {
     switch (mode) {
         case MMCE_GAMEID_SLOT0:
-            return "slot 0";
+            return "Slot 1";
         case MMCE_GAMEID_SLOT1:
-            return "slot 1";
+            return "Slot 2";
         case MMCE_GAMEID_BOTH:
             return "both";
         default:
@@ -48,7 +48,9 @@ void mmceIopWasReset(void); // forget the module latch after an in-menu IOP rese
 // out from under sysLaunchNeutrino (NHDDL parity, issue #51). Pass NULL when nothing needs protecting.
 // vmcSlotMask bit N = "a -mcN Neutrino VMC arg is set for this launch": that slot's MC comes from
 // the VMC FILE, so its physical card is NOT switched (pass 0 on OPL-core paths -- mcemu, unchanged).
-int mmceSendGameID(const char *startup, const char *protectMcPath, int vmcSlotMask);
+// Neutrino image launches pass their extra arguments (even an empty string) so manual
+// -mcN and -cwd settings in either scope protect the same cards as the ELF and VMCs.
+int mmceSendGameID(const char *startup, const char *protectMcPath, int vmcSlotMask, const char *extraArgs = nullptr);
 // Word offsets of the two VMC slots in mmce_mcemu_irx (nativeVmcSlotWord cache). MMCE and UDPFS share
 // that image, so they share this cache: a launch writes over a slot's marker, and a later launch from
 // the other device must still find the slot.

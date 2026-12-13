@@ -106,6 +106,7 @@ static char cfgDir[64] = "./";
 static char *configGetDir(void) { return cfgDir; } /* the settings device only */
 static char cfgHome[64] = "./OPL";
 static const char *configGetHomePath(void) { return cfgHome; } /* the settings folder */
+static const char *configGetLoadHome(void) { return "pfs0:/OPL/"; }
 static void padGetFaultCounters(u32 *a, u32 *b) { *a = 7; *b = 3; }
 static int gMMCEEnableGameID = 1, gEnableDebug = 0;
 void diagLog(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
@@ -152,6 +153,13 @@ int main(void)
     buf[len] = '\0';
     assert(strstr(buf, "pad: 5 polls in a row could not be read\r\n") && strstr(buf, "nested\r\n") && !wrapped);
 
+    diagBootLaunch("hdd0:__system:pfs:/launcher/RIPTOPL-RA-UNPAKT.ELF", "hdd0:__system:pfs:/launcher");
+    strcpy(cfgHome, "mass0:/");
+    gMMCEEnableGameID = 2;
+    diagBootSettings(1, "hybrid: exFAT, APA settings carried over", 1);
+    gMMCEEnableGameID = 1;
+    strcpy(cfgHome, "./OPL");
+
     /* past the ring's size: the newest lines stay, in order */
     for (i = 0; i < 2000; i++)
         diagLog("line %04d", i);
@@ -175,9 +183,15 @@ int main(void)
     assert(slurp(path, file, sizeof(file)) > DIAG_SIZE);
     assert(!strncmp(file, "RiptOPL test diagnostics, ", 26));
     assert(strstr(file, "longest run of missed pad reads: 7 polls; of empty reads: 3 polls\r\n"));
-    assert(strstr(file, "MMCE: Game ID slot 0\r\n") && strstr(file, "(the oldest lines have rolled out of the log)"));
+    assert(strstr(file, "MMCE: Game ID Slot 1\r\n") && strstr(file, "(the oldest lines have rolled out of the log)"));
     assert(strstr(file, "line 1999\r\n"));
     assert(!strstr(file, "Recent log\r\n"));
+    assert(strstr(file, "Boot argv[0]: hdd0:__system:pfs:/launcher/RIPTOPL-RA-UNPAKT.ELF\r\n"
+                        "Launch directory: hdd0:__system:pfs:/launcher\r\n"
+                        "HDD layout: APA + MBR hybrid\r\n"
+                        "Boot home reason: hybrid: exFAT, APA settings carried over\r\n"
+                        "Settings home at boot: mass0:/\r\nMaster settings loaded from: pfs0:/OPL/\r\n"
+                        "MMCE Game ID at boot: Slot 2\r\n"));
 
     dsCount = 1;
     strcpy(dsLines[0], "mass0:/  iLink");
@@ -192,6 +206,9 @@ int main(void)
                         "Neutrino defaults\r\nVideo: 480p\r\n\r\n"
                         "Ember defaults\r\nController: Analog\r\n\r\nRecent log\r\n"));
     assert(!strstr(file, "stale device snapshot"));
+    assert(strstr(file, "MMCE Game ID at boot: Slot 2\r\n"));
+    diagBootLaunch(NULL, "");
+    diagBootSettings(-1, "START held, settings skipped", 0);
     assert(strstr(file, "Recent log\r\n") < strstr(file, "line 1999\r\n"));
     /* The configured POPSTARTER path must survive at its full 255-byte limit. */
     {
@@ -250,6 +267,9 @@ int main(void)
     strcpy(cfgHome, "./OPL/");
     diagSaveBeforeLaunch();
     assert(slurp("./OPL/DIAG.TXT", file, sizeof(file)) > 0);
+    assert(strstr(file, "Boot argv[0]: (missing)\r\nLaunch directory: (unknown)\r\nHDD layout: not probed"));
+    assert(strstr(file, "Master settings loaded from: (none, using defaults)"));
+    assert(!strstr(file, "pfs0:/OPL/"));
     assert(!zeroByteWriteSeen);
     puts("diaglog ok");
     return 0;

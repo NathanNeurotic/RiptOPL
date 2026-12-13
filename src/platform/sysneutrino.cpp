@@ -888,6 +888,27 @@ static int neutrinoArgActiveValue(const char *extraArgs, const char *flag, char 
     return found;
 }
 
+// The port emulated by -mcN and the physical slot holding the VMC file can differ.
+// Look at the final active value in each scope, just as for the working directory.
+int sysNeutrinoCardArgs(const char *extraArgs, int *mcMask, int *mmceMask)
+{
+    static const char *const keys[] = {"-mc0=", "-mc1=", "-cwd="};
+    int virtualMask = 0;
+    *mcMask = *mmceMask = 0;
+    for (int i = 0; i < 3; ++i) {
+        char device[7]; // "mmceN:" and terminator
+        if (!neutrinoArgActiveValue(extraArgs, keys[i], device, sizeof(device)))
+            continue;
+        if (i < 2)
+            virtualMask |= 1 << i;
+        if (!strncmp(device, "mc0:", 4) || !strncmp(device, "mc1:", 4))
+            *mcMask |= 1 << (device[2] - '0');
+        if (!strcmp(device, "mmce0:") || !strcmp(device, "mmce1:"))
+            *mmceMask |= 1 << (device[4] - '0');
+    }
+    return virtualMask;
+}
+
 // Where Neutrino will look for -cfg=NEUTRINO_CHEAT_CFG: config/ under its working directory -- the -cwd=
 // the user forwards, else the folder holding neutrino.elf, which is what sysRunNeutrinoLaunch passes --
 // or that directory itself in the flat layout, which Neutrino falls back to when config/system.toml is

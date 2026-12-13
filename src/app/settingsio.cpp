@@ -1221,6 +1221,26 @@ void configReadNeutrinoGlobals(config_set_t *configOPL)
     }
 }
 
+// Both the menu and argv launches use physical slot masks. Only _saveConfig writes
+// the migration marker, alongside the converted value. A read alone must not change it.
+#if LITE_HAS_MMCE_TOOLS
+void configReadMmceSlots(config_set_t *configOPL)
+{
+    int migrated = 0;
+    configGetInt(configOPL, CONFIG_OPL_MMCEIGR_SLOT, &gMMCEIGRSlot);
+    if (gMMCEIGRSlot < 0 || gMMCEIGRSlot > 3)
+        gMMCEIGRSlot = 0;
+
+    if (configGetInt(configOPL, CONFIG_OPL_MMCE_GAMEID, &gMMCEEnableGameID)) {
+        configGetInt(configOPL, CONFIG_OPL_MMCE_GAMEID_MIGR, &migrated);
+        if (!migrated && gMMCEEnableGameID == 1) // legacy On targeted both cards
+            gMMCEEnableGameID = MMCE_GAMEID_BOTH;
+        if (gMMCEEnableGameID < MMCE_GAMEID_OFF || gMMCEEnableGameID > MMCE_GAMEID_BOTH)
+            gMMCEEnableGameID = MMCE_GAMEID_OFF;
+    }
+}
+#endif
+
 static int bootHomeHasFile(const char *home, const char *name)
 {
     size_t len = strlen(home);
@@ -1253,6 +1273,7 @@ static int bootHomeHasRiptoplSettings(const char *home)
 // Why resolveBootDirToMass picked the home it did. Diagnostic builds show it (#545): testers can
 // photograph one line instead of reverse-engineering which home a boot chose.
 const char *gBootHomeWhy = "not an APA launch";
+static int bootHybridProbe = -1; // -1 when the APA header was never checked
 
 // The exFAT volume of an APA+exFAT hybrid as "massN:/". The typed resolver loads only the BDM core and the
 // ATA transport and waits no longer than the bootstrap budget. No ELF name on purpose: the launcher ELF
@@ -1292,6 +1313,7 @@ static int resolveApaBootHome(void)
     char exfatHome[BDM_DEVICE_ROOT_MAX];
     int hybrid = hddIsApaMbrHybrid();
     int haveExfatHome = 0;
+    bootHybridProbe = hybrid;
 
     snprintf(before, sizeof(before), "%s", gBootDir);
 
@@ -1378,6 +1400,7 @@ void resolveBootDirToMass(void)
     gBootDirBdmType = BDM_TYPE_UNKNOWN;
     gBootHomeDeferred = 0;
     gBootHomeHybridExfat = 0;
+    bootHybridProbe = -1;
     gBootHomeWhy = "not an APA launch";
     configSetCarryOverDir(NULL);
     if (gBootDir[0] == '\0')
@@ -1782,20 +1805,7 @@ void _loadConfig()
                     configSetInt(configOPL, CONFIG_OPL_MMCE_PACING_MIGR, 1);
                 }
             }
-            // GameID slot migration: legacy mmce_gameid was a boolean (0=Off, 1=On).
-            // Now it is a 4-way slot selector (0=Off, 1=Slot 1/mmce0, 2=Slot 2/mmce1, 3=Both).
-            // Upgrade legacy 1 (On) -> 3 (Both) once so existing Slot 2 setups keep receiving GameID.
-            {
-                int gameIdMigrated = 0;
-                configGetInt(configOPL, CONFIG_OPL_MMCE_GAMEID_MIGR, &gameIdMigrated);
-                if (!gameIdMigrated) {
-                    if (gMMCEEnableGameID == 1)
-                        gMMCEEnableGameID = MMCE_GAMEID_BOTH;
-                    configSetInt(configOPL, CONFIG_OPL_MMCE_GAMEID_MIGR, 1);
-                }
-            }
-            if (gMMCEEnableGameID < MMCE_GAMEID_OFF || gMMCEEnableGameID > MMCE_GAMEID_BOTH)
-                gMMCEEnableGameID = MMCE_GAMEID_OFF;
+            configReadMmceSlots(configOPL);
 #endif
             if (gPs1ArtNaming < PS1_ART_AUTO || gPs1ArtNaming > PS1_ART_NAME)
                 gPs1ArtNaming = PS1_ART_AUTO;
@@ -2094,6 +2104,7 @@ void _loadConfig()
 
     diagLog("settings: applying (theme, language, device start-up)");
     applyConfig(themeID, langID, 0);
+    diagBootSettings(bootHybridProbe, gBootHomeWhy, result & CONFIG_OPL);
     diagLog("settings: applied");
     // applyConfig reloads only a CHANGED theme; the default <OPL> theme loaded at boot still shows its
     // default view. This reloads it once when the saved view differs.

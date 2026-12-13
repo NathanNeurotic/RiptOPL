@@ -45,15 +45,19 @@ First reproduce with a known complete card and record firmware/device state. A r
 comparison is more useful than repeatedly recreating cards. For POPStarter and Ember, follow
 [PS1 core and device restrictions](VCD.md) rather than applying PS2-core options.
 
-### MMCE Game ID: waiting for the card
+### When RiptOPL waits for the card
 
-With Game ID on, sd2psXtd starts the card switch a moment after it is asked, so a launch could
-read "not busy" before the switch began and start the game mid-switch (reported as a Burnout 3
-hung). The launch now waits up to 2 seconds to see the card go busy, then shows
-*The MMCE is getting this game's memory card ready (N s)* until it is done, up to 180 seconds.
-**START** launches at once. A failed busy query never counts as ready; three in a row end the wait
-unconfirmed, and the launch goes ahead. Credit: [akilluminati47](https://gitlab.com/akilluminati247). NOT TESTED on
-hardware: it needs an SD2PSX with sd2psXtd firmware.
+A game and Neutrino both on the internal exFAT drive can start immediately after
+the GameID command. If Neutrino loads from the targeted card's own filesystem
+(`mmce0:` or `mmce1:`), RiptOPL watches for the switch for up to 3.5 seconds.
+It can then wait up to 180 seconds for a busy card and check that the filesystem
+is accessible again. An MX4SIO game has a separate settle check of about five
+seconds because it shares the bus with the card. **START** can shorten the
+interactive card wait. Direct game launches run without a controller prompt.
+
+[akilluminati47](https://gitlab.com/akilluminati247) added the busy wait after a
+Burnout 3 hang. The timing still needs verification on an SD2PSX with sd2psXtd.
+Confirm the active card on the device before saving.
 
 ## Bug-report build
 
@@ -92,7 +96,19 @@ RiptOPL keeps a 16 KB log in RAM of pad reads long enough to swallow a press, th
 switch and its wait, each launch, the boot, and failed settings saves. **Save Diagnostics** on the
 Drive Status page writes it to `DIAG.TXT` in the settings folder. Attach that file to a bug report
 with the steps above. With **Debug** on, an MMCE launch saves `DIAG.TXT` before the game starts
-and again after the Game ID wait, never to a memory card or an MMCE card.
+and again after the Game ID wait. An internal exFAT HDD game launched from the
+RiptOPL menu with Neutrino and **Debug** on also saves the log after the GameID
+attempt. Look for the history path and result (0 means success), the MMCE target
+and any driver, ping, VMC or send messages. A sent command does not confirm a
+card change. These automatic saves skip memory card and MMCE destinations.
+
+The header keeps the launcher's `argv[0]`, initial directory, HDD hybrid probe result,
+boot home selection reason, resolved settings home, folder that supplied the master
+settings and boot-time MMCE Game ID. The current Game ID can differ after editing.
+For example, settings carried over from `pfs0:/OPL/` can have a save home on `mass0:/`.
+A missing master means defaults were used. "Hybrid not detected" can also mean
+the probe failed. These lines survive log rollover and require no extra disk probe.
+Check paths for personal information before sharing a log.
 
 Drive Status and the log are credited to [akilluminati47](https://gitlab.com/akilluminati247). NOT TESTED
 on hardware.
