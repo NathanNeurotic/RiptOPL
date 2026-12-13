@@ -265,6 +265,7 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_RA_HOST_IP            "ra_host_ip"
 #define CONFIG_OPL_RA_EXPERIMENTAL_CARDS "ra_experimental_cards"
 #define CONFIG_OPL_RA_NETPAD             "ra_netpad"
+#define CONFIG_OPL_RA_FLUSH              "ra_flush"
 #endif
 
 // Network config keys

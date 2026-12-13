@@ -123,6 +123,9 @@ public:
     virtual unsigned int raWorkBytes(const void *at, unsigned int cardLimit = 0) = 0;
     // Entries in the loaded RetroAchievements watch list (0 outside that flavour or for an untracked game).
     virtual int raWatchCount() = 0;
+    // xeRAbora 2.5.0 hardcore: once GameID and every launch field are set, append the mods and the build's proof
+    // behind the image hash in config->raHost (nothing without a key or a hash, or outside RetroAchievements builds).
+    virtual void raHardcoreProof(struct EECoreConfig_t *config) = 0;
     // The in-game menu's CHEATS page (ee_core igrcheats.h): with the menu and the game's cheats on, every cheat of
     // the file is packed at 'at' (room bytes); returns the bytes used (0: none). fillCoreConfig then hands it to
     // ee_core. Always 0 in builds without IGR_MENU.
