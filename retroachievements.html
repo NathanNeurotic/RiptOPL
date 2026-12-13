@@ -341,8 +341,14 @@ RA-Neutrino by <strong>Daniel / <a href="https://github.com/danielnuld">danielnu
 archive SHA-256 ship beside it (<code>neutrino/ORBIT-RA.json</code>). Standard kits keep ordinary upstream Neutrino,
 and an ELF-only update does not install this runtime: copy the RA kit's whole <code>neutrino/</code> folder.
 <code>neutrino/RA-EDITION-NEUTRINO.txt</code> labels it. ORBIT is built on <strong>Neutrino v1.8.0</strong>, so every Neutrino
-launch in the RA edition lacks later upstream changes, Neutrino cheats included. RiptOPL changes none of its
-files, its own i.LINK pair (<code>IEEE1394_bd_mini.irx</code> and <code>iLinkman.irx</code>) included.</p>
+launch in the RA edition lacks later upstream changes, Neutrino cheats included. RiptOPL keeps NULD's
+i.LINK pair and builds a modified <code>raagent.irx</code> from the sources linked in <code>ORBIT-RA.txt</code>.</p>
+<p>For xeRAbora, RiptOPL passes the saved watch list's validated image hash to the agent as
+<code>hash=&lt;32 hex digits&gt;</code>. The agent sends <code>RAI1 &lt;serial&gt; &lt;hash&gt;</code> with the first coherent snapshot and
+about once a second thereafter, including while paused. A fresh companion at the same address can
+identify the disc without a new support check, including over UDPFS. <strong>Copy the updated RA kit's
+whole <code>neutrino/</code> folder</strong> to get this behavior. Older agents ignore the argument and continue sending
+telemetry. Legacy watch lists without a hash and Caduceus launches omit the argument.</p>
 <p>For a game with a saved watch list, RiptOPL writes <code>ript-ra.wl</code> and <code>ript-ra.toml</code> next to the cheats file
 (<code>config/</code> under the effective <code>-cwd</code>, or beside <code>neutrino.elf</code> without one) and adds <code>-cfg=ript-ra -ra=...</code>;
 the generated config keeps the user's <code>-cfg</code> and the cheats config through <code>depends</code>. That folder must be
