@@ -92,7 +92,10 @@ active `-mc0=` and `-mc1=` paths in Extra Args. A loader or working directory
 
 The Pixel FX GameID barcode controls display profiles. Some cards also detect games
 by watching the PS2 history file on the first formatted card. That can switch a card
-even when **Send GameID on Launch** is **Off**.
+even when **Send GameID on Launch** is **Off**. RiptOPL skips the Neutrino history
+write when the loader, working directory or an active VMC argument points to
+a memory card or MMCE card. A VMC on a different physical card from its emulated
+slot can therefore affect both cards.
 
 ## General & System
 

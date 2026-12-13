@@ -36,7 +36,8 @@ for key in ("CFG_MMCEGAMEID", "CFG_MMCEIGRSLOT"):
     assert f"diaSetEnum(ui, {key}, deviceIGRSlots);" in ui
 bdm = function(read("src/sources/bdmlaunch.cpp"), "int NeutrinoLauncher::tryLaunch(")
 assert bdm.index("mmceSendGameID(") < bdm.index("if (gEnableDebug && !gAutoLaunchBDMGame && bdmDriverIsATA(") < bdm.index("diagSaveBeforeLaunch();")
-disc = function(read("src/sources/supportbase.cpp"), "int sbLaunchDiscNeutrino(")
+support = read("src/sources/supportbase.cpp")
+disc = function(support, "int sbLaunchDiscNeutrino(")
 assert 'mmceSendGameID(gameid, elf, 0, "")' in disc
 defines = "\n".join(re.findall(r"^#define (?:MMCE_GAMEID_|CONFIG_OPL_MMCE)[^\n]+",
                                read("include/mmcesupport.h") + read("include/config.h"), re.M))
@@ -85,6 +86,10 @@ struct MmceSupport {
 };
 const char *gNeutrinoArgs = "";
 """ + function(neutrino, "static int neutrinoArgActiveValue(") + function(neutrino, "int sysNeutrinoCardArgs(") + r"""
+const char *sysLastPathSeparator(const char *path) { return strrchr(path, '/'); }
+int records;
+void sysAddHistoryRecord(const char *) { ++records; }
+""" + function(neutrino, "int sysNeutrinoWorkDir(") + function(support, "static int sbPathOnCard(") + function(support, "void sbNeutrinoAddHistory(") + r"""
 """ + function(settings, "void configReadMmceSlots(") + function(mmce, "int MmceSupport::sendGameID(") + r"""
 void check(config_set_t cfg, int target, int igr, int expected, int vmc = 0,
            const char *path = "mass0:/neutrino.elf", int failure = 0,
@@ -159,6 +164,19 @@ int main() {
     check({1, 1, 1}, 1, 1, 1, 0, "mmce0:/neutrino.elf");
     for (int failure : {1, 2, 8}) check({1, 1, 1}, 1, 1, 0, 0, nullptr, failure);
     const char *elf = "mass0:/neutrino.elf";
+    // A card can switch on the history write even if the direct send is suppressed.
+    gNeutrinoArgs = "-mc1=mmce0:/VMC/a.bin";
+    sbNeutrinoAddHistory("SLUS_203.12", elf, nullptr);
+    sbNeutrinoAddHistory("SLUS_203.12", elf, "-mc1=mc0:/b.bin");
+    gNeutrinoArgs = "";
+    sbNeutrinoAddHistory("SLUS_203.12", elf, "-cwd=mc:/files");
+    sbNeutrinoAddHistory("SLUS_203.12", "mmce1:/neutrino.elf", "");
+    assert(records == 0);
+    sbNeutrinoAddHistory("SLUS_203.12", elf, "$-mc1=mc0:/b.bin --b -mc0=mmce1:/a.bin");
+    gNeutrinoArgs = "-mc0=mc1:/a.bin";
+    sbNeutrinoAddHistory("SLUS_203.12", elf, "-mc0=mass0:/a.bin");
+    sbNeutrinoAddHistory("SLUS_203.12", elf, "-mc0=pfs0:/a.bin");
+    assert(records == 3);
     gNeutrinoArgs = "-mc0=mass0:/a.bin -cwd=mc1:/files";
     check({3, 1, 1}, 3, 1, 0, 0, elf);
     check({3, 1, 1}, 3, 1, 2, 0, elf, 0, "-cwd=mass0:/");
