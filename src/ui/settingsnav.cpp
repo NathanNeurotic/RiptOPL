@@ -907,8 +907,9 @@ static int navChrome(int rowsFocus, int hintId, int editing)
         about = navWhyNot != NULL ? navWhyNot : _l(_STR_SETNAV_NOTHING_HERE);
 #if LITE_SINGLE_DEVICE && LITE_HAS_UDPBD
         // The single-protocol UDPBD build has neither selector.
+        // Say it is on only when it is: Off is this build's default, and then the source must be started first.
         if (navWhyNot == NULL && navCurrentTab()->ids == navNetServer)
-            about = _l(_STR_NET_UDPBD_TAB_HINT);
+            about = gEnableUDPBD && gNetStartMode != START_MODE_DISABLED ? _l(_STR_NET_UDPBD_TAB_HINT) : _l(_STR_NET_UDPBD_OFF_HINT);
 #endif
     } else if (rowsFocus && hintId >= 0)
         about = _l(hintId);
