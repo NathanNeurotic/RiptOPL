@@ -580,7 +580,7 @@ static void xinput_magic_cb(int resultCode, int bytes, void *arg)
     }
     int endpoint = ds34pad[pad].outEndp;
     u8 *out = gip_rumble_buf[pad]; // the rumble path is disabled until RUNNING
-    out[0] = 0x01; // LED command
+    out[0] = 0x01;                 // LED command
     out[1] = XINPUT_LED_LEN;
     out[2] = 0x06 + pad; // 6..9: player 1..4 lit
     CpuResumeIntr(state);
