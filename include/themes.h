@@ -58,7 +58,6 @@ typedef struct
     int lastUid;
     int lastMode;
     int lastItemId;
-    int infoArtworkHoldFrame;
 
     // Background of a main page with User Wallpaper on: the theme's picture, drawn instead of defaultTexture (and
     // of the plasma). Owned by the theme (theme_t::wallpaper), never freed here.

@@ -316,6 +316,9 @@ static inline void cacheCancelPendingImageLoads(void)
 // Drop queued covers on a page change. The worker retains ownership of a
 // running read and observes the abort at the next safe boundary.
 void cacheDropQueuedArt(void);
+// Prune queued art requests belonging to earlier selections on the same list and
+// abort a non-cover in-flight read from an abandoned selection.
+void cachePruneStaleFocusArt(unsigned int keepFocusEpoch);
 
 // Stop servicing queued cover art for the rest of the process. TEARDOWN ONLY.
 //

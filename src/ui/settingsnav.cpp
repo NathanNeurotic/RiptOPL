@@ -284,7 +284,9 @@ static const short navNetLink[] = {CFG_NETPROTOCOL, CFG_UDPFSMODE, CFG_SMBDIALEC
                                    NETCFG_ETHOPMODE, 0};
 static const short navNetConsole[] = {NETCFG_PS2_IP_ADDR_TYPE, NETCFG_PS2_IP_ADDR_0, NETCFG_PS2_NETMASK_0,
                                       NETCFG_PS2_GATEWAY_0, NETCFG_PS2_DNS_0, 0};
-static const short navNetServer[] = {NETCFG_SHARE_ADDR_TYPE, NETCFG_SHARE_IP_ADDR_0, NETCFG_SHARE_PORT,
+// UDPFS and UDPBD discover the server without an address. Keep the shared
+// protocol and access controls reachable here even when the endpoint rows hide.
+static const short navNetServer[] = {CFG_NETPROTOCOL, CFG_UDPFSMODE, NETCFG_SHARE_ADDR_TYPE, NETCFG_SHARE_IP_ADDR_0, NETCFG_SHARE_PORT,
                                      NETCFG_SHARE_NAME, NETCFG_SMB_EMBER_SHARE, NETCFG_SHARE_USERNAME, NETCFG_SHARE_PASSWORD,
                                      NETCFG_NFS_EXPORT, NETCFG_NFS_EMBER_EXPORT, NETCFG_NFS_WRITES, NETCFG_HTTP_IP_0, NETCFG_HTTP_PORT,
                                      NETCFG_HTTP_BASE, NETCFG_HTTP_TEST, NETCFG_RECONNECT, 0};
@@ -901,9 +903,14 @@ static int navChrome(int rowsFocus, int hintId, int editing)
     int aboutTop = navAboutTop(), rise = 0;
     const char *about = NULL;
     char wrapped[640];
-    if (hintId == -2)
+    if (hintId == -2) {
         about = navWhyNot != NULL ? navWhyNot : _l(_STR_SETNAV_NOTHING_HERE);
-    else if (rowsFocus && hintId >= 0)
+#if LITE_SINGLE_DEVICE && LITE_HAS_UDPBD
+        // The single-protocol UDPBD build has neither selector.
+        if (navWhyNot == NULL && navCurrentTab()->ids == navNetServer)
+            about = _l(_STR_NET_UDPBD_TAB_HINT);
+#endif
+    } else if (rowsFocus && hintId >= 0)
         about = _l(hintId);
     else if (!rowsFocus)
         about = _l(cat->about);

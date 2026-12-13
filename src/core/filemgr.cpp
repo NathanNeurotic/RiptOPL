@@ -200,54 +200,77 @@ static int fmCompare(const void *a, const void *b)
     return strcasecmp(x->name, y->name);
 }
 
-int fmList(const char *dir, fm_entry_t *out, int max)
+// The browser can display a bounded prefix. Recursive operations need the
+// whole directory: grow in place instead of reopening and restatting each prefix.
+static int fmReadEntries(const char *dir, fm_entry_t **entries, int capacity, int recursive)
 {
     DIR *d = opendir(dir);
-    struct dirent *de;
-    int n = 0;
+    int n = 0, error = 0;
 
     if (d == NULL)
-        return -1;
-    while (n < max && (de = readdir(d)) != NULL) {
-        if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..") || strlen(de->d_name) >= FM_NAME)
+        return -2;
+    while (recursive || n < capacity) {
+        errno = 0;
+        struct dirent *de = readdir(d);
+        if (de == NULL) {
+            if (errno != 0)
+                error = -2;
+            break;
+        }
+        if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, ".."))
             continue;
-        snprintf(out[n].name, FM_NAME, "%.127s", de->d_name);
-        out[n].isDir = fmIsDir(dir, de->d_name, &out[n].size);
+        if (!de->d_name[0] || strlen(de->d_name) >= FM_NAME) {
+            if (!recursive)
+                continue;
+            error = -2; // a move must never drop an unrepresentable child
+            break;
+        }
+        if (n == capacity) {
+            if (capacity >= 65536) {
+                error = -1;
+                break;
+            }
+            int next = capacity ? capacity * 2 : 64;
+            fm_entry_t *grown = (fm_entry_t *)realloc(*entries, next * sizeof(fm_entry_t));
+            if (grown == NULL) {
+                error = -1;
+                break;
+            }
+            *entries = grown;
+            capacity = next;
+        }
+        fm_entry_t *entry = &(*entries)[n++];
+        strcpy(entry->name, de->d_name);
+        entry->isDir = fmIsDir(dir, de->d_name, &entry->size);
 #ifdef DT_DIR
-        if (!out[n].isDir && out[n].size == 0 && de->d_type == DT_DIR)
-            out[n].isDir = 1;
+        if (!entry->isDir && entry->size == 0 && de->d_type == DT_DIR)
+            entry->isDir = 1;
 #endif
-        n++;
     }
-    closedir(d);
-    qsort(out, n, sizeof(out[0]), fmCompare);
+    if (closedir(d) < 0)
+        return -2;
+    return error ? error : n;
+}
+
+int fmList(const char *dir, fm_entry_t *out, int max)
+{
+    int n = fmReadEntries(dir, &out, max, 0);
+    if (n < 0)
+        return -1;
+    if (n > 1)
+        qsort(out, n, sizeof(out[0]), fmCompare);
     return n;
 }
 
-// A folder's entries on the heap, for the walks below. *count is how many, -1 when there is no memory for them,
-// -2 when the folder cannot be read (then NULL).
+// Only the browser needs sorting. A failed walk never publishes a partial list.
 static fm_entry_t *fmChildren(const char *dir, int *count)
 {
-    int cap = 64, n;
-    fm_entry_t *list;
-
-    for (;;) {
-        if ((list = (fm_entry_t *)malloc(cap * sizeof(fm_entry_t))) == NULL) {
-            *count = -1;
-            return NULL;
-        }
-        n = fmList(dir, list, cap);
-        if (n < 0) {
-            free(list);
-            *count = -2;
-            return NULL;
-        }
-        if (n < cap || cap >= 65536)
-            break;
+    fm_entry_t *list = NULL;
+    *count = fmReadEntries(dir, &list, 0, 1);
+    if (*count < 0) {
         free(list);
-        cap *= 4;
+        return NULL;
     }
-    *count = n;
     return list;
 }
 

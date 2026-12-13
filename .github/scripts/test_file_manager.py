@@ -144,10 +144,29 @@ static int probeOpen(const char *p, int flags, ...) {
     }
     return open(p, flags, 0666);
 }
+#include <stdlib.h>
+static DIR *interrupted;
+static int sourceOpens, returned;
 static DIR *probeDir(const char *p) {
     if (strstr(p, "other/protected")) { errno = EIO; return NULL; }
-    return opendir(p);
+    DIR *d = opendir(p);
+    if (d && strstr(p, "/srcdir/wide") && ++sourceOpens > 2)
+        abort(); /* size and copy may each enumerate once, even above the initial capacity */
+    if (d && strstr(p, "/srcdir/torn") && ++sourceOpens == 2)
+        interrupted = d;
+    return d;
 }
+static struct dirent *probeRead(DIR *d) {
+    if (d == interrupted && returned) {
+        interrupted = NULL;
+        errno = EIO;
+        return NULL;
+    }
+    struct dirent *de = readdir(d);
+    if (d == interrupted && de && de->d_name[0] != '.') returned++;
+    return de;
+}
+#define readdir probeRead
 #define open probeOpen
 #define opendir probeDir
 """)
@@ -324,6 +343,25 @@ def main():
         check(r == 0 and err in (ERR['INSIDE'], ERR['EXISTS']) and tree(src) == (want_files, want_dirs),
               'nor into the folder it is in under its own name')
 
+        # A wide directory expands without restarting the scan. An interrupted
+        # listing during a cross-device move must not transfer or remove a prefix.
+        probe = tmp / 'srcdir'
+        target = tmp / 'targetdir'
+        target.mkdir()
+        for name, count in [('wide', 130), ('torn', 3), ('long', 1), ('empty', 0)]:
+            folder = probe / name
+            folder.mkdir(parents=True)
+            for j in range(count):
+                (folder / ('x' * 130 if name == 'long' else str(j))).write_text('test')
+            before = tree(folder)
+            fail = name in ('torn', 'long')
+            ok, why, *_ = result(run(slow, 'move' if fail else 'copy', folder, 1, target))
+            if fail:
+                check(not ok and why == ERR['READ'] and tree(folder) == before and not (target / name).exists(),
+                      name + ' listing refused without losing the source or leaving a partial copy')
+            else:
+                check(ok and tree(target / name) == before, name + ' directory copied intact')
+
         # 4. move
         mv_src = tmp / 'drive' / 'MOVEME'
         make_tree(mv_src)
@@ -419,6 +457,9 @@ def main():
         base = (root / 'lng_tmpl/_base.yml').read_text()
     check('MENU_FILE_MANAGER' in menu and 'guiShowFileManager()' in menu, 'the main menu opens the File Manager')
     check('diaFileManager[]' in dialogs and 'diaFileActions[]' in dialogs, 'its dialogs are defined')
+    check('diaSetVisible(diaFileActions, FM_PASTE_BTN, fmClipCount > 0 && gEnableWrite)' in gui and
+          'case FM_PASTE_BTN:' in gui and 'focus = FM_PASTE_BTN;' in gui and
+          'if (diaListKey() == DIA_KEY_CONFIRM)' in gui, 'Triangle exposes Paste but only Confirm writes')
     check('diaListUI' in dia and 'KEY_SQUARE' in dia and 'DIA_RESULT_NEXT' in dia, 'the dialog layer has list keys')
     for needle in ('gEnableWrite', 'fmCopy(', 'fmMove(', 'fmDelete(', 'fmRename(', 'fmMakeDir(',
                    'vmcSavesFolderToPsu(', 'vmcSavesPsuToFolder(', 'appLaunchElfPath(', 'guiMsgBox'):

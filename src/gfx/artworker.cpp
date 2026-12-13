@@ -44,6 +44,7 @@ void ArtWorker::updateFocus(item_list_t *list, const char *value)
     focusEpoch++;
     if (focusEpoch == 0)
         focusEpoch = 1;
+    cachePruneStaleFocusArt(focusEpoch);
 
     // Per-game background music lives beside the cover: <device>ART/<value>_BGM.ogg, the same
     // <prefix>ART/<value>_<suffix> path the device's image() builds for _COV. Lists without a

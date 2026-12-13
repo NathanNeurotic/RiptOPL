@@ -590,6 +590,7 @@ static void fmActions(int e)
     diaSetVisible(diaFileActions, FMA_RUN, isElf);
     diaSetLabel(diaFileActions, FMA_MARK, _l(fmMarked[e] ? _STR_FM_UNMARK : _STR_FM_MARK));
     diaSetVisible(diaFileActions, FMA_UNPACK, isPsu);
+    diaSetVisible(diaFileActions, FM_PASTE_BTN, fmClipCount > 0 && gEnableWrite);
     diaSetEnabled(diaFileActions, FMA_CUT, gEnableWrite);
     diaSetEnabled(diaFileActions, FMA_RENAME, gEnableWrite);
     diaSetEnabled(diaFileActions, FMA_DELETE, gEnableWrite);
@@ -615,6 +616,9 @@ static void fmActions(int e)
             // disabled before the user navigates to a destination.
             if (fmCanWrite())
                 fmToClipboard(e, ret == FMA_CUT);
+            break;
+        case FM_PASTE_BTN:
+            fmPaste(0);
             break;
         case FMA_RENAME:
             fmRenameEntry(e);
@@ -658,7 +662,8 @@ void guiShowFileManager(void)
         } else if (ret == DIA_RESULT_PREV || ret == DIA_RESULT_NEXT) {
             fmPage = (fmPage + (ret == DIA_RESULT_NEXT ? 1 : fmPages() - 1)) % fmPages();
         } else if (ret == FM_PASTE_BTN || ret == FM_PASTE_PSU_BTN) {
-            fmPaste(ret == FM_PASTE_PSU_BTN);
+            if (diaListKey() == DIA_KEY_CONFIRM)
+                fmPaste(ret == FM_PASTE_PSU_BTN);
             focus = ret;
         } else if (ret == FM_NEW_FOLDER_BTN) {
             fmNewFolder();
@@ -669,8 +674,14 @@ void guiShowFileManager(void)
             if (e == -2)
                 continue;
             if (e == -1) {
-                fmUp();
-                focus = FM_ROW_FIRST;
+                // Even an empty destination has a parent row. Focus Paste on
+                // Triangle, leaving the actual write to an explicit confirmation.
+                if (key == DIA_KEY_TRIANGLE && fmClipCount > 0 && gEnableWrite)
+                    focus = FM_PASTE_BTN;
+                else if (key == DIA_KEY_CONFIRM) {
+                    fmUp();
+                    focus = FM_ROW_FIRST;
+                }
             } else if (!fmInFolder()) {
                 fmOpen(fmList_[e].name); // a drive, by its root
                 focus = FM_ROW_FIRST;

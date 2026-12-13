@@ -200,9 +200,11 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
         return slot;
     }
 
-    // The pictures' real names (RIPPS2 build 115), so findPicture can answer for PNG in any letter case.
+    // The pictures' real names (RIPPS2 build 115), so findPicture can answer for PNG in any letter case
+    // on case-sensitive mounts. FAT/exFAT ("mass*") is case-insensitive and uses hash-only indexing.
     // Best effort: if either buffer cannot be had, or the names outgrow kNamesMax, the slot keeps no names.
-    Pic *pics = (Pic *)malloc(kMaxEntries * sizeof(Pic));
+    const bool hashOnly = !strncmp(dir, "mass", 4);
+    Pic *pics = hashOnly ? NULL : (Pic *)malloc(kMaxEntries * sizeof(Pic));
     int picCount = 0, namesUsed = 0, namesSize = 16 * 1024;
     char *names = pics != NULL ? (char *)malloc(namesSize) : NULL;
 

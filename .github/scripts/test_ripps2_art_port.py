@@ -40,7 +40,12 @@ static inline void EIntr(void) {}
 extern int sweeps;
 extern bool invalidateDuringSweep;
 void artIndexInvalidate();
-static inline DIR *artTestOpen(const char *path) { ++sweeps; return opendir(path); }
+static inline DIR *artTestOpen(const char *path) {
+    ++sweeps;
+    if (!strncmp(path, "mass0:", 6))
+        path += 6;
+    return opendir(path);
+}
 static inline dirent *artTestRead(DIR *dir) {
     if (invalidateDuringSweep) {
         invalidateDuringSweep = false;
@@ -91,6 +96,11 @@ int main(void) {
     assert(artIndexMayExist(absentBgm) == 1 && sweeps == before + 1);
     assert(artIndexMayExistCached(absentBgm) == 1 && sweeps == before + 1);
     assert(artIndexMayExist(absentBgm) == 0 && sweeps == before + 2);
+    const int massBefore = sweeps;
+    assert(artIndexMayExist("mass0:ART/SLUS_123.45_COV.png") == 1 && sweeps == massBefore + 1);
+    assert(artIndexMayExist("mass0:ART/SLUS_000.00_COV.png") == 0 && sweeps == massBefore + 1);
+    assert(artIndexMayExistCached("mass0:ART/SLUS_000.00_BGM.ogg") == 0 && sweeps == massBefore + 1);
+    assert(artIndexFindPicture("mass0:ART/SLUS_123.45_COV", out, sizeof(out)) == -1);
     return 0;
 }
 ''')
@@ -112,10 +122,10 @@ with tempfile.TemporaryDirectory(prefix='ripps2-alias-') as temp:
 #define ERR_BAD_FILE -1
 #define LOG(...) ((void)0)
 struct GSTEXTURE {};
-static int queries, opens;
+static int findQueries, mayExistQueries, opens;
 static char last[256];
-static int artIndexFindPicture(const char *, char *, int) { ++queries; return -1; }
-static int artIndexMayExist(const char *) { ++queries; return 1; }
+static int artIndexFindPicture(const char *, char *, int) { ++findQueries; return -1; }
+static int artIndexMayExist(const char *) { ++mayExistQueries; return 1; }
 static bool texLoadAbortRequested() { return false; }
 static int texLoad(GSTEXTURE *, const char *path) {
     ++opens;
@@ -130,14 +140,14 @@ int main(void) {
     assert(!texDiscoverArt(nullptr, "mass1:ART/ID_BG"));
     assert(opens == 3 && !strcmp(last, "mass1:ART/ID_BG_00.png"));
     assert(!texDiscoverArt(nullptr, "mass1:ART/ID_PSBBN"));
-    assert(opens == 4 && !strcmp(last, "mass1:ART/PSBBN/ID.png") && queries == 0);
+    assert(opens == 4 && !strcmp(last, "mass1:ART/PSBBN/ID.png") && findQueries == 0 && mayExistQueries == 4);
     assert(!texDiscoverArt(nullptr, "mmce0:ART/ID_COV"));
-    assert(queries == 2 && opens == 5);
+    assert(findQueries == 1 && mayExistQueries == 5 && opens == 5);
     assert(!texDiscoverArt(nullptr, "mass0:ART/ID_COV"));
     assert(!texDiscoverArt(nullptr, "mass3:/OPL/ART/ID_COV"));
-    assert(queries == 2 && opens == 7); // no USB or exFAT HDD index sweep
+    assert(findQueries == 1 && mayExistQueries == 7 && opens == 7); // USB/exFAT skip name lookup but still query hash index
     assert(!texDiscoverArt(nullptr, "pfs0:/ART/ID_COV"));
-    assert(queries == 4 && opens == 8);
+    assert(findQueries == 2 && mayExistQueries == 8 && opens == 8);
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG"), "mass0:ART/SLUS_123.45_BG_00"));
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG_00"), "mass0:ART/SLUS_123.45_BG"));
     assert(!strcmp(a("pfs0:ART/SLUS_123.45_SCR"), "pfs0:ART/SLUS_123.45_SCR_00"));
@@ -157,7 +167,7 @@ int main(void) {
 print('ok   OPL Manager names: _BG <-> _BG_00, _SCR <-> _SCR_00, _SCR2 <-> _SCR_01, ART folders only')
 
 discover = function(tex, 'int texDiscoverArt(')
-assert discover.index('texFindArt(texture, path, direct)') < discover.index('texArtAlias(path'), 'alias must come after the asked-for name'
+assert discover.index('texFindArt(texture, path, caseInsensitive)') < discover.index('texArtAlias(path'), 'alias must come after the asked-for name'
 find = function(tex, 'static int texFindArt(')
 assert 'artIndexFindPicture(' in find and '"%s.png"' in find and '.jpg' not in find and '.jpeg' not in find
 assert 'alignas(64) unsigned char buffer[4096]' in tex

@@ -2270,6 +2270,8 @@ struct UIItem diaFileActions[] = {
     {UI_BREAK},
     {UI_BUTTON, FMA_CUT, 1, 1, _STR_HINT_FM_CUT, 0, 0, {.label = {NULL, _STR_FM_CUT}}},
     {UI_BREAK},
+    {UI_BUTTON, FM_PASTE_BTN, 1, 1, _STR_HINT_FM_PASTE, 0, 0, {.label = {NULL, _STR_FM_PASTE}}},
+    {UI_BREAK},
     {UI_BUTTON, FMA_RENAME, 1, 1, _STR_HINT_FM_RENAME, 0, 0, {.label = {NULL, _STR_RENAME}}},
     {UI_BREAK},
     {UI_BUTTON, FMA_DELETE, 1, 1, _STR_HINT_FM_DELETE, 0, 0, {.label = {NULL, _STR_DELETE}}},

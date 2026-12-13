@@ -223,6 +223,19 @@ int main() {
     slot = -1;
     uid = -1;
     assert(!draw(nullptr));
+
+    image_cache_t scrCache{"SCR"};
+    mutable_image_t scrImage{&scrCache, -1, -1, -1, -1};
+    slot = 2;
+    uid = 7;
+    row.id = 4;
+    list.mode = 3;
+    auto drawScr = [&](GSTEXTURE *pic) { return holdLastBackground(&scrImage, &menu, &row, pic, 1); };
+    assert(drawScr(&cover) == &cover);
+    slot = -1;
+    assert(drawScr(nullptr) == &cover);
+    row.id++;
+    assert(!drawScr(nullptr));
 }
 '''.replace("@HOLD@", hold)
 with tempfile.TemporaryDirectory() as d:

@@ -1938,6 +1938,10 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     // Manual start can inherit a pending view before the slot has an identity (#775).
     // Only an already published device can rebuild without a presence check.
     if (pOwner && pOwner->menuItem.visible && bdmModeMountedRoot(itemList->mode) && host::library().consumeDirty(itemList->mode)) {
+        // L3 also returns to the root. Retire the subfolder's rows even when the
+        // destination is PS1 only, and consume the reset in this same rebuild.
+        if (folderConsumeDirty(itemList->mode))
+            pDeviceData->ps2Scanned = 0;
         if (!host::library().viewCanReusePending(itemList->mode))
             pDeviceData->ps1Scanned = pDeviceData->ps2Scanned = 0;
         pDeviceData->ps1ScanRetries = 0;
@@ -2115,25 +2119,27 @@ int BdmSource::update(item_list_t *itemList)
     // as the PS1 list above does. Official OPL never rereads a list just to change what is shown.
     const int reusePs2 = host::library().viewCanReusePending(itemList->mode) && pDeviceData->ps2Scanned &&
                          !pDeviceData->bdmMissCount && (unsigned int)pDeviceData->bdmDeviceTick == BdmGeneration;
-    if ((view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) && !pDeviceData->ps1RetryPass && reusePs2) {
-        result += pDeviceData->bdmGameCount;
-    } else if ((view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) && !pDeviceData->ps1RetryPass) {
+    if ((view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) && !pDeviceData->ps1RetryPass && !reusePs2) {
         const char *sub = folderGetSub(itemList->mode);
         sbListCacheFirstRead(itemList->mode, pDeviceData->bdmDeviceType);
         bdmScanStage(itemList->mode, 2);
+        // On failure sbReadList returns the previous count but leaves the size untouched.
+        int size = -2;
         sbListCacheReadOnly = (itemList->flags & MODE_FLAG_READ_ONLY) != 0;
-        pDeviceData->ps2Scanned = sbReadList(&pDeviceData->bdmGames, pDeviceData->bdmPrefix, sub, &pDeviceData->bdmULSizePrev, &pDeviceData->bdmGameCount) >= 0;
+        sbReadList(&pDeviceData->bdmGames, pDeviceData->bdmPrefix, sub, &size, &pDeviceData->bdmGameCount);
         sbListCacheReadOnly = 0;
+        pDeviceData->ps2Scanned = size != -2;
+        if (pDeviceData->ps2Scanned)
+            pDeviceData->bdmULSizePrev = size;
         scanSystem = 0;
         // Still -2 after a root scan = neither CD nor DVD would open and there is no ul.cfg. Say where
         // it looked rather than leave a silently empty page. Only a connect, SELECT, L3 or
         // delete/rename pass scans, so this cannot repeat on its own.
         if (pDeviceData->bdmULSizePrev == -2 && sub[0] == '\0' && pDeviceData->bdmPrefix[0] != '\0')
             host::app().setErrorPath(_STR_BDM_PS2_FOLDERS_UNREADABLE, pDeviceData->bdmPrefix, sbGetReadListError());
-        result += pDeviceData->bdmGameCount;
-    } else if (view == LIB_VIEW_MIXED) {
-        result += pDeviceData->bdmGameCount; // retry pass: the PS2 rows already held still count
     }
+    if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED)
+        result += pDeviceData->bdmGameCount;
     return result;
 }
 

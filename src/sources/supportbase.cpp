@@ -433,7 +433,10 @@ static int scanForISO(char *path, char type, struct game_list_t **glist, struct 
                 // skipped. Folders go on the separate folderlist so the cache never sees them.
                 // Some MMCE firmware even accepts dopen on a file. Never
                 // offer the loader's cache or the card icon as a game folder.
+                // UDPFS already returned the mode with the name. Only trust a
+                // regular-file answer there, never on a local card or an unknown type.
                 if (folderlist != NULL && dirent->d_name[0] != '.' &&
+                    !(dirent->d_type == DT_REG && !strncmp(path, "udpfs:", 6)) &&
                     strcasecmp(dirent->d_name, "games.bin") && strcasecmp(dirent->d_name, "icon.sys")) {
                     size_t dnlen = strlen(dirent->d_name);
                     if (dnlen <= ISO_GAME_NAME_MAX && base_path_len + 1 + dnlen < sizeof(fullpath)) {
