@@ -380,19 +380,17 @@ int NeutrinoLauncher::fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmc
 }
 
 // i.LINK: the Neutrino install's own iLinkman.irx / IEEE1394_bd_mini.irx are what its in-game
-// environment loads after the game's IOP reset (config/bsd-ilink.toml). Kits used to replace them with
-// RiptOPL's modified pair (ps2.yaml *_fork, which the OPL core still loads); with that pair a drive the
-// stock pair finds was not found (FifthFox). Kits now keep Neutrino's own pair, so a folder that still
-// holds the modified one gets a note. Recognised as this ELF's embedded build or the last pinned kit
-// build (ship/neutrino-ilink/, the standard edition's LLVM build), by size and CRC-32.
+// environment loads after the game's IOP reset (config/bsd-ilink.toml). Older kits replaced them with
+// RiptOPL's modified pair; with that pair a drive the stock pair finds was not found (FifthFox).
+// Kits now keep Neutrino's own pair, and this ELF no longer embeds the fork build, so a folder that still
+// holds the former pinned kit pair (ship/neutrino-ilink/) gets a note, recognised by size and CRC-32.
 #define KIT_ILINKMAN_SIZE 13791
 #define KIT_ILINKMAN_CRC 0x6edcd775UL
 #define KIT_IEEE1394_BD_SIZE 11503
 #define KIT_IEEE1394_BD_CRC 0xc3ac9b0fUL
 
-// 1 when <workDir>/modules/<name> is RiptOPL's modified build: this ELF's embedded one (ours/size) or
-// the last pinned kit file. workDir is the folder Neutrino runs in (its -cwd).
-static int neutrinoIlinkModuleIsOurs(const char *workDir, const char *name, const unsigned char *ours, unsigned int size,
+// 1 when <workDir>/modules/<name> is RiptOPL's former pinned kit build. workDir is the folder Neutrino runs in (-cwd).
+static int neutrinoIlinkModuleIsOurs(const char *workDir, const char *name,
                                      unsigned int kitSize, unsigned long kitCrc)
 {
     char path[320];
@@ -407,20 +405,18 @@ static int neutrinoIlinkModuleIsOurs(const char *workDir, const char *name, cons
     if (fd < 0)
         return 0;
     unsigned int pos = 0;
-    int same = 1, r = 0;
+    int r = 0;
     unsigned long crc = crc32(0L, Z_NULL, 0);
     while ((r = read(fd, buf, sizeof(buf))) > 0) {
-        if (same && (pos + (unsigned int)r > size || memcmp(buf, ours + pos, r)))
-            same = 0;
         crc = crc32(crc, buf, r);
         pos += r;
-        if (pos > size && pos > kitSize)
-            break; // longer than both: neither
+        if (pos > kitSize)
+            break;
     }
     close(fd);
     if (r < 0)
         return 0;
-    return (same && pos == size) || (pos == kitSize && crc == kitCrc);
+    return pos == kitSize && crc == kitCrc;
 }
 
 // Abort path of tryLaunch: back to a live menu so a later launch from another device does not
@@ -496,10 +492,8 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     // per-game -cwd= is honoured.
     char workDir[256];
     if (bdmDriverIsIlink(pDeviceData->bdmDriver) && sysNeutrinoWorkDir(neutrinoPath, neutrinoExtraArgs, workDir, sizeof(workDir)) == 0 &&
-        (neutrinoIlinkModuleIsOurs(workDir, "iLinkman.irx", (const unsigned char *)iLinkman_irx, size_iLinkman_irx,
-                                    KIT_ILINKMAN_SIZE, KIT_ILINKMAN_CRC) ||
-         neutrinoIlinkModuleIsOurs(workDir, "IEEE1394_bd_mini.irx", (const unsigned char *)IEEE1394_bd_irx, size_IEEE1394_bd_irx,
-                                    KIT_IEEE1394_BD_SIZE, KIT_IEEE1394_BD_CRC))) {
+        (neutrinoIlinkModuleIsOurs(workDir, "iLinkman.irx", KIT_ILINKMAN_SIZE, KIT_ILINKMAN_CRC) ||
+         neutrinoIlinkModuleIsOurs(workDir, "IEEE1394_bd_mini.irx", KIT_IEEE1394_BD_SIZE, KIT_IEEE1394_BD_CRC))) {
         LOG("[NEUTRINO] %s: its i.LINK driver pair is RiptOPL's modified one\n", workDir);
         // Name the folder: the game's own drive is searched before the memory cards and other drives
         // (sbResolveNeutrinoPath), so a copy there is the one used even after the kit's copy

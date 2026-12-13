@@ -43,19 +43,20 @@ public:
     /** Single entry in the glyph cache */
     typedef struct
     {
-        int isValid;
-        // size in pixels of the glyph
-        int width, height;
-        // offsetting of the glyph
-        int ox, oy;
-        // advancements in pixels after rendering this glyph
-        int shx, shy;
-
         // atlas for which the allocation was done
         Atlas *atlas;
 
         // atlas allocation position
         const Atlas::Allocation *allocation;
+
+        // horizontal advancement (26.6 fixed-point) after rendering this glyph
+        int32_t shx;
+        // size in pixels of the glyph (bounded by ATLAS_WIDTH/ATLAS_HEIGHT = 256)
+        uint16_t width, height;
+        // offsetting of the glyph
+        int16_t ox, oy;
+
+        uint8_t isValid;
 
     } fnt_glyph_cache_entry_t;
 

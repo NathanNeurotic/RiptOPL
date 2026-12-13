@@ -44,6 +44,7 @@ private:
     volatile unsigned char bufferPrimed_ = 0;
     volatile unsigned char ioThrottle_ = 0;
     OggVorbis_File *vorbisFile_ = NULL;
+    char (*bgmBuffer_)[4096] = NULL;
     int bytesPerMs_ = 0;
     int roomTarget_ = 4096; // BGM_RING_BUFFER_SIZE (asserted in bgm.cpp)
 };

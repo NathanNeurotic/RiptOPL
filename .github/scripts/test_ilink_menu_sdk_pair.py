@@ -19,9 +19,10 @@ def read(path):
 
 yaml = read('ps2.yaml')
 embed = re.search(r'embed_irx: \[([^\]]*)\]', yaml).group(1).replace(' ', '').split(',')
-for entry in ('iLinkman:iLinkman_sdk', 'IEEE1394_bd_mini:IEEE1394_bd_sdk',
-              'iLinkman_fork:iLinkman', 'IEEE1394_bd_mini_fork:IEEE1394_bd'):
+for entry in ('iLinkman:iLinkman_sdk', 'IEEE1394_bd_mini:IEEE1394_bd_sdk'):
     assert entry in embed, entry + ' is not embedded'
+for dead in ('iLinkman_fork:iLinkman', 'IEEE1394_bd_mini_fork:IEEE1394_bd'):
+    assert dead not in embed, dead + ' must not be embedded'
 
 for source in ('src/sources/bdmsupport.cpp', 'src/sources/bdmdevices.cpp'):
     text = read(source)
@@ -36,11 +37,13 @@ assert '(void *)&iLinkman_sdk_irx;' in system and '(void *)&IEEE1394_bd_sdk_irx;
 externs = read('include/extern_irx.h')
 for symbol in ('iLinkman_sdk_irx', 'IEEE1394_bd_sdk_irx'):
     assert 'IMPORT_BIN2C(%s);' % symbol in externs, symbol + ' is not declared'
+for dead_sym in ('iLinkman_irx', 'IEEE1394_bd_irx'):
+    assert 'IMPORT_BIN2C(%s);' % dead_sym not in externs, dead_sym + ' must not be declared'
 
-# The iLink lite build keeps both pairs; every other lite build drops both.
+# The iLink lite build keeps the SDK pair; every other lite build drops it.
 for device in lite_devices.DEVICES:
     dropped = {lite_devices.split(e)[0] for e in lite_devices.dropped(embed, device)}
-    pairs = {'iLinkman', 'IEEE1394_bd_mini', 'iLinkman_fork', 'IEEE1394_bd_mini_fork'}
+    pairs = {'iLinkman', 'IEEE1394_bd_mini'}
     if device == 'ilink':
         assert not (dropped & pairs), 'the iLink lite build drops ' + str(dropped & pairs)
     else:
