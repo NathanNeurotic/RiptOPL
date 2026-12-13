@@ -19,6 +19,7 @@
 #include "include/pad.h"
 #include "include/gui.h"
 
+#include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
 
@@ -1024,6 +1025,51 @@ void bgmQuiesce(void)
 static char sReqPath[256];
 static char sReqAlt[256];
 static volatile unsigned char sReqPending, sReqFailed;
+
+// Per-game music files the device said are not there, for this sDefaultGeneration. Without it every rest on a
+// game with no <id>_BGM.ogg queued one open() per candidate again, on every visit. On a device that cannot
+// answer "absent" from RAM that open is the slow one: on MMCE a missing file cost 1.2-1.5 s per open in the
+// hardware recording of build 123b39e, on the I/O worker and the SIO2 bus the covers also use. Hashes, not
+// paths: the IO worker writes and the GUI thread reads, and a word store is atomic on the EE. The hash is
+// written last, so a reader that matches it also sees its generation. A collision can only silence one
+// game's music until the next generation (hotplug, Refresh, settings or theme change), never play a wrong one.
+constexpr int BGM_MISS_MEMO = 64;
+static volatile unsigned int sMissHash[BGM_MISS_MEMO];
+static volatile unsigned int sMissGeneration[BGM_MISS_MEMO];
+static unsigned int sMissNext; // IO worker only
+
+static unsigned int bgmPathHash(const char *path)
+{
+    unsigned int h = 2166136261u;
+    while (*path) {
+        h ^= (unsigned char)*path++;
+        h *= 16777619u;
+    }
+    return h != 0 ? h : 1; // 0 marks a free or half-written slot
+}
+
+static bool bgmKnownMissing(const char *path)
+{
+    const unsigned int h = bgmPathHash(path);
+    const unsigned int generation = sDefaultGeneration;
+    for (int i = 0; i < BGM_MISS_MEMO; i++) {
+        if (sMissHash[i] == h && sMissGeneration[i] == generation)
+            return true;
+    }
+    return false;
+}
+
+// Only "no such file" is remembered: a bus error or a busy card says nothing about the file. BDM's FAT driver
+// reports FatFs codes in errno (FR_NO_FILE 4, FR_NO_PATH 5, FR_INVALID_NAME 6), as texStagedOpenIsAbsence reads them.
+static void bgmRememberMissing(const char *path, int err, unsigned int generation)
+{
+    if (err != ENOENT && !(!strncmp(path, "mass", 4) && (err == 4 || err == 5 || err == 6)))
+        return;
+    const unsigned int slot = sMissNext++ % BGM_MISS_MEMO;
+    sMissHash[slot] = 0;
+    sMissGeneration[slot] = generation;
+    sMissHash[slot] = bgmPathHash(path);
+}
 static int (*sArtBusy)(void); // set by bgmFocusTick before it queues a switch
 static int (*sArtMayExist)(const char *);
 
@@ -1044,14 +1090,16 @@ static void bgmFocusSwitch(void)
     }
 
     const char *candidates[2] = {sReqPath, sReqAlt};
+    const unsigned int generation = sDefaultGeneration; // before the opens: a miss is only as current as this
     for (int c = 0; c < 2 && next[0] == '\0'; c++) {
         const char *want = candidates[c];
-        if (want[0] != '\0' && (sArtMayExist == NULL || sArtMayExist(want))) {
+        if (want[0] != '\0' && !bgmKnownMissing(want) && (sArtMayExist == NULL || sArtMayExist(want))) {
             int fd = open(want, O_RDONLY);
             if (fd >= 0) {
                 close(fd);
                 snprintf(next, sizeof(next), "%s", want);
-            }
+            } else
+                bgmRememberMissing(want, errno, generation);
         }
     }
 
@@ -1128,10 +1176,10 @@ void bgmFocusTick(int (*artBusy)(void), int (*artMayExist)(const char *))
 
     // Skip queuing an ioman request when theme music (or confirmed missing theme music)
     // is already active and the RAM directory index confirms no per-game BGM exists.
+    // A file already found missing this generation answers the same, on any device.
     if (sGamePath[0] == '\0' && (isBgmPlaying() || sMissingDefaultGeneration == sDefaultGeneration) &&
-        artMayExist != NULL &&
-        (sWantPath[0] == '\0' || !artMayExist(sWantPath)) &&
-        (sWantAlt[0] == '\0' || !artMayExist(sWantAlt))) {
+        (sWantPath[0] == '\0' || bgmKnownMissing(sWantPath) || (artMayExist != NULL && !artMayExist(sWantPath))) &&
+        (sWantAlt[0] == '\0' || bgmKnownMissing(sWantAlt) || (artMayExist != NULL && !artMayExist(sWantAlt)))) {
         sWantDirty = 0;
         return;
     }

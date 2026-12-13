@@ -246,6 +246,7 @@ void itemExecRefresh(struct menu_item *curMenu)
         // listings (newly added art). Automatic list rebuilds never do this, so they keep their caches.
         artIndexInvalidate();
         cacheInvalidateFailMemo();
+        bgmInvalidateDefault(); // per-game music found missing is asked for again too (bgm.cpp sMissHash)
         // ...and for artwork removed or replaced since it was loaded: drop the loaded pictures, so each is read
         // again or shows as missing (a removed cover stayed until the console restarted).
         cacheDropLoadedArt();

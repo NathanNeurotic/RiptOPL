@@ -362,7 +362,8 @@ def run_lifecycle_harness():
         'void bgmInvalidateDefault(', 'int BgmPlayer::load(', 'int BgmPlayer::init(',
         'void BgmPlayer::teardown(', 'void BgmPlayer::start(', 'void BgmPlayer::requestStop(',
         'void BgmPlayer::quiesce(', 'static bool bgmThreadStopped(', 'int BgmPlayer::stop(',
-        'int BgmPlayer::isPlaying(', 'static void bgmFocusSwitch(',
+        'int BgmPlayer::isPlaying(', 'static unsigned int bgmPathHash(', 'static bool bgmKnownMissing(',
+        'static void bgmRememberMissing(', 'static void bgmFocusSwitch(',
     )
     player = (root / 'include/bgmplayer.h').read_text(encoding='utf-8').split('class BgmPlayer', 1)[1].split('#endif', 1)[0]
     program = r'''
@@ -443,7 +444,17 @@ static void audsrv_set_volume(int) {}
 static int thmGetGuiValue() { return 0; }
 static char *thmGetFilePath(int) { return nullptr; }
 static int oplGetDefaultThemeBgmPath(char *path, int size) { return snprintf(path, size, "mass0:APPS/bgm.ogg") > 0; }
-static int open(const char *, int) { ++opens; return gamePresent ? 6 : -1; }
+static int open(const char *, int) {
+    ++opens;
+    if (gamePresent)
+        return 6;
+    errno = ENOENT;
+    return -1;
+}
+constexpr int BGM_MISS_MEMO = 64;
+static volatile unsigned int sMissHash[BGM_MISS_MEMO];
+static volatile unsigned int sMissGeneration[BGM_MISS_MEMO];
+static unsigned int sMissNext;
 static void close(int id) { assert(id == 6); }
 ''' + '\n'.join(as_macros(sound, r'BGM_RING_BUFFER_COUNT|BGM_RING_BUFFER_SIZE|BGM_ROOM_TARGET_MIN|BGM_THREAD_BASE_PRIO|BGM_STOP_WAIT_SLICES|BGM_IO_LOW_WATER_CHUNKS')) + '\nclass BgmPlayer' + player + r'''
 static BgmPlayer gBgm;
@@ -491,6 +502,17 @@ int main() {
     gamePresent = false;
     bgmFocusSwitch();
     assert(opens == 2 && !gBgm.isPlaying() && creates == deletes && fallbackProbes == 1);
+    // The same missing track is not asked of the device again in this generation.
+    bgmFocusSwitch();
+    assert(opens == 2 && !gBgm.isPlaying());
+    // A transient failure is not remembered as absence.
+    snprintf(sReqPath, sizeof(sReqPath), "mmce0:ART/BUSY_BGM.ogg");
+    assert(!bgmKnownMissing(sReqPath));
+    bgmRememberMissing(sReqPath, EIO, sDefaultGeneration);
+    assert(!bgmKnownMissing(sReqPath));
+    bgmRememberMissing("mass0:ART/X_BGM.ogg", 4, sDefaultGeneration); // FatFs FR_NO_FILE on BDM
+    assert(bgmKnownMissing("mass0:ART/X_BGM.ogg"));
+    snprintf(sReqPath, sizeof(sReqPath), "mass0:ART/1_BGM.ogg");
 
     bgmInvalidateDefault();
     defaultPresent = true;
