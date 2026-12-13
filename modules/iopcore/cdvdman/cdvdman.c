@@ -604,11 +604,13 @@ static int cdvdman_read_sectors(u32 lsn, unsigned int sectors, void *buf)
        sector once per entry; SCE CDVDMAN keeps that sector, so it costs no seek and the drive stays put. */
     if (!(sectors == 1 && lsn == SeekLastLsn && SeekNextLsn == lsn + 1)) {
         const u32 l1 = cdvdman_settings.common.layer1_start;
-        /* Read-ahead stays on its layer: crossing into layer 1 (PTP, which starts at the inside) is a seek. */
+        /* The exclusive end of a read can point at layer 1 while the head
+           is still on the last sector of layer 0. PTP restarts at the inside. */
+        const u32 from = (l1 != 0 && SeekNextLsn == l1) ? l1 - 1 : SeekNextLsn;
         if ((cdvdman_settings.common.flags & IOPCORE_COMPAT_SEEK_DELAY) &&
             !(lsn >= SeekNextLsn && lsn - SeekNextLsn < SEEK_READ_AHEAD_SECTORS &&
-              (l1 == 0 || (SeekNextLsn >= l1) == (lsn >= l1))))
-            DelayThread(seek_delay_usec(SeekNextLsn, lsn));
+              (l1 == 0 || (from >= l1) == (lsn >= l1))))
+            DelayThread(seek_delay_usec(from, lsn));
         SeekLastLsn = lsn;
         SeekNextLsn = lsn + sectors;
     }
