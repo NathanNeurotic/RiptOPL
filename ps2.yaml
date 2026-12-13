@@ -209,12 +209,14 @@ targets:
   # lwNBD (downloaded + pinned by the asset script into modules/network/lwNBD; gitignored)
   - name: lwnbdsvr
     type: iop
-    sources: [modules/network/lwNBD/ports/playstation2/lwnbd_irx.c, modules/network/lwNBD/ports/playstation2/exports.c, modules/network/lwNBD/ports/playstation2/imports.c, modules/network/lwNBD/src/servers.c, modules/network/lwNBD/src/plugins.c, modules/network/lwNBD/src/contexts.c, modules/network/lwNBD/servers/nbd/protocol-handshake.c, modules/network/lwNBD/servers/nbd/protocol.c, modules/network/lwNBD/servers/nbd/nbd.c, modules/network/lwNBD/servers/nbd/tcp.c, modules/network/lwNBD/plugins/memory/memory.c, modules/network/lwNBD/plugins/atad/atad_d.c, modules/network/lwNBD/plugins/mcman/mcman_d.c]
+    sources: [modules/network/lwNBD/ports/playstation2/lwnbd_irx.c, modules/network/lwNBD/src/servers.c, modules/network/lwNBD/src/plugins.c, modules/network/lwNBD/src/contexts.c, modules/network/lwNBD/servers/nbd/protocol-handshake.c, modules/network/lwNBD/servers/nbd/protocol.c, modules/network/lwNBD/servers/nbd/nbd.c, modules/network/lwNBD/servers/nbd/tcp.c, modules/network/lwNBD/plugins/memory/memory.c, modules/network/lwNBD/plugins/atad/atad_d.c, modules/network/lwNBD/plugins/mcman/mcman_d.c]
     include_dirs: [modules/network/lwNBD/, modules/network/lwNBD/ports/playstation2, modules/network/lwNBD/include]
     headers: *iop_headers
     defines: ['APP_NAME=\"lwnbdsvr\"']
     cflags: [-include, ps2sdk-compat.h]
     libs: [gcc]
+    imports_lst: modules/network/lwNBD/ports/playstation2/imports.c
+    exports_tab: modules/network/lwnbdsvr/exports.tab
 
   - name: smap_udpbd
     type: iop

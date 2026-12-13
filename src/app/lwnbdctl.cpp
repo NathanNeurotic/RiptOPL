@@ -92,22 +92,18 @@ static void shutdownLwnbdNetwork(void)
 static int loadLwnbdSvr(int *teardownStarted)
 {
     int ret, padStatus, padTries;
-    int ethWasLoadedBeforePreflight;
     struct lwnbd_config
     {
         char defaultexport[32];
         uint8_t readonly;
     };
-    struct lwnbd_config config;
+    struct lwnbd_config config = {};
 
     *teardownStarted = 0;
 
     /* compat stuff for user not providing name export (useless when there was only one export) */
-    ret = strlen(gExportName);
-    if (ret == 0)
-        strcpy(config.defaultexport, "hdd0");
-    else
-        strcpy(config.defaultexport, gExportName);
+    snprintf(config.defaultexport, sizeof(config.defaultexport), "%s",
+             gExportName[0] != '\0' ? gExportName : "hdd0");
 
     config.readonly = !gEnableWrite;
 
@@ -139,13 +135,11 @@ static int loadLwnbdSvr(int *teardownStarted)
     }
 
     // Check link before dismantling the menu (#307), after all cancellable drains.
-    // Keep this DEV9 reference until server shutdown. Releasing the last reference
-    // powers off the adapter, but a second load would reuse the resident drivers.
-    ethWasLoadedBeforePreflight = ethGetModulesLoaded();
+    // Keep this DEV9 reference until server shutdown or menu exit: releasing the last
+    // reference powers DEV9 off without an IOP reset, leaving the resident drivers dead
+    // for any retry and breaking the SMAP interlock.
     ret = ethLoadInitModules();
     if (ret != 0) {
-        if (!ethWasLoadedBeforePreflight)
-            shutdownLwnbdNetwork();
         ioBlockOps(0);
         return ret;
     }
@@ -163,7 +157,9 @@ static int loadLwnbdSvr(int *teardownStarted)
 
     unloadPads();
 
-    ret = sysLoadModuleBuffer(&ps2atad_irx, size_ps2atad_irx, 0, NULL);
+    ret = sysLoadModuleBuffer(&bdm_irx, size_bdm_irx, 0, NULL);
+    if (ret >= 0)
+        ret = sysLoadModuleBuffer(&ps2atad_irx, size_ps2atad_irx, 0, NULL);
     if (ret >= 0)
         ret = sysLoadModuleBuffer(&lwnbdsvr_irx, size_lwnbdsvr_irx, sizeof(config), (char *)&config);
     if (ret >= 0)
