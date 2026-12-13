@@ -49,12 +49,12 @@ public:
         // atlas allocation position
         const Atlas::Allocation *allocation;
 
+        // horizontal advancement (26.6 fixed-point) after rendering this glyph
+        int32_t shx;
         // size in pixels of the glyph (bounded by ATLAS_WIDTH/ATLAS_HEIGHT = 256)
         uint16_t width, height;
         // offsetting of the glyph
         int16_t ox, oy;
-        // horizontal advancement (26.6 fixed-point) after rendering this glyph
-        int16_t shx;
 
         uint8_t isValid;
 

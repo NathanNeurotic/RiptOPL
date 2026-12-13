@@ -649,7 +649,7 @@ fnt_glyph_cache_entry_t *FontSystem::cacheGlyph(font_t *font, uint32_t gid)
     FT_GlyphSlot slot = font->face->glyph;
     glyph->width = static_cast<uint16_t>(slot->bitmap.width);
     glyph->height = static_cast<uint16_t>(slot->bitmap.rows);
-    glyph->shx = static_cast<int16_t>(slot->advance.x);
+    glyph->shx = static_cast<int32_t>(slot->advance.x);
     glyph->ox = static_cast<int16_t>(slot->bitmap_left);
     glyph->oy = static_cast<int16_t>(-slot->bitmap_top);
 
