@@ -556,6 +556,8 @@ static u8 xinput_magic_buf[MAX_PADS][20] __attribute__((aligned(64)));
 static void xinput_led_cb(int resultCode, int bytes, void *arg)
 {
     int state;
+    (void)resultCode;
+    (void)bytes;
 
     CpuSuspendIntr(&state); // as gip_init_cb: a disconnect must not leave a released slot RUNNING
     int pad = gip_callback_pad(arg);
@@ -566,18 +568,35 @@ static void xinput_led_cb(int resultCode, int bytes, void *arg)
     CpuResumeIntr(state);
 }
 
-static void xinput_start(int pad)
+// Control and interrupt endpoints complete independently. Start the LED
+// only after the optional vendor read finishes, even if the pad stalled it.
+static void xinput_magic_cb(int resultCode, int bytes, void *arg)
 {
+    int state;
+    (void)resultCode;
+    (void)bytes;
+    CpuSuspendIntr(&state);
+    int pad = gip_callback_pad(arg);
+    if (pad < 0) {
+        CpuResumeIntr(state);
+        return;
+    }
+    int endpoint = ds34pad[pad].outEndp;
     u8 *out = gip_rumble_buf[pad]; // the rumble path is disabled until RUNNING
-
-    UsbControlTransfer(ds34pad[pad].controlEndp, USB_DIR_IN | USB_TYPE_VENDOR | USB_RECIP_INTERFACE, 0x01, 0x0100, 0,
-                       sizeof(xinput_magic_buf[pad]), xinput_magic_buf[pad], NULL, NULL);
-
     out[0] = 0x01; // LED command
     out[1] = XINPUT_LED_LEN;
     out[2] = 0x06 + pad; // 6..9: player 1..4 lit
-    if (UsbInterruptTransfer(ds34pad[pad].outEndp, out, XINPUT_LED_LEN, xinput_led_cb, gip_callback_arg(pad)) != USB_RC_OK)
-        xinput_led_cb(USB_RC_OK, 0, gip_callback_arg(pad));
+    CpuResumeIntr(state);
+    if (UsbInterruptTransfer(endpoint, out, XINPUT_LED_LEN, xinput_led_cb, arg) != USB_RC_OK)
+        xinput_led_cb(USB_RC_OK, 0, arg);
+}
+
+static void xinput_start(int pad)
+{
+    void *arg = gip_callback_arg(pad);
+    if (UsbControlTransfer(ds34pad[pad].controlEndp, USB_DIR_IN | USB_TYPE_VENDOR | USB_RECIP_INTERFACE, 0x01, 0x0100, 0,
+                           sizeof(xinput_magic_buf[pad]), xinput_magic_buf[pad], xinput_magic_cb, arg) != USB_RC_OK)
+        xinput_magic_cb(USB_RC_OK, 0, arg);
 }
 
 static void usb_config_set(int result, int count, void *arg)

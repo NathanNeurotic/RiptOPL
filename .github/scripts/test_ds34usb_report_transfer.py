@@ -132,7 +132,7 @@ class GipTransferTests(unittest.TestCase):
                 state = re.findall(r"^static (?:const |volatile )?(?:u8|unsigned int|struct ds2report) gip_[^\n]+;$", text, re.M)
                 logic = "".join(function(text, name) for name in (
                     "usb_is_event_pad", "gip_callback_arg", "gip_callback_pad", "gip_out_cb", "gip_in_cb",
-                    "gip_send_rumble", "gip_submit_init", "gip_init_cb"))
+                    "gip_send_rumble", "gip_submit_init", "gip_init_cb", "xinput_led_cb", "xinput_magic_cb", "xinput_start"))
                 self.run_transfer_harness(path == MENU, "\n".join(state) + logic, text)
 
     def run_transfer_harness(self, menu, source, source_path_text):
@@ -145,7 +145,7 @@ class GipTransferTests(unittest.TestCase):
 typedef uint8_t u8;
 enum { MAX_BUFFER_SIZE = 64, MAX_PADS = PAD_COUNT, GIP = 5, XINPUT = 6, USB_RC_OK = 0, DS34USB_STATE_RUNNING = 8 };
 static struct {
-    int type, status, outEndp, vid, pid, analog_btn;
+    int type, status, outEndp, controlEndp, vid, pid, analog_btn;
     u8 data_pending, lrum, rrum;
     struct ds2report ds2;
 } ds34pad[MAX_PADS];
@@ -161,6 +161,18 @@ static unsigned wire_size;
 static void *argument;
 static void (*complete)(int, int, void *);
 static void usb_release(int pad) { ds34pad[pad].status = 0; release_count++; }
+enum { USB_DIR_IN = 128, USB_TYPE_VENDOR = 64, USB_RECIP_INTERFACE = 1 };
+static u8 xinput_magic_buf[MAX_PADS][20];
+static int UsbControlTransfer(int endpoint, int type, int req, int value, int index, unsigned size, void *data,
+                              void (*callback)(int, int, void *), void *arg)
+{
+    assert(endpoint == 23 && type == 0xc1 && req == 1 && value == 0x100 && !index);
+    assert(size == 20 && data == xinput_magic_buf[MAX_PADS - 1]);
+    if (refuse) return 1;
+    complete = callback;
+    argument = arg;
+    return USB_RC_OK;
+}
 static int UsbInterruptTransfer(int endpoint, void *data, unsigned size, void (*callback)(int, int, void *), void *arg)
 {
     assert(endpoint == 91);
@@ -278,6 +290,31 @@ int main(void)
     assert(!gip_submit_init(P) && attempts == sent + 2);
     gip_init_cb(1, 0, gip_callback_arg(P));
     assert(release_count == 1);
+
+    ds34pad[P].type = XINPUT;
+    ds34pad[P].controlEndp = 23;
+    refuse = 0;
+    sent = attempts;
+    xinput_start(P);
+    assert(attempts == sent && !ds34pad[P].status);
+    gip_generation[P] += MAX_PADS;
+    complete(USB_RC_OK, 20, argument);
+    assert(attempts == sent && !ds34pad[P].status);
+    xinput_start(P);
+    complete(1, 0, argument); // optional vendor read stalled
+    assert(attempts == sent + 1 && wire_size == 3 && wire[2] == 6 + P && !ds34pad[P].status);
+    gip_generation[P] += MAX_PADS;
+    complete(USB_RC_OK, 3, argument);
+    assert(!ds34pad[P].status);
+    xinput_start(P);
+    complete(USB_RC_OK, 20, argument);
+    assert(attempts == sent + 2 && !ds34pad[P].status);
+    complete(USB_RC_OK, 3, argument);
+    assert(ds34pad[P].status & DS34USB_STATE_RUNNING);
+    ds34pad[P].status = 0;
+    refuse = 1;
+    xinput_start(P);
+    assert(attempts == sent + 3 && (ds34pad[P].status & DS34USB_STATE_RUNNING));
 }
 '''
         pads = int(re.search(r"^#define MAX_PADS\s+(\d+)", source_path_text, re.M).group(1))

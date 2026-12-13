@@ -173,6 +173,34 @@ static inline void translate_pad_shanwan(const uint8_t *in, struct ds2report *ou
 #define GIP_INPUT_LEN       18 // header (4) + payload bytes up to and including right stick Y
 #define GIP_TRIGGER_DIGITAL 32
 
+static inline void xbox_fill_ds2(struct ds2report *out, uint8_t low, uint8_t high,
+                                 int16_t lx, int16_t ly, int16_t rx, int16_t ry, uint8_t lt8, uint8_t rt8)
+{
+    out->nButtonStateL = ~low;
+    out->nButtonStateH = ~high;
+
+    // PS2 sticks run 0x00 = left/up to 0xFF = right/down; the Y axis is inverted.
+    out->RightStickX = (uint8_t)(128 + (rx >> 8));
+    out->RightStickY = (uint8_t)(127 - (ry >> 8));
+    out->LeftStickX = (uint8_t)(128 + (lx >> 8));
+    out->LeftStickY = (uint8_t)(127 - (ly >> 8));
+
+    out->PressureRight = (low & 0x20) ? 255 : 0;
+    out->PressureLeft = (low & 0x80) ? 255 : 0;
+    out->PressureUp = (low & 0x10) ? 255 : 0;
+    out->PressureDown = (low & 0x40) ? 255 : 0;
+
+    out->PressureTriangle = (high & 0x10) ? 255 : 0;
+    out->PressureCircle = (high & 0x20) ? 255 : 0;
+    out->PressureCross = (high & 0x40) ? 255 : 0;
+    out->PressureSquare = (high & 0x80) ? 255 : 0;
+
+    out->PressureL1 = (high & 0x04) ? 255 : 0;
+    out->PressureR1 = (high & 0x08) ? 255 : 0;
+    out->PressureL2 = lt8;
+    out->PressureR2 = rt8;
+}
+
 /**
  * Translate a GIP input report (command 0x20) into DS2 pad data. Layout, from linux xpad.c:
  *   in[0] command, in[1] options, in[2] sequence, in[3] payload length
@@ -208,29 +236,7 @@ static inline void translate_pad_gip(const uint8_t *in, struct ds2report *out)
            | (((b4 >> 4) & 1) << 6)                  // Cross (A)
            | (((b4 >> 6) & 1) << 7);                 // Square (X)
 
-    out->nButtonStateL = ~low;
-    out->nButtonStateH = ~high;
-
-    // PS2 sticks run 0x00 = left/up to 0xFF = right/down; the Y axis is inverted.
-    out->RightStickX = (uint8_t)(128 + (rx >> 8));
-    out->RightStickY = (uint8_t)(127 - (ry >> 8));
-    out->LeftStickX = (uint8_t)(128 + (lx >> 8));
-    out->LeftStickY = (uint8_t)(127 - (ly >> 8));
-
-    out->PressureRight = (low & 0x20) ? 255 : 0;
-    out->PressureLeft = (low & 0x80) ? 255 : 0;
-    out->PressureUp = (low & 0x10) ? 255 : 0;
-    out->PressureDown = (low & 0x40) ? 255 : 0;
-
-    out->PressureTriangle = (high & 0x10) ? 255 : 0;
-    out->PressureCircle = (high & 0x20) ? 255 : 0;
-    out->PressureCross = (high & 0x40) ? 255 : 0;
-    out->PressureSquare = (high & 0x80) ? 255 : 0;
-
-    out->PressureL1 = (high & 0x04) ? 255 : 0;
-    out->PressureR1 = (high & 0x08) ? 255 : 0;
-    out->PressureL2 = lt8;
-    out->PressureR2 = rt8;
+    xbox_fill_ds2(out, low, high, lx, ly, rx, ry, lt8, rt8);
 }
 
 // Wired Xbox 360 pads (and XInput clones) carry class 0xFF, subclass 0x5D, protocol 0x01 on their
@@ -276,29 +282,7 @@ static inline void translate_pad_xinput(const uint8_t *in, struct ds2report *out
            | (((b3 >> 4) & 1) << 6)                 // Cross (A)
            | (((b3 >> 6) & 1) << 7);                // Square (X)
 
-    out->nButtonStateL = ~low;
-    out->nButtonStateH = ~high;
-
-    // PS2 sticks run 0x00 = left/up to 0xFF = right/down; the Y axis is inverted.
-    out->RightStickX = (uint8_t)(128 + (rx >> 8));
-    out->RightStickY = (uint8_t)(127 - (ry >> 8));
-    out->LeftStickX = (uint8_t)(128 + (lx >> 8));
-    out->LeftStickY = (uint8_t)(127 - (ly >> 8));
-
-    out->PressureRight = (low & 0x20) ? 255 : 0;
-    out->PressureLeft = (low & 0x80) ? 255 : 0;
-    out->PressureUp = (low & 0x10) ? 255 : 0;
-    out->PressureDown = (low & 0x40) ? 255 : 0;
-
-    out->PressureTriangle = (high & 0x10) ? 255 : 0;
-    out->PressureCircle = (high & 0x20) ? 255 : 0;
-    out->PressureCross = (high & 0x40) ? 255 : 0;
-    out->PressureSquare = (high & 0x80) ? 255 : 0;
-
-    out->PressureL1 = (high & 0x04) ? 255 : 0;
-    out->PressureR1 = (high & 0x08) ? 255 : 0;
-    out->PressureL2 = lt;
-    out->PressureR2 = rt;
+    xbox_fill_ds2(out, low, high, lx, ly, rx, ry, lt, rt);
 }
 
 struct ds3report
