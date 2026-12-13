@@ -869,12 +869,15 @@ bool ps1RowIdResolve(const char *name, int kind, const char *sourceRoot, const c
 {
     char id[VCD_ID_MAX];
 
-    if (name == NULL || vcdExtractGameId(name, id, sizeof(id)))
-        return false; // the name already carries the id: no device IO
-    if (scanDir != NULL && gVcdSupport.rowIdCached(name, kind, id, sizeof(id), sourceRoot, true) == -2)
-        gVcdSupport.noteScanDir(name, scanDir, kind);
-    if (gVcdSupport.resolveRowId(name, kind, id, sizeof(id), sourceRoot))
+    const int status = gVcdSupport.rowIdCached(name, kind, id, sizeof(id), sourceRoot, true);
+    if (name == NULL || status == 1 || status == -1)
         return false;
+    if (scanDir != NULL && status == -2)
+        gVcdSupport.noteScanDir(name, scanDir, kind);
+    if (gVcdSupport.resolveRowId(name, kind, id, sizeof(id), sourceRoot)) {
+        host::ui().ps1IdResolved(name, kind, id);
+        return false;
+    }
     return gVcdSupport.rowIdCached(name, kind, id, sizeof(id), sourceRoot, true) == 0;
 }
 

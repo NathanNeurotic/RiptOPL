@@ -10,6 +10,7 @@
 #define DS5     2 // PS5 DualSense; only reachable when built with DUALSENSE=1 (-DDS5_ENABLE)
 #define SHANWAN 3 // ShanWan generic HID pad (SHANWAN_VID/SHANWAN_PS3_PID): input only
 #define GIP     4 // Xbox One / Series wired pad (Game Input Protocol), found by interface class
+#define XINPUT  5 // wired Xbox 360 pad or XInput clone, found by interface class
 
 #define MAX_BUFFER_SIZE 64 // Size of general purpose data buffer
 

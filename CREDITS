@@ -329,6 +329,9 @@ Code credit:
     updates on a valid runtime (PR #596).
   - Pentaa555 - wired Xbox One and Xbox Series controller support in the menu and in-game
     PADEMU, plus PADEMU for physical PS2 discs (PR #619, merged through #670).
+  - Fgr-35 (freergam3r) - wired Xbox 360 controller support in the menu and in-game PADEMU,
+    from his OPL fork (github.com/Fgr-35/opl-with-shanwan-x360-one-support-and-fix-for-gt4-IGR),
+    and the ShanWan 2563:0575 pad findings (github.com/Fgr-35/Modified-drivers-for-usb-controller-in-opl).
 
 Cheat pack (the standard kit's CHT/cht.tar, tools/cheat_pack.py):
   - El_isra and the OPL-Widescreen-Cheats contributors - master codes and widescreen codes
