@@ -363,8 +363,11 @@ def run_lifecycle_harness():
         'void BgmPlayer::teardown(', 'void BgmPlayer::start(', 'void BgmPlayer::requestStop(',
         'void BgmPlayer::quiesce(', 'static bool bgmThreadStopped(', 'int BgmPlayer::stop(',
         'int BgmPlayer::isPlaying(', 'static unsigned int bgmPathHash(', 'static bool bgmKnownMissing(',
-        'static bool bgmRememberMissing(', 'static void bgmFocusSwitch(',
+        'static bool bgmRememberMissing(', 'static bool bgmMustAsk(', 'static void bgmFocusSwitch(',
+        'void bgmFocusGame(', 'void bgmFocusTick(',
     )
+    settle = ''.join(re.search(r'^constexpr int %s = [^\n]+\n' % name, sound, re.M).group(0)
+                     for name in ('BGM_FOCUS_SETTLE_FRAMES', 'BGM_FOCUS_SETTLE_FRAMES_MMCE'))
     player = (root / 'include/bgmplayer.h').read_text(encoding='utf-8').split('class BgmPlayer', 1)[1].split('#endif', 1)[0]
     program = r'''
 #include <cassert>
@@ -397,6 +400,13 @@ static unsigned char sBgmQuiesced, sBgmStopDeferred, sReqFailed, sReqPending;
 static int sBgmLock = -1;
 static int (*sArtBusy)(void);
 static int (*sArtMayExist)(const char *) = +[](const char *) { return int(indexMaybe); };
+static int reported;
+static char reportedPath[256];
+static void reportAbsent(const char *path) { ++reported; snprintf(reportedPath, sizeof(reportedPath), "%s", path); }
+static void (*sArtAbsent)(const char *) = reportAbsent;
+static char sWantPath[256], sWantAlt[256];
+static int sWantFrame, guiFrameId;
+static unsigned char sWantDirty;
 static void bgmLock() {}
 static void bgmUnlock() {}
 static bool bgmDiscretionaryIoAllowed() { return true; }
@@ -459,13 +469,30 @@ static unsigned int sMissNext;
 static void close(int id) { assert(id == 6); }
 ''' + '\n'.join(as_macros(sound, r'BGM_RING_BUFFER_COUNT|BGM_RING_BUFFER_SIZE|BGM_ROOM_TARGET_MIN|BGM_THREAD_BASE_PRIO|BGM_STOP_WAIT_SLICES|BGM_IO_LOW_WATER_CHUNKS')) + '\nclass BgmPlayer' + player + r'''
 static BgmPlayer gBgm;
+static int isBgmPlaying() { return gBgm.isPlaying(); }
+enum { IO_CUSTOM_SIMPLEACTION, IO_OK = 0 };
+static int queued;
+static void bgmFocusSwitch(void);
+static int ioPutRequest(int, void *) { ++queued; bgmFocusSwitch(); return IO_OK; }
 int BgmPlayer::tryLoadPath(const char *path, const char *) {
     if (strstr(path, "_BGM.ogg"))
         return gamePresent;
     ++fallbackProbes;
     return defaultPresent;
 }
-''' + ''.join(function_text(sound, signature) for signature in parts) + r'''
+''' + settle + ''.join(function_text(sound, signature) for signature in parts) + r'''
+// The frame, counted from the highlight's arrival on path, at which the device is asked about it; 0 for never.
+static int askedAfter(const char *path, int frames = 400) {
+    bgmFocusGame(path, nullptr);
+    const int before = queued;
+    for (int frame = 1; frame <= frames; ++frame) {
+        ++guiFrameId;
+        bgmFocusTick(nullptr, sArtMayExist, reportAbsent);
+        if (queued != before)
+            return frame;
+    }
+    return 0;
+}
 int main() {
     gBgm.quiesce();
     assert(gBgm.stop() == 0 && !signals && !deletes && !mutes);
@@ -520,6 +547,15 @@ int main() {
     assert(bgmKnownMissing("mass0:ART/X_BGM.ogg"));
     bgmRememberMissing("mass0:ART/Y_BGM.ogg", 2, sDefaultGeneration); // FatFs FR_INT_ERR, same value as ENOENT
     assert(!bgmKnownMissing("mass0:ART/Y_BGM.ogg"));
+    // The art index hears of a missing track too, for the device that keeps one name at a time (MMCE), but not
+    // of a card that was busy.
+    reported = 0;
+    openErrno = EIO;
+    bgmFocusSwitch();
+    assert(reported == 0);
+    openErrno = 0;
+    bgmFocusSwitch();
+    assert(reported == 1 && !strcmp(reportedPath, "mmce0:ART/BUSY_BGM.ogg"));
     snprintf(sReqPath, sizeof(sReqPath), "mass0:ART/1_BGM.ogg");
 
     bgmInvalidateDefault();
@@ -528,6 +564,22 @@ int main() {
     assert(gBgm.isPlaying() && fallbackProbes == 2);
     bgmFocusSwitch();
     assert(gBgm.isPlaying() && fallbackProbes == 2);
+
+    // How long the highlight rests before the device is asked. An MMCE card is asked later: until it has answered
+    // once nothing in RAM can, and while it looks for a file it does not have, the pads' bus is taken.
+    assert(askedAfter("mass0:ART/REST_BGM.ogg") == BGM_FOCUS_SETTLE_FRAMES);
+    assert(BGM_FOCUS_SETTLE_FRAMES_MMCE > BGM_FOCUS_SETTLE_FRAMES);
+    assert(askedAfter("mmce0:ART/REST_BGM.ogg") == BGM_FOCUS_SETTLE_FRAMES_MMCE);
+    // It said no: the theme music is playing, so there is nothing to ask and nothing to switch.
+    askedAfter("mass0:ART/REST_BGM.ogg");
+    assert(askedAfter("mmce0:ART/REST_BGM.ogg") == 0);
+    // A game with its own music, then one the card is known to have none for: back to the theme without the wait.
+    gamePresent = true;
+    assert(askedAfter("mmce0:ART/HAS_BGM.ogg") == BGM_FOCUS_SETTLE_FRAMES_MMCE && !strcmp(sGamePath, "mmce0:ART/HAS_BGM.ogg"));
+    gamePresent = false;
+    const int openedBefore = opens;
+    assert(askedAfter("mmce0:ART/REST_BGM.ogg") == BGM_FOCUS_SETTLE_FRAMES && sGamePath[0] == '\0' && opens == openedBefore);
+
     assert(gBgm.stop() == 0 && creates == deletes);
 }
 '''

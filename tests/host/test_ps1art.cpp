@@ -48,9 +48,11 @@ int appGetArtMode(const char *, int *chosen)
 }
 int favGetArtMode(const char *) { return -1; }
 int hddGetArtArchivePath(item_list_t *, char *, int) { return 0; }
-int bdmModeIsSIO2(int) { return 0; }
+static int gMx4sio; // the BDM page is an MX4SIO card
+int bdmModeIsSIO2(int) { return gMx4sio; }
 int bgmDiscretionaryIoAllowed(void) { return 1; }
-void bgmFocusGame(const char *, const char *) {}
+static char gFocusMusic[256]; // the track named for the highlighted row, "" for the theme music
+void bgmFocusGame(const char *path, const char *) { snprintf(gFocusMusic, sizeof(gFocusMusic), "%s", path != NULL ? path : ""); }
 int getKeyPressed(int) { return 0; }
 void artIndexSetOwnerThread(int) {}
 void artIndexSetAbortFlag(volatile int *) {}
@@ -401,6 +403,37 @@ int main()
         CHECK(!cacheRowPairsReady(&ids, &uids, &capacity, &gen, 0, 4)); // a theme with no game caches
         free(ids);
         free(uids);
+    }
+
+    // The highlighted game's own music is looked for beside its covers, on every page that has an ART folder: an
+    // MX4SIO and an MMCE page too. Favourites, Apps and HTTP rows have none and get the theme music.
+    {
+        struct PageSource: public FakeSource
+        {
+            char *prefix(item_list_t *) override
+            {
+                static char root[] = "dev3:/";
+                return root;
+            }
+        } page;
+        gArtW.updateFocus(&page, "SLUS_000.01");
+        CHECK(!strcmp(gFocusMusic, "dev3:/ART/SLUS_000.01_BGM.ogg"));
+        gMx4sio = 1;
+        gArtW.updateFocus(&page, "SLUS_000.02");
+        CHECK(!strcmp(gFocusMusic, "dev3:/ART/SLUS_000.02_BGM.ogg"));
+        gMx4sio = 0;
+        page.mode = MMCE_MODE;
+        gArtW.updateFocus(&page, "SLUS_000.03");
+        CHECK(!strcmp(gFocusMusic, "dev3:/ART/SLUS_000.03_BGM.ogg"));
+        const short without[] = {FAV_MODE, APP_MODE, HTTP_MODE};
+        for (short mode : without) {
+            char id[] = "SLUS_100.00";
+            id[6] = (char)('0' + mode % 10);
+            snprintf(gFocusMusic, sizeof(gFocusMusic), "unset");
+            page.mode = mode;
+            gArtW.updateFocus(&page, id);
+            CHECK(gFocusMusic[0] == '\0');
+        }
     }
 
     // A missed ID on one drive must not park the same ID on another, nor can

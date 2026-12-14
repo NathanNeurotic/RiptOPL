@@ -54,8 +54,7 @@ void ArtWorker::updateFocus(item_list_t *list, const char *value)
     // A source with a second ART root (ETH's NFS Ember Export) names it too: the music is played from
     // there when the first is not there, as its covers are.
     char *prefix = NULL, *alt = NULL;
-    const bool sio2 = cacheRequestIsSIO2(list, value);
-    if (!sio2 && list != NULL && list->source != NULL && list->mode != FAV_MODE && list->mode != HTTP_MODE &&
+    if (list != NULL && list->source != NULL && list->mode != FAV_MODE && list->mode != HTTP_MODE &&
         list->mode != APP_MODE && gsOf(list)->hasPrefix()) {
         prefix = gsOf(list)->prefix(list);
         alt = gsOf(list)->altArtPrefix(list);

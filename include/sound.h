@@ -53,8 +53,9 @@ void bgmUnMute(void);
 // none. Neither blocks the GUI thread. Both are GUI thread only. altPath, when not NULL, is played if
 // path is not there (the same file under a second device root, see GameSource::altArtPrefix).
 void bgmFocusGame(const char *path, const char *altPath = NULL);
-// Art cache queries are supplied by the caller to keep the audio player independent of gfx.
-void bgmFocusTick(int (*artBusy)(void), int (*artMayExist)(const char *));
+// Art cache queries are supplied by the caller to keep the audio player independent of gfx. artAbsent is told
+// of every track the device said it does not have, so the next visit can be answered by artMayExist.
+void bgmFocusTick(int (*artBusy)(void), int (*artMayExist)(const char *), void (*artAbsent)(const char *));
 
 /* Nonzero while the BGM decoder may be inside a device read. BGM bypasses ioman entirely and shares
  * the one process-wide fileXio channel with art, so it is invisible to ioGetPending() -- which is

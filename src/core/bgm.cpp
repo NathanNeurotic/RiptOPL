@@ -644,8 +644,11 @@ void bgmInvalidateDefault(void)
 }
 
 // How long the highlight must rest on a game before its music starts (~0.75 s at 60 Hz), so scrolling
-// through a list does not restart the player on every row.
+// through a list does not restart the player on every row. An MMCE card is asked later (~2 s): it is never
+// listed, so only an open can say whether a game has a track, and while the card looks for one it does not have
+// (1.3 to 2.5 s with a large ART folder) it holds the bus the pads are read over.
 constexpr int BGM_FOCUS_SETTLE_FRAMES = 45;
+constexpr int BGM_FOCUS_SETTLE_FRAMES_MMCE = 120;
 
 int BgmPlayer::load(void)
 {
@@ -1045,12 +1048,14 @@ static char sReqAlt[256];
 static volatile unsigned char sReqPending, sReqFailed;
 
 // Per-game music files the device said are not there, for this sDefaultGeneration. Without it every rest on a
-// game with no <id>_BGM.ogg queued one open() per candidate again, on every visit. On a device that cannot
-// answer "absent" from RAM that open is the slow one: on MMCE a missing file cost 1.2-1.5 s per open in the
-// hardware recording of build 123b39e, on the I/O worker and the SIO2 bus the covers also use. Hashes, not
-// paths: the IO worker writes and the GUI thread reads, and a word store is atomic on the EE. The hash is
-// written last, so a reader that matches it also sees its generation. A collision can only silence one
-// game's music until the next generation (hotplug, Refresh, settings or theme change), never play a wrong one.
+// game with no <id>_BGM.ogg queued one open() per candidate again, on every visit, on any device whose ART
+// folder is not listed at that moment. MMCE's never is, and there a missing file cost 1.2-1.5 s per open in the
+// hardware recording of build 123b39e, on the I/O worker and the SIO2 bus the covers and the pads also use; its
+// names are handed to the art index as well (sArtAbsent), which holds more of them and keeps them through a USB
+// hotplug. Hashes, not paths: the IO worker writes and the GUI thread reads, and a word store is atomic on the
+// EE. The hash is written last, so a reader that matches it also sees its generation. A collision can only
+// silence one game's music until the next generation (hotplug, Refresh, settings or theme change), never play a
+// wrong one.
 constexpr int BGM_MISS_MEMO = 64;
 static volatile unsigned int sMissHash[BGM_MISS_MEMO];
 static volatile unsigned int sMissGeneration[BGM_MISS_MEMO];
@@ -1093,8 +1098,15 @@ static bool bgmRememberMissing(const char *path, int err, unsigned int generatio
     sMissHash[slot] = bgmPathHash(path);
     return true;
 }
-static int (*sArtBusy)(void); // set by bgmFocusTick before it queues a switch
+static int (*sArtBusy)(void); // these three are set by bgmFocusTick before it queues a switch
 static int (*sArtMayExist)(const char *);
+static void (*sArtAbsent)(const char *);
+
+// Whether only the device can say if path is there: false for no path, and for one RAM already knows is missing.
+static bool bgmMustAsk(const char *path, int (*artMayExist)(const char *))
+{
+    return path[0] != '\0' && !bgmKnownMissing(path) && (artMayExist == NULL || artMayExist(path));
+}
 
 // IO worker (IO_CUSTOM_SIMPLEACTION): the existence check and the track switch, off the GUI thread. Running
 // on the shared worker also keeps the open on the same queue as every other device read, and lets the
@@ -1117,12 +1129,15 @@ static void bgmFocusSwitch(void)
     bool playingUnsure = false; // the track playing now failed to open for a reason other than absence
     for (int c = 0; c < 2 && next[0] == '\0'; c++) {
         const char *want = candidates[c];
-        if (want[0] != '\0' && !bgmKnownMissing(want) && (sArtMayExist == NULL || sArtMayExist(want))) {
+        if (bgmMustAsk(want, sArtMayExist)) {
             int fd = open(want, O_RDONLY);
             if (fd >= 0) {
                 close(fd);
                 snprintf(next, sizeof(next), "%s", want);
-            } else if (!bgmRememberMissing(want, errno, generation) && !strcmp(want, sGamePath))
+            } else if (bgmRememberMissing(want, errno, generation)) {
+                if (sArtAbsent != NULL && generation == sDefaultGeneration)
+                    sArtAbsent(want);
+            } else if (!strcmp(want, sGamePath))
                 playingUnsure = true;
         }
     }
@@ -1190,7 +1205,7 @@ void bgmRefreshFocus(void)
     sWantDirty = 1;
 }
 
-void bgmFocusTick(int (*artBusy)(void), int (*artMayExist)(const char *))
+void bgmFocusTick(int (*artBusy)(void), int (*artMayExist)(const char *), void (*artAbsent)(const char *))
 {
     if (sReqPending)
         return; // the IO worker has the previous request
@@ -1214,12 +1229,13 @@ void bgmFocusTick(int (*artBusy)(void), int (*artMayExist)(const char *))
     // Skip queuing an ioman request when theme music (or confirmed missing theme music)
     // is already active and the RAM directory index confirms no per-game BGM exists.
     // A file already found missing this generation answers the same, on any device.
-    if (sGamePath[0] == '\0' && (isBgmPlaying() || sMissingDefaultGeneration == sDefaultGeneration) &&
-        (sWantPath[0] == '\0' || bgmKnownMissing(sWantPath) || (artMayExist != NULL && !artMayExist(sWantPath))) &&
-        (sWantAlt[0] == '\0' || bgmKnownMissing(sWantAlt) || (artMayExist != NULL && !artMayExist(sWantAlt)))) {
+    const bool mustAsk = bgmMustAsk(sWantPath, artMayExist) || bgmMustAsk(sWantAlt, artMayExist);
+    if (sGamePath[0] == '\0' && (isBgmPlaying() || sMissingDefaultGeneration == sDefaultGeneration) && !mustAsk) {
         sWantDirty = 0;
         return;
     }
+    if (mustAsk && !strncmp(sWantPath, "mmce", 4) && guiFrameId - sWantFrame < BGM_FOCUS_SETTLE_FRAMES_MMCE)
+        return;
 
     // Stay off the shared fileXio channel while the music is refilling or art is loading, the same gate
     // vcdsupport.cpp uses; the request stays pending and is tried again on a later frame.
@@ -1227,6 +1243,7 @@ void bgmFocusTick(int (*artBusy)(void), int (*artMayExist)(const char *))
         return;
     sArtBusy = artBusy;
     sArtMayExist = artMayExist;
+    sArtAbsent = artAbsent;
 
     snprintf(sReqPath, sizeof(sReqPath), "%s", sWantPath);
     snprintf(sReqAlt, sizeof(sReqAlt), "%s", sWantAlt);
