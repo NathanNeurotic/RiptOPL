@@ -28,11 +28,12 @@ public:
     void debug(int *dirsHeld, unsigned int *absentAnswered, unsigned int *sweepsFailed);
 
 private:
-    // Directories held at once, replaced round-robin. Three was too few: Favourites, All Games and
-    // APPS show rows from every device, and each device brings its ART/ folder plus the POPS folder
-    // the VCD fallback probes. With four devices that is eight folders, so three slots evicted on
-    // nearly every cover and re-listed a whole ART folder each time -- on the one I/O channel the
-    // music and the settings save also use. Slots are trimmed to their folder's size (build()).
+    // Directories held at once. A new one fills an empty slot, or else replaces the next in turn (build()).
+    // Three was too few: Favourites, All Games and APPS show rows from every device, and each device
+    // brings its ART/ folder plus the POPS folder the VCD fallback probes. With four devices that is
+    // eight folders, so three slots evicted on nearly every cover and re-listed a whole ART folder each
+    // time -- on the one I/O channel the music and the settings save also use. Slots are trimmed to
+    // their folder's size (build()).
     static constexpr int kSlots = 8;
     // Refuse to hold a directory larger than this. Not a memory limit so much as a sanity limit:
     // a sweep that big is itself slow enough to be the wrong trade, and a caller is better served
@@ -82,7 +83,7 @@ private:
     Dir *slotFor(const char *dir);
 
     Dir slots_[kSlots] = {};
-    int next_ = 0; // round-robin replacement; see slotFor()
+    int next_ = 0; // the slot to replace when none is empty; see build()
     unsigned int absentAnswered_ = 0;
     // Sweeps that could not list their directory. THE FIELD THAT WOULD HAVE CAUGHT THIS MODULE
     // BEING INERT: on its first hardware run the HUD read IX0/0 -- no directories held, no

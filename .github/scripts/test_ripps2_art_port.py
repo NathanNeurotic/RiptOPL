@@ -50,9 +50,8 @@ static inline clock_t artTestClock(void) {
 static inline DIR *artTestOpen(const char *path) {
     ++sweeps;
     readsCount = 0;
-    if (!strncmp(path, "mass0:", 6))
-        path += 6;
-    return opendir(path);
+    const char *colon = strchr(path, ':'); /* massN: and pfs0: all read the one folder here */
+    return opendir(colon != NULL ? colon + 1 : path);
 }
 static inline dirent *artTestRead(DIR *dir) {
     ++readsCount;
@@ -159,6 +158,39 @@ int main(void) {
     artIndexDebug(nullptr, nullptr, &failedAfterPfs);
     assert(failedAfterPfs == failedAfterTimeout);
     slowSweep = false;
+
+    /* A folder listed after a hotplug takes a slot the hotplug emptied, not another device's listing. */
+    const char *const bdm[] = {"mass0:ART/NO.png", "mass1:ART/NO.png", "mass2:ART/NO.png", "mass3:ART/NO.png",
+                               "mass4:ART/NO.png", "mass5:ART/NO.png", "mass6:ART/NO.png"};
+    const char *const hdd = "pfs0:ART/NO.png";
+    artIndexInvalidate();
+    assert(artIndexMayExist(hdd) == 0);
+    for (const char *path : bdm)
+        assert(artIndexMayExist(path) == 0);
+    int held = 0;
+    artIndexDebug(&held, nullptr, nullptr);
+    assert(held == 8); /* every slot is taken, the HDD's first */
+    artIndexInvalidateDevice("mass");
+    assert(artIndexMayExist(bdm[0]) == 0);
+    int listed = sweeps;
+    assert(artIndexMayExist(hdd) == 0 && sweeps == listed);
+    /* The same for a slot an aborted sweep left empty. */
+    for (int i = 1; i < 6; i++)
+        assert(artIndexMayExist(bdm[i]) == 0);
+    artIndexSetAbortFlag(&abortFlag);
+    abortAfterReads = 2;
+    assert(artIndexMayExist("mass6:SLOW/NO.png") == 1);
+    abortAfterReads = 0;
+    abortFlag = 0;
+    artIndexSetAbortFlag(nullptr);
+    assert(artIndexMayExist(bdm[6]) == 0);
+    listed = sweeps;
+    assert(artIndexMayExist(hdd) == 0 && sweeps == listed);
+    /* With no empty slot the next in turn is replaced. */
+    assert(artIndexMayExist("mass7:ART/NO.png") == 0 && sweeps == listed + 1);
+    for (const char *path : bdm)
+        assert(artIndexMayExist(path) == 0 && sweeps == listed + 1);
+    assert(artIndexMayExist(hdd) == 0 && sweeps == listed + 2);
     return 0;
 }
 ''')

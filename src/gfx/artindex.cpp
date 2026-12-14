@@ -163,8 +163,17 @@ int ArtIndex::splitPath(const char *fullPath, char *dirOut, int dirMax, const ch
 ArtIndex::Dir *ArtIndex::build(const char *dir)
 {
     const unsigned int generation = gen_;
-    Dir *slot = &slots_[next_];
-    next_ = (next_ + 1) % kSlots;
+    // An empty slot first: a hotplug leaves the BDM ones empty, and an aborted sweep its own. Only when
+    // every slot holds a folder is the next in turn replaced, whichever device it was read from.
+    Dir *slot = NULL;
+    for (int i = 0; i < kSlots && slot == NULL; i++) {
+        if (slots_[i].dir[0] == '\0')
+            slot = &slots_[i];
+    }
+    if (slot == NULL) {
+        slot = &slots_[next_];
+        next_ = (next_ + 1) % kSlots;
+    }
 
     // Safe to free here and ONLY here: this runs on the owner thread, which is the only thread that
     // ever reads these buffers. invalidate() deliberately does not free for exactly this reason.
