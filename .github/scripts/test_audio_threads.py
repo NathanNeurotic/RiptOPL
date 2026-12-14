@@ -444,11 +444,11 @@ static void audsrv_set_volume(int) {}
 static int thmGetGuiValue() { return 0; }
 static char *thmGetFilePath(int) { return nullptr; }
 static int oplGetDefaultThemeBgmPath(char *path, int size) { return snprintf(path, size, "mass0:APPS/bgm.ogg") > 0; }
-static int open(const char *, int) {
+static int open(const char *path, int) {
     ++opens;
     if (gamePresent)
         return 6;
-    errno = ENOENT;
+    errno = strncmp(path, "mass", 4) == 0 ? 4 : ENOENT; // BDM's FAT driver reports FatFs FR_NO_FILE
     return -1;
 }
 constexpr int BGM_MISS_MEMO = 64;

@@ -1174,6 +1174,14 @@ void bgmFocusGame(const char *path, const char *altPath)
     sWantDirty = 1;
 }
 
+void bgmRefreshFocus(void)
+{
+    if (sWantPath[0] == '\0' && sWantAlt[0] == '\0')
+        return; // no game highlighted: the theme music is already what is wanted
+    sWantFrame = guiFrameId;
+    sWantDirty = 1;
+}
+
 void bgmFocusTick(int (*artBusy)(void), int (*artMayExist)(const char *))
 {
     if (sReqPending)

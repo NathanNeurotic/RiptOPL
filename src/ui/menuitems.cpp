@@ -253,6 +253,7 @@ void itemExecRefresh(struct menu_item *curMenu)
         artIndexInvalidate();
         cacheInvalidateFailMemo();
         bgmInvalidateDefault(); // per-game music found missing is asked for again too (bgm.cpp sMissHash)
+        bgmRefreshFocus();      // ...including the highlighted game's, without moving off it
         // ...and for artwork removed or replaced since it was loaded: drop the loaded pictures, so each is read
         // again or shows as missing (a removed cover stayed until the console restarted).
         cacheDropLoadedArt();

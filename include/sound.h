@@ -31,6 +31,9 @@ void bgmStart(void);
 void bgmStop(void);
 // Retry a missing fallback track after changes to its theme, settings or device.
 void bgmInvalidateDefault(void);
+// Refresh: ask again for the highlighted game's music after the settle delay, as a focus change does.
+// A track already playing for that game keeps playing (the switch skips an unchanged path).
+void bgmRefreshFocus(void);
 // Signal the BGM threads to stop WITHOUT waiting for them. For deinit, so the decoder stops reading
 // the device before that device is torn down, without putting a blocking join at the top of the
 // exit path. See the comment on the definition -- this is rebuild-163's fix minus its freeze.

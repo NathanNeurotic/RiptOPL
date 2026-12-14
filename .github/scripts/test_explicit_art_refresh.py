@@ -21,7 +21,9 @@ static void artIndexInvalidate() { ++indexEpoch; }
 static void cacheInvalidateFailMemo() { assert(indexEpoch == failEpoch + 1); ++failEpoch; }
 static void cacheDropLoadedArt() { assert(failEpoch == 1); ++dropped; }
 static int bgmRefreshes;
+static int bgmFocusRefreshes;
 static void bgmInvalidateDefault() { ++bgmRefreshes; }
+static void bgmRefreshFocus() { ++bgmFocusRefreshes; }
 static void checkEpoch() { assert(indexEpoch == 1 && failEpoch == 1 && dropped == 1); }
 static void loadFavourites() { checkEpoch(); ++favourites; }
 static void ethRequestCheckedRefresh() { checkEpoch(); ++eth; }
@@ -36,7 +38,7 @@ static void sfxPlay(int kind) { assert(kind == SFX_CONFIRM); ++sounds; }
 ''' + function + r'''
 static void reset()
 {
-    indexEpoch = failEpoch = dropped = favourites = eth = vcd = hdl = dirty = queued = sounds = bgmRefreshes = 0;
+    indexEpoch = failEpoch = dropped = favourites = eth = vcd = hdl = dirty = queued = sounds = bgmRefreshes = bgmFocusRefreshes = 0;
 }
 int main()
 {
@@ -46,7 +48,7 @@ int main()
     item_list_t list = {OTHER_MODE, 0};
     menu.userdata = &list;
     itemExecRefresh(&menu);
-    assert(!indexEpoch && !failEpoch && !dropped && !sounds && !bgmRefreshes);
+    assert(!indexEpoch && !failEpoch && !dropped && !sounds && !bgmRefreshes && !bgmFocusRefreshes);
     list.enabled = 1;
     for (int mode = FAV_MODE; mode <= OTHER_MODE; ++mode) {
         for (view = LIB_VIEW_PS1; view <= LIB_VIEW_MIXED; ++view) {
@@ -54,7 +56,7 @@ int main()
             list.mode = mode;
             itemExecRefresh(&menu);
             checkEpoch();
-            assert(sounds == 1 && ps1RefreshMode == mode && bgmRefreshes == 1);
+            assert(sounds == 1 && ps1RefreshMode == mode && bgmRefreshes == 1 && bgmFocusRefreshes == 1);
             assert(favourites == (mode == FAV_MODE));
             assert(eth == (mode == ETH_MODE));
             assert(vcd == (mode == HDD_MODE && view != LIB_VIEW_PS2));

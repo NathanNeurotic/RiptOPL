@@ -211,7 +211,9 @@ static void cacheInvalidateFailMemo() { assert(artIndexEpoch == artFailEpoch + 1
 static int artDrops;
 static void cacheDropLoadedArt() { assert(artFailEpoch == artIndexEpoch); ++artDrops; }
 static int bgmRefreshes;
+static int bgmFocusRefreshes;
 static void bgmInvalidateDefault() { ++bgmRefreshes; }
+static void bgmRefreshFocus() { ++bgmFocusRefreshes; }
 static void ps1CacheForceRefresh(int) {}
 static void loadFavourites() { ++favReloads; }
 static int libListViewActive(item_list_t*) { return view; }

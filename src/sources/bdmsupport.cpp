@@ -2324,6 +2324,10 @@ int BdmSource::textId(item_list_t *itemList)
     int mode = _STR_BDM_GAMES;
 
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
+    // A page whose device data was released (NBD teardown) and not allocated again keeps the generic
+    // label: menu refreshes still reach it while it stays hidden.
+    if (pDeviceData == NULL)
+        return _STR_BDM_GAMES;
 
     if (bdmDriverIsUSB(pDeviceData->bdmDriver))
         mode = _STR_USB_GAMES;
@@ -2346,6 +2350,10 @@ int BdmSource::iconId(item_list_t *itemList)
     int mode = BDM_ICON;
 
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
+    // A page whose device data was released (NBD teardown) and not allocated again keeps the generic
+    // icon: menu refreshes still reach it while it stays hidden.
+    if (pDeviceData == NULL)
+        return BDM_ICON;
 
     if (bdmDriverIsUSB(pDeviceData->bdmDriver))
         mode = USB_ICON;
