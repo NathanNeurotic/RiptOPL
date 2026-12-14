@@ -26,6 +26,7 @@
 #include "include/opl.h" // umbrella: SDK base types (u32/GSTEXTURE) that iosupport.h depends on
 #include "include/gamemanage.h"
 #include "include/gamesource.h"
+#include "include/bdmsupport.h" // bdmGetGeneration
 #include "include/supportbase.h"
 #include "include/sema_lock.h"
 
@@ -344,9 +345,23 @@ int hiddenCachedCount(item_list_t *source)
     return (list->loaded && !list->readFailed && !strcmp(list->prefix, prefix)) ? list->count : -1;
 }
 
-int hiddenPrefixOf(item_list_t *source, char *out, int size)
+int hiddenMountOf(item_list_t *source, hidden_mount_t *mount)
 {
-    return hiddenValid(source) && hiddenPrefix(source, out, size) != NULL;
+    if (!hiddenValid(source) || hiddenPrefix(source, mount->prefix, sizeof(mount->prefix)) == NULL)
+        return 0;
+    mount->stamp = gsOf(source)->listStamp(source);
+    mount->generation = bdmGetGeneration();
+    return 1;
+}
+
+int hiddenMountIs(item_list_t *source, const hidden_mount_t *mount)
+{
+    hidden_mount_t now;
+    if (!hiddenMountOf(source, &now) || strcmp(now.prefix, mount->prefix) != 0 || now.stamp != mount->stamp)
+        return 0;
+    // On BDM no device came or went since, and the row's list was built in that generation: rows of stick A still
+    // shown after B took its slot carry A's build.
+    return strncmp(now.prefix, "mass", 4) != 0 || (now.generation == mount->generation && mount->stamp == mount->generation);
 }
 
 void hiddenReload(item_list_t *source)
@@ -412,7 +427,10 @@ static int hiddenWriteImage(const char *path, const char *image, int len)
 // Writes the list. The whole file is built in memory first, so running out of memory leaves the file
 // untouched. A write or close that fails puts back the bytes the file held (list->raw): the opened file
 // was already cut to nothing, and a restart would otherwise read a short or empty list.
-static int hiddenSave(hidden_list_t *list)
+// 1 saved, 0 not, HIDDEN_DEVICE_CHANGED nothing touched: the list was read from the mount the change was made for,
+// and a slow device gives a swap time to happen between that read and this write. Opening the file cuts it, so the
+// last look comes right before; the moment left between the two is no time to change a stick in.
+static int hiddenSave(item_list_t *source, hidden_list_t *list, const hidden_mount_t *mount)
 {
     char path[200];
     snprintf(path, sizeof(path), "%s%s", list->prefix, HIDDEN_FILE);
@@ -427,8 +445,13 @@ static int hiddenSave(hidden_list_t *list)
     for (int i = 0; i < list->count; i++)
         at += snprintf(image + at, len + 1 - at, "%d\t%s\n", list->ps1[i] ? 1 : 0, list->names[i]);
 
+    if (!hiddenMountIs(source, mount)) {
+        free(image);
+        return HIDDEN_DEVICE_CHANGED;
+    }
     if (!hiddenWriteImage(path, image, len)) {
-        hiddenWriteImage(path, list->raw, list->rawLen);
+        if (hiddenMountIs(source, mount)) // a stick pulled during the write: what is there now is not its file
+            hiddenWriteImage(path, list->raw, list->rawLen);
         free(image);
         return 0;
     }
@@ -487,7 +510,7 @@ int hiddenCopyEntries(item_list_t *source, hidden_entry_t *out, int maxCount, in
     return n;
 }
 
-int hiddenApplyChanges(item_list_t *source, const hidden_entry_t *changes, int count)
+int hiddenApplyChanges(item_list_t *source, const hidden_entry_t *changes, int count, const hidden_mount_t *mount)
 {
     if (!hiddenValid(source))
         return -1;
@@ -549,9 +572,9 @@ int hiddenApplyChanges(item_list_t *source, const hidden_entry_t *changes, int c
     }
 
     if (ok)
-        ok = hiddenSave(list);
+        ok = hiddenSave(source, list, mount);
 
-    if (ok) {
+    if (ok > 0) {
         for (int i = 0; i < origCount; i++) {
             bool kept = false;
             for (int j = 0; j < list->count; j++) {
@@ -577,10 +600,10 @@ int hiddenApplyChanges(item_list_t *source, const hidden_entry_t *changes, int c
 
     free(origNames);
     free(origPs1);
-    return ok ? 1 : 0;
+    return ok;
 }
 
-int hiddenSet(item_list_t *source, int ps1, const char *name, int hide)
+int hiddenSet(item_list_t *source, int ps1, const char *name, int hide, const hidden_mount_t *mount)
 {
     char copy[HIDDEN_NAME_MAX];
     int result;
@@ -603,8 +626,8 @@ int hiddenSet(item_list_t *source, int ps1, const char *name, int hide)
         if (hide ? at >= 0 : at < 0) {
             result = 1; // already as asked
         } else if (hide) {
-            result = hiddenAppend(list, ps1, copy) && hiddenSave(list);
-            if (!result && hiddenFind(list, ps1, copy) >= 0) {
+            result = hiddenAppend(list, ps1, copy) ? hiddenSave(source, list, mount) : 0;
+            if (result <= 0 && hiddenFind(list, ps1, copy) >= 0) {
                 free(list->names[--list->count]); // not saved: not hidden
             }
         } else {
@@ -615,8 +638,8 @@ int hiddenSet(item_list_t *source, int ps1, const char *name, int hide)
                 list->ps1[i] = list->ps1[i + 1];
             }
             list->count--;
-            result = hiddenSave(list);
-            if (result) {
+            result = hiddenSave(source, list, mount);
+            if (result > 0) {
                 free(gone);
             } else { // not saved: still hidden
                 for (int i = list->count; i > at; i--) {

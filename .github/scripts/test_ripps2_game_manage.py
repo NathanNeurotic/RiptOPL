@@ -85,6 +85,9 @@ static fav_rec_t favRecs[3];
 struct FavStore { const fav_rec_t *entry(int id) const { return id >= 0 && id < 3 ? &favRecs[id] : NULL; } } gFavSupport;
 static int libViewActive(int mode) { (void)mode; return pageView; }
 static int folderModeSupported(int mode) { return mode == MMCE_MODE; }
+static unsigned int bdmGeneration;
+static unsigned int bdmGetGeneration(void) { return bdmGeneration; }
+static int swapWhileRead;
 static int seekFails; /* the driver cannot report a file's size */
 static const char *pcAppends; /* a PC writes this to the share just after its size was asked */
 static const char *pcFile;
@@ -93,6 +96,10 @@ static off_t testLseek(int fd, off_t offset, int whence)
     if (seekFails && whence == SEEK_END)
         return -1;
     const off_t at = lseek(fd, offset, whence);
+    if (whence == SEEK_END && swapWhileRead) { /* stick B takes the slot: one event for A leaving, one for B */
+        bdmGeneration += 2;
+        swapWhileRead = 0;
+    }
     if (whence == SEEK_END && pcAppends != NULL) {
         FILE *pc = fopen(pcFile, "a");
         assert(pc != NULL);
@@ -104,10 +111,18 @@ static off_t testLseek(int fd, off_t offset, int whence)
 }
 #define lseek testLseek
 static int failWrites; /* this many writes fail */
+static const char *swapFile; /* the failed write is stick A pulled: B's own file stands there afterwards */
 static ssize_t testWrite(int fd, const void *data, size_t size)
 {
     if (failWrites > 0) {
         failWrites--;
+        if (swapFile != NULL) {
+            bdmGeneration += 2;
+            FILE *b = fopen(swapFile, "w");
+            assert(b != NULL);
+            fputs("0\tOnB\n", b);
+            fclose(b);
+        }
         return -1;
     }
     return write(fd, data, size);
@@ -154,13 +169,31 @@ static int guiRenderProbeFrame(void)
     runWorker();
     return 0;
 }
-static unsigned int bdmGeneration;
-static unsigned int bdmGetGeneration(void) { return bdmGeneration; }
 ''' + header + body + rows + jobs + r'''
-static void put(const char *path) { FILE *f = fopen(path, "w"); assert(f); fputs("x", f); fclose(f); }
+static void put(const char *path, const char *text = "x") { FILE *f = fopen(path, "w"); assert(f); fputs(text, f); fclose(f); }
 static int exists(const char *path) { return access(path, F_OK) == 0; }
 static char *slurp(const char *path) { static char buf[512]; FILE *f = fopen(path, "r"); size_t n = f ? fread(buf, 1, sizeof(buf) - 1, f) : 0; if (f) fclose(f); buf[n] = 0; return buf; }
 static int planned(const gm_delete_plan_t *p, const char *path) { for (int i = 0; i < p->count; i++) if (!strcmp(p->files[i].path, path)) return 1; return 0; }
+
+/* A change to a game of the device the source holds now. */
+static int hiddenSet(item_list_t *source, int ps1, const char *name, int hide)
+{
+    hidden_mount_t now = {};
+    hiddenMountOf(source, &now);
+    return hiddenSet(source, ps1, name, hide, &now);
+}
+static int hiddenApplyChanges(item_list_t *source, const hidden_entry_t *changes, int count)
+{
+    hidden_mount_t now = {};
+    hiddenMountOf(source, &now);
+    return hiddenApplyChanges(source, changes, count, &now);
+}
+static void hiddenJobGame(int kind, item_list_t *source, int ps1, const char *name, int hide)
+{
+    hidden_mount_t now = {};
+    hiddenMountOf(source, &now);
+    hiddenJobGame(kind, source, &now, ps1, name, hide);
+}
 
 /* What the manager does: the I/O worker reads the file fresh, then the menu copies what it read. */
 static int copyFresh(item_list_t *source, hidden_entry_t *out, int maxCount, int *changed)
@@ -510,21 +543,88 @@ int main(void)
     marks = dirtyMarks;
     hiddenJobGame(HIDDEN_JOB_FORGET, &dev, 0, "Beta", 0);
     assert(hiddenJobStart() == 1 && hiddenJob.result == 0 && dirtyMarks == marks);
-    /* Manage Hidden Games' Save: written only to the prefix and list build its rows came from, and on BDM only
-     * with no device change since they were collected */
+    /* 5b. Hide, Show Again and Delete everything's clean-up work for the device the row came from and for no
+     * other: a stick swapped before the worker's turn answers at the same path. */
+    mkdir("mass0:", 0777);
+    snprintf(prefixBuf, sizeof(prefixBuf), "mass0:/");
+    bdmGeneration = mountStamp = 4; /* stick A, its page built since it was connected */
+    put("mass0:/hidden.txt", "0\tAlpha\n0\tBeta\n");
+    hidden_mount_t onA = {}, onB = {};
+    assert(hiddenMountOf(&dev, &onA) && !hiddenMountOf(&app, &onB));
+    auto job = [&](int kind, const hidden_mount_t *mount, const char *game, int hide) {
+        hiddenJobGame(kind, &dev, mount, 0, game, hide);
+        assert(hiddenJobStart() == 1);
+        return hiddenJob.result;
+    };
+    assert(job(HIDDEN_JOB_LOOKUP, &onA, "Alpha", 0) == 1 && job(HIDDEN_JOB_SET, &onA, "Gamma", 1) == 1);
+    assert(job(HIDDEN_JOB_SET, &onA, "Beta", 0) == 1 && job(HIDDEN_JOB_FORGET, &onA, "Gamma", 0) == 1);
+    assert(!strcmp(slurp("mass0:/hidden.txt"), "0\tAlpha\n"));
+    auto refused = [&](const hidden_mount_t *mount) {
+        marks = dirtyMarks;
+        assert(job(HIDDEN_JOB_LOOKUP, mount, "Alpha", 0) == HIDDEN_DEVICE_CHANGED);
+        assert(job(HIDDEN_JOB_SET, mount, "Gamma", 1) == HIDDEN_DEVICE_CHANGED);
+        assert(job(HIDDEN_JOB_SET, mount, "Alpha", 0) == HIDDEN_DEVICE_CHANGED);
+        assert(job(HIDDEN_JOB_FORGET, mount, "Alpha", 0) == HIDDEN_DEVICE_CHANGED);
+        assert(!strcmp(slurp("mass0:/hidden.txt"), "0\tAlpha\n") && dirtyMarks == marks);
+    };
+    bdmGeneration = 6; /* B took the slot: the page still shows A's games, B has an Alpha of its own */
+    refused(&onA);
+    assert(hiddenMountOf(&dev, &onB));
+    refused(&onB); /* a row of A's picked after the swap, before B's list was read */
+    mountStamp = 6; /* B's list is on the page */
+    refused(&onA);
+    assert(hiddenMountOf(&dev, &onB) && job(HIDDEN_JOB_SET, &onB, "Gamma", 1) == 1);
+    assert(!strcmp(slurp("mass0:/hidden.txt"), "0\tAlpha\n0\tGamma\n"));
+    assert(job(HIDDEN_JOB_SET, &onB, "Gamma", 0) == 1);
+    mountStamp = 0xFFFFFFFFu; /* whose rows these are is not known */
+    assert(hiddenMountOf(&dev, &onB));
+    refused(&onB);
+    /* 5c. The swap comes while the list is being read: the write must not follow it to the other device. */
+    mountStamp = bdmGeneration;
+    hiddenReload(&dev);
+    assert(hiddenMountOf(&dev, &onA));
+    swapWhileRead = 1;
+    assert(job(HIDDEN_JOB_SET, &onA, "Gamma", 1) == HIDDEN_DEVICE_CHANGED && !swapWhileRead);
+    assert(!strcmp(slurp("mass0:/hidden.txt"), "0\tAlpha\n") && hiddenCachedCount(&dev) == 1);
+    mountStamp = bdmGeneration;
+    assert(hiddenMountOf(&dev, &onA));
+    swapWhileRead = 1;
+    assert(job(HIDDEN_JOB_SET, &onA, "Alpha", 0) == HIDDEN_DEVICE_CHANGED);
+    assert(!strcmp(slurp("mass0:/hidden.txt"), "0\tAlpha\n") && hiddenCachedCount(&dev) == 1);
+    mountStamp = bdmGeneration;
+    assert(hiddenMountOf(&dev, &onA));
+    swapWhileRead = 1;
+    assert(hiddenApplyChanges(&dev, one, 1, &onA) == HIDDEN_DEVICE_CHANGED);
+    assert(!strcmp(slurp("mass0:/hidden.txt"), "0\tAlpha\n") && hiddenCachedCount(&dev) == 1);
+    /* 5d. A is pulled during the write: its old list is not put back into the file that stands there now. */
+    mountStamp = bdmGeneration;
+    assert(hiddenMountOf(&dev, &onA));
+    failWrites = 1;
+    swapFile = "mass0:/hidden.txt";
+    assert(job(HIDDEN_JOB_SET, &onA, "Gamma", 1) == 0 && !strcmp(slurp("mass0:/hidden.txt"), "0\tOnB\n"));
+    swapFile = NULL;
+    /* Elsewhere no generation counts: a USB stick that comes or goes is nothing to a memory card. */
+    snprintf(prefixBuf, sizeof(prefixBuf), "dev/");
+    mountStamp = 0;
+    assert(hiddenMountOf(&dev, &onA));
+    bdmGeneration++;
+    assert(job(HIDDEN_JOB_LOOKUP, &onA, "Alpha", 0) == 1);
+    unlink("mass0:/hidden.txt");
+
+    /* Manage Hidden Games' Save: written only to the device its rows came from, as the jobs above */
     char collected[160];
     auto fillApply = [&](unsigned int stamp, unsigned int generation, const char *game, int hide) {
         hiddenJob.kind = HIDDEN_JOB_APPLY;
         hiddenJob.applyCount = 1;
-        hiddenJob.bdmGeneration = generation;
         hidden_apply_t *a = &hiddenJob.apply[0];
         a->source = &dev;
         a->changes = static_cast<hidden_entry_t *>(calloc(1, sizeof(hidden_entry_t)));
         a->count = 1;
         snprintf(a->changes[0].name, sizeof(a->changes[0].name), "%s", game);
         a->changes[0].hidden = hide;
-        snprintf(a->prefix, sizeof(a->prefix), "%s", collected);
-        a->stamp = stamp;
+        snprintf(a->mount.prefix, sizeof(a->mount.prefix), "%s", collected);
+        a->mount.stamp = stamp;
+        a->mount.generation = generation;
         a->result = 99;
     };
     auto apply = [&](unsigned int stamp, unsigned int generation, const char *game, int hide) {
@@ -532,25 +632,24 @@ int main(void)
         assert(hiddenJobStart() == 1 && hiddenJob.apply[0].changes == NULL);
         return hiddenJob.apply[0].result;
     };
-    assert(hiddenPrefixOf(&dev, collected, sizeof(collected)));
+    strcpy(collected, prefixBuf);
     marks = dirtyMarks;
     assert(apply(mountStamp, 0, "Gamma", 1) == 1 && !strcmp(slurp("dev/hidden.txt"), "0\tAlpha\n0\tGamma\n") && dirtyMarks == marks + 1);
     assert(apply(mountStamp + 1, 0, "Delta", 1) == -2 && dirtyMarks == marks + 1); /* rows of another mount */
     snprintf(collected, sizeof(collected), "other/");
     assert(apply(mountStamp, 0, "Delta", 1) == -2); /* rows of another prefix */
     assert(strstr(slurp("dev/hidden.txt"), "Delta") == NULL);
-    assert(hiddenPrefixOf(&dev, collected, sizeof(collected)));
+    strcpy(collected, prefixBuf);
     cancelAtFrame = frames + 1; /* Cancel before the worker gets to it: dropped, the copy freed */
     fillApply(mountStamp, 0, "Delta", 1);
     assert(hiddenJobStart() == 0);
     cancelAtFrame = 0;
     assert(hiddenJobWait() == 1 && hiddenJob.apply[0].changes == NULL && hiddenJob.apply[0].result == 0);
     assert(strstr(slurp("dev/hidden.txt"), "Delta") == NULL);
-    mkdir("mass0:", 0777);
     fclose(fopen("mass0:/hidden.txt", "w")); /* on mass a missing file is told by FatFs codes, not ENOENT */
     snprintf(prefixBuf, sizeof(prefixBuf), "mass0:/");
     bdmGeneration = mountStamp = 4; /* the list was built in the generation the rows were collected in */
-    assert(hiddenPrefixOf(&dev, collected, sizeof(collected)));
+    strcpy(collected, prefixBuf);
     assert(apply(4, 4, "Alpha", 1) == 1 && !strcmp(slurp("mass0:/hidden.txt"), "0\tAlpha\n"));
     bdmGeneration = 5; /* a device came or went since */
     assert(apply(4, 4, "Beta", 1) == -2);
@@ -632,7 +731,7 @@ run = run[:run.index('\n}\n')]
 setBranch = run[run.index('HIDDEN_JOB_SET'):run.index('HIDDEN_JOB_FORGET')]
 assert setBranch.index('hiddenSet(') < setBranch.index('hiddenRefresh(hiddenJob.source);'), 'a saved change rebuilds the pages'
 applyBranch = run[run.index('HIDDEN_JOB_APPLY'):]
-assert applyBranch.index('listStamp(') < applyBranch.index('hiddenApplyChanges(') < applyBranch.index('free(a->changes);'), 'checked just before the write'
+assert applyBranch.index('hiddenMountIs(') < applyBranch.index('hiddenApplyChanges(') < applyBranch.index('free(a->changes);'), 'another device is not touched'
 refresh = menu[menu.index('static void hiddenRefresh('):menu.index('// ---- Hidden-list work on the I/O worker ----')]
 assert 'libViewMarkDirty(source->mode);' in refresh and 'loadFavourites();' in refresh
 deleteGame = menu[menu.index('static void menuDeleteGame('):]
@@ -658,7 +757,11 @@ assert 0 <= queued < manager.index('while (ioHasPendingRequests())') < manager.i
 assert 'hiddenReadFresh(' not in manager, 'the menu thread must not read hidden.txt itself'
 assert 'hiddenEntriesHave(saved, nSaved, ps1, name)' in manager and 'hiddenJobGame(' not in manager
 assert manager.index('hiddenJob.kind = HIDDEN_JOB_APPLY;') < manager.index('hiddenJobStart()'), "the manager's save is a worker job"
-assert 'hiddenJobGame(HIDDEN_JOB_FORGET, support, 0, name, 0);' in everything
+assert 'hiddenJobGame(HIDDEN_JOB_FORGET, support, &mount, 0, name, 0);' in everything
+# The device is noted while the I/O worker is paused and the row is known to be its game.
+assert hide.index('menuRowBeginEdit(&row)') < hide.index('hiddenMountOf(source, &mount)') < hide.index('menuRowEndEdit();')
+assert last_gate(everything, 'menuRowBeginEdit(row)') < everything.index('hiddenMountOf(support, &mount)') < everything.index('gs->deleteGame(support, id);')
+assert hide.count('_STR_HIDDEN_DEVICE_CHANGED') == 2, 'the user is told that another device is in its place'
 
 # 5. No menu-thread code reaches a call that waits for the list's lock or opens hidden.txt. In menusys.cpp
 # only the worker's jobs and the row helpers the worker's page build calls may make them.
