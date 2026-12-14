@@ -1317,7 +1317,8 @@ static int texFindArt(GSTEXTURE *texture, const char *stem, bool caseInsensitive
         return ERR_BAD_FILE;
     // Cold covers and icons must not pay for a full ART walk: both are list-row art, asked for
     // before anything else on a page (video 2: the first _ICO built mass2:ART synchronously, 1978 ms).
-    // Secondary images (BG, SCR) build the hash table, and later covers and icons use it.
+    // Secondary images (BG, SCR) build the hash table, and so does the first cover or icon that is not there
+    // (below). Later covers and icons use it.
     const size_t len = strlen(stem);
     const bool rowArt = caseInsensitive && len >= 4 && (!strcasecmp(stem + len - 4, "_COV") || !strcasecmp(stem + len - 4, "_ICO"));
     if (!(rowArt ? artIndexMayExistCached(filePath) : artIndexMayExist(filePath)))
@@ -1325,8 +1326,13 @@ static int texFindArt(GSTEXTURE *texture, const char *stem, bool caseInsensitive
     if (texLoadAbortRequested())
         return ERR_LOAD_ABORTED;
     const int result = texLoad(texture, filePath);
-    if (result == ERR_BAD_FILE)
+    if (result == ERR_BAD_FILE) {
         artIndexNoteAbsent(filePath);
+        // This miss walked the whole folder, and so would every later one. Listing it now costs about one more walk
+        // and answers all of those from RAM. (On MMCE, which is never listed, this asks nothing.)
+        if (rowArt)
+            artIndexMayExist(filePath);
+    }
     return result;
 }
 

@@ -10,7 +10,6 @@
 #include <strings.h> // strcasecmp, strncasecmp
 #include <dirent.h>
 #include <errno.h>
-#include <time.h>
 #include <kernel.h>
 
 #include "include/opl.h"
@@ -241,25 +240,16 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
     // POSIX readdir returns NULL for BOTH end-of-directory and an I/O error. UDPFS can lose a
     // session halfway through this sweep: publishing the entries collected before that failure as a
     // complete index would hide every omitted cover. Only a completed listing may answer "absent".
-    const clock_t sweepStart = clock();
-    int aborted = 0, timedOut = 0, entriesSeen = 0;
+    // No time limit: a listing reads what ONE missing name reads, plus a call per entry, so a folder that is slow
+    // to list is one where every missing picture costs seconds (2.9 s and 4.4 s measured on hardware). Given up at
+    // 1.5 s, exactly those folders stayed unlisted. MMCE, where a listing took 35 s and then failed, has none.
+    int aborted = 0;
     int readError = 0;
     for (;;) {
         if ((abortFlag_ != NULL && *abortFlag_ != 0) || gen_ != generation) {
             aborted = 1;
             break;
         }
-        // Only where a direct open ignores letter case (FAT/exFAT): giving up there costs nothing a probe
-        // cannot answer. A case-sensitive device (PFS) needs the real names the full listing gives, or a
-        // cover stored as "Slus_123.45_cov.PNG" is never found, so it always finishes its sweep.
-        if (hashOnly && entriesSeen > 0) {
-            clock_t elapsed = clock() - sweepStart;
-            if (elapsed > 0 && (unsigned long long)elapsed * 1000ULL / (unsigned long long)CLOCKS_PER_SEC >= kMaxSweepMs) {
-                timedOut = 1;
-                break;
-            }
-        }
-        entriesSeen++;
         errno = 0;
         if ((e = readdir(d)) == NULL) {
             readError = errno;
@@ -302,16 +292,6 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
         free(pics);
         free(names);
         slot->dir[0] = '\0';
-        return slot;
-    }
-
-    if (timedOut) {
-        closedir(d);
-        free(hashes);
-        free(pics);
-        free(names);
-        sweepFailed_++;
-        LOG("ARTINDEX: '%s' sweep exceeded %u ms (%d entries) -- not indexing\n", dir, kMaxSweepMs, n);
         return slot;
     }
 

@@ -144,19 +144,16 @@ int main(void) {
     abortFlag = 0;
     artIndexSetAbortFlag(nullptr);
 
-    /* Wall-clock timeout stops a slow FAT/exFAT sweep and pins the invalid slot so it does not re-sweep. */
+    /* However long it takes, a listing is finished. It reads what one missing name reads, plus a call per file, so a
+       folder that is slow to list is one where every missing picture costs seconds. */
     slowSweep = true;
     const int slowSweeps = sweeps;
-    assert(artIndexMayExist("mass0:SLOW/MISSING.png") == 1 && sweeps == slowSweeps + 1);
-    unsigned int failedAfterTimeout = 0;
-    artIndexDebug(nullptr, nullptr, &failedAfterTimeout);
-    assert(failedAfterTimeout == failedBefore + 1);
-    assert(artIndexMayExist("mass0:SLOW/MISSING.png") == 1 && sweeps == slowSweeps + 1);
-    /* A case-sensitive device (PFS) always finishes: its real names are what resolves the letter case. */
+    assert(artIndexMayExist("mass0:SLOW/MISSING.png") == 0 && sweeps == slowSweeps + 1);
+    assert(artIndexMayExist("mass0:SLOW/OTHER.png") == 0 && artIndexMayExist("mass0:SLOW/GAME_001_COV.png") == 1);
     assert(artIndexMayExist("SLOW/MISSING.png") == 0 && sweeps == slowSweeps + 2);
-    unsigned int failedAfterPfs = 0;
-    artIndexDebug(nullptr, nullptr, &failedAfterPfs);
-    assert(failedAfterPfs == failedAfterTimeout);
+    unsigned int failedSlow = 0;
+    artIndexDebug(nullptr, nullptr, &failedSlow);
+    assert(failedSlow == failedBefore);
     slowSweep = false;
 
     /* A folder listed after a hotplug takes a slot the hotplug emptied, not another device's listing. */
@@ -240,7 +237,69 @@ int main(void) {
     subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Wextra', '-Werror', '-I', str(t), str(t / 'main.cpp'),
                     str(root / 'src/gfx/artindex.cpp'), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], cwd=temp, check=True)
+    # The real lookup on the real index, over one ART folder: what missing covers cost on a listed device.
+    (t / 'cold.cpp').write_text(r'''
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include <strings.h>
+#include "include/artindex.h"
+#define ERR_BAD_FILE -1
+#define ERR_LOAD_ABORTED -8
+int sweeps, readsCount, abortAfterReads, clockCalls;
+volatile int abortFlag;
+bool invalidateDuringSweep, slowSweep;
+struct GSTEXTURE {};
+static int opens;
+static bool texLoadAbortRequested() { return abortFlag != 0; }
+static int texLoad(GSTEXTURE *, const char *path) {
+    ++opens;
+    FILE *file = fopen(strchr(path, ':') + 1, "r");
+    if (file == NULL)
+        return ERR_BAD_FILE;
+    fclose(file);
+    return 0;
+}
+''' + function(tex, 'static int texFindArt(') + r'''
+static int ask(const char *stem) { return texFindArt(nullptr, stem, !strncmp(stem, "mass", 4) || !strncmp(stem, "mmce", 4)); }
+static int cost() { const int both = opens * 100 + sweeps; opens = sweeps = 0; return both; }
+int main(void) {
+    char stem[64];
+    artIndexSetOwnerThread(7);
+    artIndexSetAbortFlag(&abortFlag);
+    /* A cover that is there is read at once, however cold the folder. */
+    assert(ask("mass0:ART/SLUS_999.99_COV") == 0 && cost() == 100);
+    /* The first that is not there costs its own open and the one listing. No later one touches the device. */
+    assert(ask("mass0:ART/SLUS_000.00_COV") == ERR_BAD_FILE && cost() == 101);
+    for (int i = 1; i < 60; i++) {
+        snprintf(stem, sizeof(stem), "mass0:ART/SLUS_000.%02d_%s", i, i & 1 ? "COV" : "ICO");
+        assert(ask(stem) == ERR_BAD_FILE);
+    }
+    assert(cost() == 0);
+    assert(ask("mass0:ART/SLUS_999.99_COV") == 0 && cost() == 100);
+    /* An icon can be the first to find out, and each device has its own folder. */
+    assert(ask("mass1:ART/SLUS_000.00_ICO") == ERR_BAD_FILE && cost() == 101);
+    assert(ask("mass1:ART/SLUS_000.01_COV") == ERR_BAD_FILE && cost() == 0);
+    /* A launch or a list being cleared stops the listing. Nothing is concluded from it: the next miss lists again. */
+    artIndexInvalidateDevice("mass");
+    abortAfterReads = 2;
+    assert(ask("mass0:ART/SLUS_000.00_COV") == ERR_BAD_FILE && cost() == 101);
+    abortAfterReads = 0;
+    abortFlag = 0;
+    assert(ask("mass0:ART/SLUS_000.01_COV") == ERR_BAD_FILE && cost() == 101);
+    assert(ask("mass0:ART/SLUS_000.02_COV") == ERR_BAD_FILE && cost() == 0);
+    /* MMCE is never listed. */
+    assert(ask("mmce0:/ART/SLUS_000.00_COV") == ERR_BAD_FILE && cost() == 100);
+    assert(ask("mmce0:/ART/SLUS_000.00_COV") == ERR_BAD_FILE && cost() == 0);
+    return 0;
+}
+''')
+    exe = t / 'cold.exe'
+    subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Wextra', '-Werror', '-I', str(t), str(t / 'cold.cpp'),
+                    str(root / 'src/gfx/artindex.cpp'), '-o', str(exe)], check=True)
+    subprocess.run([str(exe)], cwd=temp, check=True)
 print('ok   art index: real picture names and cached BGM misses from complete, current listings')
+print('ok   missing covers: the first one lists the folder, every later one is answered from RAM')
 
 alias = function(tex, 'int texArtAlias(')
 with tempfile.TemporaryDirectory(prefix='ripps2-alias-') as temp:

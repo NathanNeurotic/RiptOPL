@@ -48,8 +48,6 @@ private:
     // Bytes of picture names kept per directory (RIPPS2 build 115). Past it the slot keeps no names and
     // findPicture answers "don't know"; the hash index is unaffected.
     static constexpr int kNamesMax = 128 * 1024;
-    // Wall-clock cap for a single directory sweep so a huge/slow mount cannot stall the art worker.
-    static constexpr unsigned int kMaxSweepMs = 1500;
     // Names an MMCE card said are not there (noteAbsent), in sets of kAbsentWays; a full set gives up its
     // oldest, which costs that name one more open. 16 KiB, for about 200 games with no art at all.
     static constexpr int kAbsentSets = 512;
