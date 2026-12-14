@@ -28,6 +28,10 @@
  * directory too large to hold, a hash collision -- resolves to "go and look", which is exactly the
  * behaviour that existed before this file. The worst a bug here can do is make things as slow as
  * they were; it cannot hide art that exists.
+ *
+ * Both kinds of "absent" are only as current as the device they came from: a listing, and a name an
+ * MMCE card said it does not have (artIndexNoteAbsent). Keeping one past a change of that device is the
+ * one way to break the rule. See artIndexInvalidateDevice for who has to drop what.
  */
 
 /* Register the one thread allowed to build and reclaim listings (the art worker). Every other caller of
@@ -63,14 +67,20 @@ void artIndexNoteAbsent(const char *fullPath);
  * -1 = don't know (no listing, names not kept, wrong thread, SMB/UDPFS/MMCE): probe the device as before. */
 int artIndexFindPicture(const char *stemPath, char *out, int outSize);
 
-/* Drop every cached listing. Call wherever the "art may have appeared" epoch is bumped -- a device
- * generation change or a deliberate settings apply -- so a stick with new art on it is picked up.
+/* Drop everything, for every device: a settings apply, a forced device refresh, Menu > Refresh.
  * Cheap, and safe from any thread. */
 void artIndexInvalidate(void);
 
-/* The same for one device family only: every listing whose directory starts with prefix ("mass" for
- * BDM). A USB hotplug says nothing about the HDD's or another device's ART folder, and re-listing
- * those costs a whole directory sweep each. */
+/* The same for one device family: the listings whose directory starts with prefix ("mass" for BDM, "pfs" for an
+ * APA HDD), or the missing names of "mmce".
+ *
+ * Code that re-arms the fail memo (cacheInvalidateFailMemo) because one device's contents may have changed must
+ * call this for that device too, or the new art is asked for and answered "absent" from here. Today that is a BDM
+ * hotplug ("mass", menuUpdateHook), a remount of the HDD ("pfs", hddMountSupportHome) and a card that came back
+ * ("mmce", probePresence).
+ *
+ * Scoped because listing a folder again costs a whole directory sweep: a USB hotplug keeps the APA HDD's. It does
+ * not keep an exFAT HDD's, which is a massN: unit like any USB stick. */
 void artIndexInvalidateDevice(const char *prefix);
 
 /* Debug HUD: directories currently held, and how many probes this has answered as "absent" without

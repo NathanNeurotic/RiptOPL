@@ -1130,8 +1130,9 @@ void menuUpdateHook()
             invalidatedGeneration = gen;
             cacheInvalidateFailMemo();
             // The listing is only as current as the device it was read from. A hardware event describes
-            // massN: only (see below), so it drops only the BDM listings: the HDD's ART folder is still
-            // what it was, and listing it again costs a whole directory sweep on the art worker.
+            // massN: only (see below), so it drops only the BDM listings, an exFAT HDD's among them. An APA
+            // HDD's ART folder (pfs0:) is still what it was, and listing it again costs a whole directory
+            // sweep on the art worker.
             if (forced)
                 artIndexInvalidate();
             else
