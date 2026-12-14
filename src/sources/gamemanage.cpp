@@ -109,7 +109,8 @@ static hidden_list_t *hiddenLoad(item_list_t *source, int force, int *ioError = 
     errno = 0;
     FILE *f = fopen(path, "r");
     if (f == NULL) {
-        const bool absent = (errno == ENOENT) || (!strncmp(prefix, "mass", 4) && (errno == 4 || errno == 5 || errno == 6));
+        // Device first: on mass, errno 2 is FatFs FR_INT_ERR, not ENOENT (configOpenFailureIsAbsent's rule).
+        const bool absent = !strncmp(prefix, "mass", 4) ? (errno == 4 || errno == 5 || errno == 6) : (errno == ENOENT);
         if (!absent) {
             if (ioError != NULL)
                 *ioError = 1;

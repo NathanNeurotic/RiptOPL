@@ -808,7 +808,9 @@ static void texDitherRowTo16(GSTEXTURE *texture, png_bytep rowData, int row, boo
                 return 0;
             return static_cast<u16>(value >> 3);
         };
-        const u16 alpha = (ct24 || src[3] >= 0x40) ? 0x8000 : 0;
+        // Raw PNG alpha (0-255). The CT32 path halves it first and texPrepareArtForDisplay tests >= 0x40
+        // on that, so the same cut-off here is >= 0x80.
+        const u16 alpha = (ct24 || src[3] >= 0x80) ? 0x8000 : 0;
         dst[x] = alpha | (to5(src[2]) << 10) | (to5(src[1]) << 5) | to5(src[0]);
         src += channels;
     }

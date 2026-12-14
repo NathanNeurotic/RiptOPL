@@ -683,8 +683,9 @@ static int addGUIElem(const char *themePath, config_set_t *themeConfig, theme_t 
                 const char *attr = NULL;
                 snprintf(elemProp, sizeof(elemProp), "%s_attribute", name);
                 int isName = configGetStr(themeConfig, elemProp, &attr) && attr != NULL && !strcmp(attr, CONFIG_ITEM_NAME);
-                if (!isName)
-                    elems->needsItemConfig = 1;
+                // #Name too: its draw shows the per-game CFG Title, and with CFG titles in lists off nothing
+                // else loads that config.
+                elems->needsItemConfig = 1;
                 elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_ATTRIBUTE_TEXT, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, isName ? theme->titleColor : theme->textColor, theme->fonts[0]);
                 initAttributeText(themePath, themeConfig, theme, elem, name);
                 if (isName && elem->drawElem != NULL)

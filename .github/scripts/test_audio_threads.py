@@ -512,6 +512,8 @@ int main() {
     assert(!bgmKnownMissing(sReqPath));
     bgmRememberMissing("mass0:ART/X_BGM.ogg", 4, sDefaultGeneration); // FatFs FR_NO_FILE on BDM
     assert(bgmKnownMissing("mass0:ART/X_BGM.ogg"));
+    bgmRememberMissing("mass0:ART/Y_BGM.ogg", 2, sDefaultGeneration); // FatFs FR_INT_ERR, same value as ENOENT
+    assert(!bgmKnownMissing("mass0:ART/Y_BGM.ogg"));
     snprintf(sReqPath, sizeof(sReqPath), "mass0:ART/1_BGM.ogg");
 
     bgmInvalidateDefault();

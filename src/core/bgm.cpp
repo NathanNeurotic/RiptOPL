@@ -1078,10 +1078,13 @@ static bool bgmKnownMissing(const char *path)
 }
 
 // Only "no such file" is remembered: a bus error or a busy card says nothing about the file. BDM's FAT driver
-// reports FatFs codes in errno (FR_NO_FILE 4, FR_NO_PATH 5, FR_INVALID_NAME 6), as texStagedOpenIsAbsence reads them.
+// reports FatFs codes in errno (FR_NO_FILE 4, FR_NO_PATH 5, FR_INVALID_NAME 6), as texStagedOpenIsAbsence reads
+// them; its 2 is FR_INT_ERR, so ENOENT counts only off mass.
 static void bgmRememberMissing(const char *path, int err, unsigned int generation)
 {
-    if (err != ENOENT && !(!strncmp(path, "mass", 4) && (err == 4 || err == 5 || err == 6)))
+    // Device first: on mass, errno 2 is FatFs FR_INT_ERR (an internal error), not ENOENT.
+    const bool absent = !strncmp(path, "mass", 4) ? (err == 4 || err == 5 || err == 6) : (err == ENOENT);
+    if (!absent)
         return;
     const unsigned int slot = sMissNext++ % BGM_MISS_MEMO;
     sMissHash[slot] = 0;
