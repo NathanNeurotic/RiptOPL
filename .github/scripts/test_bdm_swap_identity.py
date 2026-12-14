@@ -37,8 +37,9 @@ def function_text(source, signature):
 
 update = function_text(DEVICES, 'int bdmUpdateDeviceData(item_list_t *itemList)')
 update = re.sub(r'#ifdef __DEBUG.*?#endif', '', update, flags=re.S)
-fingerprint = function_text(DEVICES, 'static int bdmHashDir(const char *path, unsigned int *hash)') + function_text(DEVICES, 'unsigned int bdmRootFingerprint(int mode, const char *gamePrefix)')
-entries = re.search(r'constexpr int BDM_FINGERPRINT_ENTRIES = \d+;', DEVICES)
+fingerprint = ''.join(function_text(DEVICES, sig) for sig in (
+    'static void bdmHashBytes(unsigned int *hash, const void *data, int size)', 'static int bdmHashDir(const char *path, unsigned int *hash)',
+    'static void bdmHashFile(const char *path, unsigned int *hash)', 'unsigned int bdmRootFingerprint(int mode, const char *gamePrefix)'))
 
 handler = function_text(SUPPORT, 'void BdmSupport::handleEvent(void *packet, void *opt)')
 if 'event->kind == BDMEVENT_PACKET_EVENT && event->cause == 0' not in handler or 'BdmUnmountSeq++' not in handler:
@@ -52,6 +53,7 @@ PROGRAM = r'''
 #include <cstring>
 #include <string>
 #include <vector>
+#include <algorithm>
 #define LOG(...) ((void)0)
 #define BDM_DEVICE_ROOT_MAX 16
 #define BDM_NET_HIDE_MISSES 8
@@ -80,7 +82,7 @@ static int gAllGames, gBDMStartMode = START_MODE_AUTO, gEnablePCCF;
 typedef std::vector<std::pair<std::string, unsigned int>> listing_t;
 static bool mounted = true;
 static int failOpensAfter = -1; // >= 0: that many more opens succeed, then every open fails
-static listing_t rootFiles, cdFiles;
+static listing_t rootFiles, cdFiles, subFiles;
 static const listing_t *open_;
 static size_t cursor;
 static int opens;
@@ -93,7 +95,7 @@ static int fileXioDopen(const char *path) {
     cursor = 0;
     static const listing_t none;
     const std::string p(path);
-    open_ = p == "mass0:/" ? &rootFiles : p == "mass0:/CD" ? &cdFiles : &none;
+    open_ = p == "mass0:/" ? &rootFiles : p == "mass0:/CD" ? &cdFiles : p == "mass0:/CD/RPG" ? &subFiles : &none;
     return 3;
 }
 static int fileXioDclose(int) { return 0; }
@@ -106,6 +108,19 @@ static int fileXioDread(int, iox_dirent_t *e) {
     ++cursor;
     return 1;
 }
+static std::string ulCfg; // mass0:/ul.cfg's bytes; empty = no file
+static size_t ulAt;
+static int open(const char *path, int) { if (std::string(path) != "mass0:/ul.cfg" || ulCfg.empty()) return -1; ulAt = 0; return 7; }
+static int read(int, void *buf, int size) {
+    int n = (int)std::min((size_t)size, ulCfg.size() - ulAt);
+    memcpy(buf, ulCfg.data() + ulAt, n);
+    ulAt += n;
+    return n;
+}
+static int close(int) { return 0; }
+#define O_RDONLY 0
+static std::string browseSub;
+static const char *folderGetSub(int) { return browseSub.c_str(); }
 static int fileXioIoctl2(int, int, void *, int, void *out, int) { *(int *)out = 0; return 0; }
 static int bdmReadDriverName(int, char *name, int size) { return snprintf(name, size, "usb"); }
 static void bdmBuildGamePrefix(char *out, int size, const char *root) { snprintf(out, size, "%s/", root); }
@@ -125,7 +140,6 @@ static App a; static Library l;
 App &app() { return a; }
 Library &library() { return l; }
 }
-@ENTRIES@
 @FINGERPRINT@
 @UPDATE@
 int main() {
@@ -158,6 +172,42 @@ int main() {
     ++BdmUnmountSeq;
     assert(bdmUpdateDeviceData(&list) == 1); // and back to A
     assert(bdmUpdateDeviceData(&list) == 0);
+
+    // A difference past the first 64 CD entries still tells two volumes apart (the scan reads them all).
+    listing_t many;
+    for (int i = 0; i < 100; i++)
+        many.push_back({"Game" + std::to_string(i) + ".iso", 700u + i});
+    cdFiles = many;
+    ++BdmUnmountSeq;
+    assert(bdmUpdateDeviceData(&list) == 1); // a new listing from A's: rescanned
+    many[90].first = "Other.iso";
+    cdFiles = many;
+    ++BdmUnmountSeq;
+    assert(bdmUpdateDeviceData(&list) == 1);
+    ++BdmUnmountSeq;
+    assert(bdmUpdateDeviceData(&list) == 0); // the same 100 entries: no rescan
+
+    // ul.cfg with the same size but other games, and the browse subfolder's games, count too.
+    ulCfg = std::string(64, 'a');
+    ++BdmUnmountSeq;
+    assert(bdmUpdateDeviceData(&list) == 1);
+    ulCfg = std::string(64, 'b');
+    ++BdmUnmountSeq;
+    assert(bdmUpdateDeviceData(&list) == 1);
+    browseSub = "RPG";
+    subFiles = {{"One.iso", 1}};
+    ++BdmUnmountSeq;
+    assert(bdmUpdateDeviceData(&list) == 1); // the page lists CD/RPG now: its listing is part of the shape
+    subFiles = {{"Two.iso", 1}};
+    ++BdmUnmountSeq;
+    assert(bdmUpdateDeviceData(&list) == 1);
+    ++BdmUnmountSeq;
+    assert(bdmUpdateDeviceData(&list) == 0);
+    browseSub.clear();
+    ulCfg.clear();
+    cdFiles = {{"Alpha.iso", 700}};
+    ++BdmUnmountSeq;
+    assert(bdmUpdateDeviceData(&list) == 1);
 
     // The presence open succeeds but the fingerprint's does not: unproven, not confirmed, asked again.
     ++BdmUnmountSeq;
@@ -194,7 +244,7 @@ int main() {
 '''
 
 if not failures:
-    program = (PROGRAM.replace('@ENTRIES@', entries.group(0) if entries else '')
+    program = (PROGRAM
                .replace('@FINGERPRINT@', fingerprint).replace('@UPDATE@', update))
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / 'swap.cpp'

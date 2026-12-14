@@ -50,13 +50,19 @@ void bdmInitSemaphore()
 // This slot's device is mounted and fully identified, with a published list. Such a page is kept
 // through a settings re-apply (bdmInitDevicesData) and restored as-is when it reappears
 // (bdmUpdateDeviceData) -- nothing about the device changed, so there is nothing to hide or re-read.
-// A hash of the listings the slot's rows are read from -- the root, the game prefix's CD and DVD, and POPS
-// (names, sizes and modes of the first BDM_FINGERPRINT_ENTRIES of each) -- never 0; 0 when the root
-// cannot be read. Two volumes that hash alike list the same games, so rows read from one name the other's
-// games too. Cheap: at most four directory reads, and only after a device removal or a rebuild.
-constexpr int BDM_FINGERPRINT_ENTRIES = 64;
+// A hash of everything the slot's rows are read from -- the game prefix's listing and its ul.cfg, CD and DVD
+// (or the browse subfolder of each the page shows), and POPS: every entry's name, size and mode, and ul.cfg's
+// bytes -- never 0; 0 when the root cannot be read. Nothing is cut short: two volumes that hash alike list
+// the same games, so rows read from one name the other's games too. Only read after a device removal or a
+// rebuild, and no more than the scan itself reads.
+static void bdmHashBytes(unsigned int *hash, const void *data, int size)
+{
+    const unsigned char *b = (const unsigned char *)data;
+    for (int i = 0; i < size; i++)
+        *hash = (*hash ^ b[i]) * 16777619u;
+}
 
-// Folds one directory into hash. -1 when it cannot be opened (a missing game folder is part of the shape).
+// Folds one whole directory into hash. -1 when it cannot be opened (a missing game folder is part of the shape).
 static int bdmHashDir(const char *path, unsigned int *hash)
 {
     int dir = fileXioDopen(path);
@@ -65,28 +71,53 @@ static int bdmHashDir(const char *path, unsigned int *hash)
         return -1;
     }
     iox_dirent_t entry;
-    for (int n = 0; n < BDM_FINGERPRINT_ENTRIES && fileXioDread(dir, &entry) > 0; n++) {
-        for (const char *c = entry.name; *c != '\0'; c++)
-            *hash = (*hash ^ (unsigned char)*c) * 16777619u;
-        *hash = (*hash ^ entry.stat.size) * 16777619u;
-        *hash = (*hash ^ entry.stat.mode) * 16777619u;
+    while (fileXioDread(dir, &entry) > 0) {
+        bdmHashBytes(hash, entry.name, (int)strlen(entry.name) + 1);
+        bdmHashBytes(hash, &entry.stat.size, sizeof(entry.stat.size));
+        bdmHashBytes(hash, &entry.stat.mode, sizeof(entry.stat.mode));
     }
     fileXioDclose(dir);
     return 0;
 }
 
+// Folds a small file's bytes into hash (ul.cfg: same size, other games, must differ). Missing: a marker.
+static void bdmHashFile(const char *path, unsigned int *hash)
+{
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) {
+        *hash = (*hash ^ 0x5Au) * 16777619u;
+        return;
+    }
+    char chunk[512];
+    int got;
+    while ((got = read(fd, chunk, sizeof(chunk))) > 0)
+        bdmHashBytes(hash, chunk, got);
+    close(fd);
+}
+
 unsigned int bdmRootFingerprint(int mode, const char *gamePrefix)
 {
-    char path[BDM_DEVICE_ROOT_MAX + 160];
+    char path[BDM_DEVICE_ROOT_MAX + 320];
     unsigned int hash = 2166136261u;
     snprintf(path, sizeof(path), "mass%d:/", mode);
     if (bdmHashDir(path, &hash) < 0)
         return 0;
     if (gamePrefix != NULL && gamePrefix[0] != '\0') {
-        snprintf(path, sizeof(path), "%sCD", gamePrefix);
-        bdmHashDir(path, &hash);
-        snprintf(path, sizeof(path), "%sDVD", gamePrefix);
-        bdmHashDir(path, &hash);
+        const char *sub = folderGetSub(mode);
+        const bool atRoot = sub == NULL || sub[0] == '\0';
+        if (strcmp(gamePrefix, path) != 0)
+            bdmHashDir(gamePrefix, &hash); // a prefix below the root: its own listing
+        snprintf(path, sizeof(path), "%sul.cfg", gamePrefix);
+        bdmHashFile(path, &hash);
+        // The folders sbReadList lists for the page: CD and DVD, or the browse subfolder of each.
+        static const char *const discs[2] = {"CD", "DVD"};
+        for (int d = 0; d < 2; d++) {
+            if (atRoot)
+                snprintf(path, sizeof(path), "%s%s", gamePrefix, discs[d]);
+            else
+                snprintf(path, sizeof(path), "%s%s/%s", gamePrefix, discs[d], sub);
+            bdmHashDir(path, &hash);
+        }
     }
     snprintf(path, sizeof(path), "mass%d:/POPS", mode);
     bdmHashDir(path, &hash);
