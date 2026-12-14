@@ -37,8 +37,8 @@ typedef struct
     unsigned int stamp; // the mount behind it (GameSource::listStamp); another mount reads it again
     int loaded, count;
     int readFailed; // the mount's file could not be read: held empty, never written back, read again on a reload
-    int changed;    // the last read found other bytes than the list held (edited elsewhere, e.g. on a PC)
-    int freshFailed; // hiddenReadFresh could not read the file: hiddenCopyEntries reports it, not the older list
+    int changed;    // the pages were built from other bytes than the list holds now (edited elsewhere, e.g. on a PC)
+    int lastReadFailed; // whether the last read failed: the names held are from an earlier one, or none
     int complete; // 0: the file held more than HIDDEN_MAX names, or one could not be kept; never written back
     char *names[HIDDEN_MAX];
     unsigned char ps1[HIDDEN_MAX];
@@ -146,7 +146,8 @@ static bool hiddenOpenFailureIsAbsent(const char *path, int err)
 }
 
 // The whole file in one buffer. 1 = read (*buf may be NULL when it is empty), 0 = there is no such file,
-// -1 = an I/O error or a read that stopped short. The size comes from SEEK_END where the device has it:
+// 2 = bigger than any list this writes: the whole lines of its first HIDDEN_FILE_MAX bytes, -1 = an I/O error
+// or a read that does not add up to the file's size. The size comes from SEEK_END where the device has it:
 // BDM's FAT driver reports some f_read errors as 0 bytes, which a read loop alone takes for the end of
 // the file. mmceman has no SEEK_END; there a short read is the end of the file (its guarantee, see
 // texStageExternalFileIntoMemory).
@@ -171,13 +172,12 @@ static int hiddenReadFile(const char *path, char **buf, int *len)
         close(fd);
         return -1;
     }
-    if (size > HIDDEN_FILE_MAX) {
-        close(fd);
-        return -1;
-    }
-    const int capacity = size >= 0 ? size : HIDDEN_FILE_MAX;
-    char *data = capacity > 0 ? static_cast<char *>(malloc(capacity)) : NULL;
-    if (capacity > 0 && data == NULL) {
+    // One byte past the size it had: a PC can add to a file on a share while it is read here, and what was
+    // asked for alone would look like the whole file.
+    const int expected = size >= 0 && size < HIDDEN_FILE_MAX ? size : HIDDEN_FILE_MAX;
+    const int capacity = expected + 1;
+    char *data = static_cast<char *>(malloc(capacity));
+    if (data == NULL) {
         close(fd);
         return -1;
     }
@@ -195,9 +195,8 @@ static int hiddenReadFile(const char *path, char **buf, int *len)
         if (got < want)
             break;
     }
-    if (size < 0 && total == capacity)
-        failed = 1; // no size to check against and the cap was reached: the file is bigger than any we write
-    if (size >= 0 && total != size)
+    const bool tooLong = total > HIDDEN_FILE_MAX;
+    if (size >= 0 && total != size && !(tooLong && size > HIDDEN_FILE_MAX))
         failed = 1;
     if (close(fd) < 0)
         failed = 1;
@@ -205,13 +204,17 @@ static int hiddenReadFile(const char *path, char **buf, int *len)
         free(data);
         return -1;
     }
+    if (tooLong) { // a name cut at the end is another game's, or no game's
+        while (total > 0 && data[total - 1] != '\n')
+            total--;
+    }
     if (total == 0) {
         free(data);
         data = NULL;
     }
     *buf = data;
     *len = total;
-    return 1;
+    return tooLong ? 2 : 1;
 }
 
 static void hiddenParse(hidden_list_t *list, const char *data, int len)
@@ -274,6 +277,7 @@ static hidden_list_t *hiddenLoad(item_list_t *source, int force, int *ioError = 
     char *data = NULL;
     int len = 0;
     const int read = hiddenReadFile(path, &data, &len);
+    list->lastReadFailed = read < 0;
     if (read < 0) {
         if (ioError != NULL)
             *ioError = 1;
@@ -293,9 +297,12 @@ static hidden_list_t *hiddenLoad(item_list_t *source, int force, int *ioError = 
         return NULL;
     }
 
-    // Only a list the pages were built from can be out of date; a first read has nothing to differ from.
-    list->changed = list->loaded && !list->readFailed && !strcmp(list->prefix, prefix) && list->stamp == stamp &&
-                    !(list->rawLen == len && (len == 0 || memcmp(list->raw, data, len) == 0));
+    // Only a list the pages were built from can be out of date; a first read has nothing to differ from. Once
+    // out of date they stay so until it is reported or they are built again: the manager can be left between
+    // the read that finds an edit and the copy that reports it.
+    const bool sameMount = list->loaded && !list->readFailed && !strcmp(list->prefix, prefix) && list->stamp == stamp;
+    const bool sameBytes = list->rawLen == len && (len == 0 || memcmp(list->raw, data, len) == 0);
+    list->changed = sameMount && (list->changed || !sameBytes);
     hiddenClear(list);
     free(list->raw);
     snprintf(list->prefix, sizeof(list->prefix), "%s", prefix);
@@ -307,6 +314,8 @@ static hidden_list_t *hiddenLoad(item_list_t *source, int force, int *ioError = 
     list->rawLen = len;
     if (data != NULL)
         hiddenParse(list, data, len);
+    if (read == 2)
+        list->complete = 0; // the rest of the file was not read
     return list;
 }
 
@@ -347,6 +356,7 @@ void hiddenReload(item_list_t *source)
     raii::SemaLock lock(hiddenSema);
     HiddenPublishOnExit publish{source->mode};
     hiddenLoad(source, 1);
+    hiddenLists[source->mode].changed = 0; // the caller builds the page from the list held now
 }
 
 int hiddenHas(item_list_t *source, int ps1, const char *name)
@@ -365,14 +375,12 @@ int hiddenLookup(item_list_t *source, int ps1, const char *name)
         return 0;
     raii::SemaLock lock(hiddenSema);
     HiddenPublishOnExit publish {source->mode};
-    // Someone is asking now: a list whose last read failed is read again, the device may answer this time.
-    const hidden_list_t *held = &hiddenLists[source->mode];
+    // Someone is asking now: a list whose last read failed is read again. The device may answer this time, and
+    // if it does not, the names an earlier read left are no answer for what the file holds.
     int ioError = 0;
-    hidden_list_t *list = hiddenLoad(source, held->loaded && held->readFailed, &ioError);
+    const hidden_list_t *list = hiddenLoad(source, hiddenLists[source->mode].lastReadFailed, &ioError);
     if (list == NULL)
         return ioError ? -1 : 0;
-    if (list->readFailed)
-        return -1;
     return hiddenFind(list, ps1, name) >= 0;
 }
 
@@ -437,11 +445,9 @@ int hiddenReadFresh(item_list_t *source)
     raii::SemaLock lock(hiddenSema);
     HiddenPublishOnExit publish{source->mode};
     int ioError = 0;
-    hidden_list_t *list = hiddenLoad(source, 1, &ioError);
-    hiddenLists[source->mode].freshFailed = list == NULL && ioError;
-    if (list == NULL)
+    if (hiddenLoad(source, 1, &ioError) == NULL)
         return ioError ? -2 : -1;
-    return list->readFailed ? -2 : 0;
+    return 0;
 }
 
 int hiddenCopyEntries(item_list_t *source, hidden_entry_t *out, int maxCount, int *changed)
@@ -461,7 +467,7 @@ int hiddenCopyEntries(item_list_t *source, hidden_entry_t *out, int maxCount, in
         return -2;
     hidden_list_t *list = &hiddenLists[source->mode];
     if (!list->loaded || strcmp(list->prefix, prefix) != 0 || list->stamp != gsOf(source)->listStamp(source) ||
-        list->freshFailed || list->readFailed)
+        list->lastReadFailed)
         return -2;
     if (changed != NULL)
         *changed = list->changed;

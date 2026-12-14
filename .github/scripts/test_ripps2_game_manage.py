@@ -86,8 +86,33 @@ struct FavStore { const fav_rec_t *entry(int id) const { return id >= 0 && id < 
 static int libViewActive(int mode) { (void)mode; return pageView; }
 static int folderModeSupported(int mode) { return mode == MMCE_MODE; }
 static int seekFails; /* the driver cannot report a file's size */
-static off_t testLseek(int fd, off_t offset, int whence) { return seekFails && whence == SEEK_END ? -1 : lseek(fd, offset, whence); }
+static const char *pcAppends; /* a PC writes this to the share just after its size was asked */
+static const char *pcFile;
+static off_t testLseek(int fd, off_t offset, int whence)
+{
+    if (seekFails && whence == SEEK_END)
+        return -1;
+    const off_t at = lseek(fd, offset, whence);
+    if (whence == SEEK_END && pcAppends != NULL) {
+        FILE *pc = fopen(pcFile, "a");
+        assert(pc != NULL);
+        fputs(pcAppends, pc);
+        fclose(pc);
+        pcAppends = NULL;
+    }
+    return at;
+}
 #define lseek testLseek
+static int failWrites; /* this many writes fail */
+static ssize_t testWrite(int fd, const void *data, size_t size)
+{
+    if (failWrites > 0) {
+        failWrites--;
+        return -1;
+    }
+    return write(fd, data, size);
+}
+#define write testWrite
 static int testOpens; /* every file the hidden-list code opens: the menu's own calls open none */
 #define open(...) (testOpens++, open(__VA_ARGS__))
 /* What the jobs need of the menu: pages to rebuild, the I/O queue, a frame drawn while waiting. */
@@ -179,14 +204,17 @@ int main(void)
     assert(hiddenHasPrefix(&dev) && !hiddenHasPrefix(&net) && !hiddenHasPrefix(&fav) && !hiddenHasPrefix(&app));
     hidden_entry_t snapshot[8];
     assert(copyFresh(&dev, snapshot, 8, NULL) == 1 && !strcmp(snapshot[0].name, "Alpha") && snapshot[0].ps1 == 0 && snapshot[0].hidden == 1);
-    /* Re-applying failure (missing prefix) rolls back in-memory list and keeps existing entries intact. */
-    snprintf(prefixBuf, sizeof(prefixBuf), "missing/");
-    hidden_entry_t batch[2] = {};
+    /* A batch whose write fails leaves the list in memory as it was (asked on the same mount, so nothing reads
+     * the file in between), and the file holds what it held. */
+    hidden_entry_t batch[3] = {};
     strcpy(batch[0].name, "Alpha"); batch[0].ps1 = 0; batch[0].hidden = 0;
     strcpy(batch[1].name, "Beta"); batch[1].ps1 = 1; batch[1].hidden = 1;
-    assert(hiddenApplyChanges(&dev, batch, 2) == 0);
-    snprintf(prefixBuf, sizeof(prefixBuf), "dev/");
-    assert(hiddenHas(&dev, 0, "Alpha") && !hiddenHas(&dev, 1, "Beta"));
+    strcpy(batch[2].name, "Gamma"); batch[2].ps1 = 0; batch[2].hidden = 1;
+    failWrites = 1;
+    assert(hiddenApplyChanges(&dev, batch, 3) == 0 && failWrites == 0);
+    int readsBefore = testOpens;
+    assert(hiddenHas(&dev, 0, "Alpha") && !hiddenHas(&dev, 1, "Beta") && hiddenCachedCount(&dev) == 1 && testOpens == readsBefore);
+    assert(!strcmp(slurp("dev/hidden.txt"), "0\tAlpha\n"));
     /* Batch commit succeeds cleanly when writable. */
     assert(hiddenApplyChanges(&dev, batch, 2) == 1);
     assert(!hiddenHas(&dev, 0, "Alpha") && hiddenHas(&dev, 1, "Beta"));
@@ -332,6 +360,78 @@ int main(void)
     assert(hiddenLookup(&dev, 0, "Alpha") == -1 && hiddenLookup(&dev, 0, "Beta") == -1);
     assert(rmdir("dev/hidden.txt") == 0 && rename("dev/hidden.keep", "dev/hidden.txt") == 0);
     assert(hiddenLookup(&dev, 0, "Alpha") == 1);
+
+    /* 1j. A PC adds a game to the file while it is being read: what was read is not the whole file, so it is not
+     * taken for it, and saving another change does not drop the PC's line. */
+    f = fopen("dev/hidden.txt", "w");
+    fputs("0\tAlpha\n", f);
+    fclose(f);
+    hiddenReload(&dev);
+    pcFile = "dev/hidden.txt";
+    pcAppends = "0\tBeta\n";
+    assert(hiddenSet(&dev, 0, "Gamma", 1) == 0 && pcAppends == NULL);
+    assert(!strcmp(slurp("dev/hidden.txt"), "0\tAlpha\n0\tBeta\n"));
+    assert(hiddenSet(&dev, 0, "Gamma", 1) == 1 && !strcmp(slurp("dev/hidden.txt"), "0\tAlpha\n0\tBeta\n0\tGamma\n"));
+    /* an empty file grows too */
+    fclose(fopen("dev/hidden.txt", "w"));
+    pcAppends = "0\tBeta\n";
+    assert(hiddenReadFresh(&dev) == -2 && hiddenReadFresh(&dev) == 0 && hiddenHas(&dev, 0, "Beta"));
+
+    /* 1k. A file bigger than this reads is too long, not unreadable: the device answered, and asking again
+     * cannot help. The games in the part that is read are hidden, a name cut at its end is not taken for
+     * one, and nothing is written over the file, on a device that cannot say how big it is either. */
+    const std::string big = "0\tAlpha\n#" + std::string(HIDDEN_FILE_MAX - 16, 'x') + "\n0\tBeta2\n";
+    auto putBig = [&](const char *path) {
+        f = fopen(path, "w");
+        assert(f != NULL && fwrite(big.data(), 1, big.size(), f) == big.size());
+        fclose(f);
+    };
+    auto bigIsWhole = [&](const char *path) {
+        struct stat st;
+        return stat(path, &st) == 0 && (size_t)st.st_size == big.size();
+    };
+    putBig("dev/hidden.txt");
+    assert(hiddenReadFresh(&dev) == 0 && hiddenCopyEntries(&dev, snapshot, 8, NULL) == -3);
+    assert(hiddenHas(&dev, 0, "Alpha") && hiddenCachedCount(&dev) == 1);
+    assert(hiddenSet(&dev, 0, "Gamma", 1) == 0 && hiddenApplyChanges(&dev, one, 1) == 0 && bigIsWhole("dev/hidden.txt"));
+    mkdir("mmce0:", 0777);
+    putBig("mmce0:/hidden.txt");
+    snprintf(prefixBuf, sizeof(prefixBuf), "mmce0:/");
+    seekFails = 1;
+    assert(hiddenReadFresh(&dev) == 0 && hiddenCopyEntries(&dev, snapshot, 8, NULL) == -3);
+    assert(hiddenHas(&dev, 0, "Alpha") && hiddenCachedCount(&dev) == 1);
+    assert(hiddenSet(&dev, 0, "Gamma", 1) == 0 && bigIsWhole("mmce0:/hidden.txt"));
+    seekFails = 0;
+    snprintf(prefixBuf, sizeof(prefixBuf), "dev/");
+    f = fopen("dev/hidden.txt", "w");
+    fputs("0\tAlpha\n", f);
+    fclose(f);
+    hiddenReload(&dev);
+
+    /* 1l. An edit the worker read while the manager was being left (Cancel) is still reported the next time: the
+     * pages were not rebuilt for it. Once they were, it is not reported again. */
+    f = fopen("dev/hidden.txt", "w");
+    fputs("0\tAlpha\n1\tBeta\n", f);
+    fclose(f);
+    assert(hiddenReadFresh(&dev) == 0); /* ...and the manager is cancelled here */
+    assert(copyFresh(&dev, snapshot, 8, &changed) == 2 && changed == 1);
+    assert(copyFresh(&dev, snapshot, 8, &changed) == 2 && changed == 0);
+    f = fopen("dev/hidden.txt", "w");
+    fputs("0\tAlpha\n", f);
+    fclose(f);
+    assert(hiddenReadFresh(&dev) == 0);
+    hiddenReload(&dev); /* the page is built again from the list now held */
+    assert(copyFresh(&dev, snapshot, 8, &changed) == 1 && changed == 0);
+
+    /* 1m. The device stops answering after its list was read: the pages keep the names, but Hide Game asks the
+     * device again and says the list could not be read. */
+    assert(rename("dev/hidden.txt", "dev/hidden.keep") == 0 && mkdir("dev/hidden.txt", 0777) == 0);
+    assert(hiddenReadFresh(&dev) == -2 && hiddenHas(&dev, 0, "Alpha"));
+    assert(hiddenLookup(&dev, 0, "Alpha") == -1 && hiddenLookup(&dev, 0, "Beta") == -1);
+    assert(rmdir("dev/hidden.txt") == 0 && rename("dev/hidden.keep", "dev/hidden.txt") == 0);
+    assert(hiddenLookup(&dev, 0, "Alpha") == 1 && hiddenLookup(&dev, 0, "Beta") == 0);
+    readsBefore = testOpens;
+    assert(hiddenLookup(&dev, 0, "Alpha") == 1 && testOpens == readsBefore); /* answered: not asked again */
 
     /* 2. rows */
     item_list_t *src;

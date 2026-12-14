@@ -51,8 +51,8 @@ int hiddenReadFresh(item_list_t *source);
 // device and never waits for the lock. *changed (may be NULL) is 1, once, when that read found other names than
 // the cached list (edited elsewhere): the source's pages need a refresh. Returns copied count (>= 0), -1 if the
 // source keeps no list, -2 if the list could not be read, was not read for this mount, or the I/O worker holds
-// it (never shown as an empty list), or -3 if it holds names this cannot keep (more than HIDDEN_MAX, or too
-// long): offering edits would only fail at Save.
+// it (never shown as an empty list), or -3 if it holds names this cannot keep (more than HIDDEN_MAX, one too
+// long, or a file too big to read whole): offering edits would only fail at Save.
 int hiddenCopyEntries(item_list_t *source, hidden_entry_t *out, int maxCount, int *changed);
 // Reload hidden.txt, apply all hide/unhide changes in memory, and write once with rollback on failure.
 // Returns 1 saved, 0 read/write error, -1 if the source keeps no list.
