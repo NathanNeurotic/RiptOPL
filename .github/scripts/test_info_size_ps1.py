@@ -244,9 +244,9 @@ namespace raii { struct SemaLock { explicit SemaLock(int) {} }; }
 static bool menuInfoSizeStillWanted(item_list_t *, int, unsigned int) { return wanted; }
 static int libListRowView(item_list_t *list, int) { return list->view; }
 static bool isMmceMode(int mode) { return mode == MMCE_MODE || mode == MMCE_MODE1; }
-static bool bgmDiscretionaryIoAllowed() { return bgmAllowed; }
+[[maybe_unused]] static bool bgmDiscretionaryIoAllowed() { return bgmAllowed; }
 static bool borrowOnDelay;
-static void DelayThread(int) {
+[[maybe_unused]] static void DelayThread(int) {
     ++sleeps;
     if (borrowOnDelay) { itemConfigBorrowed = true; bgmAllowed = true; }
     else wanted = false;

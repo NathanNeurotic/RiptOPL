@@ -115,6 +115,8 @@ static int configRead(config_set_t *c) {
 static void guiLock(void) { locks++; }
 static void guiUnlock(void) { unlocks++; }
 static int folderModeSupported(int mode) { return mode == BDM_MODE; }
+static bool isMmceMode(int mode) { return mode == MMCE_MODE || mode == MMCE_MODE1; }
+static int bdmModeIsSIO2(int) { return 0; }
 static int hideVcdPrefix;
 static const char *vcdDisplayNameForRow(item_list_t *l, int id, const char *text)
 {
@@ -710,7 +712,7 @@ int main(void)
         startPass();
         assert(opens == 3 && !resolves && !serialReads && gCfgTitles.pending(UDPFS_MODE));
         guiInactiveFrames = 2; menuReadIdleTitle();
-        guiInactiveFrames = 60; artBusy = true; menuReadIdleTitle();
+        guiInactiveFrames = 180; artBusy = true; menuReadIdleTitle();
         artBusy = false; viewPending = true; menuReadIdleTitle();
         viewPending = false; bgmBusy = true; menuReadIdleTitle();
         assert(!resolves && !serialReads && !sorts);
@@ -849,10 +851,10 @@ int main(void)
         // Music under its resume watermark cannot prevent all title work.
         // A long local directory yields, even when the pad stays idle.
         mounted = true; bulkFiles = 20; bgmBusy = true;
-        guiInactiveFrames = 120; guiFrameId += 120;
+        guiInactiveFrames = 240; guiFrameId += 240;
         menuQueueIdleTitle(); menuReadIdleTitle();
         assert(opens == 1 && directory.next == 16 && !configReads);
-        guiFrameId += 119; menuReadIdleTitle();
+        guiFrameId += 239; menuReadIdleTitle();
         assert(directory.next == 16 && !configReads);
         ++guiFrameId; artBusy = true; menuReadIdleTitle();
         assert(directory.next == 16 && !configReads);
@@ -885,7 +887,7 @@ int main(void)
         // Other sources keep their own per-row config paths, never a BDM directory.
         ps1Row[0] = 0;
         titles[0] = "First";
-        for (int mode : {HDD_MODE, MMCE_MODE, MMCE_MODE1, ETH_MODE, HTTP_MODE}) {
+        for (int mode : {HDD_MODE, ETH_MODE, HTTP_MODE}) {
             item_list_t page = {mode, getName, getGame, getConfig};
             active.userdata = udpModule.support = &page;
             int reads = configReads, dirs = opens;
@@ -900,6 +902,21 @@ int main(void)
             menuQueueIdleTitle(); menuReadIdleTitle();
             assert(configReads == reads + 2 && !gCfgTitles.pending(mode));
             assert(!strcmp(cfgTitleForRow(&page, 1), "PS2 title"));
+            cfgTitleForget(&page);
+        }
+        // SIO2 devices (MMCE) skip idle title CFG reads while BGM reserve is low, and run once BGM allows.
+        for (int mode : {MMCE_MODE, MMCE_MODE1}) {
+            item_list_t page = {mode, getName, getGame, getConfig};
+            active.userdata = udpModule.support = &page;
+            int reads = configReads, dirs = opens;
+            cfgTitlePrefill(&page, 2, false, generation);
+            assert(configReads == reads && gCfgTitles.pending(mode));
+            bgmBusy = true;
+            menuQueueIdleTitle(); menuReadIdleTitle();
+            assert(configReads == reads && opens == dirs && gCfgTitles.pending(mode));
+            bgmBusy = false;
+            menuQueueIdleTitle(); menuReadIdleTitle();
+            assert(configReads == reads + 1 && opens == dirs && gCfgTitles.pending(mode));
             cfgTitleForget(&page);
         }
         selected_item = NULL;
