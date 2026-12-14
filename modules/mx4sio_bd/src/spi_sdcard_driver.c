@@ -332,7 +332,9 @@ int spisd_get_card_info()
 
     mx_sio2_write_dummy();
 
-    if (result != 0x0) {
+    /* A register's token can arrive and its bytes not: the bus failed in between. It stays failed until
+     * the next lock, so this one look also covers every step before this, spisd_init_card's included. */
+    if (result != 0x0 || mx_sio2_bus_failed()) {
         return SPISD_RESULT_ERROR;
     }
 

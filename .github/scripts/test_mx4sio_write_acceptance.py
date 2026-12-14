@@ -161,9 +161,10 @@ static uint8_t spisd_read_register(uint8_t *dest, uint32_t len) {
     return (mode == 2 && reads == 1) || (mode == 4 && reads == 2) ? 1 : 0;
 }
 static uint8_t mx_sio2_write_dummy(void) { return 0xff; }
+static int mx_sio2_bus_failed(void) { return mode == 5; } /* after both tokens */
 @INFO@
 int main(void) {
-    for (mode=0; mode<5; mode++) {
+    for (mode=0; mode<6; mode++) {
         memset(&sdcard, 0xa5, sizeof(sdcard));
         spisd_t before = sdcard;
         reads = 0;
@@ -178,7 +179,7 @@ int main(void) {
             assert(sdcard.cid.ProdName1 == 0x04050607);
         }
     }
-    puts("MX4SIO: five CSD/CID initialization and error cases passed (host only)");
+    puts("MX4SIO: six CSD/CID initialization and error cases passed (host only)");
 }
 """
 

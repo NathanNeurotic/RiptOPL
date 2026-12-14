@@ -221,6 +221,7 @@ static struct {
     uint64_t busy_until, nac, program, stop;
     long stall_before_sector, reject_sector;
     int fast_token;
+    int owed, done; /* sectors finished: read, once the token after it is out; written, once no longer busy */
 } card;
 
 static void card_timing(void)
@@ -256,13 +257,18 @@ static uint8_t card_output(uint64_t t)
     }
     if (t < card.busy_until)
         return 0x00;
-    if (!card.reading)
+    if (!card.reading) {
+        card.done += card.owed;
+        card.owed = 0;
         return 0xFF;
+    }
     switch (card.rd_state) {
         case RD_GAP:
             if (card.rd_gap >= 1 && t >= card.rd_token_at) {
                 card.rd_state = RD_DATA;
                 card.rd_idx   = 0;
+                card.done += card.owed;
+                card.owed = 0;
                 return 0xFE;
             }
             card.rd_gap++;
@@ -279,6 +285,7 @@ static uint8_t card_output(uint64_t t)
             if (++card.rd_idx == 2) {
                 card.rd_state = RD_GAP;
                 card.rd_sector++;
+                card.owed = 1;
                 /* the spec's Nac is at least a byte; some cards send the token at once */
                 card.rd_gap      = card.fast_token ? 1 : 0;
                 card.rd_token_at = card.fast_token ? t : t + card.nac;
@@ -404,6 +411,7 @@ static void card_input(uint8_t mosi, uint64_t t, uint64_t byte_time)
                 } else {
                     memcpy(disk[card.wr_sector++ % DISK_SECTORS], card.wr_block, 512);
                     card.busy_until = t + byte_time + card.program;
+                    card.owed       = 1;
                 }
                 card_queue(&response, 1);
             }
@@ -973,6 +981,17 @@ static int write_n(const char *name, uint32_t sector, int count)
     return r;
 }
 
+/* What the detect thread does with a card it has not got yet. */
+static int bring_up(const char *name)
+{
+    begin();
+    mx_sio2_lock(INTR_NONE);
+    int up = spisd_init_card() == SPISD_RESULT_OK && spisd_get_card_info() == SPISD_RESULT_OK;
+    mx_sio2_unlock(INTR_NONE);
+    end(name);
+    return up;
+}
+
 int main(void)
 {
     card_reset();
@@ -981,12 +1000,7 @@ int main(void)
             disk[s][i] = (uint8_t)(s * 31 + i * 7 + 1);
     expect(mx4sio_irx_start(0, NULL, NULL, NULL) == MODULE_RESIDENT_END, "start", "the module did not start");
 
-    begin();
-    mx_sio2_lock(INTR_NONE);
-    expect(spisd_init_card() == SPISD_RESULT_OK, "init", "the card did not initialise");
-    expect(spisd_get_card_info() == SPISD_RESULT_OK, "init", "the card's registers were not read");
-    mx_sio2_unlock(INTR_NONE);
-    end("init");
+    expect(bring_up("init"), "init", "the card did not come up");
     expect(sdcard.card_type == CARD_TYPE_SDV2HC, "init", "the card type is wrong");
 
     /* 1. Plain transfers: one DMA interrupt a sector, and the thread never holds the IOP for long. */
@@ -1038,9 +1052,25 @@ int main(void)
     card_timing();
     card_restart();
 
-    /* 4. The bus stops at each step of a read and of a write. The call ends in bounded time with
-     * nothing left running, and the next call brings the card back and works. */
+    /* 4. The bus stops at each step of bringing a card up: it has not come up. */
     long q = queues;
+    expect(bring_up("count"), "count", "the card did not come up");
+    long start_queues = queues - q;
+    for (long at = 0; at < start_queues; at++) {
+        stuck_after = at;
+        expect(!bring_up("stuck start"), "stuck start", "a card counts as up, but the bus stopped before its registers were read");
+        expect(now - t0 < US(300000), "stuck start", "a stopped bus was not given up on in time");
+        expect(bus_stuck, "stuck start", "the bus never stopped");
+        bus_stuck   = 0;
+        stuck_after = -1;
+        card_restart();
+    }
+    expect(bring_up("after stuck start"), "after stuck start", "the card did not come up after the bus failed");
+
+    /* The same for each step of a read and of a write. The call ends in bounded time with nothing left
+     * running, and counts exactly the sectors finished by then: two when the third one's data stops, all
+     * three when only the end of the transfer does. The next call brings the card back and works. */
+    q = queues;
     expect(read_n("count", 9, 3) == 3, "count", "short read");
     long read_queues = queues - q;
     q                = queues;
@@ -1048,7 +1078,8 @@ int main(void)
     long write_queues = queues - q;
     for (long at = 0; at < read_queues; at++) {
         stuck_after = at;
-        read_n("stuck read", 9, 3);
+        card.done   = 0;
+        expect(read_n("stuck read", 9, 3) == card.done, "stuck read", "the sectors before the stop were not counted");
         expect(now - t0 < US(300000), "stuck read", "a stopped bus was not given up on in time");
         expect(bus_stuck, "stuck read", "the bus never stopped");
         bus_stuck   = 0;
@@ -1060,7 +1091,8 @@ int main(void)
     }
     for (long at = 0; at < write_queues; at++) {
         stuck_after = at;
-        write_n("stuck write", 20, 3);
+        card.done   = 0;
+        expect(write_n("stuck write", 20, 3) == card.done, "stuck write", "the sectors before the stop were not counted");
         expect(now - t0 < US(300000), "stuck write", "a stopped bus was not given up on in time");
         expect(bus_stuck, "stuck write", "the bus never stopped");
         bus_stuck   = 0;
@@ -1106,8 +1138,8 @@ int main(void)
     }
 
     printf("MX4SIO: the DMA handler only wakes the thread; reads, writes, slow and stalled cards, the bus stopped at "
-           "each of %ld read and %ld write steps, and 48 lost or late interrupts all end in bounded time (host only)\n",
-           read_queues, write_queues);
+           "each of %ld start, %ld read and %ld write steps, and 48 lost or late interrupts all end in bounded time "
+           "(host only)\n", start_queues, read_queues, write_queues);
     return 0;
 }
 '''
@@ -1133,6 +1165,12 @@ MUTATIONS = (
      '        spisd_resync = 1;\n', '        ;\n', 'did not recover'),
     ('bringing the card back after a write the bus failed', 'spi_sdcard_driver.c', 'int spisd_write(',
      '        spisd_resync = 1;\n', '        ;\n', 'did not recover'),
+    ('refusing a card whose registers the bus did not deliver', 'spi_sdcard_driver.c', 'int spisd_get_card_info(',
+     ' || mx_sio2_bus_failed()', '', 'a card counts as up'),
+    ('counting the sectors read before the bus stopped', 'spi_sdcard_driver.c', 'int spisd_read(',
+     'return count - sectors_left;', 'return mx_sio2_bus_failed() ? 0 : count - sectors_left;', 'were not counted'),
+    ('counting the sectors written before the bus stopped', 'spi_sdcard_driver.c', 'int spisd_write(',
+     'return count - sectors_left;', 'return mx_sio2_bus_failed() ? 0 : count - sectors_left;', 'were not counted'),
     ('stopping the RX DMA of a failed transfer', 'mx4sio.c', 'static void mx_sio2_fail(',
      '    dmac_ch_set_chcr(IOP_DMAC_SIO2out, dmac_ch_get_chcr(IOP_DMAC_SIO2out) & ~DMAC_CHCR_TR);\n', '', 'left behind'),
     ('stopping the TX DMA of a failed transfer', 'mx4sio.c', 'static void mx_sio2_fail(',

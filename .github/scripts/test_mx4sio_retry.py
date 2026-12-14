@@ -273,8 +273,8 @@ def main():
             ("write sector", harness.rsplit("sector += results;", 1)),
             ("write count", harness.replace("spisd_write_multi_begin((uint32_t)sector, sectors_left)",
                                            "spisd_write_multi_begin((uint32_t)sector, count)")),
-            ("read resync", harness.replace("        spisd_resync = 1;", "", 1)),
-            ("write resync", harness.rsplit("        spisd_resync = 1;", 1)),
+            ("read resync", harness.replace("        spisd_resync = 1;", "        (void)0;", 1)),
+            ("write resync", "        (void)0;".join(harness.rsplit("        spisd_resync = 1;", 1))),
         ):
             if isinstance(mutant, list):
                 mutant = "".join(mutant)
