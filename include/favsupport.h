@@ -77,8 +77,10 @@ public:
     }
 
     // In-memory array lifecycle. publish() (I/O thread, never under the GUI lock) swaps array_/count_
-    // under host::ui().lock() before freeing the old rows, so GUI-thread scans never observe a
-    // cleared/torn store mid-rebuild. clear() is shutdown's: it frees without taking the lock.
+    // under host::ui().lock() and with interrupts off, so a reader sees the old pair or the new one,
+    // never a mix. Rows a scan may still hold are not freed under it: while a reader is inside
+    // beginRead()/endRead() the old rows are retired, and the last endRead() frees them. clear() is
+    // shutdown's (the art worker is joined by then): it frees without taking the lock.
     void clear();
     void publish(fav_rec_t *rows, int n);
     // Single append pass over freshly-read raw records: resolve each against its source, filter
@@ -99,7 +101,14 @@ public:
     // live or the id is out of range.
     bool live() const { return array_ != NULL; }
     int itemCount() const { return count_; }
-    const fav_rec_t *entry(int id) const { return validIndex(id) ? &array_[id] : NULL; }
+    const fav_rec_t *entry(int id) const;
+    // A scan from a thread that does not hold the GUI lock (the art worker) brackets its reads with
+    // these; rows() hands it one consistent array and count, valid until its endRead().
+    void beginRead();
+    void endRead();
+    const fav_rec_t *rows(int *count) const;
+    // ownerView for a row taken from rows().
+    static item_list_t *ownerViewOf(const fav_rec_t *rec, item_list_t *view);
     int itemSourceMode(int id) const;
     int itemKind(int id) const;
     int itemView(int id) const;
@@ -129,8 +138,17 @@ private:
     bool validIndex(int id) const { return array_ != NULL && id >= 0 && id < count_; }
     int gatherPass(fav_rec_t *out, int cap, int shelf);
 
-    fav_rec_t *array_ = NULL;
-    int count_ = 0;
+    struct Retired
+    {
+        fav_rec_t *rows;
+        int n;
+        Retired *next;
+    };
+
+    fav_rec_t *volatile array_ = NULL;
+    volatile int count_ = 0;
+    volatile int readers_ = 0;
+    Retired *retired_ = NULL; // rows replaced while a reader was inside; freed by the last endRead()
     int forceUpdate_ = 1;
     int appsArmed_ = 0;
     int artHint_ = 0; // artMode searches outward from its last match

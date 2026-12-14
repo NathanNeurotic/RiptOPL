@@ -117,17 +117,36 @@ public:
     int removeByIdAndText(int, int, const char *, int) { removes++; return saveOk; }
     bool validIndex(int id) const { return array_ != NULL && id >= 0 && id < count_; }
     int gatherPass(fav_rec_t *out, int cap, int shelf);
-    void publish(fav_rec_t *rows, int n) {
-        if (array_ != NULL) {
-            for (int i = 0; i < count_; i++) { free(array_[i].text); free(array_[i].display); }
-            free(array_);
-        }
-        array_ = rows;
-        count_ = n;
-    }
+    // The production store lifecycle (publish/beginRead/endRead/rows), compiled from favsupport.cpp.
+    void publish(fav_rec_t *rows, int n);
+    void beginRead();
+    void endRead();
+    const fav_rec_t *rows(int *count) const;
+    static void freeRows(fav_rec_t *rows, int n);
+    struct Retired { fav_rec_t *rows; int n; Retired *next; };
     fav_rec_t *array_ = NULL;
     int count_ = 0;
+    int readers_ = 0;
+    Retired *retired_ = NULL;
 };
+// The GUI lock and interrupt gates, counted: publish must free nothing while either is held.
+static int uiDepth, intrOff, rowsFreed, freedUnderLock;
+namespace host {
+struct UiLock { void lock() { uiDepth++; } void unlock() { assert(uiDepth-- > 0); } };
+static UiLock &ui() { static UiLock l; return l; }
+}
+static void DIntr() { intrOff++; }
+static void EIntr() { assert(intrOff-- > 0); }
+void FavSupport::freeRows(fav_rec_t *rows, int n)
+{
+    if (rows == NULL)
+        return;
+    if (uiDepth || intrOff)
+        freedUnderLock++;
+    for (int i = 0; i < n; i++) { free(rows[i].text); free(rows[i].display); }
+    free(rows);
+    rowsFreed++;
+}
 static FavSupport store;
 static int legacyResolvedMode = MMCE_MODE1;
 static item_list_t *favResolve(int mode, int id, const char *text, int kind, int *outMode, int *outId, int markStars)
@@ -140,7 +159,9 @@ static item_list_t *favResolve(int mode, int id, const char *text, int kind, int
 }
 ''' + function(fav, 'static int favKindView(') + function(fav, 'static int favKindIsNameAddressed(') + \
     function(fav, 'static int favIdsMatchForMode(') + function(fav, 'static int favModesMatch(') + \
-    function(fav, 'static int favRecordMatchesResolved(') + function(fav, 'const char *FavSupport::itemDisplay(') + block + r'''
+    function(fav, 'static int favRecordMatchesResolved(') + function(fav, 'const char *FavSupport::itemDisplay(') + \
+    function(fav, 'void FavSupport::publish(') + function(fav, 'void FavSupport::beginRead(') + \
+    function(fav, 'void FavSupport::endRead(') + function(fav, 'const fav_rec_t *FavSupport::rows(') + block + r'''
 static item_list_t usb, hdd, apps, smb, mmce;
 static void game(item_list_t *l, int ps1, const char *name, int format, int cue)
 {
@@ -251,6 +272,23 @@ int main(void)
     assert(mmce1.viewOverride == ITEM_VIEW_FORCE_ISO);
     assert(find("MMCE VCD", FAV_KIND_VCD) >= 0);
     freeArray();
+
+    // A rebuild never frees rows under the GUI lock, with interrupts off, or under a reader: rows a scan
+    // holds stay readable until its endRead(), and the last reader frees every retired array.
+    fav_rec_t *first = (fav_rec_t *)calloc(1, sizeof(fav_rec_t));
+    first->text = favStrdup("Held");
+    store.publish(first, 1);
+    store.beginRead();
+    int held = 0;
+    const fav_rec_t *scan = store.rows(&held);
+    const int freedBefore = rowsFreed;
+    store.publish((fav_rec_t *)calloc(1, sizeof(fav_rec_t)), 1);
+    store.publish((fav_rec_t *)calloc(1, sizeof(fav_rec_t)), 1);
+    assert(held == 1 && !strcmp(scan[0].text, "Held") && rowsFreed == freedBefore);
+    store.endRead();
+    assert(rowsFreed == freedBefore + 2 && store.retired_ == NULL);
+    store.publish(NULL, 0);
+    assert(rowsFreed == freedBefore + 3 && !freedUnderLock && !uiDepth && !intrOff);
     return 0;
 }
 '''

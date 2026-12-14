@@ -18,6 +18,7 @@
 #include <errno.h>
 
 #include <new>
+#include <kernel.h> // DIntr/EIntr: the array/count pair swaps as one
 #include "include/host.h"
 #include "include/opl.h"
 #include "include/riptlite.h"
@@ -814,18 +815,86 @@ static int favRecordMatchesResolved(int storedMode, int storedId, const char *st
 
 void FavSupport::publish(fav_rec_t *rows, int n)
 {
+    // Allocated before the swap: nothing may allocate with interrupts off.
+    Retired *node = static_cast<Retired *>(malloc(sizeof(Retired)));
     fav_rec_t *oldArray;
     int oldCount;
 
     host::ui().lock();
+    DIntr();
     oldArray = array_;
     oldCount = count_;
     array_ = rows;
     count_ = n;
+    if (readers_ > 0 && oldArray != NULL) {
+        if (node != NULL) {
+            node->rows = oldArray;
+            node->n = oldCount;
+            node->next = retired_;
+            retired_ = node;
+            node = NULL;
+        }
+        // With no node to park them in, the rows are lost rather than freed under a reader.
+        oldArray = NULL;
+    }
+    EIntr();
     host::ui().unlock();
 
+    free(node);
     freeRows(oldArray, oldCount);
 }
+
+const fav_rec_t *FavSupport::entry(int id) const
+{
+    DIntr();
+    const fav_rec_t *rec = (array_ != NULL && id >= 0 && id < count_) ? &array_[id] : NULL;
+    EIntr();
+    return rec;
+}
+
+void FavSupport::beginRead()
+{
+    DIntr();
+    readers_++;
+    EIntr();
+}
+
+void FavSupport::endRead()
+{
+    Retired *drop = NULL;
+    DIntr();
+    if (--readers_ == 0) {
+        drop = retired_;
+        retired_ = NULL;
+    }
+    EIntr();
+    while (drop != NULL) {
+        Retired *next = drop->next;
+        freeRows(drop->rows, drop->n);
+        free(drop);
+        drop = next;
+    }
+}
+
+const fav_rec_t *FavSupport::rows(int *count) const
+{
+    DIntr();
+    const fav_rec_t *rec = array_;
+    *count = rec != NULL ? count_ : 0;
+    EIntr();
+    return rec;
+}
+
+namespace
+{
+struct FavReadGuard
+{
+    FavReadGuard() { gFavSupport.beginRead(); }
+    ~FavReadGuard() { gFavSupport.endRead(); }
+    FavReadGuard(const FavReadGuard &) = delete;
+    FavReadGuard &operator=(const FavReadGuard &) = delete;
+};
+} // namespace
 
 void FavSupport::freeRows(fav_rec_t *rows, int n)
 {
@@ -961,47 +1030,48 @@ int FavSupport::itemStarred(int id) const
 // wrapper mode. Returns -1 when no favourite matches (e.g. a theme attribute-image
 // value, which takes the passthrough path in FavSource::image). Pure in-memory scan, no IO.
 //
-// Thread safety: callers are GUI-thread render paths (prio 31), but the store array is rebuilt
-// UNLOCKED here (from FavSource::update) on the prio-30 IO worker (menuDeferredUpdate). Safe today
-// because the IO thread outranks the GUI thread (a rebuild in progress keeps us off-CPU),
-// clear() NULLs the array/count before the rebuild's first blocking point (favReadFile)
-// so a scan started around a rebuild hits the live()==false guard, entries become visible only after
-// full population (count_++ last), and the FAV submenu rows that drive these scans are torn
-// down (clearMenuGameList) before the rebuild starts. Do NOT raise the GUI thread's priority
-// to/above the IO worker's or add a yield inside clear() without adding real
-// synchronization here.
+// Thread safety: callers are GUI-thread render paths and texcache on the art worker; neither need hold
+// the GUI lock. The store is rebuilt on the I/O worker (FavSource::update, menuDeferredUpdate), which
+// builds the new rows off to the side and swaps them in with publish(). A scan holds a FavReadGuard and
+// walks the one array rows() gave it: publish() swaps the array/count pair with interrupts off, and
+// rows replaced while any reader is inside are retired, not freed, until the last reader leaves.
 int FavSupport::artMode(const char *value)
 {
     if (!live() || value == NULL)
         return -1;
+    FavReadGuard guard; // texcache asks from the art worker too: one array, never freed under the scan
+    int count = 0;
+    const fav_rec_t *rows = this->rows(&count);
     // All Games can hold thousands of rows and this runs for every art request, so search outward
     // from the last match: the rows asked about next are almost always its neighbours.
-    if (artHint_ >= count_)
-        artHint_ = 0;
-    for (int step = 0; step < 2 * count_; step++) {
-        int i = artHint_ + ((step & 1) ? -(step + 1) / 2 : step / 2);
-        if (i < 0 || i >= count_)
+    int hint = artHint_;
+    if (hint >= count)
+        hint = 0;
+    for (int step = 0; step < 2 * count; step++) {
+        int i = hint + ((step & 1) ? -(step + 1) / 2 : step / 2);
+        if (i < 0 || i >= count)
             continue;
+        const fav_rec_t *rec = &rows[i];
         item_list_t ownerView;
-        item_list_t *o = this->ownerView(i, &ownerView);
+        item_list_t *o = ownerViewOf(rec, &ownerView);
         if (o == NULL)
             continue;
-        if (favKindIsNameAddressed(array_[i].kind)) {
-            if (strcmp(array_[i].text, value) != 0) {
+        if (favKindIsNameAddressed(rec->kind)) {
+            if (strcmp(rec->text, value) != 0) {
                 char fallbackKey[VCD_ID_MAX];
-                if (!vcdExtractGameId(array_[i].text, fallbackKey, sizeof(fallbackKey)) ||
+                if (!vcdExtractGameId(rec->text, fallbackKey, sizeof(fallbackKey)) ||
                     strcmp(fallbackKey, value) != 0)
                     continue;
             }
             artHint_ = i;
-            return array_[i].mode;
+            return rec->mode;
         }
-        if (!favOwnerHasId(o, array_[i].id))
+        if (!favOwnerHasId(o, rec->id))
             continue;
-        char *s = gsOf(o)->startup(o, array_[i].id);
+        char *s = gsOf(o)->startup(o, rec->id);
         if (s != NULL && strcmp(s, value) == 0) {
             artHint_ = i;
-            return array_[i].mode;
+            return rec->mode;
         }
     }
     return -1;
@@ -1035,17 +1105,22 @@ unsigned char FavSupport::selectedItemFlags()
 // callbacks, flags and owner all come from the current source object. This lets Favourites keep its
 // ISO/VCD split independent from the source page's own L3 state without copying or mutating device
 // state. The returned pointer is valid only as long as `view` remains in scope.
-item_list_t *FavSupport::ownerView(int id, item_list_t *view)
+item_list_t *FavSupport::ownerViewOf(const fav_rec_t *rec, item_list_t *view)
 {
-    if (!validIndex(id) || view == NULL || array_[id].owner == NULL)
+    if (rec == NULL || view == NULL || rec->owner == NULL)
         return NULL;
 
-    *view = *array_[id].owner;
+    *view = *rec->owner;
     // A PS1 favourite reads its source's retained PS1 array (which holds both cores' rows) even
     // while that source page shows PS2; anything else reads the source's own base list. An ELF
     // favourite's source is the APPS tab, which has one list and ignores the override entirely.
-    view->viewOverride = favKindIsNameAddressed(array_[id].kind) ? ITEM_VIEW_FORCE_PS1 : ITEM_VIEW_FORCE_ISO;
+    view->viewOverride = favKindIsNameAddressed(rec->kind) ? ITEM_VIEW_FORCE_PS1 : ITEM_VIEW_FORCE_ISO;
     return view;
+}
+
+item_list_t *FavSupport::ownerView(int id, item_list_t *view)
+{
+    return validIndex(id) ? ownerViewOf(&array_[id], view) : NULL;
 }
 
 item_list_t *FavSupport::sourceItem(int id, item_list_t *view, int *sourceId)
@@ -1399,12 +1474,15 @@ int FavSource::image(item_list_t *itemList, char *folder, int isRelative, char *
 {
     if (!gFavSupport.live() || value == NULL)
         return -1;
-    for (int i = 0; i < gFavSupport.itemCount(); i++) {
-        const fav_rec_t *fav = gFavSupport.entry(i);
-        if (fav == NULL)
-            continue; // store cleared mid-scan by the higher-prio IO worker (see artMode's note)
+    // The art worker calls this without the GUI lock, and the higher-priority I/O worker can publish a
+    // new store mid-scan: hold a reader and walk one array, so no row is freed under it.
+    FavReadGuard guard;
+    int rowCount = 0;
+    const fav_rec_t *rows = gFavSupport.rows(&rowCount);
+    for (int i = 0; i < rowCount; i++) {
+        const fav_rec_t *fav = &rows[i];
         item_list_t ownerView;
-        item_list_t *o = gFavSupport.ownerView(i, &ownerView);
+        item_list_t *o = FavSupport::ownerViewOf(fav, &ownerView);
         if (o == NULL)
             continue;
         // PS1 favourite: route both the primary name and the cache's strict-ID fallback through the
@@ -1449,12 +1527,10 @@ int FavSource::image(item_list_t *itemList, char *folder, int isRelative, char *
     // other than plain -1 is a real signal (success, or a transient error worth surfacing over a
     // bogus "absent"); a bare -1 may just mean "this owner can't key that path".
     if (!isRelative) {
-        for (int i = 0; i < gFavSupport.itemCount(); i++) {
-            const fav_rec_t *fav = gFavSupport.entry(i);
-            if (fav == NULL)
-                continue; // store cleared mid-scan by the higher-prio IO worker (see artMode's note)
+        for (int i = 0; i < rowCount; i++) {
+            const fav_rec_t *fav = &rows[i];
             item_list_t ownerView;
-            item_list_t *o = gFavSupport.ownerView(i, &ownerView);
+            item_list_t *o = FavSupport::ownerViewOf(fav, &ownerView);
             if (o == NULL ||
                 (!favKindIsNameAddressed(fav->kind) && !favOwnerHasId(o, fav->id)))
                 continue;
@@ -1473,9 +1549,9 @@ void FavSource::rename(item_list_t *itemList, int id, char *newName) {}
 void FavSource::cleanUp(item_list_t *itemList, int exception)
 {
     // Intentionally does NOT free the store array: the FAV submenu's item.text aliases the
-    // array's text, and the array is freed/rebuilt only by the store rebuild (ingest(), driven
-    // from update() after the submenu has been cleared) or shutdown(). Freeing here could dangle
-    // a live submenu's text.
+    // array's text. The array is replaced only by the store rebuild (update() -> ingest() or
+    // gatherAllGames() -> publish(), after updateMenuFromGameList has cleared the submenu) or freed
+    // by shutdown(). Freeing here could dangle a live submenu's text.
 }
 
 void FavSource::shutdown(item_list_t *itemList)
