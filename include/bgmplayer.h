@@ -43,6 +43,7 @@ private:
     volatile int bufferedChunks_ = 0;
     volatile unsigned char bufferPrimed_ = 0;
     volatile unsigned char ioThrottle_ = 0;
+    volatile unsigned char ioLowPrio_ = 0;
     OggVorbis_File *vorbisFile_ = NULL;
     char (*bgmBuffer_)[4096] = NULL;
     int bytesPerMs_ = 0;

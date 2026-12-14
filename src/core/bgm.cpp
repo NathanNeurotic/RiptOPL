@@ -4,6 +4,8 @@
  Review OpenPS2Loader README & LICENSE files for further details.
  */
 
+#include <kernel.h>
+#include <stdio.h>
 #include <audsrv.h>
 #include <timer.h>
 #include <vorbis/vorbisfile.h>
@@ -43,6 +45,7 @@ constexpr int BGM_IO_RESUME_WATER_CHUNKS = 80;  // ~1.8 s: hysteresis before art
 // background queue from starving refills; the larger ring also covers stalls that are IOP-bound,
 // where EE thread priority cannot help.
 constexpr int BGM_THREAD_BASE_PRIO = 0x1E;
+constexpr int BGM_IO_CUSHION_PRIO = 35; // yield below ioman (32) and art (34) once audio cushion is primed
 constexpr int BGM_THREAD_STACK_SIZE = 0x1000;
 // Sleep bounds while audsrv's ring has no room for the next piece (see bgmWaitForRoom). The sleep is the
 // time the missing room takes to play out, but never under one SPU2 block -- 512 samples at 48 kHz,
@@ -201,6 +204,10 @@ void BgmPlayer::threadMain(void *arg)
             break;
 
         adjustBufferedChunks(-1);
+        if (ioLowPrio_ && ioThreadId_ >= 0 && bufferedChunks_ <= BGM_IO_LOW_WATER_CHUNKS) {
+            ioLowPrio_ = 0;
+            ChangeThreadPriority(ioThreadId_, BGM_THREAD_BASE_PRIO + 1);
+        }
         if (!queueChunk(bgmBuffer_[rdPtr_]))
             break;
         rdPtr_ = (rdPtr_ + 1) % BGM_RING_BUFFER_COUNT;
@@ -284,6 +291,10 @@ void BgmPlayer::ioThreadMain(void *arg)
         wrPtr_ = (wrPtr_ + 1) % BGM_RING_BUFFER_COUNT;
         adjustBufferedChunks(1);
         SignalSema(outSema_);
+        if (!ioLowPrio_ && ioThreadId_ >= 0 && bufferedChunks_ >= BGM_IO_RESUME_WATER_CHUNKS) {
+            ioLowPrio_ = 1;
+            ChangeThreadPriority(ioThreadId_, BGM_IO_CUSHION_PRIO);
+        }
     } while (!terminate_ && gEnableBGM);
 
     bgmIoThreadRunning = 0;
@@ -321,6 +332,9 @@ static int bgmSourceReopen(bgm_source_t *src)
     for (tries = 0; tries < BGM_REOPEN_TRIES; tries++) {
         FILE *f = fopen(src->path, "rb");
         if (f != NULL) {
+#ifndef fopen
+            setvbuf(f, NULL, _IOFBF, 32 * 1024);
+#endif
             if (fseek(f, src->base + src->pos, SEEK_SET) == 0) {
                 // Only now close the dead handle: the open above left the card's descriptor state
                 // whole, so this close reaches the right file instead of leaking it.
@@ -568,6 +582,9 @@ int BgmPlayer::tryLoadPath(const char *bgmPath, const char *source)
         LOG("BGM: %s BGM not found: %s\n", source, bgmPath);
         return 0;
     }
+#ifndef fopen
+    setvbuf(bgmFile, NULL, _IOFBF, 32 * 1024);
+#endif
 
     src = static_cast<bgm_source_t*>(malloc(sizeof(bgm_source_t)));
     if (src == NULL) {
@@ -693,6 +710,7 @@ int BgmPlayer::init(void)
     bufferedChunks_ = 0;
     bufferPrimed_ = 0;
     ioThrottle_ = 0;
+    ioLowPrio_ = 0;
 
     sema.max_count = BGM_RING_BUFFER_COUNT;
     sema.init_count = BGM_RING_BUFFER_COUNT;

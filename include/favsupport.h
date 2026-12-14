@@ -76,8 +76,9 @@ public:
         return pending;
     }
 
-    // In-memory array lifecycle. publish() atomically swaps array_/count_ under host::ui().lock()
-    // before freeing the old rows, so GUI-thread scans never observe a cleared/torn store mid-rebuild.
+    // In-memory array lifecycle. publish() (I/O thread, never under the GUI lock) swaps array_/count_
+    // under host::ui().lock() before freeing the old rows, so GUI-thread scans never observe a
+    // cleared/torn store mid-rebuild. clear() is shutdown's: it frees without taking the lock.
     void clear();
     void publish(fav_rec_t *rows, int n);
     // Single append pass over freshly-read raw records: resolve each against its source, filter
@@ -124,6 +125,7 @@ public:
     int toggleByIndex(int favIndex);
 
 private:
+    static void freeRows(fav_rec_t *rows, int n);
     bool validIndex(int id) const { return array_ != NULL && id >= 0 && id < count_; }
     int gatherPass(fav_rec_t *out, int cap, int shelf);
 

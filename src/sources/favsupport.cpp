@@ -824,18 +824,29 @@ void FavSupport::publish(fav_rec_t *rows, int n)
     count_ = n;
     host::ui().unlock();
 
-    if (oldArray != NULL) {
-        for (int i = 0; i < oldCount; i++) {
-            free(oldArray[i].text);
-            free(oldArray[i].display);
-        }
-        free(oldArray);
-    }
+    freeRows(oldArray, oldCount);
 }
 
+void FavSupport::freeRows(fav_rec_t *rows, int n)
+{
+    if (rows == NULL)
+        return;
+    for (int i = 0; i < n; i++) {
+        free(rows[i].text);
+        free(rows[i].display);
+    }
+    free(rows);
+}
+
+// shutdown() only, which deinit() reaches from launch paths that may already hold the GUI lock (a
+// non-recursive semaphore). No GUI scan runs past that point, so this frees without the lock, as before.
 void FavSupport::clear()
 {
-    publish(NULL, 0);
+    fav_rec_t *oldArray = array_;
+    const int oldCount = count_;
+    array_ = NULL;
+    count_ = 0;
+    freeRows(oldArray, oldCount);
 }
 
 void FavSupport::markStars(const fav_raw_t *recs, int rawCount)

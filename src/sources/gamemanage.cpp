@@ -260,6 +260,10 @@ int hiddenApplyChanges(item_list_t *source, const hidden_entry_t *changes, int c
             if (at < 0 && !hiddenAppend(list, changes[i].ps1, changes[i].name))
                 ok = 0;
         } else if (at >= 0) {
+            // A name this batch appended has no owner once removed: neither rollback nor the success
+            // sweep below would see it again.
+            if (!pointerInOrig(list->names[at]))
+                free(list->names[at]);
             for (int j = at; j + 1 < list->count; j++) {
                 list->names[j] = list->names[j + 1];
                 list->ps1[j] = list->ps1[j + 1];
