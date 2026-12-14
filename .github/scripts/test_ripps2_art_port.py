@@ -238,6 +238,37 @@ int main(void) {
     subprocess.run([str(exe)], check=True)
 print('ok   OPL Manager names: _BG <-> _BG_00, _SCR <-> _SCR_00, _SCR2 <-> _SCR_01, ART folders only')
 
+# Which failed opens mean "there is no such picture" and are remembered for the session.
+with tempfile.TemporaryDirectory(prefix='ripps2-absence-') as temp:
+    src = Path(temp) / 'absence.cpp'
+    src.write_text(r'''
+#include <assert.h>
+#include <errno.h>
+#include <string.h>
+static unsigned int gTexStagedOpenNonEnoent;
+''' + function(tex, 'static int texStagedOpenIsAbsence(') + r'''
+int main(void) {
+    const char *usb = "mass0:ART/ID_COV.png", *card = "mmce0:/ART/ID_COV.png", *hdd = "pfs0:ART/ID_COV.png";
+    /* BDM: errno is the FatFs result. FR_NO_FILE 4, FR_NO_PATH 5, FR_INVALID_NAME 6 say the file is not there. */
+    assert(texStagedOpenIsAbsence(usb, 4) && texStagedOpenIsAbsence(usb, 5) && texStagedOpenIsAbsence(usb, 6));
+    assert(gTexStagedOpenNonEnoent == 0);
+    /* FR_INT_ERR is 2, the number ENOENT has: a failed read of the drive, asked again. */
+    assert(!texStagedOpenIsAbsence(usb, ENOENT));
+    assert(!texStagedOpenIsAbsence(usb, 1) && !texStagedOpenIsAbsence(usb, 3) && !texStagedOpenIsAbsence(usb, EMFILE));
+    assert(gTexStagedOpenNonEnoent == 4);
+    /* 6 is ENXIO too: the volume is gone. Its return is a new BDM generation, which asks for every miss again. */
+    /* Every other device: ENOENT, and only ENOENT. */
+    assert(texStagedOpenIsAbsence(card, ENOENT) && texStagedOpenIsAbsence(hdd, ENOENT));
+    assert(!texStagedOpenIsAbsence(card, EPERM) && !texStagedOpenIsAbsence(card, 4) && !texStagedOpenIsAbsence(hdd, EIO));
+    assert(gTexStagedOpenNonEnoent == 7);
+    return 0;
+}
+''')
+    exe = Path(temp) / 'absence.exe'
+    subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Wextra', '-Werror', str(src), '-o', str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
+print('ok   missing art: FatFs no-file codes on mass, ENOENT elsewhere; a FatFs internal error is asked again')
+
 discover = function(tex, 'int texDiscoverArt(')
 assert discover.index('texFindArt(texture, path, caseInsensitive') < discover.index('texArtAlias(path'), 'alias must come after the asked-for name'
 find = function(tex, 'static int texFindArt(')

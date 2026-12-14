@@ -596,8 +596,6 @@ void texDebugWorstOpen(int *ms, int *pending, int *wasMiss, int *menu, int *bgm)
 
 static int texStagedOpenIsAbsence(const char *filePath, int err)
 {
-    (void)filePath;
-
     // ONLY A REAL "no such file" MEANS ABSENT. Anything else is transient and must be retried.
     //
     // On BDM/USB ("mass*"), ps2sdk's bdmfs_fatfs returns the negated FatFs result (fs_driver.c: `ret = -ret;`),
@@ -606,13 +604,13 @@ static int texStagedOpenIsAbsence(const char *filePath, int err)
     // branded a transient failure (OE/TF lockstep), skipping the VCD POPS fallback in bdmsupport.c and
     // continuously re-probing the 4.3 s USB directory walk on every scroll.
     //
+    // DEVICE FIRST, as configOpenFailureIsAbsent and the hidden list and music readers decide it: on mass the
+    // number ENOENT has (2) is FatFs FR_INT_ERR, a failed read of the drive, and fs_open never returns a real one.
+    //
     // On MMCE ("mmce*"), mmceman returns -ENOENT specifically for card not-found, so err == ENOENT applies.
-    int isAbsence = (err == ENOENT);
-    if (filePath != NULL && !strncmp(filePath, "mass", 4)) {
-        // FatFs codes: FR_NO_FILE (4), FR_NO_PATH (5), FR_INVALID_NAME (6)
-        if (err == 4 || err == 5 || err == 6)
-            isAbsence = 1;
-    }
+    const bool mass = filePath != NULL && !strncmp(filePath, "mass", 4);
+    // FatFs codes: FR_NO_FILE (4), FR_NO_PATH (5), FR_INVALID_NAME (6)
+    const int isAbsence = mass ? (err == 4 || err == 5 || err == 6) : (err == ENOENT);
 
     if (!isAbsence)
         gTexStagedOpenNonEnoent++;
