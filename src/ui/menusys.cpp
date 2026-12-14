@@ -398,15 +398,33 @@ static int hiddenRowSource(item_list_t *support, int id, item_list_t **source, i
     return 1;
 }
 
-int hiddenRow(item_list_t *support, int id)
+static int hiddenSourceWritable(item_list_t *source)
+{
+    return source != NULL && !(source->flags & MODE_FLAG_READ_ONLY) && hiddenHasPrefix(source);
+}
+
+int hiddenRowInfo(item_list_t *support, int id, int *offer)
 {
     item_list_t *source;
     int ps1;
     const char *name;
-    return hiddenRowSource(support, id, &source, &ps1, &name) && hiddenHas(source, ps1, name);
+
+    if (offer != NULL)
+        *offer = 0;
+    if (!hiddenRowSource(support, id, &source, &ps1, &name))
+        return 0;
+    if (offer != NULL)
+        *offer = hiddenSourceWritable(source);
+    return hiddenHas(source, ps1, name);
 }
 
-// Rebuilds the pages a hidden game could be on: its device's page, then Favourites/All Games.
+int hiddenRow(item_list_t *support, int id)
+{
+    return hiddenRowInfo(support, id, NULL);
+}
+
+// Rebuilds the pages a hidden game could be on: its device's page, then Favourites/All Games. Safe on the I/O
+// worker: a request it cannot queue (the queue is held) still leaves the page marked for the next rescan.
 static void hiddenRefresh(item_list_t *source)
 {
     opl_io_module_t *mod = oplGetModule(source->mode);
@@ -418,47 +436,157 @@ static void hiddenRefresh(item_list_t *source)
         loadFavourites();
 }
 
-static int hiddenSourceWritable(item_list_t *source)
+// ---- Hidden-list work on the I/O worker ----
+// The menu thread never waits for the hidden list's lock and never reads or writes hidden.txt itself: the
+// worker holds the lock across its own reads, and a read from MX4SIO, MMCE or an SMB share can take seconds,
+// every one of them a frame not drawn. Each such step is a job. One job at a time: the menu fills hiddenJob,
+// queues it and waits drawing frames, with Cancel live (hiddenJobWait). Cancel drops a job the worker has not
+// started; one already running finishes, and rebuilds the pages it changed itself.
+enum {
+    HIDDEN_JOB_LOOKUP, // hiddenLookup: the game is hidden (1), not (0), or its list could not be read (-1)
+    HIDDEN_JOB_SET,    // hiddenSet: 1 saved, 0 not written, -1 the source keeps no list
+    HIDDEN_JOB_FORGET, // after Delete everything: the game leaves its list if it is on it
+    HIDDEN_JOB_APPLY,  // Manage Hidden Games' Save: one entry per device with changes
+};
+
+typedef struct
 {
-    return source != NULL && !(source->flags & MODE_FLAG_READ_ONLY) && hiddenHasPrefix(source);
+    item_list_t *source;
+    hidden_entry_t *changes; // the job's own copy, freed by the job: the menu can leave first (Cancel)
+    int count;
+    char prefix[160];   // the prefix the rows were collected from...
+    unsigned int stamp; // ...and the list build they came from
+    int result;         // 1 saved, 0 not written, -1 the source keeps no list, -2 the device changed since
+} hidden_apply_t;
+
+static struct
+{
+    volatile int busy;      // set by the menu as it queues the job, cleared by the worker when it is done
+    volatile int cancelled; // set by the menu's Cancel: a job the worker has not started is dropped
+    int kind;
+    item_list_t *source;
+    int ps1, hide;
+    char name[HIDDEN_NAME_MAX];
+    int result;
+    hidden_apply_t apply[MODE_COUNT];
+    int applyCount;
+    unsigned int bdmGeneration; // the BDM generation Manage Hidden Games collected its rows in
+} hiddenJob;
+
+// The job's fields reach memory before its busy flag says it is queued or done (one core: the compiler is the
+// only one that could reorder them).
+static inline void hiddenJobBarrier(void)
+{
+    __asm__ __volatile__("" ::
+                             : "memory");
 }
 
-static int hiddenDrainIoForWrite(item_list_t *source)
+static void hiddenJobRun(void)
 {
-    if (source != NULL && (isMmceMode(source->mode) || bdmModeIsSIO2(source->mode)))
-        (void)cacheAbortMmceImageLoadsTimed(500);
-    ioBlockOpsTimed(1, 0);
-    while (ioHasPendingRequests()) {
+    const int skip = hiddenJob.cancelled;
+    hiddenJobBarrier();
+    if (hiddenJob.kind == HIDDEN_JOB_LOOKUP) {
+        hiddenJob.result = skip ? -1 : hiddenLookup(hiddenJob.source, hiddenJob.ps1, hiddenJob.name);
+    } else if (hiddenJob.kind == HIDDEN_JOB_SET) {
+        hiddenJob.result = skip ? 0 : hiddenSet(hiddenJob.source, hiddenJob.ps1, hiddenJob.name, hiddenJob.hide);
+        if (hiddenJob.result > 0)
+            hiddenRefresh(hiddenJob.source);
+    } else if (hiddenJob.kind == HIDDEN_JOB_FORGET) {
+        hiddenJob.result = !skip && hiddenLookup(hiddenJob.source, hiddenJob.ps1, hiddenJob.name) > 0 &&
+                           hiddenSet(hiddenJob.source, hiddenJob.ps1, hiddenJob.name, 0) > 0;
+        if (hiddenJob.result)
+            hiddenRefresh(hiddenJob.source);
+    } else if (hiddenJob.kind == HIDDEN_JOB_APPLY) {
+        for (int i = 0; i < hiddenJob.applyCount; i++) {
+            hidden_apply_t *a = &hiddenJob.apply[i];
+            char nowPrefix[160];
+            // Same prefix, same list build, and on BDM a list built in the generation collected in (rows of stick
+            // A still shown after B took its slot carry A's build) with no device change since. Checked here, just
+            // before the write, on the thread whose rescans would change them.
+            if (skip)
+                a->result = 0;
+            else if (!hiddenPrefixOf(a->source, nowPrefix, sizeof(nowPrefix)) || strcmp(nowPrefix, a->prefix) != 0 ||
+                     gsOf(a->source)->listStamp(a->source) != a->stamp ||
+                     (!strncmp(nowPrefix, "mass", 4) &&
+                      (bdmGetGeneration() != hiddenJob.bdmGeneration || a->stamp != hiddenJob.bdmGeneration)))
+                a->result = -2;
+            else
+                a->result = hiddenApplyChanges(a->source, a->changes, a->count);
+            free(a->changes);
+            a->changes = NULL;
+            if (a->result > 0)
+                hiddenRefresh(a->source);
+        }
+    }
+    hiddenJobBarrier();
+    hiddenJob.busy = 0;
+}
+
+// Waits for the job drawing frames: 1 done (or none queued), 0 Cancel. The slot is free to fill only after a 1.
+static int hiddenJobWait(void)
+{
+    while (hiddenJob.busy) {
         if (guiRenderProbeFrame()) {
-            ioBlockOps(0);
+            hiddenJob.cancelled = 1;
             return 0;
         }
     }
+    hiddenJobBarrier();
     return 1;
 }
 
-// The selected row's game, its source and whether it is hidden now. 0 when the row has no source
-// that keeps a hidden list.
-static int menuHiddenState(item_list_t **source, int *ps1, const char **name, int *hidden)
+// Queues the job filled in since the last hiddenJobWait() == 1 and waits for it. 1 done (hiddenJob.result and
+// the apply results are its answer), 0 Cancel, -1 the worker would not take it (nothing was done).
+static int hiddenJobStart(void)
 {
-    guiLock();
-    item_list_t *support = (selected_item != NULL && selected_item->item != NULL) ? static_cast<item_list_t *>(selected_item->item->userdata) : NULL;
-    if (!gEnableWrite || support == NULL || selected_item->item->current == NULL || selected_item->item->current->item.isFolder ||
-        !hiddenRowSource(support, selected_item->item->current->item.id, source, ps1, name) || !hiddenSourceWritable(*source)) {
-        guiUnlock();
-        return 0;
+    hiddenJob.cancelled = 0;
+    hiddenJobBarrier();
+    hiddenJob.busy = 1;
+    if (ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&hiddenJobRun)) != IO_OK) {
+        hiddenJob.busy = 0;
+        for (int i = 0; i < hiddenJob.applyCount; i++) {
+            free(hiddenJob.apply[i].changes);
+            hiddenJob.apply[i].changes = NULL;
+        }
+        return -1;
     }
-    *hidden = hiddenHas(*source, *ps1, *name);
-    guiUnlock();
-    return 1;
+    return hiddenJobWait();
 }
 
-static void menuHideGame(submenu_list_t **submenu)
+// Fills the job for one game. Call after hiddenJobWait() == 1.
+static void hiddenJobGame(int kind, item_list_t *source, int ps1, const char *name, int hide)
+{
+    hiddenJob.kind = kind;
+    hiddenJob.source = source;
+    hiddenJob.ps1 = ps1;
+    hiddenJob.hide = hide;
+    hiddenJob.applyCount = 0;
+    snprintf(hiddenJob.name, sizeof(hiddenJob.name), "%s", name);
+}
+
+// Whether the selected row offers Hide Game (1, *hidden 0) or Show Game Again (1, *hidden 1), as the I/O worker
+// worked it out when it published the row (submenu_item_t::hideState). 0 when it offers neither. Nothing else
+// is read: the source's rows and hidden.txt belong to the worker, and the action asks it again before writing.
+static int menuHiddenState(int *hidden)
+{
+    int state = 0;
+
+    guiLock();
+    if (gEnableWrite && selected_item != NULL && selected_item->item != NULL && selected_item->item->current != NULL &&
+        !selected_item->item->current->item.isFolder)
+        state = selected_item->item->current->item.hideState;
+    guiUnlock();
+    *hidden = state == 2;
+    return state != 0;
+}
+
+// wantHide: the menu offered Hide Game (1) or Show Game Again (0).
+static void menuHideGame(submenu_list_t **submenu, int wantHide)
 {
     char name[HIDDEN_NAME_MAX], msg[512];
     item_list_t *source;
     const char *rowName;
-    int ps1, found, hidden;
+    int ps1, found;
     menu_row_t row;
 
     if (!gEnableWrite || !menuRowCopy(&row) || row.support == NULL || row.isFolder)
@@ -471,25 +599,42 @@ static void menuHideGame(submenu_list_t **submenu)
     menuRowEndEdit();
     if (!found || !hiddenSourceWritable(source))
         return;
-    // From here the game is its name, so the dialog below cannot point this at another one.
-    hidden = hiddenHas(source, ps1, name);
-    if (!hidden) {
+    // From here the game is its name, so the dialogs below cannot point this at another one. Whether it is
+    // hidden now is the worker's to read: the list may not have been read for this mount yet.
+    if (!hiddenJobWait())
+        return;
+    hiddenJobGame(HIDDEN_JOB_LOOKUP, source, ps1, name, 0);
+    const int looked = hiddenJobStart();
+    if (looked == 0)
+        return; // Cancel
+    if (looked < 0 || hiddenJob.result < 0) {
+        guiMsgBox(_l(_STR_HIDDEN_LIST_UNREADABLE), 0, NULL);
+        return;
+    }
+    // The menu offered what the row showed when it was published: a list changed since then asks again.
+    if ((hiddenJob.result != 0) == (wantHide != 0)) {
+        guiMsgBox(_l(_STR_MENU_ROW_CHANGED), 0, NULL);
+        return;
+    }
+    if (wantHide) {
         snprintf(msg, sizeof(msg), _l(_STR_HIDE_GAME_CONFIRM), name);
         if (guiMsgBox(msg, 1, NULL) != 1)
             return;
     }
     menuCloseItemMenu(submenu);
-    if (!hiddenDrainIoForWrite(source))
-        return;
-    int result = hiddenSet(source, ps1, name, !hidden);
-    ioBlockOps(0);
-    if (result < 0) {
-        guiMsgBox(_l(_STR_HIDDEN_NO_LIST), 0, NULL);
-    } else if (result == 0) {
+    // An MMCE or MX4SIO cover read on the art worker shares the bus with the write: stop it first.
+    if (isMmceMode(source->mode) || bdmModeIsSIO2(source->mode))
+        (void)cacheAbortMmceImageLoadsTimed(500);
+    hiddenJobGame(HIDDEN_JOB_SET, source, ps1, name, wantHide); // the lookup above has finished: the slot is free
+    const int done = hiddenJobStart();
+    if (done == 0)
+        return; // Cancel: dropped, or finished on the worker, which rebuilds the pages itself
+    if (done < 0 || hiddenJob.result == 0) {
         guiMsgBox(_l(_STR_HIDDEN_SAVE_FAILED), 0, NULL);
+    } else if (hiddenJob.result < 0) {
+        guiMsgBox(_l(_STR_HIDDEN_NO_LIST), 0, NULL);
     } else {
-        hiddenRefresh(source);
-        snprintf(msg, sizeof(msg), _l(hidden ? _STR_GAME_UNHIDDEN : _STR_GAME_HIDDEN), name);
+        snprintf(msg, sizeof(msg), _l(wantHide ? _STR_GAME_HIDDEN : _STR_GAME_UNHIDDEN), name);
         guiShowToast(msg);
     }
 }
@@ -561,8 +706,13 @@ static int menuDeleteEverything(submenu_list_t **submenu, const menu_row_t *row)
         guiMsgBox(msg, 0, NULL);
     } else {
         int failed = gmDeleteExtras(plan);
-        if (hiddenHas(support, 0, name) && hiddenSet(support, 0, name, 0) > 0) // its place on the hidden list goes with it
-            hiddenRefresh(support);
+        // Its place on the hidden list goes with it. The list is the I/O worker's: the job takes the name off and
+        // rebuilds the pages itself, while the menu draws frames. Cancel leaves the name on the list, where
+        // Manage Hidden Games still shows it.
+        if (hiddenHasPrefix(support) && hiddenJobWait()) {
+            hiddenJobGame(HIDDEN_JOB_FORGET, support, 0, name, 0);
+            (void)hiddenJobStart();
+        }
         snprintf(msg, sizeof(msg), _l(failed ? _STR_GAME_DELETED_PARTLY : _STR_GAME_DELETED), name);
         guiShowToast(msg);
     }
@@ -1638,10 +1788,8 @@ void menuInitGameMenu(item_list_t *support)
             submenuAppendItem(&gameMenu, -1, NULL, GAME_RENAME_GAME, _STR_RENAME);
         if (fav || (support != NULL && gsOf(support)->hasDelete() && !readOnly))
             submenuAppendItem(&gameMenu, -1, NULL, GAME_DELETE_GAME, _STR_DELETE);
-        item_list_t *hideSource;
-        const char *hideName;
-        int hidePs1, hidden;
-        if (menuHiddenState(&hideSource, &hidePs1, &hideName, &hidden))
+        int hidden;
+        if (menuHiddenState(&hidden))
             submenuAppendItem(&gameMenu, -1, NULL, GAME_HIDE_GAME, hidden ? _STR_UNHIDE_GAME : _STR_HIDE_GAME);
     }
 #ifdef RETROACHIEVEMENTS
@@ -1683,10 +1831,8 @@ void menuInitVcdMenu(int isEmber, int readOnly)
         submenuAppendItem(&appMenu, -1, NULL, APP_EMBER_GAME_SETTINGS, _STR_EMBER_GAME_SETTINGS);
     if (!readOnly)
         submenuAppendItem(&appMenu, -1, NULL, APP_RENAME, _STR_RENAME);
-    item_list_t *hideSource;
-    const char *hideName;
-    int hidePs1, hidden;
-    if (menuHiddenState(&hideSource, &hidePs1, &hideName, &hidden))
+    int hidden;
+    if (menuHiddenState(&hidden))
         submenuAppendItem(&appMenu, -1, NULL, APP_HIDE_GAME, hidden ? _STR_UNHIDE_GAME : _STR_HIDE_GAME);
 #ifdef RETROACHIEVEMENTS
     // POPStarter VCDs can be tracked (USB only, said on use); Ember launches carry no telemetry.
@@ -1986,6 +2132,7 @@ static submenu_list_t *submenuAllocItem(int icon_id, char *text, int id, int tex
     it->item.favourited = 0;
     it->item.isFolder = 0;
     it->item.lastPlayed = 0;
+    it->item.hideState = 0;
 #ifdef RETROACHIEVEMENTS
     it->item.raBadged = 0;
     it->item.raText = NULL;
@@ -2902,6 +3049,15 @@ static void hiddenReadFreshJob()
         hiddenReadFresh(hiddenFreshSources[i]);
 }
 
+// hiddenHas's answer from a copy of the list (hiddenCopyEntries): the menu never takes the list's lock.
+static int hiddenEntriesHave(const hidden_entry_t *entries, int count, int ps1, const char *name)
+{
+    for (int k = 0; k < count; k++)
+        if ((entries[k].ps1 != 0) == (ps1 != 0) && !strcmp(entries[k].name, name))
+            return 1;
+    return 0;
+}
+
 static void menuShowHiddenGamesManager(void)
 {
     if (!gEnableWrite)
@@ -2933,7 +3089,12 @@ static void menuShowHiddenGamesManager(void)
     int capacity = 64;
     int count = 0;
     hidden_manager_row_t *rows = static_cast<hidden_manager_row_t *>(malloc((size_t)capacity * sizeof(hidden_manager_row_t)));
-    if (rows == NULL) {
+    // Each list as the worker just read it. The rows' hidden state comes from here, never from the list, whose
+    // lock the worker may hold across a device read.
+    hidden_entry_t *saved = static_cast<hidden_entry_t *>(malloc((size_t)HIDDEN_MAX * sizeof(hidden_entry_t)));
+    if (rows == NULL || saved == NULL) {
+        free(rows);
+        free(saved);
         ioBlockOps(0);
         return;
     }
@@ -2967,7 +3128,6 @@ static void menuShowHiddenGamesManager(void)
             snprintf(r->display, sizeof(r->display), "%s", dispName != NULL ? dispName : rawName);
     };
 
-    hidden_entry_t *saved = static_cast<hidden_entry_t *>(malloc((size_t)HIDDEN_MAX * sizeof(hidden_entry_t)));
     // What each list was collected from: Save writes only to the same prefix on the same BDM generation,
     // so swapping USB stick A for B while this is open cannot put A's choices in B's hidden.txt.
     static char collectedPrefix[MODE_COUNT][160];
@@ -2988,7 +3148,7 @@ static void menuShowHiddenGamesManager(void)
             continue;
         }
         int fileChanged = 0;
-        const int nSaved = hiddenCopyEntries(mod->support, saved, saved != NULL ? HIDDEN_MAX : 0, &fileChanged);
+        const int nSaved = hiddenCopyEntries(mod->support, saved, HIDDEN_MAX, &fileChanged);
         if (fileChanged) // edited on a PC since the pages were built: they show the old hidden state
             refreshModes[refreshCount++] = m;
         if (nSaved == -2) {
@@ -3022,14 +3182,12 @@ static void menuShowHiddenGamesManager(void)
             if (name == NULL || name[0] == '\0')
                 continue;
             const char *disp = ps1 ? vcdDisplayNameForRow(support, id, name) : name;
-            appendRow(support, ps1, name, disp, devLabel, hiddenHas(support, ps1, name));
+            appendRow(support, ps1, name, disp, devLabel, hiddenEntriesHave(saved, nSaved, ps1, name));
         }
 
-        if (saved != NULL) {
-            for (int k = 0; k < nSaved; k++) {
-                const char *disp = saved[k].ps1 ? vcdDisplayName(m, saved[k].name) : saved[k].name;
-                appendRow(support, saved[k].ps1, saved[k].name, disp, devLabel, 1);
-            }
+        for (int k = 0; k < nSaved; k++) {
+            const char *disp = saved[k].ps1 ? vcdDisplayName(m, saved[k].name) : saved[k].name;
+            appendRow(support, saved[k].ps1, saved[k].name, disp, devLabel, 1);
         }
     }
 
@@ -3074,91 +3232,87 @@ static void menuShowHiddenGamesManager(void)
         return;
     }
 
-    hidden_entry_t *changes = static_cast<hidden_entry_t *>(malloc((size_t)count * sizeof(hidden_entry_t)));
-    if (changes == NULL) {
+    // The writes are the I/O worker's: one job takes every device's changes, each in a copy it owns with the
+    // prefix and list build its rows came from, and checks those just before it writes. The menu draws frames.
+    if (!hiddenJobWait()) {
         free(rows);
-        guiMsgBox(_l(_STR_HIDDEN_SAVE_FAILED), 0, NULL);
         return;
     }
-
-    int finalHidden = 0;
-    bool savedAny = false;
-    bool saveError = false;
+    int finalHidden = 0; // hidden games after the save: the rows of devices saved or left alone, the rest as before
+    int applyHidden[MODE_COUNT], applyBefore[MODE_COUNT];
+    bool saveError = false, sharesSio2 = false;
+    hiddenJob.kind = HIDDEN_JOB_APPLY;
+    hiddenJob.applyCount = 0;
+    hiddenJob.bdmGeneration = collectedBdmGeneration;
     for (int m = 0; m < MODE_COUNT; m++) {
         opl_io_module_t *mod = oplGetModule(m);
         if (mod == NULL || mod->support == NULL)
             continue;
         item_list_t *src = mod->support;
-        int srcTotal = 0;
-        bool srcDirty = false;
-        int srcHidden = 0;
+        int srcChanges = 0, srcHidden = 0, srcBefore = 0;
         for (int i = 0; i < count; i++) {
             if (rows[i].source != src)
                 continue;
-            if (rows[i].hidden)
-                srcHidden++;
-            if (rows[i].hidden == rows[i].initialHidden)
+            srcHidden += rows[i].hidden;
+            srcBefore += rows[i].initialHidden;
+            srcChanges += rows[i].hidden != rows[i].initialHidden;
+        }
+        if (srcChanges == 0) {
+            finalHidden += srcHidden;
+            continue;
+        }
+        hidden_apply_t *a = &hiddenJob.apply[hiddenJob.applyCount];
+        a->changes = static_cast<hidden_entry_t *>(malloc((size_t)srcChanges * sizeof(hidden_entry_t)));
+        if (a->changes == NULL) {
+            finalHidden += srcBefore;
+            saveError = true;
+            guiMsgBox(_l(_STR_HIDDEN_SAVE_FAILED), 0, NULL);
+            continue;
+        }
+        a->count = 0;
+        for (int i = 0; i < count; i++) {
+            if (rows[i].source != src || rows[i].hidden == rows[i].initialHidden)
                 continue; // only what was changed here: an untouched row must not undo another writer's edit
-            srcDirty = true;
-            changes[srcTotal].ps1 = rows[i].ps1;
-            changes[srcTotal].hidden = rows[i].hidden;
-            snprintf(changes[srcTotal].name, sizeof(changes[srcTotal].name), "%s", rows[i].name);
-            srcTotal++;
+            hidden_entry_t *c = &a->changes[a->count++];
+            c->ps1 = rows[i].ps1;
+            c->hidden = rows[i].hidden;
+            snprintf(c->name, sizeof(c->name), "%s", rows[i].name);
         }
-        if (!srcDirty) {
-            finalHidden += srcHidden;
-            continue;
-        }
-        if (!hiddenDrainIoForWrite(src)) {
-            for (int i = 0; i < count; i++)
-                if (rows[i].source == src && rows[i].initialHidden)
-                    finalHidden++;
-            saveError = true;
-            continue;
-        }
-        char nowPrefix[160];
-        // Same prefix, same list build, and on BDM a list built in the generation collected in (rows of stick
-        // A still shown after B took its slot carry A's build) with no device change since.
-        if (!hiddenPrefixOf(src, nowPrefix, sizeof(nowPrefix)) || strcmp(nowPrefix, collectedPrefix[m]) != 0 ||
-            gsOf(src)->listStamp(src) != collectedStamp[m] ||
-            (!strncmp(nowPrefix, "mass", 4) &&
-             (bdmGetGeneration() != collectedBdmGeneration || collectedStamp[m] != collectedBdmGeneration))) {
-            ioBlockOps(0);
-            for (int i = 0; i < count; i++)
-                if (rows[i].source == src && rows[i].initialHidden)
-                    finalHidden++;
-            saveError = true;
-            guiMsgBox(_l(_STR_HIDDEN_DEVICE_CHANGED), 0, NULL);
-            continue;
-        }
-        const int res = hiddenApplyChanges(src, changes, srcTotal);
-        ioBlockOps(0);
-        if (res > 0) {
-            savedAny = true;
-            finalHidden += srcHidden;
-            libViewMarkDirty(src->mode);
-            if (mod->support->enabled)
-                ioPutRequest(IO_MENU_UPDATE_DEFFERED, &mod->support->mode);
-        } else {
-            for (int i = 0; i < count; i++)
-                if (rows[i].source == src && rows[i].initialHidden)
-                    finalHidden++;
-            saveError = true;
-            guiMsgBox(_l(res < 0 ? _STR_HIDDEN_NO_LIST : _STR_HIDDEN_SAVE_FAILED), 0, NULL);
-        }
+        a->source = src;
+        snprintf(a->prefix, sizeof(a->prefix), "%s", collectedPrefix[m]);
+        a->stamp = collectedStamp[m];
+        a->result = 0;
+        applyHidden[hiddenJob.applyCount] = srcHidden;
+        applyBefore[hiddenJob.applyCount] = srcBefore;
+        hiddenJob.applyCount++;
+        sharesSio2 = sharesSio2 || isMmceMode(m) || bdmModeIsSIO2(m);
     }
-
-    free(changes);
     free(rows);
 
-    if (savedAny) {
-        if (gFAVStartMode || gAllGames)
-            loadFavourites();
-        if (!saveError) {
-            char msg[128];
-            snprintf(msg, sizeof(msg), _l(_STR_HIDDEN_MANAGER_SAVED), finalHidden);
-            guiShowToast(msg);
+    if (hiddenJob.applyCount > 0) {
+        // An MMCE or MX4SIO cover read on the art worker shares the bus with the writes: stop it first.
+        if (sharesSio2)
+            (void)cacheAbortMmceImageLoadsTimed(500);
+        const int done = hiddenJobStart();
+        if (done == 0)
+            return; // Cancel: dropped, or finished on the worker, which rebuilds the pages it saved itself
+        for (int i = 0; i < hiddenJob.applyCount; i++) {
+            const int res = done < 0 ? 0 : hiddenJob.apply[i].result;
+            if (res > 0) {
+                finalHidden += applyHidden[i];
+                continue;
+            }
+            finalHidden += applyBefore[i];
+            saveError = true;
+            guiMsgBox(_l(res == -2 ? _STR_HIDDEN_DEVICE_CHANGED : res < 0 ? _STR_HIDDEN_NO_LIST :
+                                                                            _STR_HIDDEN_SAVE_FAILED),
+                      0, NULL);
         }
+    }
+    if (!saveError) {
+        char msg[128];
+        snprintf(msg, sizeof(msg), _l(_STR_HIDDEN_MANAGER_SAVED), finalHidden);
+        guiShowToast(msg);
     }
 }
 
@@ -4529,7 +4683,7 @@ void menuHandleInputGameMenu()
         } else if (menuID == GAME_DELETE_GAME) {
             menuDeleteGame(&gameMenu);
         } else if (menuID == GAME_HIDE_GAME) {
-            menuHideGame(&gameMenu);
+            menuHideGame(&gameMenu, gameMenuCurrent->item.text_id == _STR_HIDE_GAME); // what the menu offered
         }
         // so the exit press wont propagate twice
         readPads();
@@ -4648,7 +4802,7 @@ void menuHandleInputAppMenu()
             guiShowEmberGameSettings();
             menuReleaseConfig(itemConfig);
         } else if (menuID == APP_HIDE_GAME) {
-            menuHideGame(&appMenu);
+            menuHideGame(&appMenu, appMenuCurrent->item.text_id == _STR_HIDE_GAME); // what the menu offered
 #ifdef RETROACHIEVEMENTS
         } else if (menuID == GAME_RA_CHECK) {
             menuCheckSelectedGameSupport();

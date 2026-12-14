@@ -9,6 +9,9 @@
    the game go; another game's files and VMC saves stay; a second copy on the page keeps them all.
 4. Wiring: hidden rows leave the page build and the All Games gather; the delete asks twice; a
    changed list rebuilds its page and Favourites.
+5. The menu thread never waits for the list's lock and never reads or writes hidden.txt: Hide Game, Show
+   Game Again, Delete everything and Manage Hidden Games' Save are jobs on the I/O worker, waited for
+   drawing frames with Cancel live; the game menu reads the row's hide state the worker published.
 """
 import re
 from pathlib import Path
@@ -22,6 +25,7 @@ source = (root / 'src/sources/gamemanage.cpp').read_text()
 body = source[source.index('int gShowHidden;'):]
 menu = (root / 'src/ui/menusys.cpp').read_text()
 rows = menu[menu.index('static int hiddenRowSource('):menu.index('// Rebuilds the pages a hidden game could be on')]
+jobs = menu[menu.index('// Rebuilds the pages a hidden game could be on'):menu.index('// Whether the selected row offers Hide Game')]
 
 program = r'''
 #include <assert.h>
@@ -42,19 +46,21 @@ enum { GAME_FORMAT_ISO = 1, GAME_FORMAT_FOLDER = 3 };
 struct ee_sema_t { int init_count, max_count, option, attr; };
 static int CreateSema(ee_sema_t *s) { (void)s; return 1; }
 static int semaDepth;
+static int semaBusy; /* the I/O worker holds the hidden-list lock */
 namespace raii {
 struct SemaLock {
-    explicit SemaLock(int id) { assert(id >= 0 && semaDepth++ == 0); }
+    /* a wait for the lock: never while the worker holds it, which only the menu thread would see */
+    explicit SemaLock(int id) { assert(id >= 0 && !semaBusy && semaDepth++ == 0); }
     ~SemaLock() { assert(--semaDepth == 0); }
 };
 }
-static int semaBusy; /* the I/O worker holds the hidden-list lock */
 static int PollSema(int) { if (semaBusy) return -1; assert(semaDepth++ == 0); return 1; }
 static int SignalSema(int) { assert(--semaDepth == 0); return 1; }
 static unsigned int mountStamp; /* GameSource::listStamp: which device the page was built from */
 struct base_game_info_t { char name[64]; char startup[16]; int format, parts; };
 struct GameSource;
-struct item_list_t { short mode; int enabled; GameSource *source; };
+#define MODE_FLAG_READ_ONLY 0x4
+struct item_list_t { short mode; int enabled; GameSource *source; int flags; };
 static char prefixBuf[64] = "dev/";
 static base_game_info_t games[3];
 static const char *names[3] = {"Alpha", "Beta", "Gamma"};
@@ -82,7 +88,50 @@ static int folderModeSupported(int mode) { return mode == MMCE_MODE; }
 static int seekFails; /* the driver cannot report a file's size */
 static off_t testLseek(int fd, off_t offset, int whence) { return seekFails && whence == SEEK_END ? -1 : lseek(fd, offset, whence); }
 #define lseek testLseek
-''' + header + body + rows + r'''
+static int testOpens; /* every file the hidden-list code opens: the menu's own calls open none */
+#define open(...) (testOpens++, open(__VA_ARGS__))
+/* What the jobs need of the menu: pages to rebuild, the I/O queue, a frame drawn while waiting. */
+struct opl_io_module_t { item_list_t *support; };
+static opl_io_module_t modules[MODE_COUNT];
+static opl_io_module_t *oplGetModule(int mode) { return &modules[mode]; }
+static int dirtyMarks, updatePuts, favReloads, gFAVStartMode = 1, gAllGames;
+static void libViewMarkDirty(int) { dirtyMarks++; }
+static void loadFavourites(void) { favReloads++; }
+enum { IO_OK = 0, IO_ERR_IO_BLOCKED = -5, IO_MENU_UPDATE_DEFFERED = 2, IO_CUSTOM_SIMPLEACTION = 3 };
+static void (*queuedJob)(void);
+static int ioRefuse, cancelAtFrame, frames;
+static int ioPutRequest(int type, void *data)
+{
+    if (ioRefuse)
+        return IO_ERR_IO_BLOCKED;
+    if (type == IO_CUSTOM_SIMPLEACTION) {
+        assert(queuedJob == NULL);
+        queuedJob = reinterpret_cast<void (*)(void)>(data);
+    } else if (type == IO_MENU_UPDATE_DEFFERED) {
+        updatePuts++;
+    }
+    return IO_OK;
+}
+/* The I/O worker: runs what the menu queued. */
+static void runWorker(void)
+{
+    void (*job)(void) = queuedJob;
+    queuedJob = NULL;
+    if (job != NULL)
+        job();
+}
+/* A frame the menu draws while it waits: the worker runs meanwhile, unless Cancel was pressed first. */
+static int guiRenderProbeFrame(void)
+{
+    frames++;
+    if (cancelAtFrame && frames >= cancelAtFrame)
+        return 1;
+    runWorker();
+    return 0;
+}
+static unsigned int bdmGeneration;
+static unsigned int bdmGetGeneration(void) { return bdmGeneration; }
+''' + header + body + rows + jobs + r'''
 static void put(const char *path) { FILE *f = fopen(path, "w"); assert(f); fputs("x", f); fclose(f); }
 static int exists(const char *path) { return access(path, F_OK) == 0; }
 static char *slurp(const char *path) { static char buf[512]; FILE *f = fopen(path, "r"); size_t n = f ? fread(buf, 1, sizeof(buf) - 1, f) : 0; if (f) fclose(f); buf[n] = 0; return buf; }
@@ -97,10 +146,10 @@ static int copyFresh(item_list_t *source, hidden_entry_t *out, int maxCount, int
 
 int main(void)
 {
-    item_list_t dev = {MMCE_MODE, 1, &gs};
-    item_list_t net = {HTTP_MODE, 1, &gs};
-    item_list_t fav = {FAV_MODE, 1, &gs};
-    item_list_t app = {APP_MODE, 1, &gs};
+    item_list_t dev = {MMCE_MODE, 1, &gs, 0};
+    item_list_t net = {HTTP_MODE, 1, &gs, 0};
+    item_list_t fav = {FAV_MODE, 1, &gs, 0};
+    item_list_t app = {APP_MODE, 1, &gs, 0};
     hiddenInit();
     mkdir("dev", 0777);
 
@@ -220,10 +269,14 @@ int main(void)
     fclose(f);
     hiddenReload(&dev);
 
-    /* 1e. The Start Menu's count never waits for the lock: busy, it answers the count last left. */
+    /* 1e. The menu's own calls never wait for the lock and never read the device: busy, the Start Menu's count
+     * is the one last left and the manager's copy is refused (the SemaLock stub fails on a wait). */
+    const int opensBefore = testOpens;
     semaBusy = 1;
-    assert(hiddenCachedCount(&dev) == 1);
+    assert(hiddenCachedCount(&dev) == 1 && hiddenCopyEntries(&dev, snapshot, 8, NULL) == -2);
     semaBusy = 0;
+    assert(hiddenCachedCount(&dev) == 1 && hiddenCopyEntries(&dev, snapshot, 8, NULL) == 1 && !strcmp(snapshot[0].name, "Alpha"));
+    assert(testOpens == opensBefore);
 
     /* 1f. Comments of any length are skipped; a name hidden_entry_t cannot hold marks the list incomplete,
      * and the manager is told before it offers edits. */
@@ -269,6 +322,17 @@ int main(void)
     hiddenReload(&dev);
     assert(hiddenHas(&dev, 0, "Alpha"));
 
+    /* 1i. hiddenLookup, what Hide Game asks the worker before it writes: hidden (1), not (0), or the list could
+     * not be read for this mount (-1), never taken for a game that is not on it. A list whose read failed is
+     * read again when asked, so a device that answers later is seen. */
+    assert(hiddenLookup(&dev, 0, "Alpha") == 1 && hiddenLookup(&dev, 0, "Beta") == 0 && hiddenLookup(&dev, 1, "Alpha") == 0);
+    assert(hiddenLookup(&net, 0, "Alpha") == 0); /* no list kept there */
+    assert(rename("dev/hidden.txt", "dev/hidden.keep") == 0 && mkdir("dev/hidden.txt", 0777) == 0);
+    mountStamp = 9; /* another mount, whose file cannot be read */
+    assert(hiddenLookup(&dev, 0, "Alpha") == -1 && hiddenLookup(&dev, 0, "Beta") == -1);
+    assert(rmdir("dev/hidden.txt") == 0 && rename("dev/hidden.keep", "dev/hidden.txt") == 0);
+    assert(hiddenLookup(&dev, 0, "Alpha") == 1);
+
     /* 2. rows */
     item_list_t *src;
     int ps1;
@@ -296,6 +360,104 @@ int main(void)
     assert(hiddenRowSource(&fav, 1, &src, &ps1, &name) && ps1 == 1 && !hiddenRow(&fav, 1));
     assert(!hiddenRowSource(&fav, 2, &src, &ps1, &name) && !hiddenRowSource(&app, 0, &src, &ps1, &name));
     assert(!hiddenRowSource(&net, 0, &src, &ps1, &name) && !hiddenRowSource(&fav, 3, &src, &ps1, &name));
+    /* 2b. What the worker publishes for the game menu: hidden or not, and whether Hide/Show may be offered. */
+    int offer = -1;
+    assert(hiddenRowInfo(&dev, 0, &offer) == 1 && offer == 1); /* hidden: Show Game Again */
+    assert(hiddenRowInfo(&dev, 1, &offer) == 0 && offer == 1); /* not hidden: Hide Game */
+    dev.flags = MODE_FLAG_READ_ONLY;
+    assert(hiddenRowInfo(&dev, 0, &offer) == 1 && offer == 0); /* a read-only device offers neither */
+    assert(hiddenRowInfo(&fav, 0, &offer) == 1 && offer == 0); /* nor does its game on Favourites */
+    dev.flags = 0;
+    assert(hiddenRowInfo(&fav, 0, &offer) == 1 && offer == 1 && hiddenRowInfo(&fav, 2, &offer) == 0 && offer == 0);
+    games[0].format = GAME_FORMAT_FOLDER;
+    assert(hiddenRowInfo(&dev, 0, &offer) == 0 && offer == 0); /* a folder row */
+    games[0].format = GAME_FORMAT_ISO;
+
+    /* 5. The jobs: queued by the menu, run by the worker while the menu draws frames. */
+    modules[MMCE_MODE].support = &dev;
+    f = fopen("dev/hidden.txt", "w");
+    fputs("0\tAlpha\n", f);
+    fclose(f);
+    hiddenReload(&dev);
+    assert(hiddenJobWait() == 1);
+    hiddenJobGame(HIDDEN_JOB_LOOKUP, &dev, 0, "Alpha", 0);
+    assert(hiddenJobStart() == 1 && hiddenJob.result == 1 && frames == 1);
+    hiddenJobGame(HIDDEN_JOB_LOOKUP, &dev, 0, "Beta", 0);
+    assert(hiddenJobStart() == 1 && hiddenJob.result == 0);
+    /* a set is written by the worker, which rebuilds the pages itself */
+    int marks = dirtyMarks, updates = updatePuts, favs = favReloads;
+    hiddenJobGame(HIDDEN_JOB_SET, &dev, 0, "Beta", 1);
+    assert(hiddenJobStart() == 1 && hiddenJob.result == 1 && !strcmp(slurp("dev/hidden.txt"), "0\tAlpha\n0\tBeta\n"));
+    assert(dirtyMarks == marks + 1 && updatePuts == updates + 1 && favReloads == favs + 1);
+    /* Cancel before the worker gets to it: dropped, nothing written; the slot is free once the worker passes */
+    cancelAtFrame = frames + 1;
+    hiddenJobGame(HIDDEN_JOB_SET, &dev, 0, "Gamma", 1);
+    assert(hiddenJobStart() == 0 && hiddenJob.busy);
+    cancelAtFrame = 0;
+    assert(hiddenJobWait() == 1 && !hiddenJob.busy && strstr(slurp("dev/hidden.txt"), "Gamma") == NULL);
+    /* a queue that refuses the job: nothing done, and the manager's copies are freed (the leak check) */
+    ioRefuse = 1;
+    hiddenJobGame(HIDDEN_JOB_SET, &dev, 0, "Gamma", 1);
+    assert(hiddenJobStart() == -1 && !hiddenJob.busy && strstr(slurp("dev/hidden.txt"), "Gamma") == NULL);
+    hiddenJob.kind = HIDDEN_JOB_APPLY;
+    hiddenJob.applyCount = 1;
+    hiddenJob.apply[0].changes = static_cast<hidden_entry_t *>(calloc(1, sizeof(hidden_entry_t)));
+    assert(hiddenJobStart() == -1 && hiddenJob.apply[0].changes == NULL);
+    ioRefuse = 0;
+    /* Delete everything: the name leaves the list; only a name that was on it rebuilds the pages */
+    hiddenJobGame(HIDDEN_JOB_FORGET, &dev, 0, "Beta", 0);
+    assert(hiddenJobStart() == 1 && hiddenJob.result == 1 && !strcmp(slurp("dev/hidden.txt"), "0\tAlpha\n"));
+    marks = dirtyMarks;
+    hiddenJobGame(HIDDEN_JOB_FORGET, &dev, 0, "Beta", 0);
+    assert(hiddenJobStart() == 1 && hiddenJob.result == 0 && dirtyMarks == marks);
+    /* Manage Hidden Games' Save: written only to the prefix and list build its rows came from, and on BDM only
+     * with no device change since they were collected */
+    char collected[160];
+    auto fillApply = [&](unsigned int stamp, unsigned int generation, const char *game, int hide) {
+        hiddenJob.kind = HIDDEN_JOB_APPLY;
+        hiddenJob.applyCount = 1;
+        hiddenJob.bdmGeneration = generation;
+        hidden_apply_t *a = &hiddenJob.apply[0];
+        a->source = &dev;
+        a->changes = static_cast<hidden_entry_t *>(calloc(1, sizeof(hidden_entry_t)));
+        a->count = 1;
+        snprintf(a->changes[0].name, sizeof(a->changes[0].name), "%s", game);
+        a->changes[0].hidden = hide;
+        snprintf(a->prefix, sizeof(a->prefix), "%s", collected);
+        a->stamp = stamp;
+        a->result = 99;
+    };
+    auto apply = [&](unsigned int stamp, unsigned int generation, const char *game, int hide) {
+        fillApply(stamp, generation, game, hide);
+        assert(hiddenJobStart() == 1 && hiddenJob.apply[0].changes == NULL);
+        return hiddenJob.apply[0].result;
+    };
+    assert(hiddenPrefixOf(&dev, collected, sizeof(collected)));
+    marks = dirtyMarks;
+    assert(apply(mountStamp, 0, "Gamma", 1) == 1 && !strcmp(slurp("dev/hidden.txt"), "0\tAlpha\n0\tGamma\n") && dirtyMarks == marks + 1);
+    assert(apply(mountStamp + 1, 0, "Delta", 1) == -2 && dirtyMarks == marks + 1); /* rows of another mount */
+    snprintf(collected, sizeof(collected), "other/");
+    assert(apply(mountStamp, 0, "Delta", 1) == -2); /* rows of another prefix */
+    assert(strstr(slurp("dev/hidden.txt"), "Delta") == NULL);
+    assert(hiddenPrefixOf(&dev, collected, sizeof(collected)));
+    cancelAtFrame = frames + 1; /* Cancel before the worker gets to it: dropped, the copy freed */
+    fillApply(mountStamp, 0, "Delta", 1);
+    assert(hiddenJobStart() == 0);
+    cancelAtFrame = 0;
+    assert(hiddenJobWait() == 1 && hiddenJob.apply[0].changes == NULL && hiddenJob.apply[0].result == 0);
+    assert(strstr(slurp("dev/hidden.txt"), "Delta") == NULL);
+    mkdir("mass0:", 0777);
+    fclose(fopen("mass0:/hidden.txt", "w")); /* on mass a missing file is told by FatFs codes, not ENOENT */
+    snprintf(prefixBuf, sizeof(prefixBuf), "mass0:/");
+    bdmGeneration = mountStamp = 4; /* the list was built in the generation the rows were collected in */
+    assert(hiddenPrefixOf(&dev, collected, sizeof(collected)));
+    assert(apply(4, 4, "Alpha", 1) == 1 && !strcmp(slurp("mass0:/hidden.txt"), "0\tAlpha\n"));
+    bdmGeneration = 5; /* a device came or went since */
+    assert(apply(4, 4, "Beta", 1) == -2);
+    assert(apply(4, 5, "Beta", 1) == -2); /* rows of a list built in an older generation */
+    assert(!strcmp(slurp("mass0:/hidden.txt"), "0\tAlpha\n"));
+    snprintf(prefixBuf, sizeof(prefixBuf), "dev/");
+    modules[MMCE_MODE].support = NULL;
 
     /* 3. delete everything */
     strcpy(games[0].startup, "SLUS_123.45"), games[0].parts = 2;
@@ -335,15 +497,20 @@ with tempfile.TemporaryDirectory(prefix='ripps2-manage-') as temp:
                     '-fsanitize=address,undefined', str(src), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], cwd=temp, check=True)
 print('ok   hidden.txt: per device, PS2/PS1 apart, round trip, empty list removed, failed write changes nothing')
-print('ok   rows: device, Favourites/All Games by source, folders and apps never hidden')
+print('ok   rows: device, Favourites/All Games by source, folders and apps never hidden; Hide/Show offered only where writable')
+print('ok   jobs: lookup, set, forget and save run on the worker; Cancel drops a job not started; a refused job frees its copies')
 print('ok   delete everything: CFG, art (any case) and cheats go; saves, other games and shared copies stay')
 
 opl = (root / 'src/app/opl.cpp').read_text()
 build = opl[opl.index('static void updateMenuFromGameList('):]
 build = build[:build.index('\n}\n')]
 assert build.index('->update(mdl->support);') < build.index('hiddenReload(mdl->support);')
-assert 'if (!isFolderRow && !gShowHidden && hiddenRow(mdl->support, i))\n                    continue;' in build
-assert build.index('hiddenRow(mdl->support, i)') < build.index('gup = guiOpCreate(GUI_OP_APPEND_MENU);')
+assert ('const int hiddenNow = !isFolderRow && hiddenRowInfo(mdl->support, i, &offerHide);\n'
+        '                if (hiddenNow && !gShowHidden)\n                    continue;') in build
+assert build.index('hiddenRowInfo(mdl->support, i, &offerHide)') < build.index('gup = guiOpCreate(GUI_OP_APPEND_MENU);')
+assert 'gup->submenu.hideState = offerHide ? (hiddenNow ? 2 : 1) : 0;' in build, 'the worker publishes what the game menu offers'
+gui = (root / 'src/ui/gui.cpp').read_text()
+assert 'result->item.hideState = item->submenu.hideState;' in gui
 assert opl.count('ioInit();\n    hiddenInit();') == 2, 'both boots create the hidden-list lock'
 fav = (root / 'src/sources/favsupport.cpp').read_text()
 gather = fav[fav.index('static int favGatherAdd('):]
@@ -354,10 +521,19 @@ everything = everything[:everything.index('\n}\n')]
 assert everything.count('guiMsgBox(msg, 1, NULL) != 1') == 2, 'the delete asks twice'
 assert everything.index('_STR_DELETE_GAME_LAST_CHECK') < everything.index('gs->deleteGame(support, id);') < everything.index('gmDeleteExtras(plan)')
 assert 'for (part = 0; part < game.parts && !partLeft; part++)' in everything and everything.index('if (partLeft) {') < everything.index('gmDeleteExtras(plan)'), 'every part is gone before the extras go'
-assert 'gEnableWrite' in menu[menu.index('static int menuHiddenState('):menu.index('static void menuHideGame(')]
+state = menu[menu.index('static int menuHiddenState('):menu.index('static void menuHideGame(')]
+assert 'gEnableWrite' in state and 'item.hideState' in state
+assert 'hiddenRowSource' not in state, 'the worker rewrites the rows outside guiLock: the menu reads only what it published'
 hide = menu[menu.index('static void menuHideGame('):menu.index('static int menuDeleteEverything(')]
-assert hide.index('hiddenSet(source, ps1, name, !hidden)') < hide.index('hiddenRefresh(source);'), 'a saved change rebuilds the pages'
-refresh = menu[menu.index('static void hiddenRefresh('):menu.index('static int menuHiddenState(')]
+assert (hide.index('hiddenJobGame(HIDDEN_JOB_LOOKUP,') < hide.index('_STR_HIDDEN_LIST_UNREADABLE') < hide.index('_STR_MENU_ROW_CHANGED')
+        < hide.index('_STR_HIDE_GAME_CONFIRM') < hide.index('hiddenJobGame(HIDDEN_JOB_SET,')), 'ask the worker, then confirm, then write'
+run = menu[menu.index('static void hiddenJobRun('):]
+run = run[:run.index('\n}\n')]
+setBranch = run[run.index('HIDDEN_JOB_SET'):run.index('HIDDEN_JOB_FORGET')]
+assert setBranch.index('hiddenSet(') < setBranch.index('hiddenRefresh(hiddenJob.source);'), 'a saved change rebuilds the pages'
+applyBranch = run[run.index('HIDDEN_JOB_APPLY'):]
+assert applyBranch.index('listStamp(') < applyBranch.index('hiddenApplyChanges(') < applyBranch.index('free(a->changes);'), 'checked just before the write'
+refresh = menu[menu.index('static void hiddenRefresh('):menu.index('// ---- Hidden-list work on the I/O worker ----')]
 assert 'libViewMarkDirty(source->mode);' in refresh and 'loadFavourites();' in refresh
 deleteGame = menu[menu.index('static void menuDeleteGame('):]
 deleteGame = deleteGame[:deleteGame.index('\n}\n')]
@@ -380,4 +556,44 @@ manager = manager[:manager.index('\n}\n')]
 queued = manager.find('ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&hiddenReadFreshJob))')
 assert 0 <= queued < manager.index('while (ioHasPendingRequests())') < manager.index('hiddenCopyEntries('), 'the manager must read hidden.txt on the I/O worker and wait drawing frames before it copies'
 assert 'hiddenReadFresh(' not in manager, 'the menu thread must not read hidden.txt itself'
+assert 'hiddenEntriesHave(saved, nSaved, ps1, name)' in manager and 'hiddenJobGame(' not in manager
+assert manager.index('hiddenJob.kind = HIDDEN_JOB_APPLY;') < manager.index('hiddenJobStart()'), "the manager's save is a worker job"
+assert 'hiddenJobGame(HIDDEN_JOB_FORGET, support, 0, name, 0);' in everything
+
+# 5. No menu-thread code reaches a call that waits for the list's lock or opens hidden.txt. In menusys.cpp
+# only the worker's jobs and the row helpers the worker's page build calls may make them.
+def strip_comments(text):
+    text = re.sub(r'/\*.*?\*/', '', text, flags=re.S)
+    return re.sub(r'//[^\n]*', '', text)
+
+def enclosing_function(text, pos):
+    # the function whose body holds pos; a definition's own signature line counts as that function
+    end = text.find('\n', pos)
+    brace = end if text.startswith('\n{\n', end) else text.rfind('\n{\n', 0, pos)
+    line = text[text.rfind('\n', 0, brace) + 1:brace]
+    m = re.search(r'(\w+)\s*\(', line)
+    return m.group(1) if m else line.strip()
+
+blocking = ('hiddenHas', 'hiddenLookup', 'hiddenSet', 'hiddenApplyChanges', 'hiddenReadFresh', 'hiddenReload', 'hiddenRow',
+            'hiddenRowInfo')
+worker_side = {'hiddenJobRun', 'hiddenReadFreshJob', 'hiddenRowInfo', 'hiddenRow'}
+code = strip_comments(menu)
+for call in blocking:
+    for m in re.finditer(r'\b' + call + r'\s*\(', code):
+        fn = enclosing_function(code, m.start())
+        if fn == call:
+            continue  # its own definition
+        assert fn in worker_side, f'{fn} (menu thread) calls {call}: hand it to the I/O worker as a job'
+for path in ('src/app/opl.cpp', 'src/sources/favsupport.cpp'):
+    text = strip_comments((root / path).read_text())
+    for call in blocking:
+        for m in re.finditer(r'\b' + call + r'\s*\(', text):
+            fn = enclosing_function(text, m.start())
+            assert fn in {'updateMenuFromGameList', 'favGatherAdd'}, f'{path}: {fn} calls {call} off the I/O worker'
+gm = (root / 'src/sources/gamemanage.cpp').read_text()
+for fn in ('int hiddenCachedCount(', 'int hiddenCopyEntries('):
+    part = gm[gm.index(fn):]
+    part = part[:part.index('\n}\n')]
+    assert 'HiddenPollLock lock;' in part and 'SemaLock' not in part and 'hiddenLoad(' not in part, fn + ' must neither wait nor read'
+print('ok   menu thread: no wait for the hidden list and no hidden.txt read or write; the jobs and row helpers only')
 print('ok   wiring: hidden rows leave the page and the All Games gather; delete asks twice, parts first')

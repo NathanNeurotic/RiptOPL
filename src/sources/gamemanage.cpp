@@ -64,6 +64,22 @@ struct HiddenPublishOnExit
     ~HiddenPublishOnExit() { hiddenPublish(mode); }
 };
 
+// The menu thread's hold on the lock: taken when it is free, never waited for. The I/O worker holds it across
+// a hidden.txt read or write, and the frame must not wait for a device.
+struct HiddenPollLock
+{
+    bool held;
+    HiddenPollLock()
+        : held(hiddenSema < 0 || PollSema(hiddenSema) >= 0)
+    {
+    }
+    ~HiddenPollLock()
+    {
+        if (held && hiddenSema >= 0)
+            SignalSema(hiddenSema);
+    }
+};
+
 void hiddenInit(void)
 {
     for (int m = 0; m < MODE_COUNT; m++)
@@ -312,13 +328,11 @@ int hiddenCachedCount(item_list_t *source)
         return -1;
     // The GUI asks this while building the Start Menu: never wait for a hidden.txt read or write the I/O
     // worker holds the lock for. Then the count it last left is the answer.
-    if (hiddenSema >= 0 && PollSema(hiddenSema) < 0)
+    HiddenPollLock lock;
+    if (!lock.held)
         return hiddenPublished[source->mode];
     const hidden_list_t *list = &hiddenLists[source->mode];
-    const int count = (list->loaded && !list->readFailed && !strcmp(list->prefix, prefix)) ? list->count : -1;
-    if (hiddenSema >= 0)
-        SignalSema(hiddenSema);
-    return count;
+    return (list->loaded && !list->readFailed && !strcmp(list->prefix, prefix)) ? list->count : -1;
 }
 
 int hiddenPrefixOf(item_list_t *source, char *out, int size)
@@ -343,6 +357,23 @@ int hiddenHas(item_list_t *source, int ps1, const char *name)
     HiddenPublishOnExit publish{source->mode};
     hidden_list_t *list = hiddenLoad(source, 0);
     return list != NULL && hiddenFind(list, ps1, name) >= 0;
+}
+
+int hiddenLookup(item_list_t *source, int ps1, const char *name)
+{
+    if (!hiddenValid(source) || name == NULL || name[0] == '\0')
+        return 0;
+    raii::SemaLock lock(hiddenSema);
+    HiddenPublishOnExit publish {source->mode};
+    // Someone is asking now: a list whose last read failed is read again, the device may answer this time.
+    const hidden_list_t *held = &hiddenLists[source->mode];
+    int ioError = 0;
+    hidden_list_t *list = hiddenLoad(source, held->loaded && held->readFailed, &ioError);
+    if (list == NULL)
+        return ioError ? -1 : 0;
+    if (list->readFailed)
+        return -1;
+    return hiddenFind(list, ps1, name) >= 0;
 }
 
 // One open and one write, in place (as the Favourites file: no .new copy beside it). len 0 removes the file.
@@ -419,12 +450,15 @@ int hiddenCopyEntries(item_list_t *source, hidden_entry_t *out, int maxCount, in
         *changed = 0;
     if (!hiddenValid(source))
         return -1;
-    raii::SemaLock lock(hiddenSema);
-    // Never reads the device: hiddenReadFresh (the I/O worker) has just read it, and an SMB share that stops
-    // answering must not hold the menu. A list not read for this mount since then is not offered.
+    // Never reads the device and never waits for the lock: hiddenReadFresh (the I/O worker) has just read it,
+    // and an SMB share that stops answering must not hold the menu. A list not read for this mount since then
+    // is not offered, nor one the worker holds now.
     char prefix[160];
     if (hiddenPrefix(source, prefix, sizeof(prefix)) == NULL)
         return -1;
+    HiddenPollLock lock;
+    if (!lock.held)
+        return -2;
     hidden_list_t *list = &hiddenLists[source->mode];
     if (!list->loaded || strcmp(list->prefix, prefix) != 0 || list->stamp != gsOf(source)->listStamp(source) ||
         list->freshFailed || list->readFailed)

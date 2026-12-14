@@ -888,7 +888,9 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
                 if (passes == 2 && ((pass == 0) != (isFolderRow != 0)))
                     continue;
                 // Hide Game: a hidden game leaves every list until Show Hidden Games lists it again.
-                if (!isFolderRow && !gShowHidden && hiddenRow(mdl->support, i))
+                int offerHide = 0;
+                const int hiddenNow = !isFolderRow && hiddenRowInfo(mdl->support, i, &offerHide);
+                if (hiddenNow && !gShowHidden)
                     continue;
 
                 gup = guiOpCreate(GUI_OP_APPEND_MENU);
@@ -921,6 +923,8 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
                 gup->submenu.autoStart = 0;
                 gup->submenu.isFolder = isFolderRow;
                 gup->submenu.lastPlayed = (gAutosort == AUTOSORT_LAST_PLAYED && !isFolderRow) ? recentRankForRow(mdl->support, i, gup->submenu.text) : 0;
+                // The game menu reads this, never the source's rows or hidden.txt (menuHiddenState).
+                gup->submenu.hideState = offerHide ? (hiddenNow ? 2 : 1) : 0;
 
                 // Neither auto-select targets a folder row (no startup). The remembered cursor
                 // wins over last-played: it is where the user actually was. Only the persisted

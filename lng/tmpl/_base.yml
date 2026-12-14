@@ -3199,3 +3199,6 @@ gui_strings:
 
 - label: HIDDEN_LIST_TOO_LONG
   string: "A device's hidden list holds more names, or longer ones, than this can keep, so its games are left out. Edit hidden.txt on a PC, then open Manage Hidden Games again."
+- comment: Hide Game / Show Game Again, when the game's hidden.txt could not be read. Nothing was changed.
+  label: HIDDEN_LIST_UNREADABLE
+  string: "The hidden list on the game's device could not be read, so nothing was changed. Try again once the device answers."

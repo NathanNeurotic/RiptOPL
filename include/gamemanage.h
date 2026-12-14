@@ -22,8 +22,16 @@ int hiddenCachedCount(item_list_t *source);
 // The source's list was read again (I/O thread): read its hidden list again too. source is the
 // real list (a module's support), never a proxy copy.
 void hiddenReload(item_list_t *source);
+// The functions below that wait for the list's lock or read or write hidden.txt run on the I/O worker
+// only: a read from MX4SIO, MMCE or an SMB share can take seconds, and the menu thread must keep drawing.
+// The menu hands them to the worker (menusys.cpp hiddenJobStart) and never calls them itself.
+//
 // 1 when the source's hidden list names this game. Loads the list once.
 int hiddenHas(item_list_t *source, int ps1, const char *name);
+// As hiddenHas, but tells a list that could not be read from a game that is not on it: 1 hidden, 0 not
+// hidden (or the source keeps no list), -1 the list could not be read for this mount. A list whose last
+// read failed is read again.
+int hiddenLookup(item_list_t *source, int ps1, const char *name);
 // Adds (hide = 1) or removes a game. 1 saved, 0 the list could not be written, -1 the source keeps
 // no list. The caller rebuilds the pages (menusys.cpp hiddenRefresh).
 int hiddenSet(item_list_t *source, int ps1, const char *name, int hide);
@@ -39,19 +47,23 @@ typedef struct
 // was cached). Blocks on the device: call it from the I/O worker, never the menu. 0 read, -1 no list kept,
 // -2 the file could not be read.
 int hiddenReadFresh(item_list_t *source);
-// Copy the source's hidden entries as hiddenReadFresh last read them; never reads the device. *changed (may
-// be NULL) is 1, once, when that read found other names than the cached list (edited elsewhere): the source's
-// pages need a refresh. Returns copied count (>= 0), -1 if the source keeps no list, -2 if the list could not
-// be read or was not read for this mount (never shown as an empty list), or -3 if it holds names this cannot
-// keep (more than HIDDEN_MAX, or too long): offering edits would only fail at Save.
+// Copy the source's hidden entries as hiddenReadFresh last read them; for the menu thread: it never reads the
+// device and never waits for the lock. *changed (may be NULL) is 1, once, when that read found other names than
+// the cached list (edited elsewhere): the source's pages need a refresh. Returns copied count (>= 0), -1 if the
+// source keeps no list, -2 if the list could not be read, was not read for this mount, or the I/O worker holds
+// it (never shown as an empty list), or -3 if it holds names this cannot keep (more than HIDDEN_MAX, or too
+// long): offering edits would only fail at Save.
 int hiddenCopyEntries(item_list_t *source, hidden_entry_t *out, int maxCount, int *changed);
 // Reload hidden.txt, apply all hide/unhide changes in memory, and write once with rollback on failure.
 // Returns 1 saved, 0 read/write error, -1 if the source keeps no list.
 int hiddenApplyChanges(item_list_t *source, const hidden_entry_t *changes, int count);
 
-// Row helpers, defined in src/ui/menusys.cpp beside the menus that use them.
+// Row helpers, defined in src/ui/menusys.cpp beside the menus that use them. I/O worker only, as hiddenHas.
 // 1 when this row of a page (device page or Favourites/All Games) is a hidden game.
 int hiddenRow(item_list_t *support, int id);
+// As hiddenRow; *offer (may be NULL) is set to 1 when the game menu may offer Hide Game / Show Game Again for
+// the row: a game whose source keeps a hidden list it can write.
+int hiddenRowInfo(item_list_t *support, int id, int *offer);
 
 // Delete everything: the game's parts, and its CFG, art and cheats unless another copy of the game
 // on the same page uses them. VMC saves are kept.
