@@ -512,20 +512,31 @@ void itemExecFav(struct menu_item *curMenu)
 // whenever deferred ops run: here, and in the frames a parental-lock prompt or a config read runs. Drain
 // the queue first, then remember which row was asked for; after each step that may run frames or I/O,
 // drain again and go on only if the same row (id and name) is still the one highlighted.
+// The name is copied whole (no fixed cap): itemFavKind compares it with the full stored name.
 struct triangle_row_t
 {
     int id;
-    char text[128];
+    char *text;
+    triangle_row_t()
+        : id(-1)
+        , text(NULL)
+    {
+    }
+    ~triangle_row_t() { free(text); }
+    triangle_row_t(const triangle_row_t &) = delete;
+    triangle_row_t &operator=(const triangle_row_t &) = delete;
 };
 
 static bool itemTriangleTakeRow(struct menu_item *curMenu, triangle_row_t *row)
 {
     guiLock();
     guiExecDeferredOps();
-    const bool ok = curMenu->current != NULL && !curMenu->current->item.isFolder;
+    bool ok = curMenu->current != NULL && !curMenu->current->item.isFolder;
     if (ok) {
+        free(row->text);
         row->id = curMenu->current->item.id;
-        snprintf(row->text, sizeof(row->text), "%s", curMenu->current->item.text != NULL ? curMenu->current->item.text : "");
+        row->text = strdup(curMenu->current->item.text != NULL ? curMenu->current->item.text : "");
+        ok = row->text != NULL;
     }
     guiUnlock();
     return ok;
@@ -533,8 +544,12 @@ static bool itemTriangleTakeRow(struct menu_item *curMenu, triangle_row_t *row)
 
 static bool itemTriangleSameRow(struct menu_item *curMenu, const triangle_row_t *row)
 {
-    triangle_row_t now;
-    return itemTriangleTakeRow(curMenu, &now) && now.id == row->id && strcmp(now.text, row->text) == 0;
+    guiLock();
+    guiExecDeferredOps();
+    const bool same = curMenu->current != NULL && !curMenu->current->item.isFolder && curMenu->current->item.id == row->id &&
+                      strcmp(curMenu->current->item.text != NULL ? curMenu->current->item.text : "", row->text) == 0;
+    guiUnlock();
+    return same;
 }
 
 void itemExecTriangle(struct menu_item *curMenu)
