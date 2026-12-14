@@ -1060,8 +1060,10 @@ static int fs_devctl(iop_file_t *fd, const char *name, int cmd, void *arg, unsig
         }
         // The volume's identity (RiptOPL): its boot sector's serial number with the FatFs type, cluster count and first
         // sector. Read from the device each time, so a stick swapped in the same unit answers its own serial.
+        // The buffer goes straight to the block driver, whose DMA wants it aligned: only MX4SIO bounces one that
+        // is not.
         case BDM_DEVCTL_VOLID: {
-            static BYTE boot[FF_MAX_SS];
+            static BYTE boot[FF_MAX_SS] __attribute__((aligned(64)));
             int vol = fs_driver_resolve_volume(fd->device->name, fd->unit);
             unsigned int *o = (unsigned int *)buf;
             if (vol < 0 || vol >= FATFS_FS_DRIVER_MOUNT_INFO_MAX || buf == NULL || buflen < 16) {
