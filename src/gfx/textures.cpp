@@ -1324,7 +1324,10 @@ static int texFindArt(GSTEXTURE *texture, const char *stem, bool caseInsensitive
         return ERR_BAD_FILE;
     if (texLoadAbortRequested())
         return ERR_LOAD_ABORTED;
-    return texLoad(texture, filePath);
+    const int result = texLoad(texture, filePath);
+    if (result == ERR_BAD_FILE)
+        artIndexNoteAbsent(filePath);
+    return result;
 }
 
 // OPL Manager names a background <key>_BG_00 and the screenshots <key>_SCR_00 and <key>_SCR_01, where OPL themes ask

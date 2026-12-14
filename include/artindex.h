@@ -51,6 +51,12 @@ int artIndexMayExist(const char *fullPath);
 // Same answer, using a completed listing only. Safe on the I/O worker and never starts a sweep.
 int artIndexMayExistCached(const char *fullPath);
 
+/* Tell the index that the device itself said fullPath is not there: an open that failed with "no such file",
+ * never one that failed for any other reason. MMCE is the one device that keeps this, because it is never
+ * listed: both questions above then answer 0 for that name until the card changes or everything is dropped.
+ * Safe from any thread; other devices' paths are ignored. */
+void artIndexNoteAbsent(const char *fullPath);
+
 /* RIPPS2 build 115 (akilluminati47): a picture by its path WITHOUT extension ("mass0:ART/SLUS_123.45_COV"),
  * in any letter case and as .png. 1 = found, and out holds the name the device
  * lists, which is what PFS needs since it minds letter case; 0 = definitely none (the listing was complete);

@@ -16,13 +16,16 @@ public:
     // 1 = this file may exist, probe it normally; 0 = definitely NOT there, skip the open.
     int mayExist(const char *fullPath);
     int mayExistCached(const char *fullPath);
+    // The device said fullPath is not there (its open, not a listing). Kept for MMCE only; any thread.
+    void noteAbsent(const char *fullPath);
     // A picture by its path WITHOUT extension, in any letter case, as .png.
     // 1 = found, its real path (as the device lists it) in out; 0 = definitely none; -1 = don't know.
     int findPicture(const char *stemPath, char *out, int outSize);
-    // Drop every cached listing; safe from any thread (marks the slots unusable, frees nothing).
+    // Drop every cached listing and every noted absence; safe from any thread (marks the slots unusable,
+    // frees nothing).
     void invalidate();
-    // Drop only the listings whose directory starts with prefix ("mass" = every BDM device); safe from
-    // any thread. NULL or "" drops everything, as invalidate().
+    // Drop only the listings whose directory starts with prefix ("mass" = every BDM device), or the noted
+    // absences ("mmce"); safe from any thread. NULL or "" drops everything, as invalidate().
     void invalidateDevice(const char *prefix);
     // Debug HUD: directories currently held, probes answered "absent", sweeps that failed.
     void debug(int *dirsHeld, unsigned int *absentAnswered, unsigned int *sweepsFailed);
@@ -47,6 +50,10 @@ private:
     static constexpr int kNamesMax = 128 * 1024;
     // Wall-clock cap for a single directory sweep so a huge/slow mount cannot stall the art worker.
     static constexpr unsigned int kMaxSweepMs = 1500;
+    // Names an MMCE card said are not there (noteAbsent), in sets of kAbsentWays; a full set gives up its
+    // oldest, which costs that name one more open. 16 KiB, for about 200 games with no art at all.
+    static constexpr int kAbsentSets = 512;
+    static constexpr int kAbsentWays = 4;
 
     struct Pic
     {
@@ -67,6 +74,8 @@ private:
 
     // Devices whose folders are never listed (SMB, UDPFS, MMCE): every probe is a direct open.
     static bool notIndexed(const char *path);
+    static unsigned long long hashPath(const char *path);
+    bool knownAbsent(const char *fullPath) const;
     // FNV-1a over the UPPERCASED name (case folding is not cosmetic -- see the .cpp).
     static unsigned int hashName(const char *s, size_t n = (size_t)-1);
     static int pictureExt(const char *name);
@@ -84,6 +93,8 @@ private:
 
     Dir slots_[kSlots] = {};
     int next_ = 0; // the slot to replace when none is empty; see build()
+    unsigned long long absent_[kAbsentSets][kAbsentWays] = {}; // hashPath of each name; 0 = free
+    unsigned char absentNext_[kAbsentSets] = {};               // the entry of each set to replace next
     unsigned int absentAnswered_ = 0;
     // Sweeps that could not list their directory. THE FIELD THAT WOULD HAVE CAUGHT THIS MODULE
     // BEING INERT: on its first hardware run the HUD read IX0/0 -- no directories held, no

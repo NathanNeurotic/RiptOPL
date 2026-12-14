@@ -43,6 +43,11 @@ int artIndexMayExistCached(const char *fullPath)
     return gArtIndex.mayExistCached(fullPath);
 }
 
+void artIndexNoteAbsent(const char *fullPath)
+{
+    gArtIndex.noteAbsent(fullPath);
+}
+
 int artIndexFindPicture(const char *stemPath, char *out, int outSize)
 {
     return gArtIndex.findPicture(stemPath, out, outSize);
@@ -420,12 +425,67 @@ bool ArtIndex::contains(const Dir &slot, unsigned int hash)
 // 123b39e, MMCE Games page): the art worker sat in one cover for ~35 s with no file opened, the HUD's
 // failed-sweep count then went 0 -> 1, and the covers loaded at once from direct opens (7-61 ms). A big
 // ART folder cannot be listed in any time a user will wait for, and a listing that ends in a timeout
-// answers nothing. A missing cover on MMCE is one open (1.2-1.5 s on that card, same recording), paid
-// once per cover: the art cache remembers the miss. The card's art lives on a FAT/exFAT SD card, whose name lookup
-// ignores letter case, so a direct open of "SLUS_123.45_COV.png" also finds "Slus_123.45_cov.PNG".
+// answers nothing. So a missing picture on MMCE is one open for each NAME it could have (1.2-1.5 s each on
+// that card, same recording): a game with no background and no screenshots is asked for six, with the OPL
+// Manager names. noteAbsent() is what makes each of them once per card. The card's art lives on a FAT/exFAT SD
+// card, whose name lookup ignores letter case, so a direct open of "SLUS_123.45_COV.png" also finds
+// "Slus_123.45_cov.PNG".
 bool ArtIndex::notIndexed(const char *path)
 {
     return strchr(path, '\\') != NULL || !strncmp(path, "smb", 3) || !strncmp(path, "udpfs", 5) || !strncmp(path, "mmce", 4);
+}
+
+// FNV-1a again, over the whole uppercased path and in 64 bits: unlike a listing's hash, which only ever sends a
+// probe to the device, a match here IS the answer, so two paths must not share one.
+unsigned long long ArtIndex::hashPath(const char *path)
+{
+    unsigned long long h = 14695981039346656037ULL;
+
+    for (; *path != '\0'; path++) {
+        unsigned char c = (unsigned char)*path;
+        if (c >= 'a' && c <= 'z')
+            c = (unsigned char)(c - 'a' + 'A');
+        h ^= c;
+        h *= 1099511628211ULL;
+    }
+
+    return h != 0 ? h : 1; // 0 marks a free entry
+}
+
+// No generation check, unlike build(): a sweep describes a folder as it was seconds ago, while this is the
+// answer of the one open that has just ended.
+void ArtIndex::noteAbsent(const char *fullPath)
+{
+    if (fullPath == NULL || strncmp(fullPath, "mmce", 4) != 0)
+        return;
+
+    const unsigned long long key = hashPath(fullPath);
+    const int set = (int)(key % kAbsentSets);
+    int way = 0;
+
+    DIntr();
+    while (way < kAbsentWays && absent_[set][way] != key)
+        way++;
+    if (way == kAbsentWays)
+        absent_[set][absentNext_[set]++ % kAbsentWays] = key;
+    EIntr();
+}
+
+bool ArtIndex::knownAbsent(const char *fullPath) const
+{
+    if (strncmp(fullPath, "mmce", 4) != 0)
+        return false;
+
+    const unsigned long long key = hashPath(fullPath);
+    const unsigned long long *set = absent_[key % kAbsentSets];
+    bool known = false;
+
+    DIntr();
+    for (int way = 0; way < kAbsentWays; way++)
+        known |= set[way] == key;
+    EIntr();
+
+    return known;
 }
 
 int ArtIndex::mayExist(const char *fullPath)
@@ -436,13 +496,20 @@ int ArtIndex::mayExist(const char *fullPath)
     if (fullPath == NULL || fullPath[0] == '\0')
         return 1;
 
+    const bool owner = ownerThread_ >= 0 && GetThreadId() == ownerThread_;
+
     // Devices this index never lists (see notIndexed): "uncertain; perform the real open", which can
-    // never declare existing art absent.
-    if (notIndexed(fullPath))
-        return 1;
+    // never declare existing art absent -- unless an MMCE card has already said this very file is not there.
+    // The art worker only: a theme load, on the GUI thread, always looks.
+    if (notIndexed(fullPath)) {
+        if (!owner || !knownAbsent(fullPath))
+            return 1;
+        absentAnswered_++;
+        return 0;
+    }
 
     // Not the owner thread: never touch the slots at all. See ownerThread_.
-    if (ownerThread_ < 0 || GetThreadId() != ownerThread_) {
+    if (!owner) {
         wrongThread_++; // HUD: if this climbs, confinement is rejecting the art worker itself
         return 1;
     }
@@ -475,7 +542,11 @@ int ArtIndex::mayExistCached(const char *fullPath)
 {
     char dir[kDirMax];
     const char *base;
-    if (fullPath == NULL || !splitPath(fullPath, dir, sizeof(dir), &base) || base[0] == '.')
+    if (fullPath == NULL)
+        return 1;
+    if (notIndexed(fullPath))
+        return !knownAbsent(fullPath); // never listed: only what an MMCE card itself said
+    if (!splitPath(fullPath, dir, sizeof(dir), &base) || base[0] == '.')
         return 1; // the directory sweep ignores dot-prefixed files
 
     const unsigned int hash = hashName(base);
@@ -561,6 +632,7 @@ void ArtIndex::invalidate()
         slots_[i].valid = 0;
         slots_[i].dir[0] = '\0';
     }
+    memset(absent_, 0, sizeof(absent_));
     EIntr();
 }
 
@@ -586,6 +658,8 @@ void ArtIndex::invalidateDevice(const char *prefix)
             slots_[i].dir[0] = '\0';
         }
     }
+    if (strncmp("mmce", prefix, n < 4 ? n : 4) == 0) // either slot's change forgets both slots' names
+        memset(absent_, 0, sizeof(absent_));
     EIntr();
 }
 

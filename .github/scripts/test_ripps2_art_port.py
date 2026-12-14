@@ -191,6 +191,48 @@ int main(void) {
     for (const char *path : bdm)
         assert(artIndexMayExist(path) == 0 && sweeps == listed + 1);
     assert(artIndexMayExist(hdd) == 0 && sweeps == listed + 2);
+
+    /* MMCE is never listed, but what the card itself said is not there is remembered, name by name. */
+    artIndexInvalidate();
+    const char *const gone = "mmce0:/ART/SLUS_000.00_BG.png";
+    const auto asks = [](const char *path) { return artIndexMayExist(path) == 1 && artIndexMayExistCached(path) == 1; };
+    const auto known = [](const char *path) { return artIndexMayExist(path) == 0 && artIndexMayExistCached(path) == 0; };
+    assert(asks(gone));
+    artIndexNoteAbsent(gone);
+    assert(known(gone) && known("mmce0:/ART/slus_000.00_bg.PNG"));      /* the card ignores letter case */
+    assert(asks("mmce1:/ART/SLUS_000.00_BG.png") && asks("mmce0:/ART/SLUS_000.00_COV.png"));
+    artIndexInvalidateDevice("mass");
+    assert(known(gone));                                                /* a USB hotplug says nothing about the card */
+    artIndexInvalidateDevice("mmce");
+    assert(asks(gone));                                                 /* a card came back: ask it again */
+    artIndexNoteAbsent(gone);
+    artIndexInvalidate();
+    assert(asks(gone));                                                 /* Refresh, or a settings apply */
+    /* Only there: the others answer from a listing, and a share answers one open fast. */
+    const char *const unkept[] = {"smb0:ART/NO.png", "udpfs:ART/NO.png", "NOPE/NO.png", nullptr};
+    for (const char *path : unkept) {
+        artIndexNoteAbsent(path);
+        assert(asks(path));
+    }
+    /* More names than it holds: the older ones are asked for again, and a name never noted is never "absent". */
+    char name[64];
+    int remembered = 0;
+    const int unlisted = sweeps;
+    for (int i = 0; i < 6000; i++) {
+        snprintf(name, sizeof(name), "mmce0:/ART/GAME_%04d_COV.png", i);
+        artIndexNoteAbsent(name);
+        assert(known(name));
+    }
+    for (int i = 0; i < 6000; i++) {
+        snprintf(name, sizeof(name), "mmce0:/ART/GAME_%04d_COV.png", i);
+        remembered += known(name);
+        snprintf(name, sizeof(name), "mmce0:/ART/OTHER_%04d_COV.png", i);
+        assert(asks(name));
+    }
+    assert(remembered >= 1500 && remembered < 6000 && sweeps == unlisted);
+    artIndexNoteAbsent(gone);
+    artIndexSetOwnerThread(8);
+    assert(artIndexMayExist(gone) == 1 && artIndexMayExistCached(gone) == 0); /* a theme load always looks */
     return 0;
 }
 ''')
@@ -211,9 +253,13 @@ with tempfile.TemporaryDirectory(prefix='ripps2-alias-') as temp:
 #define ART_PSBBN_SUFFIX "PSBBN"
 #define ERR_BAD_FILE -1
 #define ERR_LOAD_ABORTED -8
+#define ERR_FILE_IO -9
 #define LOG(...) ((void)0)
 struct GSTEXTURE {};
 static int findQueries, mayExistQueries, cachedQueries, opens;
+static int noted;
+static char notedPath[256];
+static void artIndexNoteAbsent(const char *path) { ++noted; strcpy(notedPath, path); }
 static int artIndexMayExistCached(const char *) { ++cachedQueries; return 1; }
 static char last[256];
 static int artIndexFindPicture(const char *, char *, int) { ++findQueries; return -1; }
@@ -222,7 +268,7 @@ static bool texLoadAbortRequested() { return false; }
 static int texLoad(GSTEXTURE *, const char *path) {
     ++opens;
     strcpy(last, path);
-    return strstr(path, "_BG.png") ? ERR_BAD_FILE : 0;
+    return strstr(path, "_BG.png") ? ERR_BAD_FILE : strstr(path, "_LGO.png") ? ERR_FILE_IO : 0;
 }
 ''' + alias + function(tex, 'static int texFindArt(') + function(tex, 'int texDiscoverArt(') + r'''
 static const char *a(const char *stem) { static char out[256]; return texArtAlias(stem, out, sizeof(out)) ? out : ""; }
@@ -245,9 +291,14 @@ int main(void) {
     assert(opens == 10 && mayExistQueries == 6);
     assert(!texDiscoverArt(nullptr, "mmce0:ART/ID_BG") && !strcmp(last, "mmce0:ART/ID_BG_00.png"));
     assert(opens == 12 && findQueries == 1 && cachedQueries == 4);
+    /* The name that is not there is reported; the one that was found, and a busy card's failed read, are not. */
+    noted = 0;
+    assert(!texDiscoverArt(nullptr, "mmce0:ART/ID_BG"));
+    assert(noted == 1 && !strcmp(notedPath, "mmce0:ART/ID_BG.png"));
+    assert(texDiscoverArt(nullptr, "mmce0:ART/ID_LGO") == ERR_FILE_IO && noted == 1);
     /* A cold icon is list-row art like a cover: it asks the cached index and never builds it. */
     assert(!texDiscoverArt(nullptr, "mass2:ART/ID_ICO"));
-    assert(opens == 13 && mayExistQueries == 8 && cachedQueries == 5 && !strcmp(last, "mass2:ART/ID_ICO.png"));
+    assert(opens == 16 && mayExistQueries == 11 && cachedQueries == 5 && !strcmp(last, "mass2:ART/ID_ICO.png"));
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG"), "mass0:ART/SLUS_123.45_BG_00"));
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG_00"), "mass0:ART/SLUS_123.45_BG"));
     assert(!strcmp(a("pfs0:ART/SLUS_123.45_SCR"), "pfs0:ART/SLUS_123.45_SCR_00"));

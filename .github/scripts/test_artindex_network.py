@@ -16,11 +16,14 @@ for needle, why in (("strchr(path, '\\\\') != NULL", 'SMB backslash paths'), ('!
                     ('!strncmp(path, "udpfs", 5)', 'UDPFS'), ('!strncmp(path, "mmce", 4)', 'MMCE')):
     assert needle in helper, why + ' art must bypass the directory index'
 
-# Both lookups must ask before any slot is built (opendir/readdir on the share or over SIO2).
-for signature, arg in (('int ArtIndex::mayExist(const char *fullPath)', 'fullPath'),
-                       ('int ArtIndex::findPicture(const char *stemPath, char *out, int outSize)', 'stemPath')):
+# Every lookup must ask, and answer, before any slot is looked up or built (opendir/readdir on the share or over
+# SIO2). mayExist may answer "absent" there only from what an MMCE card itself said (noteAbsent).
+for signature, arg, slot in (('int ArtIndex::mayExist(const char *fullPath)', 'fullPath', ' slotFor('),
+                             ('int ArtIndex::mayExistCached(const char *fullPath)', 'fullPath', 'cachedSlotFor('),
+                             ('int ArtIndex::findPicture(const char *stemPath, char *out, int outSize)', 'stemPath', ' slotFor(')):
     body = body_of(signature)
-    guard = re.search(r'if \(notIndexed\(' + arg + r'\)\)\n\s*return -?1;', body)
+    guard = re.search(r'    if \(notIndexed\(' + arg + r'\)\)(?:\n\s*return [^;]+;| \{\n(?:.*\n)*?        return 0;\n    \})', body)
     assert guard, signature + ': device guard missing'
-    assert body.index(guard.group(0)) < body.index('slotFor('), 'guard must precede the directory sweep'
+    assert body.index(guard.group(0)) < body.index(slot), 'guard must precede the directory sweep'
+    assert 'return 0' not in guard.group(0) or '!knownAbsent(' + arg + ')' in guard.group(0), signature + ': unasked "absent"'
 print('PASS: SMB, UDPFS and MMCE art bypass the directory index')
