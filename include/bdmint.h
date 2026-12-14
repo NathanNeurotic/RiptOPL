@@ -23,6 +23,7 @@ void bdmLoadBlockDeviceModules(void);
 int bdmLoadOptionalModule(const char *name, void *module, int moduleSize);
 void bdmLogIdentityDiagnosticLive(const char *event, item_list_t *itemList, const config_set_t *configSet);
 int bdmTransportEnabled(int bdmDeviceType);
+int bdmPageWithheld(int bdmDeviceType);
 int bdmWaitForDevice(int deviceId, u32 timeoutMs);
 extern int hddModLoaded;
 extern int iLinkManModLoaded;

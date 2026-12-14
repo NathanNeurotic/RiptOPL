@@ -358,7 +358,7 @@ int bdmUpdateDeviceData(item_list_t *itemList)
         // All Games dropped this slot's rows when its page hid, and this pass rebuilds nothing, so
         // ask for the one list again (one FAV rebuild, from the rows this slot already holds). Not for a
         // transport switched Off: the next poll hides this page again, and its rows must not rejoin.
-        if (gAllGames && bdmTransportEnabled(pDeviceData->bdmDeviceType) != 0)
+        if (gAllGames && !bdmPageWithheld(pDeviceData->bdmDeviceType))
             loadFavourites();
         pDeviceData->bdmMissCount = 0;
         // The one thing re-read: another server may now answer in this network slot, so its
@@ -444,22 +444,11 @@ int bdmUpdateDeviceData(item_list_t *itemList)
         // boot-resolver escalation or a BDMA-equip force-load, with BDM HDD OFF) flashes its tab,
         // plays the connect sound and folder-writes the device on every BdmGeneration bump. Identity
         // stays populated above: the BDMA equip and the device pickers read it through
-        // bdmGetDeviceSlotsByType/bdmReadDeviceIdentity independent of page visibility.
-        if (bdmTransportEnabled(pDeviceData->bdmDeviceType) == 0) {
-            LOG("bdmUpdateDeviceData: device %d is %s-backed but that transport is disabled; not publishing\n",
+        // bdmGetDeviceSlotsByType/bdmReadDeviceIdentity independent of page visibility. Switching it on
+        // again publishes it through here: nothing was read from it yet (bdmULSizePrev above).
+        if (bdmPageWithheld(pDeviceData->bdmDeviceType)) {
+            LOG("bdmUpdateDeviceData: device %d is %s-backed and that transport, or BDM, is Off; not publishing\n",
                 itemList->mode, pDeviceData->bdmDriver);
-            fileXioDclose(dir);
-            return 0;
-        }
-
-        // An EXPLICIT BDM = Off is only overridden by the UDPBD and opted-in CF floors
-        // (bdmEffectiveStartMode) so those sources can publish THEIR tabs -- every other transport's
-        // page stays hidden exactly as the user asked (their sticks would otherwise resurface with
-        // the dialog still showing "Off").
-        if (gBDMStartMode == START_MODE_DISABLED && pDeviceData->bdmDeviceType != BDM_TYPE_UDPBD &&
-            !(pDeviceData->bdmDeviceType == BDM_TYPE_PCCF && gEnablePCCF)) {
-            LOG("bdmUpdateDeviceData: device %d withheld -- BDM is explicitly Off\n",
-                itemList->mode);
             fileXioDclose(dir);
             return 0;
         }

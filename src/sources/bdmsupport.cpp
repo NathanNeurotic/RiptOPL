@@ -1827,6 +1827,16 @@ int bdmTransportEnabled(int bdmDeviceType)
     }
 }
 
+// Whether a mounted device of this type gets no page: its transport is switched off, or BDM is. UDPBD and an
+// opted-in CF card keep BDM running under an explicit Off (bdmEffectiveStartMode), but only so that THEIR tabs can
+// exist: every other page stays hidden exactly as the user asked.
+int bdmPageWithheld(int bdmDeviceType)
+{
+    if (bdmTransportEnabled(bdmDeviceType) == 0)
+        return 1;
+    return gBDMStartMode == START_MODE_DISABLED && bdmDeviceType != BDM_TYPE_UDPBD && bdmDeviceType != BDM_TYPE_PCCF;
+}
+
 // Once per rise in the number of refused drives: plugging one in says why it will not appear, and
 // unplugging it re-arms the message (and withdraws it if it has not been shown yet).
 void BdmSupport::reportUnsupportedDrives()
@@ -1893,7 +1903,7 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     opl_io_module_t *pOwner = (opl_io_module_t *)itemList->owner;
     if (pDeviceData->connectScanPending) {
         pDeviceData->connectScanPending = 0;
-        if (pOwner && pOwner->menuItem.visible && bdmTransportEnabled(pDeviceData->bdmDeviceType) && bdmModeMountedRoot(itemList->mode)) {
+        if (pOwner && pOwner->menuItem.visible && !bdmPageWithheld(pDeviceData->bdmDeviceType) && bdmModeMountedRoot(itemList->mode)) {
             if ((unsigned int)pDeviceData->bdmDeviceTick != BdmGeneration || pDeviceData->bdmMissCount) {
                 pDeviceData->bdmDeviceTick = BdmGeneration;
                 result = bdmUpdateDeviceData(itemList);
@@ -1924,7 +1934,7 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     // to off for a bdm device we want to hide the menu even though the drivers are still loaded and the device is being detected by bdm.
     if (pOwner != NULL && pOwner->menuItem.visible == 1) {
         // If the device page is visible but the device support is not enabled, hide the device page.
-        if (bdmTransportEnabled(pDeviceData->bdmDeviceType) == 0) {
+        if (bdmPageWithheld(pDeviceData->bdmDeviceType)) {
             pOwner->menuItem.visible = 0;
             host::app().moduleUpdateMenu(itemList->mode, 0, 0);
             // All Games may have gathered this page's rows while it was still shown (a Game Sources
@@ -2097,6 +2107,7 @@ int BdmSource::update(item_list_t *itemList)
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
     int view = host::library().listViewActive(itemList);
     int result = 0;
+    bool rowsReplaced = false;
     // The generation these reads belong to: a device event while they block must not date them later.
     const unsigned int scanGeneration = BdmGeneration;
 
@@ -2120,19 +2131,22 @@ int BdmSource::update(item_list_t *itemList)
         // POPSTARTER resets the IOP and cannot restore that network block device, while Ember keeps
         // the live mount. A listed row must never be a title this transport cannot launch.
         bdmScanStage(itemList->mode, 1);
+        const int rowsBefore = pDeviceData->bdmPs1GameCount;
         int r = ps1ReadCachedList(ps1Prefix, &pDeviceData->bdmPs1Games, pDeviceData->bdmPs1GameCount,
                                   itemList->mode, pDeviceData->bdmDeviceType,
                                   (itemList->flags & MODE_FLAG_READ_ONLY) != 0,
                                   pDeviceData->bdmDeviceType == BDM_TYPE_UDPBD);
         scanSystem = 0;
-        if (r >= 0) // r < 0: transient scan failure -> keep THIS view's last-good (empty if never scanned)
+        if (r >= 0) { // r < 0: transient scan failure -> keep THIS view's last-good (empty if never scanned)
             pDeviceData->bdmPs1GameCount = r;
+            rowsReplaced = true;
+        }
         // UDPBD scans Ember alone; ignore the union scanner's previous-device retry flag.
         pDeviceData->ps1ScanFailed = r < 0 || (pDeviceData->bdmDeviceType != BDM_TYPE_UDPBD && ps1GameListNeedsRetry());
         pDeviceData->ps1Scanned = !pDeviceData->ps1ScanFailed;
         // A failed or partial read may keep rows from before (another device's, after a swap): date the list
-        // only when it was read whole, or when it holds no rows at all.
-        if ((!pDeviceData->ps1ScanFailed || pDeviceData->bdmPs1GameCount == 0) && !pDeviceData->identityPending)
+        // only when it was read whole, or when it held no rows to keep.
+        if ((!pDeviceData->ps1ScanFailed || rowsBefore == 0) && !pDeviceData->identityPending)
             pDeviceData->ps1RowsGeneration = scanGeneration + 1;
         if (!pDeviceData->ps1ScanFailed)
             pDeviceData->ps1ScanRetries = 0;
@@ -2156,8 +2170,10 @@ int BdmSource::update(item_list_t *itemList)
         sbReadList(&pDeviceData->bdmGames, pDeviceData->bdmPrefix, sub, &size, &pDeviceData->bdmGameCount);
         sbListCacheReadOnly = 0;
         pDeviceData->ps2Scanned = size != -2;
-        if (pDeviceData->ps2Scanned)
+        if (pDeviceData->ps2Scanned) {
             pDeviceData->bdmULSizePrev = size;
+            rowsReplaced = true;
+        }
         // sbReadList keeps the previous rows when it fails: date the list only when it was read, or is empty.
         if ((pDeviceData->ps2Scanned || pDeviceData->bdmGameCount == 0) && !pDeviceData->identityPending)
             pDeviceData->ps2RowsGeneration = scanGeneration + 1;
@@ -2172,6 +2188,12 @@ int BdmSource::update(item_list_t *itemList)
         result += pDeviceData->bdmGameCount;
     // A list this pass did not read (a PS1-only retry skips CD/DVD; a reused list) keeps its own date: rows a
     // failed read kept stay undated after a device change, so a later pass cannot vouch for them.
+    //
+    // Rows read while the slot's identity is unproven (Menu > Refresh reads without a probe) may be another
+    // volume's, and their list still carries the old date. The volume the slot was identified as must not confirm
+    // them when it answers again, so it is forgotten: the next answer identifies the slot and reads the rows anew.
+    if (rowsReplaced && pDeviceData->identityPending)
+        pDeviceData->volumeId = BDM_VOLUME_ID_UNKNOWN;
     return result;
 }
 

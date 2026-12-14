@@ -13,10 +13,11 @@ for this: a slow card's library is never walked in the probe.
 
 A device whose transport is switched off is identified but not published. The list the slot still holds is the
 old volume's, so it must not come back with the page: not on the next probe, and not when the transport is
-switched on.
+switched on. The same goes for BDM set to Off while UDPBD keeps it running.
 
-This compiles the real bdmVolumeId and bdmUpdateDeviceData from src/sources/bdmdevices.cpp against a scripted
-mass0:, and checks the event handler bumps the counter only on an unmount.
+This compiles the real bdmVolumeId and bdmUpdateDeviceData from src/sources/bdmdevices.cpp and bdmPageWithheld from
+src/sources/bdmsupport.cpp against a scripted mass0:, and checks the event handler bumps the counter only on an
+unmount.
 """
 import re
 import subprocess
@@ -41,6 +42,7 @@ def function_text(source, signature):
 
 update = function_text(DEVICES, 'int bdmUpdateDeviceData(item_list_t *itemList)')
 update = re.sub(r'#ifdef __DEBUG.*?#endif', '', update, flags=re.S)
+withheld = function_text(SUPPORT, 'int bdmPageWithheld(int bdmDeviceType)')
 fingerprint = function_text(DEVICES, 'unsigned int bdmVolumeId(int mode)')
 if 'fileXioDopen' in fingerprint or 'fileXioDread' in fingerprint:
     failures.append('bdmVolumeId must not walk folders')
@@ -122,6 +124,7 @@ static App a; static Library l;
 App &app() { return a; }
 Library &library() { return l; }
 }
+@WITHHELD@
 @FINGERPRINT@
 @UPDATE@
 static void stick(unsigned int serial, unsigned int clusters) { volume[0] = serial; volume[2] = clusters; }
@@ -211,13 +214,36 @@ int main() {
     assert(later == 0 && owner.menuItem.visible == 0); // nor on any later probe
     usbEnabled = true;
     assert(bdmUpdateDeviceData(&list) == 1 && owner.menuItem.visible == 1); // published now: the caller reads its list
+    assert(!data.identityPending); // ...and may save to it again
+
+    // The same with BDM set to Off and UDPBD on: the poll has hidden the page (bdmPageWithheld) when the stick in
+    // its slot is swapped. Whose stick it is gets settled when BDM is switched on again.
+    data.bdmULSizePrev = 0;
+    gBDMStartMode = START_MODE_DISABLED;
+    owner.menuItem.visible = 0;
+    ++BdmUnmountSeq;
+    stick(0xFFFF0006u, 4000);
+    for (int probes = 0; probes < 3; probes++)
+        assert(bdmUpdateDeviceData(&list) == 0 && owner.menuItem.visible == 0);
+    gBDMStartMode = START_MODE_AUTO;
+    assert(bdmUpdateDeviceData(&list) == 1 && owner.menuItem.visible == 1 && !data.identityPending);
+
+    // Rows were read while the slot's identity was unproven: the caller forgot the volume it was identified as
+    // (BdmSource::update), so even that one is identified again instead of confirming them.
+    data.bdmULSizePrev = 0;
+    ++BdmUnmountSeq;
+    volIdFails = true;
+    assert(bdmUpdateDeviceData(&list) == 0 && data.identityPending);
+    data.volumeId = BDM_VOLUME_ID_UNKNOWN;
+    volIdFails = false;
+    assert(bdmUpdateDeviceData(&list) == 1 && !data.identityPending);
     std::puts("ok");
 }
 '''
 
 if not failures:
     program = (PROGRAM
-               .replace('@FINGERPRINT@', fingerprint).replace('@UPDATE@', update))
+               .replace('@WITHHELD@', withheld).replace('@FINGERPRINT@', fingerprint).replace('@UPDATE@', update))
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / 'swap.cpp'
         exe = Path(tmp) / 'swap'

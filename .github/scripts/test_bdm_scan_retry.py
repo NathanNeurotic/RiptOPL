@@ -51,7 +51,8 @@ def function_text(signature):
 
 
 # The two are BdmSource members now; the harness stubs were written for free functions, so rename the extracted text.
-functions = (function_text('static int bdmPrepareLibrary(') +
+functions = (function_text('int bdmPageWithheld(') +
+             function_text('static int bdmPrepareLibrary(') +
              function_text('int BdmSource::needsUpdate(').replace('int BdmSource::needsUpdate(', 'static int bdmNeedsUpdate(', 1) +
              function_text('int BdmSource::update(').replace('int BdmSource::update(', 'static int bdmUpdateGameList(', 1))
 
@@ -143,6 +144,9 @@ static char lastMessagePath[64];
 static int bdmEffectiveStartMode(void) { return START_MODE_AUTO; }
 static void bdmReportUnsupportedDrives(void) {}
 static int bdmTransportEnabled(int type) { (void)type; return 1; }
+static int gBDMStartMode = START_MODE_AUTO; /* as saved; bdmEffectiveStartMode floors it */
+#define BDM_VOLUME_ID_UNKNOWN 0u
+#define VOLUME_A 7u
 static void moduleUpdateMenu(int mode, int a, int b) { (void)mode; (void)a; (void)b; }
 static int gAllGames;
 static void loadFavourites(void) {}
@@ -168,8 +172,12 @@ static int bdmUpdateDeviceData(item_list_t *itemList)
     (void)itemList;
     int r = deviceCalls < deviceResultCount ? deviceResults[deviceCalls] : 0;
     deviceCalls++;
-    if (identityRecovers) { /* the identity check reads the volume again and finds it unchanged */
-        ((bdm_device_data_t *)itemList->priv)->identityPending = 0;
+    if (identityRecovers) { /* the identity check reads the volume again: A, the one the slot was identified as */
+        bdm_device_data_t *d = (bdm_device_data_t *)itemList->priv;
+        if (d->volumeId != VOLUME_A) /* ...unless the slot no longer says so: identified again */
+            r = 1;
+        d->volumeId = VOLUME_A;
+        d->identityPending = 0;
         identityRecovers = 0;
     }
     if (r == 1) {
@@ -234,6 +242,7 @@ static void reset(void)
     dev.bdmULSizePrev = -2;
     dev.bdmDeviceType = BDM_TYPE_USB;
     dev.bdmDeviceTick = (unsigned int)-1;
+    dev.volumeId = VOLUME_A;
     owner.menuItem.visible = 0;
     mountedRoot = NULL;
     view = LIB_VIEW_ISO;
@@ -597,10 +606,91 @@ static void keptRowsStayUndated(void)
     CHECK(dev.ps2RowsGeneration == 0, "the PS1 retry dated PS2 rows it never read (%u)", dev.ps2RowsGeneration);
 }
 
+/* A page refreshed while its slot's identity is unproven shows whatever stick is in there. The one the slot was
+ * identified as must not vouch for those rows when it answers again: they are read again first. */
+static void rowsReadWhilePendingAreReadAgain(void)
+{
+    for (int ps1 = 0; ps1 < 2; ps1++) {
+        reset();
+        scanFails = 0;
+        view = ps1 ? LIB_VIEW_PS1 : LIB_VIEW_ISO;
+        ps1Result = 1;
+        connectDevice();
+        BdmGeneration++;
+        dev.identityPending = 1; /* A is out, and the stick in its place cannot say who it is yet */
+        dirty = 1;               /* Menu > Refresh reads that stick without a probe */
+        pass();
+        const int before = scans + ps1Scans;
+        identityRecovers = 1; /* A is back before the other one could be asked */
+        pass();
+        CHECK(scans + ps1Scans == before + 1, "view %d: the other stick's rows were confirmed as A's", view);
+        const unsigned int dated = ps1 ? dev.ps1RowsGeneration : dev.ps2RowsGeneration;
+        CHECK(dated == BdmGeneration + 1, "view %d: rows read again dated %u, want %u", view, dated, BdmGeneration + 1);
+    }
+    /* A refresh that could read nothing kept A's rows: A confirms them without another scan. */
+    for (int ps1 = 0; ps1 < 2; ps1++) {
+        reset();
+        scanFails = 0;
+        view = ps1 ? LIB_VIEW_PS1 : LIB_VIEW_ISO;
+        ps1Result = 1;
+        connectDevice();
+        BdmGeneration++;
+        dev.identityPending = 1;
+        scanFails = 1;
+        ps1Result = -1;
+        dev.bdmGameCount = 1;
+        dirty = 1;
+        pass();
+        const int before = scans + ps1Scans;
+        identityRecovers = 1;
+        dev.ps1ScanRetries = BDM_PS1_SCAN_RETRY_MAX; /* the PS1 retry is another matter */
+        pass();
+        const unsigned int dated = ps1 ? dev.ps1RowsGeneration : dev.ps2RowsGeneration;
+        CHECK(scans + ps1Scans == before && dated == BdmGeneration + 1, "view %d: A's own rows: %d more scans, date %u, want 0 and %u",
+              view, scans + ps1Scans - before, dated, BdmGeneration + 1);
+    }
+}
+
+/* POPS or EMBER cannot be read and the other one can: the rows are this stick's when the slot held none before. */
+static void partialFirstReadIsDated(void)
+{
+    reset();
+    scanFails = 0;
+    view = LIB_VIEW_MIXED;
+    ps1Result = 2;
+    ps1Incomplete = 1;
+    connectDevice();
+    CHECK(dev.ps1ScanFailed && dev.ps1RowsGeneration == BdmGeneration + 1, "first partial PS1 read: date %u, want %u",
+          dev.ps1RowsGeneration, BdmGeneration + 1);
+    pass(); /* the retry is partial again: the same rows, the same date */
+    CHECK(dev.ps1RowsGeneration == BdmGeneration + 1, "a partial retry took the date away (%u)", dev.ps1RowsGeneration);
+}
+
+/* BDM explicitly Off while UDPBD keeps it running (bdmEffectiveStartMode): only UDPBD's page stays. */
+static void offHidesEveryOtherPage(void)
+{
+    const int types[] = {BDM_TYPE_USB, BDM_TYPE_UDPBD, BDM_TYPE_PCCF};
+    for (int i = 0; i < 3; i++) {
+        reset();
+        scanFails = 0;
+        connectDevice();
+        dev.bdmDeviceType = types[i];
+        pass();
+        CHECK(owner.menuItem.visible, "type %d: the page went without a reason", types[i]);
+        gBDMStartMode = START_MODE_DISABLED;
+        pass();
+        CHECK(owner.menuItem.visible == (types[i] != BDM_TYPE_USB), "type %d with BDM Off: visible %d", types[i], owner.menuItem.visible);
+        gBDMStartMode = START_MODE_AUTO;
+    }
+}
+
 int main(void)
 {
     rowsStampFollowsPublishedRows();
     keptRowsStayUndated();
+    rowsReadWhilePendingAreReadAgain();
+    partialFirstReadIsDated();
+    offHidesEveryOtherPage();
     batchedConnect();
     failedScanRunsOnce();
     failedScanSaysWhere();
