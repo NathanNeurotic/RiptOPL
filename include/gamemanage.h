@@ -14,6 +14,11 @@ extern int gShowHidden; // Settings: list hidden games anyway, so they can be sh
 void hiddenInit(void);
 // 1 when the source's mode and mount can keep a hidden.txt list.
 int hiddenHasPrefix(item_list_t *source);
+// The prefix the source keeps hidden.txt in, copied to out; 0 when it keeps none. No I/O.
+int hiddenPrefixOf(item_list_t *source, char *out, int size);
+// The number of hidden games in the list already read for this source, or -1 when none is held. No I/O,
+// so the GUI thread may ask while building a menu.
+int hiddenCachedCount(item_list_t *source);
 // The source's list was read again (I/O thread): read its hidden list again too. source is the
 // real list (a module's support), never a proxy copy.
 void hiddenReload(item_list_t *source);
@@ -30,7 +35,8 @@ typedef struct
     unsigned char hidden;
 } hidden_entry_t;
 
-// Copy the source's hidden entries (loading if needed). Returns copied count (>= 0), or -1 if no list.
+// Copy the source's hidden entries (loading if needed). Returns copied count (>= 0), -1 if the source
+// keeps no list, or -2 if the list could not be read (never shown as an empty list).
 int hiddenCopyEntries(item_list_t *source, hidden_entry_t *out, int maxCount);
 // Reload hidden.txt, apply all hide/unhide changes in memory, and write once with rollback on failure.
 // Returns 1 saved, 0 read/write error, -1 if the source keeps no list.

@@ -130,6 +130,43 @@ int main(void)
     batch[0].hidden = 1; batch[1].hidden = 0;
     assert(hiddenApplyChanges(&dev, batch, 2) == 1);
     assert(hiddenHas(&dev, 0, "Alpha") && !hiddenHas(&dev, 1, "Beta"));
+    assert(hiddenCachedCount(&dev) == 1 && hiddenCachedCount(&net) == -1);
+
+    /* 1c. A list that cannot be read is never taken for an empty one: nothing is written over it, and the
+     * list already held stays. (A directory in its place opens, then fails to read.) */
+    assert(rename("dev/hidden.txt", "dev/hidden.keep") == 0 && mkdir("dev/hidden.txt", 0777) == 0);
+    assert(hiddenCopyEntries(&dev, snapshot, 8) == 1);   /* cached: no read */
+    hiddenReload(&dev);                                  /* the read fails */
+    assert(hiddenHas(&dev, 0, "Alpha"));
+    hidden_entry_t one[1] = {};
+    strcpy(one[0].name, "Gamma"); one[0].hidden = 1;
+    assert(hiddenApplyChanges(&dev, one, 1) == 0 && hiddenSet(&dev, 0, "Gamma", 1) == 0);
+    assert(rmdir("dev/hidden.txt") == 0 && rename("dev/hidden.keep", "dev/hidden.txt") == 0);
+    assert(!strcmp(slurp("dev/hidden.txt"), "0\tAlpha\n"));
+    hiddenReload(&dev);
+    assert(hiddenHas(&dev, 0, "Alpha") && !hiddenHas(&dev, 0, "Gamma"));
+
+    /* 1d. A full list swaps one game for another in one save: removals are applied first. */
+    f = fopen("dev/hidden.txt", "w");
+    for (int i = 0; i < HIDDEN_MAX; i++)
+        fprintf(f, "0\tG%03d\n", i);
+    fclose(f);
+    hiddenReload(&dev);
+    hidden_entry_t swap[2] = {};
+    strcpy(swap[0].name, "A-New"); swap[0].hidden = 1;  /* sorted first, as the manager sends it */
+    strcpy(swap[1].name, "G511"); swap[1].hidden = 0;
+    assert(hiddenApplyChanges(&dev, swap, 2) == 1 && hiddenHas(&dev, 0, "A-New") && !hiddenHas(&dev, 0, "G511"));
+    /* One more than HIDDEN_MAX in the file: readable, never written back (the extra name would be lost). */
+    f = fopen("dev/hidden.txt", "a");
+    fputs("0\tExtra\n", f);
+    fclose(f);
+    hiddenReload(&dev);
+    assert(hiddenHas(&dev, 0, "G000") && hiddenSet(&dev, 0, "G000", 0) == 0 && hiddenHas(&dev, 0, "G000"));
+    f = fopen("dev/hidden.txt", "w");
+    fputs("0\tAlpha\n", f);
+    fclose(f);
+    hiddenReload(&dev);
+    assert(hiddenHas(&dev, 0, "Alpha") && hiddenCachedCount(&dev) == 1);
 
     /* 2. rows */
     item_list_t *src;

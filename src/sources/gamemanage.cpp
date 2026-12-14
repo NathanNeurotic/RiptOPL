@@ -35,8 +35,11 @@ typedef struct
 {
     char prefix[160]; // the prefix the list was read from; another prefix reads it again
     int loaded, count;
+    int complete; // 0: the file held more than HIDDEN_MAX names, or one could not be kept; never written back
     char *names[HIDDEN_MAX];
     unsigned char ps1[HIDDEN_MAX];
+    char *raw;  // the bytes the file holds now, as last read or written; NULL/0 = no file
+    int rawLen; // a failed write puts these back, so a cut write cannot leave the list short on disk
 } hidden_list_t;
 
 static hidden_list_t hiddenLists[MODE_COUNT];
@@ -88,10 +91,111 @@ static int hiddenAppend(hidden_list_t *list, int ps1, const char *name)
     return 1;
 }
 
-// (with the lock held)
+// Largest hidden.txt this reads: HIDDEN_MAX lines of "0<tab>name\n".
+constexpr int HIDDEN_FILE_MAX = HIDDEN_MAX * (HIDDEN_NAME_MAX + 3);
+
+static bool hiddenOpenFailureIsAbsent(const char *path, int err)
+{
+    // Device first: on mass, errno 2 is FatFs FR_INT_ERR, not ENOENT (configOpenFailureIsAbsent's rule).
+    return !strncmp(path, "mass", 4) ? (err == 4 || err == 5 || err == 6) : (err == ENOENT);
+}
+
+// The whole file in one buffer. 1 = read (*buf may be NULL when it is empty), 0 = there is no such file,
+// -1 = an I/O error or a read that stopped short. The size comes from SEEK_END where the device has it:
+// BDM's FAT driver reports some f_read errors as 0 bytes, which a read loop alone takes for the end of
+// the file. mmceman has no SEEK_END; there a short read is the end of the file (its guarantee, see
+// texStageExternalFileIntoMemory).
+static int hiddenReadFile(const char *path, char **buf, int *len)
+{
+    *buf = NULL;
+    *len = 0;
+    errno = 0;
+    int fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return hiddenOpenFailureIsAbsent(path, errno) ? 0 : -1;
+
+    int size = lseek(fd, 0, SEEK_END);
+    if (size >= 0 && lseek(fd, 0, SEEK_SET) != 0) {
+        close(fd);
+        return -1;
+    }
+    if (size > HIDDEN_FILE_MAX) {
+        close(fd);
+        return -1;
+    }
+    const int capacity = size >= 0 ? size : HIDDEN_FILE_MAX;
+    char *data = capacity > 0 ? static_cast<char *>(malloc(capacity)) : NULL;
+    if (capacity > 0 && data == NULL) {
+        close(fd);
+        return -1;
+    }
+    int total = 0, failed = 0;
+    while (total < capacity) {
+        int want = capacity - total;
+        if (want > 4096)
+            want = 4096;
+        int got = read(fd, data + total, want);
+        if (got < 0) {
+            failed = 1;
+            break;
+        }
+        total += got;
+        if (got < want)
+            break;
+    }
+    if (size < 0 && total == capacity)
+        failed = 1; // no size to check against and the cap was reached: the file is bigger than any we write
+    if (size >= 0 && total != size)
+        failed = 1;
+    if (close(fd) < 0)
+        failed = 1;
+    if (failed) {
+        free(data);
+        return -1;
+    }
+    if (total == 0) {
+        free(data);
+        data = NULL;
+    }
+    *buf = data;
+    *len = total;
+    return 1;
+}
+
+static void hiddenParse(hidden_list_t *list, const char *data, int len)
+{
+    char line[HIDDEN_NAME_MAX + 8];
+    int at = 0;
+    list->complete = 1;
+    while (at < len) {
+        int end = at;
+        while (end < len && data[end] != '\n')
+            end++;
+        int n = end - at;
+        while (n > 0 && data[at + n - 1] == '\r')
+            n--;
+        if (n >= (int)sizeof(line)) {
+            list->complete = 0; // a name longer than any this writes: keep the file as it is
+        } else {
+            memcpy(line, data + at, n);
+            line[n] = '\0';
+            // "0<tab>name" or "1<tab>name"; a bare name is a PS2 game, '#' starts a comment
+            if (line[0] != '\0' && line[0] != '#') {
+                const bool tagged = (line[0] == '0' || line[0] == '1') && line[1] == '\t';
+                if (!hiddenAppend(list, tagged && line[0] == '1', tagged ? line + 2 : line) && (tagged ? line[2] : line[0]) != '\0')
+                    list->complete = 0;
+            }
+        }
+        at = end + 1;
+    }
+}
+
+// (with the lock held) The source's list, read again when force is set or the prefix changed. On an I/O
+// error the list already held is kept as it was and NULL comes back with *ioError set: a list that
+// could not be read is never taken for an empty one, so a later write cannot drop what it held.
 static hidden_list_t *hiddenLoad(item_list_t *source, int force, int *ioError = NULL)
 {
-    char prefix[160], path[200], line[HIDDEN_NAME_MAX + 8];
+    char prefix[160], path[200];
     hidden_list_t *list = &hiddenLists[source->mode];
 
     if (ioError != NULL)
@@ -99,6 +203,9 @@ static hidden_list_t *hiddenLoad(item_list_t *source, int force, int *ioError = 
 
     if (hiddenPrefix(source, prefix, sizeof(prefix)) == NULL) {
         hiddenClear(list);
+        free(list->raw);
+        list->raw = NULL;
+        list->rawLen = 0;
         list->loaded = 0;
         return NULL;
     }
@@ -106,38 +213,24 @@ static hidden_list_t *hiddenLoad(item_list_t *source, int force, int *ioError = 
         return list;
 
     snprintf(path, sizeof(path), "%s%s", prefix, HIDDEN_FILE);
-    errno = 0;
-    FILE *f = fopen(path, "r");
-    if (f == NULL) {
-        // Device first: on mass, errno 2 is FatFs FR_INT_ERR, not ENOENT (configOpenFailureIsAbsent's rule).
-        const bool absent = !strncmp(prefix, "mass", 4) ? (errno == 4 || errno == 5 || errno == 6) : (errno == ENOENT);
-        if (!absent) {
-            if (ioError != NULL)
-                *ioError = 1;
-            return NULL;
-        }
-        hiddenClear(list);
-        snprintf(list->prefix, sizeof(list->prefix), "%s", prefix);
-        list->loaded = 1;
-        return list;
+    char *data = NULL;
+    int len = 0;
+    const int read = hiddenReadFile(path, &data, &len);
+    if (read < 0) {
+        if (ioError != NULL)
+            *ioError = 1;
+        return NULL;
     }
 
     hiddenClear(list);
+    free(list->raw);
     snprintf(list->prefix, sizeof(list->prefix), "%s", prefix);
     list->loaded = 1;
-    while (fgets(line, sizeof(line), f) != NULL) {
-        char *end = line + strlen(line);
-        while (end > line && (end[-1] == '\n' || end[-1] == '\r'))
-            *--end = '\0';
-        // "0<tab>name" or "1<tab>name"; a bare name is a PS2 game, '#' starts a comment
-        if (line[0] == '\0' || line[0] == '#')
-            continue;
-        if ((line[0] == '0' || line[0] == '1') && line[1] == '\t')
-            hiddenAppend(list, line[0] == '1', line + 2);
-        else
-            hiddenAppend(list, 0, line);
-    }
-    fclose(f);
+    list->complete = 1;
+    list->raw = data;
+    list->rawLen = len;
+    if (data != NULL)
+        hiddenParse(list, data, len);
     return list;
 }
 
@@ -160,6 +253,21 @@ int hiddenHasPrefix(item_list_t *source)
     return hiddenValid(source) && hiddenPrefix(source, prefix, sizeof(prefix)) != NULL;
 }
 
+int hiddenCachedCount(item_list_t *source)
+{
+    char prefix[160];
+    if (!hiddenValid(source) || hiddenPrefix(source, prefix, sizeof(prefix)) == NULL)
+        return -1;
+    raii::SemaLock lock(hiddenSema);
+    const hidden_list_t *list = &hiddenLists[source->mode];
+    return (list->loaded && !strcmp(list->prefix, prefix)) ? list->count : -1;
+}
+
+int hiddenPrefixOf(item_list_t *source, char *out, int size)
+{
+    return hiddenValid(source) && hiddenPrefix(source, out, size) != NULL;
+}
+
 void hiddenReload(item_list_t *source)
 {
     if (!hiddenValid(source))
@@ -177,24 +285,57 @@ int hiddenHas(item_list_t *source, int ps1, const char *name)
     return list != NULL && hiddenFind(list, ps1, name) >= 0;
 }
 
-static int hiddenSave(const hidden_list_t *list)
+// One open and one write, in place (as the Favourites file: no .new copy beside it). len 0 removes the file.
+static int hiddenWriteImage(const char *path, const char *image, int len)
 {
-    char path[200];
-    snprintf(path, sizeof(path), "%s%s", list->prefix, HIDDEN_FILE);
-    if (list->count == 0) {
+    if (len == 0) {
         int fd = open(path, O_RDONLY);
         if (fd < 0)
             return 1;
         close(fd);
         return unlink(path) == 0;
     }
-    FILE *f = fopen(path, "w");
-    if (f == NULL)
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd < 0)
         return 0;
-    int ok = 1;
-    for (int i = 0; i < list->count && ok; i++)
-        ok = fprintf(f, "%d\t%s\n", list->ps1[i], list->names[i]) > 0;
-    return (fclose(f) == 0) && ok;
+    int written = 0;
+    while (written < len) {
+        int count = write(fd, image + written, len - written);
+        if (count <= 0 || count > len - written)
+            break;
+        written += count;
+    }
+    const int closed = close(fd);
+    return written == len && closed >= 0;
+}
+
+// Writes the list. The whole file is built in memory first, so running out of memory leaves the file
+// untouched. A write or close that fails puts back the bytes the file held (list->raw): the opened file
+// was already cut to nothing, and a restart would otherwise read a short or empty list.
+static int hiddenSave(hidden_list_t *list)
+{
+    char path[200];
+    snprintf(path, sizeof(path), "%s%s", list->prefix, HIDDEN_FILE);
+
+    int len = 0;
+    for (int i = 0; i < list->count; i++)
+        len += 3 + (int)strlen(list->names[i]);
+    char *image = len > 0 ? static_cast<char *>(malloc(len + 1)) : NULL;
+    if (len > 0 && image == NULL)
+        return 0;
+    int at = 0;
+    for (int i = 0; i < list->count; i++)
+        at += snprintf(image + at, len + 1 - at, "%d\t%s\n", list->ps1[i] ? 1 : 0, list->names[i]);
+
+    if (!hiddenWriteImage(path, image, len)) {
+        hiddenWriteImage(path, list->raw, list->rawLen);
+        free(image);
+        return 0;
+    }
+    free(list->raw);
+    list->raw = image;
+    list->rawLen = len;
+    return 1;
 }
 
 int hiddenCopyEntries(item_list_t *source, hidden_entry_t *out, int maxCount)
@@ -205,7 +346,7 @@ int hiddenCopyEntries(item_list_t *source, hidden_entry_t *out, int maxCount)
     int ioError = 0;
     hidden_list_t *list = hiddenLoad(source, 0, &ioError);
     if (list == NULL)
-        return ioError ? 0 : -1;
+        return ioError ? -2 : -1;
     int n = list->count;
     if (out == NULL || maxCount <= 0)
         return n;
@@ -231,6 +372,8 @@ int hiddenApplyChanges(item_list_t *source, const hidden_entry_t *changes, int c
     hidden_list_t *list = hiddenLoad(source, 1, &ioError);
     if (list == NULL)
         return ioError ? 0 : -1;
+    if (!list->complete)
+        return 0; // writing it back would drop the names this could not keep
 
     const int origCount = list->count;
     char **origNames = origCount > 0 ? static_cast<char **>(malloc((size_t)origCount * sizeof(char *))) : NULL;
@@ -252,24 +395,28 @@ int hiddenApplyChanges(item_list_t *source, const hidden_entry_t *changes, int c
         return false;
     };
 
+    // Removals first, then additions: the final list is what must fit in HIDDEN_MAX, so a full list can
+    // swap one hidden game for another in one save.
     int ok = 1;
-    for (int i = 0; i < count && ok; i++) {
-        if (changes[i].name[0] == '\0')
-            continue;
-        int at = hiddenFind(list, changes[i].ps1, changes[i].name);
-        if (changes[i].hidden) {
-            if (at < 0 && !hiddenAppend(list, changes[i].ps1, changes[i].name))
-                ok = 0;
-        } else if (at >= 0) {
-            // A name this batch appended has no owner once removed: neither rollback nor the success
-            // sweep below would see it again.
-            if (!pointerInOrig(list->names[at]))
-                free(list->names[at]);
-            for (int j = at; j + 1 < list->count; j++) {
-                list->names[j] = list->names[j + 1];
-                list->ps1[j] = list->ps1[j + 1];
+    for (int pass = 0; pass < 2 && ok; pass++) {
+        for (int i = 0; i < count && ok; i++) {
+            if (changes[i].name[0] == '\0' || (changes[i].hidden != 0) != (pass == 1))
+                continue;
+            int at = hiddenFind(list, changes[i].ps1, changes[i].name);
+            if (changes[i].hidden) {
+                if (at < 0 && !hiddenAppend(list, changes[i].ps1, changes[i].name))
+                    ok = 0;
+            } else if (at >= 0) {
+                // A name this batch appended has no owner once removed: neither rollback nor the success
+                // sweep below would see it again.
+                if (!pointerInOrig(list->names[at]))
+                    free(list->names[at]);
+                for (int j = at; j + 1 < list->count; j++) {
+                    list->names[j] = list->names[j + 1];
+                    list->ps1[j] = list->ps1[j + 1];
+                }
+                list->count--;
             }
-            list->count--;
         }
     }
 
@@ -318,6 +465,8 @@ int hiddenSet(item_list_t *source, int ps1, const char *name, int hide)
     hidden_list_t *list = hiddenLoad(source, 1, &ioError);
     if (list == NULL) {
         result = ioError ? 0 : -1;
+    } else if (!list->complete) {
+        result = 0; // writing it back would drop the names this could not keep
     } else {
         int at = hiddenFind(list, ps1, copy);
         if (hide ? at >= 0 : at < 0) {

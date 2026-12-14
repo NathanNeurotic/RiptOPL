@@ -1578,7 +1578,8 @@ static void menuInitMainMenu(void)
         for (int m = 0; m < MODE_COUNT && !hasWritableGames; m++) {
             opl_io_module_t *mod = oplGetModule(m);
             if (mod != NULL && mod->support != NULL && mod->support->enabled &&
-                hiddenSourceWritable(mod->support) && gsOf(mod->support)->count(mod->support) > 0)
+                hiddenSourceWritable(mod->support) &&
+                (gsOf(mod->support)->count(mod->support) > 0 || hiddenCachedCount(mod->support) > 0))
                 hasWritableGames = true;
         }
     }
@@ -2942,11 +2943,25 @@ static void menuShowHiddenGamesManager(void)
     };
 
     hidden_entry_t *saved = static_cast<hidden_entry_t *>(malloc((size_t)HIDDEN_MAX * sizeof(hidden_entry_t)));
+    // What each list was collected from: Save writes only to the same prefix on the same BDM generation,
+    // so swapping USB stick A for B while this is open cannot put A's choices in B's hidden.txt.
+    static char collectedPrefix[MODE_COUNT][160];
+    const unsigned int collectedBdmGeneration = bdmGetGeneration();
+    bool readFailed = false;
 
     for (int m = 0; m < MODE_COUNT; m++) {
+        collectedPrefix[m][0] = '\0';
         opl_io_module_t *mod = oplGetModule(m);
         if (mod == NULL || mod->support == NULL || !mod->support->enabled || !hiddenSourceWritable(mod->support))
             continue;
+        // Read the saved list first: a list that cannot be read leaves the whole device out, rather than
+        // showing it with no hidden games.
+        const int nSaved = hiddenCopyEntries(mod->support, saved, saved != NULL ? HIDDEN_MAX : 0);
+        if (nSaved == -2) {
+            readFailed = true;
+            continue;
+        }
+        hiddenPrefixOf(mod->support, collectedPrefix[m], sizeof(collectedPrefix[m]));
 
         item_list_t *support = mod->support;
         GameSource *gs = gsOf(support);
@@ -2971,7 +2986,6 @@ static void menuShowHiddenGamesManager(void)
         }
 
         if (saved != NULL) {
-            const int nSaved = hiddenCopyEntries(support, saved, HIDDEN_MAX);
             for (int k = 0; k < nSaved; k++) {
                 const char *disp = saved[k].ps1 ? vcdDisplayName(m, saved[k].name) : saved[k].name;
                 appendRow(support, saved[k].ps1, saved[k].name, disp, devLabel, 1);
@@ -2982,9 +2996,12 @@ static void menuShowHiddenGamesManager(void)
     free(saved);
     ioBlockOps(0);
 
+    if (readFailed)
+        guiMsgBox(_l(_STR_HIDDEN_LIST_READ_FAILED), 0, NULL);
     if (count == 0) {
         free(rows);
-        guiShowToast(_l(_STR_HIDDEN_MANAGER_EMPTY));
+        if (!readFailed)
+            guiShowToast(_l(_STR_HIDDEN_MANAGER_EMPTY));
         return;
     }
 
@@ -3047,6 +3064,17 @@ static void menuShowHiddenGamesManager(void)
                 if (rows[i].source == src && rows[i].initialHidden)
                     finalHidden++;
             saveError = true;
+            continue;
+        }
+        char nowPrefix[160];
+        if (!hiddenPrefixOf(src, nowPrefix, sizeof(nowPrefix)) || strcmp(nowPrefix, collectedPrefix[m]) != 0 ||
+            (!strncmp(nowPrefix, "mass", 4) && bdmGetGeneration() != collectedBdmGeneration)) {
+            ioBlockOps(0);
+            for (int i = 0; i < count; i++)
+                if (rows[i].source == src && rows[i].initialHidden)
+                    finalHidden++;
+            saveError = true;
+            guiMsgBox(_l(_STR_HIDDEN_DEVICE_CHANGED), 0, NULL);
             continue;
         }
         const int res = hiddenApplyChanges(src, changes, srcTotal);

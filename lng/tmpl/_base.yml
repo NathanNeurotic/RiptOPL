@@ -3190,3 +3190,9 @@ gui_strings:
 - comment: Subtitle counter in Manage Hidden Games (%d hidden of %d total).
   label: HIDDEN_MANAGER_COUNT
   string: "%d / %d hidden"
+- comment: Manage Hidden Games, when a device's hidden.txt could not be read. That device's games are left out.
+  label: HIDDEN_LIST_READ_FAILED
+  string: "A device's hidden list could not be read, so its games are left out. Try again once the device answers."
+- comment: Manage Hidden Games, when the device was swapped or re-plugged while the list was open. Nothing is written to it.
+  label: HIDDEN_DEVICE_CHANGED
+  string: "The device changed while the list was open, so nothing was saved to it."
