@@ -35,11 +35,15 @@ typedef struct
     unsigned char hidden;
 } hidden_entry_t;
 
-// Copy the source's hidden entries, read again from the device. *changed (may be NULL) is 1 when the file
-// held other names than the cached list (edited elsewhere): the source's pages need a refresh. Returns copied
-// count (>= 0), -1 if the source
-// keeps no list, -2 if the list could not be read (never shown as an empty list), or -3 if it holds names
-// this cannot keep (more than HIDDEN_MAX, or too long): offering edits would only fail at Save.
+// Read the source's hidden.txt again from the device (hidden.txt may have been edited on a PC since the list
+// was cached). Blocks on the device: call it from the I/O worker, never the menu. 0 read, -1 no list kept,
+// -2 the file could not be read.
+int hiddenReadFresh(item_list_t *source);
+// Copy the source's hidden entries as hiddenReadFresh last read them; never reads the device. *changed (may
+// be NULL) is 1, once, when that read found other names than the cached list (edited elsewhere): the source's
+// pages need a refresh. Returns copied count (>= 0), -1 if the source keeps no list, -2 if the list could not
+// be read or was not read for this mount (never shown as an empty list), or -3 if it holds names this cannot
+// keep (more than HIDDEN_MAX, or too long): offering edits would only fail at Save.
 int hiddenCopyEntries(item_list_t *source, hidden_entry_t *out, int maxCount, int *changed);
 // Reload hidden.txt, apply all hide/unhide changes in memory, and write once with rollback on failure.
 // Returns 1 saved, 0 read/write error, -1 if the source keeps no list.

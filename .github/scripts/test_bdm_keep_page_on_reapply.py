@@ -129,9 +129,20 @@ int main(void)
     for (m = 0; m < 2; m++) {
         char what[64];
         setup(modes[m], 1);
+        slot(0)->ps2RowsGeneration = slot(0)->ps1RowsGeneration = 5; /* rows read from the stick */
+        slot(1)->ps2RowsGeneration = slot(1)->ps1RowsGeneration = 5;
         bdmInitDevicesData(); /* the settings re-apply */
         snprintf(what, sizeof(what), "%s: identified USB page", names[m]);
         expect(what, 0, 1, 1);
+        if (slot(0)->ps2RowsGeneration != 5 || slot(0)->ps1RowsGeneration != 5) {
+            printf("FAIL %s: a settings apply undated the identified page's rows (%u/%u)\n", names[m],
+                   slot(0)->ps2RowsGeneration, slot(0)->ps1RowsGeneration);
+            fails++;
+        }
+        if (slot(1)->ps2RowsGeneration != 0 || slot(1)->ps1RowsGeneration != 0) {
+            printf("FAIL %s: an unidentified page kept row dates\n", names[m]);
+            fails++;
+        }
         snprintf(what, sizeof(what), "%s: failed-first-scan page", names[m]);
         expect(what, 1, 0, 1);
         snprintf(what, sizeof(what), "%s: never-connected page", names[m]);

@@ -62,22 +62,47 @@ static void bdmHashBytes(unsigned int *hash, const void *data, int size)
         *hash = (*hash ^ b[i]) * 16777619u;
 }
 
-// Folds one whole directory into hash. -1 when it cannot be opened (a missing game folder is part of the shape).
-static int bdmHashDir(const char *path, unsigned int *hash)
+// Folds one whole directory into hash, and with subfolders set, each subfolder's listing too (Ember's game
+// rows are the folders under EMBER/games that hold an image). -1 when it cannot be opened (a missing game
+// folder is part of the shape); -2 when memory ran out and the hash is incomplete.
+static int bdmHashDir(const char *path, unsigned int *hash, int subfolders = 0)
 {
     int dir = fileXioDopen(path);
     if (dir < 0) {
         *hash = (*hash ^ 0xA5u) * 16777619u;
         return -1;
     }
+    char *names = NULL; // subfolder names, NUL-separated, read after the listing closes
+    int used = 0, room = 0, lost = 0;
     iox_dirent_t entry;
     while (fileXioDread(dir, &entry) > 0) {
-        bdmHashBytes(hash, entry.name, (int)strlen(entry.name) + 1);
+        const int length = (int)strlen(entry.name) + 1;
+        bdmHashBytes(hash, entry.name, length);
         bdmHashBytes(hash, &entry.stat.size, sizeof(entry.stat.size));
         bdmHashBytes(hash, &entry.stat.mode, sizeof(entry.stat.mode));
+        if (!subfolders || !FIO_S_ISDIR(entry.stat.mode) || !strcmp(entry.name, ".") || !strcmp(entry.name, ".."))
+            continue;
+        if (used + length > room) {
+            const int grown = room == 0 ? 512 : room * 2;
+            char *next = (char *)realloc(names, grown > used + length ? grown : used + length);
+            if (next == NULL) {
+                lost = 1;
+                continue;
+            }
+            names = next;
+            room = grown > used + length ? grown : used + length;
+        }
+        memcpy(names + used, entry.name, length);
+        used += length;
     }
     fileXioDclose(dir);
-    return 0;
+    char sub[BDM_DEVICE_ROOT_MAX + 320];
+    for (int at = 0; at < used; at += (int)strlen(names + at) + 1) {
+        snprintf(sub, sizeof(sub), "%s/%s", path, names + at);
+        bdmHashDir(sub, hash);
+    }
+    free(names);
+    return lost ? -2 : 0; // out of memory: a hash missing a subfolder could match a volume it should not
 }
 
 // Folds a small file's bytes into hash (ul.cfg: same size, other games, must differ). Missing: a marker.
@@ -121,6 +146,12 @@ unsigned int bdmRootFingerprint(int mode, const char *gamePrefix)
     }
     snprintf(path, sizeof(path), "mass%d:/POPS", mode);
     bdmHashDir(path, &hash);
+    // Ember's rows: the folders under EMBER/games and what each holds (the scan's own inputs).
+    char root[16];
+    snprintf(root, sizeof(root), "mass%d:/", mode);
+    cueBuildGamesPath(root, path, sizeof(path));
+    if (path[0] != '\0' && bdmHashDir(path, &hash, 1) == -2)
+        return 0; // incomplete: treated as unreadable, so the slot stays unconfirmed and is checked again
     return hash | 1u;
 }
 
@@ -204,17 +235,21 @@ void bdmInitDevicesData()
                 // If BDM has already been started then make the page invisible and reset the bdm tick counter so visibility status is refreshed
                 // according to device state.
                 if (bdmDeviceModeStarted == 1) {
-                    if (!bdmSlotIdentified(pDeviceData))
+                    if (!bdmSlotIdentified(pDeviceData)) {
                         pOwner->menuItem.visible = 0;
+                        pDeviceData->ps2RowsGeneration = pDeviceData->ps1RowsGeneration = 0;
+                    }
+                    // An identified slot keeps its rows' dates: a settings apply does not change the device,
+                    // and the re-check below undates them if it finds another one.
                     pDeviceData->bdmDeviceTick = -1;
-                    pDeviceData->ps2RowsGeneration = pDeviceData->ps1RowsGeneration = 0;
                 } else
                     pOwner->menuItem.visible = (i == 0 ? 1 : 0);
             } else if (effectiveMode == START_MODE_AUTO) {
-                if (!bdmSlotIdentified(pDeviceData))
+                if (!bdmSlotIdentified(pDeviceData)) {
                     pOwner->menuItem.visible = 0;
+                    pDeviceData->ps2RowsGeneration = pDeviceData->ps1RowsGeneration = 0;
+                }
                 pDeviceData->bdmDeviceTick = -1;
-                pDeviceData->ps2RowsGeneration = pDeviceData->ps1RowsGeneration = 0;
             }
 
             LOG("bdmInitDevicesData: setting device %d %s\n", i, (pOwner->menuItem.visible != 0 ? "visible" : "invisible"));

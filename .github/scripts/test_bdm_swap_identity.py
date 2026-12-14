@@ -38,7 +38,7 @@ def function_text(source, signature):
 update = function_text(DEVICES, 'int bdmUpdateDeviceData(item_list_t *itemList)')
 update = re.sub(r'#ifdef __DEBUG.*?#endif', '', update, flags=re.S)
 fingerprint = ''.join(function_text(DEVICES, sig) for sig in (
-    'static void bdmHashBytes(unsigned int *hash, const void *data, int size)', 'static int bdmHashDir(const char *path, unsigned int *hash)',
+    'static void bdmHashBytes(unsigned int *hash, const void *data, int size)', 'static int bdmHashDir(const char *path, unsigned int *hash, int subfolders = 0)',
     'static void bdmHashFile(const char *path, unsigned int *hash)', 'unsigned int bdmRootFingerprint(int mode, const char *gamePrefix)'))
 
 handler = function_text(SUPPORT, 'void BdmSupport::handleEvent(void *packet, void *opt)')
@@ -54,6 +54,7 @@ PROGRAM = r'''
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <map>
 #define LOG(...) ((void)0)
 #define BDM_DEVICE_ROOT_MAX 16
 #define BDM_NET_HIDE_MISSES 8
@@ -83,6 +84,7 @@ typedef std::vector<std::pair<std::string, unsigned int>> listing_t;
 static bool mounted = true;
 static int failOpensAfter = -1; // >= 0: that many more opens succeed, then every open fails
 static listing_t rootFiles, cdFiles, subFiles;
+static std::map<std::string, listing_t> otherDirs; // any other folder; a name ending in '/' is a folder
 static const listing_t *open_;
 static size_t cursor;
 static int opens;
@@ -96,15 +98,21 @@ static int fileXioDopen(const char *path) {
     static const listing_t none;
     const std::string p(path);
     open_ = p == "mass0:/" ? &rootFiles : p == "mass0:/CD" ? &cdFiles : p == "mass0:/CD/RPG" ? &subFiles : &none;
+    if (otherDirs.count(p))
+        open_ = &otherDirs[p];
     return 3;
 }
 static int fileXioDclose(int) { return 0; }
 static int fileXioDread(int, iox_dirent_t *e) {
     if (cursor >= open_->size())
         return 0;
-    snprintf(e->name, sizeof(e->name), "%s", (*open_)[cursor].first.c_str());
+    std::string name = (*open_)[cursor].first;
+    const bool folder = !name.empty() && name.back() == '/';
+    if (folder)
+        name.pop_back();
+    snprintf(e->name, sizeof(e->name), "%s", name.c_str());
     e->stat.size = (*open_)[cursor].second;
-    e->stat.mode = 0;
+    e->stat.mode = folder ? 0x1000u : 0x2000u;
     ++cursor;
     return 1;
 }
@@ -119,6 +127,8 @@ static int read(int, void *buf, int size) {
 }
 static int close(int) { return 0; }
 #define O_RDONLY 0
+#define FIO_S_ISDIR(m) (((m) & 0xF000u) == 0x1000u)
+static void cueBuildGamesPath(const char *devPrefix, char *out, int outSize) { snprintf(out, outSize, "%sEMBER/games", devPrefix); }
 static std::string browseSub;
 static const char *folderGetSub(int) { return browseSub.c_str(); }
 static int fileXioIoctl2(int, int, void *, int, void *out, int) { *(int *)out = 0; return 0; }
@@ -159,7 +169,7 @@ int main() {
     // Another device somewhere is removed: A is checked, and is still A.
     ++BdmUnmountSeq;
     opens = 0;
-    assert(bdmUpdateDeviceData(&list) == 0 && opens == 5 && data.identifiedUnmountSeq == BdmUnmountSeq); // presence + 4 listings
+    assert(bdmUpdateDeviceData(&list) == 0 && opens == 6 && data.identifiedUnmountSeq == BdmUnmountSeq); // presence + root, CD, DVD, POPS, EMBER/games
     assert(!data.identityPending);
     opens = 0;
     assert(bdmUpdateDeviceData(&list) == 0 && opens == 1); // checked once per removal, not every probe
@@ -206,6 +216,21 @@ int main() {
     browseSub.clear();
     ulCfg.clear();
     cdFiles = {{"Alpha.iso", 700}};
+    ++BdmUnmountSeq;
+    assert(bdmUpdateDeviceData(&list) == 1);
+
+    // Ember: the same EMBER/games folder names, but a different image inside one of them, is another volume.
+    otherDirs["mass0:/EMBER/games"] = {{"Crash/", 0}, {"Spyro/", 0}};
+    otherDirs["mass0:/EMBER/games/Crash"] = {{"Crash.cue", 100}, {"Crash.bin", 9000}};
+    otherDirs["mass0:/EMBER/games/Spyro"] = {{"Spyro.cue", 100}};
+    ++BdmUnmountSeq;
+    assert(bdmUpdateDeviceData(&list) == 1); // Ember games appeared: a new shape
+    ++BdmUnmountSeq;
+    assert(bdmUpdateDeviceData(&list) == 0); // the same stick
+    otherDirs["mass0:/EMBER/games/Spyro"] = {{"Notes.txt", 100}}; // same folder names, no image: not a game now
+    ++BdmUnmountSeq;
+    assert(bdmUpdateDeviceData(&list) == 1);
+    otherDirs.clear();
     ++BdmUnmountSeq;
     assert(bdmUpdateDeviceData(&list) == 1);
 

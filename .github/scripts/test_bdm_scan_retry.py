@@ -163,11 +163,16 @@ static int ioPutRequestUnlessWaiting(int type, void *data) {
     }
     return IO_OK;
 }
+static int identityRecovers;
 static int bdmUpdateDeviceData(item_list_t *itemList)
 {
     (void)itemList;
     int r = deviceCalls < deviceResultCount ? deviceResults[deviceCalls] : 0;
     deviceCalls++;
+    if (identityRecovers) { /* the identity check reads the volume again and finds it unchanged */
+        ((bdm_device_data_t *)itemList->priv)->identityPending = 0;
+        identityRecovers = 0;
+    }
     if (r == 1) {
         mountedRoot = "mass0:";
         snprintf(((bdm_device_data_t *)itemList->priv)->bdmPrefix, 64, "%s", mountedRoot);
@@ -525,19 +530,27 @@ static void rowsStampFollowsPublishedRows(void)
      * probe runs again on the next pass even though nothing else changed. */
     BdmGeneration++;
     dev.identityPending = 1;
+    const unsigned int dated = dev.ps2RowsGeneration;
     pass();
-    CHECK(dev.ps2RowsGeneration == 0, "pending identity: stamp %u, want 0", dev.ps2RowsGeneration);
+    CHECK(dev.ps2RowsGeneration == dated, "pending identity: stamp %u, want it kept at %u and not confirmed", dev.ps2RowsGeneration, dated);
     const int calls = deviceCalls;
     pass();
     CHECK(deviceCalls == calls + 1, "pending identity skipped the next probe");
-    dev.identityPending = 0;
+    const int scansPending = scans;
+    identityRecovers = 1; /* the next check reads the volume and it matches: no rescan, the rows are confirmed */
+    pass();
+    CHECK(dev.identityPending == 0 && scans == scansPending, "recovery rescanned or stayed pending");
+    CHECK(dev.ps2RowsGeneration == BdmGeneration + 1, "recovered identity: stamp %u, want %u", dev.ps2RowsGeneration, BdmGeneration + 1);
 
     /* A rescan after a device change that cannot read the folders keeps the old rows, undated. */
+    BdmGeneration++; /* the device event: the cache gate must not answer this pass */
     deviceResults[deviceCalls] = 1;
     deviceResultCount = deviceCalls + 1;
     dev.bdmGameCount = 3; /* rows from before */
     scanFails = 1;
+    const int scansBefore = scans;
     pass();
+    CHECK(scans == scansBefore + 1, "the device change did not rescan (%d scans, want %d)", scans, scansBefore + 1);
     CHECK(dev.ps2RowsGeneration == 0, "rows kept by a failed rescan were dated %u", dev.ps2RowsGeneration);
     scanFails = 0;
     dirty = 1; /* SELECT: read again */

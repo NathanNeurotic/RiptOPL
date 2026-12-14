@@ -79,11 +79,21 @@ static fav_rec_t favRecs[3];
 struct FavStore { const fav_rec_t *entry(int id) const { return id >= 0 && id < 3 ? &favRecs[id] : NULL; } } gFavSupport;
 static int libViewActive(int mode) { (void)mode; return pageView; }
 static int folderModeSupported(int mode) { return mode == MMCE_MODE; }
+static int seekFails; /* the driver cannot report a file's size */
+static off_t testLseek(int fd, off_t offset, int whence) { return seekFails && whence == SEEK_END ? -1 : lseek(fd, offset, whence); }
+#define lseek testLseek
 ''' + header + body + rows + r'''
 static void put(const char *path) { FILE *f = fopen(path, "w"); assert(f); fputs("x", f); fclose(f); }
 static int exists(const char *path) { return access(path, F_OK) == 0; }
 static char *slurp(const char *path) { static char buf[512]; FILE *f = fopen(path, "r"); size_t n = f ? fread(buf, 1, sizeof(buf) - 1, f) : 0; if (f) fclose(f); buf[n] = 0; return buf; }
 static int planned(const gm_delete_plan_t *p, const char *path) { for (int i = 0; i < p->count; i++) if (!strcmp(p->files[i].path, path)) return 1; return 0; }
+
+/* What the manager does: the I/O worker reads the file fresh, then the menu copies what it read. */
+static int copyFresh(item_list_t *source, hidden_entry_t *out, int maxCount, int *changed)
+{
+    hiddenReadFresh(source);
+    return hiddenCopyEntries(source, out, maxCount, changed);
+}
 
 int main(void)
 {
@@ -119,7 +129,7 @@ int main(void)
     /* 1b. Batch manager API (hiddenHasPrefix, hiddenCopyEntries, hiddenApplyChanges, non-ENOENT preserve) */
     assert(hiddenHasPrefix(&dev) && !hiddenHasPrefix(&net) && !hiddenHasPrefix(&fav) && !hiddenHasPrefix(&app));
     hidden_entry_t snapshot[8];
-    assert(hiddenCopyEntries(&dev, snapshot, 8, NULL) == 1 && !strcmp(snapshot[0].name, "Alpha") && snapshot[0].ps1 == 0 && snapshot[0].hidden == 1);
+    assert(copyFresh(&dev, snapshot, 8, NULL) == 1 && !strcmp(snapshot[0].name, "Alpha") && snapshot[0].ps1 == 0 && snapshot[0].hidden == 1);
     /* Re-applying failure (missing prefix) rolls back in-memory list and keeps existing entries intact. */
     snprintf(prefixBuf, sizeof(prefixBuf), "missing/");
     hidden_entry_t batch[2] = {};
@@ -141,7 +151,7 @@ int main(void)
     /* 1c. A list that cannot be read is never taken for an empty one: nothing is written over it, and the
      * list already held stays. (A directory in its place opens, then fails to read.) */
     assert(rename("dev/hidden.txt", "dev/hidden.keep") == 0 && mkdir("dev/hidden.txt", 0777) == 0);
-    assert(hiddenCopyEntries(&dev, snapshot, 8, NULL) == -2); /* read fresh: the error is reported... */
+    assert(copyFresh(&dev, snapshot, 8, NULL) == -2); /* read fresh: the error is reported... */
     hiddenReload(&dev);                                  /* the read fails */
     assert(hiddenHas(&dev, 0, "Alpha"));
     hidden_entry_t one[1] = {};
@@ -176,12 +186,35 @@ int main(void)
 
     /* 1d2. The manager reads the file fresh: an edit made on a PC is seen, and reported so pages are rebuilt. */
     int changed = -1;
-    assert(hiddenCopyEntries(&dev, snapshot, 8, &changed) == 1 && changed == 0);
+    assert(copyFresh(&dev, snapshot, 8, &changed) == 1 && changed == 0);
     f = fopen("dev/hidden.txt", "w");
     fputs("0\tAlpha\n1\tBeta\n", f);
     fclose(f);
-    assert(hiddenCopyEntries(&dev, snapshot, 8, &changed) == 2 && changed == 1 && hiddenHas(&dev, 1, "Beta"));
+    assert(copyFresh(&dev, snapshot, 8, &changed) == 2 && changed == 1 && hiddenHas(&dev, 1, "Beta"));
+    assert(copyFresh(&dev, snapshot, 8, &changed) == 2 && changed == 0);
+    /* 1d4. The copy itself never reads the device (an SMB share that stops answering must not hold the
+     * menu): an edit is seen only after the worker's fresh read, and a failed fresh read is reported rather
+     * than the older list offered. */
+    f = fopen("dev/hidden.txt", "w");
+    fputs("0\tAlpha\n1\tBeta\n0\tGamma\n", f);
+    fclose(f);
     assert(hiddenCopyEntries(&dev, snapshot, 8, &changed) == 2 && changed == 0);
+    assert(hiddenReadFresh(&dev) == 0 && hiddenCopyEntries(&dev, snapshot, 8, &changed) == 3 && changed == 1);
+    assert(hiddenCopyEntries(&dev, snapshot, 8, &changed) == 3 && changed == 0); /* reported once */
+    seekFails = 1;
+    assert(hiddenReadFresh(&dev) == -2 && hiddenCopyEntries(&dev, snapshot, 8, NULL) == -2);
+    seekFails = 0;
+    f = fopen("dev/hidden.txt", "w");
+    fputs("0\tAlpha\n1\tBeta\n", f);
+    fclose(f);
+    assert(copyFresh(&dev, snapshot, 8, &changed) == 2 && changed == 1);
+
+    /* 1d3. A device other than mmce that cannot say how big the file is: the read fails (a short read could
+     * not be told from the whole file), so nothing is saved over the list. */
+    seekFails = 1;
+    assert(copyFresh(&dev, snapshot, 8, NULL) == -2 && hiddenSet(&dev, 0, "Gamma", 1) == 0);
+    seekFails = 0;
+    assert(copyFresh(&dev, snapshot, 8, &changed) == 2 && strstr(slurp("dev/hidden.txt"), "Beta") != NULL);
     f = fopen("dev/hidden.txt", "w");
     fputs("0\tAlpha\n", f);
     fclose(f);
@@ -198,12 +231,12 @@ int main(void)
     fprintf(f, "#%s\n0\tAlpha\n", std::string(300, 'x').c_str());
     fclose(f);
     hiddenReload(&dev);
-    assert(hiddenCopyEntries(&dev, snapshot, 8, NULL) == 1 && hiddenSet(&dev, 0, "Beta", 1) == 1 && hiddenSet(&dev, 0, "Beta", 0) == 1);
+    assert(copyFresh(&dev, snapshot, 8, NULL) == 1 && hiddenSet(&dev, 0, "Beta", 1) == 1 && hiddenSet(&dev, 0, "Beta", 0) == 1);
     f = fopen("dev/hidden.txt", "w");
     fprintf(f, "0\tAlpha\n0\t%s\n", std::string(HIDDEN_NAME_MAX, 'n').c_str()); /* fits the line, not the entry */
     fclose(f);
     hiddenReload(&dev);
-    assert(hiddenCopyEntries(&dev, snapshot, 8, NULL) == -3 && hiddenSet(&dev, 0, "Alpha", 0) == 0);
+    assert(copyFresh(&dev, snapshot, 8, NULL) == -3 && hiddenSet(&dev, 0, "Alpha", 0) == 0);
     assert(hiddenSet(&dev, 0, std::string(HIDDEN_NAME_MAX, 'n').c_str(), 1) == 0); /* never stored cut short */
 
     /* 1g. A name listed twice is one entry: unhiding it clears both lines. */
@@ -211,7 +244,7 @@ int main(void)
     fputs("0\tAlpha\n0\tAlpha\n", f);
     fclose(f);
     hiddenReload(&dev);
-    assert(hiddenCopyEntries(&dev, snapshot, 8, NULL) == 1);
+    assert(copyFresh(&dev, snapshot, 8, NULL) == 1);
     hidden_entry_t unhide[1] = {};
     strcpy(unhide[0].name, "Alpha");
     assert(hiddenApplyChanges(&dev, unhide, 1) == 1 && !exists("dev/hidden.txt"));
@@ -224,7 +257,7 @@ int main(void)
     assert(rename("dev/hidden.txt", "dev/hidden.keep") == 0 && mkdir("dev/hidden.txt", 0777) == 0);
     mountStamp = 7;
     hiddenReload(&dev);
-    assert(!hiddenHas(&dev, 0, "Alpha") && hiddenCopyEntries(&dev, snapshot, 8, NULL) == -2 && hiddenCachedCount(&dev) == -1);
+    assert(!hiddenHas(&dev, 0, "Alpha") && copyFresh(&dev, snapshot, 8, NULL) == -2 && hiddenCachedCount(&dev) == -1);
     assert(hiddenSet(&dev, 0, "Gamma", 1) == 0);
     assert(rmdir("dev/hidden.txt") == 0 && rename("dev/hidden.keep", "dev/hidden.txt") == 0);
     hiddenReload(&dev);
@@ -342,4 +375,9 @@ rename = menu[menu.index('static void menuRenameGame('):]
 rename = rename[:rename.index('\n}\n')]
 assert rename.index('guiShowKeyboard(') < last_gate(rename, 'menuRowBeginEdit(&row)') < rename.index('->rename(support, row.id, newName)')
 assert 'selected_item' not in rename + deleteGame + everything + hide, 'the actions work from their copy of the row'
+manager = menu[menu.index('static void menuShowHiddenGamesManager('):]
+manager = manager[:manager.index('\n}\n')]
+queued = manager.find('ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&hiddenReadFreshJob))')
+assert 0 <= queued < manager.index('while (ioHasPendingRequests())') < manager.index('hiddenCopyEntries('), 'the manager must read hidden.txt on the I/O worker and wait drawing frames before it copies'
+assert 'hiddenReadFresh(' not in manager, 'the menu thread must not read hidden.txt itself'
 print('ok   wiring: hidden rows leave the page and the All Games gather; delete asks twice, parts first')

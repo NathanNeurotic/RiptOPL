@@ -38,6 +38,7 @@ typedef struct
     int loaded, count;
     int readFailed; // the mount's file could not be read: held empty, never written back, read again on a reload
     int changed;    // the last read found other bytes than the list held (edited elsewhere, e.g. on a PC)
+    int freshFailed; // hiddenReadFresh could not read the file: hiddenCopyEntries reports it, not the older list
     int complete; // 0: the file held more than HIDDEN_MAX names, or one could not be kept; never written back
     char *names[HIDDEN_MAX];
     unsigned char ps1[HIDDEN_MAX];
@@ -143,6 +144,13 @@ static int hiddenReadFile(const char *path, char **buf, int *len)
         return hiddenOpenFailureIsAbsent(path, errno) ? 0 : -1;
 
     int size = lseek(fd, 0, SEEK_END);
+    // Only mmceman cannot tell a file's size; there a read that stops short is the end of the file. Anywhere
+    // else a failed seek leaves no way to tell a short read from the whole file, and a list read short would
+    // be saved back over the rest: fail the read instead.
+    if (size < 0 && strncmp(path, "mmce", 4) != 0) {
+        close(fd);
+        return -1;
+    }
     if (size >= 0 && lseek(fd, 0, SEEK_SET) != 0) {
         close(fd);
         return -1;
@@ -391,6 +399,20 @@ static int hiddenSave(hidden_list_t *list)
     return 1;
 }
 
+int hiddenReadFresh(item_list_t *source)
+{
+    if (!hiddenValid(source))
+        return -1;
+    raii::SemaLock lock(hiddenSema);
+    HiddenPublishOnExit publish{source->mode};
+    int ioError = 0;
+    hidden_list_t *list = hiddenLoad(source, 1, &ioError);
+    hiddenLists[source->mode].freshFailed = list == NULL && ioError;
+    if (list == NULL)
+        return ioError ? -2 : -1;
+    return list->readFailed ? -2 : 0;
+}
+
 int hiddenCopyEntries(item_list_t *source, hidden_entry_t *out, int maxCount, int *changed)
 {
     if (changed != NULL)
@@ -398,15 +420,18 @@ int hiddenCopyEntries(item_list_t *source, hidden_entry_t *out, int maxCount, in
     if (!hiddenValid(source))
         return -1;
     raii::SemaLock lock(hiddenSema);
-    HiddenPublishOnExit publish{source->mode};
-    int ioError = 0;
-    // Read from the device every time: hidden.txt may have been edited on a PC (an SMB share, a USB stick)
-    // since the list was cached, and the manager must show and edit what the file holds now.
-    hidden_list_t *list = hiddenLoad(source, 1, &ioError);
-    if (list != NULL && changed != NULL)
+    // Never reads the device: hiddenReadFresh (the I/O worker) has just read it, and an SMB share that stops
+    // answering must not hold the menu. A list not read for this mount since then is not offered.
+    char prefix[160];
+    if (hiddenPrefix(source, prefix, sizeof(prefix)) == NULL)
+        return -1;
+    hidden_list_t *list = &hiddenLists[source->mode];
+    if (!list->loaded || strcmp(list->prefix, prefix) != 0 || list->stamp != gsOf(source)->listStamp(source) ||
+        list->freshFailed || list->readFailed)
+        return -2;
+    if (changed != NULL)
         *changed = list->changed;
-    if (list == NULL || list->readFailed)
-        return (ioError || list != NULL) ? -2 : -1;
+    list->changed = 0; // reported once: the caller rebuilds the pages
     if (!list->complete)
         return -3; // more names than this keeps, or one too long: the manager leaves the device out
     int n = list->count;

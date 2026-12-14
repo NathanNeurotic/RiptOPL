@@ -2892,10 +2892,35 @@ private:
     int action_ = 2;
 };
 
+// The lists the manager is about to show, read again on the I/O worker (hidden.txt may have been edited on a
+// PC). Set by the menu before the request is queued; the worker is idle again before the menu reads them.
+static item_list_t *hiddenFreshSources[MODE_COUNT];
+static int hiddenFreshCount;
+static void hiddenReadFreshJob()
+{
+    for (int i = 0; i < hiddenFreshCount; i++)
+        hiddenReadFresh(hiddenFreshSources[i]);
+}
+
 static void menuShowHiddenGamesManager(void)
 {
     if (!gEnableWrite)
         return;
+
+    // Read every list fresh on the I/O worker, then wait for it with the screen drawn and cancel live: an SMB
+    // share that stops answering holds the worker, never the menu. A list the worker did not read (the
+    // request could not be queued) is left out as unreadable, not read here.
+    hiddenFreshCount = 0;
+    bool freshQueued = true;
+    for (int m = 0; m < MODE_COUNT; m++) {
+        opl_io_module_t *mod = oplGetModule(m);
+        if (mod != NULL && mod->support != NULL && mod->support->enabled && hiddenSourceWritable(mod->support))
+            hiddenFreshSources[hiddenFreshCount++] = mod->support;
+    }
+    if (hiddenFreshCount > 0 && ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&hiddenReadFreshJob)) != IO_OK) {
+        LOG("HIDDEN: could not queue the fresh read\n");
+        freshQueued = false;
+    }
 
     ioBlockOpsTimed(1, 0);
     while (ioHasPendingRequests()) {
@@ -2957,7 +2982,11 @@ static void menuShowHiddenGamesManager(void)
         if (mod == NULL || mod->support == NULL || !mod->support->enabled || !hiddenSourceWritable(mod->support))
             continue;
         // Read the saved list first: a list that cannot be read leaves the whole device out, rather than
-        // showing it with no hidden games.
+        // showing it with no hidden games. Without the fresh read, a cached list may be older than the file.
+        if (!freshQueued) {
+            readFailed = true;
+            continue;
+        }
         int fileChanged = 0;
         const int nSaved = hiddenCopyEntries(mod->support, saved, saved != NULL ? HIDDEN_MAX : 0, &fileChanged);
         if (fileChanged) // edited on a PC since the pages were built: they show the old hidden state

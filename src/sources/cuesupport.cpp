@@ -96,6 +96,11 @@ static void cueBuildGamesDir(const char *devPrefix, char *out, int outSize)
     snprintf(out, outSize, "%s%s%c%s", devPrefix, cueEmberFolder(), cueSep(devPrefix), EMBER_GAMES_FOLDER);
 }
 
+void cueBuildGamesPath(const char *devPrefix, char *out, int outSize)
+{
+    cueBuildGamesDir(devPrefix, out, outSize);
+}
+
 int cueNameLaunchable(const char *name)
 {
     if (name == NULL || name[0] == '\0')

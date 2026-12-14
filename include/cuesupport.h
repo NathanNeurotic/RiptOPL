@@ -157,6 +157,8 @@ int cueNameLaunchable(const char *name);
 // (contended bus): an absent EMBER folder is 0, "readable, nothing here", exactly as the VCD scan
 // treats an absent POPS folder -- so a device with only one of the two never looks like a failure.
 int cueScanDir(const char *devPrefix, cue_entry_t **outList);
+// The folder cueScanDir lists ("<devPrefix>EMBER/games"); "" when it does not fit.
+void cueBuildGamesPath(const char *devPrefix, char *out, int outSize);
 
 // Persist managed per-game keys before launch. Unmanaged keys and comments are preserved.
 // Returns 1 when written or already correct; Default removes only its managed override.

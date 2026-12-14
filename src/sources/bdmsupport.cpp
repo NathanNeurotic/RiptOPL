@@ -2033,12 +2033,15 @@ int BdmSource::needsUpdate(item_list_t *itemList)
         pDeviceData->ps1Scanned = pDeviceData->ps2Scanned = 0;
     // The probe found the same device with nothing changed: the rows shown are this generation's. Anything
     // else leaves them unconfirmed until update() publishes the rescan.
-    // A new identity or one still unproven: the rows shown are not dated until update() reads them. The same
-    // device answering with nothing changed confirms rows that were read from it. A miss or a disconnect
-    // leaves the date as it was: older than the generation, so nothing saves through those rows meanwhile.
-    if (result == 1 || pDeviceData->identityPending) {
+    // A new identity: the rows shown are not dated until update() reads them. An identity still unproven (the
+    // check could not read the volume) keeps the dates but confirms nothing, and listStamp refuses the page
+    // meanwhile; when the check reads the volume again and finds it unchanged, the rows read from it are
+    // confirmed as before, and a different volume comes back as result 1. The same device answering with
+    // nothing changed confirms rows that were read from it. A miss or a disconnect leaves the date as it
+    // was: older than the generation, so nothing saves through those rows meanwhile.
+    if (result == 1) {
         pDeviceData->ps2RowsGeneration = pDeviceData->ps1RowsGeneration = 0;
-    } else if (result == 0 && !pDeviceData->bdmMissCount) {
+    } else if (result == 0 && !pDeviceData->bdmMissCount && !pDeviceData->identityPending) {
         if (pDeviceData->ps2RowsGeneration != 0)
             pDeviceData->ps2RowsGeneration = probeGeneration + 1;
         if (pDeviceData->ps1RowsGeneration != 0)
@@ -2493,7 +2496,7 @@ char *BdmSource::prefix(item_list_t *itemList)
 unsigned int BdmSource::listStamp(item_list_t *itemList)
 {
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
-    if (pDeviceData == NULL)
+    if (pDeviceData == NULL || pDeviceData->identityPending) // whose volume this is is not yet known
         return 0xFFFFFFFFu;
     const int view = host::library().listViewActive(itemList);
     const bool showsPs2 = view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED;
