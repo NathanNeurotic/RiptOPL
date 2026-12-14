@@ -111,6 +111,14 @@ typedef struct
 
 static void poweroffHandler(void *arg);
 
+static int sysModuleLoaded(const void *buffer)
+{
+    for (const void *loaded : g_sysLoadedModBuffer)
+        if (loaded == buffer)
+            return 1;
+    return 0;
+}
+
 int sysLoadModuleBuffer(void *buffer, int size, int argc, char *argv)
 {
 
@@ -123,7 +131,17 @@ int sysLoadModuleBuffer(void *buffer, int size, int argc, char *argv)
         return -1;
     }
 
+    // A module that is already loaded needs no turn. The lock is held for a whole load, the driver's own start
+    // included, which can take seconds (the MX4SIO one waits for the bus the pads and the MMCE cards use). Start
+    // Device asks for the BDM core once per page, on the menu thread, and froze the menu for that long.
+    if (sysModuleLoaded(buffer))
+        return 0;
+
     raii::SemaLock lock(sysLoadModuleLock);
+
+    // Another thread may have loaded it while this one waited.
+    if (sysModuleLoaded(buffer))
+        return 0;
 
     // check we have not reached MAX_MODULES
     for (i = 0; i < MAX_MODULES; i++) {
@@ -135,14 +153,6 @@ int sysLoadModuleBuffer(void *buffer, int size, int argc, char *argv)
     if (i == MAX_MODULES) {
         LOG("WARNING: REACHED MODULES LIMIT (%d)\n", MAX_MODULES);
         return -1;
-    }
-
-    // check if the module was already loaded
-    for (i = 0; i < MAX_MODULES; i++) {
-        if (g_sysLoadedModBuffer[i] == buffer) {
-            LOG("MODULE ALREADY LOADED (%d)\n", i);
-            return 0;
-        }
     }
 
     // load the module. A failed load returns the IOP's own error (KE_NO_MEMORY is -400) so the
