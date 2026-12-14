@@ -212,6 +212,9 @@ int main(void) {
     assert(!texDiscoverArt(nullptr, "mmce0:ART/ID_COV"));
     assert(opens == 10 && findQueries == 1 && mayExistQueries == 4 && cachedQueries == 4);
     sio2Load = false;
+    /* A cold icon is list-row art like a cover: it asks the cached index and never builds it. */
+    assert(!texDiscoverArt(nullptr, "mass2:ART/ID_ICO"));
+    assert(opens == 11 && mayExistQueries == 4 && cachedQueries == 5 && !strcmp(last, "mass2:ART/ID_ICO.png"));
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG"), "mass0:ART/SLUS_123.45_BG_00"));
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG_00"), "mass0:ART/SLUS_123.45_BG"));
     assert(!strcmp(a("pfs0:ART/SLUS_123.45_SCR"), "pfs0:ART/SLUS_123.45_SCR_00"));

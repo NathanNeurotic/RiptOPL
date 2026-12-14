@@ -1326,11 +1326,12 @@ static int texFindArt(GSTEXTURE *texture, const char *stem, bool caseInsensitive
     if (snprintf(filePath, sizeof(filePath), "%s.png", stem) >= (int)sizeof(filePath))
         return ERR_BAD_FILE;
     if (!skipIndex) {
-        // Cold covers must not pay for a full ART walk. Secondary images can
-        // build the hash table, and later covers can use it without blocking.
+        // Cold covers and icons must not pay for a full ART walk: both are list-row art, asked for
+        // before anything else on a page (video 2: the first _ICO built mass2:ART synchronously, 1978 ms).
+        // Secondary images (BG, SCR) build the hash table, and later covers and icons use it.
         const size_t len = strlen(stem);
-        const bool cover = caseInsensitive && len >= 4 && !strcasecmp(stem + len - 4, "_COV");
-        if (!(cover ? artIndexMayExistCached(filePath) : artIndexMayExist(filePath)))
+        const bool rowArt = caseInsensitive && len >= 4 && (!strcasecmp(stem + len - 4, "_COV") || !strcasecmp(stem + len - 4, "_ICO"));
+        if (!(rowArt ? artIndexMayExistCached(filePath) : artIndexMayExist(filePath)))
             return ERR_BAD_FILE;
         if (texLoadAbortRequested())
             return ERR_LOAD_ABORTED;
