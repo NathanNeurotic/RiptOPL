@@ -1,5 +1,6 @@
 """Exercise the real NBD startup, IRX import/export table config, and Ethernet cleanup."""
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import yaml
@@ -10,8 +11,12 @@ lwnbd_target = next(t for t in ps2_cfg["targets"] if t["name"] == "lwnbdsvr")
 assert lwnbd_target.get("imports_lst") == "modules/network/lwNBD/ports/playstation2/imports.c"
 assert lwnbd_target.get("exports_tab") == "modules/network/lwnbdsvr/exports.tab"
 exports_tab = (root / lwnbd_target["exports_tab"]).read_text(encoding="utf-8")
-assert exports_tab.index("END_EXPORT_TABLE") < exports_tab.index("_retonly(void)")
-assert exports_tab.index("DECLARE_EXPORT_TABLE") < exports_tab.index("_retonly(void)")
+# Only code lines count: the header comment names the same macros.
+code_lines = [line.strip() for line in re.sub(r"/\*.*?\*/", "", exports_tab, flags=re.S).splitlines()]
+def code_line(prefix):
+    return next(i for i, line in enumerate(code_lines) if line.startswith(prefix))
+retonly_def = code_line("void _retonly(void)")
+assert code_line("DECLARE_EXPORT_TABLE(lwnbd") < code_line("END_EXPORT_TABLE") < retonly_def
 assert not any(Path(s).name in ("imports.c", "exports.c") for s in lwnbd_target["sources"])
 for target in ps2_cfg["targets"]:
     if target.get("type") == "iop":
@@ -43,12 +48,13 @@ int ethGetModulesLoaded() { return loaded; }
 int ethLoadInitModules() { ++loads; loaded = true; return fail == 1 ? -1 : 0; }
 void ethDeinitModules() { loaded = false; }
 void sysShutdownDev9() { power = false; }
-int sysLoadModuleBuffer(void *mod, int argc, int, char *argv) {
+int sysLoadModuleBuffer(void *mod, int, int argc, char *argv) {
     assert(power && loaded && blocked);
     if (loadCount < 4)
         loadOrder[loadCount++] = mod;
-    if (mod == &lwnbdsvr_irx && argv != nullptr) {
-        assert(argc == 0 || true);
+    if (mod == &lwnbdsvr_irx) {
+        // lwnbdsvr reads its config as argv; argc must be the full struct size.
+        assert(argv != nullptr && argc == static_cast<int>(sizeof(capturedExport) + 1));
         std::memcpy(capturedExport, argv, sizeof(capturedExport));
         capturedReadonly = static_cast<uint8_t>(argv[sizeof(capturedExport)]);
     }
