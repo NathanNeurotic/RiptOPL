@@ -33,8 +33,10 @@ int gShowHidden;
 
 typedef struct
 {
-    char prefix[160]; // the prefix the list was read from; another prefix reads it again
+    char prefix[160];   // the prefix the list was read from; another prefix reads it again
+    unsigned int stamp; // the mount behind it (GameSource::listStamp); another mount reads it again
     int loaded, count;
+    int readFailed; // the mount's file could not be read: held empty, never written back, read again on a reload
     int complete; // 0: the file held more than HIDDEN_MAX names, or one could not be kept; never written back
     char *names[HIDDEN_MAX];
     unsigned char ps1[HIDDEN_MAX];
@@ -44,9 +46,26 @@ typedef struct
 
 static hidden_list_t hiddenLists[MODE_COUNT];
 static int hiddenSema = -1;
+// Each mode's hidden count as last left under the lock (-1: none held), for the GUI's no-wait query.
+static volatile int hiddenPublished[MODE_COUNT];
+
+static void hiddenPublish(int mode)
+{
+    const hidden_list_t *list = &hiddenLists[mode];
+    hiddenPublished[mode] = list->loaded && !list->readFailed ? list->count : -1;
+}
+
+// Declared after the lock: publishes the mode's count when the call leaves, before the lock is let go.
+struct HiddenPublishOnExit
+{
+    int mode;
+    ~HiddenPublishOnExit() { hiddenPublish(mode); }
+};
 
 void hiddenInit(void)
 {
+    for (int m = 0; m < MODE_COUNT; m++)
+        hiddenPublished[m] = -1;
     if (hiddenSema < 0) {
         ee_sema_t sema;
         sema.init_count = 1;
@@ -80,8 +99,8 @@ static void hiddenClear(hidden_list_t *list)
 
 static int hiddenAppend(hidden_list_t *list, int ps1, const char *name)
 {
-    if (list->count >= HIDDEN_MAX || name[0] == '\0')
-        return 0;
+    if (list->count >= HIDDEN_MAX || name[0] == '\0' || strlen(name) >= (size_t)HIDDEN_NAME_MAX)
+        return 0; // a name longer than hidden_entry_t keeps could not be shown or unhidden as it is
     char *copy = static_cast<char *>(malloc(strlen(name) + 1));
     if (copy == NULL)
         return 0;
@@ -89,6 +108,14 @@ static int hiddenAppend(hidden_list_t *list, int ps1, const char *name)
     list->ps1[list->count] = ps1 != 0;
     list->names[list->count++] = copy;
     return 1;
+}
+
+static int hiddenFind(const hidden_list_t *list, int ps1, const char *name)
+{
+    for (int i = 0; i < list->count; i++)
+        if (list->ps1[i] == (ps1 != 0) && !strcmp(list->names[i], name))
+            return i;
+    return -1;
 }
 
 // Largest hidden.txt this reads: HIDDEN_MAX lines of "0<tab>name\n".
@@ -174,7 +201,9 @@ static void hiddenParse(hidden_list_t *list, const char *data, int len)
         int n = end - at;
         while (n > 0 && data[at + n - 1] == '\r')
             n--;
-        if (n >= (int)sizeof(line)) {
+        if (n > 0 && data[at] == '#') {
+            // a comment, of any length (files edited on a PC may carry them)
+        } else if (n >= (int)sizeof(line)) {
             list->complete = 0; // a name longer than any this writes: keep the file as it is
         } else {
             memcpy(line, data + at, n);
@@ -182,7 +211,10 @@ static void hiddenParse(hidden_list_t *list, const char *data, int len)
             // "0<tab>name" or "1<tab>name"; a bare name is a PS2 game, '#' starts a comment
             if (line[0] != '\0' && line[0] != '#') {
                 const bool tagged = (line[0] == '0' || line[0] == '1') && line[1] == '\t';
-                if (!hiddenAppend(list, tagged && line[0] == '1', tagged ? line + 2 : line) && (tagged ? line[2] : line[0]) != '\0')
+                const int ps1 = tagged && line[0] == '1';
+                const char *name = tagged ? line + 2 : line;
+                // A name listed twice is one entry: unhiding it must clear every line that hides it.
+                if (name[0] != '\0' && hiddenFind(list, ps1, name) < 0 && !hiddenAppend(list, ps1, name))
                     list->complete = 0;
             }
         }
@@ -209,7 +241,8 @@ static hidden_list_t *hiddenLoad(item_list_t *source, int force, int *ioError = 
         list->loaded = 0;
         return NULL;
     }
-    if (list->loaded && !force && !strcmp(list->prefix, prefix))
+    const unsigned int stamp = gsOf(source)->listStamp(source);
+    if (list->loaded && !force && !strcmp(list->prefix, prefix) && list->stamp == stamp)
         return list;
 
     snprintf(path, sizeof(path), "%s%s", prefix, HIDDEN_FILE);
@@ -219,27 +252,34 @@ static hidden_list_t *hiddenLoad(item_list_t *source, int force, int *ioError = 
     if (read < 0) {
         if (ioError != NULL)
             *ioError = 1;
+        if (!list->loaded || strcmp(list->prefix, prefix) != 0 || list->stamp != stamp) {
+            // Another device now (USB stick B in A's slot): A's names are not B's. Hold an empty list that
+            // is never written back, until a reload reads B's file.
+            hiddenClear(list);
+            free(list->raw);
+            list->raw = NULL;
+            list->rawLen = 0;
+            snprintf(list->prefix, sizeof(list->prefix), "%s", prefix);
+            list->stamp = stamp;
+            list->loaded = 1;
+            list->complete = 0;
+            list->readFailed = 1;
+        }
         return NULL;
     }
 
     hiddenClear(list);
     free(list->raw);
     snprintf(list->prefix, sizeof(list->prefix), "%s", prefix);
+    list->stamp = stamp;
     list->loaded = 1;
+    list->readFailed = 0;
     list->complete = 1;
     list->raw = data;
     list->rawLen = len;
     if (data != NULL)
         hiddenParse(list, data, len);
     return list;
-}
-
-static int hiddenFind(const hidden_list_t *list, int ps1, const char *name)
-{
-    for (int i = 0; i < list->count; i++)
-        if (list->ps1[i] == (ps1 != 0) && !strcmp(list->names[i], name))
-            return i;
-    return -1;
 }
 
 static bool hiddenValid(const item_list_t *source)
@@ -258,9 +298,15 @@ int hiddenCachedCount(item_list_t *source)
     char prefix[160];
     if (!hiddenValid(source) || hiddenPrefix(source, prefix, sizeof(prefix)) == NULL)
         return -1;
-    raii::SemaLock lock(hiddenSema);
+    // The GUI asks this while building the Start Menu: never wait for a hidden.txt read or write the I/O
+    // worker holds the lock for. Then the count it last left is the answer.
+    if (hiddenSema >= 0 && PollSema(hiddenSema) < 0)
+        return hiddenPublished[source->mode];
     const hidden_list_t *list = &hiddenLists[source->mode];
-    return (list->loaded && !strcmp(list->prefix, prefix)) ? list->count : -1;
+    const int count = (list->loaded && !list->readFailed && !strcmp(list->prefix, prefix)) ? list->count : -1;
+    if (hiddenSema >= 0)
+        SignalSema(hiddenSema);
+    return count;
 }
 
 int hiddenPrefixOf(item_list_t *source, char *out, int size)
@@ -273,6 +319,7 @@ void hiddenReload(item_list_t *source)
     if (!hiddenValid(source))
         return;
     raii::SemaLock lock(hiddenSema);
+    HiddenPublishOnExit publish{source->mode};
     hiddenLoad(source, 1);
 }
 
@@ -281,6 +328,7 @@ int hiddenHas(item_list_t *source, int ps1, const char *name)
     if (!hiddenValid(source) || name == NULL || name[0] == '\0')
         return 0;
     raii::SemaLock lock(hiddenSema);
+    HiddenPublishOnExit publish{source->mode};
     hidden_list_t *list = hiddenLoad(source, 0);
     return list != NULL && hiddenFind(list, ps1, name) >= 0;
 }
@@ -289,9 +337,10 @@ int hiddenHas(item_list_t *source, int ps1, const char *name)
 static int hiddenWriteImage(const char *path, const char *image, int len)
 {
     if (len == 0) {
+        errno = 0;
         int fd = open(path, O_RDONLY);
         if (fd < 0)
-            return 1;
+            return hiddenOpenFailureIsAbsent(path, errno) ? 1 : 0; // a card that did not answer is no proof
         close(fd);
         return unlink(path) == 0;
     }
@@ -343,10 +392,13 @@ int hiddenCopyEntries(item_list_t *source, hidden_entry_t *out, int maxCount)
     if (!hiddenValid(source))
         return -1;
     raii::SemaLock lock(hiddenSema);
+    HiddenPublishOnExit publish{source->mode};
     int ioError = 0;
     hidden_list_t *list = hiddenLoad(source, 0, &ioError);
-    if (list == NULL)
-        return ioError ? -2 : -1;
+    if (list == NULL || list->readFailed)
+        return (ioError || list != NULL) ? -2 : -1;
+    if (!list->complete)
+        return -3; // more names than this keeps, or one too long: the manager leaves the device out
     int n = list->count;
     if (out == NULL || maxCount <= 0)
         return n;
@@ -368,6 +420,7 @@ int hiddenApplyChanges(item_list_t *source, const hidden_entry_t *changes, int c
         return 1;
 
     raii::SemaLock lock(hiddenSema);
+    HiddenPublishOnExit publish{source->mode};
     int ioError = 0;
     hidden_list_t *list = hiddenLoad(source, 1, &ioError);
     if (list == NULL)
@@ -459,8 +512,11 @@ int hiddenSet(item_list_t *source, int ps1, const char *name, int hide)
 
     if (!hiddenValid(source) || name == NULL || name[0] == '\0')
         return -1;
+    if (strlen(name) >= sizeof(copy))
+        return 0; // a longer name could not be found again to unhide it
     snprintf(copy, sizeof(copy), "%s", name); // name may be a row of the page the refresh rebuilds
     raii::SemaLock lock(hiddenSema);
+    HiddenPublishOnExit publish{source->mode};
     int ioError = 0;
     hidden_list_t *list = hiddenLoad(source, 1, &ioError);
     if (list == NULL) {

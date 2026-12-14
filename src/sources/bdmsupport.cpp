@@ -1738,6 +1738,7 @@ public:
     int checkVmc(item_list_t *itemList, char *name, int createSize) override;
     int createVmc(item_list_t *itemList, char *name, int createSize, int requireContiguous) override;
     char *prefix(item_list_t *itemList) override;
+    unsigned int listStamp(item_list_t *itemList) override;
     void launch(item_list_t *itemList, int id, config_set_t *configSet) override;
     void launchVcd(item_list_t *itemList, const char *vcdName, config_set_t *configSet) override;
     void launchCue(item_list_t *itemList, const char *cueName, config_set_t *configSet) override;
@@ -2445,6 +2446,16 @@ char *BdmSource::prefix(item_list_t *itemList)
 {
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
     return pDeviceData != NULL ? pDeviceData->bdmPrefix : NULL;
+}
+
+// The BDM generation the page's list was built in (bdmDeviceTick). A page not built since its device data
+// was reset answers a value no generation takes.
+unsigned int BdmSource::listStamp(item_list_t *itemList)
+{
+    bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
+    if (pDeviceData == NULL || pDeviceData->bdmDeviceTick < 0)
+        return 0xFFFFFFFFu;
+    return (unsigned int)pDeviceData->bdmDeviceTick;
 }
 
 // The launch and row-view entry points live in bdmlaunch.cpp / below as free functions other code calls directly;

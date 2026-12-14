@@ -36,7 +36,8 @@ typedef struct
 } hidden_entry_t;
 
 // Copy the source's hidden entries (loading if needed). Returns copied count (>= 0), -1 if the source
-// keeps no list, or -2 if the list could not be read (never shown as an empty list).
+// keeps no list, -2 if the list could not be read (never shown as an empty list), or -3 if it holds names
+// this cannot keep (more than HIDDEN_MAX, or too long): offering edits would only fail at Save.
 int hiddenCopyEntries(item_list_t *source, hidden_entry_t *out, int maxCount);
 // Reload hidden.txt, apply all hide/unhide changes in memory, and write once with rollback on failure.
 // Returns 1 saved, 0 read/write error, -1 if the source keeps no list.

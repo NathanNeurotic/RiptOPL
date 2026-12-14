@@ -3196,3 +3196,6 @@ gui_strings:
 - comment: Manage Hidden Games, when the device was swapped or re-plugged while the list was open. Nothing is written to it.
   label: HIDDEN_DEVICE_CHANGED
   string: "The device changed while the list was open, so nothing was saved to it."
+
+- label: HIDDEN_LIST_TOO_LONG
+  string: "A device's hidden list holds more names, or longer ones, than this can keep, so its games are left out. Edit hidden.txt on a PC."

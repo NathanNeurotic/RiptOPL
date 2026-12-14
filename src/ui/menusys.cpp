@@ -2946,8 +2946,9 @@ static void menuShowHiddenGamesManager(void)
     // What each list was collected from: Save writes only to the same prefix on the same BDM generation,
     // so swapping USB stick A for B while this is open cannot put A's choices in B's hidden.txt.
     static char collectedPrefix[MODE_COUNT][160];
+    static unsigned int collectedStamp[MODE_COUNT];
     const unsigned int collectedBdmGeneration = bdmGetGeneration();
-    bool readFailed = false;
+    bool readFailed = false, tooLong = false;
 
     for (int m = 0; m < MODE_COUNT; m++) {
         collectedPrefix[m][0] = '\0';
@@ -2961,7 +2962,13 @@ static void menuShowHiddenGamesManager(void)
             readFailed = true;
             continue;
         }
+        if (nSaved == -3) {
+            tooLong = true;
+            continue;
+        }
         hiddenPrefixOf(mod->support, collectedPrefix[m], sizeof(collectedPrefix[m]));
+        // The rows below are the page's list: Save checks they were built from the mount it writes to.
+        collectedStamp[m] = gsOf(mod->support)->listStamp(mod->support);
 
         item_list_t *support = mod->support;
         GameSource *gs = gsOf(support);
@@ -2998,9 +3005,11 @@ static void menuShowHiddenGamesManager(void)
 
     if (readFailed)
         guiMsgBox(_l(_STR_HIDDEN_LIST_READ_FAILED), 0, NULL);
+    if (tooLong)
+        guiMsgBox(_l(_STR_HIDDEN_LIST_TOO_LONG), 0, NULL);
     if (count == 0) {
         free(rows);
-        if (!readFailed)
+        if (!readFailed && !tooLong)
             guiShowToast(_l(_STR_HIDDEN_MANAGER_EMPTY));
         return;
     }
@@ -3048,8 +3057,9 @@ static void menuShowHiddenGamesManager(void)
                 continue;
             if (rows[i].hidden)
                 srcHidden++;
-            if (rows[i].hidden != rows[i].initialHidden)
-                srcDirty = true;
+            if (rows[i].hidden == rows[i].initialHidden)
+                continue; // only what was changed here: an untouched row must not undo another writer's edit
+            srcDirty = true;
             changes[srcTotal].ps1 = rows[i].ps1;
             changes[srcTotal].hidden = rows[i].hidden;
             snprintf(changes[srcTotal].name, sizeof(changes[srcTotal].name), "%s", rows[i].name);
@@ -3067,8 +3077,12 @@ static void menuShowHiddenGamesManager(void)
             continue;
         }
         char nowPrefix[160];
+        // Same prefix, same list build, and on BDM a list built in the generation collected in (rows of stick
+        // A still shown after B took its slot carry A's build) with no device change since.
         if (!hiddenPrefixOf(src, nowPrefix, sizeof(nowPrefix)) || strcmp(nowPrefix, collectedPrefix[m]) != 0 ||
-            (!strncmp(nowPrefix, "mass", 4) && bdmGetGeneration() != collectedBdmGeneration)) {
+            gsOf(src)->listStamp(src) != collectedStamp[m] ||
+            (!strncmp(nowPrefix, "mass", 4) &&
+             (bdmGetGeneration() != collectedBdmGeneration || collectedStamp[m] != collectedBdmGeneration))) {
             ioBlockOps(0);
             for (int i = 0; i < count; i++)
                 if (rows[i].source == src && rows[i].initialHidden)

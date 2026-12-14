@@ -25,6 +25,7 @@ rows = menu[menu.index('static int hiddenRowSource('):menu.index('// Rebuilds th
 
 program = r'''
 #include <assert.h>
+#include <string>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -47,6 +48,10 @@ struct SemaLock {
     ~SemaLock() { assert(--semaDepth == 0); }
 };
 }
+static int semaBusy; /* the I/O worker holds the hidden-list lock */
+static int PollSema(int) { if (semaBusy) return -1; assert(semaDepth++ == 0); return 1; }
+static int SignalSema(int) { assert(--semaDepth == 0); return 1; }
+static unsigned int mountStamp; /* GameSource::listStamp: which device the page was built from */
 struct base_game_info_t { char name[64]; char startup[16]; int format, parts; };
 struct GameSource;
 struct item_list_t { short mode; int enabled; GameSource *source; };
@@ -65,6 +70,7 @@ struct GameSource {
     const char *startup(item_list_t *, int id) { return games[id].startup; }
     const char *name(item_list_t *, int id) { return names[id]; }
     int rowView(item_list_t *, int) { return pageView; }
+    unsigned int listStamp(item_list_t *) { return mountStamp; }
 };
 static GameSource gs;
 static GameSource *gsOf(item_list_t *l) { return l->source; }
@@ -167,6 +173,55 @@ int main(void)
     fclose(f);
     hiddenReload(&dev);
     assert(hiddenHas(&dev, 0, "Alpha") && hiddenCachedCount(&dev) == 1);
+
+    /* 1e. The Start Menu's count never waits for the lock: busy, it answers the count last left. */
+    semaBusy = 1;
+    assert(hiddenCachedCount(&dev) == 1);
+    semaBusy = 0;
+
+    /* 1f. Comments of any length are skipped; a name hidden_entry_t cannot hold marks the list incomplete,
+     * and the manager is told before it offers edits. */
+    f = fopen("dev/hidden.txt", "w");
+    fprintf(f, "#%s\n0\tAlpha\n", std::string(300, 'x').c_str());
+    fclose(f);
+    hiddenReload(&dev);
+    assert(hiddenCopyEntries(&dev, snapshot, 8) == 1 && hiddenSet(&dev, 0, "Beta", 1) == 1 && hiddenSet(&dev, 0, "Beta", 0) == 1);
+    f = fopen("dev/hidden.txt", "w");
+    fprintf(f, "0\tAlpha\n0\t%s\n", std::string(HIDDEN_NAME_MAX, 'n').c_str()); /* fits the line, not the entry */
+    fclose(f);
+    hiddenReload(&dev);
+    assert(hiddenCopyEntries(&dev, snapshot, 8) == -3 && hiddenSet(&dev, 0, "Alpha", 0) == 0);
+    assert(hiddenSet(&dev, 0, std::string(HIDDEN_NAME_MAX, 'n').c_str(), 1) == 0); /* never stored cut short */
+
+    /* 1g. A name listed twice is one entry: unhiding it clears both lines. */
+    f = fopen("dev/hidden.txt", "w");
+    fputs("0\tAlpha\n0\tAlpha\n", f);
+    fclose(f);
+    hiddenReload(&dev);
+    assert(hiddenCopyEntries(&dev, snapshot, 8) == 1);
+    hidden_entry_t unhide[1] = {};
+    strcpy(unhide[0].name, "Alpha");
+    assert(hiddenApplyChanges(&dev, unhide, 1) == 1 && !exists("dev/hidden.txt"));
+    hiddenReload(&dev);
+    assert(!hiddenHas(&dev, 0, "Alpha"));
+
+    /* 1h. Another device in the same slot whose list cannot be read: the old device's names are dropped,
+     * not shown as the new one's, and nothing is written. */
+    assert(hiddenSet(&dev, 0, "Alpha", 1) == 1 && hiddenHas(&dev, 0, "Alpha"));
+    assert(rename("dev/hidden.txt", "dev/hidden.keep") == 0 && mkdir("dev/hidden.txt", 0777) == 0);
+    mountStamp = 7;
+    hiddenReload(&dev);
+    assert(!hiddenHas(&dev, 0, "Alpha") && hiddenCopyEntries(&dev, snapshot, 8) == -2 && hiddenCachedCount(&dev) == -1);
+    assert(hiddenSet(&dev, 0, "Gamma", 1) == 0);
+    assert(rmdir("dev/hidden.txt") == 0 && rename("dev/hidden.keep", "dev/hidden.txt") == 0);
+    hiddenReload(&dev);
+    assert(hiddenHas(&dev, 0, "Alpha") && hiddenCachedCount(&dev) == 1);
+    mountStamp = 8; /* a new mount reads the file again even without a forced reload */
+    assert(rename("dev/hidden.txt", "dev/hidden.keep") == 0);
+    assert(!hiddenHas(&dev, 0, "Alpha"));
+    assert(rename("dev/hidden.keep", "dev/hidden.txt") == 0);
+    hiddenReload(&dev);
+    assert(hiddenHas(&dev, 0, "Alpha"));
 
     /* 2. rows */
     item_list_t *src;

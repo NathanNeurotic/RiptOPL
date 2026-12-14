@@ -26,6 +26,7 @@ GameSource::GameSource(short int mode_, char appsPriority_, unsigned char flags_
 }
 
 char *GameSource::prefix(item_list_t *) { return NULL; }
+unsigned int GameSource::listStamp(item_list_t *) { return 0; }
 void GameSource::deleteGame(item_list_t *, int) {}
 void *GameSource::game(item_list_t *, int) { return NULL; }
 int GameSource::checkVmc(item_list_t *, char *, int) { return -1; }
