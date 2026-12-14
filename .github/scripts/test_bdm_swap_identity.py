@@ -38,8 +38,10 @@ def function_text(source, signature):
 update = function_text(DEVICES, 'int bdmUpdateDeviceData(item_list_t *itemList)')
 update = re.sub(r'#ifdef __DEBUG.*?#endif', '', update, flags=re.S)
 fingerprint = ''.join(function_text(DEVICES, sig) for sig in (
-    'static void bdmHashBytes(unsigned int *hash, const void *data, int size)', 'static int bdmHashDir(const char *path, unsigned int *hash, int subfolders = 0)',
-    'static void bdmHashFile(const char *path, unsigned int *hash)', 'unsigned int bdmRootFingerprint(int mode, const char *gamePrefix)'))
+    'static void bdmHashBytes(unsigned int *hash, const void *data, int size)', 'static int bdmHashDir(const char *path, bdm_fingerprint_t *fp, int subfolders = 0)',
+    'static void bdmHashFile(const char *path, bdm_fingerprint_t *fp)', 'unsigned int bdmRootFingerprint(int mode, const char *gamePrefix)'))
+budget = DEVICES[DEVICES.index('static constexpr int BDM_FINGERPRINT_ENTRIES'):DEVICES.index('static void bdmHashBytes(')]
+fingerprint = budget + fingerprint
 
 handler = function_text(SUPPORT, 'void BdmSupport::handleEvent(void *packet, void *opt)')
 if 'event->kind == BDMEVENT_PACKET_EVENT && event->cause == 0' not in handler or 'BdmUnmountSeq++' not in handler:
@@ -57,6 +59,8 @@ PROGRAM = r'''
 #include <map>
 #define LOG(...) ((void)0)
 #define BDM_DEVICE_ROOT_MAX 16
+#define BDM_FINGERPRINT_UNREADABLE 0u
+#define BDM_FINGERPRINT_TOO_BIG 1u
 #define BDM_NET_HIDE_MISSES 8
 #define MODE_FLAG_COMPAT_DMA 1
 #define MODE_FLAG_READ_ONLY 2
@@ -87,6 +91,7 @@ static listing_t rootFiles, cdFiles, subFiles;
 static std::map<std::string, listing_t> otherDirs; // any other folder; a name ending in '/' is a folder
 static const listing_t *open_;
 static size_t cursor;
+static int reads; /* directory entries read */
 static int opens;
 static int fileXioDopen(const char *path) {
     ++opens;
@@ -114,6 +119,7 @@ static int fileXioDread(int, iox_dirent_t *e) {
     e->stat.size = (*open_)[cursor].second;
     e->stat.mode = folder ? 0x1000u : 0x2000u;
     ++cursor;
+    ++reads;
     return 1;
 }
 static std::string ulCfg; // mass0:/ul.cfg's bytes; empty = no file
@@ -152,6 +158,19 @@ Library &library() { return l; }
 }
 @FINGERPRINT@
 @UPDATE@
+/* The probe, then what update() does after the rescan a 1 asks for: take the fingerprint on the worker. */
+static int probe(item_list_t *list)
+{
+    const int r = bdmUpdateDeviceData(list);
+    bdm_device_data_t *d = (bdm_device_data_t *)list->priv;
+    if (r == 1 && !d->identityPending && d->identifiedUnmountSeq == BdmUnmountSeq) {
+        const unsigned int fp = bdmRootFingerprint(list->mode, d->bdmPrefix);
+        if (fp != BDM_FINGERPRINT_UNREADABLE)
+            d->rootFingerprint = fp;
+    }
+    return r;
+}
+
 int main() {
     bdm_device_data_t data{};
     data.bdmDeviceType = BDM_TYPE_UNKNOWN;
@@ -161,27 +180,27 @@ int main() {
 
     rootFiles = {{"DVD", 0}, {"hidden.txt", 12}, {"APPS", 0}, {"CD", 0}};
     cdFiles = {{"Alpha.iso", 700}};
-    assert(bdmUpdateDeviceData(&list) == 1 && owner.menuItem.visible == 1); // stick A connects
+    assert(probe(&list) == 1 && owner.menuItem.visible == 1); // stick A connects
     assert(!data.identityPending && data.rootFingerprint != 0);
     data.bdmULSizePrev = 0;                                                  // its list was read
-    assert(bdmUpdateDeviceData(&list) == 0);                                 // nothing changed
+    assert(probe(&list) == 0);                                 // nothing changed
 
     // Another device somewhere is removed: A is checked, and is still A.
     ++BdmUnmountSeq;
     opens = 0;
-    assert(bdmUpdateDeviceData(&list) == 0 && opens == 6 && data.identifiedUnmountSeq == BdmUnmountSeq); // presence + root, CD, DVD, POPS, EMBER/games
+    assert(probe(&list) == 0 && opens == 6 && data.identifiedUnmountSeq == BdmUnmountSeq); // presence + root, CD, DVD, POPS, EMBER/games
     assert(!data.identityPending);
     opens = 0;
-    assert(bdmUpdateDeviceData(&list) == 0 && opens == 1); // checked once per removal, not every probe
+    assert(probe(&list) == 0 && opens == 1); // checked once per removal, not every probe
 
     // B has the same root entries but other games: the CD listing tells them apart.
     ++BdmUnmountSeq;
     cdFiles = {{"Beta.iso", 900}};
-    assert(bdmUpdateDeviceData(&list) == 1 && !data.identityPending);
+    assert(probe(&list) == 1 && !data.identityPending);
     cdFiles = {{"Alpha.iso", 700}};
     ++BdmUnmountSeq;
-    assert(bdmUpdateDeviceData(&list) == 1); // and back to A
-    assert(bdmUpdateDeviceData(&list) == 0);
+    assert(probe(&list) == 1); // and back to A
+    assert(probe(&list) == 0);
 
     // A difference past the first 64 CD entries still tells two volumes apart (the scan reads them all).
     listing_t many;
@@ -189,81 +208,105 @@ int main() {
         many.push_back({"Game" + std::to_string(i) + ".iso", 700u + i});
     cdFiles = many;
     ++BdmUnmountSeq;
-    assert(bdmUpdateDeviceData(&list) == 1); // a new listing from A's: rescanned
+    assert(probe(&list) == 1); // a new listing from A's: rescanned
     many[90].first = "Other.iso";
     cdFiles = many;
     ++BdmUnmountSeq;
-    assert(bdmUpdateDeviceData(&list) == 1);
+    assert(probe(&list) == 1);
     ++BdmUnmountSeq;
-    assert(bdmUpdateDeviceData(&list) == 0); // the same 100 entries: no rescan
+    assert(probe(&list) == 0); // the same 100 entries: no rescan
 
     // ul.cfg with the same size but other games, and the browse subfolder's games, count too.
     ulCfg = std::string(64, 'a');
     ++BdmUnmountSeq;
-    assert(bdmUpdateDeviceData(&list) == 1);
+    assert(probe(&list) == 1);
     ulCfg = std::string(64, 'b');
     ++BdmUnmountSeq;
-    assert(bdmUpdateDeviceData(&list) == 1);
+    assert(probe(&list) == 1);
     browseSub = "RPG";
     subFiles = {{"One.iso", 1}};
     ++BdmUnmountSeq;
-    assert(bdmUpdateDeviceData(&list) == 1); // the page lists CD/RPG now: its listing is part of the shape
+    assert(probe(&list) == 1); // the page lists CD/RPG now: its listing is part of the shape
     subFiles = {{"Two.iso", 1}};
     ++BdmUnmountSeq;
-    assert(bdmUpdateDeviceData(&list) == 1);
+    assert(probe(&list) == 1);
     ++BdmUnmountSeq;
-    assert(bdmUpdateDeviceData(&list) == 0);
+    assert(probe(&list) == 0);
     browseSub.clear();
     ulCfg.clear();
     cdFiles = {{"Alpha.iso", 700}};
     ++BdmUnmountSeq;
-    assert(bdmUpdateDeviceData(&list) == 1);
+    assert(probe(&list) == 1);
 
     // Ember: the same EMBER/games folder names, but a different image inside one of them, is another volume.
     otherDirs["mass0:/EMBER/games"] = {{"Crash/", 0}, {"Spyro/", 0}};
     otherDirs["mass0:/EMBER/games/Crash"] = {{"Crash.cue", 100}, {"Crash.bin", 9000}};
     otherDirs["mass0:/EMBER/games/Spyro"] = {{"Spyro.cue", 100}};
     ++BdmUnmountSeq;
-    assert(bdmUpdateDeviceData(&list) == 1); // Ember games appeared: a new shape
+    assert(probe(&list) == 1); // Ember games appeared: a new shape
     ++BdmUnmountSeq;
-    assert(bdmUpdateDeviceData(&list) == 0); // the same stick
+    assert(probe(&list) == 0); // the same stick
     otherDirs["mass0:/EMBER/games/Spyro"] = {{"Notes.txt", 100}}; // same folder names, no image: not a game now
     ++BdmUnmountSeq;
-    assert(bdmUpdateDeviceData(&list) == 1);
+    assert(probe(&list) == 1);
     otherDirs.clear();
     ++BdmUnmountSeq;
-    assert(bdmUpdateDeviceData(&list) == 1);
+    assert(probe(&list) == 1);
+
+    // A library larger than the budget is never confirmed by a cut-short hash: after a removal it is rescanned,
+    // and the check reads no more than the budget (a slow card's whole library must not hold the worker).
+    listing_t huge;
+    for (int i = 0; i < 400; i++)
+        huge.push_back({"Big" + std::to_string(i) + ".iso", 1u});
+    cdFiles = huge;
+    ++BdmUnmountSeq;
+    assert(probe(&list) == 1);
+    assert(data.rootFingerprint == BDM_FINGERPRINT_TOO_BIG);
+    ++BdmUnmountSeq;
+    opens = 0;
+    reads = 0;
+    assert(probe(&list) == 1 && reads <= 2 * 256 + 8); // too large to vouch for: rescanned; the check and the post-scan hash each stop at the budget
+    otherDirs["mass0:/EMBER/games"] = {};
+    for (int i = 0; i < 40; i++) /* more game folders than the budget opens */
+        otherDirs["mass0:/EMBER/games"].push_back({"G" + std::to_string(i) + "/", 0});
+    cdFiles = {{"Alpha.iso", 700}};
+    ++BdmUnmountSeq;
+    opens = 0;
+    assert(probe(&list) == 1 && opens <= 2 * 24 + 2 && data.rootFingerprint == BDM_FINGERPRINT_TOO_BIG);
+    otherDirs.clear();
+    ++BdmUnmountSeq;
+    assert(probe(&list) == 1 && data.rootFingerprint != BDM_FINGERPRINT_TOO_BIG);
 
     // The presence open succeeds but the fingerprint's does not: unproven, not confirmed, asked again.
     ++BdmUnmountSeq;
     const unsigned int pendingSeq = data.identifiedUnmountSeq;
     failOpensAfter = 1;
-    assert(bdmUpdateDeviceData(&list) == 0 && data.identityPending && data.identifiedUnmountSeq == pendingSeq);
+    assert(probe(&list) == 0 && data.identityPending && data.identifiedUnmountSeq == pendingSeq);
     failOpensAfter = -1;
-    assert(bdmUpdateDeviceData(&list) == 0 && !data.identityPending && data.identifiedUnmountSeq == BdmUnmountSeq);
+    assert(probe(&list) == 0 && !data.identityPending && data.identifiedUnmountSeq == BdmUnmountSeq);
 
     // A is pulled and B pushed in before the next probe: no miss, but another volume.
     ++BdmUnmountSeq;
     rootFiles = {{"DVD", 0}, {"CD", 0}, {"hidden.txt", 40}};
-    assert(bdmUpdateDeviceData(&list) == 1 && !data.identityPending); // identified again: the caller rescans B
+    assert(probe(&list) == 1 && !data.identityPending); // identified again: the caller rescans B
     assert(data.identifiedUnmountSeq == BdmUnmountSeq && data.FoldersCreated == 0);
-    assert(bdmUpdateDeviceData(&list) == 0);
+    assert(probe(&list) == 0);
 
     // A removal while the root cannot be read proves nothing either way: asked again next probe.
     ++BdmUnmountSeq;
     const unsigned int before = data.identifiedUnmountSeq;
     mounted = false;
     data.bdmMissCount = 0;
-    (void)bdmUpdateDeviceData(&list); // a miss (debounced)
+    (void)probe(&list); // a miss (debounced)
     mounted = true;
     assert(data.identifiedUnmountSeq == before);
-    assert(bdmUpdateDeviceData(&list) == 0 && data.identifiedUnmountSeq == BdmUnmountSeq);
+    assert(probe(&list) == 0 && data.identifiedUnmountSeq == BdmUnmountSeq);
 
     // A page whose first scan failed still has its identity checked.
     data.bdmULSizePrev = -2;
     ++BdmUnmountSeq;
     rootFiles = {{"OTHER", 1}};
-    assert(bdmUpdateDeviceData(&list) == 1);
+    assert(probe(&list) == 1);
     std::puts("ok");
 }
 '''

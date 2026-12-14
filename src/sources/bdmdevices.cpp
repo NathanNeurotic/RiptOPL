@@ -50,11 +50,23 @@ void bdmInitSemaphore()
 // This slot's device is mounted and fully identified, with a published list. Such a page is kept
 // through a settings re-apply (bdmInitDevicesData) and restored as-is when it reappears
 // (bdmUpdateDeviceData) -- nothing about the device changed, so there is nothing to hide or re-read.
-// A hash of everything the slot's rows are read from -- the game prefix's listing and its ul.cfg, CD and DVD
-// (or the browse subfolder of each the page shows), and POPS: every entry's name, size and mode, and ul.cfg's
-// bytes -- never 0; 0 when the root cannot be read. Nothing is cut short: two volumes that hash alike list
-// the same games, so rows read from one name the other's games too. Only read after a device removal or a
-// rebuild, and no more than the scan itself reads.
+// A hash of what the slot's rows are read from -- the root, the game prefix's listing and its ul.cfg, CD and DVD
+// (or the browse subfolder of each the page shows), POPS, and EMBER/games with each game folder in it: every
+// entry's name, size and mode, and ul.cfg's bytes. Two volumes that hash alike list the same games.
+// It runs on the I/O worker, in the device probe and after a scan, so it reads at most BDM_FINGERPRINT_ENTRIES
+// entries in BDM_FINGERPRINT_DIRS folders: a library larger than that answers BDM_FINGERPRINT_TOO_BIG, which
+// never confirms a slot (the probe rescans it instead), rather than holding the worker for a slow card's
+// whole library.
+static constexpr int BDM_FINGERPRINT_ENTRIES = 256;
+static constexpr int BDM_FINGERPRINT_DIRS = 24;
+
+typedef struct
+{
+    unsigned int hash;
+    int entries, dirs;
+    bool over; // the budget ran out (or memory did): the hash does not cover everything
+} bdm_fingerprint_t;
+
 static void bdmHashBytes(unsigned int *hash, const void *data, int size)
 {
     const unsigned char *b = (const unsigned char *)data;
@@ -62,78 +74,89 @@ static void bdmHashBytes(unsigned int *hash, const void *data, int size)
         *hash = (*hash ^ b[i]) * 16777619u;
 }
 
-// Folds one whole directory into hash, and with subfolders set, each subfolder's listing too (Ember's game
-// rows are the folders under EMBER/games that hold an image). -1 when it cannot be opened (a missing game
-// folder is part of the shape); -2 when memory ran out and the hash is incomplete.
-static int bdmHashDir(const char *path, unsigned int *hash, int subfolders = 0)
+// Folds one directory into the hash, and with subfolders set, each subfolder's listing too (Ember's game rows
+// are the folders under EMBER/games that hold an image). -1 when it cannot be opened (a missing game folder is
+// part of the shape). Stops as soon as the budget is spent.
+static int bdmHashDir(const char *path, bdm_fingerprint_t *fp, int subfolders = 0)
 {
+    if (fp->over)
+        return 0;
+    if (++fp->dirs > BDM_FINGERPRINT_DIRS) {
+        fp->over = true;
+        return 0;
+    }
     int dir = fileXioDopen(path);
     if (dir < 0) {
-        *hash = (*hash ^ 0xA5u) * 16777619u;
+        fp->hash = (fp->hash ^ 0xA5u) * 16777619u;
         return -1;
     }
-    char *names = NULL; // subfolder names, NUL-separated, read after the listing closes
-    int used = 0, room = 0, lost = 0;
+    char names[1024]; // subfolder names, NUL-separated, read after the listing closes
+    int used = 0;
     iox_dirent_t entry;
     while (fileXioDread(dir, &entry) > 0) {
+        if (++fp->entries > BDM_FINGERPRINT_ENTRIES) {
+            fp->over = true;
+            break;
+        }
         const int length = (int)strlen(entry.name) + 1;
-        bdmHashBytes(hash, entry.name, length);
-        bdmHashBytes(hash, &entry.stat.size, sizeof(entry.stat.size));
-        bdmHashBytes(hash, &entry.stat.mode, sizeof(entry.stat.mode));
+        bdmHashBytes(&fp->hash, entry.name, length);
+        bdmHashBytes(&fp->hash, &entry.stat.size, sizeof(entry.stat.size));
+        bdmHashBytes(&fp->hash, &entry.stat.mode, sizeof(entry.stat.mode));
         if (!subfolders || !FIO_S_ISDIR(entry.stat.mode) || !strcmp(entry.name, ".") || !strcmp(entry.name, ".."))
             continue;
-        if (used + length > room) {
-            const int grown = room == 0 ? 512 : room * 2;
-            char *next = (char *)realloc(names, grown > used + length ? grown : used + length);
-            if (next == NULL) {
-                lost = 1;
-                continue;
-            }
-            names = next;
-            room = grown > used + length ? grown : used + length;
+        if (used + length > (int)sizeof(names)) {
+            fp->over = true;
+            break;
         }
         memcpy(names + used, entry.name, length);
         used += length;
     }
     fileXioDclose(dir);
     char sub[BDM_DEVICE_ROOT_MAX + 320];
-    for (int at = 0; at < used; at += (int)strlen(names + at) + 1) {
+    for (int at = 0; at < used && !fp->over; at += (int)strlen(names + at) + 1) {
         snprintf(sub, sizeof(sub), "%s/%s", path, names + at);
-        bdmHashDir(sub, hash);
+        bdmHashDir(sub, fp);
     }
-    free(names);
-    return lost ? -2 : 0; // out of memory: a hash missing a subfolder could match a volume it should not
+    return 0;
 }
 
-// Folds a small file's bytes into hash (ul.cfg: same size, other games, must differ). Missing: a marker.
-static void bdmHashFile(const char *path, unsigned int *hash)
+// Folds a small file's bytes into the hash (ul.cfg: same size, other games, must differ). Missing: a marker.
+static void bdmHashFile(const char *path, bdm_fingerprint_t *fp)
 {
+    if (fp->over)
+        return;
     int fd = open(path, O_RDONLY);
     if (fd < 0) {
-        *hash = (*hash ^ 0x5Au) * 16777619u;
+        fp->hash = (fp->hash ^ 0x5Au) * 16777619u;
         return;
     }
     char chunk[512];
-    int got;
-    while ((got = read(fd, chunk, sizeof(chunk))) > 0)
-        bdmHashBytes(hash, chunk, got);
+    int got, total = 0;
+    while ((got = read(fd, chunk, sizeof(chunk))) > 0) {
+        bdmHashBytes(&fp->hash, chunk, got);
+        total += got;
+        if (total > 64 * 1024) { // larger than any ul.cfg the budget can stand behind
+            fp->over = true;
+            break;
+        }
+    }
     close(fd);
 }
 
 unsigned int bdmRootFingerprint(int mode, const char *gamePrefix)
 {
     char path[BDM_DEVICE_ROOT_MAX + 320];
-    unsigned int hash = 2166136261u;
+    bdm_fingerprint_t fp = {2166136261u, 0, 0, false};
     snprintf(path, sizeof(path), "mass%d:/", mode);
-    if (bdmHashDir(path, &hash) < 0)
-        return 0;
+    if (bdmHashDir(path, &fp) < 0)
+        return BDM_FINGERPRINT_UNREADABLE;
     if (gamePrefix != NULL && gamePrefix[0] != '\0') {
         const char *sub = folderGetSub(mode);
         const bool atRoot = sub == NULL || sub[0] == '\0';
         if (strcmp(gamePrefix, path) != 0)
-            bdmHashDir(gamePrefix, &hash); // a prefix below the root: its own listing
+            bdmHashDir(gamePrefix, &fp); // a prefix below the root: its own listing
         snprintf(path, sizeof(path), "%sul.cfg", gamePrefix);
-        bdmHashFile(path, &hash);
+        bdmHashFile(path, &fp);
         // The folders sbReadList lists for the page: CD and DVD, or the browse subfolder of each.
         static const char *const discs[2] = {"CD", "DVD"};
         for (int d = 0; d < 2; d++) {
@@ -141,18 +164,20 @@ unsigned int bdmRootFingerprint(int mode, const char *gamePrefix)
                 snprintf(path, sizeof(path), "%s%s", gamePrefix, discs[d]);
             else
                 snprintf(path, sizeof(path), "%s%s/%s", gamePrefix, discs[d], sub);
-            bdmHashDir(path, &hash);
+            bdmHashDir(path, &fp);
         }
     }
     snprintf(path, sizeof(path), "mass%d:/POPS", mode);
-    bdmHashDir(path, &hash);
+    bdmHashDir(path, &fp);
     // Ember's rows: the folders under EMBER/games and what each holds (the scan's own inputs).
     char root[16];
     snprintf(root, sizeof(root), "mass%d:/", mode);
     cueBuildGamesPath(root, path, sizeof(path));
-    if (path[0] != '\0' && bdmHashDir(path, &hash, 1) == -2)
-        return 0; // incomplete: treated as unreadable, so the slot stays unconfirmed and is checked again
-    return hash | 1u;
+    if (path[0] != '\0')
+        bdmHashDir(path, &fp, 1);
+    if (fp.over)
+        return BDM_FINGERPRINT_TOO_BIG;
+    return fp.hash | 0x80000000u; // never UNREADABLE or TOO_BIG
 }
 
 static int bdmSlotIdentified(const bdm_device_data_t *pDeviceData)
@@ -422,15 +447,17 @@ int bdmUpdateDeviceData(item_list_t *itemList)
         pDeviceData->bdmDeviceType != BDM_TYPE_UNKNOWN && pDeviceData->identifiedUnmountSeq != BdmUnmountSeq) {
         const unsigned int seq = BdmUnmountSeq; // before the read: a later removal is checked next time
         const unsigned int fingerprint = bdmRootFingerprint(itemList->mode, pDeviceData->bdmPrefix);
-        if (fingerprint != 0 && fingerprint == pDeviceData->rootFingerprint) {
+        if (fingerprint != BDM_FINGERPRINT_UNREADABLE && fingerprint != BDM_FINGERPRINT_TOO_BIG &&
+            fingerprint == pDeviceData->rootFingerprint) {
             pDeviceData->identifiedUnmountSeq = seq;
             pDeviceData->identityPending = 0;
         } else {
-            // Another volume, or none readable now: the rows shown are unproven until the slot is identified
-            // again (1 below) or a later probe reads the same volume.
+            // Another volume, one too large to check within the budget, or none readable now: the rows shown are
+            // unproven until the slot is identified again (1 below) or a later probe reads the same volume.
             pDeviceData->identityPending = 1;
-            if (fingerprint != 0) {
-                LOG("bdmUpdateDeviceData: device %d holds another volume now -- identifying it again\n", itemList->mode);
+            if (fingerprint != BDM_FINGERPRINT_UNREADABLE) {
+                LOG("bdmUpdateDeviceData: device %d %s -- identifying it again\n", itemList->mode,
+                    fingerprint == BDM_FINGERPRINT_TOO_BIG ? "is too large to check" : "holds another volume now");
                 swapped = true;
             }
         }
@@ -502,7 +529,8 @@ int bdmUpdateDeviceData(item_list_t *itemList)
         pDeviceData->bdmDeviceType = bdmDetermineDeviceType(pDeviceData->bdmDriver);
         // Who this slot holds now, so a later removal elsewhere can be told from a swap here.
         pDeviceData->identifiedUnmountSeq = identifySeq;
-        pDeviceData->rootFingerprint = bdmRootFingerprint(itemList->mode, pDeviceData->bdmPrefix);
+        // Taken after the first scan (update()), on the worker and once the folders exist; none until then.
+        pDeviceData->rootFingerprint = BDM_FINGERPRINT_UNREADABLE;
 
         if (deviceResult < 0) {
             LOG("Mass device: %d driver %s failed to report device number: %d, using %s\n", itemList->mode, pDeviceData->bdmDriver, deviceResult, pDeviceData->bdmDeviceRoot);

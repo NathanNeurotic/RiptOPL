@@ -2181,7 +2181,7 @@ int BdmSource::update(item_list_t *itemList)
     // checked (then the slot's identity is unproven, and this must not vouch for it).
     if (readsWhole && !pDeviceData->identityPending && pDeviceData->identifiedUnmountSeq == BdmUnmountSeq) {
         const unsigned int fingerprint = bdmRootFingerprint(itemList->mode, pDeviceData->bdmPrefix);
-        if (fingerprint != 0 && pDeviceData->identifiedUnmountSeq == BdmUnmountSeq)
+        if (fingerprint != BDM_FINGERPRINT_UNREADABLE && pDeviceData->identifiedUnmountSeq == BdmUnmountSeq)
             pDeviceData->rootFingerprint = fingerprint;
     }
     return result;
