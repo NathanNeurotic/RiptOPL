@@ -3622,6 +3622,9 @@ void hddIopWasReset(void)
 {
     gHddSupport.modulesLoaded = gHddSupport.modulesLoadCount = gHddSupport.supportModulesLoaded = 0;
     hddDvrDrvLoaded = hddDvrDriverTried = hddDvrDriverReady = 0;
+    // pfs0: went with the modules. With the HDD page Off the source never registered, so no cleanUp ran to
+    // clear this; left set, hddMountSupportHome takes the home for mounted and settings on APA cannot save.
+    gHDDPrefix = NULL;
 }
 
 int hddModulesAreLoaded(void)

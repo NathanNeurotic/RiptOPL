@@ -89,6 +89,13 @@ int main(void)
     assert(mounts == before + 1 && memoRearmed == 2);
     assert(!listingHeldAtRearm);
     assert(find() == 1); /* the cover the PC copied is found without a manual Refresh */
+
+    /* HDD page Off, but the settings home is on APA: the source never registered, so nothing tears it down
+     * before the reset. The reset unmounted pfs0: all the same, and the home must be mounted again. */
+    const int offBefore = mounts;
+    hddIopWasReset();
+    hddMountSupportHome(1);
+    assert(mounts == offBefore + 1 && gHDDPrefix != NULL && memoRearmed == 3);
     return 0;
 }
 '''.replace('@FUNCTIONS@', '\n'.join(function(s) for s in (
