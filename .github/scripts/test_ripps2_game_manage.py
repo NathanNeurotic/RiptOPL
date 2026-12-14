@@ -26,6 +26,7 @@ body = source[source.index('int gShowHidden;'):]
 menu = (root / 'src/ui/menusys.cpp').read_text()
 rows = menu[menu.index('static int hiddenRowSource('):menu.index('// Rebuilds the pages a hidden game could be on')]
 jobs = menu[menu.index('// Rebuilds the pages a hidden game could be on'):menu.index('// Whether the selected row offers Hide Game')]
+collector = menu[menu.rindex('typedef struct', 0, menu.index('} hidden_manager_row_t;')):menu.index('class HiddenGamesScreen')]
 
 program = r'''
 #include <assert.h>
@@ -129,7 +130,8 @@ static ssize_t testWrite(int fd, const void *data, size_t size)
 }
 #define write testWrite
 static int testOpens; /* every file the hidden-list code opens: the menu's own calls open none */
-#define open(...) (testOpens++, open(__VA_ARGS__))
+static void (*onOpen)(void);
+#define open(...) (testOpens++, onOpen != NULL ? onOpen() : (void)0, open(__VA_ARGS__))
 /* What the jobs need of the menu: pages to rebuild, the I/O queue, a frame drawn while waiting. */
 struct opl_io_module_t { item_list_t *support; };
 static opl_io_module_t modules[MODE_COUNT];
@@ -170,6 +172,15 @@ static int guiRenderProbeFrame(void)
     return 0;
 }
 ''' + header + body + rows + jobs + r'''
+static long compares; /* names compared while the manager collects its rows */
+static int testStrcmp(const char *a, const char *b) { compares++; return strcmp(a, b); }
+static int growsLeft = 99; /* the row array grows this often, then there is no memory */
+static void *testRealloc(void *p, size_t size) { return growsLeft-- > 0 ? realloc(p, size) : NULL; }
+#define strcmp testStrcmp
+#define realloc testRealloc
+''' + collector + r'''
+#undef strcmp
+#undef realloc
 static void put(const char *path, const char *text = "x") { FILE *f = fopen(path, "w"); assert(f); fputs(text, f); fclose(f); }
 static int exists(const char *path) { return access(path, F_OK) == 0; }
 static char *slurp(const char *path) { static char buf[512]; FILE *f = fopen(path, "r"); size_t n = f ? fread(buf, 1, sizeof(buf) - 1, f) : 0; if (f) fclose(f); buf[n] = 0; return buf; }
@@ -611,6 +622,66 @@ int main(void)
     assert(job(HIDDEN_JOB_LOOKUP, &onA, "Alpha", 0) == 1);
     unlink("mass0:/hidden.txt");
 
+    /* 5e. Manage Hidden Games opening: each list is read once, on the worker. Cancel leaves the rest unread, and
+     * opening it again waits for that job and reads each list once, not twice. */
+    item_list_t dev2 = {ETH_MODE, 1, &gs, 0};
+    auto readLists = [&] {
+        hiddenJob.kind = HIDDEN_JOB_READ;
+        hiddenJob.applyCount = 0;
+        hiddenJob.readCount = 2;
+        hiddenJob.readSources[0] = &dev;
+        hiddenJob.readSources[1] = &dev2;
+        return hiddenJobStart();
+    };
+    readsBefore = testOpens;
+    assert(readLists() == 1 && testOpens == readsBefore + 2);
+    assert(hiddenCopyEntries(&dev, snapshot, 8, NULL) == 1 && hiddenCopyEntries(&dev2, snapshot, 8, NULL) == 1);
+    readsBefore = testOpens;
+    cancelAtFrame = frames + 1;
+    assert(readLists() == 0);
+    cancelAtFrame = 0;
+    assert(hiddenJobWait() == 1 && testOpens == readsBefore); /* cancelled before its turn: nothing read */
+    assert(readLists() == 1 && testOpens == readsBefore + 2);
+    readsBefore = testOpens;
+    onOpen = [] { hiddenJob.cancelled = 1; }; /* Cancel while the first list is being read */
+    (void)readLists();
+    onOpen = NULL;
+    assert(!hiddenJob.busy && testOpens == readsBefore + 1);
+
+    /* 5f. Its rows: a game is listed once, as its page shows it when both the page and the saved list have it;
+     * the same name on another device or as a PS1 game is another game. */
+    hidden_rows_t found = {};
+    hiddenRowsAdd(&found, &dev, 0, "Alpha", "Alpha (shown)", "MMCE", 1);
+    hiddenRowsAdd(&found, &dev, 0, "Alpha", "Alpha", "MMCE", 1); /* ...and from the saved list */
+    hiddenRowsAdd(&found, &dev, 1, "Alpha", "Alpha", "MMCE", 0);
+    hiddenRowsAdd(&found, &dev2, 0, "Alpha", NULL, "SMB", 0);
+    hiddenRowsAdd(&found, &dev, 0, "", NULL, "MMCE", 1);
+    assert(found.count == 3 && !strcmp(found.rows[0].display, "Alpha (shown)") && found.rows[0].hidden && found.rows[0].initialHidden);
+    assert(found.rows[1].ps1 && !strcmp(found.rows[1].display, "[PS1] Alpha") && found.rows[2].source == &dev2 && !strcmp(found.rows[2].name, "Alpha"));
+    /* A large library: each game is looked up, not compared with every one before it. */
+    char many[32];
+    compares = 0;
+    for (int i = 0; i < 4096; i++) {
+        snprintf(many, sizeof(many), "Game %04d", i);
+        hiddenRowsAdd(&found, &dev, 0, many, many, "MMCE", 0);
+    }
+    assert(found.count == 3 + 4096 && !found.noMemory && compares < 100000);
+    for (int i = 0; i < 4096; i += 97) {
+        snprintf(many, sizeof(many), "Game %04d", i);
+        hiddenRowsAdd(&found, &dev, 0, many, many, "MMCE", 1);
+    }
+    assert(found.count == 3 + 4096);
+    free(found.rows);
+    /* No memory for another row: what was collected stays and the list says it is not whole. */
+    found = {};
+    growsLeft = 1;
+    for (int i = 0; i < 200; i++) {
+        snprintf(many, sizeof(many), "Game %04d", i);
+        hiddenRowsAdd(&found, &dev, 0, many, many, "MMCE", 0);
+    }
+    assert(found.count == 64 && !strcmp(found.rows[63].name, "Game 0063") && found.noMemory);
+    free(found.rows);
+
     /* Manage Hidden Games' Save: written only to the device its rows came from, as the jobs above */
     char collected[160];
     auto fillApply = [&](unsigned int stamp, unsigned int generation, const char *game, int hide) {
@@ -635,6 +706,12 @@ int main(void)
     strcpy(collected, prefixBuf);
     marks = dirtyMarks;
     assert(apply(mountStamp, 0, "Gamma", 1) == 1 && !strcmp(slurp("dev/hidden.txt"), "0\tAlpha\n0\tGamma\n") && dirtyMarks == marks + 1);
+    assert(hiddenJob.apply[0].hidden == 2); /* the count on the saved list... */
+    put("dev/hidden.txt", "0\tGamma\n"); /* ...with what a PC took off it while the manager was open */
+    assert(apply(mountStamp, 0, "Beta", 1) == 1 && hiddenJob.apply[0].hidden == 2);
+    put("dev/hidden.txt", "0\tAlpha\n0\tGamma\n");
+    hiddenReload(&dev);
+    marks = dirtyMarks - 1;
     assert(apply(mountStamp + 1, 0, "Delta", 1) == -2 && dirtyMarks == marks + 1); /* rows of another mount */
     snprintf(collected, sizeof(collected), "other/");
     assert(apply(mountStamp, 0, "Delta", 1) == -2); /* rows of another prefix */
@@ -752,11 +829,15 @@ assert rename.index('guiShowKeyboard(') < last_gate(rename, 'menuRowBeginEdit(&r
 assert 'selected_item' not in rename + deleteGame + everything + hide, 'the actions work from their copy of the row'
 manager = menu[menu.index('static void menuShowHiddenGamesManager('):]
 manager = manager[:manager.index('\n}\n')]
-queued = manager.find('ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&hiddenReadFreshJob))')
-assert 0 <= queued < manager.index('while (ioHasPendingRequests())') < manager.index('hiddenCopyEntries('), 'the manager must read hidden.txt on the I/O worker and wait drawing frames before it copies'
-assert 'hiddenReadFresh(' not in manager, 'the menu thread must not read hidden.txt itself'
+reading = manager.find('hiddenJob.kind = HIDDEN_JOB_READ;')
+assert 0 <= manager.find('hiddenJobWait()') < reading, 'a read left by Cancel still owns the job: wait for it before filling the next'
+assert reading < manager.index('hiddenJobStart()') < manager.index('while (ioHasPendingRequests())') < manager.index('hiddenCopyEntries('), 'the manager must read hidden.txt on the I/O worker and wait drawing frames before it copies'
+assert re.search(r'const int readAgain = hiddenJobStart\(\);\s*if \(readAgain == 0\)\s*return;', manager), 'Cancel during the read leaves the manager'
+assert 'hiddenReadFresh(' not in manager and 'ioPutRequest(IO_CUSTOM_SIMPLEACTION' not in manager, 'the menu thread must not read hidden.txt itself, nor queue a second reader'
+assert manager.count('hiddenRowsAdd(') == 2 and manager.count('_STR_FM_ERR_MEMORY') == 2 and 'noMemory' in manager, 'a list cut short by memory is said to be'
+assert 'finalHidden += hiddenJob.apply[i].hidden;' in manager, 'the toast counts the lists as they were saved'
 assert 'hiddenEntriesHave(saved, nSaved, ps1, name)' in manager and 'hiddenJobGame(' not in manager
-assert manager.index('hiddenJob.kind = HIDDEN_JOB_APPLY;') < manager.index('hiddenJobStart()'), "the manager's save is a worker job"
+assert manager.count('hiddenJobStart()') == 2 and manager.index('hiddenJob.kind = HIDDEN_JOB_APPLY;') < manager.rindex('hiddenJobStart()'), "the manager's save is a worker job"
 assert 'hiddenJobGame(HIDDEN_JOB_FORGET, support, &mount, 0, name, 0);' in everything
 # The device is noted while the I/O worker is paused and the row is known to be its game.
 assert hide.index('menuRowBeginEdit(&row)') < hide.index('hiddenMountOf(source, &mount)') < hide.index('menuRowEndEdit();')
@@ -779,7 +860,7 @@ def enclosing_function(text, pos):
 
 blocking = ('hiddenHas', 'hiddenLookup', 'hiddenSet', 'hiddenApplyChanges', 'hiddenReadFresh', 'hiddenReload', 'hiddenRow',
             'hiddenRowInfo')
-worker_side = {'hiddenJobRun', 'hiddenReadFreshJob', 'hiddenRowInfo', 'hiddenRow'}
+worker_side = {'hiddenJobRun', 'hiddenRowInfo', 'hiddenRow'}
 code = strip_comments(menu)
 for call in blocking:
     for m in re.finditer(r'\b' + call + r'\s*\(', code):
