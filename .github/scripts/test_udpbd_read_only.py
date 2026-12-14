@@ -234,7 +234,7 @@ if 'if (isEmber && !readOnly)\n' not in vcd_menu or 'if (!readOnly)\n        sub
     failures.append('menuInitVcdMenu: no Rename or Ember settings for a PS1 row on a read-only device')
 if 'menuInitVcdMenu(kind == FAV_KIND_CUE, bdmModeIsReadOnly(sourceMode) || (sourceMode == ETH_MODE && ethIsReadOnly()));' not in TRIANGLE:
     failures.append('Triangle: the PS1 menu must be told whether the row is on a read-only device')
-if '!(support->mode == APP_MODE && appIsReadOnly(support, curMenu->current->item.id))' not in TRIANGLE:
+if '!(support->mode == APP_MODE && appIsReadOnly(support, row.id))' not in TRIANGLE:
     failures.append('Triangle: no Rename/Delete menu for an app on a read-only device')
 if not re.search(r'appsList\[id\]\.legacy\) \{\n[^\n]*appGetConfigValue\(id\);\n\s+return cur != NULL && bdmIsReadOnlyPath\(cur->val\);'
                  r'\n\s+\}\n\s+return bdmIsReadOnlyPath\(appsList\[id\]\.path\);', APPS):
