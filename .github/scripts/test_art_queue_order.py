@@ -92,13 +92,13 @@ worker = read('src/gfx/artload.cpp')
 errors = read('include/textures.h')
 functions += errors[errors.index('constexpr int ERR_BAD_FILE'):errors.index('int texLookupInternalTexId')]
 functions += '''
-struct FailedSlot { int lastUsed, failEpoch; };
-struct FailedRequest { FailedSlot *entry; int abortRequested, failEpoch; };
-static struct { int transientFail; } gArtW;
+struct FailedSlot { int lastUsed, failEpoch, sourceMode; };
+struct FailedRequest { FailedSlot *entry; int abortRequested, failEpoch, cache; const char *value; };
+static struct { int transientFail, paused; void noteRead(int, int, const char *, bool failed) { paused += failed; } } gArtW;
 static void cacheClearItem(FailedSlot *slot, int) { slot->lastUsed = -1; }
 static void artReleaseRequest(FailedRequest *, int) {}
 static void publishFailure(FailedRequest *req, int result) {
-''' + worker.split('texFree(&staged); // our own pixels', 1)[1].split('\n', 1)[1].split('\n    }\n    req->entry->qr', 1)[0] + '''
+''' + worker.split('texFree(&staged); // our own pixels', 1)[1].split('\n', 1)[1].split('\n    }\n    gArtW.noteRead(', 1)[0] + '''
 }
 '''
 
@@ -177,11 +177,12 @@ int main(void)
         FailedRequest req = {&slot, 0, 42};
         publishFailure(&req, result);
         bool retry = result == ERR_FILE_IO || result == ERR_SET_JMP;
-        if (slot.lastUsed != (retry ? -1 : 0) || slot.failEpoch != (retry ? 0 : 42))
+        if (slot.lastUsed != (retry ? -1 : 0) || slot.failEpoch != (retry ? 0 : 42) || gArtW.paused != retry)
             return 1;
+        gArtW.paused = 0;
         req.abortRequested = 1;
         publishFailure(&req, result);
-        if (slot.lastUsed != -1)
+        if (slot.lastUsed != -1 || gArtW.paused) // a cancelled read says nothing about the picture
             return 1;
     }
     // 1. Scrolling Coverflow A -> B -> C -> D. Each newly selected cover is a priority request. The

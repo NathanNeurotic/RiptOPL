@@ -139,6 +139,7 @@ void cacheInvalidateFailMemo(void)
     gArtW.failEpoch++;
     if (gArtW.failEpoch == 0) // 0 is the memset value in a fresh slot; never let a stale park match it
         gArtW.failEpoch = 1;
+    gArtW.forgetFailures();
 }
 
 
@@ -855,9 +856,10 @@ static void cacheLoadImage(load_image_request_t *req)
         }
 
         // A rejected PNG size or depth cannot improve on the next draw.
-        // Retry read, allocation and ambiguous decoder errors (#388).
+        // Retry read, allocation and ambiguous decoder errors (#388), with noteRead's pause between tries.
         if (result != ERR_BAD_FILE && result != ERR_BAD_DEPTH && result != ERR_BAD_DIMENSION) {
             gArtW.transientFail++;
+            gArtW.noteRead(req->cache, req->entry->sourceMode, req->value, true);
             cacheClearItem(req->entry, 0);
             artReleaseRequest(req, 0);
             return;
@@ -866,6 +868,7 @@ static void cacheLoadImage(load_image_request_t *req)
         req->entry->lastUsed = 0;
         req->entry->failEpoch = req->failEpoch;
     }
+    gArtW.noteRead(req->cache, req->entry->sourceMode, req->value, false);
     req->entry->qr = NULL;
 
     artReleaseRequest(req, 1);

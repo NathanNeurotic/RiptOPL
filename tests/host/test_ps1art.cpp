@@ -109,6 +109,15 @@ public:
     int image(item_list_t *, char *, int, char *value, char *suffix, GSTEXTURE *resultTex, short) override
     {
         gDeviceReads++;
+        if (!strncmp(value, "BROKEN", 6)) {
+            gBrokenReads++;
+            if (gBrokenError < 0)
+                return gBrokenError;
+            resultTex->Mem = (u32 *)malloc(16);
+            resultTex->Width = 4;
+            resultTex->Height = 1;
+            return 0;
+        }
         if (!strcmp(suffix, ART_PSBBN_SUFFIX)) {
             gPsbbnReads++;
             if (gPsbbnTransient > 0) {
@@ -131,7 +140,9 @@ public:
         return ERR_BAD_FILE;
     }
     static int gIdArt, gPsbbnArt, gPsbbnReads, gPsbbnTransient;
+    static int gBrokenError, gBrokenReads; // what reading a "BROKEN" picture returns, 0 = it loads
 };
+int FakeSource::gBrokenError = ERR_SET_JMP, FakeSource::gBrokenReads = 0;
 int FakeSource::gIdArt = 0, FakeSource::gPsbbnArt = 0, FakeSource::gPsbbnReads = 0, FakeSource::gPsbbnTransient = 0;
 
 // ---- the frame loop --------------------------------------------------------------------------------------
@@ -519,6 +530,93 @@ int main()
         gCoverArt = COVER_ART_NORMAL;
         FakeSource::gIdArt = 0;
         FakeSource::gPsbbnArt = 0;
+    }
+
+    // A picture that cannot be read is asked for again, but ever more rarely. Read every frame, it kept the device
+    // busy for as long as its row was on screen, and scans, music, titles and save icons wait for art to go idle.
+    {
+        struct Shot
+        {
+            image_cache_t *cache;
+            item_list_t *list;
+            char value[16];
+            int id = -1, uid = 0;
+            GSTEXTURE *ask() { return cacheGetTexture(cache, list, &id, &uid, value); }
+        };
+        FakeSource otherDrive;
+        otherDrive.mode = source.mode + 1;
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "SCR", 1), *covers = cacheInitCache(1, "ART", 1, "COV", 1);
+        Shot shot = {cache, &source, "BROKEN"};
+        GSTEXTURE *tex = NULL;
+        int idle = 0;
+        auto frames = [&](int count) {
+            for (int f = 0; f < count; f++, drainWorker()) {
+                guiFrameId++;
+                tex = shot.ask();
+                idle += !cacheHasPendingArt();
+            }
+        };
+        frames(2);
+        CHECK(FakeSource::gBrokenReads == 2); // one fault is made good at the next draw
+        frames(598);
+        CHECK(FakeSource::gBrokenReads == 5); // ten seconds: the next ones came after 1, 2 and 4 seconds
+        CHECK(idle == 595);
+        frames(782);
+        CHECK(FakeSource::gBrokenReads == 7); // and from then on every 8
+
+        // The pause belongs to that one picture: in another cache, or on another drive, the name is another file.
+        Shot cover = {covers, &source, "BROKEN"}, elsewhere = {cache, &otherDrive, "BROKEN"};
+        guiFrameId++;
+        cover.ask();
+        elsewhere.ask();
+        drainWorker();
+        CHECK(FakeSource::gBrokenReads == 9);
+
+        // It shows once it can be read, which ends the count: the next fault is made good at once again.
+        FakeSource::gBrokenError = 0;
+        frames(478);
+        CHECK(tex == NULL && FakeSource::gBrokenReads == 9);
+        frames(2);
+        CHECK(tex != NULL && tex->Mem != NULL && FakeSource::gBrokenReads == 10);
+        Shot good = {cache, &source, "NAME0"};
+        guiFrameId++;
+        good.ask(); // takes the only slot
+        drainWorker();
+        FakeSource::gBrokenError = ERR_FILE_IO;
+        frames(2);
+        CHECK(FakeSource::gBrokenReads == 12);
+
+        // "New art may have appeared" (Refresh, a list rebuild) asks at once, whatever the pause.
+        frames(5);
+        CHECK(FakeSource::gBrokenReads == 12);
+        cacheInvalidateFailMemo();
+        frames(1);
+        CHECK(FakeSource::gBrokenReads == 13);
+        cacheDestroyCache(cache);
+        cacheDestroyCache(covers);
+
+        // A drive that stops answering fails a whole page of covers. Each waits, and the ones that load in between
+        // do not cut that short.
+        cacheInvalidateFailMemo();
+        image_cache_t *grid = cacheInitCache(0, "ART", 1, "COV", 64);
+        Shot page[64];
+        for (int i = 0; i < 64; i++) {
+            page[i] = {grid, &source};
+            snprintf(page[i].value, sizeof(page[i].value), "BROKEN%d", i);
+        }
+        const int before = FakeSource::gBrokenReads;
+        for (int f = 0; f < 60; f++, drainWorker()) {
+            guiFrameId++;
+            for (Shot &row : page)
+                row.ask();
+            if (f > 1) {
+                Shot loads = {grid, &source};
+                snprintf(loads.value, sizeof(loads.value), "NAME%d", f);
+                loads.ask();
+            }
+        }
+        CHECK(FakeSource::gBrokenReads == before + 2 * 64);
+        cacheDestroyCache(grid);
     }
 
     TEST_DONE("ps1art");
