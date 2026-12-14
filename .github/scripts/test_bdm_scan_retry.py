@@ -115,6 +115,7 @@ typedef struct
     base_game_info_t *bdmPs1Games;
     int bdmPs1GameCount;
     int ps1Scanned, ps2Scanned, ps1ScanFailed, ps1ScanRetries, ps1RetryPass;
+    unsigned int rowsGeneration;
 } bdm_device_data_t;
 
 static int scanSystem;
@@ -488,8 +489,33 @@ static void batchedConnect(void)
     CHECK(deviceCalls == 3 && scans == 1, "other slot change lost the first list");
 }
 
+/* The rows' stamp (what the hidden-games manager checks) moves only when rows are published or a probe
+ * confirms them, never with bdmDeviceTick alone. */
+static void rowsStampFollowsPublishedRows(void)
+{
+    reset();
+    scanFails = 0;
+    CHECK(dev.rowsGeneration == 0, "a reset page carries a row stamp %u", dev.rowsGeneration);
+    connectDevice();
+    CHECK(dev.rowsGeneration == BdmGeneration + 1, "connect scan: stamp %u, want %u", dev.rowsGeneration, BdmGeneration + 1);
+    BdmGeneration++; /* a hotplug anywhere: the probe finds the same device */
+    pass();
+    CHECK(dev.rowsGeneration == BdmGeneration + 1, "confirmed rows: stamp %u, want %u", dev.rowsGeneration, BdmGeneration + 1);
+    BdmGeneration++;
+    dev.bdmMissCount = 1; /* the probe did not see the device: the rows shown are unconfirmed */
+    pass();
+    CHECK(dev.rowsGeneration == 0, "unconfirmed rows kept stamp %u", dev.rowsGeneration);
+    dev.bdmMissCount = 0;
+    BdmGeneration++;
+    deviceResults[deviceCalls] = 1; /* another device: rescanned and published */
+    deviceResultCount = deviceCalls + 1;
+    pass();
+    CHECK(dev.rowsGeneration == BdmGeneration + 1, "republished rows: stamp %u, want %u", dev.rowsGeneration, BdmGeneration + 1);
+}
+
 int main(void)
 {
+    rowsStampFollowsPublishedRows();
     batchedConnect();
     failedScanRunsOnce();
     failedScanSaysWhere();

@@ -73,6 +73,9 @@ typedef struct
     // identity succeeds, so a mounted-but-unidentified slot would read as "never connected" and be
     // demoted to the slow empty-slot probe rotation -- exactly the slot that needs the full cadence.
     unsigned char bdmSeenMounted;
+    // 1 + the BdmGeneration the page's rows were last built in, or confirmed in by a successful probe; 0 when
+    // not since a reset. bdmDeviceTick moves before the probe, so it cannot say whose rows are shown.
+    unsigned int rowsGeneration;
 } bdm_device_data_t;
 
 void bdmLoadCoreModules(int forceUsb); // core and USB only, without scheduling optional devices

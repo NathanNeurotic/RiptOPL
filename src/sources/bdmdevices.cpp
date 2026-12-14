@@ -133,12 +133,14 @@ void bdmInitDevicesData()
                     if (!bdmSlotIdentified(pDeviceData))
                         pOwner->menuItem.visible = 0;
                     pDeviceData->bdmDeviceTick = -1;
+                    pDeviceData->rowsGeneration = 0;
                 } else
                     pOwner->menuItem.visible = (i == 0 ? 1 : 0);
             } else if (effectiveMode == START_MODE_AUTO) {
                 if (!bdmSlotIdentified(pDeviceData))
                     pOwner->menuItem.visible = 0;
                 pDeviceData->bdmDeviceTick = -1;
+                pDeviceData->rowsGeneration = 0;
             }
 
             LOG("bdmInitDevicesData: setting device %d %s\n", i, (pOwner->menuItem.visible != 0 ? "visible" : "invisible"));

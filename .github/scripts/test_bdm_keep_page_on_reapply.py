@@ -58,6 +58,7 @@ typedef struct {
     int bdmDeviceType;
     int bdmULSizePrev;
     int bdmDeviceTick;
+    unsigned int rowsGeneration;
 } bdm_device_data_t;
 
 static item_list_t bdmDeviceList[MAX_BDM_DEVICES];

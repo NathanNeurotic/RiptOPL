@@ -2027,6 +2027,9 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     result = bdmUpdateDeviceData(itemList);
     if (result != 0 || pDeviceData->bdmMissCount)
         pDeviceData->ps1Scanned = pDeviceData->ps2Scanned = 0;
+    // The probe found the same device with nothing changed: the rows shown are this generation's. Anything
+    // else leaves them unconfirmed until update() publishes the rescan.
+    pDeviceData->rowsGeneration = (result == 0 && !pDeviceData->bdmMissCount) ? BdmGeneration + 1 : 0;
     if (result == 0)
         return 0;
 
@@ -2141,6 +2144,8 @@ int BdmSource::update(item_list_t *itemList)
     }
     if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED)
         result += pDeviceData->bdmGameCount;
+    // These are the rows the page publishes now, a failed or partial scan included.
+    pDeviceData->rowsGeneration = BdmGeneration + 1;
     return result;
 }
 
@@ -2448,14 +2453,14 @@ char *BdmSource::prefix(item_list_t *itemList)
     return pDeviceData != NULL ? pDeviceData->bdmPrefix : NULL;
 }
 
-// The BDM generation the page's list was built in (bdmDeviceTick). A page not built since its device data
-// was reset answers a value no generation takes.
+// The BDM generation the page's rows were built or confirmed in (rowsGeneration). Rows not built or confirmed
+// since a reset answer a value no generation takes.
 unsigned int BdmSource::listStamp(item_list_t *itemList)
 {
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
-    if (pDeviceData == NULL || pDeviceData->bdmDeviceTick < 0)
+    if (pDeviceData == NULL || pDeviceData->rowsGeneration == 0)
         return 0xFFFFFFFFu;
-    return (unsigned int)pDeviceData->bdmDeviceTick;
+    return pDeviceData->rowsGeneration - 1;
 }
 
 // The launch and row-view entry points live in bdmlaunch.cpp / below as free functions other code calls directly;
