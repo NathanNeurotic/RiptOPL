@@ -214,13 +214,11 @@ with tempfile.TemporaryDirectory(prefix='ripps2-alias-') as temp:
 #define LOG(...) ((void)0)
 struct GSTEXTURE {};
 static int findQueries, mayExistQueries, cachedQueries, opens;
-static bool sio2Load;
 static int artIndexMayExistCached(const char *) { ++cachedQueries; return 1; }
 static char last[256];
 static int artIndexFindPicture(const char *, char *, int) { ++findQueries; return -1; }
 static int artIndexMayExist(const char *) { ++mayExistQueries; return 1; }
 static bool texLoadAbortRequested() { return false; }
-static bool texLoadIsSio2() { return sio2Load; }
 static int texLoad(GSTEXTURE *, const char *path) {
     ++opens;
     strcpy(last, path);
@@ -242,16 +240,14 @@ int main(void) {
     assert(findQueries == 0 && mayExistQueries == 3 && cachedQueries == 4 && opens == 7); // FAT/exFAT skip name lookup but still query hash index
     assert(!texDiscoverArt(nullptr, "pfs0:/ART/ID_COV"));
     assert(findQueries == 1 && mayExistQueries == 4 && opens == 8);
-    /* SIO2 devices (MX4SIO and MMCE) skip ArtIndex and OPLM alias double-probes so misses cost one open. */
-    sio2Load = true;
-    assert(texDiscoverArt(nullptr, "mass1:ART/ID_BG") == ERR_BAD_FILE);
-    assert(opens == 9 && findQueries == 1 && mayExistQueries == 4 && cachedQueries == 4);
-    assert(!texDiscoverArt(nullptr, "mmce0:ART/ID_COV"));
-    assert(opens == 10 && findQueries == 1 && mayExistQueries == 4 && cachedQueries == 4);
-    sio2Load = false;
+    /* MX4SIO (a massN: device) and MMCE have every picture name the others have, and MX4SIO's folder is listed. */
+    assert(!texDiscoverArt(nullptr, "mass1:ART/ID_BG") && !strcmp(last, "mass1:ART/ID_BG_00.png"));
+    assert(opens == 10 && mayExistQueries == 6);
+    assert(!texDiscoverArt(nullptr, "mmce0:ART/ID_BG") && !strcmp(last, "mmce0:ART/ID_BG_00.png"));
+    assert(opens == 12 && findQueries == 1 && cachedQueries == 4);
     /* A cold icon is list-row art like a cover: it asks the cached index and never builds it. */
     assert(!texDiscoverArt(nullptr, "mass2:ART/ID_ICO"));
-    assert(opens == 11 && mayExistQueries == 4 && cachedQueries == 5 && !strcmp(last, "mass2:ART/ID_ICO.png"));
+    assert(opens == 13 && mayExistQueries == 8 && cachedQueries == 5 && !strcmp(last, "mass2:ART/ID_ICO.png"));
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG"), "mass0:ART/SLUS_123.45_BG_00"));
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG_00"), "mass0:ART/SLUS_123.45_BG"));
     assert(!strcmp(a("pfs0:ART/SLUS_123.45_SCR"), "pfs0:ART/SLUS_123.45_SCR_00"));

@@ -175,7 +175,6 @@ typedef struct
 
 static volatile int *gTexAbortFlag;
 static int gTexAbortThreadId = -1;
-static bool gTexSio2;
 static bool gTexBackground;
 static int gTexBgThreadId = -1;
 
@@ -422,19 +421,13 @@ static int texLoadAbortRequested(void)
     return gTexAbortFlag != NULL && gTexAbortThreadId == GetThreadId() && *gTexAbortFlag != 0;
 }
 
-static bool texLoadIsSio2(void)
-{
-    return gTexSio2 && gTexAbortThreadId == GetThreadId();
-}
-
 static bool texLoadIsBackground(void)
 {
     return gTexBackground && gTexBgThreadId == GetThreadId();
 }
 
-void texSetLoadAbortFlag(volatile int *abortRequested, bool sio2)
+void texSetLoadAbortFlag(volatile int *abortRequested)
 {
-    gTexSio2 = abortRequested != NULL && sio2;
     gTexAbortFlag = abortRequested;
     gTexAbortThreadId = abortRequested != NULL ? GetThreadId() : -1;
 }
@@ -1311,31 +1304,26 @@ void texPrepareArtForDisplay(GSTEXTURE *texture, int background)
 
 // One PNG art name without extension. Use the device's actual case when indexed and
 // case-sensitive; otherwise check the RAM directory index before issuing one .png lookup.
-// SIO2 mass devices (MX4SIO) skip directory indexing to avoid blocking the pad bus.
-static int texFindArt(GSTEXTURE *texture, const char *stem, bool caseInsensitive, bool skipIndex)
+static int texFindArt(GSTEXTURE *texture, const char *stem, bool caseInsensitive)
 {
     char filePath[256];
-    if (!skipIndex) {
-        int found = caseInsensitive ? -1 : artIndexFindPicture(stem, filePath, sizeof(filePath));
-        if (found == 0)
-            return ERR_BAD_FILE;
-        if (found == 1)
-            return texLoadAbortRequested() ? ERR_LOAD_ABORTED : texLoad(texture, filePath);
-    }
+    int found = caseInsensitive ? -1 : artIndexFindPicture(stem, filePath, sizeof(filePath));
+    if (found == 0)
+        return ERR_BAD_FILE;
+    if (found == 1)
+        return texLoadAbortRequested() ? ERR_LOAD_ABORTED : texLoad(texture, filePath);
 
     if (snprintf(filePath, sizeof(filePath), "%s.png", stem) >= (int)sizeof(filePath))
         return ERR_BAD_FILE;
-    if (!skipIndex) {
-        // Cold covers and icons must not pay for a full ART walk: both are list-row art, asked for
-        // before anything else on a page (video 2: the first _ICO built mass2:ART synchronously, 1978 ms).
-        // Secondary images (BG, SCR) build the hash table, and later covers and icons use it.
-        const size_t len = strlen(stem);
-        const bool rowArt = caseInsensitive && len >= 4 && (!strcasecmp(stem + len - 4, "_COV") || !strcasecmp(stem + len - 4, "_ICO"));
-        if (!(rowArt ? artIndexMayExistCached(filePath) : artIndexMayExist(filePath)))
-            return ERR_BAD_FILE;
-        if (texLoadAbortRequested())
-            return ERR_LOAD_ABORTED;
-    }
+    // Cold covers and icons must not pay for a full ART walk: both are list-row art, asked for
+    // before anything else on a page (video 2: the first _ICO built mass2:ART synchronously, 1978 ms).
+    // Secondary images (BG, SCR) build the hash table, and later covers and icons use it.
+    const size_t len = strlen(stem);
+    const bool rowArt = caseInsensitive && len >= 4 && (!strcasecmp(stem + len - 4, "_COV") || !strcasecmp(stem + len - 4, "_ICO"));
+    if (!(rowArt ? artIndexMayExistCached(filePath) : artIndexMayExist(filePath)))
+        return ERR_BAD_FILE;
+    if (texLoadAbortRequested())
+        return ERR_LOAD_ABORTED;
     return texLoad(texture, filePath);
 }
 
@@ -1372,11 +1360,9 @@ int texArtAlias(const char *stem, char *out, int outSize)
 // this; theme images stay on texDiscoverLoad's single .png probe.
 int texDiscoverArt(GSTEXTURE *texture, const char *path)
 {
-    // Both massN: and mmceN: use FAT/exFAT (case-insensitive), so hash-only ArtIndex answers
-    // misses in RAM without keeping picture name strings. All SIO2 devices (MX4SIO and MMCE)
-    // skip directory indexing completely so a large ART folder never stalls the pad bus.
+    // Both massN: and mmceN: use FAT/exFAT, whose open() ignores letter case, so neither needs the real
+    // name. The index answers a massN: miss from RAM (MX4SIO is one of them); MMCE is never listed.
     const bool caseInsensitive = !strncmp(path, "mass", 4) || !strncmp(path, "mmce", 4);
-    const bool skipIndex = texLoadIsSio2();
     char filePath[256];
     int result;
 
@@ -1391,14 +1377,14 @@ int texDiscoverArt(GSTEXTURE *texture, const char *path)
         if (snprintf(filePath, sizeof(filePath), "%.*s%c" ART_PSBBN_SUFFIX "%c%.*s", dirLen, path, *base, *base, (int)(len - tail - dirLen - 1), base + 1) >=
             (int)sizeof(filePath))
             return ERR_BAD_FILE;
-        result = texFindArt(texture, filePath, caseInsensitive, skipIndex);
+        result = texFindArt(texture, filePath, caseInsensitive);
         return (result >= 0) ? 0 : result;
     }
-    result = texFindArt(texture, path, caseInsensitive, skipIndex);
+    result = texFindArt(texture, path, caseInsensitive);
     if (result != ERR_BAD_FILE || texLoadAbortRequested())
         return (result >= 0) ? 0 : result;
-    if (!skipIndex && texArtAlias(path, filePath, sizeof(filePath)))
-        result = texFindArt(texture, filePath, caseInsensitive, skipIndex);
+    if (texArtAlias(path, filePath, sizeof(filePath)))
+        result = texFindArt(texture, filePath, caseInsensitive);
     return (result >= 0) ? 0 : result;
 }
 
@@ -1421,9 +1407,8 @@ int texDiscoverLoad(GSTEXTURE *texture, const char *path, int texId)
     // then the POPS folder), which is why that page was the slowest of all.
     //
     // Only ever skips work: artIndexMayExist returns 1 for anything it is not certain about, so the
-    // worst case is exactly the behaviour that was here before. SIO2 devices (MX4SIO and MMCE) skip
-    // directory indexing so a slow directory walk cannot stall the pad bus.
-    if (!texLoadIsSio2() && !artIndexMayExist(filePath)) {
+    // worst case is exactly the behaviour that was here before.
+    if (!artIndexMayExist(filePath)) {
         LOG("texDiscoverLoad: '%s' absent per directory index (no device access)\n", filePath);
         return ERR_BAD_FILE;
     }

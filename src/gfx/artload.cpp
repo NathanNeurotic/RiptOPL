@@ -759,7 +759,7 @@ static void cacheLoadImage(load_image_request_t *req)
     const bool isBg = artSuffix != NULL && strcmp(artSuffix, "BG") == 0;
 
     setArtStage("png");
-    texSetLoadAbortFlag(&req->abortRequested, req->sio2 != 0);
+    texSetLoadAbortFlag(&req->abortRequested);
     texSetLoadBackground(isBg);
     artIndexSetAbortFlag(&req->abortRequested);
 
