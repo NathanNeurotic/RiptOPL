@@ -1080,16 +1080,18 @@ static bool bgmKnownMissing(const char *path)
 // Only "no such file" is remembered: a bus error or a busy card says nothing about the file. BDM's FAT driver
 // reports FatFs codes in errno (FR_NO_FILE 4, FR_NO_PATH 5, FR_INVALID_NAME 6), as texStagedOpenIsAbsence reads
 // them; its 2 is FR_INT_ERR, so ENOENT counts only off mass.
-static void bgmRememberMissing(const char *path, int err, unsigned int generation)
+// true when the error says the file is not there (and it is remembered); false for any other failure.
+static bool bgmRememberMissing(const char *path, int err, unsigned int generation)
 {
     // Device first: on mass, errno 2 is FatFs FR_INT_ERR (an internal error), not ENOENT.
     const bool absent = !strncmp(path, "mass", 4) ? (err == 4 || err == 5 || err == 6) : (err == ENOENT);
     if (!absent)
-        return;
+        return false;
     const unsigned int slot = sMissNext++ % BGM_MISS_MEMO;
     sMissHash[slot] = 0;
     sMissGeneration[slot] = generation;
     sMissHash[slot] = bgmPathHash(path);
+    return true;
 }
 static int (*sArtBusy)(void); // set by bgmFocusTick before it queues a switch
 static int (*sArtMayExist)(const char *);
@@ -1112,6 +1114,7 @@ static void bgmFocusSwitch(void)
 
     const char *candidates[2] = {sReqPath, sReqAlt};
     const unsigned int generation = sDefaultGeneration; // before the opens: a miss is only as current as this
+    bool playingUnsure = false; // the track playing now failed to open for a reason other than absence
     for (int c = 0; c < 2 && next[0] == '\0'; c++) {
         const char *want = candidates[c];
         if (want[0] != '\0' && !bgmKnownMissing(want) && (sArtMayExist == NULL || sArtMayExist(want))) {
@@ -1119,10 +1122,15 @@ static void bgmFocusSwitch(void)
             if (fd >= 0) {
                 close(fd);
                 snprintf(next, sizeof(next), "%s", want);
-            } else
-                bgmRememberMissing(want, errno, generation);
+            } else if (!bgmRememberMissing(want, errno, generation) && !strcmp(want, sGamePath))
+                playingUnsure = true;
         }
     }
+
+    // A Refresh asks again for the track already playing; one failed open (a busy card, a read error) is no
+    // reason to stop it. It stops only for another track, or when its file is known to be gone.
+    if (next[0] == '\0' && playingUnsure)
+        snprintf(next, sizeof(next), "%s", sGamePath);
 
     bgmLock();
     const bool fallbackMissing = next[0] == '\0' && sMissingDefaultGeneration == sDefaultGeneration;

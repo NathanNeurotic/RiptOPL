@@ -363,7 +363,7 @@ def run_lifecycle_harness():
         'void BgmPlayer::teardown(', 'void BgmPlayer::start(', 'void BgmPlayer::requestStop(',
         'void BgmPlayer::quiesce(', 'static bool bgmThreadStopped(', 'int BgmPlayer::stop(',
         'int BgmPlayer::isPlaying(', 'static unsigned int bgmPathHash(', 'static bool bgmKnownMissing(',
-        'static void bgmRememberMissing(', 'static void bgmFocusSwitch(',
+        'static bool bgmRememberMissing(', 'static void bgmFocusSwitch(',
     )
     player = (root / 'include/bgmplayer.h').read_text(encoding='utf-8').split('class BgmPlayer', 1)[1].split('#endif', 1)[0]
     program = r'''
@@ -444,11 +444,12 @@ static void audsrv_set_volume(int) {}
 static int thmGetGuiValue() { return 0; }
 static char *thmGetFilePath(int) { return nullptr; }
 static int oplGetDefaultThemeBgmPath(char *path, int size) { return snprintf(path, size, "mass0:APPS/bgm.ogg") > 0; }
+static int openErrno; // set: every failed open reports this (a transient error) instead of absence
 static int open(const char *path, int) {
     ++opens;
     if (gamePresent)
         return 6;
-    errno = strncmp(path, "mass", 4) == 0 ? 4 : ENOENT; // BDM's FAT driver reports FatFs FR_NO_FILE
+    errno = openErrno ? openErrno : strncmp(path, "mass", 4) == 0 ? 4 : ENOENT; // BDM's FAT driver reports FatFs FR_NO_FILE
     return -1;
 }
 constexpr int BGM_MISS_MEMO = 64;
@@ -500,11 +501,16 @@ int main() {
     bgmFocusSwitch();
     assert(opens == 1 && gBgm.isPlaying() && fallbackProbes == 1);
     gamePresent = false;
+    // Refresh asks again for the playing track: one failed open that is not absence keeps it playing.
+    openErrno = 2; // FatFs FR_INT_ERR on mass: a read error, not absence
     bgmFocusSwitch();
-    assert(opens == 2 && !gBgm.isPlaying() && creates == deletes && fallbackProbes == 1);
+    assert(opens == 2 && gBgm.isPlaying() && !bgmKnownMissing(sReqPath));
+    openErrno = 0;
+    bgmFocusSwitch();
+    assert(opens == 3 && !gBgm.isPlaying() && creates == deletes && fallbackProbes == 1);
     // The same missing track is not asked of the device again in this generation.
     bgmFocusSwitch();
-    assert(opens == 2 && !gBgm.isPlaying());
+    assert(opens == 3 && !gBgm.isPlaying());
     // A transient failure is not remembered as absence.
     snprintf(sReqPath, sizeof(sReqPath), "mmce0:ART/BUSY_BGM.ogg");
     assert(!bgmKnownMissing(sReqPath));
