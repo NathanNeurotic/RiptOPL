@@ -240,7 +240,36 @@ at the community forums for it.
 ### Background music
 
 **BGM is Ogg Vorbis** (`.ogg`). RiptOPL streams it rather than loading it into memory, so a long
-track costs no extra RAM. It looks in this order and takes the first that works:
+track costs no extra RAM.
+
+#### Per-game background music
+
+With **Background Music** enabled, RiptOPL first checks for a loose track in the selected game's
+source `ART/` folder:
+
+`<source-prefix>ART/<startup-key>_BGM.ogg`
+
+For example, with a source prefix of `mass0:/` and a startup key of `SLUS_203.12`, the full
+path is `mass0:/ART/SLUS_203.12_BGM.ogg`.
+
+The key is the exact source startup/name key RiptOPL gets for the selected row, not the displayed
+CFG title. PS2 games normally use their startup ID. PS1 VCD/Ember games use the source's VCD name
+key rather than the disc serial, even when PS1 cover art is configured to use disc IDs. Use the
+`_BGM.ogg` suffix and extension exactly as shown, especially on case-sensitive sources.
+
+Place the track as a standalone file in the source's `ART/` folder. Per-game BGM does not read
+`.ogg` entries from `ART/art.tar`; that archive is for artwork images. Where a source exposes an
+alternate ART root, such as an NFS Ember export, RiptOPL checks that root as a fallback. Favorites,
+Apps and HTTP lists do not have a per-game ART path and use theme music instead.
+
+RiptOPL waits until the selected game has remained highlighted for 45 GUI frames (about 0.75
+seconds at 60 fps) before switching, so scrolling does not restart every track. The existence
+check and switch run through the I/O worker rather than blocking menu rendering. The current
+selection notification follows the game-art focus path: **Cover Art** must be enabled and the
+active theme must request game artwork for per-game music to follow the selection.
+
+If no per-game track is found or it cannot be opened/decoded, RiptOPL falls back to theme music in
+this order:
 
 1. `<theme>/sound/bgm.ogg` — a disk theme's own music.
 2. The **Default Theme Music** path from Audio Settings.
@@ -248,7 +277,8 @@ track costs no extra RAM. It looks in this order and takes the first that works:
    every view. A disk theme never falls through to this.
 
 That order is why a disk theme with its own `sound/bgm.ogg` ignores your Default Theme Music setting:
-the theme wins. To use your own track everywhere, pick a theme that ships no music of its own.
+after per-game music is ruled out, the theme wins. To use your own track everywhere, pick a theme
+that ships no music of its own.
 
 The track plays through the console's `audsrv`, which only has converters for some sample rates:
 44.1 kHz, 48 kHz, 32 kHz, 22.05 kHz and 11.025 kHz in mono or stereo, and 24 kHz or 12 kHz in stereo
