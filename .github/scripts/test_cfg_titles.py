@@ -116,7 +116,10 @@ static void guiLock(void) { locks++; }
 static void guiUnlock(void) { unlocks++; }
 static int folderModeSupported(int mode) { return mode == BDM_MODE; }
 static bool isMmceMode(int mode) { return mode == MMCE_MODE || mode == MMCE_MODE1; }
-static int bdmModeIsSIO2(int) { return 0; }
+static bool bgmBusy; // music is below its reserve and needs the I/O
+static bool bgmDiscretionaryIoAllowed() { return !bgmBusy; }
+static int sio2Mode = -1; // the BDM slot that holds an MX4SIO card
+static int bdmModeIsSIO2(int mode) { return mode == sio2Mode; }
 static int hideVcdPrefix;
 static const char *vcdDisplayNameForRow(item_list_t *l, int id, const char *text)
 {
@@ -194,7 +197,7 @@ struct gui_update_t { struct { int *menu, *subMenu; bool preserveSelection; } me
 static opl_io_module_t udpModule;
 static gui_update_t sort;
 static int guiInactiveFrames, sorts, titleActions;
-static bool artBusy, viewPending, bgmBusy, ioBusy, sortAllocateFails, sortEnqueueFails;
+static bool artBusy, viewPending, ioBusy, sortAllocateFails, sortEnqueueFails;
 struct MenuItem { void *userdata; };
 struct MenuSelection { MenuItem *item; };
 static MenuSelection *selected_item;
@@ -207,7 +210,6 @@ static int libViewActive(int mode) { assert(mode == FAV_MODE); return LIB_VIEW_R
 static const char *bdmModeMountedRoot(int mode) { assert(mode == BDM_MODE); return mounted ? "mass0:" : NULL; }
 static bool cacheHasPendingArt() { return artBusy; }
 static bool libViewPending(int mode) { assert(mode >= 0 && mode < MODE_COUNT); return viewPending; }
-static bool bgmDiscretionaryIoAllowed() { return !bgmBusy; }
 static bool ioHasPendingRequests() { return ioBusy; }
 static int ioPutRequest(int type, void *action) { assert(type == IO_IDLE_TITLE && action); return ++titleActions; }
 static opl_io_module_t *oplGetModule(int mode) { assert(mode >= 0 && mode < MODE_COUNT); return &udpModule; }
@@ -884,6 +886,34 @@ int main(void)
         assert(configReads == 2 && !gCfgTitles.pending(FAV_MODE) && sorts == previousSorts);
         assert(!strcmp(cfgTitleForRow(&fav, 1), "PS2 title"));
         cfgTitleForget(&fav);
+        // A favourite is read from its own device. While music needs the bus, the paced step leaves the favourites
+        // on MMCE and MX4SIO, as it leaves those devices' own pages, and reads the ones elsewhere.
+        {
+            item_list_t mixed = {FAV_MODE, getName, getGame, getConfig};
+            favSource[0] = MMCE_MODE; favSource[1] = sio2Mode = BDM_MODE_LAST; favSource[2] = UDPFS_MODE;
+            ps1Row[0] = ps1Row[1] = ps1Row[2] = 0;
+            titles[0] = "On MMCE"; titles[1] = "On MX4SIO"; titles[2] = "On the network";
+            rowCount = 3;
+            active.userdata = udpModule.support = &mixed;
+            cfgTitlePrefill(&mixed, 3, false, generation);
+            const int reads = configReads;
+            auto idleSteps = [](int steps) {
+                for (int i = 0; i < steps; i++) {
+                    guiInactiveFrames = 240; guiFrameId += 240;
+                    menuQueueIdleTitle(); menuReadIdleTitle();
+                }
+            };
+            bgmBusy = true;
+            idleSteps(4);
+            assert(configReads == reads + 1 && !strcmp(cfgTitleForRow(&mixed, 2), "On the network"));
+            assert(!cfgTitleForRow(&mixed, 0) && !cfgTitleForRow(&mixed, 1) && gCfgTitles.pending(FAV_MODE));
+            bgmBusy = false;
+            idleSteps(2);
+            assert(configReads == reads + 3 && !gCfgTitles.pending(FAV_MODE));
+            assert(!strcmp(cfgTitleForRow(&mixed, 0), "On MMCE") && !strcmp(cfgTitleForRow(&mixed, 1), "On MX4SIO"));
+            cfgTitleForget(&mixed);
+            sio2Mode = -1; titles[1] = "PS2 title"; rowCount = 2;
+        }
         // Other sources keep their own per-row config paths, never a BDM directory.
         ps1Row[0] = 0;
         titles[0] = "First";
