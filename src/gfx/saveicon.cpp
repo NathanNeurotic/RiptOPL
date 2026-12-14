@@ -1161,8 +1161,10 @@ void saveIconSelect(const char *startup, const char *vmc0, const char *vmc1, int
     // A miss on the memory cards is only as current as their listing (SI_CARD_DIR_TTL_MS): a card swapped in
     // after the listing was read may hold this game's save. Once the listing has aged out, ask again.
     if (siShownState == SI_MISSING && strcmp(siWantKey, siShownKey) == 0 &&
-        (unsigned long long)(clock() - siMissAt) * 1000ULL / CLOCKS_PER_SEC >= SI_CARD_DIR_TTL_MS)
+        (unsigned long long)(clock() - siMissAt) * 1000ULL / CLOCKS_PER_SEC >= SI_CARD_DIR_TTL_MS) {
         siShownKey[0] = '\0';
+        siQueuedKey[0] = '\0'; // the answered request still holds the key: re-arm it too
+    }
     // Read once the cursor has settled and art is idle, so scrolling past games never touches the cards.
     if (!cacheHasPendingArt() && (clock() - siSelSince) >= (clock_t)SI_SETTLE_US &&
         strcmp(siWantKey, siShownKey) != 0 && strcmp(siWantKey, siQueuedKey) != 0) {
