@@ -556,7 +556,7 @@ The full rules are in <a href="neutrino.html#neutrino-device">Neutrino Core</a>.
 <tr><td>Sound Effects Volume</td><td>0&ndash;100</td><td>Volume of UI sound effects.</td></tr>
 <tr><td>Boot Sound Volume</td><td>0&ndash;100</td><td>Volume of the boot sound.</td></tr>
 <tr><td>Background Music Volume</td><td>0&ndash;100</td><td>Volume of background music.</td></tr>
-<tr><td>Default Theme Music</td><td>text (path)</td><td>Fallback path after per-game music and the active disk theme's own track. For the built-in <code>&lt;OPL&gt;</code> theme, <code>THM/bgm.ogg</code> is tried after this path.</td></tr>
+<tr><td>Default Theme Music</td><td>text (path)</td><td>The music file to play when the game has no track and the theme has no music of its own. The built-in <code>&lt;OPL&gt;</code> theme then tries <a href="#audio-files"><code>bgm.ogg</code> in RiptOPL's own folder</a>.</td></tr>
 </tbody>
 </table>
 
@@ -576,28 +576,32 @@ than the disc serial, even when PS1 cover art is configured to use disc IDs. Use
 read <code>.ogg</code> entries from <code>ART/art.tar</code>; that archive is for artwork images. Where a
 source exposes an alternate ART root, such as an NFS Ember export, RiptOPL checks that root as a
 fallback. Favorites, Apps and HTTP lists do not have a per-game ART path and use theme music instead.</p>
-<p>RiptOPL waits until the selected game has remained highlighted for 45 menu frames (about 0.75
-seconds at 60 fps) before switching, so scrolling does not restart every track. The existence check
-and switch run through the I/O worker rather than blocking menu rendering. The current selection
-notification follows the game-art focus path: <b>Cover Art</b> must be enabled and the active theme
-must request game artwork for per-game music to follow the selection.</p>
+<p>RiptOPL waits until the selected game has stayed highlighted for at least 45 menu frames (about 0.75
+seconds at 60 fps) before switching, so scrolling does not restart the music on every row. The
+existence check and the switch run on the I/O worker, so the menu keeps drawing.</p>
+<p>The music follows the game artwork: <b>Cover Art</b> must be on and the active theme must show game
+artwork. A PS1 game's track is also picked up whenever the screen shows that game's details, as the
+info page does, even with Cover Art off.</p>
 
-<p>If no per-game track is found or it cannot be opened/decoded, RiptOPL falls back to theme music
-in this order:</p>
+<p>If the game has no track, or the file is not valid Ogg Vorbis, RiptOPL plays the first of these that
+opens:</p>
 <ol>
 <li><code>&lt;theme&gt;/sound/bgm.ogg</code> — a disk theme's own music.</li>
 <li>The <b>Default Theme Music</b> path set above.</li>
-<li><code>THM/bgm.ogg</code> under the active settings home — <b>the built-in <code>&lt;OPL&gt;</code> theme only</b>,
-in every view. A disk theme never falls through to this.</li>
+<li><code>bgm.ogg</code> in RiptOPL's own folder — <b>the built-in <code>&lt;OPL&gt;</code> theme only</b>, in
+every view. On an APA hard disk home (<code>__common/OPL</code> or <code>+OPL</code>) the file is
+<code>THM/bgm.ogg</code>; on every other device it sits directly in the folder RiptOPL started from. A disk
+theme never falls through to this.</li>
 </ol>
 
 <p>That order is why a disk theme with its own <code>sound/bgm.ogg</code> ignores your Default Theme Music
-setting: after per-game music is ruled out, the theme wins. To use your own track everywhere, pick
-a theme that ships no music of its own.</p>
+setting: when the game has no track of its own, the theme wins. To hear your own track with every game,
+pick a theme that ships no music of its own and add no per-game tracks.</p>
 
 <p>The track plays through the console's <code>audsrv</code>, which only has converters for some sample rates:
 44.1, 48, 32, 22.05 and 11.025&nbsp;kHz in mono or stereo, and 24 or 12&nbsp;kHz in stereo only. A file at any
-other rate, such as 16&nbsp;kHz, plays no music at all; the menu carries on silently. Re-encode it at
+other rate, such as 16&nbsp;kHz, plays no music at all; the menu carries on silently. That goes for a
+per-game track too: nothing from the list above is played in its place. Re-encode the file at
 44.1&nbsp;kHz if in doubt.</p>
 
 <p><b>Sound effects are PS2 ADPCM</b> (<code>.adp</code>, 44.1&nbsp;kHz), supplied by the theme in its
