@@ -11,6 +11,10 @@ driver which volume it holds (bdmVolumeId: BDM_DEVCTL_VOLID, the boot sector's s
 nothing changed. Another volume: the slot is identified again (result 1), which rescans it. No folder is read
 for this: a slow card's library is never walked in the probe.
 
+A device whose transport is switched off is identified but not published. The list the slot still holds is the
+old volume's, so it must not come back with the page: not on the next probe, and not when the transport is
+switched on.
+
 This compiles the real bdmVolumeId and bdmUpdateDeviceData from src/sources/bdmdevices.cpp against a scripted
 mass0:, and checks the event handler bumps the counter only on an unmount.
 """
@@ -63,7 +67,7 @@ PROGRAM = r'''
 #define MODE_FLAG_COMPAT_DMA 1
 #define MODE_FLAG_READ_ONLY 2
 #define USBMASS_IOCTL_GET_DEVICE_NUMBER 6
-enum { BDM_TYPE_UNKNOWN = -1, BDM_TYPE_USB = 0, BDM_TYPE_ATA, BDM_TYPE_UDPBD, BDM_TYPE_PCCF };
+enum { BDM_TYPE_UNKNOWN = -1, BDM_TYPE_USB = 0, BDM_TYPE_SDC, BDM_TYPE_ATA, BDM_TYPE_UDPBD, BDM_TYPE_PCCF };
 enum { START_MODE_DISABLED = 0, START_MODE_AUTO = 2 };
 struct iox_stat_t { unsigned int mode, size; };
 struct iox_dirent_t { iox_stat_t stat; char name[256]; };
@@ -84,6 +88,8 @@ static int gAllGames, gBDMStartMode = START_MODE_AUTO, gEnablePCCF;
 // The scripted unit mass0:: whether it opens, and which volume (serial, type, clusters, first sector) it holds.
 static bool mounted = true;
 static bool volIdFails;
+static const char *driver = "usb"; // whose unit it is
+static bool usbEnabled = true;     // the USB row of Game Sources
 static unsigned int volume[4] = {0x1234ABCDu, 3, 500000, 2048};
 static int opens, reads, devctls;
 static int fileXioDopen(const char *) { ++opens; return mounted ? 3 : -5; }
@@ -98,11 +104,11 @@ static int fileXioDevctl(const char *name, int cmd, void *, unsigned int, void *
     return 0;
 }
 static int fileXioIoctl2(int, int, void *, int, void *out, int) { *(int *)out = 0; return 0; }
-static int bdmReadDriverName(int, char *name, int size) { return snprintf(name, size, "usb"); }
+static int bdmReadDriverName(int, char *name, int size) { return snprintf(name, size, "%s", driver); }
 static void bdmBuildGamePrefix(char *out, int size, const char *root) { snprintf(out, size, "%s/", root); }
-static int bdmDetermineDeviceType(const char *) { return BDM_TYPE_USB; }
+static int bdmDetermineDeviceType(const char *name) { return strcmp(name, "sdc") == 0 ? BDM_TYPE_SDC : BDM_TYPE_USB; }
 static int bdmEffectiveStartMode() { return START_MODE_AUTO; }
-static int bdmTransportEnabled(int) { return 1; }
+static int bdmTransportEnabled(int type) { return type != BDM_TYPE_USB || usbEnabled; }
 static int bdmCheckWritable(int) { return 1; }
 static void loadFavourites() {}
 static void bdmLogIdentityDiagnosticLive(const char *, item_list_t *, void *) {}
@@ -182,6 +188,29 @@ int main() {
     ++BdmUnmountSeq;
     stick(0xCCCC0003u, 1000);
     assert(bdmUpdateDeviceData(&list) == 1);
+
+    // An SD card's page has gone and a USB stick takes its slot while USB is switched off: identified, not
+    // published. The card's list stays away from it.
+    driver = "sdc";
+    ++BdmUnmountSeq;
+    stick(0xDDDD0004u, 2000);
+    assert(bdmUpdateDeviceData(&list) == 1 && owner.menuItem.visible == 1);
+    data.bdmULSizePrev = 0; // the card's list was read
+    ++BdmUnmountSeq;
+    mounted = false;
+    for (int probes = 0; owner.menuItem.visible == 1; probes++) {
+        assert(probes < 4);
+        (void)bdmUpdateDeviceData(&list);
+    }
+    mounted = true;
+    driver = "usb";
+    usbEnabled = false;
+    stick(0xEEEE0005u, 3000);
+    assert(bdmUpdateDeviceData(&list) == 0 && owner.menuItem.visible == 0);
+    const int later = bdmUpdateDeviceData(&list);
+    assert(later == 0 && owner.menuItem.visible == 0); // nor on any later probe
+    usbEnabled = true;
+    assert(bdmUpdateDeviceData(&list) == 1 && owner.menuItem.visible == 1); // published now: the caller reads its list
     std::puts("ok");
 }
 '''

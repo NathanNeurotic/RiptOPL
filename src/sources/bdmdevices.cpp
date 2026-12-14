@@ -416,6 +416,10 @@ int bdmUpdateDeviceData(item_list_t *itemList)
         // Who this slot holds now, so a later removal elsewhere can be told from a swap here.
         pDeviceData->identifiedUnmountSeq = identifySeq;
         pDeviceData->volumeId = bdmVolumeId(itemList->mode);
+        // Nothing has been read from this volume yet: the list the slot holds is the old one's. A device withheld
+        // below keeps its slot hidden, and the next probe would take it for the old one back (bdmSlotIdentified).
+        if (swapped)
+            pDeviceData->bdmULSizePrev = -2;
 
         if (deviceResult < 0) {
             LOG("Mass device: %d driver %s failed to report device number: %d, using %s\n", itemList->mode, pDeviceData->bdmDriver, deviceResult, pDeviceData->bdmDeviceRoot);
