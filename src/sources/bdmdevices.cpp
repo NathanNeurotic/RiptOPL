@@ -24,6 +24,7 @@
 #include "include/cheatman.h"
 #include "include/sound.h"
 #include "include/bdmevent.h"
+#include "modules/vmc/genvmc/vmc_alloc.h" // BDM_DEVCTL_VOLID, shared with the bdmfs_fatfs fork
 #include "include/favsupport.h" // loadFavourites -- a reappearing slot rejoins All Games
 #include "modules/iopcore/common/cdvd_config.h"
 
