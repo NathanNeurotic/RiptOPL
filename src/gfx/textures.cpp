@@ -669,9 +669,9 @@ static int texStageExternalFileIntoMemory(int fd, void **buffer, u32 *stagedSize
         }
     }
 
-    // Do NOT size the file with lseek(SEEK_END) first: mmceman does not support SEEK_END, and
-    // on BDM/USB skipping SEEK_END+SEEK_SET saves two extra IOP RPCs per cover/icon <= 64 KB.
-    // Grow a 64-byte aligned buffer (for clean fileXio DMA transfers) as we read sequentially.
+    // Do NOT size the file with lseek(SEEK_END) first on MMCE: mmceman does not support SEEK_END
+    // (every MMCE cover failed with ERR_BAD_FILE when it did). Grow a 64-byte aligned buffer (clean
+    // fileXio DMA, no unaligned head/tail transfer) as we read sequentially and stop at EOF.
     capacity = TEX_MMCE_STAGE_READ_SIZE; // 64 KB covers/icons fit in one aligned read(); doubles on demand
     fileBuffer = static_cast<unsigned char *>(memalign(64, capacity));
     if (fileBuffer == NULL)
@@ -716,8 +716,12 @@ static int texStageExternalFileIntoMemory(int fd, void **buffer, u32 *stagedSize
         if (result == 0)
             break; // real EOF, every device
 
-        // Both mmceman and bdmfs_fatfs (f_read) return < TEX_MMCE_STAGE_READ_SIZE only at EOF.
-        // Skipping the !shortReadIsEof SEEK_END/SEEK_SET probes saves 2 IOP RPCs on every mass* cover/icon.
+        // For MMCE a SHORT read also means EOF -- break without the extra read()==0 RPC. This is safe
+        // ONLY because of how mmceman serves an FS read (ps2-mmce/mmceman mmce_fs_read +
+        // mmce_sio2_rx_mixed @ db3e93f0): the card transfers the FULL requested size on the wire and
+        // reports the valid byte count separately, and a mid-transfer stall returns -1 (handled above),
+        // never a partial positive count. BDM mass makes no such guarantee through fileXio, so it keeps
+        // the SEEK_END-sized single read above and otherwise reads until the result==0 EOF.
         if (shortReadIsEof && result < TEX_MMCE_STAGE_READ_SIZE)
             break;
     }
@@ -1021,12 +1025,11 @@ static int texLoadAll(GSTEXTURE *texture, const char *filePath, int texId, const
                 return texStagedOpenIsAbsence(filePath, errno) ? ERR_BAD_FILE : ERR_FILE_IO;
             }
 
-            // Both mmce* (mmceman) and mass* (bdmfs_fatfs) guarantee short-read == EOF for sequential
-            // reads <= TEX_MMCE_STAGE_READ_SIZE, so one 64 KB aligned read loads a cover/icon without lseek RPCs.
+            // mmceman's short-read==EOF guarantee (see the staging function) is MMCE-only; BDM
+            // mass must stage until a real result==0 EOF.
             u32 stagedSize = 0;
             cacheDebugArtPhase("read");
-            result = texStageExternalFileIntoMemory(fd, &pFileBuffer, &stagedSize,
-                                                     !strncmp(filePath, "mmce", 4) || !strncmp(filePath, "mass", 4));
+            result = texStageExternalFileIntoMemory(fd, &pFileBuffer, &stagedSize, !strncmp(filePath, "mmce", 4));
 
             close(fd);
             fd = -1;
