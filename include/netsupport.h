@@ -25,6 +25,10 @@
 // Bring the stack up and apply the current network configuration (link mode, IP/DHCP).
 // 0 on success. Sets gNetworkStartup on failure.
 int netLoadInitModules(int protocol, int waitSeconds = 30);
+// The next load may resume a stack that stopped part-way (a module or RPC bind that failed this session):
+// the steps already done are kept and the failed one is tried again. Only for a start the user asked for
+// (NBD): other callers keep the latch, because a failed PS2IPS bind waits ~3 s every time it is tried.
+void netAllowResumeOnce(void);
 
 // Protocol that first made the shared stack resident; independent of mutable settings.
 int netGetResidentProtocol(void);
@@ -78,6 +82,7 @@ public:
     int initSema();
     int applyNetConfig(int waitSeconds);
     int modulesLoaded() const { return modulesLoaded_; }
+    void allowResumeOnce() { resumeOnce_ = true; }
     int tcpipReady() const { return tcpipReady_; }
     int residentProtocol() const { return residentProtocol_; }
     void deinitModules(void (*protocolTeardown)(void));
@@ -100,7 +105,12 @@ private:
     int netifLinkStatus();
     int applyIpConfig();
 
+    bool startStack();
+
     unsigned char modulesLoaded_ = 0;
+    bool resumeOnce_ = false;
+    // Steps of startStack() done this session (until deinitModules), so a resume never loads one twice.
+    bool netmanIrx_ = false, smsutilsIrx_ = false, smapIrx_ = false, ps2ipIrx_ = false, ps2ipsIrx_ = false, httpIrx_ = false;
     bool netmanReady_ = false;
     bool tcpipReady_ = false;
     int residentProtocol_ = NET_PROTO_OFF;

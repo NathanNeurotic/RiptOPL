@@ -23,6 +23,7 @@
 #include "include/dialogs.h"
 #include "include/menusys.h"
 #include "include/system.h"
+#include "include/netsupport.h" // netAllowResumeOnce
 #include "include/debug.h"
 #ifdef __OPLDIAG
 #include "include/fntsys.h"
@@ -138,6 +139,9 @@ static int loadLwnbdSvr(int *teardownStarted)
     // Keep this DEV9 reference until server shutdown or menu exit: releasing the last
     // reference powers DEV9 off without an IOP reset, leaving the resident drivers dead
     // for any retry and breaking the SMAP interlock.
+    // A stack that stopped part-way on an earlier try (a module or RPC bind that failed) resumes here
+    // rather than failing every later start: nothing powers DEV9 off and resets the stack any more.
+    netAllowResumeOnce();
     ret = ethLoadInitModules();
     if (ret != 0) {
         ioBlockOps(0);

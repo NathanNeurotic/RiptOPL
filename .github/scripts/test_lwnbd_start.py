@@ -45,6 +45,8 @@ void *loadOrder[4];
 char capturedExport[32];
 uint8_t capturedReadonly;
 int ethGetModulesLoaded() { return loaded; }
+int resumeAsks;
+void netAllowResumeOnce() { ++resumeAsks; }
 int ethLoadInitModules() { ++loads; loaded = true; return fail == 1 ? -1 : 0; }
 void ethDeinitModules() { loaded = false; }
 void sysShutdownDev9() { power = false; }
@@ -110,6 +112,7 @@ int main() {
             std::memset(loadOrder, 0, sizeof(loadOrder));
             assert((loadLwnbdSvr(&start) == 0) == (fail == 0));
             assert(loads == 1 && resets == start && start == (fail != 1));
+            assert(resumeAsks > 0); // every start lets a stack that stopped part-way carry on
             assert(blocked == start && disconnected == start);
             if (fail == 0) {
                 assert(loadCount == 3 && loadOrder[0] == &bdm_irx &&

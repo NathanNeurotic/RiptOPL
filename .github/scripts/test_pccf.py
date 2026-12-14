@@ -37,7 +37,8 @@ assert nbd.index('ioHasPendingRequests()') < nbd.index('if (sysIsPccfOwned())') 
 assert 'ioBlockOps(0);' in nbd[nbd.index('if (sysIsPccfOwned())'):nbd.index('*teardownStarted = 1;')]
 network = function(read('src/sources/netsupport.cpp'), 'int NetSupport::loadModules(int protocol)')
 refusal = network.index('if (!sysInitDev9()) {')
-assert refusal < network.index('modulesLoaded_ = 1;') < network.index('netman_irx')
+assert refusal < network.index('modulesLoaded_ = 1;') < network.index('startStack()')  # SMAP loads only past the CF refusal
+assert 'netman_irx' not in network[:network.index('startStack()')]
 assert 'sysShutdownDev9();' in network[refusal:network.index('modulesLoaded_ = 1;')]
 publication = function(read('src/sources/bdmdevices.cpp'), 'int bdmUpdateDeviceData(')
 assert '!(pDeviceData->bdmDeviceType == BDM_TYPE_PCCF && gEnablePCCF)' in publication
