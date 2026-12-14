@@ -342,18 +342,6 @@ void itemExecToggleView(struct menu_item *curMenu)
     }
 }
 
-// Effective kind of the selected row. Every normal device page is homogeneous, so its active view
-// is enough. Favorites' All-in-One stop is intentionally mixed; there the stored row kind decides
-// whether Triangle opens PS2 options, the PS1 rename-only menu, or the ELF/app menu.
-static int itemSelectedView(struct menu_item *curMenu, item_list_t *support)
-{
-    if (support == NULL)
-        return LIB_VIEW_ISO;
-    if (curMenu != NULL && curMenu->current != NULL)
-        return libListRowView(support, curMenu->current->item.id);
-    return libListViewActive(support);
-}
-
 // Folder browsing: the cancel button (whichever of Cross/Circle is not Select) ascends a level.
 static void itemFolderAscend(struct menu_item *curMenu)
 {
