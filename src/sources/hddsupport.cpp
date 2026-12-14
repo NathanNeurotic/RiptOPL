@@ -23,6 +23,7 @@
 #include "include/textures.h"
 #include "include/ioman.h"
 #include "include/texcache.h" // cache quiesce before the POPSTARTER launch remounts pfs0:
+#include "include/artindex.h" // a remount drops the pfs listings
 #include "include/system.h"
 #include "include/retroplore.h"
 #include "include/nativevmc.h"
@@ -1451,7 +1452,10 @@ static void hddMountSupportHome(int createCommonHome)
     }
 
     // A prior list pass may have parked relative HDD artwork as unavailable while no persistent
-    // PFS home existed. Re-arm those misses exactly when the home becomes usable again.
+    // PFS home existed. Re-arm those misses exactly when the home becomes usable again. The listings go
+    // first: a remount follows the NBD server, which let a PC write the drive, and an old listing would
+    // answer "not there" for the covers and music it copied.
+    artIndexInvalidateDevice("pfs");
     cacheInvalidateFailMemo();
 }
 
