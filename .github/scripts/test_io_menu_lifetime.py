@@ -134,7 +134,47 @@ mod_upd = function(opl_cpp, "void moduleUpdateMenuInternal(opl_io_module_t *mod,
 assert "gsOf(mod->support)->iconId(mod->support)" in mod_upd
 assert "gsOf(mod->support)->textId(mod->support)" in mod_upd
 sort_case = gui[gui.index("case GUI_OP_SORT:"):gui.index("case GUI_OP_ADD_HINT:")]
-assert "item->menu.menu->page_gen = 0;" in sort_case
+# Run the real GUI_OP_SORT body: the page restarts at the (kept or reset) selection with page_gen 0.
+sort_program = r"""
+#include <cassert>
+#include <cstdio>
+struct Entry { Entry *next; };
+typedef Entry submenu_list_t;
+struct item_list_t { int mode; };
+struct Menu { Entry *last, *submenu, *current, *pagestart; int remindLast; unsigned int page_gen; void *userdata; };
+struct Update { struct { Menu *menu; Entry **subMenu; int preserveSelection; } menu; };
+enum { GUI_OP_SORT = 1 };
+static int sortedMode = -2;
+static void submenuSort(Entry **head, int mode) { sortedMode = mode; Entry *a = *head, *b = a->next; b->next = a; a->next = nullptr; *head = b; }
+static void run(Update *item) {
+    switch (GUI_OP_SORT) {
+@SORT@
+    default:
+        break;
+    }
+}
+int main() {
+    Entry a{nullptr}, b{nullptr};
+    a.next = &b;
+    Entry *head = &a;
+    item_list_t list{4};
+    Menu menu{&b, &a, &b, &a, 0, 9, &list};
+    Update item{{&menu, &head, 1}};
+    run(&item);
+    assert(sortedMode == 4 && menu.submenu == &b && menu.last == &a);
+    assert(menu.current == &b && menu.pagestart == &b && menu.page_gen == 0); // kept selection, page restarts there
+    menu.page_gen = 7; item.menu.preserveSelection = 0;
+    run(&item);
+    assert(menu.current == menu.submenu && menu.pagestart == menu.current && menu.page_gen == 0); // reset to the top
+    std::puts("PASS: GUI_OP_SORT restarts the page at the selection with page_gen 0");
+}
+""".replace("@SORT@", sort_case)
+with tempfile.TemporaryDirectory() as directory:
+    src = Path(directory) / "sort.cpp"
+    exe = Path(directory) / "sort"
+    src.write_text(sort_program, encoding="utf-8")
+    subprocess.run(["g++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-Wno-implicit-fallthrough", str(src), "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True, timeout=10)
 bdm_dev = (ROOT / "src/sources/bdmdevices.cpp").read_text(encoding="utf-8")
 bdm_publish = bdm_dev[bdm_dev.index("// Make the menu item visible."):]
 assert bdm_publish.index("host::app().moduleUpdateMenu(itemList->mode, 0, 0);") < bdm_publish.index("((opl_io_module_t *)itemList->owner)->menuItem.visible = 1;")

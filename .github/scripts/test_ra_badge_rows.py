@@ -42,7 +42,7 @@ typedef struct submenu_list {
 typedef struct menu_item {
     submenu_list_t *last, *submenu, *current, *pagestart;
     int remindLast;
-    int page_gen;
+    unsigned int page_gen; // as include/menusys.h
 } menu_item_t;
 struct gui_update_t {
     struct gui_update_t *next;
