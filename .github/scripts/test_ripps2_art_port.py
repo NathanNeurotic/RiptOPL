@@ -145,14 +145,19 @@ int main(void) {
     abortFlag = 0;
     artIndexSetAbortFlag(nullptr);
 
-    /* Wall-clock timeout stops a slow sweep and pins the invalid slot so it does not re-sweep. */
+    /* Wall-clock timeout stops a slow FAT/exFAT sweep and pins the invalid slot so it does not re-sweep. */
     slowSweep = true;
     const int slowSweeps = sweeps;
-    assert(artIndexMayExist("SLOW/MISSING.png") == 1 && sweeps == slowSweeps + 1);
+    assert(artIndexMayExist("mass0:SLOW/MISSING.png") == 1 && sweeps == slowSweeps + 1);
     unsigned int failedAfterTimeout = 0;
     artIndexDebug(nullptr, nullptr, &failedAfterTimeout);
     assert(failedAfterTimeout == failedBefore + 1);
-    assert(artIndexMayExist("SLOW/MISSING.png") == 1 && sweeps == slowSweeps + 1);
+    assert(artIndexMayExist("mass0:SLOW/MISSING.png") == 1 && sweeps == slowSweeps + 1);
+    /* A case-sensitive device (PFS) always finishes: its real names are what resolves the letter case. */
+    assert(artIndexMayExist("SLOW/MISSING.png") == 0 && sweeps == slowSweeps + 2);
+    unsigned int failedAfterPfs = 0;
+    artIndexDebug(nullptr, nullptr, &failedAfterPfs);
+    assert(failedAfterPfs == failedAfterTimeout);
     slowSweep = false;
     return 0;
 }

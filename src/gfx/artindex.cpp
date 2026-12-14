@@ -235,7 +235,10 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
             aborted = 1;
             break;
         }
-        if (entriesSeen > 0) {
+        // Only where a direct open ignores letter case (FAT/exFAT): giving up there costs nothing a probe
+        // cannot answer. A case-sensitive device (PFS) needs the real names the full listing gives, or a
+        // cover stored as "Slus_123.45_cov.PNG" is never found, so it always finishes its sweep.
+        if (hashOnly && entriesSeen > 0) {
             clock_t elapsed = clock() - sweepStart;
             if (elapsed > 0 && (unsigned long long)elapsed * 1000ULL / (unsigned long long)CLOCKS_PER_SEC >= kMaxSweepMs) {
                 timedOut = 1;

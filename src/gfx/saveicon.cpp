@@ -714,9 +714,13 @@ static int siLoadFromVmc(const char *path, const char *serial, saveicon_model_t 
 // do zero SIO2 opendir/readdir calls on every cursor settle.
 constexpr int SI_CARD_DIR_MAX = 128;
 constexpr int SI_CARD_NAME_MAX = 36;
+// A listing older than this is read again on the next lookup: a card swapped while the menu runs shows
+// its own saves within that long, and a menu left on one card still lists it at most this often.
+constexpr unsigned int SI_CARD_DIR_TTL_MS = 30000;
 struct si_card_dir_cache_t
 {
     int scanned;
+    clock_t scannedAt;
     int overflow;
     int count;
     char entries[SI_CARD_DIR_MAX][SI_CARD_NAME_MAX];
@@ -773,18 +777,21 @@ static int siLoadFromCards(const char *serial, saveicon_model_t *model, saveicon
             continue;
 
         si_card_dir_cache_t *cache = &siCardDirs[port];
+        if (cache->scanned && (unsigned long long)(clock() - cache->scannedAt) * 1000ULL / CLOCKS_PER_SEC >= SI_CARD_DIR_TTL_MS)
+            cache->scanned = 0;
         if (!cache->scanned) {
             char root[8];
             DIR *dir;
             struct dirent *de;
 
-            cache->scanned = 1;
             cache->overflow = 0;
             cache->count = 0;
             snprintf(root, sizeof(root), "mc%d:/", port);
             dir = opendir(root);
             if (dir == NULL)
-                continue;
+                continue; // no card, or not ready: not a listing, so the next lookup tries again
+            cache->scanned = 1;
+            cache->scannedAt = clock();
             while ((de = readdir(dir)) != NULL) {
                 if (cache->count < SI_CARD_DIR_MAX && strlen(de->d_name) < SI_CARD_NAME_MAX) {
                     snprintf(cache->entries[cache->count], SI_CARD_NAME_MAX, "%s", de->d_name);
