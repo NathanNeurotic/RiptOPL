@@ -158,14 +158,14 @@ int main() {
     a.next = &b;
     Entry *head = &a;
     item_list_t list{4};
-    Menu menu{&b, &a, &b, &a, 0, 9, &list};
+    Menu menu{&b, &a, &a, &a, 0, 9, &list};
     Update item{{&menu, &head, 1}};
-    run(&item);
+    run(&item); // a -> b becomes b -> a; the selection (a) is not the new head
     assert(sortedMode == 4 && menu.submenu == &b && menu.last == &a);
-    assert(menu.current == &b && menu.pagestart == &b && menu.page_gen == 0); // kept selection, page restarts there
-    menu.page_gen = 7; item.menu.preserveSelection = 0;
-    run(&item);
-    assert(menu.current == menu.submenu && menu.pagestart == menu.current && menu.page_gen == 0); // reset to the top
+    assert(menu.current == &a && menu.pagestart == &a && menu.page_gen == 0); // kept selection, page restarts there
+    menu.page_gen = 7; menu.current = &b; item.menu.preserveSelection = 0;
+    run(&item); // b -> a becomes a -> b: the selection (b) is not the new head, so a reset is visible
+    assert(menu.submenu == &a && menu.current == &a && menu.pagestart == &a && menu.page_gen == 0);
     std::puts("PASS: GUI_OP_SORT restarts the page at the selection with page_gen 0");
 }
 """.replace("@SORT@", sort_case)
