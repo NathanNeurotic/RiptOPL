@@ -552,17 +552,38 @@ The full rules are in <a href="neutrino.html#neutrino-device">Neutrino Core</a>.
 <tbody>
 <tr><td>Sound Effects</td><td>Off / On</td><td>UI navigation sound effects. Off by default, as in stock OPL.</td></tr>
 <tr><td>Boot Sound</td><td>Off / On</td><td>Plays a sound when RiptOPL starts. Off by default.</td></tr>
-<tr><td>Background Music</td><td>Off / On</td><td>Streams background music. Off by default; when on, it stays silent unless a music file is found (see below).</td></tr>
+<tr><td>Background Music</td><td>Off / On</td><td>Streams background music. Off by default; when on, it uses a selected game's per-game track when available, then falls back to theme music (see below).</td></tr>
 <tr><td>Sound Effects Volume</td><td>0&ndash;100</td><td>Volume of UI sound effects.</td></tr>
 <tr><td>Boot Sound Volume</td><td>0&ndash;100</td><td>Volume of the boot sound.</td></tr>
 <tr><td>Background Music Volume</td><td>0&ndash;100</td><td>Volume of background music.</td></tr>
-<tr><td>Default Theme Music</td><td>text (path)</td><td>Path to a music file to stream when the active theme has no music of its own.</td></tr>
+<tr><td>Default Theme Music</td><td>text (path)</td><td>Fallback path after per-game music and the active disk theme's own track. For the built-in <code>&lt;OPL&gt;</code> theme, <code>THM/bgm.ogg</code> is tried after this path.</td></tr>
 </tbody>
 </table>
 
 <h3 id="audio-files">Where the audio comes from</h3>
 <p><b>Background music is Ogg Vorbis</b> (<code>.ogg</code>). RiptOPL streams it rather than loading it into
-memory, so a long track costs no extra RAM. It looks in this order and takes the first that works:</p>
+memory, so a long track costs no extra RAM.</p>
+
+<h4 id="per-game-bgm">Per-game music</h4>
+<p>With Background Music enabled, RiptOPL first checks for a loose file in the selected game's source
+<code>ART/</code> folder: <code>&lt;source-prefix&gt;ART/&lt;startup-key&gt;_BGM.ogg</code>. For example, with a source prefix of <code>mass0:/</code> and a startup key of
+<code>SLUS_203.12</code>, the full path is <code>mass0:/ART/SLUS_203.12_BGM.ogg</code>.</p>
+<p>The key is the exact source startup/name key for the selected row, not the displayed CFG title.
+PS2 games normally use their startup ID. PS1 VCD/Ember games use the source's VCD name key rather
+than the disc serial, even when PS1 cover art is configured to use disc IDs. Use the
+<code>_BGM.ogg</code> suffix and extension exactly as shown, especially on case-sensitive sources.</p>
+<p>Place the track as a standalone file in the source's <code>ART/</code> folder. Per-game BGM does not
+read <code>.ogg</code> entries from <code>ART/art.tar</code>; that archive is for artwork images. Where a
+source exposes an alternate ART root, such as an NFS Ember export, RiptOPL checks that root as a
+fallback. Favorites, Apps and HTTP lists do not have a per-game ART path and use theme music instead.</p>
+<p>RiptOPL waits until the selected game has remained highlighted for 45 menu frames (about 0.75
+seconds at 60 fps) before switching, so scrolling does not restart every track. The existence check
+and switch run through the I/O worker rather than blocking menu rendering. The current selection
+notification follows the game-art focus path: <b>Cover Art</b> must be enabled and the active theme
+must request game artwork for per-game music to follow the selection.</p>
+
+<p>If no per-game track is found or it cannot be opened/decoded, RiptOPL falls back to theme music
+in this order:</p>
 <ol>
 <li><code>&lt;theme&gt;/sound/bgm.ogg</code> — a disk theme's own music.</li>
 <li>The <b>Default Theme Music</b> path set above.</li>
@@ -571,7 +592,8 @@ in every view. A disk theme never falls through to this.</li>
 </ol>
 
 <p>That order is why a disk theme with its own <code>sound/bgm.ogg</code> ignores your Default Theme Music
-setting: the theme wins. To use your own track everywhere, pick a theme that ships no music of its own.</p>
+setting: after per-game music is ruled out, the theme wins. To use your own track everywhere, pick
+a theme that ships no music of its own.</p>
 
 <p>The track plays through the console's <code>audsrv</code>, which only has converters for some sample rates:
 44.1, 48, 32, 22.05 and 11.025&nbsp;kHz in mono or stereo, and 24 or 12&nbsp;kHz in stereo only. A file at any
