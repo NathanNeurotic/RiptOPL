@@ -813,10 +813,14 @@ static int favRecordMatchesResolved(int storedMode, int storedId, const char *st
 
 // ---- the store ----------------------------------------------------------------
 
+fav_rec_t *FavSupport::allocRows(int cap)
+{
+    RowBlock *block = static_cast<RowBlock *>(calloc(1, sizeof(RowBlock) + (size_t)cap * sizeof(fav_rec_t)));
+    return block != NULL ? block->rows() : NULL;
+}
+
 void FavSupport::publish(fav_rec_t *rows, int n)
 {
-    // Allocated before the swap: nothing may allocate with interrupts off.
-    Retired *node = static_cast<Retired *>(malloc(sizeof(Retired)));
     fav_rec_t *oldArray;
     int oldCount;
 
@@ -827,20 +831,15 @@ void FavSupport::publish(fav_rec_t *rows, int n)
     array_ = rows;
     count_ = n;
     if (readers_ > 0 && oldArray != NULL) {
-        if (node != NULL) {
-            node->rows = oldArray;
-            node->n = oldCount;
-            node->next = retired_;
-            retired_ = node;
-            node = NULL;
-        }
-        // With no node to park them in, the rows are lost rather than freed under a reader.
+        RowBlock *block = RowBlock::of(oldArray);
+        block->n = oldCount;
+        block->next = retired_;
+        retired_ = block;
         oldArray = NULL;
     }
     EIntr();
     host::ui().unlock();
 
-    free(node);
     freeRows(oldArray, oldCount);
 }
 
@@ -861,7 +860,7 @@ void FavSupport::beginRead()
 
 void FavSupport::endRead()
 {
-    Retired *drop = NULL;
+    RowBlock *drop = NULL;
     DIntr();
     if (--readers_ == 0) {
         drop = retired_;
@@ -869,9 +868,8 @@ void FavSupport::endRead()
     }
     EIntr();
     while (drop != NULL) {
-        Retired *next = drop->next;
-        freeRows(drop->rows, drop->n);
-        free(drop);
+        RowBlock *next = drop->next;
+        freeRows(drop->rows(), drop->n);
         drop = next;
     }
 }
@@ -904,7 +902,7 @@ void FavSupport::freeRows(fav_rec_t *rows, int n)
         free(rows[i].text);
         free(rows[i].display);
     }
-    free(rows);
+    free(RowBlock::of(rows));
 }
 
 // shutdown() only, which deinit() reaches from launch paths that may already hold the GUI lock (a
@@ -928,7 +926,7 @@ void FavSupport::markStars(const fav_raw_t *recs, int rawCount)
 
 int FavSupport::ingest(const fav_raw_t *recs, int rawCount, bool recent)
 {
-    fav_rec_t *rows = rawCount > 0 ? (fav_rec_t *)calloc(rawCount, sizeof(fav_rec_t)) : NULL;
+    fav_rec_t *rows = rawCount > 0 ? allocRows(rawCount) : NULL;
     if (rows == NULL) {
         publish(NULL, 0);
         return 0;
@@ -1930,7 +1928,7 @@ int FavSupport::gatherAllGames(int shelf, const fav_raw_t *favs, int favCount)
         publish(NULL, 0);
         return 0;
     }
-    fav_rec_t *rows = (fav_rec_t *)calloc(cap, sizeof(fav_rec_t));
+    fav_rec_t *rows = allocRows(cap);
     if (rows == NULL) {
         publish(NULL, 0);
         return 0;

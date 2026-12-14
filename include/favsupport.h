@@ -134,21 +134,24 @@ public:
     int toggleByIndex(int favIndex);
 
 private:
+    static fav_rec_t *allocRows(int cap); // zeroed, or NULL; every array publish() takes comes from here
     static void freeRows(fav_rec_t *rows, int n);
     bool validIndex(int id) const { return array_ != NULL && id >= 0 && id < count_; }
     int gatherPass(fav_rec_t *out, int cap, int shelf);
 
-    struct Retired
+    // Sits in front of every row array, so publish() can park one a reader still holds without allocating.
+    struct RowBlock
     {
-        fav_rec_t *rows;
+        RowBlock *next;
         int n;
-        Retired *next;
+        fav_rec_t *rows() { return reinterpret_cast<fav_rec_t *>(this + 1); }
+        static RowBlock *of(fav_rec_t *rows) { return reinterpret_cast<RowBlock *>(rows) - 1; }
     };
 
     fav_rec_t *volatile array_ = NULL;
     volatile int count_ = 0;
     volatile int readers_ = 0;
-    Retired *retired_ = NULL; // rows replaced while a reader was inside; freed by the last endRead()
+    RowBlock *retired_ = NULL; // rows replaced while a reader was inside; freed by the last endRead()
     int forceUpdate_ = 1;
     int appsArmed_ = 0;
     int artHint_ = 0; // artMode searches outward from its last match
