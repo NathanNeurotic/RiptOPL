@@ -49,6 +49,10 @@
 /* globals */
 spisd_t sdcard;
 
+/* The bus failed during a transfer (mx_sio2_bus_failed), which left the card mid-command. The next
+ * transfer brings it back first, as spisd_recover does after a missing read token. */
+static int spisd_resync;
+
 /* BDM interface */
 struct block_device bd = {
     NULL,        /* priv */
@@ -126,7 +130,7 @@ static uint8_t spisd_read_register(uint8_t *buff, uint32_t len)
 {
     uint8_t results = SPISD_RESULT_ERROR;
 
-    results = mx_sio2_wait_equal(0xFE, 2000);
+    results = mx_sio2_wait_ready(0xFE, REGISTER_TOKEN_TIMEOUT_US);
     if (results == SPISD_RESULT_OK) {
         /* got read token, start SIO2 PIO RX transfer */
         mx_sio2_rx_pio(buff, len);
@@ -407,6 +411,7 @@ int spisd_recover()
         return SPISD_RESULT_ERROR;
     }
 
+    spisd_resync = 0;
     return SPISD_RESULT_OK;
 }
 
@@ -415,7 +420,7 @@ static int spisd_read_multi_begin(uint32_t sector)
 {
     uint8_t results = SPISD_RESULT_ERROR;
     /* get idle */
-    results = mx_sio2_wait_equal(0xFF, 4000);
+    results = mx_sio2_wait_ready(0xFF, CARD_IDLE_TIMEOUT_US);
 
     if (results == SPISD_RESULT_OK) {
         /* non SDHC/SDXC are addressed in 1-byte units */
@@ -427,7 +432,7 @@ static int spisd_read_multi_begin(uint32_t sector)
         results = spisd_send_cmd(CMD18, sector);
         if (results == SPISD_RESULT_OK) {
             /* wait for first read token (0xFE) */
-            results = mx_sio2_wait_equal(0xFE, 100000);
+            results = mx_sio2_wait_ready(0xFE, FIRST_TOKEN_TIMEOUT_US);
         }
     }
 
@@ -447,39 +452,30 @@ static int spisd_read_multi_do(void *buffer, uint16_t count)
     /* start first DMA transfer */
     mx_sio2_start_rx_dma(buffer);
 
-    /* process events from DMA completion interrupt */
+    /* Each sector: wait for its DMA, finish it here (which starts the next sector's DMA), then reverse
+     * what has arrived while the next one transfers. */
     while (1) {
-        u32 resbits;
+        int more = mx_sio2_wait_dma() && mx_sio2_rx_sector_done();
 
-        WaitEventFlag(sio2_event_flag, EF_SIO2_INTR_REVERSE | EF_SIO2_INTR_COMPLETE, 1, &resbits);
-
-        if (resbits & EF_SIO2_INTR_REVERSE) {
-            ClearEventFlag(sio2_event_flag, ~EF_SIO2_INTR_REVERSE);
-
-            while (cmd.sectors_reversed < cmd.sectors_transferred && cmd.abort == 0) {
-                void *buf = (uint32_t *)&cmd.buffer[cmd.sectors_reversed * SECTOR_SIZE];
-                reverse_buffer(buf, SECTOR_SIZE / 4);
+        while (cmd.sectors_reversed < cmd.sectors_transferred && cmd.abort == 0) {
+            void *buf = (uint32_t *)&cmd.buffer[cmd.sectors_reversed * SECTOR_SIZE];
+            reverse_buffer(buf, SECTOR_SIZE / 4);
 
 #ifdef CONFIG_USE_CRC16
-                uint16_t crc_a = crc16(buf, SECTOR_SIZE);
-                uint16_t crc_b = cmd.crc[cmd.sectors_reversed];
-                if (crc_a != crc_b) {
-                    // CRC mismatch:
-                    // - Signal ISR to stop reading
-                    // - Wait for complete event from ISR
-                    M_DEBUG("CRC mismatch on sector %i, got: 0x%x, exp 0x%x\n", cmd.sectors_reversed, crc_b, crc_a);
-                    cmd.abort = CMD_ERROR_CRC16_INVALID;
-                }
-#endif
-                if (cmd.abort == 0)
-                    cmd.sectors_reversed++;
+            uint16_t crc_a = crc16(buf, SECTOR_SIZE);
+            uint16_t crc_b = cmd.crc[cmd.sectors_reversed];
+            if (crc_a != crc_b) {
+                // CRC mismatch: stop reading
+                M_DEBUG("CRC mismatch on sector %i, got: 0x%x, exp 0x%x\n", cmd.sectors_reversed, crc_b, crc_a);
+                cmd.abort = CMD_ABORT_CRC16_INVALID;
             }
+#endif
+            if (cmd.abort == 0)
+                cmd.sectors_reversed++;
         }
 
-        if (resbits & EF_SIO2_INTR_COMPLETE) {
-            ClearEventFlag(sio2_event_flag, ~EF_SIO2_INTR_COMPLETE);
+        if (!more)
             break;
-        }
     }
 
     return cmd.sectors_reversed;
@@ -500,7 +496,7 @@ static int spisd_write_multi_begin(uint32_t sector, uint16_t count)
     uint8_t results = SPISD_RESULT_ERROR;
 
     /* get idle */
-    results = mx_sio2_wait_equal(0xFF, 4000);
+    results = mx_sio2_wait_ready(0xFF, CARD_IDLE_TIMEOUT_US);
 
     if (results == SPISD_RESULT_OK) {
         /* non SDHC/SDXC are addressed in 1-byte units */
@@ -527,8 +523,6 @@ static int spisd_write_multi_begin(uint32_t sector, uint16_t count)
 
 static int spisd_write_multi_do(void* buffer, uint16_t count)
 {
-    u32 resbits;
-
     /* setup DMA cmd struct */
     cmd.buffer              = buffer;
     cmd.sector_count        = count;
@@ -543,12 +537,9 @@ static int spisd_write_multi_do(void* buffer, uint16_t count)
     /* start transfer */
     mx_sio2_start_tx_dma(buffer);
 
-    /* wait for transfer to complete */
-    WaitEventFlag(sio2_event_flag, EF_SIO2_INTR_COMPLETE, 1, &resbits);
-
-    if (resbits & EF_SIO2_INTR_COMPLETE) {
-        ClearEventFlag(sio2_event_flag, ~EF_SIO2_INTR_COMPLETE);
-    }
+    /* Each sector: wait for its DMA, then finish it here, which starts the next one. */
+    while (mx_sio2_wait_dma() && mx_sio2_tx_sector_done())
+        ;
 
     return cmd.sectors_transferred;
 }
@@ -564,7 +555,7 @@ static int spisd_write_multi_end()
         mx_sio2_write_dummy();
 
         /* give card time to finish programming */
-        results = mx_sio2_wait_equal(0xFF, 0x800000);
+        results = mx_sio2_wait_ready(0xFF, STOP_PROGRAM_TIMEOUT_US);
         if (results == SPISD_RESULT_OK) {
             mx_sio2_write_dummy();
             mx_sio2_write_dummy();
@@ -612,6 +603,9 @@ int spisd_read(struct block_device *bd, uint64_t sector, void *buffer, uint16_t 
 
     mx_sio2_lock(INTR_RX);
 
+    if (spisd_resync && spisd_recover() != SPISD_RESULT_OK)
+        retries = MAX_RETRIES; /* the card did not come back: fail this read */
+
     while (sectors_left > 0 && retries < MAX_RETRIES) {
 
         /* issue CMD18 to begin transfer */
@@ -646,6 +640,8 @@ int spisd_read(struct block_device *bd, uint64_t sector, void *buffer, uint16_t 
     }
 
     sdcard.used = 1;
+    if (mx_sio2_bus_failed())
+        spisd_resync = 1;
 
     mx_sio2_unlock(INTR_RX);
 
@@ -683,6 +679,9 @@ int spisd_write(struct block_device *bd, uint64_t sector, const void *buffer, ui
 
     mx_sio2_lock(INTR_TX);
 
+    if (spisd_resync && spisd_recover() != SPISD_RESULT_OK)
+        retries = MAX_RETRIES; /* the card did not come back: fail this write */
+
     while (sectors_left > 0 && retries < MAX_RETRIES) {
 
         /* issue CMD25 to begin transfer */
@@ -714,6 +713,8 @@ int spisd_write(struct block_device *bd, uint64_t sector, const void *buffer, ui
     }
 
     sdcard.used = 1;
+    if (mx_sio2_bus_failed())
+        spisd_resync = 1;
 
     mx_sio2_unlock(INTR_TX);
 

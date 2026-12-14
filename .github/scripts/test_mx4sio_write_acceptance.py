@@ -1,7 +1,8 @@
-"""Exercise the actual transmit ISR -> write count -> retry chain.
+"""Exercise the real write chain: each sector's DMA wait -> mx_sio2_tx_sector_done -> write count -> retry.
 
 A rejected data token or programming timeout must leave the sector uncounted,
-including the last sector. Host simulation does not validate SIO2 timing.
+including the last sector. Host simulation does not validate SIO2 timing
+(test_mx4sio_thread_waits.py runs the whole driver against a simulated bus).
 """
 from pathlib import Path
 import os
@@ -35,20 +36,21 @@ struct block_device { int unused; };
 #define MAX_RETRIES 4
 #define SPISD_RESULT_OK 0
 #define M_DEBUG(...) do {} while (0)
+@LIMITS@
 dma_command_t cmd;
-int sio2_event_flag = 7;
 static struct { int used; } sdcard;
 static unsigned char disk[32*512], buffer[8*512], before[32*512], caller[8*512];
 static uint8_t *pending, *active;
-static int locked, complete, mode, failed_index, failures, starts, accepted;
+static int locked, mode, failed_index, failures, starts, accepted;
 static int card_sector, token, programming;
-static unsigned inl_sio2_stat_get(void) { return 0; }
-static void inl_sio2_stat_set(unsigned value) { (void)value; }
-static unsigned inl_sio2_stat6c_get(void) { return 1 << 12; }
+static int mx_sio2_queue_done(void) { return 1; }
 uint8_t mx_sio2_write_dummy(void) { return 0xff; }
 uint8_t mx_sio2_write_byte(uint8_t value) { assert(value == 0xfc); return 0; }
 void mx_sio2_lock(uint8_t intr) { assert(intr == INTR_TX && !locked); locked = 1; }
 void mx_sio2_unlock(uint8_t intr) { assert(intr == INTR_TX && locked); locked = 0; }
+int mx_sio2_bus_failed(void) { return 0; }
+static int spisd_resync;
+static int spisd_recover(void) { assert(!"no bus failure here: nothing to recover"); return 1; }
 @REVERSE@
 static uint8_t wire_byte(uint8_t v) {
     uint8_t out = 0;
@@ -71,8 +73,8 @@ uint8_t mx_sio2_wait_equal_masked(uint8_t value, uint8_t mask, uint32_t count) {
     }
     return token;
 }
-uint8_t mx_sio2_wait_equal(uint8_t value, uint32_t count) {
-    assert(value == 0xff && count == 0x80000);
+uint8_t mx_sio2_wait_ready(uint8_t value, uint32_t limit_us) {
+    assert(value == 0xff && limit_us == PROGRAM_TIMEOUT_US);
     if (token == 5 && !programming) {
         assert(card_sector == 9 + accepted);
         for (int i=0; i<512; i++) disk[card_sector*512+i] = wire_byte(active[i]);
@@ -81,31 +83,16 @@ uint8_t mx_sio2_wait_equal(uint8_t value, uint32_t count) {
     }
     return programming;
 }
-static int iSetEventFlag(int ef, int flags) {
-    assert(ef == 7 && flags == EF_SIO2_INTR_COMPLETE);
-    complete = 1;
-    return 0;
+/* The sector's DMA finished: the card now has what the thread finishes in mx_sio2_tx_sector_done. */
+int mx_sio2_wait_dma(void) {
+    assert(locked && pending);
+    active = pending;
+    pending = NULL;
+    return 1;
 }
-@ISR@
-static int WaitEventFlag(int ef, unsigned bits, int flags, u32 *resbits) {
-    assert(ef == 7 && bits == EF_SIO2_INTR_COMPLETE && flags == 1);
-    int budget = 9;
-    while (!complete) {
-        assert(pending && budget-- > 0);
-        active = pending;
-        pending = NULL;
-        assert(mx_sio2_dma_isr_tx(&ef) == 1);
-    }
-    *resbits = EF_SIO2_INTR_COMPLETE;
-    return 0;
-}
-static int ClearEventFlag(int ef, unsigned bits) {
-    assert(ef == 7 && bits == (unsigned)~EF_SIO2_INTR_COMPLETE);
-    complete = 0;
-    return 0;
-}
+@SECTOR_DONE@
 static int spisd_write_multi_begin(uint32_t sector, uint16_t count) {
-    assert(locked && !pending && !complete);
+    assert(locked && !pending);
     assert(sector == (uint32_t)(9 + accepted));
     assert(count == 8 - accepted);
     card_sector = sector;
@@ -118,7 +105,7 @@ static uint32_t bounce[SECTOR_SIZE / 4]; /* the driver's file-scope bounce buffe
 @WRITE@
 static void run(int failure_mode, int index) {
     mode = failure_mode; failed_index = index;
-    locked = complete = failures = starts = accepted = sdcard.used = 0;
+    locked = failures = starts = accepted = sdcard.used = 0;
     pending = active = NULL;
     memset(disk, 0xa5, sizeof(disk));
     memcpy(before, disk, sizeof(disk));
@@ -128,7 +115,7 @@ static void run(int failure_mode, int index) {
     int result = spisd_write(NULL,9,buffer,8);
     assert(result == expected && accepted == expected);
     assert(memcmp(buffer, caller, sizeof(buffer)) == 0);
-    assert(!locked && !pending && !complete && sdcard.used);
+    assert(!locked && !pending && sdcard.used);
     assert(memcmp(disk, before, 9*512) == 0);
     assert(memcmp(disk+9*512,buffer,expected*512) == 0);
     assert(memcmp(disk+(9+expected)*512,before+(9+expected)*512,(32-9-expected)*512) == 0);
@@ -142,7 +129,7 @@ int main(void) {
         run(mode,3); /* middle sector rejected */
         run(mode,7); /* last sector must never yield false full success */
     }
-    puts("MX4SIO: 19 production ISR/retry acceptance cases passed (host only)");
+    puts("MX4SIO: 19 production sector-done/retry acceptance cases passed (host only)");
 }
 """
 
@@ -220,8 +207,14 @@ def check_card_info(source, flags, path):
 
 def main():
     source = (DRIVER / "spi_sdcard_driver.c").read_text(encoding="utf-8")
-    isr = function((DRIVER / "mx4sio.c").read_text(encoding="utf-8"), "mx_sio2_dma_isr_tx")
-    harness = (HARNESS.replace("@ISR@", isr).replace("@REVERSE@", function((DRIVER / "mx4sio.c").read_text(encoding="utf-8"), "reverse_buffer").replace("inline void", "void"))
+    driver = (DRIVER / "mx4sio.c").read_text(encoding="utf-8")
+    header = (DRIVER / "spi_sdcard_driver.h").read_text(encoding="utf-8")
+    limit = re.search(r"^#define PROGRAM_TIMEOUT_US\s+\d+", header, re.M).group(0)
+    # The interrupt handler only wakes the thread now: the sector is finished in mx_sio2_tx_sector_done.
+    assert "mx_sio2_dma_isr_tx" not in driver, "the transmit interrupt handler is back"
+    harness = (HARNESS.replace("@LIMITS@", limit)
+               .replace("@SECTOR_DONE@", function(driver, "mx_sio2_tx_sector_done"))
+               .replace("@REVERSE@", function(driver, "reverse_buffer").replace("inline void", "void"))
                .replace("@WRITE_DO@", function(source, "spisd_write_multi_do"))
                .replace("@WRITE@", function(source, "spisd_write")))
     flags = ["-std=gnu99", "-Wall", "-Wextra", "-Werror", "-Wno-sign-compare", "-I" + str(DRIVER)]
@@ -241,8 +234,8 @@ def main():
         c.write_text(mutant, encoding="utf-8")
         subprocess.run([os.environ.get("CC", "gcc"), *flags, str(c), "-o", str(binary)], check=True, timeout=120)
         result = subprocess.run([str(binary)], capture_output=True, timeout=30)
-        assert result.returncode != 0, "premature ISR write accounting was not detected"
-        print("PASS: premature ISR write accounting is detected")
+        assert result.returncode != 0, "premature write accounting was not detected"
+        print("PASS: premature write accounting is detected")
         mutant = harness.replace("reverse_buffer((uint32_t *)buffer, ((count * SECTOR_SIZE) / 4));", "")
         assert mutant != harness
         c.write_text(mutant, encoding="utf-8")

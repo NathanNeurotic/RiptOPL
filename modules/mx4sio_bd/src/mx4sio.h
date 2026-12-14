@@ -22,9 +22,9 @@
 /* SIO2 can only transfer 256 bytes at a time */
 #define SIO2_MAX_TRANSFER_SIZE 256
 
-/* interrupt event flags */
-#define EF_SIO2_INTR_REVERSE  0x00000100
-#define EF_SIO2_INTR_COMPLETE 0x00000200
+/* event flags */
+#define EF_SIO2_INTR_COMPLETE 0x00000200 /* the DMA interrupt: the sector's DMA finished */
+#define EF_SIO2_DMA_TIMEOUT   0x00000400 /* the alarm: it did not finish in time */
 
 /* interrupt types */
 #define INTR_NONE 0x0
@@ -68,7 +68,15 @@ extern void mx_sio2_tx_pio(uint8_t *buffer, uint32_t size);
 extern void mx_sio2_start_rx_dma(uint8_t *buffer); /* DMA used for all other transfers */
 extern void mx_sio2_start_tx_dma(uint8_t *buffer);
 
+/* The DMA interrupt handler only wakes the transfer's thread. Each sector finishes there:
+ * mx_sio2_wait_dma, then mx_sio2_rx_sector_done or mx_sio2_tx_sector_done, which start the next. */
+extern int mx_sio2_wait_dma(void);
+extern int mx_sio2_rx_sector_done(void);
+extern int mx_sio2_tx_sector_done(void);
+extern int mx_sio2_bus_failed(void); /* the bus failed during this lock: the card is mid-command */
+
 extern uint8_t mx_sio2_wait_equal(uint8_t value, uint32_t count);
+extern uint8_t mx_sio2_wait_ready(uint8_t value, uint32_t limit_us); /* sleeps between polls */
 extern uint8_t mx_sio2_wait_not_equal(uint8_t value, uint32_t count);
 extern uint8_t mx_sio2_wait_equal_masked(uint8_t value, uint8_t mask, uint32_t count);
 
