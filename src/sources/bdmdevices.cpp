@@ -50,6 +50,30 @@ void bdmInitSemaphore()
 // This slot's device is mounted and fully identified, with a published list. Such a page is kept
 // through a settings re-apply (bdmInitDevicesData) and restored as-is when it reappears
 // (bdmUpdateDeviceData) -- nothing about the device changed, so there is nothing to hide or re-read.
+// A hash of the slot's root listing (names and sizes, the first BDM_FINGERPRINT_ENTRIES), never 0;
+// 0 when the root cannot be read. Two different sticks almost never share it; one stick keeps it until
+// its root changes. Cheap: one directory read of at most that many entries.
+constexpr int BDM_FINGERPRINT_ENTRIES = 64;
+
+unsigned int bdmRootFingerprint(int mode)
+{
+    char path[16];
+    snprintf(path, sizeof(path), "mass%d:/", mode);
+    int dir = fileXioDopen(path);
+    if (dir < 0)
+        return 0;
+    unsigned int hash = 2166136261u;
+    iox_dirent_t entry;
+    for (int n = 0; n < BDM_FINGERPRINT_ENTRIES && fileXioDread(dir, &entry) > 0; n++) {
+        for (const char *c = entry.name; *c != '\0'; c++)
+            hash = (hash ^ (unsigned char)*c) * 16777619u;
+        hash = (hash ^ entry.stat.size) * 16777619u;
+        hash = (hash ^ entry.stat.mode) * 16777619u;
+    }
+    fileXioDclose(dir);
+    return hash | 1u;
+}
+
 static int bdmSlotIdentified(const bdm_device_data_t *pDeviceData)
 {
     return pDeviceData != NULL && pDeviceData->bdmDeviceRoot[0] != '\0' && pDeviceData->bdmDriver[0] != '\0' &&
@@ -304,7 +328,25 @@ int bdmUpdateDeviceData(item_list_t *itemList)
     //
     // So: if this slot already knows what it is and has published a list, a reappearance restores
     // the page and nothing else. Nothing about the device changed, so there is nothing to re-read.
-    if (dir >= 0 && visible == 0 && bdmSlotIdentified(pDeviceData)) {
+    // A device went away since this slot was identified: make sure it still holds the same one. A swap faster
+    // than the presence polls (two misses hide a page) otherwise reads as "nothing changed", and the page
+    // would go on showing, launching and saving for the old device.
+    bool swapped = false;
+    // Any slot that has an identity (a page whose first scan failed included, unlike bdmSlotIdentified).
+    if (dir >= 0 && pDeviceData->bdmDeviceRoot[0] != '\0' && pDeviceData->bdmDriver[0] != '\0' &&
+        pDeviceData->bdmDeviceType != BDM_TYPE_UNKNOWN && pDeviceData->identifiedUnmountSeq != BdmUnmountSeq) {
+        const unsigned int seq = BdmUnmountSeq; // before the read: a later removal is checked next time
+        const unsigned int fingerprint = bdmRootFingerprint(itemList->mode);
+        if (fingerprint != 0 && fingerprint == pDeviceData->rootFingerprint)
+            pDeviceData->identifiedUnmountSeq = seq;
+        else if (fingerprint != 0) {
+            LOG("bdmUpdateDeviceData: device %d holds another volume now -- identifying it again\n", itemList->mode);
+            swapped = true;
+        }
+        // 0: the root could not be read now; ask again on the next probe
+    }
+
+    if (dir >= 0 && visible == 0 && !swapped && bdmSlotIdentified(pDeviceData)) {
         if (itemList->owner != NULL) {
             ((opl_io_module_t *)itemList->owner)->menuItem.visible = 1;
             host::app().moduleUpdateMenu(itemList->mode, 0, 0);
@@ -330,9 +372,10 @@ int bdmUpdateDeviceData(item_list_t *itemList)
         return 0; // "nothing changed": no connect sound, no folder pass, no sbReadList
     }
 
-    if (dir >= 0 && (visible == 0 || pDeviceData->bdmDeviceRoot[0] == '\0' || pDeviceData->bdmDriver[0] == '\0' || pDeviceData->bdmDeviceType == BDM_TYPE_UNKNOWN)) {
+    if (dir >= 0 && (swapped || visible == 0 || pDeviceData->bdmDeviceRoot[0] == '\0' || pDeviceData->bdmDriver[0] == '\0' || pDeviceData->bdmDeviceType == BDM_TYPE_UNKNOWN)) {
         char driverName[sizeof(pDeviceData->bdmDriver)] = {0};
         int massDeviceIndex = -1;
+        const unsigned int identifySeq = BdmUnmountSeq; // before the identity reads
 
         // A BDM mount can answer Dopen before its backing transport can answer the identity
         // ioctl. Do not publish an empty-driver page: it cannot reach the native launch dispatch.
@@ -367,6 +410,9 @@ int bdmUpdateDeviceData(item_list_t *itemList)
         itemList->flags = 0;
 
         pDeviceData->bdmDeviceType = bdmDetermineDeviceType(pDeviceData->bdmDriver);
+        // Who this slot holds now, so a later removal elsewhere can be told from a swap here.
+        pDeviceData->identifiedUnmountSeq = identifySeq;
+        pDeviceData->rootFingerprint = bdmRootFingerprint(itemList->mode);
 
         if (deviceResult < 0) {
             LOG("Mass device: %d driver %s failed to report device number: %d, using %s\n", itemList->mode, pDeviceData->bdmDriver, deviceResult, pDeviceData->bdmDeviceRoot);

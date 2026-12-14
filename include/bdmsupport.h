@@ -76,6 +76,9 @@ typedef struct
     // 1 + the BdmGeneration the page's rows were last built in, or confirmed in by a successful probe; 0 when
     // not since a reset. bdmDeviceTick moves before the probe, so it cannot say whose rows are shown.
     unsigned int rowsGeneration;
+    // Who the slot was identified as: BdmUnmountSeq then, and a hash of the root listing (0 = none taken).
+    unsigned int identifiedUnmountSeq;
+    unsigned int rootFingerprint;
 } bdm_device_data_t;
 
 void bdmLoadCoreModules(int forceUsb); // core and USB only, without scheduling optional devices

@@ -94,6 +94,7 @@ item_list_t bdmDeviceList[MAX_BDM_DEVICES];
 int bdmDeviceListInitialized = 0;
 
 unsigned int BdmGeneration = 0;
+volatile unsigned int BdmUnmountSeq = 0;
 // The generation the last bdmForceDeviceRefresh (a settings apply) produced; hotplugs leave it.
 static unsigned int BdmForcedGeneration = 0;
 
@@ -1008,6 +1009,8 @@ void BdmSupport::handleEvent(void *packet, void *opt)
     BdmDiagEventCause = event != NULL ? event->cause : -1;
     BdmDiagEventReceivedCount++;
 #endif
+    if (event != NULL && event->kind == BDMEVENT_PACKET_EVENT && event->cause == 0)
+        BdmUnmountSeq++; // a device went away: identified slots check who they hold (bdmUpdateDeviceData)
     BdmGeneration++;
 #ifdef __DEBUG
     BdmDiagEventGeneration = BdmGeneration;
@@ -2146,6 +2149,13 @@ int BdmSource::update(item_list_t *itemList)
         result += pDeviceData->bdmGameCount;
     // These are the rows the page publishes now, a failed or partial scan included.
     pDeviceData->rowsGeneration = BdmGeneration + 1;
+    // The pass may have created folders in the root: take the slot's fingerprint again, unless a removal
+    // is still to be checked (then the slot's identity is unproven, and this must not vouch for it).
+    if (pDeviceData->identifiedUnmountSeq == BdmUnmountSeq) {
+        const unsigned int fingerprint = bdmRootFingerprint(itemList->mode);
+        if (fingerprint != 0 && pDeviceData->identifiedUnmountSeq == BdmUnmountSeq)
+            pDeviceData->rootFingerprint = fingerprint;
+    }
     return result;
 }
 

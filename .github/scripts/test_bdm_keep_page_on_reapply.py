@@ -59,6 +59,7 @@ typedef struct {
     int bdmULSizePrev;
     int bdmDeviceTick;
     unsigned int rowsGeneration;
+    unsigned int identifiedUnmountSeq, rootFingerprint;
 } bdm_device_data_t;
 
 static item_list_t bdmDeviceList[MAX_BDM_DEVICES];
@@ -169,7 +170,7 @@ if not failures:
 
 # The reappearance path and the re-apply must share one identity test.
 update = function_text('int bdmUpdateDeviceData(')
-if update and 'if (dir >= 0 && visible == 0 && bdmSlotIdentified(pDeviceData)) {' not in update:
+if update and 'if (dir >= 0 && visible == 0 && !swapped && bdmSlotIdentified(pDeviceData)) {' not in update:
     failures.append('bdmUpdateDeviceData: the intact-reappearance branch must use bdmSlotIdentified')
 
 if failures:
