@@ -858,6 +858,7 @@ static clock_t siSelSince;
 static char siQueuedKey[SI_KEY_SIZE];
 static char siShownKey[SI_KEY_SIZE];
 static int siShownState;
+static clock_t siMissAt; // when siShownKey was found to have no icon
 static saveicon_model_t siShown;
 static saveicon_light_t siShownLight;
 static int siShownLit;
@@ -1082,6 +1083,7 @@ static void siAdoptPending(void)
             siRetireShown();
             siShownState = siPendingState;
             memcpy(siShownKey, siPendingKey, sizeof(siShownKey));
+            siMissAt = clock();
             if (siPendingState == SI_MODEL) {
                 siShown = siPending;
                 siShownLight = siPendingLight;
@@ -1156,6 +1158,11 @@ void saveIconSelect(const char *startup, const char *vmc0, const char *vmc1, int
     snprintf(key, sizeof(key), "%s|%s|%s", startup, vmc0, vmc1);
     if (strcmp(key, siWantKey) != 0)
         siSetWant(key, startup, vmc0, vmc1);
+    // A miss on the memory cards is only as current as their listing (SI_CARD_DIR_TTL_MS): a card swapped in
+    // after the listing was read may hold this game's save. Once the listing has aged out, ask again.
+    if (siShownState == SI_MISSING && strcmp(siWantKey, siShownKey) == 0 &&
+        (unsigned long long)(clock() - siMissAt) * 1000ULL / CLOCKS_PER_SEC >= SI_CARD_DIR_TTL_MS)
+        siShownKey[0] = '\0';
     // Read once the cursor has settled and art is idle, so scrolling past games never touches the cards.
     if (!cacheHasPendingArt() && (clock() - siSelSince) >= (clock_t)SI_SETTLE_US &&
         strcmp(siWantKey, siShownKey) != 0 && strcmp(siWantKey, siQueuedKey) != 0) {

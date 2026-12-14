@@ -568,6 +568,16 @@ older, ours = base.find('- label: HINT_RA_BADGE_SUFFIX\n'), base.find('- label: 
 if older < 0 or ours < older or '- label: HINT_SAVE_ICONS\n' not in base[ours:]:
     failures.append('lng/tmpl/_base.yml: SAVE_ICONS and HINT_SAVE_ICONS must be appended after the existing labels')
 
+# A miss is asked again once the card listing it came from has aged out (a card swapped in meanwhile).
+si = text('src/gfx/saveicon.cpp')
+select = si[si.index('void saveIconSelect('):si.index('void saveIconSelectPs1(')]
+expire = select.find('siShownState == SI_MISSING && strcmp(siWantKey, siShownKey) == 0')
+gate = select.find('strcmp(siWantKey, siShownKey) != 0 && strcmp(siWantKey, siQueuedKey) != 0')
+if expire < 0 or gate < 0 or expire > gate or 'SI_CARD_DIR_TTL_MS' not in select[expire:gate] or "siShownKey[0] = '\\0';" not in select[expire:gate]:
+    failures.append('saveIconSelect: a shown miss must be asked again after SI_CARD_DIR_TTL_MS, before the request gate')
+if 'siMissAt = clock();' not in si[si.index('static void siAdoptPending('):]:
+    failures.append('siAdoptPending: the time of a published miss is not recorded')
+
 if failures:
     print('\n'.join(failures))
     sys.exit(1)
