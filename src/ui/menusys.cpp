@@ -2949,6 +2949,7 @@ static void menuShowHiddenGamesManager(void)
     static unsigned int collectedStamp[MODE_COUNT];
     const unsigned int collectedBdmGeneration = bdmGetGeneration();
     bool readFailed = false, tooLong = false;
+    int refreshModes[MODE_COUNT], refreshCount = 0;
 
     for (int m = 0; m < MODE_COUNT; m++) {
         collectedPrefix[m][0] = '\0';
@@ -2957,7 +2958,10 @@ static void menuShowHiddenGamesManager(void)
             continue;
         // Read the saved list first: a list that cannot be read leaves the whole device out, rather than
         // showing it with no hidden games.
-        const int nSaved = hiddenCopyEntries(mod->support, saved, saved != NULL ? HIDDEN_MAX : 0);
+        int fileChanged = 0;
+        const int nSaved = hiddenCopyEntries(mod->support, saved, saved != NULL ? HIDDEN_MAX : 0, &fileChanged);
+        if (fileChanged) // edited on a PC since the pages were built: they show the old hidden state
+            refreshModes[refreshCount++] = m;
         if (nSaved == -2) {
             readFailed = true;
             continue;
@@ -3002,6 +3006,13 @@ static void menuShowHiddenGamesManager(void)
 
     free(saved);
     ioBlockOps(0);
+    // Pages whose hidden.txt changed underneath them are rebuilt, as after a Save.
+    for (int i = 0; i < refreshCount; i++) {
+        opl_io_module_t *mod = oplGetModule(refreshModes[i]);
+        libViewMarkDirty(refreshModes[i]);
+        if (mod != NULL && mod->support != NULL && mod->support->enabled)
+            ioPutRequest(IO_MENU_UPDATE_DEFFERED, &mod->support->mode);
+    }
 
     if (readFailed)
         guiMsgBox(_l(_STR_HIDDEN_LIST_READ_FAILED), 0, NULL);

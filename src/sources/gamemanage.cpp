@@ -37,6 +37,7 @@ typedef struct
     unsigned int stamp; // the mount behind it (GameSource::listStamp); another mount reads it again
     int loaded, count;
     int readFailed; // the mount's file could not be read: held empty, never written back, read again on a reload
+    int changed;    // the last read found other bytes than the list held (edited elsewhere, e.g. on a PC)
     int complete; // 0: the file held more than HIDDEN_MAX names, or one could not be kept; never written back
     char *names[HIDDEN_MAX];
     unsigned char ps1[HIDDEN_MAX];
@@ -268,6 +269,9 @@ static hidden_list_t *hiddenLoad(item_list_t *source, int force, int *ioError = 
         return NULL;
     }
 
+    // Only a list the pages were built from can be out of date; a first read has nothing to differ from.
+    list->changed = list->loaded && !list->readFailed && !strcmp(list->prefix, prefix) && list->stamp == stamp &&
+                    !(list->rawLen == len && (len == 0 || memcmp(list->raw, data, len) == 0));
     hiddenClear(list);
     free(list->raw);
     snprintf(list->prefix, sizeof(list->prefix), "%s", prefix);
@@ -387,14 +391,20 @@ static int hiddenSave(hidden_list_t *list)
     return 1;
 }
 
-int hiddenCopyEntries(item_list_t *source, hidden_entry_t *out, int maxCount)
+int hiddenCopyEntries(item_list_t *source, hidden_entry_t *out, int maxCount, int *changed)
 {
+    if (changed != NULL)
+        *changed = 0;
     if (!hiddenValid(source))
         return -1;
     raii::SemaLock lock(hiddenSema);
     HiddenPublishOnExit publish{source->mode};
     int ioError = 0;
-    hidden_list_t *list = hiddenLoad(source, 0, &ioError);
+    // Read from the device every time: hidden.txt may have been edited on a PC (an SMB share, a USB stick)
+    // since the list was cached, and the manager must show and edit what the file holds now.
+    hidden_list_t *list = hiddenLoad(source, 1, &ioError);
+    if (list != NULL && changed != NULL)
+        *changed = list->changed;
     if (list == NULL || list->readFailed)
         return (ioError || list != NULL) ? -2 : -1;
     if (!list->complete)

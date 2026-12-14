@@ -37,7 +37,7 @@ def function_text(source, signature):
 
 update = function_text(DEVICES, 'int bdmUpdateDeviceData(item_list_t *itemList)')
 update = re.sub(r'#ifdef __DEBUG.*?#endif', '', update, flags=re.S)
-fingerprint = function_text(DEVICES, 'unsigned int bdmRootFingerprint(int mode)')
+fingerprint = function_text(DEVICES, 'static int bdmHashDir(const char *path, unsigned int *hash)') + function_text(DEVICES, 'unsigned int bdmRootFingerprint(int mode, const char *gamePrefix)')
 entries = re.search(r'constexpr int BDM_FINGERPRINT_ENTRIES = \d+;', DEVICES)
 
 handler = function_text(SUPPORT, 'void BdmSupport::handleEvent(void *packet, void *opt)')
@@ -70,23 +70,38 @@ struct bdm_device_data_t {
     unsigned int FoldersCreated;
     char bdmDeviceRoot[BDM_DEVICE_ROOT_MAX], bdmDriver[32], bdmPrefix[64];
     unsigned int identifiedUnmountSeq, rootFingerprint;
+    int identityPending;
 };
 static unsigned int BdmGeneration;
 static volatile unsigned int BdmUnmountSeq;
 static int gAllGames, gBDMStartMode = START_MODE_AUTO, gEnablePCCF;
 
-// The scripted root of mass0: -- what the stick in the slot holds.
+// The scripted volume in mass0: -- its root and its CD folder (the rows).
+typedef std::vector<std::pair<std::string, unsigned int>> listing_t;
 static bool mounted = true;
-static std::vector<std::pair<std::string, unsigned int>> rootFiles;
+static int failOpensAfter = -1; // >= 0: that many more opens succeed, then every open fails
+static listing_t rootFiles, cdFiles;
+static const listing_t *open_;
 static size_t cursor;
 static int opens;
-static int fileXioDopen(const char *) { ++opens; cursor = 0; return mounted ? 3 : -5; }
+static int fileXioDopen(const char *path) {
+    ++opens;
+    if (!mounted || failOpensAfter == 0)
+        return -5;
+    if (failOpensAfter > 0)
+        --failOpensAfter;
+    cursor = 0;
+    static const listing_t none;
+    const std::string p(path);
+    open_ = p == "mass0:/" ? &rootFiles : p == "mass0:/CD" ? &cdFiles : &none;
+    return 3;
+}
 static int fileXioDclose(int) { return 0; }
 static int fileXioDread(int, iox_dirent_t *e) {
-    if (cursor >= rootFiles.size())
+    if (cursor >= open_->size())
         return 0;
-    snprintf(e->name, sizeof(e->name), "%s", rootFiles[cursor].first.c_str());
-    e->stat.size = rootFiles[cursor].second;
+    snprintf(e->name, sizeof(e->name), "%s", (*open_)[cursor].first.c_str());
+    e->stat.size = (*open_)[cursor].second;
     e->stat.mode = 0;
     ++cursor;
     return 1;
@@ -120,22 +135,42 @@ int main() {
     opl_io_module_t owner{};
     item_list_t list{0, 0, &owner, &data};
 
-    rootFiles = {{"DVD", 0}, {"hidden.txt", 12}, {"APPS", 0}};
+    rootFiles = {{"DVD", 0}, {"hidden.txt", 12}, {"APPS", 0}, {"CD", 0}};
+    cdFiles = {{"Alpha.iso", 700}};
     assert(bdmUpdateDeviceData(&list) == 1 && owner.menuItem.visible == 1); // stick A connects
+    assert(!data.identityPending && data.rootFingerprint != 0);
     data.bdmULSizePrev = 0;                                                  // its list was read
     assert(bdmUpdateDeviceData(&list) == 0);                                 // nothing changed
 
     // Another device somewhere is removed: A is checked, and is still A.
     ++BdmUnmountSeq;
     opens = 0;
-    assert(bdmUpdateDeviceData(&list) == 0 && opens == 2 && data.identifiedUnmountSeq == BdmUnmountSeq);
+    assert(bdmUpdateDeviceData(&list) == 0 && opens == 5 && data.identifiedUnmountSeq == BdmUnmountSeq); // presence + 4 listings
+    assert(!data.identityPending);
     opens = 0;
     assert(bdmUpdateDeviceData(&list) == 0 && opens == 1); // checked once per removal, not every probe
+
+    // B has the same root entries but other games: the CD listing tells them apart.
+    ++BdmUnmountSeq;
+    cdFiles = {{"Beta.iso", 900}};
+    assert(bdmUpdateDeviceData(&list) == 1 && !data.identityPending);
+    cdFiles = {{"Alpha.iso", 700}};
+    ++BdmUnmountSeq;
+    assert(bdmUpdateDeviceData(&list) == 1); // and back to A
+    assert(bdmUpdateDeviceData(&list) == 0);
+
+    // The presence open succeeds but the fingerprint's does not: unproven, not confirmed, asked again.
+    ++BdmUnmountSeq;
+    const unsigned int pendingSeq = data.identifiedUnmountSeq;
+    failOpensAfter = 1;
+    assert(bdmUpdateDeviceData(&list) == 0 && data.identityPending && data.identifiedUnmountSeq == pendingSeq);
+    failOpensAfter = -1;
+    assert(bdmUpdateDeviceData(&list) == 0 && !data.identityPending && data.identifiedUnmountSeq == BdmUnmountSeq);
 
     // A is pulled and B pushed in before the next probe: no miss, but another volume.
     ++BdmUnmountSeq;
     rootFiles = {{"DVD", 0}, {"CD", 0}, {"hidden.txt", 40}};
-    assert(bdmUpdateDeviceData(&list) == 1); // identified again: the caller rescans B
+    assert(bdmUpdateDeviceData(&list) == 1 && !data.identityPending); // identified again: the caller rescans B
     assert(data.identifiedUnmountSeq == BdmUnmountSeq && data.FoldersCreated == 0);
     assert(bdmUpdateDeviceData(&list) == 0);
 

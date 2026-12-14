@@ -599,7 +599,8 @@ void itemExecTriangle(struct menu_item *curMenu)
             }
         } else {
             // The app menu has only Rename and Delete, which a read-only server would drop
-            if (menuCheckParentalLock() == 0 && gEnableWrite && !(support->mode == APP_MODE && appIsReadOnly(support, row.id))) {
+            if (menuCheckParentalLock() == 0 && itemTriangleSameRow(curMenu, &row) && gEnableWrite &&
+                !(support->mode == APP_MODE && appIsReadOnly(support, row.id))) {
                 menuInitAppMenu();
                 guiSwitchScreen(GUI_SCREEN_APP_MENU);
             }

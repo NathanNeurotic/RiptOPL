@@ -119,7 +119,7 @@ int main(void)
     /* 1b. Batch manager API (hiddenHasPrefix, hiddenCopyEntries, hiddenApplyChanges, non-ENOENT preserve) */
     assert(hiddenHasPrefix(&dev) && !hiddenHasPrefix(&net) && !hiddenHasPrefix(&fav) && !hiddenHasPrefix(&app));
     hidden_entry_t snapshot[8];
-    assert(hiddenCopyEntries(&dev, snapshot, 8) == 1 && !strcmp(snapshot[0].name, "Alpha") && snapshot[0].ps1 == 0 && snapshot[0].hidden == 1);
+    assert(hiddenCopyEntries(&dev, snapshot, 8, NULL) == 1 && !strcmp(snapshot[0].name, "Alpha") && snapshot[0].ps1 == 0 && snapshot[0].hidden == 1);
     /* Re-applying failure (missing prefix) rolls back in-memory list and keeps existing entries intact. */
     snprintf(prefixBuf, sizeof(prefixBuf), "missing/");
     hidden_entry_t batch[2] = {};
@@ -141,7 +141,7 @@ int main(void)
     /* 1c. A list that cannot be read is never taken for an empty one: nothing is written over it, and the
      * list already held stays. (A directory in its place opens, then fails to read.) */
     assert(rename("dev/hidden.txt", "dev/hidden.keep") == 0 && mkdir("dev/hidden.txt", 0777) == 0);
-    assert(hiddenCopyEntries(&dev, snapshot, 8) == 1);   /* cached: no read */
+    assert(hiddenCopyEntries(&dev, snapshot, 8, NULL) == -2); /* read fresh: the error is reported... */
     hiddenReload(&dev);                                  /* the read fails */
     assert(hiddenHas(&dev, 0, "Alpha"));
     hidden_entry_t one[1] = {};
@@ -174,6 +174,19 @@ int main(void)
     hiddenReload(&dev);
     assert(hiddenHas(&dev, 0, "Alpha") && hiddenCachedCount(&dev) == 1);
 
+    /* 1d2. The manager reads the file fresh: an edit made on a PC is seen, and reported so pages are rebuilt. */
+    int changed = -1;
+    assert(hiddenCopyEntries(&dev, snapshot, 8, &changed) == 1 && changed == 0);
+    f = fopen("dev/hidden.txt", "w");
+    fputs("0\tAlpha\n1\tBeta\n", f);
+    fclose(f);
+    assert(hiddenCopyEntries(&dev, snapshot, 8, &changed) == 2 && changed == 1 && hiddenHas(&dev, 1, "Beta"));
+    assert(hiddenCopyEntries(&dev, snapshot, 8, &changed) == 2 && changed == 0);
+    f = fopen("dev/hidden.txt", "w");
+    fputs("0\tAlpha\n", f);
+    fclose(f);
+    hiddenReload(&dev);
+
     /* 1e. The Start Menu's count never waits for the lock: busy, it answers the count last left. */
     semaBusy = 1;
     assert(hiddenCachedCount(&dev) == 1);
@@ -185,12 +198,12 @@ int main(void)
     fprintf(f, "#%s\n0\tAlpha\n", std::string(300, 'x').c_str());
     fclose(f);
     hiddenReload(&dev);
-    assert(hiddenCopyEntries(&dev, snapshot, 8) == 1 && hiddenSet(&dev, 0, "Beta", 1) == 1 && hiddenSet(&dev, 0, "Beta", 0) == 1);
+    assert(hiddenCopyEntries(&dev, snapshot, 8, NULL) == 1 && hiddenSet(&dev, 0, "Beta", 1) == 1 && hiddenSet(&dev, 0, "Beta", 0) == 1);
     f = fopen("dev/hidden.txt", "w");
     fprintf(f, "0\tAlpha\n0\t%s\n", std::string(HIDDEN_NAME_MAX, 'n').c_str()); /* fits the line, not the entry */
     fclose(f);
     hiddenReload(&dev);
-    assert(hiddenCopyEntries(&dev, snapshot, 8) == -3 && hiddenSet(&dev, 0, "Alpha", 0) == 0);
+    assert(hiddenCopyEntries(&dev, snapshot, 8, NULL) == -3 && hiddenSet(&dev, 0, "Alpha", 0) == 0);
     assert(hiddenSet(&dev, 0, std::string(HIDDEN_NAME_MAX, 'n').c_str(), 1) == 0); /* never stored cut short */
 
     /* 1g. A name listed twice is one entry: unhiding it clears both lines. */
@@ -198,7 +211,7 @@ int main(void)
     fputs("0\tAlpha\n0\tAlpha\n", f);
     fclose(f);
     hiddenReload(&dev);
-    assert(hiddenCopyEntries(&dev, snapshot, 8) == 1);
+    assert(hiddenCopyEntries(&dev, snapshot, 8, NULL) == 1);
     hidden_entry_t unhide[1] = {};
     strcpy(unhide[0].name, "Alpha");
     assert(hiddenApplyChanges(&dev, unhide, 1) == 1 && !exists("dev/hidden.txt"));
@@ -211,7 +224,7 @@ int main(void)
     assert(rename("dev/hidden.txt", "dev/hidden.keep") == 0 && mkdir("dev/hidden.txt", 0777) == 0);
     mountStamp = 7;
     hiddenReload(&dev);
-    assert(!hiddenHas(&dev, 0, "Alpha") && hiddenCopyEntries(&dev, snapshot, 8) == -2 && hiddenCachedCount(&dev) == -1);
+    assert(!hiddenHas(&dev, 0, "Alpha") && hiddenCopyEntries(&dev, snapshot, 8, NULL) == -2 && hiddenCachedCount(&dev) == -1);
     assert(hiddenSet(&dev, 0, "Gamma", 1) == 0);
     assert(rmdir("dev/hidden.txt") == 0 && rename("dev/hidden.keep", "dev/hidden.txt") == 0);
     hiddenReload(&dev);

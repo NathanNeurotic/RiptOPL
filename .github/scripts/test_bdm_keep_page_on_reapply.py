@@ -60,6 +60,7 @@ typedef struct {
     int bdmDeviceTick;
     unsigned int rowsGeneration;
     unsigned int identifiedUnmountSeq, rootFingerprint;
+    int identityPending;
 } bdm_device_data_t;
 
 static item_list_t bdmDeviceList[MAX_BDM_DEVICES];

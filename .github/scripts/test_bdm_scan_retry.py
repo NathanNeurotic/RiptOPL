@@ -117,9 +117,10 @@ typedef struct
     int ps1Scanned, ps2Scanned, ps1ScanFailed, ps1ScanRetries, ps1RetryPass;
     unsigned int rowsGeneration;
     unsigned int identifiedUnmountSeq, rootFingerprint;
+    int identityPending;
 } bdm_device_data_t;
 static volatile unsigned int BdmUnmountSeq;
-static unsigned int bdmRootFingerprint(int mode) { (void)mode; return 1; }
+static unsigned int bdmRootFingerprint(int mode, const char *prefix) { (void)mode; (void)prefix; return 1; }
 
 static int scanSystem;
 static void bdmScanStage(int, int system) { scanSystem = system; }
@@ -188,10 +189,15 @@ static int ps1ReadCachedList(const char *p, base_game_info_t **g, int previousCo
     return emberOnly ? cueFillGameList(p, g) : ps1FillGameList(p, g, previousCount);
 }
 static const char *folderGetSub(int mode) { (void)mode; return browseSub; }
+static int eventDuringScan; /* a device event lands while the folders are read */
 static int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int *fsize, int *count)
 {
     (void)list; (void)prefix; (void)sub;
     scans++;
+    if (eventDuringScan) {
+        eventDuringScan = 0;
+        BdmGeneration++;
+    }
     if (scanFails)
         return *count; /* total failure: list, count and fsize untouched */
     *fsize = -1;       /* both folders opened, no ul.cfg */
@@ -507,13 +513,44 @@ static void rowsStampFollowsPublishedRows(void)
     BdmGeneration++;
     dev.bdmMissCount = 1; /* the probe did not see the device: the rows shown are unconfirmed */
     pass();
-    CHECK(dev.rowsGeneration == 0, "unconfirmed rows kept stamp %u", dev.rowsGeneration);
+    CHECK(dev.rowsGeneration != BdmGeneration + 1, "a miss confirmed the rows (stamp %u)", dev.rowsGeneration);
     dev.bdmMissCount = 0;
     BdmGeneration++;
     deviceResults[deviceCalls] = 1; /* another device: rescanned and published */
     deviceResultCount = deviceCalls + 1;
     pass();
     CHECK(dev.rowsGeneration == BdmGeneration + 1, "republished rows: stamp %u, want %u", dev.rowsGeneration, BdmGeneration + 1);
+
+    /* An identity still unproven (a removal whose check could not read the volume): no confirmation, and the
+     * probe runs again on the next pass even though nothing else changed. */
+    BdmGeneration++;
+    dev.identityPending = 1;
+    pass();
+    CHECK(dev.rowsGeneration == 0, "pending identity: stamp %u, want 0", dev.rowsGeneration);
+    const int calls = deviceCalls;
+    pass();
+    CHECK(deviceCalls == calls + 1, "pending identity skipped the next probe");
+    dev.identityPending = 0;
+
+    /* A rescan after a device change that cannot read the folders keeps the old rows, undated. */
+    deviceResults[deviceCalls] = 1;
+    deviceResultCount = deviceCalls + 1;
+    dev.bdmGameCount = 3; /* rows from before */
+    scanFails = 1;
+    pass();
+    CHECK(dev.rowsGeneration == 0, "rows kept by a failed rescan were dated %u", dev.rowsGeneration);
+    scanFails = 0;
+    dirty = 1; /* SELECT: read again */
+    pass();
+    CHECK(dev.rowsGeneration == BdmGeneration + 1, "rows read again: stamp %u, want %u", dev.rowsGeneration, BdmGeneration + 1);
+
+    /* An event while the folders are read: the rows keep the generation the read began in. */
+    const unsigned int began = BdmGeneration;
+    eventDuringScan = 1;
+    dirty = 1;
+    pass();
+    CHECK(BdmGeneration == began + 1 && dev.rowsGeneration == began + 1,
+          "rows read across an event: stamp %u, want %u (generation now %u)", dev.rowsGeneration, began + 1, BdmGeneration);
 }
 
 int main(void)

@@ -79,6 +79,9 @@ typedef struct
     // Who the slot was identified as: BdmUnmountSeq then, and a hash of the root listing (0 = none taken).
     unsigned int identifiedUnmountSeq;
     unsigned int rootFingerprint;
+    // 1 while the slot's identity is unproven (a removal not yet checked, or a swap not yet identified):
+    // the rows shown are not confirmed for it, and the probe runs on every pass until it is settled.
+    int identityPending;
 } bdm_device_data_t;
 
 void bdmLoadCoreModules(int forceUsb); // core and USB only, without scheduling optional devices

@@ -50,27 +50,46 @@ void bdmInitSemaphore()
 // This slot's device is mounted and fully identified, with a published list. Such a page is kept
 // through a settings re-apply (bdmInitDevicesData) and restored as-is when it reappears
 // (bdmUpdateDeviceData) -- nothing about the device changed, so there is nothing to hide or re-read.
-// A hash of the slot's root listing (names and sizes, the first BDM_FINGERPRINT_ENTRIES), never 0;
-// 0 when the root cannot be read. Two different sticks almost never share it; one stick keeps it until
-// its root changes. Cheap: one directory read of at most that many entries.
+// A hash of the listings the slot's rows are read from -- the root, the game prefix's CD and DVD, and POPS
+// (names, sizes and modes of the first BDM_FINGERPRINT_ENTRIES of each) -- never 0; 0 when the root
+// cannot be read. Two volumes that hash alike list the same games, so rows read from one name the other's
+// games too. Cheap: at most four directory reads, and only after a device removal or a rebuild.
 constexpr int BDM_FINGERPRINT_ENTRIES = 64;
 
-unsigned int bdmRootFingerprint(int mode)
+// Folds one directory into hash. -1 when it cannot be opened (a missing game folder is part of the shape).
+static int bdmHashDir(const char *path, unsigned int *hash)
 {
-    char path[16];
-    snprintf(path, sizeof(path), "mass%d:/", mode);
     int dir = fileXioDopen(path);
-    if (dir < 0)
-        return 0;
-    unsigned int hash = 2166136261u;
+    if (dir < 0) {
+        *hash = (*hash ^ 0xA5u) * 16777619u;
+        return -1;
+    }
     iox_dirent_t entry;
     for (int n = 0; n < BDM_FINGERPRINT_ENTRIES && fileXioDread(dir, &entry) > 0; n++) {
         for (const char *c = entry.name; *c != '\0'; c++)
-            hash = (hash ^ (unsigned char)*c) * 16777619u;
-        hash = (hash ^ entry.stat.size) * 16777619u;
-        hash = (hash ^ entry.stat.mode) * 16777619u;
+            *hash = (*hash ^ (unsigned char)*c) * 16777619u;
+        *hash = (*hash ^ entry.stat.size) * 16777619u;
+        *hash = (*hash ^ entry.stat.mode) * 16777619u;
     }
     fileXioDclose(dir);
+    return 0;
+}
+
+unsigned int bdmRootFingerprint(int mode, const char *gamePrefix)
+{
+    char path[BDM_DEVICE_ROOT_MAX + 160];
+    unsigned int hash = 2166136261u;
+    snprintf(path, sizeof(path), "mass%d:/", mode);
+    if (bdmHashDir(path, &hash) < 0)
+        return 0;
+    if (gamePrefix != NULL && gamePrefix[0] != '\0') {
+        snprintf(path, sizeof(path), "%sCD", gamePrefix);
+        bdmHashDir(path, &hash);
+        snprintf(path, sizeof(path), "%sDVD", gamePrefix);
+        bdmHashDir(path, &hash);
+    }
+    snprintf(path, sizeof(path), "mass%d:/POPS", mode);
+    bdmHashDir(path, &hash);
     return hash | 1u;
 }
 
@@ -336,14 +355,19 @@ int bdmUpdateDeviceData(item_list_t *itemList)
     if (dir >= 0 && pDeviceData->bdmDeviceRoot[0] != '\0' && pDeviceData->bdmDriver[0] != '\0' &&
         pDeviceData->bdmDeviceType != BDM_TYPE_UNKNOWN && pDeviceData->identifiedUnmountSeq != BdmUnmountSeq) {
         const unsigned int seq = BdmUnmountSeq; // before the read: a later removal is checked next time
-        const unsigned int fingerprint = bdmRootFingerprint(itemList->mode);
-        if (fingerprint != 0 && fingerprint == pDeviceData->rootFingerprint)
+        const unsigned int fingerprint = bdmRootFingerprint(itemList->mode, pDeviceData->bdmPrefix);
+        if (fingerprint != 0 && fingerprint == pDeviceData->rootFingerprint) {
             pDeviceData->identifiedUnmountSeq = seq;
-        else if (fingerprint != 0) {
-            LOG("bdmUpdateDeviceData: device %d holds another volume now -- identifying it again\n", itemList->mode);
-            swapped = true;
+            pDeviceData->identityPending = 0;
+        } else {
+            // Another volume, or none readable now: the rows shown are unproven until the slot is identified
+            // again (1 below) or a later probe reads the same volume.
+            pDeviceData->identityPending = 1;
+            if (fingerprint != 0) {
+                LOG("bdmUpdateDeviceData: device %d holds another volume now -- identifying it again\n", itemList->mode);
+                swapped = true;
+            }
         }
-        // 0: the root could not be read now; ask again on the next probe
     }
 
     if (dir >= 0 && visible == 0 && !swapped && bdmSlotIdentified(pDeviceData)) {
@@ -412,7 +436,7 @@ int bdmUpdateDeviceData(item_list_t *itemList)
         pDeviceData->bdmDeviceType = bdmDetermineDeviceType(pDeviceData->bdmDriver);
         // Who this slot holds now, so a later removal elsewhere can be told from a swap here.
         pDeviceData->identifiedUnmountSeq = identifySeq;
-        pDeviceData->rootFingerprint = bdmRootFingerprint(itemList->mode);
+        pDeviceData->rootFingerprint = bdmRootFingerprint(itemList->mode, pDeviceData->bdmPrefix);
 
         if (deviceResult < 0) {
             LOG("Mass device: %d driver %s failed to report device number: %d, using %s\n", itemList->mode, pDeviceData->bdmDriver, deviceResult, pDeviceData->bdmDeviceRoot);
@@ -470,6 +494,8 @@ int bdmUpdateDeviceData(item_list_t *itemList)
             itemList->flags &= ~MODE_FLAG_READ_ONLY;
 
         // Make the menu item visible.
+        pDeviceData->identityPending = 0; // identified: update() reads and dates this volume's rows
+
         if (itemList->owner != NULL) {
             LOG("bdmUpdateDeviceData: setting device %d visible\n", itemList->mode);
             host::app().moduleUpdateMenu(itemList->mode, 0, 0);

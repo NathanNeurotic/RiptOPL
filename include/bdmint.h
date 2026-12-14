@@ -51,8 +51,9 @@ extern unsigned int BdmGeneration;
 // Device removals BDM has reported (unmount events). A slot identified before the latest one has its
 // root fingerprint checked again: a stick swapped faster than the presence polls never misses a poll.
 extern volatile unsigned int BdmUnmountSeq;
-// Hash of massN:/'s root listing, never 0; 0 when it cannot be read (bdmdevices.cpp).
-unsigned int bdmRootFingerprint(int mode);
+// Hash of the listings the slot's rows come from (root, the game prefix's CD and DVD, POPS), never 0; 0 when
+// the root cannot be read (bdmdevices.cpp).
+unsigned int bdmRootFingerprint(int mode, const char *gamePrefix);
 
 #ifdef __DEBUG
 // Debug-only event/IOP snapshot state written by bdmEventHandler and reported from the device-update worker.
