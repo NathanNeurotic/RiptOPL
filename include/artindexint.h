@@ -92,7 +92,7 @@ private:
     Dir *slotFor(const char *dir);
 
     Dir slots_[kSlots] = {};
-    int next_ = 0; // the slot to replace when none is empty; see build()
+    int next_ = 0;                                             // the slot to replace when none is empty; see build()
     unsigned long long absent_[kAbsentSets][kAbsentWays] = {}; // hashPath of each name; 0 = free
     unsigned char absentNext_[kAbsentSets] = {};               // the entry of each set to replace next
     unsigned int absentAnswered_ = 0;
