@@ -79,9 +79,9 @@ typedef struct
     // say whose rows are shown.
     unsigned int ps2RowsGeneration;
     unsigned int ps1RowsGeneration;
-    // Who the slot was identified as: BdmUnmountSeq then, and a hash of the root listing (0 = none taken).
+    // Who the slot was identified as: BdmUnmountSeq then, and its volume (bdmVolumeId; 0 = unknown).
     unsigned int identifiedUnmountSeq;
-    unsigned int rootFingerprint;
+    unsigned int volumeId;
     // 1 while the slot's identity is unproven (a removal not yet checked, or a swap not yet identified):
     // the rows shown are not confirmed for it, and the probe runs on every pass until it is settled.
     int identityPending;

@@ -65,7 +65,7 @@ typedef struct {
     int ps1Scanned, ps2Scanned, ps1ScanFailed, ps1ScanRetries, ps1RetryPass;
     int bdmHddIsLBA48, ataHighestUDMAMode, bdmDeviceTick;
     unsigned int ps2RowsGeneration, ps1RowsGeneration;
-    unsigned int identifiedUnmountSeq, rootFingerprint;
+    unsigned int identifiedUnmountSeq, volumeId;
     int identityPending;
     void *bdmGames, *bdmPs1Games;
     char bdmDeviceRoot[32], bdmDriver[32], bdmPrefix[64];

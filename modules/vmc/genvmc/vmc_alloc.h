@@ -13,6 +13,10 @@
  * f_getfree reads exFAT's bitmap or FAT32's FAT once (FAT32 trusts a valid FSINFO), then keeps the count. Same number
  * as RIPPS2's, but clusters, not KB: KB in a u32 stops at 4 TB. RiptOPL's menu and its embedded driver ship together. */
 #define BDM_DEVCTL_VOLINFO    0x52500002
+/* Which volume a unit holds, for telling a swapped stick from the same one without reading its folders: four u32 --
+ * the boot sector's volume serial number, the FatFs fs_type, the cluster count and the volume's first sector. One
+ * sector read; nothing is walked. */
+#define BDM_DEVCTL_VOLID      0x52500003
 typedef struct
 {
     unsigned int version;

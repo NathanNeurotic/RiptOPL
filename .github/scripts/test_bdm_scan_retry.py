@@ -116,11 +116,10 @@ typedef struct
     int bdmPs1GameCount;
     int ps1Scanned, ps2Scanned, ps1ScanFailed, ps1ScanRetries, ps1RetryPass;
     unsigned int ps2RowsGeneration, ps1RowsGeneration;
-    unsigned int identifiedUnmountSeq, rootFingerprint;
+    unsigned int identifiedUnmountSeq, volumeId;
     int identityPending;
 } bdm_device_data_t;
 static volatile unsigned int BdmUnmountSeq;
-static unsigned int bdmRootFingerprint(int mode, const char *prefix) { (void)mode; (void)prefix; return 1; }
 
 static int scanSystem;
 static void bdmScanStage(int, int system) { scanSystem = system; }

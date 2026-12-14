@@ -25,6 +25,7 @@
 #include <usbhdfsd-common.h>
 
 #include "fs_driver.h"
+#include "diskio.h" // disk_read: BDM_DEVCTL_VOLID reads the boot sector
 
 //#define DEBUG  //comment out this line when not debugging
 #include "module_debug.h"
@@ -1054,6 +1055,35 @@ static int fs_devctl(iop_file_t *fd, const char *name, int cmd, void *arg, unsig
             o[2] = (unsigned int)vfs->csize * FF_MAX_SS;
 #endif
             o[3] = vfs->fs_type;
+            ret = 0;
+            break;
+        }
+        // The volume's identity (RiptOPL): its boot sector's serial number with the FatFs type, cluster count and first
+        // sector. Read from the device each time, so a stick swapped in the same unit answers its own serial.
+        case BDM_DEVCTL_VOLID: {
+            static BYTE boot[FF_MAX_SS];
+            int vol = fs_driver_resolve_volume(fd->device->name, fd->unit);
+            unsigned int *o = (unsigned int *)buf;
+            if (vol < 0 || vol >= FATFS_FS_DRIVER_MOUNT_INFO_MAX || buf == NULL || buflen < 16) {
+                ret = -EINVAL;
+                break;
+            }
+            FATFS *vfs = &fs_driver_mount_info[vol].fatfs;
+            if (fs_driver_mount_info[vol].mounted_bd == NULL || vfs->fs_type == 0) {
+                ret = -ENXIO;
+                break;
+            }
+            if (disk_read(vfs->pdrv, boot, vfs->volbase, 1) != RES_OK) {
+                ret = -EIO;
+                break;
+            }
+            // BPB_VolIDEx (exFAT), BS_VolID32 (FAT32) or BS_VolID (FAT12/16).
+            const int at = vfs->fs_type == FS_EXFAT ? 100 : vfs->fs_type == FS_FAT32 ? 67 : 39;
+            o[0] = (unsigned int)boot[at] | (unsigned int)boot[at + 1] << 8 | (unsigned int)boot[at + 2] << 16 |
+                   (unsigned int)boot[at + 3] << 24;
+            o[1] = vfs->fs_type;
+            o[2] = vfs->n_fatent;
+            o[3] = (unsigned int)vfs->volbase;
             ret = 0;
             break;
         }

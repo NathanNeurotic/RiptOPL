@@ -2099,7 +2099,6 @@ int BdmSource::update(item_list_t *itemList)
     int result = 0;
     // The generation these reads belong to: a device event while they block must not date them later.
     const unsigned int scanGeneration = BdmGeneration;
-    bool readsWhole = true; // every list read in this pass was read in full (a fingerprint may be retaken)
 
     // An L3 committed between needsUpdate and here changed the view: this is a full pass for that view.
     if (pDeviceData->ps1RetryPass != 0 && pDeviceData->ps1RetryPass != 1 + view)
@@ -2135,8 +2134,6 @@ int BdmSource::update(item_list_t *itemList)
         // only when it was read whole, or when it holds no rows at all.
         if ((!pDeviceData->ps1ScanFailed || pDeviceData->bdmPs1GameCount == 0) && !pDeviceData->identityPending)
             pDeviceData->ps1RowsGeneration = scanGeneration + 1;
-        if (pDeviceData->ps1ScanFailed)
-            readsWhole = false;
         if (!pDeviceData->ps1ScanFailed)
             pDeviceData->ps1ScanRetries = 0;
     }
@@ -2161,8 +2158,6 @@ int BdmSource::update(item_list_t *itemList)
         pDeviceData->ps2Scanned = size != -2;
         if (pDeviceData->ps2Scanned)
             pDeviceData->bdmULSizePrev = size;
-        else
-            readsWhole = false;
         // sbReadList keeps the previous rows when it fails: date the list only when it was read, or is empty.
         if ((pDeviceData->ps2Scanned || pDeviceData->bdmGameCount == 0) && !pDeviceData->identityPending)
             pDeviceData->ps2RowsGeneration = scanGeneration + 1;
@@ -2177,13 +2172,6 @@ int BdmSource::update(item_list_t *itemList)
         result += pDeviceData->bdmGameCount;
     // A list this pass did not read (a PS1-only retry skips CD/DVD; a reused list) keeps its own date: rows a
     // failed read kept stay undated after a device change, so a later pass cannot vouch for them.
-    // The pass may have created folders: take the slot's fingerprint again, unless a removal is still to be
-    // checked (then the slot's identity is unproven, and this must not vouch for it).
-    if (readsWhole && !pDeviceData->identityPending && pDeviceData->identifiedUnmountSeq == BdmUnmountSeq) {
-        const unsigned int fingerprint = bdmRootFingerprint(itemList->mode, pDeviceData->bdmPrefix);
-        if (fingerprint != BDM_FINGERPRINT_UNREADABLE && pDeviceData->identifiedUnmountSeq == BdmUnmountSeq)
-            pDeviceData->rootFingerprint = fingerprint;
-    }
     return result;
 }
 

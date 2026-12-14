@@ -53,11 +53,9 @@ extern unsigned int BdmGeneration;
 extern volatile unsigned int BdmUnmountSeq;
 // Hash of the listings the slot's rows come from (root, the game prefix's CD and DVD, POPS), never 0; 0 when
 // the root cannot be read (bdmdevices.cpp).
-// What a slot's rows are read from, hashed within a fixed budget. UNREADABLE: the root would not open.
-// TOO_BIG: more than the budget covers, so it can confirm nothing. Any other value is a full hash.
-#define BDM_FINGERPRINT_UNREADABLE 0u
-#define BDM_FINGERPRINT_TOO_BIG    1u
-unsigned int bdmRootFingerprint(int mode, const char *gamePrefix);
+// Which volume a slot holds (the FAT driver's boot-sector serial, BDM_DEVCTL_VOLID); UNKNOWN when it cannot say.
+#define BDM_VOLUME_ID_UNKNOWN 0u
+unsigned int bdmVolumeId(int mode);
 
 #ifdef __DEBUG
 // Debug-only event/IOP snapshot state written by bdmEventHandler and reported from the device-update worker.
