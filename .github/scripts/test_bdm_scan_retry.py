@@ -115,7 +115,7 @@ typedef struct
     base_game_info_t *bdmPs1Games;
     int bdmPs1GameCount;
     int ps1Scanned, ps2Scanned, ps1ScanFailed, ps1ScanRetries, ps1RetryPass;
-    unsigned int rowsGeneration;
+    unsigned int ps2RowsGeneration, ps1RowsGeneration;
     unsigned int identifiedUnmountSeq, rootFingerprint;
     int identityPending;
 } bdm_device_data_t;
@@ -504,29 +504,29 @@ static void rowsStampFollowsPublishedRows(void)
 {
     reset();
     scanFails = 0;
-    CHECK(dev.rowsGeneration == 0, "a reset page carries a row stamp %u", dev.rowsGeneration);
+    CHECK(dev.ps2RowsGeneration == 0, "a reset page carries a row stamp %u", dev.ps2RowsGeneration);
     connectDevice();
-    CHECK(dev.rowsGeneration == BdmGeneration + 1, "connect scan: stamp %u, want %u", dev.rowsGeneration, BdmGeneration + 1);
+    CHECK(dev.ps2RowsGeneration == BdmGeneration + 1, "connect scan: stamp %u, want %u", dev.ps2RowsGeneration, BdmGeneration + 1);
     BdmGeneration++; /* a hotplug anywhere: the probe finds the same device */
     pass();
-    CHECK(dev.rowsGeneration == BdmGeneration + 1, "confirmed rows: stamp %u, want %u", dev.rowsGeneration, BdmGeneration + 1);
+    CHECK(dev.ps2RowsGeneration == BdmGeneration + 1, "confirmed rows: stamp %u, want %u", dev.ps2RowsGeneration, BdmGeneration + 1);
     BdmGeneration++;
     dev.bdmMissCount = 1; /* the probe did not see the device: the rows shown are unconfirmed */
     pass();
-    CHECK(dev.rowsGeneration != BdmGeneration + 1, "a miss confirmed the rows (stamp %u)", dev.rowsGeneration);
+    CHECK(dev.ps2RowsGeneration != BdmGeneration + 1, "a miss confirmed the rows (stamp %u)", dev.ps2RowsGeneration);
     dev.bdmMissCount = 0;
     BdmGeneration++;
     deviceResults[deviceCalls] = 1; /* another device: rescanned and published */
     deviceResultCount = deviceCalls + 1;
     pass();
-    CHECK(dev.rowsGeneration == BdmGeneration + 1, "republished rows: stamp %u, want %u", dev.rowsGeneration, BdmGeneration + 1);
+    CHECK(dev.ps2RowsGeneration == BdmGeneration + 1, "republished rows: stamp %u, want %u", dev.ps2RowsGeneration, BdmGeneration + 1);
 
     /* An identity still unproven (a removal whose check could not read the volume): no confirmation, and the
      * probe runs again on the next pass even though nothing else changed. */
     BdmGeneration++;
     dev.identityPending = 1;
     pass();
-    CHECK(dev.rowsGeneration == 0, "pending identity: stamp %u, want 0", dev.rowsGeneration);
+    CHECK(dev.ps2RowsGeneration == 0, "pending identity: stamp %u, want 0", dev.ps2RowsGeneration);
     const int calls = deviceCalls;
     pass();
     CHECK(deviceCalls == calls + 1, "pending identity skipped the next probe");
@@ -538,24 +538,57 @@ static void rowsStampFollowsPublishedRows(void)
     dev.bdmGameCount = 3; /* rows from before */
     scanFails = 1;
     pass();
-    CHECK(dev.rowsGeneration == 0, "rows kept by a failed rescan were dated %u", dev.rowsGeneration);
+    CHECK(dev.ps2RowsGeneration == 0, "rows kept by a failed rescan were dated %u", dev.ps2RowsGeneration);
     scanFails = 0;
     dirty = 1; /* SELECT: read again */
     pass();
-    CHECK(dev.rowsGeneration == BdmGeneration + 1, "rows read again: stamp %u, want %u", dev.rowsGeneration, BdmGeneration + 1);
+    CHECK(dev.ps2RowsGeneration == BdmGeneration + 1, "rows read again: stamp %u, want %u", dev.ps2RowsGeneration, BdmGeneration + 1);
 
     /* An event while the folders are read: the rows keep the generation the read began in. */
     const unsigned int began = BdmGeneration;
     eventDuringScan = 1;
     dirty = 1;
     pass();
-    CHECK(BdmGeneration == began + 1 && dev.rowsGeneration == began + 1,
-          "rows read across an event: stamp %u, want %u (generation now %u)", dev.rowsGeneration, began + 1, BdmGeneration);
+    CHECK(BdmGeneration == began + 1 && dev.ps2RowsGeneration == began + 1,
+          "rows read across an event: stamp %u, want %u (generation now %u)", dev.ps2RowsGeneration, began + 1, BdmGeneration);
+}
+
+/* Rows a partial PS1 scan or a failed PS2 scan kept after a device change stay undated, and a PS1-only retry
+ * that skips CD/DVD does not date the PS2 rows it never read. */
+static void keptRowsStayUndated(void)
+{
+    reset();
+    scanFails = 0;
+    view = LIB_VIEW_MIXED;
+    owner.menuItem.visible = 1;
+    connectDevice();
+    CHECK(dev.ps2RowsGeneration == BdmGeneration + 1 && dev.ps1RowsGeneration == BdmGeneration + 1,
+          "connect in Mixed: dates %u/%u, want %u", dev.ps2RowsGeneration, dev.ps1RowsGeneration, BdmGeneration + 1);
+
+    BdmGeneration++; /* another stick in the slot: rescanned */
+    deviceResults[deviceCalls] = 1;
+    deviceResultCount = deviceCalls + 1;
+    dev.bdmGameCount = 3;        /* the old stick's CD/DVD rows */
+    dev.bdmPs1GameCount = 2;     /* and its PS1 rows */
+    scanFails = 1;               /* CD/DVD unreadable: sbReadList keeps the 3 rows */
+    ps1Result = 2;               /* PS1 returns a count... */
+    ps1Incomplete = 1;           /* ...but the scan is partial */
+    pass();
+    CHECK(dev.ps2RowsGeneration == 0, "rows a failed PS2 scan kept were dated %u", dev.ps2RowsGeneration);
+    CHECK(dev.ps1RowsGeneration == 0, "rows a partial PS1 scan kept were dated %u", dev.ps1RowsGeneration);
+
+    ps1Incomplete = 0;           /* the PS1-only retry reads POPS whole */
+    const int ps2Scans = scans;
+    pass();
+    CHECK(scans == ps2Scans, "the PS1 retry read CD/DVD");
+    CHECK(dev.ps1RowsGeneration == BdmGeneration + 1, "PS1 retry: date %u, want %u", dev.ps1RowsGeneration, BdmGeneration + 1);
+    CHECK(dev.ps2RowsGeneration == 0, "the PS1 retry dated PS2 rows it never read (%u)", dev.ps2RowsGeneration);
 }
 
 int main(void)
 {
     rowsStampFollowsPublishedRows();
+    keptRowsStayUndated();
     batchedConnect();
     failedScanRunsOnce();
     failedScanSaysWhere();

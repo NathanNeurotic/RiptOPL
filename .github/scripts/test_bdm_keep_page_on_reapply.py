@@ -58,7 +58,7 @@ typedef struct {
     int bdmDeviceType;
     int bdmULSizePrev;
     int bdmDeviceTick;
-    unsigned int rowsGeneration;
+    unsigned int ps2RowsGeneration, ps1RowsGeneration;
     unsigned int identifiedUnmountSeq, rootFingerprint;
     int identityPending;
 } bdm_device_data_t;

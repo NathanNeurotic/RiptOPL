@@ -2036,10 +2036,14 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     // A new identity or one still unproven: the rows shown are not dated until update() reads them. The same
     // device answering with nothing changed confirms rows that were read from it. A miss or a disconnect
     // leaves the date as it was: older than the generation, so nothing saves through those rows meanwhile.
-    if (result == 1 || pDeviceData->identityPending)
-        pDeviceData->rowsGeneration = 0;
-    else if (result == 0 && !pDeviceData->bdmMissCount && pDeviceData->rowsGeneration != 0)
-        pDeviceData->rowsGeneration = probeGeneration + 1;
+    if (result == 1 || pDeviceData->identityPending) {
+        pDeviceData->ps2RowsGeneration = pDeviceData->ps1RowsGeneration = 0;
+    } else if (result == 0 && !pDeviceData->bdmMissCount) {
+        if (pDeviceData->ps2RowsGeneration != 0)
+            pDeviceData->ps2RowsGeneration = probeGeneration + 1;
+        if (pDeviceData->ps1RowsGeneration != 0)
+            pDeviceData->ps1RowsGeneration = probeGeneration + 1;
+    }
     if (result == 0)
         return 0;
 
@@ -2092,7 +2096,7 @@ int BdmSource::update(item_list_t *itemList)
     int result = 0;
     // The generation these reads belong to: a device event while they block must not date them later.
     const unsigned int scanGeneration = BdmGeneration;
-    bool rowsRead = true; // every list this view shows was read now, or reused from this generation
+    bool readsWhole = true; // every list read in this pass was read in full (a fingerprint may be retaken)
 
     // An L3 committed between needsUpdate and here changed the view: this is a full pass for that view.
     if (pDeviceData->ps1RetryPass != 0 && pDeviceData->ps1RetryPass != 1 + view)
@@ -2121,11 +2125,15 @@ int BdmSource::update(item_list_t *itemList)
         scanSystem = 0;
         if (r >= 0) // r < 0: transient scan failure -> keep THIS view's last-good (empty if never scanned)
             pDeviceData->bdmPs1GameCount = r;
-        else if (pDeviceData->bdmPs1GameCount > 0)
-            rowsRead = false; // last-good rows kept: they may be another device's
         // UDPBD scans Ember alone; ignore the union scanner's previous-device retry flag.
         pDeviceData->ps1ScanFailed = r < 0 || (pDeviceData->bdmDeviceType != BDM_TYPE_UDPBD && ps1GameListNeedsRetry());
         pDeviceData->ps1Scanned = !pDeviceData->ps1ScanFailed;
+        // A failed or partial read may keep rows from before (another device's, after a swap): date the list
+        // only when it was read whole, or when it holds no rows at all.
+        if ((!pDeviceData->ps1ScanFailed || pDeviceData->bdmPs1GameCount == 0) && !pDeviceData->identityPending)
+            pDeviceData->ps1RowsGeneration = scanGeneration + 1;
+        if (pDeviceData->ps1ScanFailed)
+            readsWhole = false;
         if (!pDeviceData->ps1ScanFailed)
             pDeviceData->ps1ScanRetries = 0;
     }
@@ -2150,8 +2158,11 @@ int BdmSource::update(item_list_t *itemList)
         pDeviceData->ps2Scanned = size != -2;
         if (pDeviceData->ps2Scanned)
             pDeviceData->bdmULSizePrev = size;
-        else if (pDeviceData->bdmGameCount > 0)
-            rowsRead = false; // sbReadList kept the previous rows
+        else
+            readsWhole = false;
+        // sbReadList keeps the previous rows when it fails: date the list only when it was read, or is empty.
+        if ((pDeviceData->ps2Scanned || pDeviceData->bdmGameCount == 0) && !pDeviceData->identityPending)
+            pDeviceData->ps2RowsGeneration = scanGeneration + 1;
         scanSystem = 0;
         // Still -2 after a root scan = neither CD nor DVD would open and there is no ul.cfg. Say where
         // it looked rather than leave a silently empty page. Only a connect, SELECT, L3 or
@@ -2161,13 +2172,11 @@ int BdmSource::update(item_list_t *itemList)
     }
     if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED)
         result += pDeviceData->bdmGameCount;
-    // Rows read now (or none at all) are this generation's. Rows a failed read kept stay as they were dated:
-    // unconfirmed after a device change, still confirmed after a rescan of the same device.
-    if (rowsRead && !pDeviceData->identityPending)
-        pDeviceData->rowsGeneration = scanGeneration + 1;
+    // A list this pass did not read (a PS1-only retry skips CD/DVD; a reused list) keeps its own date: rows a
+    // failed read kept stay undated after a device change, so a later pass cannot vouch for them.
     // The pass may have created folders: take the slot's fingerprint again, unless a removal is still to be
     // checked (then the slot's identity is unproven, and this must not vouch for it).
-    if (rowsRead && !pDeviceData->identityPending && pDeviceData->identifiedUnmountSeq == BdmUnmountSeq) {
+    if (readsWhole && !pDeviceData->identityPending && pDeviceData->identifiedUnmountSeq == BdmUnmountSeq) {
         const unsigned int fingerprint = bdmRootFingerprint(itemList->mode, pDeviceData->bdmPrefix);
         if (fingerprint != 0 && pDeviceData->identifiedUnmountSeq == BdmUnmountSeq)
             pDeviceData->rootFingerprint = fingerprint;
@@ -2479,14 +2488,25 @@ char *BdmSource::prefix(item_list_t *itemList)
     return pDeviceData != NULL ? pDeviceData->bdmPrefix : NULL;
 }
 
-// The BDM generation the page's rows were built or confirmed in (rowsGeneration). Rows not built or confirmed
-// since a reset answer a value no generation takes.
+// The BDM generation every list the page shows was read or confirmed in. A list undated (not read whole since
+// a reset or device change), or two lists dated apart, answer a value no generation takes.
 unsigned int BdmSource::listStamp(item_list_t *itemList)
 {
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
-    if (pDeviceData == NULL || pDeviceData->rowsGeneration == 0)
+    if (pDeviceData == NULL)
         return 0xFFFFFFFFu;
-    return pDeviceData->rowsGeneration - 1;
+    const int view = host::library().listViewActive(itemList);
+    const bool showsPs2 = view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED;
+    const bool showsPs1 = pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && (view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED);
+    unsigned int date = 0;
+    if (showsPs2)
+        date = pDeviceData->ps2RowsGeneration;
+    if (showsPs1) {
+        if (showsPs2 && pDeviceData->ps1RowsGeneration != date)
+            return 0xFFFFFFFFu;
+        date = pDeviceData->ps1RowsGeneration;
+    }
+    return date != 0 ? date - 1 : 0xFFFFFFFFu;
 }
 
 // The launch and row-view entry points live in bdmlaunch.cpp / below as free functions other code calls directly;

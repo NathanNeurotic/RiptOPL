@@ -73,9 +73,12 @@ typedef struct
     // identity succeeds, so a mounted-but-unidentified slot would read as "never connected" and be
     // demoted to the slow empty-slot probe rotation -- exactly the slot that needs the full cadence.
     unsigned char bdmSeenMounted;
-    // 1 + the BdmGeneration the page's rows were last built in, or confirmed in by a successful probe; 0 when
-    // not since a reset. bdmDeviceTick moves before the probe, so it cannot say whose rows are shown.
-    unsigned int rowsGeneration;
+    // Per list (bdmGames, bdmPs1Games): 1 + the BdmGeneration its rows were last read in whole, or confirmed in
+    // by a probe that found the same device; 0 when not since a reset or a device change. A read that keeps
+    // last-good rows (failed or partial) does not date them. bdmDeviceTick moves before the probe, so it cannot
+    // say whose rows are shown.
+    unsigned int ps2RowsGeneration;
+    unsigned int ps1RowsGeneration;
     // Who the slot was identified as: BdmUnmountSeq then, and a hash of the root listing (0 = none taken).
     unsigned int identifiedUnmountSeq;
     unsigned int rootFingerprint;
