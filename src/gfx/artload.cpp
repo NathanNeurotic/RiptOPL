@@ -46,6 +46,7 @@ constexpr int ART_JOIN_MS_TERMINAL = 1500;
 
 ArtQueue gArtQ;
 ArtWorker gArtW;
+volatile int gArtWorkerBusy = 0;
 // The thread stack stays a plain file-static array: inside the object it would drag all 96 KiB into .data (the
 // object has non-zero initialisers), instead of .bss.
 static u8 gArtStack[ART_THREAD_STACK_SIZE] __attribute__((aligned(16)));
@@ -172,6 +173,9 @@ unsigned int cacheDebugKeyTooLong(void)
 // age beside the counters so the previous PNG's duration cannot mask a stall.
 static const char *volatile artStage = "-";
 static volatile clock_t artStageStart;
+constexpr unsigned int ART_STALE_COV_ABORT_US = 400 * 1000;
+static volatile clock_t sArtLoadStart = 0;
+static volatile int sArtLoadStartValid = 0;
 
 static void setArtStage(const char *stage)
 {
@@ -417,6 +421,7 @@ void cacheDropQueuedArt(void)
 
 void cacheWakeArtWorker(void)
 {
+    bgmSetArtPending(cacheHasPendingArt());
     gArtW.wake();
 }
 
@@ -447,7 +452,15 @@ static void artFreeChain(load_image_request_t *chain)
 // decrement, and no path in between can skip it.
 static void artReleaseRequest(load_image_request_t *req, int completed)
 {
+    // Detach entry->qr before freeing req so GUI-thread scans (cacheAbortOtherBackgrounds)
+    // cannot dereference a freed request even on teardown or early-out paths.
+    DIntr();
+    if (req->entry && req->entry->qr == req)
+        req->entry->qr = NULL;
+    EIntr();
+
     gArtQ.release(req);
+    bgmSetArtPending(cacheHasPendingArt());
 
     if (req->cache)
         req->cache->requestFinished();
@@ -479,11 +492,14 @@ void cacheShutdownArtLoads(void)
 
     // The one request the worker already owns cannot be freed here -- it may be inside a device
     // read. Flag it so textures.c can bail at its next chunk boundary where that is possible.
+    DIntr();
     if (gArtQ.current())
         gArtQ.current()->abortRequested = 1;
+    EIntr();
 
     drop = gArtQ.detachAll();
     artFreeChain(drop);
+    bgmSetArtPending(cacheHasPendingArt());
 
     cacheWakeArtWorker(); // so a sleeping worker leaves SleepThread and observes the latch
 }
@@ -512,6 +528,7 @@ int cacheCancelPendingImageLoadsTimed(int waitTicks)
 
     drop = gArtQ.detachAll();
     artFreeChain(drop);
+    bgmSetArtPending(cacheHasPendingArt());
     cacheWakeArtWorker();
 
     while (waitTicks != 0) {
@@ -544,8 +561,10 @@ int cacheAbortMmceImageLoadsTimed(int waitTicks)
     if (!gArtW.running)
         return 1;
 
+    DIntr();
     if (gArtQ.current() && gArtQ.current()->sio2)
         gArtQ.current()->abortRequested = 1;
+    EIntr();
 
     chain = gArtQ.detachAll();
     while (chain) {
@@ -572,14 +591,42 @@ int cacheAbortMmceImageLoadsTimed(int waitTicks)
     cacheWakeArtWorker();
 
     while (waitTicks != 0) {
-        if (!(gArtQ.current() && gArtQ.current()->sio2))
+        DIntr();
+        int sio2Active = (gArtQ.current() && gArtQ.current()->sio2);
+        EIntr();
+        if (!sio2Active)
             return 1;
         DelayThread(1000);
         if (waitTicks > 0)
             waitTicks--;
     }
 
-    return !(gArtQ.current() && gArtQ.current()->sio2);
+    DIntr();
+    int sio2Active = (gArtQ.current() && gArtQ.current()->sio2);
+    EIntr();
+    return !sio2Active;
+}
+
+static void artAbortStaleInFlight(unsigned int keepFocusEpoch, int forceCov, int allowTimedCov)
+{
+    if (!gArtW.running)
+        return;
+
+    DIntr();
+    load_image_request_t *cur = gArtQ.current();
+    if (cur != NULL && cur->focusEpoch != keepFocusEpoch && cur->cache != NULL) {
+        const char *suffix = cur->cache->suffix();
+        const bool isCov = suffix != NULL && strcmp(suffix, "COV") == 0;
+        if (!isCov || forceCov ||
+            (allowTimedCov && sArtLoadStartValid && (unsigned int)(clock() - sArtLoadStart) >= ART_STALE_COV_ABORT_US))
+            cur->abortRequested = 1;
+    }
+    EIntr();
+}
+
+void cacheAbortStaleFocusArt(void)
+{
+    artAbortStaleInFlight(gArtW.focusEpoch, 1, 1);
 }
 
 void cachePruneStaleFocusArt(unsigned int keepFocusEpoch)
@@ -589,14 +636,9 @@ void cachePruneStaleFocusArt(unsigned int keepFocusEpoch)
     if (!gArtW.running)
         return;
 
-    DIntr();
-    load_image_request_t *cur = gArtQ.current();
-    if (cur != NULL && cur->focusEpoch != keepFocusEpoch && cur->cache != NULL) {
-        const char *suffix = cur->cache->suffix();
-        if (suffix == NULL || strcmp(suffix, "COV") != 0)
-            cur->abortRequested = 1;
-    }
-    EIntr();
+    // Defer timed COV cancellation to cacheTickArt() so a newly selected neighbor cover
+    // is adopted into keepFocusEpoch first instead of aborting its own running read.
+    artAbortStaleInFlight(keepFocusEpoch, 0, 0);
 
     chain = gArtQ.detachAll();
     while (chain) {
@@ -630,6 +672,12 @@ static void cacheLoadImage(load_image_request_t *req)
     if (!req)
         return;
 
+    struct ArtBusyGuard
+    {
+        ArtBusyGuard() { gArtWorkerBusy = 1; }
+        ~ArtBusyGuard() { gArtWorkerBusy = 0; }
+    } busyGuard;
+
     // TEARDOWN. OPL is on its way out, and this cover is for a menu guiEnd() is about to destroy --
     // reading it would spend a device access and a PNG decode on a texture nobody will ever draw.
     // The queue no longer sits in ioman's list, so ioBlockOpsTimed cannot see it at all;
@@ -637,13 +685,8 @@ static void cacheLoadImage(load_image_request_t *req)
     // had already taken. That is the whole difference between a launch that hands off immediately
     // and one that first pays for every cover the user scrolled past.
     // Placed after the !req guard so the pointer is known good, before every other check so nothing
-    // can slip past it, and before the the active count below like all the other early-outs.
-    //
-    // Leaves entry->qr pointing at the freed request, exactly as the UID-mismatch early-out below
-    // already does. Checked rather than assumed: qr is only ever ASSIGNED or NULL-TESTED (texcache.c
-    // 174, 301, 335, 397, 441, 470) and never dereferenced, so a stale one cannot fault -- at worst
-    // it makes a slot read as "still loading" to a GUI that is being torn down in the next breath.
-    // Clearing it here is not possible anyway: req->entry is not yet known non-NULL at this point.
+    // can slip past it, and before the active count below like all the other early-outs.
+    // artReleaseRequest clears entry->qr under DIntr() whenever req->entry->qr == req before freeing.
     if (gArtW.loadsCancelled) {
         artReleaseRequest(req, 0);
         return;
@@ -755,6 +798,10 @@ static void cacheLoadImage(load_image_request_t *req)
     // fine and the wait is the number of images we ask for, and if it costs seconds then the cost is
     // inside a single read on that device and the queue was never the story.
     clock_t loadStart = clock();
+    DIntr();
+    sArtLoadStart = loadStart;
+    sArtLoadStartValid = 1;
+    EIntr();
 
     const char *artSuffix = req->cache->suffix();
     const bool isBg = artSuffix != NULL && strcmp(artSuffix, "BG") == 0;
@@ -799,6 +846,9 @@ static void cacheLoadImage(load_image_request_t *req)
     artIndexSetAbortFlag(NULL);
     texSetLoadBackground(false);
     texSetLoadAbortFlag(NULL);
+    DIntr();
+    sArtLoadStartValid = 0;
+    EIntr();
 
     // ABANDONED WHILE WE WERE IN THE READ. cacheEnd() gave up waiting for this thread and deinit has
     // carried on without us -- devices are being unmounted, supports torn down, the theme freed.
@@ -814,6 +864,7 @@ static void cacheLoadImage(load_image_request_t *req)
     if (gArtW.shutdownAbandoned) {
         texFree(&staged);
         gArtQ.release(req);
+        bgmSetArtPending(cacheHasPendingArt());
         gArtW.dropped++;
         free(req);
         gArtW.terminate = 1;
@@ -928,6 +979,7 @@ static void cacheArtWorkerThread(void *arg)
         }
     }
 
+    gArtWorkerBusy = 0;
     gArtW.running = 0;
     ExitDeleteThread();
 }
@@ -945,6 +997,7 @@ void cacheInit()
 
     gArtW.terminate = 0;
     gArtW.shutdownAbandoned = 0;
+    gArtWorkerBusy = 0;
     gArtQ.reset();
     gArtW.focusEpoch = 1;
     gArtW.focusList = NULL;
@@ -984,10 +1037,15 @@ void cacheTickArt(void)
                        getKeyPressed(KEY_UP) || getKeyPressed(KEY_DOWN) ||
                        getKeyPressed(KEY_L1) || getKeyPressed(KEY_R1));
 
-    // (2) Lost-wakeup net. Work queued and nothing running means the worker is asleep and a wakeup
+    // (2) Abort any stale cover that crossed the slow-read grace window after the user stopped
+    // scrolling, so a multi-second USB transfer for a scrolled-past game cannot stall the selection.
+    artAbortStaleInFlight(gArtW.focusEpoch, 0, 1);
+
+    // (3) Lost-wakeup net. Work queued and nothing running means the worker is asleep and a wakeup
     // went missing -- one WakeupThread per frame costs nothing and makes the whole class of "art
     // silently stopped forever" impossible. It also re-arms the queue the instant a held direction
     // is released, without waiting for the next enqueue.
+    bgmSetArtPending(cacheHasPendingArt());
     if (gArtW.running && gArtQ.queued() > 0 && gArtQ.active() == 0)
         cacheWakeArtWorker();
 }

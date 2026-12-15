@@ -42,7 +42,11 @@ static int spisd_init_card(void) { assert(locked); return SPISD_RESULT_OK; }
 static int spisd_get_card_info(void) { assert(locked); return SPISD_RESULT_OK; }
 static uint16_t spisd_read_status_register(void) { assert(locked); return (uint16_t)status; }
 static int spisd_recover(void) { assert(locked); return recover; }
-static void bdm_connect_bd(struct block_device *b) { assert(b == &bd); connects++; }
+static void bdm_connect_bd(struct block_device *b) {
+    assert(b == &bd);
+    assert(!locked); /* BDM connect/mount takes the filesystem lock: never under the SIO2 lock */
+    connects++;
+}
 static void bdm_disconnect_bd(struct block_device *b) {
     assert(b == &bd);
     assert(!locked); /* the unmount takes the filesystem lock: never under the SIO2 lock */
@@ -62,7 +66,7 @@ int main(void) {
     recover = 1;
     sd_detect();
     assert(!locked && disconnects == 1 && sdcard.initialized == 0);
-    /* not initialised: init path connects under the lock (bdm only queues the mount) */
+    /* not initialised: init path also connects after the unlock */
     sd_detect();
     assert(!locked && connects == 1 && sdcard.initialized == 1 && disconnects == 1);
     puts("mx4sio detect unlock: ok");

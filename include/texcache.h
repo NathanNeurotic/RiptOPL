@@ -318,8 +318,11 @@ static inline void cacheCancelPendingImageLoads(void)
 // running read and observes the abort at the next safe boundary.
 void cacheDropQueuedArt(void);
 // Prune queued art requests belonging to earlier selections on the same list and
-// abort a non-cover in-flight read from an abandoned selection.
+// abort stale in-flight reads (non-covers immediately, slow covers after the grace window).
 void cachePruneStaleFocusArt(unsigned int keepFocusEpoch);
+// Abort any in-flight art read from an earlier selection immediately (including covers),
+// used when switching to the Info screen so Info artwork does not wait behind a scrolled-past cover.
+void cacheAbortStaleFocusArt(void);
 
 // Stop servicing queued cover art for the rest of the process. TEARDOWN ONLY.
 //

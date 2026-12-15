@@ -1382,6 +1382,20 @@ int sysAddHistoryRecord(const char *filename)
     // late write right before the IOP reset that made the card switch folders during the game's start, and a
     // failed write can still have written to the card (the folder, or a truncated file), so the caller still
     // watches for the card's switch. A failed write costs this launch its history record, not the game.
+    if (gArtAbandoned)
+        return 0;
+    // Wait briefly if the art worker is inside a device read (may hold the shared fileXio RPC channel).
+    // If it stays busy past the cap, skip the optional mc0: write and suppress the late post-deinit retry
+    // so a wedged art read cannot stall launch before deinit() can abandon the worker.
+    if (gArtWorkerBusy) {
+        int waitMs = 500;
+        while (gArtWorkerBusy && waitMs-- > 0)
+            DelayThread(1000);
+        if (gArtWorkerBusy) {
+            snprintf(sysHistoryRecorded, sizeof(sysHistoryRecorded), "%s", filename);
+            return 0;
+        }
+    }
     AddHistoryRecordUsingFullPath(filename);
     snprintf(sysHistoryRecorded, sizeof(sysHistoryRecorded), "%s", filename);
     return 1;
@@ -1470,7 +1484,10 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 
     ethGetNetConfig(local_ip_address, local_netmask, local_gateway);
 #if (!defined(__DEBUG) && !defined(_DTL_T10000))
-    if (strcmp(sysHistoryRecorded, filename) != 0) // not already written early by the launch path
+    // Skip the optional memory-card history write when cacheEnd() abandoned the art worker:
+    // its orphaned thread still holds the shared fileXio RPC channel, so opening mc0: here
+    // would deadlock on LAUNCH_MARK_DEINIT_END (teal) instead of reaching ee_core.
+    if (!gArtAbandoned && strcmp(sysHistoryRecorded, filename) != 0) // not already written early by the launch path
         AddHistoryRecordUsingFullPath(filename);
     sysHistoryRecorded[0] = '\0';
 #endif
@@ -1482,6 +1499,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     sysLaunchMark(LAUNCH_MARK_LOADER);
     LOG("[CLEAREFFECTS]:\n");
     sysLoadModuleBuffer(&cleareffects_irx, size_cleareffects_irx, 0, NULL);
+    sysLaunchMark(LAUNCH_MARK_CLEAREFFECTS);
 
     // Wipe the low user memory region, since this region might not be wiped after OPL's EE core is installed.
     // Start wiping from 0x00084000 instead (as the HDD Browser does), as the alarm patch is installed at 0x00082000.
@@ -1804,7 +1822,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 
     // PS2LOGO Caller, based on l_oliveira & SP193 tips
     // Don't call LoadExecPS2 here because it will wipe all memory above the EE core, making it impossible to pass data via pointers.
-    if (EnablePS2Logo) { // Not all roms have PS2LOGO
+    if (EnablePS2Logo && !gArtAbandoned) { // Not all roms have PS2LOGO; skip open while abandoned art worker holds fileXio
         int fd = 0;
         if ((fd = open("rom0:PS2LOGO", O_RDONLY)) >= 0) {
             close(fd);

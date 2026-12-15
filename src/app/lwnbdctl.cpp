@@ -201,6 +201,8 @@ static void unloadLwnbdSvr(void)
     unloadPads();
 
     reset();
+    artIndexInvalidate();
+    cacheInvalidateFailMemo();
 
     LOG_INIT();
     LOG_ENABLE();
@@ -297,6 +299,8 @@ int oplSwapNicForUpdate(int take, bool restoreSettingsOnly)
         shutdownLwnbdNetwork(); // the updater's stack, released before the reset (#307)
     unloadPads();
     reset();
+    artIndexInvalidate();
+    cacheInvalidateFailMemo();
     if (take) {
         nicSwapProtocol = gNetworkProtocol;
         nicSwapUdpbd = gEnableUDPBD;

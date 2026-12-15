@@ -78,7 +78,7 @@ static void ChangeThreadPriority(int id, int p) { priority[id] = p; priorityWrit
 static int hiresActive = 0;
 using u32 = unsigned int;
 enum { INTC_GS, INTC_VBLANK_S };
-static int disabled, failInterrupt = -1, enables, writesIMR;
+static int disabled, failInterrupt = -1, enables, writesIMR, maskedAll, risingEdges;
 static int (*handlers[2])(int);
 static u64 imr = 0xfb00;
 struct Csr {
@@ -87,11 +87,21 @@ struct Csr {
     void operator=(u64 bits) { flags &= ~bits; }
 } csr;
 #define GS_CSR (&csr)
+static bool gsIrqLine(u64 csrVal, u64 imrVal) {
+    return ((csrVal & 0x1Fu) & ~((imrVal >> 8) & 0x1Fu)) != 0;
+}
 static int DIntr() { int on = !disabled; disabled = 1; return on; }
 static void EIntr() { disabled = 0; }
 static void ExitHandler() {}
 static u64 iGsGetIMR() { return imr; }
-static void iGsPutIMR(u64 value) { imr = value; ++writesIMR; }
+static void iGsPutIMR(u64 value) {
+    const bool before = gsIrqLine(csr.flags, imr);
+    imr = value;
+    const bool after = gsIrqLine(csr.flags, imr);
+    if ((value & 0x1f00u) == 0x1f00u) ++maskedAll;
+    if (!before && after) ++risingEdges;
+    ++writesIMR;
+}
 static void iEnableIntc(int n) { assert(n == INTC_GS); ++enables; }
 static u32 intcMask;
 #define RM_INTC_MASK intcMask
@@ -179,15 +189,31 @@ int main()
     assert(!writesIMR && !enables);
     csr.flags = 4;
     handlers[0](0);
-    assert(imr == initialMask && writesIMR == 2 && csr.flags == 4);
+    assert(imr == initialMask && writesIMR == 2 && maskedAll == 1 && risingEdges == 1 && csr.flags == 4);
+
+    // Regression: when VSINT is unmasked and latched high alongside HSINT, masking HSMSK alone
+    // leaves the 5-bit GS OR-line high (1 -> 1) and produces no rising edge. Masking all five
+    // bits (0xFF00) drops the OR-line to 0 first so restoring IMR generates a 0 -> 1 edge.
+    imr = 0xf300; // HSMSK (bit 10) and VSMSK (bit 11) both unmasked
+    csr.flags = 4 | 8;
+    risingEdges = 0; maskedAll = 0; writesIMR = 0;
+    handlers[0](0);
+    assert(imr == 0xf300 && writesIMR == 2 && maskedAll == 1 && risingEdges == 1 && csr.flags == (4 | 8));
+
     handlers[1](1); // last active field
     csr.flags = 2 | 4 | 8;
+    risingEdges = 0; maskedAll = 0; writesIMR = 0; enables = 0;
     handlers[1](1); // one quiet field must not trigger recovery
-    assert(!enables && writesIMR == 2);
-    handlers[1](1); // second missed field re-arms HSINT only
-    assert(enables == 1 && writesIMR == 4 && imr == initialMask && csr.flags == (2 | 8));
+    assert(!enables && writesIMR == 0);
+    handlers[1](1); // second missed field masks all (0xFF00), clears HSINT, keeps VSINT for gsKit
+    assert(enables == 1 && writesIMR == 2 && maskedAll == 1 && risingEdges == 1 && imr == 0xf300 && csr.flags == (2 | 8));
+    handlers[1](1); // third quiet field waits before escalation
+    assert(enables == 1 && writesIMR == 2);
+    handlers[1](1); // fourth quiet field escalates and clears VSINT too so a stuck VSINT cannot wedge INTC_GS
+    assert(enables == 2 && writesIMR == 4 && maskedAll == 2 && imr == 0xf300 && csr.flags == 2);
     handlers[0](0); handlers[1](1);
-    assert(enables == 1 && writesIMR == 4);
+    assert(enables == 2 && writesIMR == 4);
+    imr = initialMask;
     to(2);
     assert(priority[2] == 40 && priority[1] == 31 && !handlers[0] && !handlers[1]);
     for (int n = 0; n < 2; ++n) {

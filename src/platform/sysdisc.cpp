@@ -385,8 +385,10 @@ int sysLaunchDisc(int (*progress)(void), const char *discArg)
     const bool padEmuDisc = enabled && (pad & 0xFF) <= 1 && gameid[0] != '\0';
     // Before the MMCE switch below: the EE core's IGR exit needs the USB drivers fetched while mc0: is still
     // the boot card (as discLaunch does). PS2LOGO launches never return to OPL.
-    if (padEmuDisc)
+    if (padEmuDisc) {
         host::launch().discCorePrepare();
+        sysAddHistoryRecord(gameid);
+    }
 #else
     (void)discArg;
 #endif

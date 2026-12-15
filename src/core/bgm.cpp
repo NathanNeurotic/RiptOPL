@@ -43,6 +43,8 @@ constexpr int BGM_STOP_WAIT_SLICES = 3200;
 constexpr int BGM_MAX_EMPTY_READS = 64; // ov_read calls in a row that give no PCM before the music stops
 constexpr int BGM_IO_LOW_WATER_CHUNKS = 48;  // ~1.1 s: stop STARTING discretionary device reads
 constexpr int BGM_IO_RESUME_WATER_CHUNKS = 80;  // ~1.8 s: hysteresis before artwork/cosmetic IO resumes
+constexpr int BGM_IO_YIELD_MIN_CHUNKS = 24;     // ~0.55 s: safe cushion before yielding between prio-31 refill chunks
+constexpr int BGM_IO_YIELD_US = 2000;           // 2 ms slice for lower-priority art decode / ioman while refilling
 // EE priorities are strict (lower number wins): playback=30, Vorbis I/O/decode=31. Playback is
 // tiny and normally asleep between audsrv room polls; decode now outranks the background I/O worker (32) while
 // sharing the GUI/pad tier (31), whose vsync wait yields naturally. This prevents a long runnable
@@ -50,7 +52,9 @@ constexpr int BGM_IO_RESUME_WATER_CHUNKS = 80;  // ~1.8 s: hysteresis before art
 // where EE thread priority cannot help.
 constexpr int BGM_THREAD_BASE_PRIO = 0x1E;
 constexpr int BGM_IO_CUSHION_PRIO = 35; // yield below ioman (32) and art (34) once audio cushion is primed
-constexpr int BGM_THREAD_STACK_SIZE = 0x1000;
+// bgmIoThread runs libvorbis ov_read (MDCT/synthesis), stdio reopen/setvbuf, and fileXio SIF RPCs.
+// 4 KiB left almost no headroom above adjacent .bss; 32 KiB lives in .bss (zero ELF size cost).
+constexpr int BGM_THREAD_STACK_SIZE = 0x8000;
 // Sleep bounds while audsrv's ring has no room for the next piece (see bgmWaitForRoom). The sleep is the
 // time the missing room takes to play out, but never under one SPU2 block -- 512 samples at 48 kHz,
 // 10.7 ms -- because the IOP frees room a block at a time and a shorter sleep only re-reads the same
@@ -84,6 +88,7 @@ volatile unsigned char bgmThreadRunning, bgmIoThreadRunning;
 
 // Nonzero while bgmIoThread may be inside a device read. Read by the art worst-open latch.
 volatile int gBgmInRead = 0;
+static volatile int gBgmArtPending = 0;
 
 void BgmPlayer::adjustBufferedChunks(int delta)
 {
@@ -251,7 +256,6 @@ void BgmPlayer::ioThreadMain(void *arg)
 
         decodeTotal = BGM_RING_BUFFER_SIZE;
         int bufferPtr = 0;
-        gBgmInRead = 1;
         do {
             int ret = ov_read(vorbisFile_, bgmBuffer_[wrPtr_] + bufferPtr, decodeTotal, 0, 2, 1, &bitStream);
             if (ret > 0) {
@@ -287,7 +291,6 @@ void BgmPlayer::ioThreadMain(void *arg)
                 }
             }
         } while (decodeTotal > 0);
-        gBgmInRead = 0;
 
         if (terminate_)
             break;
@@ -298,6 +301,11 @@ void BgmPlayer::ioThreadMain(void *arg)
         if (!ioLowPrio_ && ioThreadId_ >= 0 && bufferedChunks_ >= BGM_IO_RESUME_WATER_CHUNKS) {
             ioLowPrio_ = 1;
             ChangeThreadPriority(ioThreadId_, BGM_IO_CUSHION_PRIO);
+        } else if (!ioLowPrio_ && bufferedChunks_ >= BGM_IO_YIELD_MIN_CHUNKS &&
+                   (gBgmArtPending || ioHasPendingRequests())) {
+            // While refilling at priority 31 (above ioman 32 and art 34), yield a short slice once
+            // a safe audio cushion is buffered so Vorbis synthesis does not starve art PNG decode.
+            DelayThread(BGM_IO_YIELD_US);
         }
     } while (!terminate_ && gEnableBGM);
 
@@ -334,12 +342,19 @@ static int bgmSourceReopen(bgm_source_t *src)
     int tries;
 
     for (tries = 0; tries < BGM_REOPEN_TRIES; tries++) {
-        FILE *f = fopen(src->path, "rb");
+        FILE *f;
+        gBgmInRead = gBgmInRead + 1;
+        f = fopen(src->path, "rb");
+        gBgmInRead = gBgmInRead - 1;
         if (f != NULL) {
 #ifndef fopen
             setvbuf(f, NULL, _IOFBF, 32 * 1024);
 #endif
-            if (fseek(f, src->base + src->pos, SEEK_SET) == 0) {
+            int seekOk;
+            gBgmInRead = gBgmInRead + 1;
+            seekOk = fseek(f, src->base + src->pos, SEEK_SET) == 0;
+            gBgmInRead = gBgmInRead - 1;
+            if (seekOk) {
                 // Only now close the dead handle: the open above left the card's descriptor state
                 // whole, so this close reaches the right file instead of leaking it.
                 fclose(src->f);
@@ -491,7 +506,10 @@ static size_t bgmSourceRawRead(void *ptr, size_t size, size_t nmemb, void *datas
     if (nmemb == 0)
         return 0;
     while (1) {
-        size_t r = fread(ptr, size, nmemb, src->f);
+        size_t r;
+        gBgmInRead = gBgmInRead + 1;
+        r = fread(ptr, size, nmemb, src->f);
+        gBgmInRead = gBgmInRead - 1;
         if (r > 0) {
             src->pos += (long)(r * size);
             return r;
@@ -539,7 +557,11 @@ static int bgmSourceSeek(void *datasource, ogg_int64_t offset, int whence)
     if (target < 0)
         return -1;
 
-    if (fseek(src->f, src->base + target, SEEK_SET) != 0) {
+    int seekRet;
+    gBgmInRead = gBgmInRead + 1;
+    seekRet = fseek(src->f, src->base + target, SEEK_SET);
+    gBgmInRead = gBgmInRead - 1;
+    if (seekRet != 0) {
         keep = src->pos;
         src->pos = target;
         if (!bgmSourceReopen(src)) {
@@ -987,6 +1009,11 @@ void bgmUnMute(void)
 int bgmDiscretionaryIoAllowed(void)
 {
     return gBgm.discretionaryIoAllowed();
+}
+
+void bgmSetArtPending(int pending)
+{
+    gBgmArtPending = pending ? 1 : 0;
 }
 
 // Serialises gBgm.start()/stop() between the GUI thread (bgmStart/bgmStop) and the IO worker

@@ -92,6 +92,7 @@ HARNESS = r'''
 #include <string.h>
 
 static int logs;
+static volatile int gBgmInRead;
 #define LOG(...) (logs++)
 typedef long long ogg_int64_t;
 

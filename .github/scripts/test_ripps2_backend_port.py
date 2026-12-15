@@ -177,7 +177,9 @@ print('ok   MMCE Game ID is sent and the launch goes on, with no wait for the sw
 
 # The latches are cleared, not just named: run bdmIopWasReset with every latch set.
 latches = ('iUSBModLoaded', 'iLinkModLoaded', 'iLinkManModLoaded', 'ieee1394ModLoaded', 'mx4sioModLoaded',
-           'pccfModLoaded', 'hddModLoaded', 'udpbdModLoaded', 'udpbdNicClaimed', 'bdmDeviceModeStarted')
+           'pccfModLoaded', 'hddModLoaded', 'udpbdModLoaded', 'udpbdNicClaimed', 'bdmDeviceModeStarted',
+           'moduleLoadFirstPassDone', 'udpbdSecondProbeDone', 'mx4sioSecondProbeDone', 'usbSecondProbeDone',
+           'ilinkProbeDone')
 reset_program = '#include <assert.h>\nstatic int ' + ', '.join(l + ' = 1' for l in latches) + \
     ', pccfProbeGeneration, udpbdLoadedProtocol = 1;\nstruct { void setLoadedNetProtocol(int p) { udpbdLoadedProtocol = p; } } gBdmSupport;\n' + bdmReset + '\n}\nint main(void)\n{\n    bdmIopWasReset();\n' + \
     ''.join('    assert(%s == 0);\n' % l for l in latches) + \

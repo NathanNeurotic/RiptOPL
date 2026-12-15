@@ -49,6 +49,7 @@ program = defines + r"""
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <fcntl.h>
 #include "include/OSDHistory.h"
 
@@ -110,8 +111,12 @@ void check(config_set_t cfg, int target, int igr, int expected, int vmc = 0,
 }
 
 using u8 = unsigned char;
-enum { sceMcTypePS2 = 2, MC_FORMATTED = 1, MC_WAIT = 0 };
+enum { sceMcTypePS2 = 2, MC_FORMATTED = 1, MC_WAIT = 0, MC_NOWAIT = 1 };
 int submit[2], syncRc[2], cardRc[2], syncs, slot, writes, folders, openError, readError, shortRead, closeError;
+clock_t fakeTicks;
+clock_t fakeClock() { return fakeTicks; }
+void DelayThread(int us) { fakeTicks += (clock_t)us * (CLOCKS_PER_SEC / 1000) / 1000; }
+#define clock fakeClock
 int mcGetInfo(int i, int, int *type, void *, int *format) {
     slot = i;
     *type = sceMcTypePS2; *format = MC_FORMATTED; // even stale outputs look good
@@ -220,6 +225,8 @@ int main() {
     assert(AddHistoryRecord(id) == -EIO && writes == 4);
     closeError = 2;
     assert(AddHistoryRecord(id) == -EIO && writes == 5);
+    closeError = 0; syncRc[0] = 0; fakeTicks = 0;
+    assert(AddHistoryRecord(id) == -ETIMEDOUT && writes == 5 && fakeTicks >= 2000 * (CLOCKS_PER_SEC / 1000));
 }
 """
 with tempfile.TemporaryDirectory() as tmp:

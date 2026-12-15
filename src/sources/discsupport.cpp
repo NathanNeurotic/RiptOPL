@@ -176,6 +176,7 @@ void discLaunch(int (*progress)(void))
         return;
     }
     sbEnsureIgrUsbDrivers(0); // before the MMCE switch below, so mc0: is still the boot card
+    sysAddHistoryRecord(startup);
     mmceSendGameID(startup, NULL, 0);
     host::app().deinit(NO_EXCEPTION, IO_MODE_SELECTED_ALL);
     // Keep PS2LOGO's disc-authentication path; the EE core supplies telemetry.

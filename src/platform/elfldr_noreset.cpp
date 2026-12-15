@@ -16,6 +16,7 @@
 
 #include <kernel.h>
 #include "include/elfldr_args.h"
+#include "include/opl.h"        // gArtAbandoned
 #include "include/ioman.h"      // LOG (kernel argv-budget refusal trace)
 #include "include/launchdiag.h" // UDPBD hang-triage stage markers (keep-IOP handoffs only)
 #include "include/system.h"     // SYS_LOAD_ELF_RESET_ROM0_MC
@@ -184,7 +185,11 @@ static int sysLoadELFCommon(const char *filename, const char *partition, int arg
             launchDiagRefuse(LAUNCHDIAG_REFUSE_ARGS);
         return -1;
     }
-    if (probeTarget(filename, diag) < 0) {
+    sysLaunchMark(LAUNCH_MARK_LOADER);
+    // Skip fileXio/open probing when deinit() abandoned a wedged art worker: its orphaned
+    // thread still holds the EE fileXio RPC lock, so probing here would deadlock on teal/purple.
+    // The child elfldr runs in a fresh EE process and tries SifLoadElf (rom0:LOADFILE) first.
+    if (!gArtAbandoned && probeTarget(filename, diag) < 0) {
         if (fallback == NULL || probeTarget(fallback, diag) < 0)
             return -1;
         /* The primary vanished after the parent's probe: start with the fallback. */
@@ -241,6 +246,7 @@ static int sysLoadELFCommon(const char *filename, const char *partition, int arg
         new_argv[argc + 1 + extra] = fallbackArg;
     new_argv[argc + 1 + extra_args] = optionMarker;
 
+    sysLaunchMark(LAUNCH_MARK_EECORE_COPY);
     wipeBramMem();
 
     eh = (elfldr_header_t *)elfldr_irx;
@@ -262,6 +268,7 @@ static int sysLoadELFCommon(const char *filename, const char *partition, int arg
             memset((void *)((u8 *)(eph[i].vaddr) + eph[i].filesz), 0, eph[i].memsz - eph[i].filesz);
     }
 
+    sysLaunchMark(LAUNCH_MARK_RPC_EXIT);
     sceSifExitRpc();
     FlushCache(0);
     FlushCache(2);
@@ -269,6 +276,7 @@ static int sysLoadELFCommon(const char *filename, const char *partition, int arg
     if (diag)
         launchDiagMark(11); // ExecPS2 into the elfldr child is the next (and last) step on this side
 
+    sysLaunchMark(LAUNCH_MARK_EXEC);
     return ExecPS2((void *)eh->entry, NULL, argc + 2 + extra_args, new_argv);
 }
 
