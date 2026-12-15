@@ -240,20 +240,54 @@ at the community forums for it.
 ### Background music
 
 **BGM is Ogg Vorbis** (`.ogg`). RiptOPL streams it rather than loading it into memory, so a long
-track costs no extra RAM. It looks in this order and takes the first that works:
+track costs no extra RAM.
+
+#### Per-game background music
+
+With **Background Music** enabled, RiptOPL first checks for a loose track in the selected game's
+source `ART/` folder:
+
+`<source-prefix>ART/<startup-key>_BGM.ogg`
+
+For example, with a source prefix of `mass0:/` and a startup key of `SLUS_203.12`, the full
+path is `mass0:/ART/SLUS_203.12_BGM.ogg`.
+
+The key is the exact source startup/name key RiptOPL gets for the selected row, not the displayed
+CFG title. PS2 games normally use their startup ID. PS1 VCD/Ember games use the source's VCD name
+key rather than the disc serial, even when PS1 cover art is configured to use disc IDs. Use the
+`_BGM.ogg` suffix and extension exactly as shown, especially on case-sensitive sources.
+
+Place the track as a standalone file in the source's `ART/` folder. Per-game BGM does not read
+`.ogg` entries from `ART/art.tar`; that archive is for artwork images. Where a source exposes an
+alternate ART root, such as an NFS Ember export, RiptOPL checks that root as a fallback. Favorites,
+Apps and HTTP lists do not have a per-game ART path and use theme music instead.
+
+RiptOPL waits until the selected game has stayed highlighted for at least 45 GUI frames (about 0.75
+seconds at 60 fps) before switching, so scrolling does not restart the music on every row. The
+existence check and the switch run on the I/O worker, so the menu keeps drawing.
+
+The music follows the game artwork: **Cover Art** must be on and the active theme must show game
+artwork. A PS1 game's track is also picked up whenever the screen shows that game's details, as the
+info page does, even with Cover Art off.
+
+If the game has no track, or the file is not valid Ogg Vorbis, RiptOPL plays the first of these that
+opens:
 
 1. `<theme>/sound/bgm.ogg` — a disk theme's own music.
 2. The **Default Theme Music** path from Audio Settings.
-3. `THM/bgm.ogg` under the active settings home — **the built-in `<OPL>` theme only**, in
-   every view. A disk theme never falls through to this.
+3. `bgm.ogg` in RiptOPL's own folder — **the built-in `<OPL>` theme only**, in every view. On an APA
+   hard disk home (`__common/OPL` or `+OPL`) the file is `THM/bgm.ogg`; on every other device it sits
+   directly in the folder RiptOPL started from. A disk theme never falls through to this.
 
 That order is why a disk theme with its own `sound/bgm.ogg` ignores your Default Theme Music setting:
-the theme wins. To use your own track everywhere, pick a theme that ships no music of its own.
+when the game has no track of its own, the theme wins. To hear your own track with every game, pick a
+theme that ships no music of its own and add no per-game tracks.
 
 The track plays through the console's `audsrv`, which only has converters for some sample rates:
 44.1 kHz, 48 kHz, 32 kHz, 22.05 kHz and 11.025 kHz in mono or stereo, and 24 kHz or 12 kHz in stereo
 only. A file at any other rate, such as 16 kHz, plays no music at all; the menu carries on silently.
-Re-encode it at 44.1 kHz if in doubt.
+That goes for a per-game track too: nothing from the list above is played in its place. Re-encode the
+file at 44.1 kHz if in doubt.
 
 ### Sound effects
 

@@ -279,9 +279,9 @@ Open **Theme & Artwork** from the Settings category list. The artwork controls a
 
 | Row | What it does | Key |
 | --- | --- | --- |
-| Sound Effects, Boot Sound, Background Music | Turns each on. | `enable_sfx`, `enable_boot_snd`, `enable_bgm` |
+| Sound Effects, Boot Sound, Background Music | Turns each on; Background Music enables both theme and per-game tracks. | `enable_sfx`, `enable_boot_snd`, `enable_bgm` |
 | Sound Effects Volume, Boot Sound Volume, Background Music Volume | 0 to 100. | `sfx_volume`, `boot_snd_volume`, `bgm_volume` |
-| Default BGM Path | The music file to play. | `default_bgm_path` |
+| Default BGM Path | The music file to play when the game has no track and the theme has no music of its own. The built-in `<OPL>` theme then tries [`bgm.ogg` in RiptOPL's own folder](INTERFACE.md#background-music). | `default_bgm_path` |
 
 ## Per-game settings
 
