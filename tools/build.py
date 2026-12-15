@@ -38,6 +38,14 @@ def version_tuple(version):
     return tuple(int(v or 0) for v in match.groups()) if match else None
 
 
+def release_key(version):
+    """Sort key for a ps2build package version, or None. The packages were named by date (v2026.11.11) until
+    2026-12-03, then moved to semver (ps2build and llvm-toolchain v1.0.0, sdk-core and sdk-world v0.1.0), so a
+    version whose first number is below 2000 is a semver release and newer than every dated one."""
+    parsed = version_tuple(version)
+    return None if parsed is None else (parsed[0] < 2000, parsed)
+
+
 def sdk_root():
     sdk = Path(os.environ.get("PS2BUILD_HOME") or shutil.which("ps2build") or "").resolve()
     return sdk.parent if sdk.is_file() else sdk
@@ -45,18 +53,18 @@ def sdk_root():
 
 def require_supported_sdk():
     version = subprocess.check_output(["ps2build", "--version"], text=True).strip()
-    parsed = version_tuple(version)
-    if parsed is None or parsed < MINIMUM_VERSION:
+    parsed = release_key(version)
+    if parsed is None or parsed < (False, MINIMUM_VERSION):
         raise RuntimeError(f"ps2build v2026.10.13 or newer is required (found {version}); run ps2build update")
     # A successful CLI update can leave older core packages behind after a download failure.
     sdk = sdk_root()
     try:
         metadata = yaml.safe_load((sdk / "versions.yaml").read_text())
         core = metadata["components"]["sdk-core"]
-        parsed_core = version_tuple(core)
+        parsed_core = release_key(core)
     except (OSError, ValueError, TypeError, KeyError, yaml.YAMLError):
         parsed_core = None
-    if parsed_core is None or parsed_core < MINIMUM_VERSION:
+    if parsed_core is None or parsed_core < (False, MINIMUM_VERSION):
         raise RuntimeError("sdk-core v2026.10.13 or newer is required for native POSIX sockets; run ps2build update")
 
 

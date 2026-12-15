@@ -123,6 +123,18 @@ class BuildDriverTests(unittest.TestCase):
                 run.assert_not_called()
         with patch.object(driver.subprocess, "check_output", return_value="ps2build v2026.10.13"):
             driver.require_supported_sdk()
+        # ps2build moved from dated releases to semver on 2026-12-03: v1.0.0 and every later one are newer.
+        for version in ("ps2build v1.0.0", "ps2build v1.0.1", "ps2build v2.3.4"):
+            with patch.object(driver.subprocess, "check_output", return_value=version):
+                driver.require_supported_sdk()
+
+    def test_semver_releases_follow_the_dated_ones(self):
+        # sdk-core and sdk-world went from v2026.11.x to v0.1.0, ps2build and llvm-toolchain to v1.0.0.
+        order = ["v2026.10.12.2", "v2026.10.13", "v2026.11.11", "v0.1.0", "v1.0.0", "v1.0.1", "v1.1.0", "v2.0.0"]
+        keys = [driver.release_key(version) for version in order]
+        self.assertEqual(keys, sorted(keys))
+        self.assertEqual(len(set(keys)), len(keys))
+        self.assertIsNone(driver.release_key("ps2build dev"))
 
     def test_new_cli_with_missing_old_or_invalid_core_refuses_before_compiling(self):
         metadata = self.sdk / "versions.yaml"
@@ -136,6 +148,8 @@ class BuildDriverTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "run ps2build update"):
             driver.require_supported_sdk()
         metadata.write_text("components: {sdk-core: v2026.10.14}")
+        driver.require_supported_sdk()
+        metadata.write_text("components: {sdk-core: v0.1.0}")  # its first semver release, after v2026.11.11
         driver.require_supported_sdk()
 
     def test_launch_failure_removes_temporary_configuration(self):
