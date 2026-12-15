@@ -3205,3 +3205,6 @@ gui_strings:
 - comment: Manage Hidden Games, when memory ran out while listing the games. Those listed are shown; saving leaves the others as they are.
   label: HIDDEN_LIST_NO_MEMORY
   string: "There is not enough memory to list every game, so some are left out of this list. Saving changes only the games it shows."
+- comment: Before a PS1 game over UDPFS starts in POPSTARTER. The numbers are two IP addresses, the one on the memory card and the one RiptOPL uses.
+  label: POPS_UDPFS_NET_MISMATCH
+  string: "POPSTARTER's UDPFS settings on the memory card do not fit this network, so the game would not find the server. The card says PS2 %d.%d.%d.%d, RiptOPL uses %d.%d.%d.%d. Use RiptOPL's address for POPSTARTER too? No starts the game with the card's settings."

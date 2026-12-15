@@ -36,6 +36,7 @@
 #include "include/lang.h"        // _l + _STR_BDMA_ERR_* (same texts the Settings-screen equip shows)
 #include "include/textures.h"    // texDiscoverLoad + ERR_BAD_FILE (VCD POPS cover fallback)
 #include "include/vcdsupport.h"
+#include "include/diaglog.h"
 #include "include/cuesupport.h" // cueResolveFirstDiscImage -- the Ember half of the PS1-row id memo
 #include "include/libview.h"    // which list a page is showing (the L3 ring)
 #include "include/retrogem.h"
@@ -3007,6 +3008,56 @@ rollback:
         if (committed[i] && oldSize[i] >= 0 && vcdWritePopsUdpfsFile(paths[i], oldData[i], oldSize[i]) != 0)
             LOG("[POPSTARTER] could not restore %s\n", paths[i]);
     return -3;
+}
+
+// 1 when the driver cannot reach the server with what is on the card: an address RiptOPL's own working connection
+// shows to be on another network, or a file it refuses. uLaunchELF writes SYS-CONF/IPCONFIG.DAT too, so a card
+// can hold an address nobody chose for POPSTARTER. *fixed gets RiptOPL's address and keeps the card's server
+// when that is on the same network (0.0.0.0, discovery, otherwise). 0 too when RiptOPL's own values are no network.
+static int vcdPopsUdpfsNetMismatch(const vcd_pops_udpfs_t *card, const int ip[4], const int mask[4],
+                                   const int gateway[4], vcd_pops_udpfs_t *fixed)
+{
+    *fixed = *card;
+    memcpy(fixed->ps2Ip, ip, sizeof(fixed->ps2Ip));
+    memcpy(fixed->mask, mask, sizeof(fixed->mask));
+    memcpy(fixed->gateway, gateway, sizeof(fixed->gateway));
+    if (!vcdPopsUdpfsNetValid(fixed)) {
+        memset(fixed->server, 0, sizeof(fixed->server));
+        if (!vcdPopsUdpfsNetValid(fixed))
+            return 0;
+    }
+    return card->invalid || ((vcdUdpfsAddress(card->ps2Ip) ^ vcdUdpfsAddress(ip)) & vcdUdpfsAddress(mask)) != 0;
+}
+
+int vcdConfirmPopsUdpfsNet(const int ip[4], const int mask[4], const int gateway[4])
+{
+    vcd_pops_udpfs_t card, fixed;
+    char text[512];
+
+    if (vcdReadPopsUdpfsNet(&card) != 0) {
+        diagLog("POPS UDPFS: the card's network files cannot be read");
+        return 1;
+    }
+    // In DIAG.TXT: after the handoff a wrong address only shows as "No POPS directory".
+    diagLog("POPS UDPFS: %s IPCONFIG.DAT %s PS2 %d.%d.%d.%d, UDPFSCONFIG.DAT %s server %d.%d.%d.%d%s; RiptOPL PS2 %d.%d.%d.%d",
+            card.home, card.ipExists ? "present" : "missing", card.ps2Ip[0], card.ps2Ip[1], card.ps2Ip[2], card.ps2Ip[3],
+            card.serverExists ? "present" : "missing", card.server[0], card.server[1], card.server[2], card.server[3],
+            card.invalid ? " (invalid)" : "", ip[0], ip[1], ip[2], ip[3]);
+    if (!vcdPopsUdpfsNetMismatch(&card, ip, mask, gateway, &fixed))
+        return 1;
+    snprintf(text, sizeof(text), _l(_STR_POPS_UDPFS_NET_MISMATCH), card.ps2Ip[0], card.ps2Ip[1], card.ps2Ip[2], card.ps2Ip[3],
+             ip[0], ip[1], ip[2], ip[3]);
+    if (!host::ui().msgBox(text, 1, NULL))
+        return 1; // the user's files, the user's choice: start with them as they are
+    int result = vcdWritePopsUdpfsNet(&fixed);
+    if (result == 0) {
+        diagLog("POPS UDPFS: the card now has RiptOPL's PS2 address, server %d.%d.%d.%d", fixed.server[0], fixed.server[1],
+                fixed.server[2], fixed.server[3]);
+        return 1;
+    }
+    diagLog("POPS UDPFS: network files not written (%d)", result);
+    host::ui().msgBox(_l(_STR_POPS_UDPFS_NET_ERR_IO), 0, NULL);
+    return 0;
 }
 
 // ---- UDPFS Assault PATHMAP.INI options ------------------------------------------------------

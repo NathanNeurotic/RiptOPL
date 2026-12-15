@@ -890,6 +890,9 @@ void UdpfsSource::launchVcd(item_list_t *itemList, const char *vcdName, config_s
         host::ui().msgBox(_l(_STR_POPS_UDPFS_DRIVER_NOT_READY), 0, NULL);
         return;
     }
+    // The driver starts on its own after POPSTARTER resets the IOP, from the card's files alone.
+    if (!vcdConfirmPopsUdpfsNet(ps2_ip, ps2_netmask, ps2_gateway))
+        return;
     // POPS UDPFS has no RA integration yet: a module a tracked launch left in the server's POPS/
     // would report telemetry for a game it does not see.
     if (!vcdConfirmCleanLaunch(udpfsPrefix))
