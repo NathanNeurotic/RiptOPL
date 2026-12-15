@@ -209,10 +209,21 @@ int guiNetProtocolNeedsRestart(void)
         return 0;
     int resident = guiGetResidentNetProtocol();
 
-    // A stack that was loaded for no protocol (Date and Time > Set at Startup) is taken over by any that runs on it.
-    // Only UDPBD and UDPFS need the adapter to themselves.
-    if (resident == NET_PROTO_OFF)
-        return ethGetModulesLoaded() && netTimeNicBusy();
+    // A healthy stack loaded for no protocol (Set at Startup, Set from Internet, Check for Updates)
+    // is taken over by any TCP/IP protocol. UDPBD and UDPFS need the adapter to themselves, and a
+    // partial load that failed before PS2IPS bound cannot be resumed by another active protocol.
+    if (resident == NET_PROTO_OFF) {
+        if (!ethGetModulesLoaded() || gNetworkProtocol == NET_PROTO_OFF)
+            return 0;
+        return !netGetStackReady() || netTimeNicBusy();
+    }
+
+    // Connectivity Off starts no games list and hides the Network tab without a restart, so a
+    // menu TCP/IP stack that is already up (from RetroAchievements, NBD, or a previous SMB/HTTP/NFS
+    // session) needs no restart when saving Off. UDPBD and UDPFS keep the adapter until a restart
+    // (ethGetModulesLoaded() is 0 for them), so turning either Off still prompts.
+    if (gNetworkProtocol == NET_PROTO_OFF && ethGetModulesLoaded())
+        return 0;
 
     // smbman and smb2man both register the "smb" device and neither unloads, so a change of SMB
     // dialect while one of them is resident is a restart too, exactly like a protocol change. The

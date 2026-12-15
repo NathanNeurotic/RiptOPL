@@ -181,6 +181,11 @@ int netGetTcpipReady(void)
     return gNetSupport.tcpipReady() && gNetSupport.residentProtocol() != NET_PROTO_OFF;
 }
 
+int netGetStackReady(void)
+{
+    return gNetSupport.tcpipReady();
+}
+
 int NetSupport::linkUp()
 {
     return tcpipReady_ && netGetNetIFLinkStatus();
@@ -307,7 +312,7 @@ int NetSupport::loadModules(int protocol)
         return -1;
     }
     if (residentProtocol_ == NET_PROTO_OFF)
-        residentProtocol_ = protocol; // it was up for nobody (clocksync.cpp): this protocol takes it over
+        residentProtocol_ = protocol; // it was up for no protocol (clocksync / net tools): this protocol takes it over
     return 0;
 }
 
