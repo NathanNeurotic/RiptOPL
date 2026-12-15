@@ -3196,9 +3196,12 @@ gui_strings:
 - comment: Manage Hidden Games, when the device was swapped or re-plugged while the list was open. Nothing is written to it.
   label: HIDDEN_DEVICE_CHANGED
   string: "The device changed while the list was open, so nothing was saved to it."
-
-- label: HIDDEN_LIST_TOO_LONG
-  string: "A device's hidden list holds more names, or longer ones, than this can keep, so its games are left out. Edit hidden.txt on a PC, then open Manage Hidden Games again."
+- comment: Manage Hidden Games, when a device's hidden.txt is bigger than this keeps. The numbers are the most names, the longest name in characters and the file's size in KB. That device's games are left out.
+  label: HIDDEN_LIST_TOO_LONG
+  string: "A device's hidden.txt is bigger than this can keep: up to %d names of up to %d characters, %d KB in all. Its games are left out. Make the file smaller on a PC, then open Manage Hidden Games again."
 - comment: Hide Game / Show Game Again, when the game's hidden.txt could not be read. Nothing was changed.
   label: HIDDEN_LIST_UNREADABLE
   string: "The hidden list on the game's device could not be read, so nothing was changed. Try again once the device answers."
+- comment: Manage Hidden Games, when memory ran out while listing the games. Those listed are shown; saving leaves the others as they are.
+  label: HIDDEN_LIST_NO_MEMORY
+  string: "There is not enough memory to list every game, so some are left out of this list. Saving changes only the games it shows."

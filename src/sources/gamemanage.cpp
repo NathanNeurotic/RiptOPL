@@ -29,6 +29,10 @@
 #include "include/bdmsupport.h" // bdmGetGeneration
 #include "include/supportbase.h"
 #include "include/sema_lock.h"
+#define NEWLIB_PORT_AWARE // fileXioIoctl2: hidden.txt on BDM is cut through its own handle, which no POSIX call does
+#include <fileXio_rpc.h>
+#include "include/ps2sdkapi_compat.h"     // ps2sdk_get_iop_fd: the cut takes the IOP-side fd
+#include "modules/vmc/genvmc/vmc_alloc.h" // BDM_IOCTL_TRUNCATE, shared with the bdmfs_fatfs fork
 
 int gShowHidden;
 
@@ -136,9 +140,6 @@ static int hiddenFind(const hidden_list_t *list, int ps1, const char *name)
             return i;
     return -1;
 }
-
-// Largest hidden.txt this reads: HIDDEN_MAX lines of "0<tab>name\n".
-constexpr int HIDDEN_FILE_MAX = HIDDEN_MAX * (HIDDEN_NAME_MAX + 3);
 
 static bool hiddenOpenFailureIsAbsent(const char *path, int err)
 {
@@ -424,12 +425,65 @@ static int hiddenWriteImage(const char *path, const char *image, int len)
     return written == len && closed >= 0;
 }
 
+// Writes len bytes at the start of the open file and cuts the file there when it was longer, all through the handle:
+// on the device it was opened on, whatever the path names by now. 1 done; 0 not, and the file may hold part of each.
+// A driver without the cut (BDM_IOCTL_TRUNCATE) still writes a list that is not shorter.
+static int hiddenPutInPlace(int fd, const char *bytes, int len)
+{
+    const off_t size = lseek(fd, 0, SEEK_END);
+    if (size < 0 || lseek(fd, 0, SEEK_SET) != 0)
+        return 0;
+    int written = 0;
+    while (written < len) {
+        int count = write(fd, bytes + written, len - written);
+        if (count <= 0 || count > len - written)
+            return 0;
+        written += count;
+    }
+    return len >= size || fileXioIoctl2(ps2sdk_get_iop_fd(fd), BDM_IOCTL_TRUNCATE, NULL, 0, NULL, 0) == BDM_IOCTL_TRUNCATE;
+}
+
+// hidden.txt on a BDM device. A swap that comes after the last look but before the IOP serves the open (one that
+// waits its turn behind another device's read) would put the open on the other stick, and an open that cuts the file
+// would cut that stick's list. So the file is opened without being cut, the device is looked at once the open has
+// returned, and only then is anything written: through that handle, which cuts the file to length too. bdm's thread
+// reports a stick's removal when it next runs, and a new stick is plugged in, enumerated and then mounted by that
+// thread; IOP-to-EE packets arrive in order, so an open that met the new stick returns behind that report, with the
+// generation already moved. Only a thread held off for the whole swap mounts the new stick before it reports the old
+// one, and an open served between those two is not told apart. Nothing after the look goes by path: an emptied list
+// leaves the file empty, as removing it would go by path. A file is made only for a list with names in it, after a
+// look of its own, and never over one that stands there by then (O_EXCL): a stick swapped in after that look is at
+// most left an empty file, no list.
+// 1 written; 0 not, the bytes the file held put back while the device answers; HIDDEN_DEVICE_CHANGED nothing written.
+static int hiddenWriteBound(item_list_t *source, const hidden_mount_t *mount, const char *path, const char *image,
+                            int len, const char *old, int oldLen)
+{
+    errno = 0;
+    int fd = open(path, O_WRONLY);
+    const bool absent = fd < 0 && hiddenOpenFailureIsAbsent(path, errno);
+    if (absent && len > 0 && hiddenMountIs(source, mount))
+        fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0666);
+    if (!hiddenMountIs(source, mount)) {
+        if (fd >= 0)
+            close(fd);
+        return HIDDEN_DEVICE_CHANGED;
+    }
+    if (fd < 0)
+        return absent && len == 0; // no file and no names: nothing to write
+    int ok = hiddenPutInPlace(fd, image, len);
+    if (!ok) // through the handle, so to this device's file even if another device came or went meanwhile
+        (void)hiddenPutInPlace(fd, old, oldLen);
+    if (close(fd) < 0)
+        ok = 0;
+    return ok;
+}
+
 // Writes the list. The whole file is built in memory first, so running out of memory leaves the file
-// untouched. A write or close that fails puts back the bytes the file held (list->raw): the opened file
-// was already cut to nothing, and a restart would otherwise read a short or empty list.
-// 1 saved, 0 not, HIDDEN_DEVICE_CHANGED nothing touched: the list was read from the mount the change was made for,
-// and a slow device gives a swap time to happen between that read and this write. Opening the file cuts it, so the
-// last look comes right before; the moment left between the two is no time to change a stick in.
+// untouched. 1 saved, 0 not, HIDDEN_DEVICE_CHANGED nothing touched: the list was read from the mount the change was
+// made for, and a slow device gives a swap time to happen between that read and this write. On BDM the write goes
+// through a handle the device is looked at behind (hiddenWriteBound). Elsewhere no swap is told apart: the file is
+// opened cut, and a write or close that fails puts back the bytes the file held (list->raw), as a restart would
+// otherwise read a short or empty list.
 static int hiddenSave(item_list_t *source, hidden_list_t *list, const hidden_mount_t *mount)
 {
     char path[200];
@@ -449,8 +503,14 @@ static int hiddenSave(item_list_t *source, hidden_list_t *list, const hidden_mou
         free(image);
         return HIDDEN_DEVICE_CHANGED;
     }
-    if (!hiddenWriteImage(path, image, len)) {
-        if (hiddenMountIs(source, mount)) // a stick pulled during the write: what is there now is not its file
+    if (!strncmp(list->prefix, "mass", 4)) {
+        const int wrote = hiddenWriteBound(source, mount, path, image, len, list->raw, list->rawLen);
+        if (wrote != 1) {
+            free(image);
+            return wrote;
+        }
+    } else if (!hiddenWriteImage(path, image, len)) {
+        if (hiddenMountIs(source, mount))
             hiddenWriteImage(path, list->raw, list->rawLen);
         free(image);
         return 0;

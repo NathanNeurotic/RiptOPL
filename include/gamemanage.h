@@ -8,6 +8,7 @@
 constexpr const char *HIDDEN_FILE = "hidden.txt"; // in the source's prefix, beside CFG/ and ART/
 constexpr int HIDDEN_MAX = 512;                   // games one device's list keeps
 constexpr int HIDDEN_NAME_MAX = 256;
+constexpr int HIDDEN_FILE_MAX = HIDDEN_MAX * (HIDDEN_NAME_MAX + 3); // largest hidden.txt read: HIDDEN_MAX "0<tab>name\n"
 
 extern int gShowHidden; // Settings: list hidden games anyway, so they can be shown again
 

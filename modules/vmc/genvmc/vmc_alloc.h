@@ -17,6 +17,11 @@
  * the boot sector's volume serial number, the FatFs fs_type, the cluster count and the volume's first sector. One
  * sector read; nothing is walked. */
 #define BDM_DEVCTL_VOLID      0x52500003
+/* Cuts the open file at its read/write position (FatFs f_truncate): an ioctl2 on the file's own handle. Answers its own
+ * code when it cut and a negated FatFs error when it could not; a driver without it answers something else. hidden.txt
+ * is written in place through the handle its device was checked on, then cut to length through that handle, so
+ * nothing after the check goes by path. */
+#define BDM_IOCTL_TRUNCATE    0x52500004
 typedef struct
 {
     unsigned int version;
