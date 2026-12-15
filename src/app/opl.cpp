@@ -1399,6 +1399,7 @@ int gDeinitTerminal = 0;
 // closes EVERY pfs descriptor including the one the BGM decoder is streaming from. Leaving them is
 // free: every caller of deinit hands off to an ELF that resets the IOP anyway.
 int gArtAbandoned = 0;
+volatile int gArtWorkerBusy = 0;
 
 // deinitEx: deinit for the Neutrino keep-IOP handoff -- spares TWO modes' mounts (the game
 // device AND the device holding neutrino.elf), since Neutrino reads its -cwd config/modules

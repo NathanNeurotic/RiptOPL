@@ -12,8 +12,8 @@ end = source.index("    // Recheck late iLink roots", start)
 probe = source[start:end]
 reset_fn = source[source.index("void bdmIopWasReset(void)"):]
 reset_fn = reset_fn[:reset_fn.index("\n}") + 2]
-for flag in ("moduleLoadFirstPassDone", "udpbdSecondProbeDone", "mx4sioSecondProbeDone", "usbSecondProbeDone", "ilinkProbeDone"):
-    assert flag in reset_fn, f"bdmIopWasReset must clear {flag}"
+clear_stmt = "moduleLoadFirstPassDone = udpbdSecondProbeDone = mx4sioSecondProbeDone = usbSecondProbeDone = ilinkProbeDone = 0;"
+assert clear_stmt in reset_fn, "bdmIopWasReset must clear all five discovery latches to 0"
 program = r"""
 #include <assert.h>
 #include <stdio.h>

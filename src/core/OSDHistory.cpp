@@ -150,7 +150,12 @@ static int AddHistoryRecord(const char *name)
     DEBUG_PRINTF("OSDHistory@%s: starts\n", __func__);
 
     for (i = 0; i < 2; i++) {
-        int mcType = 0, format = 0, cardResult = -EIO;
+        // Keep mcGetInfo outputs in static storage: if mcSync times out after 2 s,
+        // a late IOP reply writes through these pointers and must never hit a dead stack frame.
+        static int mcType, format;
+        int cardResult = -EIO;
+        mcType = 0;
+        format = 0;
         // A newly inserted formatted card returns -1. Ignore stale outputs on RPC failure.
         // Poll with MC_NOWAIT under a 2 s cap: an unbounded wait never returns if mcserv/SIO2 stalls.
         if (mcGetInfo(i, 0, &mcType, NULL, &format) == 0) {

@@ -3499,6 +3499,7 @@ void menuHandleInputMenu()
 constexpr int MENU_APP_CONFIG_IDLE_FRAMES = 1;
 constexpr int MENU_MMCE_CONFIG_IDLE_FRAMES = 3;
 constexpr int MENU_BROWSE_CONFIG_IDLE_FRAMES = 15;
+constexpr int MENU_BROWSE_CONFIG_BGM_FALLBACK_FRAMES = 90;
 
 static int menuCanRequestItemConfig(item_list_t *list)
 {
@@ -3553,8 +3554,10 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
     const bool listCfgTextShown = thmListCfgTextShown(gListCfgText, gTheme->hideListCfgText);
     const bool wantsItemConfig = elems->needsItemConfig || (elems->needsCfgTextConfig && (info || listCfgTextShown));
     const bool saveIconOnlyCfg = !wantsItemConfig && elems->needsSaveIconConfig && gEnableSaveIcons;
+    const bool bgmAllowsCfg = bgmDiscretionaryIoAllowed() ||
+                              guiInactiveFrames >= MENU_BROWSE_CONFIG_BGM_FALLBACK_FRAMES;
     const bool browseCfgReady = info || (guiInactiveFrames >= MENU_BROWSE_CONFIG_IDLE_FRAMES &&
-                                         !cacheHasPendingArt() && bgmDiscretionaryIoAllowed());
+                                         !cacheHasPendingArt() && bgmAllowsCfg);
     const bool infoWorkerCoversRow = info && infoSizeWorkerPending && list != NULL &&
         selected_item != NULL && selected_item->item != NULL && selected_item->item->current != NULL &&
         infoSizeRequestList == list && infoSizeRequestId == selected_item->item->current->item.id;

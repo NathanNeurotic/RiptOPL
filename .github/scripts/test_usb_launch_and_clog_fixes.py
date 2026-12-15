@@ -21,16 +21,18 @@ if "while (staged < size)" not in fast_path or "texLoadAbortRequested()" not in 
 if "if (want > TEX_MMCE_STAGE_READ_SIZE)" not in fast_path:
     failures.append("textures.cpp: SEEK_END fast path must cap each read() RPC to TEX_MMCE_STAGE_READ_SIZE")
 
-# 2. sysLaunchLoaderElf and sysAddHistoryRecord skip mc0: history when gArtAbandoned != 0.
+# 2. sysLaunchLoaderElf and sysAddHistoryRecord guard mc0:/rom0: I/O against abandoned/busy art worker.
 sys_cpp = read("src/platform/system.cpp")
 launch_fn = sys_cpp[sys_cpp.index("void sysLaunchLoaderElf("):]
 launch_fn = launch_fn[:launch_fn.index("\n}\n") + 3]
 if "if (!gArtAbandoned && strcmp(sysHistoryRecorded, filename) != 0)" not in launch_fn:
     failures.append("system.cpp: sysLaunchLoaderElf must skip AddHistoryRecordUsingFullPath when gArtAbandoned != 0")
+if "if (EnablePS2Logo && !gArtAbandoned)" not in launch_fn:
+    failures.append("system.cpp: sysLaunchLoaderElf must skip open(\"rom0:PS2LOGO\") when gArtAbandoned != 0")
 hist_fn = sys_cpp[sys_cpp.index("int sysAddHistoryRecord("):]
 hist_fn = hist_fn[:hist_fn.index("\n}\n") + 3]
-if "if (gArtAbandoned)" not in hist_fn:
-    failures.append("system.cpp: sysAddHistoryRecord must bail when gArtAbandoned != 0")
+if "if (gArtAbandoned)" not in hist_fn or "if (gArtWorkerBusy)" not in hist_fn:
+    failures.append("system.cpp: sysAddHistoryRecord must guard against gArtAbandoned and busy gArtWorkerBusy")
 
 # 3 & 4. List-gated CFG text (#Name, Title, Description) uses needsCfgTextConfig and browse-time gate.
 themes_h = read("include/themes.h")
@@ -48,6 +50,7 @@ for needle in (
     "guiInactiveFrames >= MENU_BROWSE_CONFIG_IDLE_FRAMES",
     "!cacheHasPendingArt()",
     "bgmDiscretionaryIoAllowed()",
+    "MENU_BROWSE_CONFIG_BGM_FALLBACK_FRAMES",
 ):
     if needle not in render_fn:
         failures.append(f"menusys.cpp menuRenderElements missing: {needle}")
@@ -58,8 +61,12 @@ if "ART_STALE_COV_ABORT_US" not in artload or "void cacheAbortStaleFocusArt(void
     failures.append("artload.cpp: missing ART_STALE_COV_ABORT_US or cacheAbortStaleFocusArt")
 tick_fn = artload[artload.index("void cacheTickArt(void)"):]
 tick_fn = tick_fn[:tick_fn.index("\n}\n") + 3]
-if "artAbortStaleInFlight(gArtW.focusEpoch, 0);" not in tick_fn:
+if "artAbortStaleInFlight(gArtW.focusEpoch, 0, 1);" not in tick_fn:
     failures.append("artload.cpp: cacheTickArt must abort stale covers that cross ART_STALE_COV_ABORT_US")
+prune_fn = artload[artload.index("void cachePruneStaleFocusArt("):]
+prune_fn = prune_fn[:prune_fn.index("\n}\n") + 3]
+if "artAbortStaleInFlight(keepFocusEpoch, 0, 0);" not in prune_fn:
+    failures.append("artload.cpp: cachePruneStaleFocusArt must defer timed COV abort until after adoption")
 menuitems = read("src/ui/menuitems.cpp")
 sq_fn = menuitems[menuitems.index("void itemExecSquare("):]
 sq_fn = sq_fn[:sq_fn.index("\n}\n") + 3]
@@ -93,6 +100,8 @@ for rel, hist_call, mmce_call in (
 osd = read("src/core/OSDHistory.cpp")
 if "mcSync(MC_WAIT" in osd or "mcSync(MC_NOWAIT" not in osd or "-ETIMEDOUT" not in osd:
     failures.append("OSDHistory.cpp: AddHistoryRecord must bound mcSync with MC_NOWAIT and return -ETIMEDOUT on stall")
+if "static int mcType, format;" not in osd:
+    failures.append("OSDHistory.cpp: mcGetInfo output variables must be static so late replies cannot corrupt stack")
 
 # 8. Info screen drawArtHud offset avoids overlapping Run/Back hints.
 overlay = read("src/ui/guioverlay.cpp")

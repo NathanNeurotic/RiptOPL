@@ -606,7 +606,7 @@ int cacheAbortMmceImageLoadsTimed(int waitTicks)
     return !sio2Active;
 }
 
-static void artAbortStaleInFlight(unsigned int keepFocusEpoch, int forceCov)
+static void artAbortStaleInFlight(unsigned int keepFocusEpoch, int forceCov, int allowTimedCov)
 {
     if (!gArtW.running)
         return;
@@ -617,7 +617,7 @@ static void artAbortStaleInFlight(unsigned int keepFocusEpoch, int forceCov)
         const char *suffix = cur->cache->suffix();
         const bool isCov = suffix != NULL && strcmp(suffix, "COV") == 0;
         if (!isCov || forceCov ||
-            (sArtLoadStartValid && (unsigned int)(clock() - sArtLoadStart) >= ART_STALE_COV_ABORT_US))
+            (allowTimedCov && sArtLoadStartValid && (unsigned int)(clock() - sArtLoadStart) >= ART_STALE_COV_ABORT_US))
             cur->abortRequested = 1;
     }
     EIntr();
@@ -625,7 +625,7 @@ static void artAbortStaleInFlight(unsigned int keepFocusEpoch, int forceCov)
 
 void cacheAbortStaleFocusArt(void)
 {
-    artAbortStaleInFlight(gArtW.focusEpoch, 1);
+    artAbortStaleInFlight(gArtW.focusEpoch, 1, 1);
 }
 
 void cachePruneStaleFocusArt(unsigned int keepFocusEpoch)
@@ -635,7 +635,9 @@ void cachePruneStaleFocusArt(unsigned int keepFocusEpoch)
     if (!gArtW.running)
         return;
 
-    artAbortStaleInFlight(keepFocusEpoch, 0);
+    // Defer timed COV cancellation to cacheTickArt() so a newly selected neighbor cover
+    // is adopted into keepFocusEpoch first instead of aborting its own running read.
+    artAbortStaleInFlight(keepFocusEpoch, 0, 0);
 
     chain = gArtQ.detachAll();
     while (chain) {
@@ -668,6 +670,12 @@ static void cacheLoadImage(load_image_request_t *req)
     // Safeguards...
     if (!req)
         return;
+
+    struct ArtBusyGuard
+    {
+        ArtBusyGuard() { gArtWorkerBusy = 1; }
+        ~ArtBusyGuard() { gArtWorkerBusy = 0; }
+    } busyGuard;
 
     // TEARDOWN. OPL is on its way out, and this cover is for a menu guiEnd() is about to destroy --
     // reading it would spend a device access and a PNG decode on a texture nobody will ever draw.
@@ -970,6 +978,7 @@ static void cacheArtWorkerThread(void *arg)
         }
     }
 
+    gArtWorkerBusy = 0;
     gArtW.running = 0;
     ExitDeleteThread();
 }
@@ -987,6 +996,7 @@ void cacheInit()
 
     gArtW.terminate = 0;
     gArtW.shutdownAbandoned = 0;
+    gArtWorkerBusy = 0;
     gArtQ.reset();
     gArtW.focusEpoch = 1;
     gArtW.focusList = NULL;
@@ -1028,7 +1038,7 @@ void cacheTickArt(void)
 
     // (2) Abort any stale cover that crossed the slow-read grace window after the user stopped
     // scrolling, so a multi-second USB transfer for a scrolled-past game cannot stall the selection.
-    artAbortStaleInFlight(gArtW.focusEpoch, 0);
+    artAbortStaleInFlight(gArtW.focusEpoch, 0, 1);
 
     // (3) Lost-wakeup net. Work queued and nothing running means the worker is asleep and a wakeup
     // went missing -- one WakeupThread per frame costs nothing and makes the whole class of "art

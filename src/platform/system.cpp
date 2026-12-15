@@ -1384,6 +1384,18 @@ int sysAddHistoryRecord(const char *filename)
     // watches for the card's switch. A failed write costs this launch its history record, not the game.
     if (gArtAbandoned)
         return 0;
+    // Wait briefly if the art worker is inside a device read (may hold the shared fileXio RPC channel).
+    // If it stays busy past the cap, skip the optional mc0: write and suppress the late post-deinit retry
+    // so a wedged art read cannot stall launch before deinit() can abandon the worker.
+    if (gArtWorkerBusy) {
+        int waitMs = 500;
+        while (gArtWorkerBusy && waitMs-- > 0)
+            DelayThread(1000);
+        if (gArtWorkerBusy) {
+            snprintf(sysHistoryRecorded, sizeof(sysHistoryRecorded), "%s", filename);
+            return 0;
+        }
+    }
     AddHistoryRecordUsingFullPath(filename);
     snprintf(sysHistoryRecorded, sizeof(sysHistoryRecorded), "%s", filename);
     return 1;
@@ -1810,7 +1822,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 
     // PS2LOGO Caller, based on l_oliveira & SP193 tips
     // Don't call LoadExecPS2 here because it will wipe all memory above the EE core, making it impossible to pass data via pointers.
-    if (EnablePS2Logo) { // Not all roms have PS2LOGO
+    if (EnablePS2Logo && !gArtAbandoned) { // Not all roms have PS2LOGO; skip open while abandoned art worker holds fileXio
         int fd = 0;
         if ((fd = open("rom0:PS2LOGO", O_RDONLY)) >= 0) {
             close(fd);
