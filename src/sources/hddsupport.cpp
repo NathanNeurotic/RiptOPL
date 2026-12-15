@@ -3080,6 +3080,7 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
 
     // MMCE cross-device game-id (#261): push the HDL disc id to a present MMCE card before the HDD
     // teardown (self-probes mmce0/mmce1; no-ops if no card / feature off). Read `game` before deinit.
+    sysAddHistoryRecord(filename);
     mmceSendGameID(game->startup, NULL, 0);
 
     if (gAutoLaunchGame == NULL) {

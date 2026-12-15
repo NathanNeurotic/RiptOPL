@@ -74,8 +74,27 @@ if "BGM_IO_YIELD_MIN_CHUNKS" not in io_fn or "DelayThread(BGM_IO_YIELD_US);" not
     failures.append("bgm.cpp: ioThreadMain must yield briefly between prio-31 refill chunks when art/IO is pending")
 if "gBgmInRead = 1;" in io_fn:
     failures.append("bgm.cpp: gBgmInRead must wrap actual file I/O callbacks, not the entire ov_read CPU loop")
+if "cacheHasPendingArt" in bgm:
+    failures.append("bgm.cpp: must not call cacheHasPendingArt() directly (upward bgm->artload coupling)")
 
-# 7. Info screen drawArtHud offset avoids overlapping Run/Back hints.
+# 7. Native launch paths write OSD history before mmceSendGameID()/deinit(), and OSDHistory bounds mcSync.
+for rel, hist_call, mmce_call in (
+    ("src/sources/bdmlaunch.cpp", "sysAddHistoryRecord(filename);", "mmceSendGameID(game->startup, NULL, 0)"),
+    ("src/sources/ethsupport.cpp", "sysAddHistoryRecord(filename);", "mmceSendGameID(game->startup, NULL, 0)"),
+    ("src/sources/hddsupport.cpp", "sysAddHistoryRecord(filename);", "mmceSendGameID(game->startup, NULL, 0)"),
+    ("src/sources/udpfssupport.cpp", "sysAddHistoryRecord(filename);", "mmceSendGameID(game->startup, NULL, vmcMask)"),
+    ("src/sources/httpsupport.cpp", "sysAddHistoryRecord(filename);", "mmceSendGameID(startup, NULL, 0)"),
+    ("src/sources/discsupport.cpp", "sysAddHistoryRecord(startup);", "mmceSendGameID(startup, NULL, 0)"),
+    ("src/platform/sysdisc.cpp", "sysAddHistoryRecord(gameid);", "mmceSendGameID(gameid, NULL, 0)"),
+):
+    src = read(rel)
+    if hist_call not in src or mmce_call not in src or src.index(hist_call) > src.index(mmce_call):
+        failures.append(f"{rel}: must call {hist_call} before {mmce_call}")
+osd = read("src/core/OSDHistory.cpp")
+if "mcSync(MC_WAIT" in osd or "mcSync(MC_NOWAIT" not in osd or "-ETIMEDOUT" not in osd:
+    failures.append("OSDHistory.cpp: AddHistoryRecord must bound mcSync with MC_NOWAIT and return -ETIMEDOUT on stall")
+
+# 8. Info screen drawArtHud offset avoids overlapping Run/Back hints.
 overlay = read("src/ui/guioverlay.cpp")
 if "guiScreenInInfo() ? (gGuiScreenHeight - 76) : (gGuiScreenHeight - 48)" not in overlay:
     failures.append("guioverlay.cpp: drawArtHud must shift above the Info screen hint strip")

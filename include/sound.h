@@ -42,6 +42,7 @@ int isBgmPlaying(void);
 // Discretionary storage users (art, cosmetic metadata) should not START a new read while the
 // decoded BGM reserve is below its low-water mark. Always true when BGM is off/not yet primed.
 int bgmDiscretionaryIoAllowed(void);
+void bgmSetArtPending(int pending);
 void bgmMute(void);
 void bgmUnMute(void);
 

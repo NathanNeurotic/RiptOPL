@@ -9,11 +9,13 @@
 
 #include <errno.h>
 #include <kernel.h>
+#include <delaythread.h>
 #include <libcdvd.h>
 #include <limits.h>
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
 #include <sys/fcntl.h>
 #include <sys/unistd.h>
 #include <libmc.h>
@@ -150,10 +152,23 @@ static int AddHistoryRecord(const char *name)
     for (i = 0; i < 2; i++) {
         int mcType = 0, format = 0, cardResult = -EIO;
         // A newly inserted formatted card returns -1. Ignore stale outputs on RPC failure.
-        if (mcGetInfo(i, 0, &mcType, NULL, &format) == 0 &&
-            mcSync(MC_WAIT, NULL, &cardResult) == 1 && cardResult >= -1 &&
-            mcType == sceMcTypePS2 && format == MC_FORMATTED)
-            break;
+        // Poll with MC_NOWAIT under a 2 s cap: an unbounded wait never returns if mcserv/SIO2 stalls.
+        if (mcGetInfo(i, 0, &mcType, NULL, &format) == 0) {
+            const clock_t deadline = clock() + (clock_t)2000 * (CLOCKS_PER_SEC / 1000);
+            int syncState;
+            while ((syncState = mcSync(MC_NOWAIT, NULL, &cardResult)) == 0) {
+                if (clock() >= deadline) {
+                    syncState = -2;
+                    break;
+                }
+                DelayThread(5 * 1000);
+            }
+            if (syncState == 1 && cardResult >= -1 &&
+                mcType == sceMcTypePS2 && format == MC_FORMATTED)
+                break;
+            if (syncState == -2)
+                return -ETIMEDOUT;
+        }
     }
     if (i == 2)
         return -1;

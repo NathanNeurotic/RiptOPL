@@ -1093,6 +1093,10 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     // send reports "switched but settle NOT confirmed" (-1), re-probe the exact slot it targeted for
     // up to 5 s; on expiry, warn and LAUNCH ANYWAY (the gate mitigates, never blocks -- and other
     // BDM transports don't share SIO2, so only the SDC leg pays it).
+    // Write OSD play history while the boot card is still mounted and before deinit tears down pads/mounts.
+    // Running it in sysLaunchLoaderElf after mmceSendGameID hits an MMCE card mid-swap and can hang on teal.
+    sysAddHistoryRecord(filename);
+
     if (mmceSendGameID(game->startup, NULL, 0) < 0 && bdmDriverIsMx4sio(bdmCurrentDriver)) {
         if (mmceGameIdSettle(5000) < 0 && !gAutoLaunchBDMGame)
             host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);

@@ -88,6 +88,7 @@ volatile unsigned char bgmThreadRunning, bgmIoThreadRunning;
 
 // Nonzero while bgmIoThread may be inside a device read. Read by the art worst-open latch.
 volatile int gBgmInRead = 0;
+static volatile int gBgmArtPending = 0;
 
 void BgmPlayer::adjustBufferedChunks(int delta)
 {
@@ -301,7 +302,7 @@ void BgmPlayer::ioThreadMain(void *arg)
             ioLowPrio_ = 1;
             ChangeThreadPriority(ioThreadId_, BGM_IO_CUSHION_PRIO);
         } else if (!ioLowPrio_ && bufferedChunks_ >= BGM_IO_YIELD_MIN_CHUNKS &&
-                   (cacheHasPendingArt() || ioHasPendingRequests())) {
+                   (gBgmArtPending || ioHasPendingRequests())) {
             // While refilling at priority 31 (above ioman 32 and art 34), yield a short slice once
             // a safe audio cushion is buffered so Vorbis synthesis does not starve art PNG decode.
             DelayThread(BGM_IO_YIELD_US);
@@ -1008,6 +1009,11 @@ void bgmUnMute(void)
 int bgmDiscretionaryIoAllowed(void)
 {
     return gBgm.discretionaryIoAllowed();
+}
+
+void bgmSetArtPending(int pending)
+{
+    gBgmArtPending = pending ? 1 : 0;
 }
 
 // Serialises gBgm.start()/stop() between the GUI thread (bgmStart/bgmStop) and the IO worker

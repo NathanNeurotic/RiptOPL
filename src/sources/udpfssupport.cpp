@@ -1105,6 +1105,7 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
     }
 
     // MMCE cross-device game-id (#261), before deinit frees `game`; slots with a VMC keep their card.
+    sysAddHistoryRecord(filename);
     mmceSendGameID(game->startup, NULL, vmcMask);
 
     // UdpfsSource::cleanUp leaves the udpfs_ioman chain (and with it the open ISO) alone.

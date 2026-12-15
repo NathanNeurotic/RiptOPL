@@ -1792,6 +1792,7 @@ void EthSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
 
     if (configGetStrCopy(configSet, CONFIG_ITEM_ALTSTARTUP, filename, sizeof(filename)) == 0)
         strcpy(filename, game->startup);
+    sysAddHistoryRecord(filename);
     // MMCE cross-device game-id (#261): push the disc id to a present MMCE card before the SMB teardown
     // (self-probes mmce0/mmce1; no-ops if no card / feature off). Read `game` before deinit frees it.
     mmceSendGameID(game->startup, NULL, 0);     // the OPL-core leg: nothing to protect, no -mc args

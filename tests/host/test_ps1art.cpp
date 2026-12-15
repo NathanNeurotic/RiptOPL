@@ -51,6 +51,7 @@ int hddGetArtArchivePath(item_list_t *, char *, int) { return 0; }
 static int gMx4sio; // the BDM page is an MX4SIO card
 int bdmModeIsSIO2(int) { return gMx4sio; }
 int bgmDiscretionaryIoAllowed(void) { return 1; }
+void bgmSetArtPending(int) {}
 static char gFocusMusic[256]; // the track named for the highlighted row, "" for the theme music
 void bgmFocusGame(const char *path, const char *) { snprintf(gFocusMusic, sizeof(gFocusMusic), "%s", path != NULL ? path : ""); }
 int getKeyPressed(int) { return 0; }

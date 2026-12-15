@@ -420,6 +420,7 @@ void cacheDropQueuedArt(void)
 
 void cacheWakeArtWorker(void)
 {
+    bgmSetArtPending(cacheHasPendingArt());
     gArtW.wake();
 }
 
@@ -458,6 +459,7 @@ static void artReleaseRequest(load_image_request_t *req, int completed)
     EIntr();
 
     gArtQ.release(req);
+    bgmSetArtPending(cacheHasPendingArt());
 
     if (req->cache)
         req->cache->requestFinished();
@@ -496,6 +498,7 @@ void cacheShutdownArtLoads(void)
 
     drop = gArtQ.detachAll();
     artFreeChain(drop);
+    bgmSetArtPending(cacheHasPendingArt());
 
     cacheWakeArtWorker(); // so a sleeping worker leaves SleepThread and observes the latch
 }
@@ -524,6 +527,7 @@ int cacheCancelPendingImageLoadsTimed(int waitTicks)
 
     drop = gArtQ.detachAll();
     artFreeChain(drop);
+    bgmSetArtPending(cacheHasPendingArt());
     cacheWakeArtWorker();
 
     while (waitTicks != 0) {
@@ -851,6 +855,7 @@ static void cacheLoadImage(load_image_request_t *req)
     if (gArtW.shutdownAbandoned) {
         texFree(&staged);
         gArtQ.release(req);
+        bgmSetArtPending(cacheHasPendingArt());
         gArtW.dropped++;
         free(req);
         gArtW.terminate = 1;
@@ -1029,6 +1034,7 @@ void cacheTickArt(void)
     // went missing -- one WakeupThread per frame costs nothing and makes the whole class of "art
     // silently stopped forever" impossible. It also re-arms the queue the instant a held direction
     // is released, without waiting for the next enqueue.
+    bgmSetArtPending(cacheHasPendingArt());
     if (gArtW.running && gArtQ.queued() > 0 && gArtQ.active() == 0)
         cacheWakeArtWorker();
 }
