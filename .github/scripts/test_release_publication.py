@@ -218,7 +218,7 @@ class PublicationTests(unittest.TestCase):
     def test_gh_retries_transient_failures_then_gives_up(self):
         calls = []
 
-        def flaky(command, text):
+        def flaky(command, text, **kwargs):
             calls.append(command)
             if len(calls) < 3:
                 raise subprocess.CalledProcessError(1, command)
@@ -232,6 +232,51 @@ class PublicationTests(unittest.TestCase):
         with patch.object(publisher.subprocess, "check_output", side_effect=subprocess.CalledProcessError(1, "gh")), \
                 patch.object(publisher.time, "sleep"), self.assertRaises(subprocess.CalledProcessError):
             publisher.gh("release", "upload", "rolling-ra", "x")
+
+    def test_gh_waits_out_a_used_up_api_quota(self):
+        # Two rolling-lite publications in one hour spend the job token's quota. gh then answers
+        # "rate limit exceeded" (and "release not found" for lookups) until the quota resets, which
+        # the short retries never reach: wait for the reset, without spending a retry on it.
+        calls, sleeps = [], []
+
+        def limited(command, text, **kwargs):
+            calls.append(command)
+            if len(calls) == 1:
+                raise subprocess.CalledProcessError(1, command, stderr="HTTP 403: API rate limit exceeded for installation")
+            if len(calls) == 2:
+                raise subprocess.CalledProcessError(1, command, stderr="release not found")
+            return "ok\n"
+
+        quota = [0, 0]
+
+        def rate_limit(command, capture_output, text):
+            self.assertEqual(command, ["gh", "api", "rate_limit"])
+            return subprocess.CompletedProcess(command, 0, json.dumps(
+                {"resources": {"core": {"remaining": quota.pop(0), "reset": 1000 + 600}}}), "")
+
+        with patch.object(publisher.subprocess, "check_output", side_effect=limited), \
+                patch.object(publisher.subprocess, "run", side_effect=rate_limit), \
+                patch.object(publisher.time, "time", return_value=1000), \
+                patch.object(publisher.time, "sleep", side_effect=sleeps.append):
+            self.assertEqual(publisher.gh("release", "view", "rolling-lite"), "ok")
+        self.assertEqual(sleeps, [610, 610])
+        self.assertEqual(quota, [])
+
+        # A failure while quota remains is an ordinary transient one; a --clobber upload (retry=False)
+        # is never re-issued here, whatever the error, since its caller verifies the remote first.
+        sleeps.clear()
+        with patch.object(publisher.subprocess, "check_output",
+                          side_effect=[subprocess.CalledProcessError(1, "gh", stderr="release not found"), "ok"]), \
+                patch.object(publisher.subprocess, "run", return_value=subprocess.CompletedProcess(
+                    [], 0, json.dumps({"resources": {"core": {"remaining": 5, "reset": 0}}}), "")), \
+                patch.object(publisher.time, "sleep", side_effect=sleeps.append):
+            self.assertEqual(publisher.gh("release", "view", "rolling-lite"), "ok")
+        self.assertEqual(sleeps, [publisher.RETRY_DELAYS[0]])
+        with patch.object(publisher.subprocess, "check_output",
+                          side_effect=subprocess.CalledProcessError(1, "gh", stderr="API rate limit exceeded")), \
+                patch.object(publisher.subprocess, "run") as run, self.assertRaises(subprocess.CalledProcessError):
+            publisher.gh("release", "upload", "rolling-lite", "--clobber", "x", retry=False)
+        run.assert_not_called()
 
     def release(self, folder, names):
         assets = []
@@ -261,9 +306,9 @@ class PublicationTests(unittest.TestCase):
                 if args[:2] == ("release", "view"):
                     return json.dumps(dict(id=1, assets=list(remote.values())))
                 if args[:2] == ("release", "download"):
-                    name = args[args.index("--pattern") + 1]
-                    downloads.append(name)
-                    (Path(args[args.index("--dir") + 1]) / name).write_bytes(names[name])
+                    downloads.append([args[i + 1] for i, arg in enumerate(args) if arg == "--pattern"])
+                    for name in downloads[-1]:
+                        (Path(args[args.index("--dir") + 1]) / name).write_bytes(names[name])
                 elif args[:2] == ("release", "upload"):
                     self.assertEqual(len(args[args.index("--clobber") + 1:]), 1)
                     file = Path(args[-1])
@@ -275,7 +320,7 @@ class PublicationTests(unittest.TestCase):
                 publisher.upload_verified("owner/repo", "rolling-ra", "a" * 40,
                                           "RA", Path("notes"), assets, True)
             self.assertEqual(uploads, ["new.zip", "changed.txt"])
-            self.assertEqual(downloads, ["changed.txt"])
+            self.assertEqual(downloads, [["changed.txt"]])
             self.assertNotIn("unchanged.txt", uploads)
 
     def test_successful_remote_upload_after_http_error_is_verified_not_redeleted(self):
@@ -386,7 +431,9 @@ class PublicationTests(unittest.TestCase):
                                                     "digest": "sha256:" + hashlib.sha256(b"old").hexdigest()},
                                                    {"name": "old.txt"}]))
                 if args[:2] == ("release", "download"):
-                    (Path(args[args.index("--dir") + 1]) / args[args.index("--pattern") + 1]).write_bytes(b"old")
+                    for i, arg in enumerate(args):
+                        if arg == "--pattern":
+                            (Path(args[args.index("--dir") + 1]) / args[i + 1]).write_bytes(b"old")
                 elif args[:2] == ("release", "upload") and str(folder) in args[-1]:
                     raise subprocess.CalledProcessError(1, "gh")
                 return ""
