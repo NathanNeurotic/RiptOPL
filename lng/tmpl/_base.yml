@@ -3205,3 +3205,8 @@ gui_strings:
 - comment: Manage Hidden Games, when memory ran out while listing the games. Those listed are shown; saving leaves the others as they are.
   label: HIDDEN_LIST_NO_MEMORY
   string: "There is not enough memory to list every game, so some are left out of this list. Saving changes only the games it shows."
+- comment: Date and Time row, default off. Set from Internet once at every start, in the background.
+  label: DATE_TIME_AUTO
+  string: Set at Startup
+- label: HINT_DATE_TIME_AUTO
+  string: "Sets the console's clock from the Internet each time RiptOPL starts, in the background. Not with UDPBD or UDPFS."

@@ -255,6 +255,7 @@ extern int gExitMenu;
 #define CLOCK_ZONE_CONSOLE 0x7FFF
 extern int gClockZone;
 extern int gClockSummer;
+extern int gClockSync;       // Date and Time > Set at Startup: set the clock from the Internet once per start; default off
 extern int gCrtFilter;       // Interface > CRT Filter: scanlines over the menu only (never games); default off
 #define SHOW_CLOCK_SECONDS 2 // gShowClock: 0 off, 1 on, 2 on with seconds
 extern int gShowTemperature; // Interface > Console Temperature: TemperatureText and the Start menu; default off

@@ -36,14 +36,17 @@ int netGetResidentProtocol(void);
 // Bring the stack up WITHOUT applying the network configuration. Only for a protocol that applies
 // it later as part of its own connect sequence, which is what SMB does. Everything else wants
 // netLoadInitModules().
-int netEnsureModules(int protocol); // SMB or NFS: the protocol the stack is resident for
+// SMB or NFS: the protocol the stack is resident for. NET_PROTO_OFF: for none (clocksync.cpp). The stack then
+// keeps the NIC from UDPBD and UDPFS like any other, until the first real protocol takes it over.
+int netEnsureModules(int protocol);
 
 // 1 once the stack is resident, whichever protocol asked for it. This is the interlock predicate:
 // UDPBD and the UDPFS filesystem must not load on top of it. It says nothing about whether any
 // share, server or session is reachable.
 int netGetModulesLoaded(void);
 
-// A partial load still owns the NIC but must never be used for TCP/IP RPC.
+// A partial load still owns the NIC but must never be used for TCP/IP RPC. 0 also while the stack is there for no
+// protocol: its address may not be the saved one, so a client brings the network up as if nothing was loaded.
 int netGetTcpipReady(void);
 
 // 1 while the stack is resident and the Ethernet link is up. A cheap check, no waiting.
@@ -56,6 +59,11 @@ void netDeinitModules(void (*protocolTeardown)(void));
 
 // Re-apply the current network configuration to a stack that is already up.
 int netApplyConfig(int waitSeconds = 30);
+
+// One step towards a link and an address, without waiting and without touching gNetworkStartup or the saved
+// settings: 1 when both are there, 0 to ask again later. With lease set the address comes from the router (DHCP)
+// in place of the saved one: only while the stack is there for no protocol, -1 otherwise.
+int netPollConfig(int lease);
 
 // Cached-if-down copy of the live address. Returns <0 when the stack is not loaded, in which case
 // the outputs hold the last values read before teardown.
@@ -88,6 +96,7 @@ public:
     void deinitModules(void (*protocolTeardown)(void));
     int loadInitModules(int protocol, int waitSeconds);
     int ensureModules(int protocol);
+    int pollConfig(bool lease);
     int getConfig(u8 *ip_address, u8 *netmask, u8 *gateway);
     int dhcpStatus();
     int linkUp();
@@ -103,7 +112,7 @@ private:
     int readNetConfig();
     int applyNetifConfig();
     int netifLinkStatus();
-    int applyIpConfig();
+    int applyIpConfig(int useDhcp = ps2_ip_use_dhcp);
 
     bool startStack();
 

@@ -977,6 +977,11 @@ struct UIItem diaDateTimeConfig[] = {
     {UI_BREAK},
 
 #if LITE_HAS_TCPIP
+    {UI_LABEL, DATETIME_AUTO_LBL, 1, 1, -1, -40, 0, {.label = {NULL, _STR_DATE_TIME_AUTO}}},
+    {UI_SPACER},
+    {UI_BOOL, DATETIME_AUTO, 1, 1, _STR_HINT_DATE_TIME_AUTO, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
     {UI_BUTTON, DATETIME_SYNC, 1, 1, _STR_HINT_DATE_TIME_SYNC, 0, 0, {.label = {NULL, _STR_DATE_TIME_SYNC}}},
     {UI_BREAK},
 #endif

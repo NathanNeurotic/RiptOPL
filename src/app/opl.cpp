@@ -41,6 +41,7 @@
 #include "include/ethsupport.h"
 #include "include/udpfssupport.h"
 #include "include/httpsupport.h"
+#include "include/clocksync.h"
 #include "include/hddsupport.h"
 #include "include/appsupport.h"
 #include "include/favsupport.h"
@@ -328,6 +329,7 @@ char gExitPath[256];
 int gExitMenu; // EXIT_MENU_*: where the main menu's Exit goes
 int gClockZone = CLOCK_ZONE_CONSOLE;
 int gClockSummer;
+int gClockSync;
 int gShowClock;
 int gShowTemperature;
 int gCrtFilter;
@@ -646,6 +648,7 @@ void deinitAllSupport(int exception, int modeSelected)
 #ifdef RETROACHIEVEMENTS
     raNetPadMenuStop(); // the menu's network gamepad lets go of its socket before any teardown
 #endif
+    clockSyncStop(); // Set at Startup: end it, and take down a network that only it uses
     for (int i = 0; i < MODE_COUNT; i++) {
         if (list_support[i].support != NULL)
             moduleCleanup(&list_support[i], exception, modeSelected);
@@ -1488,6 +1491,7 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     else
         unloadPads();
 
+    clockSyncStop(); // as in deinitAllSupport
     for (int i = 0; i < MODE_COUNT; i++) {
         if (list_support[i].support != NULL) {
             int spared = (modeSelected2 >= 0 && list_support[i].support->mode == modeSelected2);
@@ -2379,6 +2383,7 @@ int main(int argc, char *argv[])
 #ifdef RETROACHIEVEMENTS
     raNetPadMenuStart(); // only with the experimental network gamepad on; queued behind deferredInit
 #endif
+    clockSyncStart(&guiClockWriteUtc); // Date and Time > Set at Startup, off by default; queued the same way
 
     guiIntroLoop();
     diagLog("boot: the menu is up; settings from %s", configGetDir());
