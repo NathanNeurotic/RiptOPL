@@ -46,3 +46,5 @@ LOCAL CHANGES vs upstream (re-apply after re-vendoring):
 Local IP-conflict telemetry ported from Open-PS2-Loader #922 (0a1a593a): import arp_ip_conflict
 in slot 7 and answer devctl 0x55460001 without network traffic or the UDPFS lock.
 The C++ loader queues a one-shot GUI warning. Keep this change when re-vendoring.
+Local server query: devctl 0x55460002 answers the connected server's address (udpfs_core_server_ip in
+../udpfs_shared/src), which the loader compares with POPSTARTER's UDPFSCONFIG.DAT. Keep it when re-vendoring.

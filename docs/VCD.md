@@ -438,6 +438,21 @@ are already equipped. Missing optional source files create no config files. New
 files go to the card holding POPSTARTER, or the first available card. Inputs over
 the upstream 120-byte limit are refused rather than truncated.
 
+RiptOPL then compares the card's files with the network it is on itself. If the card's PS2 address is on
+another network, or a file cannot be used, the driver would not find the server and POPSTARTER would stop at
+"No POPS directory". uLaunchELF also writes `SYS-CONF/IPCONFIG.DAT`, so a card can hold such an
+address without anyone having set it for POPSTARTER. RiptOPL asks whether to use its own PS2 address, netmask
+and gateway instead. **Yes** rewrites both files (a wrong server address becomes the server RiptOPL is
+connected to, or discovery if that is not known; other programs that read `SYS-CONF/IPCONFIG.DAT` get the new
+address too). **No** starts the game with the files as they are.
+
+RiptOPL also compares the server in `UDPFSCONFIG.DAT` with the server it is connected to, as the driver accepts an
+answer only from the address in that file. If they differ it asks whether to use its own server; **Yes** changes the
+server and keeps the card's PS2 address. A card without a server address uses discovery and is not asked about.
+
+The addresses found go to RiptOPL's log in memory, which is lost once POPSTARTER starts: Save Diagnostics can put
+them in `DIAG.TXT` only if the launch stops before that and returns to the menu.
+
 The driver looks up each config at `mc0:/SYS-CONF/`, then `mc1:/SYS-CONF/`.
 Without configuration it uses PS2 `192.168.1.10/24` and server discovery. The
 server must be on the PS2's subnet: the driver does not route through the gateway.

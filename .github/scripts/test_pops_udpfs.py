@@ -26,7 +26,9 @@ pieces = '\n'.join(function(s) for s in (
     'static int vcdUdpfsParseQuad(', 'static int vcdPopsUdpfsConfigPath(',
     'static int vcdWritePopsUdpfsFile(', 'int vcdInstallPopsUdpfsNet(',
     'int vcdReadPopsUdpfsNet(', 'int vcdWritePopsUdpfsNet(',
+    'static int vcdPopsUdpfsNetMismatch(', 'int vcdConfirmPopsUdpfsNet(',
 ))
+net_enum = next(line for line in source.splitlines(True) if line.startswith('enum { VCD_UDPFS_NET_OK'))
 HARNESS = r'''
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,6 +44,14 @@ HARNESS = r'''
 #define MAX_BDM_DEVICES 10
 #define BDM_TYPE_USB 7
 #define LOG(...) ((void)0)
+static char logged[4][300];static int logs;
+#define diagLog(...) snprintf(logged[logs++%4],300,__VA_ARGS__)
+enum { _STR_POPS_UDPFS_NET_MISMATCH=1, _STR_POPS_UDPFS_NET_ERR_IO, _STR_POPS_UDPFS_SERVER_MISMATCH };
+static const char *_l(int id){return id==_STR_POPS_UDPFS_NET_MISMATCH?"card %d.%d.%d.%d, RiptOPL %d.%d.%d.%d":id==_STR_POPS_UDPFS_SERVER_MISMATCH?"server card %d.%d.%d.%d, RiptOPL %d.%d.%d.%d":"write failed";}
+static int asked, said, answer;static char shown[512];
+namespace host { struct Ui { int msgBox(const char *text,int question,void*){
+ snprintf(shown,sizeof(shown),"%s",text);if(question){++asked;return answer;}++said;return 1;} };
+ static Ui &ui(){static Ui u;return u;} }
 static int refuseWrite;
 static int writes, failWrite, failRestore, noSpace, corruptWrite, mc0Absent, mc1Absent, mc1EnxioAbsent, mkdirDeny, mc0RootFail, transientMc0Enxio, mc0ProbeTries;
 static const char *deny;
@@ -209,12 +219,62 @@ int main(void) {
  unlink(srv0);transientMc0Enxio=1;mc0ProbeTries=0;
  CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(srv0,srv));
  transientMc0Enxio=0;mc1EnxioAbsent=0;
+ // The launch check (#815): the card's files against the network RiptOPL is on.
+ const int live[4]={10,13,24,35},mask[4]={255,255,255,0},gw[4]={10,13,24,1},none[4]={0,0,0,0};
+ const int unknown[4]={0,0,0,0};
+ #define CARD(i,s) do{unlink(ip0);unlink(srv0);unlink(ip1);unlink(srv1);if(i)put(ip0,i);if(s)put(srv0,s);writes=asked=said=answer=0;}while(0)
+ const char *good="10.13.24.35 255.255.255.0 10.13.24.1",*fixedIp="10.13.24.35 255.255.255.0 10.13.24.1\n";
+ CARD(good,"10.13.24.200");                                  // right: no question, nothing written
+ CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,unknown)==1 && !asked && !writes);
+ CARD("10.13.24.77 255.255.255.0 10.13.24.1","10.13.24.200"); // another address on this network is the user's choice
+ CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,unknown)==1 && !asked && !writes);
+ CARD("192.168.1.10 255.255.255.0 192.168.1.1","192.168.1.11"); // the shipped examples, unedited
+ answer=1;CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,unknown)==1 && asked==1 && !said);
+ CHECK(!strcmp(shown,"card 192.168.1.10, RiptOPL 10.13.24.35"));
+ CHECK(equals(ip0,fixedIp) && equals(srv0,""));               // a server on the other network becomes discovery
+ asked=0;CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,unknown)==1 && !asked); // and it is not asked again
+ CARD("192.168.0.10 255.255.255.0 192.168.0.1","10.13.24.200"); // another program's IPCONFIG.DAT, the right server
+ answer=1;CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,unknown)==1 && asked==1 && equals(ip0,fixedIp) && equals(srv0,"10.13.24.200\n"));
+ CARD(NULL,NULL);                                             // no files: the driver's own 192.168.1.10
+ answer=1;CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,unknown)==1 && asked==1 && equals(ip0,fixedIp));
+ CARD("not an address","10.13.24.200");
+ answer=1;CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,unknown)==1 && asked==1 && equals(ip0,fixedIp));
+ CARD("192.168.1.10 255.255.255.0 192.168.1.1","192.168.1.11"); // No: the launch goes on, the files stay
+ CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,unknown)==1 && asked==1 && !writes && equals(srv0,"192.168.1.11"));
+ answer=1;noSpace=1;CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,unknown)==0 && said==1);noSpace=0; // a failed write stops it
+ CHECK(equals(srv0,"192.168.1.11"));
+ asked=0;CHECK(vcdConfirmPopsUdpfsNet(none,none,none,none)==1 && !asked); // RiptOPL has no usable address to offer
+ logs=0;CARD(NULL,"10.13.24.200");(void)vcdConfirmPopsUdpfsNet(live,mask,gw,unknown);
+ CHECK(strstr(logged[0],"IPCONFIG.DAT missing PS2 192.168.1.10") && strstr(logged[0],"UDPFSCONFIG.DAT present server 10.13.24.200"));
+ // The server RiptOPL is connected to against the one on the card: the driver takes an answer from that address only.
+ const int server[4]={10,13,24,200};
+ CARD(good,"10.13.24.200");
+ CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,server)==1 && !asked && !writes);
+ CARD(good,NULL);                                             // discovery finds it
+ CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,server)==1 && !asked && !writes);
+ CARD(good,"10.13.24.100");                                   // the right network, another address
+ CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,unknown)==1 && !asked); // not connected: nothing to compare with
+ CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,server)==1 && asked==1 && !writes && equals(srv0,"10.13.24.100")); // No
+ CHECK(!strcmp(shown,"server card 10.13.24.100, RiptOPL 10.13.24.200"));
+ asked=0;answer=1;CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,server)==1 && asked==1 && equals(srv0,"10.13.24.200\n"));
+ asked=0;CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,server)==1 && !asked);
+ CARD("10.13.24.77 255.255.255.0 10.13.24.1","10.13.24.100");  // the PS2 address the user chose stays
+ answer=1;CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,server)==1 && asked==1);
+ CHECK(equals(ip0,"10.13.24.77 255.255.255.0 10.13.24.1\n") && equals(srv0,"10.13.24.200\n"));
+ CARD(good,"192.168.1.11");                                   // a server on another network, the PS2 address right
+ answer=1;CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,server)==1 && asked==1 && equals(srv0,"10.13.24.200\n"));
+ CHECK(!strcmp(shown,"server card 192.168.1.11, RiptOPL 10.13.24.200"));
+ CARD("192.168.1.10 255.255.255.0 192.168.1.1","192.168.1.11"); // both wrong: one question, both corrected
+ answer=1;CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,server)==1 && asked==1 && equals(ip0,fixedIp) && equals(srv0,"10.13.24.200\n"));
+ CHECK(!strcmp(shown,"card 192.168.1.10, RiptOPL 10.13.24.35"));
+ logs=0;CARD(good,"10.13.24.200");(void)vcdConfirmPopsUdpfsNet(live,mask,gw,server);
+ CHECK(strstr(logged[0],"RiptOPL PS2 10.13.24.35, server 10.13.24.200"));
  printf("POPS UDPFS: %d population, precedence, config and rollback checks passed\n",checks);return 0;
 }
 '''
 with tempfile.TemporaryDirectory(dir=ROOT / 'build') as temp:
     path = Path(temp)
-    (path / 'test.cpp').write_text(HARNESS.replace('@TYPE@', typedef).replace('@CODE@', pieces), encoding='utf-8')
+    (path / 'test.cpp').write_text(HARNESS.replace('@TYPE@', typedef).replace('@CODE@', net_enum + pieces), encoding='utf-8')
     exe = path / ('test.exe' if os.name == 'nt' else 'test')
     subprocess.run(['g++', '-std=c++17', '-Wall', '-Wextra', '-Werror', str(path/'test.cpp'), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], cwd=path, check=True)
@@ -225,6 +285,7 @@ assert 'GameSource::CAP_LAUNCH_VCD' in udpfs
 start = udpfs.index('void UdpfsSource::launchVcd(')
 launch = udpfs[start:udpfs.index('\n}', start) + 2]
 assert launch.index('vcdInstallPopsUdpfsNet(') < launch.index('vcdEquipBdmaFromPops(') < launch.index('sysLaunchPopstarter(')
+assert launch.index('vcdEquipBdmaFromPops(') < launch.index('vcdConfirmPopsUdpfsNet(ps2_ip, ps2_netmask, ps2_gateway, server)') < launch.index('deinitEx(')
 assert 'vcdInstallPopstarterMc(udpfsPrefix)' in launch and 'vcdConfirmCleanLaunch(udpfsPrefix)' in launch
 assert 'VCD_BDMA_UDPFS' in launch and 'VCD_PREFIX_MASS' in launch
 assert 'vcdEnsureBdmaForLaunch(' not in launch and 'usbRoot' not in launch

@@ -74,6 +74,19 @@ static ssize_t checkedWrite(int fd, const void *buf, size_t n)
 #include <errno.h>
 #include <fcntl.h>
 #include <string.h>
+/* On the console close() answers the IOP's own descriptor (2 or more) when it worked, and below 0 when it failed. */
+static int failClose;
+static int consoleClose(int fd)
+{
+    if (close(fd) < 0)
+        return -1;
+    if (failClose && --failClose == 0) {
+        errno = EIO;
+        return -1;
+    }
+    return 2;
+}
+#define close consoleClose
 static int denyBackup, cardWrites, transientEnxio, openChecks;
 static int cardOpen(const char *p, int flags, ...)
 {
@@ -248,6 +261,16 @@ int main(void)
         assert(diagLastSaveError(&stage) == 0 && stage == NULL);
     }
     transientEnxio = 0;
+    /* A close that does fail is an error, and the report that was there comes back whole (#814). */
+    {
+        const char *stage = NULL;
+        FILE *old = fopen("./OPL/DIAG.TXT", "wb");
+        assert(old && fputs("the report before", old) >= 0 && fclose(old) == 0);
+        failClose = 2; /* the backup's close works, the report's does not */
+        assert(!diagSave("mc0:/OPL", path, sizeof(path)));
+        assert(diagLastSaveError(&stage) == EIO && stage != NULL && !strcmp(stage, "close"));
+        assert(slurp("./OPL/DIAG.TXT", file, sizeof(file)) == 17 && !strcmp(file, "the report before"));
+    }
     remove("./OPL/DIAG.TXT");
 
     /* an unwritable folder: 0, and the path still says where */

@@ -27,6 +27,10 @@ static uint8_t g_write_rx_buf[sizeof(udpfs_msg_write_done_t)] __attribute__((ali
  */
 #ifdef FEATURE_UDPFS_IOMAN
 
+/* The server that answered the last discovery. The socket's own peer address is no substitute:
+ * a DISCOVERY broadcast by another PS2 overwrites it. */
+static uint32_t g_server_ip = 0;
+
 /* Buffers for send/recv - must be 4-byte aligned
  * TX: max OPEN_REQ(8) + path(256) + padding = 264 bytes
  * RX: max DREAD_REPLY(48) + name(256) + padding = 304 bytes
@@ -273,6 +277,10 @@ int udpfs_core_init(void)
             (udprdma_get_peer_ip(g_socket) >> 8) & 0xFF,
             (udprdma_get_peer_ip(g_socket) >> 0) & 0xFF);
 
+#ifdef FEATURE_UDPFS_IOMAN
+    g_server_ip = udprdma_get_peer_ip(g_socket);
+#endif
+
     M_DEBUG("UDPFS: ready\n");
     return 0;
 }
@@ -301,6 +309,11 @@ int udpfs_core_is_connected(void)
  * File system operations (IOMAN only)
  */
 #ifdef FEATURE_UDPFS_IOMAN
+
+uint32_t udpfs_core_server_ip(void)
+{
+    return udpfs_core_is_connected() ? g_server_ip : 0;
+}
 
 /*
  * Open file or directory

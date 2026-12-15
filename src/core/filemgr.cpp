@@ -32,7 +32,6 @@
 #include <sys/stat.h>
 
 #ifndef FILEMGR_HOST_TEST
-#include <ps2sdkapi.h> // lseek64
 #include <libmc.h>
 #include <delaythread.h>
 #define NEWLIB_PORT_AWARE
@@ -41,6 +40,7 @@
 #endif
 
 #include "include/filemgr.h"
+#include "include/seek64.h"
 
 #define FM_PATH 320
 #define FM_BUF  (64 * 1024)
@@ -69,14 +69,19 @@ static void fmPause(void)
 
 static long long fmSeekEnd(int fd)
 {
-#ifndef FILEMGR_HOST_TEST
-    long long size = lseek64(fd, 0, SEEK_END);
-    lseek64(fd, 0, SEEK_SET);
-#else
-    long long size = lseek(fd, 0, SEEK_END);
-    lseek(fd, 0, SEEK_SET);
-#endif
+    long long size = seekAny64(fd, 0, SEEK_END);
+    seekAny64(fd, 0, SEEK_SET);
     return size;
+}
+
+// The length by reading to the end, for a device that cannot seek there (mmceman answers 0 or less)
+static long long fmReadLength(int fd, unsigned char *buf)
+{
+    long long size = 0;
+    int r;
+    while ((r = read(fd, buf, FM_BUF)) > 0)
+        size += r;
+    return r < 0 ? -1 : size;
 }
 
 static int fmIsMc(const char *path)
@@ -387,6 +392,8 @@ static int fmCopyFile(const char *src, const char *dst, unsigned char *buf)
     if (in < 0)
         return fmFail(FM_ERR_READ);
     size = fmSeekEnd(in);
+    if (size == 0)
+        size = -1; // empty, or a device that cannot seek to the end: the read decides
     if (!fmRoomFor(dst, size)) {
         close(in);
         return fmFail(FM_ERR_WRITE);
@@ -445,6 +452,8 @@ static int fmCopyFile(const char *src, const char *dst, unsigned char *buf)
             chk = open(openedDst, O_RDONLY);
         }
         long long got = chk >= 0 ? fmSeekEnd(chk) : -1;
+        if (chk >= 0 && got <= 0)
+            got = fmReadLength(chk, buf);
         if (chk >= 0)
             close(chk);
         if (got < 0 || (unsigned long long)got != copied || (size >= 0 && copied != (unsigned long long)size)) {

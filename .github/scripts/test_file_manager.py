@@ -115,12 +115,45 @@ def check(cond, what):
         failures.append(what)
 
 
+# What the console's calls answer, on every build: close() and closedir() give back the IOP's own descriptor when they
+# worked, mcman (a memory card) has no 64-bit seek at all, and mmceman does not know SEEK_END.
+CONSOLE = r'''
+#include <unistd.h>
+#include <dirent.h>
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+static int consoleClose(int fd) { return close(fd) < 0 ? -1 : 2; }
+static int consoleClosedir(DIR *d) { return closedir(d) < 0 ? -1 : 2; }
+static int consoleOn(int fd, const char *device) {
+    char link[64], path[1024];
+    snprintf(link, sizeof(link), "/proc/self/fd/%d", fd);
+    ssize_t n = readlink(link, path, sizeof(path) - 1);
+    path[n > 0 ? n : 0] = 0;
+    return strstr(path, device) != NULL;
+}
+static off_t consoleSeek(int fd, off_t off, int whence) {
+    return whence == SEEK_END && consoleOn(fd, "/mmce0:") ? 0 : lseek(fd, off, whence);
+}
+static long long consoleSeek64(int fd, long long off, int whence) {
+    if (consoleOn(fd, "/mc0:") || consoleOn(fd, "/mc1:")) { errno = 48; return -1; }
+    return consoleSeek(fd, off, whence);
+}
+#define close consoleClose
+#define closedir consoleClosedir
+#define lseek64 consoleSeek64
+#define lseek consoleSeek
+'''
+
+
 def build(tmp, rename_fails=False, disk_fills=False, rename_lies=False):
     drv = tmp / 'driver.c'
     drv.write_text(DRIVER)
     exe = tmp / ('fm_norename' if rename_fails else 'fm_full' if disk_fills else 'fm_lies' if rename_lies else 'fm')
     compiler = 'g++' if CPP else 'cc'
     lang = ['-x', 'c++'] if CPP else []
+    console = tmp / 'console.h'
+    console.write_text(CONSOLE)
     extra = []
     if rename_fails:
         # a device that cannot rename: every rename() in filemgr fails, so moves take the copy path
@@ -195,7 +228,7 @@ static struct dirent *probeRead(DIR *d) {
                         '#define rename fakeRename\n')
         extra = ['-include', str(shim)]
     obj = tmp / (exe.name + '.o')
-    subprocess.run([compiler, '-Wall', '-Wextra', '-Werror', '-DFILEMGR_HOST_TEST', '-I', str(root)] + extra + lang +
+    subprocess.run([compiler, '-Wall', '-Wextra', '-Werror', '-DFILEMGR_HOST_TEST', '-I', str(root), '-include', str(console)] + extra + lang +
                    ['-c', str(SRC), '-o', str(obj)], check=True)
     subprocess.run([compiler, '-Wall', '-I', str(root)] + lang + ['-c', str(drv), '-o', str(tmp / 'driver.o')],
                    check=True)  # the same language as filemgr, so the names link
@@ -298,6 +331,22 @@ def main():
                                  cwd=tmp, check=True, capture_output=True, text=True)
             check(result(out.stdout)[0] == 1 and (tmp / 'mc0:/neutrino/icon.png').read_bytes() == icon.read_bytes(),
                   'UDPFS copy survives a transient memory card readback error')
+            # every way round: to a card, card to card, to and from an MMCE card
+            trip = tmp / 'trip'
+            for folder in ('udpfs:/ART', 'udpfs:/BACK', 'mc0:/APPS', 'mc1:/APPS', 'mmce0:/APPS'):
+                (trip / folder).mkdir(parents=True)
+            for card in ('mc0:', 'mc1:'):  # mcman's own spelling names the same folder
+                (trip / (card + 'APPS')).symlink_to(trip / card / 'APPS')
+            make_tree(trip / 'udpfs:/ART/SAVEDIR')
+            whole = tree(trip / 'udpfs:/ART/SAVEDIR')
+            where = 'udpfs:/ART'
+            for to in ('mc0:/APPS', 'mc1:/APPS', 'mmce0:/APPS', 'udpfs:/BACK'):
+                out = subprocess.run([str(exe), 'copy', where + '/SAVEDIR', '1', to],
+                                     cwd=trip, check=True, capture_output=True, text=True)
+                got = trip / to / 'SAVEDIR'
+                check(result(out.stdout)[:2] == (1, 0) and got.exists() and tree(got) == whole,
+                      'a folder copies whole from %s to %s' % (where, to))
+                where = to
             (tmp / 'udpfs:/ART/save.dat').write_bytes(b'new')
             out = subprocess.run([str(slow), 'copy', 'udpfs:/ART/save.dat', '0', 'mc0:/neutrino'],
                                  cwd=tmp, check=True, capture_output=True, text=True)

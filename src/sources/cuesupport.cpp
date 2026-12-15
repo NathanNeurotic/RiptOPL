@@ -1574,7 +1574,7 @@ static void ps1SaveCache(const char *path, const base_game_info_t *rows, int cou
     int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
     if (fd >= 0) {
         int ok = write(fd, buffer, bytes) == (ssize_t)bytes;
-        if (close(fd) != 0)
+        if (close(fd) < 0) // success is the IOP's descriptor, not 0
             ok = 0;
         if (!ok)
             remove(path); // a short write never leaves a trusted snapshot
