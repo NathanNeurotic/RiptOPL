@@ -102,15 +102,53 @@ BUNDLE_README = ("{display} configuration builds. Each loader has its own folder
 # A create that failed part-way may already have made the release, so it is not blindly retried.
 RETRY_DELAYS = (5, 15, 30, 60, 120)
 REPUBLISH_DELAY = 60
+# The job's GITHUB_TOKEN has an hourly API quota, and republishing the ~450 rolling-lite assets twice
+# in one hour spends it. The short retries above end long before the quota resets, so a run that runs
+# out waits for the reset instead (at most RATE_LIMIT_WAITS times, each capped at an hour and a bit).
+# While it is out, gh reports a rate-limited release lookup as "release not found".
+RATE_LIMIT_WAITS = 3
+RATE_LIMIT_MAX_WAIT = 3900
+RATE_LIMIT_SIGNS = ("rate limit", "release not found")
+
+
+def wait_for_rate_limit():
+    """Sleep until GitHub's core API quota resets when it is used up. True if it waited.
+    Reading /rate_limit does not itself count against the quota."""
+    result = subprocess.run(["gh", "api", "rate_limit"], capture_output=True, text=True)
+    if result.returncode != 0:
+        return False
+    try:
+        core = json.loads(result.stdout)["resources"]["core"]
+        remaining, reset = int(core["remaining"]), int(core["reset"])
+    except (ValueError, KeyError, TypeError):
+        return False
+    if remaining > 0:
+        return False
+    wait = min(RATE_LIMIT_MAX_WAIT, max(0, reset - int(time.time())) + 10)
+    print(f"GitHub API quota used up; waiting {wait}s for it to reset", file=sys.stderr)
+    time.sleep(wait)
+    return True
 
 
 def gh(*args, retry=True):
-    for delay in (*(RETRY_DELAYS if retry else ()), None):
+    """Run gh. With retry, transient failures are retried and a used-up API quota is waited out.
+    Without it (a --clobber upload must not be blindly repeated) the caller decides what follows."""
+    delays = list(RETRY_DELAYS if retry else ())
+    waits = 0
+    while True:
         try:
-            return subprocess.check_output(["gh", *args], text=True).strip()
-        except subprocess.CalledProcessError:
-            if delay is None:
+            return subprocess.check_output(["gh", *args], text=True, stderr=subprocess.PIPE).strip()
+        except subprocess.CalledProcessError as error:
+            message = error.stderr or ""
+            if message:
+                sys.stderr.write(message if message.endswith("\n") else message + "\n")
+            if (retry and waits < RATE_LIMIT_WAITS and any(sign in message.lower() for sign in RATE_LIMIT_SIGNS)
+                    and wait_for_rate_limit()):
+                waits += 1
+                continue
+            if not delays:
                 raise
+            delay = delays.pop(0)
             print(f"gh {' '.join(args[:2])} failed; retrying in {delay}s", file=sys.stderr)
             time.sleep(delay)
 
@@ -480,15 +518,19 @@ def upload_verified(repo, tag, sha, title, notes_path, assets, exists):
             pending = [file for file in files if not same_release_asset(remote.get(file.name), file)]
             replaced = sorted(file.name for file in pending if file.name in remote)
             added = sorted(file.name for file in pending if file.name not in remote)
-            for name in replaced:
-                gh("release", "download", tag, "--repo", repo, "--pattern", name, "--dir", backup, "--clobber")
+            # One call for every backup: a call per asset spends an extra release lookup on each of
+            # the hundreds of rolling-lite assets. (Asset names carry no glob characters, and a
+            # backup that did not arrive fails the check below, before any upload.)
+            if replaced:
+                gh("release", "download", tag, "--repo", repo,
+                   *(arg for name in replaced for arg in ("--pattern", name)), "--dir", backup, "--clobber")
             # A backup must byte-match the asset it may have to put back. Verify
             # before ANY upload: a torn download must not meet a destructive
             # --clobber with nothing valid to restore (the release would be left
             # without the original when the upload then fails).
             for name in replaced:
                 original = remote.get(name)
-                if (original is None or original.get("digest") is None
+                if (original is None or original.get("digest") is None or not (Path(backup) / name).is_file()
                         or original["digest"] != "sha256:" + hashlib.sha256((Path(backup) / name).read_bytes()).hexdigest()):
                     raise ValueError(f"backup of {name} does not match the recorded original; aborting before any upload")
 
@@ -761,7 +803,11 @@ def main():
             stream.write(notes)
             notes_path = Path(stream.name)
         try:
-            exists = subprocess.run(["gh", "release", "view", tag, "--repo", repo], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+            def release_exists():
+                return subprocess.run(["gh", "release", "view", tag, "--repo", repo],
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+            # A used-up API quota also reads as a missing release: wait it out before believing that.
+            exists = release_exists() or (wait_for_rate_limit() and release_exists())
             assets = [str(p) for p in files]
             upload_verified(repo, tag, sha, "RiptOPLite" if edition == LITE else options["title"], notes_path, assets, exists)
             update_tag(repo, tag, sha)
