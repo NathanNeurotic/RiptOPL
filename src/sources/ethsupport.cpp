@@ -1817,14 +1817,7 @@ static const char *ethReadOnlyCfgDir(char *cfgDir, int size)
         return NULL;
     size_t len = strlen(home);
     snprintf(cfgDir, size, "%s%sCFG/", home, (home[len - 1] == '/' || home[len - 1] == ':') ? "" : "/");
-    // A memory card home has no CFG folder, and saving the settings does not create one. Once per folder.
-    if (strcmp(madeCfgDir, cfgDir) != 0) {
-        char dir[256];
-        snprintf(dir, sizeof(dir), "%s", cfgDir);
-        dir[strlen(dir) - 1] = '\0';
-        if (mkdir(dir, 0777) == 0 || errno == EEXIST) // a failure is tried again on the next selection
-            snprintf(madeCfgDir, sizeof(madeCfgDir), "%s", cfgDir);
-    }
+    sbMakeCfgDirOnce(cfgDir, madeCfgDir, sizeof(madeCfgDir));
     return cfgDir;
 }
 

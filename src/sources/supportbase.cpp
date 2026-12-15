@@ -1806,6 +1806,23 @@ void sbCreateFolders(const char *path, int createDiscImgFolders)
     sbCreateFoldersKnownRoot(path, createDiscImgFolders, 0);
 }
 
+void sbMakeCfgDirOnce(const char *cfgDir, char *made, int madeSize)
+{
+    if (!strcmp(made, cfgDir))
+        return;
+    char dir[256];
+    snprintf(dir, sizeof(dir), "%s", cfgDir);
+    size_t len = strlen(dir);
+    if (len > 0 && dir[len - 1] == '/')
+        dir[len - 1] = '\0';
+    // A folder that is there already counts as made. Devices say so differently (EEXIST on pfs and SMB, FatFs's
+    // FR_EXIST on USB, mcman's own code on a memory card), so the folder is looked at. Any other failure is tried
+    // again on the next call.
+    DIR *existing;
+    if (mkdir(dir, 0777) == 0 || ((existing = opendir(dir)) != NULL && closedir(existing) == 0))
+        snprintf(made, madeSize, "%s", cfgDir);
+}
+
 /*
   Offer the user a way OUT of the launch when cheats did not load (#265).
 
