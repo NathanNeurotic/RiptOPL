@@ -52,8 +52,8 @@ private:
 
 extern RaWatch gRaWatch;
 
-/* One line in the launch log: what happened plus two numbers. Compiled away
-   unless this is an __OPLDIAG build. */
+/* One debug-log line during launch: what happened plus two numbers.
+   Must not perform filesystem I/O (callers run after deinit()). */
 void raLaunchNote(const char *what, int a, int b);
 
 /* The free API other translation units call; all forward to gRaWatch. */

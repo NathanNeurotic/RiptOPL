@@ -1487,6 +1487,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     sysLaunchMark(LAUNCH_MARK_LOADER);
     LOG("[CLEAREFFECTS]:\n");
     sysLoadModuleBuffer(&cleareffects_irx, size_cleareffects_irx, 0, NULL);
+    sysLaunchMark(LAUNCH_MARK_CLEAREFFECTS);
 
     // Wipe the low user memory region, since this region might not be wiped after OPL's EE core is installed.
     // Start wiping from 0x00084000 instead (as the HDD Browser does), as the alarm patch is installed at 0x00082000.

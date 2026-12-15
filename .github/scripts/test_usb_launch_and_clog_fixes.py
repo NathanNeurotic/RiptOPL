@@ -99,6 +99,19 @@ overlay = read("src/ui/guioverlay.cpp")
 if "guiScreenInInfo() ? (gGuiScreenHeight - 76) : (gGuiScreenHeight - 48)" not in overlay:
     failures.append("guioverlay.cpp: drawArtHud must shift above the Info screen hint strip")
 
+# 9. raLaunchNote runs after deinit() inside sysLaunchLoaderElf() and must not do fileXio disk I/O;
+#    sysLaunchLoaderElf marks LAUNCH_MARK_CLEAREFFECTS right after cleareffects_irx returns.
+rawatch = read("src/sources/rawatch.cpp")
+note_fn = rawatch[rawatch.index("void raLaunchNote("):]
+note_fn = note_fn[:note_fn.index("\n}\n") + 3]
+for bad in ("mkdir(", "fopen(", "smb0:", "mass0:", "pfs0:"):
+    if bad in note_fn:
+        failures.append(f"rawatch.cpp: raLaunchNote runs after deinit() and must not perform disk I/O ({bad})")
+if "sysLaunchMark(LAUNCH_MARK_CLEAREFFECTS);" not in launch_fn:
+    failures.append("system.cpp: sysLaunchLoaderElf must emit LAUNCH_MARK_CLEAREFFECTS after cleareffects_irx")
+if launch_fn.index("cleareffects_irx") > launch_fn.index("sysLaunchMark(LAUNCH_MARK_CLEAREFFECTS);"):
+    failures.append("system.cpp: LAUNCH_MARK_CLEAREFFECTS must come after sysLoadModuleBuffer(&cleareffects_irx, ...)")
+
 if failures:
     print("USB launch & clog fix checks FAILED:", file=sys.stderr)
     for item in failures:

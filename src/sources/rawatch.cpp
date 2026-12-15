@@ -20,9 +20,6 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <errno.h>
-#ifdef __OPLDIAG
-#include <sys/stat.h> /* mkdir, for the launch log */
-#endif
 
 #include "include/opl.h"
 #include "include/ioman.h"
@@ -120,41 +117,18 @@ void RaWatch::clearWatchList()
     watchHash_[0] = '\0';
 }
 
-/* Appends one line per event while a game launches.
+/* Logs one event line while a game launches.
 
-   Behind __OPLDIAG rather than upstream's own RA_DEBUG switch: CI builds
-   `make release`, so a flag that only exists in a debug configuration never
-   reaches a tester, which is exactly who needs this. The share comes first --
-   a write to a USB stick can sit in the driver's cache and be lost when the
-   console powers off, which is when the note matters -- but with no share
-   mounted it falls back to local storage so the note still lands. The HDD
-   fallback is the mounted pfs0: data home: hdd0: is the raw APA partition
-   namespace, where mkdir/fopen("a") mean creating a partition. */
+   Every caller runs inside sysLaunchLoaderElf() after deinit() has torn down
+   devices and unmounted pfs0:. Touching smb0:, mass0:, or pfs0: through
+   fileXio here stalls __OPLDIAG launches on LAUNCH_MARK_LOADER (purple), so
+   this path must never perform filesystem I/O. */
 void raLaunchNote(const char *what, int a, int b)
 {
-#ifdef __OPLDIAG
-    static const char *dirs[] = {"smb0:RA", "mass0:RA", "pfs0:RA"};
-    FILE *f = NULL;
-    int i;
-
-    for (i = 0; i < (int)(sizeof(dirs) / sizeof(dirs[0])) && f == NULL; i++) {
-        char file[64];
-
-        mkdir(dirs[i], 0777);
-        snprintf(file, sizeof(file), "%s/launch.txt", dirs[i]);
-        f = fopen(file, "a");
-    }
-
-    if (f == NULL)
-        return;
-
-    fprintf(f, "%-28s %6d %6d\n", what ? what : "?", a, b);
-    fclose(f);
-#else
+    LOG("RA launch: %-28s %6d %6d\n", what ? what : "?", a, b);
     (void)what;
     (void)a;
     (void)b;
-#endif
 }
 
 /* The xeRAbora v2.1 RAH1 tail is a magic word and exactly 32 hex digits.
