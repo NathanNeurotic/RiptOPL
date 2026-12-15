@@ -1095,7 +1095,8 @@ void appLaunchElfPath(const char *path)
     if (!rebootIop)
         exception |= KEEPIOP_EXCEPTION | APP_PAD_END_EXCEPTION;
     host::app().deinit(exception, IO_MODE_SELECTED_ALL_SPARE);
-    sysLoadELFApp(normFilename, "", 1, target_argv, resetMode, 0);
+    if (sysLoadELFApp(normFilename, "", 1, target_argv, resetMode, 0) < 0)
+        exit(0); // menu is already torn down; never return into destroyed File Manager UI
 }
 
 void AppSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
@@ -1278,7 +1279,8 @@ void AppSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
                 return;
             }
             host::app().deinit(UNMOUNT_EXCEPTION, mode); // CAREFUL: deinit will call appCleanUp, which frees appsList, appArtLookupTable, and configApps
-            sysLoadELFApp(filename, partition, target_argc, target_argv, SYS_LOAD_ELF_RESET_ROM0_MC, 0);
+            if (sysLoadELFApp(filename, partition, target_argc, target_argv, SYS_LOAD_ELF_RESET_ROM0_MC, 0) < 0)
+                exit(0);
         } else {
             // HDD Apps have two different paths at handoff:
             //   load path:   pfsN:/... (the live OPL mount used to read the ELF)
@@ -1338,7 +1340,8 @@ void AppSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
             if (!rebootIop)
                 exception |= KEEPIOP_EXCEPTION | APP_PAD_END_EXCEPTION;
             host::app().deinit(exception, IO_MODE_SELECTED_ALL_SPARE);
-            sysLoadELFApp(normFilename, partition, target_argc, target_argv, resetMode, mode == HDD_MODE);
+            if (sysLoadELFApp(normFilename, partition, target_argc, target_argv, resetMode, mode == HDD_MODE) < 0)
+                exit(0);
         }
     } else {
 #ifdef __OPLDIAG

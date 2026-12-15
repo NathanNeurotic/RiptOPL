@@ -465,6 +465,7 @@ int MmceSupport::resetCards(void)
 
                 DelayThread(MMCE_GAMEID_POLL_US);
             }
+            settleDeviceFs(dev);
             resetCount++;
         }
     }

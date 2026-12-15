@@ -46,6 +46,7 @@ constexpr int ART_JOIN_MS_TERMINAL = 1500;
 
 ArtQueue gArtQ;
 ArtWorker gArtW;
+volatile int gArtWorkerBusy = 0;
 // The thread stack stays a plain file-static array: inside the object it would drag all 96 KiB into .data (the
 // object has non-zero initialisers), instead of .bss.
 static u8 gArtStack[ART_THREAD_STACK_SIZE] __attribute__((aligned(16)));

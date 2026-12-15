@@ -121,6 +121,25 @@ if "sysLaunchMark(LAUNCH_MARK_CLEAREFFECTS);" not in launch_fn:
 if launch_fn.index("cleareffects_irx") > launch_fn.index("sysLaunchMark(LAUNCH_MARK_CLEAREFFECTS);"):
     failures.append("system.cpp: LAUNCH_MARK_CLEAREFFECTS must come after sysLoadModuleBuffer(&cleareffects_irx, ...)")
 
+# 10. File Manager / Apps ELF handoff: skip fileXio probe when gArtAbandoned != 0, mark debug stages,
+#     settle MMCE filesystem after reset, and never return into destroyed UI after deinit().
+elfldr = read("src/platform/elfldr_noreset.cpp")
+if "if (!gArtAbandoned && probeTarget(filename, diag) < 0)" not in elfldr:
+    failures.append("elfldr_noreset.cpp: sysLoadELFCommon must skip probeTarget when gArtAbandoned != 0")
+for mark in ("LAUNCH_MARK_LOADER", "LAUNCH_MARK_EECORE_COPY", "LAUNCH_MARK_RPC_EXIT", "LAUNCH_MARK_EXEC"):
+    if f"sysLaunchMark({mark});" not in elfldr:
+        failures.append(f"elfldr_noreset.cpp: sysLoadELFCommon must emit {mark}")
+mmce = read("src/sources/mmcesupport.cpp")
+reset_fn = mmce[mmce.index("int MmceSupport::resetCards("):]
+reset_fn = reset_fn[:reset_fn.index("\n}\n") + 3]
+if "settleDeviceFs(dev);" not in reset_fn:
+    failures.append("mmcesupport.cpp: resetCards must settle MMCE filesystem after reset (0x9)")
+apps = read("src/sources/appsupport.cpp")
+fm_fn = apps[apps.index("void appLaunchElfPath("):]
+fm_fn = fm_fn[:fm_fn.index("\n}\n") + 3]
+if "if (sysLoadELFApp(" not in fm_fn or "exit(0);" not in fm_fn:
+    failures.append("appsupport.cpp: appLaunchElfPath must exit(0) if sysLoadELFApp fails after deinit()")
+
 if failures:
     print("USB launch & clog fix checks FAILED:", file=sys.stderr)
     for item in failures:
