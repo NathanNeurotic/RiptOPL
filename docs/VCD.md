@@ -444,7 +444,9 @@ another network, or a file cannot be used, the driver would not find the server 
 address without anyone having set it for POPSTARTER. RiptOPL asks whether to use its own PS2 address, netmask
 and gateway instead. **Yes** rewrites both files (a server on another network becomes discovery; other programs
 that read `SYS-CONF/IPCONFIG.DAT` get the new address too). **No** starts the game with the files as they are.
-The check cannot see a wrong server address on the right network. `DIAG.TXT` records the addresses found.
+The check cannot see a wrong server address on the right network. The addresses found go to RiptOPL's log in memory,
+which is lost once POPSTARTER starts: Save Diagnostics can put them in `DIAG.TXT` only if the launch stops
+before that and returns to the menu.
 
 The driver looks up each config at `mc0:/SYS-CONF/`, then `mc1:/SYS-CONF/`.
 Without configuration it uses PS2 `192.168.1.10/24` and server discovery. The

@@ -3038,7 +3038,7 @@ int vcdConfirmPopsUdpfsNet(const int ip[4], const int mask[4], const int gateway
         diagLog("POPS UDPFS: the card's network files cannot be read");
         return 1;
     }
-    // In DIAG.TXT: after the handoff a wrong address only shows as "No POPS directory".
+    // The log is in RAM: DIAG.TXT can hold this line only when the launch stops before the handoff.
     diagLog("POPS UDPFS: %s IPCONFIG.DAT %s PS2 %d.%d.%d.%d, UDPFSCONFIG.DAT %s server %d.%d.%d.%d%s; RiptOPL PS2 %d.%d.%d.%d",
             card.home, card.ipExists ? "present" : "missing", card.ps2Ip[0], card.ps2Ip[1], card.ps2Ip[2], card.ps2Ip[3],
             card.serverExists ? "present" : "missing", card.server[0], card.server[1], card.server[2], card.server[3],
