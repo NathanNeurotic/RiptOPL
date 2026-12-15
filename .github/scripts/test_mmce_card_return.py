@@ -45,7 +45,8 @@ static int fileXioDevctl(const char *, int, void *, int, void *, int)
     }
     return 0;
 }
-static void DelayThread(int) {}
+static int sleeps;
+static void DelayThread(int) { ++sleeps; }
 static int artDrops, missDrops, bgmDrops;
 void artIndexInvalidateDevice(const char *prefix) { assert(!strcmp(prefix, "mmce")); ++artDrops; }
 void cacheInvalidateFailMemo() { ++missDrops; }
@@ -56,39 +57,62 @@ void bgmInvalidateDefault() { ++bgmDrops; }
 static void dropped(int times) { assert(artDrops == times && missDrops == times && bgmDrops == times); }
 int main()
 {
+    /* A slot that has never held a card is asked once, at init too: an empty slot pays no retries. */
+    static MmceSlotState empty;
+    empty.slotIndex = 1;
+    failures = 1000;
+    empty.probePresence();
+    assert(!empty.present && probes == 1 && sleeps == 0);
+    failures = probes = sleeps = 0;
+
     static MmceSlotState slot;
     slot.slotIndex = 0;
     slot.probePresence();
     assert(slot.present && !strcmp(slot.prefix, "mmce0:/RIPTOPL/"));
     dropped(1);
 
-    /* Still there: nothing to ask again, also when one or two probes find the bus busy. */
-    slot.probePresence();
+    /* Still there: nothing to ask again, also when one or two probes of the idle poll find the bus busy. */
+    slot.probePresence(true);
     failures = MMCE_PRESENCE_PROBE_MAX - 1;
-    slot.probePresence();
+    slot.probePresence(true);
     assert(slot.present && failures == 0);
     dropped(1);
 
     /* Pulled. It has answered nothing since, so there is nothing to forget yet. */
     failures = 1000;
-    slot.probePresence();
-    slot.probePresence();
+    slot.probePresence(true);
+    slot.probePresence(true);
     assert(!slot.present && slot.prefix[0] == '\0');
     dropped(1);
 
-    /* Back, perhaps with new covers on it, or another card altogether. */
-    failures = 0;
+    /* While it is out, the idle poll asks once and does not pause: three asks with two 200 ms pauses held the I/O
+       worker about 1 s on every poll. Init and the check before a launch still ask MMCE_PRESENCE_PROBE_MAX times. */
+    probes = sleeps = 0;
+    slot.probePresence(true);
+    assert(!slot.present && probes == 1 && sleeps == 0);
+    probes = sleeps = 0;
     slot.probePresence();
+    assert(!slot.present && probes == MMCE_PRESENCE_PROBE_MAX && sleeps == MMCE_PRESENCE_PROBE_MAX - 1);
+
+    /* Back, perhaps with new covers on it, or another card altogether. The poll finds it. */
+    failures = 0;
+    slot.probePresence(true);
     assert(slot.present && !strcmp(slot.prefix, "mmce0:/RIPTOPL/"));
     dropped(2);
 
     /* An NBD server session resets the IOP and the page starts over: the card may have been changed meanwhile. */
     slot.resetState(0);
+    failures = MMCE_PRESENCE_PROBE_MAX - 1; /* a busy bus does not hide it at init */
     slot.probePresence();
     assert(slot.present);
     dropped(3);
 }
 ''')
+    # Which callers are polls: the idle poll asks for both slots as a poll, init and the check before a PS1 launch
+    # do not.
+    poll = function('int MmceSource::needsUpdate(')
+    assert poll.count('probePresence(true)') == 2 and poll.count('probePresence()') == 0, 'the idle poll must probe as a poll'
+    assert src.count('probePresence()') == 2, 'init and the launch check probe with the full retry budget'
     header = (root / 'include/mmceint.h').read_text(encoding='utf-8').replace('\r\n', '\n')
     start = header.index('struct MmceSlotState\n')
     (Path(tmp) / 'mmceslot.h').write_text(header[start:header.index('\n};\n', start) + 4])
