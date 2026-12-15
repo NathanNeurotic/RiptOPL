@@ -169,6 +169,9 @@ typedef struct theme_elems
     theme_element_t *first;
     theme_element_t *last;
     unsigned char needsItemConfig;
+    // Set when this family contains an AttributeText whose config lookup is gated on list pages by
+    // List Title and Description (#Name, Title, Description). Info pages still always load config.
+    unsigned char needsCfgTextConfig;
     // Set only when this family contains ItemText, the element that consumes the optional deep
     // VCD display ID. Keeps cosmetic disc-image inspection completely demand-driven.
     unsigned char needsVcdDisplayId;
@@ -354,6 +357,7 @@ const char *thmTemperatureText(void);
 int thmHintToken(int iconId);                          // THM_HINT_* of a hint, by its button
 int thmHintParse(const char *list, int *out, int max); // "run,info menu" -> tokens, each once; returns the count
 int thmHintRank(const theme_t *theme, int token);      // its place in hints_order; every unnamed hint shares the last          // GUI thread, under guiLock: swap the glyphs when the pick changed
+int thmListCfgTextShown(int mode, int themeHides);
 
 extern theme_t *gTheme;
 

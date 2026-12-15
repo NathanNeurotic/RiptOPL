@@ -722,7 +722,7 @@ void initDateTimeText(const char *themePath, config_set_t *themeConfig, theme_t 
 static int thmElemIsInfo(theme_element_t *elem); // the info-page families, defined with the cover redirect below
 
 // Settings > Interface > List Title and Description (RIPPS2 build 126). Theme follows the theme's list_cfg_text key.
-static int thmListCfgTextShown(int mode, int themeHides)
+int thmListCfgTextShown(int mode, int themeHides)
 {
     return mode == LIST_CFG_TEXT_ON || (mode == LIST_CFG_TEXT_THEME && !themeHides);
 }

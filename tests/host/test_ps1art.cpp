@@ -619,5 +619,43 @@ int main()
         cacheDestroyCache(grid);
     }
 
+    // Stale cover abort: fast scrolled-past covers keep running under the 400 ms grace window,
+    // slow stale covers abort on cacheTickArt() once elapsed >= ART_STALE_COV_ABORT_US, and
+    // cacheAbortStaleFocusArt() aborts stale covers immediately (Info-screen switch).
+    {
+        resetRows();
+        image_cache_t *covCache = cacheInitCache(0, "ART", 1, "COV", 4);
+        cacheUpdateSelectedFocus(&source, "NAME0", 1);
+        int cid = -1, uid = -1;
+        guiFrameId++;
+        char name0[] = "NAME0";
+        cacheGetTexture(covCache, &source, &cid, &uid, name0);
+        load_image_request_t *cur = gArtQ.pop();
+        CHECK(cur != NULL);
+        CHECK(cur->abortRequested == 0);
+
+        // Scroll to another game while NAME0's cover is active.
+        cacheUpdateSelectedFocus(&source, "NAME1", 1);
+        sArtLoadStart = clock();
+        sArtLoadStartValid = 1;
+        cachePruneStaleFocusArt(gArtW.focusEpoch);
+        CHECK(cur->abortRequested == 0); // still under the 400 ms grace window
+
+        // Slow read crosses the grace window while settled on NAME1: cacheTickArt() aborts it.
+        sArtLoadStart = clock() - (clock_t)ART_STALE_COV_ABORT_US - 1000;
+        cacheTickArt();
+        CHECK(cur->abortRequested == 1);
+
+        // Info-screen switch aborts a stale cover immediately regardless of elapsed time.
+        cur->abortRequested = 0;
+        sArtLoadStart = clock();
+        cacheAbortStaleFocusArt();
+        CHECK(cur->abortRequested == 1);
+
+        sArtLoadStartValid = 0;
+        cacheLoadImage(cur); // releases slot and frees request via the abort path
+        cacheDestroyCache(covCache);
+    }
+
     TEST_DONE("ps1art");
 }

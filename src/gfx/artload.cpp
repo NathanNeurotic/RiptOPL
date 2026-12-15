@@ -172,6 +172,9 @@ unsigned int cacheDebugKeyTooLong(void)
 // age beside the counters so the previous PNG's duration cannot mask a stall.
 static const char *volatile artStage = "-";
 static volatile clock_t artStageStart;
+constexpr unsigned int ART_STALE_COV_ABORT_US = 400 * 1000;
+static volatile clock_t sArtLoadStart = 0;
+static volatile int sArtLoadStartValid = 0;
 
 static void setArtStage(const char *stage)
 {
@@ -599,10 +602,8 @@ int cacheAbortMmceImageLoadsTimed(int waitTicks)
     return !sio2Active;
 }
 
-void cachePruneStaleFocusArt(unsigned int keepFocusEpoch)
+static void artAbortStaleInFlight(unsigned int keepFocusEpoch, int forceCov)
 {
-    load_image_request_t *chain, *keepHead = NULL, *keepTail = NULL;
-
     if (!gArtW.running)
         return;
 
@@ -610,10 +611,27 @@ void cachePruneStaleFocusArt(unsigned int keepFocusEpoch)
     load_image_request_t *cur = gArtQ.current();
     if (cur != NULL && cur->focusEpoch != keepFocusEpoch && cur->cache != NULL) {
         const char *suffix = cur->cache->suffix();
-        if (suffix == NULL || strcmp(suffix, "COV") != 0)
+        const bool isCov = suffix != NULL && strcmp(suffix, "COV") == 0;
+        if (!isCov || forceCov ||
+            (sArtLoadStartValid && (unsigned int)(clock() - sArtLoadStart) >= ART_STALE_COV_ABORT_US))
             cur->abortRequested = 1;
     }
     EIntr();
+}
+
+void cacheAbortStaleFocusArt(void)
+{
+    artAbortStaleInFlight(gArtW.focusEpoch, 1);
+}
+
+void cachePruneStaleFocusArt(unsigned int keepFocusEpoch)
+{
+    load_image_request_t *chain, *keepHead = NULL, *keepTail = NULL;
+
+    if (!gArtW.running)
+        return;
+
+    artAbortStaleInFlight(keepFocusEpoch, 0);
 
     chain = gArtQ.detachAll();
     while (chain) {
@@ -767,6 +785,10 @@ static void cacheLoadImage(load_image_request_t *req)
     // fine and the wait is the number of images we ask for, and if it costs seconds then the cost is
     // inside a single read on that device and the queue was never the story.
     clock_t loadStart = clock();
+    DIntr();
+    sArtLoadStart = loadStart;
+    sArtLoadStartValid = 1;
+    EIntr();
 
     const char *artSuffix = req->cache->suffix();
     const bool isBg = artSuffix != NULL && strcmp(artSuffix, "BG") == 0;
@@ -811,6 +833,9 @@ static void cacheLoadImage(load_image_request_t *req)
     artIndexSetAbortFlag(NULL);
     texSetLoadBackground(false);
     texSetLoadAbortFlag(NULL);
+    DIntr();
+    sArtLoadStartValid = 0;
+    EIntr();
 
     // ABANDONED WHILE WE WERE IN THE READ. cacheEnd() gave up waiting for this thread and deinit has
     // carried on without us -- devices are being unmounted, supports torn down, the theme freed.
@@ -996,7 +1021,11 @@ void cacheTickArt(void)
                        getKeyPressed(KEY_UP) || getKeyPressed(KEY_DOWN) ||
                        getKeyPressed(KEY_L1) || getKeyPressed(KEY_R1));
 
-    // (2) Lost-wakeup net. Work queued and nothing running means the worker is asleep and a wakeup
+    // (2) Abort any stale cover that crossed the slow-read grace window after the user stopped
+    // scrolling, so a multi-second USB transfer for a scrolled-past game cannot stall the selection.
+    artAbortStaleInFlight(gArtW.focusEpoch, 0);
+
+    // (3) Lost-wakeup net. Work queued and nothing running means the worker is asleep and a wakeup
     // went missing -- one WakeupThread per frame costs nothing and makes the whole class of "art
     // silently stopped forever" impossible. It also re-arms the queue the instant a held direction
     // is released, without waiting for the next enqueue.

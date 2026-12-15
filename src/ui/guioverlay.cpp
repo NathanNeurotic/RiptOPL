@@ -215,7 +215,8 @@ void Overlays::drawArtHud()
              gTexLastOpenMs, gTexLastMissOpenMs, wOpen, wPend, wMenu, wBgm, wMiss ? 'm' : 'h', gTexStagedOpenNonEnoent, ixDirs, ixAbsent, ixFailed, cacheDebugKeyTooLong(), cacheDebugTransientFail(), sxStale, sxFull, spLastMs, spMaxMs,
              (unsigned)(fLast / 1000), (unsigned)(fWorst / 1000),
              actBuf, (unsigned)padNR, (unsigned)padEmpty);
-    fntRenderString(gTheme->fonts[0], 8, gGuiScreenHeight - 48, ALIGN_NONE, 0, 0, artdbg, GS_SETREG_RGBA(255, 255, 0, 128));
+    const int hudY = guiScreenInInfo() ? (gGuiScreenHeight - 76) : (gGuiScreenHeight - 48);
+    fntRenderString(gTheme->fonts[0], 8, hudY, ALIGN_NONE, 0, 0, artdbg, GS_SETREG_RGBA(255, 255, 0, 128));
 }
 
 // The C-style entry points other files use.

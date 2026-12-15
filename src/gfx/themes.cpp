@@ -682,10 +682,16 @@ static int addGUIElem(const char *themePath, config_set_t *themeConfig, theme_t 
             if (!strcmp(elementsType[ELEM_TYPE_ATTRIBUTE_TEXT], type)) {
                 const char *attr = NULL;
                 snprintf(elemProp, sizeof(elemProp), "%s_attribute", name);
-                int isName = configGetStr(themeConfig, elemProp, &attr) && attr != NULL && !strcmp(attr, CONFIG_ITEM_NAME);
-                // #Name too: its draw shows the per-game CFG Title, and with CFG titles in lists off nothing
-                // else loads that config.
-                elems->needsItemConfig = 1;
+                int hasAttr = configGetStr(themeConfig, elemProp, &attr) && attr != NULL;
+                int isName = hasAttr && !strcmp(attr, CONFIG_ITEM_NAME);
+                int isCfgText = isName || (hasAttr && (!strcmp(attr, "Title") || !strcmp(attr, "Description")));
+                // Keep list-gated CFG text (#Name, Title, Description) separate from unconditional
+                // AttributeText metadata so stock/list screens skip per-row CFG/ lookups when List
+                // Title and Description is off, while Info pages and enabled list titles still load.
+                if (isCfgText)
+                    elems->needsCfgTextConfig = 1;
+                else
+                    elems->needsItemConfig = 1;
                 elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_ATTRIBUTE_TEXT, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, isName ? theme->titleColor : theme->textColor, theme->fonts[0]);
                 initAttributeText(themePath, themeConfig, theme, elem, name);
                 if (isName && elem->drawElem != NULL)

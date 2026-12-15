@@ -1382,6 +1382,8 @@ int sysAddHistoryRecord(const char *filename)
     // late write right before the IOP reset that made the card switch folders during the game's start, and a
     // failed write can still have written to the card (the folder, or a truncated file), so the caller still
     // watches for the card's switch. A failed write costs this launch its history record, not the game.
+    if (gArtAbandoned)
+        return 0;
     AddHistoryRecordUsingFullPath(filename);
     snprintf(sysHistoryRecorded, sizeof(sysHistoryRecorded), "%s", filename);
     return 1;
@@ -1470,7 +1472,10 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 
     ethGetNetConfig(local_ip_address, local_netmask, local_gateway);
 #if (!defined(__DEBUG) && !defined(_DTL_T10000))
-    if (strcmp(sysHistoryRecorded, filename) != 0) // not already written early by the launch path
+    // Skip the optional memory-card history write when cacheEnd() abandoned the art worker:
+    // its orphaned thread still holds the shared fileXio RPC channel, so opening mc0: here
+    // would deadlock on LAUNCH_MARK_DEINIT_END (teal) instead of reaching ee_core.
+    if (!gArtAbandoned && strcmp(sysHistoryRecorded, filename) != 0) // not already written early by the launch path
         AddHistoryRecordUsingFullPath(filename);
     sysHistoryRecorded[0] = '\0';
 #endif
