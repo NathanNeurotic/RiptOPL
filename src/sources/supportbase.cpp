@@ -1819,7 +1819,7 @@ void sbMakeCfgDirOnce(const char *cfgDir, char *made, int madeSize)
     // FR_EXIST on USB, mcman's own code on a memory card), so the folder is looked at. Any other failure is tried
     // again on the next call.
     DIR *existing;
-    if (mkdir(dir, 0777) == 0 || ((existing = opendir(dir)) != NULL && closedir(existing) == 0))
+    if (mkdir(dir, 0777) == 0 || ((existing = opendir(dir)) != NULL && closedir(existing) >= 0))
         snprintf(made, madeSize, "%s", cfgDir);
 }
 

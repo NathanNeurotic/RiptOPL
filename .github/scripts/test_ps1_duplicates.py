@@ -191,6 +191,9 @@ static int gVcdFirstDiscOnly, gAutosort, gVcdHideGameId, gPs1Duplicates, gGameLi
 static int ps1ScanIncomplete, scans, incomplete, scanCount = 2, failScan, flipFilter;
 void ps1CacheFiltersChanged(void);
 static void *memalign(int, size_t n) { return malloc(n); }
+// On the console close() answers the IOP's own descriptor (2 or more) when it worked.
+static int consoleClose(int fd) { return close(fd) < 0 ? -1 : 2; }
+#define close consoleClose
 static int cueIsCueEntry(const base_game_info_t *r) { return !strcmp(r->extension, ".CUE"); }
 static int cueNameLaunchable(const char *name) { return *name && !strpbrk(name, ":/\\"); }
 static struct {

@@ -63,7 +63,7 @@ static dirent *readdir(DIR *dir) {
     if (!e.d_name) { errno = readError; return NULL; }
     return &e;
 }
-static int closedir(DIR *) { ++closes; return closeError; }
+static int closedir(DIR *) { ++closes; return closeError ? closeError : 2; } // the console's success is a descriptor, not 0
 #define MODE_FLAG_READ_ONLY 8
 #define VCD_ID_MAX 16
 static int gCfgTitlesInLists, guiFrameId, configReads, configFrees, locks, unlocks, mallocFailAt = -1, mallocs;
