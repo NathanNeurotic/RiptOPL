@@ -211,6 +211,14 @@ int guiNetProtocolNeedsRestart(void)
     if (resident == NET_PROTO_OFF)
         return 0;
 
+    // Connectivity Off starts no games list, and the menu stack's tab is hidden without a restart. The stack
+    // can still be up for Set from Internet, Check for Updates or the RetroAchievements lookup, which raise it
+    // for SMB (or NFS) whatever is saved: that is no reason to restart. The resident protocol stays as it is, so
+    // UDPBD or UDPFS picked later is still compared with it. A UDPBD or UDPFS driver keeps the adapter until a
+    // restart, so turning one of those Off still asks, as before.
+    if (gNetworkProtocol == NET_PROTO_OFF && ethGetModulesLoaded())
+        return 0;
+
     // smbman and smb2man both register the "smb" device and neither unloads, so a change of SMB
     // dialect while one of them is resident is a restart too, exactly like a protocol change. The
     // comparison is with the dialect the load ASKED for: after an SMB2 -> SMBv1 fallback the saved
