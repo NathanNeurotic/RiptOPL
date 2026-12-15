@@ -52,7 +52,7 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
     from the driver's POPS folder, each file on its own and only when the card lacks it and the
     folder has it; an existing file is left alone.
   * starting a PS1 game over UDPFS in POPSTARTER, on **Yes** when RiptOPL asks to put its own network address
-    in those two files (see [VCD.md](VCD.md));
+    or its server's address in those two files (see [VCD.md](VCD.md));
 * Each setting has one row in one place. A button marked *Modify* opens a sub-page and returns to
   the page that opened it.
 * Some rows exist only in some editions: RiptOPLite carries one game source, the

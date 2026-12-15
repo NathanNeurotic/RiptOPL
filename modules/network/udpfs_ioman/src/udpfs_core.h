@@ -21,6 +21,9 @@ void udpfs_core_exit(void);
 /* Query connection status (returns 1 if connected, 0 otherwise) */
 int udpfs_core_is_connected(void);
 
+/* Address of the connected server, IP_ADDR() order, 0 while disconnected (udpfs_ioman only) */
+uint32_t udpfs_core_server_ip(void);
+
 /* Open file or directory
  * is_dir: 1 to open as directory, 0 for file
  * Returns server handle via handle_out on success, negative errno on error

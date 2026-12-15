@@ -22,6 +22,10 @@
    buf (>= 6 bytes, optional) receives that device's MAC. Returns 1 or 0. */
 #define UDPFS_DEVCTL_IP_CONFLICT 0x55460001
 
+/* Loader query, value shared with src/sources/udpfssupport.cpp: the connected server's address, in buf
+   (>= 4 bytes, first octet first). Returns 1, or 0 while disconnected. No network traffic, no UDPFS lock. */
+#define UDPFS_DEVCTL_SERVER_IP 0x55460002
+
 
 #define UDPFS_MAX_HANDLES 8
 
@@ -397,6 +401,18 @@ static int udpfs_devctl(iomanX_iop_file_t *f, const char *name, int cmd, void *a
 {
     if (cmd == UDPFS_DEVCTL_IP_CONFLICT)
         return arp_ip_conflict((buf != NULL && buflen >= 6) ? (uint8_t *)buf : NULL);
+    if (cmd == UDPFS_DEVCTL_SERVER_IP) {
+        uint32_t ip = udpfs_core_server_ip();
+        uint8_t *out = (uint8_t *)buf;
+
+        if (out == NULL || buflen < 4)
+            return -EINVAL;
+        out[0] = ip >> 24;
+        out[1] = ip >> 16;
+        out[2] = ip >> 8;
+        out[3] = ip;
+        return ip != 0;
+    }
     return -EIO;
 }
 

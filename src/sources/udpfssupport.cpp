@@ -70,6 +70,8 @@ static int udpfsArtCaseChecked = 0;
 // The scan runs on the IO thread, but guiWarning draws, so the scan only queues the text and the GUI
 // thread shows it (udpfsShowPendingNotice, from the menu frame hook). Once per boot.
 #define UDPFS_DEVCTL_IP_CONFLICT 0x55460001
+// The address of the server the driver is connected to (same rule).
+#define UDPFS_DEVCTL_SERVER_IP 0x55460002
 static int udpfsIpConflictWarned = 0;
 static volatile int udpfsIpConflictNotice = 0;
 static char udpfsIpConflictText[320];
@@ -209,6 +211,16 @@ static void udpfsCheckIpConflict(void)
              mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     LOG("UDPFSSUPPORT: IP conflict -- %s\n", udpfsIpConflictText);
     udpfsIpConflictNotice = 1;
+}
+
+// 0.0.0.0 when the driver is not loaded or not connected.
+static void udpfsConnectedServer(int ip[4])
+{
+    static unsigned char address[64] __attribute__((aligned(64)));
+    int known = udpfsIomanModLoaded && fileXioDevctl("udpfs:", UDPFS_DEVCTL_SERVER_IP, NULL, 0, address, 4) == 1;
+
+    for (int i = 0; i < 4; i++)
+        ip[i] = known ? address[i] : 0;
 }
 
 void udpfsShowPendingNotice(void)
@@ -891,7 +903,9 @@ void UdpfsSource::launchVcd(item_list_t *itemList, const char *vcdName, config_s
         return;
     }
     // The driver starts on its own after POPSTARTER resets the IOP, from the card's files alone.
-    if (!vcdConfirmPopsUdpfsNet(ps2_ip, ps2_netmask, ps2_gateway))
+    int server[4];
+    udpfsConnectedServer(server);
+    if (!vcdConfirmPopsUdpfsNet(ps2_ip, ps2_netmask, ps2_gateway, server))
         return;
     // POPS UDPFS has no RA integration yet: a module a tracked launch left in the server's POPS/
     // would report telemetry for a game it does not see.

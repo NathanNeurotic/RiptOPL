@@ -3208,3 +3208,6 @@ gui_strings:
 - comment: Before a PS1 game over UDPFS starts in POPSTARTER. The numbers are two IP addresses, the one on the memory card and the one RiptOPL uses.
   label: POPS_UDPFS_NET_MISMATCH
   string: "POPSTARTER's UDPFS settings on the memory card do not fit this network, so the game would not find the server. The card says PS2 %d.%d.%d.%d, RiptOPL uses %d.%d.%d.%d. Use RiptOPL's address for POPSTARTER too? No starts the game with the card's settings."
+- comment: Before a PS1 game over UDPFS starts in POPSTARTER. The numbers are two IP addresses, the server on the memory card and the server RiptOPL is connected to.
+  label: POPS_UDPFS_SERVER_MISMATCH
+  string: "POPSTARTER's UDPFS settings on the memory card name another server, so the game may not be found. The card says server %d.%d.%d.%d, RiptOPL is connected to %d.%d.%d.%d. Use RiptOPL's server for POPSTARTER too? No starts the game with the card's settings."

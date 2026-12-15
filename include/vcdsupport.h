@@ -292,8 +292,9 @@ int vcdWritePopsPathmap(int bits);
 // Copy optional game-device POPS/*.DAT only when absent from both cards.
 int vcdInstallPopsUdpfsNet(const char *popsDir);
 // Before a UDPFS launch: the files above must suit the network RiptOPL is on (its own PS2 address, netmask and
-// gateway), or the driver never reaches the server. Asks before changing them; 0 stops the launch.
-int vcdConfirmPopsUdpfsNet(const int ip[4], const int mask[4], const int gateway[4]);
+// gateway) and not name another server than the one it is connected to (0.0.0.0 = unknown, not compared), or the
+// driver never reaches the server. Asks before changing them; 0 stops the launch.
+int vcdConfirmPopsUdpfsNet(const int ip[4], const int mask[4], const int gateway[4], const int server[4]);
 
 // ---- POPStarter SMB auto-provisioning (RiptOPL launch helper) ----
 // Ensures the two required network files for SMB VCD launches exist at the validated resolved
