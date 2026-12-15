@@ -1415,13 +1415,12 @@ int gArtAbandoned = 0;
 // wedged art read must not freeze the loading screen forever, and a straggler request cannot
 // survive the handoff target's own IOP reset anyway (ee_core / Neutrino / POPSTARTER all reset it).
 //
-// ⚠ THE UNITS ARE NOT MILLISECONDS. ioBlockOpsTimed spends one delay(1) per tick, and delay() is a
-// NOP spin of 0x01000000 iterations x 4 nops (util.c) -- about a QUARTER SECOND on a 294 MHz EE, not
-// a millisecond. The old values were written as if they were ms, so the "~10 s" launch budget above
-// was really on the order of forty MINUTES and the "1 s" exit budget several minutes. Neither was a
-// bound in any sense that mattered; a launch pressed with covers queued simply waited for all of
-// them. Values below are the ORIGINAL INTENT expressed in real ticks. If delay() is ever given a
-// real time base, convert these with it -- do not just scale the numbers again.
+// ⚠ THE UNITS ARE NOT MILLISECONDS. A tick of ioBlockOpsTimed is a quarter second. It used to be one
+// delay(1), a NOP spin of 0x01000000 iterations x 4 nops (util.c) of about that length; the drain now
+// sleeps in 10 ms steps and counts a tick per 250 ms of them (IoQueue::blockOps), which kept these
+// values. The old values were written as if they were ms, so the "~10 s" launch budget above was
+// really on the order of forty MINUTES and the "1 s" exit budget several minutes. Neither was a bound
+// in any sense that mattered; a launch pressed with covers queued simply waited for all of them.
 constexpr int EXIT_IO_DRAIN_TICKS = 4;    // ~1 s
 constexpr int LAUNCH_IO_DRAIN_TICKS = 40; // ~10 s, as the paragraph above always meant
 

@@ -419,8 +419,15 @@ static void EIntr() {}
 static int GetThreadId() { return 20; }
 static int PollSema(int) { return -1; }
 static void bgmShutdownDelayCallback(int, unsigned short, void *) {}
-static void SetAlarm(int, void (*)(int, unsigned short, void *), void *) {}
-static void SleepThread() { statuses[2] = statuses[3] = THS_DORMANT; }
+/* H-syncs, about 16 a millisecond. The music threads are dormant once the clock reaches threadsLeaveAt. */
+static long hsyncs, threadsLeaveAt;
+static int alarmHsyncs;
+static void SetAlarm(int time, void (*)(int, unsigned short, void *), void *) { alarmHsyncs = time; }
+static void SleepThread() {
+    hsyncs += alarmHsyncs;
+    if (hsyncs >= threadsLeaveAt)
+        statuses[2] = statuses[3] = THS_DORMANT;
+}
 static int Allocate() {
     if (attempts++ == failAt)
         return -1;
@@ -467,7 +474,7 @@ static volatile unsigned int sMissHash[BGM_MISS_MEMO];
 static volatile unsigned int sMissGeneration[BGM_MISS_MEMO];
 static unsigned int sMissNext;
 static void close(int id) { assert(id == 6); }
-''' + '\n'.join(as_macros(sound, r'BGM_RING_BUFFER_COUNT|BGM_RING_BUFFER_SIZE|BGM_ROOM_TARGET_MIN|BGM_THREAD_BASE_PRIO|BGM_STOP_WAIT_SLICES|BGM_IO_LOW_WATER_CHUNKS')) + '\nclass BgmPlayer' + player + r'''
+''' + '\n'.join(as_macros(sound, r'BGM_RING_BUFFER_COUNT|BGM_RING_BUFFER_SIZE|BGM_ROOM_TARGET_MIN|BGM_THREAD_BASE_PRIO|BGM_STOP_WAIT_SLICES|BGM_STOP_SLICE_HSYNCS|BGM_IO_LOW_WATER_CHUNKS')) + '\nclass BgmPlayer' + player + r'''
 static BgmPlayer gBgm;
 static int isBgmPlaying() { return gBgm.isPlaying(); }
 enum { IO_CUSTOM_SIMPLEACTION, IO_OK = 0 };
@@ -580,7 +587,24 @@ int main() {
     const int openedBefore = opens;
     assert(askedAfter("mmce0:ART/REST_BGM.ogg") == BGM_FOCUS_SETTLE_FRAMES && sGamePath[0] == '\0' && opens == openedBefore);
 
+    // The music threads leave a few ms after they are asked to, and stop() goes on about 1 ms after that. It waited
+    // a whole 200 ms slice first: a per-game switch runs it on the I/O worker, with covers waiting behind it.
+    assert(gBgm.isPlaying());
+    long asked = hsyncs;
+    threadsLeaveAt = asked + 80; // 5 ms
     assert(gBgm.stop() == 0 && creates == deletes);
+    printf("stop: threads left after 80 H-syncs, stop() returned after %ld\n", hsyncs - asked);
+    assert(hsyncs - asked >= 80 && hsyncs - asked <= 80 + 16);
+
+    // Threads that never leave are given up on after about 3.2 s each, as before.
+    defaultPresent = true;
+    bgmInvalidateDefault();
+    bgmFocusSwitch();
+    assert(gBgm.isPlaying());
+    asked = hsyncs;
+    threadsLeaveAt = 1L << 40;
+    assert(gBgm.stop() == -1);
+    assert(hsyncs - asked >= 2 * 50000 && hsyncs - asked <= 2 * 52000);
 }
 '''
     with tempfile.TemporaryDirectory() as tmp:

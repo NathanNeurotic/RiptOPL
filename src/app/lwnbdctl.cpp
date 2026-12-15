@@ -180,7 +180,7 @@ static int loadLwnbdSvr(int *teardownStarted)
     while (!padStatus && padTries++ < 100) {
         padStatus = startPads();
         if (!padStatus)
-            delay(50);
+            DelayThread(50 * 1000); // 50 ms. delay(50) spun about 12.5 s a try.
     }
     if (!padStatus)
         LOG("loadLwnbdSvr: pads did not start after teardown (%d tries)\n", padTries);
@@ -216,7 +216,7 @@ static void unloadLwnbdSvr(void)
     while (!ret && tries++ < 100) {
         ret = startPads();
         if (!ret)
-            delay(50);
+            DelayThread(50 * 1000); // 50 ms, ~5 s in all. delay(50) spun about 12.5 s a try.
     }
     if (!ret)
         LOG("unloadLwnbdSvr: pads did not start after IOP reset (%d tries)\n", tries);

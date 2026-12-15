@@ -574,7 +574,7 @@ void MmceSlotState::resetState(int slot)
     languagesLoaded = 0;
 }
 
-void MmceSlotState::probePresence(void)
+void MmceSlotState::probePresence(bool poll)
 {
     char root[8];
     getDeviceRoot(root, sizeof(root));
@@ -599,7 +599,11 @@ void MmceSlotState::probePresence(void)
             snprintf(prefix, sizeof(prefix), "mmce%d:/%s", slotIndex, gMMCEPrefix);
         }
     } else {
-        int attempt, attempts = everResolved ? MMCE_PRESENCE_PROBE_MAX : 1;
+        // A slot that has held a card is asked again before it counts as empty, at init and before a launch. Not on
+        // the idle poll: there three asks, each up to the devctl's 200 ms, with 200 ms pauses between them, held the
+        // I/O worker about 1 s on every poll while the card was out, and slot 0's poll asks for slot 1 as well. A card
+        // put back while the bus is busy is seen at the next poll instead.
+        int attempt, attempts = (everResolved && !poll) ? MMCE_PRESENCE_PROBE_MAX : 1;
         for (attempt = 0; attempt < attempts; attempt++) {
             if (fileXioDevctl(root, 0x1, NULL, 0, NULL, 0) != -1) {
                 present = 1;
@@ -847,11 +851,11 @@ int MmceSource::needsUpdate(item_list_t *itemList)
     int result = 0;
     struct stat st;
 
-    slot->probePresence();
+    slot->probePresence(true);
     if (slot->slotIndex == 0) {
         MmceSlotState *peer = &gMmceSupport.slots[1];
         int wasPresent = peer->present;
-        peer->probePresence();
+        peer->probePresence(true);
         item_list_t *peerList = mmceInstance(1);
         if (peerList->enabled && wasPresent != peer->present)
             ioPutRequestUnlessWaiting(IO_MENU_UPDATE_DEFFERED, &peerList->mode);

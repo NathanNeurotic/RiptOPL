@@ -399,7 +399,7 @@ int main()
 '''
 
 needs = function(mmce, "int MmceSource::needsUpdate(")
-probe_ok = "peer->probePresence();" in needs and "wasPresent != peer->present" in needs and "ioPutRequestUnlessWaiting(IO_MENU_UPDATE_DEFFERED, &peerList->mode)" in needs
+probe_ok = "peer->probePresence(true);" in needs and "wasPresent != peer->present" in needs and "ioPutRequestUnlessWaiting(IO_MENU_UPDATE_DEFFERED, &peerList->mode)" in needs
 all_games = function(fav, "int FavSupport::gatherPass(")
 all_games_ready = all_games.index("mmceEnsurePs1List(src);") < all_games.index("if (src->mode == APP_MODE)") and "shelf == LIB_VIEW_PS1" in all_games
 launch = function(mmce, "void MmceSource::launch(")
