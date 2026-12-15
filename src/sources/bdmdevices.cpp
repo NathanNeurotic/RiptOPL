@@ -132,6 +132,7 @@ void bdmInitDevicesData()
     // Refresh the visibility of the menu.
     for (int i = 0; i < MAX_BDM_DEVICES; i++) {
         item_list_t *slot = &bdmDeviceList[i];
+        int slotReallocated = 0;
         if (slot->priv == NULL) {
             bdm_device_data_t *data = (bdm_device_data_t *)malloc(sizeof(bdm_device_data_t));
             if (data == NULL) {
@@ -146,10 +147,20 @@ void bdmInitDevicesData()
             memset(data, 0, sizeof(bdm_device_data_t));
             slot->priv = data;
             slot->enabled = 0; // force initialization after allocation or teardown
+            slotReallocated = 1;
         }
+
+        int hadOwner = (slot->owner != NULL);
 
         // Register only a slot with valid private storage.
         host::app().initSupport(slot, i, 0);
+
+        // After teardown + reallocation (e.g. IOP reset via oplSwapNicForUpdate or NBD),
+        // initSupport skips moduleUpdateMenuInternal when mod->support already existed and
+        // startMode == START_MODE_MANUAL with slot->enabled == 0. Refresh the menu item so
+        // pre-reset title, icon, and hints do not stay stale on the visible Start Device tab.
+        if (slotReallocated && hadOwner && !slot->enabled)
+            host::app().moduleUpdateMenu(i, 0, 0);
 
         // If bdm support is set to auto then make the page invisible and reset the bdm tick counter, when a bdm device is mounted it will dynamically be made visible.
         // If bdm support is set to manual then only make the first page visible.

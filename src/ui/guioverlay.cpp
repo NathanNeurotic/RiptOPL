@@ -53,7 +53,7 @@ void Overlays::draw()
 
     drawDebugHud();
     drawAutoStart(pending != 0);
-    if (gEnableDebug)
+    if (gEnableDebug && !oplIsBootInProgress() && !gSplash.active())
         drawArtHud();
 }
 

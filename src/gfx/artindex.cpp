@@ -111,14 +111,26 @@ int ArtIndex::picCmp(const void *a, const void *b)
 // Owner thread only (see build()).
 void ArtIndex::release(Dir *slot)
 {
+    unsigned int *hashes;
+    Pic *pics;
+    char *names;
+
+    // Detach buffers under DIntr() so GUI-thread mayExistCached() cannot observe valid == 1
+    // alongside freed pointers or reordered writes.
+    DIntr();
     slot->valid = 0;
-    free(slot->hashes);
-    free(slot->pics);
-    free(slot->names);
+    hashes = slot->hashes;
+    pics = slot->pics;
+    names = slot->names;
     slot->hashes = NULL;
     slot->pics = NULL;
     slot->names = NULL;
     slot->count = slot->picCount = 0;
+    EIntr();
+
+    free(hashes);
+    free(pics);
+    free(names);
 }
 
 int ArtIndex::hashCmp(const void *a, const void *b)

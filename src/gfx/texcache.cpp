@@ -335,11 +335,13 @@ void cacheAbortOtherBackgrounds(image_cache_t *cache, const char *value)
 {
     int i;
 
+    DIntr();
     for (i = 0; i < cache->count_; i++) {
         cache_entry_t *entry = &cache->content_[i];
         if (entry->qr != NULL && entry->key[0] != '\0' && strcmp(entry->key, value) != 0)
             ((load_image_request_t *)entry->qr)->abortRequested = 1;
     }
+    EIntr();
 }
 
 void cacheUpdateSelectedFocus(item_list_t *list, const char *name, int isPriority)

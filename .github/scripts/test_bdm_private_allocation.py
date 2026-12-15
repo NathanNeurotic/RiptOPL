@@ -76,9 +76,15 @@ static opl_io_module_t owners[MAX_BDM_DEVICES];
 #define BDM_TYPE_PCCF 5
 #define SYS_VMC_CREATE_FAILED 99
 static int bdmDeviceListInitialized, bdmDeviceModeStarted;
-static int gArtDelay=15, initCalls[MAX_BDM_DEVICES], live, allocCall, failAt;
+static int gArtDelay=15, initCalls[MAX_BDM_DEVICES], menuUpdates[MAX_BDM_DEVICES], live, allocCall, failAt;
+static int startMode = START_MODE_AUTO;
 static void bdmLoadModules(void) {}
-static int bdmEffectiveStartMode(void) { return START_MODE_AUTO; }
+static int bdmEffectiveStartMode(void) { return startMode; }
+static void moduleUpdateMenu(int mode, int themeChanged, int langChanged) {
+    (void)themeChanged; (void)langChanged;
+    assert(mode >= 0 && mode < MAX_BDM_DEVICES);
+    menuUpdates[mode]++;
+}
 static int sysCheckVMC(const char *prefix, const char *sep, char *name, int sz, void *super) {
     (void)sep; (void)name; (void)sz; (void)super;
     assert(!strcmp(prefix,"mass0:"));
@@ -89,7 +95,7 @@ static void initSupport(item_list_t *itemList, int mode, int forceReinit) {
     (void)forceReinit;
     assert(itemList->priv != NULL && mode >= 0 && mode < MAX_BDM_DEVICES);
     initCalls[mode]++;
-    if (!itemList->enabled)
+    if (!itemList->enabled && startMode == START_MODE_AUTO)
         bdmInit(itemList);
     itemList->owner = &owners[mode];
 }
@@ -146,7 +152,23 @@ int main(void) {
     for(int i=0; i<MAX_BDM_DEVICES; i++) {
         bdmDeviceList[i].enabled = 1;
         bdmCleanUp(&bdmDeviceList[i], 0);
-        assert(bdmDeviceList[i].priv == NULL);
+        assert(bdmDeviceList[i].priv == NULL && bdmDeviceList[i].enabled == 0);
+    }
+    assert(live == 0);
+
+    // Post-IOP-reset Manual mode: cleanUp tore down priv while owner stayed registered.
+    // Re-allocating in Manual mode leaves enabled == 0, so bdmInitDevicesData must call
+    // moduleUpdateMenu to replace stale pre-reset title/icon/hints with BDM Games + Start Device.
+    startMode = START_MODE_MANUAL;
+    bdmDeviceModeStarted = 0;
+    menuUpdates[0] = 0;
+    bdmInitDevicesData();
+    assert(bdmDeviceList[0].priv != NULL && !bdmDeviceList[0].enabled);
+    assert(owners[0].menuItem.visible == 1 && menuUpdates[0] == 1);
+    for(int i=0; i<MAX_BDM_DEVICES; i++) {
+        bdmDeviceList[i].enabled = 1;
+        bdmCleanUp(&bdmDeviceList[i], 0);
+        assert(bdmDeviceList[i].priv == NULL && bdmDeviceList[i].enabled == 0);
     }
     assert(live == 0);
     puts("PASS: failed BDM allocation never publishes a broken slot, and later retries safely");

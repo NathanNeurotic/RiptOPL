@@ -50,7 +50,9 @@ constexpr int BGM_IO_RESUME_WATER_CHUNKS = 80;  // ~1.8 s: hysteresis before art
 // where EE thread priority cannot help.
 constexpr int BGM_THREAD_BASE_PRIO = 0x1E;
 constexpr int BGM_IO_CUSHION_PRIO = 35; // yield below ioman (32) and art (34) once audio cushion is primed
-constexpr int BGM_THREAD_STACK_SIZE = 0x1000;
+// bgmIoThread runs libvorbis ov_read (MDCT/synthesis), stdio reopen/setvbuf, and fileXio SIF RPCs.
+// 4 KiB left almost no headroom above adjacent .bss; 32 KiB lives in .bss (zero ELF size cost).
+constexpr int BGM_THREAD_STACK_SIZE = 0x8000;
 // Sleep bounds while audsrv's ring has no room for the next piece (see bgmWaitForRoom). The sleep is the
 // time the missing room takes to play out, but never under one SPU2 block -- 512 samples at 48 kHz,
 // 10.7 ms -- because the IOP frees room a block at a time and a shorter sleep only re-reads the same

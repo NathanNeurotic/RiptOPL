@@ -447,6 +447,13 @@ static void artFreeChain(load_image_request_t *chain)
 // decrement, and no path in between can skip it.
 static void artReleaseRequest(load_image_request_t *req, int completed)
 {
+    // Detach entry->qr before freeing req so GUI-thread scans (cacheAbortOtherBackgrounds)
+    // cannot dereference a freed request even on teardown or early-out paths.
+    DIntr();
+    if (req->entry && req->entry->qr == req)
+        req->entry->qr = NULL;
+    EIntr();
+
     gArtQ.release(req);
 
     if (req->cache)
@@ -479,8 +486,10 @@ void cacheShutdownArtLoads(void)
 
     // The one request the worker already owns cannot be freed here -- it may be inside a device
     // read. Flag it so textures.c can bail at its next chunk boundary where that is possible.
+    DIntr();
     if (gArtQ.current())
         gArtQ.current()->abortRequested = 1;
+    EIntr();
 
     drop = gArtQ.detachAll();
     artFreeChain(drop);
@@ -544,8 +553,10 @@ int cacheAbortMmceImageLoadsTimed(int waitTicks)
     if (!gArtW.running)
         return 1;
 
+    DIntr();
     if (gArtQ.current() && gArtQ.current()->sio2)
         gArtQ.current()->abortRequested = 1;
+    EIntr();
 
     chain = gArtQ.detachAll();
     while (chain) {
@@ -572,14 +583,20 @@ int cacheAbortMmceImageLoadsTimed(int waitTicks)
     cacheWakeArtWorker();
 
     while (waitTicks != 0) {
-        if (!(gArtQ.current() && gArtQ.current()->sio2))
+        DIntr();
+        int sio2Active = (gArtQ.current() && gArtQ.current()->sio2);
+        EIntr();
+        if (!sio2Active)
             return 1;
         DelayThread(1000);
         if (waitTicks > 0)
             waitTicks--;
     }
 
-    return !(gArtQ.current() && gArtQ.current()->sio2);
+    DIntr();
+    int sio2Active = (gArtQ.current() && gArtQ.current()->sio2);
+    EIntr();
+    return !sio2Active;
 }
 
 void cachePruneStaleFocusArt(unsigned int keepFocusEpoch)
@@ -637,13 +654,8 @@ static void cacheLoadImage(load_image_request_t *req)
     // had already taken. That is the whole difference between a launch that hands off immediately
     // and one that first pays for every cover the user scrolled past.
     // Placed after the !req guard so the pointer is known good, before every other check so nothing
-    // can slip past it, and before the the active count below like all the other early-outs.
-    //
-    // Leaves entry->qr pointing at the freed request, exactly as the UID-mismatch early-out below
-    // already does. Checked rather than assumed: qr is only ever ASSIGNED or NULL-TESTED (texcache.c
-    // 174, 301, 335, 397, 441, 470) and never dereferenced, so a stale one cannot fault -- at worst
-    // it makes a slot read as "still loading" to a GUI that is being torn down in the next breath.
-    // Clearing it here is not possible anyway: req->entry is not yet known non-NULL at this point.
+    // can slip past it, and before the active count below like all the other early-outs.
+    // artReleaseRequest clears entry->qr under DIntr() whenever req->entry->qr == req before freeing.
     if (gArtW.loadsCancelled) {
         artReleaseRequest(req, 0);
         return;

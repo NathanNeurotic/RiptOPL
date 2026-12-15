@@ -795,6 +795,7 @@ void mx_sio2_start_tx_dma(uint8_t *buffer)
 static void sd_detect()
 {
     uint16_t results;
+    int connected = 0;
     int lost = 0;
 
     mx_sio2_lock(INTR_NONE);
@@ -806,8 +807,8 @@ static void sd_detect()
 
             /* get card capacity and attach to BDM */
             if (spisd_get_card_info() == SPISD_RESULT_OK) {
-                bdm_connect_bd(&bd);
                 sdcard.initialized = 1;
+                connected = 1;
             }
         }
     } else {
@@ -829,8 +830,10 @@ static void sd_detect()
 
     mx_sio2_unlock(INTR_NONE);
 
-    /* Disconnect only after the unlock: the unmount takes the filesystem lock, and a file
-     * operation holding that lock may be waiting for the SIO2 lock. */
+    /* Connect and disconnect only after the unlock: BDM mount/unmount takes the filesystem lock,
+     * and a file operation holding that lock may be waiting for the SIO2 lock. */
+    if (connected)
+        bdm_connect_bd(&bd);
     if (lost)
         bdm_disconnect_bd(&bd);
 }

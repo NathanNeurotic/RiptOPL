@@ -72,6 +72,12 @@ static int bdmDeviceModeStarted;
 static int effectiveMode;
 
 static int bdmEffectiveStartMode(void) { return effectiveMode; }
+static int menuUpdates;
+static void moduleUpdateMenu(int mode, int themeChanged, int langChanged)
+{
+    (void)mode; (void)themeChanged; (void)langChanged;
+    menuUpdates++;
+}
 static void initSupport(item_list_t *itemList, int mode, int force)
 {
     (void)force;
