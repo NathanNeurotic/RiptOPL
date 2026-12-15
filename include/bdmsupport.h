@@ -173,6 +173,13 @@ int bdmEffectiveStartMode(void);
 // Current BDM device-change generation (bumped on hotplug / Device-Settings apply). The menu hook
 // reads this to bypass its background SIO2 rescan throttle when a real device change occurs.
 unsigned int bdmGetGeneration(void);
+// The volume a BDM slot was identified as (bdmVolumeId: the boot sector's serial with the volume's type, cluster count
+// and first sector, folded), so the volume its rows were read from; 0 while that is not known. No I/O.
+unsigned int bdmModeVolumeId(int mode);
+// The volume an open file of a massN: device was opened on, in the same value, asked through the file's own handle
+// (BDM_IOCTL_VOLID), whatever the path names by now; 0 when the driver cannot say or that volume is no longer mounted.
+// One sector read.
+unsigned int bdmFileVolumeId(int fd);
 // The generation the last forced refresh (a settings apply, not a hotplug) produced.
 unsigned int bdmGetForcedGeneration(void);
 int bdmLastPassWasPs1Retry(const item_list_t *itemList);

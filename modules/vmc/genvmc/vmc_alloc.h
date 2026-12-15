@@ -22,6 +22,11 @@
  * is written in place through the handle its device was checked on, then cut to length through that handle, so
  * nothing after the check goes by path. */
 #define BDM_IOCTL_TRUNCATE    0x52500004
+/* Which volume an open file is on: an ioctl2 on the file's own handle, answering BDM_DEVCTL_VOLID's four u32 for the
+ * volume the file was opened on, read from the device as that does. Answers its own code when it read them, and -ENXIO
+ * once that volume is no longer mounted: FatFs refuses the handle then, and a stick mounted in its place has another
+ * mount ID. hidden.txt on BDM is written only through a handle on the volume its slot was identified as. */
+#define BDM_IOCTL_VOLID       0x52500005
 typedef struct
 {
     unsigned int version;

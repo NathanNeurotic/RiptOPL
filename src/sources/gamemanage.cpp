@@ -26,7 +26,7 @@
 #include "include/opl.h" // umbrella: SDK base types (u32/GSTEXTURE) that iosupport.h depends on
 #include "include/gamemanage.h"
 #include "include/gamesource.h"
-#include "include/bdmsupport.h" // bdmGetGeneration
+#include "include/bdmsupport.h" // bdmGetGeneration, bdmModeVolumeId, bdmFileVolumeId
 #include "include/supportbase.h"
 #include "include/sema_lock.h"
 #define NEWLIB_PORT_AWARE // fileXioIoctl2: hidden.txt on BDM is cut through its own handle, which no POSIX call does
@@ -352,6 +352,7 @@ int hiddenMountOf(item_list_t *source, hidden_mount_t *mount)
         return 0;
     mount->stamp = gsOf(source)->listStamp(source);
     mount->generation = bdmGetGeneration();
+    mount->volume = strncmp(mount->prefix, "mass", 4) ? 0 : bdmModeVolumeId(source->mode);
     return 1;
 }
 
@@ -450,10 +451,13 @@ static int hiddenPutInPlace(int fd, const char *bytes, int len)
 // reports a stick's removal when it next runs, and a new stick is plugged in, enumerated and then mounted by that
 // thread; IOP-to-EE packets arrive in order, so an open that met the new stick returns behind that report, with the
 // generation already moved. Only a thread held off for the whole swap mounts the new stick before it reports the old
-// one, and an open served between those two is not told apart. Nothing after the look goes by path: an emptied list
-// leaves the file empty, as removing it would go by path. A file is made only for a list with names in it, after a
-// look of its own, and never over one that stands there by then (O_EXCL): a stick swapped in after that look is at
-// most left an empty file, no list.
+// one, so the handle is also asked which volume it was opened on: the one the slot was identified as when the rows were
+// read, or nothing is written. FatFs refuses a handle whose volume is gone, so what is written after that answer goes
+// to no other stick. Nothing after the look goes by path: an emptied list leaves the file empty, as removing it would
+// go by path. A file is made only for a list with names in it, after a look of its own, and never over one that stands
+// there by then (O_EXCL): a stick swapped in after that look is at most left an empty file, no list. With no file and
+// no names there is nothing to write, but a list read from a file that held anything is not taken as saved once that
+// file is gone: no handle says which stick answers there.
 // 1 written; 0 not, the bytes the file held put back while the device answers; HIDDEN_DEVICE_CHANGED nothing written.
 static int hiddenWriteBound(item_list_t *source, const hidden_mount_t *mount, const char *path, const char *image,
                             int len, const char *old, int oldLen)
@@ -468,8 +472,16 @@ static int hiddenWriteBound(item_list_t *source, const hidden_mount_t *mount, co
             close(fd);
         return HIDDEN_DEVICE_CHANGED;
     }
-    if (fd < 0)
-        return absent && len == 0; // no file and no names: nothing to write
+    if (fd < 0) {
+        if (!absent || len > 0)
+            return 0;
+        return oldLen == 0 ? 1 : HIDDEN_DEVICE_CHANGED; // no names and no file: done, unless it was read from one
+    }
+    // Unknown is no proof, not even against unknown.
+    if (mount->volume == 0 || bdmFileVolumeId(fd) != mount->volume) {
+        close(fd);
+        return HIDDEN_DEVICE_CHANGED;
+    }
     int ok = hiddenPutInPlace(fd, image, len);
     if (!ok) // through the handle, so to this device's file even if another device came or went meanwhile
         (void)hiddenPutInPlace(fd, old, oldLen);
@@ -481,9 +493,9 @@ static int hiddenWriteBound(item_list_t *source, const hidden_mount_t *mount, co
 // Writes the list. The whole file is built in memory first, so running out of memory leaves the file
 // untouched. 1 saved, 0 not, HIDDEN_DEVICE_CHANGED nothing touched: the list was read from the mount the change was
 // made for, and a slow device gives a swap time to happen between that read and this write. On BDM the write goes
-// through a handle the device is looked at behind (hiddenWriteBound). Elsewhere no swap is told apart: the file is
-// opened cut, and a write or close that fails puts back the bytes the file held (list->raw), as a restart would
-// otherwise read a short or empty list.
+// through a handle the device is looked at behind, which says it is on the volume the rows were read from
+// (hiddenWriteBound). Elsewhere no swap is told apart: the file is opened cut, and a write or close that fails puts
+// back the bytes the file held (list->raw), as a restart would otherwise read a short or empty list.
 static int hiddenSave(item_list_t *source, hidden_list_t *list, const hidden_mount_t *mount)
 {
     char path[200];
