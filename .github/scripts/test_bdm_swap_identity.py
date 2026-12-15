@@ -15,9 +15,14 @@ A device whose transport is switched off is identified but not published. The li
 old volume's, so it must not come back with the page: not on the next probe, and not when the transport is
 switched on. The same goes for BDM set to Off while UDPBD keeps it running.
 
-This compiles the real bdmVolumeId and bdmUpdateDeviceData from src/sources/bdmdevices.cpp and bdmPageWithheld from
-src/sources/bdmsupport.cpp against a scripted mass0:, and checks the event handler bumps the counter only on an
-unmount.
+A write to hidden.txt compares two of these values (gamemanage.cpp): the volume the slot was identified as
+(bdmModeVolumeId, none while that is unproven) and the volume the file it opened is on, asked through the file's own
+handle (bdmFileVolumeId: BDM_IOCTL_VOLID). Both are folded alike, so the same stick compares equal; a driver that does
+not know the ioctl answers 0 and one whose volume is gone an error, and neither is a volume.
+
+This compiles the real bdmVolumeId, bdmFileVolumeId, bdmModeVolumeId and bdmUpdateDeviceData from
+src/sources/bdmdevices.cpp and bdmPageWithheld from src/sources/bdmsupport.cpp against a scripted mass0:, and checks
+the event handler bumps the counter only on an unmount.
 """
 import re
 import subprocess
@@ -28,7 +33,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DEVICES = (ROOT / 'src/sources/bdmdevices.cpp').read_text(encoding='utf-8').replace('\r\n', '\n')
 SUPPORT = (ROOT / 'src/sources/bdmsupport.cpp').read_text(encoding='utf-8').replace('\r\n', '\n')
+CODES = (ROOT / 'modules/vmc/genvmc/vmc_alloc.h').read_text(encoding='utf-8')
 failures = []
+codes = ''
+for name in ('BDM_DEVCTL_VOLID', 'BDM_IOCTL_VOLID'):
+    found = re.search(r'#define ' + name + r'\s+(0x[0-9A-Fa-f]+)', CODES)
+    if found is None:
+        failures.append('vmc_alloc.h: missing ' + name)
+    else:
+        codes += '#define %s %s\n' % (name, found.group(1))
 
 
 def function_text(source, signature):
@@ -43,7 +56,10 @@ def function_text(source, signature):
 update = function_text(DEVICES, 'int bdmUpdateDeviceData(item_list_t *itemList)')
 update = re.sub(r'#ifdef __DEBUG.*?#endif', '', update, flags=re.S)
 withheld = function_text(SUPPORT, 'int bdmPageWithheld(int bdmDeviceType)')
-fingerprint = function_text(DEVICES, 'unsigned int bdmVolumeId(int mode)')
+fold = function_text(DEVICES, 'static unsigned int bdmFoldVolumeId(const unsigned int o[4])')
+fingerprint = (fold + function_text(DEVICES, 'unsigned int bdmVolumeId(int mode)') +
+               function_text(DEVICES, 'unsigned int bdmFileVolumeId(int fd)') +
+               function_text(DEVICES, 'unsigned int bdmModeVolumeId(int mode)'))
 if 'fileXioDopen' in fingerprint or 'fileXioDread' in fingerprint:
     failures.append('bdmVolumeId must not walk folders')
 
@@ -64,7 +80,9 @@ PROGRAM = r'''
 #define LOG(...) ((void)0)
 #define BDM_DEVICE_ROOT_MAX 16
 #define BDM_VOLUME_ID_UNKNOWN 0u
-#define BDM_DEVCTL_VOLID 0x52500003
+@CODES@
+#define BDM_MODE 0 // as include/iosupport.h: massN: is mode BDM_MODE + N
+#define BDM_MODE_LAST 7
 #define BDM_NET_HIDE_MISSES 8
 #define MODE_FLAG_COMPAT_DMA 1
 #define MODE_FLAG_READ_ONLY 2
@@ -105,7 +123,21 @@ static int fileXioDevctl(const char *name, int cmd, void *, unsigned int, void *
     memcpy(out, volume, sizeof(volume));
     return 0;
 }
-static int fileXioIoctl2(int, int, void *, int, void *out, int) { *(int *)out = 0; return 0; }
+// An open file's handle: the IOP's descriptor for EE descriptor fd, which answers the volume mass0: holds.
+static int handleAnswer = BDM_IOCTL_VOLID, ioctls;
+static int ps2sdk_get_iop_fd(int fd) { return fd + 40; }
+static int fileXioIoctl2(int fd, int cmd, void *, unsigned int, void *out, unsigned int outSize) {
+    if (cmd == BDM_IOCTL_VOLID) {
+        ++ioctls;
+        assert(fd == 43 && outSize == sizeof(volume));
+        if (handleAnswer == BDM_IOCTL_VOLID)
+            memcpy(out, volume, sizeof(volume));
+        return handleAnswer;
+    }
+    *(int *)out = 0;
+    return 0;
+}
+static item_list_t bdmDeviceList[BDM_MODE_LAST - BDM_MODE + 1];
 static int bdmReadDriverName(int, char *name, int size) { return snprintf(name, size, "%s", driver); }
 static void bdmBuildGamePrefix(char *out, int size, const char *root) { snprintf(out, size, "%s/", root); }
 static int bdmDetermineDeviceType(const char *name) { return strcmp(name, "sdc") == 0 ? BDM_TYPE_SDC : BDM_TYPE_USB; }
@@ -237,18 +269,39 @@ int main() {
     data.volumeId = BDM_VOLUME_ID_UNKNOWN;
     volIdFails = false;
     assert(bdmUpdateDeviceData(&list) == 1 && !data.identityPending);
+
+    // What a hidden.txt write compares: the volume the slot was identified as, none while that is unproven, none for
+    // a slot with no device and none for a mode that is not BDM's...
+    bdmDeviceList[0].priv = &data;
+    assert(data.volumeId != BDM_VOLUME_ID_UNKNOWN && bdmModeVolumeId(0) == data.volumeId);
+    data.identityPending = 1;
+    assert(bdmModeVolumeId(0) == BDM_VOLUME_ID_UNKNOWN);
+    data.identityPending = 0;
+    assert(bdmModeVolumeId(1) == BDM_VOLUME_ID_UNKNOWN);
+    assert(bdmModeVolumeId(BDM_MODE - 1) == BDM_VOLUME_ID_UNKNOWN && bdmModeVolumeId(BDM_MODE_LAST + 1) == BDM_VOLUME_ID_UNKNOWN);
+    // ...and the volume an open file is on, asked through its own handle and folded alike: the same stick is equal.
+    const unsigned int slot = data.volumeId;
+    ioctls = 0;
+    assert(bdmFileVolumeId(3) == slot && ioctls == 1);
+    stick(0x12340007u, 4000); // another stick in the slot
+    assert(bdmFileVolumeId(3) != slot && bdmFileVolumeId(3) == bdmVolumeId(0));
+    handleAnswer = 0; // a driver that does not know the ioctl
+    assert(bdmFileVolumeId(3) == BDM_VOLUME_ID_UNKNOWN);
+    handleAnswer = -6; // -ENXIO: the file's volume is no longer mounted
+    assert(bdmFileVolumeId(3) == BDM_VOLUME_ID_UNKNOWN);
     std::puts("ok");
 }
 '''
 
 if not failures:
     program = (PROGRAM
-               .replace('@WITHHELD@', withheld).replace('@FINGERPRINT@', fingerprint).replace('@UPDATE@', update))
+               .replace('@CODES@', codes).replace('@WITHHELD@', withheld).replace('@FINGERPRINT@', fingerprint).replace('@UPDATE@', update))
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / 'swap.cpp'
         exe = Path(tmp) / 'swap'
         src.write_text(program, encoding='utf-8')
         build = subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Werror', '-Wno-unused-function', '-Wno-unused-variable',
+                                '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
                                 '-o', str(exe), str(src)], capture_output=True, text=True, check=False)
         if build.returncode != 0:
             failures.append('bdmUpdateDeviceData did not compile for the swap test:\n' + build.stderr)

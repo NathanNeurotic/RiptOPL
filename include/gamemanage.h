@@ -23,6 +23,7 @@ typedef struct
     char prefix[160];
     unsigned int stamp;      // the list the row came from (GameSource::listStamp)
     unsigned int generation; // the BDM generation then; other devices have none
+    unsigned int volume;     // the BDM volume the slot was identified as then (bdmModeVolumeId); 0 elsewhere or unknown
 } hidden_mount_t;
 // Copied with the row, while the I/O worker is paused. 0 when the source keeps no list. No I/O.
 int hiddenMountOf(item_list_t *source, hidden_mount_t *mount);

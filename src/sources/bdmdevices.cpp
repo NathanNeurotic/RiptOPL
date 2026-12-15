@@ -24,7 +24,7 @@
 #include "include/cheatman.h"
 #include "include/sound.h"
 #include "include/bdmevent.h"
-#include "modules/vmc/genvmc/vmc_alloc.h" // BDM_DEVCTL_VOLID, shared with the bdmfs_fatfs fork
+#include "modules/vmc/genvmc/vmc_alloc.h" // BDM_DEVCTL_VOLID and BDM_IOCTL_VOLID, shared with the bdmfs_fatfs fork
 #include "include/favsupport.h" // loadFavourites -- a reappearing slot rejoins All Games
 #include "modules/iopcore/common/cdvd_config.h"
 
@@ -48,9 +48,17 @@ void bdmInitSemaphore()
     bdmLoadModuleLock = CreateSema(&semaphore);
 }
 
-// This slot's device is mounted and fully identified, with a published list. Such a page is kept
-// through a settings re-apply (bdmInitDevicesData) and restored as-is when it reappears
-// (bdmUpdateDeviceData) -- nothing about the device changed, so there is nothing to hide or re-read.
+// The four u32 the FAT driver answers for a volume (BDM_DEVCTL_VOLID, BDM_IOCTL_VOLID), folded into one value, never
+// BDM_VOLUME_ID_UNKNOWN.
+static unsigned int bdmFoldVolumeId(const unsigned int o[4])
+{
+    unsigned int hash = 2166136261u;
+    const unsigned char *b = (const unsigned char *)o;
+    for (unsigned int i = 0; i < 4 * sizeof(o[0]); i++)
+        hash = (hash ^ b[i]) * 16777619u;
+    return hash | 0x80000000u;
+}
+
 // Which volume the slot holds: the FAT driver's boot-sector serial number, type, cluster count and first sector
 // (BDM_DEVCTL_VOLID), folded into one value. One devctl and one sector read: no folder is walked, so the probe
 // and the scan stay as quick as before. BDM_VOLUME_ID_UNKNOWN when the driver cannot say.
@@ -61,13 +69,20 @@ unsigned int bdmVolumeId(int mode)
     snprintf(root, sizeof(root), "mass%d:", mode);
     if (fileXioDevctl(root, BDM_DEVCTL_VOLID, NULL, 0, o, sizeof(o)) != 0)
         return BDM_VOLUME_ID_UNKNOWN;
-    unsigned int hash = 2166136261u;
-    const unsigned char *b = (const unsigned char *)o;
-    for (unsigned int i = 0; i < sizeof(o); i++)
-        hash = (hash ^ b[i]) * 16777619u;
-    return hash | 0x80000000u; // never BDM_VOLUME_ID_UNKNOWN
+    return bdmFoldVolumeId(o);
 }
 
+unsigned int bdmFileVolumeId(int fd)
+{
+    unsigned int o[4];
+    if (fileXioIoctl2(ps2sdk_get_iop_fd(fd), BDM_IOCTL_VOLID, NULL, 0, o, sizeof(o)) != BDM_IOCTL_VOLID)
+        return BDM_VOLUME_ID_UNKNOWN;
+    return bdmFoldVolumeId(o);
+}
+
+// This slot's device is mounted and fully identified, with a published list. Such a page is kept
+// through a settings re-apply (bdmInitDevicesData) and restored as-is when it reappears
+// (bdmUpdateDeviceData) -- nothing about the device changed, so there is nothing to hide or re-read.
 static int bdmSlotIdentified(const bdm_device_data_t *pDeviceData)
 {
     return pDeviceData != NULL && pDeviceData->bdmDeviceRoot[0] != '\0' && pDeviceData->bdmDriver[0] != '\0' &&
@@ -86,6 +101,14 @@ const char *bdmModeMountedRoot(int mode)
         pDeviceData->bdmDeviceType == BDM_TYPE_UNKNOWN)
         return NULL;
     return pDeviceData->bdmDeviceRoot;
+}
+
+unsigned int bdmModeVolumeId(int mode)
+{
+    if (mode < BDM_MODE || mode > BDM_MODE_LAST)
+        return BDM_VOLUME_ID_UNKNOWN;
+    const bdm_device_data_t *pDeviceData = (const bdm_device_data_t *)bdmDeviceList[mode - BDM_MODE].priv;
+    return pDeviceData == NULL || pDeviceData->identityPending ? BDM_VOLUME_ID_UNKNOWN : pDeviceData->volumeId;
 }
 
 void bdmInitDevicesData()

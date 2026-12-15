@@ -4,7 +4,9 @@
    lines are comments. Hiding and showing again round-trip through the file, an empty list removes
    it (on BDM it is left empty: removing goes by path), and a list that cannot be written changes
    nothing in memory. On BDM the file is written and cut through a handle the device is checked
-   behind, so a stick swapped in before the IOP serves the open keeps its own list.
+   behind, so a stick swapped in before the IOP serves the open keeps its own list. The handle is
+   asked which volume it is on, so does one mounted while bdm's thread was held off, before the
+   EE heard the old one go.
 2. Rows (menusys.cpp): a device row, a Favourites/All Games row (by its source), a folder row and an
    app.
 3. Delete everything: the CFG, art (any letter case, PNG/JPG/JPEG, OPL Manager names) and cheats of
@@ -91,6 +93,20 @@ static int libViewActive(int mode) { (void)mode; return pageView; }
 static int folderModeSupported(int mode) { return mode == MMCE_MODE; }
 static unsigned int bdmGeneration;
 static unsigned int bdmGetGeneration(void) { return bdmGeneration; }
+/* Which volume the BDM slot was identified as (bdmModeVolumeId), and which one massN: holds now. A handle is on the
+ * volume it was opened on, which it says when asked (bdmFileVolumeId). A stick mounted while bdm's thread was held
+ * off changes only the second. */
+static unsigned int slotVolume = 0x80000001u, volumeNow = 0x80000001u;
+static unsigned int handleVolume[1024];
+static int volumeUnreadable; /* the driver cannot say which volume a handle is on */
+static int volumeAsks;
+static unsigned int bdmModeVolumeId(int) { return slotVolume; }
+static unsigned int bdmFileVolumeId(int fd)
+{
+    assert(fd >= 0 && fd < 1024);
+    volumeAsks++;
+    return volumeUnreadable ? 0 : handleVolume[fd];
+}
 static int swapWhileRead;
 static int seekFails; /* the driver cannot report a file's size */
 static int seekFailsAt; /* the Nth SEEK_END from now cannot */
@@ -146,8 +162,11 @@ static void swapNow(const char *path)
 {
     if (swapBeforeWrite == NULL || strncmp(path, "mass0:/", 7) != 0 || --swapWriteCall > 0)
         return;
-    if (swapSeen)
-        bdmGeneration += 2; /* one event for A leaving, one for B */
+    volumeNow++;
+    if (swapSeen) { /* one event for A leaving, one for B, which the slot is identified as then */
+        bdmGeneration += 2;
+        slotVolume = volumeNow;
+    }
     unlink(path);
     if (swapBeforeWrite[0] != '\0') {
         FILE *b = fopen(path, "w");
@@ -171,6 +190,10 @@ static int testOpen(const char *path, int flags, int mode = 0)
         return -1;
     }
     const int fd = open(path, flags, mode);
+    if (fd >= 0) {
+        assert(fd < 1024);
+        handleVolume[fd] = volumeNow;
+    }
     if (fd < 0 && mass && errno == ENOENT)
         errno = 4; /* FatFs FR_NO_FILE: how the BDM driver says a file is not there */
     return fd;
@@ -750,8 +773,7 @@ int main(void)
     assert(job(HIDDEN_JOB_SET, &mountA, "Gamma", 0) == 1 && job(HIDDEN_JOB_SET, &mountA, "Alpha", 0) == 1);
     assert(exists("mass0:/hidden.txt") && !strcmp(slurp("mass0:/hidden.txt"), "") && hiddenCachedCount(&dev) == 0);
     /* No file on A: one is made for a list with a name in it, never over one that stands there by then (B came while
-     * bdm's thread was held off, so its arrival has not reached the EE). An emptied list whose file is gone by the
-     * write needs none. */
+     * bdm's thread was held off, so its arrival has not reached the EE). */
     unlink("mass0:/hidden.txt");
     mountStamp = bdmGeneration;
     hiddenReload(&dev);
@@ -762,10 +784,63 @@ int main(void)
     swapWriteCall = 2;
     swapSeen = 0;
     assert(job(HIDDEN_JOB_SET, &mountA, "Gamma", 1) == 0 && swapBeforeWrite == NULL && !strcmp(slurp("mass0:/hidden.txt"), "0\tOnB\n"));
+    /* bdm's thread runs at last: A's removal and B's arrival reach the EE, and the slot is identified as B. */
+    auto caughtUp = [&] {
+        bdmGeneration += 2;
+        slotVolume = volumeNow;
+    };
+    caughtUp();
+    /* 5h. B is mounted while bdm's thread is held off for the whole swap, so A's removal has not reached the EE and the
+     * generation has not moved: the open that meets B is told apart by the volume its handle says it is on. B's own
+     * list stays as it was, none is written onto B (the file made on B is left empty: no list), and A's list in memory
+     * keeps what it held. An emptied list whose file is gone by the write is not taken as saved: the file it was read
+     * from is not there, so nothing says which stick answers. */
+    auto unseenSwap = [&](const char *listA, const char *listB, int kind, const char *game, int hide) {
+        listOnA(listA);
+        const int before = hiddenCachedCount(&dev);
+        swapBeforeWrite = listB;
+        swapSeen = 0;
+        hiddenJobGame(kind, &dev, &mountA, 0, game, hide);
+        assert(hiddenJobStart() == 1 && swapBeforeWrite == NULL); /* B came at the write's open */
+        const int result = hiddenJob.result;
+        assert(result != HIDDEN_DEVICE_CHANGED || hiddenCachedCount(&dev) == before);
+        caughtUp();
+        return result;
+    };
+    assert(unseenSwap("0\tAlpha\n", "0\tOnB\n0\tBeta\n", HIDDEN_JOB_SET, "Gamma", 1) == HIDDEN_DEVICE_CHANGED);
+    assert(!strcmp(slurp("mass0:/hidden.txt"), "0\tOnB\n0\tBeta\n"));
+    assert(unseenSwap("0\tAlpha\n", "0\tOnB\n", HIDDEN_JOB_SET, "Alpha", 0) == HIDDEN_DEVICE_CHANGED); /* A's last one */
+    assert(!strcmp(slurp("mass0:/hidden.txt"), "0\tOnB\n"));
+    assert(unseenSwap("0\tAlpha\n", "", HIDDEN_JOB_SET, "Gamma", 1) == HIDDEN_DEVICE_CHANGED);
+    assert(!strcmp(slurp("mass0:/hidden.txt"), ""));
+    assert(unseenSwap("0\tAlpha\n", "", HIDDEN_JOB_SET, "Alpha", 0) == HIDDEN_DEVICE_CHANGED && !exists("mass0:/hidden.txt"));
     listOnA("0\tAlpha\n");
-    swapBeforeWrite = "";
+    swapBeforeWrite = "0\tOnB\n";
     swapSeen = 0;
-    assert(job(HIDDEN_JOB_SET, &mountA, "Alpha", 0) == 1 && swapBeforeWrite == NULL && !exists("mass0:/hidden.txt"));
+    assert(hiddenApplyChanges(&dev, one, 1, &mountA) == HIDDEN_DEVICE_CHANGED && !strcmp(slurp("mass0:/hidden.txt"), "0\tOnB\n"));
+    caughtUp();
+    /* No file on A and no names in its list: a change that leaves the list empty has nothing to write and makes no
+     * file. Only a list read from a file needs that file there to be taken as saved. */
+    unlink("mass0:/hidden.txt");
+    mountStamp = bdmGeneration;
+    hiddenReload(&dev);
+    assert(hiddenMountOf(&dev, &mountA));
+    hidden_entry_t showAlpha[1] = {};
+    strcpy(showAlpha[0].name, "Alpha");
+    assert(hiddenApplyChanges(&dev, showAlpha, 1, &mountA) == 1 && !exists("mass0:/hidden.txt"));
+    /* Without a swap each write asks its handle once, then goes through it. A handle that cannot say, or a slot whose
+     * volume was not known when the row was copied, writes nothing: unknown is no proof, not even against unknown. */
+    listOnA("0\tAlpha\n");
+    volumeAsks = 0;
+    assert(job(HIDDEN_JOB_SET, &mountA, "Gamma", 1) == 1 && volumeAsks == 1 && !strcmp(slurp("mass0:/hidden.txt"), "0\tAlpha\n0\tGamma\n"));
+    volumeUnreadable = 1;
+    assert(job(HIDDEN_JOB_SET, &mountA, "Beta", 1) == HIDDEN_DEVICE_CHANGED && !strcmp(slurp("mass0:/hidden.txt"), "0\tAlpha\n0\tGamma\n"));
+    slotVolume = 0;
+    listOnA("0\tAlpha\n");
+    assert(job(HIDDEN_JOB_SET, &mountA, "Beta", 1) == HIDDEN_DEVICE_CHANGED && !strcmp(slurp("mass0:/hidden.txt"), "0\tAlpha\n"));
+    volumeUnreadable = 0;
+    assert(job(HIDDEN_JOB_SET, &mountA, "Beta", 1) == HIDDEN_DEVICE_CHANGED && !strcmp(slurp("mass0:/hidden.txt"), "0\tAlpha\n"));
+    slotVolume = volumeNow;
     /* Elsewhere no generation counts: a USB stick that comes or goes is nothing to a memory card. */
     snprintf(prefixBuf, sizeof(prefixBuf), "dev/");
     mountStamp = 0;
@@ -848,6 +923,7 @@ int main(void)
         snprintf(a->mount.prefix, sizeof(a->mount.prefix), "%s", collected);
         a->mount.stamp = stamp;
         a->mount.generation = generation;
+        a->mount.volume = strncmp(collected, "mass", 4) ? 0 : slotVolume;
         a->result = 99;
     };
     auto apply = [&](unsigned int stamp, unsigned int generation, const char *game, int hide) {
@@ -926,6 +1002,7 @@ with tempfile.TemporaryDirectory(prefix='ripps2-manage-') as temp:
     subprocess.run([str(exe)], cwd=temp, check=True)
 print('ok   hidden.txt: per device, PS2/PS1 apart, round trip, empty list removed, failed write changes nothing')
 print('ok   hidden.txt on BDM: written and cut through a handle checked behind its open; a stick swapped in first keeps its list')
+print('ok   hidden.txt on BDM: the handle says which volume it is on; one mounted before the EE heard the old one go keeps its list')
 print('ok   rows: device, Favourites/All Games by source, folders and apps never hidden; Hide/Show offered only where writable')
 print('ok   jobs: lookup, set, forget and save run on the worker; Cancel drops a job not started; a refused job frees its copies')
 print('ok   delete everything: CFG, art (any case) and cheats go; saves, other games and shared copies stay')
