@@ -141,9 +141,6 @@ static int hiddenFind(const hidden_list_t *list, int ps1, const char *name)
     return -1;
 }
 
-// Largest hidden.txt this reads: HIDDEN_MAX lines of "0<tab>name\n".
-constexpr int HIDDEN_FILE_MAX = HIDDEN_MAX * (HIDDEN_NAME_MAX + 3);
-
 static bool hiddenOpenFailureIsAbsent(const char *path, int err)
 {
     // Device first: on mass, errno 2 is FatFs FR_INT_ERR, not ENOENT (configOpenFailureIsAbsent's rule).

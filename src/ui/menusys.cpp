@@ -3246,8 +3246,12 @@ static void menuShowHiddenGamesManager(void)
 
     if (readFailed)
         guiMsgBox(_l(_STR_HIDDEN_LIST_READ_FAILED), 0, NULL);
-    if (tooLong)
-        guiMsgBox(_l(_STR_HIDDEN_LIST_TOO_LONG), 0, NULL);
+    if (tooLong) { // the limits, the file's size among them: a file of comments alone can pass it
+        char limits[512];
+        snprintf(limits, sizeof(limits), _l(_STR_HIDDEN_LIST_TOO_LONG), HIDDEN_MAX, HIDDEN_NAME_MAX - 1,
+                 HIDDEN_FILE_MAX / 1024);
+        guiMsgBox(limits, 0, NULL);
+    }
     if (noMemory) // what fits is shown: Save writes only what was changed, so the games left out stay as they are
         guiMsgBox(_l(_STR_FM_ERR_MEMORY), 0, NULL);
     if (count == 0) {

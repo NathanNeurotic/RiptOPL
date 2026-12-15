@@ -988,6 +988,17 @@ assert reading < manager.index('hiddenJobStart()') < manager.index('while (ioHas
 assert re.search(r'const int readAgain = hiddenJobStart\(\);\s*if \(readAgain == 0\)\s*return;', manager), 'Cancel during the read leaves the manager'
 assert 'hiddenReadFresh(' not in manager and 'ioPutRequest(IO_CUSTOM_SIMPLEACTION' not in manager, 'the menu thread must not read hidden.txt itself, nor queue a second reader'
 assert manager.count('hiddenRowsAdd(') == 2 and manager.count('_STR_FM_ERR_MEMORY') == 2 and 'noMemory' in manager, 'a list cut short by memory is said to be'
+# The manager's messages say what happened. A list too big names the limits, the file's size among them (a file of
+# comments alone can pass it), and where to make it smaller.
+base = (root / 'lng/tmpl/_base.yml').read_text(encoding='utf-8')
+def lng(label):
+    m = re.search(r'\n  label: ' + label + r'\n  string: "([^"]*)"', base)
+    assert m, label + ' is missing from _base.yml'
+    return m.group(1)
+too_long = lng('HIDDEN_LIST_TOO_LONG')
+assert re.findall(r'%[-+ #0-9.]*[a-zA-Z]', too_long) == ['%d', '%d', '%d'] and 'KB' in too_long and 'PC' in too_long, too_long
+assert re.search(r'_l\(_STR_HIDDEN_LIST_TOO_LONG\),\s*HIDDEN_MAX,\s*HIDDEN_NAME_MAX - 1,\s*HIDDEN_FILE_MAX / 1024\)', manager), \
+    'the limits come from the constants the list is read with'
 assert 'finalHidden += hiddenJob.apply[i].hidden;' in manager, 'the toast counts the lists as they were saved'
 assert 'hiddenEntriesHave(saved, nSaved, ps1, name)' in manager and 'hiddenJobGame(' not in manager
 assert manager.count('hiddenJobStart()') == 2 and manager.index('hiddenJob.kind = HIDDEN_JOB_APPLY;') < manager.rindex('hiddenJobStart()'), "the manager's save is a worker job"
