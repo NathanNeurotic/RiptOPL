@@ -3202,3 +3202,6 @@ gui_strings:
 - comment: Hide Game / Show Game Again, when the game's hidden.txt could not be read. Nothing was changed.
   label: HIDDEN_LIST_UNREADABLE
   string: "The hidden list on the game's device could not be read, so nothing was changed. Try again once the device answers."
+- comment: Manage Hidden Games, when memory ran out while listing the games. Those listed are shown; saving leaves the others as they are.
+  label: HIDDEN_LIST_NO_MEMORY
+  string: "There is not enough memory to list every game, so some are left out of this list. Saving changes only the games it shows."

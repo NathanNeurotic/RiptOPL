@@ -3253,7 +3253,7 @@ static void menuShowHiddenGamesManager(void)
         guiMsgBox(limits, 0, NULL);
     }
     if (noMemory) // what fits is shown: Save writes only what was changed, so the games left out stay as they are
-        guiMsgBox(_l(_STR_FM_ERR_MEMORY), 0, NULL);
+        guiMsgBox(_l(_STR_HIDDEN_LIST_NO_MEMORY), 0, NULL);
     if (count == 0) {
         free(rows);
         if (!readFailed && !tooLong && !noMemory)
