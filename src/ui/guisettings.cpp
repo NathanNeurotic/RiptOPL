@@ -213,6 +213,13 @@ int guiNetProtocolNeedsRestart(void)
     if (resident == NET_PROTO_OFF)
         return ethGetModulesLoaded() && netTimeNicBusy();
 
+    // Connectivity Off starts no games list and hides the Network tab without a restart, so a
+    // menu TCP/IP stack that is already up (from RetroAchievements, NBD, or a previous SMB/HTTP/NFS
+    // session) needs no restart when saving Off. UDPBD and UDPFS keep the adapter until a restart
+    // (ethGetModulesLoaded() is 0 for them), so turning either Off still prompts.
+    if (gNetworkProtocol == NET_PROTO_OFF && ethGetModulesLoaded())
+        return 0;
+
     // smbman and smb2man both register the "smb" device and neither unloads, so a change of SMB
     // dialect while one of them is resident is a restart too, exactly like a protocol change. The
     // comparison is with the dialect the load ASKED for: after an SMB2 -> SMBv1 fallback the saved

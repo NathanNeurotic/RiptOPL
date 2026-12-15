@@ -62,6 +62,8 @@ ranet_src = read('src/sources/ranet.cpp')
 net_decls = header[header.index('int netLoadInitModules('):header.index('extern NetSupport gNetSupport;')]
 
 nettime_block = nettime_src[nettime_src.index('int netTimeNicBusy(void)'):]
+if 'netTimeHosts' in nettime_block and 'netTimeHosts[]' not in nettime_block:
+    nettime_block = 'static const char *const netTimeHosts[] = {"host.test"};\n' + nettime_block
 su_net_up = function(selfupdate_src, 'static int suNetworkUp(void)')
 gui_resident = function(guisettings_src, 'static int guiGetResidentNetProtocol(void)')
 gui_needs_restart = function(guisettings_src, 'int guiNetProtocolNeedsRestart(void)')
@@ -173,7 +175,8 @@ static struct ip4_addr liveDns = {};
 static int bdmIsUDPBDLoaded() { return udpbdLoaded; }
 static int bdmGetLoadedNetProtocol() { return NET_BOOT_UDPBD; }
 static int udpfsGetModulesLoaded() { return udpfsLoaded; }
-static int ethGetRequestedSmbDialect() { return -1; }
+static int requestedSmbDialect = -1;
+static int ethGetRequestedSmbDialect() { return requestedSmbDialect; }
 static int ratlsNicBusy() { return udpbdLoaded || udpfsLoaded; }
 
 static int sysInitDev9() { dev9Up = 1; return 1; }
@@ -271,6 +274,8 @@ static void resetAll()
     gETHOpMode = ETH_OP_MODE_AUTO;
     ps2_ip_use_dhcp = 0;
     udpbdLoaded = udpfsLoaded = dev9Up = irxLoads = 0;
+    requestedSmbDialect = -1;
+    gSMBDialect = 0;
     httpReady = 1;
     linkState = 1;
     leaseTicks = 0;
@@ -328,9 +333,11 @@ int main()
     assert(netGetResidentProtocol() == NET_PROTO_SMB);
     assert(netGetTcpipReady() == 1);
     assert(liveIp.dhcp_enabled == 0 && liveIp.ipaddr.addr == ip4(192, 168, 1, 10));
-    /* Once SMB claimed the stack, changing protocol (or turning Off) MUST ask for a restart. */
+    /* Once SMB claimed the stack, switching to another active protocol MUST ask for a restart,
+       while saving Connectivity Off needs no restart (Off starts no games list). */
     assert(needsRestartFor(NET_PROTO_SMB) == 0);
-    for (int p : {NET_PROTO_OFF, NET_PROTO_HTTP, NET_PROTO_NFS, NET_PROTO_UDPFS, NET_PROTO_UDPBD})
+    assert(needsRestartFor(NET_PROTO_OFF) == 0);
+    for (int p : {NET_PROTO_HTTP, NET_PROTO_NFS, NET_PROTO_UDPFS, NET_PROTO_UDPBD})
         assert(needsRestartFor(p) == 1);
 
     /* 4. Check for Updates then HTTP claims the unclaimed stack; a missing httpclient fails without claiming. */
@@ -356,8 +363,33 @@ int main()
     assert(suNetworkUp() == SU_OK);
     assert(netGetResidentProtocol() == NET_PROTO_HTTP);
     assert(needsRestartFor(NET_PROTO_HTTP) == 0);
+    assert(needsRestartFor(NET_PROTO_OFF) == 0);
+    assert(needsRestartFor(NET_PROTO_SMB) == 1);
+
+    /* 6. RetroAchievements / NBD raising SMB while Connectivity is Off: saving Off asks for no restart,
+          while UDPBD/UDPFS or an SMB dialect change still prompts. */
+    resetAll();
+    assert(ethLoadInitModules() == 0);
+    assert(netGetResidentProtocol() == NET_PROTO_SMB);
+    assert(needsRestartFor(NET_PROTO_OFF) == 0);
+    assert(needsRestartFor(NET_PROTO_UDPBD) == 1);
+    assert(needsRestartFor(NET_PROTO_UDPFS) == 1);
+    requestedSmbDialect = 1;
+    gSMBDialect = 2;
+    assert(needsRestartFor(NET_PROTO_SMB) == 1);
+    assert(needsRestartFor(NET_PROTO_OFF) == 0);
+
+    /* 7. UDPBD or UDPFS resident and turned Off MUST still prompt (driver holds the adapter until reboot). */
+    resetAll();
+    udpbdLoaded = 1;
     assert(needsRestartFor(NET_PROTO_OFF) == 1);
     assert(needsRestartFor(NET_PROTO_SMB) == 1);
+    assert(needsRestartFor(NET_PROTO_UDPBD) == 0);
+    resetAll();
+    udpfsLoaded = 1;
+    assert(needsRestartFor(NET_PROTO_OFF) == 1);
+    assert(needsRestartFor(NET_PROTO_SMB) == 1);
+    assert(needsRestartFor(NET_PROTO_UDPFS) == 0);
 
     return 0;
 }
