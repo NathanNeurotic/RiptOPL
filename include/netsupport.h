@@ -23,7 +23,8 @@
 // loaded" flag; that is precisely what would make two drivers fight over the EMAC.
 
 // Bring the stack up and apply the current network configuration (link mode, IP/DHCP).
-// 0 on success. Sets gNetworkStartup on failure.
+// NET_PROTO_OFF loads the stack for no games-list protocol (Set from Internet, Check for Updates):
+// the first real protocol claims it without reloading IRXs. 0 on success. Sets gNetworkStartup on failure.
 int netLoadInitModules(int protocol, int waitSeconds = 30);
 // The next load may resume a stack that stopped part-way (a module or RPC bind that failed this session):
 // the steps already done are kept and the failed one is tried again. Only for a start the user asked for
@@ -43,7 +44,8 @@ int netEnsureModules(int protocol); // SMB or NFS: the protocol the stack is res
 // share, server or session is reachable.
 int netGetModulesLoaded(void);
 
-// A partial load still owns the NIC but must never be used for TCP/IP RPC.
+// A partial load still owns the NIC but must never be used for TCP/IP RPC. 0 also while the stack is there for no
+// protocol: its address may not be the saved one, so a client brings the network up as if nothing was loaded.
 int netGetTcpipReady(void);
 
 // 1 while the stack is resident and the Ethernet link is up. A cheap check, no waiting.

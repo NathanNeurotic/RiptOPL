@@ -13,7 +13,8 @@
 
 #include "include/nettime.h"
 #include "include/opl.h"          /* gNetworkProtocol */
-#include "include/ethsupport.h"   /* ethLoadInitModules, ethGetNetConfig */
+#include "include/netsupport.h"   /* netLoadInitModules */
+#include "include/ethsupport.h"   /* ethApplyConfig, ethGetNetConfig */
 #include "include/bdmsupport.h"   /* bdmIsUDPBDLoaded */
 #include "include/udpfssupport.h" /* udpfsGetModulesLoaded */
 #include "modules/network/ps2ips/ps2ipc_client.h"
@@ -247,11 +248,10 @@ int netTimeFetch(int t[6])
 
     if (netTimeNicBusy())
         return NETTIME_ERR_NETBUSY;
-    /* Load the network modules if needed and apply the saved settings every time. Modules loaded
-       by another path (Check for Updates) keep ps2ip's start-up 192.168.0.80 with no DNS server,
-       which a non-zero address check cannot tell from a real lease. Applying unchanged settings
-       is a no-op (netsupport applyIpConfig). */
-    if (ethLoadInitModules() != 0)
+    /* Load the network modules for no games-list protocol if needed, and apply the saved settings
+       every time. Leaving the stack unclaimed keeps Save Settings from offering a restart while
+       Connectivity is off. Applying unchanged settings is a no-op (netsupport applyIpConfig). */
+    if (netLoadInitModules(NET_PROTO_OFF) != 0)
         return NETTIME_ERR_NETWORK;
     if (netTimeDhcp && !ps2_ip_use_dhcp && gNetworkStartup != 0)
         netTimeUseDhcp(); /* the fixed address reached no DNS server earlier in this session */

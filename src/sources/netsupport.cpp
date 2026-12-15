@@ -158,7 +158,7 @@ int netGetModulesLoaded(void)
 
 int netGetTcpipReady(void)
 {
-    return gNetSupport.tcpipReady();
+    return gNetSupport.tcpipReady() && gNetSupport.residentProtocol() != NET_PROTO_OFF;
 }
 
 int NetSupport::linkUp()
@@ -286,6 +286,8 @@ int NetSupport::loadModules(int protocol)
         gNetworkStartup = ERROR_ETH_MODULE_NETIF_FAILURE;
         return -1;
     }
+    if (residentProtocol_ == NET_PROTO_OFF)
+        residentProtocol_ = protocol; // it was up for no protocol: this protocol takes it over
     return 0;
 }
 

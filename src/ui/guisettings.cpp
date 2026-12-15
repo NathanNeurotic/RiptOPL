@@ -208,8 +208,10 @@ int guiNetProtocolNeedsRestart(void)
         return 0;
     int resident = guiGetResidentNetProtocol();
 
+    // A stack loaded for no protocol (Set from Internet, Check for Updates) is taken over by any
+    // protocol that runs on it. Only UDPBD and UDPFS need the adapter to themselves.
     if (resident == NET_PROTO_OFF)
-        return 0;
+        return ethGetModulesLoaded() && netTimeNicBusy();
 
     // smbman and smb2man both register the "smb" device and neither unloads, so a change of SMB
     // dialect while one of them is resident is a restart too, exactly like a protocol change. The

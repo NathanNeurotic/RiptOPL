@@ -410,9 +410,10 @@ static int suFileSink(void *ctx, const char *data, int len)
     return 0;
 }
 
-/* The network, raised the way the RA lookup raises it: the Network device's stack (SMB or NFS) with the
-   saved settings applied, a link and an address. Loading the modules alone is not enough: ps2ip starts
-   with a fixed 192.168.0.80 and no DNS server until the settings (DHCP or static, with DNS) are applied. */
+/* The shared TCP/IP stack for no games-list protocol (NET_PROTO_OFF) with the saved settings applied,
+   a link and an address. Leaving the stack unclaimed keeps Save Settings from offering a restart while
+   Connectivity is off; loading the modules alone is not enough because ps2ip starts with 192.168.0.80
+   and no DNS server until the settings (DHCP or static, with DNS) are applied. */
 static int suNetworkUp(void)
 {
     u8 ip[4], mask[4], gw[4];
@@ -420,7 +421,7 @@ static int suNetworkUp(void)
 
     if (ratlsNicBusy()) /* selfUpdateMenu could not take the adapter from UDPBD or UDPFS */
         return SU_ERR_NETBUSY;
-    if (ethLoadInitModules() != 0)
+    if (netLoadInitModules(NET_PROTO_OFF) != 0)
         return SU_ERR_NETWORK;
     /* The check needed DHCP: the download does too, unless a share has connected through the fixed address since. */
     if (netTimeDhcpInUse() && !ps2_ip_use_dhcp && gNetworkStartup != 0 && netTimeUseDhcp() != 0)
