@@ -1079,7 +1079,8 @@ int main(void)
     for (long at = 0; at < read_queues; at++) {
         stuck_after = at;
         card.done   = 0;
-        expect(read_n("stuck read", 9, 3) == card.done, "stuck read", "the sectors before the stop were not counted");
+        int counted = read_n("stuck read", 9, 3); /* before card.done is read: == does not order its operands */
+        expect(counted == card.done, "stuck read", "the sectors before the stop were not counted");
         expect(now - t0 < US(300000), "stuck read", "a stopped bus was not given up on in time");
         expect(bus_stuck, "stuck read", "the bus never stopped");
         bus_stuck   = 0;
@@ -1092,7 +1093,8 @@ int main(void)
     for (long at = 0; at < write_queues; at++) {
         stuck_after = at;
         card.done   = 0;
-        expect(write_n("stuck write", 20, 3) == card.done, "stuck write", "the sectors before the stop were not counted");
+        int counted = write_n("stuck write", 20, 3); /* before card.done is read, as above */
+        expect(counted == card.done, "stuck write", "the sectors before the stop were not counted");
         expect(now - t0 < US(300000), "stuck write", "a stopped bus was not given up on in time");
         expect(bus_stuck, "stuck write", "the bus never stopped");
         bus_stuck   = 0;
