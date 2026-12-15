@@ -235,7 +235,13 @@ extern int gTexLastMissOpenMs;
  * depth sampled AT that open and whether it was a miss. Answers the one question the last-value
  * fields cannot: is a multi-second open contending with the io worker, or alone on the device? */
 void texDebugWorstOpen(int *ms, int *pending, int *wasMiss, int *menu, int *bgm);
+
+/* Debug HUD stage (the "png1234" field): name the phase the art worker is in now -- "read" while a staged
+ * file is copied off the device, "dec" while the PNG decodes. A string literal; ignored on any other
+ * thread (theme loads decode PNGs on the GUI thread). Defined in artload.cpp. */
+void cacheDebugArtPhase(const char *phase);
 void texSetLoadAbortFlag(volatile int *abortRequested);
+void texSetLoadBackground(bool background);
 void texFree(GSTEXTURE *texture);
 
 #endif

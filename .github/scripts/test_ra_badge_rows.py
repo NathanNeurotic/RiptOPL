@@ -31,7 +31,7 @@ program = r'''
 enum { GUI_OP_APPEND_MENU = 1 };
 typedef int s32;
 typedef struct submenu_item {
-    int icon_id, text_id, id, isFolder, lastPlayed, raBadged, favourited;
+    int icon_id, text_id, id, isFolder, lastPlayed, raBadged, favourited, hideState;
     char *text, *raText;
     int *cache_id, *cache_uid;
 } submenu_item_t;
@@ -42,12 +42,13 @@ typedef struct submenu_list {
 typedef struct menu_item {
     submenu_list_t *last, *submenu, *current, *pagestart;
     int remindLast;
+    unsigned int page_gen; // as include/menusys.h
 } menu_item_t;
 struct gui_update_t {
     struct gui_update_t *next;
     int type;
     struct { menu_item_t *menu; submenu_list_t **subMenu; } menu;
-    struct { int icon_id, id, text_id, isFolder, lastPlayed, raBadged, favourited, selected, autoStart; char *text, *raText; } submenu;
+    struct { int icon_id, id, text_id, isFolder, lastPlayed, raBadged, favourited, hideState, selected, autoStart; char *text, *raText; } submenu;
 };
 static int live, failNext, appendFail, depth;
 static void gridForgetItem(const void *) {} // grid.cpp: a freed row drops its case-flip state

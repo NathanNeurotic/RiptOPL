@@ -73,6 +73,18 @@ typedef struct
     // identity succeeds, so a mounted-but-unidentified slot would read as "never connected" and be
     // demoted to the slow empty-slot probe rotation -- exactly the slot that needs the full cadence.
     unsigned char bdmSeenMounted;
+    // Per list (bdmGames, bdmPs1Games): 1 + the BdmGeneration its rows were last read in whole, or confirmed in
+    // by a probe that found the same device; 0 when not since a reset or a device change. A read that keeps
+    // last-good rows (failed or partial) does not date them. bdmDeviceTick moves before the probe, so it cannot
+    // say whose rows are shown.
+    unsigned int ps2RowsGeneration;
+    unsigned int ps1RowsGeneration;
+    // Who the slot was identified as: BdmUnmountSeq then, and its volume (bdmVolumeId; 0 = unknown).
+    unsigned int identifiedUnmountSeq;
+    unsigned int volumeId;
+    // 1 while the slot's identity is unproven (a removal not yet checked, or a swap not yet identified):
+    // the rows shown are not confirmed for it, and the probe runs on every pass until it is settled.
+    int identityPending;
 } bdm_device_data_t;
 
 void bdmLoadCoreModules(int forceUsb); // core and USB only, without scheduling optional devices
@@ -161,6 +173,13 @@ int bdmEffectiveStartMode(void);
 // Current BDM device-change generation (bumped on hotplug / Device-Settings apply). The menu hook
 // reads this to bypass its background SIO2 rescan throttle when a real device change occurs.
 unsigned int bdmGetGeneration(void);
+// The volume a BDM slot was identified as (bdmVolumeId: the boot sector's serial with the volume's type, cluster count
+// and first sector, folded), so the volume its rows were read from; 0 while that is not known. No I/O.
+unsigned int bdmModeVolumeId(int mode);
+// The volume an open file of a massN: device was opened on, in the same value, asked through the file's own handle
+// (BDM_IOCTL_VOLID), whatever the path names by now; 0 when the driver cannot say or that volume is no longer mounted.
+// One sector read.
+unsigned int bdmFileVolumeId(int fd);
 // The generation the last forced refresh (a settings apply, not a hotplug) produced.
 unsigned int bdmGetForcedGeneration(void);
 int bdmLastPassWasPs1Retry(const item_list_t *itemList);

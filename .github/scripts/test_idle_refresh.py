@@ -27,7 +27,9 @@ bool ioHasPendingRequests() { return busy; }
 bool cacheHasPendingArt() { return art; }
 unsigned int bdmGetGeneration() { return generation; }
 void cacheInvalidateFailMemo() {}
-void artIndexInvalidate() {}
+int indexAll, indexMass;
+void artIndexInvalidate() { ++indexAll; }
+void artIndexInvalidateDevice(const char *prefix) { assert(!strcmp(prefix, "mass")); ++indexMass; }
 void bgmInvalidateDefault() {}
 int resets, massResets, dirty;
 unsigned forcedGeneration;
@@ -111,6 +113,8 @@ int main() {
     ++generation;
     for (int f = 0; f < 60; ++f) menuUpdateHook();
     assert(resets == 1 && massResets == 2 && dirty == 2);
+    // A hotplug drops only the BDM folder listings; only a settings apply drops every device's.
+    assert(indexMass == 2 && indexAll == 1);
 }
 """
 with tempfile.TemporaryDirectory() as tmp:

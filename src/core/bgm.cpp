@@ -4,6 +4,8 @@
  Review OpenPS2Loader README & LICENSE files for further details.
  */
 
+#include <kernel.h>
+#include <stdio.h>
 #include <audsrv.h>
 #include <timer.h>
 #include <vorbis/vorbisfile.h>
@@ -19,6 +21,7 @@
 #include "include/pad.h"
 #include "include/gui.h"
 
+#include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
 
@@ -32,7 +35,11 @@
 
 constexpr int BGM_RING_BUFFER_COUNT = 192;  // 768 KB buffer (~4.35s): extra headroom for long device/list bursts (#364)
 #define BGM_RING_BUFFER_SIZE       4096
-constexpr int BGM_STOP_WAIT_SLICES = 16;
+// stop() looks every 16 H-syncs (about 1 ms) whether the music threads have left, 3200 times at most for each
+// (about 3.2 s). They leave a few ms after they are asked to, so a stop no longer waits out a 200 ms slice: a
+// per-game music switch runs it on the I/O worker, a launch and a theme change on the menu thread.
+constexpr int BGM_STOP_SLICE_HSYNCS = 16;
+constexpr int BGM_STOP_WAIT_SLICES = 3200;
 constexpr int BGM_MAX_EMPTY_READS = 64; // ov_read calls in a row that give no PCM before the music stops
 constexpr int BGM_IO_LOW_WATER_CHUNKS = 48;  // ~1.1 s: stop STARTING discretionary device reads
 constexpr int BGM_IO_RESUME_WATER_CHUNKS = 80;  // ~1.8 s: hysteresis before artwork/cosmetic IO resumes
@@ -42,6 +49,7 @@ constexpr int BGM_IO_RESUME_WATER_CHUNKS = 80;  // ~1.8 s: hysteresis before art
 // background queue from starving refills; the larger ring also covers stalls that are IOP-bound,
 // where EE thread priority cannot help.
 constexpr int BGM_THREAD_BASE_PRIO = 0x1E;
+constexpr int BGM_IO_CUSHION_PRIO = 35; // yield below ioman (32) and art (34) once audio cushion is primed
 constexpr int BGM_THREAD_STACK_SIZE = 0x1000;
 // Sleep bounds while audsrv's ring has no room for the next piece (see bgmWaitForRoom). The sleep is the
 // time the missing room takes to play out, but never under one SPU2 block -- 512 samples at 48 kHz,
@@ -200,6 +208,10 @@ void BgmPlayer::threadMain(void *arg)
             break;
 
         adjustBufferedChunks(-1);
+        if (ioLowPrio_ && ioThreadId_ >= 0 && bufferedChunks_ <= BGM_IO_LOW_WATER_CHUNKS) {
+            ioLowPrio_ = 0;
+            ChangeThreadPriority(ioThreadId_, BGM_THREAD_BASE_PRIO + 1);
+        }
         if (!queueChunk(bgmBuffer_[rdPtr_]))
             break;
         rdPtr_ = (rdPtr_ + 1) % BGM_RING_BUFFER_COUNT;
@@ -283,6 +295,10 @@ void BgmPlayer::ioThreadMain(void *arg)
         wrPtr_ = (wrPtr_ + 1) % BGM_RING_BUFFER_COUNT;
         adjustBufferedChunks(1);
         SignalSema(outSema_);
+        if (!ioLowPrio_ && ioThreadId_ >= 0 && bufferedChunks_ >= BGM_IO_RESUME_WATER_CHUNKS) {
+            ioLowPrio_ = 1;
+            ChangeThreadPriority(ioThreadId_, BGM_IO_CUSHION_PRIO);
+        }
     } while (!terminate_ && gEnableBGM);
 
     bgmIoThreadRunning = 0;
@@ -320,6 +336,9 @@ static int bgmSourceReopen(bgm_source_t *src)
     for (tries = 0; tries < BGM_REOPEN_TRIES; tries++) {
         FILE *f = fopen(src->path, "rb");
         if (f != NULL) {
+#ifndef fopen
+            setvbuf(f, NULL, _IOFBF, 32 * 1024);
+#endif
             if (fseek(f, src->base + src->pos, SEEK_SET) == 0) {
                 // Only now close the dead handle: the open above left the card's descriptor state
                 // whole, so this close reaches the right file instead of leaking it.
@@ -567,6 +586,9 @@ int BgmPlayer::tryLoadPath(const char *bgmPath, const char *source)
         LOG("BGM: %s BGM not found: %s\n", source, bgmPath);
         return 0;
     }
+#ifndef fopen
+    setvbuf(bgmFile, NULL, _IOFBF, 32 * 1024);
+#endif
 
     src = static_cast<bgm_source_t*>(malloc(sizeof(bgm_source_t)));
     if (src == NULL) {
@@ -626,8 +648,11 @@ void bgmInvalidateDefault(void)
 }
 
 // How long the highlight must rest on a game before its music starts (~0.75 s at 60 Hz), so scrolling
-// through a list does not restart the player on every row.
+// through a list does not restart the player on every row. An MMCE card is asked later (~2 s): it is never
+// listed, so only an open can say whether a game has a track, and while the card looks for one it does not have
+// (1.3 to 2.5 s with a large ART folder) it holds the bus the pads are read over.
 constexpr int BGM_FOCUS_SETTLE_FRAMES = 45;
+constexpr int BGM_FOCUS_SETTLE_FRAMES_MMCE = 120;
 
 int BgmPlayer::load(void)
 {
@@ -692,6 +717,7 @@ int BgmPlayer::init(void)
     bufferedChunks_ = 0;
     bufferPrimed_ = 0;
     ioThrottle_ = 0;
+    ioLowPrio_ = 0;
 
     sema.max_count = BGM_RING_BUFFER_COUNT;
     sema.init_count = BGM_RING_BUFFER_COUNT;
@@ -915,12 +941,12 @@ int BgmPlayer::stop(void)
     threadId = GetThreadId();
     int waits = BGM_STOP_WAIT_SLICES;
     while (!bgmThreadStopped(ioThreadId_) && waits-- > 0) {
-        SetAlarm(200 * 16, &bgmShutdownDelayCallback, (void *)threadId);
+        SetAlarm(BGM_STOP_SLICE_HSYNCS, &bgmShutdownDelayCallback, (void *)threadId);
         SleepThread();
     }
     waits = BGM_STOP_WAIT_SLICES;
     while (!bgmThreadStopped(threadId_) && waits-- > 0) {
-        SetAlarm(200 * 16, &bgmShutdownDelayCallback, (void *)threadId);
+        SetAlarm(BGM_STOP_SLICE_HSYNCS, &bgmShutdownDelayCallback, (void *)threadId);
         SleepThread();
     }
 
@@ -1024,8 +1050,67 @@ void bgmQuiesce(void)
 static char sReqPath[256];
 static char sReqAlt[256];
 static volatile unsigned char sReqPending, sReqFailed;
-static int (*sArtBusy)(void); // set by bgmFocusTick before it queues a switch
+
+// Per-game music files the device said are not there, for this sDefaultGeneration. Without it every rest on a
+// game with no <id>_BGM.ogg queued one open() per candidate again, on every visit, on any device whose ART
+// folder is not listed at that moment. MMCE's never is, and there a missing file cost 1.2-1.5 s per open in the
+// hardware recording of build 123b39e, on the I/O worker and the SIO2 bus the covers and the pads also use; its
+// names are handed to the art index as well (sArtAbsent), which holds more of them and keeps them through a USB
+// hotplug. Hashes, not paths: the IO worker writes and the GUI thread reads, and a word store is atomic on the
+// EE. The hash is written last, so a reader that matches it also sees its generation. A collision can only
+// silence one game's music until the next generation (hotplug, Refresh, settings or theme change), never play a
+// wrong one.
+constexpr int BGM_MISS_MEMO = 64;
+static volatile unsigned int sMissHash[BGM_MISS_MEMO];
+static volatile unsigned int sMissGeneration[BGM_MISS_MEMO];
+static unsigned int sMissNext; // IO worker only
+
+static unsigned int bgmPathHash(const char *path)
+{
+    unsigned int h = 2166136261u;
+    while (*path) {
+        h ^= (unsigned char)*path++;
+        h *= 16777619u;
+    }
+    return h != 0 ? h : 1; // 0 marks a free or half-written slot
+}
+
+static bool bgmKnownMissing(const char *path)
+{
+    const unsigned int h = bgmPathHash(path);
+    const unsigned int generation = sDefaultGeneration;
+    for (int i = 0; i < BGM_MISS_MEMO; i++) {
+        if (sMissHash[i] == h && sMissGeneration[i] == generation)
+            return true;
+    }
+    return false;
+}
+
+// Only "no such file" is remembered: a bus error or a busy card says nothing about the file. BDM's FAT driver
+// reports FatFs codes in errno (FR_NO_FILE 4, FR_NO_PATH 5, FR_INVALID_NAME 6), as texStagedOpenIsAbsence reads
+// them; its 2 is FR_INT_ERR, so ENOENT counts only off mass.
+// true when the error says the file is not there (and it is remembered); false for any other failure.
+static bool bgmRememberMissing(const char *path, int err, unsigned int generation)
+{
+    // Device first: on mass, errno 2 is FatFs FR_INT_ERR (an internal error), not ENOENT.
+    const bool absent = !strncmp(path, "mass", 4) ? (err == 4 || err == 5 || err == 6) : (err == ENOENT);
+    if (!absent)
+        return false;
+    const unsigned int slot = sMissNext++ % BGM_MISS_MEMO;
+    sMissHash[slot] = 0;
+    sMissGeneration[slot] = generation;
+    sMissHash[slot] = bgmPathHash(path);
+    return true;
+}
+static int (*sArtBusy)(void); // these three are set by bgmFocusTick before it queues a switch
 static int (*sArtMayExist)(const char *);
+static void (*sArtAbsent)(const char *);
+
+// Whether only the device can say if path is there: false for no path, and for one RAM already knows is missing.
+static bool bgmMustAsk(const char *path, int (*artMayExist)(const char *))
+{
+    return path[0] != '\0' && !bgmKnownMissing(path) && (artMayExist == NULL || artMayExist(path));
+}
 
 // IO worker (IO_CUSTOM_SIMPLEACTION): the existence check and the track switch, off the GUI thread. Running
 // on the shared worker also keeps the open on the same queue as every other device read, and lets the
@@ -1044,16 +1129,27 @@ static void bgmFocusSwitch(void)
     }
 
     const char *candidates[2] = {sReqPath, sReqAlt};
+    const unsigned int generation = sDefaultGeneration; // before the opens: a miss is only as current as this
+    bool playingUnsure = false; // the track playing now failed to open for a reason other than absence
     for (int c = 0; c < 2 && next[0] == '\0'; c++) {
         const char *want = candidates[c];
-        if (want[0] != '\0' && (sArtMayExist == NULL || sArtMayExist(want))) {
+        if (bgmMustAsk(want, sArtMayExist)) {
             int fd = open(want, O_RDONLY);
             if (fd >= 0) {
                 close(fd);
                 snprintf(next, sizeof(next), "%s", want);
-            }
+            } else if (bgmRememberMissing(want, errno, generation)) {
+                if (sArtAbsent != NULL && generation == sDefaultGeneration)
+                    sArtAbsent(want);
+            } else if (!strcmp(want, sGamePath))
+                playingUnsure = true;
         }
     }
+
+    // A Refresh asks again for the track already playing; one failed open (a busy card, a read error) is no
+    // reason to stop it. It stops only for another track, or when its file is known to be gone.
+    if (next[0] == '\0' && playingUnsure)
+        snprintf(next, sizeof(next), "%s", sGamePath);
 
     bgmLock();
     const bool fallbackMissing = next[0] == '\0' && sMissingDefaultGeneration == sDefaultGeneration;
@@ -1105,7 +1201,15 @@ void bgmFocusGame(const char *path, const char *altPath)
     sWantDirty = 1;
 }
 
-void bgmFocusTick(int (*artBusy)(void), int (*artMayExist)(const char *))
+void bgmRefreshFocus(void)
+{
+    if (sWantPath[0] == '\0' && sWantAlt[0] == '\0')
+        return; // no game highlighted: the theme music is already what is wanted
+    sWantFrame = guiFrameId;
+    sWantDirty = 1;
+}
+
+void bgmFocusTick(int (*artBusy)(void), int (*artMayExist)(const char *), void (*artAbsent)(const char *))
 {
     if (sReqPending)
         return; // the IO worker has the previous request
@@ -1128,13 +1232,14 @@ void bgmFocusTick(int (*artBusy)(void), int (*artMayExist)(const char *))
 
     // Skip queuing an ioman request when theme music (or confirmed missing theme music)
     // is already active and the RAM directory index confirms no per-game BGM exists.
-    if (sGamePath[0] == '\0' && (isBgmPlaying() || sMissingDefaultGeneration == sDefaultGeneration) &&
-        artMayExist != NULL &&
-        (sWantPath[0] == '\0' || !artMayExist(sWantPath)) &&
-        (sWantAlt[0] == '\0' || !artMayExist(sWantAlt))) {
+    // A file already found missing this generation answers the same, on any device.
+    const bool mustAsk = bgmMustAsk(sWantPath, artMayExist) || bgmMustAsk(sWantAlt, artMayExist);
+    if (sGamePath[0] == '\0' && (isBgmPlaying() || sMissingDefaultGeneration == sDefaultGeneration) && !mustAsk) {
         sWantDirty = 0;
         return;
     }
+    if (mustAsk && !strncmp(sWantPath, "mmce", 4) && guiFrameId - sWantFrame < BGM_FOCUS_SETTLE_FRAMES_MMCE)
+        return;
 
     // Stay off the shared fileXio channel while the music is refilling or art is loading, the same gate
     // vcdsupport.cpp uses; the request stays pending and is tried again on a later frame.
@@ -1142,6 +1247,7 @@ void bgmFocusTick(int (*artBusy)(void), int (*artMayExist)(const char *))
         return;
     sArtBusy = artBusy;
     sArtMayExist = artMayExist;
+    sArtAbsent = artAbsent;
 
     snprintf(sReqPath, sizeof(sReqPath), "%s", sWantPath);
     snprintf(sReqAlt, sizeof(sReqAlt), "%s", sWantAlt);

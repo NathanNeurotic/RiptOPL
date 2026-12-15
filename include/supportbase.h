@@ -112,6 +112,10 @@ void sbMakeDirTree(const char *path);
 unsigned int sbStandardFolderBit(const char *name);
 void sbCreateFolders(const char *path, int createDiscImgFolders);
 void sbCreateFoldersKnownRoot(const char *path, int createDiscImgFolders, unsigned int existing);
+// Creates cfgDir (a folder path ending in '/') once: the folder made last is kept in made, and a call for the same
+// folder asks the device nothing, also when the folder was there already. A memory card home has no CFG folder,
+// and saving settings does not create one.
+void sbMakeCfgDirOnce(const char *cfgDir, char *made, int madeSize);
 
 // ISO9660 filesystem management functions.
 u32 sbGetISO9660MaxLBA(const char *path);

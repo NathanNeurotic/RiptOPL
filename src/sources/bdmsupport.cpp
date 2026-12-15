@@ -94,6 +94,7 @@ item_list_t bdmDeviceList[MAX_BDM_DEVICES];
 int bdmDeviceListInitialized = 0;
 
 unsigned int BdmGeneration = 0;
+volatile unsigned int BdmUnmountSeq = 0;
 // The generation the last bdmForceDeviceRefresh (a settings apply) produced; hotplugs leave it.
 static unsigned int BdmForcedGeneration = 0;
 
@@ -1008,6 +1009,8 @@ void BdmSupport::handleEvent(void *packet, void *opt)
     BdmDiagEventCause = event != NULL ? event->cause : -1;
     BdmDiagEventReceivedCount++;
 #endif
+    if (event != NULL && event->kind == BDMEVENT_PACKET_EVENT && event->cause == 0)
+        BdmUnmountSeq++; // a device went away: identified slots check who they hold (bdmUpdateDeviceData)
     BdmGeneration++;
 #ifdef __DEBUG
     BdmDiagEventGeneration = BdmGeneration;
@@ -1738,6 +1741,7 @@ public:
     int checkVmc(item_list_t *itemList, char *name, int createSize) override;
     int createVmc(item_list_t *itemList, char *name, int createSize, int requireContiguous) override;
     char *prefix(item_list_t *itemList) override;
+    unsigned int listStamp(item_list_t *itemList) override;
     void launch(item_list_t *itemList, int id, config_set_t *configSet) override;
     void launchVcd(item_list_t *itemList, const char *vcdName, config_set_t *configSet) override;
     void launchCue(item_list_t *itemList, const char *cueName, config_set_t *configSet) override;
@@ -1823,6 +1827,16 @@ int bdmTransportEnabled(int bdmDeviceType)
     }
 }
 
+// Whether a mounted device of this type gets no page: its transport is switched off, or BDM is. UDPBD and an
+// opted-in CF card keep BDM running under an explicit Off (bdmEffectiveStartMode), but only so that THEIR tabs can
+// exist: every other page stays hidden exactly as the user asked.
+int bdmPageWithheld(int bdmDeviceType)
+{
+    if (bdmTransportEnabled(bdmDeviceType) == 0)
+        return 1;
+    return gBDMStartMode == START_MODE_DISABLED && bdmDeviceType != BDM_TYPE_UDPBD && bdmDeviceType != BDM_TYPE_PCCF;
+}
+
 // Once per rise in the number of refused drives: plugging one in says why it will not appear, and
 // unplugging it re-arms the message (and withdraws it if it has not been shown yet).
 void BdmSupport::reportUnsupportedDrives()
@@ -1889,7 +1903,7 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     opl_io_module_t *pOwner = (opl_io_module_t *)itemList->owner;
     if (pDeviceData->connectScanPending) {
         pDeviceData->connectScanPending = 0;
-        if (pOwner && pOwner->menuItem.visible && bdmTransportEnabled(pDeviceData->bdmDeviceType) && bdmModeMountedRoot(itemList->mode)) {
+        if (pOwner && pOwner->menuItem.visible && !bdmPageWithheld(pDeviceData->bdmDeviceType) && bdmModeMountedRoot(itemList->mode)) {
             if ((unsigned int)pDeviceData->bdmDeviceTick != BdmGeneration || pDeviceData->bdmMissCount) {
                 pDeviceData->bdmDeviceTick = BdmGeneration;
                 result = bdmUpdateDeviceData(itemList);
@@ -1920,7 +1934,7 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     // to off for a bdm device we want to hide the menu even though the drivers are still loaded and the device is being detected by bdm.
     if (pOwner != NULL && pOwner->menuItem.visible == 1) {
         // If the device page is visible but the device support is not enabled, hide the device page.
-        if (bdmTransportEnabled(pDeviceData->bdmDeviceType) == 0) {
+        if (bdmPageWithheld(pDeviceData->bdmDeviceType)) {
             pOwner->menuItem.visible = 0;
             host::app().moduleUpdateMenu(itemList->mode, 0, 0);
             // All Games may have gathered this page's rows while it was still shown (a Game Sources
@@ -1982,7 +1996,7 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     const bool ps1Ready = pOwner && pOwner->menuItem.visible && pDeviceData->ps1Scanned && !pDeviceData->ps1ScanFailed &&
                           host::library().listViewActive(itemList) == LIB_VIEW_PS1;
     if (pDeviceData->bdmDeviceTick >= 0 && (unsigned int)pDeviceData->bdmDeviceTick == BdmGeneration &&
-        (pDeviceData->bdmULSizePrev != -2 || ps1Ready)) {
+        !pDeviceData->identityPending && (pDeviceData->bdmULSizePrev != -2 || ps1Ready)) {
         if (pOwner != NULL && pOwner->menuItem.visible == 0)
             return 0;
         // While a network page is inside its disconnect grace window (bdmMissCount > 0, set by the
@@ -1993,6 +2007,7 @@ int BdmSource::needsUpdate(item_list_t *itemList)
             return 0;
     }
     pDeviceData->bdmDeviceTick = BdmGeneration;
+    const unsigned int probeGeneration = BdmGeneration; // the probe below speaks for this generation only
 
     // ONE module-load attempt per device GENERATION, not one per rescan pass.
     //
@@ -2026,6 +2041,22 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     result = bdmUpdateDeviceData(itemList);
     if (result != 0 || pDeviceData->bdmMissCount)
         pDeviceData->ps1Scanned = pDeviceData->ps2Scanned = 0;
+    // The probe found the same device with nothing changed: the rows shown are this generation's. Anything
+    // else leaves them unconfirmed until update() publishes the rescan.
+    // A new identity: the rows shown are not dated until update() reads them. An identity still unproven (the
+    // check could not read the volume) keeps the dates but confirms nothing, and listStamp refuses the page
+    // meanwhile; when the check reads the volume again and finds it unchanged, the rows read from it are
+    // confirmed as before, and a different volume comes back as result 1. The same device answering with
+    // nothing changed confirms rows that were read from it. A miss or a disconnect leaves the date as it
+    // was: older than the generation, so nothing saves through those rows meanwhile.
+    if (result == 1) {
+        pDeviceData->ps2RowsGeneration = pDeviceData->ps1RowsGeneration = 0;
+    } else if (result == 0 && !pDeviceData->bdmMissCount && !pDeviceData->identityPending) {
+        if (pDeviceData->ps2RowsGeneration != 0)
+            pDeviceData->ps2RowsGeneration = probeGeneration + 1;
+        if (pDeviceData->ps1RowsGeneration != 0)
+            pDeviceData->ps1RowsGeneration = probeGeneration + 1;
+    }
     if (result == 0)
         return 0;
 
@@ -2076,6 +2107,9 @@ int BdmSource::update(item_list_t *itemList)
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
     int view = host::library().listViewActive(itemList);
     int result = 0;
+    bool rowsReplaced = false;
+    // The generation these reads belong to: a device event while they block must not date them later.
+    const unsigned int scanGeneration = BdmGeneration;
 
     // An L3 committed between needsUpdate and here changed the view: this is a full pass for that view.
     if (pDeviceData->ps1RetryPass != 0 && pDeviceData->ps1RetryPass != 1 + view)
@@ -2097,16 +2131,23 @@ int BdmSource::update(item_list_t *itemList)
         // POPSTARTER resets the IOP and cannot restore that network block device, while Ember keeps
         // the live mount. A listed row must never be a title this transport cannot launch.
         bdmScanStage(itemList->mode, 1);
+        const int rowsBefore = pDeviceData->bdmPs1GameCount;
         int r = ps1ReadCachedList(ps1Prefix, &pDeviceData->bdmPs1Games, pDeviceData->bdmPs1GameCount,
                                   itemList->mode, pDeviceData->bdmDeviceType,
                                   (itemList->flags & MODE_FLAG_READ_ONLY) != 0,
                                   pDeviceData->bdmDeviceType == BDM_TYPE_UDPBD);
         scanSystem = 0;
-        if (r >= 0) // r < 0: transient scan failure -> keep THIS view's last-good (empty if never scanned)
+        if (r >= 0) { // r < 0: transient scan failure -> keep THIS view's last-good (empty if never scanned)
             pDeviceData->bdmPs1GameCount = r;
+            rowsReplaced = true;
+        }
         // UDPBD scans Ember alone; ignore the union scanner's previous-device retry flag.
         pDeviceData->ps1ScanFailed = r < 0 || (pDeviceData->bdmDeviceType != BDM_TYPE_UDPBD && ps1GameListNeedsRetry());
         pDeviceData->ps1Scanned = !pDeviceData->ps1ScanFailed;
+        // A failed or partial read may keep rows from before (another device's, after a swap): date the list
+        // only when it was read whole, or when it held no rows to keep.
+        if ((!pDeviceData->ps1ScanFailed || rowsBefore == 0) && !pDeviceData->identityPending)
+            pDeviceData->ps1RowsGeneration = scanGeneration + 1;
         if (!pDeviceData->ps1ScanFailed)
             pDeviceData->ps1ScanRetries = 0;
     }
@@ -2129,8 +2170,13 @@ int BdmSource::update(item_list_t *itemList)
         sbReadList(&pDeviceData->bdmGames, pDeviceData->bdmPrefix, sub, &size, &pDeviceData->bdmGameCount);
         sbListCacheReadOnly = 0;
         pDeviceData->ps2Scanned = size != -2;
-        if (pDeviceData->ps2Scanned)
+        if (pDeviceData->ps2Scanned) {
             pDeviceData->bdmULSizePrev = size;
+            rowsReplaced = true;
+        }
+        // sbReadList keeps the previous rows when it fails: date the list only when it was read, or is empty.
+        if ((pDeviceData->ps2Scanned || pDeviceData->bdmGameCount == 0) && !pDeviceData->identityPending)
+            pDeviceData->ps2RowsGeneration = scanGeneration + 1;
         scanSystem = 0;
         // Still -2 after a root scan = neither CD nor DVD would open and there is no ul.cfg. Say where
         // it looked rather than leave a silently empty page. Only a connect, SELECT, L3 or
@@ -2140,6 +2186,14 @@ int BdmSource::update(item_list_t *itemList)
     }
     if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED)
         result += pDeviceData->bdmGameCount;
+    // A list this pass did not read (a PS1-only retry skips CD/DVD; a reused list) keeps its own date: rows a
+    // failed read kept stay undated after a device change, so a later pass cannot vouch for them.
+    //
+    // Rows read while the slot's identity is unproven (Menu > Refresh reads without a probe) may be another
+    // volume's, and their list still carries the old date. The volume the slot was identified as must not confirm
+    // them when it answers again, so it is forgotten: the next answer identifies the slot and reads the rows anew.
+    if (rowsReplaced && pDeviceData->identityPending)
+        pDeviceData->volumeId = BDM_VOLUME_ID_UNKNOWN;
     return result;
 }
 
@@ -2279,14 +2333,7 @@ config_set_t *BdmSource::config(item_list_t *itemList, int id)
         size_t len = strlen(home);
         static char madeCfgDir[256];
         snprintf(cfgDir, sizeof(cfgDir), "%s%sCFG/", home, (home[len - 1] == '/' || home[len - 1] == ':') ? "" : "/");
-        // A memory card home has no CFG folder, and saving the settings does not create one. Once per folder.
-        if (strcmp(madeCfgDir, cfgDir) != 0) {
-            char dir[256];
-            snprintf(dir, sizeof(dir), "%s", cfgDir);
-            dir[strlen(dir) - 1] = '\0';
-            if (mkdir(dir, 0777) == 0) // a failure is tried again on the next selection
-                snprintf(madeCfgDir, sizeof(madeCfgDir), "%s", cfgDir);
-        }
+        sbMakeCfgDirOnce(cfgDir, madeCfgDir, sizeof(madeCfgDir));
         useCfgDir = 1;
     }
     config = sbPopulateConfigIn(game, pDeviceData->bdmPrefix, "/", useCfgDir ? cfgDir : NULL, pDeviceData->bdmPrefix);
@@ -2324,6 +2371,10 @@ int BdmSource::textId(item_list_t *itemList)
     int mode = _STR_BDM_GAMES;
 
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
+    // A page whose device data was released (NBD teardown) and not allocated again keeps the generic
+    // label: menu refreshes still reach it while it stays hidden.
+    if (pDeviceData == NULL)
+        return _STR_BDM_GAMES;
 
     if (bdmDriverIsUSB(pDeviceData->bdmDriver))
         mode = _STR_USB_GAMES;
@@ -2346,6 +2397,10 @@ int BdmSource::iconId(item_list_t *itemList)
     int mode = BDM_ICON;
 
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
+    // A page whose device data was released (NBD teardown) and not allocated again keeps the generic
+    // icon: menu refreshes still reach it while it stays hidden.
+    if (pDeviceData == NULL)
+        return BDM_ICON;
 
     if (bdmDriverIsUSB(pDeviceData->bdmDriver))
         mode = USB_ICON;
@@ -2437,6 +2492,27 @@ char *BdmSource::prefix(item_list_t *itemList)
 {
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
     return pDeviceData != NULL ? pDeviceData->bdmPrefix : NULL;
+}
+
+// The BDM generation every list the page shows was read or confirmed in. A list undated (not read whole since
+// a reset or device change), or two lists dated apart, answer a value no generation takes.
+unsigned int BdmSource::listStamp(item_list_t *itemList)
+{
+    bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
+    if (pDeviceData == NULL || pDeviceData->identityPending) // whose volume this is is not yet known
+        return 0xFFFFFFFFu;
+    const int view = host::library().listViewActive(itemList);
+    const bool showsPs2 = view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED;
+    const bool showsPs1 = pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && (view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED);
+    unsigned int date = 0;
+    if (showsPs2)
+        date = pDeviceData->ps2RowsGeneration;
+    if (showsPs1) {
+        if (showsPs2 && pDeviceData->ps1RowsGeneration != date)
+            return 0xFFFFFFFFu;
+        date = pDeviceData->ps1RowsGeneration;
+    }
+    return date != 0 ? date - 1 : 0xFFFFFFFFu;
 }
 
 // The launch and row-view entry points live in bdmlaunch.cpp / below as free functions other code calls directly;

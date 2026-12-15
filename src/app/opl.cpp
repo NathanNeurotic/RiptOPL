@@ -384,6 +384,10 @@ void moduleUpdateMenuInternal(opl_io_module_t *mod, int themeChanged, int langCh
     if (!mod->support)
         return;
 
+    mod->menuItem.icon_id = gsOf(mod->support)->iconId(mod->support);
+    if (mod->menuItem.text == NULL || mod->menuItem.text_id >= 0)
+        mod->menuItem.text_id = gsOf(mod->support)->textId(mod->support);
+
     if (langChanged) {
         guiUpdateScreenScale();
         guiCheckNotifications(0, langChanged);
@@ -884,7 +888,9 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
                 if (passes == 2 && ((pass == 0) != (isFolderRow != 0)))
                     continue;
                 // Hide Game: a hidden game leaves every list until Show Hidden Games lists it again.
-                if (!isFolderRow && !gShowHidden && hiddenRow(mdl->support, i))
+                int offerHide = 0;
+                const int hiddenNow = !isFolderRow && hiddenRowInfo(mdl->support, i, &offerHide);
+                if (hiddenNow && !gShowHidden)
                     continue;
 
                 gup = guiOpCreate(GUI_OP_APPEND_MENU);
@@ -917,6 +923,8 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
                 gup->submenu.autoStart = 0;
                 gup->submenu.isFolder = isFolderRow;
                 gup->submenu.lastPlayed = (gAutosort == AUTOSORT_LAST_PLAYED && !isFolderRow) ? recentRankForRow(mdl->support, i, gup->submenu.text) : 0;
+                // The game menu reads this, never the source's rows or hidden.txt (menuHiddenState).
+                gup->submenu.hideState = offerHide ? (hiddenNow ? 2 : 1) : 0;
 
                 // Neither auto-select targets a folder row (no startup). The remembered cursor
                 // wins over last-played: it is where the user actually was. Only the persisted
@@ -1121,7 +1129,14 @@ void menuUpdateHook()
             const bool forced = (int)(bdmGetForcedGeneration() - invalidatedGeneration) > 0;
             invalidatedGeneration = gen;
             cacheInvalidateFailMemo();
-            artIndexInvalidate();   // the listing is only as current as the device it was read from
+            // The listing is only as current as the device it was read from. A hardware event describes
+            // massN: only (see below), so it drops only the BDM listings, an exFAT HDD's among them. An APA
+            // HDD's ART folder (pfs0:) is still what it was, and listing it again costs a whole directory
+            // sweep on the art worker.
+            if (forced)
+                artIndexInvalidate();
+            else
+                artIndexInvalidateDevice("mass");
             bgmInvalidateDefault();
             if (forced) {
                 vcdInvalidateGameIds();
@@ -1400,13 +1415,12 @@ int gArtAbandoned = 0;
 // wedged art read must not freeze the loading screen forever, and a straggler request cannot
 // survive the handoff target's own IOP reset anyway (ee_core / Neutrino / POPSTARTER all reset it).
 //
-// ⚠ THE UNITS ARE NOT MILLISECONDS. ioBlockOpsTimed spends one delay(1) per tick, and delay() is a
-// NOP spin of 0x01000000 iterations x 4 nops (util.c) -- about a QUARTER SECOND on a 294 MHz EE, not
-// a millisecond. The old values were written as if they were ms, so the "~10 s" launch budget above
-// was really on the order of forty MINUTES and the "1 s" exit budget several minutes. Neither was a
-// bound in any sense that mattered; a launch pressed with covers queued simply waited for all of
-// them. Values below are the ORIGINAL INTENT expressed in real ticks. If delay() is ever given a
-// real time base, convert these with it -- do not just scale the numbers again.
+// ⚠ THE UNITS ARE NOT MILLISECONDS. A tick of ioBlockOpsTimed is a quarter second. It used to be one
+// delay(1), a NOP spin of 0x01000000 iterations x 4 nops (util.c) of about that length; the drain now
+// sleeps in 10 ms steps and counts a tick per 250 ms of them (IoQueue::blockOps), which kept these
+// values. The old values were written as if they were ms, so the "~10 s" launch budget above was
+// really on the order of forty MINUTES and the "1 s" exit budget several minutes. Neither was a bound
+// in any sense that mattered; a launch pressed with covers queued simply waited for all of them.
 constexpr int EXIT_IO_DRAIN_TICKS = 4;    // ~1 s
 constexpr int LAUNCH_IO_DRAIN_TICKS = 40; // ~10 s, as the paragraph above always meant
 

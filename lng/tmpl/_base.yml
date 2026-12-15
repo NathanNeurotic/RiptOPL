@@ -3169,3 +3169,39 @@ gui_strings:
 - comment: 'Settings: the empty Server tab of the UDPBD-only build while its network source is Off.'
   label: NET_UDPBD_OFF_HINT
   string: Network block device off -- set Network Connectivity to Auto or Manual under Devices > Start modes first.
+- comment: Start menu item that opens the checklist of hidden games.
+  label: MANAGE_HIDDEN_GAMES
+  string: "Manage Hidden Games"
+- comment: Shown when the selected device has no games available to manage.
+  label: HIDDEN_MANAGER_EMPTY
+  string: "No games available to hide on this source."
+- comment: Toast after saving changes in Manage Hidden Games. %d is the number of hidden games.
+  label: HIDDEN_MANAGER_SAVED
+  string: "Hidden games updated (%d hidden)"
+- comment: Asked when leaving Manage Hidden Games with unsaved toggles.
+  label: HIDDEN_MANAGER_SAVE_PROMPT
+  string: "Save changes to hidden games?"
+- comment: Button hint for toggling a row in Manage Hidden Games.
+  label: HIDDEN_MANAGER_TOGGLE
+  string: "Toggle"
+- comment: Button hint for saving in Manage Hidden Games.
+  label: HIDDEN_MANAGER_SAVE
+  string: "Save"
+- comment: Subtitle counter in Manage Hidden Games (%d hidden of %d total).
+  label: HIDDEN_MANAGER_COUNT
+  string: "%d / %d hidden"
+- comment: Manage Hidden Games, when a device's hidden.txt could not be read. That device's games are left out.
+  label: HIDDEN_LIST_READ_FAILED
+  string: "A device's hidden list could not be read, so its games are left out. Try again once the device answers."
+- comment: Manage Hidden Games, when the device was swapped or re-plugged while the list was open. Nothing is written to it.
+  label: HIDDEN_DEVICE_CHANGED
+  string: "The device changed while the list was open, so nothing was saved to it."
+- comment: Manage Hidden Games, when a device's hidden.txt is bigger than this keeps. The numbers are the most names, the longest name in characters and the file's size in KB. That device's games are left out.
+  label: HIDDEN_LIST_TOO_LONG
+  string: "A device's hidden.txt is bigger than this can keep: up to %d names of up to %d characters, %d KB in all. Its games are left out. Make the file smaller on a PC, then open Manage Hidden Games again."
+- comment: Hide Game / Show Game Again, when the game's hidden.txt could not be read. Nothing was changed.
+  label: HIDDEN_LIST_UNREADABLE
+  string: "The hidden list on the game's device could not be read, so nothing was changed. Try again once the device answers."
+- comment: Manage Hidden Games, when memory ran out while listing the games. Those listed are shown; saving leaves the others as they are.
+  label: HIDDEN_LIST_NO_MEMORY
+  string: "There is not enough memory to list every game, so some are left out of this list. Saving changes only the games it shows."

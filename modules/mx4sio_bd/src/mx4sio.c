@@ -17,6 +17,19 @@
 
 IRX_ID("mx4sio", 1, 2);
 
+/* Bounds on the bus. The longest legitimate SIO2 queue, 256 bytes at the 400 kHz identification clock,
+ * takes about 6 ms, and a sector's DMA at 24 MHz well under 1 ms. Past these the bus has stopped. */
+#define MX_SIO2_QUEUE_LIMIT_US 100000
+#define MX_SIO2_DMA_LIMIT_US   100000
+
+/* mx_sio2_queue_done: status reads before the clock is looked at. A byte poll or a sector at 24 MHz
+ * finishes within them, so the common case costs no clock reads. */
+#define MX_SIO2_QUEUE_FAST_SPINS 1024
+
+/* mx_sio2_wait_ready: back-to-back polls first (about 0.4 ms at 1.44 us each), then one poll a sleep. */
+#define MX_SIO2_READY_BURST    256
+#define MX_SIO2_READY_SLEEP_US 100
+
 /* globals */
 dma_command_t cmd;
 int sio2_event_flag;
@@ -26,18 +39,137 @@ static sio2_transfer_data_t global_td;
 static uint8_t sio2_current_baud = SIO2_BAUD_DIV_SLOW;
 static uint32_t sio2_save_crtl;
 
-/* ISR triggered by the completion of DMA transfer: SIO2 RX FIFO -> MEM */
-int mx_sio2_dma_isr_rx(void *arg)
+/* Set by mx_sio2_fail. Every bus operation then returns at once, as for a card that does not answer,
+ * until the next mx_sio2_lock: the transfer unwinds with an error instead of waiting out each step. */
+static int sio2_failed;
+static iop_sys_clock_t sio2_queue_limit, sio2_dma_limit;
+
+static uint64_t mx_sio2_clock(const iop_sys_clock_t *clock)
 {
-    int ef     = *(int *)arg;
-    int eflags = EF_SIO2_INTR_REVERSE;
+    return ((uint64_t)clock->hi << 32) | clock->lo;
+}
+
+static uint64_t mx_sio2_now(void)
+{
+    iop_sys_clock_t now;
+
+    GetSystemTime(&now);
+    return mx_sio2_clock(&now);
+}
+
+/* The bus did not finish a transfer or a DMA in time. Stop the DMA in flight, so it cannot write into a
+ * buffer its caller has been given back, reset the SIO2, and fail the rest of this lock. */
+static void mx_sio2_fail(void)
+{
+    if (sio2_failed)
+        return;
+    sio2_failed = 1;
+    cmd.abort = CMD_ABORT_BUS_TIMEOUT;
+
+    dmac_ch_set_chcr(IOP_DMAC_SIO2in, dmac_ch_get_chcr(IOP_DMAC_SIO2in) & ~DMAC_CHCR_TR);
+    dmac_ch_set_chcr(IOP_DMAC_SIO2out, dmac_ch_get_chcr(IOP_DMAC_SIO2out) & ~DMAC_CHCR_TR);
+
+    /* reset SIO2 + FIFO pointers, disable interrupts */
+    inl_sio2_ctrl_set(0x0bc);
+
+    M_DEBUG("ERROR: SIO2 did not finish in time, failing this transfer\n");
+}
+
+/* Wait for the queued SIO2 transfer to finish. 1: it did. 0: it did not within MX_SIO2_QUEUE_LIMIT_US
+ * (the bus is failed now), or the bus had failed already. */
+static int mx_sio2_queue_done(void)
+{
+    uint64_t deadline;
+
+    if (sio2_failed)
+        return 0;
+    for (int i = 0; i < MX_SIO2_QUEUE_FAST_SPINS; i++) {
+        if (inl_sio2_stat6c_get() & (1 << 12))
+            return 1;
+    }
+
+    deadline = mx_sio2_now() + mx_sio2_clock(&sio2_queue_limit);
+    while ((inl_sio2_stat6c_get() & (1 << 12)) == 0) {
+        /* Look once more after the deadline: the thread may have been preempted past it. */
+        if (mx_sio2_now() >= deadline && (inl_sio2_stat6c_get() & (1 << 12)) == 0) {
+            mx_sio2_fail();
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+int mx_sio2_bus_failed(void)
+{
+    return sio2_failed;
+}
+
+/* DMA interrupt handler, for both directions (SIO2 RX FIFO -> MEM and MEM -> SIO2 TX FIFO). It only
+ * clears the SIO2 status and wakes the transfer's thread, which finishes the sector there
+ * (mx_sio2_rx_sector_done, mx_sio2_tx_sector_done). No IOP thread runs while a handler does: waiting
+ * here for the bus or the card stopped fileXio, the pads and audio for the card's programming time on
+ * every written sector, and for good on a transfer that never finished. */
+int mx_sio2_dma_isr(void *arg)
+{
+    int ef = *(int *)arg;
 
     /* clear SIO2 stat reg */
     inl_sio2_stat_set(inl_sio2_stat_get());
 
+    iSetEventFlag(ef, EF_SIO2_INTR_COMPLETE);
+
+    return 1;
+}
+
+static unsigned int mx_sio2_dma_timeout(void *arg)
+{
+    iSetEventFlag(*(int *)arg, EF_SIO2_DMA_TIMEOUT);
+
+    return 0;
+}
+
+/* Wait for the DMA mx_sio2_start_rx_dma or mx_sio2_start_tx_dma started. 1: it finished. 0: it did not
+ * within MX_SIO2_DMA_LIMIT_US (the bus is failed now), or the bus had failed already. */
+int mx_sio2_wait_dma(void)
+{
+    u32 resbits = 0;
+
+    if (sio2_failed)
+        return 0;
+
+    if (SetAlarm(&sio2_dma_limit, mx_sio2_dma_timeout, &sio2_event_flag) >= 0) {
+        WaitEventFlag(sio2_event_flag, EF_SIO2_INTR_COMPLETE | EF_SIO2_DMA_TIMEOUT, WEF_OR, &resbits);
+        CancelAlarm(mx_sio2_dma_timeout, &sio2_event_flag);
+    } else {
+        /* No alarm to be had: look at the flag between short sleeps instead. */
+        uint64_t deadline = mx_sio2_now() + mx_sio2_clock(&sio2_dma_limit);
+
+        while (PollEventFlag(sio2_event_flag, EF_SIO2_INTR_COMPLETE, WEF_OR, &resbits) < 0) {
+            if (mx_sio2_now() >= deadline) {
+                resbits = 0;
+                break;
+            }
+            DelayThread(MX_SIO2_READY_SLEEP_US);
+        }
+    }
+    ClearEventFlag(sio2_event_flag, ~(EF_SIO2_INTR_COMPLETE | EF_SIO2_DMA_TIMEOUT));
+
+    if (resbits & EF_SIO2_INTR_COMPLETE)
+        return 1;
+
+    mx_sio2_fail();
+    return 0;
+}
+
+/* The rest of a read sector, in the transfer's thread once its DMA finished: the queue's PIO part
+ * brings the CRC16, then the next block's read token. Starts the next sector's DMA. 1: it did.
+ * 0: that was the last sector, or the transfer stopped (cmd.abort). */
+int mx_sio2_rx_sector_done(void)
+{
     /* wait for PIO portion of transfer to complete */
-    while ((inl_sio2_stat6c_get() & (1 << 12)) == 0)
-        ;
+    if (!mx_sio2_queue_done())
+        return 0;
 
 #ifdef CONFIG_USE_CRC16
     /* get CRC16 bytes from RX FIFO */
@@ -50,9 +182,11 @@ int mx_sio2_dma_isr_rx(void *arg)
 
     /* NOTE: Some cards respond with 0xFE immediately after the CRC16, others do not.
      * Try to get 0xFE regardless of whether the transfers complete as it's
-     * needed for correct alignment of CMD12 (STOP_TRANSMISSION) later */
-    if (inl_sio2_data_in() != 0xFE) {
-        cmd.response = mx_sio2_wait_equal(0xFE, READ_TOKEN_TIMEOUT);
+     * needed for correct alignment of CMD12 (STOP_TRANSMISSION) later.
+     * The FIFO holds each byte bit-reversed, like every other byte read here: compared as it came, a
+     * token in this byte was never seen, and the wait below took a data byte for the next token. */
+    if (reverse_byte_LUT8[inl_sio2_data_in()] != 0xFE) {
+        cmd.response = mx_sio2_wait_ready(0xFE, READ_TOKEN_TIMEOUT_US);
     } else {
         cmd.response = SPISD_RESULT_OK;
     }
@@ -64,38 +198,28 @@ int mx_sio2_dma_isr_rx(void *arg)
         if (cmd.response == SPISD_RESULT_OK) {
             /* start next DMA transfer */
             mx_sio2_start_rx_dma(&cmd.buffer[cmd.sectors_transferred * SECTOR_SIZE]);
-            /* notify thread data is ready to be reversed */
-            iSetEventFlag(ef, eflags);
-            /* return from ISR */
             return 1;
         }
 
         cmd.abort = CMD_ABORT_NO_READ_TOKEN;
     }
 
-    /* done or error, notify thread */
-    eflags |= EF_SIO2_INTR_COMPLETE;
-    iSetEventFlag(ef, eflags);
-
-    return 1;
+    /* done or error */
+    return 0;
 }
 
-/* ISR triggered by the completetion of DMA transfer: MEM -> SIO2 TX FIFO */
-int mx_sio2_dma_isr_tx(void *arg)
+/* The rest of a written sector, in the transfer's thread once its DMA finished: SIO2 still shifts it
+ * out, then the card answers with a data response and programs it. Starts the next sector. 1: it did.
+ * 0: that was the last sector, or the card did not take this one (cmd.abort). */
+int mx_sio2_tx_sector_done(void)
 {
-    int ef     = *(int *)arg;
-    int eflags = 0;
-
-    /* clear SIO2 stat reg */
-    inl_sio2_stat_set(inl_sio2_stat_get());
-
     /* SIO2 requires all data to be sent to be present in the TX FIFO
      * prior to starting the transfer. As such, SIO2 will not
-     * have completed the transfer prior to reaching this ISR */
+     * have completed the transfer prior to reaching this point */
 
     /* wait for transfer to complete */
-    while ((inl_sio2_stat6c_get() & (1 << 12)) == 0)
-        ;
+    if (!mx_sio2_queue_done())
+        return 0;
 
     /* CRC16 not yet implemented for writes */
     mx_sio2_write_dummy();
@@ -112,7 +236,7 @@ int mx_sio2_dma_isr_tx(void *arg)
     }
 
     /* wait for card to finish programming */
-    cmd.response = mx_sio2_wait_equal(0xFF, 0x80000);
+    cmd.response = mx_sio2_wait_ready(0xFF, PROGRAM_TIMEOUT_US);
     if (cmd.response != SPISD_RESULT_OK) {
         M_DEBUG("ERROR: failed to finish programming\n");
         cmd.abort = 1;
@@ -127,15 +251,11 @@ int mx_sio2_dma_isr_tx(void *arg)
         mx_sio2_write_byte(0xFC);
         /* start next DMA transfer */
         mx_sio2_start_tx_dma(&cmd.buffer[cmd.sectors_transferred * SECTOR_SIZE]);
-        /* return from ISR */
         return 1;
     }
 
-    /* done or error, notify thread */
-    eflags = EF_SIO2_INTR_COMPLETE;
-    iSetEventFlag(ef, eflags);
-
-    return 1;
+    /* done or error */
+    return 0;
 }
 
 void mx_sio2_init_ports(sio2_transfer_data_t *td)
@@ -173,6 +293,9 @@ void mx_sio2_lock(uint8_t intr_type)
     /* lock sio2man driver so we can use it exclusively */
     sio2man_hook_sio2_lock();
 
+    /* a new transfer: the bus gets another chance */
+    sio2_failed = 0;
+
     /* save ctrl state */
     sio2_save_crtl = inl_sio2_ctrl_get();
 
@@ -183,16 +306,19 @@ void mx_sio2_lock(uint8_t intr_type)
     CpuSuspendIntr(&state);
 
     if (intr_type == INTR_RX) {
-        RegisterIntrHandler(IOP_IRQ_DMA_SIO2_OUT, 1, mx_sio2_dma_isr_rx, &sio2_event_flag);
+        RegisterIntrHandler(IOP_IRQ_DMA_SIO2_OUT, 1, mx_sio2_dma_isr, &sio2_event_flag);
         EnableIntr(IOP_IRQ_DMA_SIO2_OUT);
     }
 
     if (intr_type == INTR_TX) {
-        RegisterIntrHandler(IOP_IRQ_DMA_SIO2_IN, 1, mx_sio2_dma_isr_tx, &sio2_event_flag);
+        RegisterIntrHandler(IOP_IRQ_DMA_SIO2_IN, 1, mx_sio2_dma_isr, &sio2_event_flag);
         EnableIntr(IOP_IRQ_DMA_SIO2_IN);
     }
 
     CpuResumeIntr(state);
+
+    /* Drop a completion left by a DMA a failed transfer stopped: none of this lock's has started yet. */
+    ClearEventFlag(sio2_event_flag, ~(EF_SIO2_INTR_COMPLETE | EF_SIO2_DMA_TIMEOUT));
 }
 
 void mx_sio2_unlock(uint8_t intr_type)
@@ -228,6 +354,9 @@ void mx_sio2_set_baud(uint8_t baud)
 
 uint8_t mx_sio2_write_byte(uint8_t byte)
 {
+    if (sio2_failed)
+        return 0xFF;
+
     /* reset SIO2 + FIFO pointers, disable interrupts */
     inl_sio2_ctrl_set(0x0bc);
 
@@ -251,8 +380,8 @@ uint8_t mx_sio2_write_byte(uint8_t byte)
     inl_sio2_ctrl_set(inl_sio2_ctrl_get() | 1);
 
     /* wait for completion */
-    while ((inl_sio2_stat6c_get() & (1 << 12)) == 0)
-        ;
+    if (!mx_sio2_queue_done())
+        return 0xFF;
 
 #ifdef DEBUG_VERBOSE
     uint8_t rx = reverse_byte_LUT8[inl_sio2_data_in()];
@@ -266,6 +395,9 @@ uint8_t mx_sio2_write_byte(uint8_t byte)
 
 uint8_t mx_sio2_write_dummy(void)
 {
+    if (sio2_failed)
+        return 0xFF;
+
     /* reset SIO2 + FIFO pointers, disable interrupts */
     inl_sio2_ctrl_set(0x0bc);
 
@@ -290,8 +422,8 @@ uint8_t mx_sio2_write_dummy(void)
     inl_sio2_ctrl_set(inl_sio2_ctrl_get() | 1);
 
     /* wait for completion */
-    while ((inl_sio2_stat6c_get() & (1 << 12)) == 0)
-        ;
+    if (!mx_sio2_queue_done())
+        return 0xFF;
 
 #ifdef DEBUG_VERBOSE
     uint8_t rx = reverse_byte_LUT8[inl_sio2_data_in()];
@@ -310,6 +442,9 @@ uint8_t mx_sio2_wait_equal(uint8_t value, uint32_t count)
     uint8_t in_byte  = 0;
 
     while (count > 0 && in_byte != exp_byte) {
+        if (sio2_failed)
+            return SPISD_RESULT_ERROR;
+
         /* reset SIO2 + FIFO pointers, disable interrupts */
         inl_sio2_ctrl_set(0x0bc);
 
@@ -330,8 +465,8 @@ uint8_t mx_sio2_wait_equal(uint8_t value, uint32_t count)
         inl_sio2_ctrl_set(inl_sio2_ctrl_get() | 1);
 
         /* wait for completion */
-        while ((inl_sio2_stat6c_get() & (1 << 12)) == 0)
-            ;
+        if (!mx_sio2_queue_done())
+            return SPISD_RESULT_ERROR;
 
         in_byte = inl_sio2_data_in();
 
@@ -345,12 +480,40 @@ uint8_t mx_sio2_wait_equal(uint8_t value, uint32_t count)
     return (exp_byte != in_byte) ? SPISD_RESULT_ERROR : SPISD_RESULT_OK;
 }
 
+/* Poll the card until it sends value, for up to limit_us: a read token, or 0xFF once it has programmed
+ * a block. The first polls run back to back, and a ready card answers within them. After that the
+ * thread sleeps between polls, so a card that takes long never holds the IOP: other threads run while
+ * it is busy. The limit counts from the first sleep. */
+uint8_t mx_sio2_wait_ready(uint8_t value, uint32_t limit_us)
+{
+    iop_sys_clock_t limit;
+    uint64_t deadline;
+
+    if (mx_sio2_wait_equal(value, MX_SIO2_READY_BURST) == SPISD_RESULT_OK)
+        return SPISD_RESULT_OK;
+
+    USec2SysClock(limit_us, &limit);
+    deadline = mx_sio2_now() + mx_sio2_clock(&limit);
+    while (!sio2_failed) {
+        DelayThread(MX_SIO2_READY_SLEEP_US);
+        if (mx_sio2_wait_equal(value, 1) == SPISD_RESULT_OK)
+            return SPISD_RESULT_OK;
+        if (mx_sio2_now() >= deadline)
+            break;
+    }
+
+    return SPISD_RESULT_ERROR;
+}
+
 uint8_t mx_sio2_wait_not_equal(uint8_t value, uint32_t count)
 {
     uint8_t exp_byte = reverse_byte_LUT8[value];
     uint8_t in_byte  = exp_byte;
 
     while (count > 0 && in_byte == exp_byte) {
+        if (sio2_failed)
+            return value;
+
         /* reset SIO2 + FIFO pointers, disable interrupts */
         inl_sio2_ctrl_set(0x0bc);
 
@@ -372,8 +535,8 @@ uint8_t mx_sio2_wait_not_equal(uint8_t value, uint32_t count)
         inl_sio2_ctrl_set(inl_sio2_ctrl_get() | 1);
 
         /* wait for completion */
-        while ((inl_sio2_stat6c_get() & (1 << 12)) == 0)
-            ;
+        if (!mx_sio2_queue_done())
+            return value;
 
         /* get byte from RX FIFO */
         in_byte = inl_sio2_data_in();
@@ -394,6 +557,9 @@ uint8_t mx_sio2_wait_equal_masked(uint8_t value, uint8_t mask, uint32_t count)
     uint8_t in_byte  = 0;
 
     while (count > 0 && in_byte != exp_byte) {
+        if (sio2_failed)
+            return 0xFF;
+
         /* reset SIO2 + FIFO pointers, disable interrupts */
         inl_sio2_ctrl_set(0x0bc);
 
@@ -414,8 +580,8 @@ uint8_t mx_sio2_wait_equal_masked(uint8_t value, uint8_t mask, uint32_t count)
         inl_sio2_ctrl_set(inl_sio2_ctrl_get() | 1);
 
         /* wait for completion */
-        while ((inl_sio2_stat6c_get() & (1 << 12)) == 0)
-            ;
+        if (!mx_sio2_queue_done())
+            return 0xFF;
 
         in_byte = inl_sio2_data_in();
 
@@ -440,6 +606,9 @@ void mx_sio2_rx_pio(uint8_t *buffer, uint32_t size)
         /* SIO2 can only transfer 256 bytes at a time */
         transfer_size = size > SIO2_MAX_TRANSFER_SIZE ? SIO2_MAX_TRANSFER_SIZE : size;
 
+        if (sio2_failed)
+            break;
+
         /* reset SIO2 + FIFO pointers, disable interrupts */
         inl_sio2_ctrl_set(0x0bc);
 
@@ -461,8 +630,8 @@ void mx_sio2_rx_pio(uint8_t *buffer, uint32_t size)
         inl_sio2_ctrl_set(inl_sio2_ctrl_get() | 1);
 
         /* wait for completion */
-        while ((inl_sio2_stat6c_get() & (1 << 12)) == 0)
-            ;
+        if (!mx_sio2_queue_done())
+            break;
 
         /* PIO: IOP <- SIO2 */
         for (int i = 0; i < transfer_size; i++) {
@@ -477,6 +646,12 @@ void mx_sio2_rx_pio(uint8_t *buffer, uint32_t size)
 
         size -= transfer_size;
     }
+
+    /* the bus failed: what was not read is what a card that does not answer sends */
+    while (size > 0) {
+        *buffer++ = 0xFF;
+        size--;
+    }
 }
 
 void mx_sio2_tx_pio(uint8_t *buffer, uint32_t size)
@@ -490,6 +665,9 @@ void mx_sio2_tx_pio(uint8_t *buffer, uint32_t size)
     while (size > 0) {
         /* SIO2 can only transfer 256 bytes at a time */
         transfer_size = size > SIO2_MAX_TRANSFER_SIZE ? SIO2_MAX_TRANSFER_SIZE : size;
+
+        if (sio2_failed)
+            return;
 
         /* reset SIO2 + FIFO pointers, disable interrupts */
         inl_sio2_ctrl_set(0x0bc);
@@ -522,8 +700,8 @@ void mx_sio2_tx_pio(uint8_t *buffer, uint32_t size)
         inl_sio2_ctrl_set(inl_sio2_ctrl_get() | 1);
 
         /* wait for completion */
-        while ((inl_sio2_stat6c_get() & (1 << 12)) == 0)
-            ;
+        if (!mx_sio2_queue_done())
+            return;
 
 #ifdef DEBUG_VERBOSE
         for (int i = 0; i < transfer_size; i++) {
@@ -536,6 +714,9 @@ void mx_sio2_tx_pio(uint8_t *buffer, uint32_t size)
 
 void mx_sio2_start_rx_dma(uint8_t *buffer)
 {
+    if (sio2_failed)
+        return;
+
     /* DMA: 256 bytes */
     const uint32_t tr_ctrl_dma =
         TR_CTRL_PAUSE(0) |
@@ -579,6 +760,9 @@ void mx_sio2_start_rx_dma(uint8_t *buffer)
 
 void mx_sio2_start_tx_dma(uint8_t *buffer)
 {
+    if (sio2_failed)
+        return;
+
     /* DMA: 256 bytes */
     const uint32_t tr_ctrl_dma =
         TR_CTRL_PAUSE(0) |
@@ -751,6 +935,10 @@ static int module_start(int argc, char *argv[], void *startaddr, ModuleInfo_t *m
     (void)argv;
 #endif
     (void)startaddr;
+
+    /* bounds for the bus waits, before the first bus access below */
+    USec2SysClock(MX_SIO2_QUEUE_LIMIT_US, &sio2_queue_limit);
+    USec2SysClock(MX_SIO2_DMA_LIMIT_US, &sio2_dma_limit);
 
     /* create default transfer descriptor */
     mx_sio2_init_td(&global_td);

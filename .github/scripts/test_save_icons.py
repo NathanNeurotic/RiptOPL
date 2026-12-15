@@ -568,6 +568,74 @@ older, ours = base.find('- label: HINT_RA_BADGE_SUFFIX\n'), base.find('- label: 
 if older < 0 or ours < older or '- label: HINT_SAVE_ICONS\n' not in base[ours:]:
     failures.append('lng/tmpl/_base.yml: SAVE_ICONS and HINT_SAVE_ICONS must be appended after the existing labels')
 
+# A miss is asked again once the card listing it came from has aged out (a card swapped in meanwhile).
+# Runs the real saveIconSelect request flow with a fake clock and a fake I/O queue.
+si = text('src/gfx/saveicon.cpp')
+select_fn = si[si.index('static void siSetWant('):si.index('void saveIconSelectPs1(')]
+ttl = re.search(r'constexpr unsigned int SI_CARD_DIR_TTL_MS = \d+;', si).group(0)
+flow = r"""
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+#include <ctime>
+static clock_t now;
+#define clock() (now)
+enum { IO_OK = 0, IO_CUSTOM_SIMPLEACTION = 1 };
+#define SI_NONE 0
+#define SI_MODEL 1
+#define SI_MISSING 2
+constexpr int SI_KEY_SIZE = 96;
+constexpr clock_t SI_CONFIG_WAIT_US = 0, SI_SETTLE_US = 0;
+@TTL@
+static char siWantKey[SI_KEY_SIZE], siWantStartup[16], siWantVmc[2][64];
+static int siWantPs1;
+static char siSelStartup[16], siQueuedKey[SI_KEY_SIZE], siShownKey[SI_KEY_SIZE];
+static int siShownState;
+static clock_t siSelSince, siMissAt;
+static int queued;
+static void siLock() {}
+static void siUnlock() {}
+static int cacheHasPendingArt() { return 0; }
+static void siLoadAction() {}
+static int ioPutRequestUnlessWaiting(int, void *) { ++queued; return IO_OK; }
+static void answerMissing() { // what siAdoptPending does with the worker's SI_MISSING
+    siShownState = SI_MISSING;
+    memcpy(siShownKey, siWantKey, sizeof(siShownKey));
+    siMissAt = clock();
+}
+@SELECT@
+int main() {
+    saveIconSelect("SLUS_123.45", "", "", 1);
+    assert(queued == 1);
+    answerMissing();
+    saveIconSelect("SLUS_123.45", "", "", 1);
+    assert(queued == 1); // the miss is current: no second read
+    now += (clock_t)((SI_CARD_DIR_TTL_MS - 1) * (unsigned long long)CLOCKS_PER_SEC / 1000);
+    saveIconSelect("SLUS_123.45", "", "", 1);
+    assert(queued == 1);
+    now += CLOCKS_PER_SEC;
+    saveIconSelect("SLUS_123.45", "", "", 1);
+    assert(queued == 2); // the listing has aged out: asked again
+    saveIconSelect("SLUS_123.45", "", "", 1);
+    assert(queued == 2); // once, until it is answered
+    saveIconSelect("SCES_500.00", "", "", 1);
+    assert(queued == 3); // another row is asked at once
+    std::puts("ok");
+}
+""".replace('@TTL@', ttl).replace('@SELECT@', select_fn)
+with tempfile.TemporaryDirectory() as tmp:
+    src = Path(tmp) / 'select.cpp'
+    exe = Path(tmp) / 'select'
+    src.write_text(flow, encoding='utf-8')
+    build = subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Werror', '-Wno-unused-function', '-o', str(exe), str(src)],
+                           capture_output=True, text=True, check=False)
+    if build.returncode != 0:
+        failures.append('saveIconSelect request flow did not compile:\n' + build.stderr)
+    elif subprocess.run([str(exe)], capture_output=True, text=True, check=False, timeout=10).returncode != 0:
+        failures.append('saveIconSelect: a miss on the cards must be asked again once SI_CARD_DIR_TTL_MS has passed, once')
+if 'siMissAt = clock();' not in si[si.index('static void siAdoptPending('):]:
+    failures.append('siAdoptPending: the time of a published miss is not recorded')
+
 if failures:
     print('\n'.join(failures))
     sys.exit(1)

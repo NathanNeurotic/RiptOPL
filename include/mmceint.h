@@ -34,8 +34,8 @@ struct MmceSlotState
     // a refresh on an unchanged card skips the redundant burst. Reset by init and on card removal.
     char foldersCreatedFor[40] = {0};
     unsigned char folderRetries = 0;
-    // 1 once this slot has ever seen a card: the debounced presence probe only pays its retry
-    // budget for a card we have already seen -- an empty slot must not pay ~1.0s of timeouts per refresh.
+    // 1 once this slot has ever seen a card: only then does an empty slot get the retry budget, and only at init and
+    // before a launch. An empty slot must not pay ~1.0s of timeouts per refresh.
     unsigned char everResolved = 0;
     unsigned char present = 0;
     // Per-slot THM/LNG registration latches (reset on card removal so a swapped card's assets register).
@@ -45,7 +45,9 @@ struct MmceSlotState
 
     void getDeviceRoot(char *root, size_t size) const;
     void refreshArtRoots();
-    void probePresence();
+    // poll: the idle poll. It asks an empty slot once; init and the launch check ask a slot that has held a card up
+    // to MMCE_PRESENCE_PROBE_MAX times. A card that answers counts as gone only after that many failed asks, either way.
+    void probePresence(bool poll = false);
     void resetState(int slot);
     base_game_info_t *activeGame(item_list_t *itemList, int id);
 };

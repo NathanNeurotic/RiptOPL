@@ -23,6 +23,7 @@ void bdmLoadBlockDeviceModules(void);
 int bdmLoadOptionalModule(const char *name, void *module, int moduleSize);
 void bdmLogIdentityDiagnosticLive(const char *event, item_list_t *itemList, const config_set_t *configSet);
 int bdmTransportEnabled(int bdmDeviceType);
+int bdmPageWithheld(int bdmDeviceType);
 int bdmWaitForDevice(int deviceId, u32 timeoutMs);
 extern int hddModLoaded;
 extern int iLinkManModLoaded;
@@ -48,6 +49,14 @@ void bdmSetLaunchDeviceBinding(struct cdvdman_settings_bdm *settings, const char
 void bdmInitDevicesData();
 int bdmUpdateDeviceData(item_list_t *itemList);
 extern unsigned int BdmGeneration;
+// Device removals BDM has reported (unmount events). A slot identified before the latest one has its
+// root fingerprint checked again: a stick swapped faster than the presence polls never misses a poll.
+extern volatile unsigned int BdmUnmountSeq;
+// Hash of the listings the slot's rows come from (root, the game prefix's CD and DVD, POPS), never 0; 0 when
+// the root cannot be read (bdmdevices.cpp).
+// Which volume a slot holds (the FAT driver's boot-sector serial, BDM_DEVCTL_VOLID); UNKNOWN when it cannot say.
+#define BDM_VOLUME_ID_UNKNOWN 0u
+unsigned int bdmVolumeId(int mode);
 
 #ifdef __DEBUG
 // Debug-only event/IOP snapshot state written by bdmEventHandler and reported from the device-update worker.

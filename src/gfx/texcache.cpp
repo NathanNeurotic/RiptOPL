@@ -508,6 +508,9 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         }
     }
 
+    if (gArtW.mustPause(cache, list->mode, value))
+        return NULL;
+
     // Which bus this cover lives on decides whether it may be asked for mid-scroll. Resolved HERE,
     // on the GUI thread -- see cacheRequestIsSIO2 for why it cannot be done on the worker.
     int isSio2 = cacheRequestIsSIO2(list, value);

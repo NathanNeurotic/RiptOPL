@@ -37,10 +37,12 @@ assert nbd.index('ioHasPendingRequests()') < nbd.index('if (sysIsPccfOwned())') 
 assert 'ioBlockOps(0);' in nbd[nbd.index('if (sysIsPccfOwned())'):nbd.index('*teardownStarted = 1;')]
 network = function(read('src/sources/netsupport.cpp'), 'int NetSupport::loadModules(int protocol)')
 refusal = network.index('if (!sysInitDev9()) {')
-assert refusal < network.index('modulesLoaded_ = 1;') < network.index('netman_irx')
+assert refusal < network.index('modulesLoaded_ = 1;') < network.index('startStack()')  # SMAP loads only past the CF refusal
+assert 'netman_irx' not in network[:network.index('startStack()')]
 assert 'sysShutdownDev9();' in network[refusal:network.index('modulesLoaded_ = 1;')]
 publication = function(read('src/sources/bdmdevices.cpp'), 'int bdmUpdateDeviceData(')
-assert '!(pDeviceData->bdmDeviceType == BDM_TYPE_PCCF && gEnablePCCF)' in publication
+assert 'if (bdmPageWithheld(pDeviceData->bdmDeviceType)) {' in publication
+withheld = function(bdm, 'int bdmTransportEnabled(') + '\n' + function(bdm, 'int bdmPageWithheld(')
 assert '(gEnableUDPBD || gEnablePCCF)' in function(bdm, 'int bdmEffectiveStartMode(')
 # A CF game launches natively with the game's own DEV9/ATAD faked, no VMC and no RA telemetry.
 launch = read('src/sources/bdmlaunch.cpp')
@@ -99,6 +101,10 @@ static int oplBootDirIsHostFs(void) { return hostBoot; }
 static int ethGetModulesLoaded(void) {return 0;}
 static int udpfsGetModulesLoaded(void) {return 0;}
 @QUEUE@
+enum {BDM_TYPE_USB, BDM_TYPE_ILINK, BDM_TYPE_SDC, BDM_TYPE_ATA, BDM_TYPE_UDPBD, BDM_TYPE_PCCF};
+enum {START_MODE_DISABLED, START_MODE_MANUAL, START_MODE_AUTO};
+static int gBDMStartMode = START_MODE_DISABLED;
+@WITHHELD@
 #define USE_PCCF
 #define DPRINTF(...) ((void)0)
 static int bdm_io_sema, stops;
@@ -146,6 +152,11 @@ int main(int argc,char **argv) {
         bdmRequestPccfProbe();bdmLoadPccfModule();assert(probeLoads==beforeSuccess+1);
         assert(pccfProbeGeneration==beforeProbe && BdmGeneration==beforeRefresh);
     } else {assert(!pccfModLoaded && !probeLoads && errors==3);}
+    /* BDM off: the card's page stays for as long as its own switch is on. */
+    gEnableUSB=1;
+    assert(!bdmPageWithheld(BDM_TYPE_PCCF) && bdmPageWithheld(BDM_TYPE_USB));
+    gEnablePCCF=0;assert(bdmPageWithheld(BDM_TYPE_PCCF));
+    gEnablePCCF=1;gEnableUSB=0;
     struct block_device cf = {stop_cf};
     DeviceDeinit();assert(!stops && !locked);
     g_bd=&cf;DeviceDeinit();assert(stops==1 && g_bd==NULL && !locked);
@@ -161,7 +172,7 @@ int main(int argc,char **argv) {
 }
 '''
 for key, text in (('OWNERSHIP', ownership), ('CANDIDATE', candidate), ('SHUTDOWN', shutdown),
-                  ('PROBE', probe), ('REQUEST', request), ('QUEUE', queue)):
+                  ('PROBE', probe), ('REQUEST', request), ('QUEUE', queue), ('WITHHELD', withheld)):
     harness = harness.replace('@' + key + '@', text)
 sanitize = ['-fsanitize=address,undefined', '-fno-omit-frame-pointer'] if os.name != 'nt' else []
 with tempfile.TemporaryDirectory() as directory:

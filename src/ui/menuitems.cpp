@@ -196,6 +196,12 @@ static void itemExecSelect(struct menu_item *curMenu)
                     guiMarkLaunchTransitionPlayed(0);
                     cacheResumeArtStarts();
                 });
+                if (cacheRequestIsSIO2(support, gameIdStartup) && !cacheAbortMmceImageLoadsTimed(500)) {
+                    guiWarning(_l(_STR_ERR_FILE_INVALID), 8);
+                    if (ownsConfig)
+                        configFree(configSet);
+                    return;
+                }
                 guiPlayLaunchTransition();
                 // Flash the GameID barcode (Pixel FX/RetroGEM HDMI auto-profile) before handoff. Use
                 // the stack copy: the hold renders/unlocks for many frames while source lists may refresh.
@@ -246,6 +252,8 @@ void itemExecRefresh(struct menu_item *curMenu)
         // listings (newly added art). Automatic list rebuilds never do this, so they keep their caches.
         artIndexInvalidate();
         cacheInvalidateFailMemo();
+        bgmInvalidateDefault(); // per-game music found missing is asked for again too (bgm.cpp sMissHash)
+        bgmRefreshFocus();      // ...including the highlighted game's, without moving off it
         // ...and for artwork removed or replaced since it was loaded: drop the loaded pictures, so each is read
         // again or shows as missing (a removed cover stayed until the console restarted).
         cacheDropLoadedArt();
@@ -332,18 +340,6 @@ void itemExecToggleView(struct menu_item *curMenu)
             msg = (view == LIB_VIEW_PS1) ? _STR_VCD_ON : _STR_VCD_OFF;
         guiShowToast(_l(msg), L3_ICON);
     }
-}
-
-// Effective kind of the selected row. Every normal device page is homogeneous, so its active view
-// is enough. Favorites' All-in-One stop is intentionally mixed; there the stored row kind decides
-// whether Triangle opens PS2 options, the PS1 rename-only menu, or the ELF/app menu.
-static int itemSelectedView(struct menu_item *curMenu, item_list_t *support)
-{
-    if (support == NULL)
-        return LIB_VIEW_ISO;
-    if (curMenu != NULL && curMenu->current != NULL)
-        return libListRowView(support, curMenu->current->item.id);
-    return libListViewActive(support);
 }
 
 // Folder browsing: the cancel button (whichever of Cross/Circle is not Select) ascends a level.
@@ -512,13 +508,56 @@ void itemExecFav(struct menu_item *curMenu)
     ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&loadFavourites));
 }
 
+// Triangle acts on the highlighted row, and queued list work (a sort, a rebuild) can replace that row
+// whenever deferred ops run: here, and in the frames a parental-lock prompt or a config read runs. Drain
+// the queue first, then remember which row was asked for; after each step that may run frames or I/O,
+// drain again and go on only if the same row (id and name) is still the one highlighted.
+// The name is copied whole (no fixed cap): itemFavKind compares it with the full stored name.
+struct triangle_row_t
+{
+    int id;
+    char *text;
+    triangle_row_t()
+        : id(-1)
+        , text(NULL)
+    {
+    }
+    ~triangle_row_t() { free(text); }
+    triangle_row_t(const triangle_row_t &) = delete;
+    triangle_row_t &operator=(const triangle_row_t &) = delete;
+};
+
+static bool itemTriangleTakeRow(struct menu_item *curMenu, triangle_row_t *row)
+{
+    guiLock();
+    guiExecDeferredOps();
+    bool ok = curMenu->current != NULL && !curMenu->current->item.isFolder;
+    if (ok) {
+        free(row->text);
+        row->id = curMenu->current->item.id;
+        row->text = strdup(curMenu->current->item.text != NULL ? curMenu->current->item.text : "");
+        ok = row->text != NULL;
+    }
+    guiUnlock();
+    return ok;
+}
+
+static bool itemTriangleSameRow(struct menu_item *curMenu, const triangle_row_t *row)
+{
+    guiLock();
+    guiExecDeferredOps();
+    const bool same = curMenu->current != NULL && !curMenu->current->item.isFolder && curMenu->current->item.id == row->id &&
+                      strcmp(curMenu->current->item.text != NULL ? curMenu->current->item.text : "", row->text) == 0;
+    guiUnlock();
+    return same;
+}
+
 void itemExecTriangle(struct menu_item *curMenu)
 {
-    if (!curMenu->current)
-        return;
+    triangle_row_t row;
 
     // Folder browsing: a folder row has no per-game settings menu.
-    if (curMenu->current->item.isFolder)
+    if (!itemTriangleTakeRow(curMenu, &row))
         return;
 
     item_list_t *support = static_cast<item_list_t *>(curMenu->userdata);
@@ -527,12 +566,14 @@ void itemExecTriangle(struct menu_item *curMenu)
         // A VCD is a POPSTARTER title, not a PS2-loader title. Route before the generic per-game
         // settings branch: that branch loads/creates CFG state and exposes controls that can never
         // affect a POPSTARTER handoff. libListViewActive also covers a forced-VCD Favourites proxy.
-        if (itemSelectedView(curMenu, support) == LIB_VIEW_PS1) {
-            if (menuCheckParentalLock() == 0) {
+        if (libListRowView(support, row.id) == LIB_VIEW_PS1) { // the row taken above, not whatever is highlighted now
+            if (menuCheckParentalLock() == 0 && itemTriangleSameRow(curMenu, &row)) {
                 // The row names its core: a favourite by its stored kind, a device row by its extension.
-                int kind = (support->mode == FAV_MODE) ? favGetItemKind(curMenu->current->item.id) :
-                                                         itemFavKind(support, curMenu->current->item.id, curMenu->current->item.text);
-                int sourceMode = (support->mode == FAV_MODE) ? favGetItemSourceMode(curMenu->current->item.id) : support->mode;
+                guiLock();
+                int kind = (support->mode == FAV_MODE) ? favGetItemKind(row.id) :
+                                                         itemFavKind(support, row.id, row.text);
+                int sourceMode = (support->mode == FAV_MODE) ? favGetItemSourceMode(row.id) : support->mode;
+                guiUnlock();
                 menuInitVcdMenu(kind == FAV_KIND_CUE, bdmModeIsReadOnly(sourceMode) || (sourceMode == ETH_MODE && ethIsReadOnly()));
                 guiSwitchScreen(GUI_SCREEN_APP_MENU);
             }
@@ -542,18 +583,24 @@ void itemExecTriangle(struct menu_item *curMenu)
         unsigned char flags = (support->mode == FAV_MODE) ? favGetFlags(support) : support->flags;
 
         if (!(flags & MODE_FLAG_NO_COMPAT)) {
-            if (menuCheckParentalLock() == 0) {
+            if (menuCheckParentalLock() == 0 && itemTriangleSameRow(curMenu, &row)) {
                 // No config (allocation failed): stay on the list rather than open a menu of stale values.
                 config_set_t *configSet = gameMenuLoadConfig(NULL);
                 if (configSet == NULL)
                     return;
+                // The read ran frames: the config is this row's only if this row is still the one shown.
+                if (!itemTriangleSameRow(curMenu, &row)) {
+                    menuReleaseConfig(configSet);
+                    return;
+                }
                 menuInitGameMenu(support);
                 guiSwitchScreen(GUI_SCREEN_GAME_MENU);
-                guiGameLoadConfig(curMenu->current->item.id, support, configSet);
+                guiGameLoadConfig(row.id, support, configSet);
             }
         } else {
             // The app menu has only Rename and Delete, which a read-only server would drop
-            if (menuCheckParentalLock() == 0 && gEnableWrite && !(support->mode == APP_MODE && appIsReadOnly(support, curMenu->current->item.id))) {
+            if (menuCheckParentalLock() == 0 && itemTriangleSameRow(curMenu, &row) && gEnableWrite &&
+                !(support->mode == APP_MODE && appIsReadOnly(support, row.id))) {
                 menuInitAppMenu();
                 guiSwitchScreen(GUI_SCREEN_APP_MENU);
             }
