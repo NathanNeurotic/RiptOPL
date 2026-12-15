@@ -25,6 +25,11 @@ int netTimeNicBusy(void);
 // the router for an address (DHCP) and tries once more. The saved settings are not changed.
 int netTimeFetch(int t[6]);
 
+// The question alone, on a network that is already up (clocksync.cpp): 1 with the UTC time, 0 when no server gave
+// one, -1 when the first server's name could not be looked up. A failed lookup takes seconds, so it is the last.
+// Once *stop is set, no further server is asked.
+int netTimeAskServers(int t[6], const volatile int *stop);
+
 // The DHCP step above, shared with Check for Updates. netTimeUseDhcp returns 0 once the router gave
 // an address; netTimeDhcpInUse is 1 from then on, until the Network page changes the settings and
 // calls netTimeForgetDhcp: the new settings are tried as saved first.

@@ -7,8 +7,8 @@
   that is already right (ratls_ps2.cpp, RATLS_MIN_YEAR). A Date header is good to the second, which
   is all the console clock keeps.
 
-  Runs only when asked, never at boot. Every wait is bounded: link and DHCP 30 s each (netsupport),
-  then about 8 s per server.
+  Runs when asked, or once per start in the background (clocksync.cpp, off by default). Every wait is
+  bounded: link and DHCP 30 s each (netsupport), then about 8 s per server.
 */
 
 #include "include/nettime.h"
@@ -203,6 +203,19 @@ static int netTimeAsk(const char *host, int t[6])
     return ok;
 }
 
+/* In the order they are asked. */
+static const char *const netTimeHosts[] = {"github.com", "www.google.com"};
+
+int netTimeAskServers(int t[6], const volatile int *stop)
+{
+    for (int i = 0; i < (int)(sizeof(netTimeHosts) / sizeof(netTimeHosts[0])) && !*stop; i++) {
+        const int r = netTimeAsk(netTimeHosts[i], t);
+        if (r > 0 || (r < 0 && i == 0))
+            return r;
+    }
+    return 0;
+}
+
 int netTimeNicBusy(void)
 {
     return bdmIsUDPBDLoaded() || udpfsGetModulesLoaded() || gNetworkProtocol == NET_PROTO_UDPFS ||
@@ -241,7 +254,6 @@ int netTimeUseDhcp(void)
 
 int netTimeFetch(int t[6])
 {
-    static const char *const hosts[] = {"github.com", "www.google.com"};
     u8 ip[4], mask[4], gw[4];
     int i;
 
@@ -264,8 +276,8 @@ int netTimeFetch(int t[6])
         return NETTIME_ERR_NETWORK;
     int looked_up = 0; /* a name that resolved: the network reaches a DNS server */
     for (int pass = 0;; pass++) {
-        for (i = 0; i < (int)(sizeof(hosts) / sizeof(hosts[0])); i++) {
-            int r = netTimeAsk(hosts[i], t);
+        for (i = 0; i < (int)(sizeof(netTimeHosts) / sizeof(netTimeHosts[0])); i++) {
+            int r = netTimeAsk(netTimeHosts[i], t);
             if (r > 0)
                 return NETTIME_OK;
             looked_up |= r == 0;

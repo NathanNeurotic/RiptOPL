@@ -146,6 +146,26 @@ int NetSupport::applyNetConfig(int waitSeconds)
     return ret;
 }
 
+int NetSupport::pollConfig(bool lease)
+{
+    const int sema = initSemaId_;
+    if (sema < 0 || PollSema(sema) != sema)
+        return 0; // not loaded, or another caller is bringing the network up
+    int ret = 0;
+    if (lease && residentProtocol_ != NET_PROTO_OFF)
+        ret = -1; // a share or server is reached through the saved address
+    else if (linkUp() && applyNetifConfig() == 0 && linkUp() && applyIpConfig(lease || ps2_ip_use_dhcp) >= 0 &&
+             dhcpStatus() != 0 && readNetConfig() >= 0)
+        ret = !ip4_addr_isany_val(lastIP_);
+    SignalSema(sema);
+    return ret;
+}
+
+int netPollConfig(int lease)
+{
+    return gNetSupport.pollConfig(lease != 0);
+}
+
 int netApplyConfig(int waitSeconds)
 {
     return gNetSupport.applyNetConfig(waitSeconds);
@@ -158,7 +178,7 @@ int netGetModulesLoaded(void)
 
 int netGetTcpipReady(void)
 {
-    return gNetSupport.tcpipReady();
+    return gNetSupport.tcpipReady() && gNetSupport.residentProtocol() != NET_PROTO_OFF;
 }
 
 int NetSupport::linkUp()
@@ -286,6 +306,8 @@ int NetSupport::loadModules(int protocol)
         gNetworkStartup = ERROR_ETH_MODULE_NETIF_FAILURE;
         return -1;
     }
+    if (residentProtocol_ == NET_PROTO_OFF)
+        residentProtocol_ = protocol; // it was up for nobody (clocksync.cpp): this protocol takes it over
     return 0;
 }
 
@@ -494,7 +516,7 @@ int NetSupport::applyNetifConfig(void)
     return result;
 }
 
-int NetSupport::applyIpConfig(void)
+int NetSupport::applyIpConfig(int useDhcp)
 {
     t_ip_info ip_info;
     struct ip4_addr ipaddr, netmask, gw, dns;
@@ -511,12 +533,12 @@ int NetSupport::applyIpConfig(void)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wstrict-aliasing"
         // Check if it's the same. Otherwise, apply the new configuration.
-        if ((ps2_ip_use_dhcp != ip_info.dhcp_enabled) || (!ps2_ip_use_dhcp &&
-                                                          (!ip_addr_cmp(&ipaddr, (struct ip4_addr *)&ip_info.ipaddr) ||
-                                                           !ip_addr_cmp(&netmask, (struct ip4_addr *)&ip_info.netmask) ||
-                                                           !ip_addr_cmp(&gw, (struct ip4_addr *)&ip_info.gw) ||
-                                                           !ip_addr_cmp(&dns, dns_curr)))) {
-            if (ps2_ip_use_dhcp) {
+        if ((useDhcp != ip_info.dhcp_enabled) || (!useDhcp &&
+                                                  (!ip_addr_cmp(&ipaddr, (struct ip4_addr *)&ip_info.ipaddr) ||
+                                                   !ip_addr_cmp(&netmask, (struct ip4_addr *)&ip_info.netmask) ||
+                                                   !ip_addr_cmp(&gw, (struct ip4_addr *)&ip_info.gw) ||
+                                                   !ip_addr_cmp(&dns, dns_curr)))) {
+            if (useDhcp) {
                 ip4_addr_set_zero((struct ip4_addr *)&ip_info.ipaddr);
                 ip4_addr_set_zero((struct ip4_addr *)&ip_info.netmask);
                 ip4_addr_set_zero((struct ip4_addr *)&ip_info.gw);
@@ -532,7 +554,7 @@ int NetSupport::applyIpConfig(void)
             }
 
             result = ps2ip_setconfig(&ip_info);
-            if (!ps2_ip_use_dhcp)
+            if (!useDhcp)
                 dns_setserver(0, &dns);
         } else
             result = 0;

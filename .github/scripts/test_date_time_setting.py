@@ -136,9 +136,12 @@ retry = re.search(r'for \(int i = 0; i < 2; i\+\+\) \{(.*?)\n    \}', write, re.
 body = retry.group(1) if retry else ''
 if 'sceCdWriteClock(&clk) && !(clk.stat & CdlRTCStatCommandError)' not in body or not 0 <= body.find('memset(&clk') < body.find('sceCdWriteClock'):
     failures.append('guiClockWrite: rebuild clk before each sceCdWriteClock and check CdlRTCStatCommandError')
-# Set from Internet: UTC from the Date header goes to the clock's Japan time (+9 h).
-if 'guiClockShift(t, 540) && guiClockWrite(t,' not in show:
-    failures.append('guiShowDateTime: Set from Internet must shift UTC by +540 minutes before writing')
+# Set from Internet: UTC from the Date header goes to the clock's Japan time (+9 h). Set at Startup writes it the
+# same way (test_clock_sync_startup.py runs the function).
+if 'guiClockShift(t, 540) && guiClockWrite(t,' not in function_text(settings, 'int guiClockWriteUtc('):
+    failures.append('guiClockWriteUtc: shift UTC by +540 minutes before writing')
+if 'ok = guiClockWriteUtc(guiClockSyncTime);' not in show:
+    failures.append('guiShowDateTime: Set from Internet must write through guiClockWriteUtc')
 if 'clk.month & 0x7F' not in show:
     failures.append('guiShowDateTime: mask the month century bit when reading')
 menu = read('src/ui/menusys.cpp')
@@ -154,7 +157,7 @@ if 'CFG_DATETIME_BUTTON' in dialogs or 'CFG_DATETIME_BUTTON' in settings:
     failures.append('Date and Time must have one menu location')
 for label in ('DATE_TIME', 'HINT_DATE_TIME', 'DATE', 'TIME', 'DATE_TIME_ERROR', 'DATE_TIME_SYNC', 'HINT_DATE_TIME_SYNC',
               'DATE_TIME_SYNCING', 'DATE_TIME_SYNCED', 'DATE_TIME_SYNC_ERROR', 'DATE_TIME_SYNC_DNS', 'TIME_ZONE', 'HINT_TIME_ZONE',
-              'TIME_ZONE_CONSOLE', 'SUMMER_TIME', 'HINT_SUMMER_TIME'):
+              'TIME_ZONE_CONSOLE', 'SUMMER_TIME', 'HINT_SUMMER_TIME', 'DATE_TIME_AUTO', 'HINT_DATE_TIME_AUTO'):
     if not re.search(r'^(?:- |\s+)label: %s$' % label, base, re.M):
         failures.append('_base.yml: label %s missing' % label)
 

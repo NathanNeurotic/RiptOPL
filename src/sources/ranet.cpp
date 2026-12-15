@@ -1392,7 +1392,7 @@ static void padMenuThread(void *arg)
 static void padMenuUp(void)
 {
     if (!gPadStop && !Ranet::nicReserved()) {
-        if (!netGetModulesLoaded()) {
+        if (!netGetTcpipReady()) {
             gPadNetUp = ethLoadInitModules(RA_PAD_MENU_WAIT_S) == 0;
         } else if (!gPadNetUp) {
             /* Already up: an address means it is configured, and a session

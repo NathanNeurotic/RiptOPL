@@ -407,6 +407,15 @@ int main()
     assert(simDeletedThreads == 2 && gPadThread == -1);
     gRANetPad = 0;
 
+    /* The network is loaded but belongs to no games list (Date and Time > Set at Startup), so this client
+       cannot use it yet: it is brought up with the saved settings, as when nothing was loaded. */
+    reset(); gPadStop = gPadNetUp = 0; netLoaded = 1; tcpipReady = 0;
+    padMenuUp();
+    assert(ethInits == 1 && waitDuringInit == RA_PAD_MENU_WAIT_S && gPadNetUp == 1);
+    /* Once it is up for a games list, its session is left alone. */
+    gPadNetUp = 0; padMenuUp();
+    assert(ethInits == 1 && gPadNetUp == 0);
+
     puts("PASS: RA menu link: verified peers, explicit host, Caduceus session, mstack:, NIC reservation, launch and link test");
     return 0;
 }
