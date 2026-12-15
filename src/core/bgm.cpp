@@ -35,7 +35,11 @@
 
 constexpr int BGM_RING_BUFFER_COUNT = 192;  // 768 KB buffer (~4.35s): extra headroom for long device/list bursts (#364)
 #define BGM_RING_BUFFER_SIZE       4096
-constexpr int BGM_STOP_WAIT_SLICES = 16;
+// stop() looks every 16 H-syncs (about 1 ms) whether the music threads have left, 3200 times at most for each
+// (about 3.2 s). They leave a few ms after they are asked to, so a stop no longer waits out a 200 ms slice: a
+// per-game music switch runs it on the I/O worker, a launch and a theme change on the menu thread.
+constexpr int BGM_STOP_SLICE_HSYNCS = 16;
+constexpr int BGM_STOP_WAIT_SLICES = 3200;
 constexpr int BGM_MAX_EMPTY_READS = 64; // ov_read calls in a row that give no PCM before the music stops
 constexpr int BGM_IO_LOW_WATER_CHUNKS = 48;  // ~1.1 s: stop STARTING discretionary device reads
 constexpr int BGM_IO_RESUME_WATER_CHUNKS = 80;  // ~1.8 s: hysteresis before artwork/cosmetic IO resumes
@@ -937,12 +941,12 @@ int BgmPlayer::stop(void)
     threadId = GetThreadId();
     int waits = BGM_STOP_WAIT_SLICES;
     while (!bgmThreadStopped(ioThreadId_) && waits-- > 0) {
-        SetAlarm(200 * 16, &bgmShutdownDelayCallback, (void *)threadId);
+        SetAlarm(BGM_STOP_SLICE_HSYNCS, &bgmShutdownDelayCallback, (void *)threadId);
         SleepThread();
     }
     waits = BGM_STOP_WAIT_SLICES;
     while (!bgmThreadStopped(threadId_) && waits-- > 0) {
-        SetAlarm(200 * 16, &bgmShutdownDelayCallback, (void *)threadId);
+        SetAlarm(BGM_STOP_SLICE_HSYNCS, &bgmShutdownDelayCallback, (void *)threadId);
         SleepThread();
     }
 
