@@ -909,6 +909,10 @@ int fs_ioctl2(iop_file_t *fd, int cmd, void *data, unsigned int datalen, void *r
             ret = vmc_allocate_contiguous(file, &request, cmd == VMC_ALLOC_RESERVE);
             break;
         }
+        case BDM_IOCTL_TRUNCATE: // RiptOPL: cut the file at its position, through its own handle (vmc_alloc.h)
+            ret = f_truncate(file);
+            ret = (ret == FR_OK) ? BDM_IOCTL_TRUNCATE : -ret;
+            break;
         case USBMASS_IOCTL_RENAME:
             // TODO
             // f_rename() requires two string parameters (newpath, oldpath)

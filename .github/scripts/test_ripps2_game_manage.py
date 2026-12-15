@@ -2,7 +2,9 @@
 
 1. hidden.txt: one list per device in its prefix, "0|1<tab>name"; bare names are PS2 games and '#'
    lines are comments. Hiding and showing again round-trip through the file, an empty list removes
-   it, and a list that cannot be written changes nothing in memory.
+   it (on BDM it is left empty: removing goes by path), and a list that cannot be written changes
+   nothing in memory. On BDM the file is written and cut through a handle the device is checked
+   behind, so a stick swapped in before the IOP serves the open keeps its own list.
 2. Rows (menusys.cpp): a device row, a Favourites/All Games row (by its source), a folder row and an
    app.
 3. Delete everything: the CFG, art (any letter case, PNG/JPG/JPEG, OPL Manager names) and cheats of
@@ -21,6 +23,7 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 header = (root / 'include/gamemanage.h').read_text()
 header = header.replace('#include "include/iosupport.h"\n', '')
+vmc_alloc = (root / 'modules/vmc/genvmc/vmc_alloc.h').read_text()  # BDM_IOCTL_TRUNCATE, as the driver answers it
 source = (root / 'src/sources/gamemanage.cpp').read_text()
 body = source[source.index('int gShowHidden;'):]
 menu = (root / 'src/ui/menusys.cpp').read_text()
@@ -90,11 +93,14 @@ static unsigned int bdmGeneration;
 static unsigned int bdmGetGeneration(void) { return bdmGeneration; }
 static int swapWhileRead;
 static int seekFails; /* the driver cannot report a file's size */
+static int seekFailsAt; /* the Nth SEEK_END from now cannot */
 static const char *pcAppends; /* a PC writes this to the share just after its size was asked */
 static const char *pcFile;
 static off_t testLseek(int fd, off_t offset, int whence)
 {
     if (seekFails && whence == SEEK_END)
+        return -1;
+    if (whence == SEEK_END && seekFailsAt > 0 && --seekFailsAt == 0)
         return -1;
     const off_t at = lseek(fd, offset, whence);
     if (whence == SEEK_END && swapWhileRead) { /* stick B takes the slot: one event for A leaving, one for B */
@@ -119,6 +125,7 @@ static ssize_t testWrite(int fd, const void *data, size_t size)
         failWrites--;
         if (swapFile != NULL) {
             bdmGeneration += 2;
+            unlink(swapFile); /* A's file went with A: B's is another file */
             FILE *b = fopen(swapFile, "w");
             assert(b != NULL);
             fputs("0\tOnB\n", b);
@@ -129,9 +136,77 @@ static ssize_t testWrite(int fd, const void *data, size_t size)
     return write(fd, data, size);
 }
 #define write testWrite
+/* Stick B takes the slot after the last look, before the IOP serves the call that would change hidden.txt (an open
+ * to write, or an unlink): one that waited its turn behind another device's read. What stands at the path then is
+ * B's own file, another file than A's: this text, or none when it is "". */
+static const char *swapBeforeWrite;
+static int swapWriteCall = 1; /* before which of those calls */
+static int swapSeen = 1;      /* 0: B came while bdm's thread was held off, so the EE has not heard yet */
+static void swapNow(const char *path)
+{
+    if (swapBeforeWrite == NULL || strncmp(path, "mass0:/", 7) != 0 || --swapWriteCall > 0)
+        return;
+    if (swapSeen)
+        bdmGeneration += 2; /* one event for A leaving, one for B */
+    unlink(path);
+    if (swapBeforeWrite[0] != '\0') {
+        FILE *b = fopen(path, "w");
+        assert(b != NULL);
+        fputs(swapBeforeWrite, b);
+        fclose(b);
+    }
+    swapBeforeWrite = NULL;
+    swapWriteCall = swapSeen = 1;
+}
+static int openFailsWith; /* the next open to write on mass fails with this FatFs code */
+static int testOpen(const char *path, int flags, int mode = 0)
+{
+    const bool mass = !strncmp(path, "mass", 4);
+    assert(!(flags & O_TRUNC) || !mass); /* nothing on a BDM device is cut by path */
+    if (flags & (O_WRONLY | O_RDWR))
+        swapNow(path);
+    if (mass && openFailsWith && (flags & (O_WRONLY | O_RDWR))) {
+        errno = openFailsWith;
+        openFailsWith = 0;
+        return -1;
+    }
+    const int fd = open(path, flags, mode);
+    if (fd < 0 && mass && errno == ENOENT)
+        errno = 4; /* FatFs FR_NO_FILE: how the BDM driver says a file is not there */
+    return fd;
+}
+static int testUnlink(const char *path)
+{
+    swapNow(path);
+    return unlink(path);
+}
+#define unlink testUnlink
+static int closeFailsAt; /* the Nth close from now reports a failure (FatFs could not flush the file) */
+static int testClose(int fd)
+{
+    const int closed = close(fd);
+    return closeFailsAt > 0 && --closeFailsAt == 0 ? -1 : closed;
+}
+#define close testClose
 static int testOpens; /* every file the hidden-list code opens: the menu's own calls open none */
 static void (*onOpen)(void);
-#define open(...) (testOpens++, onOpen != NULL ? onOpen() : (void)0, open(__VA_ARGS__))
+#define open(...) (testOpens++, onOpen != NULL ? onOpen() : (void)0, testOpen(__VA_ARGS__))
+''' + vmc_alloc + r'''
+/* The BDM FAT driver's cut of an open file at its position, through the file's own handle. */
+static int truncateAnswer = BDM_IOCTL_TRUNCATE; /* anything else: a driver without the cut */
+static int cuts, cutMovesGeneration; /* another BDM device comes or goes while the file is cut */
+static int ps2sdk_get_iop_fd(int fd) { return fd; }
+static int fileXioIoctl2(int fd, int cmd, void *arg, unsigned int arglen, void *buf, unsigned int buflen)
+{
+    assert(cmd == BDM_IOCTL_TRUNCATE && arg == NULL && arglen == 0 && buf == NULL && buflen == 0);
+    cuts++;
+    if (cutMovesGeneration)
+        bdmGeneration++;
+    if (truncateAnswer != BDM_IOCTL_TRUNCATE)
+        return truncateAnswer;
+    const off_t at = lseek(fd, 0, SEEK_CUR);
+    return at >= 0 && ftruncate(fd, at) == 0 ? BDM_IOCTL_TRUNCATE : -5;
+}
 /* What the jobs need of the menu: pages to rebuild, the I/O queue, a frame drawn while waiting. */
 struct opl_io_module_t { item_list_t *support; };
 static opl_io_module_t modules[MODE_COUNT];
@@ -614,6 +689,83 @@ int main(void)
     swapFile = "mass0:/hidden.txt";
     assert(job(HIDDEN_JOB_SET, &onA, "Gamma", 1) == 0 && !strcmp(slurp("mass0:/hidden.txt"), "0\tOnB\n"));
     swapFile = NULL;
+    /* 5g. B takes the slot after the last look, before the IOP serves the open or unlink that changes the file: B's
+     * own hidden.txt stays as it was, none is made on B, and A's list in memory keeps what it held. */
+    auto swapAtWrite = [&](const char *onA, const char *onB, int kind, const char *game, int hide) {
+        put("mass0:/hidden.txt", onA);
+        mountStamp = bdmGeneration;
+        hiddenReload(&dev);
+        hidden_mount_t mountA = {};
+        assert(hiddenMountOf(&dev, &mountA));
+        const int before = hiddenCachedCount(&dev);
+        swapBeforeWrite = onB;
+        hiddenJobGame(kind, &dev, &mountA, 0, game, hide);
+        assert(hiddenJobStart() == 1 && swapBeforeWrite == NULL && hiddenCachedCount(&dev) == before);
+        return hiddenJob.result;
+    };
+    assert(swapAtWrite("0\tAlpha\n", "0\tOnB\n", HIDDEN_JOB_SET, "Gamma", 1) == HIDDEN_DEVICE_CHANGED);
+    assert(!strcmp(slurp("mass0:/hidden.txt"), "0\tOnB\n"));
+    assert(swapAtWrite("0\tAlpha\n0\tBeta\n", "0\tOnB\n0\tBeta\n", HIDDEN_JOB_SET, "Beta", 0) == HIDDEN_DEVICE_CHANGED);
+    assert(!strcmp(slurp("mass0:/hidden.txt"), "0\tOnB\n0\tBeta\n"));
+    assert(swapAtWrite("0\tAlpha\n", "0\tOnB\n", HIDDEN_JOB_SET, "Alpha", 0) == HIDDEN_DEVICE_CHANGED); /* A's last one */
+    assert(!strcmp(slurp("mass0:/hidden.txt"), "0\tOnB\n"));
+    assert(swapAtWrite("0\tAlpha\n", "", HIDDEN_JOB_SET, "Gamma", 1) == HIDDEN_DEVICE_CHANGED && !exists("mass0:/hidden.txt"));
+    put("mass0:/hidden.txt", "0\tAlpha\n");
+    mountStamp = bdmGeneration;
+    hiddenReload(&dev);
+    hidden_mount_t mountA = {};
+    assert(hiddenMountOf(&dev, &mountA));
+    swapBeforeWrite = "0\tOnB\n";
+    assert(hiddenApplyChanges(&dev, one, 1, &mountA) == HIDDEN_DEVICE_CHANGED && !strcmp(slurp("mass0:/hidden.txt"), "0\tOnB\n"));
+    /* The file is cut through that handle: a shorter list is cut there; a driver without the cut writes a list that
+     * grows, not one that shrinks, whose file gets its bytes back, as it does when another device comes or goes
+     * meanwhile. An emptied list leaves the file empty: removing it would go by path. */
+    auto listOnA = [&](const char *text) {
+        put("mass0:/hidden.txt", text);
+        mountStamp = bdmGeneration;
+        hiddenReload(&dev);
+        assert(hiddenMountOf(&dev, &mountA));
+    };
+    listOnA("0\tBeta\n0\tAlpha\n");
+    truncateAnswer = 0;
+    assert(job(HIDDEN_JOB_SET, &mountA, "Gamma", 1) == 1 && !strcmp(slurp("mass0:/hidden.txt"), "0\tBeta\n0\tAlpha\n0\tGamma\n"));
+    assert(job(HIDDEN_JOB_SET, &mountA, "Beta", 0) == 0 && !strcmp(slurp("mass0:/hidden.txt"), "0\tBeta\n0\tAlpha\n0\tGamma\n"));
+    assert(hiddenCachedCount(&dev) == 3);
+    cutMovesGeneration = 1;
+    assert(job(HIDDEN_JOB_SET, &mountA, "Beta", 0) == 0 && !strcmp(slurp("mass0:/hidden.txt"), "0\tBeta\n0\tAlpha\n0\tGamma\n"));
+    cutMovesGeneration = 0;
+    truncateAnswer = BDM_IOCTL_TRUNCATE;
+    listOnA("0\tBeta\n0\tAlpha\n0\tGamma\n");
+    cuts = 0;
+    assert(job(HIDDEN_JOB_SET, &mountA, "Beta", 0) == 1 && !strcmp(slurp("mass0:/hidden.txt"), "0\tAlpha\n0\tGamma\n") && cuts == 1);
+    seekFailsAt = 2; /* the read tells the size, the write cannot: nothing is written */
+    assert(job(HIDDEN_JOB_SET, &mountA, "Alpha", 0) == 0 && seekFailsAt == 0 && !strcmp(slurp("mass0:/hidden.txt"), "0\tAlpha\n0\tGamma\n"));
+    listOnA("0\tAlpha\n");
+    openFailsWith = 1; /* FatFs FR_DISK_ERR: no answer is no proof the file is not there, even for an emptied list */
+    assert(job(HIDDEN_JOB_SET, &mountA, "Alpha", 0) == 0 && !strcmp(slurp("mass0:/hidden.txt"), "0\tAlpha\n"));
+    listOnA("0\tAlpha\n0\tGamma\n");
+    closeFailsAt = 2; /* the read's close, then the write's: what it held may not be on the stick */
+    assert(job(HIDDEN_JOB_SET, &mountA, "Delta", 1) == 0 && closeFailsAt == 0 && hiddenCachedCount(&dev) == 2);
+    listOnA("0\tAlpha\n0\tGamma\n");
+    assert(job(HIDDEN_JOB_SET, &mountA, "Gamma", 0) == 1 && job(HIDDEN_JOB_SET, &mountA, "Alpha", 0) == 1);
+    assert(exists("mass0:/hidden.txt") && !strcmp(slurp("mass0:/hidden.txt"), "") && hiddenCachedCount(&dev) == 0);
+    /* No file on A: one is made for a list with a name in it, never over one that stands there by then (B came while
+     * bdm's thread was held off, so its arrival has not reached the EE). An emptied list whose file is gone by the
+     * write needs none. */
+    unlink("mass0:/hidden.txt");
+    mountStamp = bdmGeneration;
+    hiddenReload(&dev);
+    assert(hiddenMountOf(&dev, &mountA) && hiddenCachedCount(&dev) == 0);
+    assert(job(HIDDEN_JOB_SET, &mountA, "Gamma", 1) == 1 && !strcmp(slurp("mass0:/hidden.txt"), "0\tGamma\n"));
+    unlink("mass0:/hidden.txt");
+    swapBeforeWrite = "0\tOnB\n";
+    swapWriteCall = 2;
+    swapSeen = 0;
+    assert(job(HIDDEN_JOB_SET, &mountA, "Gamma", 1) == 0 && swapBeforeWrite == NULL && !strcmp(slurp("mass0:/hidden.txt"), "0\tOnB\n"));
+    listOnA("0\tAlpha\n");
+    swapBeforeWrite = "";
+    swapSeen = 0;
+    assert(job(HIDDEN_JOB_SET, &mountA, "Alpha", 0) == 1 && swapBeforeWrite == NULL && !exists("mass0:/hidden.txt"));
     /* Elsewhere no generation counts: a USB stick that comes or goes is nothing to a memory card. */
     snprintf(prefixBuf, sizeof(prefixBuf), "dev/");
     mountStamp = 0;
@@ -773,6 +925,7 @@ with tempfile.TemporaryDirectory(prefix='ripps2-manage-') as temp:
                     '-fsanitize=address,undefined', str(src), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], cwd=temp, check=True)
 print('ok   hidden.txt: per device, PS2/PS1 apart, round trip, empty list removed, failed write changes nothing')
+print('ok   hidden.txt on BDM: written and cut through a handle checked behind its open; a stick swapped in first keeps its list')
 print('ok   rows: device, Favourites/All Games by source, folders and apps never hidden; Hide/Show offered only where writable')
 print('ok   jobs: lookup, set, forget and save run on the worker; Cancel drops a job not started; a refused job frees its copies')
 print('ok   delete everything: CFG, art (any case) and cheats go; saves, other games and shared copies stay')
