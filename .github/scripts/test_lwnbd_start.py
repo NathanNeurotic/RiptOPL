@@ -79,8 +79,18 @@ void guiExecDeferredOps() {}
 void clearErrorMessage() {}
 void unloadPads() {}
 void padInit(int) {}
-int startPads() { return 1; }
-void delay(int) {}
+/* The pads fail this many starts first. delay(n) spins n quarter seconds; DelayThread sleeps what it asks. */
+int padFailures;
+long long waitedUs;
+int startPads() {
+    if (padFailures > 0) {
+        --padFailures;
+        return 0;
+    }
+    return 1;
+}
+void delay(int ticks) { waitedUs += 250000LL * ticks; }
+int DelayThread(int us) { waitedUs += us; return 0; }
 struct item_list_t { bool enabled = true; } menu;
 item_list_t *ethInstance() { return &menu; }
 struct EthSource {
@@ -162,6 +172,15 @@ int main() {
     assert(capturedExport[31] == '\0' && std::strlen(capturedExport) == 31 && capturedReadonly == 0);
     shutdownLwnbdNetwork();
 
+    // Pads that do not start at once are tried again every 50 ms, about 5 s in all, as the loop says. delay(50)
+    // waited 12.5 s a try: 100 tries were 20 minutes on the status screen.
+    power = true; loaded = false; blocked = false;
+    padFailures = 3; waitedUs = 0;
+    assert(loadLwnbdSvr(&start) == 0 && padFailures == 0);
+    std::printf("pads failed 3 starts: waited %lld ms\n", waitedUs / 1000);
+    assert(waitedUs >= 3 * 50000 && waitedUs <= 3 * 50000 + 1000);
+    shutdownLwnbdNetwork();
+
     loaded = true; disconnected = false;
     gEthSupport.cleanUp(&menu, UNMOUNT_EXCEPTION);
     assert(loaded && !disconnected);
@@ -173,4 +192,7 @@ with tempfile.TemporaryDirectory() as d:
     exe = Path(d) / "nbd"
     subprocess.run(["g++", "-std=c++17", "-x", "c++", "-", "-o", exe], input=src, text=True, check=True)
     subprocess.run([exe], check=True)
-print("NBD cold/warm start, module order, export bounds, ps2.yaml, and cleanup passed")
+# Stopping the server restarts the pads the same way; no wait in this file spins in quarter seconds.
+code = re.sub(r"/\*.*?\*/", "", re.sub(r"//[^\n]*", "", ctl), flags=re.S)
+assert not re.search(r"(?<![A-Za-z_])delay\s*\(", code), "lwnbdctl.cpp: wait with DelayThread, not util.c's delay()"
+print("NBD cold/warm start, module order, export bounds, ps2.yaml, pad restart and cleanup passed")

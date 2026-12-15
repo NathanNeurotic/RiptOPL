@@ -36,6 +36,7 @@
 #include "include/vcdsupport.h" // POPStarter pages: BDMA equip, list options, POPS net config
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
 #include "include/pggsm.h"
+#include <delaythread.h> // guiWarning sleeps while its message is on screen
 #include "include/cheatman.h"
 #include "include/guigame.h"
 #include "include/texcache.h"
@@ -275,7 +276,9 @@ void guiWarning(const char *text, int count)
 
     guiEndFrame();
 
-    delay(count);
+    // count is in quarter seconds, the unit of util.c's delay(), which spun for that long. Sleeping instead lets the
+    // I/O and art workers and the music decoder run while the message is up.
+    DelayThread(count * 250 * 1000);
 }
 
 bool RemoveSettingsPrompt::onKeys()
