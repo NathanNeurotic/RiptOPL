@@ -12,23 +12,31 @@ public:
     // Register the ONE thread allowed to touch the index (the art worker). Every other caller of
     // mayExist gets 1 = "go and look", which is the pre-index behaviour.
     void setOwnerThread(int threadId) { ownerThread_ = threadId; }
+    void setAbortFlag(volatile int *abortRequested) { abortFlag_ = abortRequested; }
     // 1 = this file may exist, probe it normally; 0 = definitely NOT there, skip the open.
     int mayExist(const char *fullPath);
     int mayExistCached(const char *fullPath);
+    // The device said fullPath is not there (its open, not a listing). Kept for MMCE only; any thread.
+    void noteAbsent(const char *fullPath);
     // A picture by its path WITHOUT extension, in any letter case, as .png.
     // 1 = found, its real path (as the device lists it) in out; 0 = definitely none; -1 = don't know.
     int findPicture(const char *stemPath, char *out, int outSize);
-    // Drop every cached listing; safe from any thread (marks the slots unusable, frees nothing).
+    // Drop every cached listing and every noted absence; safe from any thread (marks the slots unusable,
+    // frees nothing).
     void invalidate();
+    // Drop only the listings whose directory starts with prefix ("mass" = every BDM device), or the noted
+    // absences ("mmce"); safe from any thread. NULL or "" drops everything, as invalidate().
+    void invalidateDevice(const char *prefix);
     // Debug HUD: directories currently held, probes answered "absent", sweeps that failed.
     void debug(int *dirsHeld, unsigned int *absentAnswered, unsigned int *sweepsFailed);
 
 private:
-    // Directories held at once, replaced round-robin. Three was too few: Favourites, All Games and
-    // APPS show rows from every device, and each device brings its ART/ folder plus the POPS folder
-    // the VCD fallback probes. With four devices that is eight folders, so three slots evicted on
-    // nearly every cover and re-listed a whole ART folder each time -- on the one I/O channel the
-    // music and the settings save also use. Slots are trimmed to their folder's size (build()).
+    // Directories held at once. A new one fills an empty slot, or else replaces the next in turn (build()).
+    // Three was too few: Favourites, All Games and APPS show rows from every device, and each device
+    // brings its ART/ folder plus the POPS folder the VCD fallback probes. With four devices that is
+    // eight folders, so three slots evicted on nearly every cover and re-listed a whole ART folder each
+    // time -- on the one I/O channel the music and the settings save also use. Slots are trimmed to
+    // their folder's size (build()).
     static constexpr int kSlots = 8;
     // Refuse to hold a directory larger than this. Not a memory limit so much as a sanity limit:
     // a sweep that big is itself slow enough to be the wrong trade, and a caller is better served
@@ -40,6 +48,10 @@ private:
     // Bytes of picture names kept per directory (RIPPS2 build 115). Past it the slot keeps no names and
     // findPicture answers "don't know"; the hash index is unaffected.
     static constexpr int kNamesMax = 128 * 1024;
+    // Names an MMCE card said are not there (noteAbsent), in sets of kAbsentWays; a full set gives up its
+    // oldest, which costs that name one more open. 16 KiB, for about 200 games with no art at all.
+    static constexpr int kAbsentSets = 512;
+    static constexpr int kAbsentWays = 4;
 
     struct Pic
     {
@@ -58,6 +70,10 @@ private:
         int valid;   // 0 = this slot answers "don't know" for everything
     };
 
+    // Devices whose folders are never listed (SMB, UDPFS, MMCE): every probe is a direct open.
+    static bool notIndexed(const char *path);
+    static unsigned long long hashPath(const char *path);
+    bool knownAbsent(const char *fullPath) const;
     // FNV-1a over the UPPERCASED name (case folding is not cosmetic -- see the .cpp).
     static unsigned int hashName(const char *s, size_t n = (size_t)-1);
     static int pictureExt(const char *name);
@@ -74,7 +90,9 @@ private:
     Dir *slotFor(const char *dir);
 
     Dir slots_[kSlots] = {};
-    int next_ = 0; // round-robin replacement; see slotFor()
+    int next_ = 0;                                             // the slot to replace when none is empty; see build()
+    unsigned long long absent_[kAbsentSets][kAbsentWays] = {}; // hashPath of each name; 0 = free
+    unsigned char absentNext_[kAbsentSets] = {};               // the entry of each set to replace next
     unsigned int absentAnswered_ = 0;
     // Sweeps that could not list their directory. THE FIELD THAT WOULD HAVE CAUGHT THIS MODULE
     // BEING INERT: on its first hardware run the HUD read IX0/0 -- no directories held, no
@@ -97,6 +115,7 @@ private:
     // to "go and look", never leave a stale "absent" behind (the direction that would hide art
     // that exists).
     volatile unsigned int gen_ = 0;
+    volatile int *abortFlag_ = nullptr;
 };
 
 extern ArtIndex gArtIndex;

@@ -20,6 +20,8 @@
 #include "include/themes.h"
 #include "include/textures.h"
 #include "include/texcache.h"
+#include "include/artindex.h" // a returning card is asked again for the art it did not have
+#include "include/sound.h"    // ...and for the music
 #include "include/ioman.h"
 #include "include/system.h"
 #include "include/extern_irx.h"
@@ -603,6 +605,12 @@ void MmceSlotState::probePresence(void)
                 present = 1;
                 everResolved = 1;
                 snprintf(prefix, sizeof(prefix), "mmce%d:/%s", slotIndex, gMMCEPrefix);
+                // Another card, or this one back from a PC with new covers on it: ask again for every picture
+                // and track it did not have. Nothing else does: its folders are not listed, and the names it
+                // said it does not have outlive a USB hotplug (ArtIndex::noteAbsent).
+                artIndexInvalidateDevice("mmce");
+                cacheInvalidateFailMemo();
+                bgmInvalidateDefault();
                 break;
             }
             if (attempt + 1 < attempts)

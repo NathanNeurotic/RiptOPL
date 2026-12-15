@@ -39,6 +39,10 @@ typedef struct submenu_item
     /// Sort Games: Last played -- 1 for the last game launched .. RECENT_MAX_ITEMS, 0 when not recent.
     /// Resolved on the I/O thread when the row is built, so the sort never reads recents.bin.
     int lastPlayed;
+    /// The game menu's Hide Game entry: 0 none, 1 Hide Game, 2 Show Game Again. Resolved on the I/O thread
+    /// when the row is built: the menu thread can neither read the source's rows (the worker rewrites them
+    /// outside guiLock) nor hidden.txt (a device read would stop the frame).
+    int hideState;
 #ifdef RETROACHIEVEMENTS
     /// Watch-list presence, resolved on the I/O thread. The renderer never reads the badge cache
     /// (raBadgeRefresh frees and reallocates it); raText is the row's own display snapshot.

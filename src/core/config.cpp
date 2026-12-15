@@ -1387,7 +1387,9 @@ static file_buffer_t *configOpenSingleShot(const char *path, int *missing)
     }
 
     int sz = read(fd, buf, kSingleShot);
-    const int complete = sz > 0 && sz < kSingleShot && lseek(fd, 0, SEEK_END) == sz;
+    // mmceman does not implement lseek(SEEK_END) (returns <= 0) and guarantees short reads < kSingleShot are EOF.
+    const int mmceShortEof = (strncmp(path, "mmce", 4) == 0);
+    const int complete = sz > 0 && sz < kSingleShot && (mmceShortEof || lseek(fd, 0, SEEK_END) == sz);
     close(fd);
     if (!complete) {
         free(buf);

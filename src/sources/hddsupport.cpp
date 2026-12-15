@@ -23,6 +23,7 @@
 #include "include/textures.h"
 #include "include/ioman.h"
 #include "include/texcache.h" // cache quiesce before the POPSTARTER launch remounts pfs0:
+#include "include/artindex.h" // a remount drops the pfs listings
 #include "include/system.h"
 #include "include/retroplore.h"
 #include "include/nativevmc.h"
@@ -317,6 +318,24 @@ static void hddDvrCleanUp(int keepMounts)
 // whose "tick" is a ~0.25 s NOP spin). Generous because an un-abortable whole-file cover read on this
 // device has been measured at several seconds, and the alternative is remounting under a live reader.
 constexpr int HDD_ART_QUIESCE_MS = 2000;
+// How long the menu thread waits for the I/O worker to go idle before it uses pfs0:/pfs1: or the VCD list the
+// worker builds. The unbounded ioBlockOps wait used here before let one request stuck on a device freeze the menu
+// for good. Ticks of ioBlockOpsTimed, about a quarter second each (see LAUNCH_IO_DRAIN_TICKS in opl.cpp): ~10 s.
+constexpr int HDD_IO_DRAIN_TICKS = 40;
+
+// Holds the I/O worker for the menu thread's HDD work. 1: the worker is idle and takes no new request until
+// ioBlockOps(0) (a launch leaves it held: deinit takes over). 0: it did not go idle in time; nothing is held,
+// nothing was started, and the user has been told. A launch must not start with I/O still in flight.
+static int hddBlockIo(void)
+{
+    ioBlockOpsTimed(1, HDD_IO_DRAIN_TICKS);
+    if (!ioHasPendingRequests())
+        return 1;
+    ioBlockOps(0);
+    LOG("HDD: the I/O worker did not go idle in time; nothing was started\n");
+    host::ui().msgBox(_l(_STR_HDD_OPL_PARTITION_BUSY), 0, NULL);
+    return 0;
+}
 
 class HddSource: public GameSource
 {
@@ -1433,7 +1452,10 @@ static void hddMountSupportHome(int createCommonHome)
     }
 
     // A prior list pass may have parked relative HDD artwork as unavailable while no persistent
-    // PFS home existed. Re-arm those misses exactly when the home becomes usable again.
+    // PFS home existed. Re-arm those misses exactly when the home becomes usable again. The listings go
+    // first: a remount follows the NBD server, which let a PC write the drive, and an old listing would
+    // answer "not there" for the covers and music it copied.
+    artIndexInvalidateDevice("pfs");
     cacheInvalidateFailMemo();
 }
 
@@ -2181,7 +2203,8 @@ void HddSupport::renameVcd(int id, const char *newName)
     // folder is renamed within its partition, but a one-game PP.* install IS its partition label.
     // The list builder owns pfs1: and the backing arrays on the IO worker. Block it before copying
     // the selected storage identity and before temporarily mounting a pooled POPS partition RW.
-    ioBlockOps(1);
+    if (!hddBlockIo())
+        return;
     if (vcdGames != NULL && vcdParts != NULL && id >= 0 && id < vcdGameCount) {
         snprintf(oldName, sizeof(oldName), "%s", vcdGames[id].name);
         snprintf(part, sizeof(part), "%s", vcdParts[id]);
@@ -2394,7 +2417,8 @@ static void hddDoLaunchEmber(item_list_t *itemList, const char *name, const char
         host::ui().msgBox(_l(_STR_PLEASE_WAIT), 0, NULL);
         return;
     }
-    ioBlockOps(1);
+    if (!hddBlockIo())
+        return;
 
     snprintf(mountSrc, sizeof(mountSrc), "hdd0:%s", part);
     fileXioUmount(hddPrefix);
@@ -2470,7 +2494,8 @@ static void hddDoLaunchVcd(item_list_t *itemList, const char *name, const char *
         // Serialize against the HDD VCD/settings users of pfs1: before borrowing that scratch mount
         // to preserve the normal mc?:/POPSTARTER dependency staging. If the requested ELF itself is
         // already on pfs1:, never remount it out from under the pending keep-IOP load.
-        ioBlockOps(1);
+        if (!hddBlockIo())
+            return;
         if (strncasecmp(vcdElf, "pfs1:", 5) != 0)
             hddInstallPopstarterMcFromCommon();
         // Success intentionally leaves IO blocked. deinitEx re-blocks and tears the menu down next.
@@ -2483,11 +2508,12 @@ static void hddDoLaunchVcd(item_list_t *itemList, const char *name, const char *
             host::ui().msgBox(_l(_STR_PLEASE_WAIT), 0, NULL);
             return;
         }
-        ioBlockOps(1);
+        if (!hddBlockIo())
+            return;
 
         if (!hddResolveHddPopstarter(vcdElf, sizeof(vcdElf))) {
             // The APA resolver restored pfs0: to the normal data home on failure. Custom was already
-            // attempted BEFORE ioBlockOps(1), so go straight to the final MC tier here. Re-entering
+            // attempted BEFORE hddBlockIo(), so go straight to the final MC tier here. Re-entering
             // the generic custom resolver while IO is blocked can try to start another storage stack
             // or queue BDM work during teardown preparation.
             if (!vcdResolvePopstarterMcElf(vcdElf, sizeof(vcdElf))) {
@@ -2529,7 +2555,8 @@ void HddSource::launchVcd(item_list_t *itemList, const char *vcdName, config_set
     // Serialize against a queued HDD refresh that can use the same pfs1: slot and shared list. No art
     // cancellation is needed because the live pfs0: mount is not disturbed. Copy the result while the
     // worker remains blocked so a later refresh cannot invalidate the list storage passed to launch.
-    ioBlockOps(1);
+    if (!hddBlockIo())
+        return;
     int idx = gHddSupport.findVcdByName(vcdName);
     if (idx < 0) {
         // Cold path: the per-game __.POPS partition is unknown (vcdGames is only built while the HDD
@@ -3595,6 +3622,9 @@ void hddIopWasReset(void)
 {
     gHddSupport.modulesLoaded = gHddSupport.modulesLoadCount = gHddSupport.supportModulesLoaded = 0;
     hddDvrDrvLoaded = hddDvrDriverTried = hddDvrDriverReady = 0;
+    // pfs0: went with the modules. With the HDD page Off the source never registered, so no cleanUp ran to
+    // clear this; left set, hddMountSupportHome takes the home for mounted and settings on APA cannot save.
+    gHDDPrefix = NULL;
 }
 
 int hddModulesAreLoaded(void)
@@ -3721,7 +3751,8 @@ int HddSource::saveCueSettings(item_list_t *itemList, int id, const char *name, 
         return 0;
 
     // The scan and this write share pfs1:. Leave the live pfs0: data-home mount alone.
-    ioBlockOps(1);
+    if (!hddBlockIo())
+        return 0;
     idx = gHddSupport.findVcdByName(name);
     if (idx < 0) {
         gHddSupport.buildVcdGameList();

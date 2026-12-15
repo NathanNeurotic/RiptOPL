@@ -33,6 +33,9 @@ public:
     // item_list_t callbacks as virtuals (same parameters, `itemList` first).
     virtual int textId(item_list_t *itemList) = 0;
     virtual char *prefix(item_list_t *itemList);
+    // Which mount the source's current list was built from: changes when the device behind the same prefix
+    // is replaced and its list rebuilt. 0 for sources whose prefix always names the same storage.
+    virtual unsigned int listStamp(item_list_t *itemList);
     virtual void init(item_list_t *itemList) = 0;
     virtual int needsUpdate(item_list_t *itemList) = 0;
     virtual int update(item_list_t *itemList) = 0;

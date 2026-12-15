@@ -4,12 +4,22 @@
 #include <bdm.h>
 #include <stdint.h>
 
-#define READ_TOKEN_TIMEOUT     4000
 #define SECTOR_SIZE            512
+
+/* How long the card may take, in microseconds: each is the poll count the driver used before, at the
+ * 1.44 us a poll takes on the 24 MHz clock. The polls now sleep in between (mx_sio2_wait_ready), so the
+ * limit is a time, not a count. */
+#define READ_TOKEN_TIMEOUT_US     5760     /* the next block's read token: 4000 polls */
+#define FIRST_TOKEN_TIMEOUT_US    144000   /* the first read token after CMD18: 100000 polls */
+#define REGISTER_TOKEN_TIMEOUT_US 2880     /* the CSD or CID read token: 2000 polls */
+#define CARD_IDLE_TIMEOUT_US      5760     /* idle before CMD18 or CMD25: 4000 polls */
+#define PROGRAM_TIMEOUT_US        754975   /* programming one written block: 0x80000 polls */
+#define STOP_PROGRAM_TIMEOUT_US   12079596 /* programming after the stop token: 0x800000 polls */
 
 #define CMD_ABORT_NO_READ_TOKEN 0x1
 #define CMD_ABORT_CRC16_INVALID 0x2
 #define CMD_ABORT_WRITE_ERROR   0x3
+#define CMD_ABORT_BUS_TIMEOUT   0x4 /* SIO2 did not finish a transfer or a DMA in time */
 #define CMD_ABORT_UKNOWN_ERROR  0x7
 
 typedef enum card_type_e {

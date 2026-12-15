@@ -44,6 +44,7 @@ struct gui_update_t
             int isFolder;   // folder-browse row marker (checklist item 34)
             int lastPlayed; // recents rank for Sort Games: Last played, resolved on the I/O thread
             int favourited; // All Games row that is also a favourite (its star)
+            int hideState;  // the game menu's Hide Game entry, resolved on the I/O thread, see submenu_item_t
 #ifdef RETROACHIEVEMENTS
             int raBadged; // RA watch list present -- resolved on the I/O thread, see submenu_item_t
             char *raText; // owned badge snapshot until transferred to the row

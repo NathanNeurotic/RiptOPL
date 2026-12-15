@@ -25,6 +25,7 @@
 #include <usbhdfsd-common.h>
 
 #include "fs_driver.h"
+#include "diskio.h" // disk_read: the volume identity reads the boot sector; disk_status: a handle's drive is gone
 
 //#define DEBUG  //comment out this line when not debugging
 #include "module_debug.h"
@@ -881,6 +882,28 @@ static int vmc_allocate_contiguous(FIL *file, const vmc_alloc_request_t *request
     return VMC_ALLOC_V1;
 }
 
+// A volume's identity (RiptOPL): its boot sector's serial number with the FatFs type, cluster count and first sector,
+// four u32 into buf. Read from the device each time, so a stick swapped in the same unit answers its own serial. The
+// buffer goes straight to the block driver, whose DMA wants it aligned: only MX4SIO bounces one that is not.
+// BDM_DEVCTL_VOLID asks it for a unit's volume and BDM_IOCTL_VOLID for an open file's, both under _fs_lock.
+static int fs_volume_id(FATFS *vfs, void *buf, unsigned int buflen)
+{
+    static BYTE boot[FF_MAX_SS] __attribute__((aligned(64)));
+    unsigned int *o = (unsigned int *)buf;
+    if (buf == NULL || buflen < 16)
+        return -EINVAL;
+    if (disk_read(vfs->pdrv, boot, vfs->volbase, 1) != RES_OK)
+        return -EIO;
+    // BPB_VolIDEx (exFAT), BS_VolID32 (FAT32) or BS_VolID (FAT12/16).
+    const int at = vfs->fs_type == FS_EXFAT ? 100 : vfs->fs_type == FS_FAT32 ? 67 : 39;
+    o[0] = (unsigned int)boot[at] | (unsigned int)boot[at + 1] << 8 | (unsigned int)boot[at + 2] << 16 |
+           (unsigned int)boot[at + 3] << 24;
+    o[1] = vfs->fs_type;
+    o[2] = vfs->n_fatent;
+    o[3] = (unsigned int)vfs->volbase;
+    return 0;
+}
+
 int fs_ioctl2(iop_file_t *fd, int cmd, void *data, unsigned int datalen, void *rdata, unsigned int rdatalen)
 {
     M_DEBUG("%s cmd=%d\n", __func__, cmd);
@@ -906,6 +929,23 @@ int fs_ioctl2(iop_file_t *fd, int cmd, void *data, unsigned int datalen, void *r
             }
             memcpy(&request, data, sizeof(request));
             ret = vmc_allocate_contiguous(file, &request, cmd == VMC_ALLOC_RESERVE);
+            break;
+        }
+        case BDM_IOCTL_TRUNCATE: // RiptOPL: cut the file at its position, through its own handle (vmc_alloc.h)
+            ret = f_truncate(file);
+            ret = (ret == FR_OK) ? BDM_IOCTL_TRUNCATE : -ret;
+            break;
+        case BDM_IOCTL_VOLID: { // RiptOPL: the volume this file was opened on (vmc_alloc.h)
+            FATFS *vfs = file->obj.fs;
+            // FatFs's validate(), static in ff.c: the mount the file was opened on still stands. A stick mounted in its
+            // place has another mount ID; one pulled is unmounted, or leaves its drive with no block device behind it.
+            if (vfs == NULL || vfs->fs_type == 0 || file->obj.id != vfs->id || (disk_status(vfs->pdrv) & STA_NOINIT)) {
+                ret = -ENXIO;
+                break;
+            }
+            ret = fs_volume_id(vfs, rdata, rdatalen);
+            if (ret == 0)
+                ret = BDM_IOCTL_VOLID;
             break;
         }
         case USBMASS_IOCTL_RENAME:
@@ -1055,6 +1095,21 @@ static int fs_devctl(iop_file_t *fd, const char *name, int cmd, void *arg, unsig
 #endif
             o[3] = vfs->fs_type;
             ret = 0;
+            break;
+        }
+        // The volume's identity (RiptOPL, fs_volume_id): which volume a unit holds.
+        case BDM_DEVCTL_VOLID: {
+            int vol = fs_driver_resolve_volume(fd->device->name, fd->unit);
+            if (vol < 0 || vol >= FATFS_FS_DRIVER_MOUNT_INFO_MAX) {
+                ret = -EINVAL;
+                break;
+            }
+            FATFS *vfs = &fs_driver_mount_info[vol].fatfs;
+            if (fs_driver_mount_info[vol].mounted_bd == NULL || vfs->fs_type == 0) {
+                ret = -ENXIO;
+                break;
+            }
+            ret = fs_volume_id(vfs, buf, buflen);
             break;
         }
         case USBMASS_DEVCTL_STOP_UNIT: {

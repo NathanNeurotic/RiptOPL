@@ -32,6 +32,7 @@
 #include "include/opl.h"
 #include "include/ioman.h"
 #include "include/renderman.h"
+#include "include/texcache.h"
 #include <dirent.h>
 #include <fcntl.h>
 #include <malloc.h>
@@ -709,6 +710,25 @@ static int siLoadFromVmc(const char *path, const char *serial, saveicon_model_t 
     return ok;
 }
 
+// Session-cached mc0:/ and mc1:/ directory entries so games with no matching save
+// do zero SIO2 opendir/readdir calls on every cursor settle.
+constexpr int SI_CARD_DIR_MAX = 128;
+constexpr int SI_CARD_NAME_MAX = 36;
+// A listing older than this is read again on the next lookup: a card swapped while the menu runs shows
+// its own saves within that long, and a menu left on one card still lists it at most this often.
+constexpr unsigned int SI_CARD_DIR_TTL_MS = 30000;
+struct si_card_dir_cache_t
+{
+    int scanned;
+    clock_t scannedAt;
+    int overflow;
+    int count;
+    char entries[SI_CARD_DIR_MAX][SI_CARD_NAME_MAX];
+};
+static si_card_dir_cache_t siCardDirs[2];
+static volatile unsigned int siCardDirGen;
+static unsigned int siCardDirWorkerGen;
+
 // The memory cards: the newest save folder of that product code on either, by modification time.
 static int siLoadFromCards(const char *serial, saveicon_model_t *model, saveicon_light_t *light)
 {
@@ -717,46 +737,87 @@ static int siLoadFromCards(const char *serial, saveicon_model_t *model, saveicon
     time_t bestTime = 0;
     unsigned char *data;
     int port, size = 0, ok, found = 0;
+    const unsigned int gen = siCardDirGen;
+
+    if (gen != siCardDirWorkerGen) {
+        memset(siCardDirs, 0, sizeof(siCardDirs));
+        siCardDirWorkerGen = gen;
+    }
+
+    auto considerFolder = [&](int p, const char *folderName) {
+        struct stat st;
+        time_t mtime;
+
+        if (!saveIconFolderMatches(folderName, serial))
+            return;
+        snprintf(path, sizeof(path), "mc%d:/%s", p, folderName);
+        mtime = stat(path, &st) == 0 ? st.st_mtime : 0;
+        if (found && mtime <= bestTime)
+            return; // an equally new or newer save already won
+        snprintf(path, sizeof(path), "mc%d:/%s/icon.sys", p, folderName);
+        data = siReadFile(path, 2 * SAVEICON_SYS_SIZE, &size);
+        if (data == NULL)
+            return;
+        ok = saveIconParseSys(data, size, listName, sizeof(listName), &candidate);
+        free(data);
+        if (!ok)
+            return;
+        // Built in path first, so a name that does not fit never overwrites the current winner.
+        if (snprintf(path, sizeof(path), "mc%d:/%s/%s", p, folderName, listName) >= (int)sizeof(path))
+            return;
+        memcpy(best, path, sizeof(best));
+        bestTime = mtime;
+        *light = candidate;
+        found = 1;
+    };
 
     for (port = 0; port < 2; port++) {
-        char root[8];
-        DIR *dir;
-        struct dirent *de;
-
         // Slot 2 is where an MX4SIO sits: never put card traffic on the bus it is serving games from.
         if (port == 1 && gEnableMX4SIO)
             continue;
-        snprintf(root, sizeof(root), "mc%d:/", port);
-        dir = opendir(root);
-        if (dir == NULL)
-            continue;
-        while ((de = readdir(dir)) != NULL) {
-            struct stat st;
-            time_t mtime;
 
-            if (!saveIconFolderMatches(de->d_name, serial))
+        si_card_dir_cache_t *cache = &siCardDirs[port];
+        if (cache->scanned && (unsigned long long)(clock() - cache->scannedAt) * 1000ULL / CLOCKS_PER_SEC >= SI_CARD_DIR_TTL_MS)
+            cache->scanned = 0;
+        if (!cache->scanned) {
+            char root[8];
+            DIR *dir;
+            struct dirent *de;
+
+            cache->overflow = 0;
+            cache->count = 0;
+            snprintf(root, sizeof(root), "mc%d:/", port);
+            dir = opendir(root);
+            if (dir == NULL)
+                continue; // no card, or not ready: not a listing, so the next lookup tries again
+            cache->scanned = 1;
+            cache->scannedAt = clock();
+            while ((de = readdir(dir)) != NULL) {
+                if (cache->count < SI_CARD_DIR_MAX && strlen(de->d_name) < SI_CARD_NAME_MAX) {
+                    snprintf(cache->entries[cache->count], SI_CARD_NAME_MAX, "%s", de->d_name);
+                    cache->count++;
+                } else {
+                    cache->overflow = 1;
+                }
+                considerFolder(port, de->d_name);
+            }
+            closedir(dir);
+        } else if (!cache->overflow) {
+            for (int i = 0; i < cache->count; i++)
+                considerFolder(port, cache->entries[i]);
+        } else {
+            char root[8];
+            DIR *dir;
+            struct dirent *de;
+
+            snprintf(root, sizeof(root), "mc%d:/", port);
+            dir = opendir(root);
+            if (dir == NULL)
                 continue;
-            snprintf(path, sizeof(path), "mc%d:/%s", port, de->d_name);
-            mtime = stat(path, &st) == 0 ? st.st_mtime : 0;
-            if (found && mtime <= bestTime)
-                continue; // an equally new or newer save already won
-            snprintf(path, sizeof(path), "mc%d:/%s/icon.sys", port, de->d_name);
-            data = siReadFile(path, 2 * SAVEICON_SYS_SIZE, &size);
-            if (data == NULL)
-                continue;
-            ok = saveIconParseSys(data, size, listName, sizeof(listName), &candidate);
-            free(data);
-            if (!ok)
-                continue;
-            // Built in path first, so a name that does not fit never overwrites the current winner.
-            if (snprintf(path, sizeof(path), "mc%d:/%s/%s", port, de->d_name, listName) >= (int)sizeof(path))
-                continue;
-            memcpy(best, path, sizeof(best));
-            bestTime = mtime;
-            *light = candidate;
-            found = 1;
+            while ((de = readdir(dir)) != NULL)
+                considerFolder(port, de->d_name);
+            closedir(dir);
         }
-        closedir(dir);
     }
     if (!found)
         return 0;
@@ -797,6 +858,7 @@ static clock_t siSelSince;
 static char siQueuedKey[SI_KEY_SIZE];
 static char siShownKey[SI_KEY_SIZE];
 static int siShownState;
+static clock_t siMissAt; // when siShownKey was found to have no icon
 static saveicon_model_t siShown;
 static saveicon_light_t siShownLight;
 static int siShownLit;
@@ -1021,6 +1083,7 @@ static void siAdoptPending(void)
             siRetireShown();
             siShownState = siPendingState;
             memcpy(siShownKey, siPendingKey, sizeof(siShownKey));
+            siMissAt = clock();
             if (siPendingState == SI_MODEL) {
                 siShown = siPending;
                 siShownLight = siPendingLight;
@@ -1095,9 +1158,16 @@ void saveIconSelect(const char *startup, const char *vmc0, const char *vmc1, int
     snprintf(key, sizeof(key), "%s|%s|%s", startup, vmc0, vmc1);
     if (strcmp(key, siWantKey) != 0)
         siSetWant(key, startup, vmc0, vmc1);
-    // Read once the cursor has settled, so scrolling past games never touches the cards.
-    if ((clock() - siSelSince) >= (clock_t)SI_SETTLE_US && strcmp(siWantKey, siShownKey) != 0 &&
-        strcmp(siWantKey, siQueuedKey) != 0) {
+    // A miss on the memory cards is only as current as their listing (SI_CARD_DIR_TTL_MS): a card swapped in
+    // after the listing was read may hold this game's save. Once the listing has aged out, ask again.
+    if (siShownState == SI_MISSING && strcmp(siWantKey, siShownKey) == 0 &&
+        (unsigned long long)(clock() - siMissAt) * 1000ULL / CLOCKS_PER_SEC >= SI_CARD_DIR_TTL_MS) {
+        siShownKey[0] = '\0';
+        siQueuedKey[0] = '\0'; // the answered request still holds the key: re-arm it too
+    }
+    // Read once the cursor has settled and art is idle, so scrolling past games never touches the cards.
+    if (!cacheHasPendingArt() && (clock() - siSelSince) >= (clock_t)SI_SETTLE_US &&
+        strcmp(siWantKey, siShownKey) != 0 && strcmp(siWantKey, siQueuedKey) != 0) {
         memcpy(siQueuedKey, siWantKey, sizeof(siQueuedKey));
         if (ioPutRequestUnlessWaiting(IO_CUSTOM_SIMPLEACTION, (void *)&siLoadAction) != IO_OK)
             siQueuedKey[0] = '\0'; // try again next frame
@@ -1126,7 +1196,8 @@ void saveIconSelectPs1(const char *directory, const char *partition, int ember)
         siWantPs1 = kind;
         siUnlock();
     }
-    if (clock() - siSelSince >= (clock_t)SI_SETTLE_US && strcmp(key, siShownKey) != 0 && strcmp(key, siQueuedKey) != 0) {
+    if (!cacheHasPendingArt() && clock() - siSelSince >= (clock_t)SI_SETTLE_US &&
+        strcmp(key, siShownKey) != 0 && strcmp(key, siQueuedKey) != 0) {
         snprintf(siQueuedKey, sizeof(siQueuedKey), "%s", key);
         if (ioPutRequestUnlessWaiting(IO_CUSTOM_SIMPLEACTION, (void *)&siLoadAction) != IO_OK)
             siQueuedKey[0] = '\0';
@@ -1176,6 +1247,7 @@ static int siEnsureBuffers(int verts)
 
 void saveIconReset(void)
 {
+    siCardDirGen++;
     siLock();
     if (siPendingState == SI_MODEL)
         saveIconFreeModel(&siPending);

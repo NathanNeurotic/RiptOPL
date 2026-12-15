@@ -15,6 +15,7 @@
 #include "include/ioman.h"
 #include "include/texmanager.h"
 #include "include/diaglog.h"
+#include "include/guiframe.h"
 
 // Allocateable space in vram, as indicated in GsKit's code
 #define __VRAM_SIZE 4194304
@@ -1165,6 +1166,11 @@ void rmEndFrame(bool updaterWait)
         gRenderer.drawCrtFilter();
     gRenderer.endFrame(updaterWait);
     rmFramesDrawn++;
+    // The HUD's frame clock (F<last>/<worst>) ticks on EVERY presented frame, not only the main menu's.
+    // Dialogs (About, Settings pages, message boxes) run their own rmStartFrame/rmEndFrame loop; when the
+    // clock lived in guiEndFrame it saw the whole time a dialog was open as one frame, and the HUD then
+    // reported e.g. F16/6132 -- a "6 s stall" that was only the About screen being read.
+    gFrames.endFrame();
 }
 
 void rmDiscardFrame(void)

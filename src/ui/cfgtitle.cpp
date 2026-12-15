@@ -26,6 +26,8 @@
 #include "include/folderbrowse.h"
 #include "include/gamesource.h"
 #include "include/favsupport.h" /* favGetItemSourceMode: Favorites from the Apps tab are apps */
+#include "include/bdmsupport.h" /* bdmModeIsSIO2 */
+#include "include/sound.h"      /* bgmDiscretionaryIoAllowed */
 #ifdef RETROACHIEVEMENTS
 #include "include/rabadge.h"
 #endif
@@ -704,6 +706,15 @@ bool CfgTitles::resolveNext(item_list_t *support)
         return false;
     while (index->next < index->queued) {
         const int id = index->rows[index->next++];
+        // A favourite's CFG is on its own device, which the caller's gate did not see: while music needs the SIO2
+        // bus, one on MMCE or MX4SIO waits for a later pass, as it would on its device's page.
+        if (mode == FAV_MODE && !bgmDiscretionaryIoAllowed()) {
+            const int owner = favGetItemSourceMode(id);
+            if (isMmceMode(owner) || bdmModeIsSIO2(owner)) {
+                index->rows[index->retries++] = id;
+                continue;
+            }
+        }
         bool absent = false;
         if (prefix && *prefix) {
             const char *key = gsOf(support)->startup(support, id);

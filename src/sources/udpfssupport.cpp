@@ -597,7 +597,8 @@ static void udpfsDiscoverArtFolder(const UdpfsAssetNames *names)
     udpfsArtCaseChecked = 1;
     udpfsArtCaseIndex = chosen;
     cacheInvalidateFailMemo();
-    artIndexInvalidate();
+    // No art index to drop: UDPFS folders are never listed (artindex.cpp notIndexed), and dropping every
+    // other device's listing here only made the next HDD or USB cover sweep its ART folder again.
     udpfsSetWaitingForServer(udpfsWaitingForServer);
 }
 

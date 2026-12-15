@@ -24,6 +24,7 @@
 #include "include/cheatman.h"
 #include "include/sound.h"
 #include "include/bdmevent.h"
+#include "modules/vmc/genvmc/vmc_alloc.h" // BDM_DEVCTL_VOLID and BDM_IOCTL_VOLID, shared with the bdmfs_fatfs fork
 #include "include/favsupport.h" // loadFavourites -- a reappearing slot rejoins All Games
 #include "modules/iopcore/common/cdvd_config.h"
 
@@ -47,6 +48,38 @@ void bdmInitSemaphore()
     bdmLoadModuleLock = CreateSema(&semaphore);
 }
 
+// The four u32 the FAT driver answers for a volume (BDM_DEVCTL_VOLID, BDM_IOCTL_VOLID), folded into one value, never
+// BDM_VOLUME_ID_UNKNOWN.
+static unsigned int bdmFoldVolumeId(const unsigned int o[4])
+{
+    unsigned int hash = 2166136261u;
+    const unsigned char *b = (const unsigned char *)o;
+    for (unsigned int i = 0; i < 4 * sizeof(o[0]); i++)
+        hash = (hash ^ b[i]) * 16777619u;
+    return hash | 0x80000000u;
+}
+
+// Which volume the slot holds: the FAT driver's boot-sector serial number, type, cluster count and first sector
+// (BDM_DEVCTL_VOLID), folded into one value. One devctl and one sector read: no folder is walked, so the probe
+// and the scan stay as quick as before. BDM_VOLUME_ID_UNKNOWN when the driver cannot say.
+unsigned int bdmVolumeId(int mode)
+{
+    char root[16];
+    unsigned int o[4];
+    snprintf(root, sizeof(root), "mass%d:", mode);
+    if (fileXioDevctl(root, BDM_DEVCTL_VOLID, NULL, 0, o, sizeof(o)) != 0)
+        return BDM_VOLUME_ID_UNKNOWN;
+    return bdmFoldVolumeId(o);
+}
+
+unsigned int bdmFileVolumeId(int fd)
+{
+    unsigned int o[4];
+    if (fileXioIoctl2(ps2sdk_get_iop_fd(fd), BDM_IOCTL_VOLID, NULL, 0, o, sizeof(o)) != BDM_IOCTL_VOLID)
+        return BDM_VOLUME_ID_UNKNOWN;
+    return bdmFoldVolumeId(o);
+}
+
 // This slot's device is mounted and fully identified, with a published list. Such a page is kept
 // through a settings re-apply (bdmInitDevicesData) and restored as-is when it reappears
 // (bdmUpdateDeviceData) -- nothing about the device changed, so there is nothing to hide or re-read.
@@ -68,6 +101,14 @@ const char *bdmModeMountedRoot(int mode)
         pDeviceData->bdmDeviceType == BDM_TYPE_UNKNOWN)
         return NULL;
     return pDeviceData->bdmDeviceRoot;
+}
+
+unsigned int bdmModeVolumeId(int mode)
+{
+    if (mode < BDM_MODE || mode > BDM_MODE_LAST)
+        return BDM_VOLUME_ID_UNKNOWN;
+    const bdm_device_data_t *pDeviceData = (const bdm_device_data_t *)bdmDeviceList[mode - BDM_MODE].priv;
+    return pDeviceData == NULL || pDeviceData->identityPending ? BDM_VOLUME_ID_UNKNOWN : pDeviceData->volumeId;
 }
 
 void bdmInitDevicesData()
@@ -130,14 +171,20 @@ void bdmInitDevicesData()
                 // If BDM has already been started then make the page invisible and reset the bdm tick counter so visibility status is refreshed
                 // according to device state.
                 if (bdmDeviceModeStarted == 1) {
-                    if (!bdmSlotIdentified(pDeviceData))
+                    if (!bdmSlotIdentified(pDeviceData)) {
                         pOwner->menuItem.visible = 0;
+                        pDeviceData->ps2RowsGeneration = pDeviceData->ps1RowsGeneration = 0;
+                    }
+                    // An identified slot keeps its rows' dates: a settings apply does not change the device,
+                    // and the re-check below undates them if it finds another one.
                     pDeviceData->bdmDeviceTick = -1;
                 } else
                     pOwner->menuItem.visible = (i == 0 ? 1 : 0);
             } else if (effectiveMode == START_MODE_AUTO) {
-                if (!bdmSlotIdentified(pDeviceData))
+                if (!bdmSlotIdentified(pDeviceData)) {
                     pOwner->menuItem.visible = 0;
+                    pDeviceData->ps2RowsGeneration = pDeviceData->ps1RowsGeneration = 0;
+                }
                 pDeviceData->bdmDeviceTick = -1;
             }
 
@@ -302,7 +349,30 @@ int bdmUpdateDeviceData(item_list_t *itemList)
     //
     // So: if this slot already knows what it is and has published a list, a reappearance restores
     // the page and nothing else. Nothing about the device changed, so there is nothing to re-read.
-    if (dir >= 0 && visible == 0 && bdmSlotIdentified(pDeviceData)) {
+    // A device went away since this slot was identified: make sure it still holds the same one. A swap faster
+    // than the presence polls (two misses hide a page) otherwise reads as "nothing changed", and the page
+    // would go on showing, launching and saving for the old device.
+    bool swapped = false;
+    // Any slot that has an identity (a page whose first scan failed included, unlike bdmSlotIdentified).
+    if (dir >= 0 && pDeviceData->bdmDeviceRoot[0] != '\0' && pDeviceData->bdmDriver[0] != '\0' &&
+        pDeviceData->bdmDeviceType != BDM_TYPE_UNKNOWN && pDeviceData->identifiedUnmountSeq != BdmUnmountSeq) {
+        const unsigned int seq = BdmUnmountSeq; // before the read: a later removal is checked next time
+        const unsigned int volumeId = bdmVolumeId(itemList->mode);
+        if (volumeId != BDM_VOLUME_ID_UNKNOWN && volumeId == pDeviceData->volumeId) {
+            pDeviceData->identifiedUnmountSeq = seq;
+            pDeviceData->identityPending = 0;
+        } else {
+            // Another volume, or none readable now: the rows shown are unproven until the slot is identified
+            // again (1 below) or a later probe reads the same volume.
+            pDeviceData->identityPending = 1;
+            if (volumeId != BDM_VOLUME_ID_UNKNOWN) {
+                LOG("bdmUpdateDeviceData: device %d holds another volume now -- identifying it again\n", itemList->mode);
+                swapped = true;
+            }
+        }
+    }
+
+    if (dir >= 0 && visible == 0 && !swapped && bdmSlotIdentified(pDeviceData)) {
         if (itemList->owner != NULL) {
             ((opl_io_module_t *)itemList->owner)->menuItem.visible = 1;
             host::app().moduleUpdateMenu(itemList->mode, 0, 0);
@@ -311,7 +381,7 @@ int bdmUpdateDeviceData(item_list_t *itemList)
         // All Games dropped this slot's rows when its page hid, and this pass rebuilds nothing, so
         // ask for the one list again (one FAV rebuild, from the rows this slot already holds). Not for a
         // transport switched Off: the next poll hides this page again, and its rows must not rejoin.
-        if (gAllGames && bdmTransportEnabled(pDeviceData->bdmDeviceType) != 0)
+        if (gAllGames && !bdmPageWithheld(pDeviceData->bdmDeviceType))
             loadFavourites();
         pDeviceData->bdmMissCount = 0;
         // The one thing re-read: another server may now answer in this network slot, so its
@@ -328,9 +398,10 @@ int bdmUpdateDeviceData(item_list_t *itemList)
         return 0; // "nothing changed": no connect sound, no folder pass, no sbReadList
     }
 
-    if (dir >= 0 && (visible == 0 || pDeviceData->bdmDeviceRoot[0] == '\0' || pDeviceData->bdmDriver[0] == '\0' || pDeviceData->bdmDeviceType == BDM_TYPE_UNKNOWN)) {
+    if (dir >= 0 && (swapped || visible == 0 || pDeviceData->bdmDeviceRoot[0] == '\0' || pDeviceData->bdmDriver[0] == '\0' || pDeviceData->bdmDeviceType == BDM_TYPE_UNKNOWN)) {
         char driverName[sizeof(pDeviceData->bdmDriver)] = {0};
         int massDeviceIndex = -1;
+        const unsigned int identifySeq = BdmUnmountSeq; // before the identity reads
 
         // A BDM mount can answer Dopen before its backing transport can answer the identity
         // ioctl. Do not publish an empty-driver page: it cannot reach the native launch dispatch.
@@ -365,6 +436,13 @@ int bdmUpdateDeviceData(item_list_t *itemList)
         itemList->flags = 0;
 
         pDeviceData->bdmDeviceType = bdmDetermineDeviceType(pDeviceData->bdmDriver);
+        // Who this slot holds now, so a later removal elsewhere can be told from a swap here.
+        pDeviceData->identifiedUnmountSeq = identifySeq;
+        pDeviceData->volumeId = bdmVolumeId(itemList->mode);
+        // Nothing has been read from this volume yet: the list the slot holds is the old one's. A device withheld
+        // below keeps its slot hidden, and the next probe would take it for the old one back (bdmSlotIdentified).
+        if (swapped)
+            pDeviceData->bdmULSizePrev = -2;
 
         if (deviceResult < 0) {
             LOG("Mass device: %d driver %s failed to report device number: %d, using %s\n", itemList->mode, pDeviceData->bdmDriver, deviceResult, pDeviceData->bdmDeviceRoot);
@@ -389,22 +467,11 @@ int bdmUpdateDeviceData(item_list_t *itemList)
         // boot-resolver escalation or a BDMA-equip force-load, with BDM HDD OFF) flashes its tab,
         // plays the connect sound and folder-writes the device on every BdmGeneration bump. Identity
         // stays populated above: the BDMA equip and the device pickers read it through
-        // bdmGetDeviceSlotsByType/bdmReadDeviceIdentity independent of page visibility.
-        if (bdmTransportEnabled(pDeviceData->bdmDeviceType) == 0) {
-            LOG("bdmUpdateDeviceData: device %d is %s-backed but that transport is disabled; not publishing\n",
+        // bdmGetDeviceSlotsByType/bdmReadDeviceIdentity independent of page visibility. Switching it on
+        // again publishes it through here: nothing was read from it yet (bdmULSizePrev above).
+        if (bdmPageWithheld(pDeviceData->bdmDeviceType)) {
+            LOG("bdmUpdateDeviceData: device %d is %s-backed and that transport, or BDM, is Off; not publishing\n",
                 itemList->mode, pDeviceData->bdmDriver);
-            fileXioDclose(dir);
-            return 0;
-        }
-
-        // An EXPLICIT BDM = Off is only overridden by the UDPBD and opted-in CF floors
-        // (bdmEffectiveStartMode) so those sources can publish THEIR tabs -- every other transport's
-        // page stays hidden exactly as the user asked (their sticks would otherwise resurface with
-        // the dialog still showing "Off").
-        if (gBDMStartMode == START_MODE_DISABLED && pDeviceData->bdmDeviceType != BDM_TYPE_UDPBD &&
-            !(pDeviceData->bdmDeviceType == BDM_TYPE_PCCF && gEnablePCCF)) {
-            LOG("bdmUpdateDeviceData: device %d withheld -- BDM is explicitly Off\n",
-                itemList->mode);
             fileXioDclose(dir);
             return 0;
         }
@@ -422,10 +489,12 @@ int bdmUpdateDeviceData(item_list_t *itemList)
             itemList->flags &= ~MODE_FLAG_READ_ONLY;
 
         // Make the menu item visible.
+        pDeviceData->identityPending = 0; // identified: update() reads and dates this volume's rows
+
         if (itemList->owner != NULL) {
             LOG("bdmUpdateDeviceData: setting device %d visible\n", itemList->mode);
-            ((opl_io_module_t *)itemList->owner)->menuItem.visible = 1;
             host::app().moduleUpdateMenu(itemList->mode, 0, 0);
+            ((opl_io_module_t *)itemList->owner)->menuItem.visible = 1;
             host::app().bootPageArrived(itemList->mode);
         }
 

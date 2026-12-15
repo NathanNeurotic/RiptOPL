@@ -137,8 +137,7 @@ bool Gui::tryStartHandoffFrame()
 
 void Gui::endFrame(bool updaterWait)
 {
-    rmEndFrame(updaterWait);
-    gFrames.endFrame();
+    rmEndFrame(updaterWait); // also ticks the HUD frame clock (gFrames)
 
     unlock();
 
@@ -244,6 +243,7 @@ void Gui::handleOp(struct gui_update_t *item)
             result->item.isFolder = item->submenu.isFolder; // folder-browse row marker
             result->item.lastPlayed = item->submenu.lastPlayed;
             result->item.favourited = item->submenu.favourited;
+            result->item.hideState = item->submenu.hideState; // Hide Game entry, resolved on the I/O thread
 #ifdef RETROACHIEVEMENTS
             result->item.raBadged = item->submenu.raBadged; // RA cover mark, resolved on the I/O thread
             result->item.raText = item->submenu.raText;     // the row owns the snapshot now
@@ -260,6 +260,7 @@ void Gui::handleOp(struct gui_update_t *item)
             if (item->submenu.selected) { // restore cursor or select the remembered last-played game
                 item->menu.menu->current = result;
                 item->menu.menu->pagestart = result;
+                item->menu.menu->page_gen = 0;
                 item->menu.menu->remindLast = 1;
 
                 // Last Played Auto Start
@@ -302,6 +303,7 @@ void Gui::handleOp(struct gui_update_t *item)
                 item->menu.menu->current = item->menu.menu->submenu;
 
             item->menu.menu->pagestart = item->menu.menu->current;
+            item->menu.menu->page_gen = 0;
             break;
 
         case GUI_OP_ADD_HINT:
@@ -347,7 +349,7 @@ void Gui::pollPads()
     cacheTickArt();
 
     // Per-game background music: switches track once the highlight has settled on a game.
-    bgmFocusTick(&cacheHasPendingArt, &artIndexMayExistCached);
+    bgmFocusTick(&cacheHasPendingArt, &artIndexMayExistCached, &artIndexNoteAbsent);
 }
 
 void Gui::mainLoop()

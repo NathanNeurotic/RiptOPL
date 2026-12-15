@@ -24,6 +24,11 @@ def function(source, signature):
     return source[start:source.index('\n}\n', start) + 3]
 
 
+# The bookkeeping that parks a replaced list while a reader is inside, as declared.
+fav_h = (root / 'include/favsupport.h').read_text()
+private = fav_h[fav_h.index('int gatherPass('):]
+parking = re.search(r'    struct \w+\n    \{\n.*?\n    \};\n', private, re.S).group(0) + re.search(r'    \w+ \*retired_ = NULL;', private).group(0)
+
 block = fav[fav.index('static const int kAllGamesModes[]'):fav.index('const char *favGetItemDisplay(int id)')]
 
 program = r'''
@@ -31,6 +36,25 @@ program = r'''
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+// Every allocation, the GUI lock and the interrupt gates, counted: nothing may be freed while either is held.
+static int live, uiDepth, intrOff, freedUnderLock;
+static bool noMemory;
+static void *watched; // set to a block: watchedFreed says it went
+static bool watchedFreed;
+static void *testMalloc(size_t size) { return noMemory ? NULL : (live++, malloc(size)); }
+static void *testCalloc(size_t n, size_t size) { return noMemory ? NULL : (live++, calloc(n, size)); }
+static void testFree(void *p)
+{
+    if (p == NULL)
+        return;
+    freedUnderLock += uiDepth || intrOff;
+    watchedFreed |= p == watched;
+    live--;
+    free(p);
+}
+#define malloc testMalloc
+#define calloc testCalloc
+#define free testFree
 #define FAV_TEXT_MAX 256
 enum { BDM_MODE = 0, BDM_MODE1, BDM_MODE2, BDM_MODE3, BDM_MODE4, BDM_MODE5, BDM_MODE6, BDM_MODE7,
        ETH_MODE, HDD_MODE, APP_MODE, MMCE_MODE, FAV_MODE, UDPFS_MODE, HTTP_MODE, MMCE_MODE1, MODE_COUNT };
@@ -117,9 +141,24 @@ public:
     int removeByIdAndText(int, int, const char *, int) { removes++; return saveOk; }
     bool validIndex(int id) const { return array_ != NULL && id >= 0 && id < count_; }
     int gatherPass(fav_rec_t *out, int cap, int shelf);
+    // The production store lifecycle (allocRows to rows), compiled from favsupport.cpp.
+    static fav_rec_t *allocRows(int cap);
+    void publish(fav_rec_t *rows, int n);
+    void beginRead();
+    void endRead();
+    const fav_rec_t *rows(int *count) const;
+    static void freeRows(fav_rec_t *rows, int n);
+''' + parking + r'''
     fav_rec_t *array_ = NULL;
     int count_ = 0;
+    int readers_ = 0;
 };
+namespace host {
+struct UiLock { void lock() { uiDepth++; } void unlock() { assert(uiDepth-- > 0); } };
+static UiLock &ui() { static UiLock l; return l; }
+}
+static void DIntr() { intrOff++; }
+static void EIntr() { assert(intrOff-- > 0); }
 static FavSupport store;
 static int legacyResolvedMode = MMCE_MODE1;
 static item_list_t *favResolve(int mode, int id, const char *text, int kind, int *outMode, int *outId, int markStars)
@@ -132,7 +171,10 @@ static item_list_t *favResolve(int mode, int id, const char *text, int kind, int
 }
 ''' + function(fav, 'static int favKindView(') + function(fav, 'static int favKindIsNameAddressed(') + \
     function(fav, 'static int favIdsMatchForMode(') + function(fav, 'static int favModesMatch(') + \
-    function(fav, 'static int favRecordMatchesResolved(') + function(fav, 'const char *FavSupport::itemDisplay(') + block + r'''
+    function(fav, 'static int favRecordMatchesResolved(') + function(fav, 'const char *FavSupport::itemDisplay(') + \
+    function(fav, 'fav_rec_t *FavSupport::allocRows(') + function(fav, 'void FavSupport::freeRows(') + \
+    function(fav, 'void FavSupport::publish(') + function(fav, 'void FavSupport::beginRead(') + \
+    function(fav, 'void FavSupport::endRead(') + function(fav, 'const fav_rec_t *FavSupport::rows(') + block + r'''
 static item_list_t usb, hdd, apps, smb, mmce;
 static void game(item_list_t *l, int ps1, const char *name, int format, int cue)
 {
@@ -157,8 +199,7 @@ static int find(const char *display, int kind)
 }
 static void freeArray(void)
 {
-    for (int i = 0; i < store.count_; i++) { free(store.array_[i].text); free(store.array_[i].display); }
-    free(store.array_);
+    FavSupport::freeRows(store.array_, store.count_);
     store.array_ = NULL;
     store.count_ = 0;
 }
@@ -243,6 +284,41 @@ int main(void)
     assert(mmce1.viewOverride == ITEM_VIEW_FORCE_ISO);
     assert(find("MMCE VCD", FAV_KIND_VCD) >= 0);
     freeArray();
+
+    // A rebuild never frees rows under the GUI lock, with interrupts off, or under a reader: rows a scan
+    // holds stay readable until its endRead(), and the last reader frees every retired array.
+    store.publish(NULL, 0);
+    const int empty = live;
+    auto heldRows = [] {
+        fav_rec_t *rows = FavSupport::allocRows(1);
+        rows->text = favStrdup("Held");
+        store.publish(rows, 1);
+        store.beginRead();
+        int held = 0;
+        const fav_rec_t *scan = store.rows(&held);
+        assert(held == 1);
+        watched = scan[0].text;
+        watchedFreed = false;
+        return scan;
+    };
+    const fav_rec_t *scan = heldRows();
+    store.publish(FavSupport::allocRows(1), 1);
+    store.publish(FavSupport::allocRows(1), 1);
+    assert(!watchedFreed && !strcmp(scan[0].text, "Held"));
+    store.endRead();
+    assert(watchedFreed && live == empty + 1 && store.retired_ == NULL); // only the rows shown now
+    store.publish(NULL, 0);
+    assert(live == empty);
+    // With no memory left, which is when a rebuild publishes an empty list, the replaced rows are freed too:
+    // nothing is allocated to keep track of them.
+    scan = heldRows();
+    noMemory = true;
+    store.publish(NULL, 0);
+    assert(!watchedFreed && !strcmp(scan[0].text, "Held"));
+    store.endRead();
+    noMemory = false;
+    assert(watchedFreed && live == empty && store.retired_ == NULL);
+    assert(!freedUnderLock && !uiDepth && !intrOff);
     return 0;
 }
 '''
@@ -425,11 +501,11 @@ assert '(gFAVStartMode || gAllGames) && mod->support->mode != FAV_MODE' in opl, 
 print('ok   the page starts with the setting, boots first, and follows every source refresh')
 
 bdm = (root / 'src/sources/bdmsupport.cpp').read_text()
-hide = bdm[bdm.index('if (bdmTransportEnabled(pDeviceData->bdmDeviceType) == 0) {\n            pOwner->menuItem.visible = 0;'):]
+hide = bdm[bdm.index('if (bdmPageWithheld(pDeviceData->bdmDeviceType)) {\n            pOwner->menuItem.visible = 0;'):]
 hide = hide[:hide.index('\n        }\n')]
 assert 'if (gAllGames)\n                loadFavourites();' in hide, 'a page hidden for a switched-off transport must leave All Games'
 devices = (root / 'src/sources/bdmdevices.cpp').read_text()
-assert 'if (gAllGames && bdmTransportEnabled(pDeviceData->bdmDeviceType) != 0)\n            loadFavourites();' in devices, \
+assert 'if (gAllGames && !bdmPageWithheld(pDeviceData->bdmDeviceType))\n            loadFavourites();' in devices, \
     'a reappearing slot rejoins All Games, unless its transport is Off'
 print('ok   a BDM page hidden for a switched-off transport, or shown again, rebuilds All Games')
 

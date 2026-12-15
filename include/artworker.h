@@ -12,6 +12,9 @@
 #include <stddef.h>
 #include "iosupport.h" // item_list_t (needs the opl.h types included first)
 
+class ImageCache;
+typedef ImageCache image_cache_t;
+
 // Matches ioman's worker stack. The identical libpng decode runs on that stack today, so this is a
 // measured size rather than a guess. .bss only; it adds nothing to the ELF.
 constexpr int ART_THREAD_STACK_SIZE = (96 * 1024);
@@ -28,6 +31,15 @@ public:
     // Record the selected cover; a change starts a new focus epoch so deep lookahead for the old
     // neighbourhood is dropped. Returns nothing: callers read focusEpoch.
     void updateFocus(item_list_t *list, const char *value);
+
+    // PAUSE BETWEEN READS THAT FAIL. A read that failed without proving the picture absent is asked for again (see
+    // transientFail). One fault is made good at the next draw, but a picture that can never be decoded was read every
+    // frame for as long as its row was on screen, and everything that waits for art to go idle (device scans, music,
+    // titles, save icons) waited with it. So from the second failure in a row it waits: a second, then twice as long
+    // each time up to eight. This only ever delays a request; unlike the old fail memo below it never answers one.
+    void noteRead(const image_cache_t *cache, int mode, const char *value, bool failed); // art worker
+    bool mustPause(const image_cache_t *cache, int mode, const char *value) const;       // GUI thread
+    void forgetFailures();
 
     int threadId = -1;
     ee_thread_t thread = {};

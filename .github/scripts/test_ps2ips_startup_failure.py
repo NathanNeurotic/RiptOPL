@@ -72,7 +72,8 @@ static int gNetworkStartup, dev9 = 1, netman_result, bind_result, bind_calls, ht
 static int netman_irx, smsutils_irx, smap_irx, ps2ip_irx, ps2ips_irx, httpclient_irx;
 static int size_netman_irx=1, size_smsutils_irx=1, size_smap_irx=1, size_ps2ip_irx=1, size_ps2ips_irx=1, size_httpclient_irx=1;
 static void *fail_module;
-static int sysLoadModuleBuffer(void *p, int, int, void *) { return p == fail_module ? -400 : 0; }
+static int moduleLoads;
+static int sysLoadModuleBuffer(void *p, int, int, void *) { if (p == fail_module) return -400; ++moduleLoads; return 0; }
 static int bdmIsUDPBDLoaded() { return udp; }
 static int udpfsGetModulesLoaded() { return 0; }
 static int sysInitDev9() { return dev9; }
@@ -83,12 +84,16 @@ static int HttpInit() { return http_ready ? 0 : -1; }
 static int HttpIsInitialized() { return http_ready; }
 struct NetSupport {
     unsigned char modulesLoaded_=0;
+    bool resumeOnce_=false;
+    bool netmanIrx_=false, smsutilsIrx_=false, smapIrx_=false, ps2ipIrx_=false, ps2ipsIrx_=false, httpIrx_=false;
     bool netmanReady_=false, tcpipReady_=false;
     int residentProtocol_=0;
     int applyNetifConfig() { return 0; }
+    void allowResumeOnce() { resumeOnce_ = true; }
+    bool startStack();
     int loadModules(int protocol);
 };
-''' + function(net, "int NetSupport::loadModules(int protocol)") + r'''
+''' + function(net, "bool NetSupport::startStack()") + function(net, "int NetSupport::loadModules(int protocol)") + r'''
 int main() {
     for (void *module : {static_cast<void *>(&netman_irx), static_cast<void *>(&smsutils_irx), static_cast<void *>(&smap_irx), static_cast<void *>(&ps2ip_irx), static_cast<void *>(&ps2ips_irx)}) {
         NetSupport net;
@@ -113,6 +118,23 @@ int main() {
     assert(b.loadModules(NET_PROTO_HTTP)==0);
     NetSupport d; udp=1;
     assert(d.loadModules(NET_PROTO_SMB)<0 && !d.modulesLoaded_);
+    udp=0;
+    // A resume asked for once carries on from the failed step and loads no module twice.
+    for (void *module : {static_cast<void *>(&netman_irx), static_cast<void *>(&smap_irx), static_cast<void *>(&ps2ips_irx)}) {
+        NetSupport r;
+        fail_module = module; moduleLoads = 0;
+        assert(r.loadModules(NET_PROTO_SMB) < 0 && !r.tcpipReady_);
+        const int before = moduleLoads;
+        fail_module = nullptr;
+        assert(r.loadModules(NET_PROTO_SMB) < 0 && moduleLoads == before); // no resume asked: latched
+        r.allowResumeOnce();
+        assert(r.loadModules(NET_PROTO_SMB) == 0 && r.tcpipReady_ && moduleLoads == 6);
+        assert(!r.resumeOnce_);
+    }
+    NetSupport e; bind_calls=0; bind_result=-1;
+    assert(e.loadModules(NET_PROTO_SMB) < 0 && bind_calls==1);
+    bind_result=0; e.allowResumeOnce();
+    assert(e.loadModules(NET_PROTO_SMB) == 0 && bind_calls==2 && e.tcpipReady_);
 }
 ''')
 
