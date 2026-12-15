@@ -48,6 +48,9 @@ int netGetModulesLoaded(void);
 // protocol: its address may not be the saved one, so a client brings the network up as if nothing was loaded.
 int netGetTcpipReady(void);
 
+// 1 once PS2IPS is bound and usable, including an unclaimed NET_PROTO_OFF stack (0 after a partial load).
+int netGetStackReady(void);
+
 // 1 while the stack is resident and the Ethernet link is up. A cheap check, no waiting.
 int netGetLinkUp(void);
 

@@ -202,8 +202,11 @@ static void HttpDeinit() {}
 static int HttpIsInitialized() { return httpReady; }
 static void nbnsDeinit() {}
 
+static int ps2ipInitFail = 0;
 static int ps2ip_init()
 {
+    if (ps2ipInitFail)
+        return -1;
     rpcReady = 1;
     liveIp = {};
     IP4_ADDR(&liveIp.ipaddr, 192, 168, 0, 80);
@@ -277,6 +280,7 @@ static void resetAll()
     requestedSmbDialect = -1;
     gSMBDialect = 0;
     httpReady = 1;
+    ps2ipInitFail = 0;
     linkState = 1;
     leaseTicks = 0;
     netTimeAskResult = 1;
@@ -390,6 +394,18 @@ int main()
     assert(needsRestartFor(NET_PROTO_OFF) == 1);
     assert(needsRestartFor(NET_PROTO_SMB) == 1);
     assert(needsRestartFor(NET_PROTO_UDPFS) == 0);
+
+    /* 8. Partial unclaimed stack (PS2IPS bind failed while Connectivity is Off): saving Off needs no
+          restart, while selecting any active protocol (SMB, HTTP, NFS, UDPBD, UDPFS) MUST prompt. */
+    resetAll();
+    ps2ipInitFail = 1;
+    assert(netTimeFetch(t) == NETTIME_ERR_NETWORK);
+    assert(netGetModulesLoaded() == 1);
+    assert(netGetResidentProtocol() == NET_PROTO_OFF);
+    assert(netGetStackReady() == 0);
+    assert(needsRestartFor(NET_PROTO_OFF) == 0);
+    for (int p : {NET_PROTO_SMB, NET_PROTO_HTTP, NET_PROTO_NFS, NET_PROTO_UDPBD, NET_PROTO_UDPFS})
+        assert(needsRestartFor(p) == 1);
 
     return 0;
 }

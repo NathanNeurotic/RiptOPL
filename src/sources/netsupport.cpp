@@ -161,6 +161,11 @@ int netGetTcpipReady(void)
     return gNetSupport.tcpipReady() && gNetSupport.residentProtocol() != NET_PROTO_OFF;
 }
 
+int netGetStackReady(void)
+{
+    return gNetSupport.tcpipReady();
+}
+
 int NetSupport::linkUp()
 {
     return tcpipReady_ && netGetNetIFLinkStatus();
