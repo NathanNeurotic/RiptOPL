@@ -152,9 +152,10 @@ constexpr int RA_LINK_BUSY = -8; /* NIC reserved and no mstack: (UDPBD, or UDPFS
    there, so a console without a cable looked hung. Bring the network up with a shorter per-stage wait
    instead; with no link the launch goes ahead untracked, as it does from the menu. */
 constexpr int RA_UNATTENDED_NET_WAIT_S = 10;
-/* A game that wants the network for its network gamepad alone: at most this for a link, so a console without a
-   cable is not held up for long, and as much again for a DHCP lease once there is one. Not one limit for both: a
-   slow link would then use up the time of a lease that is on its way. */
+/* A game that wants the network for its network gamepad alone: at most this for each wait for a link (there
+   is a second one if it drops while its mode is set), so a console without a cable is not held up for long, and
+   as much again for a DHCP lease. Not one limit for all: a slow link would then use up the time of a lease that
+   is on its way. */
 constexpr int RA_NETPAD_WAIT_S = 8;
 
 static int raBringUpNetwork(void)

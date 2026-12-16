@@ -409,7 +409,7 @@ buttons on the console. It follows upstream's design ([hacan359's OPL fork](http
 
 What differs from upstream, because ee_core has no room to grow:
 
-* Untracked games with **RA network gamepad** enabled load `raudp` (or `raudp_ms` on UDPFS) without allocating snapshot buffers, so the pad works in untracked OPL-core games too (except UDPBD and PC Card CF). The launch brings the network up for it, and waits up to 8 s for a link and, with DHCP, up to 8 s more for an address; without either the game starts with the real pads instead. A game with **RetroAchievements Off**, or any game while telemetry is off, never loads it.
+* Untracked games with **RA network gamepad** enabled load `raudp` (or `raudp_ms` on UDPFS) without allocating snapshot buffers, so the pad works in untracked OPL-core games too (except UDPBD and PC Card CF). The launch brings the network up for it, and waits up to 8 s for a link (up to 8 s again if the link drops while its mode is set) and, with DHCP, up to 8 s more for an address; without either the game starts with the real pads instead. A game with **RetroAchievements Off**, or any game while telemetry is off, never loads it.
 * The game ignores the PC's pad for the first 30 seconds, like the rest of the telemetry.
 * ee_core loads USBD for it, as for the USB pad emulator.
 * No rumble, as upstream. No multitap: the multitap setting is ignored in Network mode, so the real pads come back when the PC goes quiet. The strings are English only.
