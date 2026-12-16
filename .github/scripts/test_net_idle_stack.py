@@ -249,8 +249,9 @@ run('restart', r'''
 #define LITE_HAS_TCPIP 1
 enum { NET_PROTO_OFF, NET_PROTO_SMB, NET_PROTO_UDPFS, NET_PROTO_UDPFSBD, NET_PROTO_UDPBD, NET_PROTO_HTTP, NET_PROTO_NFS };
 enum { NET_BOOT_UDPBD, NET_BOOT_UDPFS };
-static int tcpip, resident, udpfs, udpbd, gNetworkProtocol, gSMBDialect;
+static int tcpip, stackReady, resident, udpfs, udpbd, gNetworkProtocol, gSMBDialect;
 static int ethGetModulesLoaded() { return tcpip; }
+static int netGetStackReady() { return stackReady; }
 static int netGetResidentProtocol() { return resident; }
 static int udpfsGetModulesLoaded() { return udpfs; }
 static int bdmIsUDPBDLoaded() { return udpbd; }
@@ -262,16 +263,21 @@ int main()
 {
     for (int protocol = NET_PROTO_OFF; protocol <= NET_PROTO_NFS; protocol++)
         assert(!asks(protocol)); /* nothing loaded */
-    tcpip = 1; /* for no protocol */
+    tcpip = 1; stackReady = 1; /* healthy stack for no protocol */
     for (int protocol : {NET_PROTO_OFF, NET_PROTO_SMB, NET_PROTO_HTTP, NET_PROTO_NFS})
         assert(!asks(protocol));
     for (int protocol : {NET_PROTO_UDPFS, NET_PROTO_UDPFSBD, NET_PROTO_UDPBD})
         assert(asks(protocol));
-    resident = NET_PROTO_SMB; /* as before */
-    assert(!asks(NET_PROTO_SMB) && asks(NET_PROTO_HTTP) && asks(NET_PROTO_UDPFS) && asks(NET_PROTO_OFF));
-    tcpip = 0;
+    stackReady = 0; /* partial load that failed before PS2IPS bound */
+    assert(!asks(NET_PROTO_OFF));
+    for (int protocol : {NET_PROTO_SMB, NET_PROTO_HTTP, NET_PROTO_NFS, NET_PROTO_UDPFS, NET_PROTO_UDPBD})
+        assert(asks(protocol));
+    stackReady = 1;
+    resident = NET_PROTO_SMB; /* menu TCP/IP stack stays usable when saving Off */
+    assert(!asks(NET_PROTO_SMB) && asks(NET_PROTO_HTTP) && asks(NET_PROTO_UDPFS) && !asks(NET_PROTO_OFF));
+    tcpip = 0; stackReady = 0; resident = NET_PROTO_OFF;
     udpbd = 1;
-    assert(!asks(NET_PROTO_UDPBD) && asks(NET_PROTO_SMB));
+    assert(!asks(NET_PROTO_UDPBD) && asks(NET_PROTO_SMB) && asks(NET_PROTO_OFF));
     return 0;
 }
 ''')
