@@ -3497,48 +3497,24 @@ void sbAutoLaunchCheckRA(const char *path, const char *name, const char *ext, co
 }
 #endif
 
-// SD2PSX can select the game's card from OSD history even with Send Game ID off.
-// A physical mcN: file can disappear on a switch; keep that protection. MMCE filesystem
-// paths are different: wait for the card's switch and filesystem before the IOP handoff.
+// Match the OPL core: notify SD2PSX's history tracker before launch.
+// Keep the protection for files on the emulated physical memory card itself.
 static int sbPathOnCard(const char *path)
 {
     return !strncmp(path, "mc", 2);
 }
 
-void sbNeutrinoAddHistory(const char *startup, const char *neutrinoPath, const char *extraArgs, bool afterGameId)
+void sbNeutrinoAddHistory(const char *startup, const char *neutrinoPath, const char *extraArgs)
 {
     if (startup == NULL || startup[0] == '\0' || neutrinoPath == NULL)
         return;
     int mcMask, mmceMask;
     sysNeutrinoCardArgs(extraArgs, &mcMask, &mmceMask);
     char workDir[256];
-    const bool haveWorkDir = sysNeutrinoWorkDir(neutrinoPath, extraArgs, workDir, sizeof(workDir)) == 0;
-    const bool mmceFiles = mmceMask || !strncmp(neutrinoPath, "mmce", 4) ||
-                           (haveWorkDir && !strncmp(workDir, "mmce", 4));
-    if (mcMask || sbPathOnCard(neutrinoPath) || (haveWorkDir && sbPathOnCard(workDir)) ||
-        (mmceFiles && !mmceModulesLoaded())) {
-        diagLog("history %s: skipped for protected Neutrino files", startup);
-        LOG("[NEUTRINO] history record not written: Neutrino loads from a protected card (%s)\n", neutrinoPath);
+    if (mcMask || sbPathOnCard(neutrinoPath) ||
+        (sysNeutrinoWorkDir(neutrinoPath, extraArgs, workDir, sizeof(workDir)) == 0 && sbPathOnCard(workDir)))
         return;
-    }
-    if (!sysAddHistoryRecord(startup) || !mmceModulesLoaded())
-        return;
-
-    // The history-first paths have not sent a Game ID for this launch yet. Do not
-    // let a previous launch attempt suppress the wait. The native MMCE path
-    // sends first and has already settled its explicit switch, like the OPL core.
-    if (!afterGameId)
-        gMmceSupport.gameIdSwitchSeenMask = 0;
-
-    for (int slot = 0; slot < MMCE_MODE_COUNT; slot++) {
-        const char *device = slot == 0 ? "mmce0:/" : "mmce1:/";
-        // The history tracker waits for a quiet period after the write. An already
-        // silent but previously present card may nevertheless be switching now.
-        if (!gMmceSupport.slots[slot].present && fileXioDevctl(device, 0x1, NULL, 0, NULL, 0) < 0)
-            continue;
-        if (gMmceSupport.waitHistorySwitch(device, "Neutrino history write"))
-            gMmceSupport.settleDeviceFs(device);
-    }
+    sysAddHistoryRecord(startup);
 }
 
 void sysNeutrinoWarnPadEmu(config_set_t *configSet)

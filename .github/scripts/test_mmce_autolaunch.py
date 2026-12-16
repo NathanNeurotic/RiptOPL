@@ -36,10 +36,6 @@ for key in ("CFG_MMCEGAMEID", "CFG_MMCEIGRSLOT"):
     assert f"diaSetEnum(ui, {key}, deviceIGRSlots);" in ui
 bdm = function(read("src/sources/bdmlaunch.cpp"), "int NeutrinoLauncher::tryLaunch(")
 assert bdm.index("mmceSendGameID(") < bdm.index("if (gEnableDebug && !gAutoLaunchBDMGame && bdmDriverIsATA(") < bdm.index("diagSaveBeforeLaunch();")
-assert bdm.index("sbNeutrinoAddHistory(") < bdm.index("mmceSendGameID(")
-assert "if (!bdmDriverIsMx4sio(bdmCurrentDriver) || mmceModulesLoaded())" in bdm
-mmce_history = mmce.index("sbNeutrinoAddHistory(mmceStartup, neutrinoPath, neutrinoExtraArgs, true);")
-assert mmce.rindex("mmceSendGameID(", 0, mmce_history) < mmce_history < mmce.index("gMmceSupport.waitBeforeHandoff(slotRoot)", mmce_history) < mmce.index("host::app().deinitEx(", mmce_history)
 support = read("src/sources/supportbase.cpp")
 disc = function(support, "int sbLaunchDiscNeutrino(")
 assert 'mmceSendGameID(gameid, elf, 0, "")' in disc
@@ -83,27 +79,17 @@ int fileXioDevctl(const char *device, int cmd, void *data, int, void *, int) {
     }
     return failed == cmd ? -5 : 0;
 }
-int historySwitch, settles;
+int waitHistorySwitch(const char *, const char *) { ++waits; return 0; }
+void settleDeviceFs(const char *) { assert(false); }
 struct MmceSupport {
     int modLoaded, gameIdTargetMask, gameIdSwitchSeenMask;
-    struct Slot { int present; } slots[2] = {};
     int sendGameID(const char *, const char *, int, const char *);
-    int waitHistorySwitch(const char *device, const char *) {
-        if (gameIdSwitchSeenMask & (1 << (device[4] - '0'))) return 0;
-        ++waits;
-        return historySwitch;
-    }
-    void settleDeviceFs(const char *) { assert(historySwitch); ++settles; }
 };
-MmceSupport gMmceSupport{};
-int mmceModulesLoaded() { return gMmceSupport.modLoaded; }
 const char *gNeutrinoArgs = "";
 """ + function(neutrino, "static int neutrinoArgActiveValue(") + function(neutrino, "int sysNeutrinoCardArgs(") + r"""
 const char *sysLastPathSeparator(const char *path) { return strrchr(path, '/'); }
 int records;
-int recordResult = 1;
-int sysAddHistoryRecord(const char *) { ++records; return recordResult; }
-void sbNeutrinoAddHistory(const char *, const char *, const char *, bool = false);
+void sysAddHistoryRecord(const char *) { ++records; }
 """ + function(neutrino, "int sysNeutrinoWorkDir(") + function(support, "static int sbPathOnCard(") + function(support, "void sbNeutrinoAddHistory(") + r"""
 """ + function(settings, "void configReadMmceSlots(") + function(mmce, "int MmceSupport::sendGameID(") + r"""
 void check(config_set_t cfg, int target, int igr, int expected, int vmc = 0,
@@ -190,41 +176,12 @@ int main() {
     gNeutrinoArgs = "";
     sbNeutrinoAddHistory("SLUS_203.12", elf, "-cwd=mc:/files");
     sbNeutrinoAddHistory("SLUS_203.12", "mmce1:/neutrino.elf", "");
-    assert(records == 0);
+    assert(records == 2);
     sbNeutrinoAddHistory("SLUS_203.12", elf, "$-mc1=mc0:/b.bin --b -mc0=mmce1:/a.bin");
     gNeutrinoArgs = "-mc0=mc1:/a.bin";
     sbNeutrinoAddHistory("SLUS_203.12", elf, "-mc0=mass0:/a.bin");
     sbNeutrinoAddHistory("SLUS_203.12", elf, "-mc0=pfs0:/a.bin");
-    assert(records == 3);
-    // With the MMCE transport resident, MMCE filesystem paths are safe to
-    // use after waiting for the card, unlike physical mcN: paths.
-    gNeutrinoArgs = "";
-    gMmceSupport.modLoaded = 1;
-    gMmceSupport.gameIdSwitchSeenMask = 3; // stale launch state
-    gMMCEEnableGameID = 0;
-    failed = pings = waits = settles = 0;
-    historySwitch = 1;
-    sbNeutrinoAddHistory("SLUS_203.12", "mmce1:/neutrino.elf", "");
-    assert(records == 4 && pings == 2 && waits == 2 && settles == 2);
-    assert(gMmceSupport.gameIdSwitchSeenMask == 0);
-    sbNeutrinoAddHistory("SLUS_203.12", elf, "-mc1=mmce0:/VMC/a.bin");
-    assert(records == 5 && waits == 4 && settles == 4);
-    sbNeutrinoAddHistory("SLUS_203.12", elf, "-cwd=mc0:/files");
-    sbNeutrinoAddHistory("SLUS_203.12", "mc1:/neutrino.elf", "");
-    assert(records == 5 && waits == 4);
-    gMmceSupport.gameIdSwitchSeenMask = 1; // explicit switch already settled on slot 0
-    sbNeutrinoAddHistory("SLUS_203.12", elf, "", true);
-    assert(records == 6 && waits == 5 && settles == 5);
-    recordResult = 0;
-    sbNeutrinoAddHistory("SLUS_203.12", elf, "");
-    assert(records == 7 && waits == 5 && settles == 5);
-    recordResult = 1;
-    failed = 1; // no responding card: no wait, unless it was already present
-    gMmceSupport.slots[1].present = 1;
-    sbNeutrinoAddHistory("SLUS_203.12", elf, "");
-    assert(records == 8 && waits == 6 && settles == 6);
-    gMmceSupport = {};
-    failed = historySwitch = 0;
+    assert(records == 5);
     gNeutrinoArgs = "-mc0=mass0:/a.bin -cwd=mc1:/files";
     check({3, 1, 1}, 3, 1, 0, 0, elf);
     check({3, 1, 1}, 3, 1, 2, 0, elf, 0, "-cwd=mass0:/");

@@ -554,10 +554,7 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     if (gLaunchDiag)
         launchDiagMark(3);
 
-    // MX4SIO shares SIO2 with MMCE: only enable history there when the resident
-    // MMCE transport can watch and settle a history-triggered switch.
-    if (!bdmDriverIsMx4sio(bdmCurrentDriver) || mmceModulesLoaded())
-        sbNeutrinoAddHistory(game->startup, neutrinoPath, neutrinoExtraArgs);
+    sbNeutrinoAddHistory(game->startup, neutrinoPath, neutrinoExtraArgs);
     // MMCE cross-device game-id (#261) with the Δ3 -mc-covered-slot guard. Before deinit (uses game).
     // Same MX4SIO settle gate as the native leg below (CodeRabbit review of #248, vetted): a switch
     // still in flight through the IOP reboot can starve the SD enumeration on the shared SIO2.
