@@ -165,6 +165,8 @@ int raPcLaunchTake(char *line, int size);
 /* Drops a waiting request the settings no longer allow. Call at every settings apply: Settings stays open
    over several, so a change that is undone again before the next Take would otherwise go unnoticed. */
 void raPcLaunchRecheck(void);
+/* Invalidate published and in-flight requests when PC games or the companion IP changes. */
+void raPcLaunchSettingsChanged(void);
 void raPcLaunchDone(void);
 void raPcLaunchReply(const char *text);
 unsigned int raPcLaunchHostIP(void);

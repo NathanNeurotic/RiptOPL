@@ -58,17 +58,35 @@ static int pcHex32(const char *s)
    another file. */
 static int pcParse(const char *line, struct pc_launch *l)
 {
-    char media[8], boot[16], hash[40];
+    char handle[16], sectors[16], layer1[16], media[8], boot[16], hash[40];
+    unsigned int handleValue;
+    const auto decimal = [](const char *text, unsigned int *out) {
+        unsigned int value = 0;
+        for (; *text; ++text) {
+            if (*text < '0' || *text > '9')
+                return false;
+            unsigned int digit = *text - '0';
+            if (value > (~0u - digit) / 10)
+                return false;
+            value = value * 10 + digit;
+        }
+        *out = value;
+        return true;
+    };
 
     memset(l, 0, sizeof(*l));
-    if (sscanf(line, "RAL1 %d %u %u %7s %15s %39s", &l->handle, &l->sectors, &l->layer1, media, boot, hash) != 6)
+    if (sscanf(line, "RAL1 %15s %15s %15s %7s %15s %39s", handle, sectors, layer1, media, boot, hash) != 6)
         return 0;
-    if (l->handle <= 0 || strlen(boot) > GAME_STARTUP_MAX)
+    if (!decimal(handle, &handleValue) || handleValue == 0 || handleValue > 0x7fffffffu ||
+        !decimal(sectors, &l->sectors) || l->sectors == 0 ||
+        !decimal(layer1, &l->layer1) || l->layer1 >= l->sectors ||
+        strlen(boot) > GAME_STARTUP_MAX)
         return 0;
+    l->handle = (int)handleValue;
     memcpy(l->startup, boot, strlen(boot) + 1);
     if (strcmp(media, "dvd") == 0)
         l->dvd = 1;
-    else if (strcmp(media, "cd") == 0)
+    else if (strcmp(media, "cd") == 0 && l->layer1 == 0)
         l->dvd = 0;
     else
         return 0;

@@ -80,7 +80,8 @@ MMCE = {"mmceman_fork", "mmcedrv", "mmceigr", "mmce_cdvdman", "mmce_mcemu"}
 MODULAR_FEATURES = {
     "N": ("RIPTOPLITE_NETWORK", NETWORK),
     "H": ("RIPTOPLITE_HDD", set(DEVICES["hdd"]["keep"]) - set(BDM_GAME) - DVR),
-    "X": ("RIPTOPLITE_MX4SIO", set(DEVICES["mx4sio"]["keep"]) - set(BDM_GAME)),
+    # MX4SIO needs only the menu MMCE driver for shared-SIO2 history-switch protection.
+    "X": ("RIPTOPLITE_MX4SIO", (set(DEVICES["mx4sio"]["keep"]) - set(BDM_GAME)) | {"mmceman_fork"}),
     "I": ("RIPTOPLITE_ILINK", set(DEVICES["ilink"]["keep"]) - set(BDM_GAME)),
     "S": ("RIPTOPLITE_SPECIAL", CF),
     "M": ("RIPTOPLITE_MMCE", MMCE),

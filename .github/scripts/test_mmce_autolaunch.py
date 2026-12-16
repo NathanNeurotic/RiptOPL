@@ -24,6 +24,8 @@ assert "configSetInt(configOPL, CONFIG_OPL_MMCE_GAMEID_MIGR, 1);" in settings
 assert mini.index("if (ret & CONFIG_OPL)") < mini.index("configReadMmceSlots(")
 block = mini[mini.index("#if LITE_HAS_MMCE_TOOLS"):].split("#endif", 1)[0] + "#endif\n"
 assert "mmceArmGameIDTransport(" not in mini
+assert "if (mode == BDM_MODE && gEnableMX4SIO)\n        mmceLoadModules();" in mini
+assert "if (gMMCEEnableGameID || gEnableMX4SIO)" in opl
 table = read("src/core/settings.cpp")
 assert "gMMCEIGRSlot, LITE_HAS_MMCE_TOOLS ? 3 : 0" in table
 assert "gMMCEEnableGameID, 0" in table

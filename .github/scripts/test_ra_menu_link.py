@@ -505,6 +505,13 @@ int main()
         gRAPcGames = 0; raPcLaunchRecheck();
         gRAPcGames = 1; raPcLaunchRecheck();
         assert(raPcLaunchTake(info, sizeof(info)) == 0);
+        /* Simulate the listener being interrupted just before publishing readiness. */
+        hear(first, PC);
+        gLaunchReady = 0;
+        gRAPcGames = 0; raPcLaunchSettingsChanged();
+        gRAPcGames = 1; raPcLaunchSettingsChanged();
+        gLaunchReady = 1; // stale publication resumes after both changes
+        assert(raPcLaunchTake(info, sizeof(info)) == 0);
         /* An apply that changes neither keeps it. */
         hear(first, PC);
         raPcLaunchRecheck();
@@ -571,3 +578,4 @@ settings = (Path(__file__).resolve().parents[2] / "src/ui/guisettings.cpp").read
 at = settings.index("raPcLaunchRecheck();")
 assert settings.index("NETCFG_RA_PCGAMES, &gRAPcGames") < at < settings.index("raNetPadMenuStart();", at)
 assert settings.index("NETCFG_RA_HOST_IP_0 + i, &gRAHostIp[i]") < at
+assert settings.index("oldPcGames != gRAPcGames") < settings.index("raPcLaunchSettingsChanged();") < at

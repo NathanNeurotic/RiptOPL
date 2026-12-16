@@ -79,8 +79,8 @@ public:
     int waitCardReady(const char *device, int *start);
 
     MmceSlotState slots[MMCE_MODE_COUNT] = {};
-    int modLoaded = 0;            // latched by loadModules; read by sendGameID's arm check
-    int gameIdTargetMask = 0;     // slots notified by this launch
+    int modLoaded = 0;        // latched by loadModules; read by sendGameID's arm check
+    int gameIdTargetMask = 0; // slots notified by this launch
 };
 
 extern MmceSupport gMmceSupport;

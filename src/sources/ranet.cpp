@@ -947,7 +947,7 @@ void Ranet::launchNetworkUp()
 /* The network gamepad's check before a launch: 1 when the game will have an address for raudp, so the
    gamepad can work there. A game with no watch list has brought no network up, so this does, with the short
    waits of RA_NETPAD_WAIT_S instead of the menu's 30 s. After launchNetworkUp it only confirms what that
-   found. */
+   found. A resident stack with a down link is not waited on. */
 int Ranet::netPadUsable()
 {
     u8 ip[4];
@@ -1332,6 +1332,8 @@ static volatile int gLaunchReady = 0;
 static volatile int gLaunchStarting = 0;
 static volatile unsigned int gLaunchPcIp = 0;
 static int gLaunchCompanion[4]; /* the RA companion IP as it was when the request came */
+static volatile unsigned int gLaunchSettingsGeneration = 0;
+static unsigned int gLaunchRequestGeneration = 0;
 static char gReply[96];
 static struct sockaddr_in gReplyTo;
 static volatile int gReplyReady = 0;
@@ -1431,6 +1433,7 @@ static void launchHeard(const char *rx, int n, const struct sockaddr_in *from)
 {
     int copy = n < (int)sizeof(gLaunchLine) - 1 ? n : (int)sizeof(gLaunchLine) - 1;
     int companion[4];
+    const unsigned int generation = gLaunchSettingsGeneration;
 
     /* First: an address the GUI changes after this no longer matches when the request is taken. */
     memcpy(companion, gRAHostIp, sizeof(companion));
@@ -1445,7 +1448,9 @@ static void launchHeard(const char *rx, int n, const struct sockaddr_in *from)
     gReplyTo = *from;
     gReplyTo.sin_port = htons(RA_PORT);
     gLaunchPcIp = from->sin_addr.s_addr;
-    gLaunchReady = 1;
+    gLaunchRequestGeneration = generation;
+    // Take also checks the generation in case Settings interrupts this publication.
+    gLaunchReady = generation == gLaunchSettingsGeneration;
 }
 
 static void padMenuThread(void *arg)
@@ -1649,9 +1654,16 @@ void raNetPadMenuStop(void)
 }
 
 /* Clearing the companion lets any PC ask from then on, but does not approve what was asked before. */
+void raPcLaunchSettingsChanged(void)
+{
+    ++gLaunchSettingsGeneration;
+    gLaunchReady = 0;
+}
+
 void raPcLaunchRecheck(void)
 {
-    if (gLaunchReady && (!launchAllowed(gLaunchPcIp) || memcmp(gLaunchCompanion, gRAHostIp, sizeof(gLaunchCompanion)) != 0))
+    if (gLaunchReady && (gLaunchRequestGeneration != gLaunchSettingsGeneration || !launchAllowed(gLaunchPcIp) ||
+                         memcmp(gLaunchCompanion, gRAHostIp, sizeof(gLaunchCompanion)) != 0))
         gLaunchReady = 0;
 }
 

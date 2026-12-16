@@ -557,10 +557,10 @@ int mmceModulesLoaded(void)
 // boot; RiptOPL used to self-arm inside sendGameID -- an IRX load/start at the launch's most
 // fragile moment (issue #51's fix, right intent, wrong timing). Called from initAllSupport (boot +
 // every settings apply) via the IO worker, so a wedged load is a harmless LOG at menu time instead
-// of a dead launch. Idempotent (derived from modLoaded); no-op when the GameID feature is off.
+// of a dead launch. Idempotent; MX4SIO needs it even with GameID off.
 void MmceSupport::armGameIDTransport(void)
 {
-    if (!gMMCEEnableGameID || modLoaded)
+    if ((!gMMCEEnableGameID && !gEnableMX4SIO) || modLoaded)
         return;
 
     host::ui().bootStatusSticky(_l(_STR_BOOT_ARMING_MMCE)); // boot-step localizer (IO thread) -- see gui.c
