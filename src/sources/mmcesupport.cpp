@@ -1584,6 +1584,9 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
             gMmceSupport.waitSwapDone("unconfirmed switch");
         if (gameIdSwitched)
             gMmceSupport.settleAfterSwitch(slotRoot);
+        // Match the native core's write-then-wait sequence, without switching
+        // away from physical mcN: files Neutrino still needs.
+        sbNeutrinoAddHistory(mmceStartup, neutrinoPath, neutrinoExtraArgs, true);
         diagSaveBeforeLaunch();
         int neutrinoDevMode = host::app().pathToMode(neutrinoPath);
         if (gMmceSupport.waitBeforeHandoff(slotRoot))

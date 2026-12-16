@@ -3497,32 +3497,48 @@ void sbAutoLaunchCheckRA(const char *path, const char *name, const char *ext, co
 }
 #endif
 
-// The OPL core writes the OSD history record on every launch (sysLaunchLoaderElf), and a memory card that
-// follows the history (SD2PSX's history tracker) switches to the game's card on that write. Neutrino writes none,
-// so a Neutrino launch left the card where it was whenever the Game ID send did not reach it (the setting off,
-// or the card did not answer). Write the same record here, before the handoff.
-// Skip the write when the loader, its working directory or a VMC argument needs a card:
-// the card could switch while Neutrino loads from it.
+// SD2PSX can select the game's card from OSD history even with Send Game ID off.
+// A physical mcN: file can disappear on a switch; keep that protection. MMCE filesystem
+// paths are different: wait for the card's switch and filesystem before the IOP handoff.
 static int sbPathOnCard(const char *path)
 {
-    return !strncmp(path, "mc", 2) || !strncmp(path, "mmce", 4);
+    return !strncmp(path, "mc", 2);
 }
 
-void sbNeutrinoAddHistory(const char *startup, const char *neutrinoPath, const char *extraArgs)
+void sbNeutrinoAddHistory(const char *startup, const char *neutrinoPath, const char *extraArgs, bool afterGameId)
 {
     if (startup == NULL || startup[0] == '\0' || neutrinoPath == NULL)
         return;
     int mcMask, mmceMask;
     sysNeutrinoCardArgs(extraArgs, &mcMask, &mmceMask);
     char workDir[256];
-    // Keep the working directory check for unnumbered card paths as well.
-    if (mcMask || mmceMask || sbPathOnCard(neutrinoPath) ||
-        (sysNeutrinoWorkDir(neutrinoPath, extraArgs, workDir, sizeof(workDir)) == 0 && sbPathOnCard(workDir))) {
-        diagLog("history %s: skipped for card-hosted Neutrino files", startup);
-        LOG("[NEUTRINO] history record not written: Neutrino loads from a card (%s)\n", neutrinoPath);
+    const bool haveWorkDir = sysNeutrinoWorkDir(neutrinoPath, extraArgs, workDir, sizeof(workDir)) == 0;
+    const bool mmceFiles = mmceMask || !strncmp(neutrinoPath, "mmce", 4) ||
+                           (haveWorkDir && !strncmp(workDir, "mmce", 4));
+    if (mcMask || sbPathOnCard(neutrinoPath) || (haveWorkDir && sbPathOnCard(workDir)) ||
+        (mmceFiles && !mmceModulesLoaded())) {
+        diagLog("history %s: skipped for protected Neutrino files", startup);
+        LOG("[NEUTRINO] history record not written: Neutrino loads from a protected card (%s)\n", neutrinoPath);
         return;
     }
-    sysAddHistoryRecord(startup);
+    if (!sysAddHistoryRecord(startup) || !mmceModulesLoaded())
+        return;
+
+    // The history-first paths have not sent a Game ID for this launch yet. Do not
+    // let a previous launch attempt suppress the wait. The native MMCE path
+    // sends first and has already settled its explicit switch, like the OPL core.
+    if (!afterGameId)
+        gMmceSupport.gameIdSwitchSeenMask = 0;
+
+    for (int slot = 0; slot < MMCE_MODE_COUNT; slot++) {
+        const char *device = slot == 0 ? "mmce0:/" : "mmce1:/";
+        // The history tracker waits for a quiet period after the write. An already
+        // silent but previously present card may nevertheless be switching now.
+        if (!gMmceSupport.slots[slot].present && fileXioDevctl(device, 0x1, NULL, 0, NULL, 0) < 0)
+            continue;
+        if (gMmceSupport.waitHistorySwitch(device, "Neutrino history write"))
+            gMmceSupport.settleDeviceFs(device);
+    }
 }
 
 void sysNeutrinoWarnPadEmu(config_set_t *configSet)
