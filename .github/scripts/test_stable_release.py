@@ -177,6 +177,10 @@ class StableReleaseTests(unittest.TestCase):
             self.assertIsNotNone(publish_stable.updater_view(sums, "RIPTOPLITE-RA-N.ELF"))
             self.assertIsNone(publish_stable.updater_view(sums, "RIPTOPLITE-CORE.ELF"))
             self.assertIn("one-time manual upgrade", notes)
+            # Issue #818: the stable description names the xeRAbora client its RA builds were made for.
+            import xerabora
+            self.assertIn(f"> ### RA builds here are made for {xerabora.LINK}\n", notes)
+            self.assertIn("includes the required RA runtime. " + xerabora.built_for(), notes)
 
     def test_full_modular_stable_excludes_legacy_lite_names(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -10,12 +10,13 @@ from urllib.parse import quote
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 from release_table import download_buttons, link_ra_mentions
+import xerabora
 
 
 def description(name):
     fixed = {
         "RIPTOPL.ELF": "Standard loader update; replace your existing ELF.",
-        "RIPTOPL-RA.ELF": "RetroAchievements loader update (paired with xeRAbora v2.5.0).",
+        "RIPTOPL-RA.ELF": f"RetroAchievements loader update (paired with xeRAbora {xerabora.SUPPORTED}).",
         "APP_RIPTOPL.psu": "Standard app for memory-card import; app files only.",
         "APP_RIPTOPL-RA.psu": "RetroAchievements app for memory-card import; app files only.",
     }
@@ -24,7 +25,7 @@ def description(name):
     if name.endswith("-src.zip"):
         return "Source code snapshot."
     for prefix, text in (
-        ("RIPTOPL-RetroAchievements-", "Full RetroAchievements kit: loader, artwork, PSU and shared cores; paired with xeRAbora v2.5.0."),
+        ("RIPTOPL-RetroAchievements-", f"Full RetroAchievements kit: loader, artwork, PSU and shared cores; paired with xeRAbora {xerabora.SUPPORTED}."),
         ("RIPTOPL-RA-VARIANTS", "RetroAchievements loader with pad emulation off, and the RA loaders unpacked."),
         ("RIPTOPL-RA-", "RetroAchievements package."),
         # Current bundles are RIPTOPL-VARIANTS.zip/RIPTOPL-DEBUG.zip; older ones carried a version suffix.

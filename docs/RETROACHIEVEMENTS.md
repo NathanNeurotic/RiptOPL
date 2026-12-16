@@ -10,7 +10,7 @@ else — talking to the [RetroAchievements](https://retroachievements.org/) serv
 PC.
 
 Based on the [RetroAchievements](https://retroachievements.org/) implementation by **[hacan359 (yoba)](https://github.com/hacan359/Open-PS2-Loader/pull/1)**.
-Use **[xeRAbora v2.5.0](https://github.com/hacan359/xerabora/releases/tag/v2.5.0)** (v2.4.0 also works) with the matching RiptOPL RA build. Install both updates, then run **RA: check game support** again for the games you play. The client can compile Remember/Recall reads into RAN2 chains. The native PS2 runtime accepts up to 512 nodes, and USB POPStarter accepts up to 256. The same snapshot byte limit applies.
+Use **[xeRAbora v2.5.0](https://github.com/hacan359/xerabora/releases/tag/v2.5.0)** (v2.4.0 and v1.0.1 (alpha.17 or later) also work) with the matching RiptOPL RA build. Install both updates, then run **RA: check game support** again for the games you play. The client can compile Remember/Recall reads into RAN2 chains. The native PS2 runtime accepts up to 512 nodes, and USB POPStarter accepts up to 256. The same snapshot byte limit applies.
 
 RiptOPL's real-hardware stabilization was contributed by **[oMrRexD](https://github.com/oMrRexD)** through
 PRs **#702–#705**, covering the ee_core stack squeeze, MMCE DEV9 dependency, cold-launch network
@@ -51,7 +51,7 @@ as finished.
 ### First tracked game
 
 1. Start **RIPTOPL-RA.ELF** from the [RetroAchievements](https://retroachievements.org/) kit (`rolling-ra`). The standard RiptOPL kit runs without achievement telemetry or a companion PC.
-2. Run **[xeRAbora](https://hacan359.github.io/xerabora/) v2.5.0** on the companion PC and sign in to your [RetroAchievements](https://retroachievements.org/)
+2. Run **[xeRAbora v2.5.0](https://github.com/hacan359/xerabora/releases/tag/v2.5.0)** on the companion PC and sign in to your [RetroAchievements](https://retroachievements.org/)
    account in its Settings page. Keep it running.
 3. In **Settings → [RetroAchievements](https://retroachievements.org/)**, leave **RA Mode** on **Xerabora**, turn **[RetroAchievements](https://retroachievements.org/)
    telemetry** on and save. Telemetry is Off on a fresh start. Give the PS2 working network

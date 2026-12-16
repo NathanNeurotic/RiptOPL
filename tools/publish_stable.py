@@ -294,6 +294,7 @@ def validate_download_table(notes, downloads, names):
 def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
     """Lead with visible version-pinned downloads; keep changelog and channel links below."""
     import release_table
+    import xerabora
 
     base = f"https://github.com/{repo}"
     downloads = f"{base}/releases/download/v{stable}"
@@ -307,7 +308,8 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
                                             "when available.",
                                             "Choose the features and format from the stable RiptOPLite table above.")
     recommended = [
-        (v(kit_archive_name(EDITIONS["ra"])), "For RetroAchievements (experimental); includes the required RA runtime."),
+        (v(kit_archive_name(EDITIONS["ra"])), "For RetroAchievements (experimental); includes the required RA runtime. "
+         + xerabora.built_for()),
         ("RIPTOPL.ELF", "already installed: replace your RIPTOPL.ELF, or use Check for Updates in RiptOPL.")]
     kit = v(kit_archive_name(EDITIONS["riptopl"]))
     kit_url = f"{downloads}/{kit}"
@@ -319,6 +321,7 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
         "> Each row explains what to install, which features it includes, and which format to choose. "
         "All table downloads belong to this stable version.\n\n"
         + release_table.notice(kit_url).removeprefix(release_table.download_buttons())
+        + xerabora.notice()
         + release_table.tables(names, downloads, version, kit, recommended,
                                modular=bool(modular_note), stable=True)
         + release_table.lite_table(all_names, downloads, version, stable=True)

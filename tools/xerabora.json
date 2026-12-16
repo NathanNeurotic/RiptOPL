@@ -1,0 +1,4 @@
+{
+  "supported": "v2.5.0",
+  "also_works": ["v2.4.0", "v1.0.1 (alpha.17 or later)"]
+}

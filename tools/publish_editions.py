@@ -19,6 +19,7 @@ from build_edition import (EDITIONS, LEGACY_UNPACKED, LITES, LITE, UPDATABLE, ed
                            update_channel)
 import publish_lite
 import release_table
+import xerabora
 
 # The original's VARIANTS and DEBUG zips and its RA nopademu loader, published for every theme beside
 # its edition's kit: configurations are never channels of their own.
@@ -470,6 +471,7 @@ def release_notes(options, sha, neutrino, version, repo="NathanNeurotic/RiptOPL"
     regular_kit = f"{base}/releases/download/{regular['tag']}/{versioned(kit_archive_name(regular), version)}"
     return release_table.link_ra_mentions(
         release_table.notice(regular_kit)
+        + (xerabora.notice() if options["ra"] else "")
         + release_table.CHANGELOG_OPEN
         + f"**{display}** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
         # Every published loader links Mbed TLS (RA lookup or Check for Updates): its Apache-2.0 licence,
@@ -486,7 +488,8 @@ def release_notes(options, sha, neutrino, version, repo="NathanNeurotic/RiptOPL"
         f"[Wiki]({base}/wiki)\n\n"
         + release_table.CHANGELOG_CLOSE
         + release_table.tables(names, downloads, version, kit_zip, recommended,
-                               kit_why=("For RetroAchievements (experimental); includes required RA runtime." if options["ra"]
+                               kit_why=("For RetroAchievements (experimental); includes required RA runtime. " + xerabora.built_for()
+                                        if options["ra"]
                                         else release_table.KIT_WHY))
     )
 

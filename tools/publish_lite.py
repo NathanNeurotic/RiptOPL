@@ -22,6 +22,7 @@ from types import SimpleNamespace
 
 from build_edition import LITE, LITE_RA, LITES, EDITIONS, update_asset
 from lite_devices import DEVICES, device_title, elf_name, modular_network, modular_release_builds
+import xerabora
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("app_packager", ROOT / ".github/scripts/package_release_app.py")
@@ -48,7 +49,8 @@ What is in this ZIP
 - neutrino/: NULD's (formerly ORBIT) Neutrino RA runtime. RetroAchievements needs it for every Neutrino launch; it
   replaces upstream Neutrino. Copy the folder to the root of the device your games are on, where the
   RetroAchievements install kit puts it.
-- xeRAbora.url: the PC companion RetroAchievements reports to.
+- xeRAbora.url: the PC companion RetroAchievements reports to. This build is made for xeRAbora
+  {xerabora}; a newer xeRAbora is not supported until a RiptOPL release names it.
 - PFS2-HDD-Manager.url: the official project for managing PS2 hard drives on Windows.
 - LICENSE, CREDITS and the LICENSE-*.txt files: the licences of RiptOPL and of the code this loader
   embeds (mbedTLS, usmb2) and NULD's (formerly ORBIT) runtime (neutrino/LICENSE).
@@ -181,7 +183,7 @@ def assemble(root, sha, compiler="gcc", channel="rolling", modular=None):
                     if device in DEVICES else
                     "Modular RiptOPLite includes USB, standard memory cards, networking and the other features in its build code."
                 )
-                readme = RA_README.format(title=device_name, version=version, folder=folder, issues=ISSUES,
+                readme = RA_README.format(title=device_name, version=version, folder=folder, issues=ISSUES, xerabora=xerabora.SUPPORTED,
                                           build_description=description,
                                           underline="=" * len(f"RiptOPLite RetroAchievements {device_name}, {version}"))
                 archive = path / name.replace(".ELF", ".zip")
@@ -289,6 +291,8 @@ def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
         raise ValueError("Release commit has no changelog entries")
     if names is None:
         names = [n.replace(".zip", f"-{version}.zip") for n in expected_assets()] + ["SHA256SUMS.txt"]
+    # Decide before note_assets hands the modular downloads to the picker: those carry the RA builds too.
+    has_ra = any(name.startswith(("RIPTOPLITE-RA-", "APP_RIPTOPLITE-RA-")) for name in names)
     names, modular_note = note_assets(names, version)
     kit = f"{base}/releases/download/{EDITIONS['riptopl']['tag']}/RIPTOPL-{version}.zip"
     # Keep direct links to non-loader files for licensing and verification in the collapsed information.
@@ -297,6 +301,7 @@ def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
     support_links = " · ".join(release_table.link(downloads, name) for name in support)
     return release_table.link_ra_mentions(
         release_table.notice(kit)
+        + (xerabora.notice() if has_ra else "")
         + release_table.CHANGELOG_OPEN
         + f"**RiptOPLite** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
         + modular_note
