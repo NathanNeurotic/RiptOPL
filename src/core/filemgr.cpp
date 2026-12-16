@@ -316,6 +316,11 @@ unsigned long long fmTreeSize(const char *path, int isDir, int *count)
     return total;
 }
 
+// Below 16 MiB, skip BDM_DEVCTL_VOLINFO: on a fresh exFAT USB mount, FatFs f_getfree() scans
+// the entire allocation bitmap one 512-byte sector at a time over USB 1.1 (several seconds on
+// multi-TB drives). Small writes report ENOSPC directly and fmCopyFile removes partial output.
+#define FM_ROOM_CHECK_MIN_SIZE (16LL * 1024 * 1024)
+
 // The drive's room for a file this big: a FAT drive takes nothing over 4 GB, and none takes more than it has
 static int fmRoomFor(const char *dstDir, long long size)
 {
@@ -324,7 +329,7 @@ static int fmRoomFor(const char *dstDir, long long size)
     char dev[16];
     int n;
 
-    if (strncmp(dstDir, "mass", 4) != 0 || size <= 0)
+    if (strncmp(dstDir, "mass", 4) != 0 || size < FM_ROOM_CHECK_MIN_SIZE)
         return 1;
     for (n = 0; dstDir[n] != '\0' && dstDir[n] != ':' && n < (int)sizeof(dev) - 2; n++)
         dev[n] = dstDir[n];

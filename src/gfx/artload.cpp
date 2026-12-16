@@ -612,13 +612,16 @@ static void artAbortStaleInFlight(unsigned int keepFocusEpoch, int forceCov, int
     if (!gArtW.running)
         return;
 
+    const clock_t now = allowTimedCov ? clock() : 0;
+
     DIntr();
     load_image_request_t *cur = gArtQ.current();
     if (cur != NULL && cur->focusEpoch != keepFocusEpoch && cur->cache != NULL) {
         const char *suffix = cur->cache->suffix();
         const bool isCov = suffix != NULL && strcmp(suffix, "COV") == 0;
+        const int elapsedUs = (int)(now - sArtLoadStart);
         if (!isCov || forceCov ||
-            (allowTimedCov && sArtLoadStartValid && (unsigned int)(clock() - sArtLoadStart) >= ART_STALE_COV_ABORT_US))
+            (allowTimedCov && sArtLoadStartValid && elapsedUs >= (int)ART_STALE_COV_ABORT_US))
             cur->abortRequested = 1;
     }
     EIntr();
