@@ -3227,3 +3227,6 @@ gui_strings:
 - comment: Notice shown when a PC-launched game fails to prepare before boot.
   label: RA_PC_START_FAILED
   string: "The game could not start"
+- comment: Nonblocking warning before a Neutrino launch when GameID targets a physical memory card holding Neutrino files.
+  label: MMCE_GAMEID_NEUTRINO_CARD_WARNING
+  string: "GameID may make Neutrino files on this memory card inaccessible. Move Neutrino to another device or disable GameID if the launch fails."

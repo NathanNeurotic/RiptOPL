@@ -127,7 +127,7 @@ static void mmceSleepReadingStart(int us, int *latch)
     }
 }
 
-int MmceSupport::sendGameID(const char *startup, const char *protectMcPath, int vmcSlotMask, const char *extraArgs)
+int MmceSupport::sendGameID(const char *startup, const char * /*neutrinoPath*/, int vmcSlotMask, const char *extraArgs)
 {
     gameIdTargetMask = 0;
 
@@ -166,15 +166,6 @@ int MmceSupport::sendGameID(const char *startup, const char *protectMcPath, int 
         const int ping = fileXioDevctl(mmceDevice, 0x1, NULL, 0, NULL, 0);
         if (ping < 0) {
             diagLog("gameid %s (%s): ping failed %d", startup, mmceDevice, ping);
-            continue;
-        }
-
-        // Switching mcN: removes the ELF, working directory or VMC file from under Neutrino.
-        const char *mc = slot == 0 ? "mc0:" : "mc1:";
-        if ((mcMask & (1 << slot)) || (protectMcPath && !strncmp(protectMcPath, mc, 4))) {
-            diagLog("gameid %s: protecting Neutrino files on %s", startup, mc);
-            if (!gAutoLaunchGame && !gAutoLaunchBDMGame)
-                host::ui().warning(_l(_STR_MMCE_GAMEID_NEUTRINO_SKIP), 6);
             continue;
         }
 
@@ -238,9 +229,9 @@ int MmceSupport::waitCardReady(const char *device, int *start)
     return 1;
 }
 
-int mmceSendGameID(const char *startup, const char *protectMcPath, int vmcSlotMask, const char *extraArgs)
+int mmceSendGameID(const char *startup, const char *neutrinoPath, int vmcSlotMask, const char *extraArgs)
 {
-    return gMmceSupport.sendGameID(startup, protectMcPath, vmcSlotMask, extraArgs);
+    return gMmceSupport.sendGameID(startup, neutrinoPath, vmcSlotMask, extraArgs);
 }
 
 // Recover an actual failed device probe. Do not use this as a normal launch delay.

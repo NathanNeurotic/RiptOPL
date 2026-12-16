@@ -63,7 +63,7 @@ public:
     void armGameIDTransport();
     // Push the selected game's disc id to eligible present card(s) for per-game folder switching.
     // 0 = not sent, -1 = sent asynchronously.
-    int sendGameID(const char *startup, const char *protectMcPath, int vmcSlotMask, const char *extraArgs);
+    int sendGameID(const char *startup, const char *neutrinoPath, int vmcSlotMask, const char *extraArgs);
     // Shared-SIO2 settle for MX4SIO only.
     int gameIdSettle(int timeoutMs);
     // Recover a failed device probe, not a routine launch gate.

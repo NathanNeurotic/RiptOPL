@@ -3496,23 +3496,32 @@ void sbAutoLaunchCheckRA(const char *path, const char *name, const char *ext, co
 }
 #endif
 
-// Match the OPL core: notify SD2PSX's history tracker before launch.
-// Keep the protection for files on the emulated physical memory card itself.
+// Physical memory card paths may disappear when MMCE switches cards.
 static int sbPathOnCard(const char *path)
 {
-    return !strncmp(path, "mc", 2);
+    if (!strncmp(path, "mc0:", 4))
+        return MMCE_GAMEID_SLOT0;
+    if (!strncmp(path, "mc1:", 4))
+        return MMCE_GAMEID_SLOT1;
+    return !strncmp(path, "mc:", 3) ? MMCE_GAMEID_BOTH : 0;
 }
 
 bool sbNeutrinoAddHistory(const char *startup, const char *neutrinoPath, const char *extraArgs)
 {
-    if (startup == NULL || startup[0] == '\0' || neutrinoPath == NULL)
+    if (startup == NULL || startup[0] == '\0')
         return false;
-    int mcMask, mmceMask;
-    sysNeutrinoCardArgs(extraArgs, &mcMask, &mmceMask);
-    char workDir[256];
-    if (mcMask || sbPathOnCard(neutrinoPath) ||
-        (sysNeutrinoWorkDir(neutrinoPath, extraArgs, workDir, sizeof(workDir)) == 0 && sbPathOnCard(workDir)))
-        return false;
+
+    // Warn before history or GameID can trigger a switch. Never suppress either notification.
+    if (neutrinoPath != NULL && gMMCEEnableGameID && !gAutoLaunchGame && !gAutoLaunchBDMGame) {
+        int mcMask, mmceMask;
+        sysNeutrinoCardArgs(extraArgs, &mcMask, &mmceMask);
+        mcMask |= sbPathOnCard(neutrinoPath);
+        char workDir[256];
+        if (sysNeutrinoWorkDir(neutrinoPath, extraArgs, workDir, sizeof(workDir)) == 0)
+            mcMask |= sbPathOnCard(workDir);
+        if (mcMask & gMMCEEnableGameID)
+            host::ui().warning(_l(_STR_MMCE_GAMEID_NEUTRINO_CARD_WARNING), 6);
+    }
     return sysAddHistoryRecord(startup) != 0;
 }
 
