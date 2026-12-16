@@ -55,9 +55,6 @@ int mmceSendGameID(const char *startup, const char *protectMcPath, int vmcSlotMa
 // that image, so they share this cache: a launch writes over a slot's marker, and a later launch from
 // the other device must still find the slot.
 extern int mmceMcemuSlots[2];
-// Bounded post-GameID settle for cross-device launches sharing SIO2 with the MMCE (MX4SIO, batch S7).
-// Polls the device the last send targeted; 0 = settled, -1 = expired. Caller warns + proceeds.
-int mmceGameIdSettle(int timeoutMs);
 // Arm the GameID transport at menu/settings time (idempotent; no-op when the feature is off).
 void mmceArmGameIDTransport(void);
 // Reset present MMCE cards (SD2PSX/MemCard PRO2) to default channel (Card 1 / Channel 1) and clear GameID.

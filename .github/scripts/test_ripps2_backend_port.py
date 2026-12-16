@@ -198,16 +198,6 @@ wait = mmce[mmce.index('int MmceSupport::waitCardReady('):].replace('MmceSupport
 wait = wait[:wait.index('\n}\n') + 3]
 swapOn = mmce[mmce.index('int MmceSupport::waitSwapDoneOn('):].replace('MmceSupport::', 'static ', 1)
 swapOn = swapOn[:swapOn.index('\n}\n') + 3]
-swap = mmce[mmce.index('void MmceSupport::waitSwapDone('):].replace('MmceSupport::', 'static ', 1)
-swap = swap[:swap.index('\n}\n') + 3]
-hist = mmce[mmce.index('int MmceSupport::waitHistorySwitch('):].replace('MmceSupport::', 'static ', 1)
-hist = hist[:hist.index('\n}\n') + 3]
-handoff = mmce[mmce.index('int MmceSupport::waitBeforeHandoff('):].replace('MmceSupport::', 'static ', 1)
-handoff = handoff[:handoff.index('\n}\n') + 3]
-settle = mmce[mmce.index('int MmceSupport::gameIdSettle('):].replace('MmceSupport::', 'static ', 1)
-settle = settle[:settle.index('\n}\n') + 3]
-slotOf = mmce[mmce.index('static int mmceSlotOf('):]
-slotOf = slotOf[:slotOf.index('\n}\n') + 3]
 lacks = mmce[mmce.index('static int mmceLacksBusyQuery('):]
 lacks = lacks[:lacks.index('\n}\n') + 3]
 startKey = mmce[mmce.index('static int mmceStartPressed('):]
@@ -262,22 +252,16 @@ static char lastLine[64]; /* the last frame drawn */
 namespace host { struct Ui { void renderTextScreen(const char *s) { rendered++; acked += !strcmp(s, "Please wait."); snprintf(lastLine, sizeof(lastLine), "%s", s); } }; static Ui theUi; static Ui &ui() { return theUi; } }
 static void DelayThread(int us) { slept += us; }
 ''' + r'''
-static int gameIdTargetMask = (1 << 0);
-static int gameIdSwitchSeenMask;
-static char gameRoot[8] = "mmce0:/"; /* the slot the game is on */
-static void getDeviceRoot(char *root, size_t size) { snprintf(root, size, "%s", gameRoot); }
 static int waitCardReady(const char *device, int *start);
-''' + slotOf + lacks + startKey + sleepKey + wait + swapOn + swap + handoff + hist + settle + r'''
+''' + lacks + startKey + sleepKey + wait + swapOn + r'''
 int main(void)
 {
     const int noQuery[] = {-1};
     const int stuckBusy[] = {1};
 
-    /* The MMCE-hosted legs' pre-handoff wait: presence, then busy, bounded; 1 when a swap was waited out
-       (the caller then settles the card's file system), 0 when there was nothing to wait out. */
+    /* Recover an actual failed probe: presence, then busy, bounded. */
     const int idleCard[] = {0};
     memcpy(script, idleCard, sizeof(idleCard)); scriptLen = 1; calls = 0;
-    waitSwapDone("test"); assert(calls == 1);                  /* answers and idle: ~0 ms */
     calls = 0;
     assert(waitSwapDoneOn("mmce0:/", "test", NULL) == 0 && calls == 1); /* nothing waited out: no settle */
     const int stillLoading[] = {1, 1, 0};
@@ -317,123 +301,6 @@ int main(void)
     assert(waitSwapDoneOn("mmce0:/", "test", NULL) == 0 && calls == 1 && slept == 0 && rendered == 1 && acked == 1);
     startPressed = 0;
 
-    /* The last look before the handoff always ends on the game's own slot (its ISO is there). A Game ID send to
-       the other slot (two cards, the game's slot covered by its VMC) adds that slot first; it does not replace
-       the game's. */
-    memcpy(script, idleCard, sizeof(idleCard)); scriptLen = 1;
-    strcpy(gameRoot, "mmce0:/");
-    gameIdTargetMask = (1 << 1);
-    calls = 0; asked[0] = asked[1] = 0;
-    assert(waitBeforeHandoff(gameRoot) == 0 && calls == 2 && asked[1] == 2 && asked[0] == 2 && lastAsked == 0);
-    const int gameSlotSwapping[] = {0, 1, 0}; /* the other slot idle, then the game's slot loading */
-    memcpy(script, gameSlotSwapping, sizeof(gameSlotSwapping)); scriptLen = 3; calls = 0;
-    assert(waitBeforeHandoff(gameRoot) == 1 && calls == 3 && lastAsked == 0);
-    memcpy(script, idleCard, sizeof(idleCard)); scriptLen = 1;
-    gameIdTargetMask = (1 << 0); /* the send went to the game's slot: one look */
-    calls = 0; asked[0] = asked[1] = 0;
-    assert(waitBeforeHandoff(gameRoot) == 0 && calls == 1 && asked[1] == 0);
-    gameIdTargetMask = 0; /* no send this launch (Game ID off): the game's slot */
-    calls = 0; asked[0] = asked[1] = 0;
-    assert(waitBeforeHandoff(gameRoot) == 0 && calls == 1 && asked[0] == 2 && asked[1] == 0);
-    strcpy(gameRoot, "mmce1:/");
-    calls = 0; asked[0] = asked[1] = 0;
-    assert(waitBeforeHandoff(gameRoot) == 0 && calls == 1 && asked[1] == 2 && asked[0] == 0);
-    strcpy(gameRoot, "mmce0:/");
-    gameIdTargetMask = (1 << 0);
-    /* On screen the two looks are one wait, so one START press ends both (getKeyOn is an edge: read once).
-       Pressed during the other slot's look, silent or loading, the game's own slot is still asked, but nothing
-       more is waited out: an idle card is nothing to wait for, a silent one launches now (0: no settle), and one
-       still loading returns at once, as after START in its own wait (1: the caller settles its file system). The
-       press is answered once ("Please wait."), not once per look. */
-    gameIdTargetMask = (1 << 1);
-    const int otherSilentGameIdle[] = {-1, 0};
-    memcpy(script, otherSilentGameIdle, sizeof(otherSilentGameIdle)); scriptLen = 2;
-    calls = rendered = acked = 0; asked[0] = asked[1] = 0;
-    startPressed = 1;
-    assert(waitBeforeHandoff(gameRoot) == 0 && calls == 2 && asked[1] == 1 && asked[0] == 2 && lastAsked == 0 && rendered == 1 && acked == 1);
-    const int bothSilent[] = {-1, -1};
-    memcpy(script, bothSilent, sizeof(bothSilent)); scriptLen = 2;
-    calls = slept = rendered = acked = 0; asked[0] = asked[1] = 0;
-    startPressed = 1;
-    assert(waitBeforeHandoff(gameRoot) == 0 && calls == 2 && asked[1] == 1 && asked[0] == 1 && lastAsked == 0 && slept == 0 && rendered == 1 && acked == 1);
-    const int otherLoadingGameSilent[] = {1, 1, -1};
-    memcpy(script, otherLoadingGameSilent, sizeof(otherLoadingGameSilent)); scriptLen = 3;
-    calls = slept = rendered = acked = 0; asked[0] = asked[1] = 0;
-    startPressed = 1;
-    assert(waitBeforeHandoff(gameRoot) == 1 && calls == 3 && asked[1] == 3 && asked[0] == 1 && lastAsked == 0 && slept == 0 && rendered == 1 && acked == 1);
-    const int otherSilentGameLoading[] = {-1, 1};
-    memcpy(script, otherSilentGameLoading, sizeof(otherSilentGameLoading)); scriptLen = 2;
-    calls = slept = rendered = acked = 0; asked[0] = asked[1] = 0;
-    startPressed = 1;
-    assert(waitBeforeHandoff(gameRoot) == 1 && calls == 3 && asked[1] == 1 && asked[0] == 3 && lastAsked == 0 && slept == 0 && rendered == 1 && acked == 1);
-    /* The press holds for that one handoff only: the next one waits a silence out again. */
-    memcpy(script, bothSilent, sizeof(bothSilent)); scriptLen = 2; calls = rendered = acked = 0;
-    assert(startPressed == 0 && waitBeforeHandoff(gameRoot) == 0 && calls == 2 * ((MMCE_CARD_READY_SILENT_MS + 199) / 200) && acked == 0 &&
-           rendered == 2 * ((MMCE_CARD_READY_SILENT_MS + 199) / 200));
-    gameIdTargetMask = (1 << 0);
-
-    /* The history-write wait: idle for the whole window, a switch that begins (busy, or silence), skipped. */
-    gameIdSwitchSeenMask = 0;
-    memcpy(script, idleCard, sizeof(idleCard)); scriptLen = 1; calls = 0;
-    waitHistorySwitch("mmce0:/", "test"); assert(calls == MMCE_HISTORY_SWITCH_WINDOW_MS / MMCE_HISTORY_SWITCH_POLL_MS); /* no switch: the window */
-    const int idleThenBusy[] = {0, 0, 1, 1, 0};
-    memcpy(script, idleThenBusy, sizeof(idleThenBusy)); scriptLen = 5; calls = 0;
-    waitHistorySwitch("mmce0:/", "test"); assert(calls == 5);           /* the switch began (busy): waited out */
-    /* Direct launches keep the busy wait without reading the pad or drawing a GUI. */
-    for (int hdd = 0; hdd < 2; ++hdd) {
-        gAutoLaunchBDMGame = !hdd;
-        gAutoLaunchGame = hdd;
-        calls = rendered = 0;
-        startPressed = 1;
-        assert(waitHistorySwitch("mmce0:/", "test") == 1 && calls == 5);
-        assert(!rendered && startPressed == 1);
-    }
-    startPressed = gAutoLaunchBDMGame = gAutoLaunchGame = 0;
-    const int idleThenSilent[] = {0, -1, -1, -1, -1, 1, 0}; /* the presence probe reads the 4th silent slot */
-    memcpy(script, idleThenSilent, sizeof(idleThenSilent)); scriptLen = 7; calls = 0;
-    waitHistorySwitch("mmce0:/", "test"); assert(calls == 7);           /* the switch began (silence), then loading: waited out */
-    noBusyQuery = 1;
-    memcpy(script, noQuery, sizeof(noQuery)); scriptLen = 1; calls = 0;
-    waitHistorySwitch("mmce0:/", "test"); assert(calls == MMCE_GAMEID_QUERY_FAILURES + 1); /* no busy query (asked once more): not held for the window */
-    noBusyQuery = 0;
-    /* Three failed queries in the switch's silence, and the card is back (loading) when the presence probe goes
-       out: its busy query answers again, so the switch began; it is not "no busy query". */
-    const int backBeforePresence[] = {0, -1, -1, -1, 1, 1, 0};
-    memcpy(script, backBeforePresence, sizeof(backBeforePresence)); scriptLen = 7; calls = 0;
-    assert(waitHistorySwitch("mmce0:/", "test") == 1 && calls == 7);
-    gameIdSwitchSeenMask = (1 << 0);
-    memcpy(script, idleCard, sizeof(idleCard)); scriptLen = 1; calls = 0;
-    waitHistorySwitch("mmce0:/", "test"); assert(calls == 0);           /* the Game ID send already switched the card: skipped */
-    gameIdTargetMask = (1 << 1); /* the send switched the OTHER slot: this card was not switched, watch it */
-    gameIdSwitchSeenMask = (1 << 1);
-    calls = 0;
-    assert(waitHistorySwitch("mmce0:/", "test") == 0 && calls == MMCE_HISTORY_SWITCH_WINDOW_MS / MMCE_HISTORY_SWITCH_POLL_MS);
-    gameIdTargetMask = (1 << 0);
-    gameIdSwitchSeenMask = 0;
-
-    /* The MX4SIO leg's settle: settled on an idle card or one without the busy query, not on one that fell silent
-       between the presence and busy queries (the swap starting): that one is looked at again. */
-    memcpy(script, idleCard, sizeof(idleCard)); scriptLen = 1; calls = slept = 0;
-    assert(gameIdSettle(1000) == 0 && calls == 1 && slept == 0);
-    memcpy(script, fellSilentBetween, sizeof(fellSilentBetween)); scriptLen = 3; calls = slept = 0;
-    assert(gameIdSettle(1000) == 0 && calls == 3 && slept == 200 * 1000);
-    noBusyQuery = 1;
-    memcpy(script, noQuery, sizeof(noQuery)); scriptLen = 1; calls = slept = 0;
-    assert(gameIdSettle(1000) == 0 && calls == 2 && slept == 0);
-    noBusyQuery = 0;
-    calls = slept = 0;
-    assert(gameIdSettle(1000) == -1 && calls == 1000 / 200 + 1); /* never answers: expired, bounded */
-    /* Dual-slot settle re-checks every targeted slot each pass so a late switch on slot 0 is still seen. */
-    gameIdTargetMask = (1 << 0) | (1 << 1);
-    const int lateSwitchOnSlot0[] = {0, 1, -1, 0, 1, 0, 0, 0};
-    memcpy(script, lateSwitchOnSlot0, sizeof(lateSwitchOnSlot0)); scriptLen = 8;
-    calls = slept = 0; asked[0] = asked[1] = 0;
-    assert(gameIdSettle(1000) == 0 && calls == 8 && slept == 600 * 1000 && asked[0] == 7 && asked[1] == 8);
-    gameIdTargetMask = 0;
-    calls = 0;
-    assert(gameIdSettle(1000) == 0 && calls == 0); /* no send this launch: nothing to settle */
-    gameIdTargetMask = (1 << 0);
-
     /* START is read about once a frame while a wait sleeps between its looks at the card (getKeyOn is an edge
        between two reads), so a quick tap between two looks still launches, at the next look; the card is still
        asked once per interval. Each press is answered once with "Please wait.". */
@@ -441,18 +308,6 @@ int main(void)
     calls = slept = rendered = acked = 0;
     tap(250 * 1000, 350 * 1000); /* the silent phase looks at 200 and 400 ms */
     assert(waitSwapDoneOn("mmce0:/", "test", NULL) == 0 && calls == 3 && slept == 260 * 1000 && acked == 1 && !strcmp(lastLine, "Please wait."));
-    memcpy(script, idleCard, sizeof(idleCard)); scriptLen = 1;
-    calls = slept = rendered = acked = 0;
-    gameIdSwitchSeenMask = 0;
-    tap(600 * 1000, 700 * 1000); /* the history window looks at 500 and 750 ms */
-    assert(waitHistorySwitch("mmce0:/", "test") == 0 && calls == 4 && slept == 600 * 1000 && acked == 1);
-    /* A tap the history window catches while the card starts its switch: the switch is still reported (1), so
-       the caller settles its file system, and its wait launches at once on the held press. */
-    const int idleThenBusyAtTap[] = {0, 0, 0, 1};
-    memcpy(script, idleThenBusyAtTap, sizeof(idleThenBusyAtTap)); scriptLen = 4;
-    calls = slept = rendered = acked = 0;
-    tap(600 * 1000, 700 * 1000);
-    assert(waitHistorySwitch("mmce0:/", "test") == 1 && calls == 5 && slept == 600 * 1000 && acked == 1);
     /* The card wait reads START before either bound: a press caught in its last sleep launches (1), even on the
        look that would have ended the wait unconfirmed (-1) or at the cap (0). */
     memcpy(script, noQuery, sizeof(noQuery)); scriptLen = 1;
@@ -469,12 +324,10 @@ int main(void)
     tap(-1, -1);
     calls = slept = rendered = acked = 0;
     assert(waitCardReady("mmce0:/", NULL) == 0 && calls == 721 && acked == 0);
-    gameIdSwitchSeenMask = 0;
 
     /* No slot resolved (Auto mode after the card was taken out): neither wait asks anything or waits. */
     memcpy(script, noQuery, sizeof(noQuery)); scriptLen = 1; calls = slept = 0;
     assert(waitSwapDoneOn("", "test", NULL) == 0 && calls == 0 && slept == 0);
-    assert(waitHistorySwitch("", "test") == 0 && calls == 0 && slept == 0);
     return 0;
 }
 '''
@@ -484,11 +337,10 @@ with tempfile.TemporaryDirectory(prefix='ripps2-mmce-') as temp:
     exe = Path(temp) / 'mmce.exe'
     subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', str(src), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
-print('ok   MMCE Game ID: failed busy queries are retried and never read as ready; a silent card is a swap, waited out on screen before the handoff (START, read about once a frame and before the wait\'s bounds, launches now: one press for both slots, answered at once with "Please wait."); the card\'s own switch after the history write is waited out too')
-print('ok   MMCE: "no busy query" only when the card answers presence and fails the busy query again; the handoff look always ends on the game\'s slot; a send to the other slot does not skip the history watch')
+print('ok   MMCE: failed device probes retain bounded recovery; normal launches do not wait for card switching')
 
 # The launch resolves its core, the Neutrino-to-OPL-core fallback included, before the OPL core's preparation:
-# a launch that falls back gets the early history write and the card's switch waited out, before any card-side
+# a launch that falls back gets the early history write before any card-side
 # file is opened (it used to skip them, and sysLaunchLoaderElf wrote the record right before the IOP reset).
 vmc_prep = mmce[mmce.index('static void mmcePrepareVmcSlots('):mmce.index('void MmceSource::launch(')]
 assert 'vmc_fd = fileXioOpen(' in vmc_prep, 'mmcePrepareVmcSlots must open the configured VMC file'

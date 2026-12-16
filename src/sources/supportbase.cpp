@@ -37,7 +37,6 @@
 #include "include/udpfssupport.h"
 #include "include/hddsupport.h"
 #include "include/mmcesupport.h"
-#include "include/mmceint.h"
 
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h>              // fileXioMount("iso:", ***), fileXioUmount("iso:")
@@ -3539,21 +3538,6 @@ void sysNeutrinoWarnPadEmu(config_set_t *configSet)
 }
 
 // Optical launches belong here with the other external-loader orchestration.
-static int sbNeutrinoRuntimeUsesMx4sio(const char *elf)
-{
-    char root[32], driver[32];
-    int deviceIndex;
-    const char *colon = strchr(elf, ':');
-    if (colon == NULL || (size_t)(colon - elf) + 2 > sizeof(root))
-        return 0;
-
-    size_t rootLength = (size_t)(colon - elf) + 1;
-    memcpy(root, elf, rootLength);
-    root[rootLength++] = '/';
-    root[rootLength] = '\0';
-    return bdmReadDeviceIdentity(root, driver, sizeof(driver), &deviceIndex) >= 0 && bdmDriverIsMx4sio(driver);
-}
-
 int sbLaunchDiscNeutrino(int (*progress)(void), bool esr)
 {
     char gameid[32];
@@ -3581,23 +3565,8 @@ int sbLaunchDiscNeutrino(int (*progress)(void), bool esr)
         return SYS_DISC_CANCELLED;
 
     const int mode = host::app().pathToMode(elf);
-    if (!esr && gameid[0] != '\0') {
-        // Identify the runtime before sending GameID: the MMCE switch may use the same SIO2 bus.
-        const int mx4sioRuntime = mode >= BDM_MODE && mode <= BDM_MODE_LAST && sbNeutrinoRuntimeUsesMx4sio(elf);
-        if (mmceSendGameID(gameid, elf, 0, "") < 0) {
-            // MX4SIO shares SIO2 with MMCE, regardless of the mass slot.
-            if (mx4sioRuntime) {
-                if (mmceGameIdSettle(5000) < 0)
-                    host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
-            } else if (mode == MMCE_MODE || mode == MMCE_MODE1) {
-                // The send watches its target card, but a deferred switch can begin after
-                // that window. Reuse the MMCE-hosted launch's final bounded readiness check.
-                const char *root = mode == MMCE_MODE1 ? "mmce1:/" : "mmce0:/";
-                if (gMmceSupport.waitBeforeHandoff(root))
-                    gMmceSupport.settleAfterSwitch(root);
-            }
-        }
-    }
+    if (!esr && gameid[0] != '\0')
+        mmceSendGameID(gameid, elf, 0, "");
     // Keep the loader's mount, not a fictitious ISO/game device. For MC/host
     // paths with no registered source mode use the Apps-style spare policy.
     host::app().deinitEx(sbNeutrinoDeinitException(elf), mode >= 0 ? mode : IO_MODE_SELECTED_ALL_SPARE, mode);

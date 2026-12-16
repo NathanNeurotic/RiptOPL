@@ -58,7 +58,7 @@ program = defines + r"""
 #define DEBUG_PRINTF(...) ((void)0)
 #define _l(x) 0
 namespace host { struct Ui { void warning(int,int) { assert(false); } }; Ui ui(){ return {}; } }
-int gMMCEIGRSlot, gMMCEEnableGameID, loads, pings, sends, waits, failed;
+int gMMCEIGRSlot, gMMCEEnableGameID, loads, pings, sends, failed;
 int gAutoLaunchBDMGame = 1, gAutoLaunchGame = 0;
 struct config_set_t { int gameid, migrated, igr; };
 int configGetInt(config_set_t *cfg, const char *key, int *out) {
@@ -79,10 +79,8 @@ int fileXioDevctl(const char *device, int cmd, void *data, int, void *, int) {
     }
     return failed == cmd ? -5 : 0;
 }
-int waitHistorySwitch(const char *, const char *) { ++waits; return 0; }
-void settleDeviceFs(const char *) { assert(false); }
 struct MmceSupport {
-    int modLoaded, gameIdTargetMask, gameIdSwitchSeenMask;
+    int modLoaded;
     int sendGameID(const char *, const char *, int, const char *);
 };
 const char *gNeutrinoArgs = "";
@@ -94,20 +92,19 @@ void sysAddHistoryRecord(const char *) { ++records; }
 """ + function(settings, "void configReadMmceSlots(") + function(mmce, "int MmceSupport::sendGameID(") + r"""
 void check(config_set_t cfg, int target, int igr, int expected, int vmc = 0,
            const char *path = "mass0:/neutrino.elf", int failure = 0,
-           const char *extra = "", int cwdWait = 0) {
+           const char *extra = "") {
     gMMCEIGRSlot = LITE_HAS_MMCE_TOOLS ? 3 : 0;
-    gMMCEEnableGameID = loads = pings = sends = waits = 0;
+    gMMCEEnableGameID = loads = pings = sends = 0;
     failed = failure;
     [[maybe_unused]] auto *configOPL = &cfg;
 """ + block + r"""
     if (!LITE_HAS_MMCE_TOOLS) target = igr = expected = 0;
     assert(gMMCEIGRSlot == igr && gMMCEEnableGameID == target && loads == !!target);
-    MmceSupport m{loads && failed != 2, 0, 0};
+    MmceSupport m{loads && failed != 2};
     int result = m.sendGameID("SLUS_203.12", path, vmc, extra);
-    assert(m.gameIdTargetMask == expected && result == (expected ? -1 : 0));
+    assert(result == (expected ? -1 : 0));
     if (!target || failure == 2) assert(!pings);
     if (failure != 8) assert(sends == expected);
-    assert(waits == (expected && (cwdWait || (path && !strncmp(path, "mmce0:", 6)))));
 }
 
 using u8 = unsigned char;
@@ -191,9 +188,9 @@ int main() {
     check({3, 1, 1}, 3, 1, 1, 0, elf, 0, "-mc1=mass0:/b.bin");
     check({3, 1, 1}, 3, 1, 0, 1, elf, 0, "-mc1=mass0:/b.bin");
     check({3, 1, 1}, 3, 1, 0, 0, "mc1:/neutrino.elf", 0, "-cwd=mc0:/");
-    check({1, 1, 1}, 1, 1, 1, 0, elf, 0, "-cwd=mmce0:/files", 1);
-    check({3, 1, 1}, 3, 1, 1, 0, elf, 0, "-mc1=mmce0:/VMC/file.bin", 1);
-    check({3, 1, 1}, 3, 1, 2, 0, elf, 0, "-mc0=mmce1:/VMC/file.bin", 1);
+    check({1, 1, 1}, 1, 1, 1, 0, elf, 0, "-cwd=mmce0:/files");
+    check({3, 1, 1}, 3, 1, 1, 0, elf, 0, "-mc1=mmce0:/VMC/file.bin");
+    check({3, 1, 1}, 3, 1, 2, 0, elf, 0, "-mc0=mmce1:/VMC/file.bin");
     check({3, 1, 1}, 3, 1, 0, 0, elf, 0, "-mc0=mc1:/VMC/file.bin");
     gNeutrinoArgs = "-mc1=mmce0:/VMC/file.bin";
     check({3, 1, 1}, 3, 1, 1, 0, elf, 0, "-mc1=mass0:/VMC/file.bin");
