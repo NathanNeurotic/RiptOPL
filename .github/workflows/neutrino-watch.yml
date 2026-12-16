@@ -4,6 +4,7 @@ name: Neutrino Watch
 # Compare the upstream asset filename and SHA-256 with the exact archive recorded in rolling's manifest.
 # This catches a moving release that republishes different bytes under the same version and filename.
 # The watcher waits for a published archive; a merge to upstream master alone is not a package.
+# A newer upstream release whose files tools/neutrino_archive.py does not recognise fails this run.
 
 on:
   schedule:
@@ -33,9 +34,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          upstream="$(timeout 120s bash .github/scripts/neutrino_release.sh || true)"
-          if [[ -z "$upstream" ]]; then
-            echo "Could not read upstream Neutrino archive metadata; deferring this check."
+          # Exit 3: upstream published something the kits cannot use (a renamed or missing archive,
+          # no SHA-256, or a newer release with unrecognised files). Fail so the change is seen.
+          # Anything else (API outage, timeout) defers to the next run.
+          status=0
+          upstream="$(NEUTRINO_STRICT=1 timeout 120s bash .github/scripts/neutrino_release.sh)" || status=$?
+          if (( status == 3 )); then
+            echo "::error title=Neutrino Watch::Upstream Neutrino's release format changed; see the error above. The kits were not updated."
+            exit 1
+          fi
+          if (( status != 0 )) || [[ -z "$upstream" ]]; then
+            echo "Could not read upstream Neutrino archive metadata (exit $status); deferring this check."
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi

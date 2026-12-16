@@ -15,6 +15,7 @@ import zipfile
 from build_edition import EDITIONS, ROOT, edition_display_name, git, kit_archive_name, update_channel
 from install_ports import download
 import cheat_pack
+from neutrino_archive import archive_version
 
 spec = importlib.util.spec_from_file_location("app_packager", ROOT / ".github/scripts/package_release_app.py")
 app = importlib.util.module_from_spec(spec)
@@ -54,12 +55,29 @@ def _neutrino_version(destination, neutrino_archive, ra=False, pin=None):
             line = line.strip()
             if line:
                 return line
+    version = archive_version(neutrino_archive.name)
+    if version:
+        return version
     stem = neutrino_archive.name
     for suffix in (".7z", ".zip"):
         if stem.endswith(suffix):
             stem = stem[:-len(suffix)]
             break
     return stem.removeprefix("neutrino_")
+
+
+def unwrap_single_folder(destination):
+    """An archive that puts everything under one top folder (neutrino_v1.9.0/neutrino.elf) is lifted to the kit's neutrino/."""
+    if (destination / "neutrino.elf").exists():
+        return
+    entries = list(destination.iterdir())
+    if len(entries) != 1 or not entries[0].is_dir() or entries[0].is_symlink() or not (entries[0] / "neutrino.elf").is_file():
+        return
+    inner = entries[0]
+    staging = destination.with_name(destination.name + ".unwrap")
+    inner.rename(staging)
+    destination.rmdir()
+    staging.rename(destination)
 
 
 def stage_neutrino_companions(destination, neutrino_archive, ra=False, pin=None):
@@ -272,6 +290,7 @@ def package(edition, neutrino_archive, orbit_archive=None, compiler=None):
                 if line.startswith(("Symbolic Link = ", "Hard Link = ")):
                     raise ValueError("Neutrino archive contains a link")
             subprocess.run([extractor, "x", "-y", "-o" + str(kit / "neutrino"), str(neutrino_archive)], check=True, stdout=subprocess.DEVNULL)
+            unwrap_single_folder(kit / "neutrino")
         stage_neutrino_icon(kit / "neutrino")
         stage_neutrino_companions(kit / "neutrino", neutrino_archive, ra=options["ra"], pin=pin)
         shutil.copyfile(ROOT / "ship/neutrino/bsd-udpfsbd.toml", kit / "neutrino/config/bsd-udpfsbd.toml")

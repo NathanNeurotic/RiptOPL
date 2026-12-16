@@ -3,8 +3,10 @@ import argparse
 import json
 from pathlib import Path
 import re
+import sys
 
-ASSET_RE = re.compile(r"^neutrino_v[0-9][A-Za-z0-9.-]*\.7z$")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+from neutrino_archive import archive_version  # noqa: E402  the one naming rule the selector also uses
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
@@ -14,7 +16,7 @@ def compare(upstream_text, manifest):
     if len(fields) != 3:
         raise ValueError("upstream metadata must contain tag, asset filename and SHA-256")
     tag, upstream_filename, upstream_sha = fields
-    if not tag or not ASSET_RE.fullmatch(upstream_filename):
+    if not tag or archive_version(upstream_filename) is None:
         raise ValueError("upstream tag or archive filename is invalid")
     if not SHA256_RE.fullmatch(upstream_sha):
         raise ValueError("upstream archive SHA-256 is missing or invalid")
@@ -23,7 +25,7 @@ def compare(upstream_text, manifest):
         raise ValueError("rolling BUILD-MANIFEST.json has no neutrino_archive record")
     bundled_filename = archive.get("filename")
     bundled_sha = archive.get("sha256")
-    if not isinstance(bundled_filename, str) or not ASSET_RE.fullmatch(bundled_filename):
+    if not isinstance(bundled_filename, str) or archive_version(bundled_filename) is None:
         raise ValueError("rolling manifest archive filename is missing or invalid")
     if not isinstance(bundled_sha, str) or not SHA256_RE.fullmatch(bundled_sha):
         raise ValueError("rolling manifest archive SHA-256 is missing or invalid")

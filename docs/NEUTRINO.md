@@ -615,6 +615,11 @@ When a game's core is **Neutrino**:
   currently installed companion contains it until the selected upstream archive is verified.
   The standard rolling manifest records the exact archive filename and SHA-256, and Neutrino Watch
   compares both so a same-name archive replacement triggers a rebuild.
+  The archive is picked by `tools/neutrino_archive.py`, which accepts the names upstream has used
+  and near variants (`neutrino_v1.9.0.7z`, `neutrino-v1.9.0.zip`, `Neutrino_1.9.0.7z`, a tag
+  without the `v`, one top folder inside the archive). A newer upstream release it still cannot
+  use fails Neutrino Watch and names its files, so a format change is never a silent fall-back to
+  an older build; the rolling build keeps the last usable archive and shows a warning.
 
   **Mode 10 / `-gc=0` enables FAST_READ**. In Neutrino builds containing PR #262's drive-timing
   model, FAST_READ bypasses that model. Leave it off when testing timing-sensitive titles such as Tales

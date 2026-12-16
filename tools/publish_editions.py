@@ -17,6 +17,7 @@ import zipfile
 from build_configuration import CONFIGURATIONS, DEBUG_UPDATER
 from build_edition import (EDITIONS, LEGACY_UNPACKED, LITES, LITE, UPDATABLE, edition_display_name, git, kit_archive_name, update_asset,
                            update_channel)
+from neutrino_archive import archive_version
 import publish_lite
 import release_table
 import xerabora
@@ -422,7 +423,8 @@ def name_assets(candidates, version):
 
 
 def bundled_neutrino(manifest):
-    return manifest["neutrino_archive"]["filename"].removeprefix("neutrino_").removesuffix(".7z").removesuffix(".zip")
+    filename = manifest["neutrino_archive"]["filename"]
+    return archive_version(filename) or filename.removeprefix("neutrino_").removesuffix(".7z").removesuffix(".zip")
 
 
 def included_neutrino(options, neutrino):
