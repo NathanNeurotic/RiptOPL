@@ -162,6 +162,9 @@ unsigned int raNetPadMenuButtons(void);
    launch that did not boot; Reply sends the answer to the PC; HostIP returns that PC's IPv4 in
    network byte order between Take and Done, else 0. */
 int raPcLaunchTake(char *line, int size);
+/* Drops a waiting request the settings no longer allow. Call at every settings apply: Settings stays open
+   over several, so a change that is undone again before the next Take would otherwise go unnoticed. */
+void raPcLaunchRecheck(void);
 void raPcLaunchDone(void);
 void raPcLaunchReply(const char *text);
 unsigned int raPcLaunchHostIP(void);

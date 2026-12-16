@@ -1648,16 +1648,18 @@ void raNetPadMenuStop(void)
     padMenuReap();
 }
 
+/* Clearing the companion lets any PC ask from then on, but does not approve what was asked before. */
+void raPcLaunchRecheck(void)
+{
+    if (gLaunchReady && (!launchAllowed(gLaunchPcIp) || memcmp(gLaunchCompanion, gRAHostIp, sizeof(gLaunchCompanion)) != 0))
+        gLaunchReady = 0;
+}
+
 int raPcLaunchTake(char *line, int size)
 {
+    raPcLaunchRecheck();
     if (!gLaunchReady)
         return 0;
-    /* It may have waited behind a dialog that turned PC games off or changed the companion. Clearing the
-       companion lets any PC ask from then on, but does not approve what was asked before. */
-    if (!launchAllowed(gLaunchPcIp) || memcmp(gLaunchCompanion, gRAHostIp, sizeof(gLaunchCompanion)) != 0) {
-        gLaunchReady = 0;
-        return 0;
-    }
     snprintf(line, size, "%s", gLaunchLine);
     gLaunchStarting = 1;
     gLaunchReady = 0;

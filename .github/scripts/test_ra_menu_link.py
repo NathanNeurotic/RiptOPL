@@ -495,6 +495,21 @@ int main()
         hear(first, PC);
         assert(raPcLaunchTake(info, sizeof(info)) == 1);
         raPcLaunchDone();
+        /* Changed and changed back while Settings stays open: each apply looks, so the change still counts. */
+        configuredPc();
+        hear(first, PC);
+        gRAHostIp[3] = 21; raPcLaunchRecheck();
+        configuredPc(); raPcLaunchRecheck();
+        assert(raPcLaunchTake(info, sizeof(info)) == 0);
+        hear(first, PC);
+        gRAPcGames = 0; raPcLaunchRecheck();
+        gRAPcGames = 1; raPcLaunchRecheck();
+        assert(raPcLaunchTake(info, sizeof(info)) == 0);
+        /* An apply that changes neither keeps it. */
+        hear(first, PC);
+        raPcLaunchRecheck();
+        assert(raPcLaunchTake(info, sizeof(info)) == 1);
+        raPcLaunchDone();
         /* A companion that stays the same keeps it. */
         configuredPc();
         hear(first, PC);
@@ -550,3 +565,9 @@ main_c = (ROOT / "modules/network/udpfs_ministack/src/main.c").read_text(encodin
 assert main_c.index("mstack_xchg_init();") > main_c.index("RegisterLibraryEntries(&_exp_mstack)")
 include = source.index("#include <fileXio_rpc.h>")
 assert "#define NEWLIB_PORT_AWARE" in source[:include], "fileXio_rpc.h included without NEWLIB_PORT_AWARE"
+
+# The settings page rechecks a waiting PC launch at every apply, once all of its values are in.
+settings = (Path(__file__).resolve().parents[2] / "src/ui/guisettings.cpp").read_text(encoding="utf-8")
+at = settings.index("raPcLaunchRecheck();")
+assert settings.index("NETCFG_RA_PCGAMES, &gRAPcGames") < at < settings.index("raNetPadMenuStart();", at)
+assert settings.index("NETCFG_RA_HOST_IP_0 + i, &gRAHostIp[i]") < at

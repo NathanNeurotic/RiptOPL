@@ -2208,6 +2208,8 @@ static int guiShowRAConfig(void)
             guiRefreshCfgTitles();
         // A changed client or address invalidates the peer a previous menu query verified.
         raNetForgetPeer();
+        // Nor may a game the PC asked for before the change start after it, even if the change is undone.
+        raPcLaunchRecheck();
         // The menu listener follows either switch (network gamepad or PC games) at once.
         if (gRANetPad || gRAPcGames)
             raNetPadMenuStart();
