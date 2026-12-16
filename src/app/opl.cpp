@@ -1443,6 +1443,7 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
         guiFadeCurrentScreenToBlack();
     }
     guiRenderHandoffStep(1, 1);
+    menuWatchHandoff(); // teardown holds the launch frame and can exceed the 8 s menu stall window
     if (gLaunchDiag)
         launchDiagMark(5); // the handoff screen is up -- the io/art drain below runs next
 
@@ -1500,7 +1501,6 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     }
 
     // The last frame OPL draws (both buffers): it stays on screen until the next program sets up the GS.
-    menuWatchHandoff();
     guiRenderHandoffStep(3, 2);
     if (gLaunchDiag)
         launchDiagMark(7); // per-module teardown done -- audioEnd/ioEnd run next
@@ -1534,6 +1534,7 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
         guiFadeCurrentScreenToBlack();
     }
     guiRenderHandoffStep(1, 1);
+    menuWatchHandoff(); // teardown holds the launch frame and can exceed the 8 s menu stall window
     if (gLaunchDiag)
         launchDiagMark(5); // the handoff screen is up -- the io/art drain below runs next
 
@@ -1587,7 +1588,6 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     deinitAllSupport(exception, modeSelected);
 
     // The last frame OPL draws (both buffers): it stays on screen until the next program sets up the GS.
-    menuWatchHandoff();
     guiRenderHandoffStep(3, 2);
     audioEnd();
     sysLaunchMark(LAUNCH_MARK_AUDIO_END);

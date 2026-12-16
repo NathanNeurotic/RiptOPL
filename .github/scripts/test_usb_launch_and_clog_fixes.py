@@ -140,6 +140,32 @@ fm_fn = fm_fn[:fm_fn.index("\n}\n") + 3]
 if "if (sysLoadELFApp(" not in fm_fn or "exit(0);" not in fm_fn:
     failures.append("appsupport.cpp: appLaunchElfPath must exit(0) if sysLoadELFApp fails after deinit()")
 
+# 11. cleareffects.irx must not call sceSdInit(0) (unbounded freesd STATX spin loops hang on LAUNCH_MARK_LOADER);
+#     disabling SD_CORE_EFFECT_ENABLE + SD_EFFECT_MODE_OFF clears SPU2 effect regs without waiting on hardware.
+ce_c = read("modules/iopcore/patches/cleareffects/main.c")
+ce_start = ce_c[ce_c.index("int _start("):]
+ce_imp = read("modules/iopcore/patches/cleareffects/imports.lst")
+if "sceSdInit(" in ce_start or "I_sceSdInit" in ce_imp:
+    failures.append("cleareffects: must not call/import sceSdInit (freesd STATX spin hang after audio teardown)")
+for needle in (
+    "sceSdSetCoreAttr(SD_CORE_EFFECT_ENABLE | 0, 0);",
+    "sceSdSetCoreAttr(SD_CORE_EFFECT_ENABLE | 1, 0);",
+    "sceSdSetEffectAttr(0, &attr);",
+    "sceSdSetEffectAttr(1, &attr);",
+):
+    if needle not in ce_start:
+        failures.append(f"cleareffects/main.c missing: {needle}")
+if "I_sceSdSetCoreAttr" not in ce_imp or "I_sceSdSetEffectAttr" not in ce_imp:
+    failures.append("cleareffects/imports.lst must import I_sceSdSetCoreAttr and I_sceSdSetEffectAttr")
+
+# 12. deinitEx() and deinitWithTransition() disarm menuWatch before bounded drain/teardown waits.
+opl_cpp = read("src/app/opl.cpp")
+for fn_sig in ("void deinitEx(", "static void deinitWithTransition("):
+    fn = opl_cpp[opl_cpp.index(fn_sig):]
+    fn = fn[:fn.index("\n}\n") + 3]
+    if "menuWatchHandoff();" not in fn or fn.index("menuWatchHandoff();") > fn.index("ioBlockOpsTimed("):
+        failures.append(f"opl.cpp: {fn_sig} must call menuWatchHandoff() before ioBlockOpsTimed()")
+
 if failures:
     print("USB launch & clog fix checks FAILED:", file=sys.stderr)
     for item in failures:

@@ -1,5 +1,5 @@
 libsd_IMPORTS_start
-I_sceSdInit
+I_sceSdSetCoreAttr
 I_sceSdSetEffectAttr
 libsd_IMPORTS_end
 
