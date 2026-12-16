@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import pathlib
 import subprocess
 import sys
@@ -200,6 +201,111 @@ class AttributionTests(unittest.TestCase):
             backfill.main()
         self.assertEqual(api.call_count, 3)
         api.assert_called_with(endpoint, "--method", "PATCH", "--input", "-", payload={"body": updated})
+
+
+class XeRAboraVersionTests(unittest.TestCase):
+    """Issue #818: every release with RA builds names the xeRAbora client they were made for, from one setting."""
+
+    def setUp(self):
+        import xerabora
+        self.xerabora = xerabora
+        self.tag = xerabora.SUPPORTED
+        self.url = f"https://github.com/hacan359/xerabora/releases/tag/{self.tag}"
+
+    def test_every_managed_file_names_the_configured_client(self):
+        self.assertRegex(self.tag, r"^v\d+\.\d+\.\d+")
+        self.assertEqual(self.xerabora.check(), [])
+        self.assertEqual((notes.ROOT / "tools/pc/xeRAbora.url").read_bytes(),
+                         f"[InternetShortcut]\r\nURL={self.url}\r\n".encode())
+        # docs-sync.yml writes the README credit from the setting instead of a typed version.
+        sync = (notes.ROOT / ".github/workflows/docs-sync.yml").read_text(encoding="utf-8")
+        self.assertIn("xerabora = _xerabora.RELEASE_URL", sync)
+        self.assertNotRegex(sync, r"xerabora/releases/tag/v\d")
+
+    def test_bad_settings_are_refused(self):
+        with tempfile.TemporaryDirectory() as temp:
+            config = pathlib.Path(temp) / "xerabora.json"
+            for data in ({"supported": "latest"}, {"supported": "v2.5.0", "also_works": "v2.4.0"}):
+                config.write_text(json.dumps(data), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    self.xerabora.load(config)
+            config.write_text(json.dumps({"supported": "v2.5.0", "also_works": []}), encoding="utf-8")
+            readme = pathlib.Path(temp) / "README.md"
+            readme.write_text("untouched", encoding="utf-8")
+            # Refused before any file is written: a tag the kit shortcut cannot carry, or an empty older client.
+            for tag, also in (("2.6", ()), ("v2.6.0-\u03b21", ()), ("v2.6.0", ("",)), ("v2.6.0", (" v2.5.0",))):
+                with self.assertRaises(ValueError, msg=(tag, also)):
+                    self.xerabora.bump(tag, also, root=temp, config=config)
+            self.assertEqual(readme.read_text(encoding="utf-8"), "untouched")
+            self.assertEqual(self.xerabora.load(config), ("v2.5.0", ()))
+            self.assertTrue(self.xerabora.TAG.match("v2.6.0-beta1"))
+
+    def test_normalizing_an_old_release_keeps_its_own_client(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            run = lambda *args: subprocess.check_output(["git", *args], cwd=root, text=True).strip()
+            run("init", "-q")
+            run("config", "user.name", "Release test")
+            run("config", "user.email", "release-test@example.invalid")
+            run("config", "commit.gpgsign", "false")
+            (root / "tools/pc").mkdir(parents=True)
+            url = (root / "tools/pc/xeRAbora.url")
+            url.write_bytes(b"[InternetShortcut]\r\nURL=https://github.com/hacan359/xerabora/releases/tag/v2.4.0\r\n")
+            run("add", "-A")
+            run("commit", "-q", "-m", "before the setting")
+            shortcut_only = run("rev-parse", "HEAD")
+            (root / "tools/xerabora.json").write_text('{"supported": "v9.9.9", "also_works": []}', encoding="utf-8")
+            run("add", "-A")
+            run("commit", "-q", "-m", "setting")
+            with patch.object(notes, "ROOT", root):
+                self.assertEqual(notes.client_at(shortcut_only), "v2.4.0")
+                self.assertEqual(notes.client_at("HEAD"), "v9.9.9")
+                self.assertEqual(notes.client_at("refs/tags/missing"), self.tag)
+            self.assertIn("xeRAbora v2.4.0", notes.description("RIPTOPL-RA.ELF", "v2.4.0"))
+
+    def test_bump_moves_every_mention_and_round_trips(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            for name in (*self.xerabora.MANAGED, "tools/xerabora.json"):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_bytes((notes.ROOT / name).read_bytes())
+            config = root / "tools/xerabora.json"
+            steps = (("v9.0.0", ("v8.0.0", "v7.0.0")), ("v9.1.0", ()), ("v9.2.0", ("v9.1.0",)))
+            for tag, also in steps:
+                self.xerabora.bump(tag, also, root=root, config=config)
+                self.assertEqual(self.xerabora.load(config), (tag, also))
+                self.assertEqual(self.xerabora.check(root), [], tag)
+                readme = (root / "README.md").read_text(encoding="utf-8")
+                self.assertIn(self.xerabora.readme_client_line(tag, also), readme)
+                for name in self.xerabora.MANAGED:
+                    self.assertNotIn(self.tag, "".join(self.xerabora.TAG_LINK.findall(
+                        (root / name).read_text(encoding="utf-8"))), name)
+            self.assertIn(b"\r\n", (root / "tools/pc/xeRAbora.url").read_bytes())
+            # A hand edit that misses a file is caught.
+            guide = root / "docs/RETROACHIEVEMENTS.md"
+            guide.write_text(guide.read_text(encoding="utf-8") + "\n[old](" + self.url + ")\n", encoding="utf-8")
+            self.assertTrue(any(self.tag in problem for problem in self.xerabora.check(root)))
+
+    def test_ra_release_descriptions_state_the_version(self):
+        import publish_editions
+        import publish_lite
+        sha, history = "a" * 40, "b" * 40 + "\x00Change"
+        version = "v1.2.0-Beta-3925"
+        pin = json.loads(publish_editions.ORBIT_PIN.read_text(encoding="utf-8"))
+        callout = f"> ### RA builds here are made for [xeRAbora {self.tag}]({self.url})\n"
+        with patch.object(publish_editions, "git", return_value=history):
+            ra = publish_editions.release_notes(publish_editions.EDITIONS["ra"], sha,
+                                                pathlib.Path(pin["asset"]).stem, version)
+            standard = publish_editions.release_notes(publish_editions.EDITIONS["riptopl"], sha, "v1.8.0", version)
+        # Visible above the collapsed changelog, and on the RA kit and loader rows.
+        self.assertIn(callout, ra)
+        self.assertLess(ra.index(callout), ra.index("<details>"))
+        self.assertIn("includes required RA runtime. " + self.xerabora.built_for(), ra)
+        self.assertRegex(ra, r"\| RIPTOPL-RA \| [^\n]*" + re.escape(self.xerabora.built_for()))
+        self.assertNotIn("xeRAbora " + self.tag, standard)
+        lite = publish_lite.release_notes(sha, version, lambda *a: history)
+        self.assertIn(callout, lite)
+        self.assertLess(lite.index(callout), lite.index("<details>"))
 
 
 if __name__ == "__main__":

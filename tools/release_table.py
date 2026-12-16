@@ -10,27 +10,28 @@ from urllib.parse import quote
 
 from build_edition import LEGACY_UNPACKED, UNPAKT
 from lite_devices import DEVICES
+import xerabora
 
 LOADERS = {
     "RIPTOPL": "RiptOPL, the standard loader.",
-    "RIPTOPL-RA": "RiptOPL with RetroAchievements.",
+    "RIPTOPL-RA": f"RiptOPL with RetroAchievements. {xerabora.built_for()}",
     "RIPTOPL-PADEMU0": "Pad emulation off.",
     "RIPTOPL-DS5": "USB DualSense controller support.",
     "RIPTOPL-EXTRAS": "Right-to-left languages and in-game screenshots.",
     "RIPTOPL-EXTRAS-DS5": "Extras and DualSense together.",
-    "RIPTOPL-RA-PADEMU0": "RetroAchievements, pad emulation off.",
+    "RIPTOPL-RA-PADEMU0": f"RetroAchievements, pad emulation off. {xerabora.built_for()}",
     **{f"RIPTOPLITE-{d['title']}": f"RiptOPLite: {d['title']} games only." for d in DEVICES.values()},
     **{f"RIPTOPLITE-RA-{d['title']}": f"RiptOPLite RetroAchievements: {d['title']} games only. Take the ZIP, "
-       "it carries the RA runtime." for d in DEVICES.values()},
+       f"it carries the RA runtime. {xerabora.built_for()}" for d in DEVICES.values()},
 }
 
 OTHER = (
     (r"RIPTOPL\.zip", "Full install kit: the loader in its folder, Neutrino and every companion file."),
-    (r"RIPTOPL-RetroAchievements\.zip", "RetroAchievements full install kit, with its RA runtime."),
+    (r"RIPTOPL-RetroAchievements\.zip", f"RetroAchievements full install kit, with its RA runtime. {xerabora.built_for()}"),
     (r"RIPTOPL-VARIANTS\.zip", "Pad emulation off, DualSense and extras builds, packed and unpacked, each in its "
      "own folder with a PSU."),
     (r"RIPTOPL-RA-VARIANTS\.zip", "RetroAchievements with pad emulation off, and the RA loaders unpacked, each in "
-     "its own folder with a PSU."),
+     f"its own folder with a PSU. {xerabora.built_for()}"),
     (r"RIPTOPL-DEBUG\.zip", "Debug and diagnostic builds for testers. Only RIPTOPL-DEBUGUPDATER has Check for Updates."),
     (r"RIPTOPL-DEBUGUPDATER\.ELF", "Update ELF for RIPTOPL-DEBUGUPDATER (in the DEBUG zip): the bug-report diagnostics with "
      "Check for Updates, so an updater freeze writes RIPTOPL-FREEZE.TXT to the memory card."),
@@ -186,7 +187,8 @@ def lite_table(names, downloads, version, *, stable=False):
             "\n\nEvery build plays from USB and uses standard memory cards; the second column is what it adds. "
             + guidance +
             "**ELF** = standalone loader · **PSU** = memory-card install · UNPAKT skips decompression. "
-            "RetroAchievements needs Networking; take its ZIP, which carries the RA runtime.\n\n"
+            "RetroAchievements needs Networking; take its ZIP, which carries the RA runtime. "
+            + xerabora.built_for() + "\n\n"
             "| Build | Adds | Packed | Unpacked | RetroAchievements (needs N) |\n|---|---|---|---|---|\n"
             + "\n".join(rows) + ("\n\n" if stable else "\n\n</details>\n\n"))
 
