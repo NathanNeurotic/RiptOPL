@@ -54,6 +54,18 @@ void udprdma_destroy(udprdma_socket_t *socket);
 int udprdma_discover(udprdma_socket_t *socket, uint32_t timeout_ms);
 
 /**
+ * Accept one server only
+ *
+ * Discovery is a broadcast and the first server to answer is taken. With a
+ * server set, every other one's INFORM and DISCOVERY is ignored, by this
+ * discovery and all later ones.
+ *
+ * @param socket Socket handle
+ * @param ip     The server's address (IP_ADDR), or 0 to accept any
+ */
+void udprdma_set_server(udprdma_socket_t *socket, uint32_t ip);
+
+/**
  * Send INFORM message (server mode)
  *
  * Announces service availability. Call this periodically or

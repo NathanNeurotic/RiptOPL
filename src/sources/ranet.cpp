@@ -152,6 +152,8 @@ constexpr int RA_LINK_BUSY = -8; /* NIC reserved and no mstack: (UDPBD, or UDPFS
    there, so a console without a cable looked hung. Bring the network up with a shorter per-stage wait
    instead; with no link the launch goes ahead untracked, as it does from the menu. */
 constexpr int RA_UNATTENDED_NET_WAIT_S = 10;
+/* A game that wants the network for its network gamepad alone. */
+constexpr int RA_NETPAD_WAIT_S = 8;
 
 static int raBringUpNetwork(void)
 {
@@ -171,6 +173,11 @@ int raAskPC(const char *hash, const char *serial, const char *savepath,
 void raLaunchNetworkUp(void)
 {
     gRanet.launchNetworkUp();
+}
+
+int raLaunchNetPadUsable(void)
+{
+    return Ranet::netPadUsable();
 }
 
 int raNetTestLink(char *line1, int sz1, char *line2, int sz2)
@@ -237,6 +244,32 @@ int raNetTcpRecv(int sock, void *aligned, int max)
 int Ranet::nicBusy()
 {
     return bdmIsUDPBDLoaded() || udpfsGetModulesLoaded();
+}
+
+/* Whether the UDP transport that owns the NIC is a UDPFS one, whose ministack carries raudp_ms in game. */
+int Ranet::nicHasMinistack()
+{
+    return udpfsGetModulesLoaded() || (bdmIsUDPBDLoaded() && bdmGetLoadedNetProtocol() == NET_BOOT_UDPFS);
+}
+
+/* The link of a TCP/IP stack that is already up (one can lose it to a cable pull), or -1 when none is. */
+int Ranet::residentStackLink()
+{
+    int sock = netGetTcpipReady() ? socket(AF_INET, SOCK_DGRAM, 0) : -1;
+
+    if (sock < 0)
+        return -1;
+    disconnect(sock);
+    return NetManIoctl(NETMAN_NETIF_IOCTL_GET_LINK_STATUS, NULL, 0, NULL, 0) == NETMAN_NETIF_ETH_LINK_STATE_UP;
+}
+
+/* Whether the console has an address to hand to a game; a pending DHCP lease is not one. */
+int Ranet::addressReady(unsigned char ip[4])
+{
+    u8 mask[4], gateway[4];
+
+    return ethGetNetConfig(ip, mask, gateway) >= 0 && (ip[0] | ip[1] | ip[2] | ip[3]) != 0 &&
+           (!ps2_ip_use_dhcp || ethGetDHCPStatus() > 0);
 }
 
 /* The menu-side form. gNetworkProtocol is the user's intent: a UDP transport
@@ -844,14 +877,13 @@ int Ranet::askPc(const char *hash, const char *serial, const char *savepath,
 
    Without a usable network -- no cable, no adapter, no address or DHCP lease -- the launch goes
    ahead untracked instead.
-   Once the adapter is powered, the in-game SMAP retries auto-negotiation with no limit while it
-   loads (InitPHY, modules/network/smap-ingame/smap.c), so a game launched with the network modules
-   and no cable would never start. Dropping the list keeps those modules out of the launch, exactly
-   as for a game with no watch list. */
+   With no cable the in-game SMAP waits for a link before it gives up (-ra_optional,
+   modules/network/smap-ingame/smap.c), and the game would wait with it at every IOP reset. Dropping
+   the list keeps the network modules out of the launch, exactly as for a game with no watch list. */
 void Ranet::launchNetworkUp()
 {
     int sock, linkUp;
-    u8 ip[4], mask[4], gateway[4];
+    u8 ip[4];
 
     if (!gRATelemetry || GetWatchCount() <= 0)
         return;
@@ -860,19 +892,15 @@ void Ranet::launchNetworkUp()
        UDPFS (both file and block modes) already owns the NIC and runs raudp_ms over
        udpfs_ministack in game, so leave the watch list armed without touching lwIP. */
     if (nicBusy()) {
-        if (udpfsGetModulesLoaded() || (bdmIsUDPBDLoaded() && bdmGetLoadedNetProtocol() == NET_BOOT_UDPFS))
+        if (nicHasMinistack())
             return;
         forgetPeer();
         ClearWatchList();
         return;
     }
 
-    sock = netGetTcpipReady() ? socket(AF_INET, SOCK_DGRAM, 0) : -1;
-    if (sock >= 0) {
-        /* A resident stack can still have no link after a cable pull. */
-        disconnect(sock);
-        linkUp = NetManIoctl(NETMAN_NETIF_IOCTL_GET_LINK_STATUS, NULL, 0, NULL, 0) == NETMAN_NETIF_ETH_LINK_STATE_UP;
-    } else
+    linkUp = residentStackLink();
+    if (linkUp < 0)
         linkUp = raBringUpNetwork() == 0;
 
     /* A socket and physical link do not mean DHCP succeeded. A failed menu-side
@@ -880,9 +908,7 @@ void Ranet::launchNetworkUp()
        no address. Keep the watch list only if the address handed to the in-game
        stack is usable; a pending DHCP lease is not ready either. */
     if (linkUp)
-        linkUp = ethGetNetConfig(ip, mask, gateway) >= 0 &&
-                 (ip[0] | ip[1] | ip[2] | ip[3]) != 0 &&
-                 (!ps2_ip_use_dhcp || ethGetDHCPStatus() > 0);
+        linkUp = addressReady(ip);
 
     if (!linkUp) {
         forgetPeer();
@@ -913,6 +939,25 @@ void Ranet::launchNetworkUp()
         }
         rememberPeer(replyIP_);
     }
+}
+
+/* The network gamepad's check before a launch: 1 when the game will have an address for raudp, so the
+   gamepad can work there. A game with no watch list has brought no network up, so this does, with a short
+   wait: a console without a cable is held up for seconds, not for the menu's 30. After launchNetworkUp it
+   only confirms what that found. */
+int Ranet::netPadUsable()
+{
+    u8 ip[4];
+
+    if (nicBusy())
+        return nicHasMinistack();
+
+    int linkUp = residentStackLink();
+    if (linkUp < 0)
+        linkUp = ethLoadInitModules(RA_NETPAD_WAIT_S) == 0;
+    else if (linkUp && !addressReady(ip)) // up, with a DHCP lease still to come
+        linkUp = netApplyConfig(RA_NETPAD_WAIT_S) == 0;
+    return linkUp && addressReady(ip);
 }
 
 /* Link test for the menu: asks for up to three seconds. The reply's source
@@ -1276,9 +1321,12 @@ static u32 gPadSeq = 0;
 static int gPadSeqValid = 0;
 
 /* A launch from the PC ("RAL1 ..."): the line taken by the GUI loop, the PC's
-   address (network byte order), and the "RAL2 ..." answer the listener sends back. */
+   address (network byte order), and the "RAL2 ..." answer the listener sends back.
+   gLaunchReady: a request waits. gLaunchStarting: the GUI loop took it and is starting
+   its game; until raPcLaunchDone the listener leaves all of this alone. */
 static char gLaunchLine[256];
 static volatile int gLaunchReady = 0;
+static volatile int gLaunchStarting = 0;
 static volatile unsigned int gLaunchPcIp = 0;
 static char gReply[96];
 static struct sockaddr_in gReplyTo;
@@ -1366,6 +1414,32 @@ static void padMenuTake(const char *rx, int got)
 
 static void padMenuUp(void);
 
+/* Whether a game may be started by the PC at this address, under the settings as they are now. */
+static int launchAllowed(unsigned int ip)
+{
+    return gRAPcGames && Ranet::hostMatchesExplicit(ip);
+}
+
+/* A "RAL1 ..." from the network. The newest one waits: the PC gives the handle of an earlier pick
+   to its next one, so an older request would start its boot file on another game's image. The GUI
+   can interrupt this thread, so the slot is closed before it is looked at or written. */
+static void launchHeard(const char *rx, int n, const struct sockaddr_in *from)
+{
+    int copy = n < (int)sizeof(gLaunchLine) - 1 ? n : (int)sizeof(gLaunchLine) - 1;
+
+    if (!launchAllowed(from->sin_addr.s_addr))
+        return;
+    gLaunchReady = 0;
+    if (gLaunchStarting)
+        return;
+    memcpy(gLaunchLine, rx, copy);
+    gLaunchLine[copy] = '\0';
+    gReplyTo = *from;
+    gReplyTo.sin_port = htons(RA_PORT);
+    gLaunchPcIp = from->sin_addr.s_addr;
+    gLaunchReady = 1;
+}
+
 static void padMenuThread(void *arg)
 {
     struct sockaddr_in to[2], from;
@@ -1404,17 +1478,8 @@ static void padMenuThread(void *arg)
             if (n <= 0)
                 break;
             gPadRx[n] = '\0';
-            if (gRAPcGames && n > 5 && strncmp(gPadRx, "RAL1 ", 5) == 0) {
-                /* Two copies arrive, unicast and broadcast; keep the first launch. */
-                if (!gLaunchReady && Ranet::hostMatchesExplicit(from.sin_addr.s_addr)) {
-                    int copy = n < (int)sizeof(gLaunchLine) - 1 ? n : (int)sizeof(gLaunchLine) - 1;
-                    memcpy(gLaunchLine, gPadRx, copy);
-                    gLaunchLine[copy] = '\0';
-                    gReplyTo = from;
-                    gReplyTo.sin_port = htons(RA_PORT);
-                    gLaunchPcIp = from.sin_addr.s_addr;
-                    gLaunchReady = 1;
-                }
+            if (n > 5 && strncmp(gPadRx, "RAL1 ", 5) == 0) {
+                launchHeard(gPadRx, n, &from);
                 continue;
             }
             if (gRANetPad)
@@ -1579,13 +1644,20 @@ int raPcLaunchTake(char *line, int size)
 {
     if (!gLaunchReady)
         return 0;
+    /* It may have waited behind a dialog that turned PC games off or named another PC. */
+    if (!launchAllowed(gLaunchPcIp)) {
+        gLaunchReady = 0;
+        return 0;
+    }
     snprintf(line, size, "%s", gLaunchLine);
+    gLaunchStarting = 1;
+    gLaunchReady = 0;
     return 1;
 }
 
 void raPcLaunchDone(void)
 {
-    gLaunchReady = 0;
+    gLaunchStarting = 0;
 }
 
 void raPcLaunchReply(const char *text)
@@ -1599,7 +1671,7 @@ void raPcLaunchReply(const char *text)
 
 unsigned int raPcLaunchHostIP(void)
 {
-    return gLaunchPcIp;
+    return gLaunchStarting ? gLaunchPcIp : 0;
 }
 
 unsigned int raNetPadMenuButtons(void)

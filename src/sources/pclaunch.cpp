@@ -22,6 +22,7 @@
 #include "include/mmcesupport.h"
 #include "include/pad.h"
 #include "include/pnachload.h"
+#include "include/guigame.h"
 #include "modules/iopcore/common/cdvd_config.h"
 
 #include "include/pclaunch.h"
@@ -52,16 +53,19 @@ static int pcHex32(const char *s)
 
 /* "RAL1 <handle> <sectors> <layer1> <cd|dvd> <boot file> <hash|->". The
    client pads the datagram with spaces. Returns 1 when every field is
-   valid. */
+   valid. The client sends boot names of up to 15 characters; one longer
+   than a startup name can be is refused, as cut short it would name
+   another file. */
 static int pcParse(const char *line, struct pc_launch *l)
 {
-    char media[8], hash[40];
+    char media[8], boot[16], hash[40];
 
     memset(l, 0, sizeof(*l));
-    if (sscanf(line, "RAL1 %d %u %u %7s %15s %39s", &l->handle, &l->sectors, &l->layer1, media, l->startup, hash) != 6)
+    if (sscanf(line, "RAL1 %d %u %u %7s %15s %39s", &l->handle, &l->sectors, &l->layer1, media, boot, hash) != 6)
         return 0;
-    if (l->handle <= 0 || l->startup[0] == '\0')
+    if (l->handle <= 0 || strlen(boot) > GAME_STARTUP_MAX)
         return 0;
+    memcpy(l->startup, boot, strlen(boot) + 1);
     if (strcmp(media, "dvd") == 0)
         l->dvd = 1;
     else if (strcmp(media, "cd") == 0)
@@ -79,6 +83,24 @@ static void pcAnswer(const char *startup, const char *outcome)
 
     snprintf(reply, sizeof(reply), "RAL2 %s %s", startup, outcome);
     raPcLaunchReply(reply);
+}
+
+/* The launch's own settings: none of the player's global modifications (GSM, cheats, .img, pnach)
+   reach it, so it reports mods=00 and hardcore stays available. A missing source key would mean
+   "follow the global settings". The boot name is what the per-title compatibility tables look up. */
+static config_set_t *pcConfig(const char *startup)
+{
+    config_set_t *configSet = configAlloc(0, NULL, NULL);
+
+    if (configSet == NULL)
+        return NULL;
+    if (!configSetStr(configSet, CONFIG_ITEM_STARTUP, startup) ||
+        !configSetInt(configSet, CONFIG_ITEM_GSMSOURCE, SETTINGS_PERGAME) ||
+        !configSetInt(configSet, CONFIG_ITEM_CHEATSSOURCE, SETTINGS_PERGAME)) {
+        configFree(configSet);
+        return NULL;
+    }
+    return configSet;
 }
 
 static void pcLaunch(const struct pc_launch *l)
@@ -117,7 +139,7 @@ static void pcLaunch(const struct pc_launch *l)
         (void)q;
     }
 
-    configSet = configAlloc(0, NULL, NULL);
+    configSet = pcConfig(l->startup);
     if (configSet == NULL) {
         pcAnswer(l->startup, "NO out-of-memory");
         host::ui().raNotice(_l(_STR_RA_PC_START_FAILED), "Error 21");
@@ -136,6 +158,7 @@ static void pcLaunch(const struct pc_launch *l)
     settings->common.mediaLsnCount = l->sectors;
     settings->common.zso_cache = 0;
     settings->iso_handle = l->handle;
+    settings->server_ip = raPcLaunchHostIP();
     /* The UDPFS chain owns the adapter in the game; the game's own
        DEV9 and SMAP are faked. */
     settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_DEV9 | FAKE_MODULE_FLAG_SMAP;

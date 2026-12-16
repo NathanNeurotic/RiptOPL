@@ -8,6 +8,7 @@
 #include <ioman.h>
 #include <loadcore.h>
 #include <mstack.h>
+#include "oplutils.h"
 #include "smap.h"
 #include <stdio.h>
 #include <sysclib.h>

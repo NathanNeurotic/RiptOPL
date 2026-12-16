@@ -819,6 +819,7 @@ void HttpSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     // per-game data -- there is no writable server side to put a watch list on.
     if (!sbGameRAOff(configSet))
         sbLoadWatchList(gHttpSupport.localPrefix(), startup);
+    sbSettleNetPad(configSet, (struct cdvdman_settings_common *)((u8 *)(&http_cdvdman_irx) + i));
 #endif
     if ((result = sbLoadCheats(gHttpSupport.localPrefix(), startup, configSet)) < 0) {
         if (!sbCheatsMissingContinue((u8 *)(&http_cdvdman_irx) + i, result))

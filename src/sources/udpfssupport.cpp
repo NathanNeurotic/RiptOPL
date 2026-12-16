@@ -1068,6 +1068,7 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
                         (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO) ? partname : NULL);
     if (!sbGameRAOff(configSet))
         sbLoadWatchList(udpfsPrefix, game->startup);
+    sbSettleNetPad(configSet, &settings->common);
 #endif
     if ((result = sbLoadCheats(udpfsPrefix, game->startup, configSet)) < 0) {
         // The helper does the sbUnprepare itself (include/supportbase.h).
@@ -1094,6 +1095,7 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
         return;
     }
     settings->iso_handle = iso_handle;
+    settings->server_ip = 0; // any server, and not the PC of an earlier launch that did not boot
 
     // Each VMC is opened read-write (iomanX FIO_O_RDWR) and kept open the same way, so mmce_mcemu can
     // write saves to it in game. udpfsd refuses a write open on a read-only share or a file already

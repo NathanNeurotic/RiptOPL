@@ -1022,6 +1022,7 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     RaPatchLaunch patch(pDeviceData->bdmPrefix, game->startup, configSet, localIso ? partname : NULL);
     if (!sbGameRAOff(configSet))
         sbLoadWatchList(pDeviceData->bdmPrefix, game->startup);
+    sbSettleNetPad(configSet, &settings->common);
 #endif
     if ((result = sbLoadCheats(pDeviceData->bdmPrefix, game->startup, configSet)) < 0) {
         // #265: let the user back out instead of sitting through the whole load. The helper does

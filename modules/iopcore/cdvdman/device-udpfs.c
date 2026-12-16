@@ -233,6 +233,15 @@ static int udpfs_vmc_io(int handle, unsigned int offset, unsigned int size, unsi
     return ok;
 }
 
+// oplutils exported function, used by udpfs_fhi before it looks for a server. Returns the address with its
+// first octet on top, the form the UDPFS transport compares.
+u32 udpfs_handle_server(void)
+{
+    const u8 *ip = (const u8 *)&cdvdman_settings.server_ip;
+
+    return ((u32)ip[0] << 24) | ((u32)ip[1] << 16) | ((u32)ip[2] << 8) | ip[3];
+}
+
 int udpfs_vmc_read(int handle, unsigned int offset, unsigned int size, unsigned char *buffer)
 {
     return udpfs_vmc_io(handle, offset, size, buffer, 0);

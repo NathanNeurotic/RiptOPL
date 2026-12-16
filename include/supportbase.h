@@ -194,6 +194,9 @@ int sbReadWatchList(const char *path, const char *file);
 // Per-game RetroAchievements off ($RADisable): 1 when this game launches without RA. It then also drops any watch
 // list, hunt list and Neutrino hand-over an earlier check or launch left loaded, so nothing RA travels with it.
 int sbGameRAOff(config_set_t *configSet);
+// The network gamepad sbPrepare chose for this OPL-core launch, off again when the game has RetroAchievements off or
+// no network to hear the gamepad over: raudp would not stay loaded. Call after sbLoadWatchList, which gets the longer wait.
+void sbSettleNetPad(config_set_t *configSet, struct cdvdman_settings_common *settings);
 // What the last of those read from <path>RA/<file>.ach, for the in-game menu: the locked achievements packed in its
 // lines (rahunt.h), *count of them in *bytes, of *total with *unlocked unlocked; NULL when there was no list, or it
 // was for another file than this one.

@@ -1212,8 +1212,8 @@ int sbPrepare(base_game_info_t *game, config_set_t *configSet, int size_cdvdman,
 #ifdef RETROACHIEVEMENTS
     // The experimental network gamepad (xeRAbora 2.3.0): with no pad emulator configured, or one
     // with no port ticked, it gets port 1. Network mode ignores multitap, so a mask with only
-    // multitap-slot bits would leave both ordinary pads unrouted. It works only in a game RA
-    // telemetry follows; elsewhere the emulator finds no gamepad state and hands the real pad back.
+    // multitap-slot bits would leave both ordinary pads unrouted. The launch leg then
+    // turns it off again in a game that has no network for it (sbSettleNetPad).
     int netModeSelected = gEnablePadEmu && (gPadEmuSettings & 0xFF) == PADEMU_SOURCE_NET;
     int enabledPorts = (gPadEmuSettings >> 8) & (netModeSelected ? 0x03 : 0xFF);
     if (gRANetPad && gRATelemetry && (!gEnablePadEmu || enabledPorts == 0)) {
@@ -3087,6 +3087,25 @@ int sbGameRAOff(config_set_t *configSet)
     sbRaHuntCount = sbRaHuntBytes = sbRaHuntTotal = sbRaHuntUnlocked = 0;
     LOG("RA: off for this game, launching without achievements\n");
     return 1;
+}
+
+void sbSettleNetPad(config_set_t *configSet, struct cdvdman_settings_common *settings)
+{
+#ifdef PADEMU
+    int raOff = 0;
+
+    if (!gEnablePadEmu || (gPadEmuSettings & 0xFF) != PADEMU_SOURCE_NET)
+        return;
+    configGetInt(configSet, CONFIG_ITEM_RA_DISABLE, &raOff);
+    if (!raOff && raLaunchNetPadUsable())
+        return;
+    LOG("RA: no network gamepad in this game (%s)\n", raOff ? "RetroAchievements off" : "no usable network");
+    gEnablePadEmu = 0;
+    settings->fakemodule_flags &= ~FAKE_MODULE_FLAG_USBD; // sbPrepare set it for the emulator
+#else
+    (void)configSet;
+    (void)settings;
+#endif
 }
 
 int sbLoadWatchList(const char *path, const char *file)

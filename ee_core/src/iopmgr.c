@@ -334,8 +334,8 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
             // The chain the menu loaded, reloaded after the reset. dev9 (and bdm) now come from
             // bdm_udp_cdvdman, or from udpfs_cdvdman for UDPFS Files, whose last module is udpfs_fhi in
             // place of the menu's udpfs_ioman: it reads the ISO by the server handle the menu kept open.
-            // The server is found by broadcast, so the driver needs only the PS2's static IP (the menu
-            // filled g_ps2_ip with it for these modes). Each module needs the one
+            // The server is found by broadcast, so the driver needs only the PS2's IP (the menu filled
+            // g_ps2_ip with the static one, or a PC launch's DHCP lease). Each module needs the one
             // before it; one that does not start stops the boot on a blinking red screen (modmgr.c,
             // IsRequiredTransport) instead of leaving cdvdman waiting for a device that never comes.
             char ipArg[3 + sizeof(config->g_ps2_ip)];

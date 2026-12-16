@@ -1451,6 +1451,8 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     RaPatchLaunch patch(slot->prefix, game->startup, configSet, iso ? partname : NULL);
     if (!sbGameRAOff(configSet))
         sbLoadWatchList(slot->prefix, game->startup);
+    if (!coreLoader)
+        sbSettleNetPad(configSet, &settings->common);
 #endif
     if ((result = sbLoadCheats(slot->prefix, game->startup, configSet)) < 0) {
         if (!sbCheatsMissingContinue(&settings->common, result)) {

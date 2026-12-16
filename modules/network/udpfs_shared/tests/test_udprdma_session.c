@@ -20,7 +20,8 @@
 
 enum {
     EV_TIMEOUT,
-    EV_INFORM,
+    EV_INFORM,    /* arg: the server's last octet, 0 = the usual .2 */
+    EV_DISCOVERY, /* the same, for another console or server that looks for one */
     EV_ACK,
     EV_DATA_FIN,
     EV_DATA,         /* reply data packet without FIN */
@@ -83,7 +84,7 @@ static void deliver(void)
     bound_socket.handler(&bound_socket, bound_socket.handler_arg, frame, 44);
 }
 
-static void inject_inform(void)
+static void inject_disc(int type, int host)
 {
     udprdma_pkt_disc_t *p = (udprdma_pkt_disc_t *)frame;
 
@@ -91,9 +92,9 @@ static void inject_inform(void)
     p->ip.addr_src.addr[0] = 192;
     p->ip.addr_src.addr[1] = 168;
     p->ip.addr_src.addr[2] = 1;
-    p->ip.addr_src.addr[3] = 2;
+    p->ip.addr_src.addr[3] = host ? host : 2;
     p->udp.port_src = htons(57996); /* PS2-Servers' separate data port */
-    p->hdr.packet_type = UDPRDMA_PT_INFORM;
+    p->hdr.packet_type = type;
     p->hdr.seq_nr = 1;
     p->disc.service_id = UDPRDMA_SVC_UDPFS;
     deliver();
@@ -130,7 +131,10 @@ static void step(void)
             alarm_cb(alarm_arg);
             break;
         case EV_INFORM:
-            inject_inform();
+            inject_disc(UDPRDMA_PT_INFORM, ev.arg);
+            break;
+        case EV_DISCOVERY:
+            inject_disc(UDPRDMA_PT_DISCOVERY, ev.arg);
             break;
         case EV_ACK:
             inject_data(0, ev.arg, UDPRDMA_DF_ACK, 0);
@@ -298,6 +302,9 @@ int main(void)
     static const script_ev_t dead[] = {{EV_TIMEOUT, 0}, {EV_TIMEOUT, 0}, {EV_TIMEOUT, 0}, {EV_TIMEOUT, 0}};
     static const script_ev_t ack0[] = {{EV_ACK, 0}};
     static const script_ev_t ack1[] = {{EV_ACK, 1}};
+    static const script_ev_t connect_nas[] = {{EV_INFORM, 9}};
+    static const script_ev_t nas_then_pc[] = {{EV_INFORM, 9}, {EV_DISCOVERY, 9}, {EV_INFORM, 2}};
+    static const script_ev_t only_nas[] = {{EV_INFORM, 9}, {EV_TIMEOUT, 0}, {EV_INFORM, 9}, {EV_TIMEOUT, 0}, {EV_INFORM, 9}, {EV_TIMEOUT, 0}, {EV_INFORM, 9}, {EV_TIMEOUT, 0}};
     static const script_ev_t timeout_then_ack0[] = {{EV_TIMEOUT, 0}, {EV_ACK, 0}};
     script_ev_t stream[40];
     uint8_t req[16] = {0}, reply[16], bulk[64];
@@ -350,6 +357,27 @@ int main(void)
         check("reconnect restarts TX at sequence 0", sent[idx].seq == 0);
         check("reconnect restarts RX expectation at 0", sent[idx].seq_nr_ack == 0xFFF);
     }
+
+    /* A handle means something only to the server that gave it. A session bound to that server ignores every
+     * other one's answer, the first and the one after a dropped session, and waits for its own. */
+    udprdma_set_server(s, IP_ADDR(192, 168, 1, 2));
+    run_script(3, nas_then_pc);
+    check("bound session connects", udprdma_discover(s, 2000) == UDPRDMA_OK);
+    check("bound session passes over the other server", script_pos == script_len && udprdma_get_peer_ip(s) == IP_ADDR(192, 168, 1, 2));
+    run_script(4, dead);
+    check("bound session drops", udprdma_send(s, req, sizeof(req)) == UDPRDMA_ERR_NACK);
+    run_script(3, nas_then_pc);
+    check("bound session reconnects to its own server", udprdma_discover(s, 2000) == UDPRDMA_OK && script_pos == script_len &&
+                                                            udprdma_get_peer_ip(s) == IP_ADDR(192, 168, 1, 2));
+    run_script(8, only_nas);
+    check("bound session never takes another server", udprdma_discover(s, 2000) == UDPRDMA_ERR_TIMEOUT && !udprdma_is_connected(s));
+    udprdma_set_server(s, 0);
+    run_script(1, connect_nas);
+    check("unbound, the first server to answer is taken", udprdma_discover(s, 2000) == UDPRDMA_OK && udprdma_get_peer_ip(s) == IP_ADDR(192, 168, 1, 9));
+    run_script(1, connect);
+    check("and the usual one again", udprdma_discover(s, 2000) == UDPRDMA_OK);
+    run_script(1, ack0);
+    check("first request of that session", udprdma_send(s, req, sizeof(req)) == UDPRDMA_OK);
 
     /* The split-header send path must consume stale ACKs without retransmitting too. */
     mark = sent_len;

@@ -48,6 +48,7 @@ struct udprdma_socket
     /* Configuration */
     uint16_t port;
     uint16_t service_id;
+    uint32_t only_server; /* The one server to accept, 0 = any */
 
     /* Connection state */
     udprdma_state_t state;
@@ -115,6 +116,17 @@ static void _arm_timeout(struct udprdma_socket *socket, u32 usec)
     }
 }
 
+static uint32_t _source_ip(const udprdma_pkt_disc_t *pkt)
+{
+    return IP_ADDR(pkt->ip.addr_src.addr[0], pkt->ip.addr_src.addr[1], pkt->ip.addr_src.addr[2], pkt->ip.addr_src.addr[3]);
+}
+
+/* See udprdma_set_server. */
+static int _server_allowed(const struct udprdma_socket *s, const udprdma_pkt_disc_t *pkt)
+{
+    return s->only_server == 0 || _source_ip(pkt) == s->only_server;
+}
+
 /*
  * Interrupt service thread callback
  *
@@ -136,11 +148,8 @@ static int _ist(udp_socket_t *udp_socket, void *arg, const uint8_t *hdr, uint16_
             uint16_t service_id = disc.service_id;
             M_DEBUG("_ist: DISCOVERY svc=0x%04X\n", service_id);
 
-            if (service_id == s->service_id) {
-                s->peer_ip = IP_ADDR(disc_pkt->ip.addr_src.addr[0],
-                                     disc_pkt->ip.addr_src.addr[1],
-                                     disc_pkt->ip.addr_src.addr[2],
-                                     disc_pkt->ip.addr_src.addr[3]);
+            if (service_id == s->service_id && _server_allowed(s, disc_pkt)) {
+                s->peer_ip = _source_ip(disc_pkt);
                 SetEventFlag(s->event_flag, EF_RX_DISC);
             }
             break;
@@ -157,11 +166,8 @@ static int _ist(udp_socket_t *udp_socket, void *arg, const uint8_t *hdr, uint16_
                 break;
             }
 
-            if (service_id == s->service_id) {
-                s->peer_ip = IP_ADDR(disc_pkt->ip.addr_src.addr[0],
-                                     disc_pkt->ip.addr_src.addr[1],
-                                     disc_pkt->ip.addr_src.addr[2],
-                                     disc_pkt->ip.addr_src.addr[3]);
+            if (service_id == s->service_id && _server_allowed(s, disc_pkt)) {
+                s->peer_ip = _source_ip(disc_pkt);
                 s->port = ntohs(disc_pkt->udp.port_src);
                 SetEventFlag(s->event_flag, EF_RX_INFO);
             }
@@ -474,6 +480,12 @@ void udprdma_destroy(udprdma_socket_t *socket)
     socket->udp_socket = NULL;
     socket->event_flag = 0;
     socket->state = STATE_INIT;
+}
+
+void udprdma_set_server(udprdma_socket_t *socket, uint32_t ip)
+{
+    if (socket != NULL)
+        socket->only_server = ip;
 }
 
 int udprdma_discover(udprdma_socket_t *socket, uint32_t timeout_ms)

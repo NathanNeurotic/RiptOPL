@@ -47,6 +47,7 @@ public:
 
     /* Brings the menu network up for a telemetry launch. */
     void launchNetworkUp();
+    static int netPadUsable();
 
     /* Broadcasts a discovery request and reports the outcome as two lines
        of text for the notice popup. Returns 1 when a PC client answered. */
@@ -92,6 +93,9 @@ public:
     static int hostIsExplicit();
 
 private:
+    static int nicHasMinistack();
+    static int residentStackLink();
+    static int addressReady(unsigned char ip[4]);
     static constexpr int RA_TRY = 12;
     static constexpr int RA_TRY_LAUNCH = 6;
     static constexpr int RA_TRY_CHUNK = 60; // xeRAbora allows a longer wait once transfer begins
@@ -132,6 +136,8 @@ extern Ranet gRanet;
 int raAskPC(const char *hash, const char *serial, const char *savepath,
             char *info, int infosz, char *info2, int info2sz);
 void raLaunchNetworkUp(void);
+/* 1 when a game started now has an address for its network gamepad; brings the network up if nothing has. */
+int raLaunchNetPadUsable(void);
 int raNetTestLink(char *line1, int sz1, char *line2, int sz2);
 void raNetQuickFirstContact(int on);
 int raNetNicBusy(void);
@@ -151,9 +157,10 @@ void raNetPadMenuStart(void);
 void raNetPadMenuStop(void);
 unsigned int raNetPadMenuButtons(void);
 
-/* A launch from the PC ("RAL1 ..."), heard by the menu listener. Take copies the line and
-   returns 1 while one waits; Done drops it; Reply sends the answer to the PC; HostIP returns
-   the PC's IPv4 in network byte order (0 if none). */
+/* A launch from the PC ("RAL1 ..."), heard by the menu listener. Take copies the newest one that
+   waits and returns 1, or drops it and returns 0 if the settings no longer allow it; Done ends a
+   launch that did not boot; Reply sends the answer to the PC; HostIP returns that PC's IPv4 in
+   network byte order between Take and Done, else 0. */
 int raPcLaunchTake(char *line, int size);
 void raPcLaunchDone(void);
 void raPcLaunchReply(const char *text);

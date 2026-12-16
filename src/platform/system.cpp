@@ -715,6 +715,22 @@ static int sysModeIsNetBlock(const char *mode_str)
     return !strcmp(mode_str, "BDM_UDP_MODE") || !strcmp(mode_str, "BDM_UFS_MODE") || !strcmp(mode_str, "UDPFS_MODE");
 }
 
+// The console's address for the game: the one the menu last had, DHCP lease included, so a game started
+// from the PC keeps it (the launch takes lwIP down just before this). The network block chain has no DHCP:
+// with no such address it gets the static PS2 IP, netmask and gateway, the same ip= the menu passed it.
+static void sysHandOffAddress(struct EECoreConfig_t *config, const char *mode_str, const u8 *ip, const u8 *netmask, const u8 *gateway)
+{
+    if (sysModeIsNetBlock(mode_str) && (ip[0] | ip[1] | ip[2] | ip[3]) == 0) {
+        sprintf(config->g_ps2_ip, "%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
+        sprintf(config->g_ps2_netmask, "%d.%d.%d.%d", ps2_netmask[0], ps2_netmask[1], ps2_netmask[2], ps2_netmask[3]);
+        sprintf(config->g_ps2_gateway, "%d.%d.%d.%d", ps2_gateway[0], ps2_gateway[1], ps2_gateway[2], ps2_gateway[3]);
+        return;
+    }
+    sprintf(config->g_ps2_ip, "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
+    sprintf(config->g_ps2_netmask, "%u.%u.%u.%u", netmask[0], netmask[1], netmask[2], netmask[3]);
+    sprintf(config->g_ps2_gateway, "%u.%u.%u.%u", gateway[0], gateway[1], gateway[2], gateway[3]);
+}
+
 #ifdef RETROACHIEVEMENTS
 // Modes whose game cannot stream RA telemetry: CF owns the bus, and UDPBD owns the NIC without
 // ministack. UDPFS (both file and block modes) carries raudp_ms over udpfs_ministack instead.
@@ -1744,20 +1760,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     host::launch().fillCoreConfig(config, discMode, NULL, 0);
 #endif
 
-    sprintf(config->g_ps2_ip, "%u.%u.%u.%u", local_ip_address[0], local_ip_address[1], local_ip_address[2], local_ip_address[3]);
-    // The network block chain has no DHCP: when the menu ran without lwIP, fall back to the static
-    // PS2 IP/netmask/gateway (the same ip= the menu passed it). When lwIP did run (e.g. a PC-launched
-    // UDPFS game), preserve its active address including a DHCP lease for both ministack and raudp_ms.
-    if (sysModeIsNetBlock(mode_str) && (local_ip_address[0] | local_ip_address[1] | local_ip_address[2] | local_ip_address[3]) == 0)
-        sprintf(config->g_ps2_ip, "%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
-    if (sysModeIsNetBlock(mode_str) && (local_netmask[0] | local_netmask[1] | local_netmask[2] | local_netmask[3]) == 0)
-        sprintf(config->g_ps2_netmask, "%d.%d.%d.%d", ps2_netmask[0], ps2_netmask[1], ps2_netmask[2], ps2_netmask[3]);
-    else
-        sprintf(config->g_ps2_netmask, "%u.%u.%u.%u", local_netmask[0], local_netmask[1], local_netmask[2], local_netmask[3]);
-    if (sysModeIsNetBlock(mode_str) && (local_gateway[0] | local_gateway[1] | local_gateway[2] | local_gateway[3]) == 0)
-        sprintf(config->g_ps2_gateway, "%d.%d.%d.%d", ps2_gateway[0], ps2_gateway[1], ps2_gateway[2], ps2_gateway[3]);
-    else
-        sprintf(config->g_ps2_gateway, "%u.%u.%u.%u", local_gateway[0], local_gateway[1], local_gateway[2], local_gateway[3]);
+    sysHandOffAddress(config, mode_str, local_ip_address, local_netmask, local_gateway);
 
 
 #ifdef PADEMU

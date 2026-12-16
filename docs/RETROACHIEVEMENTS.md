@@ -409,7 +409,7 @@ buttons on the console. It follows upstream's design ([hacan359's OPL fork](http
 
 What differs from upstream, because ee_core has no room to grow:
 
-* Untracked games with **RA network gamepad** enabled load `raudp` (or `raudp_ms` on UDPFS) without allocating snapshot buffers, so the pad works in untracked OPL-core games too (except UDPBD and PC Card CF).
+* Untracked games with **RA network gamepad** enabled load `raudp` (or `raudp_ms` on UDPFS) without allocating snapshot buffers, so the pad works in untracked OPL-core games too (except UDPBD and PC Card CF). The launch brings the network up for it, with an 8 s wait; with no cable or no address the game starts with the real pads instead. A game with **RetroAchievements Off** never loads it.
 * The game ignores the PC's pad for the first 30 seconds, like the rest of the telemetry.
 * ee_core loads USBD for it, as for the USB pad emulator.
 * No rumble, as upstream. No multitap: the multitap setting is ignored in Network mode, so the real pads come back when the PC goes quiet. The strings are English only.
@@ -428,8 +428,13 @@ over UDPFS while the console is in the menu.
   and boots the image over UDPFS (`udpfs_smap` + `udpfs_ministack` + `udpfs_fhi` + `udpfs_cdvdman`) with
   `raudp_ms.irx` sharing the ministack for telemetry, hardcore `RAI1`, unlock overlays, remote reset,
   and network gamepad.
-* If **RA companion IP** is set, `RAL1` is accepted only from that IP.
-* PC-launched games start with a clean config (`mods=00`) so hardcore attestation is unaffected.
+* If **RA companion IP** is set, `RAL1` is accepted only from that IP. A request still waiting when **Games from the PC**
+  is turned off, or that address is changed, is dropped. When several wait, the newest one starts.
+* PC-launched games start with a clean config (`mods=00`) so hardcore attestation is unaffected: the global GSM, cheat,
+  image and pnach settings do not apply to them. The built-in per-title compatibility defaults do.
+* The game reads its disc only from the PC that started it, also after a dropped connection, so another UDPFS server on
+  the network cannot answer in its place. In Xerabora mode its telemetry goes to that PC too.
+* Boot file names longer than 12 characters (`SLUS_123.45` is 11, a folder counts) are refused.
 * Any active menu network query (`RA: check game support`, `Test PC link`, Game patches, Achievement browser)
   pauses the menu listener while it uses the shared UDP port and resumes it when done.
 * Every RA edition (full `RIPTOPL-RA`, modular `RIPTOPLITE-RA-N*`, and legacy `RIPTOPLITE-RA-<device>`)

@@ -22,6 +22,7 @@
 
 #include "main.h"
 #include "udpfs_core.h"
+#include "oplutils.h"
 
 /* One request at a time: the core owns one socket and one receive destination. The watchdog's
  * discovery takes the same lock, so it can never reset a session under an active read. */
@@ -138,6 +139,7 @@ void udpfs_fhi_cleanup(void)
 void udpfs_fhi_start(void)
 {
     M_DEBUG("UDPFS FHI over UDPRDMA (lazy connect)\n");
+    udpfs_core_set_server(udpfs_handle_server()); /* before any discovery: the handle is that server's */
     udpfs_fhi_try_connect();
     StartThread(g_tid, NULL);
 }
