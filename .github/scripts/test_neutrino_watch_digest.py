@@ -130,6 +130,21 @@ class NeutrinoArchiveNamingTests(unittest.TestCase):
         self.assertIn("ps2-neutrino-1.9.0-beta5.tar.gz", message)
         self.assertIn("tools/neutrino_archive.py", message)
 
+    def test_reuploaded_archive_does_not_hide_a_newer_unusable_release(self):
+        reuploaded = release("v1.9.0-beta4", "neutrino_v1.9.0-beta4.7z", published="2026-12-15T21:13:00Z",
+                             updated="2026-12-21T00:00:00Z")
+        renamed = release("v1.9.0-beta5", "ps2-neutrino-beta5.tar.gz", published="2026-12-20T00:00:00Z")
+        pick, _, newer = naming.select([renamed, reuploaded])
+        self.assertEqual(pick["tag"], "v1.9.0-beta4")
+        self.assertEqual([r["tag_name"] for r in newer], ["v1.9.0-beta5"])
+
+    def test_moving_latest_tag_is_newer_from_its_replaced_file(self):
+        latest = release("latest", "neutrino_v1.9.0-dev.7z", published="2025-06-01T00:00:00Z", updated="2026-12-21T00:00:00Z")
+        renamed = release("v1.9.0-beta5", "ps2-neutrino-beta5.tar.gz", published="2026-12-20T00:00:00Z")
+        pick, _, newer = naming.select([renamed, latest])
+        self.assertEqual(pick["tag"], "latest")
+        self.assertEqual(newer, [])
+
     def test_older_unusable_releases_are_not_reported(self):
         old = release("v1.0.0", "something-else.bin", published="2025-01-01T00:00:00Z")
         self.assertEqual(naming.select([BETA4, old])[2], [])

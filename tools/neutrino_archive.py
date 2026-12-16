@@ -78,8 +78,11 @@ def select(releases):
         # A moving tag (latest) can replace its file in place, so the file's own time counts too.
         when = max(release["published_at"], asset.get("updated_at") or "")
         if pick is None or when > pick["time"]:
+            # "Newer" is judged from the release's own publication. Only the moving tag counts a
+            # replaced file: re-uploading a versioned archive must not hide a release published since.
+            since = when if release["tag_name"] == "latest" else release["published_at"]
             pick = {"tag": release["tag_name"], "asset": asset["name"], "digest": asset.get("digest") or "",
-                    "time": when, "release_id": release.get("id")}
+                    "time": when, "since": since, "release_id": release.get("id")}
     problems = []
     if pick is None:
         problems.append("No published Neutrino release has an archive RiptOPL recognises; assets seen: "
@@ -88,7 +91,7 @@ def select(releases):
     if not DIGEST_RE.fullmatch(pick["digest"]):
         problems.append(f"GitHub gave no SHA-256 for {pick['asset']} ({pick['tag']}); refusing unverified bytes")
     newer = [r for r in published
-             if r.get("id") != pick["release_id"] and r["published_at"] > pick["time"] and usable_asset(r) is None]
+             if r.get("id") != pick["release_id"] and r["published_at"] > pick["since"] and usable_asset(r) is None]
     pick = {"tag": pick["tag"], "asset": pick["asset"], "sha256": pick["digest"].removeprefix("sha256:"), "time": pick["time"]}
     return pick, problems, newer
 
