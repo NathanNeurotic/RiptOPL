@@ -323,6 +323,7 @@ typedef long clock_t_;
 #define clock_t clock_t_
 struct sockaddr { int x; };
 struct sockaddr_in { int sin_family, sin_port; struct { u32 s_addr; } sin_addr; };
+struct PadHoldGuard { PadHoldGuard() {} ~PadHoldGuard() {} };
 #include "include/ranet.h"
 constexpr int RA_PORT = 18194, RA_RECV_MAX = 992, RA_MSG_DONTWAIT = 0x08, RA_MSG_PEEK = 0x01, RA_POLL_MS = 25, RA_WAIT_ROUNDS = 20, RA_WAIT_PAUSE_MS = 500;
 enum { RA_MODE_XERABORA, RA_MODE_CADUCEUS };

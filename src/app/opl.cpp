@@ -274,6 +274,7 @@ int gRAMode;
 int gRAHostIp[4];
 int gRAExperimentalCards;
 int gRANetPad;
+int gRAPcGames;
 int gRAFlush;
 #endif
 int gEnableArt;

@@ -86,12 +86,15 @@ public:
     /* The network gamepad's hello: the broadcast, then the configured host when one is set,
        both on port. Returns how many it filled (1 or 2). */
     static int helloTargets(struct sockaddr_in to[2], int port);
+    /* 1 if no explicit RA companion IP is set, or if ip (network byte order) matches it. */
+    static int hostMatchesExplicit(unsigned int ip);
+    /* 1 if an explicit RA companion IP is configured. */
+    static int hostIsExplicit();
 
 private:
     static constexpr int RA_TRY = 12;
     static constexpr int RA_TRY_LAUNCH = 6;
     static constexpr int RA_TRY_CHUNK = 60; // xeRAbora allows a longer wait once transfer begins
-    static int hostIsExplicit();
     void rememberPeer(unsigned int ip);
     /* Waits for a reply, resending the request. Returns the length or -1. */
     int ask(int sock, struct sockaddr_in *to, const char *req, char *out, int outmax, int attempts = RA_TRY);
@@ -141,11 +144,19 @@ int raNetXeraboraIdentify(const char *hash, const char *serial, unsigned int *ho
 int raNetHttpGet(unsigned int host, int port, const char *path, char *buf, int max, int *length);
 int raNetTcpRecv(int sock, void *aligned, int max);
 
-/* The network gamepad in the menu (xeRAbora 2.3.0, experimental): a listener that starts with the
-   loader when the setting is on and stops before a game, an IOP reset or a network teardown, and
-   the buttons it last heard in libpad order (0 once the PC has been quiet for half a second). */
+/* The network gamepad / PC-launch menu listener (xeRAbora 2.3.0 / 2.6.0): starts with the
+   loader when either setting is on and stops before a game, an IOP reset or a network teardown.
+   raNetPadMenuButtons returns the buttons last heard in libpad order (0 after 500 ms of silence). */
 void raNetPadMenuStart(void);
 void raNetPadMenuStop(void);
 unsigned int raNetPadMenuButtons(void);
+
+/* A launch from the PC ("RAL1 ..."), heard by the menu listener. Take copies the line and
+   returns 1 while one waits; Done drops it; Reply sends the answer to the PC; HostIP returns
+   the PC's IPv4 in network byte order (0 if none). */
+int raPcLaunchTake(char *line, int size);
+void raPcLaunchDone(void);
+void raPcLaunchReply(const char *text);
+unsigned int raPcLaunchHostIP(void);
 
 #endif

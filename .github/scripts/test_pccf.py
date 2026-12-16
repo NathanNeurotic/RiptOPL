@@ -49,10 +49,10 @@ launch = read('src/sources/bdmlaunch.cpp')
 assert 'FAKE_MODULE_FLAG_DEV9 | FAKE_MODULE_FLAG_ATAD;\n        sysLaunchLoaderElf(filename, "BDM_CF_MODE"' in launch
 assert 'BDM_TYPE_PCCF)\n        return 0;' in function(launch, 'int NeutrinoLauncher::tryLaunch(')
 assert '!discMode && !cfMode && size_mcemu_irx > 0' in system
-# CF shares the no-telemetry gate with the network block modes (sysModeHasNoRATelemetry).
-assert 'return !strcmp(mode_str, "BDM_CF_MODE") || sysModeIsNetBlock(mode_str);' in system
+# CF shares the no-telemetry gate with UDPBD (sysModeHasNoRATelemetry); UDPFS carries raudp_ms.
+assert 'return !strcmp(mode_str, "BDM_CF_MODE") || !strcmp(mode_str, "BDM_UDP_MODE");' in system
 assert 'sysModeHasNoRATelemetry(mode_str) ? 0 : host::launch().raWorkBytes(' in system
-assert '!sysModeHasNoRATelemetry(mode_str) && gRATelemetry' in system
+assert '!sysModeHasNoRATelemetry(mode_str) && raNeeded' in system
 probe = function(bdm, 'static void bdmLoadPccfModule(')
 request = function(bdm, 'void bdmRequestPccfProbe(')
 queue = function(bdm, 'static int bdmShouldQueueModuleLoad(')

@@ -19,7 +19,7 @@ for name in ('static void ra_identify(void)', 'static int ra_hex_run(const char 
     functions += source[start:source.index('\n}', start) + 2] + '\n'
 # The announcement runs once a second, beside the keepalive, and never from the Caduceus path alone.
 thread = source[source.index('static void ra_thread(void *arg)'):source.index('static int ra_hex_run(')]
-assert '#define RA_CTL_MAX 96' in source
+assert '#define RA_CTL_MAX 128' in source
 assert 'if (iter % RA_KEEPALIVE_TICKS == 0)\n            ra_identify();' in thread
 program = r'''
 #include <assert.h>
@@ -28,7 +28,8 @@ program = r'''
 #include <string.h>
 #include "modules/network/common/ra_snap.h"
 typedef uint32_t u32;
-#define RA_CTL_MAX 96
+#define RA_CTL_MAX 128
+static const char ra_version[] = "1.2.0-dbae059";
 static char ra_game_id[16], ra_game_hash[RA_HASH_LEN + 1], ra_game_proof[RA_ARG_PROOF_LEN + 1], sent[RA_CTL_MAX + 1], seen_host[32];
 static int ra_caduceus, sends, sent_len;
 static u32 ra_server_ip;
@@ -86,11 +87,11 @@ int main(void) {
     parse("192.168.1.5," HASH "," MODS PROOF);
     assert(!strcmp(seen_host, "192.168.1.5") && !strcmp(ra_game_hash, HASH) && !strcmp(ra_game_proof, MODS PROOF));
     sends = 0; ra_identify();
-    assert(sends == 1 && !strcmp(sent, "RAI1 SLUS_210.65 " HASH " " MODS " " PROOF));
+    assert(sends == 1 && !strcmp(sent, "RAI1 SLUS_210.65 " HASH " " MODS " " PROOF " 1.2.0-dbae059"));
     strcpy(ra_game_id, "SLUS_210.65XXXX"); sends = 0; ra_identify();
-    assert(sends == 1 && sent_len == 5 + 15 + 1 + RA_HASH_LEN + 1 + 2 + 1 + RA_HASH_LEN && sent_len <= RA_CTL_MAX);
+    assert(sends == 1 && sent_len == 5 + 15 + 1 + RA_HASH_LEN + 1 + 2 + 1 + RA_HASH_LEN + 1 + (int)strlen(ra_version) && sent_len <= RA_CTL_MAX);
     parse("192.168.1.5," HASH); assert(!ra_game_proof[0]); /* a later launch without a key keeps none */
-    puts("PASS: xeRAbora 2.5.0: a whole mods and proof ride as RAI1 <serial> <hash> <mods> <proof>");
+    puts("PASS: xeRAbora 2.6.0: a whole mods, proof and version ride as RAI1 <serial> <hash> <mods> <proof> <version>");
 
     parse("192.168.1.5," HASH); sends = 0;
     ra_caduceus = 1; ra_identify(); assert(!sends); ra_caduceus = 0;

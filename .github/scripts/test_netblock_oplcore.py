@@ -211,8 +211,9 @@ check('modules &= ~(CORE_IRX_ETH | CORE_IRX_DECI2);\n#ifdef TTY_UDP\n        mod
 check('SET_OPL_MOD_ID(OPL_MODULE_ID_SMAP_UDPBD)' in system and 'SET_OPL_MOD_ID(OPL_MODULE_ID_UDPFS_SMAP)' in system and
       'SET_OPL_MOD_ID(OPL_MODULE_ID_UDPFS_MINISTACK)' in system and 'SET_OPL_MOD_ID(OPL_MODULE_ID_UDPFS_BD)' in system,
       'system.cpp: the block chain modules are packed under their IDs')
-check('if (sysModeIsNetBlock(mode_str))\n        sprintf(config->g_ps2_ip, "%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);' in system,
-      'system.cpp: net-block modes hand the EE core the static PS2 IP')
+check('if (sysModeIsNetBlock(mode_str)) {' in system and
+      'sprintf(config->g_ps2_ip, "%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);' in system,
+      'system.cpp: net-block modes hand the EE core the active or static PS2 IP')
 check('cfMode ? 0 : host::launch().raWorkBytes(' not in system and 'if (sysModeHasNoRATelemetry(mode_str)) {' in system,
       'system.cpp: every RA gate goes through sysModeHasNoRATelemetry')
 

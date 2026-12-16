@@ -716,11 +716,11 @@ static int sysModeIsNetBlock(const char *mode_str)
 }
 
 #ifdef RETROACHIEVEMENTS
-// Modes whose game cannot stream RA telemetry: CF owns the bus, and on UDPBD/UDPFS the block driver owns
-// the NIC (raudp links against the SMB stack's SMAP, which cannot load beside it).
+// Modes whose game cannot stream RA telemetry: CF owns the bus, and UDPBD owns the NIC without
+// ministack. UDPFS (both file and block modes) carries raudp_ms over udpfs_ministack instead.
 static int sysModeHasNoRATelemetry(const char *mode_str)
 {
-    return !strcmp(mode_str, "BDM_CF_MODE") || sysModeIsNetBlock(mode_str);
+    return !strcmp(mode_str, "BDM_CF_MODE") || !strcmp(mode_str, "BDM_UDP_MODE");
 }
 
 #endif
@@ -831,20 +831,27 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
 
 #ifdef RETROACHIEVEMENTS
     /*
-      RetroAchievements telemetry leaves the console over the network whatever the
-      game was booted from, so the in-game SMAP + SMSTCPIP pair has to travel in
-      the module table even for a USB launch.
+      RetroAchievements telemetry (and the network gamepad, whose packets arrive
+      through raudp) leaves the console over the network whatever the game was
+      booted from, so the in-game SMAP + SMSTCPIP pair has to travel in the
+      module table even for a USB launch.
 
       DEVIATION from upstream, which sets this unconditionally. It is not free:
       the two modules cost roughly 57 KB of the module storage area
       (OPL_MOD_STORAGE, include/iosupport.h) and put SMAP on the NIC in every
-      game. Gated on the watch list, a RA build launching an untracked game
-      reserves and loads exactly what the default build does.
+      game. Gated on the watch list or an active network gamepad, a RA build
+      launching an untracked game without a net pad reserves and loads exactly
+      what the default build does.
 
       GetWatchCount() is authoritative here because the launch legs have already
       run sbLoadWatchList() by this point; no list means nothing to send.
     */
-    if (!sysModeHasNoRATelemetry(mode_str) && gRATelemetry && host::launch().raWatchCount() > 0)
+    int raNetPad = 0;
+#ifdef PADEMU
+    raNetPad = gEnablePadEmu && (gPadEmuSettings & 0xFF) == PADEMU_SOURCE_NET;
+#endif
+    const int raNeeded = (gRATelemetry && host::launch().raWatchCount() > 0) || raNetPad;
+    if (!sysModeHasNoRATelemetry(mode_str) && raNeeded)
         modules |= CORE_IRX_ETH;
 #endif
     // The network block driver owns the adapter in game; a second SMAP driver must never travel with it.
@@ -979,12 +986,15 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
     }
 
 #ifdef RETROACHIEVEMENTS
-    // RetroAchievements telemetry sender. Registered only alongside the network
-    // modules it imports from -- raudp links against SMAP's SMAPSendPacket, so
-    // shipping it without CORE_IRX_ETH would just fail to load with -200.
+    // RetroAchievements telemetry and network gamepad sender. Standard modes link
+    // raudp against SMAP's SMAPSendPacket (CORE_IRX_ETH); UDPFS modes share the
+    // NIC through udpfs_ministack, so they pack raudp_ms under the same module ID.
     if (modules & CORE_IRX_ETH) {
         irxptr_tab[modcount].info = size_raudp_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_RAUDP);
         irxptr_tab[modcount++].ptr = (void *)&raudp_irx;
+    } else if ((modules & (CORE_IRX_UDPFS | CORE_IRX_UDPFS_FILES)) && raNeeded) {
+        irxptr_tab[modcount].info = size_raudp_ms_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_RAUDP);
+        irxptr_tab[modcount++].ptr = (void *)&raudp_ms_irx;
     }
 #endif
 
@@ -1735,11 +1745,19 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 #endif
 
     sprintf(config->g_ps2_ip, "%u.%u.%u.%u", local_ip_address[0], local_ip_address[1], local_ip_address[2], local_ip_address[3]);
-    // The network block chain has no DHCP: it takes the static PS2 IP, the same ip= the menu passed it.
-    if (sysModeIsNetBlock(mode_str))
+    // The network block chain has no DHCP: when the menu ran without lwIP, fall back to the static
+    // PS2 IP/netmask/gateway (the same ip= the menu passed it). When lwIP did run (e.g. a PC-launched
+    // UDPFS game), preserve its active address including a DHCP lease for both ministack and raudp_ms.
+    if (sysModeIsNetBlock(mode_str) && (local_ip_address[0] | local_ip_address[1] | local_ip_address[2] | local_ip_address[3]) == 0)
         sprintf(config->g_ps2_ip, "%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
-    sprintf(config->g_ps2_netmask, "%u.%u.%u.%u", local_netmask[0], local_netmask[1], local_netmask[2], local_netmask[3]);
-    sprintf(config->g_ps2_gateway, "%u.%u.%u.%u", local_gateway[0], local_gateway[1], local_gateway[2], local_gateway[3]);
+    if (sysModeIsNetBlock(mode_str) && (local_netmask[0] | local_netmask[1] | local_netmask[2] | local_netmask[3]) == 0)
+        sprintf(config->g_ps2_netmask, "%d.%d.%d.%d", ps2_netmask[0], ps2_netmask[1], ps2_netmask[2], ps2_netmask[3]);
+    else
+        sprintf(config->g_ps2_netmask, "%u.%u.%u.%u", local_netmask[0], local_netmask[1], local_netmask[2], local_netmask[3]);
+    if (sysModeIsNetBlock(mode_str) && (local_gateway[0] | local_gateway[1] | local_gateway[2] | local_gateway[3]) == 0)
+        sprintf(config->g_ps2_gateway, "%d.%d.%d.%d", ps2_gateway[0], ps2_gateway[1], ps2_gateway[2], ps2_gateway[3]);
+    else
+        sprintf(config->g_ps2_gateway, "%u.%u.%u.%u", local_gateway[0], local_gateway[1], local_gateway[2], local_gateway[3]);
 
 
 #ifdef PADEMU

@@ -2181,6 +2181,7 @@ static int guiShowRAConfig(void)
     diaSetInt(diaRAConfig, NETCFG_RA_EXPERIMENTAL_CARDS, gRAExperimentalCards);
     diaSetEnabled(diaRAConfig, NETCFG_RA_EXPERIMENTAL_CARDS, gRATelemetry);
     diaSetInt(diaRAConfig, NETCFG_RA_NETPAD, gRANetPad);
+    diaSetInt(diaRAConfig, NETCFG_RA_PCGAMES, gRAPcGames);
     diaSetInt(diaRAConfig, NETCFG_RA_FLUSH, gRAFlush);
 
     gSettingsShell.beginDialog(diaRAConfig);
@@ -2198,6 +2199,7 @@ static int guiShowRAConfig(void)
         diaGetInt(diaRAConfig, NETCFG_RA_BADGE_SUFFIX, &gRABadgeSuffix);
         diaGetInt(diaRAConfig, NETCFG_RA_EXPERIMENTAL_CARDS, &gRAExperimentalCards);
         diaGetInt(diaRAConfig, NETCFG_RA_NETPAD, &gRANetPad);
+        diaGetInt(diaRAConfig, NETCFG_RA_PCGAMES, &gRAPcGames);
         diaGetInt(diaRAConfig, NETCFG_RA_FLUSH, &gRAFlush);
         gRABadgeSuffix = (gRABadgeSuffix == 1);
         // Badges are resolved on the I/O thread when rows are built: rebuild every list (HTTP and
@@ -2206,8 +2208,8 @@ static int guiShowRAConfig(void)
             guiRefreshCfgTitles();
         // A changed client or address invalidates the peer a previous menu query verified.
         raNetForgetPeer();
-        // The menu's network gamepad listener follows the switch at once.
-        if (gRANetPad)
+        // The menu listener follows either switch (network gamepad or PC games) at once.
+        if (gRANetPad || gRAPcGames)
             raNetPadMenuStart();
         else
             raNetPadMenuStop();

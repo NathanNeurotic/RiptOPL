@@ -33,6 +33,7 @@ typedef uint8_t u8;
 typedef uint32_t u32;
 #define LOG(...) ((void)0)
 enum { NET_PROTO_OFF, NET_PROTO_SMB, NET_PROTO_UDPFS, NET_PROTO_UDPFSBD, NET_PROTO_UDPBD };
+enum { NET_BOOT_UDPBD, NET_BOOT_UDPFS };
 enum { RA_MODE_XERABORA, RA_MODE_CADUCEUS };
 enum { _STR_RA_SUPPORTED, _STR_RA_ACHIEVEMENTS_FULL, _STR_RA_ACHIEVEMENTS, _STR_RA_WL_NOT_SAVED,
        _STR_RA_NO_LINK_UNTRACKED, _STR_CAD_UNTRACKED, _STR_RA_NET_BUSY, _STR_RA_UDPFS_LOAD_FIRST,
@@ -49,8 +50,9 @@ static const char *_l(int id)
 }
 static int gNetworkProtocol, gRAMode, gRATelemetry = 1, ps2_ip_use_dhcp;
 static int gRAHostIp[4], pc_ip[4], ps2_ip[4] = {192, 168, 1, 10};
-static int udpbdLoaded, udpfsLoaded, ethInits, warnings, lastWarning = -1, watchCount, cleared;
+static int udpbdLoaded, udpfsLoaded, bdmNetProto = NET_BOOT_UDPBD, ethInits, warnings, lastWarning = -1, watchCount, cleared;
 static int bdmIsUDPBDLoaded() { return udpbdLoaded; }
+static int bdmGetLoadedNetProtocol() { return bdmNetProto; }
 static int udpfsGetModulesLoaded() { return udpfsLoaded; }
 static void raHashStep(const char *) {}
 static int raVcdWatchGuardStore(const char *, const char *, const char *) { return 0; }
@@ -67,8 +69,8 @@ static int ethGetDHCPStatus() { return dhcpState; }
 #define NETMAN_NETIF_ETH_LINK_STATE_UP 1
 static int linkState = 1;
 static int NetManIoctl(int, void *, int, void *, int) { return linkState; }
-/* The menu's network gamepad: its thread never starts here (gRANetPad is 0). */
-static int gRANetPad, netLoaded = 1;
+/* The menu's network gamepad and PC game launch listener. */
+static int gRANetPad, gRAPcGames, netLoaded = 1;
 static int netGetModulesLoaded() { return netLoaded; }
 static int netGetTcpipReady() { return tcpipReady; }
 static int netGetLinkUp() { return 0; }
@@ -226,7 +228,8 @@ static void reset()
     sent.clear(); pending.clear(); respond = xerabora; serverIp = PC;
     gRAMode = RA_MODE_XERABORA; memset(gRAHostIp, 0, sizeof(gRAHostIp));
     pc_ip[0] = 192; pc_ip[1] = 168; pc_ip[2] = 1; pc_ip[3] = 20;
-    gNetworkProtocol = NET_PROTO_SMB; udpbdLoaded = udpfsLoaded = 0; mstackVersion = -19; mstackGetIp = 4;
+    gNetworkProtocol = NET_PROTO_SMB; udpbdLoaded = udpfsLoaded = 0; bdmNetProto = NET_BOOT_UDPBD; mstackVersion = -19; mstackGetIp = 4;
+    gRANetPad = gRAPcGames = 0;
     sockets = closed = bindFails = ethInits = devctls = opens = written = unlinked = writeShort = 0;
     warnings = cleared = 0; lastWarning = -1; watchCount = 0; linkState = 1;
     tcpipReady = ethInitMakesReady = 1; ethInitResult = 0;
@@ -309,7 +312,12 @@ int main()
     reset(); watchCount = 1; tcpipReady = ethInitMakesReady = 0; ethInitResult = -1;
     client.launchNetworkUp();
     assert(cleared == 1 && sockets == 0 && ethInits == 1 && sent.empty());
+    /* UDPFS leaves the watch list armed for raudp_ms; UDPBD still clears it. */
     reset(); watchCount = 1; udpfsLoaded = 1; client.launchNetworkUp();
+    assert(cleared == 0 && watchCount == 1 && sent.empty());
+    reset(); watchCount = 1; udpbdLoaded = 1; bdmNetProto = NET_BOOT_UDPFS; client.launchNetworkUp();
+    assert(cleared == 0 && watchCount == 1 && sent.empty());
+    reset(); watchCount = 1; udpbdLoaded = 1; bdmNetProto = NET_BOOT_UDPBD; client.launchNetworkUp();
     assert(cleared == 1 && sent.empty());
     reset(); watchCount = 1; gRAMode = RA_MODE_CADUCEUS; respond = offline; client.launchNetworkUp();
     assert(cleared == 1 && lastWarning == 1 && client.peerIP() == 0);
@@ -416,7 +424,41 @@ int main()
     gPadNetUp = 0; padMenuUp();
     assert(ethInits == 1 && gPadNetUp == 0);
 
-    puts("PASS: RA menu link: verified peers, explicit host, Caduceus session, mstack:, NIC reservation, launch and link test");
+    /* PC game launch listener (RAL1/RAL2) and PadHoldGuard pause/resume. */
+    reset();
+    gRAPcGames = 1;
+    {
+        /* Simulate RAL1 queued by listener when gRAPcGames is enabled. */
+        gLaunchReady = 0;
+        gLaunchPcIp = 0;
+        gReplyReady = 0;
+        assert(raPcLaunchTake(info, sizeof(info)) == 0);
+        strcpy(gLaunchLine, "RAL1 5 1234 0 dvd SLUS_210.65 -");
+        gLaunchPcIp = PC;
+        gLaunchReady = 1;
+        assert(raPcLaunchTake(info, sizeof(info)) == 1);
+        assert(!strcmp(info, "RAL1 5 1234 0 dvd SLUS_210.65 -") && raPcLaunchHostIP() == PC);
+        raPcLaunchDone();
+        assert(gLaunchReady == 0 && raPcLaunchTake(info, sizeof(info)) == 0);
+        /* raPcLaunchReply stages the reply line for the listener thread. */
+        gPadStop = 1; /* no background thread to clear gReplyReady in this unit harness */
+        raPcLaunchReply("RAL2 SLUS_210.65 OK");
+        assert(gReplyReady == 1 && !strcmp(gReply, "RAL2 SLUS_210.65 OK"));
+        gPadStop = 0;
+        gReplyReady = 0;
+        /* PadHoldGuard pauses and restores gPadHold cleanly when listener thread is active. */
+        gPadThread = 10;
+        gPadHeld = 1;
+        assert(gPadHold == 0);
+        {
+            PadHoldGuard hold;
+            assert(gPadHold == 1);
+        }
+        assert(gPadHold == 0);
+        gPadThread = -1;
+    }
+
+    puts("PASS: RA menu link: verified peers, explicit host, Caduceus session, mstack:, NIC reservation, launch, RAL1/RAL2 and link test");
     return 0;
 }
 '''
