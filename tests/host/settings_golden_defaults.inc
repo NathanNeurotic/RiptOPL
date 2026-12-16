@@ -117,6 +117,7 @@ CHECK(gAppHandoffPath == (0));
 CHECK(gExitMenu == (0));
 CHECK(gClockZone == (CLOCK_ZONE_CONSOLE));
 CHECK(gClockSummer == (0));
+CHECK(gClockSync == (0));
 CHECK(gShowClock == (0));
 CHECK(gCrtFilter == (0));
 CHECK(gShowTemperature == (0));

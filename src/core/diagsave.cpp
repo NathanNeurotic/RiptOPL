@@ -278,7 +278,7 @@ int diagSaveReport(const char *dir, char *path, int pathSize, int (*writeSummary
         diagSaveErr = errno != 0 ? errno : EIO;
     }
     errno = 0;
-    if (close(fd) != 0) {
+    if (close(fd) < 0) { // success is the IOP's descriptor, not 0
         if (ok) {
             diagSaveStage = "close";
             diagSaveErr = errno != 0 ? errno : EIO;
@@ -291,7 +291,7 @@ int diagSaveReport(const char *dir, char *path, int pathSize, int (*writeSummary
             int rfd = open(openPath, O_WRONLY | O_CREAT | O_TRUNC, 0666);
             if (rfd >= 0) {
                 int rok = diagWriteAll(rfd, backup, backupLen);
-                if (close(rfd) != 0 || !rok)
+                if (close(rfd) < 0 || !rok)
                     unlink(openPath);
             }
         } else if (!hadExisting) {

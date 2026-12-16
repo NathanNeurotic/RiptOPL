@@ -271,7 +271,14 @@ typedef struct { u32 type, offset; void *vaddr; u32 paddr, filesz, memsz, flags,
 #define ELFLDR_ELF_MAGIC 0x464c457f
 #define ELFLDR_PT_LOAD 1
 static unsigned char elfldr_irx[sizeof(elfldr_header_t)] __attribute__((aligned(8)));
-static int gLaunchDiag, probeFailures, execCalls, wipeCalls;
+static int gLaunchDiag, gArtAbandoned, probeFailures, execCalls, wipeCalls;
+enum {
+    LAUNCH_MARK_LOADER = 1,
+    LAUNCH_MARK_EECORE_COPY = 2,
+    LAUNCH_MARK_RPC_EXIT = 3,
+    LAUNCH_MARK_EXEC = 4,
+};
+static void sysLaunchMark(unsigned int bgr) { (void)bgr; }
 static int capturedArgc;
 static char captured[6][256];
 static u32 _lw(u32 address) { return *(u32 *)address; }
@@ -299,7 +306,7 @@ static void resetParent(void) {
     elfldr_header_t *eh = (elfldr_header_t *)elfldr_irx;
     memset(elfldr_irx, 0, sizeof(elfldr_irx));
     eh->ident[0] = 0x7f; eh->ident[1] = 'E'; eh->ident[2] = 'L'; eh->ident[3] = 'F';
-    probeFailures = execCalls = wipeCalls = capturedArgc = 0;
+    gArtAbandoned = probeFailures = execCalls = wipeCalls = capturedArgc = 0;
 }
 int main(void) {
     char *args[] = {(char *)"mc0:/BOOT/BOOT.ELF"};
@@ -350,6 +357,13 @@ int main(void) {
     resetParent();
     assert(sysLoadELFCommon("pfs0:/APPS/TEST.ELF", "", 1, hddArgs, 0, 1, NULL) == 0);
     assert(capturedArgc == 4 && !strcmp(captured[0], "pfs0:") && !strcmp(captured[2], "-la=H") && !strcmp(captured[3], "-rlopt=1"));
+
+    /* Abandoned art worker: skip probeTarget (EE fileXio RPC may be locked) and still ExecPS2 into elfldr. */
+    resetParent();
+    gArtAbandoned = 1;
+    probeFailures = 1;
+    assert(sysLoadELFCommon("mc0:/BOOT/BOOT.ELF", "", 1, args, SYS_LOAD_ELF_RESET_ROM0_MC, 0, NULL) == 0);
+    assert(execCalls == 1 && wipeCalls == 1);
 }
 '''
 with tempfile.TemporaryDirectory(prefix="exit-boot-parent-") as tmp:

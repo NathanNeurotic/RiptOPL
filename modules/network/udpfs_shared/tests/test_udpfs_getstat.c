@@ -10,6 +10,7 @@
  *   - on the second kind the stat comes from OPEN_REPLY, and the handle is closed again;
  *   - a folder that the server will not open as a file is opened as a folder;
  *   - a missing path reports the server's own error and leaves no handle open.
+ * Also: udpfs_core_server_ip() keeps the server's address when another PS2 looks for a server.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,6 +29,9 @@ static int file_open_refuses_folders;
 static uint8_t requests[16];
 static int request_count, open_handles;
 static void *rx_buffer;
+
+static uint32_t peer_ip; /* the transport's: every DISCOVERY and INFORM received sets it */
+static int connected = 1;
 
 static int failures;
 
@@ -56,11 +60,11 @@ int udprdma_discover(udprdma_socket_t *socket, uint32_t timeout_ms)
     (void)timeout_ms;
     return UDPRDMA_OK;
 }
-int udprdma_is_connected(udprdma_socket_t *socket) { return socket != NULL; }
+int udprdma_is_connected(udprdma_socket_t *socket) { return socket != NULL && connected; }
 uint32_t udprdma_get_peer_ip(udprdma_socket_t *socket)
 {
     (void)socket;
-    return 0;
+    return peer_ip;
 }
 void udprdma_set_rx_buffer(udprdma_socket_t *socket, void *buffer, uint32_t size)
 {
@@ -164,7 +168,15 @@ int main(void)
 {
     iox_stat_t st;
 
+    check("no server address before the first connection", udpfs_core_server_ip() == 0);
+    peer_ip = 0x0A0D18C8; /* 10.13.24.200 answers */
     udpfs_core_init();
+    check("server address after connecting", udpfs_core_server_ip() == 0x0A0D18C8);
+    peer_ip = 0x0A0D1824; /* a DISCOVERY from another PS2, 10.13.24.36 */
+    check("another PS2 looking for a server is not the server", udpfs_core_server_ip() == 0x0A0D18C8);
+    connected = 0;
+    check("no server address while disconnected", udpfs_core_server_ip() == 0);
+    connected = 1;
 
     /* A server that stats any path: one request, and it is never an OPEN. */
     stat_only_open = 0;

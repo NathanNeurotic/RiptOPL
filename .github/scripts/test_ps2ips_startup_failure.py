@@ -67,7 +67,7 @@ run("cpp", r'''
 #include <cstddef>
 #include <initializer_list>
 #define LOG(...) ((void)0)
-enum { NET_PROTO_SMB=1, NET_PROTO_HTTP=2, ERROR_ETH_MODULE_NETIF_FAILURE=3 };
+enum { NET_PROTO_OFF=0, NET_PROTO_SMB=1, NET_PROTO_HTTP=2, ERROR_ETH_MODULE_NETIF_FAILURE=3 };
 static int gNetworkStartup, dev9 = 1, netman_result, bind_result, bind_calls, http_ready, udp;
 static int netman_irx, smsutils_irx, smap_irx, ps2ip_irx, ps2ips_irx, httpclient_irx;
 static int size_netman_irx=1, size_smsutils_irx=1, size_smap_irx=1, size_ps2ip_irx=1, size_ps2ips_irx=1, size_httpclient_irx=1;

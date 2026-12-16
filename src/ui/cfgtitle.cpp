@@ -386,7 +386,7 @@ public:
         }
         int result = closedir(dir_);
         dir_ = nullptr;
-        if (result != 0 || !ended)
+        if (result < 0 || !ended) // success is the IOP's descriptor, not 0
             return true; // partial listing: every row probes its CFG directly
         if (nameCount_ > 1)
             qsort(names_, nameCount_, sizeof(*names_), compareKeys);

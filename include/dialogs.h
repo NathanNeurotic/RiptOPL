@@ -362,6 +362,8 @@ enum UI_ITEMS {
     DATETIME_ZONE, // Time Zone: Console, then guiClockZones
     DATETIME_SUMMER_LBL,
     DATETIME_SUMMER,
+    DATETIME_AUTO_LBL,
+    DATETIME_AUTO, // Set at Startup
 
 #ifdef PADEMU
     PADEMU_GLOBAL_BUTTON,

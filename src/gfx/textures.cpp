@@ -631,20 +631,38 @@ static int texStageExternalFileIntoMemory(int fd, void **buffer, u32 *stagedSize
     if (buffer == NULL || stagedSize == NULL)
         return ERR_FILE_IO;
 
-    // FAST PATH -- what official OPL does, and what the loop below cannot do on MMCE. If the device
-    // can report a size, take it: allocate exactly that and read it in ONE call. The chunked loop
-    // costs several read() round trips per cover plus a realloc-and-copy every time the doubling
-    // buffer grows, and on USB those round trips are the expensive part. shortReadIsEof marks the
-    // MMCE arm, whose driver does not support SEEK_END (returning <= 0) -- it keeps the loop, which
-    // is the reason the loop exists at all. Any device that answers the seek gets the cheap path,
-    // and one that answers with something implausible falls through to the loop untouched.
+    // FAST PATH -- if the device reports a plausible size, allocate the exact buffer once (avoiding
+    // realloc-and-copy growth) and read in 64 KB aligned chunks so texLoadAbortRequested() can cancel
+    // large or slow USB transfers between chunks instead of pinning fileXio through a whole-file RPC.
+    // Standard covers <= 64 KB still finish in one read(). shortReadIsEof marks the MMCE arm, whose
+    // driver does not support SEEK_END (returning <= 0) -- it keeps the growing loop below.
     if (!shortReadIsEof) {
         int size = lseek(fd, 0, SEEK_END);
         if (lseek(fd, 0, SEEK_SET) == 0 && size > 0 && size <= TEX_STAGE_MAX_SIZE) {
             fileBuffer = static_cast<unsigned char *>(memalign(64, size));
             if (fileBuffer != NULL) {
-                int got = read(fd, fileBuffer, size);
-                if (got == size) {
+                int staged = 0;
+                int failed = 0;
+                while (staged < size) {
+                    if (texLoadAbortRequested()) {
+                        free(fileBuffer);
+                        return ERR_LOAD_ABORTED;
+                    }
+                    int want = size - staged;
+                    if (want > TEX_MMCE_STAGE_READ_SIZE)
+                        want = TEX_MMCE_STAGE_READ_SIZE;
+                    int got = read(fd, fileBuffer + staged, want);
+                    if (got <= 0) {
+                        failed = 1;
+                        break;
+                    }
+                    staged += got;
+                }
+                if (!failed && staged == size) {
+                    if (texLoadAbortRequested()) {
+                        free(fileBuffer);
+                        return ERR_LOAD_ABORTED;
+                    }
                     *buffer = fileBuffer;
                     *stagedSize = (u32)size;
                     return 0;

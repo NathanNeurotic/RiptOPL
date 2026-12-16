@@ -44,7 +44,7 @@ static DIR folder;
     assert(path[strlen(path) - 1] != '/');
     return there && !down ? &folder : NULL;
 }
-[[maybe_unused]] static int closedir(DIR *dir) { assert(dir == &folder); return 0; }
+[[maybe_unused]] static int closedir(DIR *dir) { assert(dir == &folder); return 2; } /* the console's success is a descriptor, not 0 */
 ''' + helper + r'''
 static int selections(const char *cfgDir, int times)
 {

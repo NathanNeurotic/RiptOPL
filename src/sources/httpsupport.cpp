@@ -849,6 +849,7 @@ void HttpSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     if (configGetStrCopy(configSet, CONFIG_ITEM_ALTSTARTUP, filename, sizeof(filename)) == 0)
         snprintf(filename, sizeof(filename), "%s", startup);
 
+    sysAddHistoryRecord(filename);
     mmceSendGameID(startup, NULL, 0);
     host::app().deinit(NO_EXCEPTION, HTTP_MODE); // frees the catalog -- everything above is a copy
 

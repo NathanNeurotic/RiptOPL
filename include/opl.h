@@ -94,10 +94,11 @@ void deinitTerminal(int exception, int modeSelected);
 // External-loader handoff: deinit that can spare a SECOND mode's mounts (for a cross-device
 // Neutrino/POPSTARTER ELF) until sysLoadELFKeepIOP has opened the child.
 void deinitEx(int exception, int modeSelected, int modeSelected2);
-extern int gDeinitTerminal; // ALL/NONE device-cleanup policy; visual transition intent is separate.
-extern int gArtAbandoned;   // 1 when cacheEnd() could NOT join the art worker: a thread is still inside a
-                            // device read while teardown proceeds. hddCleanUp skips its unmount and
-                            // PDIOC_CLOSEALL when set -- see the comment there.
+extern int gDeinitTerminal;         // ALL/NONE device-cleanup policy; visual transition intent is separate.
+extern int gArtAbandoned;           // 1 when cacheEnd() could NOT join the art worker: a thread is still inside a
+                                    // device read while teardown proceeds. hddCleanUp skips its unmount and
+                                    // PDIOC_CLOSEALL when set -- see the comment there.
+extern volatile int gArtWorkerBusy; // 1 while the art worker is executing cacheLoadImage() (may hold fileXio)
 // Enqueue a deferred list rebuild for every enabled page that has a list ring (libViewMarkAllDirty is
 // side-effect-free by design; runtime view changes must explicitly queue the rebuilds).
 void oplQueueLibraryDeviceUpdates(void);
@@ -255,6 +256,7 @@ extern int gExitMenu;
 #define CLOCK_ZONE_CONSOLE 0x7FFF
 extern int gClockZone;
 extern int gClockSummer;
+extern int gClockSync;       // Date and Time > Set at Startup: set the clock from the Internet once per start; default off
 extern int gCrtFilter;       // Interface > CRT Filter: scanlines over the menu only (never games); default off
 #define SHOW_CLOCK_SECONDS 2 // gShowClock: 0 off, 1 on, 2 on with seconds
 extern int gShowTemperature; // Interface > Console Temperature: TemperatureText and the Start menu; default off

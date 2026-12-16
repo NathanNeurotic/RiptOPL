@@ -7,13 +7,14 @@
   that is already right (ratls_ps2.cpp, RATLS_MIN_YEAR). A Date header is good to the second, which
   is all the console clock keeps.
 
-  Runs only when asked, never at boot. Every wait is bounded: link and DHCP 30 s each (netsupport),
-  then about 8 s per server.
+  Runs when asked, or once per start in the background (clocksync.cpp, off by default). Every wait is
+  bounded: link and DHCP 30 s each (netsupport), then about 8 s per server.
 */
 
 #include "include/nettime.h"
 #include "include/opl.h"          /* gNetworkProtocol */
-#include "include/ethsupport.h"   /* ethLoadInitModules, ethGetNetConfig */
+#include "include/netsupport.h"   /* netLoadInitModules */
+#include "include/ethsupport.h"   /* ethApplyConfig, ethGetNetConfig */
 #include "include/bdmsupport.h"   /* bdmIsUDPBDLoaded */
 #include "include/udpfssupport.h" /* udpfsGetModulesLoaded */
 #include "modules/network/ps2ips/ps2ipc_client.h"
@@ -203,6 +204,19 @@ static int netTimeAsk(const char *host, int t[6])
     return ok;
 }
 
+/* In the order they are asked. */
+static const char *const netTimeHosts[] = {"github.com", "www.google.com"};
+
+int netTimeAskServers(int t[6], const volatile int *stop)
+{
+    for (int i = 0; i < (int)(sizeof(netTimeHosts) / sizeof(netTimeHosts[0])) && !*stop; i++) {
+        const int r = netTimeAsk(netTimeHosts[i], t);
+        if (r > 0 || (r < 0 && i == 0))
+            return r;
+    }
+    return 0;
+}
+
 int netTimeNicBusy(void)
 {
     return bdmIsUDPBDLoaded() || udpfsGetModulesLoaded() || gNetworkProtocol == NET_PROTO_UDPFS ||
@@ -241,17 +255,15 @@ int netTimeUseDhcp(void)
 
 int netTimeFetch(int t[6])
 {
-    static const char *const hosts[] = {"github.com", "www.google.com"};
     u8 ip[4], mask[4], gw[4];
     int i;
 
     if (netTimeNicBusy())
         return NETTIME_ERR_NETBUSY;
-    /* Load the network modules if needed and apply the saved settings every time. Modules loaded
-       by another path (Check for Updates) keep ps2ip's start-up 192.168.0.80 with no DNS server,
-       which a non-zero address check cannot tell from a real lease. Applying unchanged settings
-       is a no-op (netsupport applyIpConfig). */
-    if (ethLoadInitModules() != 0)
+    /* Load the network modules for no games-list protocol if needed, and apply the saved settings
+       every time. Leaving the stack unclaimed keeps Save Settings from offering a restart while
+       Connectivity is off. Applying unchanged settings is a no-op (netsupport applyIpConfig). */
+    if (netLoadInitModules(NET_PROTO_OFF) != 0)
         return NETTIME_ERR_NETWORK;
     if (netTimeDhcp && !ps2_ip_use_dhcp && gNetworkStartup != 0)
         netTimeUseDhcp(); /* the fixed address reached no DNS server earlier in this session */
@@ -264,8 +276,8 @@ int netTimeFetch(int t[6])
         return NETTIME_ERR_NETWORK;
     int looked_up = 0; /* a name that resolved: the network reaches a DNS server */
     for (int pass = 0;; pass++) {
-        for (i = 0; i < (int)(sizeof(hosts) / sizeof(hosts[0])); i++) {
-            int r = netTimeAsk(hosts[i], t);
+        for (i = 0; i < (int)(sizeof(netTimeHosts) / sizeof(netTimeHosts[0])); i++) {
+            int r = netTimeAsk(netTimeHosts[i], t);
             if (r > 0)
                 return NETTIME_OK;
             looked_up |= r == 0;

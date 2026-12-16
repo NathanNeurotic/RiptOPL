@@ -7,14 +7,19 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 source = (root / "src/sources/bdmsupport.cpp").read_text(encoding="utf-8")
-start = source.index("    static int mx4sioSecondProbeDone = 0;")
+start = source.index("    // MX4SIO initial discovery")
 end = source.index("    // Recheck late iLink roots", start)
 probe = source[start:end]
+reset_fn = source[source.index("void bdmIopWasReset(void)"):]
+reset_fn = reset_fn[:reset_fn.index("\n}") + 2]
+clear_stmt = "moduleLoadFirstPassDone = udpbdSecondProbeDone = mx4sioSecondProbeDone = usbSecondProbeDone = ilinkProbeDone = 0;"
+assert clear_stmt in reset_fn, "bdmIopWasReset must clear all five discovery latches to 0"
 program = r"""
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 static int gEnableMX4SIO, mx4sioModLoaded, iUSBModLoaded, bdmAutoLaunch;
+static int mx4sioSecondProbeDone, usbSecondProbeDone;
 static int slept_us, refreshes, scans, ready, usb_ready_at, opens, closes;
 #define BDM_TYPE_SDC 1
 static int bdmGetDeviceRootByType(int type, char *root, unsigned int size) {

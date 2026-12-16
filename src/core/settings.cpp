@@ -193,6 +193,7 @@ constexpr Setting kSettings[] = {
     intSetting(CONFIG_OPL_EXIT_MENU, &gExitMenu, EXIT_MENU_CONSOLE), // as before the setting existed
     intSetting(CONFIG_OPL_CLOCK_ZONE, &gClockZone, CLOCK_ZONE_CONSOLE), // the console's own zone, as before the setting existed
     intSetting(CONFIG_OPL_CLOCK_SUMMER, &gClockSummer, 0),
+    intSetting(CONFIG_OPL_CLOCK_SYNC, &gClockSync, 0),
     intSetting(CONFIG_OPL_SHOW_CLOCK, &gShowClock, 0),
     intSetting(CONFIG_OPL_CRT_FILTER, &gCrtFilter, 0),
     intSetting(CONFIG_OPL_SHOW_TEMPERATURE, &gShowTemperature, 0), // Off // Off: the menu as before

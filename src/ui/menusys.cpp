@@ -3498,6 +3498,8 @@ void menuHandleInputMenu()
 // talks to the memory-card bus that also carries the pad. master's predicate.
 constexpr int MENU_APP_CONFIG_IDLE_FRAMES = 1;
 constexpr int MENU_MMCE_CONFIG_IDLE_FRAMES = 3;
+constexpr int MENU_BROWSE_CONFIG_IDLE_FRAMES = 15;
+constexpr int MENU_BROWSE_CONFIG_BGM_FALLBACK_FRAMES = 90;
 
 static int menuCanRequestItemConfig(item_list_t *list)
 {
@@ -3549,17 +3551,24 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
     // three draw functions that consume the config argument. It is per-FAMILY, so the info screen
     // still loads what it needs the moment it is shown.
     // SaveIcon reads the row's VMC names from that config too -- but only while 3D Save Icons is on.
-    const bool saveIconOnlyCfg = !elems->needsItemConfig && elems->needsSaveIconConfig && gEnableSaveIcons;
+    const bool listCfgTextShown = thmListCfgTextShown(gListCfgText, gTheme->hideListCfgText);
+    const bool wantsItemConfig = elems->needsItemConfig || (elems->needsCfgTextConfig && (info || listCfgTextShown));
+    const bool saveIconOnlyCfg = !wantsItemConfig && elems->needsSaveIconConfig && gEnableSaveIcons;
+    const bool bgmAllowsCfg = bgmDiscretionaryIoAllowed() ||
+                              guiInactiveFrames >= MENU_BROWSE_CONFIG_BGM_FALLBACK_FRAMES;
+    const bool browseCfgReady = info || (guiInactiveFrames >= MENU_BROWSE_CONFIG_IDLE_FRAMES &&
+                                         !cacheHasPendingArt() && bgmAllowsCfg);
     const bool infoWorkerCoversRow = info && infoSizeWorkerPending && list != NULL &&
         selected_item != NULL && selected_item->item != NULL && selected_item->item->current != NULL &&
         infoSizeRequestList == list && infoSizeRequestId == selected_item->item->current->item.id;
-    if ((elems->needsItemConfig || (elems->needsSaveIconConfig && gEnableSaveIcons)) && menuCanRequestItemConfig(list) &&
-        !infoWorkerCoversRow && (!saveIconOnlyCfg || (guiInactiveFrames >= 30 && !cacheHasPendingArt())))
+    if ((wantsItemConfig || (elems->needsSaveIconConfig && gEnableSaveIcons)) && menuCanRequestItemConfig(list) &&
+        !infoWorkerCoversRow &&
+        (saveIconOnlyCfg ? (guiInactiveFrames >= 30 && !cacheHasPendingArt()) : browseCfgReady))
         _menuRequestConfig();
 
     // The selected CFG may be keyed by disc ID even when art is set to filename-only
     // or the theme has no art. Use the same one-slot request as the highlighted cover.
-    if (elems->needsItemConfig && list != NULL && list->mode != FAV_MODE &&
+    if (wantsItemConfig && browseCfgReady && list != NULL && list->mode != FAV_MODE &&
         guiInactiveFrames >= list->delay && menuSelectedRowView(list) == LIB_VIEW_PS1 &&
         selected_item->item->current != NULL) {
         const int id = selected_item->item->current->item.id;

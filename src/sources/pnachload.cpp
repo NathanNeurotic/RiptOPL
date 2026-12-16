@@ -18,7 +18,7 @@
 #include "include/ioman.h"
 #include "include/pnach.h"
 #include "include/pnachload.h"
-#include "include/ps2sdkapi_compat.h"
+#include "include/seek64.h"
 #include "include/tar.h"
 
 constexpr uint32_t PNACH_ISO_SECTOR = 2048u;
@@ -82,7 +82,7 @@ static int pnachDirExists(const char *base)
 
 static int pnachReadExact(int fd, long long off, void *buf, size_t len)
 {
-    if (lseek64(fd, off, SEEK_SET) < 0)
+    if (seekAny64(fd, off, SEEK_SET) < 0)
         return -1;
     uint8_t *dst = static_cast<uint8_t *>(buf);
     size_t done = 0;
@@ -304,7 +304,7 @@ static char *pnachReadLooseFile(const char *baseDir, const char *filename, size_
     if (fd < 0)
         return NULL;
 
-    s64 sz = lseek64(fd, 0, SEEK_END);
+    s64 sz = seekAny64(fd, 0, SEEK_END); // the file can be on a memory card
     if (sz <= 0 || (u64)sz > PNACH_MAX_FILE_BYTES) {
         close(fd);
         return NULL;

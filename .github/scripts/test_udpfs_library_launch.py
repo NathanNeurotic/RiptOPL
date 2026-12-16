@@ -250,6 +250,12 @@ static int vcdResolvePopstarter(const char *root, char *elf, int size) {
 static void vcdDescribePopstarterLookup(const char*, char *elf, int size) { snprintf(elf, size, "missing"); }
 static int vcdInstallPopstarterMc(const char *root) { assert(!strcmp(root, udpfsPrefix)); events.push_back(2); return 0; }
 static int vcdInstallPopsUdpfsNet(const char *pops) { assert(!strcmp(pops, "udpfs:/POPS/")); ++configs; return configError; }
+static int ps2_ip[4], ps2_netmask[4], ps2_gateway[4], netStops;
+static void udpfsConnectedServer(int ip[4]) { ip[0] = 10; ip[1] = 13; ip[2] = 24; ip[3] = 200; }
+static int vcdConfirmPopsUdpfsNet(const int ip[4], const int mask[4], const int gateway[4], const int server[4]) {
+    assert(ip == ps2_ip && mask == ps2_netmask && gateway == ps2_gateway);
+    assert(server[0] == 10 && server[1] == 13 && server[2] == 24 && server[3] == 200); events.push_back(3); return !netStops;
+}
 static int vcdEquipBdmaFromPops(const char *pops, int mode, char*, int) {
     assert(!strcmp(pops, "udpfs:/POPS/")); ++equips; if (!equipError) ready = mode; return equipError;
 }
@@ -277,7 +283,7 @@ int main() {
     source.launchVcd(&item, nullptr, nullptr); source.launchVcd(&item, "", nullptr);
     source.launchVcd(&item, "POPSTARTER", nullptr); assert(events.empty());
     // Network only: the config pair, POPSTARTER and the driver pair all come from the server.
-    assert(launch() && equips == 1 && configs == 1 && (events == std::vector<int>{1, 2, 4, 5, 6, 7}));
+    assert(launch() && equips == 1 && configs == 1 && (events == std::vector<int>{1, 2, 3, 4, 5, 6, 7}));
     assert(launch(VCD_BDMA_UDPFS) && equips == 0 && configs == 1);    // an equipped pair is not recopied
     assert(launch(VCD_BDMA_UDPFS, 0) && equips == 0);                  // manual pair, auto-equip off
     assert(!launch(0, 0) && error == _STR_POPS_UDPFS_DRIVER_NOT_READY);
@@ -285,6 +291,7 @@ int main() {
     assert(!launch() && error == _STR_BDMA_ERR_SRC); equipError = 0;
     configError = -2; assert(!launch(VCD_BDMA_UDPFS) && error == _STR_BDMA_ERR_SPACE && !equips);
     configError = -3; assert(!launch(VCD_BDMA_UDPFS) && error == _STR_POPS_UDPFS_NET_ERR_IO); configError = 0;
+    netStops = 1; assert(!launch(VCD_BDMA_UDPFS) && events.back() == 3); netStops = 0; // settings not written: no teardown
     events.clear(); ready = VCD_BDMA_UDPFS; clean = 0; source.launchVcd(&item, "title", nullptr);
     assert(!events.empty() && events.back() == 4);                     // RA module refused: no teardown
     for (missing = 1; missing <= 2; ++missing) assert(!launch(VCD_BDMA_UDPFS));

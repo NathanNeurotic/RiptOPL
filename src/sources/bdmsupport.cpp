@@ -59,6 +59,11 @@ static int bdmAutoLaunch; // Auto Loading waits for its own mass device; skip me
 int hddModLoaded = 0;
 static int udpbdModLoaded = 0;
 static int udpbdNicClaimed = 0; // SMAP resident, even if later block modules failed; only an IOP reset frees it
+static int moduleLoadFirstPassDone = 0;
+static int udpbdSecondProbeDone = 0;
+static int mx4sioSecondProbeDone = 0;
+static int usbSecondProbeDone = 0;
+static int ilinkProbeDone = 0;
 
 // An in-menu IOP reset (reset(), e.g. after the NBD server stops) unloads every module, but these
 // latches kept reading "loaded", so iLink, MX4SIO, ATA, PCCF and UDPBD were never loaded again until
@@ -70,6 +75,7 @@ void bdmIopWasReset(void)
         pccfProbeGeneration++; // CF only retries on an explicit probe; a reset that unloaded it is one
     iUSBModLoaded = iLinkModLoaded = iLinkManModLoaded = ieee1394ModLoaded = mx4sioModLoaded = 0;
     pccfModLoaded = hddModLoaded = udpbdModLoaded = udpbdNicClaimed = 0;
+    moduleLoadFirstPassDone = udpbdSecondProbeDone = mx4sioSecondProbeDone = usbSecondProbeDone = ilinkProbeDone = 0;
     gBdmSupport.setLoadedNetProtocol(-1);
     // BDM Manual: "started" is forgotten too. The reset freed every page (cleanUp) and Manual never
     // starts a page by itself, so with this left set bdmInitDevicesData hid them all, the start page
@@ -1498,7 +1504,6 @@ void bdmLoadBlockDeviceModules(void)
     // The case that actually needed the bump is a LATE load: the user enabling a transport in Game
     // Sources, where the generation is bumped before the driver exists. Late passes are exactly the
     // non-first ones.
-    static int moduleLoadFirstPassDone = 0;
     int wasFirstPass = !moduleLoadFirstPassDone;
     moduleLoadFirstPassDone = 1;
 
@@ -1526,7 +1531,6 @@ void bdmLoadBlockDeviceModules(void)
         bdmReprobeDevices();
 
     // Recheck late UDPBD roots once per enabled session on the IO worker.
-    static int udpbdSecondProbeDone = 0;
     if (!udpbdModLoaded)
         udpbdSecondProbeDone = 0;
     else if (!udpbdSecondProbeDone && !bdmAutoLaunch) {
@@ -1543,7 +1547,6 @@ void bdmLoadBlockDeviceModules(void)
     // internal power-up / SPI handshake after mx4sio_bd_irx links. If MX4SIO is enabled and loaded,
     // check if it was immediately found. If not, perform one bounded settle (~600ms) on this IO worker
     // thread and issue exactly one second refresh. Strictly one-shot so an absent card never delays later calls.
-    static int mx4sioSecondProbeDone = 0;
     if (!gEnableMX4SIO)
         mx4sioSecondProbeDone = 0;
     else if (mx4sioModLoaded && !mx4sioSecondProbeDone && !bdmAutoLaunch) {
@@ -1560,7 +1563,6 @@ void bdmLoadBlockDeviceModules(void)
     // Initial USB enumeration may finish before the menu can publish the attach event.
     // Wait for the USB filesystem to answer, with the same two-second startup budget
     // as Launchstation. Leave the later mount events and normal device refresh in charge.
-    static int usbSecondProbeDone = 0;
     if (iUSBModLoaded && !usbSecondProbeDone && !bdmAutoLaunch) {
         usbSecondProbeDone = 1;
         for (int waited = 0; waited < 2000; waited += 100) {
@@ -1580,7 +1582,6 @@ void bdmLoadBlockDeviceModules(void)
 
     // Recheck late iLink roots once per enabled session on the IO worker.
     // Refresh even for immediate readiness or absence; mount events may precede the menu.
-    static int ilinkProbeDone = 0;
     if (!gEnableILK)
         ilinkProbeDone = 0;
     else if (iLinkModLoaded && !ilinkProbeDone && !bdmAutoLaunch) {
@@ -2429,6 +2430,7 @@ void BdmSource::cleanUp(item_list_t *itemList, int exception)
         free(pDeviceData->bdmPs1Games); // #120: free the separate VCD store too
         free(pDeviceData);
         itemList->priv = NULL;
+        itemList->enabled = 0;
 
         //      if ((exception & UNMOUNT_EXCEPTION) == 0)
         //          ...

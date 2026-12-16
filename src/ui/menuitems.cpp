@@ -376,6 +376,8 @@ void itemExecSquare(struct menu_item *curMenu)
     if (curMenu->current && curMenu->current->item.isFolder)
         return;
     if (curMenu->current && gTheme->infoElems.first) {
+        // Drop any stale in-flight cover from an earlier selection before Info artwork queues.
+        cacheAbortStaleFocusArt();
         // #Size is skipped while scrolling so the badges paint instantly; resolve it now (async).
         // menuRequestInfoSize decides which rows need it (and is re-run on every info-page move).
         // PS1 rows are measured under their PS1 root and cached, so a revisit costs no IO.
