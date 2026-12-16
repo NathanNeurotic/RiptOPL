@@ -64,6 +64,8 @@ public:
     // Push the selected game's disc id to eligible present card(s) for per-game folder switching.
     // 0 = not sent, -1 = sent asynchronously.
     int sendGameID(const char *startup, const char *protectMcPath, int vmcSlotMask, const char *extraArgs);
+    // Shared-SIO2 settle for MX4SIO only.
+    int gameIdSettle(int timeoutMs);
     // Recover a failed device probe, not a routine launch gate.
     int waitSwapDoneOn(const char *device, const char *why, int *start);
     // Reset present MMCE cards to the default channel and clear GameID.
@@ -78,6 +80,7 @@ public:
 
     MmceSlotState slots[MMCE_MODE_COUNT] = {};
     int modLoaded = 0;            // latched by loadModules; read by sendGameID's arm check
+    int gameIdTargetMask = 0;     // slots notified by this launch
 };
 
 extern MmceSupport gMmceSupport;

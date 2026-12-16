@@ -198,6 +198,8 @@ wait = mmce[mmce.index('int MmceSupport::waitCardReady('):].replace('MmceSupport
 wait = wait[:wait.index('\n}\n') + 3]
 swapOn = mmce[mmce.index('int MmceSupport::waitSwapDoneOn('):].replace('MmceSupport::', 'static ', 1)
 swapOn = swapOn[:swapOn.index('\n}\n') + 3]
+settle = mmce[mmce.index('int MmceSupport::gameIdSettle('):].replace('MmceSupport::', 'static ', 1)
+settle = settle[:settle.index('\n}\n') + 3]
 lacks = mmce[mmce.index('static int mmceLacksBusyQuery('):]
 lacks = lacks[:lacks.index('\n}\n') + 3]
 startKey = mmce[mmce.index('static int mmceStartPressed('):]
@@ -252,8 +254,9 @@ static char lastLine[64]; /* the last frame drawn */
 namespace host { struct Ui { void renderTextScreen(const char *s) { rendered++; acked += !strcmp(s, "Please wait."); snprintf(lastLine, sizeof(lastLine), "%s", s); } }; static Ui theUi; static Ui &ui() { return theUi; } }
 static void DelayThread(int us) { slept += us; }
 ''' + r'''
+static int gameIdTargetMask = (1 << 0);
 static int waitCardReady(const char *device, int *start);
-''' + lacks + startKey + sleepKey + wait + swapOn + r'''
+''' + lacks + startKey + sleepKey + wait + swapOn + settle + r'''
 int main(void)
 {
     const int noQuery[] = {-1};
@@ -300,6 +303,29 @@ int main(void)
     startPressed = 1;
     assert(waitSwapDoneOn("mmce0:/", "test", NULL) == 0 && calls == 1 && slept == 0 && rendered == 1 && acked == 1);
     startPressed = 0;
+
+    /* The MX4SIO leg's settle: settled on an idle card or one without the busy query, not on one that fell silent
+       between the presence and busy queries (the swap starting): that one is looked at again. */
+    memcpy(script, idleCard, sizeof(idleCard)); scriptLen = 1; calls = slept = 0;
+    assert(gameIdSettle(1000) == 0 && calls == 1 && slept == 0);
+    memcpy(script, fellSilentBetween, sizeof(fellSilentBetween)); scriptLen = 3; calls = slept = 0;
+    assert(gameIdSettle(1000) == 0 && calls == 3 && slept == 200 * 1000);
+    noBusyQuery = 1;
+    memcpy(script, noQuery, sizeof(noQuery)); scriptLen = 1; calls = slept = 0;
+    assert(gameIdSettle(1000) == 0 && calls == 2 && slept == 0);
+    noBusyQuery = 0;
+    calls = slept = 0;
+    assert(gameIdSettle(1000) == -1 && calls == 1000 / 200 + 1); /* never answers: expired, bounded */
+    /* Dual-slot settle re-checks every targeted slot each pass so a late switch on slot 0 is still seen. */
+    gameIdTargetMask = (1 << 0) | (1 << 1);
+    const int lateSwitchOnSlot0[] = {0, 1, -1, 0, 1, 0, 0, 0};
+    memcpy(script, lateSwitchOnSlot0, sizeof(lateSwitchOnSlot0)); scriptLen = 8;
+    calls = slept = 0; asked[0] = asked[1] = 0;
+    assert(gameIdSettle(1000) == 0 && calls == 8 && slept == 600 * 1000 && asked[0] == 7 && asked[1] == 8);
+    gameIdTargetMask = 0;
+    calls = 0;
+    assert(gameIdSettle(1000) == 0 && calls == 0); /* no send this launch: nothing to settle */
+    gameIdTargetMask = (1 << 0);
 
     /* START is read about once a frame while a wait sleeps between its looks at the card (getKeyOn is an edge
        between two reads), so a quick tap between two looks still launches, at the next look; the card is still

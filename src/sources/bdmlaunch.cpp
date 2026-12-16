@@ -554,10 +554,12 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     if (gLaunchDiag)
         launchDiagMark(3);
 
-    sbNeutrinoAddHistory(game->startup, neutrinoPath, neutrinoExtraArgs);
-    // MMCE cross-device game-id (#261) with the Δ3 -mc-covered-slot guard. Before deinit (uses game).
+    const bool historyWritten = sbNeutrinoAddHistory(game->startup, neutrinoPath, neutrinoExtraArgs);
+    // MMCE cross-device GameID; only MX4SIO needs the shared-SIO2 settle gate.
     mmceSendGameID(game->startup, neutrinoPath,
                    (neutrinoVmc.arg[0][0] ? 1 : 0) | (neutrinoVmc.arg[1][0] ? 2 : 0), neutrinoExtraArgs);
+    if (bdmDriverIsMx4sio(bdmCurrentDriver) && mmceGameIdSettle(5000, historyWritten) < 0 && !gAutoLaunchBDMGame)
+        host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
     if (gEnableDebug && !gAutoLaunchBDMGame && bdmDriverIsATA(bdmCurrentDriver)) {
         diagLog("ATA Neutrino %s: %s", game->startup, neutrinoPath);
         diagSaveBeforeLaunch();
@@ -1081,9 +1083,11 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     //
     // Write OSD play history while the boot card is still mounted and before deinit tears down pads/mounts.
     // Running it in sysLaunchLoaderElf after mmceSendGameID hits an MMCE card mid-swap and can hang on teal.
-    sysAddHistoryRecord(filename);
+    const bool historyWritten = sysAddHistoryRecord(filename);
 
     mmceSendGameID(game->startup, NULL, 0);
+    if (bdmDriverIsMx4sio(bdmCurrentDriver) && mmceGameIdSettle(5000, historyWritten) < 0 && !gAutoLaunchBDMGame)
+        host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
 
     if (gAutoLaunchBDMGame == NULL) {
         host::app().deinit(NO_EXCEPTION, itemList->mode); // CAREFUL: deinit will call bdmCleanUp, so bdmGames/game will be freed

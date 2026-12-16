@@ -3503,17 +3503,17 @@ static int sbPathOnCard(const char *path)
     return !strncmp(path, "mc", 2);
 }
 
-void sbNeutrinoAddHistory(const char *startup, const char *neutrinoPath, const char *extraArgs)
+bool sbNeutrinoAddHistory(const char *startup, const char *neutrinoPath, const char *extraArgs)
 {
     if (startup == NULL || startup[0] == '\0' || neutrinoPath == NULL)
-        return;
+        return false;
     int mcMask, mmceMask;
     sysNeutrinoCardArgs(extraArgs, &mcMask, &mmceMask);
     char workDir[256];
     if (mcMask || sbPathOnCard(neutrinoPath) ||
         (sysNeutrinoWorkDir(neutrinoPath, extraArgs, workDir, sizeof(workDir)) == 0 && sbPathOnCard(workDir)))
-        return;
-    sysAddHistoryRecord(startup);
+        return false;
+    return sysAddHistoryRecord(startup) != 0;
 }
 
 void sysNeutrinoWarnPadEmu(config_set_t *configSet)
@@ -3538,6 +3538,21 @@ void sysNeutrinoWarnPadEmu(config_set_t *configSet)
 }
 
 // Optical launches belong here with the other external-loader orchestration.
+static int sbNeutrinoRuntimeUsesMx4sio(const char *elf)
+{
+    char root[32], driver[32];
+    int deviceIndex;
+    const char *colon = strchr(elf, ':');
+    if (colon == NULL || (size_t)(colon - elf) + 2 > sizeof(root))
+        return 0;
+
+    size_t rootLength = (size_t)(colon - elf) + 1;
+    memcpy(root, elf, rootLength);
+    root[rootLength++] = '/';
+    root[rootLength] = '\0';
+    return bdmReadDeviceIdentity(root, driver, sizeof(driver), &deviceIndex) >= 0 && bdmDriverIsMx4sio(driver);
+}
+
 int sbLaunchDiscNeutrino(int (*progress)(void), bool esr)
 {
     char gameid[32];
@@ -3565,8 +3580,13 @@ int sbLaunchDiscNeutrino(int (*progress)(void), bool esr)
         return SYS_DISC_CANCELLED;
 
     const int mode = host::app().pathToMode(elf);
-    if (!esr && gameid[0] != '\0')
+    if (!esr && gameid[0] != '\0') {
+        const int mx4sioRuntime = mode >= BDM_MODE && mode <= BDM_MODE_LAST && sbNeutrinoRuntimeUsesMx4sio(elf);
+        const bool historyWritten = sbNeutrinoAddHistory(gameid, elf, "");
         mmceSendGameID(gameid, elf, 0, "");
+        if (mx4sioRuntime && mmceGameIdSettle(5000, historyWritten) < 0)
+            host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
+    }
     // Keep the loader's mount, not a fictitious ISO/game device. For MC/host
     // paths with no registered source mode use the Apps-style spare policy.
     host::app().deinitEx(sbNeutrinoDeinitException(elf), mode >= 0 ? mode : IO_MODE_SELECTED_ALL_SPARE, mode);

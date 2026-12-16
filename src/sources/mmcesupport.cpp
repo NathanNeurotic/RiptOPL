@@ -70,7 +70,7 @@ constexpr int MMCE_FOLDER_RETRY_MAX = 5;
 // and declares the card present.
 constexpr int MMCE_PRESENCE_PROBE_MAX = 3;
 constexpr int MMCE_PRESENCE_RETRY_US = (200 * 1000);
-// Game ID notification is asynchronous; only recover if a subsequent device operation fails.
+// Game ID notification is asynchronous except for the MX4SIO shared-SIO2 handoff.
 constexpr int MMCE_CARD_READY_MAX_S = 180;    // the longest the launch waits for the game's card
 constexpr int MMCE_CARD_READY_POLL_US = (250 * 1000);
 constexpr int MMCE_CARD_READY_SILENT_MS = 7500; // the longest the card may not answer at all (mmceigr's bound)
@@ -129,7 +129,7 @@ static void mmceSleepReadingStart(int us, int *latch)
 
 int MmceSupport::sendGameID(const char *startup, const char *protectMcPath, int vmcSlotMask, const char *extraArgs)
 {
-    int sentMask = 0;
+    gameIdTargetMask = 0;
 
     int allowedMask = 0;
     if (gMMCEEnableGameID == MMCE_GAMEID_SLOT0)
@@ -184,12 +184,11 @@ int MmceSupport::sendGameID(const char *startup, const char *protectMcPath, int 
             continue;
         }
 
-        sentMask |= (1 << slot);
+        gameIdTargetMask |= (1 << slot);
         diagLog("gameid %s (%s): sent", startup, mmceDevice);
-
     }
 
-    return sentMask ? -1 : 0; // sent asynchronously, or no eligible card
+    return gameIdTargetMask ? -1 : 0; // sent asynchronously, or no eligible card
 }
 
 // Waits, on screen, while the card reports busy after a Game ID switch. Returns 1 when it is ready or the
@@ -287,6 +286,57 @@ int MmceSupport::waitSwapDoneOn(const char *device, const char *why, int *start)
     LOG("MMCE %s: the card did not answer for %d ms; launching anyway\n", why, silent * 200);
     diagLog("mmce %s: card silent for %d ms; launching anyway", why, silent * 200);
     return 0;
+}
+
+// Bounded post-GameID settle for cross-device launches that share SIO2 with the MMCE (MX4SIO, batch S7).
+// Polls every slot the last send targeted within the shared timeoutMs budget. Returns 0 settled, -1 expired.
+// NEVER blocks the launch -- the caller toasts and proceeds.
+int MmceSupport::gameIdSettle(int timeoutMs)
+{
+    if (gameIdTargetMask == 0)
+        return 0;
+    int busyMask = gameIdTargetMask;
+    for (int waited = 0; waited <= timeoutMs && busyMask != 0; waited += 200) {
+        busyMask = 0;
+        for (int s = 0; s < MMCE_MODE_COUNT; s++) {
+            if (!((gameIdTargetMask >> s) & 1))
+                continue;
+            const char *dev = (s == 0) ? "mmce0:/" : "mmce1:/";
+            if (fileXioDevctl(dev, 0x1, NULL, 0, NULL, 0) == -1) {
+                busyMask |= (1 << s);
+                continue;
+            }
+            int busy = fileXioDevctl(dev, 0x2, NULL, 0, NULL, 0);
+            if (!((busy >= 0 && (busy & 1) == 0) || (busy < 0 && mmceLacksBusyQuery(dev))))
+                busyMask |= (1 << s);
+        }
+        if (busyMask == 0)
+            return 0;
+        DelayThread(200 * 1000);
+    }
+    LOG("MMCE GameID settle NOT confirmed after %d ms (pending mask 0x%x)\n", timeoutMs, busyMask);
+    return -1;
+}
+
+int mmceGameIdSettle(int timeoutMs, bool historyWritten)
+{
+    // History-only switching may begin after the firmware's quiet period (about 2 s).
+    // Only MX4SIO needs this protection. Never load mmceman during launch.
+    if (historyWritten && gMmceSupport.modLoaded) {
+        int historyMask = 0;
+        for (int s = 0; s < MMCE_MODE_COUNT; s++) {
+            if ((gMmceSupport.gameIdTargetMask >> s) & 1)
+                continue;
+            const char *dev = s == 0 ? "mmce0:/" : "mmce1:/";
+            if (gMmceSupport.slots[s].present || fileXioDevctl(dev, 0x1, NULL, 0, NULL, 0) >= 0)
+                historyMask |= 1 << s;
+        }
+        if (historyMask) {
+            gMmceSupport.gameIdTargetMask |= historyMask;
+            DelayThread(2500 * 1000);
+        }
+    }
+    return gMmceSupport.gameIdSettle(timeoutMs);
 }
 
 int MmceSupport::resetCards(void)
@@ -1254,11 +1304,11 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
 
     if (!coreLoader) {
         sbEnsureIgrUsbDrivers(compatmask);
-        mmceSendGameID(game->startup, NULL, 0);
         char historyName[32];
         if (configGetStrCopy(configSet, CONFIG_ITEM_ALTSTARTUP, historyName, sizeof(historyName)) == 0)
             snprintf(historyName, sizeof(historyName), "%s", game->startup);
         sysAddHistoryRecord(historyName);
+        mmceSendGameID(game->startup, NULL, 0);
         diagSaveBeforeLaunch();
     }
 
@@ -1400,9 +1450,9 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
             return;
         }
         sysNeutrinoWarnPadEmu(configSet);
+        sbNeutrinoAddHistory(mmceStartup, neutrinoPath, neutrinoExtraArgs);
         mmceSendGameID(game->startup, neutrinoPath,
                        (neutrinoVmc.arg[0][0] ? 1 : 0) | (neutrinoVmc.arg[1][0] ? 2 : 0), neutrinoExtraArgs);
-        sbNeutrinoAddHistory(mmceStartup, neutrinoPath, neutrinoExtraArgs);
         diagSaveBeforeLaunch();
         int neutrinoDevMode = host::app().pathToMode(neutrinoPath);
         host::app().deinitEx(sbNeutrinoDeinitException(neutrinoPath), itemList->mode, neutrinoDevMode);

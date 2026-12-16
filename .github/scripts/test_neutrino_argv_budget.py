@@ -437,7 +437,8 @@ with tempfile.TemporaryDirectory() as tmp:
 # any required settle ahead of the one-way menu teardown.
 support = (root / "src/sources/supportbase.cpp").read_text(encoding="utf-8")
 disc_launch = support[support.index("int sbLaunchDiscNeutrino("):]
-assert disc_launch.index("mmceSendGameID(") < disc_launch.index("deinitEx(")
+assert "mode >= BDM_MODE && mode <= BDM_MODE_LAST && sbNeutrinoRuntimeUsesMx4sio(elf)" in disc_launch
+assert disc_launch.index("sbNeutrinoAddHistory(") < disc_launch.index("mmceSendGameID(") < disc_launch.index("mmceGameIdSettle(5000, historyWritten)") < disc_launch.index("deinitEx(")
 
 menu = (root / "src/ui/menusys.cpp").read_text(encoding="utf-8")
 native = menu.split("if (id == MENU_LAUNCH_PS2_DISC) {", 1)[1].split("} else if (id == MENU_LAUNCH_NEUTRINO_DISC)", 1)[0]

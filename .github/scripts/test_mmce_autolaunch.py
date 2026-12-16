@@ -80,15 +80,15 @@ int fileXioDevctl(const char *device, int cmd, void *data, int, void *, int) {
     return failed == cmd ? -5 : 0;
 }
 struct MmceSupport {
-    int modLoaded;
+    int modLoaded, gameIdTargetMask;
     int sendGameID(const char *, const char *, int, const char *);
 };
 const char *gNeutrinoArgs = "";
 """ + function(neutrino, "static int neutrinoArgActiveValue(") + function(neutrino, "int sysNeutrinoCardArgs(") + r"""
 const char *sysLastPathSeparator(const char *path) { return strrchr(path, '/'); }
 int records;
-void sysAddHistoryRecord(const char *) { ++records; }
-""" + function(neutrino, "int sysNeutrinoWorkDir(") + function(support, "static int sbPathOnCard(") + function(support, "void sbNeutrinoAddHistory(") + r"""
+int sysAddHistoryRecord(const char *) { ++records; return 1; }
+""" + function(neutrino, "int sysNeutrinoWorkDir(") + function(support, "static int sbPathOnCard(") + function(support, "bool sbNeutrinoAddHistory(") + r"""
 """ + function(settings, "void configReadMmceSlots(") + function(mmce, "int MmceSupport::sendGameID(") + r"""
 void check(config_set_t cfg, int target, int igr, int expected, int vmc = 0,
            const char *path = "mass0:/neutrino.elf", int failure = 0,
@@ -100,9 +100,9 @@ void check(config_set_t cfg, int target, int igr, int expected, int vmc = 0,
 """ + block + r"""
     if (!LITE_HAS_MMCE_TOOLS) target = igr = expected = 0;
     assert(gMMCEIGRSlot == igr && gMMCEEnableGameID == target && loads == !!target);
-    MmceSupport m{loads && failed != 2};
+    MmceSupport m{loads && failed != 2, 0};
     int result = m.sendGameID("SLUS_203.12", path, vmc, extra);
-    assert(result == (expected ? -1 : 0));
+    assert(m.gameIdTargetMask == expected && result == (expected ? -1 : 0));
     if (!target || failure == 2) assert(!pings);
     if (failure != 8) assert(sends == expected);
 }
