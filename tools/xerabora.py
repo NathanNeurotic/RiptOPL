@@ -32,18 +32,23 @@ SHORTCUT = ROOT / "tools" / "pc" / "xeRAbora.url"
 # Files whose current-client mentions follow the setting. docs-sync.yml needs no rewrite: it reads it.
 MANAGED = ("README.md", "docs/RETROACHIEVEMENTS.md", "tools/pc/xeRAbora.url")
 REPOSITORY = "https://github.com/hacan359/xerabora"
-TAG = re.compile(r"^v\d+\.\d+\.\d+[\w.-]*$")
+# ASCII only: the tag goes into the kit's Windows shortcut and into URLs unencoded.
+TAG = re.compile(r"^v[0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9._-]*$")
 TAG_LINK = re.compile(re.escape(REPOSITORY) + r"/releases/tag/([\w.-]+)")
+
+
+def validate(supported, also, where):
+    """The one rule set for the setting, whether read from tools/xerabora.json or given to bump."""
+    if not isinstance(supported, str) or not TAG.match(supported):
+        raise ValueError(f"{where}: the supported client must be an ASCII release tag such as v2.5.0, not {supported!r}")
+    if not isinstance(also, (list, tuple)) or not all(isinstance(v, str) and v.strip() == v and v for v in also):
+        raise ValueError(f"{where}: older clients must be non-empty version strings, not {list(also)!r}")
+    return supported, tuple(also)
 
 
 def load(path=CONFIG):
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    supported, also = data.get("supported"), data.get("also_works", [])
-    if not isinstance(supported, str) or not TAG.match(supported):
-        raise ValueError(f"{path}: 'supported' must be a release tag such as v2.5.0, not {supported!r}")
-    if not isinstance(also, list) or not all(isinstance(v, str) and v.strip() for v in also):
-        raise ValueError(f"{path}: 'also_works' must be a list of version strings")
-    return supported, tuple(also)
+    return validate(data.get("supported"), data.get("also_works", []), path)
 
 
 def release_url(tag):
@@ -136,8 +141,8 @@ def rewrite(text, old, new, old_also, new_also):
 
 def bump(new, also, root=ROOT, config=CONFIG):
     """Point every managed file and the setting at a new client. Returns the files changed."""
-    if not TAG.match(new):
-        raise ValueError(f"{new!r} is not a release tag such as v2.6.0")
+    # Refuse a bad tag or entry before any file changes, so a failed bump leaves nothing half-written.
+    new, also = validate(new, also, "bump")
     old, old_also = load(config)
     root, changed = Path(root), []
     for name in MANAGED:
@@ -175,7 +180,11 @@ def main(argv=None):
         if not problems:
             print(f"xeRAbora {SUPPORTED}: every managed file agrees.")
         return 1 if problems else 0
-    changed = bump(args.version, tuple(args.also_works))
+    try:
+        changed = bump(args.version, tuple(args.also_works))
+    except ValueError as error:
+        print(f"Nothing changed: {error}", file=sys.stderr)
+        return 2
     print("Updated: " + ", ".join(changed))
     print("Release descriptions and the README/site credits (docs-sync.yml) follow on the next publish. "
           "Add a CHANGELOG entry and run: python3 tools/xerabora.py check")

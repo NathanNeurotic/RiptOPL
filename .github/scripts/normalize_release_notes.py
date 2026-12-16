@@ -13,10 +13,27 @@ from release_table import download_buttons, link_ra_mentions
 import xerabora
 
 
-def description(name):
+def client_at(revision):
+    """The xeRAbora client the build at revision was made for, not the current checkout's.
+
+    Reads that revision's tools/xerabora.json, else its kit shortcut (older trees), else falls back to the
+    current setting when neither is readable."""
+    for path, find in (("tools/xerabora.json", lambda text: json.loads(text)["supported"]),
+                       ("tools/pc/xeRAbora.url", lambda text: xerabora.TAG_LINK.search(text)[1])):
+        try:
+            tag = find(subprocess.check_output(["git", "show", f"{revision}:{path}"], cwd=ROOT, text=True,
+                                               encoding="utf-8", stderr=subprocess.DEVNULL))
+        except (subprocess.CalledProcessError, KeyError, TypeError, ValueError):
+            continue
+        if xerabora.TAG.match(tag):
+            return tag
+    return xerabora.SUPPORTED
+
+
+def description(name, client=xerabora.SUPPORTED):
     fixed = {
         "RIPTOPL.ELF": "Standard loader update; replace your existing ELF.",
-        "RIPTOPL-RA.ELF": f"RetroAchievements loader update (paired with xeRAbora {xerabora.SUPPORTED}).",
+        "RIPTOPL-RA.ELF": f"RetroAchievements loader update (paired with xeRAbora {client}).",
         "APP_RIPTOPL.psu": "Standard app for memory-card import; app files only.",
         "APP_RIPTOPL-RA.psu": "RetroAchievements app for memory-card import; app files only.",
     }
@@ -25,7 +42,7 @@ def description(name):
     if name.endswith("-src.zip"):
         return "Source code snapshot."
     for prefix, text in (
-        ("RIPTOPL-RetroAchievements-", f"Full RetroAchievements kit: loader, artwork, PSU and shared cores; paired with xeRAbora {xerabora.SUPPORTED}."),
+        ("RIPTOPL-RetroAchievements-", f"Full RetroAchievements kit: loader, artwork, PSU and shared cores; paired with xeRAbora {client}."),
         ("RIPTOPL-RA-VARIANTS", "RetroAchievements loader with pad emulation off, and the RA loaders unpacked."),
         ("RIPTOPL-RA-", "RetroAchievements package."),
         # Current bundles are RIPTOPL-VARIANTS.zip/RIPTOPL-DEBUG.zip; older ones carried a version suffix.
@@ -85,6 +102,7 @@ def changelog(revision, base):
 def render(assets, tag, revision, repository, server, version, neutrino, readme):
     base = f"{server.rstrip('/')}/{repository}"
     sha, changes = changelog(revision, base)
+    client = client_at(sha)
     edition = "Rolling (Korium)" if tag == "rolling-korium" else "Rolling" if tag == "rolling" else tag
     label = "Development build. " if tag.startswith("rolling") else ""
     if tag == "rolling-korium":
@@ -95,14 +113,14 @@ def render(assets, tag, revision, repository, server, version, neutrino, readme)
     downloads = []
 
     def order(name):
-        if description(name).startswith("Full install:"):
+        if description(name, client).startswith("Full install:"):
             return (0, name)
         preferred = ("RIPTOPL.ELF", "RIPTOPL-RA.ELF", "APP_RIPTOPL.psu", "APP_RIPTOPL-RA.psu")
         return (1 + preferred.index(name), name) if name in preferred else (6, name)
 
     for name in sorted(set(assets), key=order):
         url = f"{base}/releases/download/{quote(tag, safe='')}/{quote(name, safe='')}"
-        downloads.append(f"- [{name}]({url}) — {description(name)}")
+        downloads.append(f"- [{name}]({url}) — {description(name, client)}")
     if not downloads:
         raise ValueError("Cannot publish notes without attached downloads")
     # Neutrino Watch consumes this exact phrase, including the following space.

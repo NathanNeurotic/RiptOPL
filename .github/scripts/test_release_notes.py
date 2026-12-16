@@ -229,8 +229,39 @@ class XeRAboraVersionTests(unittest.TestCase):
                 config.write_text(json.dumps(data), encoding="utf-8")
                 with self.assertRaises(ValueError):
                     self.xerabora.load(config)
-            with self.assertRaises(ValueError):
-                self.xerabora.bump("2.6", (), root=temp, config=config)
+            config.write_text(json.dumps({"supported": "v2.5.0", "also_works": []}), encoding="utf-8")
+            readme = pathlib.Path(temp) / "README.md"
+            readme.write_text("untouched", encoding="utf-8")
+            # Refused before any file is written: a tag the kit shortcut cannot carry, or an empty older client.
+            for tag, also in (("2.6", ()), ("v2.6.0-\u03b21", ()), ("v2.6.0", ("",)), ("v2.6.0", (" v2.5.0",))):
+                with self.assertRaises(ValueError, msg=(tag, also)):
+                    self.xerabora.bump(tag, also, root=temp, config=config)
+            self.assertEqual(readme.read_text(encoding="utf-8"), "untouched")
+            self.assertEqual(self.xerabora.load(config), ("v2.5.0", ()))
+            self.assertTrue(self.xerabora.TAG.match("v2.6.0-beta1"))
+
+    def test_normalizing_an_old_release_keeps_its_own_client(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            run = lambda *args: subprocess.check_output(["git", *args], cwd=root, text=True).strip()
+            run("init", "-q")
+            run("config", "user.name", "Release test")
+            run("config", "user.email", "release-test@example.invalid")
+            run("config", "commit.gpgsign", "false")
+            (root / "tools/pc").mkdir(parents=True)
+            url = (root / "tools/pc/xeRAbora.url")
+            url.write_bytes(b"[InternetShortcut]\r\nURL=https://github.com/hacan359/xerabora/releases/tag/v2.4.0\r\n")
+            run("add", "-A")
+            run("commit", "-q", "-m", "before the setting")
+            shortcut_only = run("rev-parse", "HEAD")
+            (root / "tools/xerabora.json").write_text('{"supported": "v9.9.9", "also_works": []}', encoding="utf-8")
+            run("add", "-A")
+            run("commit", "-q", "-m", "setting")
+            with patch.object(notes, "ROOT", root):
+                self.assertEqual(notes.client_at(shortcut_only), "v2.4.0")
+                self.assertEqual(notes.client_at("HEAD"), "v9.9.9")
+                self.assertEqual(notes.client_at("refs/tags/missing"), self.tag)
+            self.assertIn("xeRAbora v2.4.0", notes.description("RIPTOPL-RA.ELF", "v2.4.0"))
 
     def test_bump_moves_every_mention_and_round_trips(self):
         with tempfile.TemporaryDirectory() as temp:
