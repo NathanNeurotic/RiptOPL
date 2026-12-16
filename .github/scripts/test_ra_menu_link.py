@@ -486,7 +486,21 @@ int main()
         assert(raPcLaunchTake(info, sizeof(info)) == 0);
         memset(gRAHostIp, 0, sizeof(gRAHostIp));
         assert(raPcLaunchTake(info, sizeof(info)) == 0);
-        gRAHostIp[0] = 10; gRAHostIp[3] = 7;
+        auto configuredPc = [] { gRAHostIp[0] = 192; gRAHostIp[1] = 168; gRAHostIp[2] = 1; gRAHostIp[3] = 20; };
+        /* Cleared: any PC may ask from now on, but the request from before the change is still dropped. */
+        configuredPc();
+        hear(first, PC);
+        memset(gRAHostIp, 0, sizeof(gRAHostIp));
+        assert(raPcLaunchTake(info, sizeof(info)) == 0);
+        hear(first, PC);
+        assert(raPcLaunchTake(info, sizeof(info)) == 1);
+        raPcLaunchDone();
+        /* A companion that stays the same keeps it. */
+        configuredPc();
+        hear(first, PC);
+        assert(raPcLaunchTake(info, sizeof(info)) == 1);
+        raPcLaunchDone();
+        gRAHostIp[0] = 10; gRAHostIp[1] = gRAHostIp[2] = 0; gRAHostIp[3] = 7;
         hear(first, PC);
         memset(gRAHostIp, 0, sizeof(gRAHostIp));
         assert(raPcLaunchTake(info, sizeof(info)) == 0);

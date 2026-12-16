@@ -10,7 +10,7 @@ else — talking to the [RetroAchievements](https://retroachievements.org/) serv
 PC.
 
 Based on the [RetroAchievements](https://retroachievements.org/) implementation by **[hacan359 (yoba)](https://github.com/hacan359/Open-PS2-Loader/pull/1)**.
-Use **[xeRAbora v2.6.0](https://github.com/hacan359/xerabora/releases/tag/v2.6.0)** (v2.5.0 and v2.4.0 also work) with the matching RiptOPL RA build. Install both updates, then run **RA: check game support** again for the games you play. The client can compile Remember/Recall reads into RAN2 chains. The native PS2 runtime accepts up to 512 nodes, and USB POPStarter accepts up to 256. The same snapshot byte limit applies.
+Use **[xeRAbora v2.6.0](https://github.com/hacan359/xerabora/releases/tag/v2.6.0)** (v2.5.0 and v2.4.0 also work) with the matching RiptOPL RA build. Hardcore needs v2.6.0: v2.5.0 does not accept this build's proof and v2.4.0 has no hardcore, so both stay in softcore. Install both updates, then run **RA: check game support** again for the games you play. The client can compile Remember/Recall reads into RAN2 chains. The native PS2 runtime accepts up to 512 nodes, and USB POPStarter accepts up to 256. The same snapshot byte limit applies.
 
 RiptOPL's real-hardware stabilization was contributed by **[oMrRexD](https://github.com/oMrRexD)** through
 PRs **#702–#705**, covering the ee_core stack squeeze, MMCE DEV9 dependency, cold-launch network
@@ -78,7 +78,7 @@ The settings, on the **[RetroAchievements](https://retroachievements.org/)** set
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| [RetroAchievements](https://retroachievements.org/) telemetry | **Off** | The master switch. While it is off an RA build launches a game for exactly what the standard build costs — no in-game network stack, no `raudp`, no snapshots. |
+| [RetroAchievements](https://retroachievements.org/) telemetry | **Off** | The master switch. While it is off an RA build launches a game for exactly what the standard build costs — no in-game network stack, no `raudp`, no snapshots, and no network gamepad in games, even where a game's Pad Emulator page has it saved. |
 | [RetroAchievements](https://retroachievements.org/) badges | On | Shows the RA mark in the game list and over the cover. Cosmetic, and it follows the master switch: badges stay dark while telemetry is off. |
 | RA mark in game list | Prefix | Where the list mark goes: **Prefix** (`RA Name`) or **Suffix** (`Name [RA]`). Both sort by the clean game title and keep the file name for Favorites, rename and artwork. |
 | RA network gamepad (experimental) | **Off** | The xeRAbora PAD tab presses buttons in the menu and in OPL-core games on port 1 (tracked or untracked, including UDPFS). See [Network gamepad](#network-gamepad-experimental). |
@@ -350,7 +350,7 @@ the network adapter on, it expects the menu to have done it, and without it no p
 console. It is also how the console learns its address when it uses DHCP. If the network cannot
 come up -- no cable, no adapter, no usable IP address or DHCP lease -- the game launches without
 achievements and the menu shows a notice. With the adapter powered and no link, the in-game
-network driver would otherwise wait for a cable for ever and the game would never start.
+network driver would otherwise make the game wait for a cable, for a limited time, at every IOP reset.
 
 ### RA Mode and the companion PC
 
@@ -409,7 +409,7 @@ buttons on the console. It follows upstream's design ([hacan359's OPL fork](http
 
 What differs from upstream, because ee_core has no room to grow:
 
-* Untracked games with **RA network gamepad** enabled load `raudp` (or `raudp_ms` on UDPFS) without allocating snapshot buffers, so the pad works in untracked OPL-core games too (except UDPBD and PC Card CF). The launch brings the network up for it, with an 8 s wait; with no cable or no address the game starts with the real pads instead. A game with **RetroAchievements Off** never loads it.
+* Untracked games with **RA network gamepad** enabled load `raudp` (or `raudp_ms` on UDPFS) without allocating snapshot buffers, so the pad works in untracked OPL-core games too (except UDPBD and PC Card CF). The launch brings the network up for it, and waits up to 8 s for a link and, with DHCP, up to 8 s more for an address; without either the game starts with the real pads instead. A game with **RetroAchievements Off**, or any game while telemetry is off, never loads it.
 * The game ignores the PC's pad for the first 30 seconds, like the rest of the telemetry.
 * ee_core loads USBD for it, as for the USB pad emulator.
 * No rumble, as upstream. No multitap: the multitap setting is ignored in Network mode, so the real pads come back when the PC goes quiet. The strings are English only.
@@ -429,12 +429,13 @@ over UDPFS while the console is in the menu.
   `raudp_ms.irx` sharing the ministack for telemetry, hardcore `RAI1`, unlock overlays, remote reset,
   and network gamepad.
 * If **RA companion IP** is set, `RAL1` is accepted only from that IP. A request still waiting when **Games from the PC**
-  is turned off, or that address is changed, is dropped. When several wait, the newest one starts.
+  is turned off, or that address is changed or cleared, is dropped. When several wait, the newest one starts.
 * PC-launched games start with a clean config (`mods=00`) so hardcore attestation is unaffected: the global GSM, cheat,
   image and pnach settings do not apply to them. The built-in per-title compatibility defaults do.
 * The game reads its disc only from the PC that started it, also after a dropped connection, so another UDPFS server on
   the network cannot answer in its place. In Xerabora mode its telemetry goes to that PC too.
-* Boot file names longer than 12 characters (`SLUS_123.45` is 11, a folder counts) are refused.
+* Boot file names longer than 12 characters (`SLUS_123.45` is 11, a folder counts) are refused with
+  `RAL2 <boot file> NO boot-name-too-long`, any other request that does not parse with `NO bad-request`.
 * Any active menu network query (`RA: check game support`, `Test PC link`, Game patches, Achievement browser)
   pauses the menu listener while it uses the shared UDP port and resumes it when done.
 * Every RA edition (full `RIPTOPL-RA`, modular `RIPTOPLITE-RA-N*`, and legacy `RIPTOPLITE-RA-<device>`)

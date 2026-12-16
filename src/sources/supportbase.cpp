@@ -1215,6 +1215,9 @@ int sbPrepare(base_game_info_t *game, config_set_t *configSet, int size_cdvdman,
     // multitap-slot bits would leave both ordinary pads unrouted. The launch leg then
     // turns it off again in a game that has no network for it (sbSettleNetPad).
     int netModeSelected = gEnablePadEmu && (gPadEmuSettings & 0xFF) == PADEMU_SOURCE_NET;
+    // Telemetry is the master switch: while it is off, a saved Network mode loads no network stack either.
+    if (netModeSelected && !gRATelemetry)
+        gEnablePadEmu = netModeSelected = 0;
     int enabledPorts = (gPadEmuSettings >> 8) & (netModeSelected ? 0x03 : 0xFF);
     if (gRANetPad && gRATelemetry && (!gEnablePadEmu || enabledPorts == 0)) {
         gEnablePadEmu = 1;

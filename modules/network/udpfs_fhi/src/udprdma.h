@@ -57,8 +57,9 @@ int udprdma_discover(udprdma_socket_t *socket, uint32_t timeout_ms);
  * Accept one server only
  *
  * Discovery is a broadcast and the first server to answer is taken. With a
- * server set, every other one's INFORM and DISCOVERY is ignored, by this
- * discovery and all later ones.
+ * server set, every packet from another address is ignored, by this
+ * discovery, all later ones and the session itself. An answer that came
+ * before this call is forgotten: it may be another server's.
  *
  * @param socket Socket handle
  * @param ip     The server's address (IP_ADDR), or 0 to accept any

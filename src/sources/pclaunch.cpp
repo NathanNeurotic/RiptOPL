@@ -174,6 +174,16 @@ static void pcLaunch(const struct pc_launch *l)
     sysLaunchLoaderElf(l->startup, "UDPFS_MODE", irx_size, static_cast<void **>(irx), 0, NULL, 0, compatmask);
 }
 
+/* Answers a request that does not parse, when it names its boot file: the PC sends a request again
+   every two seconds until it gets an answer. */
+static void pcRefuse(const char *line)
+{
+    char boot[16];
+
+    if (sscanf(line, "RAL1 %*s %*s %*s %*s %15s", boot) == 1)
+        pcAnswer(boot, strlen(boot) > GAME_STARTUP_MAX ? "NO boot-name-too-long" : "NO bad-request");
+}
+
 void raPcLaunchPoll(void)
 {
     char line[256];
@@ -185,8 +195,9 @@ void raPcLaunchPoll(void)
         return;
 
     if (!pcParse(line, &l)) {
-        raPcLaunchDone();
         LOG("RA: a launch from the PC that does not parse: %s\n", line);
+        pcRefuse(line);
+        raPcLaunchDone();
         return;
     }
     /* Does not return when the game boots. */

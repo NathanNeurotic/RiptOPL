@@ -152,7 +152,9 @@ constexpr int RA_LINK_BUSY = -8; /* NIC reserved and no mstack: (UDPBD, or UDPFS
    there, so a console without a cable looked hung. Bring the network up with a shorter per-stage wait
    instead; with no link the launch goes ahead untracked, as it does from the menu. */
 constexpr int RA_UNATTENDED_NET_WAIT_S = 10;
-/* A game that wants the network for its network gamepad alone. */
+/* A game that wants the network for its network gamepad alone: at most this for a link, so a console without a
+   cable is not held up for long, and as much again for a DHCP lease once there is one. Not one limit for both: a
+   slow link would then use up the time of a lease that is on its way. */
 constexpr int RA_NETPAD_WAIT_S = 8;
 
 static int raBringUpNetwork(void)
@@ -942,9 +944,9 @@ void Ranet::launchNetworkUp()
 }
 
 /* The network gamepad's check before a launch: 1 when the game will have an address for raudp, so the
-   gamepad can work there. A game with no watch list has brought no network up, so this does, with a short
-   wait: a console without a cable is held up for seconds, not for the menu's 30. After launchNetworkUp it
-   only confirms what that found. */
+   gamepad can work there. A game with no watch list has brought no network up, so this does, with the short
+   waits of RA_NETPAD_WAIT_S instead of the menu's 30 s. After launchNetworkUp it only confirms what that
+   found. */
 int Ranet::netPadUsable()
 {
     u8 ip[4];
@@ -1328,6 +1330,7 @@ static char gLaunchLine[256];
 static volatile int gLaunchReady = 0;
 static volatile int gLaunchStarting = 0;
 static volatile unsigned int gLaunchPcIp = 0;
+static int gLaunchCompanion[4]; /* the RA companion IP as it was when the request came */
 static char gReply[96];
 static struct sockaddr_in gReplyTo;
 static volatile int gReplyReady = 0;
@@ -1426,7 +1429,10 @@ static int launchAllowed(unsigned int ip)
 static void launchHeard(const char *rx, int n, const struct sockaddr_in *from)
 {
     int copy = n < (int)sizeof(gLaunchLine) - 1 ? n : (int)sizeof(gLaunchLine) - 1;
+    int companion[4];
 
+    /* First: an address the GUI changes after this no longer matches when the request is taken. */
+    memcpy(companion, gRAHostIp, sizeof(companion));
     if (!launchAllowed(from->sin_addr.s_addr))
         return;
     gLaunchReady = 0;
@@ -1434,6 +1440,7 @@ static void launchHeard(const char *rx, int n, const struct sockaddr_in *from)
         return;
     memcpy(gLaunchLine, rx, copy);
     gLaunchLine[copy] = '\0';
+    memcpy(gLaunchCompanion, companion, sizeof(gLaunchCompanion));
     gReplyTo = *from;
     gReplyTo.sin_port = htons(RA_PORT);
     gLaunchPcIp = from->sin_addr.s_addr;
@@ -1644,8 +1651,9 @@ int raPcLaunchTake(char *line, int size)
 {
     if (!gLaunchReady)
         return 0;
-    /* It may have waited behind a dialog that turned PC games off or named another PC. */
-    if (!launchAllowed(gLaunchPcIp)) {
+    /* It may have waited behind a dialog that turned PC games off or changed the companion. Clearing the
+       companion lets any PC ask from then on, but does not approve what was asked before. */
+    if (!launchAllowed(gLaunchPcIp) || memcmp(gLaunchCompanion, gRAHostIp, sizeof(gLaunchCompanion)) != 0) {
         gLaunchReady = 0;
         return 0;
     }

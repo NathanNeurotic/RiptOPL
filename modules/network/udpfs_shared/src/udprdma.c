@@ -176,6 +176,10 @@ static int _ist(udp_socket_t *udp_socket, void *arg, const uint8_t *hdr, uint16_
 
         case UDPRDMA_PT_DATA: {
             udprdma_hdr_data_t data_hdr;
+
+            if (!_server_allowed(s, disc_pkt))
+                break;
+
             smap_fifo_read(0x2C, &data_hdr.raw, sizeof(udprdma_hdr_data_t));
             //M_DEBUG("_ist: DATA seq=%d flags=0x%02X bytes=%d\n",
             //    data_hdr.seq_nr_ack, data_hdr.flags, data_hdr.data_byte_count);
@@ -484,8 +488,12 @@ void udprdma_destroy(udprdma_socket_t *socket)
 
 void udprdma_set_server(udprdma_socket_t *socket, uint32_t ip)
 {
-    if (socket != NULL)
-        socket->only_server = ip;
+    if (socket == NULL)
+        return;
+
+    socket->only_server = ip;
+    /* The port is open since udprdma_create: drop an INFORM taken before the address was known. */
+    ClearEventFlag(socket->event_flag, ~EF_RX_INFO);
 }
 
 int udprdma_discover(udprdma_socket_t *socket, uint32_t timeout_ms)

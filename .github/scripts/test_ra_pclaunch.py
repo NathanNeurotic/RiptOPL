@@ -24,20 +24,38 @@ def extract_function(text, signature):
 struct_def = source[source.index("struct pc_launch"):source.index("};", source.index("struct pc_launch")) + 2]
 hex_fn = extract_function(source, "static int pcHex32(")
 parse_fn = extract_function(source, "static int pcParse(")
+answer_fns = extract_function(source, "static void pcAnswer(") + "\n" + extract_function(source, "static void pcRefuse(")
+poll_fn = extract_function(source, "void raPcLaunchPoll(")
 
 program = f'''
 #include <cassert>
 #include <cctype>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 #define GAME_STARTUP_MAX {startup_max}
+#define LOG(...) ((void)0)
 
 {struct_def}
 
 {hex_fn}
 
 {parse_fn}
+
+static const char *waiting;
+static std::string reply;
+static int starting, launches;
+static int sbHashGameBusy() {{ return 0; }}
+static int achievementsBusy() {{ return 0; }}
+static int raPcLaunchTake(char *line, int size) {{ std::snprintf(line, size, "%s", waiting); return starting = 1; }}
+static void raPcLaunchDone() {{ starting = 0; }}
+/* The address to answer is only safe from the listener while the launch is in progress. */
+static void raPcLaunchReply(const char *text) {{ assert(starting); reply = text; }}
+static void pcLaunch(const struct pc_launch *) {{ launches++; }}
+{answer_fns}
+{poll_fn}
+static std::string answerTo(const char *line) {{ waiting = line; reply = ""; launches = 0; raPcLaunchPoll(); assert(!starting); return reply; }}
 
 int main() {{
     struct pc_launch l;
@@ -85,6 +103,14 @@ int main() {{
         std::snprintf(line, sizeof(line), "RAL1 3 100 0 dvd %s %s", name, hash);
         assert(pcParse(line, &l) == 0);
     }}
+
+    /* The PC repeats a request until it is answered, so a refusal is said. A line without a boot file has
+       nothing to answer to. */
+    assert(answerTo("RAL1 3 100 0 dvd ABCD_123.4567 -") == "RAL2 ABCD_123.4567 NO boot-name-too-long" && !launches);
+    assert(answerTo("RAL1 0 100 0 dvd SLUS_210.65 -") == "RAL2 SLUS_210.65 NO bad-request" && !launches);
+    assert(answerTo("RAL1 1 100 0 bluray SLUS_210.65 -") == "RAL2 SLUS_210.65 NO bad-request" && !launches);
+    assert(answerTo("RAL1 1 100 0") == "" && !launches);
+    assert(answerTo("RAL1 3 100 0 dvd SLUS_210.65 -") == "" && launches == 1);
 
     std::puts("PASS: RAL1 parser validates handle, sectors, layer1, media, boot file and hash");
     return 0;

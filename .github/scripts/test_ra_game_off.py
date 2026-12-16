@@ -142,6 +142,40 @@ with tempfile.TemporaryDirectory() as tmp:
     result = subprocess.run(["gcc", "-Wall", "-Werror", str(c), "-o", str(exe)], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     subprocess.run([str(exe)], check=True)
+# 2c. The choice before that, in sbPrepare, which a game started from the PC goes through too: telemetry is the
+# master switch, so while it is off neither the automatic gamepad nor a saved Network mode survives.
+at = supportbase.index("    int netModeSelected = ")
+choice = supportbase[at:supportbase.index("#endif", at)]
+harness = r'''
+#include <assert.h>
+@DEFS@
+static int gEnablePadEmu, gPadEmuSettings, gRANetPad, gRATelemetry;
+static void choose(int telemetry, int automatic, int enabled, int settings)
+{
+    gRATelemetry = telemetry; gRANetPad = automatic; gEnablePadEmu = enabled; gPadEmuSettings = settings;
+@BODY@
+}
+int main(void)
+{
+    const int net = PADEMU_SOURCE_NET | (1 << 8), usb = 1 << 8;
+    choose(1, 0, 1, net); assert(gEnablePadEmu && gPadEmuSettings == net);
+    choose(1, 1, 0, 0);   assert(gEnablePadEmu && gPadEmuSettings == net);
+    choose(0, 0, 1, net); assert(!gEnablePadEmu);
+    choose(0, 1, 1, net); assert(!gEnablePadEmu);
+    choose(0, 1, 0, 0);   assert(!gEnablePadEmu);
+    choose(0, 1, 1, usb); assert(gEnablePadEmu && gPadEmuSettings == usb);
+    return 0;
+}
+'''.replace("@DEFS@", net_source).replace("@BODY@", choice)
+with tempfile.TemporaryDirectory() as tmp:
+    c = Path(tmp) / "choice.c"
+    exe = Path(tmp) / "choice"
+    c.write_text(harness)
+    result = subprocess.run(["gcc", "-Wall", "-Werror", str(c), "-o", str(exe)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    subprocess.run([str(exe)], check=True)
+assert supportbase.index("FAKE_MODULE_FLAG_USBD;", at) > at
+
 # Every leg that starts a game on the OPL core settles it, after its own watch list had the network first and before
 # the launch. A game started from the PC has the network already: it arrived over it.
 for rel in ("bdmlaunch", "hddsupport", "mmcesupport", "ethsupport", "httpsupport", "udpfssupport"):

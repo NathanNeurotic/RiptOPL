@@ -25,6 +25,8 @@ enum {
     EV_ACK,
     EV_DATA_FIN,
     EV_DATA,         /* reply data packet without FIN */
+    EV_FOREIGN_FIN,  /* a whole reply from another host than the server */
+    EV_FOREIGN_ACK,  /* an ACK from there */
     EV_DATA_TIMEOUT, /* a reply data packet and the alarm, both before the transport wakes */
 };
 
@@ -56,7 +58,7 @@ typedef struct
     int event; /* index of the script event that was being delivered, -1 outside a script */
 } sent_t;
 
-static sent_t sent[64];
+static sent_t sent[256];
 static int sent_len;
 
 static int failures;
@@ -100,11 +102,17 @@ static void inject_disc(int type, int host)
     deliver();
 }
 
+static int data_host = 2; /* the last octet of the address DATA packets come from */
+
 static void inject_data(int seq, int ack, int flags_, int bytes)
 {
     udprdma_pkt_data_t *p = (udprdma_pkt_data_t *)frame;
 
     memset(frame, 0, sizeof(frame));
+    p->ip.addr_src.addr[0] = 192;
+    p->ip.addr_src.addr[1] = 168;
+    p->ip.addr_src.addr[2] = 1;
+    p->ip.addr_src.addr[3] = data_host;
     p->hdr.packet_type = UDPRDMA_PT_DATA;
     p->hdr.seq_nr = seq;
     p->data.seq_nr_ack = ack;
@@ -144,6 +152,16 @@ static void step(void)
             break;
         case EV_DATA:
             inject_data(ev.arg, 0, 0, 4);
+            break;
+        case EV_FOREIGN_FIN:
+            data_host = 9;
+            inject_data(ev.arg, 0, UDPRDMA_DF_FIN, 4);
+            data_host = 2;
+            break;
+        case EV_FOREIGN_ACK:
+            data_host = 9;
+            inject_data(0, ev.arg, UDPRDMA_DF_ACK, 0);
+            data_host = 2;
             break;
         case EV_DATA_TIMEOUT:
             inject_data(ev.arg, 0, 0, 4);
@@ -305,6 +323,8 @@ int main(void)
     static const script_ev_t connect_nas[] = {{EV_INFORM, 9}};
     static const script_ev_t nas_then_pc[] = {{EV_INFORM, 9}, {EV_DISCOVERY, 9}, {EV_INFORM, 2}};
     static const script_ev_t only_nas[] = {{EV_INFORM, 9}, {EV_TIMEOUT, 0}, {EV_INFORM, 9}, {EV_TIMEOUT, 0}, {EV_INFORM, 9}, {EV_TIMEOUT, 0}, {EV_INFORM, 9}, {EV_TIMEOUT, 0}};
+    static const script_ev_t foreign_ack_then_ack0[] = {{EV_FOREIGN_ACK, 0}, {EV_TIMEOUT, 0}, {EV_ACK, 0}};
+    static const script_ev_t foreign_reply_then_own[] = {{EV_FOREIGN_FIN, 0}, {EV_DATA_FIN, 0}};
     static const script_ev_t timeout_then_ack0[] = {{EV_TIMEOUT, 0}, {EV_ACK, 0}};
     script_ev_t stream[40];
     uint8_t req[16] = {0}, reply[16], bulk[64];
@@ -359,7 +379,11 @@ int main(void)
     }
 
     /* A handle means something only to the server that gave it. A session bound to that server ignores every
-     * other one's answer, the first and the one after a dropped session, and waits for its own. */
+     * other one's answer, the first and the one after a dropped session, and waits for its own. The port is
+     * open before the address is known: an answer from that time does not count either. */
+    run_script(4, dead);
+    udprdma_send(s, req, sizeof(req));
+    inject_disc(UDPRDMA_PT_INFORM, 9);
     udprdma_set_server(s, IP_ADDR(192, 168, 1, 2));
     run_script(3, nas_then_pc);
     check("bound session connects", udprdma_discover(s, 2000) == UDPRDMA_OK);
@@ -369,6 +393,17 @@ int main(void)
     run_script(3, nas_then_pc);
     check("bound session reconnects to its own server", udprdma_discover(s, 2000) == UDPRDMA_OK && script_pos == script_len &&
                                                             udprdma_get_peer_ip(s) == IP_ADDR(192, 168, 1, 2));
+    /* Nor does another host's ACK or data count inside the session. */
+    mark = sent_len;
+    run_script(3, foreign_ack_then_ack0);
+    check("bound request completes", udprdma_send(s, req, sizeof(req)) == UDPRDMA_OK);
+    check("another host's ACK does not complete it", count_requests(mark) == 2 && script_pos == script_len);
+    udprdma_set_rx_buffer(s, reply, sizeof(reply));
+    run_script(2, foreign_reply_then_own);
+    check("bound reply received", udprdma_recv(s, reply, sizeof(reply), 1000) == 4);
+    check("another host's data is not the reply", script_pos == script_len);
+    run_script(4, dead);
+    udprdma_send(s, req, sizeof(req));
     run_script(8, only_nas);
     check("bound session never takes another server", udprdma_discover(s, 2000) == UDPRDMA_ERR_TIMEOUT && !udprdma_is_connected(s));
     udprdma_set_server(s, 0);
