@@ -36,32 +36,22 @@ download_release() {
   done
 }
 
-# The development build uses a moving `latest` tag. Tagged betas and stable
-# releases can be published independently, and moving tags can replace their asset in place.
+# The development build uses a moving `latest` tag. Tagged betas and stable releases can be published
+# independently, and moving tags can replace their asset in place. tools/neutrino_archive.py holds the
+# naming rules; it exits 3 when no archive is usable, and, with NEUTRINO_STRICT=1 (Neutrino Watch), also
+# when a newer release has files it does not recognise.
 fetch_releases
-release=$(jq -ser '
-  add
-  | map(select(.draft == false and .published_at != null))
-  | [ .[] | .tag_name as $tag | .published_at as $published
-      | select($tag == "latest" or ($tag | test("^v[0-9]+[.][0-9]+[.][0-9]+(-[A-Za-z0-9.-]+)?$")))
-      | .assets[]
-      | select(if $tag == "latest" then (.name | test("^neutrino_v[0-9][A-Za-z0-9.-]*[.]7z$"))
-               else .name == "neutrino_\($tag).7z" end)
-      | [([$published, .updated_at] | max), $tag, .name, (.digest // "")] ]
-  | max_by(.[0]) // error("no published Neutrino archive")
-  | .[1:]
-  | @tsv' "$tmp_json")
+strict=()
+[[ "${NEUTRINO_STRICT:-}" == 1 ]] && strict=(--strict)
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+release=$(python3 "$here/../../tools/neutrino_archive.py" select "$tmp_json" "${strict[@]}")
 IFS=$'\t' read -r tag asset digest <<< "$release"
-if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-  echo "GitHub did not provide a SHA-256 for $asset" >&2
-  exit 1
-fi
 
 if [[ $# == 0 ]]; then
-  printf '%s\t%s\t%s\n' "$tag" "$asset" "${digest#sha256:}"
+  printf '%s\t%s\t%s\n' "$tag" "$asset" "$digest"
 else
   mkdir -p "$1"
   download_release "$1" "$tag" "$asset"
-  printf '%s  %s\n' "${digest#sha256:}" "$1/$asset" | sha256sum --check >&2
+  printf '%s  %s\n' "$digest" "$1/$asset" | sha256sum --check >&2
   printf '%s\n' "$1/$asset"
 fi
