@@ -38,18 +38,6 @@ static inline int igrClassifyHddPath(const char *exitPath)
     return IGR_HDD_MODE_NONE;
 }
 
-static inline int igrCopyStr(char *dst, int dstSize, const char *src, size_t srcLen)
-{
-    if (dst == NULL || dstSize <= 0)
-        return 0;
-    if (srcLen + 1 > (size_t)dstSize)
-        return -1;
-    if (srcLen > 0)
-        memcpy(dst, src, srcLen);
-    dst[srcLen] = '\0';
-    return 0;
-}
-
 /* Parse an internal HDD IGR path.
    Returns:
      1  if exitPath is NOT an internal HDD path (*modeOut = IGR_HDD_MODE_NONE)

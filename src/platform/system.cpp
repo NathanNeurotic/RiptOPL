@@ -175,6 +175,8 @@ int sysLoadModuleBuffer(void *buffer, int size, int argc, char *argv)
 
 int sysLoadGenVmcModule(void)
 {
+    if (sysModuleLoaded(&genvmc_irx))
+        return 0;
     bootTrace("load GENVMC");
     LOG("[GENVMC]:\n");
     return sysLoadModuleBuffer(&genvmc_irx, size_genvmc_irx, 0, NULL);
@@ -182,6 +184,8 @@ int sysLoadGenVmcModule(void)
 
 int sysLoadIsofsModule(void)
 {
+    if (sysModuleLoaded(&isofs_irx))
+        return 0;
     bootTrace("load ISOFS");
     LOG("[ISOFS]:\n");
     return sysLoadModuleBuffer(&isofs_irx, size_isofs_irx, 0, NULL);
@@ -189,11 +193,15 @@ int sysLoadIsofsModule(void)
 
 int sysLoadAudioModules(void)
 {
-    bootTrace("load LIBSD");
-    LOG("[LIBSD]:\n");
-    int ret = sysLoadModuleBuffer(&libsd_irx, size_libsd_irx, 0, NULL);
-    if (ret < 0)
-        return ret;
+    if (sysModuleLoaded(&libsd_irx) && sysModuleLoaded(&audsrv_irx))
+        return 0;
+    if (!sysModuleLoaded(&libsd_irx)) {
+        bootTrace("load LIBSD");
+        LOG("[LIBSD]:\n");
+        int ret = sysLoadModuleBuffer(&libsd_irx, size_libsd_irx, 0, NULL);
+        if (ret < 0)
+            return ret;
+    }
     bootTrace("load AUDSRV");
     LOG("[AUDSRV]:\n");
     return sysLoadModuleBuffer(&audsrv_irx, size_audsrv_irx, 0, NULL);

@@ -321,7 +321,8 @@ int main(void)
     u32 enableDebug = 0;
     int ok = 0;
 
-    if (ho->hdrAddr < 0x00097000u || ho->hdrAddr >= 0x000D0000u)
+    if (ho->hdrAddr < 0x00097000u || ho->hdrAddr >= 0x000D0000u ||
+        (ho->hdrAddr & 3u) != 0u || (0x000D0000u - ho->hdrAddr) < (u32)sizeof(igrexit_hdr_t))
         failAndExit(0, 0);
 
     h = (const igrexit_hdr_t *)ho->hdrAddr;
@@ -330,6 +331,12 @@ int main(void)
         h->irxRawSize == 0u || h->irxRawSize > IGREXIT_IRX_SCRATCH_MAX ||
         h->irxCompSize == 0u)
         failAndExit(0, 0);
+
+    {
+        u32 avail = 0x000D0000u - ho->hdrAddr - (u32)sizeof(igrexit_hdr_t);
+        if (h->elfFilesz > avail || h->irxCompSize > avail - h->elfFilesz)
+            failAndExit(0, 0);
+    }
 
     enableDebug = h->enableDebug;
     {

@@ -86,11 +86,6 @@ constexpr int LZ4_MAX_DISTANCE = 65535;
 constexpr int LZ4_MFLIMIT = 12;
 constexpr int LZ4_LAST_LITERALS = 5;
 
-static inline u32 lz4Read32(const u8 *p)
-{
-    return (u32)p[0] | ((u32)p[1] << 8) | ((u32)p[2] << 16) | ((u32)p[3] << 24);
-}
-
 static inline u32 lz4Hash(u32 v)
 {
     return (v * 2654435761u) >> (32 - LZ4_HASH_LOG);
@@ -253,7 +248,7 @@ static int inspectIgrexitElf(u32 *entryOut, u32 *gpOut, u32 *loadAddrOut,
     if (size_igrexit_irx < sizeof(eh))
         return -1;
     memcpy(&eh, igrexit_irx, sizeof(eh));
-    if (lz4Read32(eh.ident) != IGR_ELF_MAGIC || eh.phnum == 0 ||
+    if (igrReadLe32(eh.ident) != IGR_ELF_MAGIC || eh.phnum == 0 ||
         eh.phentsize != sizeof(igr_elf_phdr_t) ||
         eh.phoff + (u32)eh.phnum * sizeof(igr_elf_phdr_t) > size_igrexit_irx)
         return -1;
@@ -338,11 +333,11 @@ int igrLz4Compress(const u8 *src, int srcSize, u8 *dst, int dstCap)
         table[i] = -1;
 
     if (srcSize >= LZ4_MFLIMIT) {
-        table[lz4Hash(lz4Read32(ip))] = 0;
+        table[lz4Hash(igrReadLe32(ip))] = 0;
         ip++;
 
         while (ip < mflimit) {
-            u32 h = lz4Hash(lz4Read32(ip));
+            u32 h = lz4Hash(igrReadLe32(ip));
             int refIdx = table[h];
             table[h] = (int)(ip - src);
 
@@ -352,7 +347,7 @@ int igrLz4Compress(const u8 *src, int srcSize, u8 *dst, int dstCap)
             }
             const u8 *ref = src + refIdx;
             int dist = (int)(ip - ref);
-            if (dist <= 0 || dist > LZ4_MAX_DISTANCE || lz4Read32(ref) != lz4Read32(ip)) {
+            if (dist <= 0 || dist > LZ4_MAX_DISTANCE || igrReadLe32(ref) != igrReadLe32(ip)) {
                 ip++;
                 continue;
             }
@@ -411,7 +406,7 @@ int igrLz4Compress(const u8 *src, int srcSize, u8 *dst, int dstCap)
 
             anchor = ip;
             if (ip < mflimit)
-                table[lz4Hash(lz4Read32(ip - 2))] = (int)((ip - 2) - src);
+                table[lz4Hash(igrReadLe32(ip - 2))] = (int)((ip - 2) - src);
         }
     }
 

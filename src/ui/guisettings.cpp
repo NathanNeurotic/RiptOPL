@@ -3433,9 +3433,14 @@ static int guiSettingsShowTheme(void)
                 gPs1ArtNaming = previousPs1ArtNaming;
             }
         }
-        sfxInit(0);
-        if (gEnableBGM && !isBgmPlaying())
+        if (gEnableSFX) {
+            audioInit();
+            sfxInit(0);
+        }
+        if (gEnableBGM && !isBgmPlaying()) {
+            audioInit();
             bgmStart();
+        }
     }
 
     guiFreeNameList(themeNamesSnap);
