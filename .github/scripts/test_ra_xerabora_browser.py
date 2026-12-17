@@ -325,7 +325,7 @@ struct sockaddr { int x; };
 struct sockaddr_in { int sin_family, sin_port; struct { u32 s_addr; } sin_addr; };
 struct PadHoldGuard { PadHoldGuard() {} ~PadHoldGuard() {} };
 #include "include/ranet.h"
-constexpr int RA_PORT = 18194, RA_RECV_MAX = 992, RA_MSG_DONTWAIT = 0x08, RA_MSG_PEEK = 0x01, RA_POLL_MS = 25, RA_WAIT_ROUNDS = 20, RA_WAIT_PAUSE_MS = 500;
+constexpr int RA_PORT = 18194, RA_RECV_MAX = 992, RA_MSG_DONTWAIT = 0x08, RA_MSG_PEEK = 0x01, RA_POLL_MS = 25, RA_WAIT_ROUNDS = 20, RA_WAIT_PAUSE_MS = 500, RA_WAIT_SILENT = 4;
 enum { RA_MODE_XERABORA, RA_MODE_CADUCEUS };
 static int gRAMode, pc_ip[4], gRAHostIp[4];
 static int nic, sent, closes, scriptPos, scriptOff, ticks, asks, sockets, peeks, lost;
@@ -444,7 +444,14 @@ int main(void)
     udp[0] = "RAA1 WAIT"; udp[1] = "RAA1 NO unknown"; udp[2] = NULL;
     assert(identify("abc", &host, title, &count) == 1 && asks == 2);
     udp[0] = NULL; assert(identify("abc", &host, title, &count) == -2);
-    udp[0] = "RAA1 WAIT"; udp[1] = NULL; assert(identify("abc", &host, title, &count) == -2 && asks == 2); /* silent after WAIT: give up */
+    /* A PC that said WAIT may miss rounds (xeRAbora answers from one loop that also retries its login):
+       RA_WAIT_SILENT unanswered rounds in a row give up, fewer do not. */
+    udp[0] = "RAA1 WAIT"; udp[1] = NULL; assert(identify("abc", &host, title, &count) == -2 && asks == 1 + RA_WAIT_SILENT);
+    udp[0] = "RAA1 WAIT"; udp[1] = NULL; udp[2] = NULL; udp[3] = NULL; udp[4] = "RAA1 NO unknown"; udp[5] = NULL;
+    assert(identify("abc", &host, title, &count) == 1 && asks == 5); /* three silent rounds, then an answer */
+    udp[0] = "RAA1 WAIT"; udp[1] = NULL; udp[2] = "RAA1 WAIT"; udp[3] = NULL; udp[4] = NULL; udp[5] = NULL; udp[6] = "RAA1 NO x";
+    assert(identify("abc", &host, title, &count) == 1 && asks == 7); /* an answer restarts the silent count */
+    for (int i = 0; i < 8; i++) udp[i] = NULL;
     /* An explicit companion IP is asked directly, never broadcast to. */
     net.forgetPeer(); gRAHostIp[0] = 192; gRAHostIp[1] = 168; gRAHostIp[2] = 1; gRAHostIp[3] = 2;
     udp[0] = NULL; assert(identify(NULL, &host, title, &count) == 0 && host == 0x0201a8c0 && !asks);

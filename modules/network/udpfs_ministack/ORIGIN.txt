@@ -28,3 +28,8 @@ the PS2 itself displace the oldest ARP entry when the table is full. Host test:
 Local receive check: handle_rx_eth() drops an IPv4 packet whose length field is larger than the frame that
 carried it, before any port handler reads its payload from the FIFO. Real-source host test:
 ../udpfs_shared/tests/test_ministack_rx_length.c. Keep this change when re-vendoring.
+
+Ported from xeRAbora 2.6.0's Open-PS2-Loader (hacan359, ra branch): handle_rx_udp() matches only slots that have
+a handler, so a datagram for UDP port 0 -- the port a free slot holds -- is dropped instead of being dispatched
+through a NULL handler. Real-source host test: ../udpfs_shared/tests/test_ministack_rx_length.c. Keep this change
+when re-vendoring.
