@@ -165,11 +165,13 @@ struct cdvdman_settings_mmce
 } __attribute__((packed));
 
 // UDPFS Files on the OPL core: the server handle of the ISO the menu keeps open on udpfs_ioman
-// (fileXioIoctl2 0x80). udpfs_fhi reads 512-byte sectors of it after the reset.
+// (fileXioIoctl2 0x80). udpfs_fhi reads 512-byte sectors of it after the reset. A game started from the PC
+// has that PC's handle instead, which means another file, or none, to any other server on the network.
 struct cdvdman_settings_udpfs
 {
     struct cdvdman_settings_common common;
     int iso_handle;
+    u32 server_ip; // the only server udpfs_fhi may read it from, in network byte order; 0 = the first to answer
 } __attribute__((packed));
 
 #define CDVDMAN_SETTINGS_DEFAULT_COMMON                                                         \

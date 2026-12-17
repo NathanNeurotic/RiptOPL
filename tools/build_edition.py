@@ -124,7 +124,7 @@ def definition(edition, configuration="standard", toolchain=None, device=None):
         main["embed_irx"].insert(main["embed_irx"].index("eecore") + 1, "igrovl")
         add(main, "sources", "src/platform/md5.c", "src/ui/rapatchmenu.cpp", *[
             f"src/sources/{name}.cpp" for name in ("rawatch", "rahash", "ranet", "rapatch", "rabadge", "discsupport", "achievements",
-                                                   "rahunt", "rapopslaunch")])
+                                                   "rahunt", "rapopslaunch", "pclaunch")])
         # USB PS1 under POPStarter: rapops is written as POPS/MODULE_9.IRX and starts the network
         # modules the loader copies into it, then rapull, which reads the game's RAM from the IOP.
         headers = targets["raudp"]["headers"]
@@ -153,7 +153,7 @@ def definition(edition, configuration="standard", toolchain=None, device=None):
         add(main, "sources", "src/platform/ratls.c", "src/sources/ratls_ps2.cpp")
         add(main, "include_dirs", *tls)
         add(main, "libs", "mbedtls")
-        add(main, "embed_irx", "raudp")
+        add(main, "embed_irx", "raudp", "raudp_ms")
         # xeRAbora 2.3.0 network gamepad: a third pad emulator build that takes its pad from raudp's
         # export 5 instead of USB or Bluetooth. RA only: nothing else carries raudp.
         net = copy.deepcopy(targets["bt_pademu"])

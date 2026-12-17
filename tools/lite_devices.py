@@ -59,11 +59,14 @@ assert not DEVICE_SPECIFIC & ALWAYS
 #   (sendIrxKernelRAM) and into POPStarter's MODULE_9.IRX (rapopslaunch.cpp);
 # - the menu's SMB filesystem driver (both dialects, smb2man falls back to smbman) and NBNS: the
 #   achievements page reads ART/CADUCEUS.KEY and the badge images from the SMB share even when the
-#   games come from elsewhere (achievements.cpp cadSharePrefix -> ethEnsureSMBShareConnected).
-# RA's own modules (raudp, rapull, rapops, igrovl, and net_pademu, the network gamepad's pad emulator) and
-# the Disc page are not device modules: they stay.
-RA_ALWAYS = frozenset({"SMSTCPIP", "smap_ingame", "smbman_ra", "smb2man", "nbns"})
-RA_MODULES = frozenset({"raudp", "rapull", "rapops", "igrovl", "net_pademu"})
+#   games come from elsewhere (achievements.cpp cadSharePrefix -> ethEnsureSMBShareConnected);
+# - the in-game UDPFS Files stack (udpfs_smap, udpfs_ministack, udpfs_fhi, udpfs_cdvdman): xeRAbora
+#   2.6.0 PC-initiated game launch (RAL1/RAL2) boots PC-hosted ISOs over UDPFS with raudp_ms.
+# RA's own modules (raudp, raudp_ms, rapull, rapops, igrovl, and net_pademu, the network gamepad's
+# pad emulator) and the Disc page are not device modules: they stay.
+RA_ALWAYS = frozenset({"SMSTCPIP", "smap_ingame", "smbman_ra", "smb2man", "nbns",
+                       "udpfs_smap", "udpfs_ministack", "udpfs_fhi", "udpfs_cdvdman"})
+RA_MODULES = frozenset({"raudp", "raudp_ms", "rapull", "rapops", "igrovl", "net_pademu"})
 
 # Modular builds share USB and the memory card. Keep the release code order
 # aligned with the Pages selector. Network-only DEV9 users share the same driver
@@ -77,7 +80,8 @@ MMCE = {"mmceman_fork", "mmcedrv", "mmceigr", "mmce_cdvdman", "mmce_mcemu"}
 MODULAR_FEATURES = {
     "N": ("RIPTOPLITE_NETWORK", NETWORK),
     "H": ("RIPTOPLITE_HDD", set(DEVICES["hdd"]["keep"]) - set(BDM_GAME) - DVR),
-    "X": ("RIPTOPLITE_MX4SIO", set(DEVICES["mx4sio"]["keep"]) - set(BDM_GAME)),
+    # MX4SIO needs only the menu MMCE driver for shared-SIO2 history-switch protection.
+    "X": ("RIPTOPLITE_MX4SIO", (set(DEVICES["mx4sio"]["keep"]) - set(BDM_GAME)) | {"mmceman_fork"}),
     "I": ("RIPTOPLITE_ILINK", set(DEVICES["ilink"]["keep"]) - set(BDM_GAME)),
     "S": ("RIPTOPLITE_SPECIAL", CF),
     "M": ("RIPTOPLITE_MMCE", MMCE),

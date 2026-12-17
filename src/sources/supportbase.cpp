@@ -37,7 +37,6 @@
 #include "include/udpfssupport.h"
 #include "include/hddsupport.h"
 #include "include/mmcesupport.h"
-#include "include/mmceint.h"
 
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h>              // fileXioMount("iso:", ***), fileXioUmount("iso:")
@@ -1212,9 +1211,12 @@ int sbPrepare(base_game_info_t *game, config_set_t *configSet, int size_cdvdman,
 #ifdef RETROACHIEVEMENTS
     // The experimental network gamepad (xeRAbora 2.3.0): with no pad emulator configured, or one
     // with no port ticked, it gets port 1. Network mode ignores multitap, so a mask with only
-    // multitap-slot bits would leave both ordinary pads unrouted. It works only in a game RA
-    // telemetry follows; elsewhere the emulator finds no gamepad state and hands the real pad back.
+    // multitap-slot bits would leave both ordinary pads unrouted. The launch leg then
+    // turns it off again in a game that has no network for it (sbSettleNetPad).
     int netModeSelected = gEnablePadEmu && (gPadEmuSettings & 0xFF) == PADEMU_SOURCE_NET;
+    // Telemetry is the master switch: while it is off, a saved Network mode loads no network stack either.
+    if (netModeSelected && !gRATelemetry)
+        gEnablePadEmu = netModeSelected = 0;
     int enabledPorts = (gPadEmuSettings >> 8) & (netModeSelected ? 0x03 : 0xFF);
     if (gRANetPad && gRATelemetry && (!gEnablePadEmu || enabledPorts == 0)) {
         gEnablePadEmu = 1;
@@ -3089,6 +3091,27 @@ int sbGameRAOff(config_set_t *configSet)
     return 1;
 }
 
+void sbSettleNetPad(config_set_t *configSet, struct cdvdman_settings_common *settings, int modeSupportsRa)
+{
+#ifdef PADEMU
+    int raOff = 0;
+
+    if (!gEnablePadEmu || (gPadEmuSettings & 0xFF) != PADEMU_SOURCE_NET)
+        return;
+    configGetInt(configSet, CONFIG_ITEM_RA_DISABLE, &raOff);
+    if (modeSupportsRa && !raOff && raLaunchNetPadUsable())
+        return;
+    LOG("RA: no network gamepad in this game (%s)\n",
+        !modeSupportsRa ? "unsupported mode" : (raOff ? "RetroAchievements off" : "no usable network"));
+    gEnablePadEmu = 0;
+    settings->fakemodule_flags &= ~FAKE_MODULE_FLAG_USBD; // sbPrepare set it for the emulator
+#else
+    (void)configSet;
+    (void)settings;
+    (void)modeSupportsRa;
+#endif
+}
+
 int sbLoadWatchList(const char *path, const char *file)
 {
     int result = sbReadWatchList(path, file);
@@ -3475,32 +3498,33 @@ void sbAutoLaunchCheckRA(const char *path, const char *name, const char *ext, co
 }
 #endif
 
-// The OPL core writes the OSD history record on every launch (sysLaunchLoaderElf), and a memory card that
-// follows the history (SD2PSX's history tracker) switches to the game's card on that write. Neutrino writes none,
-// so a Neutrino launch left the card where it was whenever the Game ID send did not reach it (the setting off,
-// or the card did not answer). Write the same record here, before the handoff.
-// Skip the write when the loader, its working directory or a VMC argument needs a card:
-// the card could switch while Neutrino loads from it.
+// Physical memory card paths may disappear when MMCE switches cards.
 static int sbPathOnCard(const char *path)
 {
-    return !strncmp(path, "mc", 2) || !strncmp(path, "mmce", 4);
+    if (!strncmp(path, "mc0:", 4))
+        return MMCE_GAMEID_SLOT0;
+    if (!strncmp(path, "mc1:", 4))
+        return MMCE_GAMEID_SLOT1;
+    return !strncmp(path, "mc:", 3) ? MMCE_GAMEID_BOTH : 0;
 }
 
-void sbNeutrinoAddHistory(const char *startup, const char *neutrinoPath, const char *extraArgs)
+bool sbNeutrinoAddHistory(const char *startup, const char *neutrinoPath, const char *extraArgs)
 {
-    if (startup == NULL || startup[0] == '\0' || neutrinoPath == NULL)
-        return;
-    int mcMask, mmceMask;
-    sysNeutrinoCardArgs(extraArgs, &mcMask, &mmceMask);
-    char workDir[256];
-    // Keep the working directory check for unnumbered card paths as well.
-    if (mcMask || mmceMask || sbPathOnCard(neutrinoPath) ||
-        (sysNeutrinoWorkDir(neutrinoPath, extraArgs, workDir, sizeof(workDir)) == 0 && sbPathOnCard(workDir))) {
-        diagLog("history %s: skipped for card-hosted Neutrino files", startup);
-        LOG("[NEUTRINO] history record not written: Neutrino loads from a card (%s)\n", neutrinoPath);
-        return;
+    if (startup == NULL || startup[0] == '\0')
+        return false;
+
+    // Warn before history or GameID can trigger a switch. Never suppress either notification.
+    if (neutrinoPath != NULL && gMMCEEnableGameID && !gAutoLaunchGame && !gAutoLaunchBDMGame) {
+        int mcMask, mmceMask;
+        sysNeutrinoCardArgs(extraArgs, &mcMask, &mmceMask);
+        mcMask |= sbPathOnCard(neutrinoPath);
+        char workDir[256];
+        if (sysNeutrinoWorkDir(neutrinoPath, extraArgs, workDir, sizeof(workDir)) == 0)
+            mcMask |= sbPathOnCard(workDir);
+        if (mcMask & gMMCEEnableGameID)
+            host::ui().warning(_l(_STR_MMCE_GAMEID_NEUTRINO_CARD_WARNING), 6);
     }
-    sysAddHistoryRecord(startup);
+    return sysAddHistoryRecord(startup) != 0;
 }
 
 void sysNeutrinoWarnPadEmu(config_set_t *configSet)
@@ -3568,21 +3592,11 @@ int sbLaunchDiscNeutrino(int (*progress)(void), bool esr)
 
     const int mode = host::app().pathToMode(elf);
     if (!esr && gameid[0] != '\0') {
-        // Identify the runtime before sending GameID: the MMCE switch may use the same SIO2 bus.
         const int mx4sioRuntime = mode >= BDM_MODE && mode <= BDM_MODE_LAST && sbNeutrinoRuntimeUsesMx4sio(elf);
-        if (mmceSendGameID(gameid, elf, 0, "") < 0) {
-            // MX4SIO shares SIO2 with MMCE, regardless of the mass slot.
-            if (mx4sioRuntime) {
-                if (mmceGameIdSettle(5000) < 0)
-                    host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
-            } else if (mode == MMCE_MODE || mode == MMCE_MODE1) {
-                // The send watches its target card, but a deferred switch can begin after
-                // that window. Reuse the MMCE-hosted launch's final bounded readiness check.
-                const char *root = mode == MMCE_MODE1 ? "mmce1:/" : "mmce0:/";
-                if (gMmceSupport.waitBeforeHandoff(root))
-                    gMmceSupport.settleAfterSwitch(root);
-            }
-        }
+        const bool historyWritten = sbNeutrinoAddHistory(gameid, elf, "");
+        mmceSendGameID(gameid, elf, 0, "");
+        if (mx4sioRuntime && mmceGameIdSettle(5000, historyWritten) < 0)
+            host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
     }
     // Keep the loader's mount, not a fictitious ISO/game device. For MC/host
     // paths with no registered source mode use the Apps-style spare policy.

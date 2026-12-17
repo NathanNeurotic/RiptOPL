@@ -274,6 +274,7 @@ int gRAMode;
 int gRAHostIp[4];
 int gRAExperimentalCards;
 int gRANetPad;
+int gRAPcGames;
 int gRAFlush;
 #endif
 int gEnableArt;
@@ -629,11 +630,10 @@ void initAllSupport(int force_reinit)
     if (gBootInProgress)
         diagLog("boot: MMCE start stage done (enabled drivers may still be loading in the background)");
 
-    // Arm the MMCE GameID transport at boot and on every settings apply -- instead
-    // of deferring it to itemLaunchMMCE.
-    if (gMMCEEnableGameID && !gBootInProgress)
-        mmceArmGameIDTransport();
 #endif
+    // MX4SIO needs the shared-SIO2 guard even when explicit GameID is off.
+    if ((gMMCEEnableGameID || gEnableMX4SIO) && !gBootInProgress)
+        mmceArmGameIDTransport();
 
 #ifdef RETROACHIEVEMENTS
     // deinitAllSupport stopped the menu's network gamepad (NBD server, NIC swap): bring it back.
@@ -1930,7 +1930,7 @@ static void deferredInit(void)
     if (id)
         guiDeferUpdate(id);
 
-    if (gMMCEEnableGameID)
+    if (gMMCEEnableGameID || gEnableMX4SIO)
         ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&mmceArmGameIDTransport));
 
     // Boot onto the configured Default Menu -- but if that mode has no registered support (its
@@ -2157,6 +2157,9 @@ void miniInit(int mode, int ataOnly)
                 configGetInt(configOPL, CONFIG_OPL_HDD_CACHE, &hddCacheSize);
         }
     }
+    // Also cover history-triggered switching in MX4SIO argv launches without saved settings.
+    if (mode == BDM_MODE && gEnableMX4SIO)
+        mmceLoadModules();
     // The saved network, as _loadConfig reads it. A tracked RA game raises the network before it
     // starts; without these it came up on the defaults (static 192.168.1.10), not the user's DHCP
     // or address, and the PC never heard it.

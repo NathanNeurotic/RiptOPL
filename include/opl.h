@@ -444,6 +444,9 @@ extern int gRAExperimentalCards;
 // xeRAbora 2.3.0 network gamepad: the PC client's PAD tab presses buttons in the menu and, in
 // tracked games after the 30 s hold-off, on port 1. Experimental, default Off.
 extern int gRANetPad;
+// xeRAbora 2.6.0 PC games: the menu listener accepts RAL1 launch requests from xeRAbora on the PC
+// and boots them over UDPFS. Default Off.
+extern int gRAPcGames;
 // RA exact memory read (xeRAbora 2.5.0's ra_flush): ee_core writes the data cache back before every snapshot,
 // so a value the game just wrote is read at once. Can cost speed. Default Off.
 extern int gRAFlush;

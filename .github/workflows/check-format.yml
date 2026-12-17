@@ -28,10 +28,22 @@ jobs:
     - uses: actions/checkout@v6
       with:
         persist-credentials: false
-    - uses: DoozyX/clang-format-lint-action@v0.18.2
-      with:
-        source: '.'
-        exclude: './third_party'
-        extensions: 'h,c'
-        clangFormatVersion: 12
-        inplace: False
+    # From PyPI, not the DoozyX action: that one builds a Docker image on every run, so it fails
+    # whenever Docker Hub refuses the runner (429 Too Many Requests).
+    - name: Install clang-format 12
+      run: |
+        python3 -m venv "$RUNNER_TEMP/clang-format"
+        "$RUNNER_TEMP/clang-format/bin/pip" install --only-binary :all: clang-format==12.0.1
+    - name: Check the C files and headers
+      run: |
+        # Everything but third_party and the paths in .clang-format-ignore.
+        skip=(':(exclude)third_party')
+        while IFS= read -r path; do
+          case "$path" in ''|'#'*) continue ;; esac
+          skip+=(":(exclude)${path#./}")
+        done < .clang-format-ignore
+        git ls-files -z -- '*.c' '*.h' "${skip[@]}" > "$RUNNER_TEMP/files"
+        test -s "$RUNNER_TEMP/files"
+        xargs -0 "$RUNNER_TEMP/clang-format/bin/clang-format" --style=file -i < "$RUNNER_TEMP/files"
+        # What is left is the formatting still to be fixed.
+        git diff --exit-code

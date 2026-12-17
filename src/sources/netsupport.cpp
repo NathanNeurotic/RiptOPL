@@ -466,6 +466,18 @@ int NetSupport::getConfig(u8 *ip_address, u8 *netmask, u8 *gateway)
 {
     int result;
 
+    // A UDP chain owns the adapter now: the console has the static address the chain was loaded with, not
+    // what lwIP last had (a DHCP lease from before Check for Updates or the NBD server). It is still a
+    // failure, as every caller but the game launch asks whether lwIP can be used.
+    if (!tcpipReady_ && (bdmIsUDPBDLoaded() || udpfsGetModulesLoaded())) {
+        for (int i = 0; i < 4; i++) {
+            ip_address[i] = (u8)ps2_ip[i];
+            netmask[i] = (u8)ps2_netmask[i];
+            gateway[i] = (u8)ps2_gateway[i];
+        }
+        return -1;
+    }
+
     // Read a cached copy of the settings, if this is read after deinitialization.
     result = tcpipReady_ ? readNetConfig() : -1;
     ip_address[0] = ip4_addr1(&lastIP_);

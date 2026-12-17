@@ -103,10 +103,20 @@ struct ra_event
     unsigned int commit; /* last DMA word: must match seq */
 };
 
-/* xeRAbora 2.5.0 hardcore: a bit per thing besides the loader that changes the game, reported with
-   "RAI1 <serial> <hash> <mods> <proof>". Any bit set keeps hardcore off for that game. */
+/* xeRAbora 2.6.0 hardcore: a bit per thing besides the loader that changes the game, reported with
+   "RAI1 <serial> <hash> <mods> <proof> <version>". Any bit set keeps hardcore off for that game. */
 #define RA_MOD_PATCHES 0x01 /* memory patches: xeRAbora patches, cheats, PS2RD images, .pnach */
 #define RA_MOD_GSM     0x02 /* a forced video mode (GSM) */
+#define RA_VERSION_MAX 24
+
+#if defined(__has_include)
+#if __has_include("ra_agent_version.h")
+#include "ra_agent_version.h"
+#endif
+#endif
+#ifndef RA_AGENT_VERSION
+#define RA_AGENT_VERSION "0.0.0"
+#endif
 
 /* The load argument ee_core hands raudp as argv[1], comma separated:
      RA_ARG_SNAP   eight hex digits, the snapshot buffer in IOP RAM

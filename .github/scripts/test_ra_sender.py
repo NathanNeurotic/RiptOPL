@@ -84,6 +84,7 @@ static void snapshot(u32 seq, u32 bytes) {
 static int ra_tx_busy(void) { return busy; }
 static void GetSystemTime(iop_sys_clock_t *t) { *t = 0; }
 static u32 ra_usec_delta(iop_sys_clock_t *a, iop_sys_clock_t *b) { (void)a; (void)b; return 1; }
+static int ra_tx(u8 *frame, int len);
 static int SMAPSendPacket(const void *, unsigned);
 static unsigned quiet;
 static int ra_discover(void) { assert(quiet == 1); return 1; }
@@ -103,6 +104,7 @@ static unsigned field(int id) {
         n = n * 10 + ra_payload[RA_OFF(id) + i] - '0';
     return n;
 }
+static int ra_tx(u8 *frame, int len) { return SMAPSendPacket(frame, (unsigned)len); }
 static int SMAPSendPacket(const void *p, unsigned len) {
     assert(p == ra_frame && len == RA_FRAME_LEN);
     unsigned sq = field(RA_F_SQ), nb = field(RA_F_VB);
@@ -288,4 +290,87 @@ with tempfile.TemporaryDirectory(prefix='ra-sender-') as work:
     subprocess.run(['gcc', '-std=gnu99', '-O2', '-fno-strict-aliasing', '-Wall', '-Wextra',
                     '-Werror', '-Wno-pointer-to-int-cast', '-Wno-int-to-pointer-cast', '-I', str(root),
                     str(path), '-o', str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
+
+# Ministack RX ring, bounds validation, peer filtering, and zero-MAC probe guard (raudp_ms).
+ms_block = source[source.index('#define RA_MS_SLOTS 8'):source.index('static int ra_discover(void)')]
+ms_program = r'''
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#define RA_MINISTACK 1
+#define RA_IP_HLEN 20
+#define RA_UDP_HLEN 8
+#define RA_HDR_LEN 42
+typedef uint8_t u8;
+typedef uint16_t u16;
+typedef uint32_t u32;
+typedef struct udp_socket udp_socket_t;
+typedef struct udp_packet udp_packet_t;
+static udp_socket_t *ra_ms_sock = (udp_socket_t *)1;
+static u32 ra_dst_ip = 0x1401A8C0u; /* 192.168.1.20 */
+static u8 fifo_payload[300];
+static int handled, probe_sends, arp_hit;
+static char last_msg[256];
+static int last_len;
+static u32 ra_swap32(u32 v) { return (v >> 24) | ((v >> 8) & 0xFF00) | ((v << 8) & 0xFF0000) | (v << 24); }
+static void smap_fifo_read(u16 off, void *dst, u32 bytes) {
+    assert(off == 40 && (bytes & 3) == 0 && bytes <= sizeof(fifo_payload));
+    memcpy(dst, fifo_payload, bytes);
+}
+static void udp_packet_init(udp_packet_t *pkt, u32 ip_dst, u16 port_dst) {
+    (void)ip_dst; (void)port_dst;
+    if (arp_hit) memset(pkt, 0xAA, 6);
+}
+static int udp_packet_send_ll(udp_socket_t *s, udp_packet_t *pkt, u16 len, const void *d, u16 dlen) {
+    (void)s; (void)pkt; (void)len; (void)d; (void)dlen;
+    probe_sends++;
+    return 0;
+}
+static void ra_handle_pc(char *s, int len) {
+    handled++;
+    memcpy(last_msg, s, len + 1);
+    last_len = len;
+}
+''' + function('ra_from_pc') + '\n' + ms_block + '\n' + function('ra_poll_pc') + r'''
+static void make_hdr(u8 *hdr, u8 a, u8 b, u8 c, u8 d, u16 sport, u16 iplen, u16 udplen) {
+    memset(hdr, 0, RA_HDR_LEN);
+    hdr[6]=0x11; hdr[7]=0x22; hdr[8]=0x33; hdr[9]=0x44; hdr[10]=0x55; hdr[11]=0x66;
+    hdr[16]=(u8)(iplen>>8); hdr[17]=(u8)iplen;
+    hdr[26]=a; hdr[27]=b; hdr[28]=c; hdr[29]=d;
+    hdr[34]=(u8)(sport>>8); hdr[35]=(u8)sport;
+    hdr[38]=(u8)(udplen>>8); hdr[39]=(u8)udplen;
+}
+int main(void) {
+    u8 hdr[RA_HDR_LEN];
+    const char *ok = "RAU1 42 10";
+    /* Reject short header, oversized UDP length, and zero-length payload. */
+    make_hdr(hdr, 192, 168, 1, 20, 18194, 28 + 10, 8 + 10);
+    assert(ra_ms_rx(NULL, NULL, hdr, 41) == -1 && ra_ms_wr == 0);
+    make_hdr(hdr, 192, 168, 1, 20, 18194, 28 + 4, 8 + 10);
+    assert(ra_ms_rx(NULL, NULL, hdr, 42) == -1 && ra_ms_wr == 0);
+    make_hdr(hdr, 192, 168, 1, 20, 18194, 28, 8);
+    assert(ra_ms_rx(NULL, NULL, hdr, 42) == -1 && ra_ms_wr == 0);
+    /* Queue valid PC packet + stranger packet; ra_poll_pc only dispatches PC's. */
+    memset(fifo_payload, 0, sizeof(fifo_payload));
+    memcpy(fifo_payload + 2, ok, 10);
+    make_hdr(hdr, 192, 168, 1, 99, 18194, 28 + 10, 8 + 10);
+    assert(ra_ms_rx(NULL, NULL, hdr, 42) == -1 && ra_ms_wr == 1);
+    make_hdr(hdr, 192, 168, 1, 20, 18194, 28 + 10, 8 + 10);
+    assert(ra_ms_rx(NULL, NULL, hdr, 42) == -1 && ra_ms_wr == 2);
+    ra_poll_pc();
+    assert(ra_ms_rd == 2 && handled == 1 && last_len == 10 && !strcmp(last_msg, ok));
+    /* Zero-MAC probe is suppressed; resolved MAC transmits. */
+    arp_hit = 0; ra_ms_send_probe(ra_dst_ip, 18194, "RAP1", 4); assert(probe_sends == 0);
+    arp_hit = 1; ra_ms_send_probe(ra_dst_ip, 18194, "RAP1", 4); assert(probe_sends == 1);
+    puts("PASS: raudp_ms RX ring bounds, peer filter and zero-MAC probe suppression");
+    return 0;
+}
+'''
+with tempfile.TemporaryDirectory(prefix='ra-sender-ms-') as work:
+    path = Path(work) / 'sender_ms.c'
+    exe = Path(work) / 'sender_ms'
+    path.write_text(ms_program, encoding='utf-8')
+    subprocess.run(['gcc', '-std=gnu99', '-Wall', '-Wextra', '-Werror', str(path), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True)

@@ -146,8 +146,9 @@ IMPORT_BIN2C(udpfs_fhi_irx);
 IMPORT_BIN2C(smap_ingame_irx);
 
 #ifdef RETROACHIEVEMENTS
-/* RetroAchievements telemetry sender, and the POPStarter pair (rapops, rapull); RA flavour only. */
+/* RetroAchievements telemetry senders (lwIP + UDPFS ministack) and the POPStarter pair (rapops, rapull); RA flavour only. */
 IMPORT_BIN2C(raudp_irx);
+IMPORT_BIN2C(raudp_ms_irx);
 IMPORT_BIN2C(rapops_irx);
 IMPORT_BIN2C(rapull_irx);
 #endif

@@ -58,40 +58,29 @@ class MmceSupport
 {
 public:
     // Module/transport lifecycle. The public mmceLoadModules/mmceArmGameIDTransport/mmceSendGameID/
-    // mmceGameIdSettle/mmceReset entry points (include/mmcesupport.h) are thin forwarders to these.
+    // mmceReset entry point (include/mmcesupport.h) is a thin forwarder to these.
     void loadModules();
     void armGameIDTransport();
     // Push the selected game's disc id to eligible present card(s) for per-game folder switching.
-    // 1 = settled, 0 = not sent, -1 = sent to at least one slot but unconfirmed.
-    int sendGameID(const char *startup, const char *protectMcPath, int vmcSlotMask, const char *extraArgs);
-    // Bounded post-GameID settle for cross-device launches sharing SIO2 with the MMCE (MX4SIO, S7):
-    // 0 = settled, -1 = expired. Never blocks the launch.
+    // 0 = not sent, -1 = sent asynchronously.
+    int sendGameID(const char *startup, const char *neutrinoPath, int vmcSlotMask, const char *extraArgs);
+    // Shared-SIO2 settle for MX4SIO only.
     int gameIdSettle(int timeoutMs);
-    // MMCE-hosted launches only: wait, bounded and on screen, until every slot the last send
-    // targeted answers and is not swapping. Nothing to do when no send was made this launch.
-    void waitSwapDone(const char *why);
-    // The same wait on a given slot; 1 when a swap was waited out. *start carries a START press
-    // across the looks of one wait (waitBeforeHandoff's slots); NULL for a single look.
+    // Recover a failed device probe, not a routine launch gate.
     int waitSwapDoneOn(const char *device, const char *why, int *start);
-    // Last look before the IOP handoff, always ending on the game's own slot; 1 when a swap was waited out.
-    int waitBeforeHandoff(const char *gameDevice);
-    // After the OSD history write: wait out the card's own folder switch on the game's slot (bounded).
-    int waitHistorySwitch(const char *device, const char *why);
     // Reset present MMCE cards to the default channel and clear GameID.
     int resetCards();
 
     // Fs-settle after a GameID card switch (the 0x8 devctl re-mounts the card; on Gen2 the busy bit
     // can clear before the filesystem surface is back).
     void settleDeviceFs(const char *mmceRoot);
-    void settleAfterSwitch(const char *gameDevice);
 
     // *start: see waitSwapDoneOn; NULL for a single look.
     int waitCardReady(const char *device, int *start);
 
     MmceSlotState slots[MMCE_MODE_COUNT] = {};
-    int modLoaded = 0;            // latched by loadModules; read by sendGameID's arm check
-    int gameIdTargetMask = 0;     // bit N = GameID 0x8 was sent to mmceN:/ on this launch
-    int gameIdSwitchSeenMask = 0; // bit N = mmceN:/ was seen switching for our GameID send
+    int modLoaded = 0;        // latched by loadModules; read by sendGameID's arm check
+    int gameIdTargetMask = 0; // slots notified by this launch
 };
 
 extern MmceSupport gMmceSupport;

@@ -25,6 +25,8 @@ class EditionsTests(unittest.TestCase):
                 self.assertEqual("RETROACHIEVEMENTS" in target["defines"], ra)
             self.assertNotIn("BUILTIN_KORIUM", loader["defines"])
             self.assertEqual("raudp" in loader["embed_irx"], ra)
+            self.assertEqual("raudp_ms" in loader["embed_irx"], ra)
+            self.assertEqual("src/sources/pclaunch.cpp" in loader["sources"], ra)
             self.assertNotIn("ps2sdk_socket_compat", loader["libs"])
             self.assertNotIn("ps2sdk_socket_compat", targets)
             self.assertEqual("ee_core/src/ra.c" in core["sources"], ra)

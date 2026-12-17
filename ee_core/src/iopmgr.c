@@ -50,8 +50,7 @@ unsigned int ra_snap_iop = 0;
    watch loads exactly what the default build loads. */
 static int RA_TelemetryWanted(struct EECoreConfig_t *config)
 {
-    (void)config;
-    return RA_SnapBytes() > 0; /* RA_SetupWatchList ran in eecoreInit, before any reset */
+    return RA_SnapBytes() > 0 || config->raNetPad != 0; /* RA_SetupWatchList ran in eecoreInit, before any reset */
 }
 
 /* Eight hex digits; there is no sprintf in ee_core. The buffer addresses travel
@@ -254,7 +253,7 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
        not finish loading under the fork while it runs on stock OPL. 1 loads
        nothing of ours, 2 the stack only, 3 the stack and SMAP, 4 those and
        raudp but no snapshots from the EE. 0, the default, is the real thing. */
-    if (config->GameMode != ETH_MODE && config->GameMode != HTTP_MODE && config->GameMode != BDM_UDP_MODE &&
+    if (config->GameMode != ETH_MODE && config->GameMode != HTTP_MODE && config->GameMode != BDM_CF_MODE && config->GameMode != BDM_UDP_MODE &&
         config->GameMode != BDM_UFS_MODE && config->GameMode != UDPFS_FILE_MODE && RA_TelemetryWanted(config)) {
         if (RA_PROBE != 1)
             raNetworkReady = LoadOPLModule(OPL_MODULE_ID_SMSTCPIP, OPL_MODULE_OPTIONAL, 0, NULL) > 0;
@@ -278,6 +277,9 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
     switch (config->GameMode) {
         case BDM_CF_MODE:
             LoadOPLModule(OPL_MODULE_ID_PCCF, 0, 6, "owned");
+#ifdef RETROACHIEVEMENTS
+            raNetworkReady = 0;
+#endif
             break;
         case BDM_USB_MODE:
             LoadOPLModule(OPL_MODULE_ID_USBMASSBD, 0, 0, NULL);
@@ -332,18 +334,27 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
             // The chain the menu loaded, reloaded after the reset. dev9 (and bdm) now come from
             // bdm_udp_cdvdman, or from udpfs_cdvdman for UDPFS Files, whose last module is udpfs_fhi in
             // place of the menu's udpfs_ioman: it reads the ISO by the server handle the menu kept open.
-            // The server is found by broadcast, so the driver needs only the PS2's static IP (the menu
-            // filled g_ps2_ip with it for these modes). Each module needs the one
+            // The server is found by broadcast, so the driver needs only the PS2's IP (the menu filled
+            // g_ps2_ip with the static one, or a PC launch's DHCP lease). Each module needs the one
             // before it; one that does not start stops the boot on a blinking red screen (modmgr.c,
             // IsRequiredTransport) instead of leaving cdvdman waiting for a device that never comes.
             char ipArg[3 + sizeof(config->g_ps2_ip)];
             _strcpy(ipArg, "ip=");
             _strcpy(&ipArg[3], config->g_ps2_ip);
-            if (config->GameMode == BDM_UDP_MODE)
+            if (config->GameMode == BDM_UDP_MODE) {
                 LoadOPLModule(OPL_MODULE_ID_SMAP_UDPBD, 0, strlen(ipArg) + 1, ipArg);
-            else if (LoadOPLModule(OPL_MODULE_ID_UDPFS_SMAP, 0, 0, NULL) > 0 &&
-                     LoadOPLModule(OPL_MODULE_ID_UDPFS_MINISTACK, 0, strlen(ipArg) + 1, ipArg) > 0)
+#ifdef RETROACHIEVEMENTS
+                raNetworkReady = 0;
+#endif
+            } else if (LoadOPLModule(OPL_MODULE_ID_UDPFS_SMAP, 0, 0, NULL) > 0 &&
+                       LoadOPLModule(OPL_MODULE_ID_UDPFS_MINISTACK, 0, strlen(ipArg) + 1, ipArg) > 0) {
                 LoadOPLModule(config->GameMode == UDPFS_FILE_MODE ? OPL_MODULE_ID_UDPFS_FHI : OPL_MODULE_ID_UDPFS_BD, 0, 0, NULL);
+            }
+#ifdef RETROACHIEVEMENTS
+            else {
+                raNetworkReady = 0;
+            }
+#endif
             break;
         }
     };
@@ -363,9 +374,10 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
        this game's snapshot, not the largest supported one. */
     ra_snap_iop = 0;
     if (RA_TelemetryWanted(config) && raNetworkReady && RA_PROBE != 1 && RA_PROBE != 2 && RA_PROBE != 3) {
-        void *snap = SifAllocIopHeap(RA_SNAP_TOTAL_FOR(RA_SnapBytes()));
+        const int needSnap = RA_SnapBytes() > 0;
+        void *snap = needSnap ? SifAllocIopHeap(RA_SNAP_TOTAL_FOR(RA_SnapBytes())) : NULL;
 
-        if (snap != NULL) {
+        if (!needSnap || snap != NULL) {
             /* argv[1] by the RA_ARG_* offsets in ra_snap.h; argv[2..4]:
                SMAP's ipconfig strings, for raudp's own address and next hop. */
             char args[RA_ARG_MAX + 1 + IPCONFIG_MAX_LEN];
@@ -408,7 +420,8 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
                 /* Telemetry is optional: give the buffer back and leave the
                    game's own modules alone. */
                 ra_snap_iop = 0;
-                SifFreeIopHeap(snap);
+                if (snap != NULL)
+                    SifFreeIopHeap(snap);
             }
         } else {
             /* No buffer, so nothing can be sent. Leaving ra_snap_iop at zero

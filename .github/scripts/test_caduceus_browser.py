@@ -157,6 +157,7 @@ constexpr int RA_PORT = 18194;
 static int pc_ip[4] = {42, 0, 0, 0}, gRAHostIp[4];
 static int gRAMode = RA_MODE_CADUCEUS, scenario, calls, queries, closed;
 static void DelayThread(int) {}
+struct PadHoldGuard { PadHoldGuard() {} ~PadHoldGuard() {} };
 int Ranet::openPcLink(char *, int, unsigned char *) { return 7; }
 void Ranet::closePcLink(int) { closed++; }
 int Ranet::ask(int, sockaddr_in *to, const char *req, char *out, int, int) {

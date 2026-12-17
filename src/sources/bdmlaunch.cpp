@@ -554,19 +554,12 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     if (gLaunchDiag)
         launchDiagMark(3);
 
-    // Not for an MX4SIO game: the card's switch after the write is not watched here, and a switch in flight
-    // through the IOP reboot is the shared-SIO2 case the settle gate below exists for.
-    if (!bdmDriverIsMx4sio(bdmCurrentDriver))
-        sbNeutrinoAddHistory(game->startup, neutrinoPath, neutrinoExtraArgs);
-    // MMCE cross-device game-id (#261) with the Δ3 -mc-covered-slot guard. Before deinit (uses game).
-    // Same MX4SIO settle gate as the native leg below (CodeRabbit review of #248, vetted): a switch
-    // still in flight through the IOP reboot can starve the SD enumeration on the shared SIO2.
-    if (mmceSendGameID(game->startup, neutrinoPath,
-                       (neutrinoVmc.arg[0][0] ? 1 : 0) | (neutrinoVmc.arg[1][0] ? 2 : 0), neutrinoExtraArgs) < 0 &&
-        bdmDriverIsMx4sio(bdmCurrentDriver)) {
-        if (mmceGameIdSettle(5000) < 0 && !gAutoLaunchBDMGame)
-            host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
-    }
+    const bool historyWritten = sbNeutrinoAddHistory(game->startup, neutrinoPath, neutrinoExtraArgs);
+    // MMCE cross-device GameID; only MX4SIO needs the shared-SIO2 settle gate.
+    mmceSendGameID(game->startup, neutrinoPath,
+                   (neutrinoVmc.arg[0][0] ? 1 : 0) | (neutrinoVmc.arg[1][0] ? 2 : 0), neutrinoExtraArgs);
+    if (bdmDriverIsMx4sio(bdmCurrentDriver) && mmceGameIdSettle(5000, historyWritten) < 0 && !gAutoLaunchBDMGame)
+        host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
     if (gEnableDebug && !gAutoLaunchBDMGame && bdmDriverIsATA(bdmCurrentDriver)) {
         diagLog("ATA Neutrino %s: %s", game->startup, neutrinoPath);
         diagSaveBeforeLaunch();
@@ -1017,11 +1010,14 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     settings->common.zso_cache = bdmCacheSize;
 
 #ifdef RETROACHIEVEMENTS
+    const bool plainUdpbd = bdmDriverIsUDPBD(pDeviceData->bdmDriver) && bdmGetLoadedNetProtocol() != NET_BOOT_UDPFS;
+    const bool modeSupportsRa = pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && !plainUdpbd;
     const bool localIso = (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO) &&
                           pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && !bdmDriverIsUDPBD(pDeviceData->bdmDriver);
     RaPatchLaunch patch(pDeviceData->bdmPrefix, game->startup, configSet, localIso ? partname : NULL);
     if (!sbGameRAOff(configSet))
         sbLoadWatchList(pDeviceData->bdmPrefix, game->startup);
+    sbSettleNetPad(configSet, &settings->common, modeSupportsRa);
 #endif
     if ((result = sbLoadCheats(pDeviceData->bdmPrefix, game->startup, configSet)) < 0) {
         // #265: let the user back out instead of sitting through the whole load. The helper does
@@ -1087,20 +1083,13 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     // so it switches its per-game folder, even though this game is not on the MMCE. Self-probes +
     // no-ops if no card answers / feature off. Must run BEFORE deinit frees `game`.
     //
-    // MX4SIO settle gate (HW batch S7): MX4SIO shares SIO2 with the MMCE, and an mmce card switch
-    // still in flight during the IOP reboot can starve the SD enumeration cdvdman then waits on
-    // FOREVER (the lime-green hang -- ee_core's marker right before LoadElf from cdrom0:). When the
-    // send reports "switched but settle NOT confirmed" (-1), re-probe the exact slot it targeted for
-    // up to 5 s; on expiry, warn and LAUNCH ANYWAY (the gate mitigates, never blocks -- and other
-    // BDM transports don't share SIO2, so only the SDC leg pays it).
     // Write OSD play history while the boot card is still mounted and before deinit tears down pads/mounts.
     // Running it in sysLaunchLoaderElf after mmceSendGameID hits an MMCE card mid-swap and can hang on teal.
-    sysAddHistoryRecord(filename);
+    const bool historyWritten = sysAddHistoryRecord(filename);
 
-    if (mmceSendGameID(game->startup, NULL, 0) < 0 && bdmDriverIsMx4sio(bdmCurrentDriver)) {
-        if (mmceGameIdSettle(5000) < 0 && !gAutoLaunchBDMGame)
-            host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
-    }
+    mmceSendGameID(game->startup, NULL, 0);
+    if (bdmDriverIsMx4sio(bdmCurrentDriver) && mmceGameIdSettle(5000, historyWritten) < 0 && !gAutoLaunchBDMGame)
+        host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
 
     if (gAutoLaunchBDMGame == NULL) {
         host::app().deinit(NO_EXCEPTION, itemList->mode); // CAREFUL: deinit will call bdmCleanUp, so bdmGames/game will be freed

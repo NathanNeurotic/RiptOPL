@@ -3216,3 +3216,17 @@ gui_strings:
 - comment: Before a PS1 game over UDPFS starts in POPSTARTER. The numbers are two IP addresses, the server on the memory card and the server RiptOPL is connected to.
   label: POPS_UDPFS_SERVER_MISMATCH
   string: "POPSTARTER's UDPFS settings on the memory card name another server, so the game may not be found. The card says server %d.%d.%d.%d, RiptOPL is connected to %d.%d.%d.%d. Use RiptOPL's server for POPSTARTER too? No starts the game with the card's settings."
+- comment: xeRAbora 2.6.0 switch on the RetroAchievements page (ra_pc_games in the xeRAbora loader).
+  label: RA_PCGAMES
+  string: "Games from the PC (experimental)"
+- label: HINT_RA_PCGAMES
+  string: "Start a game from the xeRAbora PC client over the network (UDPFS)"
+- comment: Notice shown when xeRAbora on the PC starts a game on this console.
+  label: RA_PC_STARTING
+  string: "Starting a game from the PC"
+- comment: Notice shown when a PC-launched game fails to prepare before boot.
+  label: RA_PC_START_FAILED
+  string: "The game could not start"
+- comment: Nonblocking warning before a Neutrino launch when GameID targets a physical memory card holding Neutrino files.
+  label: MMCE_GAMEID_NEUTRINO_CARD_WARNING
+  string: "GameID may make Neutrino files on this memory card inaccessible. Move Neutrino to another device or disable GameID if the launch fails."

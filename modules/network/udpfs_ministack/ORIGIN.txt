@@ -24,3 +24,7 @@ UDP request/reply exchange for the EE's RetroAchievements menu requests while UD
 (include/mstack_xchg.h; main.c registers it once resident). handle_rx_arp() lets a host addressing
 the PS2 itself displace the oldest ARP entry when the table is full. Host test:
 ../udpfs_shared/tests/test_ministack_xchg.c. Keep both on re-vendor.
+
+Local receive check: handle_rx_eth() drops an IPv4 packet whose length field is larger than the frame that
+carried it, before any port handler reads its payload from the FIFO. Real-source host test:
+../udpfs_shared/tests/test_ministack_rx_length.c. Keep this change when re-vendoring.

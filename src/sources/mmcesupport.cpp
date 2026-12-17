@@ -70,35 +70,19 @@ constexpr int MMCE_FOLDER_RETRY_MAX = 5;
 // and declares the card present.
 constexpr int MMCE_PRESENCE_PROBE_MAX = 3;
 constexpr int MMCE_PRESENCE_RETRY_US = (200 * 1000);
-// Game ID send: the launch sends 0x8 and goes on at once, as NHDDL does. The card switches on its own, fast
-// enough that the old wait for it to begin (up to 2 s, ported from RIPPS2 build 115) only cost every launch time.
-// The launches that stream from the card itself still look at it before the handoff (waitSwapDone,
-// waitBeforeHandoff, waitHistorySwitch), and the MX4SIO leg keeps its settle gate (gameIdSettle).
-constexpr int MMCE_GAMEID_QUERY_FAILURES = 3; // failed busy queries in a row that end the wait (unconfirmed)
+// Game ID notification is asynchronous except for the MX4SIO shared-SIO2 handoff.
 constexpr int MMCE_CARD_READY_MAX_S = 180;    // the longest the launch waits for the game's card
 constexpr int MMCE_CARD_READY_POLL_US = (250 * 1000);
 constexpr int MMCE_CARD_READY_SILENT_MS = 7500; // the longest the card may not answer at all (mmceigr's bound)
 // START is read this often (about a frame) while a card wait sleeps between two looks at the card: a quick tap is
 // shorter than a look's interval and would otherwise fall between two reads (getKeyOn is an edge between them).
 constexpr int MMCE_START_SAMPLE_US = (20 * 1000);
-// The card's OWN switch after the OSD history write (sd2psXtd ps2_history_tracker: 2 s of quiet after the last
-// history page write, then the folder switch). The window is how long the launch watches for it to begin.
-constexpr int MMCE_HISTORY_SWITCH_WINDOW_MS = 3500;
-constexpr int MMCE_HISTORY_SWITCH_POLL_MS = 250;
 // Card reset (0x9) wait: poll the busy bit every 200 ms for up to ~3 s.
 constexpr int MMCE_GAMEID_WAIT_TICKS = 15;
 constexpr int MMCE_GAMEID_POLL_US = (200 * 1000);
 /* The MMCE worker checks its abort flag between 32 KB staged reads. A
  * 500 ms wait gives a slow card time to reach the next safe checkpoint. */
 constexpr int MMCE_ART_ABORT_WAIT_TICKS = 500;
-
-// The MMCE slot a device root names: 0 for "mmce0:...", 1 for "mmce1:...", -1 for anything else.
-static int mmceSlotOf(const char *device)
-{
-    if (device == NULL || strncmp(device, "mmce", 4) != 0 || (device[4] != '0' && device[4] != '1'))
-        return -1;
-    return device[4] - '0';
-}
 
 // Whether a card whose busy query just failed has no busy query at all (a firmware without it). Only when it then
 // answers its presence query AND fails a fresh busy query. The presence and busy queries are separate commands and
@@ -143,10 +127,9 @@ static void mmceSleepReadingStart(int us, int *latch)
     }
 }
 
-int MmceSupport::sendGameID(const char *startup, const char *protectMcPath, int vmcSlotMask, const char *extraArgs)
+int MmceSupport::sendGameID(const char *startup, const char * /*neutrinoPath*/, int vmcSlotMask, const char *extraArgs)
 {
-    gameIdTargetMask = 0; // no stale targets: only sends made by THIS call may be settled against
-    gameIdSwitchSeenMask = 0;
+    gameIdTargetMask = 0;
 
     int allowedMask = 0;
     if (gMMCEEnableGameID == MMCE_GAMEID_SLOT0)
@@ -186,15 +169,6 @@ int MmceSupport::sendGameID(const char *startup, const char *protectMcPath, int 
             continue;
         }
 
-        // Switching mcN: removes the ELF, working directory or VMC file from under Neutrino.
-        const char *mc = slot == 0 ? "mc0:" : "mc1:";
-        if ((mcMask & (1 << slot)) || (protectMcPath && !strncmp(protectMcPath, mc, 4))) {
-            diagLog("gameid %s: protecting Neutrino files on %s", startup, mc);
-            if (!gAutoLaunchGame && !gAutoLaunchBDMGame)
-                host::ui().warning(_l(_STR_MMCE_GAMEID_NEUTRINO_SKIP), 6);
-            continue;
-        }
-
         const int sent = fileXioDevctl(mmceDevice, 0x8, (void *)startup, (strlen(startup) + 1), NULL, 0);
         if (sent < 0) {
             diagLog("gameid %s (%s): send failed %d", startup, mmceDevice, sent);
@@ -203,20 +177,9 @@ int MmceSupport::sendGameID(const char *startup, const char *protectMcPath, int 
 
         gameIdTargetMask |= (1 << slot);
         diagLog("gameid %s (%s): sent", startup, mmceDevice);
-
-        // Neutrino loads from this card's own file system (mmceN:) next: wait the switch out so neutrino.elf and
-        // its modules are not read while the card swaps. Bounded (the switch window, then the card-ready wait).
-        // START ends this wait only: the caller's own look (waitSwapDone) still waits if the card is silent or busy.
-        if (((protectMcPath != NULL && !strncmp(protectMcPath, mmceDevice, 5)) || (mmceMask & (1 << slot))) &&
-            waitHistorySwitch(mmceDevice, "Game ID, Neutrino on this card")) {
-            gameIdSwitchSeenMask |= (1 << slot);
-            settleDeviceFs(mmceDevice);
-        }
     }
 
-    if (gameIdTargetMask == 0)
-        return 0; // no eligible MMCE card present -> graceful no-op
-    return -1;    // sent, not waited for: the callers' own looks at the card (waitSwapDone, gameIdSettle) apply
+    return gameIdTargetMask ? -1 : 0; // sent asynchronously, or no eligible card
 }
 
 // Waits, on screen, while the card reports busy after a Game ID switch. Returns 1 when it is ready or the
@@ -266,26 +229,12 @@ int MmceSupport::waitCardReady(const char *device, int *start)
     return 1;
 }
 
-int mmceSendGameID(const char *startup, const char *protectMcPath, int vmcSlotMask, const char *extraArgs)
+int mmceSendGameID(const char *startup, const char *neutrinoPath, int vmcSlotMask, const char *extraArgs)
 {
-    return gMmceSupport.sendGameID(startup, protectMcPath, vmcSlotMask, extraArgs);
+    return gMmceSupport.sendGameID(startup, neutrinoPath, vmcSlotMask, extraArgs);
 }
 
-// For a launch whose GAME lives on the card that was just told to switch (the native MMCE path and the
-// Neutrino MMCE leg): never hand the IOP over while the swap is still in flight. mmceSendGameID returns -1
-// whenever it sent (it does not wait for the switch), and the handoff itself can land on a switch the firmware deferred (its
-// own buttons held, a flush in progress). Both are bounded waits here, on the slot the send targeted:
-// presence first (silence is the swap's first phase), then the busy bit, waited out on screen as in the
-// send. A firmware without the busy query settles the moment presence answers, so it pays ~0 ms. The
-// MX4SIO leg has had this since batch S7 (mmceGameIdSettle); the MMCE-hosted legs did not, and they are
-// the ones that cannot survive the swap: the ISO the game streams is on the card being swapped.
-// Returns 1 when it waited a swap out (the card was busy, or silent and then answering again), so the caller
-// lets the card's file system answer again too (settleAfterSwitch); 0 when there was nothing to wait out, or
-// when START cut the card's silence short. START is *start's (mmceStartPressed; NULL: this look alone): pressed in
-// an earlier look of the same wait, it holds here, so this look still asks its card but waits nothing out (a card
-// still loading returns 1 at once, as after START in its own wait; a silent one returns 0). A busy query that fails
-// after the presence probe answered is not taken for a firmware without one on its own: the card can fall silent
-// between the two queries, the start of its swap (mmceLacksBusyQuery).
+// Recover an actual failed device probe. Do not use this as a normal launch delay.
 int MmceSupport::waitSwapDoneOn(const char *device, const char *why, int *start)
 {
     if (device == NULL || device[0] == '\0')
@@ -330,80 +279,6 @@ int MmceSupport::waitSwapDoneOn(const char *device, const char *why, int *start)
     return 0;
 }
 
-void MmceSupport::waitSwapDone(const char *why)
-{
-    if (gameIdTargetMask == 0)
-        return; // no send this launch: nothing to wait for
-    int start = 0;
-    for (int s = 0; s < MMCE_MODE_COUNT; s++) {
-        if ((gameIdTargetMask >> s) & 1) {
-            waitSwapDoneOn(s == 0 ? "mmce0:/" : "mmce1:/", why, &start);
-            gameIdSwitchSeenMask |= (1 << s);
-        }
-    }
-}
-
-// The last look before the IOP handoff, always ending on the game's own slot: the ISO the game streams is on it,
-// and a switch on it must be over, including a history-triggered one that began after waitHistorySwitch's window
-// (Game ID off, the reported case) or one on this slot while a Game ID send went to the OTHER slot. Before that,
-// when a send this launch went to the other slot, that slot too: a switch its firmware deferred must not be in
-// flight either. ~0 ms on idle cards. On screen the looks are one wait, so one START press ends both.
-int MmceSupport::waitBeforeHandoff(const char *gameDevice)
-{
-    int gameSlot = mmceSlotOf(gameDevice);
-    int waited = 0, start = 0;
-    for (int s = 0; s < MMCE_MODE_COUNT; s++) {
-        if (((gameIdTargetMask >> s) & 1) && s != gameSlot) {
-            if (waitSwapDoneOn(s == 0 ? "mmce0:/" : "mmce1:/", "before handoff, the Game ID slot", &start))
-                waited = 1;
-        }
-    }
-    if (gameDevice != NULL && gameDevice[0] != '\0' && waitSwapDoneOn(gameDevice, "before handoff", &start))
-        waited = 1;
-    return waited;
-}
-
-// After the OSD history write on an MMCE-hosted launch: watch the game's slot for the card's own folder
-// switch (see the launch) and wait it out on screen. Nothing to watch when our Game ID send already
-// switched this same card (it is on that folder; a send to the other slot does not cover this one), or when
-// the firmware has no busy query (mmceLacksBusyQuery): then the window is not paid. Bounded: the window, then
-// waitCardReady.
-int MmceSupport::waitHistorySwitch(const char *device, const char *why)
-{
-    if (device == NULL || device[0] == '\0')
-        return 0; // no slot resolved: nothing to watch
-    int slot = mmceSlotOf(device);
-    if (slot >= 0 && ((gameIdSwitchSeenMask >> slot) & 1)) {
-        LOG("MMCE %s: the card already switched for the Game ID send; not waiting again\n", why);
-        return 0;
-    }
-    int polls, silent = 0, start = 0;
-    for (polls = 0; polls * MMCE_HISTORY_SWITCH_POLL_MS < MMCE_HISTORY_SWITCH_WINDOW_MS; polls++) {
-        int status = fileXioDevctl(device, 0x2, NULL, 0, NULL, 0);
-        if (status >= 0 && (status & 1) == 0) {
-            silent = 0; // answering and idle: the switch has not begun (or will not)
-        } else if (status < 0 && ++silent < MMCE_GAMEID_QUERY_FAILURES) {
-            // one failed query is retried, not trusted
-        } else if (status < 0 && mmceLacksBusyQuery(device)) {
-            LOG("MMCE %s: the card has no busy query; cannot watch for its switch\n", why);
-            return 0;
-        } else { // busy, silent, or its busy query answers again after failing: the switch began
-            LOG("MMCE %s: the card is switching on its own after %d ms (%s)\n", why, polls * MMCE_HISTORY_SWITCH_POLL_MS,
-                status < 0 ? "not answering" : "busy");
-            diagLog("mmce %s: the card switching on its own after %d ms", why, polls * MMCE_HISTORY_SWITCH_POLL_MS);
-            waitCardReady(device, &start);
-            return 1;
-        }
-        if (mmceStartPressed(&start)) {
-            LOG("MMCE %s: START pressed after %d ms; not watching for the card's switch\n", why, polls * MMCE_HISTORY_SWITCH_POLL_MS);
-            return 0;
-        }
-        mmceSleepReadingStart(MMCE_HISTORY_SWITCH_POLL_MS * 1000, &start);
-    }
-    LOG("MMCE %s: no card switch within %d ms\n", why, MMCE_HISTORY_SWITCH_WINDOW_MS);
-    return 0;
-}
-
 // Bounded post-GameID settle for cross-device launches that share SIO2 with the MMCE (MX4SIO, batch S7).
 // Polls every slot the last send targeted within the shared timeoutMs budget. Returns 0 settled, -1 expired.
 // NEVER blocks the launch -- the caller toasts and proceeds.
@@ -434,17 +309,30 @@ int MmceSupport::gameIdSettle(int timeoutMs)
     return -1;
 }
 
-int mmceGameIdSettle(int timeoutMs)
+int mmceGameIdSettle(int timeoutMs, bool historyWritten)
 {
+    // History-only switching may begin after the firmware's quiet period (about 2 s).
+    // Only MX4SIO needs this protection. Never load mmceman during launch.
+    if (historyWritten && gMmceSupport.modLoaded) {
+        int historyMask = 0;
+        for (int s = 0; s < MMCE_MODE_COUNT; s++) {
+            if ((gMmceSupport.gameIdTargetMask >> s) & 1)
+                continue;
+            const char *dev = s == 0 ? "mmce0:/" : "mmce1:/";
+            if (fileXioDevctl(dev, 0x1, NULL, 0, NULL, 0) >= 0)
+                historyMask |= 1 << s;
+        }
+        if (historyMask) {
+            gMmceSupport.gameIdTargetMask |= historyMask;
+            DelayThread(2500 * 1000);
+        }
+    }
     return gMmceSupport.gameIdSettle(timeoutMs);
 }
 
 int MmceSupport::resetCards(void)
 {
     int resetCount = 0;
-
-    gameIdTargetMask = 0;
-    gameIdSwitchSeenMask = 0;
 
     if (!modLoaded)
         loadModules();
@@ -502,20 +390,6 @@ void MmceSupport::settleDeviceFs(const char *mmceRoot)
         LOG("MMCE settle: %s fs surface up after ~%d ms\n", mmceRoot, settle * 200);
     else
         LOG("MMCE settle: %s fs surface not back within ~5000 ms; launching anyway\n", mmceRoot);
-}
-
-void MmceSupport::settleAfterSwitch(const char *gameDevice)
-{
-    int settledMask = 0;
-    for (int s = 0; s < MMCE_MODE_COUNT; s++) {
-        if ((gameIdTargetMask >> s) & 1) {
-            settleDeviceFs(s == 0 ? "mmce0:/" : "mmce1:/");
-            settledMask |= (1 << s);
-        }
-    }
-    int gameSlot = mmceSlotOf(gameDevice);
-    if (gameSlot >= 0 && !((settledMask >> gameSlot) & 1))
-        settleDeviceFs(gameDevice);
 }
 
 void MmceSlotState::getDeviceRoot(char *root, size_t size) const
@@ -683,10 +557,10 @@ int mmceModulesLoaded(void)
 // boot; RiptOPL used to self-arm inside sendGameID -- an IRX load/start at the launch's most
 // fragile moment (issue #51's fix, right intent, wrong timing). Called from initAllSupport (boot +
 // every settings apply) via the IO worker, so a wedged load is a harmless LOG at menu time instead
-// of a dead launch. Idempotent (derived from modLoaded); no-op when the GameID feature is off.
+// of a dead launch. Idempotent; MX4SIO needs it even with GameID off.
 void MmceSupport::armGameIDTransport(void)
 {
-    if (!gMMCEEnableGameID || modLoaded)
+    if ((!gMMCEEnableGameID && !gEnableMX4SIO) || modLoaded)
         return;
 
     host::ui().bootStatusSticky(_l(_STR_BOOT_ARMING_MMCE)); // boot-step localizer (IO thread) -- see gui.c
@@ -1346,6 +1220,19 @@ static void mmcePrepareVmcSlots(const char *prefix, config_set_t *configSet, int
     }
 }
 
+static bool mmceHasMissingConfiguredVmc(config_set_t *configSet, const int vmc_fds[2])
+{
+    char vmc_name[32];
+    for (int vmc_id = 0; vmc_id < 2; vmc_id++) {
+        if (vmc_fds[vmc_id] >= 0)
+            continue;
+        configGetVMC(configSet, vmc_name, sizeof(vmc_name), vmc_id);
+        if (vmc_name[0])
+            return true;
+    }
+    return false;
+}
+
 void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
 {
     MmceSlotState *slot = mmceSlotStateOf(itemList);
@@ -1421,22 +1308,11 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
 
     if (!coreLoader) {
         sbEnsureIgrUsbDrivers(compatmask);
-        // Let the user's Game ID selection switch the physical cards before
-        // opening the game and any native VMC files.
-        int gameIdSwitched = mmceSendGameID(game->startup, NULL, 0);
-        if (gameIdSwitched < 0)
-            gMmceSupport.waitSwapDone("unconfirmed switch");
-        if (gameIdSwitched)
-            gMmceSupport.settleAfterSwitch(slotRoot);
         char historyName[32];
         if (configGetStrCopy(configSet, CONFIG_ITEM_ALTSTARTUP, historyName, sizeof(historyName)) == 0)
             snprintf(historyName, sizeof(historyName), "%s", game->startup);
-        if (sysAddHistoryRecord(historyName)) {
-            if (strcmp(historyName, game->startup) != 0)
-                gMmceSupport.gameIdSwitchSeenMask = 0;
-            if (gMmceSupport.waitHistorySwitch(slotRoot, "history write"))
-                gMmceSupport.settleDeviceFs(slotRoot);
-        }
+        sysAddHistoryRecord(historyName);
+        mmceSendGameID(game->startup, NULL, 0);
         diagSaveBeforeLaunch();
     }
 
@@ -1451,6 +1327,8 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     RaPatchLaunch patch(slot->prefix, game->startup, configSet, iso ? partname : NULL);
     if (!sbGameRAOff(configSet))
         sbLoadWatchList(slot->prefix, game->startup);
+    if (!coreLoader)
+        sbSettleNetPad(configSet, &settings->common, 1);
 #endif
     if ((result = sbLoadCheats(slot->prefix, game->startup, configSet)) < 0) {
         if (!sbCheatsMissingContinue(&settings->common, result)) {
@@ -1483,6 +1361,13 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
         }
         // Card recovered from a swap/transient drop: retry any configured VMC slot that was not yet opened.
         mmcePrepareVmcSlots(slot->prefix, configSet, vmc_fds, &size_mcemu_irx);
+    } else if (mmceHasMissingConfiguredVmc(configSet, vmc_fds)) {
+        // Card may have recovered from a swap between the first VMC open and the presence check.
+        mmcePrepareVmcSlots(slot->prefix, configSet, vmc_fds, &size_mcemu_irx);
+        if (mmceHasMissingConfiguredVmc(configSet, vmc_fds) && gMmceSupport.waitSwapDoneOn(slotRoot, "recovering VMC", NULL)) {
+            gMmceSupport.settleDeviceFs(slotRoot);
+            mmcePrepareVmcSlots(slot->prefix, configSet, vmc_fds, &size_mcemu_irx);
+        }
     }
     settings->port = (slot->slotIndex == 0) ? 2 : 3;
 
@@ -1576,16 +1461,11 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
             return;
         }
         sysNeutrinoWarnPadEmu(configSet);
-        int gameIdSwitched = mmceSendGameID(game->startup, neutrinoPath,
-                                            (neutrinoVmc.arg[0][0] ? 1 : 0) | (neutrinoVmc.arg[1][0] ? 2 : 0), neutrinoExtraArgs);
-        if (gameIdSwitched < 0)
-            gMmceSupport.waitSwapDone("unconfirmed switch");
-        if (gameIdSwitched)
-            gMmceSupport.settleAfterSwitch(slotRoot);
+        sbNeutrinoAddHistory(mmceStartup, neutrinoPath, neutrinoExtraArgs);
+        mmceSendGameID(game->startup, neutrinoPath,
+                       (neutrinoVmc.arg[0][0] ? 1 : 0) | (neutrinoVmc.arg[1][0] ? 2 : 0), neutrinoExtraArgs);
         diagSaveBeforeLaunch();
         int neutrinoDevMode = host::app().pathToMode(neutrinoPath);
-        if (gMmceSupport.waitBeforeHandoff(slotRoot))
-            gMmceSupport.settleAfterSwitch(slotRoot);
         host::app().deinitEx(sbNeutrinoDeinitException(neutrinoPath), itemList->mode, neutrinoDevMode);
         sysLaunchNeutrino("mmce", mmcePartname, mmceStartup, compatmask, EnablePS2Logo, neutrinoPath, neutrinoExtraArgs, neutrinoVideo, neutrinoGsmComp, 0, -1, &neutrinoVmc);
         return;
@@ -1614,9 +1494,6 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
 
     LOG("name: %s\n", game->name);
     LOG("start: %s\n", game->startup);
-
-    if (gMmceSupport.waitBeforeHandoff(slotRoot))
-        gMmceSupport.settleAfterSwitch(slotRoot);
 
     if (gAutoLaunchBDMGame == NULL) {
         host::app().deinit(NO_EXCEPTION, itemList->mode); // CAREFUL: deinit calls cleanUp, freeing slot->games

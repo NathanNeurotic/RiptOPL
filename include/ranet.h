@@ -47,6 +47,7 @@ public:
 
     /* Brings the menu network up for a telemetry launch. */
     void launchNetworkUp();
+    static int netPadUsable();
 
     /* Broadcasts a discovery request and reports the outcome as two lines
        of text for the notice popup. Returns 1 when a PC client answered. */
@@ -86,12 +87,18 @@ public:
     /* The network gamepad's hello: the broadcast, then the configured host when one is set,
        both on port. Returns how many it filled (1 or 2). */
     static int helloTargets(struct sockaddr_in to[2], int port);
+    /* 1 if no explicit RA companion IP is set, or if ip (network byte order) matches it. */
+    static int hostMatchesExplicit(unsigned int ip);
+    /* 1 if an explicit RA companion IP is configured. */
+    static int hostIsExplicit();
 
 private:
+    static int nicHasMinistack();
+    static int residentStackLink();
+    static int addressReady(unsigned char ip[4]);
     static constexpr int RA_TRY = 12;
     static constexpr int RA_TRY_LAUNCH = 6;
     static constexpr int RA_TRY_CHUNK = 60; // xeRAbora allows a longer wait once transfer begins
-    static int hostIsExplicit();
     void rememberPeer(unsigned int ip);
     /* Waits for a reply, resending the request. Returns the length or -1. */
     int ask(int sock, struct sockaddr_in *to, const char *req, char *out, int outmax, int attempts = RA_TRY);
@@ -129,6 +136,8 @@ extern Ranet gRanet;
 int raAskPC(const char *hash, const char *serial, const char *savepath,
             char *info, int infosz, char *info2, int info2sz);
 void raLaunchNetworkUp(void);
+/* 1 when a game started now has an address for its network gamepad; brings the network up if nothing has. */
+int raLaunchNetPadUsable(void);
 int raNetTestLink(char *line1, int sz1, char *line2, int sz2);
 void raNetQuickFirstContact(int on);
 int raNetNicBusy(void);
@@ -141,11 +150,25 @@ int raNetXeraboraIdentify(const char *hash, const char *serial, unsigned int *ho
 int raNetHttpGet(unsigned int host, int port, const char *path, char *buf, int max, int *length);
 int raNetTcpRecv(int sock, void *aligned, int max);
 
-/* The network gamepad in the menu (xeRAbora 2.3.0, experimental): a listener that starts with the
-   loader when the setting is on and stops before a game, an IOP reset or a network teardown, and
-   the buttons it last heard in libpad order (0 once the PC has been quiet for half a second). */
+/* The network gamepad / PC-launch menu listener (xeRAbora 2.3.0 / 2.6.0): starts with the
+   loader when either setting is on and stops before a game, an IOP reset or a network teardown.
+   raNetPadMenuButtons returns the buttons last heard in libpad order (0 after 500 ms of silence). */
 void raNetPadMenuStart(void);
 void raNetPadMenuStop(void);
 unsigned int raNetPadMenuButtons(void);
+
+/* A launch from the PC ("RAL1 ..."), heard by the menu listener. Take copies the newest one that
+   waits and returns 1, or drops it and returns 0 if the settings no longer allow it; Done ends a
+   launch that did not boot; Reply sends the answer to the PC; HostIP returns that PC's IPv4 in
+   network byte order between Take and Done, else 0. */
+int raPcLaunchTake(char *line, int size);
+/* Drops a waiting request the settings no longer allow. Call at every settings apply: Settings stays open
+   over several, so a change that is undone again before the next Take would otherwise go unnoticed. */
+void raPcLaunchRecheck(void);
+/* Invalidate published and in-flight requests when PC games or the companion IP changes. */
+void raPcLaunchSettingsChanged(void);
+void raPcLaunchDone(void);
+void raPcLaunchReply(const char *text);
+unsigned int raPcLaunchHostIP(void);
 
 #endif

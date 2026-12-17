@@ -43,6 +43,9 @@
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
 #include "include/pggsm.h"
 #include "include/cheatman.h"
+#ifdef RETROACHIEVEMENTS
+#include "include/pclaunch.h"
+#endif
 #include "include/guigame.h"
 #include "include/texcache.h"
 #include "include/appsupport.h" // appGetObject() -- push a live Art Delay change onto the APPS list
@@ -405,6 +408,12 @@ void Gui::mainLoop()
         // done here so we can use renderman if needed
         menuWatchStep(MENUWATCH_INPUT);
         gScreens.dispatchInput();
+
+#ifdef RETROACHIEVEMENTS
+        /* RA: a game requested by the xeRAbora PC client. Runs outside the
+           frame bracket so launch deinit and transitions work cleanly. */
+        raPcLaunchPoll();
+#endif
 
         menuWatchStep(MENUWATCH_FRAME_HOOK);
         if (frameHook_)

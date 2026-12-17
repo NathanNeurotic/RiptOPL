@@ -93,9 +93,12 @@ if os.path.exists(raudp):
     if payload + 20 + 8 > mtu:
         fail('raudp RA_PAYLOAD %d + 28 bytes of headers exceeds the MTU %d' % (payload, mtu))
     if 'lwip_sendto' in src:
-        req = int(one(r'char req\[(\d+)\]', src, 'raudp discovery request buffer'))
-        if req + 28 > mtu:
-            fail('raudp discovery datagram %d bytes could need fragmentation' % req)
+        reqs = [int(n) for n in re.findall(r'char req\[(\d+)\]', src)]
+        if not reqs:
+            sys.exit('expected raudp discovery request buffer, found 0')
+        for req in reqs:
+            if req + 28 > mtu:
+                fail('raudp discovery datagram %d bytes could need fragmentation' % req)
 
 if num(ingame, 'IP_FRAG') != 0:
     fail('in-game IP_FRAG is not 0: the 1500-byte fragmentation buffer is back in every game')
