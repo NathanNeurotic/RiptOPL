@@ -284,7 +284,7 @@ typedef struct theme
 
     GSTEXTURE textures[TEXTURES_COUNT];
     unsigned char lazyTried[TEXTURES_COUNT]; // avoids re-probing missing lazy built-in textures per frame
-    int fonts[THM_MAX_FONTS]; //!< Storage of font handles for removal once not needed
+    int fonts[THM_MAX_FONTS];                //!< Storage of font handles for removal once not needed
 
     int glyphSetDef;     // the theme's glyph_set key (GLYPH_SET_*; THEME: its own PNGs)
     int glyphSetLoaded;  // the set its glyph textures hold now
