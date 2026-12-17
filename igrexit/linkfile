@@ -1,0 +1,85 @@
+ENTRY(__start);
+
+MEMORY {
+	highram	: ORIGIN = 0x01E00000, LENGTH = 256K /* 0x01E00000 - 0x01E40000 */
+}
+
+REGION_ALIAS("MAIN_REGION", highram);
+
+PHDRS {
+  text PT_LOAD;
+}
+
+SECTIONS {
+	/DISCARD/ : { *(.discard.linker_only) }
+
+	.text : {
+		*(.text)
+		*(.text.*)
+	} >MAIN_REGION :text
+
+	.reginfo : { *(.reginfo) } >MAIN_REGION
+
+	.ctors ALIGN(16): {
+		PROVIDE(__CTOR_LIST__ = .);
+		KEEP(*crtbegin*.o(.ctors))
+		KEEP(*(EXCLUDE_FILE(*crtend*.o) .ctors))
+		KEEP(*(SORT(.ctors.*)))
+		KEEP(*(.ctors))
+		PROVIDE(__CTOR_END__ = .);
+	} >MAIN_REGION
+
+	.dtors ALIGN(16): {
+		PROVIDE(__DTOR_LIST__ = .);
+		KEEP(*crtbegin*.o(.dtors))
+		KEEP(*(EXCLUDE_FILE(*crtend*.o) .dtors))
+		KEEP(*(SORT(.dtors.*)))
+		KEEP(*(.dtors))
+		PROVIDE(__DTOR_END__ = .);
+	} >MAIN_REGION
+
+	.init_array ALIGN(16): {
+		PROVIDE(__init_array_start = .);
+		KEEP(*(SORT_BY_INIT_PRIORITY(.init_array.*)))
+		KEEP(*(.init_array))
+		PROVIDE(__init_array_end = .);
+	} >MAIN_REGION
+
+	.rodata ALIGN(128): {
+		*(.rodata)
+		*(.rodata.*)
+	} >MAIN_REGION
+
+	.data ALIGN(128): {
+		_fdata = . ;
+		*(.data)
+		*(.data.*)
+		SORT(CONSTRUCTORS)
+	} >MAIN_REGION
+
+	_gp = ALIGN(128) + 0x7ff0;
+	.lit4 ALIGN(128): { *(.lit4) } >MAIN_REGION
+	.lit8 ALIGN(128): { *(.lit8) } >MAIN_REGION
+
+	.sdata ALIGN(128): {
+		*(.sdata)
+		*(.sdata.*)
+	} >MAIN_REGION
+
+	.sbss ALIGN(128) : {
+		_fbss = . ;
+		*(.sbss)
+		*(.sbss.*)
+	} >MAIN_REGION
+
+	.bss ALIGN(128) : {
+		*(.bss)
+		*(.bss.*)
+	} >MAIN_REGION
+
+	PROVIDE(_end = .);
+	PROVIDE(_heap_size = -1);
+
+	PROVIDE(_stack = .);
+	PROVIDE(_stack_size = ORIGIN(MAIN_REGION) + LENGTH(MAIN_REGION) - _stack);
+}

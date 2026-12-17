@@ -741,12 +741,18 @@ def run_bd_harness():
 
 
 # hdd0:/hdd1: is the raw APA partition namespace, not a filesystem: there, mkdir/open(O_CREAT) means
-# "create a partition" and remove means "delete one". Only the three files that own APA handling may
-# spell it. Everything else reaches the HDD through the mounted pfs0: data home. (The driver refuses
-# creation regardless; this keeps new code from even trying, as the RA launch log and the tar device
-# table once did.)
+# "create a partition" and remove means "delete one". Only the files that own APA handling (plus
+# include/igrexit_path.h, a pure string parser with no I/O whose partition name is mounted
+# read-only by igrexit/loader.c) may spell it. Everything else reaches the HDD through the mounted
+# pfs0: data home. (The driver refuses creation regardless; this keeps new code from even trying,
+# as the RA launch log and the tar device table once did.)
 RAW_APA_LITERAL = re.compile(r'"hdd(?:[0-9]|%[a-z])?:')
-RAW_APA_ALLOWED = {'src/platform/hdd.cpp', 'src/sources/hddsupport.cpp', 'src/app/opl.cpp'}
+RAW_APA_ALLOWED = {
+    'src/platform/hdd.cpp',
+    'src/sources/hddsupport.cpp',
+    'src/app/opl.cpp',
+    'include/igrexit_path.h',
+}
 
 
 def check_raw_apa_namespace():
@@ -761,6 +767,21 @@ def check_raw_apa_namespace():
                                         % (rel, number, line.strip()))
             if re.search(r'\bfileXioFormat\s*\(', source):
                 failures.append('%s calls fileXioFormat; the loader never formats a drive' % rel)
+
+    igrexit_path = text(root / 'include/igrexit_path.h')
+    check(re.search(r'\b(?:open|fopen|mkdir|remove|unlink|fileXio\w*)\s*\(', igrexit_path) is None,
+          'include/igrexit_path.h must remain a pure parser with no file I/O calls')
+    igrexit_loader = text(root / 'igrexit/loader.c')
+    check(re.search(r'\bfileXioFormat\s*\(', igrexit_loader) is None,
+          'igrexit/loader.c calls fileXioFormat; the exit helper never formats a drive')
+    for match in re.finditer(r'fileXioMount\s*\(([^;]*)\)', igrexit_loader):
+        check('FIO_MT_RDONLY' in match.group(1),
+              'igrexit/loader.c must mount APA partitions read-only (FIO_MT_RDONLY): %s' % match.group(0))
+    ps2hdd_pos = igrexit_loader.find('execIrx(irxPtrs[6]')
+    probe_pos = igrexit_loader.find('ATA_DEVCTL_READ_PARTITION_SECTOR')
+    guard_pos = igrexit_loader.find('igrIsSafeApaDisk(')
+    check(0 <= probe_pos < ps2hdd_pos and 0 <= guard_pos < ps2hdd_pos,
+          'igrexit/loader.c must validate LBA 0-1 via xhdd0: and igrIsSafeApaDisk() before loading ps2hdd')
 
 
 run_fence_harness()

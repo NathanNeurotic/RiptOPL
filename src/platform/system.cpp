@@ -23,6 +23,8 @@
 #include "include/util.h"
 #include "include/pad.h"
 #include "include/system.h"
+#include "include/igrhdd.h"
+#include "include/igrexit_path.h"
 #ifdef RETROACHIEVEMENTS
 #include "include/discsupport.h"
 #endif
@@ -1682,6 +1684,23 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     else if (!(compatflags & COMPAT_MODE_6))
         LOG("IGR stack: using the EE-core fallback\n");
 
+    void *igrExitEntry = NULL;
+    unsigned int igrExitBlobSize = 0;
+    if (!(compatflags & COMPAT_MODE_6) && ModuleStorage == (void *)OPL_MOD_STORAGE &&
+        igrClassifyHddPath(gExitPath) != IGR_HDD_MODE_NONE) {
+        u8 *at = (u8 *)ModuleStorage + ModuleStorageSize;
+        unsigned int room = (u32)at < igrStackLimit ? igrStackLimit - (u32)at : 0;
+        int rc = sysBuildIgrHddBlob(gExitPath, gEnableDebug, at, room, &igrExitBlobSize);
+        if (rc > 0) {
+            igrExitEntry = at;
+            ModuleStorageSize += igrExitBlobSize;
+            LOG("IGR HDD exit blob: %u bytes at %p (room %u)\n", igrExitBlobSize, igrExitEntry, room);
+        } else {
+            igrExitBlobSize = 0;
+            LOG("IGR HDD exit blob not placed (rc=%d, room=%u) for %s\n", rc, room, gExitPath);
+        }
+    }
+
 #ifdef IGR_OVERLAY
     if (igrOvlPlaced)
         ModuleStorageSize = IGROVL_BASE + IGROVL_SIZE - (u32)ModuleStorage;
@@ -1786,6 +1805,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     config->ModStorageStart = ModuleStorage;
     config->ModStorageEnd = ModuleStorageEnd;
     config->igrStack = igrStack;
+    config->igrExitEntry = igrExitEntry;
 
     snprintf(config->GameID, sizeof(config->GameID), "%s", filename);
 #ifdef RETROACHIEVEMENTS
