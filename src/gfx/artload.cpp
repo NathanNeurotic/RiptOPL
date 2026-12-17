@@ -46,6 +46,7 @@ constexpr int ART_JOIN_MS_TERMINAL = 1500;
 
 ArtQueue gArtQ;
 ArtWorker gArtW;
+volatile int gArtWorkerBusy = 0;
 // The thread stack stays a plain file-static array: inside the object it would drag all 96 KiB into .data (the
 // object has non-zero initialisers), instead of .bss.
 static u8 gArtStack[ART_THREAD_STACK_SIZE] __attribute__((aligned(16)));
@@ -674,6 +675,12 @@ static void cacheLoadImage(load_image_request_t *req)
     if (!req)
         return;
 
+    struct ArtBusyGuard
+    {
+        ArtBusyGuard() { gArtWorkerBusy = 1; }
+        ~ArtBusyGuard() { gArtWorkerBusy = 0; }
+    } busyGuard;
+
     // TEARDOWN. OPL is on its way out, and this cover is for a menu guiEnd() is about to destroy --
     // reading it would spend a device access and a PNG decode on a texture nobody will ever draw.
     // The queue no longer sits in ioman's list, so ioBlockOpsTimed cannot see it at all;
@@ -975,6 +982,7 @@ static void cacheArtWorkerThread(void *arg)
         }
     }
 
+    gArtWorkerBusy = 0;
     gArtW.running = 0;
     ExitDeleteThread();
 }
@@ -992,6 +1000,7 @@ void cacheInit()
 
     gArtW.terminate = 0;
     gArtW.shutdownAbandoned = 0;
+    gArtWorkerBusy = 0;
     gArtQ.reset();
     gArtW.focusEpoch = 1;
     gArtW.focusList = NULL;

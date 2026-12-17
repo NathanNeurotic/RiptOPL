@@ -314,6 +314,18 @@ int mmceGameIdSettle(int timeoutMs, bool historyWritten)
     // History-only switching may begin after the firmware's quiet period (about 2 s).
     // Only MX4SIO needs this protection. Never load mmceman during launch.
     if (historyWritten && gMmceSupport.modLoaded) {
+        // The probes below are fileXio devctls, and fileXio serves one request at a time: behind a cover
+        // read on a slow or stuck device they would wait with no bound. Give the read a moment, then skip
+        // the probes and wait out the watched path's worst case instead (the 2.5 s quiet period plus the
+        // settle bound), since the history write may still switch the card.
+        for (int waitMs = 500; gArtWorkerBusy && waitMs > 0; waitMs -= 10)
+            DelayThread(10 * 1000);
+        if (gArtWorkerBusy) {
+            LOG("MMCE GameID: cover read still in flight, history switch watched by time only\n");
+            diagLog("mmce settle: art busy, fixed %d ms wait", 2500 + timeoutMs);
+            DelayThread((2500 + timeoutMs) * 1000);
+            return gMmceSupport.gameIdSettle(timeoutMs);
+        }
         int historyMask = 0;
         for (int s = 0; s < MMCE_MODE_COUNT; s++) {
             if ((gMmceSupport.gameIdTargetMask >> s) & 1)

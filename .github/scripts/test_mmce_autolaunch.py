@@ -93,6 +93,8 @@ struct MmceSupport {
 int MmceSupport::settleCalls = 0, MmceSupport::settleMask = 0;
 MmceSupport gMmceSupport;
 int delayCalls = 0, lastDelayUs = 0;
+volatile int gArtWorkerBusy;
+int artBusyDelays = -1; // DelayThread calls until the cover read ends; -1 never
 void DelayThread(int us);
 const char *gNeutrinoArgs = "";
 """ + function(neutrino, "static int neutrinoArgActiveValue(") + function(neutrino, "int sysNeutrinoCardArgs(") + r"""
@@ -128,10 +130,15 @@ int pending, stallOp, refuseOp;
 Op pendingOp;
 clock_t fakeTicks;
 clock_t fakeClock() { return fakeTicks; }
-void DelayThread(int us) { delayCalls++; lastDelayUs = us; fakeTicks += (clock_t)us * (CLOCKS_PER_SEC / 1000) / 1000; }
+void DelayThread(int us) {
+    delayCalls++; lastDelayUs = us; fakeTicks += (clock_t)us * (CLOCKS_PER_SEC / 1000) / 1000;
+    if (artBusyDelays > 0 && --artBusyDelays == 0) gArtWorkerBusy = 0;
+}
 #define clock fakeClock
+// Like libmc: a call is refused while an earlier one is still registered, until mcSync reaps it.
 int queue(Op op, int result) {
     if (op == refuseOp) return -1;
+    if (pendingOp != OP_NONE) return pendingOp;
     pendingOp = op;
     pending = result;
     return 0;
@@ -143,10 +150,12 @@ int mcGetInfo(int i, int, int *type, void *, int *format) {
     return queue(OP_INFO, cardRc[i]);
 }
 int mcSync(int, int *, int *result) {
+    if (pendingOp == OP_NONE) return -1;
     if (pendingOp == OP_INFO) ++syncs;
     if (pendingOp == stallOp) return 0;
     const int rc = pendingOp == OP_INFO ? syncRc[slot] : 1;
     if (rc == 1) *result = pending;
+    if (rc != 0) pendingOp = OP_NONE; // finished or refused: nothing registered any more
     return rc;
 }
 int mcOpen(int port, int, const char *path, int flags) {
@@ -248,6 +257,18 @@ int main() {
     gMmceSupport.slots[0].present = 0;
     assert(mmceGameIdSettle(5000, true) == 0);
     assert(delayCalls == 1 && lastDelayUs == 2500 * 1000 && MmceSupport::settleMask == 3);
+    // A cover read holding fileXio: no devctl probe behind it. Wait it out briefly, else watch by time.
+    gMmceSupport.gameIdTargetMask = 0;
+    gArtWorkerBusy = 1; artBusyDelays = -1;
+    delayCalls = lastDelayUs = pings = MmceSupport::settleCalls = 0;
+    assert(mmceGameIdSettle(5000, true) == 0);
+    assert(pings == 0 && gMmceSupport.gameIdTargetMask == 0 && MmceSupport::settleCalls == 1);
+    assert(delayCalls == 51 && lastDelayUs == 7500 * 1000);
+    gArtWorkerBusy = 1; artBusyDelays = 3; // the read ends inside the 500 ms grace
+    delayCalls = lastDelayUs = pings = 0;
+    assert(mmceGameIdSettle(5000, true) == 0);
+    assert(pings == 2 && delayCalls == 4 && lastDelayUs == 2500 * 1000 && MmceSupport::settleMask == 3);
+    gArtWorkerBusy = 0; artBusyDelays = -1;
     failed = 0;
     const char *id = "SLUS_203.12";
     syncRc[0] = syncRc[1] = 1;
@@ -282,14 +303,18 @@ int main() {
     // Every card call is bounded: a stall at any step ends the record, never the launch, and
     // nothing is written after a stalled open, read or close of the old file.
     syncRc[0] = 1;
+    int late;
+    assert(mcSync(MC_NOWAIT, nullptr, &late) == 1); // reap the timed-out mcGetInfo
     for (int op : {OP_OPEN, OP_READ, OP_WRITE, OP_CLOSE}) {
         stallOp = op; fakeTicks = 0;
         const int before = writes;
         assert(AddHistoryRecord(id) == -ETIMEDOUT && fakeTicks >= 2000 * (CLOCKS_PER_SEC / 1000));
         assert(writes == before + (op == OP_WRITE));
-        pendingOp = OP_NONE; // the late reply "arrives"
+        // The timed-out call stays registered: the next record is refused, never queued over it.
+        assert(pendingOp == op && AddHistoryRecord(id) == -1 && writes == before + (op == OP_WRITE));
+        stallOp = 0; // the late reply arrives; mcSync reaps it, and the card takes calls again
+        assert(mcSync(MC_NOWAIT, nullptr, &late) == 1 && pendingOp == OP_NONE);
     }
-    stallOp = 0;
     // libmc refusing a call (another one still in flight) is an error, not a wait.
     for (int op : {OP_OPEN, OP_READ, OP_WRITE}) {
         refuseOp = op; fakeTicks = 0;

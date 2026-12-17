@@ -41,6 +41,11 @@ for line in osd_io.splitlines():
     match = re.search(r"(?<![\w.>])(open|read|write|close|lseek|mkdir)\s*\(", code)
     if match:
         failures.append(f"OSDHistory.cpp: history file I/O must use libmc, not newlib {match.group(1)}(): {line.strip()}")
+mmce_cpp = read("src/sources/mmcesupport.cpp")
+settle_fn = mmce_cpp[mmce_cpp.index("int mmceGameIdSettle("):]
+settle_fn = settle_fn[:settle_fn.index("\n}\n") + 3]
+if not (0 <= settle_fn.find("gArtWorkerBusy") < settle_fn.find("fileXioDevctl(")):
+    failures.append("mmcesupport.cpp: mmceGameIdSettle must not run its fileXio probes behind a busy cover read")
 for needle in ("mcOpen(", "mcRead(", "mcWrite(", "mcClose(", "mcSeek(", "mcMkDir("):
     if needle not in osd_io:
         failures.append(f"OSDHistory.cpp: history file I/O must use libmc {needle}")
