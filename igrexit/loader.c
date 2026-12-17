@@ -1,10 +1,10 @@
 /*
   Standalone internal-HDD IGR exit helper (igrexit.elf).
 
-  Linked at 0x01E00000 (top of EE RAM) and copied there by ee_core's IGR_LoadExitElf()
-  only when an IGR Path points to internal APA (hdd0:) or exFAT/FAT32 (ata:/ata0:) HDD.
-  Decompresses the lazy IRX pack from ModuleStorage into scratch RAM at 0x01E40000,
-  loads the HDD stack into the freshly reset IOP, loads the target ELF via fileXio into
+  Linked at 0x01E00000 (top of EE RAM) and copied there by the ModuleStorage trampoline
+  emitted by igrhdd.cpp only when an IGR Path points to internal APA (hdd0:) or exFAT/FAT32
+  (ata:/ata0:) HDD. Resets the IOP cleanly, decompresses the lazy IRX pack from ModuleStorage
+  into scratch RAM at 0x01E40000, loads the HDD stack, loads the target ELF via fileXio into
   0x00100000..0x01DF0000, resets the IOP cleanly, and jumps into the target ELF.
 */
 
@@ -14,6 +14,7 @@
 #include <loadfile.h>
 #include <ps2sdkapi.h>
 #include <sifrpc.h>
+#include <sbv_patches.h>
 #include <fileXio_rpc.h>
 #include <fileio.h>
 #include <hdd-ioctl.h>
@@ -23,6 +24,7 @@
 
 #include "igrexit.h"
 #include "igrexit_path.h"
+#include "opl-hdd-ioctl.h"
 
 /* Minimal libcglue/fileXio hooks to keep newlib stdio out of this helper (mirrors elfldr/loader.c). */
 void _libcglue_init(void) {}
@@ -315,7 +317,7 @@ int main(void)
     u8 *irxPtrs[IGREXIT_MAX_IRX];
     u32 i, sum = 0, entry = 0, gp = 0;
     int mode = IGR_HDD_MODE_NONE;
-    char exitPath[256], part[48], relPath[256], canonical[256], loadPath[272];
+    char exitPath[IGREXIT_PATH_MAX], part[48], relPath[IGREXIT_PATH_MAX], canonical[IGREXIT_PATH_MAX], loadPath[IGREXIT_PATH_MAX + 16];
     u32 enableDebug = 0;
     int ok = 0;
 
@@ -361,13 +363,24 @@ int main(void)
     FlushCache(0);
 
     SifInitRpc(0);
+    resetIopToRom();
+    SifInitRpc(0);
     SifLoadFileInit();
     SifInitIopHeap();
+    sbv_patch_enable_lmb();
 
     if (mode == IGR_HDD_MODE_APA) {
         /* APA stack: 0=iomanx, 1=filexio, 2=ps2dev9, 3=bdm, 4=ps2atad, 5=ps2hdd, 6=ps2fs */
-        static char hddarg[] = "-o\0" "2\0" "-n\0" "8";
-        static char pfsarg[] = "-m\0" "1\0" "-o\0" "2\0" "-n\0" "8";
+        static char hddarg[] = "-o\0"
+                               "2\0"
+                               "-n\0"
+                               "8";
+        static char pfsarg[] = "-m\0"
+                               "1\0"
+                               "-o\0"
+                               "2\0"
+                               "-n\0"
+                               "8";
         int attempt, mounted = 0;
 
         if (h->irxCount != 7u)
@@ -412,44 +425,50 @@ int main(void)
         }
         fileXioExit();
     } else if (mode == IGR_HDD_MODE_ATA) {
-        /* ATA exFAT/FAT32 stack: 0=iomanx, 1=filexio, 2=ps2dev9, 3=bdm, 4=bdmfs_fatfs, 5=ps2atad */
-        static const char *const prefixes[] = {"mass0:", "mass1:", "mass2:", "mass3:", "ata0:"};
-        int attempt, found = 0;
+        /* ATA exFAT/FAT32 stack: 0=iomanx, 1=filexio, 2=ps2dev9, 3=bdm, 4=bdmfs_fatfs, 5=ps2atad [, 6=xhdd] */
+        int attempt, found = 0, ataReady = 0;
+        int hasXhdd = (h->irxCount == 7u);
 
-        if (h->irxCount != 6u)
+        if (h->irxCount != 6u && h->irxCount != 7u)
             failAndExit(enableDebug, 1);
 
         if (execIrx(irxPtrs[0], h->irxSizes[0], 0, NULL) < 0 ||
             execIrx(irxPtrs[1], h->irxSizes[1], 0, NULL) < 0 ||
             execIrx(irxPtrs[2], h->irxSizes[2], 0, NULL) < 0 ||
             execIrx(irxPtrs[3], h->irxSizes[3], 0, NULL) < 0 ||
-            execIrx(irxPtrs[4], h->irxSizes[4], 0, NULL) < 0 ||
-            execIrx(irxPtrs[5], h->irxSizes[5], 0, NULL) < 0)
+            execIrx(irxPtrs[4], h->irxSizes[4], 0, NULL) < 0)
+            failAndExit(enableDebug, 1);
+
+        if (!hasXhdd)
+            igrWaitMs(1000u);
+
+        if (execIrx(irxPtrs[5], h->irxSizes[5], 0, NULL) < 0)
+            failAndExit(enableDebug, 1);
+
+        if (hasXhdd && execIrx(irxPtrs[6], h->irxSizes[6], 0, NULL) < 0)
             failAndExit(enableDebug, 1);
 
         if (fileXioInit() < 0)
             failAndExit(enableDebug, 1);
 
         for (attempt = 0; attempt < 20 && !found; attempt++) {
-            size_t p;
-            for (p = 0; p < sizeof(prefixes) / sizeof(prefixes[0]); p++) {
-                if (buildPrefixedPath(loadPath, sizeof(loadPath), prefixes[p], relPath) != 0)
-                    continue;
-                int fd = fileXioOpen(loadPath, FIO_O_RDONLY);
-                if (fd >= 0) {
-                    fileXioClose(fd);
-                    found = 1;
-                    break;
-                }
+            int fd = fileXioOpen(canonical, FIO_O_RDONLY);
+            if (fd >= 0) {
+                fileXioClose(fd);
+                found = 1;
+                break;
             }
-            if (!found)
-                igrWaitMs(250u);
+            if (hasXhdd && !ataReady) {
+                if (fileXioDevctl("xhdd0:", ATA_DEVCTL_IS_48BIT, NULL, 0, NULL, 0) >= 0)
+                    ataReady = 1;
+            }
+            igrWaitMs(250u);
         }
 
         if (found) {
             wipeTargetMem();
             FlushCache(0);
-            if (loadElfViaFileXio(loadPath, &entry, &gp) == 0)
+            if (loadElfViaFileXio(canonical, &entry, &gp) == 0)
                 ok = 1;
         }
         fileXioExit();

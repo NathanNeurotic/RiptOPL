@@ -611,12 +611,12 @@ targets:
   - name: igrexit
     type: ee
     sources: [igrexit/loader.c]
-    include_dirs: [include]
+    include_dirs: [include, modules/hdd/common]
     defines: [NEWLIB_PORT_AWARE]
     cflags: [-fdata-sections, -ffunction-sections]
     ldflags: ["-Wl,-zmax-page-size=128", "-Wl,--gc-sections"]
-    libs: [filexio]
-    headers: [filexio]
+    libs: [filexio, patches]
+    headers: [filexio, patches]
     linkfile: igrexit/linkfile
     opt: -Os
 

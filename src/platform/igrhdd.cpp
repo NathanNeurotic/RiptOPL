@@ -215,7 +215,7 @@ static int collectIrxList(int mode, irx_entry_t *out, u32 *countOut)
         out[n++] = {ps2fs_irx, size_ps2fs_irx};
     } else if (mode == IGR_HDD_MODE_ATA) {
         /* Exact load order expected by igrexit/loader.c:
-           iomanx, filexio, ps2dev9, bdm, bdmfs_fatfs, ps2atad */
+           iomanx, filexio, ps2dev9, bdm, bdmfs_fatfs, ps2atad [, xhdd] */
         out[n++] = {iomanx_irx, size_iomanx_irx};
         out[n++] = {filexio_irx, size_filexio_irx};
         out[n++] = {ps2dev9_irx, size_ps2dev9_irx};
@@ -230,6 +230,8 @@ static int collectIrxList(int mode, irx_entry_t *out, u32 *countOut)
         if (out[i].data == NULL || out[i].size <= 0)
             return 0;
     }
+    if (mode == IGR_HDD_MODE_ATA && size_xhdd_irx > 0)
+        out[n++] = {xhdd_irx, size_xhdd_irx};
     if (size_igrexit_irx < sizeof(igr_elf_ehdr_t))
         return 0;
 
@@ -454,6 +456,7 @@ int sysBuildIgrHddBlob(const char *exitPath, int enableDebug, void *dst, unsigne
 {
     int mode = IGR_HDD_MODE_NONE;
     int parseRc;
+    char canonical[IGREXIT_PATH_MAX];
     irx_entry_t list[IGREXIT_MAX_IRX];
     u32 irxCount = 0;
     u32 entry = 0, gp = 0, loadAddr = 0, fileOff = 0, elfFilesz = 0, elfMemsz = 0, copyBytes = 0;
@@ -466,7 +469,7 @@ int sysBuildIgrHddBlob(const char *exitPath, int enableDebug, void *dst, unsigne
     if (outSize != NULL)
         *outSize = 0;
 
-    parseRc = igrParseHddPath(exitPath, &mode, NULL, 0, NULL, 0, NULL, 0);
+    parseRc = igrParseHddPath(exitPath, &mode, NULL, 0, NULL, 0, canonical, (int)sizeof(canonical));
     if (parseRc == 1)
         return 0; /* non-HDD path: zero overhead */
     if (parseRc < 0)
@@ -545,7 +548,7 @@ int sysBuildIgrHddBlob(const char *exitPath, int enableDebug, void *dst, unsigne
         h->enableDebug = (u32)(enableDebug != 0);
         for (u32 i = 0; i < irxCount; i++)
             h->irxSizes[i] = (u32)list[i].size;
-        snprintf(h->exitPath, sizeof(h->exitPath), "%s", exitPath);
+        snprintf(h->exitPath, sizeof(h->exitPath), "%s", canonical);
 
         memcpy(p, igrexit_irx + fileOff, elfFilesz);
         if (copyBytes > elfFilesz)

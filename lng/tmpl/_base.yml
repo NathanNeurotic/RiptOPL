@@ -3219,6 +3219,6 @@ gui_strings:
 - comment: "Shown once before launching an OPL-core game when IGR Path starts with hdd0: or ata: but is malformed."
   label: IGR_HDD_PATH_INVALID
   string: "The internal HDD IGR Path is not in a valid format. Use hdd0:<partition>:pfs:/path.elf for APA or ata0:/path.elf for exFAT HDD. IGR will fall back to the PS2 browser."
-- comment: Shown once before launching an OPL-core game when an APA IGR Path is set on a RiptOPLite build that omits APA HDD drivers.
+- comment: Shown once before launching an OPL-core game when an internal HDD IGR Path is set on a RiptOPLite build that omits the required HDD drivers.
   label: IGR_HDD_DRIVERS_MISSING
-  string: "This build does not include the APA HDD drivers needed for that IGR Path. Use a full RiptOPL build, RiptOPLite HDD, or an ata0:/ path. IGR will fall back to the PS2 browser."
+  string: "This build does not include the internal HDD drivers needed for that IGR Path. Use a full RiptOPL build, RiptOPLite with HDD support, or an mc0:/ or mass:/ path. IGR will fall back to the PS2 browser."

@@ -1049,6 +1049,35 @@ void sbEnsureIgrUsbDrivers(int compatmask)
     gSupportBase.ensureIgrUsbDrivers(compatmask);
 }
 
+struct warned_hdd_path_t
+{
+    struct warned_hdd_path_t *next;
+    char path[sizeof(gExitPath)];
+};
+
+static warned_hdd_path_t *sWarnedHddPaths = NULL;
+
+static int sbHddPathAlreadyWarned(const char *path)
+{
+    for (warned_hdd_path_t *node = sWarnedHddPaths; node != NULL; node = node->next) {
+        if (strcmp(node->path, path) == 0)
+            return 1;
+    }
+    return 0;
+}
+
+static void sbRememberWarnedHddPath(const char *path)
+{
+    if (sbHddPathAlreadyWarned(path))
+        return;
+    warned_hdd_path_t *node = static_cast<warned_hdd_path_t *>(malloc(sizeof(*node)));
+    if (node == NULL)
+        return;
+    snprintf(node->path, sizeof(node->path), "%s", path);
+    node->next = sWarnedHddPaths;
+    sWarnedHddPaths = node;
+}
+
 void SupportBase::ensureIgrUsbDrivers(int compatmask)
 {
     static const char *names[2] = {"USBD.IRX", "USBHDFSD.IRX"};
@@ -1064,14 +1093,13 @@ void SupportBase::ensureIgrUsbDrivers(int compatmask)
         return; // nobody at the pad to answer
 
     if (igrClassifyHddPath(gExitPath) != IGR_HDD_MODE_NONE) {
-        static char lastWarnedHddPath[sizeof(gExitPath)];
-        if (strcmp(lastWarnedHddPath, gExitPath) != 0) {
+        if (!sbHddPathAlreadyWarned(gExitPath)) {
             int mode = IGR_HDD_MODE_NONE;
             if (igrParseHddPath(gExitPath, &mode, NULL, 0, NULL, 0, NULL, 0) < 0) {
-                snprintf(lastWarnedHddPath, sizeof(lastWarnedHddPath), "%s", gExitPath);
+                sbRememberWarnedHddPath(gExitPath);
                 host::ui().msgBox(_l(_STR_IGR_HDD_PATH_INVALID), 0, NULL);
             } else if (!sysIgrHddSupportedForPath(gExitPath)) {
-                snprintf(lastWarnedHddPath, sizeof(lastWarnedHddPath), "%s", gExitPath);
+                sbRememberWarnedHddPath(gExitPath);
                 host::ui().msgBox(_l(_STR_IGR_HDD_DRIVERS_MISSING), 0, NULL);
             }
         }

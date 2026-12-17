@@ -79,7 +79,7 @@ static inline int igrParseHddPath(const char *exitPath, int *modeOut,
                                   char *relPathOut, int relPathSize,
                                   char *canonicalOut, int canonicalSize)
 {
-    char norm[256];
+    char norm[IGREXIT_PATH_MAX];
     size_t len, i;
     int mode;
 
@@ -150,7 +150,12 @@ static inline int igrParseHddPath(const char *exitPath, int *modeOut,
         while (*rel == '/')
             rel++;
         size_t relLen = strlen(rel);
+        size_t canonicalLen;
         if (relLen == 0 || rel[relLen - 1] == '/')
+            return -1;
+
+        canonicalLen = 5 + partLen + 6 + relLen; /* "hdd0:" + part + ":pfs:/" + rel */
+        if (canonicalLen + 1 > IGREXIT_PATH_MAX)
             return -1;
 
         if (partOut != NULL && partSize > 0) {
@@ -168,14 +173,13 @@ static inline int igrParseHddPath(const char *exitPath, int *modeOut,
             relPathOut[1 + relLen] = '\0';
         }
         if (canonicalOut != NULL && canonicalSize > 0) {
-            size_t total = 5 + partLen + 6 + relLen; /* "hdd0:" + part + ":pfs:/" + rel */
-            if (total + 1 > (size_t)canonicalSize)
+            if (canonicalLen + 1 > (size_t)canonicalSize)
                 return -1;
             memcpy(canonicalOut, "hdd0:", 5);
             memcpy(canonicalOut + 5, partStart, partLen);
             memcpy(canonicalOut + 5 + partLen, ":pfs:/", 6);
             memcpy(canonicalOut + 5 + partLen + 6, rel, relLen);
-            canonicalOut[total] = '\0';
+            canonicalOut[canonicalLen] = '\0';
         }
         if (modeOut != NULL)
             *modeOut = IGR_HDD_MODE_APA;
@@ -185,12 +189,16 @@ static inline int igrParseHddPath(const char *exitPath, int *modeOut,
     /* IGR_HDD_MODE_ATA: "ata:" (4) or "ata0:" (5) */
     {
         const char *rel = norm + (norm[3] == ':' ? 4 : 5);
-        size_t relLen;
+        size_t relLen, canonicalLen;
 
         while (*rel == '/')
             rel++;
         relLen = strlen(rel);
         if (relLen == 0 || rel[relLen - 1] == '/')
+            return -1;
+
+        canonicalLen = 6 + relLen; /* "ata0:/" + rel */
+        if (canonicalLen + 1 > IGREXIT_PATH_MAX)
             return -1;
 
         if (relPathOut != NULL && relPathSize > 0) {
@@ -201,12 +209,11 @@ static inline int igrParseHddPath(const char *exitPath, int *modeOut,
             relPathOut[1 + relLen] = '\0';
         }
         if (canonicalOut != NULL && canonicalSize > 0) {
-            size_t total = 6 + relLen; /* "ata0:/" + rel */
-            if (total + 1 > (size_t)canonicalSize)
+            if (canonicalLen + 1 > (size_t)canonicalSize)
                 return -1;
             memcpy(canonicalOut, "ata0:/", 6);
             memcpy(canonicalOut + 6, rel, relLen);
-            canonicalOut[total] = '\0';
+            canonicalOut[canonicalLen] = '\0';
         }
         if (modeOut != NULL)
             *modeOut = IGR_HDD_MODE_ATA;

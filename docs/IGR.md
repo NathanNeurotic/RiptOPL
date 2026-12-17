@@ -57,7 +57,7 @@ The ELF can live **on a memory card** (`mc0:` or `mc1:`), on a **FAT32 USB drive
 * **APA / PFS internal HDD:** `hdd0:<partition>:pfs:/<path>` (for example `hdd0:__system:pfs:/launcher/RIPTOPL.ELF` or `hdd0:+OPL:pfs:/APPS/RIPTOPL.ELF`; `hdd0:/<partition>/<path>` is also accepted).
 * **exFAT / FAT32 internal HDD:** `ata0:/<path>` (for example `ata0:/APPS/APP_RIPTOPL/RIPTOPL.ELF`).
 
-For internal HDD IGR paths, RiptOPL packs a compressed exit helper into core module storage only when `IGR Path` starts with `hdd0:` or `ata0:`. No extra IOP drivers are loaded while the game runs, and non-HDD IGR paths pay zero memory overhead. If a specific launch does not have enough free core storage below `0xD0000` (or below the In-Game Menu overlay in RetroAchievements editions), or if Mode 6 is set, or if a non-HDD RiptOPLite build is given an `hdd0:` path, RiptOPL skips the helper and IGR falls back cleanly to the PS2 browser / HDDOSD.
+For internal HDD IGR paths, RiptOPL packs a compressed exit helper into core module storage only when `IGR Path` starts with `hdd0:` or `ata0:`. No extra IOP drivers are loaded while the game runs, and non-HDD IGR paths pay zero memory overhead. If a specific launch does not have enough free core storage below `0xD0000` (or below the In-Game Menu overlay in RetroAchievements editions), or if Mode 6 is set, or if a RiptOPLite build omits the required internal HDD drivers, RiptOPL skips the helper and IGR falls back cleanly to the PS2 browser / HDDOSD.
 
 For **USB** (`mass:/…`), after a reset the console can only reach USB through `USBD.IRX` and `USBHDFSD.IRX` in the memory
 card's `SYS-CONF` folder, the files FMCB installs; without them the reset drops to the PS2 browser
@@ -240,7 +240,7 @@ hook is fine and the problem is in the pad half.
 left over from an earlier setup will boot that ELF instead of exiting to the PS2 browser. A USB path that
 lands in the PS2 browser anyway is missing its memory-card drivers, and an internal HDD path (`hdd0:` or
 `ata0:`) that lands in the PS2 browser / HDDOSD either has a typo, lacks core storage room on that heavy
-launch, or points to an APA partition from a non-HDD RiptOPLite build; see
+launch, or is running on a RiptOPLite build that omits the required internal HDD drivers; see
 [Where a reset takes you](#where-a-reset-takes-you).
 
 **The game resets on its own during play.** A game that uses all four shoulders plus Start or Select

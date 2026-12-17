@@ -29,7 +29,8 @@ typedef uint32_t u32;
 #define IGREXIT_IRX_SCRATCH     0x01E40000u
 #define IGREXIT_IRX_SCRATCH_MAX 0x00180000u /* 1.5 MB */
 
-#define IGREXIT_MAX_IRX 8
+#define IGREXIT_MAX_IRX  8
+#define IGREXIT_PATH_MAX 256u
 
 enum {
     IGR_HDD_MODE_NONE = 0,
@@ -56,7 +57,7 @@ typedef struct
     u32 irxCount;
     u32 enableDebug;
     u32 irxSizes[IGREXIT_MAX_IRX];
-    char exitPath[256];
+    char exitPath[IGREXIT_PATH_MAX];
 } igrexit_hdr_t;
 
 /* Written by the 128-byte trampoline at IGREXIT_HANDOFF_ADDR right before

@@ -22,6 +22,8 @@ def check_static_contracts():
     padhook = (ROOT / "ee_core/src/padhook.c").read_text(encoding="utf-8")
     igrexit = (ROOT / "igrexit/loader.c").read_text(encoding="utf-8")
     system = (ROOT / "src/platform/system.cpp").read_text(encoding="utf-8")
+    supportbase = (ROOT / "src/sources/supportbase.cpp").read_text(encoding="utf-8")
+    base_yml = (ROOT / "lng/tmpl/_base.yml").read_text(encoding="utf-8")
 
     exit_fn = padhook[padhook.index("void IGR_Exit("):padhook.index("// IGR VBLANK_END")]
     assert "ExecPS2(config->igrExitEntry ? config->igrExitEntry : IGR_ExitElfEntry, &_gp, 0, NULL);" in exit_fn, (
@@ -33,10 +35,26 @@ def check_static_contracts():
     assert "TARGET_MEM_END       IGREXIT_HANDOFF_ADDR" in igrexit, (
         "igrexit/loader.c must bound loaded target ELF segments below IGREXIT_HANDOFF_ADDR"
     )
-    assert 'static char pfsarg[] = "-m\\0" "1\\0" "-o\\0" "2\\0" "-n\\0" "8";' in igrexit, (
+    assert 'static char pfsarg[] = "-m\\0"' in igrexit, (
         "igrexit/loader.c pfsarg must have no leading empty NUL string"
     )
     assert "/* APA stack: 0=iomanx, 1=filexio, 2=ps2dev9, 3=bdm, 4=ps2atad, 5=ps2hdd, 6=ps2fs */" in igrexit
+
+    main_body = igrexit[igrexit.index("int main(void)"):]
+    first_irx = main_body.index("execIrx(")
+    assert main_body.index("resetIopToRom();") < first_irx, (
+        "igrexit/loader.c must reset IOP to ROM before loading any IRX (covers native Exit() too)"
+    )
+    assert main_body.index("sbv_patch_enable_lmb();") < first_irx, (
+        "igrexit/loader.c must apply sbv_patch_enable_lmb() after IOP reset and before loading IRXs"
+    )
+    assert "ATA_DEVCTL_IS_48BIT" in main_body and '"xhdd0:"' in main_body, (
+        "igrexit/loader.c ATA mode must probe xhdd0: with ATA_DEVCTL_IS_48BIT when xhdd is bundled"
+    )
+    assert '"mass1:"' not in main_body and '"mass2:"' not in main_body and '"mass3:"' not in main_body, (
+        "igrexit/loader.c ATA mode must open ata0: directly and never scan other massN: volumes"
+    )
+
     assert igrexit.index("SifExitRpc();") < igrexit.index("Exit(0);"), (
         "igrexit/loader.c must call SifExitRpc() on failure before Exit(0)"
     )
@@ -48,6 +66,11 @@ def check_static_contracts():
     assert "if (id < 0 || modret != 0)" in igrexit, "igrexit/loader.c execIrx must reject MODULE_NO_RESIDENT_END"
     assert "igrClassifyHddPath(gExitPath) != IGR_HDD_MODE_NONE" in system
     assert "config->igrExitEntry = igrExitEntry;" in system
+    assert "sbHddPathAlreadyWarned" in supportbase and "sbRememberWarnedHddPath" in supportbase
+    missing_block = base_yml[base_yml.index("label: IGR_HDD_DRIVERS_MISSING"):]
+    assert "ata0:/" not in missing_block, (
+        "IGR_HDD_DRIVERS_MISSING must not suggest ata0:/ since modular Lite builds can omit ATA drivers too"
+    )
 
 
 HARNESS = r'''
@@ -85,6 +108,8 @@ unsigned char ps2fs_irx[16384];
 int size_ps2fs_irx = sizeof(ps2fs_irx);
 unsigned char bdmfs_fatfs_irx[12288];
 int size_bdmfs_fatfs_irx = sizeof(bdmfs_fatfs_irx);
+unsigned char xhdd_irx[2560];
+int size_xhdd_irx = sizeof(xhdd_irx);
 }
 
 unsigned char igrexit_irx[4096];
@@ -192,6 +217,38 @@ static void testPathParser(void)
     assert(igrParseHddPath("ata0:", &mode, part, sizeof(part), rel, sizeof(rel), canon, sizeof(canon)) == -1);
     assert(igrParseHddPath("ata0:/", &mode, part, sizeof(part), rel, sizeof(rel), canon, sizeof(canon)) == -1);
     assert(igrParseHddPath("ata0:/APPS/", &mode, part, sizeof(part), rel, sizeof(rel), canon, sizeof(canon)) == -1);
+
+    /* Canonical path length boundary (must be enforced even when canonicalOut == NULL) */
+    {
+        char ataOk[256], ataTooLong[256];
+        memcpy(ataOk, "ata:/", 5);
+        memset(ataOk + 5, 'a', 249);
+        ataOk[5 + 249] = '\0'; /* canonical "ata0:/" + 249 = 255 + NUL = 256 */
+        assert(igrParseHddPath(ataOk, &mode, NULL, 0, NULL, 0, NULL, 0) == 0);
+        assert(igrParseHddPath(ataOk, &mode, part, sizeof(part), rel, sizeof(rel), canon, sizeof(canon)) == 0);
+        assert(strlen(canon) == 255);
+
+        memcpy(ataTooLong, "ata:/", 5);
+        memset(ataTooLong + 5, 'a', 250);
+        ataTooLong[5 + 250] = '\0'; /* canonical "ata0:/" + 250 = 256 + NUL = 257 > 256 */
+        assert(igrParseHddPath(ataTooLong, &mode, NULL, 0, NULL, 0, NULL, 0) == -1);
+        assert(igrParseHddPath(ataTooLong, &mode, part, sizeof(part), rel, sizeof(rel), canon, sizeof(canon)) == -1);
+
+        char apaOk[256], apaTooLong[256];
+        /* "hdd0:/__system/" -> canonical "hdd0:__system:pfs:/" (19 bytes); +236 = 255, +237 = 256 (overflow) */
+        memcpy(apaOk, "hdd0:/__system/", 15);
+        memset(apaOk + 15, 'b', 236);
+        apaOk[15 + 236] = '\0';
+        assert(igrParseHddPath(apaOk, &mode, NULL, 0, NULL, 0, NULL, 0) == 0);
+        assert(igrParseHddPath(apaOk, &mode, part, sizeof(part), rel, sizeof(rel), canon, sizeof(canon)) == 0);
+        assert(strlen(canon) == 255);
+
+        memcpy(apaTooLong, "hdd0:/__system/", 15);
+        memset(apaTooLong + 15, 'b', 237);
+        apaTooLong[15 + 237] = '\0';
+        assert(igrParseHddPath(apaTooLong, &mode, NULL, 0, NULL, 0, NULL, 0) == -1);
+        assert(igrParseHddPath(apaTooLong, &mode, part, sizeof(part), rel, sizeof(rel), canon, sizeof(canon)) == -1);
+    }
 }
 
 static void testLz4RoundTrip(void)
@@ -248,6 +305,7 @@ static void testBlobBuilder(void)
     initMockIrx(ps2hdd_irx, sizeof(ps2hdd_irx), 6);
     initMockIrx(ps2fs_irx, sizeof(ps2fs_irx), 7);
     initMockIrx(bdmfs_fatfs_irx, sizeof(bdmfs_fatfs_irx), 8);
+    initMockIrx(xhdd_irx, sizeof(xhdd_irx), 9);
 
     /* Non-HDD path -> 0 bytes */
     assert(sysBuildIgrHddBlob("mc0:/BOOT/BOOT.ELF", 0, storage, sizeof(storage), &outSize) == 0);
@@ -293,11 +351,29 @@ static void testBlobBuilder(void)
     assert(sysBuildIgrHddBlob("hdd0:__system:pfs:/launcher/RIPTOPL.ELF", 0, storage, exactSize - 1, &outSize) == -2);
     assert(outSize == 0);
 
-    /* ATA blob build */
-    assert(sysBuildIgrHddBlob("ata0:/APPS/APP_RIPTOPL/RIPTOPL.ELF", 0, storage, sizeof(storage), &outSize) == 1);
-    assert(h->mode == IGR_HDD_MODE_ATA && h->irxCount == 6u && h->enableDebug == 0u);
+    /* Canonical overflow rejected by builder too */
+    {
+        char ataTooLong[256];
+        memcpy(ataTooLong, "ata:/", 5);
+        memset(ataTooLong + 5, 'x', 250);
+        ataTooLong[5 + 250] = '\0';
+        assert(sysBuildIgrHddBlob(ataTooLong, 0, storage, sizeof(storage), &outSize) == -1);
+        assert(outSize == 0);
+    }
+
+    /* ATA blob build with xhdd present -> 7 IRXs */
+    assert(sysBuildIgrHddBlob("ata:/APPS/APP_RIPTOPL/RIPTOPL.ELF", 0, storage, sizeof(storage), &outSize) == 1);
+    assert(h->mode == IGR_HDD_MODE_ATA && h->irxCount == 7u && h->enableDebug == 0u);
+    assert(strcmp(h->exitPath, "ata0:/APPS/APP_RIPTOPL/RIPTOPL.ELF") == 0);
     dec = igrLz4Decompress((const u8 *)(h + 1) + h->elfFilesz, (int)h->irxCompSize, unpacked, (int)h->irxRawSize);
     assert(dec == (int)h->irxRawSize);
+
+    /* Legacy Lite USB: xhdd stripped -> ATA still succeeds with 6 IRXs */
+    size_xhdd_irx = 0;
+    assert(sysIgrHddSupportedForPath("ata0:/APPS/RIPTOPL.ELF") == 1);
+    assert(sysBuildIgrHddBlob("ata0:/APPS/APP_RIPTOPL/RIPTOPL.ELF", 0, storage, sizeof(storage), &outSize) == 1);
+    assert(h->mode == IGR_HDD_MODE_ATA && h->irxCount == 6u);
+    size_xhdd_irx = sizeof(xhdd_irx);
 
     /* RiptOPLite non-HDD simulation: missing ps2hdd/ps2fs blocks APA but keeps ATA */
     size_ps2hdd_irx = 0;
@@ -306,6 +382,19 @@ static void testBlobBuilder(void)
     assert(sysBuildIgrHddBlob("hdd0:__system:pfs:/launcher/RIPTOPL.ELF", 0, storage, sizeof(storage), &outSize) == -3);
     assert(outSize == 0);
     size_ps2hdd_irx = sizeof(ps2hdd_irx);
+
+    /* Modular Lite CORE/M simulation: missing ps2atad/ps2dev9 blocks ATA too */
+    size_ps2atad_irx = 0;
+    assert(sysIgrHddSupportedForPath("ata0:/APPS/RIPTOPL.ELF") == 0);
+    assert(sysBuildIgrHddBlob("ata0:/APPS/RIPTOPL.ELF", 0, storage, sizeof(storage), &outSize) == -3);
+    assert(outSize == 0);
+    size_ps2atad_irx = sizeof(ps2atad_irx);
+
+    size_ps2dev9_irx = 0;
+    assert(sysIgrHddSupportedForPath("ata0:/APPS/RIPTOPL.ELF") == 0);
+    assert(sysBuildIgrHddBlob("ata0:/APPS/RIPTOPL.ELF", 0, storage, sizeof(storage), &outSize) == -3);
+    assert(outSize == 0);
+    size_ps2dev9_irx = sizeof(ps2dev9_irx);
 }
 
 int main(void)
@@ -337,6 +426,7 @@ def run_host_tests():
             "extern unsigned char ps2hdd_irx[]; extern int size_ps2hdd_irx;\n"
             "extern unsigned char ps2fs_irx[]; extern int size_ps2fs_irx;\n"
             "extern unsigned char bdmfs_fatfs_irx[]; extern int size_bdmfs_fatfs_irx;\n"
+            "extern unsigned char xhdd_irx[]; extern int size_xhdd_irx;\n"
             "}\n",
             encoding="utf-8",
         )
