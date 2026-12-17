@@ -1210,7 +1210,7 @@ void clearErrorMessageIf(int strId)
 
 void reset(void)
 {
-    sysReset(SYS_LOAD_MC_MODULES | SYS_LOAD_USB_MODULES | SYS_LOAD_ISOFS_MODULE);
+    sysReset(SYS_LOAD_MC_MODULES | SYS_LOAD_USB_MODULES);
     // The IOP lost every module; the sources' own "loaded" latches must forget them too, or the
     // next initAllSupport skips loading them (NBD server stop left iLink/MX4SIO/HDD/UDPBD dead).
     bdmIopWasReset();
@@ -1657,6 +1657,9 @@ static void bootDisplayPeek(void)
     LOG("BOOT display peek: %s vmode=%d wide=%d\n", path, gVMode, gWideScreen);
 }
 
+static int gSafeBoot = 0;
+static void deferredFallbackFontInit(void);
+
 static void init(void)
 {
     // default variable values
@@ -1682,7 +1685,7 @@ static void init(void)
     menuInit();
 
     menuWatchStep(MENUWATCH_BOOT_PADS);
-    startPads();
+    padStatus = startPads();
 
     bdmInitSemaphore();
 
@@ -1709,6 +1712,7 @@ static void init(void)
     menuWatchStep(MENUWATCH_BOOT_SETTINGS);
     gBootInProgress = 1; // gate the in-initAllSupport greeting redraws to the boot pass only (#297)
     const int safeBoot = getKeyPressed(KEY_START);
+    gSafeBoot = safeBoot;
     if (!safeBoot) {
         // Show the boot splash (not guiRenderTextScreen(), which calls guiShow()
         // and would draw the not-yet-ready main menu as a garbled landing page
@@ -1733,18 +1737,14 @@ static void init(void)
         gWideScreen = defaultWideScreen;
         applyConfig(-1, -1, 0);
     }
-    // _loadConfig may move the settings home away from the boot folder: resolve the optional title
-    // font only now, from the final settings owner.
-    // START is the safe boot: it reads nothing optional from the card before the first frame.
-    if (!safeBoot)
-        lngInitFallbackFont();
     guiSetBootStatus(_l(_STR_BOOT_READY));
     guiRenderGreetingScreen();
     gBootInProgress = 0;
 
 
-    // queue deffered init of sound effects, which will take place after the preceding initialization steps within the queue are complete.
-    ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&deferredAudioInit));
+    // queue deferred init of sound effects only when at least one audio feature is enabled.
+    if (gEnableSFX || gEnableBootSND || gEnableBGM)
+        ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&deferredAudioInit));
 }
 
 static void deferredInit(void)
@@ -1759,6 +1759,11 @@ static void deferredInit(void)
 
     if (gMMCEEnableGameID)
         ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&mmceArmGameIDTransport));
+    // _loadConfig may move the settings home away from the boot folder: resolve the optional title
+    // font asynchronously from the final settings owner after GUI_INIT_DONE so boot does not block
+    // on memory-card misses. START is the safe boot and skips optional card probes.
+    if (!gSafeBoot)
+        ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&deferredFallbackFontInit));
 
     // Boot onto the configured Default Menu -- but if that mode has no registered support (its
     // device never initialised, or the config named a mode this build defers), fall through to a
@@ -1816,13 +1821,25 @@ static void deferredAudioInit(void)
 {
     int ret;
 
+    if (!gEnableSFX && !gEnableBootSND && !gEnableBGM)
+        return;
+
     guiSetBootStatusSticky(_l(_STR_BOOT_LOADING_SOUNDS)); // boot-step localizer (IO thread) -- see gui.c
     audioInit();
-    ret = sfxInit(1);
-    if (ret < 0)
-        LOG("sfxInit: failed to initialize - %d.\n", ret);
-    else
-        LOG("sfxInit: %d samples loaded.\n", ret);
+    if (gEnableSFX || gEnableBootSND) {
+        ret = sfxInit(gEnableBootSND);
+        if (ret < 0)
+            LOG("sfxInit: failed to initialize - %d.\n", ret);
+        else
+            LOG("sfxInit: %d samples loaded.\n", ret);
+    } else {
+        audioSetVolume();
+    }
+}
+
+static void deferredFallbackFontInit(void)
+{
+    lngInitFallbackFont();
 }
 
 // ----------------------------------------------------------

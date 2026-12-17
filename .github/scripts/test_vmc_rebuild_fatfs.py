@@ -224,6 +224,7 @@ static int fileXioDread(int dir, iox_dirent_t *entry)
 }
 static int fileXioDclose(int dir) { assert(dir == 5); return f_closedir(&folder) == FR_OK ? 0 : -EIO; }
 static int fileXioSync(const char *device, int flag) { (void)device; (void)flag; assert(!"no PFS here"); return -1; }
+static int sysLoadGenVmcModule(void) { return 0; }
 static int fileXioDevctl(const char *name, int cmd, void *in, unsigned int insize, void *out, unsigned int outsize)
 {
     assert(!strcmp(name, "genvmc:"));

@@ -316,6 +316,7 @@ static int fileXioDread(int dir, iox_dirent_t *entry)
 }
 static int fileXioDclose(int dir) { assert(dir == 3); return 0; }
 static int fileXioSync(const char *device, int flag) { assert(!strcmp(device, "pfs0:") && flag == 0); syncs++; return syncResult; }
+static int sysLoadGenVmcModule(void) { return 0; }
 static int fileXioDevctl(const char *name, int cmd, void *in, unsigned int insize, void *out, unsigned int outsize)
 {
     assert(!strcmp(name, "genvmc:"));

@@ -248,12 +248,13 @@ int SoundEffects::init(int bootSnd)
         }
     }
 
+    loaded_ = (loaded > 0);
     return loaded;
 }
 
 int SoundEffects::soundDuration(int id)
 {
-    if (!gAudioInitialized) {
+    if (!gAudioInitialized || !loaded_) {
         LOG("SFX: %s: ERROR: not initialized!\n", __FUNCTION__);
         return 0;
     }
@@ -377,7 +378,7 @@ void SoundEffects::play(int id)
         return;
     }
 
-    if (gEnableSFX) {
+    if (gEnableSFX && loaded_) {
         u32 sfxStartTicks = cpu_ticks();
         if (id == SFX_CURSOR) {
             static u32 lastCursorTicks = 0;
@@ -421,6 +422,16 @@ static SoundEffects gSfx;
 int sfxInit(int bootSnd)
 {
     return gSfx.init(bootSnd);
+}
+
+int sfxIsLoaded(void)
+{
+    return gSfx.isLoaded();
+}
+
+void sfxResetState(void)
+{
+    gSfx.resetState();
 }
 
 int sfxGetSoundDuration(int id)

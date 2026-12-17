@@ -445,7 +445,7 @@ static int scanForISO(char *path, char type, struct game_list_t **glist, struct 
             } else {
                 // need to mount and read SYSTEM.CNF
                 char startup[GAME_STARTUP_MAX];
-                int MountFD = fileXioMount("iso:", fullpath, FIO_MT_RDONLY);
+                int MountFD = (sysLoadIsofsModule() == 0) ? fileXioMount("iso:", fullpath, FIO_MT_RDONLY) : -1;
 
                 if (MountFD < 0 || GetStartupExecName("iso:/SYSTEM.CNF;1", startup, GAME_STARTUP_MAX - 1) != 0) {
                     fileXioUmount("iso:");

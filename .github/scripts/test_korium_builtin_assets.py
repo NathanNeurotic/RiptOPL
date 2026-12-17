@@ -18,9 +18,13 @@ with zipfile.ZipFile(root / "third_party/korium/assets.zip") as package:
 assert any(re.search(r"attribute\s*=\s*Players", cfg) for cfg in cfgs), "Korium cfgs no longer use Players"
 
 themes = read("src/gfx/themes.cpp")
-builtin = themes[themes.index("    if (!themePath) {\n        for (i = ELF_FORMAT; i <= VMODE_PAL; i++)"):]
-builtin = builtin[:builtin.index("\n    }\n") + 6]
-assert "#ifdef BUILTIN_KORIUM" in builtin and "for (i = PLAYERS_1; i <= PLAYERS_4; i++)" in builtin, builtin
+lazy_helper = themes[themes.index("static int thmIsLazyAttributeTex(unsigned int id)"):]
+lazy_helper = lazy_helper[:lazy_helper.index("\n}\n") + 3]
+assert "ELF_FORMAT" in lazy_helper and "VMODE_PAL" in lazy_helper, lazy_helper
+assert "#ifdef BUILTIN_KORIUM" in lazy_helper and "PLAYERS_1" in lazy_helper and "PLAYERS_4" in lazy_helper, lazy_helper
+get_tex = themes[themes.index("GSTEXTURE *thmGetTexture(unsigned int id)"):]
+get_tex = get_tex[:get_tex.index("\n}\n") + 3]
+assert "gTheme->isBuiltin" in get_tex and "thmIsLazyAttributeTex(id)" in get_tex, get_tex
 
 textures = read("src/gfx/textures.cpp")
 korium = {}

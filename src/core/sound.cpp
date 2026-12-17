@@ -12,6 +12,7 @@
 #include "include/sound.h"
 #include "include/soundint.h"
 #include "include/opl.h"
+#include "include/system.h"
 #include "include/ioman.h"
 #include "include/themes.h"
 #include "include/pad.h"
@@ -27,6 +28,10 @@ int gAudioInitialized = 0;
 void audioInit(void)
 {
     if (!gAudioInitialized) {
+        if (sysLoadAudioModules() < 0) {
+            LOG("AUDIO: Failed to load audio IOP modules\n");
+            return;
+        }
         if (audsrv_init() != 0) {
             LOG("AUDIO: Failed to initialize audsrv\n");
             LOG("AUDIO: Audsrv returned error string: %s\n", audsrv_get_error_string());
@@ -52,6 +57,7 @@ void audioEnd(void)
 
     audsrv_quit();
     gAudioInitialized = 0;
+    sfxResetState();
 }
 
 void audioSetVolume(void)

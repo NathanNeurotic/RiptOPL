@@ -279,8 +279,11 @@ typedef struct theme
     int loadingIconCount;
     int bdmIndexFixed;  // has its own five-dot BdmIndex pictures (Index_0) but none for fewer devices
     int logoFrameCount; // count of contiguous animated boot-logo frames (0 = use single LOGO_PICTURE)
+    int isBuiltin;      // 1 for built-in theme (themePath == NULL), 0 for disk theme
+    int isSplashOnly;   // 1 for minimal pre-config boot splash theme, 0 for full theme
 
     GSTEXTURE textures[TEXTURES_COUNT];
+    unsigned char lazyTried[TEXTURES_COUNT]; // avoids re-probing missing lazy built-in textures per frame
     int fonts[THM_MAX_FONTS]; //!< Storage of font handles for removal once not needed
 
     int glyphSetDef;     // the theme's glyph_set key (GLYPH_SET_*; THEME: its own PNGs)
@@ -371,6 +374,7 @@ int thmRefreshGridLayout(void);
 // Load the selected theme again (a language change brings its own font). The id is read under the theme switch
 // lock, so a theme the IO thread selected meanwhile is the one reloaded. Returns 1 when the theme was reloaded.
 int thmReload(void);
+int thmIsSplashOnly(void);
 int thmFindGuiID(const char *theme);
 int thmSavedThemePending(void); // the saved disk theme's drive has not offered it yet
 const char **thmGetGuiList(void);

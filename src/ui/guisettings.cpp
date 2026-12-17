@@ -1952,6 +1952,11 @@ static void guiSetAudioSettingsState(void)
     diaGetInt(diaAudioConfig, CFG_BOOT_SND_VOLUME, &gBootSndVolume);
     diaGetInt(diaAudioConfig, CFG_BGM_VOLUME, &gBGMVolume);
     diaGetString(diaAudioConfig, CFG_DEFAULT_BGM_PATH, gDefaultBGMPath, sizeof(gDefaultBGMPath));
+    if (gEnableSFX || gEnableBootSND || gEnableBGM) {
+        audioInit();
+        if (gEnableSFX && !sfxIsLoaded())
+            sfxInit(0);
+    }
     audioSetVolume();
 
     if (gEnableBGM && !isBgmPlaying())
@@ -2762,9 +2767,14 @@ reshow_interface:
         }
         if (appsViewChanged || (cfgTitlesChanged && previousSort != gAutosort))
             guiRefreshAppsView();
-        sfxInit(0);
-        if (gEnableBGM && !isBgmPlaying())
+        if (gEnableSFX) {
+            audioInit();
+            sfxInit(0);
+        }
+        if (gEnableBGM && !isBgmPlaying()) {
+            audioInit();
             bgmStart();
+        }
 
         if (previousVMode != gVMode && guiConfirmVideoMode() == 0) {
             gVMode = previousVMode;

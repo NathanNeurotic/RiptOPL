@@ -8,6 +8,7 @@
 extern int gAudioInitialized; // audsrv_init() succeeded
 
 void sfxSetCursorChannelsVolume(int volume);
+void sfxResetState(void);
 
 extern volatile unsigned char bgmThreadRunning, bgmIoThreadRunning; // set while the BGM threads run (bgm.cpp)
 

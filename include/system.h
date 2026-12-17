@@ -17,6 +17,9 @@ int sysIsPccfOwned(void);
 void sysReleasePccf(void);
 void sysShutdownDev9(void);
 void sysReset(int modload_mask);
+int sysLoadGenVmcModule(void);
+int sysLoadIsofsModule(void);
+int sysLoadAudioModules(void);
 // toMenuChoice 1: the main menu's Exit, which honours Settings > Exit To (gExitMenu). Restarts pass 0.
 void sysExecExit(int toMenuChoice);
 // Boot the physical PS2 disc in the drive; <0 (stays in OPL) on failure. `progress` is called once

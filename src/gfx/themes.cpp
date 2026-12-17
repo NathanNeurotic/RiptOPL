@@ -935,19 +935,53 @@ static void freeGUIElems(theme_elems_t *elems)
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+static int thmLoadResource(GSTEXTURE *texture, int texId, const char *themePath, short psm, int useDefault);
+
+static int thmIsLazyAttributeTex(unsigned int id)
+{
+    if (id >= ELF_FORMAT && id <= VMODE_PAL)
+        return 1;
+#ifdef BUILTIN_KORIUM
+    if (id >= PLAYERS_1 && id <= PLAYERS_4)
+        return 1;
+#endif
+    return 0;
+}
+
+static void thmLoadBootLogos(theme_t *theme)
+{
+    // BootSplash::render() displays LOGO0_PICTURE when embedded, falling back to LOGO_PICTURE
+    // otherwise. LOGO1_PICTURE..LOGO6_PICTURE are never rendered.
+    texLoadInternal(&theme->textures[TECHWRITESCODE_LOGO], TECHWRITESCODE_LOGO);
+    theme->logoFrameCount = 0;
+    texLoadInternal(&theme->textures[LOGO0_PICTURE], LOGO0_PICTURE);
+    if (theme->textures[LOGO0_PICTURE].Mem != NULL) {
+        theme->logoFrameCount = 1;
+    } else {
+        texLoadInternal(&theme->textures[LOGO_PICTURE], LOGO_PICTURE);
+    }
+}
+
 GSTEXTURE *thmGetTexture(unsigned int id)
 {
-    if (id >= TEXTURES_COUNT)
+    if (id >= TEXTURES_COUNT || gTheme == NULL)
         return NULL;
-    else {
-        // see if the texture is valid
-        GSTEXTURE *txt = &gTheme->textures[id];
 
+    GSTEXTURE *txt = &gTheme->textures[id];
+    if (txt->Mem)
+        return txt;
+
+    // Embedded attribute glyphs (#Format/#Media/Aspect/Rating/Scan/Vmode, plus Korium Players)
+    // are built-in ONLY (#213) and decoded lazily on first lookup (Info page), avoiding 37-41
+    // unused PNG decodes during boot and theme loads.
+    if (gTheme->isBuiltin && !gTheme->isSplashOnly && thmIsLazyAttributeTex(id) && !gTheme->lazyTried[id]) {
+        gTheme->lazyTried[id] = 1;
+        thmLoadResource(txt, (int)id, NULL, GS_PSM_CT32, 1);
         if (txt->Mem)
             return txt;
-        else
-            return NULL;
     }
+
+    return NULL;
 }
 
 static void thmFree(theme_t *theme)
@@ -1265,7 +1299,7 @@ static void thmGlyphSetLoad(theme_t *theme, int set, int onGui)
 
 void thmGlyphSetRefresh(void)
 {
-    if (gTheme != NULL && thmGlyphSetFor(gTheme->glyphSetDef) != gTheme->glyphSetLoaded)
+    if (gTheme != NULL && !gTheme->isSplashOnly && thmGlyphSetFor(gTheme->glyphSetDef) != gTheme->glyphSetLoaded)
         thmGlyphSetLoad(gTheme, thmGlyphSetFor(gTheme->glyphSetDef), 1);
 }
 
@@ -1365,6 +1399,8 @@ static int thmLoad(const char *themePath)
     }
     memset(newT, 0, sizeof(theme_t));
 
+    newT->isBuiltin = (themePath == NULL);
+    newT->isSplashOnly = 0;
     newT->useDefault = 1;
     newT->usedHeight = 480;
     thmSetColors(newT);
@@ -1681,20 +1717,7 @@ static int thmLoad(const char *themePath)
         newT->textures[i].Mem = NULL;
 
     // LOGO, loaded here to avoid flickering during startup with device in AUTO + theme set
-    texLoadInternal(&newT->textures[LOGO_PICTURE], LOGO_PICTURE);
-    texLoadInternal(&newT->textures[TECHWRITESCODE_LOGO], TECHWRITESCODE_LOGO);
-
-    // Optional animated boot-logo frames (embedded build assets logo0..logo6).
-    // Count the contiguous frames that actually load; guiRenderGreeting() cycles
-    // them on the boot splash. Zero when none are embedded -> single LOGO_PICTURE.
-    newT->logoFrameCount = 0;
-    for (i = LOGO0_PICTURE; i <= LOGO6_PICTURE; i++) {
-        texLoadInternal(&newT->textures[i], i);
-        if (newT->textures[i].Mem != NULL)
-            newT->logoFrameCount++;
-        else
-            break;
-    }
+    thmLoadBootLogos(newT);
 
     // First start with busy icon
     const char *themePath_temp = themePath;
@@ -1783,24 +1806,8 @@ static int thmLoad(const char *themePath)
             newT->hintsSpacing = k;
     }
 
-    // Embedded attribute glyphs (#Format/#Media/Aspect/Rating/Scan/Vmode values): BUILT-IN theme
-    // ONLY. a1ae5e5e decoded these for every theme so badges could fall back to them on disk themes
-    // -- but the fallback fires on every frame BEFORE the theme's own glyph PNG has loaded off the
-    // single art worker, so custom themes FLASHED our baked glyph and then swapped to their own
-    // asset (brenotomaz, #213: "the original assets load first"). Doctrine (NathanNeurotic): a
-    // custom theme uses its OWN assets entirely -- never the baked set; no glyph shipped means the
-    // element's own _default (or nothing), not our art. Gating the decode also reclaims the ~153 KB
-    // of EE RAM on disk themes. The draw-site fallback is additionally gated on the built-in
-    // (NULL-prefix) cache in drawAttributeImage, so this can never regress by re-widening one side.
-    if (!themePath) {
-        for (i = ELF_FORMAT; i <= VMODE_PAL; i++)
-            thmLoadResource(&newT->textures[i], i, NULL, GS_PSM_CT32, 1);
-#ifdef BUILTIN_KORIUM
-        // Korium's cfgs draw attribute=Players; its badges are outside the ELF_FORMAT..VMODE_PAL range.
-        for (i = PLAYERS_1; i <= PLAYERS_4; i++)
-            thmLoadResource(&newT->textures[i], i, NULL, GS_PSM_CT32, 1);
-#endif
-    }
+    // Embedded attribute glyphs (#Format/#Media/Aspect/Rating/Scan/Vmode, plus Korium Players)
+    // are built-in ONLY (#213) and decoded lazily in thmGetTexture() on first Info-page lookup.
 
     // Optional settings/menu background (guiDrawBGSettings draws it instead of the plasma).
     // Theme-supplied only for now: a disk theme opts in with use_settings_bg=1 and ships its
@@ -1932,6 +1939,36 @@ int ThemeCatalog::addElements(char *path, const char *separator, int forceRefres
     return result;
 }
 
+// Minimal boot-splash theme loaded by thmInit() before _loadConfig() runs. Decodes only the
+// splash logo and credit mark so boot does not decode a full built-in theme only to discard it
+// when applyConfig() applies the saved video mode, layout, language, view, or disk theme.
+// The caller holds thmSwitchSema.
+static int thmLoadBootSplash(void)
+{
+    theme_t *curT = gTheme;
+    theme_t *newT = (theme_t *)malloc(sizeof(theme_t));
+    if (newT == NULL)
+        return -1;
+    memset(newT, 0, sizeof(theme_t));
+
+    newT->useDefault = 1;
+    newT->usedHeight = 480;
+    newT->isBuiltin = 1;
+    newT->isSplashOnly = 1;
+    for (int f = 0; f < THM_MAX_FONTS; ++f)
+        newT->fonts[f] = FNT_DEFAULT;
+    thmSetColors(newT);
+    thmLoadBootLogos(newT);
+
+    host::ui().lock();
+    if (curT != NULL)
+        rmDiscardFrame();
+    gTheme = newT;
+    thmFree(curT);
+    host::ui().unlock();
+    return 0;
+}
+
 void thmInit(void)
 {
     LOG("THEMES Init\n");
@@ -1949,10 +1986,10 @@ void thmInit(void)
 
     thmReloadScreenExtents();
 
-    // initialize default internal
+    // initialize minimal boot splash; applyConfig() performs the single full theme load once config is read
     {
         raii::SemaLock lock(thmSwitchSema);
-        thmLoad(NULL);
+        thmLoadBootSplash();
     }
 
     gCatalog.addElements(gBaseMCDir, "/", 0);
@@ -2180,7 +2217,14 @@ int thmRefreshGridLayout(void)
 int thmReload(void)
 {
     raii::SemaLock lock(thmSwitchSema);
+    if (gTheme != NULL && gTheme->isSplashOnly)
+        return 0;
     return gCatalog.setGuiValueLocked(gCatalog.guiValue(), 1);
+}
+
+int thmIsSplashOnly(void)
+{
+    return gTheme != NULL && gTheme->isSplashOnly;
 }
 
 int thmCycleView(void)

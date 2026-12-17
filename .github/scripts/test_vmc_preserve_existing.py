@@ -107,6 +107,7 @@ static int fake_devctl(const char *path, int command, void *args, int alen, void
 #define read fake_read
 #define close fake_close
 #define unlink fake_unlink
+static int sysLoadGenVmcModule(void) { return 0; }
 #define fileXioDevctl fake_devctl
 @FUNCTION@
 int main(void) {

@@ -139,7 +139,8 @@ int vmcRebuildStart(const char *path, int sizeMb)
     param.VMC_thread_priority = 0x0f;
     param.VMC_card_slot = -1;
     param.VMC_flags = VMC_CREATE_REBUILD | (strncmp(path, "pfs", 3) ? VMC_CREATE_CONTIGUOUS : VMC_CREATE_PFS_RESERVE);
-    if (fileXioDevctl("genvmc:", GENVMC_DEVCTL_CREATE_VMC, &param, sizeof(param), NULL, 0) < 0)
+    if (sysLoadGenVmcModule() < 0 ||
+        fileXioDevctl("genvmc:", GENVMC_DEVCTL_CREATE_VMC, &param, sizeof(param), NULL, 0) < 0)
         return VMC_REBUILD_FAILED;
 
     gVMCRebuild.sizeMb = sizeMb;
