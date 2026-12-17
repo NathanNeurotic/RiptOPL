@@ -188,7 +188,8 @@ for rel in ("bdmlaunch", "hddsupport", "mmcesupport", "ethsupport", "httpsupport
     assert text.index("sbLoadWatchList(") < at < text.index("sysLaunchLoaderElf(", at), rel
     assert text.rfind("#ifdef RETROACHIEVEMENTS", 0, at) > text.rfind("#endif", 0, at), rel
 bdm_launch = read("src/sources/bdmlaunch.cpp")
-assert "pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && !bdmDriverIsUDPBD(pDeviceData->bdmDriver)" in bdm_launch
+assert "const bool plainUdpbd = bdmDriverIsUDPBD(pDeviceData->bdmDriver) && bdmGetLoadedNetProtocol() != NET_BOOT_UDPFS;" in bdm_launch
+assert "const bool modeSupportsRa = pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && !plainUdpbd;" in bdm_launch
 assert "sbSettleNetPad(configSet, &settings->common, modeSupportsRa);" in bdm_launch
 
 # 3. The dialog row and its key, RA builds only.
