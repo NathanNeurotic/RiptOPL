@@ -9,6 +9,8 @@
 #include "include/util.h"
 #include "include/iosupport.h"
 #include "include/system.h"
+#include "include/igrhdd.h"
+#include "include/igrexit_path.h"
 #include "include/supportbase.h"
 #include "include/supportbaseint.h" // SupportBase gSupportBase
 #include "include/folderbrowse.h"   // FOLDER_SUB_MAX + folder-browse subpath state
@@ -1056,10 +1058,28 @@ void SupportBase::ensureIgrUsbDrivers(int compatmask)
     int mc, i, need[2] = {0, 0}, rc = 0;
     char dir[16], path[2][32], msg[512];
 
-    if (igrUsbAsked_ || (compatmask & COMPAT_MODE_6) || strncmp(gExitPath, "mass", 4) != 0)
+    if (compatmask & COMPAT_MODE_6)
         return;
     if ((gAutoLaunchGame != NULL) || (gAutoLaunchBDMGame != NULL))
         return; // nobody at the pad to answer
+
+    if (igrClassifyHddPath(gExitPath) != IGR_HDD_MODE_NONE) {
+        static char lastWarnedHddPath[sizeof(gExitPath)];
+        if (strcmp(lastWarnedHddPath, gExitPath) != 0) {
+            int mode = IGR_HDD_MODE_NONE;
+            if (igrParseHddPath(gExitPath, &mode, NULL, 0, NULL, 0, NULL, 0) < 0) {
+                snprintf(lastWarnedHddPath, sizeof(lastWarnedHddPath), "%s", gExitPath);
+                host::ui().msgBox(_l(_STR_IGR_HDD_PATH_INVALID), 0, NULL);
+            } else if (!sysIgrHddSupportedForPath(gExitPath)) {
+                snprintf(lastWarnedHddPath, sizeof(lastWarnedHddPath), "%s", gExitPath);
+                host::ui().msgBox(_l(_STR_IGR_HDD_DRIVERS_MISSING), 0, NULL);
+            }
+        }
+        return;
+    }
+
+    if (igrUsbAsked_ || strncmp(gExitPath, "mass", 4) != 0)
+        return;
 
     // The core commits to mc0 once mc0's USBD.IRX loads, and tries mc1 only when it does not, so
     // mc1 is not even looked at then (two memory card reads fewer on every launch).

@@ -52,8 +52,14 @@ then starts fresh. It does not restore what you had selected: **Remember Last Pl
 (*Settings → General & System*) is a separate setting, off by default, and it is what re-selects the
 last game you ran.
 
-The ELF must live **on a memory card** (`mc0:` or `mc1:`) or on a **FAT32 USB drive** (`mass:/…`).
-After a reset the console can only reach USB through `USBD.IRX` and `USBHDFSD.IRX` in the memory
+The ELF can live **on a memory card** (`mc0:` or `mc1:`), on a **FAT32 USB drive** (`mass:/…`), or on an **internal HDD**:
+
+* **APA / PFS internal HDD:** `hdd0:<partition>:pfs:/<path>` (for example `hdd0:__system:pfs:/launcher/RIPTOPL.ELF` or `hdd0:+OPL:pfs:/APPS/RIPTOPL.ELF`; `hdd0:/<partition>/<path>` is also accepted).
+* **exFAT / FAT32 internal HDD:** `ata0:/<path>` (for example `ata0:/APPS/APP_RIPTOPL/RIPTOPL.ELF`).
+
+For internal HDD IGR paths, RiptOPL packs a compressed exit helper into core module storage only when `IGR Path` starts with `hdd0:` or `ata0:`. No extra IOP drivers are loaded while the game runs, and non-HDD IGR paths pay zero memory overhead. If a specific launch does not have enough free core storage below `0xD0000` (or below the In-Game Menu overlay in RetroAchievements editions), or if Mode 6 is set, or if a non-HDD RiptOPLite build is given an `hdd0:` path, RiptOPL skips the helper and IGR falls back cleanly to the PS2 browser / HDDOSD.
+
+For **USB** (`mass:/…`), after a reset the console can only reach USB through `USBD.IRX` and `USBHDFSD.IRX` in the memory
 card's `SYS-CONF` folder, the files FMCB installs; without them the reset drops to the PS2 browser
 instead. If they are missing, RiptOPL offers to copy its own there the first time you launch a game on
 the OPL core with a USB IGR Path (Neutrino has no IGR, so its launches never ask). It never replaces
@@ -232,7 +238,9 @@ hook is fine and the problem is in the pad half.
 
 **Reset takes me somewhere unexpected.** Check **IGR Path** in *Settings → General & System*. A stale path
 left over from an earlier setup will boot that ELF instead of exiting to the PS2 browser. A USB path that
-lands in the PS2 browser anyway is missing its memory-card drivers — see
+lands in the PS2 browser anyway is missing its memory-card drivers, and an internal HDD path (`hdd0:` or
+`ata0:`) that lands in the PS2 browser / HDDOSD either has a typo, lacks core storage room on that heavy
+launch, or points to an APA partition from a non-HDD RiptOPLite build; see
 [Where a reset takes you](#where-a-reset-takes-you).
 
 **The game resets on its own during play.** A game that uses all four shoulders plus Start or Select

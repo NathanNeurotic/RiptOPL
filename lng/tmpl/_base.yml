@@ -305,7 +305,7 @@ gui_strings:
 - label: BDM_PREFIX
   string: BDM Prefix Path
 - label: HINT_EXITPATH
-  string: "Boots a custom ELF after an IGR. Use a memory card (mc0:/mc1:) or a FAT32 USB drive (mass:/); for USB, RiptOPL offers to add the drivers the reset needs to the memory card's SYS-CONF folder. MMCE can't be reached after the reset; chain through an MC loader like PS2BBL."
+  string: "Boots a custom ELF after an IGR. Use mc0:/mc1:, FAT32 USB (mass:/), internal APA HDD (hdd0:<partition>:pfs:/...), or internal exFAT HDD (ata0:/...). For USB, RiptOPL offers to add the drivers to SYS-CONF. MMCE can't be reached after reset; chain through an MC loader like PS2BBL."
 - label: HINT_SPINDOWN
   string: Value in minute(s), 0 to disable spin down.
 - label: HDD_SPINDOWN
@@ -3216,3 +3216,9 @@ gui_strings:
 - comment: Before a PS1 game over UDPFS starts in POPSTARTER. The numbers are two IP addresses, the server on the memory card and the server RiptOPL is connected to.
   label: POPS_UDPFS_SERVER_MISMATCH
   string: "POPSTARTER's UDPFS settings on the memory card name another server, so the game may not be found. The card says server %d.%d.%d.%d, RiptOPL is connected to %d.%d.%d.%d. Use RiptOPL's server for POPSTARTER too? No starts the game with the card's settings."
+- comment: "Shown once before launching an OPL-core game when IGR Path starts with hdd0: or ata: but is malformed."
+  label: IGR_HDD_PATH_INVALID
+  string: "The internal HDD IGR Path is not in a valid format. Use hdd0:<partition>:pfs:/path.elf for APA or ata0:/path.elf for exFAT HDD. IGR will fall back to the PS2 browser."
+- comment: Shown once before launching an OPL-core game when an APA IGR Path is set on a RiptOPLite build that omits APA HDD drivers.
+  label: IGR_HDD_DRIVERS_MISSING
+  string: "This build does not include the APA HDD drivers needed for that IGR Path. Use a full RiptOPL build, RiptOPLite HDD, or an ata0:/ path. IGR will fall back to the PS2 browser."

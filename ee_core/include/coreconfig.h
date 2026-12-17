@@ -178,6 +178,8 @@ struct EECoreConfig_t
 #endif
     /* Packed per-ELF .pnach place=0/2 patch blob copied into ModuleStorage (#454), or NULL. */
     const void *pnachBlob;
+    /* Lazy internal-HDD IGR exit trampoline entry in ModuleStorage, or NULL. */
+    void *igrExitEntry;
 };
 
 #define EECORE_IGR_STACK_BYTES (4 * 1024)
