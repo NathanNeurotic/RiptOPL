@@ -323,8 +323,11 @@ int main() {
         assert(writes == before + (op == OP_WRITE));
         // The timed-out call stays registered: the next record is refused, never queued over it.
         assert(pendingOp == op && AddHistoryRecord(id) == -1 && writes == before + (op == OP_WRITE));
-        stallOp = 0; // the late reply arrives; mcSync reaps it, and the card takes calls again
+        stallOp = 0; // the late reply arrives, but until mcSync reaps it the call is still registered
+        int type, format;
+        assert(mcGetInfo(0, 0, &type, nullptr, &format) == op && pendingOp == op);
         assert(mcSync(MC_NOWAIT, nullptr, &late) == 1 && pendingOp == OP_NONE);
+        assert(AddHistoryRecord(id) == 0); // reaped: the card takes calls again
     }
     // libmc refusing a call (another one still in flight) is an error, not a wait.
     for (int op : {OP_OPEN, OP_READ, OP_WRITE}) {
