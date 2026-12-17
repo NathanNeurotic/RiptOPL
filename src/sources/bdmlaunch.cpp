@@ -1010,12 +1010,12 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     settings->common.zso_cache = bdmCacheSize;
 
 #ifdef RETROACHIEVEMENTS
-    const bool localIso = (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO) &&
-                          pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && !bdmDriverIsUDPBD(pDeviceData->bdmDriver);
+    const bool modeSupportsRa = pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && !bdmDriverIsUDPBD(pDeviceData->bdmDriver);
+    const bool localIso = (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO) && modeSupportsRa;
     RaPatchLaunch patch(pDeviceData->bdmPrefix, game->startup, configSet, localIso ? partname : NULL);
     if (!sbGameRAOff(configSet))
         sbLoadWatchList(pDeviceData->bdmPrefix, game->startup);
-    sbSettleNetPad(configSet, &settings->common);
+    sbSettleNetPad(configSet, &settings->common, modeSupportsRa);
 #endif
     if ((result = sbLoadCheats(pDeviceData->bdmPrefix, game->startup, configSet)) < 0) {
         // #265: let the user back out instead of sitting through the whole load. The helper does

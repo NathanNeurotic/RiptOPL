@@ -3043,7 +3043,7 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
 
     settings = (struct cdvdman_settings_hdd *)((u8 *)irx + i);
 #ifdef RETROACHIEVEMENTS
-    sbSettleNetPad(configSet, &settings->common); // here: a launch without a data home needs it too
+    sbSettleNetPad(configSet, &settings->common, 1); // here: a launch without a data home needs it too
 #endif
 
     // patch 48bit flag

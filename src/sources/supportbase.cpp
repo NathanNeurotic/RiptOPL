@@ -3091,7 +3091,7 @@ int sbGameRAOff(config_set_t *configSet)
     return 1;
 }
 
-void sbSettleNetPad(config_set_t *configSet, struct cdvdman_settings_common *settings)
+void sbSettleNetPad(config_set_t *configSet, struct cdvdman_settings_common *settings, int modeSupportsRa)
 {
 #ifdef PADEMU
     int raOff = 0;
@@ -3099,14 +3099,16 @@ void sbSettleNetPad(config_set_t *configSet, struct cdvdman_settings_common *set
     if (!gEnablePadEmu || (gPadEmuSettings & 0xFF) != PADEMU_SOURCE_NET)
         return;
     configGetInt(configSet, CONFIG_ITEM_RA_DISABLE, &raOff);
-    if (!raOff && raLaunchNetPadUsable())
+    if (modeSupportsRa && !raOff && raLaunchNetPadUsable())
         return;
-    LOG("RA: no network gamepad in this game (%s)\n", raOff ? "RetroAchievements off" : "no usable network");
+    LOG("RA: no network gamepad in this game (%s)\n",
+        !modeSupportsRa ? "unsupported mode" : (raOff ? "RetroAchievements off" : "no usable network"));
     gEnablePadEmu = 0;
     settings->fakemodule_flags &= ~FAKE_MODULE_FLAG_USBD; // sbPrepare set it for the emulator
 #else
     (void)configSet;
     (void)settings;
+    (void)modeSupportsRa;
 #endif
 }
 

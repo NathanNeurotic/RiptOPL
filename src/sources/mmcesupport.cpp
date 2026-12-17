@@ -319,7 +319,7 @@ int mmceGameIdSettle(int timeoutMs, bool historyWritten)
             if ((gMmceSupport.gameIdTargetMask >> s) & 1)
                 continue;
             const char *dev = s == 0 ? "mmce0:/" : "mmce1:/";
-            if (gMmceSupport.slots[s].present || fileXioDevctl(dev, 0x1, NULL, 0, NULL, 0) >= 0)
+            if (fileXioDevctl(dev, 0x1, NULL, 0, NULL, 0) >= 0)
                 historyMask |= 1 << s;
         }
         if (historyMask) {
@@ -1220,6 +1220,19 @@ static void mmcePrepareVmcSlots(const char *prefix, config_set_t *configSet, int
     }
 }
 
+static bool mmceHasMissingConfiguredVmc(config_set_t *configSet, const int vmc_fds[2])
+{
+    char vmc_name[32];
+    for (int vmc_id = 0; vmc_id < 2; vmc_id++) {
+        if (vmc_fds[vmc_id] >= 0)
+            continue;
+        configGetVMC(configSet, vmc_name, sizeof(vmc_name), vmc_id);
+        if (vmc_name[0])
+            return true;
+    }
+    return false;
+}
+
 void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
 {
     MmceSlotState *slot = mmceSlotStateOf(itemList);
@@ -1315,7 +1328,7 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     if (!sbGameRAOff(configSet))
         sbLoadWatchList(slot->prefix, game->startup);
     if (!coreLoader)
-        sbSettleNetPad(configSet, &settings->common);
+        sbSettleNetPad(configSet, &settings->common, 1);
 #endif
     if ((result = sbLoadCheats(slot->prefix, game->startup, configSet)) < 0) {
         if (!sbCheatsMissingContinue(&settings->common, result)) {
@@ -1348,6 +1361,13 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
         }
         // Card recovered from a swap/transient drop: retry any configured VMC slot that was not yet opened.
         mmcePrepareVmcSlots(slot->prefix, configSet, vmc_fds, &size_mcemu_irx);
+    } else if (mmceHasMissingConfiguredVmc(configSet, vmc_fds)) {
+        // Card may have recovered from a swap between the first VMC open and the presence check.
+        mmcePrepareVmcSlots(slot->prefix, configSet, vmc_fds, &size_mcemu_irx);
+        if (mmceHasMissingConfiguredVmc(configSet, vmc_fds) && gMmceSupport.waitSwapDoneOn(slotRoot, "recovering VMC", NULL)) {
+            gMmceSupport.settleDeviceFs(slotRoot);
+            mmcePrepareVmcSlots(slot->prefix, configSet, vmc_fds, &size_mcemu_irx);
+        }
     }
     settings->port = (slot->slotIndex == 0) ? 2 : 3;
 

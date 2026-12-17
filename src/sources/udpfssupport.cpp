@@ -1068,7 +1068,7 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
                         (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO) ? partname : NULL);
     if (!sbGameRAOff(configSet))
         sbLoadWatchList(udpfsPrefix, game->startup);
-    sbSettleNetPad(configSet, &settings->common);
+    sbSettleNetPad(configSet, &settings->common, 1);
 #endif
     if ((result = sbLoadCheats(udpfsPrefix, game->startup, configSet)) < 0) {
         // The helper does the sbUnprepare itself (include/supportbase.h).

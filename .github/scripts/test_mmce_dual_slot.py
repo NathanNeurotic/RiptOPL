@@ -376,23 +376,27 @@ struct UI { void warningId(int, int) { warnings++; } };
 static UI instance;
 static UI &ui() { return instance; }
 }
-''' + function(mmce, "static void mmcePrepareVmcSlots(") + r'''
+''' + function(mmce, "static void mmcePrepareVmcSlots(") + function(mmce, "static bool mmceHasMissingConfiguredVmc(") + r'''
 int main()
 {
     config_set_t config;
     int fds[2] = {-1, -1};
     int size = 0;
+    assert(mmceHasMissingConfiguredVmc(&config, fds));
     nextFd = 10; ioctlResult = 7;
     mmcePrepareVmcSlots("mmce0:/", &config, fds, &size);
+    assert(!mmceHasMissingConfiguredVmc(&config, fds));
     assert(fds[0] == 10 && closes == 0 && size == sizeof(mmce_mcemu_irx));
     assert(descriptor(0).active == 1 && descriptor(0).fd == 7 && descriptor(1).active == 0);
     nextFd = 11; ioctlResult = -1;
     fds[0] = fds[1] = -1; size = 0;
     mmcePrepareVmcSlots("mmce0:/", &config, fds, &size);
+    assert(mmceHasMissingConfiguredVmc(&config, fds));
     assert(fds[0] == -1 && closes == 1 && size == 0 && warnings == 1);
     assert(descriptor(0).active == 0 && descriptor(1).active == 0);
     nextFd = 12; ioctlResult = 9;
     mmcePrepareVmcSlots("mmce0:/", &config, fds, &size);
+    assert(!mmceHasMissingConfiguredVmc(&config, fds));
     assert(fds[0] == 12 && size == sizeof(mmce_mcemu_irx));
     assert(descriptor(0).active == 1 && descriptor(0).fd == 9 && descriptor(1).active == 0);
 }
@@ -405,7 +409,7 @@ all_games_ready = all_games.index("mmceEnsurePs1List(src);") < all_games.index("
 launch = function(mmce, "void MmceSource::launch(")
 native_switch = launch.index("mmceSendGameID(game->startup, NULL, 0)")
 assert native_switch < launch.index("mmcePrepareVmcSlots(") < launch.index("fileXioOpen(partname,")
-assert launch.index("waitSwapDoneOn(slotRoot,") < launch.index("sbGetISO9660MaxLBA(") < launch.index("fileXioOpen(partname,")
+assert launch.index("waitSwapDoneOn(slotRoot,") < launch.index("} else if (mmceHasMissingConfiguredVmc(configSet, vmc_fds)) {") < launch.index("sbGetISO9660MaxLBA(") < launch.index("fileXioOpen(partname,")
 vcd_launch = function(mmce, "void MmceSource::launchVcd(")
 assert vcd_launch.index("if (slot->slotIndex == 1)") < vcd_launch.index("gMmceSupport.slots[0]") < vcd_launch.index("if (primary.present)") < vcd_launch.index("vcdBuildSelector(")
 

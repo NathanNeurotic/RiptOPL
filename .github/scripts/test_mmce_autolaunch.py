@@ -82,17 +82,25 @@ int fileXioDevctl(const char *device, int cmd, void *data, int, void *, int) {
     }
     return failed == cmd ? -5 : 0;
 }
+struct MmceSlotState { int present; };
 struct MmceSupport {
     int modLoaded, gameIdTargetMask;
+    MmceSlotState slots[MMCE_MODE_COUNT];
     int sendGameID(const char *, const char *, int, const char *);
+    int gameIdSettle(int) { settleCalls++; settleMask = gameIdTargetMask; return 0; }
+    static int settleCalls, settleMask;
 };
+int MmceSupport::settleCalls = 0, MmceSupport::settleMask = 0;
+MmceSupport gMmceSupport;
+int delayCalls = 0, lastDelayUs = 0;
+void DelayThread(int us);
 const char *gNeutrinoArgs = "";
 """ + function(neutrino, "static int neutrinoArgActiveValue(") + function(neutrino, "int sysNeutrinoCardArgs(") + r"""
 const char *sysLastPathSeparator(const char *path) { return strrchr(path, '/'); }
 int records;
 int sysAddHistoryRecord(const char *) { ++records; return 1; }
 """ + function(neutrino, "int sysNeutrinoWorkDir(") + function(support, "static int sbPathOnCard(") + function(support, "bool sbNeutrinoAddHistory(") + r"""
-""" + function(settings, "void configReadMmceSlots(") + function(mmce, "int MmceSupport::sendGameID(") + r"""
+""" + function(settings, "void configReadMmceSlots(") + function(mmce, "int MmceSupport::sendGameID(") + function(mmce, "int mmceGameIdSettle(") + r"""
 void check(config_set_t cfg, int target, int igr, int expected, int vmc = 0,
            const char *path = "mass0:/neutrino.elf", int failure = 0,
            const char *extra = "") {
@@ -103,7 +111,7 @@ void check(config_set_t cfg, int target, int igr, int expected, int vmc = 0,
 """ + block + r"""
     if (!LITE_HAS_MMCE_TOOLS) target = igr = expected = 0;
     assert(gMMCEIGRSlot == igr && gMMCEEnableGameID == target && loads == !!target);
-    MmceSupport m{loads && failed != 2, 0};
+    MmceSupport m{loads && failed != 2, 0, {{0}, {0}}};
     int result = m.sendGameID("SLUS_203.12", path, vmc, extra);
     assert(m.gameIdTargetMask == expected && result == (expected ? -1 : 0));
     if (!target || failure == 2) assert(!pings);
@@ -115,7 +123,7 @@ enum { sceMcTypePS2 = 2, MC_FORMATTED = 1, MC_WAIT = 0, MC_NOWAIT = 1 };
 int submit[2], syncRc[2], cardRc[2], syncs, slot, writes, folders, openError, readError, shortRead, closeError;
 clock_t fakeTicks;
 clock_t fakeClock() { return fakeTicks; }
-void DelayThread(int us) { fakeTicks += (clock_t)us * (CLOCKS_PER_SEC / 1000) / 1000; }
+void DelayThread(int us) { delayCalls++; lastDelayUs = us; fakeTicks += (clock_t)us * (CLOCKS_PER_SEC / 1000) / 1000; }
 #define clock fakeClock
 int mcGetInfo(int i, int, int *type, void *, int *format) {
     slot = i;
@@ -208,6 +216,21 @@ int main() {
     check({3, 1, 1}, 3, 1, 2, 0, elf, 0, "-mc0=mc1:/VMC/file.bin");
     gNeutrinoArgs = "-mc1=mmce0:/VMC/file.bin";
     check({3, 1, 1}, 3, 1, 1, 0, elf, 0, "-mc1=mass0:/VMC/file.bin");
+    // Stale cached presence on a removed card must not trigger a 2.5 s history sleep or settle poll.
+    gMmceSupport.modLoaded = 1;
+    gMmceSupport.gameIdTargetMask = 0;
+    gMmceSupport.slots[0].present = 1;
+    gMmceSupport.slots[1].present = 0;
+    failed = 1;
+    delayCalls = lastDelayUs = MmceSupport::settleCalls = MmceSupport::settleMask = 0;
+    assert(mmceGameIdSettle(5000, true) == 0);
+    assert(delayCalls == 0 && gMmceSupport.gameIdTargetMask == 0 && MmceSupport::settleMask == 0);
+    // A live card answering 0x1 after a history write IS waited on and settled.
+    failed = 0;
+    gMmceSupport.slots[0].present = 0;
+    assert(mmceGameIdSettle(5000, true) == 0);
+    assert(delayCalls == 1 && lastDelayUs == 2500 * 1000 && MmceSupport::settleMask == 3);
+    failed = 0;
     const char *id = "SLUS_203.12";
     syncRc[0] = syncRc[1] = 1;
     cardRc[0] = -1;

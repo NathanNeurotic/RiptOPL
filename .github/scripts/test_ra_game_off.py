@@ -112,25 +112,28 @@ static int gEnablePadEmu, gPadEmuSettings, usable, asked;
 static int raLaunchNetPadUsable(void) { asked++; return usable; }
 @BODY@
 #define OTHER FAKE_MODULE_FLAG_CDVDFSV
-static int pad(config_set_t set, int enabled, int source, int network)
+static int pad(config_set_t set, int enabled, int source, int network, int supported)
 {
     struct cdvdman_settings_common common = {OTHER | (enabled ? FAKE_MODULE_FLAG_USBD : 0)};
     gEnablePadEmu = enabled; gPadEmuSettings = source | (1 << 8); usable = network; asked = 0;
-    sbSettleNetPad(&set, &common);
+    sbSettleNetPad(&set, &common, supported);
     assert(common.fakemodule_flags == (OTHER | (gEnablePadEmu ? FAKE_MODULE_FLAG_USBD : 0))); /* USBD stays real without it */
     return gEnablePadEmu;
 }
 int main(void)
 {
     config_set_t follow = {0, 0}, zero = {1, 0}, off = {1, 1};
-    assert(pad(follow, 1, PADEMU_SOURCE_NET, 1) == 1 && asked == 1);
-    assert(pad(zero, 1, PADEMU_SOURCE_NET, 1) == 1);
-    assert(pad(follow, 1, PADEMU_SOURCE_NET, 0) == 0 && asked == 1);
-    assert(pad(off, 1, PADEMU_SOURCE_NET, 1) == 0 && asked == 0); /* and no network is brought up for it */
+    assert(pad(follow, 1, PADEMU_SOURCE_NET, 1, 1) == 1 && asked == 1);
+    assert(pad(zero, 1, PADEMU_SOURCE_NET, 1, 1) == 1);
+    assert(pad(follow, 1, PADEMU_SOURCE_NET, 0, 1) == 0 && asked == 1);
+    assert(pad(off, 1, PADEMU_SOURCE_NET, 1, 1) == 0 && asked == 0); /* and no network is brought up for it */
+    assert(pad(follow, 1, PADEMU_SOURCE_NET, 1, 0) == 0 && asked == 0); /* CF/UDPBD skip network probe */
     /* A USB or Bluetooth pad, or none, has nothing to do with the network. */
-    assert(pad(off, 1, 0, 0) == 1 && asked == 0);
-    assert(pad(follow, 1, 1, 0) == 1 && asked == 0);
-    assert(pad(follow, 0, PADEMU_SOURCE_NET, 0) == 0 && asked == 0);
+    assert(pad(off, 1, 0, 0, 1) == 1 && asked == 0);
+    assert(pad(follow, 1, 1, 0, 1) == 1 && asked == 0);
+    assert(pad(follow, 1, 0, 0, 0) == 1 && asked == 0);
+    assert(pad(follow, 1, 1, 0, 0) == 1 && asked == 0);
+    assert(pad(follow, 0, PADEMU_SOURCE_NET, 0, 1) == 0 && asked == 0);
     return 0;
 }
 '''
@@ -184,6 +187,9 @@ for rel in ("bdmlaunch", "hddsupport", "mmcesupport", "ethsupport", "httpsupport
     at = text.index("sbSettleNetPad(configSet, ")
     assert text.index("sbLoadWatchList(") < at < text.index("sysLaunchLoaderElf(", at), rel
     assert text.rfind("#ifdef RETROACHIEVEMENTS", 0, at) > text.rfind("#endif", 0, at), rel
+bdm_launch = read("src/sources/bdmlaunch.cpp")
+assert "pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && !bdmDriverIsUDPBD(pDeviceData->bdmDriver)" in bdm_launch
+assert "sbSettleNetPad(configSet, &settings->common, modeSupportsRa);" in bdm_launch
 
 # 3. The dialog row and its key, RA builds only.
 dialogs = read("src/ui/dialogs.cpp")
