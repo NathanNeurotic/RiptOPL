@@ -151,8 +151,8 @@ check('OPL_MODULE_ID_UDPFS_FHI' in function(modmgr, 'static int IsRequiredTransp
       'modmgr.c: udpfs_fhi is a required transport')
 
 # 5. The IOP side: the cdvdman variant, its settings, the SMAP fake, the module and how both are built.
-check(re.search(r'struct cdvdman_settings_udpfs\n\{\n\s*struct cdvdman_settings_common common;\n\s*int iso_handle;\n\} __attribute__\(\(packed\)\);', cdvd_config) is not None,
-      'cdvd_config.h: cdvdman_settings_udpfs is the common block plus the ISO handle')
+check(re.search(r'struct cdvdman_settings_udpfs\n\{\n\s*struct cdvdman_settings_common common;\n\s*int iso_handle;\n\s*u32 server_ip;[^\n]*\n\} __attribute__\(\(packed\)\);', cdvd_config) is not None,
+      'cdvd_config.h: cdvdman_settings_udpfs is the common block, the ISO handle and its server')
 check('#elif UDPFS_DRIVER\n#define CDVDMAN_SETTINGS_TYPE cdvdman_settings_udpfs' in internal_h, 'internal.h: UDPFS_DRIVER selects its settings')
 check('#if defined(SMB_DRIVER) || defined(HTTP_DRIVER) || defined(USE_BDM_UDP) || defined(UDPFS_DRIVER)\n    {"SMAP.IRX"' in ioplib,
       'ioplib_util.c: udpfs_cdvdman fakes the game\'s SMAP')
@@ -186,6 +186,25 @@ check('#ifdef MMCE_DRIVER\n\tDECLARE_EXPORT(mmce_read_offset)\n\tDECLARE_EXPORT(
       '#ifdef UDPFS_DRIVER\n\tDECLARE_EXPORT(udpfs_vmc_read)' in oplutils and 'DECLARE_EXPORT(udpfs_vmc_write)' in oplutils
       and oplutils.find('#ifdef MMCE_DRIVER') > oplutils.find('#endif') > oplutils.find('#ifdef BDM_DRIVER'),
       'cdvdman exports.tab: oplutils [6]/[7] are mmce_read_offset/mmce_write_offset with MMCE and udpfs_vmc_read/write with UDPFS')
+# The server the handle belongs to: udpfs_cdvdman exports it, udpfs_fhi imports it by ordinal and binds its
+# session before the first discovery. A game started from the PC names that PC; a listed game names nobody.
+check('DECLARE_EXPORT(udpfs_vmc_write) // MCEMU (mmce_mcemu)\'s mmce_write_offset\n\tDECLARE_EXPORT(udpfs_handle_server)' in oplutils,
+      'cdvdman exports.tab: oplutils [8] is udpfs_handle_server with UDPFS')
+fhi_oplutils = read('modules/network/udpfs_fhi/include/oplutils.h')
+check('DECLARE_IMPORT_TABLE(oplutils, 1, 2)' in fhi_oplutils and 'DECLARE_IMPORT(8, udpfs_handle_server)' in fhi_oplutils and
+      'oplutils_IMPORTS_start\nI_udpfs_handle_server\noplutils_IMPORTS_end' in read('modules/network/udpfs_fhi/src/imports.lst'),
+      'udpfs_fhi: imports udpfs_handle_server at that ordinal')
+fhi_begin = function(fhi, 'void udpfs_fhi_start(', 'udpfs_fhi.c')
+check(0 <= fhi_begin.find('udpfs_core_set_server(udpfs_handle_server());') < fhi_begin.find('udpfs_fhi_try_connect();'),
+      'udpfs_fhi_start: the server is set before the first discovery')
+core_init = function(read('modules/network/udpfs_shared/src/udpfs_core.c'), 'int udpfs_core_init(', 'udpfs_core.c')
+check(0 <= core_init.find('udprdma_set_server(g_socket, g_only_server);') < core_init.find('udprdma_discover('),
+      'udpfs_core_init: every discovery, reconnects included, obeys it')
+pc_launch = function(read('src/sources/pclaunch.cpp'), 'static void pcLaunch(', 'pclaunch.cpp')
+check('settings->iso_handle = l->handle;\n    settings->server_ip = raPcLaunchHostIP();' in pc_launch,
+      'pclaunch.cpp: the handle goes with the PC that sent it')
+check('settings->iso_handle = iso_handle;\n    settings->server_ip = 0;' in read('src/sources/udpfssupport.cpp'),
+      'udpfssupport.cpp: a listed game clears what an earlier PC launch left in the image')
 check('#define I_mmce_read_offset DECLARE_IMPORT(6, mmce_read_offset)' in mcemu_utils and
       '#define I_mmce_write_offset DECLARE_IMPORT(7, mmce_write_offset)' in mcemu_utils and
       '#ifdef MMCE_DRIVER\nI_mmce_read_offset\nI_mmce_write_offset\n#endif' in mcemu_imports and 'UDPFS_DRIVER' not in mcemu_imports,
@@ -229,7 +248,7 @@ typedef struct { int attr, option, initial, max; } iop_sema_t;
 #define SCECdComplete 2
 #define DPRINTF(...) do { } while (0)
 struct cdvdman_settings_common { int dummy; };
-struct cdvdman_settings_udpfs { struct cdvdman_settings_common common; int iso_handle; };
+struct cdvdman_settings_udpfs { struct cdvdman_settings_common common; int iso_handle; u32 server_ip; };
 int CreateSema(iop_sema_t *s);
 int WaitSema(int s);
 int SignalSema(int s);
@@ -250,6 +269,7 @@ void DeviceLock(void); void DeviceUnmount(void); void DeviceStop(void);
 int DeviceReadSectors(u64 lsn, void *buffer, unsigned int sectors);
 int udpfs_vmc_read(int handle, unsigned int offset, unsigned int size, unsigned char *buffer);
 int udpfs_vmc_write(int handle, unsigned int offset, unsigned int size, const unsigned char *buffer);
+u32 udpfs_handle_server(void);
 '''
 HARNESS = r'''
 #include <assert.h>
@@ -303,6 +323,10 @@ int main(void)
     static unsigned char out[4 * 2048 + 1] __attribute__((aligned(64)));
     for (unsigned i = 0; i < sizeof(disc); i++) disc[i] = (unsigned char)(i * 7 + i / 2048);
     cdvdman_settings.iso_handle = 42;
+    /* The launcher stores the address as in a sockaddr; the transport compares a.b.c.d with a on top. */
+    assert(udpfs_handle_server() == 0);
+    memcpy(&cdvdman_settings.server_ip, (const u8[]) {192, 168, 1, 20}, 4);
+    assert(udpfs_handle_server() == 0xC0A80114);
     DeviceInit();
     assert(usb_stops == 1);  /* a USB host the menu left running is stopped first (YAOPL 15eee615) */
 

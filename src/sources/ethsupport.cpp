@@ -1678,6 +1678,7 @@ void EthSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     // launch. Absent is normal -- the game is simply not tracked.
     if (!sbGameRAOff(configSet))
         sbLoadWatchList(gEthSupport.prefix(), game->startup);
+    sbSettleNetPad(configSet, (struct cdvdman_settings_common *)((u8 *)cdvdmanIrx + i), 0);
 #endif
     if ((result = sbLoadCheats(gEthSupport.prefix(), game->startup, configSet)) < 0) {
         // #265: let the user back out instead of sitting through the whole load. The helper does

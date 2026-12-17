@@ -113,10 +113,18 @@ targets:
   - name: raudp
     type: iop
     sources: [modules/network/raudp/raudp.c]
-    include_dirs: [modules/network/raudp/, modules/network/common, modules/iopcore/common]
+    include_dirs: [modules/network/raudp/, modules/network/common, modules/iopcore/common, asm]
     headers: *iop_headers
     imports_lst: modules/network/raudp/imports.lst
     exports_tab: modules/network/raudp/exports.tab
+
+  - name: raudp_ms
+    type: iop
+    sources: [modules/network/raudp_ms/raudp.c]
+    include_dirs: [modules/network/raudp_ms/, modules/network/raudp/, modules/network/common, modules/iopcore/common, modules/network/udpfs_ministack/include, modules/network/udpfs_smap/include, asm]
+    headers: *iop_headers
+    imports_lst: modules/network/raudp_ms/imports.lst
+    exports_tab: modules/network/raudp_ms/exports.tab
 
   - name: xhdd
     type: iop

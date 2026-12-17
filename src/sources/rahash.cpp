@@ -190,31 +190,47 @@ static void md5_hex(const md5_byte_t *digest, char *out33)
     out33[32] = '\0';
 }
 
-/* xeRAbora 2.5.0 hardcore. The key, "<name>:<secret>", is issued privately by xeRAbora's author for
+/* xeRAbora 2.6.0 hardcore. The key, "<name>:<secret>", is issued privately by xeRAbora's author for
    one loader and enters only a release build: tools/assets.py writes asm/ra_build_key.h (never
-   committed) from the RA_BUILD_KEY environment variable, which CI fills from a repository secret.
+   committed) from the RA_BUILD_KEY environment variable, which CI fills from a repository secret,
+   and asm/ra_agent_version.h for the compact agent version included in RAI1 and the proof.
    docs/RETROACHIEVEMENTS.md#hardcore. */
 #if defined(__has_include)
 #if __has_include("ra_build_key.h")
 #include "ra_build_key.h"
 #endif
+#if __has_include("ra_agent_version.h")
+#include "ra_agent_version.h"
+#endif
 #endif
 #ifndef RA_BUILD_KEY
 #define RA_BUILD_KEY ""
+#endif
+#ifndef RA_AGENT_VERSION
+#define RA_AGENT_VERSION "0.0.0"
 #endif
 
 int raHashProof(const char *serial, const char *hash, int mods, char *out33)
 {
     static const char key[] = RA_BUILD_KEY;
-    char text[64];
+    static const char version[] = RA_AGENT_VERSION;
+    char text[96];
     md5_state_t md5;
     md5_byte_t digest[16];
+    size_t vlen = strlen(version);
 
     out33[0] = '\0';
     if (key[0] == '\0' || hash == NULL || hash[0] == '\0' || serial == NULL || serial[0] == '\0')
         return -1;
-    // md5 of "<name>:<secret>:<serial>:<hash>:<mods>", as the PC client checks it.
-    const int len = snprintf(text, sizeof(text), ":%s:%s:%02x", serial, hash, mods & 0xff);
+    if (vlen == 0 || vlen > 24)
+        return -1;
+    for (size_t i = 0; i < vlen; i++) {
+        unsigned char c = (unsigned char)version[i];
+        if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '.' || c == '-'))
+            return -1;
+    }
+    // md5 of "<name>:<secret>:<serial>:<hash>:<mods>:<version>", as the PC client checks it (xeRAbora 2.6.0).
+    const int len = snprintf(text, sizeof(text), ":%s:%s:%02x:%s", serial, hash, mods & 0xff, version);
     if (len <= 0 || len >= (int)sizeof(text))
         return -1;
     md5_init(&md5);

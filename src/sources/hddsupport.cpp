@@ -8,6 +8,7 @@
 #include "include/supportbase.h"
 #ifdef RETROACHIEVEMENTS
 #include "include/rapatch.h"
+#include "include/rawatch.h"
 #endif
 #include "include/hddsupport.h"
 #include "include/diaglog.h"
@@ -3037,11 +3038,17 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
         sbLoadImage(gHDDPrefix, game->startup);
         sbLoadPnachPatches(gHDDPrefix, NULL, game->startup, configSet);
     } else {
+#ifdef RETROACHIEVEMENTS
+        ClearWatchList();
+#endif
         pnachClearBlob();
         LOG("HDDSUPPORT launch: no persistent PFS data home; skipping HDD cheats/image sidecars\n");
     }
 
     settings = (struct cdvdman_settings_hdd *)((u8 *)irx + i);
+#ifdef RETROACHIEVEMENTS
+    sbSettleNetPad(configSet, &settings->common, 1); // here: a launch without a data home needs it too
+#endif
 
     // patch 48bit flag
     settings->common.media = hddIs48bit() & 0xff;

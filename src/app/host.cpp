@@ -265,11 +265,20 @@ public:
                                    list != 0 && raWorkBytes >= cardOffset + RA_CARD_PACKET_BYTES;
         config->raOverlayBuf = cardsReserved ? (u8 *)raWorkArea + cardOffset : NULL;
 
-        // raudp's companion: the peer the menu verified, else the configured PC, else the
-        // share the game streams from (where a passive listener's notices come from).
+        // raudp's companion: the PC that started this game (RAL1), else the peer the menu
+        // verified, else the configured PC, else the share the game streams from. Caduceus
+        // has its own host, which a PC that starts games is not.
         config->raClientMode = gRAMode;
         config->raHostPinned = (gRAHostIp[0] | gRAHostIp[1] | gRAHostIp[2] | gRAHostIp[3]) != 0;
-        if (unsigned int peer = raNetPeerIP()) {
+#ifdef PADEMU
+        config->raNetPad = gEnablePadEmu && (gPadEmuSettings & 0xFF) == PADEMU_SOURCE_NET;
+#else
+        config->raNetPad = 0;
+#endif
+        unsigned int peer = gRAMode == RA_MODE_CADUCEUS ? 0 : raPcLaunchHostIP();
+        if (!peer)
+            peer = raNetPeerIP();
+        if (peer) {
             const u8 *ip = (const u8 *)&peer;
             snprintf(config->raHost, sizeof(config->raHost), "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
         } else {

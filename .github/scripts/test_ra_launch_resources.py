@@ -50,6 +50,7 @@ harness = r"""
 #define BDM_UDP_MODE 20
 #define BDM_UFS_MODE 21
 #define UDPFS_FILE_MODE 22
+#define BDM_CF_MODE 23
 #define OPL_MODULE_OPTIONAL 0x100
 #define OPL_MODULE_ID_PCCF 60
 #define OPL_MODULE_ID_SMAP_UDPBD 61
@@ -66,7 +67,7 @@ harness = r"""
 #define DBGCOL_BLNK(...) ((void)0)
 typedef struct EECoreConfig_t {
     char GameID[16], raHost[RA_ARG_TAIL_MAX + 1];
-    int GameMode, raClientMode, raHostPinned;
+    int GameMode, raClientMode, raHostPinned, raNetPad;
 } EECoreConfig_t;
 static int moduleStartResult;
 static int current_id, fail_network_id, network_result, network_start, network_calls;
@@ -188,6 +189,24 @@ int main(void) {
     reset(); c.GameMode=HTTP_MODE; load_ra(&c);
     assert(last_args[RA_ARG_RX]=='0');
     puts("PASS: Xerabora flags; network reads off while the game streams from SMB or HTTP");
+
+    /* Network gamepad without a watch list loads raudp without allocating a snapshot buffer. */
+    reset(); c.GameMode=0; c.raNetPad=1; snap_bytes=0; load_ra(&c);
+    assert(network_calls==2 && allocations==0 && module_calls==1 && !frees && ra_snap_iop==0);
+    assert(!memcmp(&last_args[RA_ARG_SNAP], "00000000", 8));
+    reset(); c.GameMode=0; c.raNetPad=1; snap_bytes=0; module_result=-400; load_ra(&c);
+    assert(allocations==0 && module_calls==1 && frees==0 && ra_snap_iop==0);
+    puts("PASS: raNetPad loads raudp without snapshot allocation and never frees NULL");
+
+    /* UDPFS modes keep ministack (no optional SMSTCPIP/SMAP) and still load raudp (raudp_ms). */
+    for (int m = BDM_UFS_MODE; m <= UDPFS_FILE_MODE; m++) {
+        reset(); c.GameMode=m; c.raNetPad=0; snap_bytes=697; load_ra(&c);
+        assert(network_calls==0 && allocations==1 && module_calls==1 && last_args[RA_ARG_RX]=='1');
+    }
+    /* BDM_CF_MODE never loads optional SMSTCPIP/SMAP even when raNetPad is requested. */
+    reset(); c.GameMode=BDM_CF_MODE; c.raNetPad=1; snap_bytes=697; load_ra(&c);
+    assert(network_calls==0);
+    puts("PASS: UDPFS modes load raudp_ms without lwIP/SMAP; CF mode skips optional network stack");
     return 0;
 }
 """

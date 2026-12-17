@@ -2181,6 +2181,7 @@ static int guiShowRAConfig(void)
     diaSetInt(diaRAConfig, NETCFG_RA_EXPERIMENTAL_CARDS, gRAExperimentalCards);
     diaSetEnabled(diaRAConfig, NETCFG_RA_EXPERIMENTAL_CARDS, gRATelemetry);
     diaSetInt(diaRAConfig, NETCFG_RA_NETPAD, gRANetPad);
+    diaSetInt(diaRAConfig, NETCFG_RA_PCGAMES, gRAPcGames);
     diaSetInt(diaRAConfig, NETCFG_RA_FLUSH, gRAFlush);
 
     gSettingsShell.beginDialog(diaRAConfig);
@@ -2188,6 +2189,9 @@ static int guiShowRAConfig(void)
     if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.leftUntouched(diaRAConfig, result, NULL, NULL)) {
         int raBadgeState = gRATelemetry << 2 | gRABadges << 1 | gRABadgeSuffix;
         int raMode = gRAMode;
+        const int oldPcGames = gRAPcGames;
+        int oldCompanion[4];
+        memcpy(oldCompanion, gRAHostIp, sizeof(oldCompanion));
         diaGetInt(diaRAConfig, NETCFG_RA_MODE, &gRAMode);
         if (gRAMode != raMode)
             menuReinitMainMenu(); // the browser's entry is named after the mode
@@ -2198,6 +2202,7 @@ static int guiShowRAConfig(void)
         diaGetInt(diaRAConfig, NETCFG_RA_BADGE_SUFFIX, &gRABadgeSuffix);
         diaGetInt(diaRAConfig, NETCFG_RA_EXPERIMENTAL_CARDS, &gRAExperimentalCards);
         diaGetInt(diaRAConfig, NETCFG_RA_NETPAD, &gRANetPad);
+        diaGetInt(diaRAConfig, NETCFG_RA_PCGAMES, &gRAPcGames);
         diaGetInt(diaRAConfig, NETCFG_RA_FLUSH, &gRAFlush);
         gRABadgeSuffix = (gRABadgeSuffix == 1);
         // Badges are resolved on the I/O thread when rows are built: rebuild every list (HTTP and
@@ -2206,8 +2211,12 @@ static int guiShowRAConfig(void)
             guiRefreshCfgTitles();
         // A changed client or address invalidates the peer a previous menu query verified.
         raNetForgetPeer();
-        // The menu's network gamepad listener follows the switch at once.
-        if (gRANetPad)
+        // Nor may a game the PC asked for before the change start after it, even if the change is undone.
+        if (oldPcGames != gRAPcGames || memcmp(oldCompanion, gRAHostIp, sizeof(oldCompanion)) != 0)
+            raPcLaunchSettingsChanged();
+        raPcLaunchRecheck();
+        // The menu listener follows either switch (network gamepad or PC games) at once.
+        if (gRANetPad || gRAPcGames)
             raNetPadMenuStart();
         else
             raNetPadMenuStop();

@@ -30,6 +30,9 @@
 #include "include/bdmsupport.h"  // bdmIsUDPBDLoaded() for the UDPFS<->UDPBD NIC interlock
 #include "include/mmcesupport.h" // mmceSendGameID() cross-device game-id (#261), mmceMcemuSlots
 #include "include/nativevmc.h"   // nativeVmcSlotWord: mmce_mcemu VMC slots
+#ifdef RETROACHIEVEMENTS
+#include "include/rapatch.h"
+#endif
 #include "modules/iopcore/common/cdvd_config.h"
 
 #include "include/ps2sdkapi_compat.h"
@@ -1059,7 +1062,14 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
     settings->common.layer1_start = layer1_start;
     settings->common.zso_cache = bdmCacheSize; // the UDPFS IMG native leg's cache (bdmlaunch.cpp)
 
-    // No RetroAchievements here: udpfs_fhi owns the adapter in game (sysModeHasNoRATelemetry).
+#ifdef RETROACHIEVEMENTS
+    // UDPFS Files shares the NIC through udpfs_ministack, so raudp_ms can stream RA telemetry in game.
+    RaPatchLaunch patch(udpfsPrefix, game->startup, configSet,
+                        (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO) ? partname : NULL);
+    if (!sbGameRAOff(configSet))
+        sbLoadWatchList(udpfsPrefix, game->startup);
+    sbSettleNetPad(configSet, &settings->common, 1);
+#endif
     if ((result = sbLoadCheats(udpfsPrefix, game->startup, configSet)) < 0) {
         // The helper does the sbUnprepare itself (include/supportbase.h).
         if (!sbCheatsMissingContinue(&settings->common, result))
@@ -1085,6 +1095,7 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
         return;
     }
     settings->iso_handle = iso_handle;
+    settings->server_ip = 0; // any server, and not the PC of an earlier launch that did not boot
 
     // Each VMC is opened read-write (iomanX FIO_O_RDWR) and kept open the same way, so mmce_mcemu can
     // write saves to it in game. udpfsd refuses a write open on a read-only share or a file already

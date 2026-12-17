@@ -1,3 +1,7 @@
+oplutils_IMPORTS_start
+I_udpfs_handle_server
+oplutils_IMPORTS_end
+
 mstack_IMPORTS_start
 I_udp_bind
 I_udp_packet_init

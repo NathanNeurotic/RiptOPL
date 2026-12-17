@@ -112,6 +112,7 @@ __pycache__/
 asm/opl_version.h
 # The xeRAbora hardcore key (tools/assets.py ra_build_key): a secret, never tracked.
 asm/ra_build_key.h
+asm/ra_agent_version.h
 
 # Built ELFs handed out for testing; never tracked.
 /dist/

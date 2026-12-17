@@ -178,6 +178,10 @@ struct EECoreConfig_t
 #endif
     /* Packed per-ELF .pnach place=0/2 patch blob copied into ModuleStorage (#454), or NULL. */
     const void *pnachBlob;
+#ifdef RETROACHIEVEMENTS
+    /* Network gamepad active (PADEMU_SOURCE_NET): load raudp/raudp_ms even with no watch list. */
+    int raNetPad;
+#endif
     /* Lazy internal-HDD IGR exit trampoline entry in ModuleStorage, or NULL. */
     void *igrExitEntry;
 };

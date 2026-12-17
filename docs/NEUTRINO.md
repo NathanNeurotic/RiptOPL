@@ -44,11 +44,11 @@ silently substituted.
 
 The original-disc path can send an MMCE GameID notification when the disc ID
 is available and **Send GameID on Launch** (off by default) is enabled for a
-slot. Protected or unavailable cards are skipped. When a notification was sent
-but settling is unconfirmed, an MX4SIO-hosted runtime uses the existing bounded
-settle check on any BDM slot; an MMCE-hosted runtime uses its existing final
-card-readiness check before handoff. Other runtime locations do not incur
-these waits. ESR does not know the GameID until Neutrino initializes the disc.
+slot. Unavailable or VMC-assigned cards are skipped; a runtime on `mcN:` shows
+a non-blocking warning and still notifies the card. An MX4SIO-hosted runtime
+uses the shared-SIO2 settle check on any BDM slot; other runtime locations
+(including `mmceN:`) do not incur proactive card-switch waits. ESR does not
+know the GameID until Neutrino initializes the disc.
 Native controller emulation, RA tracking, per-game VMCs and cheats are not
 promised on these new paths. Physical-console validation is required.
 
@@ -166,13 +166,12 @@ directly.
 
 A custom Neutrino path on the MMCE **mass-storage surface** (`mmceN:`) remains available when MMCE
 switches its emulated memory-card GameID, so a cross-device HDD/USB game can still use MMCE-hosted
-Neutrino while receiving its per-game card switch. When Neutrino is on the `mmceN:` of the slot that
-switches, the launch first waits for that switch to finish (START skips the wait), so neutrino.elf is not
-read while the card swaps.
+Neutrino while receiving its per-game card switch, with no proactive card-switch wait.
 
-Putting Neutrino on the emulated `mcN:` surface of the same MMCE slot is fundamentally different:
-the GameID operation replaces that memory-card view. The existing safety guard remains for that
-specific collision; use `mmceN:` for Neutrino when MMCE GameID switching is required.
+Putting Neutrino on the emulated `mcN:` surface of the same MMCE slot is different:
+a GameID or history-triggered switch can replace that memory-card view. RiptOPL shows a non-blocking
+warning rather than suppressing history or GameID; move Neutrino to `mmceN:` or another device (or
+disable GameID) if the launch fails.
 
 The on-screen row is only a preview. Selecting it opens the full-size path editor, so valid long
 paths are no longer limited to 31 characters.
