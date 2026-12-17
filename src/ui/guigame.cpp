@@ -22,6 +22,7 @@
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
 #include "include/cheatman.h"
 #include "include/system.h"
+#include "include/texcache.h"   // the Test launch's cover hold and SIO2 cancel, as the menu launch
 #include "include/hddsupport.h" // hddVMCMapFits
 #include "include/retroplore.h"
 #include "include/retroplore_args.h"
@@ -2397,7 +2398,21 @@ void guiGameTestSettings(int id, item_list_t *support, config_set_t *configSet)
     if (!parentalLock)
         configRemoveKey(testConfig, CONFIG_ITEM_PARENTAL_LOCK);
     guiGameApplyConfig(testConfig, support);
-    gsOf(support)->launch(support, id, testConfig);
+    // The menu launch's first step (itemExecSelect): start no new cover read, and cancel a cover read on
+    // the SIO2 bus (MX4SIO, MMCE) before the launch writes the history and sends the Game ID. launch()
+    // returns only when the launch failed; the menu then loads covers again.
+    char startup[APP_STARTUP_MAX + 1] = {0};
+    guiLock(); // the IO worker replaces a device's list under this lock
+    const char *name = gsOf(support)->startup(support, id);
+    if (name != NULL)
+        snprintf(startup, sizeof(startup), "%s", name);
+    guiUnlock();
+    cacheHoldArtStarts();
+    if (cacheRequestIsSIO2(support, startup) && !cacheAbortMmceImageLoadsTimed(500))
+        guiWarning(_l(_STR_ERR_FILE_INVALID), 8);
+    else
+        gsOf(support)->launch(support, id, testConfig);
+    cacheResumeArtStarts();
     configFree(testConfig);
 }
 
